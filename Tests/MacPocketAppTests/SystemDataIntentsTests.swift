@@ -177,6 +177,49 @@ final class SystemDataExperienceTests: XCTestCase {
         XCTAssertNotNil(page.statusMessage)
     }
 
+    func testTheNextLaunchShowsTheLastScanWithoutScanningAndWithoutWhatWasRemoved() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let defaults = temporaryDefaults()
+        let page = model(environment, defaults: defaults, root: root)
+        try await scanned(page)
+        XCTAssertEqual(Set(page.items.map(\.id)), ["pkg.homebrew", "pkg.cargo"])
+        page.requestRemoval(of: page.items.filter { $0.id == "pkg.homebrew" })
+        await page.confirmRemoval()
+
+        let relaunched = model(environment, defaults: defaults, root: root)
+        await relaunched.restoreLastReport()
+        XCTAssertFalse(relaunched.isScanning, "opening the page never scans")
+        XCTAssertEqual(relaunched.items.map(\.id), ["pkg.cargo"], "the removed row stays gone")
+        // The file stores whole seconds.
+        XCTAssertEqual(try XCTUnwrap(relaunched.report?.scannedAt).timeIntervalSince1970,
+                       try XCTUnwrap(page.report?.scannedAt).timeIntervalSince1970, accuracy: 1)
+
+        try FileManager.default.removeItem(at: environment.home.appending(path: ".cargo/registry"))
+        let afterFolderWentAway = model(environment, defaults: defaults, root: root)
+        await afterFolderWentAway.restoreLastReport()
+        XCTAssertTrue(afterFolderWentAway.items.isEmpty, "a row whose folder is gone is not shown")
+    }
+
+    func testACancelledScanKeepsTheSavedReportAndRememberingOffKeepsNone() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let defaults = temporaryDefaults()
+        try await scanned(model(environment, defaults: defaults, root: root))
+        let cancelled = model(environment, defaults: defaults, root: root)
+        cancelled.startScan()
+        cancelled.cancelScan()
+        for _ in 0..<200 where cancelled.isScanning { try await Task.sleep(for: .milliseconds(20)) }
+        let next = model(environment, defaults: defaults, root: root)
+        await next.restoreLastReport()
+        XCTAssertEqual(Set(next.items.map(\.id)), ["pkg.homebrew", "pkg.cargo"])
+
+        await next.setRememberChanges(false)
+        let forgetting = model(environment, defaults: defaults, root: root)
+        await forgetting.restoreLastReport()
+        XCTAssertNil(forgetting.report, "with remembering off nothing is kept between launches")
+    }
+
     func testTheCleanButtonDoesNothingWhenNothingIsCleanable() async throws {
         let (root, environment, _) = try fixture(extraSafeMegabytes: 0)
         defer { try? FileManager.default.removeItem(at: root) }

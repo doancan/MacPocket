@@ -171,6 +171,23 @@ final class SystemDataViewModel {
         }
     }
 
+    /// Shows the last finished scan on the first visit after launch, without scanning. Rows whose folders
+    /// are gone are left out; removal checks every path again anyway.
+    func restoreLastReport() async {
+        guard !restoreAttempted else { return }
+        restoreAttempted = true
+        guard report == nil, !isScanning, items.isEmpty, rememberChanges else { return }
+        history = await store.load()
+        guard let saved = await store.loadLastReport(), report == nil, !isScanning else { return }
+        let restored = saved.restored(hidden: hiddenIDs)
+        report = restored
+        items = restored.items
+        phase = .ready
+        // Free space is read now; only the rows are from the saved scan.
+        await refreshCapacity()
+    }
+    @ObservationIgnored private var restoreAttempted = false
+
     func cancelScan() {
         scanTask?.cancel()
         Task { await scanner.cancel() }
@@ -183,8 +200,10 @@ final class SystemDataViewModel {
         SystemDataSummary(report: finished).save(to: defaults, file: summaryFile)
         selection.formIntersection(Set(items.map(\.id)))
         if rememberChanges, !Task.isCancelled {
-            do { history = try await store.update { $0.record(finished) } }
-            catch { errorMessage = error.localizedDescription }
+            do {
+                history = try await store.update { $0.record(finished) }
+                try await store.saveLastReport(finished)
+            } catch { errorMessage = error.localizedDescription }
         }
         phase = .ready
     }
@@ -295,14 +314,17 @@ final class SystemDataViewModel {
     }
 
     /// Reads the disk again so "free space" moves as soon as something was removed, without a new scan.
-    private func refreshCapacity() {
+    private func refreshCapacity() async {
         guard let current = report else { return }
         let capacity = environment.capacity()
         report = SystemDataReport(scannedAt: current.scannedAt, items: items, totalBytes: capacity?.totalBytes ?? current.totalBytes,
                                   freeBytes: capacity?.availableBytes ?? current.freeBytes,
                                   purgeableBytes: capacity?.purgeableBytes ?? current.purgeableBytes,
                                   complete: current.complete, unreadablePlaces: current.unreadablePlaces)
-        if let report { SystemDataSummary(report: report).save(to: defaults, file: summaryFile) }
+        guard let report else { return }
+        SystemDataSummary(report: report).save(to: defaults, file: summaryFile)
+        // What was removed stays gone on the next launch, too.
+        if rememberChanges { try? await store.saveLastReport(report) }
     }
 
     var unreadablePlaces: Int { report?.unreadablePlaces ?? 0 }
@@ -428,7 +450,7 @@ final class SystemDataViewModel {
         let freed = succeeded.reduce(Int64(0)) { $0 + $1.sizeBytes }
         let freedText = ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)
         let freeBefore = report?.freeBytes
-        refreshCapacity()
+        await refreshCapacity()
         snapshotsMayHoldSpace = Self.spaceDidNotComeBack(mode: preview.mode, freedBytes: freed, freeBefore: freeBefore, freeAfter: report?.freeBytes)
             && items.contains { $0.group == .snapshots }
         statusMessage = preview.mode == .moveToTrash
@@ -465,7 +487,7 @@ final class SystemDataViewModel {
             }
         }
         shrinkingID = nil
-        refreshCapacity()
+        await refreshCapacity()
         if done > 0 {
             statusMessage = String(localized: "\(done) öğe sıkıştırıldı; \(ByteCountFormatter.string(fromByteCount: saved, countStyle: .file)) kazanıldı. Hiçbir şey silinmedi, tüm yollar çalışmaya devam ediyor.")
         }
@@ -499,7 +521,7 @@ final class SystemDataViewModel {
             }
         }
         archivingID = nil
-        refreshCapacity()
+        await refreshCapacity()
         archives = await archiver.records()
         if done > 0 {
             statusMessage = String(localized: "\(done) klasör arşivlendi; \(ByteCountFormatter.string(fromByteCount: saved, countStyle: .file)) kazanıldı. Gerektiğinde “Arşivler”den geri yükleyebilirsin.")

@@ -117,6 +117,7 @@ struct SystemDataView: View {
         .onChange(of: rememberChanges) { _, value in Task { await model.setRememberChanges(value) } }
         .task {
             if let tab = SystemDataRouting.consumeRequestedTab() { model.tab = tab }
+            await model.restoreLastReport()
             await model.loadArchives()
         }
     }

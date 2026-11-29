@@ -161,13 +161,20 @@ public struct SystemDataHistory: Codable, Sendable, Equatable {
     }
 }
 
-/// The history file. Reading a missing or damaged file starts an empty history; the app must never fail to
-/// open because of it, and it holds only sizes and paths the window already showed.
+/// The history file, and next to it the last finished report so the page can show results without scanning
+/// again. Reading a missing or damaged file starts an empty history (or no report); the app must never fail
+/// to open because of it, and both hold only sizes and paths the window already showed.
 public actor SystemDataHistoryStore {
     private let url: URL
+    private let reportURL: URL
     private var history: SystemDataHistory?
 
-    public init(url: URL = SystemDataHistoryStore.defaultURL) { self.url = url }
+    /// - Parameter url: the history file; the last report is kept beside it, named after it.
+    public init(url: URL = SystemDataHistoryStore.defaultURL) {
+        self.url = url
+        reportURL = url.deletingLastPathComponent()
+            .appending(path: url.deletingPathExtension().lastPathComponent + "-last-report.json", directoryHint: .notDirectory)
+    }
 
     public static var defaultURL: URL {
         PocketIdentity.supportDirectory.appending(path: "system-data-history.json", directoryHint: .notDirectory)
@@ -194,10 +201,22 @@ public actor SystemDataHistoryStore {
         return current
     }
 
-    /// Switching "remember what changed" off removes the file along with everything in memory.
+    /// Switching "remember what changed" off removes both files along with everything in memory.
     public func erase() throws {
         history = SystemDataHistory()
-        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        for file in [url, reportURL] where FileManager.default.fileExists(atPath: file.path) {
+            try FileManager.default.removeItem(at: file)
+        }
+    }
+
+    public func loadLastReport() -> SystemDataReport? {
+        guard let data = try? Data(contentsOf: reportURL) else { return nil }
+        return try? Self.decoder.decode(SystemDataReport.self, from: data)
+    }
+
+    public func saveLastReport(_ report: SystemDataReport) throws {
+        try FileManager.default.createDirectory(at: reportURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Self.encoder.encode(report).write(to: reportURL, options: .atomic)
     }
 
     private static let encoder: JSONEncoder = {

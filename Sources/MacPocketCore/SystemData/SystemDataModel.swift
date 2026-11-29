@@ -248,6 +248,17 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
     /// True when the numbers may be lower than reality for any reason.
     public var isPartial: Bool { !complete || unreadablePlaces > 0 }
 
+    /// A saved report as it can still be shown: rows the person hid since, and rows whose folders are gone,
+    /// are dropped. So are rows without folders (snapshots, simulators, Docker): nothing on disk can confirm
+    /// they still exist, and only a new scan can.
+    public func restored(hidden: Set<String>, pathExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> SystemDataReport {
+        let kept = items.filter { item in
+            !SystemDataScanner.isHidden(item.id, in: hidden) && !item.paths.isEmpty && item.paths.allSatisfy(pathExists)
+        }
+        return SystemDataReport(scannedAt: scannedAt, items: kept, totalBytes: totalBytes, freeBytes: freeBytes,
+                                purgeableBytes: purgeableBytes, complete: complete, unreadablePlaces: unreadablePlaces)
+    }
+
     public var systemDataBytes: Int64 { items.reduce(0) { $0 + $1.sizeBytes } }
     public var safeBytes: Int64 { items.filter { $0.safety == .safe && $0.isRemovable }.reduce(0) { $0 + $1.sizeBytes } }
 }

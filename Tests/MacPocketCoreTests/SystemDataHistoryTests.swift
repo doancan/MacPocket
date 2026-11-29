@@ -99,6 +99,42 @@ import MacPocketTestSupport
         #expect(await store.load().scans.isEmpty)
     }
 
+    @Test func theLastReportIsKeptBesideTheHistoryAndErasedWithIt() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "sysdata-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = SystemDataHistoryStore(url: directory.appending(path: "history.json"))
+        #expect(await store.loadLastReport() == nil)
+        let saved = report(day: 2, groupGB: [.xcode: 3, .packages: 1])
+        try await store.saveLastReport(saved)
+        #expect(await SystemDataHistoryStore(url: directory.appending(path: "history.json")).loadLastReport() == saved)
+        #expect(await SystemDataHistoryStore(url: directory.appending(path: "other.json")).loadLastReport() == nil,
+                "each history file has its own report")
+        try await store.erase()
+        #expect(await store.loadLastReport() == nil)
+        #expect((try? FileManager.default.contentsOfDirectory(atPath: directory.path))?.isEmpty ?? true)
+    }
+
+    @Test func aDamagedReportIsNoReport() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "sysdata-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Data("{broken".utf8).write(to: directory.appending(path: "history-last-report.json"))
+        #expect(await SystemDataHistoryStore(url: directory.appending(path: "history.json")).loadLastReport() == nil)
+    }
+
+    @Test func aRestoredReportDropsGoneHiddenAndFolderlessRows() {
+        func item(_ id: String, _ paths: [String]) -> SystemDataItem {
+            SystemDataItem(id: id, group: .packages, title: id, detail: "", safety: .safe, regeneration: .downloadsAgain,
+                           paths: paths, sizeBytes: 1, action: paths.isEmpty ? .run(SystemDataCommand("/usr/bin/true")) : .removeContents)
+        }
+        let saved = SystemDataReport(scannedAt: start, items: [item("kept", ["/a", "/b"]), item("gone", ["/gone"]), item("partly", ["/a", "/gone"]),
+                                                               item("hidden", ["/a"]), item("docker.images", []), item("xcode.derivedData.App-x", ["/a"])],
+                                     totalBytes: 9, freeBytes: 3, purgeableBytes: 1, complete: true, unreadablePlaces: 2)
+        let restored = saved.restored(hidden: ["hidden", "xcode.derivedData"]) { $0 != "/gone" }
+        #expect(restored.items.map(\.id) == ["kept"])
+        #expect(restored.scannedAt == saved.scannedAt && restored.freeBytes == 3 && restored.unreadablePlaces == 2)
+    }
+
     @Test func aDamagedFileStartsAnEmptyHistory() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "sysdata-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
