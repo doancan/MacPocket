@@ -60,9 +60,21 @@ public struct DuplicateFinder: Sendable {
         } onCancel: { cancel.set() }
     }
 
+    /// Folders whose files belong to a tool (version control, dependencies, build output). Identical files in
+    /// them are expected, and deleting one "copy" breaks the project.
+    static let internalFolderNames: Set<String> = [".git", "node_modules", "Pods", ".venv", "venv", ".build", "DerivedData", "Carthage"]
+
+    static func isInsideDeveloperInternals(_ path: String) -> Bool {
+        let components = path.split(separator: "/")
+        if components.contains(where: { internalFolderNames.contains(String($0)) }) { return true }
+        // Bundler installs gems into `vendor/bundle`; a folder merely named `vendor` is an ordinary folder.
+        return zip(components, components.dropFirst()).contains { $0 == "vendor" && $1 == "bundle" }
+    }
+
     private func compare(_ files: [CatalogFile], progress: @escaping @Sendable (DuplicateProgress) -> Void,
                          cancel: CancelFlag) async throws -> [DuplicateGroup] {
-        let candidates = Dictionary(grouping: files.filter { $0.logicalBytes > 0 }, by: \.logicalBytes).values.filter { $0.count > 1 }.flatMap { $0 }
+        let eligible = files.filter { $0.logicalBytes > 0 && !Self.isInsideDeveloperInternals($0.path) }
+        let candidates = Dictionary(grouping: eligible, by: \.logicalBytes).values.filter { $0.count > 1 }.flatMap { $0 }
         let tracker = ProgressTracker(total: candidates.reduce(0) { $0 + $1.logicalBytes }, report: progress)
         progress(DuplicateProgress(completedBytes: 0, totalBytes: tracker.total))
 

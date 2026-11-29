@@ -12,6 +12,25 @@ final class DuplicateFinderTests: StorageFixtureCase {
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-days * 86_400)], ofItemAtPath: url.path)
     }
 
+    /// A "copy" inside a project's dependencies or build output belongs to the tool that put it there;
+    /// deleting it breaks the project, so it is never offered as a duplicate.
+    func testFilesInsideDeveloperAndPackageInternalsAreNeverDuplicates() async throws {
+        let root = try fixture()
+        let internals = [".git/objects/pack/a.pack", "app/node_modules/lib/a.js", "ios/Pods/Lib/a.a", ".venv/lib/a.so", "venv/lib/a.so",
+                         ".build/debug/a.o", "DerivedData/App/a.o", "Carthage/Build/a.framework", "web/vendor/bundle/ruby/a.gem"]
+        for path in internals { try write(root.appendingPathComponent(path), bytes: 30_000, byte: 0x41) }
+        try write(root.appendingPathComponent("Documents/a.bin"), bytes: 30_000, byte: 0x41)
+        let none = try await DuplicateFinder().groups(in: try await catalogFiles(root))
+        XCTAssertTrue(none.isEmpty)
+
+        // Whole components only: a folder merely named like one is an ordinary folder.
+        try write(root.appendingPathComponent("my.git-notes/a.bin"), bytes: 30_000, byte: 0x41)
+        try write(root.appendingPathComponent("vendor/a.bin"), bytes: 30_000, byte: 0x41)
+        let groups = try await DuplicateFinder().groups(in: try await catalogFiles(root))
+        XCTAssertEqual(groups.first.map { Set($0.files.map(\.path)) },
+                       Set(["Documents/a.bin", "my.git-notes/a.bin", "vendor/a.bin"].map { root.appendingPathComponent($0).path }))
+    }
+
     func testGroupsIdenticalContentAndSeparatesSameSizeDifferentContent() async throws {
         let root = try fixture()
         try write(root.appendingPathComponent("a"), bytes: 30_000, byte: 0x41)

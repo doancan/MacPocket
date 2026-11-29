@@ -429,11 +429,14 @@ final class AreaMapModel {
         selection = extra
     }
 
-    /// Groups whose every copy is selected: at least one copy must stay. Only copies picked themselves count;
-    /// removing a whole folder is its own decision and is not blocked because duplicates happen to live in it.
+    /// Groups the selection would leave without a copy: every copy is selected or inside a selected folder,
+    /// and at least one copy was picked as a copy. Removing a whole folder alone is its own decision and is not
+    /// blocked because duplicates happen to live in it.
     var groupsWithoutSurvivor: [DuplicateGroup] {
         guard !selection.isEmpty else { return [] }
-        return duplicateGroups.filter { group in group.files.allSatisfy { selection.contains($0.path) } }
+        return duplicateGroups.filter { group in
+            group.files.contains { selection.contains($0.path) } && group.files.allSatisfy { isCovered($0.path, by: selection) }
+        }
     }
 
     /// Why the selection cannot be removed, or nil when it can.

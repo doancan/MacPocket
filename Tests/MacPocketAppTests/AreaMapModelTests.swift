@@ -195,6 +195,22 @@ final class AreaMapModelTests: XCTestCase {
         XCTAssertNil(model.failure)
     }
 
+    /// "Fazla Kopyaları Seç" picks the extra copy; selecting the folder that holds the kept one as well would
+    /// remove every copy.
+    func testSelectingTheFolderOfTheKeptCopyAlongWithTheExtraCopiesIsRefused() async throws {
+        let root = try standardFixture()
+        let model = await scanned(root)
+        let original = root.appendingPathComponent("a/original.bin")
+        model.selectExtraCopies()
+        model.add([root.appendingPathComponent("a").path])
+        XCTAssertEqual(model.groupsWithoutSurvivor.count, 1)
+        model.removeSelection(mode: .deletePermanently)
+        await model.waitUntilIdle()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: original.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("b/copy.bin").path), "the removal was refused")
+        XCTAssertEqual(model.failure, model.removalRefusal)
+    }
+
     /// Files below the retained depth have no node of their own, yet every size above them has to shrink.
     func testRemovingAFileBelowTheRetainedDepthShrinksEveryAncestor() async throws {
         let root = try fixture()
