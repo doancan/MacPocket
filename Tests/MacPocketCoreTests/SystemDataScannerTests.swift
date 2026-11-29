@@ -128,7 +128,7 @@ import MacPocketTestSupport
     private static let noDevices = #"{"devices":{}}"#
     private static let matchedElsewhere = #"{"iphoneos27.2":{"chosenRuntimeBuild":"24B8117"}}"#
     private static let matchedHere = #"{"iphoneos27.0":{"chosenRuntimeBuild":"24A434"}}"#
-    private static let unusedText = String(localized: "Kullanılmıyor: seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor ve bağlı simülatör aygıtı yok. Xcode güncellemeleri bunları geride bırakır.")
+    private static let unusedText = String(localized: "Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor ve bağlı simülatör aygıtı yok. Xcode güncellemeleri bunları geride bırakır.")
 
     @Test func runtimeNoSDKMatchesAndNoDeviceUsesIsMarkedUnused() async throws {
         let result = try await runtimeDetails(match: Self.matchedElsewhere, deviceJSON: Self.noDevices)
@@ -140,10 +140,21 @@ import MacPocketTestSupport
         #expect(result.detail != Self.unusedText)
     }
 
-    @Test func runtimeWithADeviceIsNotMarkedUnusedEvenWhenNoSDKMatches() async throws {
+    /// Every runtime comes with stock devices, so an update leftover still has some: it is flagged as possibly
+    /// left behind, with the devices it would take along.
+    @Test func runtimeWithDevicesButNoMatchingSDKIsFlaggedAsALeftover() async throws {
         let devices = #"{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-0":[{"udid":"AC3F48EB-2EDE-4471-8EAE-538698A57971","name":"Pro","dataPath":"/x","dataPathSize":1,"isAvailable":true,"state":"Shutdown"}]}}"#
         let result = try await runtimeDetails(match: Self.matchedElsewhere, deviceJSON: devices)
         #expect(result.detail != Self.unusedText)
+        #expect(result.detail.contains("geride kalmış olabilir"))
+        let matched = try await runtimeDetails(match: Self.matchedHere, deviceJSON: devices)
+        #expect(!matched.detail.contains("geride kalmış olabilir"))
+    }
+
+    @Test func runtimeTitlesNameThePlatformAndBuild() {
+        let runtime = SystemDataParsers.SimulatorRuntime(identifier: "X", version: "27.2", build: "24B8117", platform: "iphonesimulator",
+                                                         sizeBytes: 1, state: "Ready", deletable: true, runtimeIdentifier: "R")
+        #expect(SystemDataScanner.runtimeTitle(runtime) == "iOS 27.2 (24B8117)")
     }
 
     @Test func runtimeIsNotMarkedUnusedWhenTheMatchCommandFailsOrIsUnreadable() async throws {
@@ -166,6 +177,19 @@ import MacPocketTestSupport
         #expect(gone.regeneration == .notNeededAgain && gone.detail.contains("com.gone.app"))
         #expect(here.regeneration == .doesNotReturn && here.detail.contains("Here"))
         #expect(!others.contains { $0.title == "Small" })
+    }
+
+    /// A large folder that holds another row's folder shows only what is left, but deleting it would take
+    /// the other row too — chat media MacPocket deliberately leaves alone — so it is shown, never offered.
+    @Test func aLeftoverFolderHoldingAnotherRowIsNotOffered() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Library/Application Support/Signal/attachments.noindex/a.bin", in: home, megabytes: 30)
+        try write("Library/Application Support/Signal/sql/db.bin", in: home, megabytes: 220)
+        let report = await scan(home: home, appName: { _ in nil })
+        let signal = try #require(report.items.first { $0.group == .other && $0.title == "Signal" })
+        #expect(signal.safety == .manual && !signal.isRemovable)
+        if case .manual = signal.action {} else { Issue.record("expected a manual row, got \(signal.action)") }
     }
 
     @Test func foldersExplainedByAProbeAreNotReportedTwice() async throws {

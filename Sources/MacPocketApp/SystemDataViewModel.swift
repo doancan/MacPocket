@@ -153,6 +153,7 @@ final class SystemDataViewModel {
         freeUpNote = nil
         phase = .scanning(String(localized: "Taramaya hazırlanıyor…"))
         scanProgress = nil
+        projectFolderExists = [:]
         items = []
         scanTask = Task { [weak self] in
             guard let self else { return }
@@ -206,8 +207,15 @@ final class SystemDataViewModel {
     }
 
     var projects: [SystemDataProjectFootprint] {
-        SystemDataProjectGrouping.footprints(items: visibleItems) { FileManager.default.fileExists(atPath: $0) }
+        SystemDataProjectGrouping.footprints(items: visibleItems) { [self] path in
+            // The tab redraws on every checkbox; each project folder is looked up once per scan.
+            if let known = projectFolderExists[path] { return known }
+            let exists = !SystemDataDerivedData.pathIsGone(path)
+            projectFolderExists[path] = exists
+            return exists
+        }
     }
+    @ObservationIgnored private var projectFolderExists: [String: Bool] = [:]
 
     private func sorted(_ members: [SystemDataItem]) -> [SystemDataItem] {
         switch sort {
@@ -260,9 +268,12 @@ final class SystemDataViewModel {
         freeUpNote = nil
     }
 
+    /// Projects whose folder is gone (their build output is the safest thing to free) and parts untouched for
+    /// `days`.
     func selectIdleProjects(days: Int = 60) {
-        let idle = items.filter { $0.projectPath != nil && ($0.idleDays() ?? 0) >= days }.map(\.id)
-        selection.formUnion(idle)
+        let deleted = projects.filter(\.isDeleted).flatMap(\.items)
+        let idle = items.filter { $0.projectPath != nil && ($0.idleDays() ?? 0) >= days }
+        selection.formUnion((deleted + idle).filter(\.isRemovable).map(\.id))
     }
 
     func clearSelection() { selection = []; freeUpNote = nil }

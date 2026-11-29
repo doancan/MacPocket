@@ -183,7 +183,6 @@
 "Ayarları Aç" = "Open Settings";
 "Ayarları Sıfırla" = "Reset Settings";
 "Ayarları yeniden oku" = "Reload Settings";
-"Aynı IDE’nin daha yeni bir sürümü kurulu; bu sürümün ayarları, eklentileri ve dizinleri kalmış. Eski sürüme dönersen ayarları sıfırlanır." = "A newer version of the same IDE is installed; this version’s settings, plugins and indexes were left behind. Going back to the old version would reset its settings.";
 "Aynı boyuttaki dosyalar içerikleriyle karşılaştırılıyor…" = "Comparing the contents of same-size files…";
 "Aynı boyuttaki dosyaları içerikleriyle karşılaştır" = "Compare the contents of same-size files";
 "Aynı iCloud hesabındaki yakın aygıtlar Mac’i uyandırabilir." = "Nearby devices on the same iCloud account can wake the Mac.";
@@ -575,8 +574,6 @@
 "Homebrew işleminin tamamlanmasını beklemelisin. Sonucu Uygulamalar bölümünde görebilirsin." = "Wait for the Homebrew operation to finish. You can see the result in Applications.";
 "Homebrew yanıtı okunamadı." = "Couldn’t read Homebrew’s response.";
 "Homebrew İndirmeleri" = "Homebrew Downloads";
-"Hugging Face model deposu; kullanılırken yeniden indirilir." = "Hugging Face model repository; downloaded again when used.";
-"Hugging Face veri seti; kullanılırken yeniden indirilir." = "Hugging Face dataset; downloaded again when used.";
 "Hızlı Bakışı Göster" = "Show Quick Look";
 "IntelliJ IDEA, PyCharm, WebStorm ve diğer JetBrains IDE’lerinin dizin ve önbellekleri; IDE açılınca projeler yeniden dizinlenir." = "Indexes and caches of IntelliJ IDEA, PyCharm, WebStorm and other JetBrains IDEs; projects are indexed again when the IDE opens.";
 "JetBrains önbellekleri" = "JetBrains caches";
@@ -659,7 +656,6 @@
 "Kullanılan alandan ölçülen kategoriler çıkarılarak hesaplanır." = "Calculated by subtracting the measured categories from used space.";
 "Kullanılan takas alanı" = "Swap used";
 "Kullanılan: %@" = "Used: %@";
-"Kullanılmayan Xcode: %@" = "Unused Xcode: %@";
 "Kullanım" = "Usage";
 "Kurulu Uygulamalar" = "Installed Apps";
 "Kurulu uygulamalar ve Library konumları inceleniyor…" = "Checking installed apps and Library locations…";
@@ -681,16 +677,11 @@
 "Kısmi rapor · süre sınırı" = "Partial report · time limit";
 "Kısmi sonuç" = "Partial result";
 "Logic Pro ve GarageBand ses kitaplığı" = "Logic Pro and GarageBand sound library";
-"Logic Pro ve GarageBand’in indirdiği enstrüman, döngü ve ses paketleri; uygulamadan yeniden indirilir." = "Instrument, loop and sound packs downloaded by Logic Pro and GarageBand; downloaded again from the app.";
 "Logic Pro veya GarageBand’de Ses Kitaplığı menüsünden Ses Kitaplığı Yöneticisi’ni aç ve gerekmeyen paketleri kaldır." = "In Logic Pro or GarageBand, open Sound Library Manager from the Sound Library menu and remove the packs you do not need.";
-"Seçili geliştirici dizini olarak kullanılan Xcode’dan ayrı ikinci bir kopya. Başka bir sürüme ihtiyacın yoksa yer açar." = "A second copy, separate from the Xcode selected as the developer directory. Frees space if you do not need another version.";
-"Signal Desktop’ın sakladığı ek dosyaları; sohbet içeriğin olduğu için elle silinmez." = "Attachment files Signal Desktop keeps; not deleted by hand because they belong to your chats.";
 "Signal ekleri" = "Signal attachments";
-"Signal’de Ayarlar > Sohbetler bölümünden eski mesajları ve ekleri sil." = "In Signal, delete old messages and attachments from Settings > Chats.";
 "Sistem kriptekleri" = "System cryptexes";
 "Telegram medyası" = "Telegram media";
 "Telegram’da Ayarlar > Veri ve Depolama > Depolama Kullanımı’ndan önbelleği temizle." = "In Telegram, clear the cache from Settings > Data and Storage > Storage Usage.";
-"Telegram’ın indirdiği fotoğraf, video ve dosyalar ile yerel veritabanı; sohbet içeriğin olduğu için elle silinmez." = "Photos, videos and files Telegram downloaded, plus its local database; not deleted by hand because it holds your chats.";
 "Unity Editor sürümleri" = "Unity Editor versions";
 "Unity Editor ve Hub’ın paket ve derleme önbellekleri; projeler açılınca yeniden indirilir ve içe aktarılır." = "Package and import caches of Unity Editor and Hub; downloaded and imported again when projects open.";
 "Unity Hub’da Installs bölümünden ilgili sürümü kaldır." = "Remove the version from Installs in Unity Hub.";
@@ -699,9 +690,6 @@
 "Uygulamayı Finder’da Çöp’e taşı; gerekirse developer.apple.com’dan yeniden indirilir." = "Move the app to the Trash in Finder; it can be downloaded again from developer.apple.com if needed.";
 "WhatsApp medyası" = "WhatsApp media";
 "WhatsApp’ta Ayarlar > Depolama’dan sohbetlerin medyasını yönet." = "In WhatsApp, manage chat media from Settings > Storage.";
-"WhatsApp’ın bu Mac’e indirdiği fotoğraf, video ve belgeler; sohbet içeriğin olduğu için elle silinmez." = "Photos, videos and documents WhatsApp downloaded to this Mac; not deleted by hand because they belong to your chats.";
-"macOS’un arka plan hizmetlerinin senin hesabın için tuttuğu veriler (Daemon Containers); sistem yönetir, elle silinirse bu hizmetler bozulabilir." = "Data macOS background services keep for your account (Daemon Containers); the system manages it and deleting it by hand can break those services.";
-"macOS’un ayrı imzalı güncellenen parçaları (Safari, dyld önbelleği, Rosetta); sistem mühürlüdür, elle silinemez." = "The separately signed, separately updated parts of macOS (Safari, the dyld cache, Rosetta); the system is sealed and they cannot be deleted by hand.";
 "Ölçüm güncel değil" = "Measurement out of date";
 "Disk doluluğu son ölçümden bu yana çok değişti. Kategori boyutlarını güncellemek için Yenile’ye bas." = "Disk usage has changed a lot since the last measurement. Press Refresh to update the category sizes.";
 "Kısmi tarama" = "Partial Scan";
@@ -4532,7 +4520,6 @@
 "%lld GB için yalnızca Güvenli %lld öğe seçildi (%@)." = "Selected only %2$lld Safe item(s) (%3$@) for %1$lld GB.";
 "/Library/Caches altındaki paylaşılan önbellekler; macOS’un koruduğu öğeler hariç. Silmek yönetici izni ister." = "Shared caches under /Library/Caches, except items macOS protects. Deleting them needs administrator permission.";
 "/Library/Logs altındaki çökme ve tanılama raporları; silmek yönetici izni ister." = "Crash and diagnostic reports under /Library/Logs; deleting them needs administrator permission.";
-"60 Gündür Boşta Olanları Seç" = "Select Projects Idle for 60 Days";
 "APFS’in Time Machine için tuttuğu yerel anlık görüntü. macOS boyutunu bildirmez; silince tuttuğu alan boşalır." = "A local APFS snapshot kept for Time Machine. macOS does not report its size; deleting it frees the space it holds.";
 "ASL ve eski sistem günlük dosyaları." = "ASL and old system log files.";
 "AVD disk görüntüleri; aygıtlar yeniden oluşturulabilir ama verileri gider." = "AVD disk images; devices can be recreated but their data is lost.";
@@ -4563,7 +4550,6 @@
 "Bu Mac’te yeniden oluşur" = "Rebuilds on this Mac";
 "Bu sürümde açık bir simülatör var." = "A simulator is running on this version.";
 "Bu sürüme bağlı simülatör aygıtı yok; Xcode güncellemeleri bunları geride bırakır." = "No simulator device uses this version; Xcode updates leave these behind.";
-"Kullanılmıyor: seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor ve bağlı simülatör aygıtı yok. Xcode güncellemeleri bunları geride bırakır." = "Unused: none of the selected Xcode’s SDKs matches this version and no simulator device uses it. Xcode updates leave these behind.";
 "Bu öğeyi MacPocket kaldırmaz." = "MacPocket does not remove this item.";
 "BuildKit’in önbelleği; sonraki derlemeler yavaşlar." = "BuildKit’s cache; later builds get slower.";
 "Bun ve Deno önbelleği" = "Bun and Deno cache";
@@ -4616,7 +4602,6 @@
 "Hemen boşaltılabilir" = "Safe to free now";
 "Henüz geri gelen bir şey yok." = "Nothing has come back yet.";
 "Henüz silme yok." = "No deletions yet.";
-"Her satır bir proje ve bağımlılık ile derleme klasörlerinin toplam maliyeti. Kaynak dosyalara dokunulmaz." = "Each row is a project and the total cost of its dependency and build folders. Source files are never touched.";
 "Her tarama ve silme bu Mac’te küçük bir dosyada tutulur; kalemlerin boyut değişimi, trend çizgisi ve “geri geldi” bildirimi bundan üretilir. Kapatırsan dosya silinir. Hiçbir şey Mac’inden çıkmaz." = "Every scan and deletion is kept in a small file on this Mac; size changes, trend lines and the “came back” list come from it. Turning it off deletes the file. Nothing leaves your Mac.";
 "Her şeyi silsen bile %lld GB’a %@ yetmiyor; yalnızca Güvenli öğeler seçildi (%@)." = "Even deleting everything falls %2$@ short of %1$lld GB; only Safe items were selected (%3$@).";
 "Hiçbir konteynere bağlı olmayan birimler." = "Volumes not attached to any container.";
@@ -4715,11 +4700,8 @@
 "Xcode kuruluysa gerekmeyebilir; “xcode-select --install” ile geri gelir." = "May not be needed if Xcode is installed; comes back with “xcode-select --install”.";
 "Xcode önbellekleri" = "Xcode caches";
 "Xcode’un bu proje için derleme çıktıları ve dizinleri; sonraki derlemede yeniden oluşur." = "Xcode’s build products and indexes for this project; recreated on the next build.";
-"Projesi artık yok. Xcode’un bu proje için derleme çıktıları ve dizinleri; kimse yeniden derlemeyecek, kaldırması güvenli." = "The project no longer exists. Xcode’s build products and indexes for it; nothing will rebuild them, so removing them is safe.";
 "Xcode’un projelere ait olmayan ortak önbellekleri (modül ve simge önbelleği, günlükler); bir sonraki derlemede yeniden oluşur." = "Xcode’s shared caches that belong to no project (module and symbol caches, logs); recreated on the next build.";
 "%@ · DerivedData" = "%@ · DerivedData";
-"Silinmiş projeler" = "Deleted projects";
-"Proje klasörleri artık yok; geriye kalan derleme çıktıları yer kaplıyor." = "These project folders no longer exist; their leftover build output still takes space.";
 "Xcode’un kendi önbelleği ve Swift paket önbelleği." = "Xcode’s own cache and the Swift package cache.";
 "Xcode’un oluşturduğu belge dizinleri." = "Documentation indexes Xcode created.";
 "Yakın zamanda büyüdü %@" = "Grew recently %@";
@@ -4765,7 +4747,6 @@
 "İndirilen oyunlar; istemciden kaldırmak daha doğrudur." = "Downloaded games; removing them from the client is cleaner.";
 "İndirilen pod’lar." = "Downloaded pods.";
 "“tart delete <ad>” komutuyla sanal makineyi sil." = "Delete the virtual machine with “tart delete <name>”.";
-"Yakın zamanda çalışıldı" = "Worked on recently";
 
 /* Disk Röntgeni: otomasyon */
 "Aşağı inerken bir kez uyarır; boş alan eşiğin üstüne çıkana kadar sessiz kalır." = "Warns once on the way down; stays quiet until free space is back above the threshold.";
@@ -5342,4 +5323,26 @@
 "seçilen öğeleri silmek için" = "delete the selected items";
 "Kimlik doğrulanamadı; hiçbir şey silinmedi." = "Couldn’t verify your identity; nothing was deleted.";
 "Silmeden önce Touch ID veya parola iste" = "Ask for Touch ID or password before deleting";
-"Onayladığın silme, kimliğin doğrulanmadan çalışmaz. Otomatik temizlik, Kısayollar ve komut satırı bundan etkilenmez." = "A confirmed removal only runs after you verify your identity. Automatic cleanup, Shortcuts and the command line are not affected.";
+"Aynı IDE’nin daha yeni bir sürümünün ayar klasörü var; bu sürümün ayarları, eklentileri ve dizinleri kalmış. Eski sürüme dönersen ayarları sıfırlanır." = "A newer version of the same IDE has a settings folder; this version's settings, plugins and indexes are left behind. Going back to this version resets its settings.";
+"Boşta ve Silinmiş Projeleri Seç" = "Select Idle and Deleted Projects";
+"Bu klasörün içindeki bazı parçalar ayrı satırlarda; klasörü bütün olarak silme, o satırları kullan." = "Parts of this folder have their own rows; don't delete the folder as a whole, use those rows.";
+"Bu konumda artık proje yok (silinmiş veya taşınmış). Xcode’un bu yol için tuttuğu derleme çıktıları ve dizinleri; kaldırması güvenli." = "There is no project at this location any more (deleted or moved). Xcode's build products and indexes for this path; safe to remove.";
+"Bu yollarda artık proje yok; geriye kalan derleme çıktıları yer kaplıyor." = "There is no project at these paths any more; leftover build output still takes space.";
+"Her kart bir projenin derleme ve bağımlılık klasörleri ile DerivedData’sının toplam boyutu. Kaynak dosyalara dokunulmaz." = "Each card is one project's total: its build and dependency folders plus its DerivedData. Source files are never touched.";
+"Hugging Face model deposu; bir araç veya betik ihtiyaç duyunca yeniden indirilir." = "Hugging Face model repository; downloaded again when a tool or script needs it.";
+"Hugging Face veri seti; bir araç veya betik ihtiyaç duyunca yeniden indirilir." = "Hugging Face dataset; downloaded again when a tool or script needs it.";
+"Klasörü artık olmayan ve 60 gündür dokunulmayan projelerin parçalarını seçer" = "Selects the parts of projects whose folder is gone or that haven't been touched for 60 days";
+"Logic Pro ve GarageBand’in indirdiği enstrüman, döngü ve ses paketleri; uygulamadan yeniden indirilir. Hangi paketlerin gerektiğini yalnız uygulama bilir, bu yüzden MacPocket silmez." = "Instrument, loop and sound packs downloaded by Logic Pro and GarageBand; downloaded again from the app. Only the app knows which packs your projects need, so MacPocket does not delete them.";
+"Proje klasörü yok" = "Project folder is gone";
+"Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor ve bağlı simülatör aygıtı yok. Xcode güncellemeleri bunları geride bırakır." = "None of the selected Xcode's SDKs matches this version and no simulator device uses it. Xcode updates leave these behind.";
+"Seçili olmayan Xcode: %@" = "Xcode not selected: %@";
+"Signal Desktop’ın sakladığı ek dosyaları. Sohbet içeriğin olduğu için MacPocket silmez; temizliği Signal’in kendisinden yap." = "Attachments saved by Signal Desktop. They belong to your chats, so MacPocket does not delete them; clean them up from inside Signal.";
+"Signal’de Ayarlar > Sohbetler bölümünden eski mesajları ve ekleri sil; geri gelmez." = "In Signal, delete old messages and attachments under Settings > Chats; this cannot be undone.";
+"Silinmiş veya taşınmış projeler" = "Deleted or moved projects";
+"Silmeyi onayladığında önce Touch ID, Apple Watch veya parola istenir; doğrulanmazsa hiçbir şey silinmez. Otomatik temizlik, Kısayollar ve komut satırı bundan etkilenmez." = "When you confirm a removal, Touch ID, Apple Watch or your password is asked first; if it fails, nothing is deleted. Automatic cleanup, Shortcuts and the command line are not affected.";
+"Son 60 günde kullanıldı" = "Used in the last 60 days";
+"Telegram’ın indirdiği fotoğraf, video ve dosyalar ile yerel veritabanı. Sohbet içeriğin olduğu için MacPocket silmez; temizliği Telegram’ın kendisinden yap." = "Photos, videos and files Telegram downloaded, plus its local database. They hold your chats, so MacPocket does not delete them; clean them up from inside Telegram.";
+"WhatsApp’ın bu Mac’e indirdiği fotoğraf, video ve belgeler. Sohbet içeriğin olduğu için MacPocket silmez; temizliği WhatsApp’ın kendisinden yap." = "Photos, videos and documents WhatsApp downloaded to this Mac. They belong to your chats, so MacPocket does not delete them; clean them up from inside WhatsApp.";
+"macOS’un Safari, dyld önbelleği ve Rosetta gibi ayrı imzalanıp güncellenen parçaları. Sistem mühürlü olduğu için silinemez." = "Parts of macOS such as Safari, the dyld cache and Rosetta, signed and updated separately. The system is sealed, so they cannot be deleted.";
+"macOS’un arka plan hizmetlerinin hesabın için tuttuğu veriler (Daemon Containers). macOS yönetir; silinirse bu hizmetler bozulabileceği için MacPocket silme düğmesi sunmaz." = "Data macOS background services keep for your account (Daemon Containers). macOS manages it; MacPocket offers no delete button because removing it can break those services.";
+"Şu an seçili olmayan ikinci bir Xcode kopyası (xcode-select başka bir kopyayı gösteriyor). Başka bir sürüme ihtiyacın yoksa yer açar; MacPocket uygulama silmez." = "A second Xcode copy that isn't the selected one (xcode-select points at another copy). Frees space if you don't need another version; MacPocket does not delete apps.";

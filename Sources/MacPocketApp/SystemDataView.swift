@@ -100,7 +100,7 @@ struct SystemDataView: View {
                 // The confirmation lives in the page, docked where the selection summary was, so the list
                 // stays in view.
                 if let preview = model.pendingPreview {
-                    SystemDataConfirmation(preview: preview, onCancel: { model.cancelRemoval() }) { Task { await model.confirmRemoval() } }
+                    SystemDataConfirmation(preview: preview, problem: model.errorMessage, onCancel: { model.cancelRemoval() }) { Task { await model.confirmRemoval() } }
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 } else {
                     SelectionTray(model: model)
@@ -484,6 +484,11 @@ private struct SystemDataRow: View {
                         SystemDataBadge(text: item.safety.localizedTitle, tone: item.safety.tone)
                     }
                     Text(verbatim: item.detail).font(.callout).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
+                    // A row MacPocket won't delete says what to do instead, without having to open it.
+                    if case .manual(let hint) = item.action {
+                        Label { Text(verbatim: hint) } icon: { Image(systemName: "hand.point.right") }
+                            .font(.caption).foregroundStyle(Color.readableSecondary).textSelection(.enabled)
+                    }
                     metaLine
                     if let warning = item.warning {
                         Label { Text(verbatim: warning) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
@@ -511,7 +516,8 @@ private struct SystemDataRow: View {
 
     private var metaLine: some View {
         HStack(spacing: PocketSpacing.m) {
-            Text(item.regeneration.localizedTitle)
+            // "Downloads again" would suggest an action a row without a delete button doesn't offer.
+            if !isManual { Text(item.regeneration.localizedTitle) }
             if let days = item.idleDays(), days >= 14 { Text("\(days) gündür dokunulmadı") }
             if let change = model.change(of: item), abs(change) >= 50_000_000 {
                 Text(verbatim: signedByteText(change) + " " + String(localized: "bu hafta")).foregroundStyle(change > 0 ? .orange : .secondary)
@@ -566,15 +572,15 @@ private struct SystemDataRow: View {
 
     private var expanded: Bool { model.expandedItems.contains(item.id) }
 
+    private var isManual: Bool { if case .manual = item.action { true } else { false } }
+
     private func toggleDetails() {
         if expanded { model.expandedItems.remove(item.id) } else { model.expandedItems.insert(item.id) }
     }
 
     @ViewBuilder private var details: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-            if case .manual(let hint) = item.action {
-                Text(verbatim: hint).font(.callout).textSelection(.enabled)
-            } else if case .run(let command) = item.action {
+            if case .run(let command) = item.action {
                 Text("Çalışacak komut").font(.caption).foregroundStyle(Color.readableSecondary)
                 Text(verbatim: command.displayLine).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
             }
@@ -619,10 +625,11 @@ private struct SystemDataProjectsTab: View {
         let selection = model.selection
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             HStack {
-                Text("Her satır bir proje ve bağımlılık ile derleme klasörlerinin toplam maliyeti. Kaynak dosyalara dokunulmaz.")
+                Text("Her kart bir projenin derleme ve bağımlılık klasörleri ile DerivedData’sının toplam boyutu. Kaynak dosyalara dokunulmaz.")
                     .font(.callout).foregroundStyle(Color.readableSecondary)
                 Spacer()
-                Button("60 Gündür Boşta Olanları Seç") { model.selectIdleProjects() }
+                Button("Boşta ve Silinmiş Projeleri Seç") { model.selectIdleProjects() }
+                    .help("Klasörü artık olmayan ve 60 gündür dokunulmayan projelerin parçalarını seçer")
             }
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
                 Toggle("Harici disklerdeki projeleri de ara", isOn: $externalProjects)
@@ -634,8 +641,8 @@ private struct SystemDataProjectsTab: View {
             let projects = model.projects
             let deleted = projects.filter(\.isDeleted)
             if !deleted.isEmpty {
-                Text("Silinmiş projeler").font(.headline)
-                Text("Proje klasörleri artık yok; geriye kalan derleme çıktıları yer kaplıyor.")
+                Text("Silinmiş veya taşınmış projeler").font(.headline)
+                Text("Bu yollarda artık proje yok; geriye kalan derleme çıktıları yer kaplıyor.")
                     .font(.caption).foregroundStyle(Color.readableSecondary)
             }
             ForEach(deleted, id: \.path) { projectCard($0, selection: selection) }
@@ -659,7 +666,7 @@ private struct SystemDataProjectsTab: View {
                 }
                 .pocketCard(padding: PocketSpacing.m)
             }
-            if model.projects.isEmpty {
+            if projects.isEmpty {
                 ContentUnavailableView("Proje derleme klasörü bulunmadı", systemImage: "folder.badge.gearshape",
                                        description: Text("Developer, Projects, Code, dev, Desktop ve Documents klasörlerinde 20 MB’tan büyük node_modules, .build, Pods, target gibi klasörler aranır."))
                     .frame(maxWidth: .infinity, minHeight: 180)
@@ -672,16 +679,22 @@ private struct SystemDataProjectsTab: View {
             HStack(spacing: PocketSpacing.m) {
                 Toggle(isOn: Binding(get: { Set(project.items.map(\.id)).isSubset(of: selection) },
                                      set: { _ in model.toggleProject(project.items) })) { EmptyView() }
-                    .toggleStyle(.checkbox).labelsHidden().accessibilityLabel(Text(verbatim: project.name))
+                    .toggleStyle(.checkbox).labelsHidden()
+                    .accessibilityLabel(Text(verbatim: project.name))
+                    .accessibilityValue(Text(verbatim: "\(byteText(project.bytes)), \(project.path)"))
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                    Text(verbatim: project.name).font(.headline)
-                    Text(verbatim: project.path).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.readableSecondary)
-                        .lineLimit(1).truncationMode(.middle)
+                    Text(verbatim: project.name).font(.callout.weight(.semibold))
+                    Text(verbatim: (project.path as NSString).abbreviatingWithTildeInPath)
+                        .font(.system(.caption, design: .monospaced)).foregroundStyle(Color.readableSecondary)
+                        .lineLimit(1).truncationMode(.middle).help(project.path)
                 }
                 Spacer()
-                if let days = project.idleDays {
-                    Text(days >= 60 ? "\(days) gündür boşta" : "Yakın zamanda çalışıldı").font(.caption)
-                        .foregroundStyle(days >= 60 ? .orange : .secondary)
+                // The date is the build output's, so for a project that is gone "recently used" would be wrong.
+                if project.isDeleted {
+                    Text("Proje klasörü yok").font(.caption).foregroundStyle(.orange)
+                } else if let days = project.idleDays {
+                    Text(days >= 60 ? "\(days) gündür boşta" : "Son 60 günde kullanıldı").font(.caption)
+                        .foregroundStyle(days >= 60 ? AnyShapeStyle(.orange) : AnyShapeStyle(Color.readableSecondary))
                 }
                 Text(verbatim: byteText(project.bytes)).font(.headline).monospacedDigit()
                 if project.items.contains(where: \.isShrinkable) {
@@ -694,7 +707,8 @@ private struct SystemDataProjectsTab: View {
                         .disabled(model.archivingID != nil).help("Bu projenin derleme klasörlerini sıkıştırılmış arşive al; kaynak dosyalara dokunulmaz")
                 }
             }
-            ForEach(project.items) { item in
+            // A single part is the card itself; listing it again would repeat the name and size.
+            ForEach(project.items.count > 1 ? project.items : []) { item in
                 HStack {
                     Text(verbatim: item.title.components(separatedBy: " — ").first ?? item.title).font(.callout)
                     Text(item.regeneration.localizedTitle).font(.caption).foregroundStyle(Color.readableSecondary)
@@ -826,7 +840,7 @@ private struct SystemDataAutomationTab: View {
             .pocketCard(padding: PocketSpacing.m)
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
                 Toggle("Silmeden önce Touch ID veya parola iste", isOn: $confirmDeleteWithAuthentication)
-                Text("Onayladığın silme, kimliğin doğrulanmadan çalışmaz. Otomatik temizlik, Kısayollar ve komut satırı bundan etkilenmez.")
+                Text("Silmeyi onayladığında önce Touch ID, Apple Watch veya parola istenir; doğrulanmazsa hiçbir şey silinmez. Otomatik temizlik, Kısayollar ve komut satırı bundan etkilenmez.")
                     .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -889,13 +903,17 @@ private struct SelectionTray: View {
 /// The confirmation, inline: every operation exactly as it will run, then the choice.
 private struct SystemDataConfirmation: View {
     let preview: SystemDataRemovalPreview
+    /// Why the last confirm didn't go through (the identity check failed): shown here, where the person is
+    /// looking, not at the top of a page they may have scrolled away from.
+    var problem: String?
     let onCancel: () -> Void
     let onConfirm: () -> Void
     /// Open for a short list; a long one starts folded so the page behind (the selected rows) stays in view.
     @State private var showsOperations: Bool
 
-    init(preview: SystemDataRemovalPreview, onCancel: @escaping () -> Void, onConfirm: @escaping () -> Void) {
+    init(preview: SystemDataRemovalPreview, problem: String? = nil, onCancel: @escaping () -> Void, onConfirm: @escaping () -> Void) {
         self.preview = preview
+        self.problem = problem
         self.onCancel = onCancel
         self.onConfirm = onConfirm
         _showsOperations = State(initialValue: preview.lines.count <= 3)
@@ -956,6 +974,10 @@ private struct SystemDataConfirmation: View {
                     Text("\(preview.administratorLineCount) işlem yönetici parolası ister; mümkün olan her şey tek istemde toplanır.")
                         .font(.caption).foregroundStyle(Color.readableSecondary)
                 }
+            }
+            if let problem {
+                Label { Text(verbatim: problem) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                    .font(.callout).foregroundStyle(.orange)
             }
             HStack {
                 RemovalModePicker()

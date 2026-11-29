@@ -216,7 +216,10 @@ public actor SystemDataScanner {
         guard !paths.isEmpty else { return nil }
         control.setCurrent(probe.title)
         // Protected children cannot be removed, so they are not part of what the row offers to free.
-        let skipProtected = probe.action == .removeContents
+        let skipProtected: Bool = switch probe.action {
+        case .removeContents, .removeContentsOlderThan: true
+        default: false
+        }
         let measured = await StorageWork.run(control) {
             paths.map { path in
                 let protected = skipProtected ? SystemDataProtection.protectedChildren(of: path, flags: flags) : []
@@ -289,6 +292,15 @@ public actor SystemDataScanner {
 
     // MARK: Simulators
 
+    private static let runtimePlatformNames = ["iphonesimulator": "iOS", "appletvsimulator": "tvOS",
+                                               "watchsimulator": "watchOS", "xrsimulator": "visionOS"]
+
+    /// "iOS 27.2 (24B8117)": the build tells apart two runtimes of one version (a release and a device-specific one).
+    static func runtimeTitle(_ runtime: SystemDataParsers.SimulatorRuntime) -> String {
+        let platform = runtimePlatformNames[runtime.platform] ?? runtime.platform.replacingOccurrences(of: "simulator", with: "")
+        return [platform, runtime.version, runtime.build.isEmpty ? "" : "(\(runtime.build))"].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
     static func simulatorItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry) async -> [SystemDataItem] {
         var items: [SystemDataItem] = []
         let runtimeJSON = await env.run("/usr/bin/xcrun", ["simctl", "runtime", "list", "-j"])
@@ -304,16 +316,21 @@ public actor SystemDataScanner {
             // Only claimed when the match list was readable: then no installed SDK is paired with this build.
             let unmatched = matchedBuilds.map { !runtime.build.isEmpty && !$0.contains(runtime.build) } ?? false
             let lastUsed = users.compactMap(\.lastBooted).max()
-            let name = [runtime.platform.replacingOccurrences(of: "simulator", with: "").capitalized, runtime.version]
-                .filter { !$0.isEmpty }.joined(separator: " ")
+            let detail: String = switch (unmatched, users.isEmpty) {
+            case (true, true):
+                String(localized: "Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor ve bağlı simülatör aygıtı yok. Xcode güncellemeleri bunları geride bırakır.")
+            // Every runtime comes with stock devices, so "no SDK matches" is the real sign of an update leftover.
+            case (true, false):
+                String(localized: "Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; güncelleme sonrası geride kalmış olabilir. Üzerinde \(users.count) simülatör aygıtı var, kaldırırsan onlar da kullanılamaz olur.")
+            case (false, true):
+                String(localized: "Bu sürüme bağlı simülatör aygıtı yok; Xcode güncellemeleri bunları geride bırakır.")
+            case (false, false):
+                String(localized: "Bu sürümde \(users.count) simülatör aygıtı var; kaldırırsan aygıtlar da kullanılamaz olur.")
+            }
             items.append(SystemDataItem(
                 id: "simulator.runtime.\(runtime.identifier)", group: .simulators,
-                title: String(localized: "Simülatör çalışma zamanı: \(name)"),
-                detail: users.isEmpty && unmatched
-                    ? String(localized: "Kullanılmıyor: seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor ve bağlı simülatör aygıtı yok. Xcode güncellemeleri bunları geride bırakır.")
-                    : users.isEmpty
-                    ? String(localized: "Bu sürüme bağlı simülatör aygıtı yok; Xcode güncellemeleri bunları geride bırakır.")
-                    : String(localized: "Bu sürümde \(users.count) simülatör aygıtı var; kaldırırsan aygıtlar da kullanılamaz olur."),
+                title: String(localized: "Simülatör çalışma zamanı: \(runtimeTitle(runtime))"),
+                detail: detail,
                 safety: .review, regeneration: .downloadsAgain, paths: [], sizeBytes: runtime.sizeBytes, lastActivity: lastUsed,
                 action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "runtime", "delete", runtime.identifier])),
                 warning: inUse ? String(localized: "Bu sürümde açık bir simülatör var.") : nil))

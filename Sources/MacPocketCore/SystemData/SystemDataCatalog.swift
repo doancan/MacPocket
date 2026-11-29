@@ -17,6 +17,12 @@ struct SystemDataProbe: Sendable {
 }
 
 enum SystemDataCatalog {
+    /// JetBrains IDEs, so their rows wait until every one is closed.
+    static let jetBrainsBundleIDs: [String] = [
+        "com.jetbrains.intellij", "com.jetbrains.intellij.ce", "com.jetbrains.pycharm", "com.jetbrains.pycharm.ce",
+        "com.jetbrains.WebStorm", "com.jetbrains.goland", "com.jetbrains.rider", "com.jetbrains.CLion",
+        "com.jetbrains.datagrip", "com.jetbrains.rubymine", "com.jetbrains.PhpStorm"]
+
     /// Folders under a project that are build output; a project is any folder holding one of the marker
     /// files.
     static let projectRoots = ["Developer", "Projects", "Projeler", "Code", "dev", "Desktop", "Documents", "src", "repos", "workspace"]
@@ -124,9 +130,7 @@ enum SystemDataCatalog {
         .init(id: "tool.jetbrainsCaches", group: .toolchains, title: String(localized: "JetBrains önbellekleri"),
               detail: String(localized: "IntelliJ IDEA, PyCharm, WebStorm ve diğer JetBrains IDE’lerinin dizin ve önbellekleri; IDE açılınca projeler yeniden dizinlenir."),
               safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Caches/JetBrains"], action: .removeContents,
-              busyBundleIDs: ["com.jetbrains.intellij", "com.jetbrains.intellij.ce", "com.jetbrains.pycharm", "com.jetbrains.pycharm.ce",
-                              "com.jetbrains.WebStorm", "com.jetbrains.goland", "com.jetbrains.rider", "com.jetbrains.CLion",
-                              "com.jetbrains.datagrip", "com.jetbrains.rubymine", "com.jetbrains.PhpStorm"]),
+              busyBundleIDs: jetBrainsBundleIDs),
         .init(id: "tool.unityCaches", group: .toolchains, title: String(localized: "Unity önbellekleri"),
               detail: String(localized: "Unity Editor ve Hub’ın paket ve derleme önbellekleri; projeler açılınca yeniden indirilir ve içe aktarılır."),
               safety: .safe, regeneration: .downloadsAgain, locations: ["Library/Unity/cache", "Library/Caches/com.unity3d.*"],
@@ -257,22 +261,22 @@ enum SystemDataCatalog {
               locations: ["Library/Application Support/Steam/steamapps", "Library/Application Support/Epic/EpicGamesLauncher"],
               action: .manual(hint: String(localized: "Oyunu Steam veya Epic istemcisinden kaldır."))),
         .init(id: "app.logicSounds", group: .appData, title: String(localized: "Logic Pro ve GarageBand ses kitaplığı"),
-              detail: String(localized: "Logic Pro ve GarageBand’in indirdiği enstrüman, döngü ve ses paketleri; uygulamadan yeniden indirilir."),
+              detail: String(localized: "Logic Pro ve GarageBand’in indirdiği enstrüman, döngü ve ses paketleri; uygulamadan yeniden indirilir. Hangi paketlerin gerektiğini yalnız uygulama bilir, bu yüzden MacPocket silmez."),
               safety: .manual, regeneration: .downloadsAgain,
               locations: ["/Library/Application Support/Logic", "/Library/Application Support/GarageBand", "/Library/Audio/Apple Loops"],
               action: .manual(hint: String(localized: "Logic Pro veya GarageBand’de Ses Kitaplığı menüsünden Ses Kitaplığı Yöneticisi’ni aç ve gerekmeyen paketleri kaldır."))),
         .init(id: "app.telegramMedia", group: .appData, title: String(localized: "Telegram medyası"),
-              detail: String(localized: "Telegram’ın indirdiği fotoğraf, video ve dosyalar ile yerel veritabanı; sohbet içeriğin olduğu için elle silinmez."),
+              detail: String(localized: "Telegram’ın indirdiği fotoğraf, video ve dosyalar ile yerel veritabanı. Sohbet içeriğin olduğu için MacPocket silmez; temizliği Telegram’ın kendisinden yap."),
               safety: .manual, regeneration: .downloadsAgain, locations: ["Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram"],
               action: .manual(hint: String(localized: "Telegram’da Ayarlar > Veri ve Depolama > Depolama Kullanımı’ndan önbelleği temizle."))),
         .init(id: "app.whatsappMedia", group: .appData, title: String(localized: "WhatsApp medyası"),
-              detail: String(localized: "WhatsApp’ın bu Mac’e indirdiği fotoğraf, video ve belgeler; sohbet içeriğin olduğu için elle silinmez."),
+              detail: String(localized: "WhatsApp’ın bu Mac’e indirdiği fotoğraf, video ve belgeler. Sohbet içeriğin olduğu için MacPocket silmez; temizliği WhatsApp’ın kendisinden yap."),
               safety: .manual, regeneration: .downloadsAgain, locations: ["Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media"],
               action: .manual(hint: String(localized: "WhatsApp’ta Ayarlar > Depolama’dan sohbetlerin medyasını yönet."))),
         .init(id: "app.signalMedia", group: .appData, title: String(localized: "Signal ekleri"),
-              detail: String(localized: "Signal Desktop’ın sakladığı ek dosyaları; sohbet içeriğin olduğu için elle silinmez."),
+              detail: String(localized: "Signal Desktop’ın sakladığı ek dosyaları. Sohbet içeriğin olduğu için MacPocket silmez; temizliği Signal’in kendisinden yap."),
               safety: .manual, regeneration: .doesNotReturn, locations: ["Library/Application Support/Signal/attachments.noindex"],
-              action: .manual(hint: String(localized: "Signal’de Ayarlar > Sohbetler bölümünden eski mesajları ve ekleri sil."))),
+              action: .manual(hint: String(localized: "Signal’de Ayarlar > Sohbetler bölümünden eski mesajları ve ekleri sil; geri gelmez."))),
     ]
 
     // MARK: System
@@ -296,11 +300,11 @@ enum SystemDataCatalog {
               safety: .manual, regeneration: .rebuildsLocally, locations: ["/System/Volumes/Data/.Spotlight-V100", "Library/Metadata"],
               action: .manual(hint: String(localized: "Sorun yoksa dokunma. Gerekirse “sudo mdutil -E /” ile dizini yeniden oluştur."))),
         .init(id: "sys.daemonContainers", group: .system, title: String(localized: "Arka plan hizmetlerinin verisi"),
-              detail: String(localized: "macOS’un arka plan hizmetlerinin senin hesabın için tuttuğu veriler (Daemon Containers); sistem yönetir, elle silinirse bu hizmetler bozulabilir."),
+              detail: String(localized: "macOS’un arka plan hizmetlerinin hesabın için tuttuğu veriler (Daemon Containers). macOS yönetir; silinirse bu hizmetler bozulabileceği için MacPocket silme düğmesi sunmaz."),
               safety: .manual, regeneration: .doesNotReturn, locations: ["Library/Daemon Containers"],
               action: .manual(hint: String(localized: "Dokunma; macOS kendi başına yönetir. Okunamıyorsa MacPocket’e Tam Disk Erişimi ver."))),
         .init(id: "sys.cryptexes", group: .system, title: String(localized: "Sistem kriptekleri"),
-              detail: String(localized: "macOS’un ayrı imzalı güncellenen parçaları (Safari, dyld önbelleği, Rosetta); sistem mühürlüdür, elle silinemez."),
+              detail: String(localized: "macOS’un Safari, dyld önbelleği ve Rosetta gibi ayrı imzalanıp güncellenen parçaları. Sistem mühürlü olduğu için silinemez."),
               safety: .manual, regeneration: .downloadsAgain, locations: ["/System/Volumes/Preboot/Cryptexes"],
               action: .manual(hint: String(localized: "Elle silinmez; macOS yazılım güncellemeleriyle eski sürümleri kendisi temizler."))),
         .init(id: "sys.swap", group: .system, title: String(localized: "Sanal bellek ve uyku imajı"),

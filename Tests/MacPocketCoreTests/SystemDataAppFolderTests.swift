@@ -71,8 +71,8 @@ import Testing
         try write(".cache/huggingface/hub/.locks/models--org--big/lock", in: home)
         try write(".cache/huggingface/hub/version.txt", in: home)
         let items = await discover(SystemDataScanner.huggingFaceItems, env: environment(root: home))
-        #expect(items.map(\.title).sorted() == ["org/big", "org/set"])
-        let model = try #require(items.first { $0.title == "org/big" })
+        #expect(items.map(\.title).sorted() == ["Hugging Face: org/big", "Hugging Face: org/set"])
+        let model = try #require(items.first { $0.title == "Hugging Face: org/big" })
         #expect(model.id == "ai.huggingface.models--org--big" && model.safety == .review && model.action == .removeFolder)
         #expect(model.sizeBytes >= 300_000 && model.paths.count == 1 && model.paths[0].hasSuffix("models--org--big"))
     }
@@ -118,6 +118,21 @@ import Testing
         #expect(library.paths.count == 2 && library.paths.allSatisfy { $0.hasSuffix("/Render Files") })
         #expect(library.sizeBytes >= 300_000 && library.sizeBytes < 900_000)
         #expect(library.busyBundleIDs == ["com.apple.FinalCut"])
+    }
+}
+
+@Suite struct SystemDataXcodeCopyTests {
+    @Test func onlyXcodeBundlesCountAsCopies() {
+        for name in ["Xcode.app", "Xcode-26.2.app", "Xcode_beta.app", "Xcode 27.app"] { #expect(SystemDataAppFolders.isXcodeCopy(name), "\(name)") }
+        for name in ["Xcodes.app", "Xcode Helper Tool", "XcodeCleaner.app", "Xcode.app.zip"] { #expect(!SystemDataAppFolders.isXcodeCopy(name), "\(name)") }
+    }
+
+    @Test func anXcodeSelectedOutsideApplicationsMakesNoCopySpare() {
+        let names = ["Xcode.app", "Xcode-beta.app"]
+        #expect(SystemDataAppFolders.inactiveXcodeApps(applicationNames: names,
+                                                       selectedDeveloperDirectory: "/Applications/Xcode.app/Contents/Developer") == ["Xcode-beta.app"])
+        #expect(SystemDataAppFolders.inactiveXcodeApps(applicationNames: names,
+                                                       selectedDeveloperDirectory: "/Users/me/Xcode.app/Contents/Developer").isEmpty)
     }
 }
 

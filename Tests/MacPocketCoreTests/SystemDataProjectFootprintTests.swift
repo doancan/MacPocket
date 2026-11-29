@@ -3,6 +3,28 @@ import Testing
 @testable import MacPocketCore
 
 @Suite struct SystemDataProjectFootprintTests {
+    @Test func aPackageOpenedAsAFolderIsItsOwnProject() {
+        #expect(SystemDataDerivedData.projectFolder(workspacePath: "/Users/u/Projects/MacPocket") == "/Users/u/Projects/MacPocket")
+        #expect(SystemDataDerivedData.projectFolder(workspacePath: "/Users/u/P/App/App.xcodeproj") == "/Users/u/P/App")
+        #expect(SystemDataDerivedData.projectFolder(workspacePath: "/Users/u/P/App/App.xcworkspace") == "/Users/u/P/App")
+    }
+
+    @Test func onlyAMissingPathIsGone() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "sysdata-gone-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(!SystemDataDerivedData.pathIsGone(folder.path))
+        #expect(SystemDataDerivedData.pathIsGone(folder.appending(path: "missing").path))
+    }
+
+    @Test func aCardIsNamedAfterItsXcodeProjectNotItsFolder() {
+        let item = SystemDataItem(id: "xcode.derivedData.Purlay-abcdefghijklmnopqrstuvwxyzab", group: .xcode, title: "Purlay · DerivedData",
+                                  detail: "", safety: .safe, regeneration: .rebuildsLocally, paths: ["/d"], sizeBytes: 10,
+                                  lastActivity: nil, action: .removeFolder, projectPath: "/p/Apps")
+        let cards = SystemDataProjectGrouping.footprints(items: [item]) { _ in true }
+        #expect(cards.first?.name == "Purlay")
+    }
+
     private let hash = "abcdefghijklmnopqrstuvwxyzab"
 
     // MARK: info.plist and folder names
@@ -75,10 +97,10 @@ import Testing
         let byTitle = Dictionary(uniqueKeysWithValues: items.map { ($0.title, $0) })
         let liveItem = try #require(byTitle["Live · DerivedData"])
         #expect(liveItem.projectPath == live.path && liveItem.safety == .safe && liveItem.action == .removeFolder)
-        #expect(liveItem.sizeBytes >= 200_000 && !liveItem.detail.contains("Projesi artık yok"))
+        #expect(liveItem.sizeBytes >= 200_000 && !liveItem.detail.contains("artık proje yok"))
         let goneItem = try #require(byTitle["Gone · DerivedData"])
         #expect(goneItem.projectPath == home.appending(path: "Projects/Gone").path && goneItem.safety == .safe)
-        #expect(goneItem.detail.hasPrefix("Projesi artık yok"))
+        #expect(goneItem.detail.hasPrefix("Bu konumda artık proje yok"))
         let plain = try #require(byTitle["Plain · DerivedData"])
         #expect(plain.projectPath == nil && plain.safety == .safe)
     }

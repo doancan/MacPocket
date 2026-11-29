@@ -52,11 +52,18 @@ enum SystemDataAppFolders {
     /// least two and the selected one is among them: with the command line tools or an Xcode elsewhere
     /// selected, no copy here can be called spare.
     static func inactiveXcodeApps(applicationNames: [String], selectedDeveloperDirectory: String?) -> [String] {
-        let copies = applicationNames.filter { $0.hasPrefix("Xcode") && $0.hasSuffix(".app") }.sorted()
-        guard copies.count > 1, let selected = selectedDeveloperDirectory,
+        let copies = applicationNames.filter(isXcodeCopy).sorted()
+        // Only an Xcode in /Applications can be matched by name to the copies listed there.
+        guard copies.count > 1, let selected = selectedDeveloperDirectory, selected.hasPrefix("/Applications/"),
               let active = selected.split(separator: "/").map(String.init).first(where: { $0.hasSuffix(".app") }),
               copies.contains(active) else { return [] }
         return copies.filter { $0 != active }
+    }
+
+    /// `Xcode.app`, `Xcode-26.2.app`, `Xcode_beta.app`, `Xcode 27.app` — not a version manager or helper whose
+    /// name merely starts with "Xcode".
+    static func isXcodeCopy(_ name: String) -> Bool {
+        name.wholeMatch(of: #/Xcode(?:[-_ ][\w.]+)?\.app/#) != nil
     }
 }
 
@@ -77,10 +84,10 @@ extension SystemDataScanner {
         for folder in childFolders(of: hub) {
             guard let repository = SystemDataAppFolders.huggingFaceRepository(folderName: folder.name) else { continue }
             let probe = SystemDataProbe(
-                id: "ai.huggingface.\(folder.name)", group: .aiModels, title: repository.displayName,
+                id: "ai.huggingface.\(folder.name)", group: .aiModels, title: "Hugging Face: \(repository.displayName)",
                 detail: repository.kind == .model
-                    ? String(localized: "Hugging Face model deposu; kullanılırken yeniden indirilir.")
-                    : String(localized: "Hugging Face veri seti; kullanılırken yeniden indirilir."),
+                    ? String(localized: "Hugging Face model deposu; bir araç veya betik ihtiyaç duyunca yeniden indirilir.")
+                    : String(localized: "Hugging Face veri seti; bir araç veya betik ihtiyaç duyunca yeniden indirilir."),
                 safety: .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder)
             if let item = await measure(probe, paths: [folder.path], control: control, links: links, completeness: completeness, flags: env.fileFlags) { items.append(item) }
         }
@@ -98,8 +105,9 @@ extension SystemDataScanner {
             guard let folder = folders.first(where: { $0.name == name }) else { continue }
             let probe = SystemDataProbe(
                 id: "jetbrains.oldVersion.\(name)", group: .toolchains, title: String(localized: "Eski JetBrains sürümü: \(name)"),
-                detail: String(localized: "Aynı IDE’nin daha yeni bir sürümü kurulu; bu sürümün ayarları, eklentileri ve dizinleri kalmış. Eski sürüme dönersen ayarları sıfırlanır."),
-                safety: .review, regeneration: .doesNotReturn, locations: [], action: .removeFolder)
+                detail: String(localized: "Aynı IDE’nin daha yeni bir sürümünün ayar klasörü var; bu sürümün ayarları, eklentileri ve dizinleri kalmış. Eski sürüme dönersen ayarları sıfırlanır."),
+                safety: .review, regeneration: .doesNotReturn, locations: [], action: .removeFolder,
+                busyBundleIDs: SystemDataCatalog.jetBrainsBundleIDs)
             if let item = await measure(probe, paths: [folder.path], control: control, links: links, completeness: completeness, flags: env.fileFlags) { items.append(item) }
         }
         return items
@@ -109,14 +117,14 @@ extension SystemDataScanner {
                                    completeness: ScanCompleteness) async -> [SystemDataItem] {
         let applications = SystemDataCatalog.absoluteURL("/Applications", systemRoot: env.systemRoot)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: applications.path)) ?? []
-        guard names.filter({ $0.hasPrefix("Xcode") && $0.hasSuffix(".app") }).count > 1 else { return [] }
+        guard names.filter(SystemDataAppFolders.isXcodeCopy).count > 1 else { return [] }
         let selected = await env.run("/usr/bin/xcode-select", ["-p"])?.trimmingCharacters(in: .whitespacesAndNewlines)
         var items: [SystemDataItem] = []
         for name in SystemDataAppFolders.inactiveXcodeApps(applicationNames: names, selectedDeveloperDirectory: selected) {
             guard let path = existingCanonicalPath(applications.appending(path: name, directoryHint: .isDirectory)) else { continue }
             let probe = SystemDataProbe(
-                id: "xcode.inactive.\(name)", group: .xcode, title: String(localized: "Kullanılmayan Xcode: \(name)"),
-                detail: String(localized: "Seçili geliştirici dizini olarak kullanılan Xcode’dan ayrı ikinci bir kopya. Başka bir sürüme ihtiyacın yoksa yer açar."),
+                id: "xcode.inactive.\(name)", group: .xcode, title: String(localized: "Seçili olmayan Xcode: \(name)"),
+                detail: String(localized: "Şu an seçili olmayan ikinci bir Xcode kopyası (xcode-select başka bir kopyayı gösteriyor). Başka bir sürüme ihtiyacın yoksa yer açar; MacPocket uygulama silmez."),
                 safety: .manual, regeneration: .downloadsAgain, locations: [],
                 action: .manual(hint: String(localized: "Uygulamayı Finder’da Çöp’e taşı; gerekirse developer.apple.com’dan yeniden indirilir.")))
             if let item = await measure(probe, paths: [path], control: control, links: links, completeness: completeness, flags: env.fileFlags) { items.append(item) }

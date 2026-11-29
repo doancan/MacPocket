@@ -237,11 +237,17 @@ extension SystemDataScanner {
             guard measurement.allocatedBytes >= candidate.threshold else { return nil }
             let name = candidate.url.lastPathComponent
             let (detail, regeneration) = ownerDescription(name: name, env: env)
+            // The size leaves out folders other rows explain, but removing the folder would take them too — some of
+            // them rows MacPocket deliberately won't delete (chat media, a newer IDE's settings). Such a folder is
+            // shown, not offered.
+            let holdsOtherRows = !inside.isEmpty
             return SystemDataItem(
-                id: "other.\(path)", group: .other, title: name, detail: detail, safety: .review, regeneration: regeneration,
-                paths: [path], sizeBytes: measurement.allocatedBytes,
+                id: "other.\(path)", group: .other, title: name, detail: detail, safety: holdsOtherRows ? .manual : .review,
+                regeneration: regeneration, paths: [path], sizeBytes: measurement.allocatedBytes,
                 lastActivity: measurement.newestModification > 0 ? Date(timeIntervalSince1970: Double(measurement.newestModification)) : nil,
-                action: .removeFolder)
+                action: holdsOtherRows
+                    ? .manual(hint: String(localized: "Bu klasörün içindeki bazı parçalar ayrı satırlarda; klasörü bütün olarak silme, o satırları kullan."))
+                    : .removeFolder)
         }
         return items.sorted { $0.id < $1.id }
     }

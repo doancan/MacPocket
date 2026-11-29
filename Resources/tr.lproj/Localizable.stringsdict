@@ -447,5 +447,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>İşlemci kullanımı %lld dakikadır %@ üzerinde. Görev Yöneticisi’nden en çok tüketen süreçlere bakabilirsin.</string>
 	</dict>
+	<key>Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; güncelleme sonrası geride kalmış olabilir. Üzerinde %lld simülatör aygıtı var, kaldırırsan onlar da kullanılamaz olur.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; güncelleme sonrası geride kalmış olabilir. Üzerinde %lld simülatör aygıtı var, kaldırırsan onlar da kullanılamaz olur.</string>
+	</dict>
 </dict>
 </plist>

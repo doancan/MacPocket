@@ -1437,5 +1437,21 @@
 			<string>The memory check found %lld bad reads. Run the test again; if it persists, check the hardware with Apple Diagnostics.</string>
 		</dict>
 	</dict>
+	<key>Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; güncelleme sonrası geride kalmış olabilir. Üzerinde %lld simülatör aygıtı var, kaldırırsan onlar da kullanılamaz olur.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>None of the selected Xcode’s SDKs matches this version; it may be left over from an update. It has %lld simulator device, which becomes unusable if you remove it.</string>
+			<key>other</key>
+			<string>None of the selected Xcode’s SDKs matches this version; it may be left over from an update. It has %lld simulator devices, which become unusable if you remove them.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
