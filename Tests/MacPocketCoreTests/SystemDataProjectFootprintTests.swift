@@ -27,6 +27,16 @@ import Testing
         #expect(!SystemDataScanner.isHidden("xcode.derivedData.App-abc", in: []))
     }
 
+    @Test func hidingTheSharedDerivedDataRowLeavesEveryProjectRow() {
+        let shared = SystemDataDerivedData.remainderID
+        let project = SystemDataDerivedData.projectIDPrefix + "App-\(hash)"
+        #expect(SystemDataScanner.isHidden(shared, in: [shared]))
+        #expect(!SystemDataScanner.isHidden(project, in: [shared]))
+        // The single DerivedData row of older versions covered both the projects and the shared caches.
+        #expect(SystemDataScanner.isHidden(project, in: ["xcode.derivedData"]))
+        #expect(SystemDataScanner.isHidden(shared, in: ["xcode.derivedData"]))
+    }
+
     @Test func aCardIsNamedAfterItsXcodeProjectNotItsFolder() {
         let item = SystemDataItem(id: "xcode.derivedData.Purlay-abcdefghijklmnopqrstuvwxyzab", group: .xcode, title: "Purlay · DerivedData",
                                   detail: "", safety: .safe, regeneration: .rebuildsLocally, paths: ["/d"], sizeBytes: 10,
@@ -124,7 +134,7 @@ import Testing
         try write("\(derived)/SymbolCache.noindex/y", in: home, Data(count: 80_000))
 
         let items = await scanDerivedData(home: home)
-        let rest = try #require(items.first { $0.id == "xcode.derivedData" })
+        let rest = try #require(items.first { $0.id == SystemDataDerivedData.remainderID })
         #expect(rest.title == "DerivedData" && rest.projectPath == nil && rest.paths.count == 2)
         #expect(rest.paths.allSatisfy { !$0.contains("App-") })
         let project = try #require(items.first { $0.title == "App · DerivedData" })

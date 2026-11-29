@@ -4,9 +4,12 @@ import Foundation
 /// that records which workspace it was built for. That is what ties build output to a project folder.
 public enum SystemDataDerivedData {
     static let rootPath = "Library/Developer/Xcode/DerivedData"
-    static let remainderID = "xcode.derivedData"
+    /// The single DerivedData row of versions before the split; still honoured when hidden.
+    static let legacyID = "xcode.derivedData"
+    /// Not a prefix of the project rows' ids, so hiding the shared caches leaves every project row.
+    static let remainderID = "xcode.derivedDataShared"
     /// Per-project rows are this plus the DerivedData folder's name.
-    static let projectIDPrefix = remainderID + "."
+    static let projectIDPrefix = legacyID + "."
 
     /// The project name in a per-project folder name; nil for Xcode's shared folders (`ModuleCache.noindex`,
     /// `SymbolCache.noindex`, `Logs`) and anything else that is not a project's own folder.

@@ -180,7 +180,7 @@ import SwiftUI
 
             checks["scanFinished"] = await wait { model.phase == .ready && model.report != nil }
             let ids = Set(model.items.map(\.id))
-            checks["foundDerivedData"] = ids.contains("xcode.derivedData")
+            checks["foundDerivedData"] = ids.contains { $0.hasPrefix("xcode.derivedData") }
             checks["foundHomebrew"] = ids.contains("pkg.homebrew")
             checks["foundProject"] = model.items.contains { $0.group == .projects }
             checks["foundOrphanContainer"] = model.items.contains { $0.title == "com.gone.app" }

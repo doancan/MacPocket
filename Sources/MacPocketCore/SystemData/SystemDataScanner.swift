@@ -232,7 +232,8 @@ public actor SystemDataScanner {
     /// project; hiding the old row keeps hiding the rows it became.
     static func isHidden(_ id: String, in hidden: Set<String>) -> Bool {
         if hidden.contains(id) { return true }
-        return ["ai.huggingface", "xcode.derivedData"].contains { id.hasPrefix($0 + ".") && hidden.contains($0) }
+        if id == SystemDataDerivedData.remainderID, hidden.contains(SystemDataDerivedData.legacyID) { return true }
+        return ["ai.huggingface", SystemDataDerivedData.legacyID].contains { id.hasPrefix($0 + ".") && hidden.contains($0) }
     }
 
     /// True when removing the item would reach a kept path: the item is it, holds it or sits inside it.

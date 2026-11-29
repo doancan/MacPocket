@@ -38,7 +38,7 @@ import MacPocketTestSupport
         try write("Library/Developer/Xcode/DerivedData/App-abc/Build/out.bin", in: home, megabytes: 5)
         try write("Library/Caches/Homebrew/downloads/pkg.tar", in: home, megabytes: 2)
         let report = await scan(home: home)
-        let derived = try #require(report.items.first { $0.id == "xcode.derivedData" })
+        let derived = try #require(report.items.first { $0.id == SystemDataDerivedData.remainderID })
         #expect(derived.sizeBytes >= 5_000_000)
         #expect(derived.safety == .safe && derived.action == .removeFolder)
         #expect(report.items.contains { $0.id == "pkg.homebrew" })
