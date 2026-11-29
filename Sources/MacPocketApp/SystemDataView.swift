@@ -26,6 +26,7 @@ struct SystemDataView: View {
     @FocusState private var searchFocused: Bool
     @PocketReduceMotion private var reduceMotion
     @AppStorage(SystemDataViewModel.rememberChangesKey) private var rememberChanges = true
+    @AppStorage(RemovalModePreference.storageKey) private var removalMode: RemovalMode = .deletePermanently
 
     init(model: SystemDataViewModel) { _model = State(initialValue: model) }
 
@@ -93,6 +94,9 @@ struct SystemDataView: View {
             searchFocused = true
         }
         .onChange(of: rememberChanges) { _, value in Task { await model.setRememberChanges(value) } }
+        // The confirmation's own picker writes this preference, and so does the area map's while this page is
+        // not on screen.
+        .onChange(of: removalMode, initial: true) { model.removalModeChanged() }
         .announcesScan(running: model.isScanning)
         .task {
             if let tab = SystemDataRouting.consumeRequestedTab() { model.tab = tab }

@@ -491,6 +491,16 @@ final class SystemDataViewModel {
 
     func cancelRemoval() { pendingPreview = nil; confirmationProblem = nil }
 
+    /// The mode was changed in the open confirmation: the plan is rebuilt so what it shows is what runs. While
+    /// the identity prompt is up, the changed plan withdraws that confirmation.
+    func removalModeChanged() {
+        guard let preview = pendingPreview, !removing, preview.mode != removalMode() else { return }
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let chosen = preview.lines.compactMap { byID[$0.id] }
+        pendingPreview = chosen.isEmpty ? nil : SystemDataRemovalPlanner.preview(items: chosen, mode: removalMode(), home: environment.home,
+                                                                                 temporaryDirectory: environment.temporaryDirectory)
+    }
+
     /// With the identity check on, a failed or dismissed prompt leaves the confirmation open to retry or cancel.
     /// Only this button is gated: automatic cleanup and Shortcuts are unattended or already explicit.
     func confirmRemoval() async {
