@@ -124,14 +124,25 @@ enum SystemDataCatalog {
               detail: String(localized: "Konteyner sanal makinelerinin disk görüntüleri; içindeki imajlar ve veriler de gider."),
               safety: .manual, regeneration: .doesNotReturn, locations: [".orbstack", ".colima", ".lima"],
               action: .manual(hint: String(localized: "İlgili aracın kendi arayüzünden veya komutundan (örneğin “orb delete”, “colima delete”) kaldır."))),
+        .init(id: "tool.jetbrainsCaches", group: .toolchains, title: String(localized: "JetBrains önbellekleri"),
+              detail: String(localized: "IntelliJ IDEA, PyCharm, WebStorm ve diğer JetBrains IDE’lerinin dizin ve önbellekleri; IDE açılınca projeler yeniden dizinlenir."),
+              safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Caches/JetBrains"], action: .removeContents,
+              busyBundleIDs: ["com.jetbrains.intellij", "com.jetbrains.intellij.ce", "com.jetbrains.pycharm", "com.jetbrains.pycharm.ce",
+                              "com.jetbrains.WebStorm", "com.jetbrains.goland", "com.jetbrains.rider", "com.jetbrains.CLion",
+                              "com.jetbrains.datagrip", "com.jetbrains.rubymine", "com.jetbrains.PhpStorm"]),
+        .init(id: "tool.unityCaches", group: .toolchains, title: String(localized: "Unity önbellekleri"),
+              detail: String(localized: "Unity Editor ve Hub’ın paket ve derleme önbellekleri; projeler açılınca yeniden indirilir ve içe aktarılır."),
+              safety: .safe, regeneration: .downloadsAgain, locations: ["Library/Unity/cache", "Library/Caches/com.unity3d.*"],
+              action: .removeContents, busyBundleIDs: ["com.unity3d.UnityEditor5.x", "com.unity3d.unityhub"]),
+        .init(id: "tool.unityEditors", group: .toolchains, title: String(localized: "Unity Editor sürümleri"),
+              detail: String(localized: "Unity Hub’ın kurduğu Editor sürümleri; bir projenin kullandığı sürümü kaldırırsan proje açılmaz."),
+              safety: .manual, regeneration: .downloadsAgain, locations: ["/Applications/Unity/Hub/Editor"],
+              action: .manual(hint: String(localized: "Unity Hub’da Installs bölümünden ilgili sürümü kaldır."))),
     ]
 
     // MARK: AI
 
     private static let aiTools: [SystemDataProbe] = [
-        .init(id: "ai.huggingface", group: .aiModels, title: String(localized: "Hugging Face modelleri"),
-              detail: String(localized: "transformers ve diffusers’ın indirdiği model dosyaları."),
-              safety: .review, regeneration: .downloadsAgain, locations: [".cache/huggingface/hub"], action: .removeContents),
         .init(id: "ai.lmstudio", group: .aiModels, title: String(localized: "LM Studio modelleri"),
               detail: String(localized: "LM Studio’nun indirdiği yerel modeller."),
               safety: .review, regeneration: .downloadsAgain, locations: [".lmstudio/models", ".cache/lm-studio/models"], action: .removeContents),
@@ -248,6 +259,23 @@ enum SystemDataCatalog {
               safety: .manual, regeneration: .downloadsAgain,
               locations: ["Library/Application Support/Steam/steamapps", "Library/Application Support/Epic/EpicGamesLauncher"],
               action: .manual(hint: String(localized: "Oyunu Steam veya Epic istemcisinden kaldır."))),
+        .init(id: "app.logicSounds", group: .appData, title: String(localized: "Logic Pro ve GarageBand ses kitaplığı"),
+              detail: String(localized: "Logic Pro ve GarageBand’in indirdiği enstrüman, döngü ve ses paketleri; uygulamadan yeniden indirilir."),
+              safety: .manual, regeneration: .downloadsAgain,
+              locations: ["/Library/Application Support/Logic", "/Library/Application Support/GarageBand", "/Library/Audio/Apple Loops"],
+              action: .manual(hint: String(localized: "Logic Pro veya GarageBand’de Ses Kitaplığı menüsünden Ses Kitaplığı Yöneticisi’ni aç ve gerekmeyen paketleri kaldır."))),
+        .init(id: "app.telegramMedia", group: .appData, title: String(localized: "Telegram medyası"),
+              detail: String(localized: "Telegram’ın indirdiği fotoğraf, video ve dosyalar ile yerel veritabanı; sohbet içeriğin olduğu için elle silinmez."),
+              safety: .manual, regeneration: .downloadsAgain, locations: ["Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram"],
+              action: .manual(hint: String(localized: "Telegram’da Ayarlar > Veri ve Depolama > Depolama Kullanımı’ndan önbelleği temizle."))),
+        .init(id: "app.whatsappMedia", group: .appData, title: String(localized: "WhatsApp medyası"),
+              detail: String(localized: "WhatsApp’ın bu Mac’e indirdiği fotoğraf, video ve belgeler; sohbet içeriğin olduğu için elle silinmez."),
+              safety: .manual, regeneration: .downloadsAgain, locations: ["Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media"],
+              action: .manual(hint: String(localized: "WhatsApp’ta Ayarlar > Depolama’dan sohbetlerin medyasını yönet."))),
+        .init(id: "app.signalMedia", group: .appData, title: String(localized: "Signal ekleri"),
+              detail: String(localized: "Signal Desktop’ın sakladığı ek dosyaları; sohbet içeriğin olduğu için elle silinmez."),
+              safety: .manual, regeneration: .doesNotReturn, locations: ["Library/Application Support/Signal/attachments.noindex"],
+              action: .manual(hint: String(localized: "Signal’de Ayarlar > Sohbetler bölümünden eski mesajları ve ekleri sil."))),
     ]
 
     // MARK: System

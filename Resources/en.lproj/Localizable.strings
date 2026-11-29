@@ -182,6 +182,7 @@
 "Ayarları Aç" = "Open Settings";
 "Ayarları Sıfırla" = "Reset Settings";
 "Ayarları yeniden oku" = "Reload Settings";
+"Aynı IDE’nin daha yeni bir sürümü kurulu; bu sürümün ayarları, eklentileri ve dizinleri kalmış. Eski sürüme dönersen ayarları sıfırlanır." = "A newer version of the same IDE is installed; this version’s settings, plugins and indexes were left behind. Going back to the old version would reset its settings.";
 "Aynı boyuttaki dosyalar içerikleriyle karşılaştırılıyor…" = "Comparing the contents of same-size files…";
 "Aynı boyuttaki dosyaları içerikleriyle karşılaştır" = "Compare the contents of same-size files";
 "Aynı iCloud hesabındaki yakın aygıtlar Mac’i uyandırabilir." = "Nearby devices on the same iCloud account can wake the Mac.";
@@ -431,6 +432,7 @@
 "Esc ile veya farenin sol düğmesini 2 saniye basılı tutarak çık." = "Exit with Esc or by holding the left mouse button for 2 seconds.";
 "Esc ile çık · Fareyi 2 saniye basılı tutarak çık" = "Press Esc to exit · Or hold the mouse button for 2 seconds";
 "Eski Dosyalar" = "Old Files";
+"Eski JetBrains sürümü: %@" = "Old JetBrains version: %@";
 "Eski dizüstülerde düşme algılayıcısı." = "Drop detection on older laptops.";
 "Eski indirilenler" = "Old downloads";
 "Eski modem donanımı için. Modern Mac’lerde etkisizdir." = "For legacy modem hardware. Has no effect on modern Macs.";
@@ -457,6 +459,7 @@
 "Favorilere ekle" = "Add to Favorites";
 "Fazla Kopyaları Seç" = "Select Extra Copies";
 "Filtre" = "Filter";
+"Final Cut Pro render dosyaları: %@" = "Final Cut Pro render files: %@";
 "Finder" = "Finder";
 "Finder’da Göster" = "Show in Finder";
 "Finder’da aç" = "Open in Finder";
@@ -569,7 +572,11 @@
 "Homebrew işleminin tamamlanmasını beklemelisin. Sonucu Uygulamalar bölümünde görebilirsin." = "Wait for the Homebrew operation to finish. You can see the result in Applications.";
 "Homebrew yanıtı okunamadı." = "Couldn’t read Homebrew’s response.";
 "Homebrew İndirmeleri" = "Homebrew Downloads";
+"Hugging Face model deposu; kullanılırken yeniden indirilir." = "Hugging Face model repository; downloaded again when used.";
+"Hugging Face veri seti; kullanılırken yeniden indirilir." = "Hugging Face dataset; downloaded again when used.";
 "Hızlı Bakışı Göster" = "Show Quick Look";
+"IntelliJ IDEA, PyCharm, WebStorm ve diğer JetBrains IDE’lerinin dizin ve önbellekleri; IDE açılınca projeler yeniden dizinlenir." = "Indexes and caches of IntelliJ IDEA, PyCharm, WebStorm and other JetBrains IDEs; projects are indexed again when the IDE opens.";
+"JetBrains önbellekleri" = "JetBrains caches";
 "Kalan süre" = "Time remaining";
 "Kalan süre hesaplanıyor." = "Calculating time remaining.";
 "Kaldırma Planı" = "Removal Plan";
@@ -605,6 +612,7 @@
 "Kenar çubuğu simgeleri" = "Sidebar icons";
 "Kendi kullanıcım" = "My user";
 "Kesintisiz güç kaynakları" = "Uninterruptible power supplies";
+"Kitaplığın önceden işlenmiş efekt ve geçiş görüntüleri; medya ve projeler korunur. Sonraki oynatmada yeniden işlenir, uzun projelerde bu zaman alır." = "The library’s pre-rendered effect and transition footage; media and projects are kept. It renders again on the next playback, which takes time on long projects.";
 "Klasör" = "Folder";
 "Klasör Ekle…" = "Add Folder…";
 "Klasör Seç…" = "Choose Folder…";
@@ -648,6 +656,7 @@
 "Kullanılan alandan ölçülen kategoriler çıkarılarak hesaplanır." = "Calculated by subtracting the measured categories from used space.";
 "Kullanılan takas alanı" = "Swap used";
 "Kullanılan: %@" = "Used: %@";
+"Kullanılmayan Xcode: %@" = "Unused Xcode: %@";
 "Kullanım" = "Usage";
 "Kurulu Uygulamalar" = "Installed Apps";
 "Kurulu uygulamalar ve Library konumları inceleniyor…" = "Checking installed apps and Library locations…";
@@ -668,6 +677,25 @@
 "Kısmi rapor · boyut sınırı" = "Partial report · size limit";
 "Kısmi rapor · süre sınırı" = "Partial report · time limit";
 "Kısmi sonuç" = "Partial result";
+"Logic Pro ve GarageBand ses kitaplığı" = "Logic Pro and GarageBand sound library";
+"Logic Pro ve GarageBand’in indirdiği enstrüman, döngü ve ses paketleri; uygulamadan yeniden indirilir." = "Instrument, loop and sound packs downloaded by Logic Pro and GarageBand; downloaded again from the app.";
+"Logic Pro veya GarageBand’de Ses Kitaplığı menüsünden Ses Kitaplığı Yöneticisi’ni aç ve gerekmeyen paketleri kaldır." = "In Logic Pro or GarageBand, open Sound Library Manager from the Sound Library menu and remove the packs you do not need.";
+"Seçili geliştirici dizini olarak kullanılan Xcode’dan ayrı ikinci bir kopya. Başka bir sürüme ihtiyacın yoksa yer açar." = "A second copy, separate from the Xcode selected as the developer directory. Frees space if you do not need another version.";
+"Signal Desktop’ın sakladığı ek dosyaları; sohbet içeriğin olduğu için elle silinmez." = "Attachment files Signal Desktop keeps; not deleted by hand because they belong to your chats.";
+"Signal ekleri" = "Signal attachments";
+"Signal’de Ayarlar > Sohbetler bölümünden eski mesajları ve ekleri sil." = "In Signal, delete old messages and attachments from Settings > Chats.";
+"Telegram medyası" = "Telegram media";
+"Telegram’da Ayarlar > Veri ve Depolama > Depolama Kullanımı’ndan önbelleği temizle." = "In Telegram, clear the cache from Settings > Data and Storage > Storage Usage.";
+"Telegram’ın indirdiği fotoğraf, video ve dosyalar ile yerel veritabanı; sohbet içeriğin olduğu için elle silinmez." = "Photos, videos and files Telegram downloaded, plus its local database; not deleted by hand because it holds your chats.";
+"Unity Editor sürümleri" = "Unity Editor versions";
+"Unity Editor ve Hub’ın paket ve derleme önbellekleri; projeler açılınca yeniden indirilir ve içe aktarılır." = "Package and import caches of Unity Editor and Hub; downloaded and imported again when projects open.";
+"Unity Hub’da Installs bölümünden ilgili sürümü kaldır." = "Remove the version from Installs in Unity Hub.";
+"Unity Hub’ın kurduğu Editor sürümleri; bir projenin kullandığı sürümü kaldırırsan proje açılmaz." = "Editor versions installed by Unity Hub; removing the version a project uses stops it from opening.";
+"Unity önbellekleri" = "Unity caches";
+"Uygulamayı Finder’da Çöp’e taşı; gerekirse developer.apple.com’dan yeniden indirilir." = "Move the app to the Trash in Finder; it can be downloaded again from developer.apple.com if needed.";
+"WhatsApp medyası" = "WhatsApp media";
+"WhatsApp’ta Ayarlar > Depolama’dan sohbetlerin medyasını yönet." = "In WhatsApp, manage chat media from Settings > Storage.";
+"WhatsApp’ın bu Mac’e indirdiği fotoğraf, video ve belgeler; sohbet içeriğin olduğu için elle silinmez." = "Photos, videos and documents WhatsApp downloaded to this Mac; not deleted by hand because they belong to your chats.";
 "Ölçüm güncel değil" = "Measurement out of date";
 "Disk doluluğu son ölçümden bu yana çok değişti. Kategori boyutlarını güncellemek için Yenile’ye bas." = "Disk usage has changed a lot since the last measurement. Press Refresh to update the category sizes.";
 "Kısmi tarama" = "Partial Scan";
@@ -3097,7 +3125,6 @@
 
 /* Per-app audio routing */
 "Uygulamanın kendi ses yoluna dönülüyor…" = "Restoring the app’s own audio path…";
-"Ses çıkışı: %@" = "Audio output: %@";
 "%@ ses düzeyi" = "Volume for %@";
 "%@ çıkış aygıtı" = "Output device for %@";
 "Her uygulamanın ses düzeyini ve çıkış aygıtını ayrı seç; sesi %150’ye kadar yükselt." = "Choose a volume and output device for each app; boost audio up to 150%.";
@@ -4405,7 +4432,6 @@
 "Nane" = "Mint";
 "Nord" = "Nord";
 "Solarized" = "Solarized";
-"Tokyo" = "Tokyo";
 "Gruvbox" = "Gruvbox";
 "Kiraz" = "Cherry";
 "Kum" = "Sand";
@@ -4591,7 +4617,6 @@
 "Hiçbir konteynerin kullanmadığı imajlar; gerekince yeniden çekilir." = "Images no container uses; pulled again when needed.";
 "Homebrew indirmeleri" = "Homebrew downloads";
 "Homebrew’un indirdiği paket arşivleri." = "Package archives Homebrew downloaded.";
-"Hugging Face modelleri" = "Hugging Face models";
 "Komut Satırı Araçları" = "Command Line Tools";
 "Komut başarısız oldu: %@" = "Command failed: %@";
 "Konteyner sanal makinelerinin disk görüntüleri; içindeki imajlar ve veriler de gider." = "Disk images of container virtual machines; the images and data inside go too.";
@@ -4716,7 +4741,6 @@
 "pyenv, rbenv ve SDKMAN ile kurduğun dil sürümleri." = "Language versions installed with pyenv, rbenv and SDKMAN.";
 "rustup ile kurulan araç zincirleri ve hedefler." = "Toolchains and targets installed with rustup.";
 "torch.hub ve torchvision’ın indirdiği ağırlıklar." = "Weights torch.hub and torchvision downloaded.";
-"transformers ve diffusers’ın indirdiği model dosyaları." = "Model files transformers and diffusers downloaded.";
 "~/Library/Logs altındaki uygulama günlükleri ve çökme raporları." = "App logs and crash reports under ~/Library/Logs.";
 "Çalışacak komut" = "Command that will run";
 "Çalışmayan konteynerlerin yazılabilir katmanları." = "Writable layers of containers that are not running.";

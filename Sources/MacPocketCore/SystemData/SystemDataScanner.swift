@@ -160,11 +160,15 @@ public actor SystemDataScanner {
         for item in await Self.simulatorItems(env: env, control: control, links: links) { await collector.add(item) }
 
         enter(String(localized: "Docker, yapay zekâ modelleri ve yedekler…"))
+        for item in await Self.huggingFaceItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.dockerItems(env: env) { await collector.add(item) }
         for item in await Self.ollamaItems(env: env) { await collector.add(item) }
         for item in await Self.backupItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
         enter(String(localized: "Proje derleme klasörleri aranıyor…"))
+        for item in await Self.jetBrainsItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.inactiveXcodeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.finalCutItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.projectItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
         enter(String(localized: "Açıklanamayan büyük klasörler aranıyor…"))
@@ -200,6 +204,12 @@ public actor SystemDataScanner {
     static func measure(_ probe: SystemDataProbe, env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                         completeness: ScanCompleteness) async -> SystemDataItem? {
         let paths = SystemDataCatalog.resolve(probe.locations, home: env.home, systemRoot: env.systemRoot)
+        return await measure(probe, paths: paths, control: control, links: links, completeness: completeness)
+    }
+
+    /// Measures already-resolved folders as one item described by `probe`.
+    static func measure(_ probe: SystemDataProbe, paths: [String], control: StorageScanControl, links: HardLinkRegistry,
+                        completeness: ScanCompleteness) async -> SystemDataItem? {
         guard !paths.isEmpty else { return nil }
         control.setCurrent(probe.title)
         // Protected children cannot be removed, so they are not part of what the row offers to free.
