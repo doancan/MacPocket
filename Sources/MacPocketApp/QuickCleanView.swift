@@ -14,12 +14,15 @@ struct QuickCleanView: View {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
                 FullDiskAccessBanner(consequence: "Mail ekleri ve uygulama kapsayıcıları gibi korunan klasörler taranamaz ve silinemez.")
                 if case .scanning(let text) = model.phase {
-                    ScanProgressCard(text: text, progress: model.scanProgress, found: model.items.count)
+                    SystemDataScanStatus(text: text, progress: model.scanProgress, found: model.items.count) { model.cancelScan() }
                 }
                 if let message = model.statusMessage { PocketMessage(message) }
                 if let error = model.errorMessage { PocketMessage(error, error: true) }
                 if model.report == nil, !model.isScanning, model.items.isEmpty {
-                    intro
+                    PocketEmptyState(title: "Önbellekleri ve artıkları saniyeler içinde bul", systemImage: "sparkles",
+                                     detail: "Yalnız uygulamaların kendisinin yeniden oluşturduğu yerlere bakar; hiçbir şeyi onayın olmadan silmez.") {
+                        Button("Tara") { model.startScan(scope: .quick) }.buttonStyle(.pocketPrimary)
+                    }
                 } else if !model.isScanning {
                     let cleanable = model.cleanableNow
                     QuickCleanSummary(model: model, cleanable: cleanable)
@@ -39,17 +42,6 @@ struct QuickCleanView: View {
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: model.pendingPreview?.id)
         .task { await model.restoreLastReport() }
-    }
-
-    private var intro: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            Label("Önbellekleri ve artıkları saniyeler içinde bul", systemImage: "sparkles").font(.headline)
-            Text("Yalnız uygulamaların kendisinin yeniden oluşturduğu yerlere bakar; hiçbir şeyi onayın olmadan silmez.")
-                .font(.callout).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
-            Button("Taramayı Başlat") { model.startScan(scope: .quick) }.buttonStyle(.pocketPrimary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pocketCard()
     }
 
     private func trashLine(_ trash: SystemDataItem) -> some View {
@@ -72,21 +64,17 @@ private struct QuickCleanSummary: View {
 
     var body: some View {
         let bytes = cleanable.reduce(Int64(0)) { $0 + $1.sizeBytes }
-        HStack(alignment: .center, spacing: PocketSpacing.l) {
-            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                Text(verbatim: pocketDiskBytes(bytes)).font(.system(size: 34, weight: .bold)).monospacedDigit()
-                HStack(spacing: PocketSpacing.xs) {
-                    Text("güvenle temizlenebilir").font(.headline)
-                    SafetyLegendInfo()
-                }
-                Text("\(cleanable.count) kalem").font(.callout).foregroundStyle(Color.readableSecondary).monospacedDigit()
-            }
+        HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
+            Text(verbatim: pocketDiskBytes(bytes)).font(.title2.weight(.bold)).monospacedDigit()
+            Text("güvenle temizlenebilir").font(.headline).lineLimit(1)
+            Text("\(cleanable.count) kalem").font(.callout).foregroundStyle(Color.readableSecondary).monospacedDigit()
+            SafetyLegendInfo()
             Spacer(minLength: PocketSpacing.m)
             Button { model.cleanSafeNow() } label: { Label("Güvenlileri Temizle…", systemImage: "sparkles") }
-                .buttonStyle(.pocketPrimary).controlSize(.large)
+                .buttonStyle(.pocketPrimary)
                 .disabled(cleanable.isEmpty || model.removing || model.pendingPreview != nil)
         }
-        .pocketCard()
+        .pocketCard(padding: PocketSpacing.m)
         .accessibilityElement(children: .contain)
     }
 }

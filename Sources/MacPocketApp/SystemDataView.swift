@@ -21,32 +21,10 @@ extension Color {
     static var readableSecondary: Color { Color(nsColor: .labelColor).opacity(0.72) }
 }
 
-extension PocketTone {
-    /// The tone's color darkened (light mode) or lightened (dark mode) toward the label color, so
-    /// caption-size badge text reaches the 4.5:1 contrast WCAG AA asks for. The plain tone colors measure 2.1
-    /// to 3.0:1 on their tinted badge.
-    var readableTextColor: Color { color.mix(with: .primary, by: 0.55) }
-}
-
-/// Like `PocketStatusBadge`, with text that stays legible at caption size.
-struct SystemDataBadge: View {
-    let text: String
-    var tone: PocketTone = .neutral
-
-    var body: some View {
-        Text(verbatim: text)
-            .font(.caption.weight(.medium))
-            .foregroundStyle(tone.readableTextColor)
-            .padding(.horizontal, PocketSpacing.s)
-            .padding(.vertical, PocketSpacing.xxs + 1)
-            .background(tone.color.opacity(0.12), in: Capsule())
-    }
-}
-
 struct SystemDataView: View {
     @State private var model: SystemDataViewModel
     @FocusState private var searchFocused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @PocketReduceMotion private var reduceMotion
     @AppStorage(SystemDataViewModel.rememberChangesKey) private var rememberChanges = true
 
     init(model: SystemDataViewModel) { _model = State(initialValue: model) }
@@ -58,7 +36,7 @@ struct SystemDataView: View {
                 VStack(alignment: .leading, spacing: PocketSpacing.l) {
                     FullDiskAccessBanner(consequence: "Uygulama kapsayıcıları, Mail ve Safari verileri Tam Disk Erişimi olmadan ölçülemez; tarama eksik kalır.")
                     if case .scanning(let text) = model.phase {
-                        ScanProgressCard(text: text, progress: model.scanProgress, found: model.items.count)
+                        SystemDataScanStatus(text: text, progress: model.scanProgress, found: model.items.count) { model.cancelScan() }
                     }
                     if let message = model.statusMessage { PocketMessage(message) }
                     if model.snapshotsMayHoldSpace {
@@ -72,11 +50,13 @@ struct SystemDataView: View {
                     }
                     if let error = model.errorMessage { PocketMessage(error, error: true) }
                     if model.report == nil, !model.isScanning, model.items.isEmpty {
-                        IntroCard { model.startScan() }
+                        PocketEmptyState(title: "Sistem Verisi neyle doluyor?", systemImage: "scope",
+                                         detail: "Simülatörleri, Xcode’u, Docker’ı, günlükleri ve derleme klasörlerini tek tek ölçer.") {
+                            Button("Tara") { model.startScan() }.buttonStyle(.pocketPrimary)
+                        }
                     } else if model.report != nil, !model.isScanning, model.items.isEmpty {
-                        ContentUnavailableView("Sistem Verisi temiz görünüyor", systemImage: "checkmark.seal",
-                                               description: Text("Bilinen konumlarda ve büyük klasörlerde temizlenebilecek bir şey bulunmadı."))
-                            .frame(maxWidth: .infinity, minHeight: 220)
+                        PocketEmptyState(title: "Sistem Verisi temiz görünüyor", systemImage: "checkmark.seal",
+                                         detail: "Bilinen konumlarda ve büyük klasörlerde temizlenebilecek bir şey bulunmadı.")
                     } else {
                         if model.report?.scope == .quick, !model.isScanning {
                             CompactNotice(summary: String(localized: "Bu, Hızlı taramanın sonucu; yalnız güvenli kalemleri içerir."),
@@ -113,11 +93,11 @@ struct SystemDataView: View {
             }
             .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: model.pendingPreview?.id)
         }
-        .background {
-            // ⌘F jumps to the search field from any tab.
-            Button("Ara") { model.tab = .items; searchFocused = true }
-                .keyboardShortcut("f", modifiers: .command)
-                .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+        // ⌘F (the app's Find command) jumps to the search field from any tab.
+        .onReceive(NotificationCenter.default.publisher(for: .pocketFind)) { _ in
+            guard model.report != nil, !model.items.isEmpty else { return }
+            model.tab = .items
+            searchFocused = true
         }
         .onChange(of: rememberChanges) { _, value in Task { await model.setRememberChanges(value) } }
         .task {
@@ -137,8 +117,7 @@ struct SystemDataHeadingActions: View {
 
     var body: some View {
         if model.isScanning {
-            Button("Taramayı Durdur") { model.cancelScan() }
-                .keyboardShortcut(".", modifiers: .command)
+            Button("Durdur") { model.cancelScan() }
         } else {
             if let scannedAt = model.report?.scannedAt {
                 // Results survive leaving the page; say how fresh they are instead of rescanning on every
@@ -151,7 +130,7 @@ struct SystemDataHeadingActions: View {
             // After a quick scan, Derin Tarama has not run yet: its button starts it rather than "re"-scanning.
             let rescan = model.report.map { scope == .quick || $0.scope == .full } ?? false
             Button { model.startScan(scope: scope) } label: {
-                Label(rescan ? "Yeniden Tara" : "Taramayı Başlat", systemImage: "arrow.clockwise")
+                Label(rescan ? "Yeniden Tara" : "Tara", systemImage: "arrow.clockwise")
             }
             .buttonStyle(.pocketPrimary)
             .keyboardShortcut("r", modifiers: .command)
@@ -166,20 +145,6 @@ extension SystemDataRemovalPreview: Identifiable {
 
 // MARK: - Intro and overview
 
-private struct IntroCard: View {
-    let start: () -> Void
-    var body: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            Text("Sistem Verisi neyle doluyor?").font(.headline)
-            Text("Depolama ayarlarındaki “Sistem Verisi” çoğu geliştirici Mac’inde en büyük satırdır ve içine bakılamaz. Bu tarama simülatörleri, Xcode önbelleklerini, paket yöneticilerini, Docker’ı, yapay zekâ modellerini, günlükleri ve proje derleme klasörlerini tek tek ölçer. Hiçbir şeyi sen seçip onaylamadan silmez.")
-                .foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
-            Button("Taramayı Başlat", action: start).buttonStyle(.pocketPrimary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pocketCard()
-    }
-}
-
 /// What Güvenli, İncele and Elle mean, said once beside the legend.
 struct SafetyLegendInfo: View {
     var body: some View {
@@ -187,83 +152,21 @@ struct SafetyLegendInfo: View {
     }
 }
 
-/// Lays children out in as many equal columns as fit (at least one, at most one per child), filling the whole
-/// width.
-struct TileRow: Layout {
-    var minimumWidth: CGFloat
-    var spacing: CGFloat
-
-    /// SwiftUI probes layouts with infinite, zero and even NaN widths; none of them may reach an integer
-    /// conversion.
-    static func columnCount(width: CGFloat, count: Int, minimumWidth: CGFloat, spacing: CGFloat) -> Int {
-        guard count > 0 else { return 1 }
-        guard width.isFinite, width > 0, minimumWidth.isFinite else { return count }
-        let fit = ((width + spacing) / (minimumWidth + spacing)).rounded(.down)
-        guard fit.isFinite else { return count }
-        // Capped before converting: a huge finite width would overflow Int otherwise.
-        return max(1, Int(min(fit, CGFloat(count))))
-    }
-
-    private func columns(width: CGFloat, count: Int) -> Int {
-        Self.columnCount(width: width, count: count, minimumWidth: minimumWidth, spacing: spacing)
-    }
-
-    private func heights(_ subviews: Subviews, columns: Int, columnWidth: CGFloat) -> [CGFloat] {
-        stride(from: 0, to: subviews.count, by: columns).map { start in
-            subviews[start ..< min(start + columns, subviews.count)].map { $0.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil)).height }.max() ?? 0
-        }
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? minimumWidth * CGFloat(max(1, subviews.count))
-        let count = columns(width: width, count: subviews.count)
-        let columnWidth = (width - spacing * CGFloat(count - 1)) / CGFloat(count)
-        let rows = heights(subviews, columns: count, columnWidth: columnWidth)
-        return CGSize(width: width, height: rows.reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1)))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let count = columns(width: bounds.width, count: subviews.count)
-        let columnWidth = (bounds.width - spacing * CGFloat(count - 1)) / CGFloat(count)
-        let rows = heights(subviews, columns: count, columnWidth: columnWidth)
-        var y = bounds.minY
-        for (rowIndex, start) in stride(from: 0, to: subviews.count, by: count).enumerated() {
-            for offset in 0 ..< min(count, subviews.count - start) {
-                subviews[start + offset].place(at: CGPoint(x: bounds.minX + CGFloat(offset) * (columnWidth + spacing), y: y), anchor: .topLeading,
-                                               proposal: ProposedViewSize(width: columnWidth, height: rows[rowIndex]))
-            }
-            y += rows[rowIndex] + spacing
-        }
-    }
-}
-
-struct ScanProgressCard: View {
+/// Derin and Hızlı share one scan; this is its `PocketScanStatus`.
+struct SystemDataScanStatus: View {
     let text: String
     let progress: SystemDataScanProgress?
     let found: Int
+    let onCancel: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            HStack(spacing: PocketSpacing.s) {
-                ProgressView().controlSize(.small)
-                Text(verbatim: text).font(.callout.weight(.medium))
-                Spacer(minLength: PocketSpacing.m)
-                Text("\(found) kalem").font(.callout).foregroundStyle(Color.readableSecondary).monospacedDigit()
-            }
-            ProgressView(value: progress?.fraction ?? 0)
-            if let progress {
-                HStack(spacing: PocketSpacing.m) {
-                    Text("Aşama \(progress.phaseIndex)/\(progress.phaseCount)")
-                    Text("\(progress.visitedEntries.formatted()) dosya tarandı").monospacedDigit()
-                    if !progress.currentName.isEmpty {
-                        Text(verbatim: progress.currentName).lineLimit(1).truncationMode(.middle)
-                    }
-                }
-                .font(.caption).foregroundStyle(Color.readableSecondary)
-            }
+        var counters = [String(localized: "\(found) kalem")]
+        if let progress {
+            counters.insert(String(localized: "Aşama \(progress.phaseIndex)/\(progress.phaseCount)"), at: 0)
+            counters.insert(String(localized: "\(progress.visitedEntries.formatted()) dosya tarandı"), at: 1)
         }
-        .pocketCard(padding: PocketSpacing.m)
-        .accessibilityElement(children: .combine)
+        return PocketScanStatus(title: text, counters: counters.joined(separator: " · "), current: progress?.currentName,
+                                fraction: progress?.fraction, onCancel: onCancel)
     }
 }
 
@@ -281,37 +184,26 @@ private struct SystemDataOverview: View {
         let cleanable = model.isScanning ? [] : model.cleanableNow
         let cleanableBytes = cleanable.reduce(Int64(0)) { $0 + $1.sizeBytes }
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            // Three across while they fit, then fewer; the row always fills the width (no empty column on a
-            // wide window).
-            TileRow(minimumWidth: 250, spacing: PocketSpacing.m) {
-                PocketMetricTile(title: "Sistem Verisi", value: "\(byteText(items.reduce(0) { $0 + $1.sizeBytes }))",
-                                 detail: weeklyDetail, icon: "scope", color: PocketTheme.accent)
-                PocketMetricTile(title: "Hemen boşaltılabilir", value: "\(byteText(cleanableBytes))",
-                                 detail: "Parola istemeyen, uygulaması kapalı Güvenli kalemler", icon: "checkmark.shield", color: PocketTone.success.color)
+            // One row: the numbers wrap under each other when the window is narrow, the button stays last.
+            PocketFlowLayout(spacing: PocketSpacing.xl, lineSpacing: PocketSpacing.s) {
+                stat("Sistem Verisi", byteText(items.reduce(0) { $0 + $1.sizeBytes }), help: weeklyDetail)
+                stat("Hemen boşaltılabilir", byteText(cleanableBytes), help: "Parola istemeyen, uygulaması kapalı Güvenli kalemler")
                 // Free space comes with the finished report; until then say so instead of showing a false "0
                 // bytes".
-                Group {
-                    if let report {
-                        PocketMetricTile(title: "Boş alan", value: "\(byteText(report.freeBytes))",
-                                         detail: "macOS’un geri verebileceği tahmini \(byteText(report.purgeableBytes)) ayrıca var",
-                                         icon: "internaldrive", color: PocketTheme.disk)
-                    } else {
-                        PocketMetricTile(title: "Boş alan", value: "—", detail: "Tarama bitince gösterilir",
-                                         icon: "internaldrive", color: PocketTheme.disk)
-                    }
+                if let report {
+                    stat("Boş alan", byteText(report.freeBytes),
+                         help: "macOS’un geri verebileceği tahmini \(byteText(report.purgeableBytes)) ayrıca var")
+                } else {
+                    stat("Boş alan", "—", help: "Tarama bitince gösterilir")
                 }
-                    .help("Tahmini alan, macOS’un gerektiğinde geri verebileceği miktardır; planlayabileceğin gerçek boş alan değildir. Dosya yazdığında kullanılmayabilir ve kendiliğinden yeniden dolabilir.")
-            }
-            if !cleanable.isEmpty {
-                HStack(spacing: PocketSpacing.m) {
-                    Text("\(cleanable.count) Güvenli kalem tek dokunuşla temizlenebilir").font(.headline)
-                    InfoButton(text: String(localized: "Her komut silmeden önce gösterilir ve onayını bekler. Parola isteyenler ve uygulaması açık olanlar dahil değil; onları listeden seçebilirsin."))
-                    Spacer(minLength: PocketSpacing.m)
+                if !cleanable.isEmpty {
                     Button { model.cleanSafeNow() } label: { Label("Güvenlileri Temizle…", systemImage: "sparkles") }
                         .buttonStyle(.pocketPrimary).disabled(model.removing)
+                        .help("Her komut silmeden önce gösterilir ve onayını bekler. Parola isteyenler ve uygulaması açık olanlar dahil değil; onları listeden seçebilirsin.")
                 }
-                .pocketCard(padding: PocketSpacing.m)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pocketCard(padding: PocketSpacing.m)
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
                 GeometryReader { proxy in
                     HStack(spacing: 2) {
@@ -335,6 +227,15 @@ private struct SystemDataOverview: View {
                               : "Tarama süre sınırına ulaştı; liste eksik olabilir.", tone: .warning)
             }
         }
+    }
+
+    private func stat(_ title: LocalizedStringKey, _ value: String, help: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.caption).foregroundStyle(Color.readableSecondary)
+            Text(verbatim: value).font(.title3.weight(.semibold)).monospacedDigit()
+        }
+        .help(help)
+        .accessibilityElement(children: .combine)
     }
 
     private var weeklyDetail: LocalizedStringKey {
@@ -392,9 +293,8 @@ private struct SystemDataItemsTab: View {
                 GroupSection(model: model, group: entry.group, items: entry.items, bytes: entry.bytes, selection: selection)
             }
             if model.groups.isEmpty, model.report != nil {
-                ContentUnavailableView("Eşleşen kalem yok", systemImage: "magnifyingglass",
-                                       description: Text("Aramayı değiştir veya gizlenen kalemleri geri getir."))
-                    .frame(maxWidth: .infinity, minHeight: 160)
+                PocketEmptyState(title: "Eşleşen kalem yok", systemImage: "magnifyingglass",
+                                 detail: "Aramayı değiştir veya gizlenen kalemleri geri getir.")
             }
             if model.hiddenCount > 0 {
                 Button("\(model.hiddenCount) gizli kalemi geri getir") { model.unhideAll() }.buttonStyle(.link)
@@ -409,7 +309,7 @@ private struct GroupSection: View {
     let items: [SystemDataItem]
     let bytes: Int64
     let selection: Set<String>
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @PocketReduceMotion private var reduceMotion
 
     var body: some View {
         let expanded = model.expandedGroups.contains(group)
@@ -496,7 +396,7 @@ private struct SystemDataRow: View {
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     HStack(spacing: PocketSpacing.s) {
                         Text(verbatim: item.title).font(.body.weight(.medium)).lineLimit(2)
-                        SystemDataBadge(text: item.safety.localizedTitle, tone: item.safety.tone)
+                        PocketStatusBadge(text: item.safety.localizedTitle, tone: item.safety.tone)
                     }
                     Text(verbatim: item.detail).font(.callout).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
                     // A row MacPocket won't delete says what to do instead, without having to open it.
@@ -680,9 +580,8 @@ private struct SystemDataProjectsTab: View {
                 .pocketCard(padding: PocketSpacing.m)
             }
             if projects.isEmpty {
-                ContentUnavailableView("Proje derleme klasörü bulunmadı", systemImage: "folder.badge.gearshape",
-                                       description: Text("Developer, Projects, Code, dev, Desktop ve Documents klasörlerinde 20 MB’tan büyük node_modules, .build, Pods, target gibi klasörler aranır."))
-                    .frame(maxWidth: .infinity, minHeight: 180)
+                PocketEmptyState(title: "Proje derleme klasörü bulunmadı", systemImage: "folder.badge.gearshape",
+                                 detail: "20 MB’tan büyük node_modules, .build, Pods, target gibi klasörler aranır.")
             }
         }
     }
@@ -962,7 +861,7 @@ struct SystemDataConfirmation: View {
                             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
                                 HStack {
                                     Text(verbatim: line.title).font(.callout.weight(.semibold))
-                                    SystemDataBadge(text: line.safety.localizedTitle, tone: line.safety.tone)
+                                    PocketStatusBadge(text: line.safety.localizedTitle, tone: line.safety.tone)
                                     Text(line.regeneration.localizedTitle).font(.caption).foregroundStyle(Color.readableSecondary)
                                     Spacer()
                                     Text(verbatim: byteText(line.sizeBytes)).monospacedDigit()

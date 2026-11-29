@@ -2,6 +2,24 @@ import AppKit
 import MacPocketCore
 import SwiftUI
 
+/// The map's scan button for Disk Yöneticisi's heading, where every tab keeps its scan control.
+struct AreaMapHeadingActions: View {
+    let model: AreaMapModel
+
+    var body: some View {
+        if model.scanning {
+            Button("Durdur") { model.stop() }
+                .help("Taramayı bitirir; o ana kadar ölçülenler kısmi sonuç olarak kalır")
+        } else if let root = model.rootURL {
+            Button { model.scan() } label: { Label(model.hasScan ? "Yeniden Tara" : "Tara", systemImage: "arrow.clockwise") }
+                .buttonStyle(.pocketPrimary)
+                .keyboardShortcut("r", modifiers: .command)
+                .disabled(model.working)
+                .help("\((root.path as NSString).abbreviatingWithTildeInPath) klasörünü tara")
+        }
+    }
+}
+
 /// Alan Haritası: the treemap and the large, folder, stale and duplicate lists of one scan, with one
 /// selection and one removal tray.
 struct AreaMapView: View {
@@ -49,16 +67,6 @@ struct AreaMapView: View {
             }
             Spacer(minLength: PocketSpacing.s)
             if model.hasScan { filterButton }
-            if model.scanning {
-                Button("Durdur", role: .cancel) { model.stop() }
-                    .keyboardShortcut(.cancelAction)
-                    .help("Taramayı bitirir; o ana kadar ölçülenler kısmi sonuç olarak kalır")
-            } else if model.rootURL != nil {
-                Button { model.scan() } label: { Label(model.hasScan ? "Yeniden Tara" : "Tara", systemImage: "arrow.clockwise") }
-                    .buttonStyle(.pocketPrimary)
-                    .disabled(model.working)
-                    .help("\(abbreviated(model.rootURL)) klasörünü tara")
-            }
         }
     }
 
@@ -122,8 +130,9 @@ struct AreaMapView: View {
 
     @ViewBuilder
     private var content: some View {
+        if model.scanning { scanStatus }
         if model.scanning, model.expandingPath == nil || !model.hasScan {
-            scanningState
+            EmptyView()
         } else if let current = model.current {
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
                 statusRow(current)
@@ -139,57 +148,32 @@ struct AreaMapView: View {
         }
     }
 
-    private var scanningState: some View {
-        VStack(spacing: PocketSpacing.l) {
-            PocketScanRing(tint: PocketPage.diskManager.tint, symbol: "square.grid.3x3.square", active: true)
-            Text("\(abbreviated(model.rootURL)) haritalanıyor").font(.title3.weight(.semibold))
-            Text(pocketScanProgressText(model.progress)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
-            Text("Büyük klasörler bir dakikayı bulabilir. Durdurursan o ana kadar ölçülenler gösterilir.")
-                .font(.subheadline).foregroundStyle(.tertiary)
+    private var scanStatus: some View {
+        let title = model.expandingPath.map { String(localized: "\(($0 as NSString).lastPathComponent) yükleniyor") }
+            ?? String(localized: "\(abbreviated(model.rootURL)) haritalanıyor")
+        return PocketScanStatus(title: title, counters: pocketScanCounters(model.progress), current: model.progress?.currentName) {
+            model.stop()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .help("Büyük klasörler bir dakikayı bulabilir. Durdurursan o ana kadar ölçülenler gösterilir.")
     }
 
     private var emptyState: some View {
-        VStack(spacing: PocketSpacing.l) {
-            VStack(spacing: PocketSpacing.xs) {
-                Image(systemName: "square.grid.3x3.square").font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text("Hangi konum haritalansın?").font(.title3.weight(.semibold))
-            }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 190, maximum: 260), spacing: PocketSpacing.m)], spacing: PocketSpacing.m) {
-                ForEach(model.locations) { location in locationCard(location) }
-                Button { model.chooseFolder() } label: {
-                    Label("Klasör Seç…", systemImage: "folder.badge.plus")
-                        .frame(maxWidth: .infinity, minHeight: 44)
+        PocketEmptyState(title: "Hangi konum haritalansın?", systemImage: "square.grid.3x3.square") {
+            VStack(spacing: PocketSpacing.m) {
+                Button("Klasör Seç…") { model.chooseFolder() }.buttonStyle(.pocketPrimary)
+                PocketFlowLayout(spacing: PocketSpacing.s, lineSpacing: PocketSpacing.s) {
+                    ForEach(model.locations) { location in locationButton(location) }
                 }
-                .buttonStyle(.plain)
-                .pocketCard(padding: PocketSpacing.m)
             }
-            .frame(maxWidth: 760)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func locationCard(_ location: AreaMapLocation) -> some View {
-        Button { model.scan(location.url) } label: {
-            HStack(spacing: PocketSpacing.m) {
-                PocketIconTile(symbol: location.symbol, tint: PocketPage.diskManager.tint, size: 34)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: location.title).font(.headline).lineLimit(1)
-                    if let free = location.freeBytes {
-                        Text("\(pocketDiskBytes(free)) boş").font(.caption).foregroundStyle(.secondary)
-                    } else if let last = model.lastScanBytes(for: location.url) {
-                        Text("Son tarama \(pocketDiskBytes(last))").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .pocketCard(padding: PocketSpacing.m)
-        .help("\(abbreviated(location.url)) klasörünü tara")
+    private func locationButton(_ location: AreaMapLocation) -> some View {
+        Button { model.scan(location.url) } label: { Label(location.title, systemImage: location.symbol) }
+            .controlSize(.small)
+            .help(location.freeBytes.map { Text("\(pocketDiskBytes($0)) boş") }
+                ?? model.lastScanBytes(for: location.url).map { Text("Son tarama \(pocketDiskBytes($0))") }
+                ?? Text("\(abbreviated(location.url)) klasörünü tara"))
     }
 
     // MARK: Status
@@ -202,11 +186,6 @@ struct AreaMapView: View {
             if model.working {
                 ProgressView().controlSize(.small)
                 Text(removalMode == .deletePermanently ? "Siliniyor…" : "Çöp’e taşınıyor…").foregroundStyle(.secondary)
-            }
-            if model.scanning, let path = model.expandingPath {
-                ProgressView().controlSize(.small)
-                Text("\((path as NSString).lastPathComponent) yükleniyor · \(pocketScanProgressText(model.progress))")
-                    .foregroundStyle(.secondary).lineLimit(1)
             }
             if model.isPartial { partialBadge }
             if model.catalog.cloudOnlyBytes > 0 {
@@ -320,11 +299,11 @@ struct AreaMapView: View {
         HStack(spacing: PocketSpacing.m) {
             switch model.duplicateStatus {
             case .running(let progress):
-                ProgressView(value: Double(progress.completedBytes), total: Double(max(1, progress.totalBytes)))
-                    .frame(width: 160)
-                Text("İçerikler karşılaştırılıyor · \(pocketDiskBytes(progress.completedBytes)) / \(pocketDiskBytes(progress.totalBytes))")
-                    .foregroundStyle(.secondary).monospacedDigit()
-                Button("Vazgeç") { model.cancelDuplicates() }.controlSize(.small)
+                PocketScanStatus(title: String(localized: "İçerikler karşılaştırılıyor"),
+                                 counters: "\(pocketDiskBytes(progress.completedBytes)) / \(pocketDiskBytes(progress.totalBytes))",
+                                 fraction: Double(progress.completedBytes) / Double(max(1, progress.totalBytes))) {
+                    model.cancelDuplicates()
+                }
             case .ready:
                 let reclaimable = model.duplicateGroups.reduce(Int64(0)) { $0 + $1.reclaimableBytes }
                 Text("\(model.duplicateCount) grup · \(pocketDiskBytes(reclaimable)) geri alınabilir").foregroundStyle(.secondary).monospacedDigit()
@@ -348,12 +327,12 @@ struct AreaMapView: View {
         if model.mode == .duplicates, case .running = model.duplicateStatus {
             EmptyView()
         } else if model.filter.isActive {
-            ContentUnavailableView("Bu görünümde öğe yok", systemImage: "line.3.horizontal.decrease.circle",
-                                   description: Text("Filtreyi değiştirmeyi dene."))
+            PocketEmptyState(title: "Bu görünümde öğe yok", systemImage: "line.3.horizontal.decrease.circle",
+                             detail: "Filtreyi değiştirmeyi dene.")
         } else if model.mode == .duplicates {
-            ContentUnavailableView("Yinelenen dosya yok", systemImage: "doc.on.doc")
+            PocketEmptyState(title: "Yinelenen dosya yok", systemImage: "doc.on.doc")
         } else {
-            ContentUnavailableView("Bu görünümde öğe yok", systemImage: "tray")
+            PocketEmptyState(title: "Bu görünümde öğe yok", systemImage: "tray")
         }
     }
 
@@ -775,8 +754,7 @@ private struct AreaMapChildList: View {
             .padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
             Divider()
             if children.isEmpty {
-                ContentUnavailableView("Klasör boş", systemImage: "folder", description: Text("Burada ölçülecek öğe yok."))
-                    .frame(maxHeight: .infinity)
+                PocketEmptyState(title: "Klasör boş", systemImage: "folder", detail: "Burada ölçülecek öğe yok.")
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {

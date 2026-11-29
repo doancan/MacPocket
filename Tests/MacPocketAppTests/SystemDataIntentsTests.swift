@@ -334,18 +334,6 @@ final class SystemDataExperienceTests: XCTestCase {
     }
 }
 
-final class TileRowLayoutTests: XCTestCase {
-    func testTheColumnCountSurvivesEveryWidthSwiftUIProbesWith() {
-        let cases: [(CGFloat, Int)] = [(.infinity, 3), (.nan, 3), (0, 3), (-10, 3), (.greatestFiniteMagnitude, 3), (1, 1), (249, 1), (520, 2), (800, 3), (1_500, 3)]
-        for (width, expected) in cases {
-            XCTAssertEqual(TileRow.columnCount(width: width, count: 3, minimumWidth: 250, spacing: 12), expected, "width \(width)")
-        }
-        XCTAssertEqual(TileRow.columnCount(width: 900, count: 0, minimumWidth: 250, spacing: 12), 1)
-        XCTAssertEqual(TileRow.columnCount(width: 900, count: 3, minimumWidth: .infinity, spacing: 12), 3)
-        XCTAssertEqual(TileRow.columnCount(width: 900, count: 1, minimumWidth: 250, spacing: 12), 1, "never more columns than tiles, so no empty slot")
-    }
-}
-
 @MainActor
 final class SnapshotNoticeTests: XCTestCase {
     func testTheNoticeFiresOnlyWhenAPermanentRemovalGaveLittleBack() {

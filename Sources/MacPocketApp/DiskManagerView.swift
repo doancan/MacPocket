@@ -99,10 +99,10 @@ struct DiskManagerView: View {
 
     @ViewBuilder private var accessory: some View {
         switch navigation.diskTab {
-        case .overview: DrivesRefreshButton(drives: model.drives, eject: model.drives.eject)
+        case .overview: OverviewHeadingActions(overview: model.overview, drives: model.drives, eject: model.drives.eject)
         case .cleanup: SystemDataHeadingActions(model: .shared, scope: .quick)
         case .systemData: SystemDataHeadingActions(model: .shared)
-        case .lens: EmptyView()
+        case .lens: AreaMapHeadingActions(model: model.areaMap)
         }
     }
 }
@@ -178,20 +178,29 @@ final class DiskDrivesModel: ObservableObject {
     }
 }
 
-private struct DrivesRefreshButton: View {
+/// The overview's scan button: re-reads the drives and measures the categories again.
+private struct OverviewHeadingActions: View {
+    @ObservedObject var overview: StorageOverviewModel
     let drives: DiskDrivesModel
     @ObservedObject var eject: USBEjectModel
 
     var body: some View {
-        Button {
-            Task {
-                await eject.refresh()
-                await drives.health.refresh()
-                await drives.reloadDetails()
-            }
-        } label: { Label("Yenile", systemImage: "arrow.clockwise") }
-        .disabled(eject.refreshing || eject.ejecting)
-        .help("Sürücüleri, sağlık bilgisini ve boş alanı yeniden oku")
+        if overview.scanning {
+            Button("Durdur") { overview.cancel() }
+        } else {
+            Button {
+                Task {
+                    await eject.refresh()
+                    await drives.health.refresh()
+                    await drives.reloadDetails()
+                }
+                overview.scan()
+            } label: { Label(overview.report == nil ? "Tara" : "Yeniden Tara", systemImage: "arrow.clockwise") }
+            .buttonStyle(.pocketPrimary)
+            .keyboardShortcut("r", modifiers: .command)
+            .disabled(eject.refreshing || eject.ejecting)
+            .help("Sürücüleri, sağlık bilgisini ve boş alanı yeniden oku; kategorileri yeniden ölç")
+        }
     }
 }
 
@@ -286,7 +295,7 @@ private struct DriveCard: View {
                     if let subtitle { Text(verbatim: subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer(minLength: PocketSpacing.s)
-                if let reading { HealthBadge(reading: reading) }
+                if let reading { healthBadge(reading) }
             }
             badges
             ForEach(details?.volumes ?? []) { volume in
@@ -307,6 +316,13 @@ private struct DriveCard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .pocketCard()
+    }
+
+    /// "Sağlıklı · Ömür %98" in the card's corner; the full SMART card opens from the Sağlık button.
+    private func healthBadge(_ reading: DiskHealthReading) -> some View {
+        let assessment = reading.health.assessment
+        return PocketStatusBadge(text: String(localized: "\(assessment.title) · Ömür %\(reading.health.lifeRemaining)"),
+                                 systemImage: assessment.tone.symbol, tone: assessment.tone)
     }
 
     private var isExternal: Bool { if case .external = kind { true } else { false } }
@@ -470,17 +486,6 @@ private struct DriveUserHeader: View {
                 Button("Uygulamaya Git") { NSWorkspace.shared.open(url) }.controlSize(.small)
             }
         }
-    }
-}
-
-/// "Sağlıklı · Ömür %98" in the card's corner; the full SMART card opens from the Sağlık button.
-private struct HealthBadge: View {
-    let reading: DiskHealthReading
-
-    var body: some View {
-        let assessment = reading.health.assessment
-        PocketStatusBadge(text: String(localized: "\(assessment.title) · Ömür %\(reading.health.lifeRemaining)"),
-                          systemImage: assessment.tone.symbol, tone: assessment.tone)
     }
 }
 

@@ -31,7 +31,6 @@
 "%@ seç" = "Select %@";
 "%@ toplam" = "%@ total";
 "%@ uygulamasını Homebrew ile güncelle" = "Update %@ with Homebrew";
-"%@ yükleniyor · %@" = "Loading %1$@ · %2$@";
 "%@ · %@ kaldı" = "%@ · %@ left";
 "%@ · %@ toplam" = "%@ · %@ total";
 "%@ · %@ · %lld dosya" = "%1$@ · %2$@ · Files: %3$lld";
@@ -490,7 +489,6 @@
 "Hata" = "Failure";
 "Hazırda bekletme görüntüsünün diskteki konumu." = "Location of the hibernation image on disk.";
 "Hazırda bekletme modu" = "Hibernate mode";
-"Hazırlanıyor…" = "Preparing…";
 "Henüz favori eklemedin" = "No Favorites Yet";
 "Henüz kontrol edilmedi" = "Not checked yet";
 "Hiçbir zaman" = "Never";
@@ -526,7 +524,6 @@
 "Karşılaştır" = "Compare";
 "Kategoriler" = "Categories";
 "Kategoriler henüz ölçülmedi" = "Categories not measured yet";
-"Kategorileri yeniden ölç" = "Measure categories again";
 "Kategorileri ölç" = "Measure Categories";
 "Kategorilerine göre araçlarını bul, favorilerine hızlıca ulaş." = "Browse tools by category and keep your favorites close at hand.";
 "Kaydedilemedi: %@. Başka bir uygulama aynı kısayolu kullanıyor olabilir." = "Couldn’t register: %@. Another app may be using the same shortcut.";
@@ -610,7 +607,6 @@
 "WhatsApp medyası" = "WhatsApp media";
 "WhatsApp’ta Ayarlar > Depolama’dan sohbetlerin medyasını yönet." = "In WhatsApp, manage chat media from Settings > Storage.";
 "Ölçüm güncel değil" = "Measurement out of date";
-"Disk doluluğu son ölçümden bu yana çok değişti. Kategori boyutlarını güncellemek için Yenile’ye bas." = "Disk usage has changed a lot since the last measurement. Press Refresh to update the category sizes.";
 "Library konumlarını tara" = "Scan Library locations";
 "Liquid Glass; kenar çubuğu, araç çubuğu ve hızlı kontrollerde kullanılır. Saydamlığı azalt tercihin macOS Erişilebilirlik ayarlarından takip edilir." = "Liquid Glass is used in the sidebar, toolbar and quick controls. The Reduce Transparency setting in macOS Accessibility is respected.";
 "Listeden çıkar" = "Remove from list";
@@ -964,7 +960,6 @@
 "Uygulamalar" = "Applications";
 "Uygulamalar inceleniyor…" = "Scanning applications…";
 "Uygulamalar, arka plan işlemleri ve sistem süreçleri." = "Apps, background tasks and system processes.";
-"Uygulamalar, belgeler, önbellekler ve geliştirici verilerinin diskte gerçekte kapladığı alanı ölçer. Dosyalar değiştirilmez." = "Measures the actual disk space used by apps, documents, caches and developer data. Files aren’t changed.";
 "Uygulamaların yeniden oluşturabildiği önbellek dosyaları." = "Cache files that apps can recreate.";
 "Uygulamaların ~/Library/Application Support altında tuttuğu veriler." = "Data apps keep in ~/Library/Application Support.";
 "Uygulamayı Aç" = "Open App";
@@ -1099,7 +1094,6 @@
 "Çıktıda ara…" = "Search Output…";
 "Çıkış" = "Quitting";
 "Çıkış kodu" = "Exit code";
-"Ölçmeyi Başlat" = "Start Measuring";
 "Ölçüm aralığında enerji kullanan süreç yok." = "No processes used energy during the sampling interval.";
 "Ölçüm duraklatıldı" = "Monitoring Paused";
 "Ölçüm sınıra ulaştı; boyut eksik olabilir." = "Measurement hit a limit; the size may be incomplete.";
@@ -4365,10 +4359,8 @@
 "Cypress ve Playwright tarayıcıları" = "Cypress and Playwright browsers";
 "Daralt" = "Collapse";
 "Dağıtım için aldığın arşivler ve dSYM dosyaları; kaldırınca eski sürümlerin hata raporlarını çözemezsin." = "Archives and dSYM files from distribution builds; once removed you cannot symbolicate crash reports of old versions.";
-"Depolama ayarlarındaki “Sistem Verisi” çoğu geliştirici Mac’inde en büyük satırdır ve içine bakılamaz. Bu tarama simülatörleri, Xcode önbelleklerini, paket yöneticilerini, Docker’ı, yapay zekâ modellerini, günlükleri ve proje derleme klasörlerini tek tek ölçer. Hiçbir şeyi sen seçip onaylamadan silmez." = "“System Data” in Storage settings is the largest line on most developer Macs and cannot be opened. This scan measures simulators, Xcode caches, package managers, Docker, AI models, logs and project build folders one by one. It deletes nothing you have not selected and confirmed.";
 "DerivedData" = "DerivedData";
 "Derleme çıktısı; proje yeniden derlenince oluşur." = "Build output; recreated when the project is built again.";
-"Developer, Projects, Code, dev, Desktop ve Documents klasörlerinde 20 MB’tan büyük node_modules, .build, Pods, target gibi klasörler aranır." = "Folders such as node_modules, .build, Pods and target larger than 20 MB are searched for in Developer, Projects, Code, dev, Desktop and Documents.";
 "Discord önbelleği" = "Discord cache";
 "Discord’un yeniden oluşturduğu önbellek klasörleri." = "Cache folders Discord recreates.";
 "Diğer büyük klasörler" = "Other large folders";
@@ -4469,8 +4461,6 @@
 "Steam ve Epic oyunları" = "Steam and Epic games";
 "SwiftUI önizleme aygıtları" = "SwiftUI preview devices";
 "Taramaya hazırlanıyor…" = "Preparing the scan…";
-"Taramayı Başlat" = "Start Scan";
-"Taramayı Durdur" = "Stop Scan";
 "Tarayıcı önbellekleri" = "Browser caches";
 "Tart ile oluşturulan macOS ve Linux sanal makineleri." = "macOS and Linux virtual machines created with Tart.";
 "Tart sanal makineleri" = "Tart virtual machines";
@@ -4631,7 +4621,6 @@
 /* Sistem Verisi: anlık görüntü uyarısı */
 "Anlık Görüntüleri Sil…" = "Delete Snapshots…";
 "Boş alan beklenen kadar artmadı: yerel Time Machine anlık görüntüleri silinen dosyaların alanını hâlâ tutuyor olabilir." = "Free space did not rise as much as expected: local Time Machine snapshots may still be holding the space of the deleted files.";
-"Tahmini alan, macOS’un gerektiğinde geri verebileceği miktardır; planlayabileceğin gerçek boş alan değildir. Dosya yazdığında kullanılmayabilir ve kendiliğinden yeniden dolabilir." = "The estimate is what macOS could give back if needed; it is not free space you can plan around. It may not be available when you write files and it can refill on its own.";
 
 /* Sistem Verisi: küçültme (yerinde, dosya dosya) */
 "%@ bu klasörde çalışıyor; iş bitince tekrar dene." = "%@ is running in this folder; try again when it has finished.";
@@ -5091,7 +5080,6 @@
 "Sürücüler, doluluk, SSD sağlığı, güvenli çıkarma ve kategoriler" = "Drives, capacity, SSD health, safe eject and categories";
 "Önbellek, günlük, geliştirici artıkları ve Çöp Kutusu" = "Caches, logs, developer leftovers and the Trash";
 "Sistem Verisi’ni kalem kalem ölç ve temizle" = "Measure and clean System Data item by item";
-"Sürücüleri, sağlık bilgisini ve boş alanı yeniden oku" = "Read drives, health and free space again";
 "Sürücüler" = "Drives";
 "Tümünü Çıkar" = "Eject All";
 "Bütün harici diskleri güvenle çıkar" = "Safely eject all external drives";
@@ -5164,7 +5152,6 @@
 "Sanal bellek" = "Virtual memory";
 "Sistem Kitaplığı" = "System Library";
 "Süre sınırına ulaşıldı" = "Time limit reached";
-"Süre veya öğe sınırına ulaşıldı; boyutlar eksik olabilir: %@. Yenile’ye basarak yeniden ölç." = "The time or item limit was reached, so sizes may be incomplete: %@. Press Refresh to measure again.";
 "Tam değer" = "Exact";
 "Temizlenebilir: %@" = "Purgeable: %@";
 "Uygulama Konteynerleri" = "App Containers";
@@ -5195,7 +5182,6 @@
 "Bazı öğeler ölçülemedi" = "Some items couldn’t be measured";
 "Tarama durduruldu; o ana kadar ölçülenler gösteriliyor." = "The scan was stopped; what was measured so far is shown.";
 "Tam Disk Erişimi Ver…" = "Grant Full Disk Access…";
-"İçerikler karşılaştırılıyor · %@ / %@" = "Comparing contents · %1$@ / %2$@";
 "Her grupta korunan kopya dışındakileri seç" = "Select every copy except the one kept in each group";
 "Yalnız 1 MB ve üstü dosyalara bakılır. Her grupta en eski kopya korunur; başka bir kopyayı korumak için satırın yıldızına tıkla. Kopyalardan en az biri her zaman kalır." = "Only files of 1 MB and larger are checked. The oldest copy of each group is kept; click a row’s star to keep another one. At least one copy always stays.";
 "Yinelenen arama durduruldu" = "Duplicate search stopped";
@@ -5247,3 +5233,14 @@
 "Uygulama önbellekleri" = "App caches";
 "Yalnızca %lld gündür dokunulmadıysa; o arada kullanıldıysa silinmez." = "Only if untouched for %lld days; not deleted if it was used in the meantime.";
 "Taramadan sonra kullanıldı; silinmedi." = "Used after the scan; not deleted.";
+"%@ yükleniyor" = "Loading %@";
+"20 MB’tan büyük node_modules, .build, Pods, target gibi klasörler aranır." = "Looks for folders over 20 MB such as node_modules, .build, Pods and target.";
+"Disk doluluğu son ölçümden bu yana çok değişti. Kategori boyutlarını güncellemek için Yeniden Tara’ya bas." = "Disk usage has changed a lot since the last measurement. Press Rescan to update the category sizes.";
+"Kategoriler ölçülüyor" = "Measuring categories";
+"Simülatörleri, Xcode’u, Docker’ı, günlükleri ve derleme klasörlerini tek tek ölçer." = "Measures simulators, Xcode, Docker, logs and build folders one by one.";
+"Süre veya öğe sınırına ulaşıldı; boyutlar eksik olabilir: %@. Yeniden Tara’ya basarak yeniden ölç." = "The time or item limit was reached; sizes may be incomplete: %@. Press Rescan to measure again.";
+"Sürücüleri, sağlık bilgisini ve boş alanı yeniden oku; kategorileri yeniden ölç" = "Re-read drives, health and free space; measure the categories again";
+"Tarama başladı" = "Scan started";
+"Tarama bitti" = "Scan finished";
+"Uygulamalar, belgeler, önbellekler ve geliştirici verilerinin kapladığı alanı ölçer." = "Measures the space taken by apps, documents, caches and developer data.";
+"İçerikler karşılaştırılıyor" = "Comparing contents";

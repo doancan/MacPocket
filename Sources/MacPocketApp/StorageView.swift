@@ -25,60 +25,11 @@ extension StorageCategory {
     }
 }
 
-/// Indeterminate scan ring: a rotating arc around a glyph. Static when Reduce Motion is on.
-struct PocketScanRing: View {
-    var tint: Color
-    var symbol: String
-    var size: CGFloat = 132
-    var active: Bool
-    @PocketReduceMotion private var reduceMotion
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(tint.opacity(active ? 0.14 : 0.85), lineWidth: size * 0.075)
-            // A separate view so its spin state starts fresh every time scanning starts.
-            if active { SpinningArc(tint: tint, lineWidth: size * 0.075) }
-            Circle()
-                .fill(RadialGradient(colors: [tint.opacity(0.22), tint.opacity(0.04)], center: .center, startRadius: 0, endRadius: size * 0.42))
-                .padding(size * 0.12)
-            Image(systemName: symbol)
-                .font(.system(size: size * 0.3, weight: .semibold))
-                .foregroundStyle(tint)
-                .symbolRenderingMode(.hierarchical)
-                .contentTransition(.symbolEffect(.replace))
-        }
-        .frame(width: size, height: size)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: active)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct SpinningArc: View {
-    let tint: Color
-    let lineWidth: CGFloat
-    @State private var spin = false
-    @PocketReduceMotion private var reduceMotion
-
-    var body: some View {
-        Circle()
-            .trim(from: 0, to: reduceMotion ? 1 : 0.28)
-            .stroke(AngularGradient(colors: [tint.opacity(reduceMotion ? 0.6 : 0), tint], center: .center),
-                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-            .rotationEffect(.degrees(spin ? 360 : 0))
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { spin = true }
-            }
-    }
-}
-
-/// Short description of live scan progress.
+/// "12400 öğe · 3,2 GB" for a running scan; nil until something was read.
 @MainActor
-func pocketScanProgressText(_ snapshot: StorageScanControl.Snapshot?) -> String {
-    guard let snapshot, snapshot.visitedEntries > 0 else { return String(localized: "Hazırlanıyor…") }
-    var text = String(localized: "\(snapshot.visitedEntries) öğe · \(pocketDiskBytes(snapshot.measuredBytes))")
-    if !snapshot.currentName.isEmpty { text += " · \(snapshot.currentName)" }
-    return text
+func pocketScanCounters(_ snapshot: StorageScanControl.Snapshot?) -> String? {
+    guard let snapshot, snapshot.visitedEntries > 0 else { return nil }
+    return String(localized: "\(snapshot.visitedEntries) öğe · \(pocketDiskBytes(snapshot.measuredBytes))")
 }
 
 // MARK: - Volume overview
@@ -148,6 +99,10 @@ struct StorageOverviewPanel<Top: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
+                if model.scanning {
+                    PocketScanStatus(title: String(localized: "Kategoriler ölçülüyor"), counters: pocketScanCounters(model.progress),
+                                     current: model.progress?.currentName) { model.cancel() }
+                }
                 top
                 capacityCard
                 FullDiskAccessBanner(consequence: "Korunan klasörler kategori boyutlarına sayılmaz; \"Sistem ve Diğer\" payı gerçekte olduğundan büyük görünebilir.")
@@ -155,15 +110,10 @@ struct StorageOverviewPanel<Top: View>: View {
                 if let report = model.report {
                     categoryGrid(report)
                 } else if model.cacheChecked, !model.scanning {
-                    ContentUnavailableView {
-                        Label("Kategorileri ölç", systemImage: "chart.bar.xaxis")
-                    } description: {
-                        Text("Uygulamalar, belgeler, önbellekler ve geliştirici verilerinin diskte gerçekte kapladığı alanı ölçer. Dosyalar değiştirilmez.")
-                    } actions: {
-                        Button("Ölçmeyi Başlat") { model.scan() }.buttonStyle(.pocketPrimary)
+                    PocketEmptyState(title: "Kategorileri ölç", systemImage: "chart.bar.xaxis",
+                                     detail: "Uygulamalar, belgeler, önbellekler ve geliştirici verilerinin kapladığı alanı ölçer.") {
+                        Button("Tara") { model.scan() }.buttonStyle(.pocketPrimary)
                     }
-                    .padding(.vertical, PocketSpacing.xl)
-                    .frame(maxWidth: .infinity)
                 }
             }
             .padding(.bottom, PocketSpacing.l)
@@ -187,8 +137,10 @@ struct StorageOverviewPanel<Top: View>: View {
             capacityBar(volume)
                 .frame(height: 22)
             if let report = model.report { legend(report) }
-            Divider()
-            statusRow(volume)
+            if !model.scanning {
+                Divider()
+                statusRow(volume)
+            }
         }
         .pocketCard()
     }
@@ -260,20 +212,14 @@ struct StorageOverviewPanel<Top: View>: View {
     @ViewBuilder
     private func statusRow(_ volume: VolumeCapacity?) -> some View {
         HStack(spacing: PocketSpacing.m) {
-            if model.scanning {
-                ProgressView().controlSize(.small)
-                Text(pocketScanProgressText(model.progress))
-                    .font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
-                Spacer(minLength: PocketSpacing.s)
-                Button("İptal Et", role: .cancel) { model.cancel() }
-            } else {
+            if !model.scanning {
                 if let report = model.report {
                     Label("Son ölçüm \(report.scannedAt.formatted(.relative(presentation: .named).locale(pocketLocale)))",
                           systemImage: "clock")
                         .help(Text("\(report.scannedAt.formatted(date: .complete, time: .standard)) · \(Int(report.duration.rounded())) sn"))
                     if report.isOutdated(usedBytes: currentUsedBytes(report)) {
                         PocketStatusBadge(text: "Ölçüm güncel değil", systemImage: PocketTone.warning.symbol, tone: .warning)
-                            .help("Disk doluluğu son ölçümden bu yana çok değişti. Kategori boyutlarını güncellemek için Yenile’ye bas.")
+                            .help("Disk doluluğu son ölçümden bu yana çok değişti. Kategori boyutlarını güncellemek için Yeniden Tara’ya bas.")
                     }
                     if report.budgetExhausted {
                         PocketStatusBadge(text: "Süre sınırına ulaşıldı", systemImage: PocketTone.warning.symbol, tone: .warning)
@@ -286,11 +232,6 @@ struct StorageOverviewPanel<Top: View>: View {
                 } else {
                     Label("Kategoriler henüz ölçülmedi", systemImage: "clock")
                 }
-                Spacer(minLength: PocketSpacing.s)
-                // Before the first scan the card below offers it, with what measuring does.
-                if model.report != nil {
-                    Button("Yenile") { model.scan() }.help("Kategorileri yeniden ölç")
-                }
             }
         }
         .font(.callout)
@@ -299,7 +240,7 @@ struct StorageOverviewPanel<Top: View>: View {
 
     private func budgetHelp(_ report: StorageOverviewReport) -> String {
         let names = report.categories.filter { $0.measurement.truncated }.map(\.category.title).formatted(.list(type: .and))
-        return String(localized: "Süre veya öğe sınırına ulaşıldı; boyutlar eksik olabilir: \(names). Yenile’ye basarak yeniden ölç.")
+        return String(localized: "Süre veya öğe sınırına ulaşıldı; boyutlar eksik olabilir: \(names). Yeniden Tara’ya basarak yeniden ölç.")
     }
 
     // MARK: Categories
@@ -310,7 +251,7 @@ struct StorageOverviewPanel<Top: View>: View {
         let (large, small) = report.splitSmall(usedBytes: usedBytes)
         return VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Kategoriler", icon: "square.grid.2x2") {
-                Text("Diskte kapladığı gerçek alan (ayrılmış boyut)")
+                InfoButton(text: String(localized: "Diskte kapladığı gerçek alan (ayrılmış boyut)"))
             }
             PocketEqualHeightGrid(minimumWidth: 300, spacing: PocketSpacing.m) {
                 ForEach(large) { usage in
