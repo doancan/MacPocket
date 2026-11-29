@@ -8,7 +8,6 @@ import SystemConfiguration
 struct OverviewView: View {
     @ObservedObject private var modules = PocketModuleRuntime.shared
     var model: PocketModel
-    @ObservedObject var files: FileWorkspaceModel
     var applications: ApplicationWorkspaceModel
     let navigation: PocketNavigation
     @State private var width: CGFloat = 0
@@ -49,7 +48,7 @@ struct OverviewView: View {
                         }
                     }
                     SpeedTestTile(open: { navigation.open(NetworkTab.speedTest) })
-                    CleanupTile(cleanup: files.junk, open: { navigation.open(DiskManagerTab.cleanup) })
+                    CleanupTile(cleanup: model.junk, open: { navigation.open(DiskManagerTab.cleanup) })
                     ApplicationsTile(applications: applications, open: { navigation.select(.applications) },
                                      openUpdates: { applications.section = .updates; navigation.select(.applications) })
                     QuickSettingsTile(open: { navigation.open(.quickActions) })

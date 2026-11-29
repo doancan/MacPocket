@@ -286,8 +286,10 @@ final class PocketModel {
         }
     }
     let navigation = PocketNavigation()
-    /// Disk Yöneticisi's files, Space Lens, categories and cleanup; idle until their tab is opened.
-    let storage = FileWorkspaceModel()
+    /// Disk Yöneticisi's volume categories, area map and cleanup; idle until their tab is opened.
+    let overview = StorageOverviewModel()
+    let areaMap = AreaMapModel()
+    let junk = CleanupModel()
     let drives = DiskDrivesModel()
     let applications = ApplicationWorkspaceModel()
     var error: String?

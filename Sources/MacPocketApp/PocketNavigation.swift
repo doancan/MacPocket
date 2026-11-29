@@ -41,11 +41,18 @@ enum PocketPage: String, CaseIterable, Identifiable, Hashable {
 /// The tabs of Disk Yöneticisi. Raw values are stable identifiers (stored, and used as command-bar ids).
 enum DiskManagerTab: String, CaseIterable, Identifiable, Hashable {
     // Disk Temizleyici is one tab with two modes: `systemData` (Derin Tarama) and `cleanup` (Hızlı).
-    case overview = "disk-overview", systemData = "system-data", cleanup = "system-junk", lens = "space-lens", files = "disk-files"
+    // `lens` is the Alan Haritası tab; it kept its stored id when the file lists were merged into it.
+    case overview = "disk-overview", systemData = "system-data", cleanup = "system-junk", lens = "space-lens"
     var id: String { rawValue }
 
+    /// A stored or linked tab id, including the retired Dosyalar tab, which became part of the map.
+    init?(stored value: String) {
+        if value == "disk-files" { self = .lens; return }
+        self.init(rawValue: value)
+    }
+
     /// The tab bar's entries; both cleaner modes share the Disk Temizleyici tab.
-    static let tabs: [DiskManagerTab] = [.overview, .systemData, .lens, .files]
+    static let tabs: [DiskManagerTab] = [.overview, .systemData, .lens]
     var isCleaner: Bool { self == .systemData || self == .cleanup }
     /// The entry in the tab bar this tab belongs to.
     var tab: DiskManagerTab { isCleaner ? .systemData : self }
@@ -56,7 +63,6 @@ enum DiskManagerTab: String, CaseIterable, Identifiable, Hashable {
         case .cleanup: "sparkles"
         case .systemData: "chart.bar.doc.horizontal"
         case .lens: "square.grid.3x3.square"
-        case .files: "doc.text.magnifyingglass"
         }
     }
     var localizedTitle: String {
@@ -64,8 +70,7 @@ enum DiskManagerTab: String, CaseIterable, Identifiable, Hashable {
         case .overview: String(localized: "Genel Bakış")
         case .cleanup: String(localized: "Hızlı Temizlik")
         case .systemData: String(localized: "Derin Tarama")
-        case .lens: "Space Lens"
-        case .files: String(localized: "Dosyalar")
+        case .lens: String(localized: "Alan Haritası")
         }
     }
 
@@ -176,7 +181,7 @@ struct LaunchDestination: Equatable {
 
     static func atLaunch(from defaults: UserDefaults = .standard) -> LaunchDestination {
         let setting = defaults.string(forKey: PocketPreferenceKey.launchPage)
-        let rememberedDiskTab = defaults.string(forKey: lastDiskTabKey).flatMap(DiskManagerTab.init(rawValue:))
+        let rememberedDiskTab = defaults.string(forKey: lastDiskTabKey).flatMap(DiskManagerTab.init(stored:))
         guard setting == lastVisitedSetting else {
             let stored = setting.flatMap(PocketPage.stored)
             return LaunchDestination(page: stored?.page ?? .overview, diskTab: stored?.diskTab ?? rememberedDiskTab)

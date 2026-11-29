@@ -3,10 +3,9 @@ import MacPocketCore
 
 extension PocketModel {
     func openCatalogTool(_ id: String) {
-        let home = FileManager.default.homeDirectoryForCurrentUser
         if let tab = NetworkTab(rawValue: id) { navigation.open(tab); return }
         if let section = ApplicationsSection(rawValue: id) { applications.section = section; navigation.select(.applications); return }
-        if let tab = DiskManagerTab(rawValue: id) { navigation.open(tab); return }
+        if let tab = DiskManagerTab(stored: id) { navigation.open(tab); return }
         switch id {
         case "keep-awake": navigation.select(.power)
         case "command-bar": navigation.open(.commandBar)
@@ -41,12 +40,16 @@ extension PocketModel {
         case "hidden-settings": navigation.open(.hiddenSettings)
         case "clipboard": navigation.open(.clipboard)
         case "window-layout": navigation.open(.windowLayout)
-        case "downloads": storage.useRoot(home.appendingPathComponent("Downloads"))
-        navigation.open(DiskManagerTab.files)
-        case "duplicates": storage.scope = .duplicates
-        navigation.open(DiskManagerTab.files)
-        case "large-old": storage.scope = .old
-        navigation.open(DiskManagerTab.files)
+        // Former file tools: the map tab opens on the view that did their job.
+        case "downloads":
+            areaMap.use(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads", isDirectory: true), mode: .large)
+            navigation.open(DiskManagerTab.lens)
+        case "duplicates":
+            areaMap.mode = .duplicates
+            navigation.open(DiskManagerTab.lens)
+        case "large-old":
+            areaMap.mode = .stale
+            navigation.open(DiskManagerTab.lens)
         case "trash": navigation.open(DiskManagerTab.cleanup)
         default: break
         }

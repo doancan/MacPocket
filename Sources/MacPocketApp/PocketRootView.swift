@@ -152,7 +152,7 @@ struct PocketRootView: View {
 
     @ViewBuilder private var destination: some View {
         switch navigation.page {
-        case .overview: OverviewView(model: model, files: model.storage, applications: model.applications, navigation: navigation)
+        case .overview: OverviewView(model: model, applications: model.applications, navigation: navigation)
         case .performance: PerformanceView(model: model)
         case .power: PowerManagementView(model: model)
         case .diskManager: DiskManagerView(model: model)

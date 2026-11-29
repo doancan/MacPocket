@@ -9,8 +9,7 @@ extension DiskManagerTab {
         case .overview: "Sürücülerin doluluğu, sağlığı ve bağlantısı; diskteki alanın dağılımı."
         case .cleanup: "Önbellekleri, günlükleri ve geliştirici artıklarını bul; seçtiklerini sil."
         case .systemData: "macOS’un “Sistem Verisi” dediği alanın içini aç: her kalemin gerçek boyutu ve silmenin bedeli."
-        case .lens: "Bir klasörün alanını haritada keşfet, büyük öğeleri bul."
-        case .files: "Büyük, eski ve yinelenen dosyaları bul."
+        case .lens: "Bir klasörün alanını haritada gör; büyük, eski ve yinelenen dosyaları bul."
         }
     }
 
@@ -20,8 +19,7 @@ extension DiskManagerTab {
         case .overview: String(localized: "Sürücüler, doluluk, SSD sağlığı, güvenli çıkarma ve kategoriler")
         case .cleanup: String(localized: "Önbellek, günlük, geliştirici artıkları ve Çöp Kutusu")
         case .systemData: String(localized: "Sistem Verisi’ni kalem kalem ölç ve temizle")
-        case .lens: String(localized: "Klasörlerin alanını haritada gör")
-        case .files: String(localized: "Büyük, eski ve yinelenen dosyalar")
+        case .lens: String(localized: "Klasörlerin alanını haritada gör; büyük, eski ve yinelenen dosyaları bul")
         }
     }
 
@@ -31,8 +29,7 @@ extension DiskManagerTab {
         case .overview: "disk analizi storage disk sağlığı disk health smart ssd nvme usb çıkar eject harici external sürücü drive kapasite capacity"
         case .cleanup: "temizlik cleanup önbellek cache günlük log çöp trash junk"
         case .systemData: "disk röntgeni system data sistem verisi simülatör simulator docker xcode"
-        case .lens: "space lens harita map klasör folder"
-        case .files: "dosya files büyük large eski old yinelenen duplicates indirilenler downloads"
+        case .lens: "alan haritası area map space lens harita klasör folder dosya files büyük large eski old yinelenen duplicates indirilenler downloads treemap"
         }
     }
 }
@@ -41,12 +38,10 @@ extension DiskManagerTab {
 struct DiskManagerView: View {
     let model: PocketModel
     @ObservedObject private var navigation: PocketNavigation
-    @ObservedObject private var storage: FileWorkspaceModel
 
     init(model: PocketModel) {
         self.model = model
         navigation = model.navigation
-        storage = model.storage
     }
 
     var body: some View {
@@ -62,17 +57,16 @@ struct DiskManagerView: View {
             case .overview:
                 let links = StorageOverviewLinks(openInMap: { url in
                     navigation.open(DiskManagerTab.lens)
-                    storage.lens.scan(url)
+                    model.areaMap.scan(url)
                 }, openCleaner: { navigation.open(DiskManagerTab.systemData) },
                 openApplications: { navigation.select(.applications) })
-                StorageOverviewPanel(model: storage.overview, links: links) {
+                StorageOverviewPanel(model: model.overview, links: links) {
                     DrivesSection(drives: model.drives, eject: model.drives.eject, health: model.drives.health,
                                   openInMap: links.openInMap)
                 }
-            case .cleanup: CleanupView(model: storage.junk)
+            case .cleanup: CleanupView(model: model.junk)
             case .systemData: SystemDataView(model: .shared)
-            case .lens: SpaceLensView(model: storage.lens)
-            case .files: FileWorkspaceView(model: storage)
+            case .lens: AreaMapView(model: model.areaMap)
             }
         }
         .pocketPage()
@@ -110,9 +104,9 @@ struct DiskManagerView: View {
     @ViewBuilder private var accessory: some View {
         switch navigation.diskTab {
         case .overview: DrivesRefreshButton(drives: model.drives, eject: model.drives.eject)
-        case .cleanup: CleanupHeadingActions(model: storage.junk)
+        case .cleanup: CleanupHeadingActions(model: model.junk)
         case .systemData: SystemDataHeadingActions(model: .shared)
-        case .lens, .files: EmptyView()
+        case .lens: EmptyView()
         }
     }
 }

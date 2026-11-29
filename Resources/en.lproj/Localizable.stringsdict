@@ -210,22 +210,6 @@
 			<string>%lld files</string>
 		</dict>
 	</dict>
-	<key>%lld dosya .app veya .photoslibrary gibi paketlerin içinde; toplamlara dahil ama tek tek listelenmez. Paketleri “Klasörler” görünümünde tek öğe olarak bulabilirsin.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld file is inside a package such as .app or .photoslibrary. It counts toward the totals but isn’t listed individually. Find packages as single items in the “Folders” view.</string>
-			<key>other</key>
-			<string>%lld files are inside packages such as .app or .photoslibrary. They count toward the totals but aren’t listed individually. Find packages as single items in the “Folders” view.</string>
-		</dict>
-	</dict>
 	<key>%lld gün</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -402,22 +386,6 @@
 			<string>%lld processes accept connections from the network; the rest are reachable only from this Mac.</string>
 		</dict>
 	</dict>
-	<key>%lld tekil dosya</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld unique file</string>
-			<key>other</key>
-			<string>%lld unique files</string>
-		</dict>
-	</dict>
 	<key>%lld uyanma</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -464,22 +432,6 @@
 			<string>%lld sleep blocker</string>
 			<key>other</key>
 			<string>%lld sleep blockers</string>
-		</dict>
-	</dict>
-	<key>%lld yinelenen grup bulundu.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Found %lld duplicate group.</string>
-			<key>other</key>
-			<string>Found %lld duplicate groups.</string>
 		</dict>
 	</dict>
 	<key>%lld çekirdek</key>
@@ -690,22 +642,6 @@
 			<string>Couldn’t access %lld items (permission may be required).</string>
 		</dict>
 	</dict>
-	<key>%lld öğeye erişilemedi.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Couldn’t access %lld item.</string>
-			<key>other</key>
-			<string>Couldn’t access %lld items.</string>
-		</dict>
-	</dict>
 	<key>%lld öğeye erişilemedi; boyut eksik olabilir.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -768,22 +704,6 @@
 			<string>Expanded %lld time this session.</string>
 			<key>other</key>
 			<string>Expanded %lld times this session.</string>
-		</dict>
-	</dict>
-	<key>En büyük %lld dosya listeleniyor.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Showing the largest %lld file.</string>
-			<key>other</key>
-			<string>Showing the largest %lld files.</string>
 		</dict>
 	</dict>
 	<key>Oturum %lld dakikada bitirildi.</key>
@@ -1451,6 +1371,38 @@
 			<string>None of the selected Xcode’s SDKs matches this version; it may be left over from an update. It has %lld simulator device, which becomes unusable if you remove it.</string>
 			<key>other</key>
 			<string>None of the selected Xcode’s SDKs matches this version; it may be left over from an update. It has %lld simulator devices, which become unusable if you remove them.</string>
+		</dict>
+	</dict>
+	<key>%lld grup · %@ geri alınabilir</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@ · %@ reclaimable</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld group</string>
+			<key>other</key>
+			<string>%lld groups</string>
+		</dict>
+	</dict>
+	<key>… ve %lld öğe daha</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>… and %#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld more item</string>
+			<key>other</key>
+			<string>%lld more items</string>
 		</dict>
 	</dict>
 	<key>%lld öğe okunamadı</key>
