@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketCore
 import Observation
+import os
 import SwiftUI
 
 /// Opens Sistem Verisi from a notification, remembering which tab it should show.
@@ -409,9 +410,17 @@ final class SystemDataViewModel {
                                   complete: current.complete, unreadablePlaces: current.unreadablePlaces)
         guard let report else { return }
         SystemDataSummary(report: report).save(to: defaults, file: summaryFile)
-        // What was removed stays gone on the next launch, too.
-        if rememberChanges { try? await store.saveLastReport(report) }
+        // What was removed stays gone on the next launch, too. A failed save would bring removed rows back
+        // then, so it is logged and shown; a problem of the operation itself takes precedence on screen.
+        guard rememberChanges else { return }
+        do {
+            try await store.saveLastReport(report)
+        } catch {
+            Self.logger.error("Saving the last report failed: \(error.localizedDescription)")
+            if errorMessage == nil { errorMessage = error.localizedDescription }
+        }
     }
+    private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "SystemData")
 
     var unreadablePlaces: Int { report?.unreadablePlaces ?? 0 }
 
@@ -599,7 +608,7 @@ final class SystemDataViewModel {
         if done > 0 {
             statusMessage = String(localized: "\(done) öğe sıkıştırıldı; \(ByteCountFormatter.string(fromByteCount: saved, countStyle: .file)) kazanıldı. Hiçbir şey silinmedi, tüm yollar çalışmaya devam ediyor.")
         }
-        errorMessage = firstProblem
+        if let firstProblem { errorMessage = firstProblem }
     }
 
     // MARK: Archives
