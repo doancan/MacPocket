@@ -1437,5 +1437,37 @@
 			<string>%lld items</string>
 		</dict>
 	</dict>
+	<key>%lld hatalı okuma</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld bad read</string>
+			<key>other</key>
+			<string>%lld bad reads</string>
+		</dict>
+	</dict>
+	<key>Bellek kontrolünde %lld hatalı okuma bulundu. Testi tekrarla; sürerse Apple Diagnostics ile donanımı denetlet.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>The memory check found %lld bad read. Run the test again; if it persists, check the hardware with Apple Diagnostics.</string>
+			<key>other</key>
+			<string>The memory check found %lld bad reads. Run the test again; if it persists, check the hardware with Apple Diagnostics.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

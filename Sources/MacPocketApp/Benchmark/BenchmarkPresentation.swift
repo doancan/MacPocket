@@ -95,7 +95,7 @@ extension BenchmarkTestID {
         case .gpuBandwidth: String(localized: "GPU’nun birleşik belleği okuyup yazma hızı (okuma + yazma).")
         case .gpuMatrix: String(localized: "Metal Performance Shaders ile 4096×4096 tek hassasiyetli matris çarpımı; makine öğrenmesi yükünü temsil eder.")
         case .memoryCopy, .memoryScale, .memoryAdd, .memoryTriad:
-            String(localized: "John McCalpin’in STREAM yöntemi: önbellekten çok büyük diziler, tüm çekirdekler, en iyi deneme. Yayımlanan STREAM sonuçlarıyla aynı birim.")
+            String(localized: "John McCalpin’in STREAM yöntemi: önbellekten çok büyük diziler, tüm performans çekirdekleri, en iyi deneme. Yayımlanan STREAM sonuçlarıyla aynı birim.")
         case .memoryTriadSingle: String(localized: "STREAM Triad’in tek çekirdekteki hızı.")
         case .memoryLatency: String(localized: "Önbelleği atlayan rastgele bir okumanın bekleme süresi; düşük olan iyidir.")
         default:
@@ -162,9 +162,18 @@ enum BenchmarkFormat {
         grouped(value, digits: 0) + " IOPS"
     }
 
+    /// A running clock: "2:05", or "45 sn" under a minute.
     static func duration(_ seconds: Double) -> String {
         let total = max(0, Int(seconds.rounded()))
         return total >= 60 ? String(format: "%d:%02d", total / 60, total % 60) : String(localized: "\(total) sn")
+    }
+
+    /// A length inside a sentence: "2 dk 14 sn" (a clock's "2:14" reads as a time of day). Estimates of a
+    /// minute or more round up to whole minutes; seconds there would be false precision.
+    static func spokenDuration(_ seconds: Double, estimate: Bool = false) -> String {
+        var total = max(0, seconds.rounded())
+        if estimate, total >= 60 { total = (total / 60).rounded(.up) * 60 }
+        return Duration.seconds(total).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
     }
 
     static func thermal(_ state: String) -> String { pocketThermalTitle(state) }
@@ -227,7 +236,7 @@ enum BenchmarkFormat {
             lines += standard
         }
         if result.conditions.mayLowerResults {
-            lines.append(String(localized: "Not: Ölçüm koşulları sonuçları düşürmüş olabilir (pil, Düşük Güç Modu veya ısınma)."))
+            lines.append(String(localized: "Not: Ölçüm koşulları sonuçları düşürmüş olabilir (pil, Düşük Güç Modu, ısınma veya bellek baskısı)."))
         }
         return lines.joined(separator: "\n")
     }

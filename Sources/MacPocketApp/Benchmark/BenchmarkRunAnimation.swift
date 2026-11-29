@@ -132,7 +132,7 @@ extension BenchmarkTestID {
 /// current test's own fill, and the test's animation. Only the small time-driven pieces (ring, fill, clock)
 /// re-render on a timer; the rest changes when the model publishes a new test.
 struct BenchmarkRunHero: View {
-    @Bindable var benchmark: BenchmarkModel
+    let benchmark: BenchmarkModel
     @PocketReduceMotion private var reduceMotion
 
     var body: some View {
@@ -201,6 +201,7 @@ struct BenchmarkRunHero: View {
         .pocketCard(padding: 0)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("Test sürüyor"))
+        .accessibilityValue(Text(shown.map { "\($0.title), \(min(benchmark.completedTestCount, benchmark.totalTestCount))/\(benchmark.totalTestCount)" } ?? ""))
     }
 
     private var runningTest: (test: BenchmarkTestID, since: Date)? {
@@ -249,7 +250,7 @@ struct StepChip: View {
                 }
             }
             .contentTransition(.symbolEffect(.replace))
-            .symbolEffect(.bounce, value: state == .done)
+            .symbolEffect(.bounce, value: !reduceMotion && state == .done)
             Text(category.title).lineLimit(1)
         }
         .font(.caption.weight(.semibold))
@@ -258,7 +259,7 @@ struct StepChip: View {
         .background(background, in: Capsule())
         .overlay { if state == .active { Capsule().strokeBorder(category.tint.opacity(0.7), lineWidth: 1) } }
         .scaleEffect(state == .active && !reduceMotion ? 1.04 : 1)
-        .animation(.spring(duration: 0.45, bounce: 0.3), value: state)
+        .animation(reduceMotion ? .default : .spring(duration: 0.45, bounce: 0.3), value: state)
     }
 
     private var foreground: Color {
@@ -296,7 +297,7 @@ private func stressTint(_ plan: StressTestPlan) -> Color {
 /// The running stress test: a ring for the elapsed share of the duration, a pulsing flame, and live chips per
 /// workload.
 struct StressRunHero: View {
-    @Bindable var benchmark: BenchmarkModel
+    let benchmark: BenchmarkModel
     @PocketReduceMotion private var reduceMotion
 
     var body: some View {

@@ -21,7 +21,8 @@ struct CompactNotice: View {
     }
 }
 
-/// An "i" that shows an explanation in a popover; reachable by keyboard, read by VoiceOver as a hint.
+/// An "i" that shows an explanation in a popover; reachable by keyboard. VoiceOver reads the explanation
+/// itself as the label: with twenty of these on a page, "Details" twenty times says nothing.
 struct InfoButton: View {
     let text: String
     @State private var shown = false
@@ -32,8 +33,7 @@ struct InfoButton: View {
         }
         .buttonStyle(.plain)
         .help(text)
-        .accessibilityLabel(Text("Ayrıntılar"))
-        .accessibilityHint(Text(text))
+        .accessibilityLabel(Text(text))
         .popover(isPresented: $shown, arrowEdge: .bottom) {
             Text(text).font(.callout).textSelection(.enabled)
                 .frame(width: 320, alignment: .leading)

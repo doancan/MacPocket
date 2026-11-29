@@ -227,14 +227,15 @@ struct TestActivityView: View {
 struct ActivityPanel: View {
     let kind: TestActivityKind
     let tint: Color
+    @PocketReduceMotion private var reduceMotion
 
     var body: some View {
         VStack(spacing: PocketSpacing.xs) {
             ZStack {
                 TestActivityView(kind: kind, tint: tint)
                     .id(kind)
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.9)),
-                                            removal: .opacity.combined(with: .scale(scale: 1.08))))
+                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.9)),
+                                                                     removal: .opacity.combined(with: .scale(scale: 1.08))))
             }
             .padding(PocketSpacing.m)
             .frame(width: 220, height: 112)

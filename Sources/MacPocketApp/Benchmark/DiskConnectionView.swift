@@ -64,32 +64,10 @@ extension DiskTestProfile {
     /// What the profile stands for in everyday terms.
     var plainTitle: String {
         switch (sequential, queueDepth > 1) {
-        case (true, true): String(localized: "Büyük dosya, yoğun")
+        case (true, true): String(localized: "Büyük dosya, kuyruklu")
         case (true, false): String(localized: "Büyük dosya")
-        case (false, true): String(localized: "Küçük dosyalar, yoğun")
+        case (false, true): String(localized: "Küçük dosyalar, kuyruklu")
         case (false, false): String(localized: "Küçük dosyalar")
-        }
-    }
-}
-
-extension DiskConnection {
-    /// One line answering "is this drive as fast as its connection allows, and if not, why".
-    func verdict(measuredSequentialRead: Double?) -> String? {
-        let share = measuredSequentialRead.flatMap { measured in
-            // A measurement can't exceed the link; a share over 100 means the ceiling estimate is off, so cap it.
-            linkBytesPerSecond.map { min(100, Int((measured * 1e6 / $0 * 100).rounded())) }
-        }
-        switch (share, ceiling?.limit) {
-        case let (share?, .pcieLink(running, _)?):
-            return String(localized: "Bağlantı sınırına göre %\(share) · sınır \(running.label)")
-        case let (share?, .thunderboltTunnel(generation)?):
-            return String(localized: "Bağlantı sınırına göre %\(share) · sınır \(generation.label)")
-        case let (share?, .usb(bitsPerSecond)?):
-            return String(localized: "Bağlantı sınırına göre %\(share) · sınır \(Self.usbTitle(bitsPerSecond))")
-        case let (share?, nil):
-            return String(localized: "Bağlantı sınırına göre %\(share) · darboğaz yok")
-        case (nil, _):
-            return bus == .appleFabric ? String(localized: "Dahili SSD · darboğaz yok") : nil
         }
     }
 }
@@ -139,10 +117,14 @@ extension DiskConnection {
     /// The connection as a few badges: interface, negotiated link, and whether the link holds the drive back.
     func badges(measuredSequentialRead: Double?) -> [(text: String, symbol: String, tint: Color)] {
         var badges: [(String, String, Color)] = [(interfaceTitle, symbol, BenchmarkCategory.disk.tint)]
-        if let link = negotiatedLink { badges.append((link.label, "arrow.left.arrow.right", .secondary)) }
+        // When that same link is the bottleneck, the bottleneck badge already names it.
+        if let link = negotiatedLink, !Self.isLimit(link, ceiling?.limit) {
+            badges.append((link.label, "arrow.left.arrow.right", .secondary))
+        }
         if let measured = measuredSequentialRead, let link = linkBytesPerSecond, link > 0 {
+            // Of the theoretical ceiling: real transfers stay well below it, so this is not headroom.
             let share = min(100, Int((measured * 1e6 / link * 100).rounded()))
-            badges.append((String(localized: "Bağlantının %\(share) kadarı"), "gauge.with.dots.needle.67percent", .secondary))
+            badges.append((String(localized: "Teorik sınıra göre %\(share)"), "gauge.with.dots.needle.67percent", .secondary))
         }
         if let ceiling {
             let limit: String = switch ceiling.limit {
@@ -155,5 +137,10 @@ extension DiskConnection {
             badges.append((String(localized: "Darboğaz yok"), "checkmark.circle.fill", PocketTone.success.color))
         }
         return badges.map { (text: $0.0, symbol: $0.1, tint: $0.2) }
+    }
+
+    private static func isLimit(_ link: DiskConnection.PCIeLink, _ limit: DiskConnection.Limit?) -> Bool {
+        if case let .pcieLink(running, _)? = limit { return running == link }
+        return false
     }
 }
