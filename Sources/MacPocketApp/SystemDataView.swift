@@ -858,7 +858,7 @@ struct SystemDataConfirmation: View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.m) {
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                    Text(preview.movesToTrash ? "Seçilen öğeler Çöp’e taşınsın mı?" : "Seçilen öğeler kalıcı olarak silinsin mi?")
+                    Text(verbatim: preview.question)
                         .font(.headline)
                     Text("\(preview.lines.count) öğe · toplam \(byteText(preview.totalBytes))").font(.callout).foregroundStyle(Color.readableSecondary).monospacedDigit()
                 }

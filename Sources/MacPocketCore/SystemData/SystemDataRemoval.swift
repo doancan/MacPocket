@@ -34,6 +34,13 @@ public struct SystemDataRemovalPreview: Sendable, Equatable {
     /// Some rows go to the Trash (and can be put back from there).
     public var movesToTrash: Bool { mode == .moveToTrash && lines.contains { !$0.alwaysPermanent } }
 
+    /// The confirmation's heading. Its button deletes for good as soon as anything does, so a plan that moves
+    /// some rows to the Trash and empties the Trash says that, rather than ask about the Trash alone.
+    public var question: String {
+        if movesToTrash && emptiesTrash { return String(localized: "Bazı öğeler kalıcı silinecek") }
+        return movesToTrash ? String(localized: "Seçilen öğeler Çöp’e taşınsın mı?") : String(localized: "Seçilen öğeler kalıcı olarak silinsin mi?")
+    }
+
     /// The whole plan as plain text, for the pasteboard.
     public var copyText: String {
         lines.map { line in

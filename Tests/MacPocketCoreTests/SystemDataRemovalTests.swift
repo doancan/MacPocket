@@ -190,6 +190,11 @@ import Testing
         #expect(trashOnly.isPermanent && !trashOnly.movesToTrash)
         let cacheOnly = SystemDataRemovalPlanner.preview(items: [cache], mode: .moveToTrash, home: home)
         #expect(!cacheOnly.isPermanent && !cacheOnly.emptiesTrash && cacheOnly.movesToTrash)
+
+        // The question matches the button: a mixed plan does not ask whether everything goes to the Trash.
+        #expect(mixed.question == "Bazı öğeler kalıcı silinecek")
+        #expect(trashOnly.question == "Seçilen öğeler kalıcı olarak silinsin mi?")
+        #expect(cacheOnly.question == "Seçilen öğeler Çöp’e taşınsın mı?")
     }
 
     /// A row with nothing left to remove freed nothing; calling it removed would put its size in the "freed"
