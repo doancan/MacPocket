@@ -108,8 +108,8 @@ extension SystemDataScanner {
         }
         let items = await concurrentMap(folders) { folder -> SystemDataItem? in
             let system = SystemDataAppCaches.isSystemCache(folder.name)
-            let appName = SystemDataAppCaches.ownerBundleIDs(folderName: folder.name).lazy.compactMap(env.installedAppName).first
             var busy = SystemDataAppCaches.ownerBundleIDs(folderName: folder.name)
+            let appName = busy.lazy.compactMap(env.installedAppName).first
             if let owner = SystemDataAppCaches.runningOwner(of: folder.name, running: running)?.bundleID, !busy.contains(owner) {
                 busy.append(owner)
             }

@@ -272,13 +272,13 @@ public struct SpaceLensScanner: Sendable {
 
 private func isDataless(_ path: String) -> Bool {
     var info = stat()
-    return lstat(path, &info) == 0 && info.st_flags & WalkEntry.datalessFlag != 0
+    return lstat(path, &info) == 0 && info.isDataless
 }
 
 private func allocatedSize(_ path: String) -> Int64 {
     var info = stat()
     guard lstat(path, &info) == 0 else { return 0 }
-    return max(0, Int64(info.st_blocks) * 512)
+    return info.allocatedByteCount
 }
 
 /// State shared by the parallel walkers of one area-map scan.

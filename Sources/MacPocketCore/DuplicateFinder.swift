@@ -126,7 +126,7 @@ public struct DuplicateFinder: Sendable {
     /// counts nothing: a file is done once its prefix proves it unique, or once it is fully read.
     private static func digest(of file: CatalogFile, limit: Int?, tracker: ProgressTracker, cancel: CancelFlag) -> String? {
         var info = stat()
-        guard lstat(file.path, &info) == 0, info.st_flags & WalkEntry.datalessFlag == 0,
+        guard lstat(file.path, &info) == 0, !info.isDataless,
               (try? FileIdentity.read(file.url)) == file.identity,
               let handle = try? FileHandle(forReadingFrom: file.url) else {
             tracker.add(file.logicalBytes)

@@ -322,7 +322,7 @@ public actor SystemDataScanner {
     static func measureEntry(_ path: String, info: stat, control: StorageScanControl, links: HardLinkRegistry) -> StorageMeasurement {
         if (info.st_mode & S_IFMT) == S_IFDIR { return DirectorySizer.measure(path, control: control, links: links) }
         var single = StorageMeasurement()
-        single.allocatedBytes = max(0, Int64(info.st_blocks) * 512)
+        single.allocatedBytes = info.allocatedByteCount
         single.logicalBytes = max(0, info.st_size)
         single.newestModification = Int64(info.st_mtimespec.tv_sec)
         return single

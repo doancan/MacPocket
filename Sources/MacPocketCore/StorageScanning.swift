@@ -106,6 +106,13 @@ struct WalkEntry {
     var isDataless: Bool { flags & Self.datalessFlag != 0 }
 }
 
+extension stat {
+    /// Allocated size: `st_blocks * 512`. APFS clones and sparse files report what they really use.
+    var allocatedByteCount: Int64 { max(0, Int64(st_blocks) * 512) }
+    /// An iCloud placeholder whose content is not on this disk.
+    var isDataless: Bool { st_flags & WalkEntry.datalessFlag != 0 }
+}
+
 enum WalkAction { case proceed, skipDescendants, stop }
 
 /// Physical (never follows symlinks), single-device traversal built on fts(3).
@@ -150,7 +157,7 @@ enum TreeWalker {
             }
             let walkEntry = WalkEntry(kind: kind, path: path, level: Int(entry.fts_level),
                                       device: info.st_dev, inode: info.st_ino, links: info.st_nlink, mode: info.st_mode,
-                                      allocatedBytes: max(0, Int64(info.st_blocks) * 512), logicalBytes: max(0, info.st_size),
+                                      allocatedBytes: info.allocatedByteCount, logicalBytes: max(0, info.st_size),
                                       modified: Int64(info.st_mtimespec.tv_sec), flags: info.st_flags, error: entry.fts_errno)
             switch visit(walkEntry) {
             case .proceed: break
