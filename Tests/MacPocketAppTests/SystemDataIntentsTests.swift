@@ -234,6 +234,50 @@ final class SystemDataExperienceTests: XCTestCase {
         XCTAssertEqual(page.selection, Set(page.cleanableNow.map(\.id)))
     }
 
+    func testAQuickScanFeedsHızlıButNeverTheHistoryOrTheMenuBarSummary() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let trashed = environment.home.appending(path: ".Trash/old.bin")
+        try FileManager.default.createDirectory(at: trashed.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(count: 6_000_000).write(to: trashed)
+        let defaults = temporaryDefaults()
+        let page = model(environment, defaults: defaults, root: root)
+        page.startScan(scope: .quick)
+        for _ in 0..<400 where page.report == nil || page.isScanning { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(page.report?.scope, .quick)
+        XCTAssertEqual(Set(page.items.map(\.id)), ["pkg.homebrew", "trash.user"], "the Review row is not part of a quick scan")
+        XCTAssertEqual(page.safeGroups.flatMap(\.items).map(\.id), ["pkg.homebrew"], "the Trash has its own line")
+        XCTAssertTrue(page.history.scans.isEmpty, "a quick scan is not a smaller System Data")
+        XCTAssertNil(SystemDataSummary.load(from: defaults))
+
+        page.emptyTrash()
+        let preview = try XCTUnwrap(page.pendingPreview)
+        XCTAssertEqual(preview.lines.map(\.id), ["trash.user"])
+        XCTAssertTrue(preview.isPermanent)
+        page.cancelRemoval()
+
+        let relaunched = model(environment, defaults: defaults, root: root)
+        await relaunched.restoreLastReport()
+        XCTAssertEqual(relaunched.report?.scope, .quick, "Derin Tarama knows it is showing a quick result")
+    }
+
+    func testRowsKeptInTheOldCleanerStayHiddenUntilEverythingIsShownAgain() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let defaults = temporaryDefaults()
+        defaults.set([environment.home.appending(path: "Library/Caches/Homebrew/pkg.tar").path], forKey: SystemDataViewModel.keptPathsKey)
+        let page = model(environment, defaults: defaults, root: root)
+        try await scanned(page)
+        XCTAssertEqual(page.items.map(\.id), ["pkg.cargo"])
+        XCTAssertEqual(page.hiddenCount, 1)
+        page.unhideAll()
+        for _ in 0..<400 where page.isScanning || !page.items.contains(where: { $0.id == "pkg.homebrew" }) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertNil(defaults.stringArray(forKey: SystemDataViewModel.keptPathsKey))
+        XCTAssertTrue(page.items.contains { $0.id == "pkg.homebrew" })
+    }
+
     func testTheCleanButtonDoesNothingWhenNothingIsCleanable() async throws {
         let (root, environment, _) = try fixture(extraSafeMegabytes: 0)
         defer { try? FileManager.default.removeItem(at: root) }

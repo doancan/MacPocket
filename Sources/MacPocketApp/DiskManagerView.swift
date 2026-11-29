@@ -7,8 +7,7 @@ extension DiskManagerTab {
     var subtitle: LocalizedStringKey {
         switch self {
         case .overview: "Sürücülerin doluluğu, sağlığı ve bağlantısı; diskteki alanın dağılımı."
-        case .cleanup: "Önbellekleri, günlükleri ve geliştirici artıklarını bul; seçtiklerini sil."
-        case .systemData: "macOS’un “Sistem Verisi” dediği alanın içini aç: her kalemin gerçek boyutu ve silmenin bedeli."
+        case .cleanup, .systemData: "Önbellek, günlük ve geliştirici artıklarını bul; seçtiklerini sil."
         case .lens: "Bir klasörün alanını haritada gör; büyük, eski ve yinelenen dosyaları bul."
         }
     }
@@ -64,7 +63,7 @@ struct DiskManagerView: View {
                     DrivesSection(drives: model.drives, eject: model.drives.eject, health: model.drives.health,
                                   openInMap: links.openInMap)
                 }
-            case .cleanup: CleanupView(model: model.junk)
+            case .cleanup: QuickCleanView(model: .shared)
             case .systemData: SystemDataView(model: .shared)
             case .lens: AreaMapView(model: model.areaMap)
             }
@@ -75,28 +74,25 @@ struct DiskManagerView: View {
     /// The tab bar shows one Disk Temizleyici tab; choosing it returns to the mode used last.
     private var tabSelection: Binding<DiskManagerTab> {
         Binding(get: { navigation.diskTab.tab }, set: { tab in
-            navigation.open(tab.isCleaner ? DiskManagerTab(rawValue: lastCleanerMode) ?? .systemData : tab)
+            navigation.open(tab.isCleaner ? DiskManagerTab.cleanerMode(stored: lastCleanerMode) : tab)
         })
     }
 
-    @AppStorage("MacPocket.diskCleanerMode") private var lastCleanerMode = DiskManagerTab.systemData.rawValue
+    @AppStorage(DiskManagerTab.cleanerModeKey) private var lastCleanerMode = DiskManagerTab.cleanup.rawValue
 
-    /// Derin Tarama measures every item with its safety and what comes back; Hızlı picks categories and cleans
-    /// them in one go.
+    /// Hızlı shows the Safe rows with one button; Derin Tarama measures every row with its safety and what
+    /// comes back. Both are one model.
     private var cleanerModePicker: some View {
-        HStack(spacing: PocketSpacing.m) {
+        HStack(spacing: PocketSpacing.s) {
             Picker("Mod", selection: Binding(get: { navigation.diskTab }, set: { mode in
                 lastCleanerMode = mode.rawValue
                 navigation.open(mode)
             })) {
-                Label("Derin Tarama", systemImage: DiskManagerTab.systemData.symbol).tag(DiskManagerTab.systemData)
                 Label("Hızlı", systemImage: DiskManagerTab.cleanup.symbol).tag(DiskManagerTab.cleanup)
+                Label("Derin Tarama", systemImage: DiskManagerTab.systemData.symbol).tag(DiskManagerTab.systemData)
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
-            Text(navigation.diskTab == .systemData
-                 ? "Her kalemi boyutu, güvenlik seviyesi ve silinince ne olacağıyla gösterir."
-                 : "Kategorileri seç, tek seferde tara ve temizle.")
-                .font(.callout).foregroundStyle(Color.readableSecondary).lineLimit(1)
+            InfoButton(text: String(localized: "Hızlı yalnız güvenle silinebilecek önbellekleri saniyeler içinde bulur. Derin Tarama simülatörleri, Docker’ı, yedekleri, proje klasörlerini ve büyük klasörleri de ölçer; her kalemin güvenlik seviyesini ve silinince ne olacağını gösterir."))
         }
         .onChange(of: navigation.diskTab) { _, tab in if tab.isCleaner { lastCleanerMode = tab.rawValue } }
     }
@@ -104,7 +100,7 @@ struct DiskManagerView: View {
     @ViewBuilder private var accessory: some View {
         switch navigation.diskTab {
         case .overview: DrivesRefreshButton(drives: model.drives, eject: model.drives.eject)
-        case .cleanup: CleanupHeadingActions(model: model.junk)
+        case .cleanup: SystemDataHeadingActions(model: .shared, scope: .quick)
         case .systemData: SystemDataHeadingActions(model: .shared)
         case .lens: EmptyView()
         }

@@ -105,6 +105,14 @@ final class DiskManagerNavigationTests: XCTestCase {
         XCTAssertEqual(DiskManagerTab.cleanup.tabTitle, DiskManagerTab.systemData.tabTitle)
     }
 
+    func testTheCleanerOpensInHızlıUntilDerinTaramaWasUsedLast() {
+        XCTAssertEqual(DiskManagerTab.cleanerMode(stored: nil), .cleanup, "first run lands on the curated view")
+        XCTAssertEqual(DiskManagerTab.cleanerMode(stored: "system-data"), .systemData)
+        XCTAssertEqual(DiskManagerTab.cleanerMode(stored: "system-junk"), .cleanup)
+        XCTAssertEqual(DiskManagerTab.cleanerMode(stored: "space-lens"), .cleanup, "only a cleaner mode is a mode")
+        XCTAssertEqual(DiskManagerTab.cleanerMode(stored: "garbage"), .cleanup)
+    }
+
     func testMovedToolsAreFoundInSearchButNotListedInTools() {
         for id in ["usb-eject", "disk-health", "system-data"] {
             XCTAssertFalse(HubTool.catalog.contains { $0.id == id }, id)

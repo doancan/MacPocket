@@ -150,7 +150,7 @@ import SwiftUI
             try? await Task.sleep(for: .milliseconds(2300))
             snapshot(scanningWindow.contentView, to: output.appending(path: "scanning.png"))
             checks["progressShownWhileScanning"] = slowModel.isScanning && slowModel.scanProgress != nil && !slowModel.items.isEmpty
-            details0["progressWhileScanning"] = slowModel.scanProgress.map { "phase \($0.phaseIndex)/\(SystemDataScanProgress.phaseCount), \($0.visitedEntries) entries, \(slowModel.items.count) items so far" } ?? "none"
+            details0["progressWhileScanning"] = slowModel.scanProgress.map { "phase \($0.phaseIndex)/\($0.phaseCount), \($0.visitedEntries) entries, \(slowModel.items.count) items so far" } ?? "none"
             slowModel.cancelScan()
             _ = await wait { !slowModel.isScanning }
             scanningWindow.close()

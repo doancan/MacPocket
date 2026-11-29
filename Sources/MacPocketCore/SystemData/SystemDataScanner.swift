@@ -66,18 +66,29 @@ final class ScanCompleteness: @unchecked Sendable {
     var unreadable: Int { lock.withLock { count } }
 }
 
+/// How much a scan covers.
+public enum SystemDataScanScope: String, Codable, Sendable {
+    /// Everything: discovery, tools, projects and the large-folder catch-all.
+    case full
+    /// Hızlı: the Safe catalog rows plus the per-app caches, temporary files and DerivedData. Nothing that
+    /// runs a tool, searches for projects or walks the whole home folder, so it takes seconds.
+    case quick
+
+    public var phaseCount: Int { self == .full ? 5 : 1 }
+}
+
 /// A live reading of how far the scan is, sent a few times a second.
 public struct SystemDataScanProgress: Sendable, Equatable {
-    public static let phaseCount = 5
     /// 1-based position of the current phase among `phaseCount`.
     public let phaseIndex: Int
+    public let phaseCount: Int
     public let visitedEntries: Int
     public let measuredBytes: Int64
     public let currentName: String
 
     /// 0…1, by phase: a scan has no honest per-file percentage because nothing knows how many files are
     /// ahead.
-    public var fraction: Double { min(1, max(0, (Double(phaseIndex) - 0.5) / Double(Self.phaseCount))) }
+    public var fraction: Double { min(1, max(0, (Double(phaseIndex) - 0.5) / Double(max(1, phaseCount)))) }
 }
 
 final class ScanPhaseBox: @unchecked Sendable {
@@ -110,10 +121,13 @@ public actor SystemDataScanner {
     public func cancel() { control?.cancel() }
 
     /// Streams each item as soon as it is measured, then the finished report.
-    public nonisolated func scan(hidden: Set<String> = []) -> AsyncStream<SystemDataScanEvent> {
+    /// - Parameters:
+    ///   - hidden: ids of rows the person hid.
+    ///   - keptPaths: paths the person asked to keep; a row that is, holds or sits inside one is left out.
+    public nonisolated func scan(hidden: Set<String> = [], keptPaths: Set<String> = [], scope: SystemDataScanScope = .full) -> AsyncStream<SystemDataScanEvent> {
         AsyncStream { continuation in
             let task = Task { [self] in
-                let report = await run(hidden: hidden) { continuation.yield($0) }
+                let report = await run(hidden: hidden, keptPaths: keptPaths, scope: scope) { continuation.yield($0) }
                 continuation.yield(.finished(report))
                 continuation.finish()
             }
@@ -121,13 +135,14 @@ public actor SystemDataScanner {
         }
     }
 
-    private func run(hidden: Set<String>, emit: @Sendable @escaping (SystemDataScanEvent) -> Void) async -> SystemDataReport {
+    private func run(hidden: Set<String>, keptPaths: Set<String>, scope: SystemDataScanScope,
+                     emit: @Sendable @escaping (SystemDataScanEvent) -> Void) async -> SystemDataReport {
         let control = StorageScanControl(maximumDuration: maximumDuration, maximumEntries: 12_000_000)
         self.control = control
         let links = HardLinkRegistry()
         let completeness = ScanCompleteness()
         let env = environment
-        let collector = Collector(hidden: hidden, emit: emit)
+        let collector = Collector(hidden: hidden, keptPaths: keptPaths, emit: emit)
         let phases = ScanPhaseBox()
         func enter(_ text: String) { _ = phases.advance(); emit(.phase(text)) }
         let ticker = Task {
@@ -135,14 +150,15 @@ public actor SystemDataScanner {
                 try? await Task.sleep(for: .milliseconds(400))
                 guard !Task.isCancelled else { return }
                 let reading = control.snapshot
-                emit(.progress(SystemDataScanProgress(phaseIndex: max(1, phases.current), visitedEntries: reading.visitedEntries,
+                emit(.progress(SystemDataScanProgress(phaseIndex: max(1, phases.current), phaseCount: scope.phaseCount, visitedEntries: reading.visitedEntries,
                                                       measuredBytes: reading.measuredBytes, currentName: reading.currentName)))
             }
         }
         defer { ticker.cancel() }
 
         enter(String(localized: "Bilinen konumlar ölçülüyor…"))
-        let probes = SystemDataCatalog.probes()
+        let catalog = SystemDataCatalog.probes()
+        let probes = scope == .full ? catalog : catalog.filter { $0.safety == .safe }
         await withTaskGroup(of: Void.self) { group in
             var iterator = probes.makeIterator()
             var running = 0
@@ -157,9 +173,15 @@ public actor SystemDataScanner {
                 if !Task.isCancelled { addNext() }
             }
         }
-        let catalogPaths = probes.flatMap { SystemDataCatalog.resolve($0.locations, home: env.home, systemRoot: env.systemRoot) }
+        let catalogPaths = catalog.flatMap { SystemDataCatalog.resolve($0.locations, home: env.home, systemRoot: env.systemRoot) }
         for item in await Self.appCacheItems(env: env, control: control, links: links, completeness: completeness, catalogPaths: catalogPaths) {
             await collector.add(item)
+        }
+
+        if scope == .quick {
+            for item in await Self.temporaryItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+            for item in await Self.derivedDataItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+            return await report(collector: collector, control: control, completeness: completeness, scope: scope)
         }
 
         enter(String(localized: "Geçici dosyalar, simülatörler ve anlık görüntüler…"))
@@ -185,27 +207,38 @@ public actor SystemDataScanner {
         let covered = await collector.coveredPaths + catalogPaths
         for item in await Self.catchAllItems(env: env, control: control, links: links, covered: Set(covered), completeness: completeness) { await collector.add(item) }
 
+        return await report(collector: collector, control: control, completeness: completeness, scope: scope)
+    }
+
+    private func report(collector: Collector, control: StorageScanControl, completeness: ScanCompleteness,
+                        scope: SystemDataScanScope) async -> SystemDataReport {
         let items = await collector.items.sorted { $0.sizeBytes != $1.sizeBytes ? $0.sizeBytes > $1.sizeBytes : $0.id < $1.id }
-        let capacity = env.capacity()
-        return SystemDataReport(scannedAt: env.now(), items: items, totalBytes: capacity?.totalBytes ?? 0,
+        let capacity = environment.capacity()
+        return SystemDataReport(scannedAt: environment.now(), items: items, totalBytes: capacity?.totalBytes ?? 0,
                                 freeBytes: capacity?.availableBytes ?? 0, purgeableBytes: capacity?.purgeableBytes ?? 0,
-                                complete: !control.limitReached && !control.isCancelled, unreadablePlaces: completeness.unreadable)
+                                complete: !control.limitReached && !control.isCancelled, unreadablePlaces: completeness.unreadable,
+                                scope: scope)
     }
 
     /// Collects items from concurrent probes, drops hidden and duplicate ones and forwards each to the
     /// stream.
     private actor Collector {
         private let hidden: Set<String>
+        private let keptPaths: Set<String>
         private let emit: @Sendable (SystemDataScanEvent) -> Void
         private(set) var items: [SystemDataItem] = []
         private var ids = Set<String>()
         /// Paths of rows the person hid: still explained, so a folder holding them is not offered whole.
         private var hiddenPaths: [String] = []
-        init(hidden: Set<String>, emit: @escaping @Sendable (SystemDataScanEvent) -> Void) { self.hidden = hidden; self.emit = emit }
+        init(hidden: Set<String>, keptPaths: Set<String>, emit: @escaping @Sendable (SystemDataScanEvent) -> Void) {
+            self.hidden = hidden
+            self.keptPaths = keptPaths
+            self.emit = emit
+        }
         var coveredPaths: [String] { items.flatMap(\.paths) + hiddenPaths }
         func add(_ item: SystemDataItem?) {
             guard let item else { return }
-            if SystemDataScanner.isHidden(item.id, in: hidden) { hiddenPaths += item.paths; return }
+            if SystemDataScanner.isHidden(item.id, in: hidden) || SystemDataScanner.touches(item, keptPaths) { hiddenPaths += item.paths; return }
             guard ids.insert(item.id).inserted else { return }
             items.append(item)
             emit(.item(item))
@@ -217,6 +250,14 @@ public actor SystemDataScanner {
     static func isHidden(_ id: String, in hidden: Set<String>) -> Bool {
         if hidden.contains(id) { return true }
         return ["ai.huggingface", "xcode.derivedData"].contains { id.hasPrefix($0 + ".") && hidden.contains($0) }
+    }
+
+    /// True when removing the item would reach a kept path: the item is it, holds it or sits inside it.
+    static func touches(_ item: SystemDataItem, _ keptPaths: Set<String>) -> Bool {
+        guard !keptPaths.isEmpty else { return false }
+        return item.paths.contains { path in
+            keptPaths.contains { kept in kept == path || kept.hasPrefix(path + "/") || path.hasPrefix(kept + "/") }
+        }
     }
 
     // MARK: Fixed locations

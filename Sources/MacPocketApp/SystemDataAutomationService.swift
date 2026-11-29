@@ -39,7 +39,8 @@ final class SystemDataAutomationService {
         let hidden = Set(defaults.stringArray(forKey: SystemDataViewModel.hiddenKey) ?? [])
         let scanner = SystemDataScanner(environment: SystemDataViewModel.liveEnvironment)
         var finished: SystemDataReport?
-        for await event in scanner.scan(hidden: hidden) { if case .finished(let report) = event { finished = report } }
+        let kept = SystemDataViewModel.keptPaths(in: defaults)
+        for await event in scanner.scan(hidden: hidden, keptPaths: kept) { if case .finished(let report) = event { finished = report } }
         guard let report = finished, report.complete else { return }
         SystemDataSummary(report: report).save(to: defaults, file: SystemDataSummary.fileURL)
 

@@ -322,10 +322,10 @@ import Testing
             case .item: break
             }
         }
-        #expect(phases == SystemDataScanProgress.phaseCount, "every phase announces itself")
+        #expect(phases == SystemDataScanScope.full.phaseCount, "every phase announces itself")
         #expect(readings.count >= 3, "progress arrives while the scan runs, not only at the end")
         #expect(readings.map(\.phaseIndex) == readings.map(\.phaseIndex).sorted(), "the phase never goes backwards")
-        #expect(readings.allSatisfy { (0...1).contains($0.fraction) && $0.phaseIndex <= SystemDataScanProgress.phaseCount })
+        #expect(readings.allSatisfy { (0...1).contains($0.fraction) && $0.phaseIndex <= SystemDataScanScope.full.phaseCount })
         #expect(readings.map(\.visitedEntries) == readings.map(\.visitedEntries).sorted())
     }
 }

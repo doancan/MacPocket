@@ -49,7 +49,8 @@ enum SystemDataIntentRunner {
                                 hidden: Set<String>? = nil) async -> SystemDataReport {
         let hiddenIDs = hidden ?? Set(UserDefaults.standard.stringArray(forKey: SystemDataViewModel.hiddenKey) ?? [])
         var finished: SystemDataReport?
-        for await event in SystemDataScanner(environment: environment).scan(hidden: hiddenIDs) {
+        let kept = SystemDataViewModel.keptPaths(in: .standard)
+        for await event in SystemDataScanner(environment: environment).scan(hidden: hiddenIDs, keptPaths: kept) {
             if case .finished(let report) = event { finished = report }
         }
         return finished ?? SystemDataReport(scannedAt: Date(), items: [], totalBytes: 0, freeBytes: 0, purgeableBytes: 0, complete: false)

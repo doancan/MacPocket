@@ -78,6 +78,11 @@ struct SystemDataView: View {
                                                description: Text("Bilinen konumlarda ve büyük klasörlerde temizlenebilecek bir şey bulunmadı."))
                             .frame(maxWidth: .infinity, minHeight: 220)
                     } else {
+                        if model.report?.scope == .quick, !model.isScanning {
+                            CompactNotice(summary: String(localized: "Bu, Hızlı taramanın sonucu; yalnız güvenli kalemleri içerir."),
+                                          detail: String(localized: "Derin Tarama simülatörleri, Docker’ı, yedekleri, proje klasörlerini ve açıklanamayan büyük klasörleri de ölçer."),
+                                          tone: .accent)
+                        }
                         SystemDataOverview(model: model)
                         // The page's sections, in the standard full-width tab bar under the summary.
                         GlassTabBar(tabs: [GlassTab(id: SystemDataViewModel.Tab.items, title: "Öğeler", symbol: "list.bullet"),
@@ -124,9 +129,11 @@ struct SystemDataView: View {
 
 }
 
-/// Scan controls for Disk Yöneticisi's heading while the Sistem Verisi tab is shown.
+/// Scan controls for Disk Yöneticisi's heading while Disk Temizleyici is shown, in either mode.
 struct SystemDataHeadingActions: View {
     let model: SystemDataViewModel
+    /// What the scan button scans: Hızlı runs the quick scan, Derin Tarama the full one.
+    var scope = SystemDataScanScope.full
 
     var body: some View {
         if model.isScanning {
@@ -141,8 +148,10 @@ struct SystemDataHeadingActions: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
-            Button { model.startScan() } label: {
-                Label(model.report == nil ? "Taramayı Başlat" : "Yeniden Tara", systemImage: "arrow.clockwise")
+            // After a quick scan, Derin Tarama has not run yet: its button starts it rather than "re"-scanning.
+            let rescan = model.report.map { scope == .quick || $0.scope == .full } ?? false
+            Button { model.startScan(scope: scope) } label: {
+                Label(rescan ? "Yeniden Tara" : "Taramayı Başlat", systemImage: "arrow.clockwise")
             }
             .buttonStyle(.pocketPrimary)
             .keyboardShortcut("r", modifiers: .command)
@@ -168,6 +177,13 @@ private struct IntroCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pocketCard()
+    }
+}
+
+/// What Güvenli, İncele and Elle mean, said once beside the legend.
+struct SafetyLegendInfo: View {
+    var body: some View {
+        InfoButton(text: String(localized: "Güvenli: sahibi olan araç kendisi yeniden oluşturur; kaybedilen yalnız zamandır. İncele: geri getirmek bir şeye mal olur (indirme, oturum, simülatör) ya da senin dosyandır; hiçbir zaman kendiliğinden seçilmez. Elle: MacPocket silmez; satır bunu nasıl yapacağını söyler."))
     }
 }
 
@@ -221,7 +237,7 @@ struct TileRow: Layout {
     }
 }
 
-private struct ScanProgressCard: View {
+struct ScanProgressCard: View {
     let text: String
     let progress: SystemDataScanProgress?
     let found: Int
@@ -237,7 +253,7 @@ private struct ScanProgressCard: View {
             ProgressView(value: progress?.fraction ?? 0)
             if let progress {
                 HStack(spacing: PocketSpacing.m) {
-                    Text("Aşama \(progress.phaseIndex)/\(SystemDataScanProgress.phaseCount)")
+                    Text("Aşama \(progress.phaseIndex)/\(progress.phaseCount)")
                     Text("\(progress.visitedEntries.formatted()) dosya tarandı").monospacedDigit()
                     if !progress.currentName.isEmpty {
                         Text(verbatim: progress.currentName).lineLimit(1).truncationMode(.middle)
@@ -309,10 +325,10 @@ private struct SystemDataOverview: View {
                     legend("Güvenli", byteText(safe), PocketTone.success.color)
                     legend("İncele", byteText(review), PocketTone.warning.color)
                     legend("Elle", byteText(manual), .secondary)
+                    SafetyLegendInfo()
                 }
                 .font(.caption)
             }
-            .accessibilityElement(children: .combine)
             if !model.isScanning, let report, report.isPartial {
                 PocketMessage(report.complete
                               ? "\(report.unreadablePlaces) yer okunamadı (izin yok); bunların boyutu toplamlara dahil değil. Tam Disk Erişimi daha eksiksiz bir tarama sağlar."
@@ -380,8 +396,8 @@ private struct SystemDataItemsTab: View {
                                        description: Text("Aramayı değiştir veya gizlenen kalemleri geri getir."))
                     .frame(maxWidth: .infinity, minHeight: 160)
             }
-            if !model.hiddenIDs.isEmpty {
-                Button("\(model.hiddenIDs.count) gizli kalemi geri getir") { model.unhideAll() }.buttonStyle(.link)
+            if model.hiddenCount > 0 {
+                Button("\(model.hiddenCount) gizli kalemi geri getir") { model.unhideAll() }.buttonStyle(.link)
             }
         }
     }
@@ -901,7 +917,7 @@ private struct SelectionTray: View {
 }
 
 /// The confirmation, inline: every operation exactly as it will run, then the choice.
-private struct SystemDataConfirmation: View {
+struct SystemDataConfirmation: View {
     let preview: SystemDataRemovalPreview
     /// Why the last confirm didn't go through (the identity check failed): shown here, where the person is
     /// looking, not at the top of a page they may have scrolled away from.

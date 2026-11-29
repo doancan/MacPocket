@@ -40,7 +40,7 @@ enum PocketPage: String, CaseIterable, Identifiable, Hashable {
 
 /// The tabs of Disk Yöneticisi. Raw values are stable identifiers (stored, and used as command-bar ids).
 enum DiskManagerTab: String, CaseIterable, Identifiable, Hashable {
-    // Disk Temizleyici is one tab with two modes: `systemData` (Derin Tarama) and `cleanup` (Hızlı).
+    // Disk Temizleyici is one tab with two modes: `cleanup` (Hızlı) and `systemData` (Derin Tarama).
     // `lens` is the Alan Haritası tab; it kept its stored id when the file lists were merged into it.
     case overview = "disk-overview", systemData = "system-data", cleanup = "system-junk", lens = "space-lens"
     var id: String { rawValue }
@@ -49,6 +49,14 @@ enum DiskManagerTab: String, CaseIterable, Identifiable, Hashable {
     init?(stored value: String) {
         if value == "disk-files" { self = .lens; return }
         self.init(rawValue: value)
+    }
+
+    /// The cleaner mode used last; the tab reopens in it, Hızlı at first.
+    static let cleanerModeKey = "MacPocket.diskCleanerMode"
+
+    /// The mode the cleaner tab opens in, from the stored value: Hızlı unless the other mode was used last.
+    static func cleanerMode(stored: String?) -> DiskManagerTab {
+        stored.flatMap(DiskManagerTab.init(rawValue:)).flatMap { $0.isCleaner ? $0 : nil } ?? .cleanup
     }
 
     /// The tab bar's entries; both cleaner modes share the Disk Temizleyici tab.

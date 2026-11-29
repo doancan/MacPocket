@@ -47,6 +47,9 @@ final class SystemDataViewModel {
     static let confirmDeleteWithAuthenticationKey = "MacPocket.systemData.confirmDeleteWithAuthentication"
     static let uiStateKey = "MacPocket.systemData.uiState"
     static let hiddenKey = "MacPocket.systemData.hidden"
+    /// Paths the person marked "keep" in the quick cleaner before it became a view of this page. They are
+    /// honoured as hidden rows, so nothing that holds one is ever offered again.
+    static let keptPathsKey = "MacPocket.cleanup.protected"
     static let freeUpSizes = [5, 10, 20, 50, 100]
 
     private(set) var phase = Phase.idle
@@ -112,6 +115,11 @@ final class SystemDataViewModel {
         restoreUIState()
     }
 
+    static func keptPaths(in defaults: UserDefaults) -> Set<String> { Set(defaults.stringArray(forKey: keptPathsKey) ?? []) }
+
+    /// Hidden rows, counting each kept path as one.
+    var hiddenCount: Int { hiddenIDs.count + Self.keptPaths(in: defaults).count }
+
     static var liveEnvironment: SystemDataEnvironment {
         SystemDataEnvironment(includeExternalProjects: SystemDataExternalVolumes.isEnabled(), installedAppName: { id in
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { FileManager.default.displayName(atPath: $0.path) }
@@ -148,7 +156,9 @@ final class SystemDataViewModel {
 
     // MARK: Scanning
 
-    func startScan() {
+    /// - Parameter scope: `.quick` for Hızlı. Only a full scan feeds the history and the menu bar summary, so a
+    /// quick one never looks like System Data shrank.
+    func startScan(scope: SystemDataScanScope = .full) {
         guard !isScanning else { return }
         errorMessage = nil
         statusMessage = nil
@@ -160,8 +170,9 @@ final class SystemDataViewModel {
         scanTask = Task { [weak self] in
             guard let self else { return }
             let hidden = hiddenIDs
+            let kept = Self.keptPaths(in: defaults)
             if rememberChanges { history = await store.load() }
-            for await event in scanner.scan(hidden: hidden) {
+            for await event in scanner.scan(hidden: hidden, keptPaths: kept, scope: scope) {
                 switch event {
                 case .phase(let text): phase = .scanning(text)
                 case .progress(let reading): scanProgress = reading
@@ -199,11 +210,11 @@ final class SystemDataViewModel {
         scanProgress = nil
         report = finished
         items = finished.items
-        SystemDataSummary(report: finished).save(to: defaults, file: summaryFile)
+        if finished.scope == .full { SystemDataSummary(report: finished).save(to: defaults, file: summaryFile) }
         selection.formIntersection(Set(items.map(\.id)))
         if rememberChanges, !Task.isCancelled {
             do {
-                history = try await store.update { $0.record(finished) }
+                if finished.scope == .full { history = try await store.update { $0.record(finished) } }
                 try await store.saveLastReport(finished)
             } catch { errorMessage = error.localizedDescription }
         }
@@ -305,6 +316,26 @@ final class SystemDataViewModel {
                                      home: environment.home, temporaryDirectory: environment.temporaryDirectory)
     }
 
+    // MARK: Hızlı
+
+    /// The Safe rows Hızlı lists, by group, largest group first. The Trash has its own line.
+    var safeGroups: [(group: SystemDataGroup, items: [SystemDataItem], bytes: Int64)] {
+        let safe = items.filter(SystemDataAutoClean.isSafeCandidate)
+        return Dictionary(grouping: safe, by: \.group).map { group, members in
+            (group, members.sorted { $0.sizeBytes != $1.sizeBytes ? $0.sizeBytes > $1.sizeBytes : $0.id < $1.id },
+             members.reduce(0) { $0 + $1.sizeBytes })
+        }.sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.group.rawValue < $1.group.rawValue }
+    }
+
+    var trashItem: SystemDataItem? { items.first { $0.group == .trash && $0.isRemovable && $0.sizeBytes > 0 } }
+
+    /// Opens the confirmation for the Trash alone; it is emptied for good.
+    func emptyTrash() {
+        guard let trashItem else { return }
+        selection = [trashItem.id]
+        requestRemoval()
+    }
+
     /// One tap from the overview: select exactly the cleanable Safe items and show the confirmation with
     /// every command.
     func cleanSafeNow() {
@@ -322,9 +353,9 @@ final class SystemDataViewModel {
         report = SystemDataReport(scannedAt: current.scannedAt, items: items, totalBytes: capacity?.totalBytes ?? current.totalBytes,
                                   freeBytes: capacity?.availableBytes ?? current.freeBytes,
                                   purgeableBytes: capacity?.purgeableBytes ?? current.purgeableBytes,
-                                  complete: current.complete, unreadablePlaces: current.unreadablePlaces)
+                                  complete: current.complete, unreadablePlaces: current.unreadablePlaces, scope: current.scope)
         guard let report else { return }
-        SystemDataSummary(report: report).save(to: defaults, file: summaryFile)
+        if report.scope == .full { SystemDataSummary(report: report).save(to: defaults, file: summaryFile) }
         // What was removed stays gone on the next launch, too.
         if rememberChanges { try? await store.saveLastReport(report) }
     }
@@ -377,7 +408,8 @@ final class SystemDataViewModel {
     func unhideAll() {
         hiddenIDs = []
         defaults.removeObject(forKey: Self.hiddenKey)
-        startScan()
+        defaults.removeObject(forKey: Self.keptPathsKey)
+        startScan(scope: report?.scope ?? .full)
     }
 
     func loadBreakdown(for item: SystemDataItem) async {

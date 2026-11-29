@@ -218,6 +218,64 @@ import Testing
         #expect(probes["xcode.archives"]?.busyBundleIDs == ["com.apple.dt.Xcode"])
     }
 
+    // MARK: Quick scope
+
+    @Test func aQuickScanMeasuresOnlyWhatCanBeSafeAndRunsNoTool() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Library/Caches/Homebrew/a.tar", in: home)                         // Safe catalog row
+        try write("Library/Caches/com.example.Viewer/x", in: home)                   // per-app cache
+        try write("Library/Developer/Xcode/DerivedData/App-abc/Build/o", in: home)   // DerivedData
+        try write(".cargo/registry/crate", in: home)                                 // Review catalog row
+        try write("Downloads/Setup.dmg", in: home)                                   // installer
+        try write("Projects/web/package.json", in: home, megabytes: 0)
+        try write("Projects/web/node_modules/big.bin", in: home, megabytes: 25)      // project folder
+        try write("Library/Application Support/com.gone.app/data", in: home, megabytes: 210) // catch-all
+        let commands = MovedURLs()
+        let environment = SystemDataEnvironment(home: home, systemRoot: home.appending(path: "system"), temporaryDirectory: home.appending(path: "tmp"),
+                                                toolSearchPaths: ["/usr/bin"],
+                                                run: { executable, _ in commands.append(URL(fileURLWithPath: executable)); return nil }, capacity: { nil })
+        var report: SystemDataReport?
+        var phases: [SystemDataScanProgress] = []
+        for await event in SystemDataScanner(environment: environment).scan(scope: .quick) {
+            if case .finished(let finished) = event { report = finished }
+            if case .progress(let reading) = event { phases.append(reading) }
+        }
+        let quick = try #require(report)
+        #expect(quick.scope == .quick)
+        #expect(Set(quick.items.map(\.id)) == ["pkg.homebrew", "appCache.com.example.Viewer", "xcode.derivedData"])
+        #expect(commands.urls.isEmpty, "no simctl, tmutil, docker or xcode-select")
+        #expect(phases.allSatisfy { $0.phaseCount == 1 && $0.fraction <= 1 })
+    }
+
+    @Test func keptPathsHideEveryRowThatWouldReachThem() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Library/Caches/com.example.Kept/x", in: home)
+        try write("Library/Caches/com.example.Other/x", in: home)
+        try write("Library/Logs/Kept.log", in: home)
+        try write("Library/Caches/Homebrew/downloads/keep.tar", in: home)
+        let kept: Set<String> = [home.appending(path: "Library/Caches/com.example.Kept").path, home.appending(path: "Library/Logs/Kept.log").path,
+                                 home.appending(path: "Library/Caches/Homebrew/downloads").path]
+        let environment = SystemDataEnvironment(home: home, systemRoot: home.appending(path: "system"), temporaryDirectory: home.appending(path: "tmp"),
+                                                run: { _, _ in nil }, capacity: { nil })
+        var ids: [String] = []
+        for await event in SystemDataScanner(environment: environment).scan(keptPaths: kept, scope: .quick) {
+            if case .finished(let report) = event { ids = report.items.map(\.id) }
+        }
+        #expect(ids == ["appCache.com.example.Other"], "the kept cache, and the Logs and Homebrew rows that hold kept paths, are left out")
+    }
+
+    @Test func aReportSavedWithoutAScopeReadsAsAFullScan() throws {
+        let saved = SystemDataReport(scannedAt: Date(timeIntervalSince1970: 1_800_000_000), items: [], totalBytes: 1, freeBytes: 1,
+                                     purgeableBytes: 0, complete: true, scope: .quick)
+        var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as? [String: Any])
+        #expect(object["scope"] as? String == "quick")
+        object.removeValue(forKey: "scope")
+        let decoded = try JSONDecoder().decode(SystemDataReport.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(decoded.scope == .full)
+    }
+
     // MARK: Trash
 
     @Test func theTrashIsEmptiedForGoodInEitherModeAndLinksInItAreNotFollowed() async throws {
