@@ -110,5 +110,13 @@ for key in shortcut_missing:
 for key in shortcut_mismatched:
     print(f"shortcut recorder: format specifier mismatch: {key}")
 print(f"shortcut recorder: {len(shortcut_en)} keys, {len(shortcut_missing)} missing Turkish, {len(shortcut_mismatched)} format mismatches")
-sys.exit(1 if missing or mismatched or shortcut_missing or shortcut_mismatched else 0)
+# Plural rules come from a .stringsdict; without a Turkish one, a Turkish UI falls back to the English plural
+# ("16 items"). Turkish has one form, so each entry is its own key.
+english_plural_file = load_table(os.path.join(resources, "en.lproj", "Localizable.stringsdict"))
+turkish_plurals = load_table(os.path.join(resources, "tr.lproj", "Localizable.stringsdict"))
+plural_gaps = sorted(set(english_plural_file) ^ set(turkish_plurals))
+for key in plural_gaps:
+    print(f"Turkish plural table out of step with English: {key!r}")
+print(f"plurals: {len(english_plural_file)} English, {len(turkish_plurals)} Turkish, {len(plural_gaps)} out of step")
+sys.exit(1 if missing or mismatched or shortcut_missing or shortcut_mismatched or plural_gaps else 0)
 PY
