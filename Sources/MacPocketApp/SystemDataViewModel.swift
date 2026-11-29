@@ -343,6 +343,43 @@ final class SystemDataViewModel {
 
     private var runningBundleIDs: Set<String> { Set(environment.runningApplications().compactMap(\.bundleID)) }
 
+    /// Safe rows the one-tap button leaves out, with why; the page names them next to the button so the number
+    /// it shows is never mistaken for everything Safe.
+    var skippedSafeItems: [(item: SystemDataItem, block: SystemDataCleanBlock)] {
+        let running = runningBundleIDs
+        return items.filter(SystemDataAutoClean.isSafeCandidate).compactMap { item in
+            SystemDataAutoClean.block(for: item, runningBundleIDs: running, home: environment.home,
+                                      temporaryDirectory: environment.temporaryDirectory).map { (item, $0) }
+        }
+    }
+
+    func skipReason(_ block: SystemDataCleanBlock) -> String {
+        switch block {
+        case .appOpen(let bundleID): String(localized: "\(appName(bundleID)) açık. Kapatınca temizlenir.")
+        case .needsPassword: String(localized: "Parola istiyor.")
+        case .pickByHand: String(localized: "Uygulama önbellekleri elle seçilir.")
+        }
+    }
+
+    /// "3 GB atlandı: Xcode açık. Kapatınca temizlenir." Nil when one tap leaves nothing Safe out.
+    var skippedSummary: String? {
+        let skipped = skippedSafeItems
+        guard !skipped.isEmpty else { return nil }
+        let bytes = skipped.reduce(Int64(0)) { $0 + $1.item.sizeBytes }
+        var openApps: [String] = []
+        for case .appOpen(let bundleID) in skipped.map(\.block) where !openApps.contains(appName(bundleID)) { openApps.append(appName(bundleID)) }
+        var reasons: [String] = []
+        if !openApps.isEmpty { reasons.append(String(localized: "\(openApps.joined(separator: ", ")) açık. Kapatınca temizlenir.")) }
+        if skipped.contains(where: { $0.block == .needsPassword }) { reasons.append(skipReason(.needsPassword)) }
+        if skipped.contains(where: { $0.block == .pickByHand }) { reasons.append(skipReason(.pickByHand)) }
+        return String(localized: "\(pocketDiskBytes(bytes)) atlandı: \(reasons.joined(separator: " "))")
+    }
+
+    /// The name people know an app by: the running app's, else the installed one's, else its identifier.
+    private func appName(_ bundleID: String) -> String {
+        environment.runningApplications().first { $0.bundleID == bundleID }?.name ?? environment.installedAppName(bundleID) ?? bundleID
+    }
+
     /// How old a saved scan may be before one tap cleans from it: rows change (apps open, caches move), so after
     /// a day the page asks for a rescan first.
     static let oneTapReportLifetime: TimeInterval = 86_400

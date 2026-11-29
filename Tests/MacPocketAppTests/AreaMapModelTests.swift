@@ -87,6 +87,13 @@ final class AreaMapModelTests: XCTestCase {
         XCTAssertTrue(model.isPartial)
         XCTAssertTrue(model.stoppedEarly)
         XCTAssertNil(model.failure)
+        XCTAssertNil(model.lastScanBytes(for: root), "a stopped scan's size is not the location's size")
+    }
+
+    func testACompleteScanRemembersTheLocationSize() async throws {
+        let root = try standardFixture()
+        let model = await scanned(root)
+        XCTAssertEqual(model.lastScanBytes(for: root), model.tree?.allocatedBytes)
     }
 
     func testFilterNarrowsTheLists() async throws {

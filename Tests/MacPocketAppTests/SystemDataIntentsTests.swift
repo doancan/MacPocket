@@ -265,6 +265,19 @@ final class SystemDataExperienceTests: XCTestCase {
         XCTAssertEqual(page.cleanBlock(for: player), .pickByHand)
         XCTAssertFalse(page.cleanableNow.contains { $0.id == player.id }, "an app's own cache is never part of one tap")
         XCTAssertNil(page.cleanBlock(for: try XCTUnwrap(page.items.first { $0.id == "pkg.homebrew" })))
+        XCTAssertEqual(page.skippedSafeItems.map(\.item.id), [player.id], "the headline's second line names what one tap leaves out")
+        XCTAssertEqual(page.skippedSafeItems.first?.block, .pickByHand)
+    }
+
+    /// The reason names the open app as the person knows it.
+    func testASkippedRowNamesItsOpenApp() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        var running = environment
+        running.runningApplications = { [RunningApplicationInfo(bundleID: "com.example.editor", name: "Editor")] }
+        let page = model(running, defaults: temporaryDefaults(), root: root)
+        XCTAssertEqual(page.skipReason(.appOpen(bundleID: "com.example.editor")), String(localized: "\("Editor") açık. Kapatınca temizlenir."))
+        XCTAssertEqual(page.skipReason(.appOpen(bundleID: "com.example.gone")), String(localized: "\("com.example.gone") açık. Kapatınca temizlenir."))
     }
 
     private func scanned(_ model: SystemDataViewModel) async throws {

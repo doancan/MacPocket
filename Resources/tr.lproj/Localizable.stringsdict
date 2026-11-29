@@ -112,10 +112,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld gizli kalemi geri getir</string>
 	</dict>
-	<key>%lld grup · %@ geri alınabilir</key>
+	<key>%lld grup · en çok %@ geri alınabilir</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld grup · %@ geri alınabilir</string>
+		<string>%lld grup · en çok %@ geri alınabilir</string>
 	</dict>
 	<key>%lld gün</key>
 	<dict>
@@ -172,10 +172,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld kalem</string>
 	</dict>
-	<key>%lld kalem güvenle temizlenebilir</key>
+	<key>%lld kalem şimdi temizlenebilir</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld kalem güvenle temizlenebilir</string>
+		<string>%lld kalem şimdi temizlenebilir</string>
 	</dict>
 	<key>%lld karakter</key>
 	<dict>

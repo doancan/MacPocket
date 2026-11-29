@@ -12,8 +12,8 @@ enum AreaMapMode: String, CaseIterable, Identifiable {
         case .map: "Harita"
         case .large: "Büyük Dosyalar"
         case .folders: "Klasörler"
-        case .stale: "Eski"
-        case .duplicates: "Yinelenenler"
+        case .stale: "Eski Dosyalar"
+        case .duplicates: "Yinelenen Dosyalar"
         }
     }
 
@@ -302,7 +302,8 @@ final class AreaMapModel {
         stoppedEarly = report.stopped
         unreadablePaths = report.unreadablePaths
         setRoot(report.root.url)
-        rememberSize(report.root.allocatedBytes, of: report.root.url)
+        // A stopped or cut-off scan measured part of the location; its size would mislead on the location card.
+        if !report.stopped, !report.limitReached { rememberSize(report.root.allocatedBytes, of: report.root.url) }
         rebuildRows()
         findDuplicates()
     }

@@ -1,5 +1,6 @@
 import XCTest
 @testable import MacPocketApp
+import MacPocketCore
 import MacPocketTestSupport
 
 /// Temizlik, Disk Analizi and the disk tools moved into Disk Yöneticisi; everything that named them must
@@ -28,6 +29,16 @@ final class DiskManagerNavigationTests: XCTestCase {
             defaults.set(tool, forKey: LaunchDestination.lastToolKey)
             XCTAssertEqual(LaunchDestination.atLaunch(from: defaults), LaunchDestination(page: .diskManager, diskTab: tab), tool)
         }
+    }
+
+    func testTheStartupDriveSuggestsCleaningBelowFifteenPercentFree() {
+        func capacity(free: Int64) -> VolumeCapacity {
+            VolumeCapacity(name: "Macintosh HD", totalBytes: 1_000, availableBytes: free, importantAvailableBytes: free + 100)
+        }
+        XCTAssertTrue(capacity(free: 149).suggestsCleaning)
+        XCTAssertFalse(capacity(free: 150).suggestsCleaning)
+        XCTAssertFalse(VolumeCapacity(name: "Empty", totalBytes: 0, availableBytes: 0, importantAvailableBytes: 0).suggestsCleaning,
+                       "a volume that reported no size says nothing")
     }
 
     func testTheDiskTabIsRemembered() {

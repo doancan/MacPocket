@@ -27,10 +27,26 @@ final class USBEjectModel: ObservableObject {
     private var changes: AsyncStream<Void>.Continuation?
     private var runGeneration = UUID()
 
+    private let ejectDrive: @Sendable (EjectDrive) async throws -> Void
+    /// How long "… güvenle çıkarıldı." stays: it reports the eject that just happened, not the card's state.
+    private let noticeLifetime: Duration
+    private var noticeExpiry: Task<Void, Never>?
+
     init(loadDrives: @escaping @Sendable () async throws -> [EjectDrive] = { try await USBEject.load() },
-         observeChanges: @escaping ObserveChanges = DiskChangeObservation.observe) {
+         observeChanges: @escaping ObserveChanges = DiskChangeObservation.observe,
+         ejectDrive: @escaping @Sendable (EjectDrive) async throws -> Void = { try await USBEject.eject($0) },
+         noticeLifetime: Duration = .seconds(5)) {
         self.loadDrives = loadDrives
         self.observeChanges = observeChanges
+        self.ejectDrive = ejectDrive
+        self.noticeLifetime = noticeLifetime
+    }
+
+    /// Ejects the drives a confirmation listed. A drive plugged in since, even one that reuses a listed BSD id,
+    /// was never shown, so it is left alone.
+    func eject(_ shown: [EjectDrive]) async {
+        let identities = Set(shown.map(\.identity))
+        await eject(Set(drives.filter { identities.contains($0.identity) }.map(\.id)))
     }
 
     func run() async {
@@ -117,13 +133,14 @@ final class USBEjectModel: ObservableObject {
         let targets = drives.filter { ids.contains($0.id) }
         guard !targets.isEmpty else { return }
         ejecting = true
+        noticeExpiry?.cancel()
         success = nil
         defer { ejecting = false }
         var removed: [String] = []
         for drive in targets {
             failures[drive.id] = nil
             do {
-                try await USBEject.eject(drive)
+                try await ejectDrive(drive)
                 removed.append(drive.name)
                 selection.remove(drive.id)
                 usage[drive.id] = nil
@@ -132,7 +149,14 @@ final class USBEjectModel: ObservableObject {
                 await inspect(drive)
             }
         }
-        if !removed.isEmpty { success = String(localized: "\(removed.joined(separator: ", ")) güvenle çıkarıldı.") }
+        if !removed.isEmpty {
+            success = String(localized: "\(removed.joined(separator: ", ")) güvenle çıkarıldı.")
+            noticeExpiry = Task { [weak self, noticeLifetime] in
+                try? await Task.sleep(for: noticeLifetime)
+                guard !Task.isCancelled else { return }
+                self?.success = nil
+            }
+        }
         await refresh(force: true)
     }
 }

@@ -457,7 +457,7 @@ private struct CleanupTile: View {
             } else if cleaner.report != nil {
                 let cleanable = cleaner.cleanableNow
                 TileValue(value: pocketDiskBytes(cleanable.reduce(Int64(0)) { $0 + $1.sizeBytes }),
-                          caption: String(localized: "\(cleanable.count) kalem güvenle temizlenebilir"), rolls: true)
+                          caption: String(localized: "\(cleanable.count) kalem şimdi temizlenebilir"), rolls: true)
             } else {
                 TileValue(value: "—", caption: String(localized: "Önbellek ve günlükleri tara"), rolls: true)
             }

@@ -51,7 +51,7 @@ struct SystemDataView: View {
                     if let error = model.errorMessage { PocketMessage(error, error: true) }
                     if model.report == nil, !model.isScanning, model.items.isEmpty {
                         PocketEmptyState(title: "Sistem Verisi neyle doluyor?", systemImage: "scope",
-                                         detail: "Simülatörleri, Xcode’u, Docker’ı, günlükleri ve derleme klasörlerini tek tek ölçer.") {
+                                         detail: "macOS’un Depolama ayarlarında “Sistem Verisi” dediği alan: önbellekler, günlükler, simülatörler, yedekler ve derleme klasörleri. Tarama bunları tek tek ölçer ve neyin güvenle silinebileceğini söyler.") {
                             Button("Tara") { model.startScan() }.buttonStyle(.pocketPrimary)
                         }
                     } else if model.report != nil, !model.isScanning, model.items.isEmpty {
@@ -175,22 +175,30 @@ private struct SystemDataOverview: View {
         let cleanable = model.isScanning ? [] : model.cleanableNow
         let cleanableBytes = cleanable.reduce(Int64(0)) { $0 + $1.sizeBytes }
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            // One row: the numbers wrap under each other when the window is narrow, the button stays last.
-            PocketFlowLayout(spacing: PocketSpacing.xl, lineSpacing: PocketSpacing.s) {
-                stat("Sistem Verisi", byteText(items.reduce(0) { $0 + $1.sizeBytes }), help: weeklyDetail)
-                stat("Hemen boşaltılabilir", byteText(cleanableBytes), help: "Parola istemeyen, uygulaması kapalı Güvenli kalemler")
-                // Free space comes with the finished report; until then say so instead of showing a false "0
-                // bytes".
-                if let report {
-                    stat("Boş alan", byteText(report.freeBytes),
-                         help: "macOS’un geri verebileceği tahmini \(byteText(report.purgeableBytes)) ayrıca var")
-                } else {
-                    stat("Boş alan", "—", help: "Tarama bitince gösterilir")
+            VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                // One row: the numbers wrap under each other when the window is narrow, the button stays last.
+                PocketFlowLayout(spacing: PocketSpacing.xl, lineSpacing: PocketSpacing.s) {
+                    // The sum of the measured rows, not the figure macOS calls System Data.
+                    stat("Ölçülen", byteText(items.reduce(0) { $0 + $1.sizeBytes }), help: weeklyDetail)
+                    stat("Şimdi temizlenebilir", byteText(cleanableBytes), help: "Parola istemeyen, uygulaması kapalı Güvenli kalemler")
+                    // Free space comes with the finished report; until then say so instead of showing a false "0
+                    // bytes".
+                    if let report {
+                        stat("Boş alan", byteText(report.freeBytes),
+                             help: "macOS’un geri verebileceği tahmini \(byteText(report.purgeableBytes)) ayrıca var")
+                    } else {
+                        stat("Boş alan", "—", help: "Tarama bitince gösterilir")
+                    }
+                    if !cleanable.isEmpty { oneTapButton }
                 }
-                if !cleanable.isEmpty, !model.needsRescanBeforeCleaning {
-                    Button { model.cleanSafeNow() } label: { Label("Güvenlileri Temizle…", systemImage: "sparkles") }
-                        .buttonStyle(.pocketPrimary).disabled(model.removing)
-                        .help("Her komut silmeden önce gösterilir ve onayını bekler. Parola isteyenler ve uygulaması açık olanlar dahil değil; onları listeden seçebilirsin.")
+                if !model.isScanning {
+                    if model.needsRescanBeforeCleaning, let scannedAt = report?.scannedAt {
+                        Label("Son tarama \(scannedAt.formatted(.relative(presentation: .named)))", systemImage: "clock")
+                            .font(.caption).foregroundStyle(Color.readableSecondary)
+                    }
+                    if let skipped = model.skippedSummary {
+                        Label(skipped, systemImage: "pause.circle").font(.caption).foregroundStyle(Color.readableSecondary)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -217,6 +225,19 @@ private struct SystemDataOverview: View {
                               ? "\(report.unreadablePlaces) yer okunamadı (izin yok); bunların boyutu toplamlara dahil değil. Tam Disk Erişimi daha eksiksiz bir tarama sağlar."
                               : "Tarama süre sınırına ulaştı; liste eksik olabilir.", tone: .warning)
             }
+        }
+    }
+
+    /// One tap cleans from the saved rows only while they are fresh; after a day it rescans first.
+    @ViewBuilder private var oneTapButton: some View {
+        if model.needsRescanBeforeCleaning {
+            Button { model.startScan() } label: { Label("Yeniden Tara", systemImage: "arrow.clockwise") }
+                .buttonStyle(.pocketPrimary).disabled(model.removing)
+                .help("Sonuçlar bir günden eski; temizlemeden önce yeniden tara.")
+        } else {
+            Button { model.cleanSafeNow() } label: { Label("Güvenlileri Temizle…", systemImage: "sparkles") }
+                .buttonStyle(.pocketPrimary).disabled(model.removing)
+                .help("Her komut silmeden önce gösterilir ve onayını bekler. Parola isteyenler, uygulaması açık olanlar ve uygulama önbellekleri dahil değil; onları listeden seçebilirsin.")
         }
     }
 
@@ -899,7 +920,7 @@ struct SystemDataConfirmation: View {
                 // Permanent deletion cannot be undone, so Return cancels; deleting takes a click or ⌘⌫.
                 // Moving to the Trash is recoverable, so there Return confirms as usual.
                 Button("Vazgeç", action: onCancel).keyboardShortcut(permanent ? .defaultAction : .cancelAction)
-                Button(permanent ? "Sil" : "Çöp’e Taşı", role: .destructive, action: onConfirm)
+                Button(permanent ? "Kalıcı Olarak Sil" : "Çöp’e Taşı", role: .destructive, action: onConfirm)
                     .keyboardShortcut(permanent ? KeyboardShortcut(.delete, modifiers: .command) : .defaultAction)
             }
         }

@@ -286,7 +286,7 @@ struct StorageOverviewPanel<Top: View>: View {
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     HStack(spacing: PocketSpacing.xs) {
                         Text("Açıklanamayan").font(.callout.weight(.medium))
-                        InfoButton(text: String(localized: "Ölçülen kategorilere ve macOS bölümlerine sığmayan alan: anlık görüntüler, ~/Library’nin geri kalanı, korumalı klasörler. Disk Temizleyici bunları kalem kalem ölçer."))
+                        InfoButton(text: String(localized: "Ölçülen kategorilere ve macOS bölümlerine sığmayan alan: anlık görüntüler, ~/Library’nin geri kalanı, korumalı klasörler. macOS bunu “Sistem Verisi” olarak gösterir. Disk Temizleyici bunları kalem kalem ölçer."))
                         Spacer(minLength: PocketSpacing.s)
                         Text(pocketDiskBytes(unexplained)).font(.callout.weight(.medium)).monospacedDigit()
                     }

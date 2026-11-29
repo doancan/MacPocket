@@ -194,9 +194,11 @@ struct AreaMapView: View {
             }
             Spacer(minLength: 0)
             if let date = model.scannedAt {
-                Text(date.formatted(.relative(presentation: .named).locale(pocketLocale)))
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .help(Text("Tarama zamanı: \(date.formatted(date: .abbreviated, time: .standard))"))
+                TimelineView(.everyMinute) { _ in
+                    Text("Son tarama: \(date.formatted(.relative(presentation: .named).locale(pocketLocale)))")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .help(Text("Tarama zamanı: \(date.formatted(date: .abbreviated, time: .standard))"))
+                }
             }
         }
         .font(.callout)
@@ -306,7 +308,8 @@ struct AreaMapView: View {
                 }
             case .ready:
                 let reclaimable = model.duplicateGroups.reduce(Int64(0)) { $0 + $1.reclaimableBytes }
-                Text("\(model.duplicateCount) grup · \(pocketDiskBytes(reclaimable)) geri alınabilir").foregroundStyle(.secondary).monospacedDigit()
+                Text("\(model.duplicateCount) grup · en çok \(pocketDiskBytes(reclaimable)) geri alınabilir").foregroundStyle(.secondary).monospacedDigit()
+                InfoButton(text: String(localized: "Klonlanmış kopyalar alan açmayabilir."))
                 Button("Fazla Kopyaları Seç") { model.selectExtraCopies() }
                     .controlSize(.small)
                     .disabled(model.duplicateGroups.isEmpty || model.busy)

@@ -365,10 +365,10 @@
 			<string>Bring back %lld hidden items</string>
 		</dict>
 	</dict>
-	<key>%lld grup · %@ geri alınabilir</key>
+	<key>%lld grup · en çok %@ geri alınabilir</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@ · %@ reclaimable</string>
+		<string>%#@count@ · up to %@ reclaimable</string>
 		<key>count</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -557,10 +557,10 @@
 			<string>%lld items</string>
 		</dict>
 	</dict>
-	<key>%lld kalem güvenle temizlenebilir</key>
+	<key>%lld kalem şimdi temizlenebilir</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@ can be cleaned safely</string>
+		<string>%#@count@ can be cleaned now</string>
 		<key>count</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>

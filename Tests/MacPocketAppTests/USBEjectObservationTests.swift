@@ -154,3 +154,53 @@ private actor DiskListFixture {
         await task.value
     }
 }
+
+private final class EjectLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [String] = []
+    var identities: [String] { lock.withLock { stored } }
+    func append(_ identity: String) { lock.withLock { stored.append(identity) } }
+}
+
+@MainActor final class USBEjectActionTests: XCTestCase {
+    private func drive(_ id: String, identity: String) -> EjectDrive {
+        EjectDrive(id: id, identity: identity, name: identity, connection: "USB", capacity: 1000, volumes: [])
+    }
+
+    private func wait(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<400 {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return false
+    }
+
+    /// The success line belongs to the eject that just happened, not to the card for good.
+    func testTheEjectNoticeGoesAwayAfterAFewSeconds() async {
+        let reader = DiskListFixture()
+        await reader.set([drive("disk4", identity: "a")])
+        let model = USBEjectModel(loadDrives: { await reader.load() }, observeChanges: { _ in nil },
+                                  ejectDrive: { _ in }, noticeLifetime: .milliseconds(40))
+        await model.refresh()
+        await model.eject(["disk4"])
+        XCTAssertNotNil(model.success, "the refresh that follows the eject keeps the notice")
+        let cleared = await wait { model.success == nil }
+        XCTAssertTrue(cleared)
+    }
+
+    /// "Tümünü Çıkar" ejects what its confirmation listed; a drive plugged in meanwhile (even one that reuses
+    /// a BSD id) is not ejected without being shown.
+    func testEjectAllActsOnTheDrivesTheConfirmationShowed() async {
+        let reader = DiskListFixture()
+        await reader.set([drive("disk4", identity: "a"), drive("disk5", identity: "b")])
+        let ejected = EjectLog()
+        let model = USBEjectModel(loadDrives: { await reader.load() }, observeChanges: { _ in nil },
+                                  ejectDrive: { ejected.append($0.identity) })
+        await model.refresh()
+        let shown = model.drives
+        await reader.set([drive("disk4", identity: "a"), drive("disk5", identity: "replacement"), drive("disk6", identity: "new")])
+        await model.refresh()
+        await model.eject(shown)
+        XCTAssertEqual(ejected.identities, ["a"])
+    }
+}

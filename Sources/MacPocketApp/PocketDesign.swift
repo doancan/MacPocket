@@ -422,7 +422,7 @@ struct PocketScanStatus: View {
                     .lineLimit(1).truncationMode(.middle)
             }
             Spacer(minLength: PocketSpacing.s)
-            Button("İptal Et", role: .cancel, action: onCancel)
+            Button("Durdur", role: .cancel, action: onCancel)
                 .keyboardShortcut(.cancelAction)
                 .controlSize(.small)
         }

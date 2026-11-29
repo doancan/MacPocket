@@ -33,7 +33,7 @@
 "%@ uygulamasını Homebrew ile güncelle" = "Update %@ with Homebrew";
 "%@ · %@ kaldı" = "%@ · %@ left";
 "%@ · %@ toplam" = "%@ · %@ total";
-"%@ · %@ · %lld dosya" = "%1$@ · %2$@ · Files: %3$lld";
+"%@ · %@ · %lld dosya" = "%1$@ · %2$@ · %3$lld files";
 "%@ · %@. Kaydedilmemiş işler için uygulamanın kendi onayı açılabilir." = "%@ · %@. The app may ask you to save unsaved work first.";
 "%@ · %lld sn" = "%1$@ · %2$lld s";
 "%@ · PID %d sonlandı." = "%@ · PID %d has quit.";
@@ -1031,7 +1031,6 @@
 "Yerel güç kaydı" = "Local power log";
 "Yerleşik bellek (RSS)" = "Resident memory (RSS)";
 "Yerleşim" = "Layout";
-"Yinelenenler" = "Duplicates";
 "Yönet" = "Manage";
 "Yük ortalaması" = "Load average";
 "Yüksek" = "High";
@@ -2552,7 +2551,6 @@
 /* USB eject manager */
 "%@ güvenle çıkarıldı." = "%@ was safely ejected.";
 "Bazı kullanım bilgileri okunamadı." = "Some usage information could not be read.";
-"Bağlı bölüm yok" = "No mounted volumes";
 "Bağlı disk değişti. Listeyi yenileyip diski yeniden seç." = "The connected disk has changed. Refresh the list and select the disk again.";
 "Bu oturumda açık dosya bildirilmedi. macOS çıkarma sırasında yeniden denetler." = "No open files were reported in this session. macOS checks again when ejecting.";
 "Disk artık bağlı değil veya güvenli çıkarma için uygun değil." = "The disk is no longer connected or is not eligible for safe ejection.";
@@ -4386,7 +4384,6 @@
 "Gradle’ın bağımlılık ve derleme önbellekleri ile indirdiği dağıtımlar." = "Gradle’s dependency and build caches and the distributions it downloaded.";
 "Günlükler ve tanılama" = "Logs and diagnostics";
 "Güvenlileri Seç" = "Select Safe";
-"Hemen boşaltılabilir" = "Safe to free now";
 "Henüz geri gelen bir şey yok." = "Nothing has come back yet.";
 "Henüz silme yok." = "No deletions yet.";
 "Her tarama ve silme bu Mac’te küçük bir dosyada tutulur; kalemlerin boyut değişimi, trend çizgisi ve “geri geldi” bildirimi bundan üretilir. Kapatırsan dosya silinir. Hiçbir şey Mac’inden çıkmaz." = "Every scan and deletion is kept in a small file on this Mac; size changes, trend lines and the “came back” list come from it. Turning it off deletes the file. Nothing leaves your Mac.";
@@ -5084,7 +5081,6 @@
 "USB bellek veya harici SSD bağladığında burada görünür; güvenle çıkarabilirsin." = "A USB stick or external SSD shows up here when connected, ready to eject safely.";
 "Çıkarılamadı" = "Couldn't eject";
 "SSD’nin kendi bildirdiği yıpranma, yazılan veri ve hata sayaçları (NVMe SMART)" = "Wear, data written and error counters as the SSD reports them (NVMe SMART)";
-"Kullananlar" = "In Use By";
 "Diski kullanan uygulamaları ve açık dosyaları gör" = "See the apps and open files using the drive";
 "Diskin bütün bölümlerini güvenle çıkar" = "Safely eject every volume on the drive";
 "%@ · Ömür %%%lld" = "%@ · %lld%% life";
@@ -5128,7 +5124,6 @@
 "APFS kapsayıcısının bildirdiği, bu bölümlerin gerçekten kapladığı alan; tahmin değil." = "What the APFS container reports these volumes really occupy; not an estimate.";
 "Açıklanamayan" = "Unexplained";
 "Bağla" = "Mount";
-"Bağlanamadı" = "Couldn’t mount";
 "Bağlı değil" = "Not mounted";
 "Bölüm bağlanamadı: %@" = "Couldn’t mount the volume: %@";
 "Bütün harici diskler çıkarılsın mı?" = "Eject all external disks?";
@@ -5153,7 +5148,6 @@
 "Önyükleme" = "Boot";
 "Darboğaz yok" = "No bottleneck";
 "Büyük Dosyalar" = "Large Files";
-"Eski" = "Old";
 "Ev" = "Home";
 "Haritala" = "Map";
 "Seçtiğin klasör haritalanır. Bağlantılar takip edilmez, diğer diskler atlanır." = "The folder you choose is mapped. Links aren’t followed and other disks are skipped.";
@@ -5200,7 +5194,6 @@
 "Önbellek, günlük ve geliştirici artıklarını bul; seçtiklerini sil." = "Find cache, log and developer leftovers; delete what you choose.";
 "Güvenli: sahibi olan araç kendisi yeniden oluşturur; kaybedilen yalnız zamandır. İncele: geri getirmek bir şeye mal olur (indirme, oturum, simülatör) ya da senin dosyandır; hiçbir zaman kendiliğinden seçilmez. Elle: MacPocket silmez; satır bunu nasıl yapacağını söyler." = "Safe: the owning tool rebuilds it; only time is lost. Review: getting it back costs something (a download, a sign-in, a simulator) or it is your own file; never selected for you. Manual: MacPocket does not delete it; the row tells you how to.";
 "Parola istemeyen, uygulaması kapalı Güvenli kalemler" = "Safe items that need no password and whose app is closed";
-"Her komut silmeden önce gösterilir ve onayını bekler. Parola isteyenler ve uygulaması açık olanlar dahil değil; onları listeden seçebilirsin." = "Every command is shown before deleting and waits for your confirmation. Items that need a password or whose app is open are not included; you can select them in the list.";
 "%@ önbelleği" = "%@ cache";
 "macOS bileşenine ait önbellek. Yalnız ne olduğunu biliyorsan sil." = "A cache of a macOS component. Delete it only if you know what it is.";
 "Uygulamanın gerektiğinde yeniden oluşturduğu önbellek klasörü." = "A cache folder the app rebuilds when it needs to.";
@@ -5217,7 +5210,6 @@
 "20 MB’tan büyük node_modules, .build, Pods, target gibi klasörler aranır." = "Looks for folders over 20 MB such as node_modules, .build, Pods and target.";
 "Disk doluluğu son ölçümden bu yana çok değişti. Kategori boyutlarını güncellemek için Yeniden Tara’ya bas." = "Disk usage has changed a lot since the last measurement. Press Rescan to update the category sizes.";
 "Kategoriler ölçülüyor" = "Measuring categories";
-"Simülatörleri, Xcode’u, Docker’ı, günlükleri ve derleme klasörlerini tek tek ölçer." = "Measures simulators, Xcode, Docker, logs and build folders one by one.";
 "Süre veya öğe sınırına ulaşıldı; boyutlar eksik olabilir: %@. Yeniden Tara’ya basarak yeniden ölç." = "The time or item limit was reached; sizes may be incomplete: %@. Press Rescan to measure again.";
 "Sürücüleri, sağlık bilgisini ve boş alanı yeniden oku; kategorileri yeniden ölç" = "Re-read drives, health and free space; measure the categories again";
 "Tarama başladı" = "Scan started";
@@ -5230,4 +5222,20 @@
 "Çöp Kutusu boşaltıldı; %@ boşaldı." = "Trash emptied; %@ freed.";
 "Disk Temizleyici’de incele" = "Investigate in Disk Cleaner";
 "Disk Temizleyici’yi aç ve alanı kalem kalem ölç" = "Open Disk Cleaner and measure this space item by item";
-"Ölçülen kategorilere ve macOS bölümlerine sığmayan alan: anlık görüntüler, ~/Library’nin geri kalanı, korumalı klasörler. Disk Temizleyici bunları kalem kalem ölçer." = "Space that fits neither the measured categories nor the macOS volumes: snapshots, the rest of ~/Library, protected folders. Disk Cleaner measures these item by item.";
+"Eski Dosyalar" = "Old Files";
+"Yinelenen Dosyalar" = "Duplicate Files";
+"Klonlanmış kopyalar alan açmayabilir." = "Cloned copies may free no space.";
+"Yer açmak için Disk Temizleyici’yi dene" = "Try Disk Cleaner to free space";
+"macOS bölümü bağlayamadı. Diski çıkarıp yeniden tak." = "macOS couldn’t mount the volume. Eject and reconnect the drive.";
+"Bağlı bölüm yok. Diski çıkarıp yeniden takmayı dene." = "No mounted volumes. Try ejecting and reconnecting the drive.";
+"Kullanan uygulamalar" = "Apps Using This Disk";
+"Ölçülen kategorilere ve macOS bölümlerine sığmayan alan: anlık görüntüler, ~/Library’nin geri kalanı, korumalı klasörler. macOS bunu “Sistem Verisi” olarak gösterir. Disk Temizleyici bunları kalem kalem ölçer." = "Space that fits neither the measured categories nor the macOS volumes: snapshots, the rest of ~/Library, protected folders. macOS shows it as “System Data”. Disk Cleaner measures these item by item.";
+"macOS’un Depolama ayarlarında “Sistem Verisi” dediği alan: önbellekler, günlükler, simülatörler, yedekler ve derleme klasörleri. Tarama bunları tek tek ölçer ve neyin güvenle silinebileceğini söyler." = "What macOS calls “System Data” in Storage settings: caches, logs, simulators, backups and build folders. The scan measures them one by one and tells you what is safe to remove.";
+"Ölçülen" = "Measured";
+"Şimdi temizlenebilir" = "Can be cleaned now";
+"Sonuçlar bir günden eski; temizlemeden önce yeniden tara." = "Results are over a day old; scan again before cleaning.";
+"Her komut silmeden önce gösterilir ve onayını bekler. Parola isteyenler, uygulaması açık olanlar ve uygulama önbellekleri dahil değil; onları listeden seçebilirsin." = "Every command is shown and waits for your approval before anything is deleted. Items that need a password, whose app is open, and app caches are not included; you can select them in the list.";
+"%@ açık. Kapatınca temizlenir." = "%@ is open. Cleaned once you quit it.";
+"Parola istiyor." = "Needs a password.";
+"Uygulama önbellekleri elle seçilir." = "App caches are selected by hand.";
+"%@ atlandı: %@" = "%1$@ not included: %2$@";

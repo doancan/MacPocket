@@ -58,7 +58,7 @@ struct DiskManagerView: View {
                 openApplications: { navigation.select(.applications) })
                 StorageOverviewPanel(model: model.overview, links: links) {
                     DrivesSection(drives: model.drives, eject: model.drives.eject, health: model.drives.health,
-                                  openInMap: links.openInMap)
+                                  openInMap: links.openInMap, openCleaner: links.openCleaner)
                 }
             case .systemData: SystemDataView(model: .shared)
             case .lens: AreaMapView(model: model.areaMap)
@@ -178,22 +178,28 @@ private struct DrivesSection: View {
     @ObservedObject var eject: USBEjectModel
     @ObservedObject var health: DiskHealthModel
     let openInMap: (URL) -> Void
+    let openCleaner: () -> Void
     @State private var confirmEjectAll = false
+    /// The drives the open confirmation lists; confirming ejects these, not whatever is plugged in by then.
+    @State private var ejectAllTargets: [EjectDrive] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Sürücüler", icon: "externaldrive.connected.to.line.below") {
                 if eject.drives.count > 1 {
-                    Button { confirmEjectAll = true } label: {
+                    Button {
+                        ejectAllTargets = eject.drives
+                        confirmEjectAll = true
+                    } label: {
                         Label("Tümünü Çıkar", systemImage: "eject")
                     }
                     .controlSize(.small)
                     .disabled(eject.ejecting)
                     .help("Bütün harici diskleri güvenle çıkar")
                     .confirmationDialog("Bütün harici diskler çıkarılsın mı?", isPresented: $confirmEjectAll, titleVisibility: .visible) {
-                        Button("Tümünü Çıkar") { Task { await eject.eject(Set(eject.drives.map(\.id))) } }
+                        Button("Tümünü Çıkar") { Task { await eject.eject(ejectAllTargets) } }
                     } message: {
-                        Text(verbatim: eject.drives.map(\.displayName).joined(separator: ", "))
+                        Text(verbatim: ejectAllTargets.map(\.displayName).joined(separator: ", "))
                     }
                 }
             }
@@ -202,7 +208,7 @@ private struct DrivesSection: View {
             // Two cards fit side by side at the minimum window width.
             PocketEqualHeightGrid(minimumWidth: 320, spacing: PocketSpacing.m) {
                 DriveCard(kind: .startup, details: drives.startup, reading: drives.reading(for: drives.startup), healthLoaded: health.loaded,
-                          openInMap: openInMap)
+                          openInMap: openInMap, openCleaner: openCleaner)
                 ForEach(eject.drives) { drive in
                     let details = drives.external[drive.id]
                     DriveCard(kind: .external(drive, eject), details: details, reading: drives.reading(for: details), healthLoaded: health.loaded,
@@ -252,6 +258,8 @@ private struct DriveCard: View {
     /// Until the first health read finishes, a missing reading means "not yet", not "none".
     let healthLoaded: Bool
     let openInMap: (URL) -> Void
+    /// Only the startup disk offers the cleaner; it cleans that disk.
+    var openCleaner: (() -> Void)?
     @State private var showHealth = false
     @State private var showUsers = false
 
@@ -271,6 +279,13 @@ private struct DriveCard: View {
                 VolumeCapacityRow(volume: volume, showName: (details?.volumes.count ?? 0) > 1)
             }
             if case let .external(drive, eject) = kind { unmountedVolumes(of: drive, eject: eject) }
+            if let openCleaner, details?.volumes.first?.capacity.suggestsCleaning == true {
+                HStack(spacing: PocketSpacing.s) {
+                    Label("Yer açmak için Disk Temizleyici’yi dene", systemImage: "sparkles").font(.callout)
+                    Spacer(minLength: PocketSpacing.s)
+                    Button("Aç", action: openCleaner).controlSize(.small)
+                }
+            }
             Spacer(minLength: 0)
             if case let .external(drive, eject) = kind {
                 if let failure = eject.failures[drive.id] {
@@ -278,7 +293,8 @@ private struct DriveCard: View {
                     BlockingApps(users: eject.usage[drive.id]?.users ?? [])
                 }
                 if let failure = eject.mountFailures[drive.id] {
-                    CompactNotice(summary: String(localized: "Bağlanamadı"), detail: failure, tone: .warning)
+                    // diskutil's own words stay behind the info button.
+                    CompactNotice(summary: String(localized: "macOS bölümü bağlayamadı. Diski çıkarıp yeniden tak."), detail: failure, tone: .warning)
                 }
             }
             actions
@@ -370,7 +386,7 @@ private struct DriveCard: View {
             .accessibilityElement(children: .combine)
         }
         if unmounted.isEmpty, drive.volumes.allSatisfy({ $0.mountPath == nil }) {
-            Label("Bağlı bölüm yok", systemImage: "externaldrive").font(.callout).foregroundStyle(.secondary)
+            Label("Bağlı bölüm yok. Diski çıkarıp yeniden takmayı dene.", systemImage: "externaldrive").font(.callout).foregroundStyle(.secondary)
         }
     }
 
@@ -393,7 +409,7 @@ private struct DriveCard: View {
                     }
             }
             if case let .external(drive, eject) = kind {
-                iconButton("Kullananlar", symbol: "person.2", help: "Diski kullanan uygulamaları ve açık dosyaları gör") { showUsers = true }
+                iconButton("Kullanan uygulamalar", symbol: "person.2", help: "Diski kullanan uygulamaları ve açık dosyaları gör") { showUsers = true }
                     .popover(isPresented: $showUsers, arrowEdge: .bottom) {
                         DriveUsersList(eject: eject, drive: drive)
                             .padding()
@@ -465,6 +481,15 @@ extension DiskHealthAssessment {
         case .attention: .warning
         case .critical: .critical
         }
+    }
+}
+
+extension VolumeCapacity {
+    /// Under 15% free the disk is getting tight; the card points at the cleaner.
+    static let lowSpaceFraction = 0.15
+
+    var suggestsCleaning: Bool {
+        totalBytes > 0 && Double(availableBytes) < Double(totalBytes) * Self.lowSpaceFraction
     }
 }
 
