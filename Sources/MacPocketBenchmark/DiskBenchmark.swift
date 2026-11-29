@@ -166,9 +166,10 @@ public struct DiskBenchmark: Sendable {
         // collection, which would lower the reads that follow.
         for write in [false, true] {
             for profile in DiskTestProfile.all {
-                try Self.pause(pauseBetweenTests, stop: stop)
+                // The settling pause belongs to the test, so progress shows it as running rather than idle.
                 let test = write ? profile.write : profile.read
                 progress(.started(test))
+                try Self.pause(pauseBetweenTests, stop: stop)
                 let measurement = try bestOfPasses(profile, write: write, file: file, stop: stop)
                 results.append(measurement)
                 progress(.finished(measurement))
