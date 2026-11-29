@@ -79,17 +79,11 @@
 "%lld çekirdek · %@" = "%lld cores · %@";
 "%lld öğe" = "%lld items";
 "%lld öğe · %@" = "Items: %1$lld · %2$@";
-"%lld öğe · %@. Öğeler Çöp’e taşınır; Finder’daki Çöp’ten geri alabilirsin. Alan, Çöp boşaltılınca açılır." = "Items: %1$lld · %2$@. They’ll be moved to the Trash, where you can restore them in Finder. The space is freed when the Trash is emptied.";
-"%lld öğe · %lld dosya" = "Items: %1$lld · Files: %2$lld";
-"%lld öğe · %@ mantıksal boyut. Gerekirse Finder’daki Çöp’ten geri alabilirsin." = "Items: %1$lld · %2$@ logical size. You can restore them from the Trash in Finder if needed.";
-"%lld öğe · %@. Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır." = "Items: %1$lld · %2$@. You can restore them from the Trash in Finder; the space is freed when the Trash is emptied.";
 "%lld öğe Çöp’e taşındı (%@). Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır." = "Moved to Trash: %1$lld items (%2$@). You can restore them from the Trash in Finder; the space is freed when the Trash is emptied.";
 "%lld öğe Çöp’e taşındı." = "Moved %lld items to the Trash.";
 "%lld öğe Çöp’e taşındı. %lld öğe artık kurulu bir uygulamayla eşleştiği için atlandı." = "Items moved to the Trash: %lld. Skipped because they now match an installed app: %lld.";
 "%lld öğe Çöp’e taşınıyor…" = "Moving %lld items to the Trash…";
 "%lld öğeye erişilemedi (izin gerekebilir)." = "Couldn’t access %lld items (permission may be required).";
-"%lld öğeye erişilemedi." = "Couldn’t access %lld items.";
-"%lld öğeye erişilemedi; boyut eksik olabilir." = "Couldn’t access %lld items; the size may be incomplete.";
 ", kalan %@" = ", %@ remaining";
 "/Applications ve ~/Applications içindeki uygulama paketleri." = "App bundles in /Applications and ~/Applications.";
 "1 sa" = "1 hr";
@@ -264,8 +258,6 @@
 "Bu araç ekranı elektriksel olarak kapatmaz ve tüm sistem girişini kilitlemez." = "This tool doesn’t power off the display or lock all system input.";
 "Bu dosya bir MacPocket ayar dosyası değil." = "This file isn’t a MacPocket settings file.";
 "Bu görünümde öğe yok" = "No Items in This View";
-"Bu işlem geri alınamaz. Yalnız listede gördüğün, ev klasöründeki Çöp öğeleri silinir; her öğe silinmeden hemen önce yeniden doğrulanır. Diğer disklerin Çöp’ü etkilenmez." = "This can’t be undone. Only the Trash items in your home folder shown in the list are deleted, and each one is verified again right before deletion. The Trash on other disks isn’t affected.";
-"Bu görünümdeki boyutlar mantıksal dosya boyutudur; APFS paylaşımlı alanı nedeniyle kazanılan alan farklı olabilir." = "Sizes in this view are logical file sizes; because APFS shares space between files, the space you reclaim may differ.";
 "Bu işlem için macOS Erişilebilirlik izni gerekiyor." = "This action requires macOS Accessibility permission.";
 "Bu kadar dakika işlem yapılmazsa ekran kapanır. 0: hiçbir zaman." = "The display turns off after this many idle minutes. 0: never.";
 "Bu kadar dakika işlem yapılmazsa sistem uyur. 0: hiçbir zaman." = "The system sleeps after this many idle minutes. 0: never.";
@@ -501,9 +493,6 @@
 "Hazırlanıyor…" = "Preparing…";
 "Henüz favori eklemedin" = "No Favorites Yet";
 "Henüz kontrol edilmedi" = "Not checked yet";
-"Her öğe taşınmadan hemen önce yeniden doğrulanıyor." = "Each item is verified again right before it’s moved.";
-"Her grupta ilk dosyayı koru, diğerlerini seç" = "Keep the first file in each group and select the rest";
-"Her yinelenen grupta en az bir dosyayı korumalısın." = "Keep at least one file in each duplicate group.";
 "Hiçbir zaman" = "Never";
 "Homebrew bulunamadı. Homebrew güncellemeleri bu Mac'te kullanılamıyor." = "Homebrew wasn’t found. Homebrew updates aren’t available on this Mac.";
 "Homebrew ile Güncelle" = "Update with Homebrew";
@@ -838,8 +827,6 @@
 "Swap kullanımı" = "Swap Usage";
 "Süre" = "Duration";
 "Süre dolduğunda, başka uygulamaya geçildiğinde veya ekran düzeni değiştiğinde otomatik kapanır." = "Ends automatically when time runs out, when you switch apps or when the display layout changes.";
-"Süre veya öğe sınırına ulaşıldı; bazı boyutlar eksik olabilir." = "The time or item limit was reached; some sizes may be incomplete.";
-"Süre veya öğe sınırına ulaşıldı." = "The time or item limit was reached.";
 "Süre veya öğe sınırına ulaşıldı; bazı klasörler eksik ölçüldü." = "The time or item limit was reached; some folders were measured incompletely.";
 "Süreci hemen durdurur (SIGKILL); kaydedilmemiş değişiklikler kaybolabilir" = "Stops the process immediately (SIGKILL); unsaved changes may be lost";
 "Süren işlemi durdur" = "Stop the current operation";
@@ -4258,10 +4245,6 @@
 "%@ ve paket kaydı Homebrew tarafından kaldırılır. Uygulamanın kendisi Çöp’e gitmeyebilir; geri almak için yeniden kurman gerekir. Seçili ilişkili dosyalar %@." = "Homebrew removes %1$@ and its package record. The app itself may not go to the Trash; you would have to reinstall it to get it back. Selected related files are %2$@.";
 "%lld öğe artık kurulu bir uygulamayla eşleştiği için atlandı." = "Skipped %lld because they now match an installed app.";
 "%lld öğe kalıcı olarak silindi (%@). Alan hemen açıldı; işlem geri alınamaz." = "Permanently deleted %1$lld items (%2$@). The space is free now; this cannot be undone.";
-"%lld öğe kalıcı olarak silindi · %@" = "Permanently deleted %1$lld items · %2$@";
-"%lld öğe · %@. Öğeler kalıcı olarak silinir; geri alınamaz. Alan hemen açılır." = "%1$lld items · %2$@. The items are deleted permanently and cannot be recovered. The space is freed immediately.";
-"%lld öğe · %@ mantıksal boyut. Kalıcı olarak silinir; geri alınamaz." = "%1$lld items · %2$@ logical size. They are deleted permanently; this cannot be undone.";
-"%lld öğe · %@. Kalıcı olarak silinir; geri alınamaz. Alan hemen açılır." = "%1$lld items · %2$@. They are deleted permanently and cannot be recovered. The space is freed immediately.";
 "Anahtarı açtıysan macOS’un uygulaması için MacPocket’ı yeniden başlat." = "If you turned the switch on, relaunch MacPocket so macOS applies it.";
 "Ayarları Yeniden Aç" = "Reopen Settings";
 "Ayrıcalıklı yardımcı" = "Privileged helper";
@@ -4272,8 +4255,6 @@
 "Grup kapsayıcısı" = "Group container";
 "Günlükler (ada göre)" = "Logs (matched by name)";
 "Kaldırılacak öğeleri tek tek seçersin" = "You pick the items to remove one by one";
-"Kaldırılamayanlar" = "Could not be removed";
-"Kaldırılanlar gizlendi" = "Removed items hidden";
 "Kalıcı Sil…" = "Delete Permanently…";
 "Kalıcı silme alanı hemen geri verir ve geri alınamaz. Çöp’e taşımak alanı Çöp boşaltılana kadar tutar." = "Permanent deletion frees the space immediately and cannot be undone. Moving to the Trash keeps the space until the Trash is emptied.";
 "Kalıcı silme geri alınamaz." = "Permanent deletion cannot be undone.";
@@ -5159,8 +5140,6 @@
 "Derin Tarama" = "Deep Scan";
 "Hızlı" = "Quick";
 "Mod" = "Mode";
-"Her kalemi boyutu, güvenlik seviyesi ve silinince ne olacağıyla gösterir." = "Shows every item with its size, safety level and what happens if you delete it.";
-"Kategorileri seç, tek seferde tara ve temizle." = "Pick categories, then scan and clean them in one go.";
 "%@ bölümünü bağla" = "Mount %@";
 "%@ klasörünü haritada aç" = "Open %@ in the map";
 "%@ temizlenebilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür." = "%@ is purgeable: files that also live in iCloud, snapshots and caches. macOS frees it itself when it needs the room, so it isn’t counted as “free” and shows hatched in the bar.";
@@ -5242,7 +5221,6 @@
 "Bir klasörün alanını haritada gör; büyük, eski ve yinelenen dosyaları bul." = "See a folder’s space on a map; find large, old and duplicate files.";
 "Klasörlerin alanını haritada gör; büyük, eski ve yinelenen dosyaları bul" = "See folders’ space on a map; find large, old and duplicate files";
 "Alan Haritası" = "Space Map";
-"%@ klasörünü Alan Haritası’nda aç" = "Open %@ in Space Map";
 "Önbellek, günlük ve geliştirici artıklarını bul; seçtiklerini sil." = "Find cache, log and developer leftovers; delete what you choose.";
 "Hızlı yalnız güvenle silinebilecek önbellekleri saniyeler içinde bulur. Derin Tarama simülatörleri, Docker’ı, yedekleri, proje klasörlerini ve büyük klasörleri de ölçer; her kalemin güvenlik seviyesini ve silinince ne olacağını gösterir." = "Quick finds the caches that are safe to delete in seconds. Deep Scan also measures simulators, Docker, backups, project folders and large folders, and shows each item’s safety level and what happens when it is deleted.";
 "Önbellekleri ve artıkları saniyeler içinde bul" = "Find caches and leftovers in seconds";

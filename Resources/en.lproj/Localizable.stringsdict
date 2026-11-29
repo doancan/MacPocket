@@ -1197,38 +1197,6 @@
 			<string>Couldn’t access %lld items (permission may be required).</string>
 		</dict>
 	</dict>
-	<key>%lld öğeye erişilemedi.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Couldn’t access %lld item.</string>
-			<key>other</key>
-			<string>Couldn’t access %lld items.</string>
-		</dict>
-	</dict>
-	<key>%lld öğeye erişilemedi; boyut eksik olabilir.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Couldn’t access %lld item; the size may be incomplete.</string>
-			<key>other</key>
-			<string>Couldn’t access %lld items; the size may be incomplete.</string>
-		</dict>
-	</dict>
 	<key>24 saatte %lld uyku</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

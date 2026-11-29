@@ -372,16 +372,6 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld öğeye erişilemedi (izin gerekebilir).</string>
 	</dict>
-	<key>%lld öğeye erişilemedi.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld öğeye erişilemedi.</string>
-	</dict>
-	<key>%lld öğeye erişilemedi; boyut eksik olabilir.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld öğeye erişilemedi; boyut eksik olabilir.</string>
-	</dict>
 	<key>24 saatte %lld uyku</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
