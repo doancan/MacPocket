@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// A place (or several) that holds System Data, with what it is, how careful to be and how to remove it.
@@ -46,6 +47,22 @@ enum SystemDataCatalog {
     static func probes() -> [SystemDataProbe] {
         xcode + packages + toolchains + aiTools + logs + virtualMachines + android + appData + system + trash
     }
+
+    /// Bump when a rule that lives in code changes what a saved row may do (discovered rows, per-app cache
+    /// rows, the one-tap rule). Catalog rows change `revision` on their own.
+    private static let rulesVersion = 1
+
+    /// The rules a report was made with: every catalog row's safety, action, locations and owning apps, plus
+    /// `rulesVersion`. A saved report with another revision is not shown, since its rows would be offered with
+    /// another version's rules.
+    static let revision: String = {
+        let rows = probes().map { probe in
+            [probe.id, probe.safety.rawValue, probe.regeneration.rawValue, String(describing: probe.action),
+             probe.locations.joined(separator: ","), probe.busyBundleIDs.sorted().joined(separator: ",")].joined(separator: "|")
+        }
+        let digest = SHA256.hash(data: Data((["rules \(rulesVersion)"] + rows.sorted()).joined(separator: "\n").utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }()
 
     // MARK: Xcode
 

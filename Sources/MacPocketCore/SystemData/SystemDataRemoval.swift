@@ -26,8 +26,13 @@ public struct SystemDataRemovalPreview: Sendable, Equatable {
     public var networkBytes: Int64 { lines.filter { $0.regeneration.needsNetwork }.reduce(0) { $0 + $1.sizeBytes } }
     public var requiresAdministrator: Bool { lines.contains(where: \.requiresAdministrator) }
     public var administratorLineCount: Int { lines.filter(\.requiresAdministrator).count }
-    /// True when nothing in the plan goes to the Trash, so the confirmation must say "delete".
-    public var isPermanent: Bool { mode == .deletePermanently || lines.allSatisfy(\.alwaysPermanent) }
+    /// True when anything in the plan is deleted for good, so the confirmation may not be accepted with Return
+    /// as if it were recoverable.
+    public var isPermanent: Bool { mode == .deletePermanently || emptiesTrash }
+    /// The Trash row is in the plan; it is emptied for good whatever the mode.
+    public var emptiesTrash: Bool { lines.contains(where: \.alwaysPermanent) }
+    /// Some rows go to the Trash (and can be put back from there).
+    public var movesToTrash: Bool { mode == .moveToTrash && lines.contains { !$0.alwaysPermanent } }
 
     /// The whole plan as plain text, for the pasteboard.
     public var copyText: String {
@@ -100,6 +105,10 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
     case commandFailed(String)
     case notRemovable
     case usedSinceScan
+    /// The folder is gone or now a link, or everything in it is protected or newer than the cutoff.
+    case nothingToRemove
+    /// The removal was cancelled before it reached every part of the row.
+    case interrupted
 
     public var errorDescription: String? {
         switch self {
@@ -107,6 +116,8 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
         case .commandFailed(let detail): String(localized: "Komut başarısız oldu: \(detail)")
         case .notRemovable: String(localized: "Bu öğeyi MacPocket kaldırmaz.")
         case .usedSinceScan: String(localized: "Taramadan sonra kullanıldı; silinmedi.")
+        case .nothingToRemove: String(localized: "Silinecek bir şey kalmadı: klasör yok, korunuyor ya da içindekiler yeni.")
+        case .interrupted: String(localized: "Kaldırma yarıda kesildi; bu öğe tamamen silinmedi.")
         }
     }
 }
@@ -192,10 +203,19 @@ public actor SystemDataRemover {
             results += await trash.remove(batch, mode: removalMode, administratorPrompt: administratorPrompt)
             if mode == .deletePermanently { break }
         }
-        let failures = Dictionary(results.compactMap { result in result.error.map { (result.source.path, $0) } }, uniquingKeysWith: { first, _ in first })
+        let resultsByPath = Dictionary(results.map { ($0.source.path, $0) }, uniquingKeysWith: { first, _ in first })
         for (item, requests) in fileRequests {
-            let failed = requests.compactMap { failures[$0.url.path] }
-            finish(item, error: failed.first)
+            // A row only counts as removed when it had something to remove and every part of it went; its size
+            // goes into "freed" and the history.
+            guard !requests.isEmpty else { finish(item, error: SystemDataRemovalError.nothingToRemove.localizedDescription); continue }
+            let itemResults = requests.map { resultsByPath[$0.url.path] }
+            if let failure = itemResults.lazy.compactMap({ $0?.error }).first {
+                finish(item, error: failure)
+            } else if itemResults.contains(where: { $0 == nil }) {
+                finish(item, error: SystemDataRemovalError.interrupted.localizedDescription)
+            } else {
+                finish(item, error: nil)
+            }
         }
 
         for (item, command) in commandItems {

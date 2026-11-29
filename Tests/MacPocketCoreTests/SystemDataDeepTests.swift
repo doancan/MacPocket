@@ -148,12 +148,13 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
 
-    @Test func aFolderThatVanishedBeforeRemovalIsNotAnError() async throws {
+    /// Nothing was freed, so it is not counted as removed; the reason says why rather than a raw error.
+    @Test func aFolderThatVanishedBeforeRemovalIsReportedAsNothingToRemove() async throws {
         let root = try makeRoot()
         defer { dispose(root) }
         let gone = root.appending(path: "gone").path
         let outcomes = await SystemDataRemover().remove([item("gone", paths: [gone], action: .removeFolder)], mode: .deletePermanently, administratorPrompt: nil)
-        #expect(outcomes.allSatisfy { $0.succeeded })
+        #expect(outcomes.map(\.error) == [SystemDataRemovalError.nothingToRemove.localizedDescription])
     }
 
     // MARK: Scanning

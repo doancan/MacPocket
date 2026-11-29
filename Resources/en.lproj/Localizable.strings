@@ -4547,7 +4547,6 @@
 "Haftalık özet gönder" = "Send a weekly summary";
 "Hepsi isteğe bağlıdır ve kapalı başlar. MacPocket’ın kendiliğinden yaptığı tek şey, açarsan haftalık güvenli temizliktir." = "All of this is optional and starts off. The only thing MacPocket ever does on its own is the weekly safe clean, if you turn it on.";
 "Her hafta Güvenli öğeleri otomatik temizle" = "Clean Safe items automatically every week";
-"MacPocket yönetici izni istiyor." = "MacPocket needs administrator permission.";
 "Otomasyon" = "Automation";
 "Otomatik temizlik tamamlandı" = "Automatic clean finished";
 "Sistem Verisi bu hafta %@ büyüdü. %@" = "System Data grew %1$@ this week. %2$@";
@@ -5244,3 +5243,8 @@
 "Tarama bitti" = "Scan finished";
 "Uygulamalar, belgeler, önbellekler ve geliştirici verilerinin kapladığı alanı ölçer." = "Measures the space taken by apps, documents, caches and developer data.";
 "İçerikler karşılaştırılıyor" = "Comparing contents";
+"Silinecek bir şey kalmadı: klasör yok, korunuyor ya da içindekiler yeni." = "Nothing left to remove: the folder is gone, protected or holds only recent items.";
+"Kaldırma yarıda kesildi; bu öğe tamamen silinmedi." = "Removal was interrupted; this item was not fully removed.";
+"Çöp Kutusu kalıcı olarak boşaltılır; geri alınamaz." = "The Trash is emptied for good and cannot be undone.";
+"Çöp Kutusu boşaltıldı; %@ boşaldı." = "Trash emptied; %@ freed.";
+"Sonuçlar bir günden eski; temizlemeden önce yeniden tara." = "Results are over a day old; scan again before cleaning.";

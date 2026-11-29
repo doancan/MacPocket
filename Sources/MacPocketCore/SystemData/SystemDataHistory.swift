@@ -209,14 +209,23 @@ public actor SystemDataHistoryStore {
         }
     }
 
+    /// The saved report with the catalog revision it was made with.
+    private struct SavedReport: Codable {
+        let catalogRevision: String
+        let report: SystemDataReport
+    }
+
+    /// Nil when there is none, or when another catalog (an older or newer MacPocket) wrote it: safety levels
+    /// and owning apps change between versions, and a row must never be offered under old rules.
     public func loadLastReport() -> SystemDataReport? {
-        guard let data = try? Data(contentsOf: reportURL) else { return nil }
-        return try? Self.decoder.decode(SystemDataReport.self, from: data)
+        guard let data = try? Data(contentsOf: reportURL), let saved = try? Self.decoder.decode(SavedReport.self, from: data),
+              saved.catalogRevision == SystemDataCatalog.revision else { return nil }
+        return saved.report
     }
 
     public func saveLastReport(_ report: SystemDataReport) throws {
         try FileManager.default.createDirectory(at: reportURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Self.encoder.encode(report).write(to: reportURL, options: .atomic)
+        try Self.encoder.encode(SavedReport(catalogRevision: SystemDataCatalog.revision, report: report)).write(to: reportURL, options: .atomic)
     }
 
     private static let encoder: JSONEncoder = {

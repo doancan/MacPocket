@@ -157,8 +157,9 @@ final class SystemDataViewModel {
     // MARK: Scanning
 
     /// - Parameter scope: `.quick` for Hızlı. Only a full scan feeds the history and the menu bar summary, so a
-    /// quick one never looks like System Data shrank.
-    func startScan(scope: SystemDataScanScope = .full) {
+    /// quick one never looks like System Data shrank. Once a full report exists, Hızlı's rescan is full too
+    /// (see `effectiveScope`).
+    func startScan(scope requested: SystemDataScanScope = .full) {
         guard !isScanning else { return }
         errorMessage = nil
         statusMessage = nil
@@ -166,13 +167,19 @@ final class SystemDataViewModel {
         phase = .scanning(String(localized: "Taramaya hazırlanıyor…"))
         scanProgress = nil
         projectFolderExists = [:]
+        beforeScan = (report, items)
         items = []
+        let id = UUID()
+        scanID = id
         scanTask = Task { [weak self] in
             guard let self else { return }
             let hidden = hiddenIDs
             let kept = Self.keptPaths(in: defaults)
             if rememberChanges { history = await store.load() }
+            let scope = await effectiveScope(requested, previous: beforeScan?.report)
             for await event in scanner.scan(hidden: hidden, keptPaths: kept, scope: scope) {
+                // A stopped scan's events are dropped: its rows are incomplete.
+                guard scanID == id else { break }
                 switch event {
                 case .phase(let text): phase = .scanning(text)
                 case .progress(let reading): scanProgress = reading
@@ -180,8 +187,18 @@ final class SystemDataViewModel {
                 case .finished(let finished): await finish(finished)
                 }
             }
-            if isScanning { phase = .ready }
+            if scanID == id, isScanning { phase = .ready }
         }
+    }
+
+    /// Hızlı shows the Safe rows of whichever report there is. A quick result must never replace a full one
+    /// (simulators, Docker and projects would silently go), so once a full report exists, in memory or on disk,
+    /// Hızlı's rescan is a full one.
+    private func effectiveScope(_ requested: SystemDataScanScope, previous: SystemDataReport?) async -> SystemDataScanScope {
+        guard requested == .quick else { return requested }
+        if let previous { return previous.scope }
+        guard rememberChanges else { return .quick }
+        return await store.loadLastReport()?.scope ?? .quick
     }
 
     /// Shows the last finished scan on the first visit after launch, without scanning. Rows whose folders
@@ -192,7 +209,7 @@ final class SystemDataViewModel {
         guard report == nil, !isScanning, items.isEmpty, rememberChanges else { return }
         history = await store.load()
         guard let saved = await store.loadLastReport(), report == nil, !isScanning else { return }
-        let restored = saved.restored(hidden: hiddenIDs)
+        let restored = saved.restored(hidden: hiddenIDs, keptPaths: Self.keptPaths(in: defaults))
         report = restored
         items = restored.items
         phase = .ready
@@ -206,10 +223,22 @@ final class SystemDataViewModel {
     }
     @ObservationIgnored private var restoreAttempted = false
 
+    /// "Durdur": the rows found so far are an incomplete list, and nothing may be cleaned from one. What was
+    /// shown before the scan comes back (or nothing, after a first scan).
     func cancelScan() {
+        guard isScanning else { return }
+        scanID = UUID()
         scanTask?.cancel()
         Task { await scanner.cancel() }
+        report = beforeScan?.report
+        items = beforeScan?.items ?? []
+        beforeScan = nil
+        selection.formIntersection(Set(items.map(\.id)))
+        scanProgress = nil
+        phase = report == nil ? .idle : .ready
     }
+    @ObservationIgnored private var scanID = UUID()
+    @ObservationIgnored private var beforeScan: (report: SystemDataReport?, items: [SystemDataItem])?
 
     private func finish(_ finished: SystemDataReport) async {
         scanProgress = nil
@@ -315,10 +344,26 @@ final class SystemDataViewModel {
 
     func clearSelection() { selection = []; freeUpNote = nil }
 
-    /// What the one-tap button removes: Safe items that need no password, with their apps closed.
+    /// What the one-tap button removes: Safe items that need no password, with their apps closed, and no app's
+    /// own cache folder.
     var cleanableNow: [SystemDataItem] {
-        SystemDataAutoClean.eligible(items, runningBundleIDs: Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)),
-                                     home: environment.home, temporaryDirectory: environment.temporaryDirectory)
+        SystemDataAutoClean.eligible(items, runningBundleIDs: runningBundleIDs, home: environment.home, temporaryDirectory: environment.temporaryDirectory)
+    }
+
+    /// Why a Safe row is not part of the one-tap clean, or nil when it is.
+    func cleanBlock(for item: SystemDataItem) -> SystemDataCleanBlock? {
+        SystemDataAutoClean.block(for: item, runningBundleIDs: runningBundleIDs, home: environment.home, temporaryDirectory: environment.temporaryDirectory)
+    }
+
+    private var runningBundleIDs: Set<String> { Set(environment.runningApplications().compactMap(\.bundleID)) }
+
+    /// How old a saved scan may be before one tap cleans from it: rows change (apps open, caches move), so after
+    /// a day the page asks for a rescan first.
+    static let oneTapReportLifetime: TimeInterval = 86_400
+
+    var needsRescanBeforeCleaning: Bool {
+        guard let report else { return false }
+        return environment.now().timeIntervalSince(report.scannedAt) > Self.oneTapReportLifetime
     }
 
     // MARK: Hızlı
@@ -345,7 +390,7 @@ final class SystemDataViewModel {
     /// every command.
     func cleanSafeNow() {
         let ids = Set(cleanableNow.map(\.id))
-        guard !ids.isEmpty else { return }
+        guard !ids.isEmpty, !needsRescanBeforeCleaning else { return }
         selection = ids
         freeUpNote = nil
         requestRemoval()
@@ -486,15 +531,26 @@ final class SystemDataViewModel {
         let gone = Set(succeeded.map(\.itemID))
         items.removeAll { gone.contains($0.id) }
         selection.subtract(gone)
-        let freed = succeeded.reduce(Int64(0)) { $0 + $1.sizeBytes }
-        let freedText = ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)
+        // The Trash row is emptied for good in either mode; only the other rows can have gone to the Trash.
+        let emptiedTrash = Set(preview.lines.filter(\.alwaysPermanent).map(\.id))
+        let deleted = preview.mode == .deletePermanently ? succeeded : succeeded.filter { emptiedTrash.contains($0.itemID) }
+        let movedToTrash = preview.mode == .deletePermanently ? [] : succeeded.filter { !emptiedTrash.contains($0.itemID) }
+        func bytes(_ outcomes: [SystemDataRemovalOutcome]) -> Int64 { outcomes.reduce(0) { $0 + $1.sizeBytes } }
+        func text(_ outcomes: [SystemDataRemovalOutcome]) -> String { ByteCountFormatter.string(fromByteCount: bytes(outcomes), countStyle: .file) }
         let freeBefore = report?.freeBytes
         await refreshCapacity()
-        snapshotsMayHoldSpace = Self.spaceDidNotComeBack(mode: preview.isPermanent ? .deletePermanently : preview.mode, freedBytes: freed, freeBefore: freeBefore, freeAfter: report?.freeBytes)
+        snapshotsMayHoldSpace = Self.spaceDidNotComeBack(mode: .deletePermanently, freedBytes: bytes(deleted), freeBefore: freeBefore, freeAfter: report?.freeBytes)
             && items.contains { $0.group == .snapshots }
-        statusMessage = !preview.isPermanent
-            ? String(localized: "\(succeeded.count) öğe Çöp’e taşındı (\(freedText)); alan Çöp boşaltılınca geri gelir.")
-            : String(localized: "\(succeeded.count) öğe kaldırıldı; \(freedText) boşaldı.")
+        var summary: [String] = []
+        if !movedToTrash.isEmpty {
+            summary.append(String(localized: "\(movedToTrash.count) öğe Çöp’e taşındı (\(text(movedToTrash))); alan Çöp boşaltılınca geri gelir."))
+        }
+        if !deleted.isEmpty {
+            summary.append(movedToTrash.isEmpty
+                ? String(localized: "\(deleted.count) öğe kaldırıldı; \(text(deleted)) boşaldı.")
+                : String(localized: "Çöp Kutusu boşaltıldı; \(text(deleted)) boşaldı."))
+        }
+        statusMessage = summary.isEmpty ? nil : summary.joined(separator: " ")
         if let first = failed.first {
             errorMessage = failed.count == 1
                 ? "\(first.title): \(first.error ?? "")"

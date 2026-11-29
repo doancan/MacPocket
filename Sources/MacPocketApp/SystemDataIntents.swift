@@ -64,9 +64,9 @@ enum SystemDataIntentRunner {
                                          runningBundleIDs: Set<String>? = nil) async -> (removedCount: Int, freedBytes: Int64) {
         let report = await scan(environment: environment)
         let running = runningBundleIDs ?? Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-        let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running, unattended: true, home: environment.home,
+        let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running, home: environment.home,
                                                  temporaryDirectory: environment.temporaryDirectory)
-        let outcomes = await remover.remove(items, mode: mode, administratorPrompt: String(localized: "MacPocket yönetici izni istiyor."))
+        let outcomes = await SystemDataAutoClean.removeUnattended(items, remover: remover, mode: mode)
         let done = outcomes.filter(\.succeeded)
         return (done.count, done.reduce(Int64(0)) { $0 + $1.sizeBytes })
     }

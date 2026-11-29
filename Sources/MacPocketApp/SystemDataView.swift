@@ -196,7 +196,7 @@ private struct SystemDataOverview: View {
                 } else {
                     stat("Boş alan", "—", help: "Tarama bitince gösterilir")
                 }
-                if !cleanable.isEmpty {
+                if !cleanable.isEmpty, !model.needsRescanBeforeCleaning {
                     Button { model.cleanSafeNow() } label: { Label("Güvenlileri Temizle…", systemImage: "sparkles") }
                         .buttonStyle(.pocketPrimary).disabled(model.removing)
                         .help("Her komut silmeden önce gösterilir ve onayını bekler. Parola isteyenler ve uygulaması açık olanlar dahil değil; onları listeden seçebilirsin.")
@@ -839,7 +839,7 @@ struct SystemDataConfirmation: View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.m) {
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                    Text(permanent ? "Seçilen öğeler kalıcı olarak silinsin mi?" : "Seçilen öğeler Çöp’e taşınsın mı?")
+                    Text(preview.movesToTrash ? "Seçilen öğeler Çöp’e taşınsın mı?" : "Seçilen öğeler kalıcı olarak silinsin mi?")
                         .font(.headline)
                     Text("\(preview.lines.count) öğe · toplam \(byteText(preview.totalBytes))").font(.callout).foregroundStyle(Color.readableSecondary).monospacedDigit()
                 }
@@ -882,6 +882,10 @@ struct SystemDataConfirmation: View {
                 .frame(maxHeight: 150)
             }
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                if preview.emptiesTrash {
+                    Label("Çöp Kutusu kalıcı olarak boşaltılır; geri alınamaz.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.orange)
+                }
                 if preview.networkBytes > 0 {
                     Text("Bunun \(byteText(preview.networkBytes)) kadarı geri gelmek için internet ister.").font(.caption).foregroundStyle(Color.readableSecondary)
                 }

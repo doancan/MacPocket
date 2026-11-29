@@ -94,9 +94,8 @@ import Testing
                 "a helper's cache waits for its app even when the app opens after the scan")
 
         let runningIDs: Set<String> = ["com.example.editor", "org.example.spot"]
-        #expect(SystemDataAutoClean.eligible(items.filter { $0.group == .appCaches }, runningBundleIDs: runningIDs, home: home,
-                                             temporaryDirectory: home.appending(path: "tmp")).map(\.id).sorted()
-                == ["appCache.com.example.App.helper", "appCache.com.example.Viewer"])
+        #expect(SystemDataAutoClean.eligible(items.filter { $0.group == .appCaches }, runningBundleIDs: [], home: home,
+                                             temporaryDirectory: home.appending(path: "tmp")).isEmpty, "an app's own cache waits for a person")
         let outcome = await SystemDataRemover(runningAppName: { runningIDs.contains($0) ? "Editor" : nil })
             .remove([editor], mode: .deletePermanently, administratorPrompt: nil)
         #expect(outcome.first?.succeeded == false)
@@ -316,11 +315,30 @@ private final class MovedURLs: @unchecked Sendable {
                        paths: [NSHomeDirectory() + "/Library/Caches/" + id], sizeBytes: 1_000, action: .removeFolder)
     }
 
-    /// The weekly clean and Shortcuts run unattended: they keep to the known rows, while a person clicking
-    /// "clean" also gets every app's own cache folder.
-    @Test func unattendedCleansLeaveAppCacheFoldersForAPerson() {
+    /// Every one-tap clean (Hızlı, the weekly clean, Shortcuts) keeps to the known rows; an app's own cache
+    /// folder, found by name and possibly holding offline media, waits for a person to tick it.
+    @Test func oneTapCleansLeaveAppCacheFoldersForAPerson() {
         let items = [item("pkg.homebrew", group: .packages), item("appCache.com.example.app", group: .appCaches)]
-        #expect(SystemDataAutoClean.eligible(items).map(\.id) == ["pkg.homebrew", "appCache.com.example.app"])
-        #expect(SystemDataAutoClean.eligible(items, unattended: true).map(\.id) == ["pkg.homebrew"])
+        #expect(SystemDataAutoClean.eligible(items).map(\.id) == ["pkg.homebrew"])
+        #expect(items.filter(SystemDataAutoClean.isSafeCandidate).count == 2, "both stay selectable by hand")
+    }
+
+    /// Why a Safe row waits: the page names it, so the order matters. A row a person must pick stays that way
+    /// whether or not its app is open; a password is needed whether or not the app is open.
+    @Test func eachSkippedRowCarriesOneReason() {
+        let home = URL(fileURLWithPath: NSHomeDirectory())
+        func row(_ id: String, group: SystemDataGroup = .packages, path: String? = nil, busy: [String] = []) -> SystemDataItem {
+            SystemDataItem(id: id, group: group, title: id, detail: "", safety: .safe, regeneration: .rebuildsLocally,
+                           paths: [path ?? NSHomeDirectory() + "/Library/Caches/" + id], sizeBytes: 1_000, action: .removeFolder, busyBundleIDs: busy)
+        }
+        let running: Set<String> = ["com.example.editor"]
+        func block(_ item: SystemDataItem) -> SystemDataCleanBlock? {
+            SystemDataAutoClean.block(for: item, runningBundleIDs: running, home: home)
+        }
+        #expect(block(row("free")) == nil)
+        #expect(block(row("open", busy: ["com.example.editor"])) == .appOpen(bundleID: "com.example.editor"))
+        #expect(block(row("closed", busy: ["com.example.other"])) == nil)
+        #expect(block(row("root", path: "/Library/Caches/x", busy: ["com.example.editor"])) == .needsPassword)
+        #expect(block(row("appCache.x", group: .appCaches, busy: ["com.example.editor"])) == .pickByHand)
     }
 }

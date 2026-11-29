@@ -174,6 +174,66 @@ import Testing
         #expect(preview.copyText.contains("rm -rf --"))
     }
 
+    /// Emptying the Trash is for good whatever the mode, so a selection that holds it may not be confirmed
+    /// with Return as if it were recoverable, even while the other rows go to the Trash.
+    @Test func aTrashRowMakesTheConfirmationPermanentWhileTheOtherRowsStillGoToTheTrash() {
+        let home = URL(fileURLWithPath: "/Users/me")
+        let trash = SystemDataItem(id: "trash.user", group: .trash, title: "Trash", detail: "", safety: .safe, regeneration: .doesNotReturn,
+                                   paths: ["/Users/me/.Trash"], sizeBytes: 2_048, action: .removeContents)
+        let cache = item("cache", paths: ["/Users/me/Library/Caches/Homebrew"], action: .removeFolder)
+        let mixed = SystemDataRemovalPlanner.preview(items: [trash, cache], mode: .moveToTrash, home: home)
+        #expect(mixed.isPermanent, "the confirmation must treat the selection as permanent")
+        #expect(mixed.emptiesTrash)
+        #expect(mixed.movesToTrash, "the cache row still goes to the Trash")
+
+        let trashOnly = SystemDataRemovalPlanner.preview(items: [trash], mode: .moveToTrash, home: home)
+        #expect(trashOnly.isPermanent && !trashOnly.movesToTrash)
+        let cacheOnly = SystemDataRemovalPlanner.preview(items: [cache], mode: .moveToTrash, home: home)
+        #expect(!cacheOnly.isPermanent && !cacheOnly.emptiesTrash && cacheOnly.movesToTrash)
+    }
+
+    /// A row with nothing left to remove freed nothing; calling it removed would put its size in the "freed"
+    /// total and the history.
+    @Test func aRowWithNothingLeftToRemoveIsReportedAsNotRemoved() async throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write("fresh/new.bin", in: root, age: 0)
+        let gone = item("gone", paths: [root.appending(path: "missing").path], action: .removeFolder)
+        let allFresh = item("fresh", paths: [root.appending(path: "fresh").path], action: .removeContentsOlderThan(days: 3))
+        let outcomes = await remover().remove([gone, allFresh], mode: .deletePermanently, administratorPrompt: nil)
+        #expect(outcomes.map(\.succeeded) == [false, false])
+        #expect(outcomes.allSatisfy { $0.error == SystemDataRemovalError.nothingToRemove.localizedDescription })
+        #expect(FileManager.default.fileExists(atPath: root.appending(path: "fresh/new.bin").path))
+    }
+
+    @Test func aFolderThatIsNowALinkIsReportedAsNotRemoved() async throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write("real/x.bin", in: root)
+        let link = root.appending(path: "cache")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: root.appending(path: "real"))
+        let outcomes = await remover().remove([item("link", paths: [link.path], action: .removeFolder)], mode: .deletePermanently, administratorPrompt: nil)
+        #expect(outcomes.first?.succeeded == false)
+        #expect(FileManager.default.fileExists(atPath: root.appending(path: "real/x.bin").path))
+    }
+
+    /// A cancelled removal stops between files; a row it never reached was not removed.
+    @Test func aRemovalCancelledBeforeItsFilesRanReportsThemAsNotRemoved() async throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write("cache/a.bin", in: root)
+        let cache = item("cache", paths: [root.appending(path: "cache").path], action: .removeContents)
+        let sut = remover()
+        let task = Task {
+            while !Task.isCancelled { await Task.yield() }
+            return await sut.remove([cache], mode: .deletePermanently, administratorPrompt: nil)
+        }
+        task.cancel()
+        let outcomes = await task.value
+        #expect(outcomes.first?.succeeded == false)
+        #expect(FileManager.default.fileExists(atPath: root.appending(path: "cache/a.bin").path))
+    }
+
     @Test func previewQuotesPathsWithSpacesAndCountsNetworkBytes() {
         var network = item("n", paths: ["/Users/me/Library/Application Support/X Y"], action: .removeFolder)
         network = SystemDataItem(id: network.id, group: .packages, title: "n", detail: "", safety: .review, regeneration: .downloadsAgain,

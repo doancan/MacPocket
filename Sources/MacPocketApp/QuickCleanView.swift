@@ -70,9 +70,17 @@ private struct QuickCleanSummary: View {
             Text("\(cleanable.count) kalem").font(.callout).foregroundStyle(Color.readableSecondary).monospacedDigit()
             SafetyLegendInfo()
             Spacer(minLength: PocketSpacing.m)
-            Button { model.cleanSafeNow() } label: { Label("Güvenlileri Temizle…", systemImage: "sparkles") }
-                .buttonStyle(.pocketPrimary)
-                .disabled(cleanable.isEmpty || model.removing || model.pendingPreview != nil)
+            if model.needsRescanBeforeCleaning {
+                // The heading says how old the results are; one tap waits for fresh ones.
+                Button { model.startScan(scope: .quick) } label: { Label("Yeniden Tara", systemImage: "arrow.clockwise") }
+                    .buttonStyle(.pocketPrimary)
+                    .disabled(model.removing)
+                    .help("Sonuçlar bir günden eski; temizlemeden önce yeniden tara.")
+            } else {
+                Button { model.cleanSafeNow() } label: { Label("Güvenlileri Temizle…", systemImage: "sparkles") }
+                    .buttonStyle(.pocketPrimary)
+                    .disabled(cleanable.isEmpty || model.removing || model.pendingPreview != nil)
+            }
         }
         .pocketCard(padding: PocketSpacing.m)
         .accessibilityElement(children: .contain)
