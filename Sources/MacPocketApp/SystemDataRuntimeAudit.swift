@@ -145,6 +145,8 @@ import SwiftUI
             }
             let slowModel = try stateModel(home: home, slow: true)
             let scanningWindow = stateWindow(slowModel)
+            // The page never scans on its own; the audit presses the button.
+            slowModel.startScan()
             try? await Task.sleep(for: .milliseconds(2300))
             snapshot(scanningWindow.contentView, to: output.appending(path: "scanning.png"))
             checks["progressShownWhileScanning"] = slowModel.isScanning && slowModel.scanProgress != nil && !slowModel.items.isEmpty
@@ -157,6 +159,7 @@ import SwiftUI
             try FileManager.default.createDirectory(at: emptyHome.appending(path: "tmp"), withIntermediateDirectories: true)
             let emptyModel = try stateModel(home: emptyHome, slow: false)
             let emptyWindow = stateWindow(emptyModel)
+            emptyModel.startScan()
             _ = await wait { emptyModel.report != nil && !emptyModel.isScanning }
             try? await Task.sleep(for: .milliseconds(500))
             snapshot(emptyWindow.contentView, to: output.appending(path: "empty.png"))
@@ -173,6 +176,7 @@ import SwiftUI
             // SwiftUI builds its accessibility tree only for an assistive client; this is what VoiceOver
             // switches on.
             NSApp.setValue(true, forKey: "accessibilityEnhancedUserInterface")
+            model.startScan()
 
             checks["scanFinished"] = await wait { model.phase == .ready && model.report != nil }
             let ids = Set(model.items.map(\.id))

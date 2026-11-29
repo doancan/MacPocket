@@ -118,7 +118,6 @@ struct SystemDataView: View {
         .task {
             if let tab = SystemDataRouting.consumeRequestedTab() { model.tab = tab }
             await model.loadArchives()
-            if model.report == nil, !model.isScanning { model.startScan() }
         }
     }
 
