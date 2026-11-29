@@ -7,7 +7,6 @@
 "%@ Finder’da göster" = "Show %@ in Finder";
 "%@ Homebrew ile güncelleniyor…" = "Updating %@ with Homebrew…";
 "%@ Homebrew ile kaldırılıyor…" = "Removing %@ with Homebrew…";
-"%@ açık. Temizlemeden önce kapatman önerilir." = "%@ is open. Quit it before cleaning.";
 "%@ bayt" = "%@ bytes";
 "%@ başarısız (%d)." = "%@ failed (%d).";
 "%@ birden fazla kez tanımlı." = "%@ is assigned more than once.";
@@ -30,9 +29,7 @@
 "%@ kullanımda, %@ boş" = "%1$@ used, %2$@ free";
 "%@ listeden çıkar" = "Remove %@ from the list";
 "%@ seç" = "Select %@";
-"%@ seçili · %@" = "%1$@ selected · %2$@";
 "%@ toplam" = "%@ total";
-"%@ tümünü seç" = "Select all in %@";
 "%@ uygulamasını Homebrew ile güncelle" = "Update %@ with Homebrew";
 "%@ yükleniyor · %@" = "Loading %1$@ · %2$@";
 "%@ · %@ kaldı" = "%@ · %@ left";
@@ -65,7 +62,6 @@
 "%lld dosya · %@ kullanılan alanın" = "Files: %1$lld · %2$@ of used space";
 "%lld gösterilen · %lld okunabilen · %lld erişilemeyen/çıkmış" = "%lld shown · %lld readable · %lld inaccessible or exited";
 "%lld gün %lld sa" = "%lld d %lld h";
-"%lld günden uzun süredir dokunulmamış indirilen öğeler. Seçmeden önce incele." = "Downloads untouched for more than %lld days. Review before selecting.";
 "%lld küçük öğe" = "%lld small items";
 "%lld mA" = "%lld mA";
 "%lld mAh" = "%lld mAh";
@@ -82,16 +78,15 @@
 "%lld uyku engeli" = "%lld sleep blockers";
 "%lld çekirdek · %@" = "%lld cores · %@";
 "%lld öğe" = "%lld items";
-"%lld öğe bulundu · %@ seçili" = "Items found: %1$lld · %2$@ selected";
 "%lld öğe · %@" = "Items: %1$lld · %2$@";
 "%lld öğe · %@. Öğeler Çöp’e taşınır; Finder’daki Çöp’ten geri alabilirsin. Alan, Çöp boşaltılınca açılır." = "Items: %1$lld · %2$@. They’ll be moved to the Trash, where you can restore them in Finder. The space is freed when the Trash is emptied.";
 "%lld öğe · %lld dosya" = "Items: %1$lld · Files: %2$lld";
+"%lld öğe · %@ mantıksal boyut. Gerekirse Finder’daki Çöp’ten geri alabilirsin." = "Items: %1$lld · %2$@ logical size. You can restore them from the Trash in Finder if needed.";
+"%lld öğe · %@. Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır." = "Items: %1$lld · %2$@. You can restore them from the Trash in Finder; the space is freed when the Trash is emptied.";
 "%lld öğe Çöp’e taşındı (%@). Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır." = "Moved to Trash: %1$lld items (%2$@). You can restore them from the Trash in Finder; the space is freed when the Trash is emptied.";
-"%lld öğe Çöp’e taşındı · %@" = "Moved to Trash: %1$lld items · %2$@";
 "%lld öğe Çöp’e taşındı." = "Moved %lld items to the Trash.";
 "%lld öğe Çöp’e taşındı. %lld öğe artık kurulu bir uygulamayla eşleştiği için atlandı." = "Items moved to the Trash: %lld. Skipped because they now match an installed app: %lld.";
 "%lld öğe Çöp’e taşınıyor…" = "Moving %lld items to the Trash…";
-"%lld öğenin uygulaması açık veya incelenmesi gerekiyor." = "%lld items belong to an open app or need review.";
 "%lld öğeye erişilemedi (izin gerekebilir)." = "Couldn’t access %lld items (permission may be required).";
 "%lld öğeye erişilemedi." = "Couldn’t access %lld items.";
 "%lld öğeye erişilemedi; boyut eksik olabilir." = "Couldn’t access %lld items; the size may be incomplete.";
@@ -105,7 +100,6 @@
 "10 saniye" = "10 seconds";
 "15 dakika" = "15 minutes";
 "15 saniye" = "15 seconds";
-"180 günden eski" = "Older than 180 days";
 "2 sa" = "2 hr";
 "2 sa uyanık tut" = "Keep awake for 2 hours";
 "2 saat" = "2 hours";
@@ -194,8 +188,6 @@
 "Bakım" = "Maintenance";
 "Bayt" = "Bytes";
 "Bazı ayarlar MacPocket yeniden başlatılınca uygulanır." = "Some settings take effect after MacPocket relaunches.";
-"Bazı öğeler tam ölçülemedi." = "Some items couldn’t be fully measured.";
-"Bağladığın cihazlar için indirilen sembol dosyaları. Cihazı yeniden bağlayınca indirilir." = "Symbol files downloaded for devices you’ve connected. They’re downloaded again when you reconnect the device.";
 "Bağlantı" = "Connection";
 "Bağlantı ya da bağlantı üzerinden erişilen öğe taşınmaz." = "Links, and items reached through a link, can’t be moved.";
 "Bağlantı yok" = "Not connected";
@@ -254,8 +246,6 @@
 "Boş alan" = "Free space";
 "Boş alan (%)" = "Free space (%)";
 "Boş alan eşiği" = "Free space threshold";
-"Boş alan ölçümü: +%@" = "Free space change: +%@";
-"Boş alan ölçümü: değişmedi" = "Free space change: none";
 "Boş bırak: kendi kullanıcının süreçleri" = "Leave empty for your own processes";
 "Boş disk alanı azaldığında" = "When free disk space is low";
 "Boşta ekran uykusunu engelle" = "Prevent idle display sleep";
@@ -267,7 +257,6 @@
 "Boşta uykuyu engelle" = "Prevent idle sleep";
 "Bu Mac" = "This Mac";
 "Bu Mac'in mevcut güç kaynağına ait güç ve uyku ayarlarını okur." = "Reads this Mac’s power and sleep settings for the current power source.";
-"Bu Mac’te bulunmayan konumlar: %@" = "Not on this Mac: %@";
 "Bu Mac’te dahili pil yok" = "This Mac has no internal battery";
 "Bu Mac’te dahili pil yok. Anlık güç tüketimi ve uyku yönetimi aşağıda." = "This Mac has no internal battery. Live power use and sleep management are below.";
 "Bu Uygulamayı Hariç Tut" = "Exclude This App";
@@ -276,12 +265,12 @@
 "Bu dosya bir MacPocket ayar dosyası değil." = "This file isn’t a MacPocket settings file.";
 "Bu görünümde öğe yok" = "No Items in This View";
 "Bu işlem geri alınamaz. Yalnız listede gördüğün, ev klasöründeki Çöp öğeleri silinir; her öğe silinmeden hemen önce yeniden doğrulanır. Diğer disklerin Çöp’ü etkilenmez." = "This can’t be undone. Only the Trash items in your home folder shown in the list are deleted, and each one is verified again right before deletion. The Trash on other disks isn’t affected.";
+"Bu görünümdeki boyutlar mantıksal dosya boyutudur; APFS paylaşımlı alanı nedeniyle kazanılan alan farklı olabilir." = "Sizes in this view are logical file sizes; because APFS shares space between files, the space you reclaim may differ.";
 "Bu işlem için macOS Erişilebilirlik izni gerekiyor." = "This action requires macOS Accessibility permission.";
 "Bu kadar dakika işlem yapılmazsa ekran kapanır. 0: hiçbir zaman." = "The display turns off after this many idle minutes. 0: never.";
 "Bu kadar dakika işlem yapılmazsa sistem uyur. 0: hiçbir zaman." = "The system sleeps after this many idle minutes. 0: never.";
 "Bu kapsamda süreç yok" = "No Processes in This Scope";
 "Bu klasör tam ölçülemedi." = "This folder couldn’t be fully measured.";
-"Bu konum bir sembolik bağlantı; güvenlik için takip edilmez." = "This location is a symbolic link and isn’t followed, for safety.";
 "Bu macOS sürümünde trackpad hareket verisine erişilemiyor." = "Trackpad gesture data isn’t available on this version of macOS.";
 "Bu oturumda alınan" = "Received this session";
 "Bu oturumda gönderilen" = "Sent this session";
@@ -289,8 +278,6 @@
 "Bu sistem veya kullanıcı kök klasörü korunuyor." = "This system or user root folder is protected.";
 "Bu süreç korunuyor veya sonlandırma erişimi bulunmuyor." = "This process is protected, or you don’t have permission to quit it.";
 "Bu uygulama Homebrew'ün kurulu listesinde bulunmuyor." = "This app isn’t in Homebrew’s list of installed casks.";
-"Bu öğe temizlik kapsamı dışında tutuluyor." = "This item is excluded from cleanup.";
-"Bu öğeler kalıcı olarak silindi ve geri alınamaz." = "These items were permanently deleted and can’t be restored.";
 "Bundle kimliği" = "Bundle ID";
 "Bundle kimliği veya konum ara…" = "Search Bundle ID or Location…";
 "Burada ölçülecek öğe yok." = "There’s nothing here to measure.";
@@ -308,14 +295,10 @@
 "Canlı · %lld sn" = "Live · %lld s";
 "Canlı ölçüm duraklatıldı." = "Live monitoring is paused.";
 "Canlı önizleme için Ekran Kaydı izni gerekli" = "Screen Recording permission is required for live previews";
-"Cihaz Destek Dosyaları" = "Device Support Files";
-"CocoaPods Önbelleği" = "CocoaPods Cache";
-"CoreSimulator’ın dyld ve görüntü önbellekleri. Simülatörler yeniden oluşturur." = "CoreSimulator’s dyld and image caches. Simulators rebuild them.";
 "Daha uzun aralıklar izleme yükünü azaltır. Pencere kapalıyken menü çubuğu için yalnız sistem özeti güncellenir." = "Longer intervals reduce monitoring overhead. While the window is closed, only the system summary for the menu bar is updated.";
 "Dakika" = "Minutes";
 "Dakikada bir" = "Every minute";
 "Davranış" = "Behavior";
-"Derleme ara ürünleri ve dizinler. Xcode bir sonraki derlemede yeniden oluşturur." = "Intermediate build products and indexes. Xcode rebuilds them on the next build.";
 "Değer" = "Value";
 "Değişiklikler yalnızca %@ profiline uygulanır ve yönetici parolası ister." = "Changes apply only to the %@ profile and require an administrator password.";
 "Değiştirilme" = "Modified";
@@ -400,14 +383,11 @@
 "Envanter yeniden doğrulanıyor…" = "Re-verifying the app inventory…";
 "Envantere Ekle" = "Add to Inventory";
 "Erişilebilirlik" = "Accessibility";
-"Erişim izni gerekiyor. Sistem Ayarları > Gizlilik ve Güvenlik > Tam Disk Erişimi’nden izin verebilirsin." = "Access required. You can grant it in System Settings > Privacy & Security > Full Disk Access.";
 "Esc ile veya farenin sol düğmesini 2 saniye basılı tutarak çık." = "Exit with Esc or by holding the left mouse button for 2 seconds.";
 "Esc ile çık · Fareyi 2 saniye basılı tutarak çık" = "Press Esc to exit · Or hold the mouse button for 2 seconds";
 "Eski JetBrains sürümü: %@" = "Old JetBrains version: %@";
 "Eski dizüstülerde düşme algılayıcısı." = "Drop detection on older laptops.";
-"Eski indirilenler" = "Old downloads";
 "Eski modem donanımı için. Modern Mac’lerde etkisizdir." = "For legacy modem hardware. Has no effect on modern Macs.";
-"Eski İndirilenler" = "Old Downloads";
 "Etiket" = "Label";
 "Etkin" = "Active";
 "Etkin (şarj bekletiliyor)" = "Active (charging paused)";
@@ -440,8 +420,6 @@
 "Genel" = "General";
 "Genel Bakış" = "Overview";
 "Gerekli" = "Required";
-"Gerekli olabilecek veriler içerebilir; seçmeden önce incele." = "May contain data you need; review before selecting.";
-"Geri alınabilir: Finder’daki Çöp’ten geri koyabilirsin. Disk alanı Çöp boşaltılınca açılır." = "Reversible: put items back from the Trash in Finder. Disk space is freed when the Trash is emptied.";
 "Geri sayımdan sonra ekranları seçilen süre boyunca karartır" = "After a countdown, blacks out the displays for the selected time";
 "Gerilim" = "Voltage";
 "Geçersiz uygulama kimliği." = "Invalid app identifier.";
@@ -455,8 +433,6 @@
 "Gizlilik ve Güvenlik" = "Privacy & Security";
 "Global kısayol kapalı." = "Global shortcuts are off.";
 "Global kısayolları etkinleştir" = "Enable global shortcuts";
-"Gradle bağımlılık ve derleme önbellekleri." = "Gradle dependency and build caches.";
-"Gradle Önbelleği" = "Gradle Cache";
 "Grafik için en az iki ölçüm gerekiyor; MacPocket dakikada bir kayıt alır." = "The chart needs at least two samples; MacPocket records one every minute.";
 "Grafik işlemci geçişi" = "Graphics switching";
 "Grafikler yalnız bu oturumda toplanan son %lld örneği gösterir. Bellek değerleri Activity Monitor’ün “Kullanılan Bellek” hesabıyla aynı bileşenlerden oluşur." = "Charts show only the last %lld samples collected in this session. Memory values use the same components as Activity Monitor’s “Memory Used”.";
@@ -526,6 +502,8 @@
 "Henüz favori eklemedin" = "No Favorites Yet";
 "Henüz kontrol edilmedi" = "Not checked yet";
 "Her öğe taşınmadan hemen önce yeniden doğrulanıyor." = "Each item is verified again right before it’s moved.";
+"Her grupta ilk dosyayı koru, diğerlerini seç" = "Keep the first file in each group and select the rest";
+"Her yinelenen grupta en az bir dosyayı korumalısın." = "Keep at least one file in each duplicate group.";
 "Hiçbir zaman" = "Never";
 "Homebrew bulunamadı. Homebrew güncellemeleri bu Mac'te kullanılamıyor." = "Homebrew wasn’t found. Homebrew updates aren’t available on this Mac.";
 "Homebrew ile Güncelle" = "Update with Homebrew";
@@ -534,7 +512,6 @@
 "Homebrew işlemi tamamlanamadı: %@" = "The Homebrew operation couldn’t be completed: %@";
 "Homebrew işleminin tamamlanmasını beklemelisin. Sonucu Uygulamalar bölümünde görebilirsin." = "Wait for the Homebrew operation to finish. You can see the result in Applications.";
 "Homebrew yanıtı okunamadı." = "Couldn’t read Homebrew’s response.";
-"Homebrew İndirmeleri" = "Homebrew Downloads";
 "Hızlı Bakışı Göster" = "Show Quick Look";
 "IntelliJ IDEA, PyCharm, WebStorm ve diğer JetBrains IDE’lerinin dizin ve önbellekleri; IDE açılınca projeler yeniden dizinlenir." = "Indexes and caches of IntelliJ IDEA, PyCharm, WebStorm and other JetBrains IDEs; projects are indexed again when the IDE opens.";
 "JetBrains önbellekleri" = "JetBrains caches";
@@ -597,13 +574,11 @@
 "Kullanıcı %@" = "User %@";
 "Kullanıcı %@ · Sistem %@" = "User %@ · System %@";
 "Kullanıcı %@, Sistem %@" = "User %@, System %@";
-"Kullanıcı Günlükleri" = "User Logs";
 "Kullanıcı Library içindeki yedi konumun her birinde en fazla 10.000 doğrudan öğe incelenir; erişilemeyen klasörler atlanır." = "Up to 10,000 top-level items are checked in each of seven locations in your Library folder; inaccessible folders are skipped.";
 "Kullanıcı etkin" = "User active";
 "Kullanıcı etkinliği" = "User activity";
 "Kullanıcı sütununu göster" = "Show User column";
 "Kullanıcı verisi" = "User data";
-"Kullanıcı Önbellekleri" = "User Caches";
 "Kullanılabilir (boyut)" = "Available (size)";
 "Kullanılabilir çekirdek" = "Available cores";
 "Kullanılan" = "Used";
@@ -616,7 +591,6 @@
 "Kurulu Uygulamalar" = "Installed Apps";
 "Kurulu uygulamalar ve Library konumları inceleniyor…" = "Checking installed apps and Library locations…";
 "Kurulu uygulamalar, güncellemeler ve ilişkili dosyalar." = "Installed apps, updates and related files.";
-"Kurulumdan sonra tutulan paket arşivleri. brew gerektiğinde yeniden indirir." = "Package archives kept after installation. brew downloads them again when needed.";
 "Küçük" = "Small";
 "Küçük resimler" = "Thumbnails";
 "Küçük öğeler" = "Small items";
@@ -648,7 +622,6 @@
 "WhatsApp’ta Ayarlar > Depolama’dan sohbetlerin medyasını yönet." = "In WhatsApp, manage chat media from Settings > Storage.";
 "Ölçüm güncel değil" = "Measurement out of date";
 "Disk doluluğu son ölçümden bu yana çok değişti. Kategori boyutlarını güncellemek için Yenile’ye bas." = "Disk usage has changed a lot since the last measurement. Press Refresh to update the category sizes.";
-"Kısmi tarama" = "Partial Scan";
 "Library konumlarını tara" = "Scan Library locations";
 "Liquid Glass; kenar çubuğu, araç çubuğu ve hızlı kontrollerde kullanılır. Saydamlığı azalt tercihin macOS Erişilebilirlik ayarlarından takip edilir." = "Liquid Glass is used in the sidebar, toolbar and quick controls. The Reduce Transparency setting in macOS Accessibility is respected.";
 "Listeden çıkar" = "Remove from list";
@@ -676,8 +649,6 @@
 "Mac’in" = "Your Mac";
 "Mac’in güç girişinden çektiği anlık güç (PowerTelemetry)" = "Instantaneous power the Mac draws from its power input (PowerTelemetry)";
 "Mac’in iyi durumda" = "Your Mac is in good shape";
-"Mail Ekleri" = "Mail Attachments";
-"Mail’in açtığın ekler için tuttuğu kopyalar. Asılları Mail’de kalır." = "Copies Mail keeps of attachments you’ve opened. The originals stay in Mail.";
 "Maksimum kapasite" = "Maximum capacity";
 "Mantıksal çekirdek" = "Logical cores";
 "Masaüstü" = "Desktop";
@@ -733,7 +704,6 @@
 "PID %d: istek gönderildi; çıkış bekleniyor." = "PID %d: request sent, waiting for it to quit.";
 "PID yalnız Açık dosyalar tanılamasında kullanılabilir." = "A PID can only be used with the Open Files diagnostic.";
 "Paket" = "Package";
-"Paket Yöneticileri" = "Package Managers";
 "Paket içindeki tek bir öğe taşınmaz; paketin bütünlüğü bozulur." = "A single item inside a package can’t be moved; it would break the package.";
 "Paylaşılan ağ hizmetlerinin uykuda nasıl sunulacağı. Apple değiştirilmesini desteklemez." = "How shared network services are offered during sleep. Apple doesn’t support changing it.";
 "Pencere" = "Window";
@@ -778,7 +748,6 @@
 "Pilden çekilen güç" = "Power drawn from battery";
 "Pile geçince ekran parlaklığı biraz düşürülür." = "Display brightness is lowered slightly when switching to battery.";
 "Pile giren güç" = "Power into battery";
-"Pod kaynaklarının yerel önbelleği." = "Local cache of pod sources.";
 "Power Nap" = "Power Nap";
 "Power Nap sırasında ekran kapalıyken yapılan kısa uyanmalar." = "Brief wakes with the display off during Power Nap.";
 "Power.manufacturer" = "Manufacturer";
@@ -787,7 +756,6 @@
 "Pozitif bir PID gir." = "Enter a positive PID.";
 "Priz" = "Power Adapter";
 "Prizden çalışıyor" = "Running on AC power";
-"Python paketlerinin indirme ve wheel önbelleği." = "Download and wheel cache for Python packages.";
 "Rahat" = "Comfortable";
 "Rapor alındı" = "Report collected";
 "Rapor işlemi tamamlanamadı" = "The report couldn’t be completed";
@@ -821,12 +789,9 @@
 "Seçili adaylar Çöp’e taşınsın mı?" = "Move the selected candidates to the Trash?";
 "Seçili pencereyi yerinde tam boy göster" = "Show the selected window full size in place";
 "Seçili öğeleri Finder’da göster" = "Show the selected items in Finder";
-"Seçili öğeleri Çöp’e taşı" = "Move the selected items to the Trash";
 "Seçimi Kaldır" = "Deselect";
 "Seçimi Temizle" = "Clear Selection";
-"Silinen öğelerin geri getirilemeyeceğini anlıyorum" = "I understand deleted items can’t be recovered";
 "Simge" = "Icon";
-"Simülatör Önbellekleri" = "Simulator Caches";
 "Sistem" = "System";
 "Sistem %@" = "System %@";
 "Sistem Ayarları" = "System Settings";
@@ -852,7 +817,6 @@
 "Sistem ve Diğer" = "System and Other";
 "Sistem vurgu rengi" = "System accent color";
 "Sistem vurgu rengi, macOS Sistem Ayarları > Görünüm’deki rengi kullanır." = "System accent color uses the color chosen in macOS System Settings > Appearance.";
-"Sistem Çöpü" = "System Junk";
 "Sistem örneği bekleniyor…" = "Waiting for a system sample…";
 "Sistem İzleme" = "System Monitor";
 "Sistem, macOS dil sırasını izler. Türkçe ve İngilizce desteklenir." = "System follows your macOS language order. Turkish and English are supported.";
@@ -865,7 +829,6 @@
 "Son işlem tamamlandı" = "Last operation completed";
 "Son kontrol %@" = "Last checked %@";
 "Son kullanılan" = "Recently used";
-"Son kullanım %@" = "Last used %@";
 "Sonlandır" = "Quit";
 "Sonlandırma isteği gönderilemedi (PID %d, hata %d)." = "Couldn’t send the quit request (PID %d, error %d).";
 "Standart Applications konumlarına ek olarak bu klasördeki uygulamalar incelenir." = "Apps in this folder are inspected in addition to the standard Applications locations.";
@@ -876,6 +839,7 @@
 "Süre" = "Duration";
 "Süre dolduğunda, başka uygulamaya geçildiğinde veya ekran düzeni değiştiğinde otomatik kapanır." = "Ends automatically when time runs out, when you switch apps or when the display layout changes.";
 "Süre veya öğe sınırına ulaşıldı; bazı boyutlar eksik olabilir." = "The time or item limit was reached; some sizes may be incomplete.";
+"Süre veya öğe sınırına ulaşıldı." = "The time or item limit was reached.";
 "Süre veya öğe sınırına ulaşıldı; bazı klasörler eksik ölçüldü." = "The time or item limit was reached; some folders were measured incompletely.";
 "Süreci hemen durdurur (SIGKILL); kaydedilmemiş değişiklikler kaybolabilir" = "Stops the process immediately (SIGKILL); unsaved changes may be lost";
 "Süren işlemi durdur" = "Stop the current operation";
@@ -929,7 +893,6 @@
 "Tanılama süresi doldu. Kısmi çıktı:\n%@" = "The diagnostic timed out. Partial output:\n%@";
 "Tanılama çıktısı boyut sınırına ulaştı. Kısmi çıktı:\n%@" = "The diagnostic output hit the size limit. Partial output:\n%@";
 "Tara" = "Scan";
-"Tarama %@ · %lld sn" = "Scanned %1$@ · %2$lld s";
 "Tarama dosyaları değiştirmez. Taşınacak öğeleri sonuçlardan sen seçersin." = "Scanning doesn’t change any files. You choose what to move from the results.";
 "Tarama iptal edildi." = "Scan canceled.";
 "Tarama kapsamı" = "Scan Scope";
@@ -941,11 +904,8 @@
 "Tek mantıksal çekirdeğe göre" = "Relative to one logical core";
 "Tek renk" = "Monochrome";
 "Tema" = "Theme";
-"Temiz. Kaldırılacak öğe yok." = "Clean. Nothing to remove.";
 "Temizle" = "Clean";
-"Temizle · %@" = "Clean · %@";
 "Temizleme Modunu Kapat" = "End Cleaning Mode";
-"Temizleniyor…" = "Cleaning…";
 "Temizlik" = "Cleanup";
 "Tercihler" = "Preferences";
 "Termal durum" = "Thermal state";
@@ -998,14 +958,12 @@
 "Uygulama Seç…" = "Choose App…";
 "Uygulama Verileri" = "App Data";
 "Uygulama ara" = "Search apps";
-"Uygulama açıkken önbelleği yeniden oluşabilir; önce uygulamayı kapat." = "The cache may be recreated while the app is open; quit the app first.";
 "Uygulama belleği" = "App memory";
 "Uygulama bulunamadı" = "No Apps Found";
 "Uygulama envanteri okunamadı; güvenlik için hiçbir öğe taşınmadı." = "Couldn’t read the app inventory; to be safe, nothing was moved.";
 "Uygulama envanteri okunamadı; güvenlik için kalıntı listesi oluşturulmadı." = "Couldn’t read the app inventory; to be safe, no leftover list was built.";
 "Uygulama envanterini yeniden oku" = "Reload the app inventory";
 "Uygulama güncellensin mi?" = "Update this app?";
-"Uygulama günlükleri ve çökme raporları. Sorun gidermiyorsan gerekmez." = "App logs and crash reports. Not needed unless you’re troubleshooting.";
 "Uygulama içi" = "In-app";
 "Uygulama işlemi sürüyor" = "An app operation is in progress";
 "Uygulama kapsayıcısı" = "App container";
@@ -1017,11 +975,9 @@
 "Uygulama veya pencere ara…" = "Search apps or windows…";
 "Uygulama yeniden başlatıldı. Pencere listesini yenile." = "The app was relaunched. Refresh the window list.";
 "Uygulamalar" = "Applications";
-"Uygulamalar bu öğeleri gerektiğinde yeniden oluşturur." = "Apps recreate these items when needed.";
 "Uygulamalar inceleniyor…" = "Scanning applications…";
 "Uygulamalar, arka plan işlemleri ve sistem süreçleri." = "Apps, background tasks and system processes.";
 "Uygulamalar, belgeler, önbellekler ve geliştirici verilerinin diskte gerçekte kapladığı alanı ölçer. Dosyalar değiştirilmez." = "Measures the actual disk space used by apps, documents, caches and developer data. Files aren’t changed.";
-"Uygulamaların gerektiğinde yeniden oluşturduğu önbellek klasörleri." = "Cache folders that apps recreate when needed.";
 "Uygulamaların yeniden oluşturabildiği önbellek dosyaları." = "Cache files that apps can recreate.";
 "Uygulamaların ~/Library/Application Support altında tuttuğu veriler." = "Data apps keep in ~/Library/Application Support.";
 "Uygulamayı Aç" = "Open App";
@@ -1058,24 +1014,19 @@
 "WindowState.open" = "Open";
 "Windows tarzı Alt+Tab: canlı küçük resimlerle pencereler arasında geçiş." = "Windows-style Alt+Tab: switch between windows with live thumbnails.";
 "Wired" = "Wired";
-"Xcode Arşivleri" = "Xcode Archives";
-"Xcode ve Geliştirici" = "Xcode and Developer";
 "Xcode verileri, simülatörler ve paket yöneticisi önbellekleri." = "Xcode data, simulators and package manager caches.";
 "Yakındaki aygıtlarla uyan" = "Wake for nearby devices";
 "Yalnız alma" = "Download only";
 "Yalnız geçerli masaüstü" = "Only the current desktop";
 "Yalnız gönderme" = "Upload only";
 "Yalnız simge" = "Icon only";
-"Yalnız temizlik konumunun doğrudan içindeki öğeler taşınabilir." = "Only items directly inside a cleanup location can be moved.";
 "Yalnız öndeki uygulama" = "Only the front app";
 "Yalnızca bellek (0)" = "Memory only (0)";
 "Yalnızca disk (25)" = "Disk only (25)";
 "Yalnızca favori araçları göster" = "Show only favorite tools";
 "Yalnızca görüntülenir" = "View only";
 "Yalnızca uykuyu engelleyenler" = "Only sleep blockers";
-"Yarn Önbelleği" = "Yarn Cache";
 "Yarn’ın paket önbelleği." = "Yarn’s package cache.";
-"Yayımladığın sürümlerin arşivleri ve dSYM’leri. Çökme raporlarını çözmek için gerekebilir." = "Archives and dSYMs of builds you’ve shipped. You may need them to symbolicate crash reports.";
 "Yazma" = "Write";
 "Yazılım güncelleme" = "Software update";
 "Yeni" = "New";
@@ -1121,7 +1072,6 @@
 "işlemci yoğun" = "CPU busy";
 "kaldırılıyor" = "uninstalling";
 "macOS Erişilebilirlik ayarlarında Hareketi azalt açık; sayfa geçişleri ve pencere geçişi animasyonları zaten azaltılıyor." = "Reduce Motion is on in macOS Accessibility settings, so page transitions and window switcher animations are already reduced.";
-"macOS bileşenine ait. Yalnız ne olduğunu biliyorsan seç." = "Belongs to a macOS component. Select it only if you know what it is.";
 "macOS bu uygulamanın giriş kaydını bulamadı." = "macOS couldn’t find this app’s login item.";
 "macOS işlemi tamamlayamadı. İzin veya Space durumunu kontrol et." = "macOS couldn’t complete the action. Check permissions or the Space it’s on.";
 "macOS kaydı etkin. Sonraki oturum açılışında başlatılır." = "Registered with macOS. MacPocket opens the next time you log in.";
@@ -1131,9 +1081,6 @@
 "macOS'un sunduğu termal uyarı ve performans sınırı bilgisini okur; sensör sıcaklığı ölçmez." = "Reads the thermal warning and performance limit information macOS provides; it doesn’t measure sensor temperatures.";
 "macOS, sanal bellek, APFS anlık görüntüleri ve ölçülmeyen diğer veriler." = "macOS, virtual memory, APFS snapshots and other unmeasured data.";
 "macOS’un bildirdiği ek güç ayarı." = "Additional power setting reported by macOS.";
-"npm Önbelleği" = "npm Cache";
-"npm’in indirdiği paket önbelleği (_cacache)." = "npm’s downloaded package cache (_cacache).";
-"pip Önbelleği" = "pip Cache";
 "pmset -g assertions okunuyor…" = "Reading pmset -g assertions…";
 "pmset -g custom okunuyor…" = "Reading pmset -g custom…";
 "pmset -g therm: işlemci hızının termal nedenle kısıldığı oran" = "pmset -g therm: share of CPU speed throttled for thermal reasons";
@@ -1154,18 +1101,10 @@
 "Çekirdekler" = "Cores";
 "Çift grafik işlemcili Mac’lerde hangi GPU’nun kullanılacağı." = "Which GPU to use on Macs with dual graphics.";
 "Çöp Kutusu" = "Trash";
-"Çöp Kutusu boş." = "The Trash is empty.";
 "Çöp Kutusu’ndaki öğeler; Çöp boşaltılana kadar yer kaplar." = "Items in the Trash; they take up space until the Trash is emptied.";
-"Çöp boşaltıldı: %lld öğe · %@" = "Trash emptied: %1$lld items · %2$@";
-"Çöp kalıcı olarak boşaltılsın mı?" = "Permanently empty the Trash?";
-"Çöpü Boşalt…" = "Empty Trash…";
 "Çöp’e Taşı" = "Move to Trash";
 "Çöp’e Taşı…" = "Move to Trash…";
 "Çöp’e taşınıyor…" = "Moving to Trash…";
-"Çöp’teki öğeler boşaltılana kadar yer kaplar. Boşaltma geri alınamaz." = "Items in the Trash take up space until it’s emptied. Emptying can’t be undone.";
-"Çöp’teki öğeler yalnız Çöp boşaltılarak silinir." = "Items in the Trash can only be deleted by emptying the Trash.";
-"Çöp’teki öğeleri kalıcı olarak sil" = "Permanently delete the items in the Trash";
-"Çöp’ü Finder’da Aç" = "Open Trash in Finder";
 "Çık" = "Quit";
 "Çıktı" = "Output";
 "Çıktı boyut sınırına ulaştı. Gösterilen kayıt kısmi ve kesilmiştir." = "The output hit the size limit. The record shown is partial and truncated.";
@@ -1193,12 +1132,8 @@
 "Örnekler toplanıyor" = "Collecting Samples";
 "Örnekler toplanıyor…" = "Collecting samples…";
 "Özel değer…" = "Custom Value…";
-"Özeti kapat" = "Close summary";
-"Öğe bilinen bir temizlik konumuna ait değil." = "The item doesn’t belong to a known cleanup location.";
 "Öğe seçilen tarama kapsamının dışında." = "The item is outside the selected scan scope.";
 "Öğe taramadan sonra değişti. Yeniden tarayıp seçmelisin." = "The item changed after the scan. Scan again and reselect it.";
-"Öğeleri gizle" = "Hide items";
-"Öğeleri göster" = "Show items";
 "Üretici" = "Developer";
 "Üretici uygulaması kurulu" = "Developer app installed";
 "Üretkenlik" = "Productivity";
@@ -1207,7 +1142,6 @@
 "Üst süreç" = "Parent process";
 "Üç parmakla kaydır" = "Three-finger swipe";
 "İkili (1024)" = "Binary (1024)";
-"İlk 300 öğe gösteriliyor; tümünü seçmek için başlıktaki kutuyu kullan." = "Showing the first 300 items; use the checkbox in the header to select all.";
 "İlk ölçüm alınıyor…" = "Taking the first sample…";
 "İlk ölçüm aralığından sonra grafik oluşur." = "The chart appears after the first sampling interval.";
 "İlk ölçüm bekleniyor" = "Waiting for the first sample";
@@ -1242,7 +1176,6 @@
 "İşlemci kullanımı" = "CPU Usage";
 "İşlemci sayaçları okunamadı." = "Couldn’t read CPU counters.";
 "İşlemci, bellek, disk ve termal durumun canlı ölçümü." = "Live readings of CPU, memory, disk and thermal state.";
-"İşlemden önce ve sonra okunan boş disk alanı farkı. APFS anlık görüntüleri alanı bir süre tutabilir." = "Difference in free disk space before and after the operation. APFS snapshots may hold on to space for a while.";
 "Şarj" = "Charge";
 "Şarj beklemede" = "Not charging";
 "Şarj durumu" = "Charging status";
@@ -1265,7 +1198,6 @@
 "Başka bir uygulama" = "Another app";
 
 "Aramayı temizle" = "Clear search";
-"Bekleniyor: %@. macOS bir izin penceresi göstermiş olabilir; yanıt verince tarama sürer." = "Waiting for: %@. macOS may be showing a permission prompt; the scan continues once you answer.";
 "Başlangıç diskindeki boş alan bildirim eşiğinin altına düştüğünde, ısı yükseldiğinde veya bellek baskısı kritikleştiğinde simgenin köşesinde nokta belirir; nedeni ipucunda yazar." = "A dot appears in the icon’s corner when free space on the startup disk falls below the notification threshold, the Mac runs hot or memory pressure turns critical; the tooltip names the reason.";
 "Bu Mac’te fan yok" = "This Mac has no fans";
 "Canlı gösterge" = "Live dial";
@@ -1521,7 +1453,6 @@
 "%@ ile panel" = "%@ opens the panel";
 "%@ uyanık tut" = "Keep awake for %@";
 "%@ · %@ içinde boş" = "%@ free of %@";
-"%@ öğe temizlenebilir" = "%@ items to clean";
 "Azami fan hızına oran" = "Share of maximum fan speed";
 "Ağ Hızı" = "Network Speed";
 "Bu oturumda ↓ %@ · ↑ %@" = "This session ↓ %@ · ↑ %@";
@@ -1808,28 +1739,6 @@
 "Şu an" = "Right now";
 
 /* Temizlik genişletmesi */
-"%@ korumasını kaldır" = "Remove protection from %@";
-"%@ öğesini koru" = "Protect %@";
-"Adobe uygulamalarının ortam önbelleği. Uygulama gerektiğinde yeniden oluşturur." = "Adobe apps’ media cache. The app rebuilds it when needed.";
-"Ayrı Yönet" = "Manage Separately";
-"Bu Mac’e alınmış cihaz yedekleri. Silmek yedeği geri getirilemez yapar; Finder’dan yönet." = "Device backups stored on this Mac. Deleting one makes it unrecoverable; manage them in Finder.";
-"Bu Mac’teki iCloud Dosyaları" = "iCloud Files on This Mac";
-"Bu veri Ayrı Yönet grubunda; burada silinmez." = "This data is under Manage Separately; it isn’t deleted here.";
-"Bu öğeyi korumaya aldın; temizlenmez." = "You protected this item; it won’t be cleaned.";
-"Kod Düzenleyici Önbellekleri" = "Code Editor Caches";
-"Koru: bu öğe temizlenmesin" = "Protect: don’t clean this item";
-"Korumayı kaldır" = "Remove protection";
-"Mesajlaşma Uygulaması Önbellekleri" = "Messaging App Caches";
-"Parallels, UTM ve VMware sanal makineleri. Uygulamasından yönet; burada silinmez." = "Parallels, UTM and VMware virtual machines. Manage them in their app; they aren’t deleted here.";
-"Sanal Makineler" = "Virtual Machines";
-"Slack, Discord, Teams ve Signal’in yalnız önbellek klasörleri. Mesajlar ve ayarlar dokunulmaz." = "Only the cache folders of Slack, Discord, Teams and Signal. Messages and settings are untouched.";
-"Tasarım Uygulaması Önbellekleri" = "Design App Caches";
-"Toplama dahil değil" = "Not in the total";
-"VS Code ve Cursor’ın önbellek klasörleri. Eklentiler ve ayarlar dokunulmaz." = "VS Code and Cursor cache folders. Extensions and settings are untouched.";
-"Yükleyiciler" = "Installers";
-"iCloud’dan indirilmiş uygulama ve belge verileri. Silmek iCloud’dan da silebilir; Finder’dan yönet." = "App and document data downloaded from iCloud. Deleting it can remove it from iCloud too; manage it in Finder.";
-"iPhone ve iPad Yedekleri" = "iPhone and iPad Backups";
-"İndirilenler’deki DMG, PKG ve ISO dosyaları; kurulduktan sonra gerekmez. Seçmeden önce incele." = "DMG, PKG and ISO files in Downloads; not needed after installing. Review before selecting.";
 
 /* Başlangıç Öğeleri */
 "Apple’a ait" = "Owned by Apple";
@@ -2007,35 +1916,8 @@
 "Yardımcıyı etkinleştir" = "Enable helper";
 
 /* Cleanup scan planner */
-"Ne taransın?" = "What to scan?";
 "Profil" = "Profile";
-"Tarama profili" = "Scan profile";
-"Konumlar" = "Locations";
-"%@ konumlarını gizle" = "Hide %@ locations";
-"%@ konumlarını göster" = "Show %@ locations";
-"%lld/%lld konum taranacak" = "%lld of %lld locations will be scanned";
-"Taranmayacak" = "Not scanned";
-"Bu kategoriyi taramadan çıkar" = "Remove this category from the scan";
-"Bu kategoriyi taramaya ekle" = "Add this category to the scan";
-"%lld/%lld konum" = "%lld/%lld locations";
-"%@ · yalnız bilgi" = "%@ · info only";
-"%@ · son: %@" = "%@ · last: %@";
-"Konum listesini kapat" = "Close location list";
-"Eski İndirilenler bu süreden uzun süredir dokunulmamış öğeleri listeler." = "Old Downloads lists items untouched for longer than this.";
-"Son taramada bulunan boyut" = "Size found in the last scan";
-"Kapsamı Değiştir" = "Change Scope";
-"Taranacak kategorileri yeniden seç" = "Choose the categories to scan again";
-"Seçili konumları yeniden tara" = "Scan the selected locations again";
-"Taramak için en az bir kategori seç." = "Choose at least one category to scan.";
-"%lld kategori · %lld konum seçili. Tarama hiçbir dosyayı değiştirmez." = "%lld categories · %lld locations selected. Scanning changes no files.";
-"Seçilenleri Tara" = "Scan Selected";
-"Taranacak konum seçilmedi. Temizlik sayfasından en az bir kategori seç." = "No locations are selected for scanning. Choose at least one category on the Cleanup page.";
 "Önerilen" = "Recommended";
-"Uygulamaların yeniden oluşturduğu önbellekler, günlükler ve Çöp." = "Caches and logs apps rebuild, plus the Trash.";
-"Önerilene ek olarak Xcode ve paket yöneticisi önbellekleri." = "Recommended plus Xcode and package manager caches.";
-"İncelenmesi gerekenler dahil tüm konumlar." = "Every location, including the ones to review.";
-"Konumları kendin seçtin." = "You picked the locations yourself.";
-"Uygulama Önbellekleri" = "App Caches";
 
 /* Monitor speaker volume */
 "Monitör hoparlörü" = "Monitor speaker";
@@ -4378,18 +4260,20 @@
 "%lld öğe kalıcı olarak silindi (%@). Alan hemen açıldı; işlem geri alınamaz." = "Permanently deleted %1$lld items (%2$@). The space is free now; this cannot be undone.";
 "%lld öğe kalıcı olarak silindi · %@" = "Permanently deleted %1$lld items · %2$@";
 "%lld öğe · %@. Öğeler kalıcı olarak silinir; geri alınamaz. Alan hemen açılır." = "%1$lld items · %2$@. The items are deleted permanently and cannot be recovered. The space is freed immediately.";
+"%lld öğe · %@ mantıksal boyut. Kalıcı olarak silinir; geri alınamaz." = "%1$lld items · %2$@ logical size. They are deleted permanently; this cannot be undone.";
+"%lld öğe · %@. Kalıcı olarak silinir; geri alınamaz. Alan hemen açılır." = "%1$lld items · %2$@. They are deleted permanently and cannot be recovered. The space is freed immediately.";
 "Anahtarı açtıysan macOS’un uygulaması için MacPocket’ı yeniden başlat." = "If you turned the switch on, relaunch MacPocket so macOS applies it.";
 "Ayarları Yeniden Aç" = "Reopen Settings";
 "Ayrıcalıklı yardımcı" = "Privileged helper";
 "Başlangıç öğesi" = "Login item";
 "Bu Mac’e özel tercihler" = "This Mac’s preferences";
-"Bu öğeler geri alınamaz. Disk alanı hemen açıldı." = "These items cannot be recovered. The disk space is free now.";
 "Bu öğeyi silmek için yönetici izni gerekiyor." = "Administrator permission is needed to delete this item.";
 "Gerekirse Finder’daki Çöp’ten geri alabilirsin." = "You can restore them from the Trash in Finder if needed.";
 "Grup kapsayıcısı" = "Group container";
 "Günlükler (ada göre)" = "Logs (matched by name)";
 "Kaldırılacak öğeleri tek tek seçersin" = "You pick the items to remove one by one";
 "Kaldırılamayanlar" = "Could not be removed";
+"Kaldırılanlar gizlendi" = "Removed items hidden";
 "Kalıcı Sil…" = "Delete Permanently…";
 "Kalıcı silme alanı hemen geri verir ve geri alınamaz. Çöp’e taşımak alanı Çöp boşaltılana kadar tutar." = "Permanent deletion frees the space immediately and cannot be undone. Moving to the Trash keeps the space until the Trash is emptied.";
 "Kalıcı silme geri alınamaz." = "Permanent deletion cannot be undone.";
@@ -4407,7 +4291,6 @@
 "Seçili adaylar kalıcı olarak silinsin mi?" = "Delete the selected candidates permanently?";
 "Seçili adayları kaldır (⌘⌫)" = "Remove the selected candidates (⌘⌫)";
 "Seçili öğeleri kaldır (⌘⌫)" = "Remove the selected items (⌘⌫)";
-"Seçili öğeleri kalıcı olarak sil" = "Delete the selected items permanently";
 "Siliniyor…" = "Deleting…";
 "Silme biçimi" = "Removal method";
 "Silme tamamlandı görünüyor ancak öğe hâlâ duruyor." = "Deletion seemed to finish but the item is still there.";
@@ -4752,11 +4635,9 @@
 
 /* Sistem Verisi: deneyim */
 "%@ dosya tarandı" = "%@ files scanned";
-"%@ parola istemeden tek dokunuşla temizlenebilir" = "%@ can be cleaned in one tap, no password needed";
 "Aşama %lld/%lld" = "Step %1$lld of %2$lld";
 "Belirli bir miktarda yer aç" = "Free up a specific amount";
 "Bilinen konumlarda ve büyük klasörlerde temizlenebilecek bir şey bulunmadı." = "Nothing to clean was found in the known locations or in large folders.";
-"Güvenli olarak işaretli kalemlerin toplamı" = "Total of the items marked Safe";
 "Güvenlileri Temizle…" = "Clean Safe Items…";
 "Komutları Gizle" = "Hide Commands";
 "Komutları Göster" = "Show Commands";
@@ -5226,8 +5107,6 @@
 "Bellek baskısı altında" = "Under memory pressure";
 "macOS ölçüm sırasında belleği sıkıştırıyor veya takas kullanıyordu; sonuçlar, özellikle bellek, düşük çıkmış olabilir." = "macOS was compressing memory or swapping during the run; results, memory above all, may be low.";
 "Sürücülerin doluluğu, sağlığı ve bağlantısı; diskteki alanın dağılımı." = "Your drives' capacity, health and connection; how the disk's space is used.";
-"Önbellekleri, günlükleri ve geliştirici artıklarını bul; seçtiklerini sil." = "Find caches, logs and developer leftovers; delete the ones you choose.";
-"macOS’un “Sistem Verisi” dediği alanın içini aç: her kalemin gerçek boyutu ve silmenin bedeli." = "Open up what macOS calls “System Data”: each item's real size and the cost of deleting it.";
 "Sürücüler, doluluk, SSD sağlığı, güvenli çıkarma ve kategoriler" = "Drives, capacity, SSD health, safe eject and categories";
 "Önbellek, günlük, geliştirici artıkları ve Çöp Kutusu" = "Caches, logs, developer leftovers and the Trash";
 "Sistem Verisi’ni kalem kalem ölç ve temizle" = "Measure and clean System Data item by item";
@@ -5364,3 +5243,29 @@
 "Klasörlerin alanını haritada gör; büyük, eski ve yinelenen dosyaları bul" = "See folders’ space on a map; find large, old and duplicate files";
 "Alan Haritası" = "Space Map";
 "%@ klasörünü Alan Haritası’nda aç" = "Open %@ in Space Map";
+"Önbellek, günlük ve geliştirici artıklarını bul; seçtiklerini sil." = "Find cache, log and developer leftovers; delete what you choose.";
+"Hızlı yalnız güvenle silinebilecek önbellekleri saniyeler içinde bulur. Derin Tarama simülatörleri, Docker’ı, yedekleri, proje klasörlerini ve büyük klasörleri de ölçer; her kalemin güvenlik seviyesini ve silinince ne olacağını gösterir." = "Quick finds the caches that are safe to delete in seconds. Deep Scan also measures simulators, Docker, backups, project folders and large folders, and shows each item’s safety level and what happens when it is deleted.";
+"Önbellekleri ve artıkları saniyeler içinde bul" = "Find caches and leftovers in seconds";
+"Yalnız uygulamaların kendisinin yeniden oluşturduğu yerlere bakar; hiçbir şeyi onayın olmadan silmez." = "Looks only where apps rebuild things themselves; nothing is deleted without your confirmation.";
+"Çöp’tekiler geri gelmez, bu yüzden güvenli temizliğe hiç katılmaz; ayrıca ve her zaman kalıcı olarak boşaltılır." = "What is in the Trash does not come back, so it is never part of the safe clean; it is emptied separately and always permanently.";
+"Boşalt…" = "Empty…";
+"güvenle temizlenebilir" = "can be cleaned safely";
+"Atlanır" = "Skipped";
+"Parola istiyor veya uygulaması açık; tek dokunuşa katılmaz. Derin Tarama’dan seçebilirsin." = "Needs a password or its app is open, so the one-tap clean skips it. You can select it in Deep Scan.";
+"Bu, Hızlı taramanın sonucu; yalnız güvenli kalemleri içerir." = "This is a Quick scan result; it lists only safe items.";
+"Derin Tarama simülatörleri, Docker’ı, yedekleri, proje klasörlerini ve açıklanamayan büyük klasörleri de ölçer." = "Deep Scan also measures simulators, Docker, backups, project folders and unexplained large folders.";
+"Güvenli: sahibi olan araç kendisi yeniden oluşturur; kaybedilen yalnız zamandır. İncele: geri getirmek bir şeye mal olur (indirme, oturum, simülatör) ya da senin dosyandır; hiçbir zaman kendiliğinden seçilmez. Elle: MacPocket silmez; satır bunu nasıl yapacağını söyler." = "Safe: the owning tool rebuilds it; only time is lost. Review: getting it back costs something (a download, a sign-in, a simulator) or it is your own file; never selected for you. Manual: MacPocket does not delete it; the row tells you how to.";
+"Parola istemeyen, uygulaması kapalı Güvenli kalemler" = "Safe items that need no password and whose app is closed";
+"Her komut silmeden önce gösterilir ve onayını bekler. Parola isteyenler ve uygulaması açık olanlar dahil değil; onları listeden seçebilirsin." = "Every command is shown before deleting and waits for your confirmation. Items that need a password or whose app is open are not included; you can select them in the list.";
+"%@ önbelleği" = "%@ cache";
+"macOS bileşenine ait önbellek. Yalnız ne olduğunu biliyorsan sil." = "A cache of a macOS component. Delete it only if you know what it is.";
+"Uygulamanın gerektiğinde yeniden oluşturduğu önbellek klasörü." = "A cache folder the app rebuilds when it needs to.";
+"İndirilenler’deki kurulum dosyası; uygulama kurulduysa genellikle gerekmez." = "An installer in Downloads; usually not needed once the app is installed.";
+"İndirilenler’de %lld günden uzun süredir dokunulmamış öğe. Silmeden önce içine bak." = "Untouched in Downloads for more than %lld days. Look inside before deleting.";
+"Kod düzenleyici önbellekleri" = "Code editor caches";
+"VS Code ve Cursor’ın önbellek klasörleri; eklentiler, ayarlar ve açık çalışma alanları dokunulmaz." = "VS Code and Cursor cache folders; extensions, settings and open workspaces are left alone.";
+"Signal önbelleği" = "Signal cache";
+"Signal Desktop’ın yeniden oluşturduğu önbellek klasörleri; mesajlar ve ekler dokunulmaz." = "Cache folders Signal Desktop rebuilds; messages and attachments are left alone.";
+"Uygulama önbellekleri" = "App caches";
+"Yalnızca %lld gündür dokunulmadıysa; o arada kullanıldıysa silinmez." = "Only if untouched for %lld days; not deleted if it was used in the meantime.";
+"Taramadan sonra kullanıldı; silinmedi." = "Used after the scan; not deleted.";

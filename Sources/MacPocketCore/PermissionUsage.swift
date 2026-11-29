@@ -4,7 +4,7 @@ public enum CorePermissionFeature: Sendable, Equatable {
     case cleanup, diskAnalysis, leftovers, uninstall, wifi, monitorAlerts
     public var localizedTitle: String {
         switch self {
-        case .cleanup: String(localized: "Temizlik")
+        case .cleanup: String(localized: "Disk Temizleyici")
         case .diskAnalysis: String(localized: "Disk Analizi")
         case .leftovers: String(localized: "Uygulama Kalıntıları")
         case .uninstall: String(localized: "Tam Kaldırma")

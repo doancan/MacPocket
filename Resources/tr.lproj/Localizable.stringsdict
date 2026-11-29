@@ -7,6 +7,11 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%@ içinde %lld günden eski öğeleri sil</string>
 	</dict>
+	<key>%lld Güvenli kalem tek dokunuşla temizlenebilir</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld Güvenli kalem tek dokunuşla temizlenebilir</string>
+	</dict>
 	<key>%lld Güvenli kalem; her komut silmeden önce gösterilir ve onayını bekler.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -92,6 +97,11 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld dosya</string>
 	</dict>
+	<key>%lld dosya .app veya .photoslibrary gibi paketlerin içinde; toplamlara dahil ama tek tek listelenmez. Paketleri “Klasörler” görünümünde tek öğe olarak bulabilirsin.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld dosya .app veya .photoslibrary gibi paketlerin içinde; toplamlara dahil ama tek tek listelenmez. Paketleri “Klasörler” görünümünde tek öğe olarak bulabilirsin.</string>
+	</dict>
 	<key>%lld favori</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -101,6 +111,11 @@
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld gizli kalemi geri getir</string>
+	</dict>
+	<key>%lld grup · %@ geri alınabilir</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld grup · %@ geri alınabilir</string>
 	</dict>
 	<key>%lld gün</key>
 	<dict>
@@ -156,6 +171,11 @@
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld kalem</string>
+	</dict>
+	<key>%lld kalem güvenle temizlenebilir</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kalem güvenle temizlenebilir</string>
 	</dict>
 	<key>%lld karakter</key>
 	<dict>
@@ -237,6 +257,11 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld süreç ağdan gelen bağlantılara açık; diğerleri yalnız bu Mac’ten erişilebilir.</string>
 	</dict>
+	<key>%lld tekil dosya</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld tekil dosya</string>
+	</dict>
 	<key>%lld uyanma</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -256,6 +281,11 @@
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld yer okunamadı (izin yok); bunların boyutu toplamlara dahil değil. Tam Disk Erişimi daha eksiksiz bir tarama sağlar.</string>
+	</dict>
+	<key>%lld yinelenen grup bulundu.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld yinelenen grup bulundu.</string>
 	</dict>
 	<key>%lld çekirdek</key>
 	<dict>
@@ -286,6 +316,11 @@
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld öğe kalıcı olarak siliniyor…</string>
+	</dict>
+	<key>%lld öğe okunamadı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe okunamadı</string>
 	</dict>
 	<key>%lld öğe seçili</key>
 	<dict>
@@ -337,6 +372,11 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld öğeye erişilemedi (izin gerekebilir).</string>
 	</dict>
+	<key>%lld öğeye erişilemedi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğeye erişilemedi.</string>
+	</dict>
 	<key>%lld öğeye erişilemedi; boyut eksik olabilir.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -372,6 +412,11 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>Bu sürümde %lld simülatör aygıtı var; kaldırırsan aygıtlar da kullanılamaz olur.</string>
 	</dict>
+	<key>En büyük %lld dosya listeleniyor.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>En büyük %lld dosya listeleniyor.</string>
+	</dict>
 	<key>Klasördeki %lld dosya başka dosyalarla aynı alanı paylaşıyor (sabit bağ veya APFS klonu); sıkıştırmak bu paylaşımı bozar. Dokunulmadı.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -396,6 +441,11 @@
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>Pano geçmişinde %lld öğe</string>
+	</dict>
+	<key>Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; güncelleme sonrası geride kalmış olabilir. Üzerinde %lld simülatör aygıtı var, kaldırırsan onlar da kullanılamaz olur.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; güncelleme sonrası geride kalmış olabilir. Üzerinde %lld simülatör aygıtı var, kaldırırsan onlar da kullanılamaz olur.</string>
 	</dict>
 	<key>Son %lld ölçüm:</key>
 	<dict>
@@ -422,25 +472,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>İşlemci kullanımı %lld dakikadır %@ üzerinde. Görev Yöneticisi’nden en çok tüketen süreçlere bakabilirsin.</string>
 	</dict>
-	<key>Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; güncelleme sonrası geride kalmış olabilir. Üzerinde %lld simülatör aygıtı var, kaldırırsan onlar da kullanılamaz olur.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; güncelleme sonrası geride kalmış olabilir. Üzerinde %lld simülatör aygıtı var, kaldırırsan onlar da kullanılamaz olur.</string>
-	</dict>
-	<key>%lld grup · %@ geri alınabilir</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld grup · %@ geri alınabilir</string>
-	</dict>
 	<key>… ve %lld öğe daha</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>… ve %lld öğe daha</string>
-	</dict>
-	<key>%lld öğe okunamadı</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld öğe okunamadı</string>
 	</dict>
 </dict>
 </plist>

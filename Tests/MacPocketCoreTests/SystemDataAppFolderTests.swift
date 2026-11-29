@@ -189,15 +189,4 @@ import Testing
         }
     }
 
-    @Test func addedRowsAreNotAlsoCleanedByTemizlik() {
-        let home = URL(fileURLWithPath: "/Users/someone")
-        let temizlik = CleanupCatalog.targets(home: home).flatMap(\.roots).map(\.path)
-        for id in added {
-            for location in probe(id)?.locations ?? [] where !location.hasPrefix("/") {
-                let full = home.path + "/" + location.replacingOccurrences(of: "*", with: "")
-                // A Temizlik root equal to or inside the row's folder would be counted twice.
-                #expect(!temizlik.contains { $0 == full || $0.hasPrefix(full + "/") }, "\(id): \(location)")
-            }
-        }
-    }
 }

@@ -45,31 +45,24 @@ final class StorageRealSystemTests: XCTestCase {
         XCTAssertEqual(Double(volumesTotal), Double(volume.usedBytes), accuracy: Double(volume.totalBytes) * 0.05)
     }
 
-    func testCleanupScanFinishesAndIsReadOnly() async throws {
+
+    func testQuickCleanScanFinishesAndIsReadOnly() async throws {
         try XCTSkipUnless(enabled)
-        let targets = CleanupCatalog.targets(home: home)
-        let control = StorageScanControl(maximumDuration: 45, maximumEntries: 2_000_000)
         let started = Date()
-        let report = try await CleanupScanner().scan(targets, running: [], control: control)
-        let elapsed = Date().timeIntervalSince(started)
-        line("cleanup \(String(format: "%.1f", elapsed)) s, items \(report.itemCount), total \(mb(report.bytes)), limit \(report.limitReached)")
-        for target in report.targets {
-            let preselected = target.items.filter(\.preselected).reduce(Int64(0)) { $0 + $1.bytes }
-            line("  \(target.target.title): \(target.state), \(target.items.count) items, \(mb(target.bytes)), preselected \(mb(preselected)), review \(target.items.filter { $0.safety == .review }.count)")
+        var finished: SystemDataReport?
+        for await event in SystemDataScanner(environment: SystemDataEnvironment(home: home), maximumDuration: 45).scan(scope: .quick) {
+            if case .finished(let report) = event { finished = report }
         }
+        let report = try XCTUnwrap(finished)
+        let elapsed = Date().timeIntervalSince(started)
+        line("quick clean \(String(format: "%.1f", elapsed)) s, items \(report.items.count), safe \(mb(report.safeBytes)), complete \(report.complete)")
+        for item in report.items.prefix(25) { line("  \(item.id): \(item.safety.rawValue), \(mb(item.sizeBytes))") }
         XCTAssertLessThan(elapsed, 60)
-        for target in report.targets {
-            for item in target.items {
-                XCTAssertEqual(item.url.deletingLastPathComponent().path, item.root.path)
-                XCTAssertFalse(item.identity.isSymbolicLink)
-                if target.target.isTrash || target.target.id == .xcodeArchives || target.target.id == .oldDownloads {
-                    XCTAssertFalse(item.preselected)
-                }
-                if target.target.id == .userCaches, item.name.hasPrefix("com.apple.") {
-                    XCTAssertEqual(item.safety, .review)
-                    XCTAssertFalse(item.preselected)
-                }
-            }
+        XCTAssertEqual(report.scope, .quick)
+        for item in report.items {
+            XCTAssertFalse(item.paths.isEmpty, "a quick scan runs no tool, so every row is a folder")
+            XCTAssertTrue(item.safety == .safe || item.group == .appCaches, item.id)
+            if item.group == .appCaches, item.title.hasPrefix("com.apple.") { XCTAssertEqual(item.safety, .review) }
         }
     }
 

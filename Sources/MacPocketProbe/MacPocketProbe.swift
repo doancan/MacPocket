@@ -85,13 +85,11 @@ struct MacPocketProbe {
                 try output(["verdict": ConnectionDiagnosis.verdict(measurement).rawValue, "gateway": measurement.gateway ?? "-",
                             "router": text(measurement.router), "internet": text(measurement.internet), "dns": text(measurement.dns)])
             case "cleanup":
-                // Read-only: lists what a cleanup scan finds, nothing is moved.
-                let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
-                let control = StorageScanControl(maximumDuration: 90, maximumEntries: 4_000_000)
-                let report = try await CleanupScanner().scan(CleanupCatalog.targets(home: home), control: control)
-                try output(report.targets.map { ["target": $0.id.rawValue, "group": $0.target.group.rawValue, "state": "\($0.state)",
-                                                 "items": String($0.items.count), "bytes": String($0.bytes),
-                                                 "names": $0.items.prefix(4).map { $0.label ?? $0.name }.joined(separator: ", ")] })
+                // Read-only: lists what Hızlı's quick scan finds, nothing is removed.
+                var finished: SystemDataReport?
+                for await event in SystemDataScanner().scan(scope: .quick) { if case .finished(let report) = event { finished = report } }
+                try output((finished?.items ?? []).map { ["id": $0.id, "group": $0.group.rawValue, "safety": $0.safety.rawValue,
+                                                          "bytes": String($0.sizeBytes), "paths": $0.paths.joined(separator: ", ")] })
             case "system-data":
                 try await systemData(Array(arguments.dropFirst()))
             case "startup":

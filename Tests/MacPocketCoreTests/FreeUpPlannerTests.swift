@@ -26,6 +26,13 @@ import Testing
         #expect(plan.selectedIDs == ["cache"])
     }
 
+    @Test func downloadsAreNeverPickedToReachAnAmount() {
+        let items = [item("safe", gb: 1), item("download", gb: 30, safety: .review, group: .downloads, idleDays: 900),
+                     item("stale", gb: 4, safety: .review, idleDays: 400)]
+        let plan = FreeUpPlanner.plan(items: items, targetBytes: 5 * Self.gigabyte, now: now)
+        #expect(plan.selectedIDs == ["safe", "stale"])
+    }
+
     @Test func reviewItemsAreAddedOnlyWhenNeededLongestUntouchedFirst() {
         let items = [item("safe", gb: 1), item("fresh", gb: 8, safety: .review, idleDays: 3),
                      item("stale", gb: 4, safety: .review, idleDays: 400)]

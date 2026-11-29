@@ -48,7 +48,7 @@ struct OverviewView: View {
                         }
                     }
                     SpeedTestTile(open: { navigation.open(NetworkTab.speedTest) })
-                    CleanupTile(cleanup: model.junk, open: { navigation.open(DiskManagerTab.cleanup) })
+                    CleanupTile(cleaner: .shared, open: { navigation.open(DiskManagerTab.cleanup) })
                     ApplicationsTile(applications: applications, open: { navigation.select(.applications) },
                                      openUpdates: { applications.section = .updates; navigation.select(.applications) })
                     QuickSettingsTile(open: { navigation.open(.quickActions) })
@@ -445,28 +445,33 @@ private struct SpeedTestTile: View {
     }
 }
 
+/// Disk Temizleyici at a glance: what Hızlı's button would remove now, from the same model and number.
 private struct CleanupTile: View {
-    var cleanup: CleanupModel
+    var cleaner: SystemDataViewModel
     let open: () -> Void
 
     var body: some View {
         DashboardTile(title: "Temizlik", icon: "sparkles", tint: PocketTheme.cleanup, open: open) {
-            if cleanup.scanning {
-                TileValue(value: cleanup.progress.map { pocketDiskBytes($0.measuredBytes) } ?? "…", caption: String(localized: "Taranıyor…"), rolls: true)
-            } else if let report = cleanup.report {
-                TileValue(value: pocketDiskBytes(report.bytes), caption: String(localized: "\(report.itemCount.formatted()) öğe temizlenebilir"), rolls: true)
+            if cleaner.isScanning {
+                TileValue(value: cleaner.scanProgress.map { pocketDiskBytes($0.measuredBytes) } ?? "…", caption: String(localized: "Taranıyor…"), rolls: true)
+            } else if cleaner.report != nil {
+                let cleanable = cleaner.cleanableNow
+                TileValue(value: pocketDiskBytes(cleanable.reduce(Int64(0)) { $0 + $1.sizeBytes }),
+                          caption: String(localized: "\(cleanable.count) kalem güvenle temizlenebilir"), rolls: true)
             } else {
                 TileValue(value: "—", caption: String(localized: "Önbellek ve günlükleri tara"), rolls: true)
             }
         } bottom: {
             HStack(spacing: PocketSpacing.s) {
-                Button { cleanup.scan() } label: {
-                    Label(cleanup.report == nil ? "Tara" : "Yeniden tara", systemImage: "magnifyingglass").frame(maxWidth: .infinity)
+                // A rescan keeps the depth of the last scan; a first scan is the quick one.
+                Button { cleaner.startScan(scope: cleaner.report?.scope ?? .quick) } label: {
+                    Label(cleaner.report == nil ? "Tara" : "Yeniden tara", systemImage: "magnifyingglass").frame(maxWidth: .infinity)
                 }
-                .disabled(cleanup.busy)
-                Button("İncele", action: open).disabled(cleanup.report == nil)
+                .disabled(cleaner.isScanning || cleaner.removing)
+                Button("İncele", action: open).disabled(cleaner.report == nil)
             }
         }
+        .task { await cleaner.restoreLastReport() }
     }
 }
 

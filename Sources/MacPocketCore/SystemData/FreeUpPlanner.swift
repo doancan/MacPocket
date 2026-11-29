@@ -21,7 +21,8 @@ public struct FreeUpPlan: Sendable, Equatable {
 public enum FreeUpPlanner {
     public static func plan(items: [SystemDataItem], targetBytes: Int64, now: Date = Date()) -> FreeUpPlan {
         let target = max(0, targetBytes)
-        let removable = items.filter { $0.isRemovable && $0.sizeBytes > 0 }
+        // Downloads are the person's own files: listed for them to decide, never picked to reach an amount.
+        let removable = items.filter { $0.isRemovable && $0.sizeBytes > 0 && $0.group != .downloads }
 
         let safe = removable.filter { $0.safety == .safe }.sorted {
             if ($0.group == .trash) != ($1.group == .trash) { return $1.group == .trash }
