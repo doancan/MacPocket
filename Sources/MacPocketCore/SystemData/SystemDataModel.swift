@@ -39,7 +39,7 @@ public enum SystemDataRegeneration: String, Codable, Sendable {
 
 public enum SystemDataGroup: String, Codable, Sendable, CaseIterable, Identifiable {
     case snapshots, simulators, xcode, packages, toolchains, aiModels, logs, temporary
-    case docker, virtualMachines, trash, backups, android, appData, projects, system, other
+    case docker, virtualMachines, trash, backups, android, appData, appCaches, downloads, projects, system, other
     public var id: String { rawValue }
 
     public var localizedTitle: String {
@@ -58,6 +58,8 @@ public enum SystemDataGroup: String, Codable, Sendable, CaseIterable, Identifiab
         case .backups: String(localized: "iOS aygıt yedekleri")
         case .android: String(localized: "Android")
         case .appData: String(localized: "Uygulama verileri ve önbellekleri")
+        case .appCaches: String(localized: "Uygulama önbellekleri")
+        case .downloads: String(localized: "İndirilenler")
         case .projects: String(localized: "Proje derleme klasörleri")
         case .system: String(localized: "Sistem")
         case .other: String(localized: "Diğer büyük klasörler")
@@ -80,6 +82,8 @@ public enum SystemDataGroup: String, Codable, Sendable, CaseIterable, Identifiab
         case .backups: "iphone.and.arrow.forward"
         case .android: "smartphone"
         case .appData: "archivebox"
+        case .appCaches: "square.stack.3d.up"
+        case .downloads: "arrow.down.circle"
         case .projects: "folder.badge.gearshape"
         case .system: "gearshape.2"
         case .other: "questionmark.folder"
@@ -127,6 +131,9 @@ public enum SystemDataAction: Codable, Sendable, Equatable {
     case removeContents
     /// Direct children not touched for this many days go.
     case removeContentsOlderThan(days: Int)
+    /// The entry itself goes, but only while it is still untouched for this many days when removal runs: a
+    /// saved report can be days old, and a file of the same name may have arrived since.
+    case removeIfUntouched(days: Int)
     case run(SystemDataCommand)
     /// Not removable by MacPocket; the text says what to do.
     case manual(hint: String)

@@ -22,6 +22,8 @@ public struct SystemDataEnvironment: Sendable {
     /// Display name of the installed app owning a bundle identifier, nil when no such app is installed.
     public var installedAppName: @Sendable (String) -> String?
     public var capacity: @Sendable () -> VolumeCapacity?
+    /// Apps open at scan time; a cache folder whose app is open gets that app as its busy owner.
+    public var runningApplications: @Sendable () -> [RunningApplicationInfo]
     /// `lstat` flags of a path, nil when unreadable. Tests inject flags a non-root user cannot set.
     var fileFlags: SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags
 
@@ -34,7 +36,8 @@ public struct SystemDataEnvironment: Sendable {
                 run: @escaping CommandRunner = SystemDataEnvironment.liveRunner,
                 now: @escaping @Sendable () -> Date = { Date() },
                 installedAppName: @escaping @Sendable (String) -> String? = { _ in nil },
-                capacity: @escaping @Sendable () -> VolumeCapacity? = { try? VolumeCapacity.read() }) {
+                capacity: @escaping @Sendable () -> VolumeCapacity? = { try? VolumeCapacity.read() },
+                runningApplications: @escaping @Sendable () -> [RunningApplicationInfo] = { [] }) {
         self.home = home
         self.systemRoot = systemRoot
         self.temporaryDirectory = temporaryDirectory
@@ -45,6 +48,7 @@ public struct SystemDataEnvironment: Sendable {
         self.now = now
         self.installedAppName = installedAppName
         self.capacity = capacity
+        self.runningApplications = runningApplications
     }
 
     public static let liveRunner: CommandRunner = { executable, arguments in
@@ -153,9 +157,14 @@ public actor SystemDataScanner {
                 if !Task.isCancelled { addNext() }
             }
         }
+        let catalogPaths = probes.flatMap { SystemDataCatalog.resolve($0.locations, home: env.home, systemRoot: env.systemRoot) }
+        for item in await Self.appCacheItems(env: env, control: control, links: links, completeness: completeness, catalogPaths: catalogPaths) {
+            await collector.add(item)
+        }
 
         enter(String(localized: "Geçici dosyalar, simülatörler ve anlık görüntüler…"))
         for item in await Self.temporaryItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.downloadItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.snapshotItems(env: env) { await collector.add(item) }
         for item in await Self.simulatorItems(env: env, control: control, links: links) { await collector.add(item) }
 
@@ -173,8 +182,7 @@ public actor SystemDataScanner {
         for item in await Self.projectItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
         enter(String(localized: "Açıklanamayan büyük klasörler aranıyor…"))
-        let covered = await collector.coveredPaths
-            + SystemDataCatalog.probes().flatMap { SystemDataCatalog.resolve($0.locations, home: env.home, systemRoot: env.systemRoot) }
+        let covered = await collector.coveredPaths + catalogPaths
         for item in await Self.catchAllItems(env: env, control: control, links: links, covered: Set(covered), completeness: completeness) { await collector.add(item) }
 
         let items = await collector.items.sorted { $0.sizeBytes != $1.sizeBytes ? $0.sizeBytes > $1.sizeBytes : $0.id < $1.id }
@@ -269,17 +277,21 @@ public actor SystemDataScanner {
             let child = path + "/" + name
             var info = stat()
             guard lstat(child, &info) == 0 else { continue }
-            let measurement = (info.st_mode & S_IFMT) == S_IFDIR ? DirectorySizer.measure(child, control: control, links: links) : {
-                var single = StorageMeasurement()
-                single.allocatedBytes = max(0, Int64(info.st_blocks) * 512)
-                single.logicalBytes = max(0, info.st_size)
-                single.newestModification = Int64(info.st_mtimespec.tv_sec)
-                return single
-            }()
+            let measurement = measureEntry(child, info: info, control: control, links: links)
             let newest = max(measurement.newestModification, Int64(info.st_mtimespec.tv_sec))
             if Double(newest) < cutoff.timeIntervalSince1970 { total.add(measurement) }
         }
         return total
+    }
+
+    /// A folder is walked; anything else counts its own blocks.
+    static func measureEntry(_ path: String, info: stat, control: StorageScanControl, links: HardLinkRegistry) -> StorageMeasurement {
+        if (info.st_mode & S_IFMT) == S_IFDIR { return DirectorySizer.measure(path, control: control, links: links) }
+        var single = StorageMeasurement()
+        single.allocatedBytes = max(0, Int64(info.st_blocks) * 512)
+        single.logicalBytes = max(0, info.st_size)
+        single.newestModification = Int64(info.st_mtimespec.tv_sec)
+        return single
     }
 
     // MARK: Time Machine snapshots

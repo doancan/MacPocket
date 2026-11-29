@@ -3,6 +3,8 @@ import Foundation
 extension SystemDataCatalog {
     /// Existing, canonical directories for catalog locations. A trailing `*` matches any suffix in the last
     /// component. Paths nested inside another returned path are dropped so nothing is counted twice.
+    /// A home location reached through a link anywhere below the home folder is skipped: its contents live
+    /// somewhere MacPocket did not choose, and removing "the contents of" it would reach there.
     static func resolve(_ locations: [String], home: URL, systemRoot: URL = URL(fileURLWithPath: "/")) -> [String] {
         var found = Set<String>()
         for location in locations {
@@ -19,6 +21,7 @@ extension SystemDataCatalog {
             }
             for url in candidates {
                 guard let canonical = existingCanonicalPath(url) else { continue }
+                if !location.hasPrefix("/"), !isUnlinked(url, canonical: canonical, home: home) { continue }
                 var info = stat()
                 guard lstat(canonical, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else { continue }
                 found.insert(canonical)
@@ -26,6 +29,14 @@ extension SystemDataCatalog {
         }
         let sorted = found.sorted()
         return sorted.filter { path in !sorted.contains { $0 != path && path.hasPrefix($0 + "/") } }
+    }
+
+    /// True when no link sits between the home folder and `url`: its real path is the home's real path plus
+    /// the same relative path.
+    static func isUnlinked(_ url: URL, canonical: String? = nil, home: URL) -> Bool {
+        guard let real = canonical ?? existingCanonicalPath(url), let realHome = existingCanonicalPath(home),
+              url.path.hasPrefix(home.path + "/") else { return false }
+        return real == realHome + url.path.dropFirst(home.path.count)
     }
 
     /// An absolute location under `systemRoot`; with the real root this is the path itself.

@@ -115,6 +115,8 @@ final class SystemDataViewModel {
     static var liveEnvironment: SystemDataEnvironment {
         SystemDataEnvironment(includeExternalProjects: SystemDataExternalVolumes.isEnabled(), installedAppName: { id in
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { FileManager.default.displayName(atPath: $0.path) }
+        }, runningApplications: {
+            NSWorkspace.shared.runningApplications.map { RunningApplicationInfo(bundleID: $0.bundleIdentifier, name: $0.localizedName) }
         })
     }
 
@@ -451,9 +453,9 @@ final class SystemDataViewModel {
         let freedText = ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)
         let freeBefore = report?.freeBytes
         await refreshCapacity()
-        snapshotsMayHoldSpace = Self.spaceDidNotComeBack(mode: preview.mode, freedBytes: freed, freeBefore: freeBefore, freeAfter: report?.freeBytes)
+        snapshotsMayHoldSpace = Self.spaceDidNotComeBack(mode: preview.isPermanent ? .deletePermanently : preview.mode, freedBytes: freed, freeBefore: freeBefore, freeAfter: report?.freeBytes)
             && items.contains { $0.group == .snapshots }
-        statusMessage = preview.mode == .moveToTrash
+        statusMessage = !preview.isPermanent
             ? String(localized: "\(succeeded.count) öğe Çöp’e taşındı (\(freedText)); alan Çöp boşaltılınca geri gelir.")
             : String(localized: "\(succeeded.count) öğe kaldırıldı; \(freedText) boşaldı.")
         if let first = failed.first {

@@ -28,6 +28,15 @@ enum SystemDataCatalog {
         return products + products.map { $0 + "-EAP" }
     }()
 
+    /// Chromium/Electron cache folders: rebuilt by the app, unlike its Local Storage or databases next to
+    /// them.
+    static let electronCacheNames = ["Cache", "Code Cache", "GPUCache", "DawnCache"]
+
+    /// The Electron cache folders inside an app's support folder (`Library/Application Support/<app>`).
+    static func electronCaches(_ app: String, extra: [String] = []) -> [String] {
+        (electronCacheNames + extra).map { "Library/Application Support/\(app)/\($0)" }
+    }
+
     /// Folders under a project that are build output; a project is any folder holding one of the marker
     /// files.
     static let projectRoots = ["Developer", "Projects", "Projeler", "Code", "dev", "Desktop", "Documents", "src", "repos", "workspace"]
@@ -45,11 +54,13 @@ enum SystemDataCatalog {
         .init(id: "xcode.deviceSupport", group: .xcode, title: String(localized: "Aygıt desteği dosyaları"),
               detail: String(localized: "Bağladığın iPhone, iPad, Watch ve TV aygıtlarının simge dosyaları; aygıt yeniden bağlanınca oluşur ve ilk bağlanma yavaş olur."),
               safety: .review, regeneration: .rebuildsLocally,
-              locations: ["Library/Developer/Xcode/iOS DeviceSupport", "Library/Developer/Xcode/watchOS DeviceSupport", "Library/Developer/Xcode/tvOS DeviceSupport", "Library/Developer/Xcode/visionOS DeviceSupport"],
+              locations: ["Library/Developer/Xcode/iOS DeviceSupport", "Library/Developer/Xcode/watchOS DeviceSupport", "Library/Developer/Xcode/tvOS DeviceSupport",
+                          "Library/Developer/Xcode/visionOS DeviceSupport", "Library/Developer/Xcode/macOS DeviceSupport"],
               action: .removeContents, busyBundleIDs: ["com.apple.dt.Xcode"]),
         .init(id: "xcode.archives", group: .xcode, title: String(localized: "Xcode arşivleri"),
               detail: String(localized: "Dağıtım için aldığın arşivler ve dSYM dosyaları; kaldırınca eski sürümlerin hata raporlarını çözemezsin."),
-              safety: .review, regeneration: .doesNotReturn, locations: ["Library/Developer/Xcode/Archives"], action: .removeContents),
+              safety: .review, regeneration: .doesNotReturn, locations: ["Library/Developer/Xcode/Archives"], action: .removeContents,
+              busyBundleIDs: ["com.apple.dt.Xcode"]),
         .init(id: "xcode.previews", group: .xcode, title: String(localized: "SwiftUI önizleme aygıtları"),
               detail: String(localized: "Canvas önizlemelerinin kullandığı simülatör kopyaları; önizleme açılınca yeniden oluşur."),
               safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Developer/Xcode/UserData/Previews"], action: .removeContents),
@@ -63,7 +74,8 @@ enum SystemDataCatalog {
               busyBundleIDs: ["com.apple.dt.Xcode"]),
         .init(id: "simulator.caches", group: .simulators, title: String(localized: "Simülatör önbellekleri"),
               detail: String(localized: "Simülatörlerin dyld önbellekleri; aygıt açılırken yeniden oluşur."),
-              safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Developer/CoreSimulator/Caches"], action: .removeContents),
+              safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Developer/CoreSimulator/Caches"], action: .removeContents,
+              busyBundleIDs: ["com.apple.dt.Xcode", "com.apple.iphonesimulator"]),
     ]
 
     // MARK: Package managers
@@ -92,7 +104,8 @@ enum SystemDataCatalog {
               safety: .review, regeneration: .downloadsAgain, locations: [".cocoapods/repos"], action: .removeContents),
         .init(id: "pkg.gradle", group: .packages, title: String(localized: "Gradle önbelleği"),
               detail: String(localized: "Gradle’ın bağımlılık ve derleme önbellekleri ile indirdiği dağıtımlar."),
-              safety: .review, regeneration: .downloadsAgain, locations: [".gradle/caches", ".gradle/wrapper/dists"], action: .removeContents),
+              safety: .review, regeneration: .downloadsAgain, locations: [".gradle/caches", ".gradle/wrapper/dists"], action: .removeContents,
+              busyBundleIDs: ["com.google.android.studio"]),
         .init(id: "pkg.cargo", group: .packages, title: String(localized: "Cargo kayıt defteri"),
               detail: String(localized: "İndirilen Rust crate’leri ve git bağımlılıkları."),
               safety: .review, regeneration: .downloadsAgain, locations: [".cargo/registry", ".cargo/git"], action: .removeContents),
@@ -128,6 +141,11 @@ enum SystemDataCatalog {
         .init(id: "tool.editors", group: .toolchains, title: String(localized: "Editör eklentileri"),
               detail: String(localized: "VS Code ve Cursor eklentileri; yeniden indirilebilir."),
               safety: .review, regeneration: .downloadsAgain, locations: [".vscode/extensions", ".cursor/extensions"], action: .removeContents),
+        .init(id: "tool.editorCaches", group: .toolchains, title: String(localized: "Kod düzenleyici önbellekleri"),
+              detail: String(localized: "VS Code ve Cursor’ın önbellek klasörleri; eklentiler, ayarlar ve açık çalışma alanları dokunulmaz."),
+              safety: .safe, regeneration: .downloadsAgain,
+              locations: electronCaches("Code", extra: ["CachedData", "CachedExtensionVSIXs"]) + electronCaches("Cursor", extra: ["CachedData", "CachedExtensionVSIXs"]),
+              action: .removeContents, busyBundleIDs: ["com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92"]),
         .init(id: "tool.containerVMs", group: .toolchains, title: String(localized: "OrbStack, Colima ve Lima"),
               detail: String(localized: "Konteyner sanal makinelerinin disk görüntüleri; içindeki imajlar ve veriler de gider."),
               safety: .manual, regeneration: .doesNotReturn, locations: [".orbstack", ".colima", ".lima"],
@@ -233,12 +251,12 @@ enum SystemDataCatalog {
         .init(id: "app.slack", group: .appData, title: String(localized: "Slack önbelleği"),
               detail: String(localized: "Slack’in yeniden oluşturduğu önbellek klasörleri."),
               safety: .safe, regeneration: .downloadsAgain,
-              locations: ["Library/Application Support/Slack/Cache", "Library/Application Support/Slack/Code Cache", "Library/Application Support/Slack/Service Worker/CacheStorage"],
+              locations: electronCaches("Slack") + ["Library/Application Support/Slack/Service Worker/CacheStorage"],
               action: .removeContents, busyBundleIDs: ["com.tinyspeck.slackmacgap"]),
         .init(id: "app.discord", group: .appData, title: String(localized: "Discord önbelleği"),
               detail: String(localized: "Discord’un yeniden oluşturduğu önbellek klasörleri."),
               safety: .safe, regeneration: .downloadsAgain,
-              locations: ["Library/Application Support/discord/Cache", "Library/Application Support/discord/Code Cache", "Library/Application Support/discord/GPUCache"],
+              locations: electronCaches("discord"),
               action: .removeContents, busyBundleIDs: ["com.hnc.Discord"]),
         .init(id: "app.spotify", group: .appData, title: String(localized: "Spotify önbelleği"),
               detail: String(localized: "Çevrimdışı olmayan çalma önbelleği; şarkılar yeniden akıtılır."),
@@ -258,8 +276,12 @@ enum SystemDataCatalog {
         .init(id: "app.zoomTeams", group: .appData, title: String(localized: "Zoom ve Teams önbelleği"),
               detail: String(localized: "Toplantı uygulamalarının önbellekleri."),
               safety: .safe, regeneration: .downloadsAgain,
-              locations: ["Library/Caches/us.zoom.xos", "Library/Application Support/Microsoft/Teams/Cache", "Library/Caches/com.microsoft.teams2"],
-              action: .removeContents),
+              locations: ["Library/Caches/us.zoom.xos", "Library/Caches/com.microsoft.teams2"] + electronCaches("Microsoft/Teams"),
+              action: .removeContents, busyBundleIDs: ["us.zoom.xos", "com.microsoft.teams", "com.microsoft.teams2"]),
+        .init(id: "app.signalCache", group: .appData, title: String(localized: "Signal önbelleği"),
+              detail: String(localized: "Signal Desktop’ın yeniden oluşturduğu önbellek klasörleri; mesajlar ve ekler dokunulmaz."),
+              safety: .safe, regeneration: .downloadsAgain, locations: electronCaches("Signal"),
+              action: .removeContents, busyBundleIDs: ["org.whispersystems.signal-desktop"]),
         .init(id: "app.games", group: .appData, title: String(localized: "Steam ve Epic oyunları"),
               detail: String(localized: "İndirilen oyunlar; istemciden kaldırmak daha doğrudur."),
               safety: .manual, regeneration: .downloadsAgain,

@@ -14,6 +14,8 @@ public struct SystemDataRemovalPreview: Sendable, Equatable {
         public let operations: [String]
         public let warning: String?
         public let requiresAdministrator: Bool
+        /// Emptying the Trash: deleted for good whatever the removal mode is.
+        public let alwaysPermanent: Bool
     }
 
     public let lines: [Line]
@@ -24,6 +26,8 @@ public struct SystemDataRemovalPreview: Sendable, Equatable {
     public var networkBytes: Int64 { lines.filter { $0.regeneration.needsNetwork }.reduce(0) { $0 + $1.sizeBytes } }
     public var requiresAdministrator: Bool { lines.contains(where: \.requiresAdministrator) }
     public var administratorLineCount: Int { lines.filter(\.requiresAdministrator).count }
+    /// True when nothing in the plan goes to the Trash, so the confirmation must say "delete".
+    public var isPermanent: Bool { mode == .deletePermanently || lines.allSatisfy(\.alwaysPermanent) }
 
     /// The whole plan as plain text, for the pasteboard.
     public var copyText: String {
@@ -40,9 +44,10 @@ public enum SystemDataRemovalPlanner {
                                home: URL = FileManager.default.homeDirectoryForCurrentUser,
                                temporaryDirectory: URL = FileManager.default.temporaryDirectory) -> SystemDataRemovalPreview {
         let lines = items.filter(\.isRemovable).map { item -> SystemDataRemovalPreview.Line in
-            let (operations, admin) = operations(for: item, mode: mode, home: home.path, temporary: temporaryDirectory.path)
+            let (operations, admin) = operations(for: item, mode: SystemDataRemover.mode(for: item, chosen: mode), home: home.path,
+                                                 temporary: temporaryDirectory.path)
             return .init(id: item.id, title: item.title, sizeBytes: item.sizeBytes, safety: item.safety, regeneration: item.regeneration,
-                         operations: operations, warning: item.warning, requiresAdministrator: admin)
+                         operations: operations, warning: item.warning, requiresAdministrator: admin, alwaysPermanent: item.group == .trash)
         }
         return SystemDataRemovalPreview(lines: lines, mode: mode)
     }
@@ -67,6 +72,9 @@ public enum SystemDataRemovalPlanner {
             return (item.paths.map { remove($0, glob: true) } + skipsProtected, item.paths.contains(where: needsAdmin))
         case .removeContentsOlderThan(let days):
             return (item.paths.map { String(localized: "\($0) içinde \(days) günden eski öğeleri sil") }, item.paths.contains(where: needsAdmin))
+        case .removeIfUntouched(let days):
+            return (item.paths.map { remove($0) } + ["# " + String(localized: "Yalnızca \(days) gündür dokunulmadıysa; o arada kullanıldıysa silinmez.")],
+                    item.paths.contains(where: needsAdmin))
         case .run(let command):
             let note = command.administratorFallback ? ["# " + String(localized: "Yalnızca bu başarısız olursa yönetici parolası istenir.")] : []
             return ([command.displayLine] + note, command.asAdministrator)
@@ -91,12 +99,14 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
     case appRunning(String)
     case commandFailed(String)
     case notRemovable
+    case usedSinceScan
 
     public var errorDescription: String? {
         switch self {
         case .appRunning(let name): String(localized: "\(name) açık; önce uygulamayı kapat.")
         case .commandFailed(let detail): String(localized: "Komut başarısız oldu: \(detail)")
         case .notRemovable: String(localized: "Bu öğeyi MacPocket kaldırmaz.")
+        case .usedSinceScan: String(localized: "Taramadan sonra kullanıldı; silinmedi.")
         }
     }
 }
@@ -168,13 +178,20 @@ public actor SystemDataRemover {
             switch item.action {
             case .run(let command): commandItems.append((item, command))
             case .manual: finish(item, error: SystemDataRemovalError.notRemovable.localizedDescription)
-            case .removeFolder, .removeContents, .removeContentsOlderThan:
+            case .removeIfUntouched(let days) where !item.paths.allSatisfy({ SystemDataDownloads.isUntouched($0, days: days, now: now()) }):
+                finish(item, error: SystemDataRemovalError.usedSinceScan.localizedDescription)
+            case .removeFolder, .removeContents, .removeContentsOlderThan, .removeIfUntouched:
                 fileRequests.append((item, Self.requests(for: item, now: now())))
             }
         }
 
-        let allRequests = fileRequests.flatMap(\.requests)
-        let results = allRequests.isEmpty ? [] : await trash.remove(allRequests, mode: mode, administratorPrompt: administratorPrompt)
+        var results: [FileTrashResult] = []
+        for removalMode in [mode, .deletePermanently] {
+            let batch = fileRequests.filter { Self.mode(for: $0.item, chosen: mode) == removalMode }.flatMap(\.requests)
+            guard !batch.isEmpty else { continue }
+            results += await trash.remove(batch, mode: removalMode, administratorPrompt: administratorPrompt)
+            if mode == .deletePermanently { break }
+        }
         let failures = Dictionary(results.compactMap { result in result.error.map { (result.source.path, $0) } }, uniquingKeysWith: { first, _ in first })
         for (item, requests) in fileRequests {
             let failed = requests.compactMap { failures[$0.url.path] }
@@ -200,13 +217,19 @@ public actor SystemDataRemover {
         return items.compactMap { outcomes[$0.id] }
     }
 
+    /// Moving what is in the Trash to the Trash frees nothing, so the Trash row is always emptied for good,
+    /// as the confirmation shows.
+    static func mode(for item: SystemDataItem, chosen: RemovalMode) -> RemovalMode {
+        item.group == .trash ? .deletePermanently : chosen
+    }
+
     static func requests(for item: SystemDataItem, now: Date,
                          flags: SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags) -> [FileTrashRequest] {
         var requests: [FileTrashRequest] = []
         for path in item.paths {
             let url = URL(fileURLWithPath: path)
             switch item.action {
-            case .removeFolder:
+            case .removeFolder, .removeIfUntouched:
                 guard let identity = try? FileIdentity.read(url), !identity.isSymbolicLink else { continue }
                 requests.append(FileTrashRequest(url: url, identity: identity, root: url.deletingLastPathComponent()))
             case .removeContents, .removeContentsOlderThan:

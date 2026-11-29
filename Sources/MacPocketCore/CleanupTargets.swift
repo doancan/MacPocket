@@ -197,12 +197,6 @@ public enum CleanupCatalog {
 
 // MARK: - Safety rules
 
-public struct RunningApplicationInfo: Sendable, Equatable {
-    public let bundleID: String?
-    public let name: String?
-    public init(bundleID: String?, name: String?) { self.bundleID = bundleID; self.name = name }
-}
-
 public enum CleanupRules {
     public static var runningWarning: String { String(localized: "Uygulama açıkken önbelleği yeniden oluşabilir; önce uygulamayı kapat.") }
     public static var systemWarning: String { String(localized: "macOS bileşenine ait. Yalnız ne olduğunu biliyorsan seç.") }

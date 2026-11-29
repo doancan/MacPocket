@@ -920,7 +920,7 @@ private struct SystemDataConfirmation: View {
     }
 
     var body: some View {
-        let permanent = preview.mode == .deletePermanently
+        let permanent = preview.isPermanent
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.m) {
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
