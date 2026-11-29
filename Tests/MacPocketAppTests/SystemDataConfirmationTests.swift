@@ -24,7 +24,7 @@ final class SystemDataConfirmationTests: XCTestCase {
     /// A scanned page with one Homebrew cache row; `history` is where the page keeps its history and last report.
     private func scannedPage(mode: ModeBox = ModeBox(), history: ((URL) throws -> URL)? = nil) async throws -> Setup {
         let base = try XCTUnwrap(realpath(FileManager.default.temporaryDirectory.path, nil).map { String(cString: $0) })
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-confirm-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-confirm-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         let cacheFile = home.appending(path: "Library/Caches/Homebrew/pkg.tar")
         try FileManager.default.createDirectory(at: cacheFile.deletingLastPathComponent(), withIntermediateDirectories: true)

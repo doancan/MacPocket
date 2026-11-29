@@ -10,7 +10,7 @@ import Testing
     }
 
     @Test func onlyAMissingPathIsGone() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "sysdata-gone-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "system-data-gone-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         #expect(!SystemDataDerivedData.pathIsGone(folder.path))
@@ -82,7 +82,7 @@ import Testing
 
     private func makeHome() throws -> URL {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let url = URL(fileURLWithPath: base).appending(path: "sysdata-footprint-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let url = URL(fileURLWithPath: base).appending(path: "system-data-footprint-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

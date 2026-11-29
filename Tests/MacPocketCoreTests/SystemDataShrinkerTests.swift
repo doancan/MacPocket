@@ -6,7 +6,7 @@ import Testing
 @Suite(.serialized) struct SystemDataShrinkerTests {
     private func makeRoot() throws -> URL {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-shrink-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-shrink-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }
@@ -310,7 +310,7 @@ import Testing
 @Suite struct BuildActivityTests {
     @Test func aBuildToolRunningInsideAFolderIsFoundAndOneElsewhereIsNot() throws {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-busy-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-busy-\(UUID().uuidString)", directoryHint: .isDirectory)
         let project = root.appending(path: "project/target", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }

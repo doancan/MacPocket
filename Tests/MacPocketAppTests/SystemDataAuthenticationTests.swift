@@ -22,7 +22,7 @@ final class SystemDataAuthenticationTests: XCTestCase {
 
     private func setup(requireAuthentication: Bool, outcome: RemovalAuthentication) async throws -> Setup {
         let base = try XCTUnwrap(realpath(FileManager.default.temporaryDirectory.path, nil).map { String(cString: $0) })
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-auth-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-auth-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         let cacheFile = home.appending(path: "Library/Caches/Homebrew/pkg.tar")
         try FileManager.default.createDirectory(at: cacheFile.deletingLastPathComponent(), withIntermediateDirectories: true)

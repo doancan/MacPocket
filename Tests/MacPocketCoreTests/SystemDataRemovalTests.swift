@@ -7,7 +7,7 @@ import Testing
     /// fixtures.
     private func fixture() throws -> URL {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let url = URL(fileURLWithPath: base).appending(path: "sysdata-removal-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let url = URL(fileURLWithPath: base).appending(path: "system-data-removal-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

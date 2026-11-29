@@ -9,7 +9,7 @@ import MacPocketTestSupport
 final class SystemDataIntentsTests: XCTestCase {
     private func fixture() throws -> (root: URL, environment: SystemDataEnvironment) {
         let base = try XCTUnwrap(realpath(FileManager.default.temporaryDirectory.path, nil).map { String(cString: $0) })
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-intent-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-intent-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         func write(_ relative: String, megabytes: Int) throws {
@@ -142,7 +142,7 @@ final class SystemDataExperienceTests: XCTestCase {
 
     private func fixture(extraSafeMegabytes: Int = 10) throws -> (root: URL, environment: SystemDataEnvironment, capacity: Capacity) {
         let base = try XCTUnwrap(realpath(FileManager.default.temporaryDirectory.path, nil).map { String(cString: $0) })
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-ux-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-ux-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         if extraSafeMegabytes > 0 {
@@ -456,7 +456,7 @@ final class SnapshotNoticeTests: XCTestCase {
 
     func testRemovingSnapshotsOpensTheNormalConfirmationWithTheirCommand() async throws {
         let base = try XCTUnwrap(realpath(FileManager.default.temporaryDirectory.path, nil).map { String(cString: $0) })
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-snap-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-snap-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }

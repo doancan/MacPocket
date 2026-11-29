@@ -9,7 +9,7 @@ import Testing
 
     private func makeRoot() throws -> URL {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let url = URL(fileURLWithPath: base).appending(path: "sysdata-protect-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let url = URL(fileURLWithPath: base).appending(path: "system-data-protect-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

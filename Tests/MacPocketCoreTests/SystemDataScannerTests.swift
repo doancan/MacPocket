@@ -6,7 +6,7 @@ import MacPocketTestSupport
 @Suite struct SystemDataScannerTests {
     private func makeHome() throws -> URL {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let url = URL(fileURLWithPath: base).appending(path: "sysdata-home-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let url = URL(fileURLWithPath: base).appending(path: "system-data-home-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
@@ -259,7 +259,7 @@ import MacPocketTestSupport
 @Suite struct SystemDataBreakdownTests {
     @Test func returnsTheLargestChildrenFirstAndSkipsSymlinks() async throws {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-breakdown-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-breakdown-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         for (name, megabytes) in [("small.bin", 1), ("big/inner.bin", 6), ("medium.bin", 3)] {
@@ -277,7 +277,7 @@ import MacPocketTestSupport
 @Suite struct SystemDataIsolationTests {
     @Test func absoluteLocationsResolveUnderTheSystemRootAndNeverTouchTheRealSystem() async throws {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-iso-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-iso-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         let system = root.appending(path: "system", directoryHint: .isDirectory)
         for directory in [home.appending(path: "tmp"), system.appending(path: "Library/Logs/DiagnosticReports")] {
@@ -325,7 +325,7 @@ import MacPocketTestSupport
 
     @Test func projectsOnAnExternalDriveAreFoundOnlyWhenSwitchedOnAndOnlyInProjectFolders() async throws {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-ext-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-ext-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home"), drive = root.appending(path: "drive")
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }

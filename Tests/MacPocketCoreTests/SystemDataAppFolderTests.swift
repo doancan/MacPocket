@@ -39,7 +39,7 @@ import Testing
 
     private func makeRoot() throws -> URL {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let url = URL(fileURLWithPath: base).appending(path: "sysdata-folders-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let url = URL(fileURLWithPath: base).appending(path: "system-data-folders-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
@@ -156,7 +156,7 @@ import Testing
 
     @Test func addedRowsResolveUnderATemporaryHome() throws {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let home = URL(fileURLWithPath: base).appending(path: "sysdata-catalog-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let home = URL(fileURLWithPath: base).appending(path: "system-data-catalog-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: home) }
         for folder in ["Library/Caches/JetBrains", "Library/Unity/cache", "Library/Caches/com.unity3d.UnityEditor5.x", "Library/Caches/com.unity3d.unityhub",
                        "Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram", "Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media",

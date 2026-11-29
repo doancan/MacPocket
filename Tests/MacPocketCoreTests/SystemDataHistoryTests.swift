@@ -89,7 +89,7 @@ import MacPocketTestSupport
     /// Safety levels and owning apps change between versions; a report saved by another catalog is not
     /// shown, since its rows could be offered with yesterday's rules.
     @Test func aSavedReportIsOnlyRestoredByTheCatalogThatWroteIt() async throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "sysdata-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "system-data-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = SystemDataHistoryStore(url: folder.appending(path: "history.json"))
         let saved = report(day: 0, groupGB: [.xcode: 3])
@@ -119,7 +119,7 @@ import MacPocketTestSupport
     }
 
     @Test func storePersistsAndEraseRemovesTheFile() async throws {
-        let url = FileManager.default.temporaryDirectory.appending(path: "sysdata-\(UUID().uuidString)/history.json")
+        let url = FileManager.default.temporaryDirectory.appending(path: "system-data-\(UUID().uuidString)/history.json")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let store = SystemDataHistoryStore(url: url)
         let saved = report(day: 0, groupGB: [.xcode: 3])
@@ -132,7 +132,7 @@ import MacPocketTestSupport
     }
 
     @Test func theLastReportIsKeptBesideTheHistoryAndErasedWithIt() async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "sysdata-\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appending(path: "system-data-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = SystemDataHistoryStore(url: directory.appending(path: "history.json"))
         #expect(await store.loadLastReport() == nil)
@@ -147,7 +147,7 @@ import MacPocketTestSupport
     }
 
     @Test func aDamagedReportIsNoReport() async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "sysdata-\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appending(path: "system-data-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         try Data("{broken".utf8).write(to: directory.appending(path: "history-last-report.json"))
@@ -168,7 +168,7 @@ import MacPocketTestSupport
     }
 
     @Test func aDamagedFileStartsAnEmptyHistory() async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "sysdata-\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appending(path: "system-data-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appending(path: "history.json")
