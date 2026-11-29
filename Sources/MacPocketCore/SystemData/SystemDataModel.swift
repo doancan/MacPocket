@@ -274,7 +274,7 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
     public func restored(hidden: Set<String>, keptPaths: Set<String>,
                          pathExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> SystemDataReport {
         let kept = items.filter { item in
-            !SystemDataScanner.isHidden(item.id, in: hidden) && !SystemDataScanner.touches(item, keptPaths) && item.paths.allSatisfy(pathExists)
+            !SystemDataScanner.isHidden(item, in: hidden) && !SystemDataScanner.touches(item, keptPaths) && item.paths.allSatisfy(pathExists)
         }
         return SystemDataReport(scannedAt: scannedAt, items: kept, totalBytes: totalBytes, freeBytes: freeBytes,
                                 purgeableBytes: purgeableBytes, complete: complete, unreadablePlaces: unreadablePlaces)

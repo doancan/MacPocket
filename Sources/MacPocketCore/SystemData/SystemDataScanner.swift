@@ -221,11 +221,20 @@ public actor SystemDataScanner {
         var coveredPaths: [String] { items.flatMap(\.paths) + hiddenPaths }
         func add(_ item: SystemDataItem?) {
             guard let item else { return }
-            if SystemDataScanner.isHidden(item.id, in: hidden) || SystemDataScanner.touches(item, keptPaths) { hiddenPaths += item.paths; return }
+            if SystemDataScanner.isHidden(item, in: hidden) || SystemDataScanner.touches(item, keptPaths) { hiddenPaths += item.paths; return }
             guard ids.insert(item.id).inserted else { return }
             items.append(item)
             emit(.item(item))
         }
+    }
+
+    /// A folder hidden while it was an `other.<path>` row stays hidden after a newer version lists it as its
+    /// own kind of row (an app cache, for one). Only a row of that one folder: a hidden folder does not hide a
+    /// row that also covers others.
+    static func isHidden(_ item: SystemDataItem, in hidden: Set<String>) -> Bool {
+        if isHidden(item.id, in: hidden) { return true }
+        guard item.paths.count == 1, let path = item.paths.first else { return false }
+        return hidden.contains("other." + path)
     }
 
     /// Hugging Face and DerivedData were one row each before they were split per repository and per

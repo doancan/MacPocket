@@ -22,19 +22,35 @@ import Testing
         return file
     }
 
-    private func scan(_ home: URL, now: Date = Date(), running: [RunningApplicationInfo] = [],
+    private func scan(_ home: URL, now: Date = Date(), running: [RunningApplicationInfo] = [], hidden: Set<String> = [],
                       appName: @escaping @Sendable (String) -> String? = { _ in nil }) async -> [SystemDataItem] {
         let environment = SystemDataEnvironment(home: home, systemRoot: home.appending(path: "system"), temporaryDirectory: home.appending(path: "tmp"),
                                                 run: { _, _ in nil }, now: { now }, installedAppName: appName, capacity: { nil },
                                                 runningApplications: { running })
         var items: [SystemDataItem] = []
-        for await event in SystemDataScanner(environment: environment, maximumDuration: 60).scan() {
+        for await event in SystemDataScanner(environment: environment, maximumDuration: 60).scan(hidden: hidden) {
             if case .finished(let report) = event { items = report.items }
         }
         return items
     }
 
     // MARK: Per-app caches
+
+    /// Older versions listed these folders as `other.<path>` rows; one hidden there stays hidden as its own row.
+    @Test func aCacheFolderHiddenAsAnOtherRowStaysHidden() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Library/Caches/com.example.Editor/Cache.db", in: home)
+        try write("Library/Caches/com.example.Viewer/data", in: home)
+        let editor = home.appending(path: "Library/Caches/com.example.Editor").path
+        let ids = await scan(home, hidden: ["other." + editor]).filter { $0.group == .appCaches }.map(\.id)
+        #expect(ids == ["appCache.com.example.Viewer"])
+
+        let row = SystemDataItem(id: "appCache.com.example.Editor", group: .appCaches, title: "Editor", detail: "", safety: .safe,
+                                 regeneration: .rebuildsLocally, paths: [editor], sizeBytes: 1, action: .removeContents)
+        let saved = SystemDataReport(scannedAt: Date(), items: [row], totalBytes: 1, freeBytes: 1, purgeableBytes: 0, complete: true)
+        #expect(saved.restored(hidden: ["other." + editor], keptPaths: []) { _ in true }.items.isEmpty)
+    }
 
     @Test func everyAppCacheIsItsOwnRowAndCatalogFoldersStayWithTheirRows() async throws {
         let home = try makeHome()
