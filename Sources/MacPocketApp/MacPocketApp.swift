@@ -1,3 +1,4 @@
+import MacPocketBenchmark
 import AppKit
 import Combine
 import SwiftUI
@@ -215,6 +216,16 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if BenchmarkModel.shared.isBusy {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Performans testi sürüyor")
+            alert.informativeText = String(localized: "Çıkarsan test durdurulur ve sonucu kaydedilmez. Disk testi geçici dosyasını silerek kapanır.")
+            alert.addButton(withTitle: String(localized: "Durdur ve Çık"))
+            alert.addButton(withTitle: String(localized: "Vazgeç"))
+            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+            BenchmarkModel.shared.stopAllForTermination()
+            return .terminateLater
+        }
         if PocketOperationState.shared.preventTermination {
             let alert = NSAlert()
             alert.messageText = String(localized: "Uygulama işlemi sürüyor")
@@ -291,6 +302,9 @@ final class PocketModel {
     /// Set by the menu bar while a popover showing top processes is open; process sampling is
     /// otherwise limited to the visible Task Manager.
     @ObservationIgnored var menuBarProcessesWanted = false
+    /// Set while MacPocket itself loads the Mac (benchmarks, stress test): that load must not raise the
+    /// CPU, memory or temperature alerts meant for unexpected load.
+    @ObservationIgnored var suppressResourceAlerts = false
     @ObservationIgnored var openMainWindow: (() -> Void)?
     @ObservationIgnored var openSettingsWindow: (() -> Void)?
     let processMonitor = ProcessMonitor()
@@ -462,7 +476,7 @@ final class PocketModel {
                 if unreadableCount != snapshot.unreadableProcessCount { unreadableCount = snapshot.unreadableProcessCount }
             }
             lastUpdate = system.capturedAt
-            alerts.evaluate(system)
+            if !suppressResourceAlerts { alerts.evaluate(system) }
             do {
                 if let entries = try await historyStore.record(system) { powerHistory = entries }
                 if powerHistoryError != nil { powerHistoryError = nil }

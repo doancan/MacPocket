@@ -5,7 +5,7 @@ import MacPocketCore
 /// The pages Shortcuts, Spotlight and Siri can open. A separate enum (not `PocketPage`) so its identifiers
 /// stay stable for saved shortcuts whatever the app renames.
 enum PocketPageIntentValue: String, AppEnum {
-    case overview, performance, power, menuBar, cleanup, storage, applications, tools, network, connectionDiagnosis, ssh
+    case overview, performance, power, menuBar, cleanup, storage, applications, tools, network, connectionDiagnosis, ssh, benchmark
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "MacPocket Sayfası"
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
@@ -20,6 +20,7 @@ enum PocketPageIntentValue: String, AppEnum {
         .network: DisplayRepresentation(title: "Ağ Yönetimi", image: .init(systemName: "network")),
         .connectionDiagnosis: DisplayRepresentation(title: "Bağlantı Tanılama", image: .init(systemName: "stethoscope")),
         .ssh: DisplayRepresentation(title: "SSH Yöneticisi", image: .init(systemName: "server.rack")),
+        .benchmark: DisplayRepresentation(title: LocalizedStringResource("Page.benchmark", defaultValue: "Performans"), image: .init(systemName: "gauge.with.dots.needle.67percent")),
     ]
 
     @MainActor func open(in navigation: PocketNavigation) {
@@ -35,6 +36,7 @@ enum PocketPageIntentValue: String, AppEnum {
         case .network: navigation.select(.network)
         case .connectionDiagnosis: navigation.open(NetworkTab.diagnosis)
         case .ssh: navigation.select(.ssh)
+        case .benchmark: navigation.select(.benchmark)
         }
     }
 }

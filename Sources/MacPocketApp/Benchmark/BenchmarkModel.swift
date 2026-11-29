@@ -1,0 +1,393 @@
+import MacPocketBenchmark
+import AppKit
+import MacPocketCore
+import Observation
+import SwiftUI
+
+/// One stress-test second as the page shows it: the workloads' rates plus the sensors at that moment.
+struct StressLiveSample: Identifiable, Equatable {
+    var id: Double { workload.elapsed }
+    let workload: StressSample
+    let hottestCelsius: Double?
+    let fanRPM: Double?
+    let powerWatts: Double?
+    let thermalState: String?
+}
+
+/// Owns benchmark and stress runs for the Performans Testi page. Long-lived (not a view's state), so a run
+/// keeps going and stays visible when the person switches pages or closes the window.
+@MainActor
+@Observable
+final class BenchmarkModel {
+    static let shared = BenchmarkModel()
+
+    enum Section: String, CaseIterable, Hashable, Sendable { case benchmark, stress, history }
+
+    enum TestStatus: Equatable {
+        case waiting
+        case running(since: Date)
+        case done(BenchmarkMeasurement)
+        case skipped
+    }
+
+    // MARK: Settings (remembered)
+
+    var section = Section.benchmark
+    var selectedCategories: Set<BenchmarkCategory> {
+        didSet { UserDefaults.standard.set(selectedCategories.map(\.rawValue).sorted(), forKey: Keys.categories) }
+    }
+    /// Volumes the disk test measures, by mount point; the first selected in list order is the scored one.
+    var diskVolumePaths: Set<String> { didSet { UserDefaults.standard.set(diskVolumePaths.sorted(), forKey: Keys.volumes) } }
+    var diskFileSize: Int64 { didSet { UserDefaults.standard.set(diskFileSize, forKey: Keys.fileSize) } }
+    var stressPlan: StressTestPlan {
+        didSet {
+            let defaults = UserDefaults.standard
+            defaults.set(stressPlan.cpu, forKey: Keys.stressCPU)
+            defaults.set(stressPlan.gpu, forKey: Keys.stressGPU)
+            defaults.set(stressPlan.memory, forKey: Keys.stressMemory)
+            defaults.set(stressPlan.durationSeconds, forKey: Keys.stressDuration)
+            defaults.set(stressPlan.memoryBytes, forKey: Keys.stressMemoryBytes)
+        }
+    }
+
+    // MARK: Benchmark state
+
+    private(set) var volumes: [DiskBenchmarkVolume] = []
+    private(set) var isRunning = false
+    private(set) var isStopping = false
+    private(set) var runStartedAt: Date?
+    private(set) var plannedTests: [BenchmarkTestID] = []
+    private(set) var testStatus: [BenchmarkTestID: TestStatus] = [:]
+    private(set) var categoryErrors: [BenchmarkCategory: String] = [:]
+    private(set) var diskPreparation: Double?
+    /// "Macintosh EXT (2/2)" while several disks are measured one after another.
+    private(set) var currentDisk: String?
+    /// The test that started last; the run card keeps showing it through the short gaps between tests.
+    private(set) var lastStartedTest: BenchmarkTestID?
+    /// When the current disk's test began, until its file starts being written: a long wait usually means
+    /// macOS is showing its removable-volume permission prompt.
+    private(set) var diskAwaitingSince: Date?
+    private(set) var runError: String?
+    private(set) var history: [BenchmarkResult] = []
+    private(set) var historyError: String?
+    /// The result the Benchmark section shows; nil shows the newest.
+    var displayedResultID: BenchmarkResult.ID?
+    /// The result the shown one is compared with; nil compares with the run before it.
+    var baselineID: BenchmarkResult.ID?
+
+    // MARK: Stress state
+
+    private(set) var stressRunning = false
+    private(set) var stressStopping = false
+    private(set) var stressStartedAt: Date?
+    private(set) var stressSamples: [StressLiveSample] = []
+    private(set) var stressSummary: StressSummary?
+    /// The plan of the run in progress or last finished, for labelling its results.
+    private(set) var stressRunPlan: StressTestPlan?
+
+    @ObservationIgnored private var benchmarkStop: BenchmarkStop?
+    @ObservationIgnored private let stressRunner = StressTestRunner()
+    @ObservationIgnored private let store = BenchmarkHistoryStore()
+    @ObservationIgnored private var historyLoaded = false
+    @ObservationIgnored private var terminationPending = false
+
+    private enum Keys {
+        static let categories = "MacPocket.benchmark.categories"
+        static let volumes = "MacPocket.benchmark.diskVolumes"
+        static let fileSize = "MacPocket.benchmark.diskFileSize"
+        static let stressCPU = "MacPocket.stress.cpu"
+        static let stressGPU = "MacPocket.stress.gpu"
+        static let stressMemory = "MacPocket.stress.memory"
+        static let stressDuration = "MacPocket.stress.duration"
+        static let stressMemoryBytes = "MacPocket.stress.memoryBytes"
+    }
+
+    private init() {
+        let defaults = UserDefaults.standard
+        let stored = (defaults.stringArray(forKey: Keys.categories) ?? []).compactMap(BenchmarkCategory.init(rawValue:))
+        selectedCategories = stored.isEmpty ? Set(BenchmarkCategory.allCases) : Set(stored)
+        diskVolumePaths = Set(defaults.stringArray(forKey: Keys.volumes) ?? ["/"])
+        let size = Int64(defaults.integer(forKey: Keys.fileSize))
+        diskFileSize = DiskBenchmark.fileSizeChoices.contains(size) ? size : DiskBenchmark.defaultFileSize
+        stressPlan = StressTestPlan(cpu: defaults.object(forKey: Keys.stressCPU) as? Bool ?? true,
+                                    gpu: defaults.bool(forKey: Keys.stressGPU),
+                                    memory: defaults.bool(forKey: Keys.stressMemory),
+                                    durationSeconds: defaults.object(forKey: Keys.stressDuration) as? Double ?? 5 * 60,
+                                    memoryBytes: defaults.object(forKey: Keys.stressMemoryBytes) as? Int ?? StressTestPlan.defaultMemoryBytes())
+    }
+
+    // MARK: Derived
+
+    @ObservationIgnored private lazy var device = BenchmarkDevice.current()
+    @ObservationIgnored private var liveID = UUID()
+
+    /// What the run in progress has measured so far, shaped as a result so the page can show it as it comes.
+    var liveResult: BenchmarkResult? {
+        guard isRunning else { return nil }
+        let measured = plannedTests.compactMap { test -> BenchmarkMeasurement? in
+            if case let .done(measurement) = testStatus[test] { return measurement }
+            return nil
+        }
+        guard !measured.isEmpty else { return nil }
+        return BenchmarkResult(id: liveID, date: runStartedAt ?? Date(), suiteVersion: BenchmarkSuite.version, device: device,
+                               conditions: BenchmarkConditions(thermalStateAtStart: "nominal", thermalStateAtEnd: "nominal",
+                                                               lowPowerMode: false, powerSource: .unknown),
+                               measurements: measured, diskTarget: nil, durationSeconds: 0)
+    }
+
+    var isBusy: Bool { isRunning || stressRunning }
+
+    var displayedResult: BenchmarkResult? {
+        if let displayedResultID, let match = history.first(where: { $0.id == displayedResultID }) { return match }
+        return history.first
+    }
+
+    /// The comparison for the shown result: the chosen baseline, or else the previous run on the same Mac.
+    var baseline: BenchmarkResult? {
+        guard let shown = displayedResult else { return nil }
+        if let baselineID, baselineID != shown.id, let match = history.first(where: { $0.id == baselineID }) { return match }
+        guard let index = history.firstIndex(where: { $0.id == shown.id }) else { return nil }
+        return history.dropFirst(index + 1).first { $0.device.chip == shown.device.chip && $0.suiteVersion == shown.suiteVersion }
+    }
+
+    /// Selected volumes in list order (startup disk first).
+    var selectedVolumes: [DiskBenchmarkVolume] { volumes.filter { diskVolumePaths.contains($0.path) } }
+
+    var estimatedSeconds: Double {
+        selectedCategories.reduce(0) { total, category in
+            total + BenchmarkPlan.estimatedSeconds(category) * Double(category == .disk ? max(1, selectedVolumes.count) : 1)
+        }
+    }
+
+    var canStart: Bool {
+        !isBusy && !selectedCategories.isEmpty && (!selectedCategories.contains(.disk) || !selectedVolumes.isEmpty)
+    }
+
+    /// Tests finished so far and in total, counting each disk's tests once per selected disk.
+    private(set) var completedTestCount = 0
+    private(set) var totalTestCount = 0
+
+    // MARK: Loading
+
+    func appear() {
+        refreshVolumes()
+        guard !historyLoaded else { return }
+        historyLoaded = true
+        Task {
+            do { history = try await store.results() } catch { historyError = error.localizedDescription }
+        }
+    }
+
+    func refreshVolumes() {
+        Task {
+            let found = await Task.detached(priority: .utility) { DiskBenchmarkVolume.available() }.value
+            volumes = found
+            // An unplugged drive stays selected for when it comes back (`selectedVolumes` skips it); with no
+            // selected drive present, the startup disk is chosen.
+            if !found.contains(where: { diskVolumePaths.contains($0.path) }), let first = found.first {
+                diskVolumePaths.insert(first.path)
+            }
+        }
+    }
+
+    // MARK: Benchmark
+
+    func startBenchmark(monitoring: PocketModel) {
+        guard canStart else { return }
+        var plan = BenchmarkPlan(categories: selectedCategories)
+        if selectedCategories.contains(.disk) {
+            let disks = selectedVolumes.map { DiskBenchmark(volume: $0, fileSizeBytes: diskFileSize) }
+            plan.disk = disks.first
+            plan.additionalDisks = Array(disks.dropFirst())
+        }
+        plannedTests = BenchmarkTestID.allCases.filter { selectedCategories.contains($0.category) }
+        completedTestCount = 0
+        totalTestCount = plannedTests.count + plannedTests.filter { $0.category == .disk }.count * max(0, plan.disks.count - 1)
+        testStatus = Dictionary(uniqueKeysWithValues: plannedTests.map { ($0, TestStatus.waiting) })
+        categoryErrors = [:]
+        runError = nil
+        diskPreparation = nil
+        currentDisk = nil
+        lastStartedTest = nil
+        isRunning = true
+        isStopping = false
+        runStartedAt = Date()
+        liveID = UUID()
+        // MacPocket's own sampling would compete with the measurement; it resumes as it was afterwards.
+        let wasPaused = monitoring.paused
+        monitoring.paused = true
+        monitoring.suppressResourceAlerts = true
+        let stop = BenchmarkStop()
+        benchmarkStop = stop
+        let (events, continuation) = AsyncStream.makeStream(of: BenchmarkProgressEvent.self)
+        let consumer = Task { for await event in events { apply(event) } }
+        Task {
+            var outcome: Result<BenchmarkResult, Error>
+            do {
+                outcome = .success(try await BenchmarkSuite.run(plan, stop: stop) { continuation.yield($0) })
+            } catch {
+                outcome = .failure(error)
+            }
+            // Every progress event is applied before the run counts as finished.
+            continuation.finish()
+            await consumer.value
+            monitoring.paused = wasPaused
+            monitoring.suppressResourceAlerts = stressRunning
+            switch outcome {
+            case let .success(result): await record(result)
+            case .failure(BenchmarkError.cancelled): runError = nil
+            case let .failure(error): runError = error.localizedDescription
+            }
+            finishRun()
+        }
+    }
+
+    private func record(_ result: BenchmarkResult) async {
+        do {
+            history = try await store.add(result)
+            historyError = nil
+        } catch {
+            history.insert(result, at: 0)
+            historyError = error.localizedDescription
+        }
+        displayedResultID = nil
+        baselineID = nil
+    }
+
+    func stopBenchmark() {
+        guard isRunning else { return }
+        isStopping = true
+        benchmarkStop?.request()
+    }
+
+    private func apply(_ event: BenchmarkProgressEvent) {
+        switch event {
+        case let .started(test):
+            testStatus[test] = .running(since: Date())
+            lastStartedTest = test
+            if test.category == .disk { diskPreparation = nil }
+        case .progress: break
+        case let .finished(measurement):
+            testStatus[measurement.test] = .done(measurement)
+            completedTestCount += 1
+        case let .failed(category, message):
+            if category == .disk { diskAwaitingSince = nil }
+            categoryErrors[category] = [categoryErrors[category], message].compactMap { $0 }.joined(separator: "\n")
+            for test in plannedTests where test.category == category {
+                if case .done = testStatus[test] { continue }
+                testStatus[test] = .skipped
+            }
+        case let .preparing(_, fraction):
+            diskPreparation = fraction < 1 ? fraction : nil
+            diskAwaitingSince = nil
+        case let .diskStarted(name, index, count):
+            currentDisk = count > 1 ? "\(name) (\(index + 1)/\(count))" : name
+            diskAwaitingSince = Date()
+            if index > 0 {
+                for test in plannedTests where test.category == .disk { testStatus[test] = .waiting }
+            }
+        }
+    }
+
+    private func finishRun() {
+        isRunning = false
+        isStopping = false
+        benchmarkStop = nil
+        diskPreparation = nil
+        diskAwaitingSince = nil
+        for (test, status) in testStatus {
+            if case .done = status { continue }
+            if case .skipped = status { continue }
+            testStatus[test] = .skipped
+        }
+        replyToTerminationIfIdle()
+    }
+
+    // MARK: Stress
+
+    func startStress(monitoring: PocketModel) {
+        guard !isBusy, stressPlan.hasWorkload else { return }
+        stressSamples = []
+        stressSummary = nil
+        stressRunning = true
+        stressStopping = false
+        stressStartedAt = Date()
+        stressRunPlan = stressPlan
+        monitoring.suppressResourceAlerts = true
+        let plan = stressPlan, runner = stressRunner
+        let (samples, continuation) = AsyncStream.makeStream(of: StressSample.self)
+        let consumer = Task {
+            for await sample in samples {
+                let system = monitoring.system
+                stressSamples.append(StressLiveSample(workload: sample,
+                                                      hottestCelsius: system?.temperatures.flatMap(TemperatureSummary.hottest)?.celsius,
+                                                      fanRPM: system?.fans?.map(\.rpm).max(),
+                                                      powerWatts: system?.systemPowerWatts,
+                                                      thermalState: system?.thermalState))
+            }
+        }
+        Task {
+            let summary = await runner.run(plan) { continuation.yield($0) }
+            continuation.finish()
+            await consumer.value
+            stressSummary = summary
+            stressRunning = false
+            stressStopping = false
+            monitoring.suppressResourceAlerts = isRunning
+            replyToTerminationIfIdle()
+        }
+    }
+
+    func stopStress() {
+        guard stressRunning else { return }
+        stressStopping = true
+        stressRunner.stop()
+    }
+
+    // MARK: History
+
+    func remove(_ result: BenchmarkResult) {
+        Task {
+            do { history = try await store.remove(result.id) } catch { historyError = error.localizedDescription }
+            if displayedResultID == result.id { displayedResultID = nil }
+            if baselineID == result.id { baselineID = nil }
+        }
+    }
+
+    func clearHistory() {
+        Task {
+            do {
+                try await store.clear()
+                history = []
+                displayedResultID = nil
+                baselineID = nil
+            } catch {
+                historyError = error.localizedDescription
+            }
+        }
+    }
+
+    func show(_ result: BenchmarkResult) {
+        displayedResultID = result.id
+        section = .benchmark
+    }
+
+    // MARK: Quitting
+
+    /// Called when the app is asked to quit during a run: stops it and, once the workloads have unwound (the
+    /// disk test removes its file on the way out), asks to quit again so the app's other quit checks
+    /// (operations in progress, keep-awake, SSH sessions) run as usual.
+    func stopAllForTermination() {
+        terminationPending = true
+        stopBenchmark()
+        stopStress()
+        replyToTerminationIfIdle()
+    }
+
+    private func replyToTerminationIfIdle() {
+        guard terminationPending, !isBusy else { return }
+        terminationPending = false
+        NSApp.reply(toApplicationShouldTerminate: false)
+        DispatchQueue.main.async { NSApp.terminate(nil) }
+    }
+}
