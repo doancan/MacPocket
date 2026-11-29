@@ -48,6 +48,11 @@ enum PocketTone {
         case .critical: "xmark.octagon"
         }
     }
+
+    /// The tone's color darkened (light mode) or lightened (dark mode) toward the label color, so
+    /// caption-size badge text reaches the 4.5:1 contrast WCAG AA asks for. The plain tone colors measure 2.1
+    /// to 3.0:1 on their tinted badge.
+    var readableTextColor: Color { color.mix(with: .primary, by: 0.55) }
 }
 
 // MARK: - Surfaces
@@ -382,10 +387,80 @@ struct PocketStatusBadge: View {
             }
         }
         .font(.caption.weight(.medium))
-        .foregroundStyle(tone.color)
+        .foregroundStyle(tone.readableTextColor)
         .padding(.horizontal, PocketSpacing.s)
         .padding(.vertical, PocketSpacing.xxs + 1)
         .background(tone.color.opacity(0.12), in: Capsule())
+    }
+}
+
+/// The one row every running scan on Disk Yöneticisi shows, whatever the tab: spinner, title, counters, the
+/// item being read and a way out. Escape cancels, so the shortcut is the same everywhere.
+struct PocketScanStatus: View {
+    let title: String
+    var counters: String?
+    var current: String?
+    /// 0...1 when the scan can say how far along it is; nil keeps the indeterminate spinner.
+    var fraction: Double?
+    let onCancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: PocketSpacing.m) {
+            if let fraction {
+                ProgressView(value: fraction).progressViewStyle(.circular).controlSize(.small)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+            Text(verbatim: title).font(.callout.weight(.medium))
+                .lineLimit(1).truncationMode(.middle).layoutPriority(2)
+            if let counters {
+                Text(verbatim: counters).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .lineLimit(1).layoutPriority(1)
+            }
+            if let current, !current.isEmpty {
+                Text(verbatim: current).font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+            }
+            Spacer(minLength: PocketSpacing.s)
+            Button("İptal Et", role: .cancel, action: onCancel)
+                .keyboardShortcut(.cancelAction)
+                .controlSize(.small)
+        }
+        .frame(minHeight: 22)
+        .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
+        .accessibilityElement(children: .contain)
+        // VoiceOver users cannot see the row appear or go.
+        .onAppear { AccessibilityNotification.Announcement(String(localized: "Tarama başladı")).post() }
+        .onDisappear { AccessibilityNotification.Announcement(String(localized: "Tarama bitti")).post() }
+    }
+}
+
+/// An empty or not-yet-run state: icon, one-line title, at most one line of detail and one primary action
+/// that matches the page's toolbar. Pinned to the top of its space: centring it left a screen of nothing
+/// above and below.
+struct PocketEmptyState<Actions: View>: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    var detail: LocalizedStringKey?
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage)
+        } description: {
+            if let detail { Text(detail) }
+        } actions: {
+            actions
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, PocketSpacing.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+extension PocketEmptyState where Actions == EmptyView {
+    init(title: LocalizedStringKey, systemImage: String, detail: LocalizedStringKey? = nil) {
+        self.init(title: title, systemImage: systemImage, detail: detail) { EmptyView() }
     }
 }
 
