@@ -134,6 +134,153 @@ final class SpaceLensTests: StorageFixtureCase {
         }
     }
 
+    // MARK: Catalog
+
+    private func catalog(_ root: URL, threshold: Int64 = 1, _ configure: (inout SpaceLensOptions) -> Void = { _ in }) async throws -> FileCatalog {
+        try await scan(root) {
+            $0.largeFileThreshold = threshold
+            configure(&$0)
+        }.catalog
+    }
+
+    private func age(_ url: URL, days: Double) throws {
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-days * 86_400)], ofItemAtPath: url.path)
+    }
+
+    func testCatalogListsLargeFilesBiggestFirstWithAllocatedSizes() async throws {
+        let root = try fixture()
+        let small = try write(root.appendingPathComponent("a/small.bin"), bytes: 20_000)
+        let big = try write(root.appendingPathComponent("a/b/big.bin"), bytes: 300_000)
+        let mid = try write(root.appendingPathComponent("mid.bin"), bytes: 120_000)
+        let catalog = try await catalog(root, threshold: 100_000)
+        XCTAssertEqual(catalog.large.map(\.path), [big.path, mid.path], "Only files above the threshold, largest first")
+        XCTAssertEqual(catalog.large.map(\.allocatedBytes), [allocated(big), allocated(mid)])
+        XCTAssertEqual(catalog.large.first?.logicalBytes, 300_000)
+        XCTAssertEqual(catalog.large.first?.kind, .other)
+        XCTAssertFalse(catalog.large.contains { $0.path == small.path })
+        for file in catalog.large {
+            XCTAssertNoThrow(try FileTrashRequest(url: file.url, identity: file.identity, root: root).validate(), file.path)
+        }
+    }
+
+    func testCatalogIsBoundedToTheLargestFiles() async throws {
+        let root = try fixture()
+        for index in 1...30 { try write(root.appendingPathComponent("d\(index % 3)/f\(index)"), bytes: index * 10_000) }
+        let catalog = try await catalog(root) { $0.catalogLimit = 4 }
+        XCTAssertEqual(catalog.large.map(\.name), ["f30", "f29", "f28", "f27"])
+    }
+
+    func testStaleListHoldsOnlyOldFilesLargestFirst() async throws {
+        let root = try fixture()
+        let oldBig = try write(root.appendingPathComponent("old/big.dat"), bytes: 200_000)
+        let oldSmall = try write(root.appendingPathComponent("old-small.dat"), bytes: 50_000)
+        try write(root.appendingPathComponent("fresh.dat"), bytes: 400_000)
+        try age(oldBig, days: 90)
+        try age(oldSmall, days: 45)
+        let catalog = try await catalog(root)
+        XCTAssertEqual(catalog.stale.map(\.path), [oldBig.path, oldSmall.path])
+        XCTAssertEqual(catalog.large.first?.name, "fresh.dat", "The large list ignores age")
+        let expected = Double(Date().addingTimeInterval(-90 * 86_400).timeIntervalSince1970)
+        XCTAssertEqual(Double(try XCTUnwrap(catalog.stale.first).modifiedSeconds), expected, accuracy: 5)
+    }
+
+    func testPackageInteriorsAreCountedButNeverListed() async throws {
+        let root = try fixture()
+        try write(root.appendingPathComponent("Sample.app/Contents/Resources/asset.bin"), bytes: 150_000)
+        // Deeper than the retained depth, where packages used to go unnoticed.
+        try write(root.appendingPathComponent("a/b/c/Deep.app/Contents/blob.bin"), bytes: 150_000)
+        let loose = try write(root.appendingPathComponent("loose.bin"), bytes: 150_000)
+        let report = try await scan(root) { $0.largeFileThreshold = 1; $0.retainedDepth = 1 }
+        XCTAssertEqual(report.catalog.large.map(\.path), [loose.path])
+        XCTAssertEqual(report.root.fileCount, 3)
+        let asset = root.appendingPathComponent("Sample.app/Contents/Resources/asset.bin")
+        XCTAssertThrowsError(try FileTrashRequest(url: asset, identity: try FileIdentity.read(asset), root: root).validate()) {
+            XCTAssertEqual($0 as? FileServiceError, .insidePackage)
+        }
+        let bundle = root.appendingPathComponent("Sample.app")
+        XCTAssertNoThrow(try FileTrashRequest(url: bundle, identity: try FileIdentity.read(bundle), root: root).validate())
+    }
+
+    func testCatalogCountsHardLinksOnceAndSkipsSymlinks() async throws {
+        let root = try fixture()
+        let data = try write(root.appendingPathComponent("data.bin"), bytes: 100_000)
+        try FileManager.default.linkItem(at: data, to: root.appendingPathComponent("link.bin"))
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("sym.bin"), withDestinationURL: data)
+        let catalog = try await catalog(root)
+        XCTAssertEqual(catalog.large.count, 1)
+    }
+
+    func testCatalogCanBeSwitchedOff() async throws {
+        let root = try fixture()
+        try write(root.appendingPathComponent("x.bin"), bytes: 100_000)
+        let catalog = try await catalog(root) { $0.collectsCatalog = false }
+        XCTAssertTrue(catalog.isEmpty)
+    }
+
+    func testCatalogDropsFilesThatVanishedOrChangedAfterTheWalk() throws {
+        let root = try fixture()
+        let file = try write(root.appendingPathComponent("moving.bin"), bytes: 10_000)
+        let collector = FileCatalogCollector(limit: 10, largeThreshold: 1, staleCutoff: 0)
+        var local = collector.makeLocal()
+        local.add(CatalogCandidate(path: file.path, allocatedBytes: 12_288, logicalBytes: 10_000,
+                                   modified: try FileIdentity.read(file).modifiedSeconds))
+        local.add(CatalogCandidate(path: file.path + ".gone", allocatedBytes: 12_288, logicalBytes: 10_000, modified: 1))
+        collector.merge(local)
+        XCTAssertEqual(collector.build().large.map(\.path), [file.path], "A vanished file is dropped")
+        try write(file, bytes: 20_000)
+        XCTAssertTrue(collector.build().large.isEmpty, "A changed file is dropped")
+    }
+
+    func testRemovingFromCatalogCoversDescendantsOfRemovedFolders() async throws {
+        let root = try fixture()
+        let kept = try write(root.appendingPathComponent("keep/file.bin"), bytes: 60_000)
+        try write(root.appendingPathComponent("gone/inner/file.bin"), bytes: 60_000)
+        let sibling = try write(root.appendingPathComponent("gone-not/file.bin"), bytes: 60_000)
+        let updated = try await catalog(root).removing([root.appendingPathComponent("gone").path])
+        XCTAssertEqual(Set(updated.large.map(\.path)), [kept.path, sibling.path])
+    }
+
+    func testNodesCarryModificationTimeAndLogicalSize() async throws {
+        let root = try fixture()
+        let file = try write(root.appendingPathComponent("a/file.bin"), bytes: 5_000)
+        try age(file, days: 10)
+        let tree = try await scan(root).root
+        let node = try XCTUnwrap(tree.node(at: file.path))
+        XCTAssertEqual(node.logicalBytes, 5_000)
+        XCTAssertEqual(node.modifiedSeconds, try FileIdentity.read(file).modifiedSeconds)
+        XCTAssertEqual(tree.logicalBytes, 5_000)
+        XCTAssertEqual(tree.removing([file.path]).logicalBytes, 0)
+    }
+
+    func testStopKeepsThePartialTreeInsteadOfThrowing() async throws {
+        let root = try fixture()
+        try write(root.appendingPathComponent("top.bin"), bytes: 60_000)
+        for index in 0..<8 { try write(root.appendingPathComponent("d\(index)/f"), bytes: 10_000) }
+        let stopping = control()
+        stopping.stop()
+        let report = try await scan(root, control: stopping)
+        XCTAssertTrue(report.stopped)
+        XCTAssertFalse(report.root.complete, "A stopped scan is reported as partial")
+        XCTAssertNotNil(report.root.node(at: root.appendingPathComponent("top.bin").path), "What was measured is kept")
+        let cancelled = control()
+        cancelled.cancel()
+        do {
+            _ = try await scan(root, control: cancelled)
+            XCTFail("Cancelling still throws")
+        } catch is CancellationError {}
+    }
+
+    func testUnreadableFoldersAreNamedInTheReport() async throws {
+        let root = try fixture()
+        try write(root.appendingPathComponent("ok/file"), bytes: 10)
+        let locked = try directory(root.appendingPathComponent("locked"))
+        try write(locked.appendingPathComponent("secret"), bytes: 10)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        addTeardownBlock { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        let report = try await scan(root)
+        XCTAssertEqual(report.unreadablePaths, [locked.path])
+    }
+
     @discardableResult
     private static func run(_ tool: String, _ arguments: [String]) throws -> Int32 {
         let process = Process()

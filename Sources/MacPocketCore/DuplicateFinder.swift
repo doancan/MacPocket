@@ -1,0 +1,139 @@
+import CryptoKit
+import Darwin
+import Foundation
+
+/// Files with identical content. `files[0]` is the one kept by default: the oldest, and among equally old
+/// files the one with the shortest path.
+public struct DuplicateGroup: Identifiable, Sendable, Equatable {
+    /// SHA-256 of the content.
+    public let id: String
+    public let files: [CatalogFile]
+
+    /// Allocated bytes freed by removing every copy but one.
+    public var reclaimableBytes: Int64 { files.dropFirst().reduce(0) { $0 + $1.allocatedBytes } }
+    public var defaultKeeper: CatalogFile { files[0] }
+
+    init(id: String, files: [CatalogFile]) {
+        self.id = id
+        self.files = files.sorted(by: Self.keepsFirst)
+    }
+
+    static func keepsFirst(_ lhs: CatalogFile, _ rhs: CatalogFile) -> Bool {
+        if lhs.modifiedSeconds != rhs.modifiedSeconds { return lhs.modifiedSeconds < rhs.modifiedSeconds }
+        if lhs.path.count != rhs.path.count { return lhs.path.count < rhs.path.count }
+        return lhs.path < rhs.path
+    }
+}
+
+public struct DuplicateProgress: Sendable, Equatable {
+    public let completedBytes: Int64
+    public let totalBytes: Int64
+}
+
+/// Finds duplicates among catalog files: group by size, then by the hash of the first 64 KB, and only then
+/// by a full SHA-256, so most files are never read completely. Cloud-only files are not in the catalog and
+/// are never read.
+public struct DuplicateFinder: Sendable {
+    public static let prefixBytes = 65_536
+    private static let chunkBytes = 1_048_576
+
+    private let concurrency: Int
+
+    public init(concurrency: Int = 4) { self.concurrency = max(1, concurrency) }
+
+    public func groups(in files: [CatalogFile], progress: @escaping @Sendable (DuplicateProgress) -> Void = { _ in }) async throws -> [DuplicateGroup] {
+        let candidates = Dictionary(grouping: files.filter { $0.logicalBytes > 0 }, by: \.logicalBytes).values.filter { $0.count > 1 }.flatMap { $0 }
+        let tracker = ProgressTracker(total: candidates.reduce(0) { $0 + $1.logicalBytes }, report: progress)
+        progress(DuplicateProgress(completedBytes: 0, totalBytes: tracker.total))
+
+        // Stage 1: the first 64 KB tells apart almost everything that merely shares a size.
+        let prefixed = try await hashed(candidates) { file in Self.digest(of: file, limit: Self.prefixBytes, tracker: tracker) }
+        var survivors: [CatalogFile] = []
+        for group in Dictionary(grouping: prefixed, by: { Self.key($0.0.logicalBytes, $0.1) }).values {
+            if group.count > 1 { survivors += group.map(\.0) } else { tracker.add(group[0].0.logicalBytes) }
+        }
+
+        // Stage 2: full content of what is still ambiguous.
+        let full = try await hashed(survivors) { file in Self.digest(of: file, limit: nil, tracker: tracker) }
+        return Dictionary(grouping: full, by: { $0.1 }).compactMap { hash, members in
+            members.count > 1 ? DuplicateGroup(id: hash, files: members.map(\.0)) : nil
+        }.sorted { $0.reclaimableBytes == $1.reclaimableBytes ? $0.id < $1.id : $0.reclaimableBytes > $1.reclaimableBytes }
+    }
+
+    private static func key(_ size: Int64, _ hash: String) -> String { "\(size):\(hash)" }
+
+    /// Runs `hash` over the files with a bounded number of workers; files it cannot read (changed, vanished,
+    /// permission denied) drop out instead of failing the whole comparison.
+    private func hashed(_ files: [CatalogFile], _ hash: @escaping @Sendable (CatalogFile) -> String?) async throws -> [(CatalogFile, String)] {
+        var results: [(CatalogFile, String)] = []
+        try await withThrowingTaskGroup(of: (CatalogFile, String)?.self) { group in
+            var iterator = files.makeIterator()
+            func launch() {
+                guard let file = iterator.next() else { return }
+                group.addTask {
+                    try Task.checkCancellation()
+                    guard let value = hash(file) else { return nil }
+                    return (file, value)
+                }
+            }
+            for _ in 0..<concurrency { launch() }
+            while let next = try await group.next() {
+                if let next { results.append(next) }
+                try Task.checkCancellation()
+                launch()
+            }
+        }
+        return results
+    }
+
+    /// Nil when the file changed, vanished or is unreadable. `limit` nil reads the whole file and adds each chunk
+    /// to the tracker; a file that drops out counts as done so progress still reaches 100%. A prefix read
+    /// counts nothing: a file is done once its prefix proves it unique, or once it is fully read.
+    private static func digest(of file: CatalogFile, limit: Int?, tracker: ProgressTracker) -> String? {
+        var info = stat()
+        guard lstat(file.path, &info) == 0, info.st_flags & WalkEntry.datalessFlag == 0,
+              (try? FileIdentity.read(file.url)) == file.identity,
+              let handle = try? FileHandle(forReadingFrom: file.url) else {
+            tracker.add(file.logicalBytes)
+            return nil
+        }
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        var remaining = limit ?? Int.max
+        var read: Int64 = 0
+        while remaining > 0 {
+            if Task.isCancelled { return nil }
+            guard let data = try? handle.read(upToCount: min(remaining, chunkBytes)), !data.isEmpty else { break }
+            hasher.update(data: data)
+            remaining -= data.count
+            read += Int64(data.count)
+            if limit == nil { tracker.add(Int64(data.count)) }
+        }
+        if limit == nil {
+            tracker.add(max(0, file.logicalBytes - read))
+            // A short read or a file changed meanwhile must not produce a hash that could group it wrongly.
+            guard read == file.logicalBytes, (try? FileIdentity.read(file.url)) == file.identity else { return nil }
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+private final class ProgressTracker: @unchecked Sendable {
+    let total: Int64
+    private let report: @Sendable (DuplicateProgress) -> Void
+    private let lock = NSLock()
+    private var completed: Int64 = 0
+
+    init(total: Int64, report: @escaping @Sendable (DuplicateProgress) -> Void) {
+        self.total = total
+        self.report = report
+    }
+
+    func add(_ bytes: Int64) {
+        let value = lock.withLock { () -> Int64 in
+            completed = min(total, completed + bytes)
+            return completed
+        }
+        report(DuplicateProgress(completedBytes: value, totalBytes: total))
+    }
+}

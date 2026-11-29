@@ -13,6 +13,7 @@ public final class StorageScanControl: @unchecked Sendable {
     public let entryLimit: Int
     private let lock = NSLock()
     private var cancelledFlag = false
+    private var stopFlag = false
     private var visited = 0
     private var bytes: Int64 = 0
     private var limitFlag = false
@@ -28,6 +29,9 @@ public final class StorageScanControl: @unchecked Sendable {
 
     public func cancel() { lock.withLock { cancelledFlag = true } }
     public var isCancelled: Bool { lock.withLock { cancelledFlag } }
+    /// Ends the walk early but, unlike `cancel()`, keeps what was measured so far as a partial result.
+    public func stop() { lock.withLock { stopFlag = true } }
+    public var isStopped: Bool { lock.withLock { stopFlag } }
     /// True once the time or entry budget ran out; results are then partial.
     public var limitReached: Bool { lock.withLock { limitFlag } }
 
@@ -55,7 +59,7 @@ public final class StorageScanControl: @unchecked Sendable {
         lock.withLock {
             visited += entries
             bytes = bytes.addingReportingOverflow(added).overflow ? Int64.max : bytes + added
-            if cancelledFlag { return false }
+            if cancelledFlag || stopFlag { return false }
             if visited >= entryLimit || Date() >= deadline { limitFlag = true; return false }
             return true
         }
@@ -93,7 +97,13 @@ struct WalkEntry {
     let allocatedBytes: Int64
     let logicalBytes: Int64
     let modified: Int64
+    /// `st_flags`; carries `SF_DATALESS` for iCloud placeholders whose content is not on this disk.
+    let flags: UInt32
     let error: Int32
+
+    /// SF_DATALESS from <sys/stat.h>; not exported to Swift.
+    static let datalessFlag: UInt32 = 0x4000_0000
+    var isDataless: Bool { flags & Self.datalessFlag != 0 }
 }
 
 enum WalkAction { case proceed, skipDescendants, stop }
@@ -141,7 +151,7 @@ enum TreeWalker {
             let walkEntry = WalkEntry(kind: kind, path: path, level: Int(entry.fts_level),
                                       device: info.st_dev, inode: info.st_ino, links: info.st_nlink, mode: info.st_mode,
                                       allocatedBytes: max(0, Int64(info.st_blocks) * 512), logicalBytes: max(0, info.st_size),
-                                      modified: Int64(info.st_mtimespec.tv_sec), error: entry.fts_errno)
+                                      modified: Int64(info.st_mtimespec.tv_sec), flags: info.st_flags, error: entry.fts_errno)
             switch visit(walkEntry) {
             case .proceed: break
             case .skipDescendants: if kind == .directory { fts_set(fts, pointer, Int32(FTS_SKIP)) }

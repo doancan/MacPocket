@@ -1,0 +1,110 @@
+import XCTest
+@testable import MacPocketCore
+
+final class DuplicateFinderTests: StorageFixtureCase {
+    private func catalogFiles(_ root: URL) async throws -> [CatalogFile] {
+        var options = SpaceLensOptions()
+        options.largeFileThreshold = 1
+        return try await SpaceLensScanner().scan(root, options: options, control: control()).catalog.large
+    }
+
+    private func age(_ url: URL, days: Double) throws {
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-days * 86_400)], ofItemAtPath: url.path)
+    }
+
+    func testGroupsIdenticalContentAndSeparatesSameSizeDifferentContent() async throws {
+        let root = try fixture()
+        try write(root.appendingPathComponent("a"), bytes: 30_000, byte: 0x41)
+        try write(root.appendingPathComponent("b"), bytes: 30_000, byte: 0x41)
+        try write(root.appendingPathComponent("c"), bytes: 30_000, byte: 0x42)
+        try write(root.appendingPathComponent("unique"), bytes: 31_000, byte: 0x41)
+        let groups = try await DuplicateFinder().groups(in: try await catalogFiles(root))
+        XCTAssertEqual(groups.count, 1)
+        XCTAssertEqual(Set(groups[0].files.map(\.name)), ["a", "b"])
+        XCTAssertEqual(groups[0].reclaimableBytes, groups[0].files[1].allocatedBytes)
+    }
+
+    func testFilesThatOnlyDifferAfterThePrefixAreNotGrouped() async throws {
+        let root = try fixture()
+        let first = Data(repeating: 0x41, count: 200_000)
+        var second = first
+        second[199_999] = 0x42
+        try first.write(to: root.appendingPathComponent("first"))
+        try second.write(to: root.appendingPathComponent("second"))
+        let groups = try await DuplicateFinder().groups(in: try await catalogFiles(root))
+        XCTAssertTrue(groups.isEmpty, "Equal 64 KB prefixes must not be mistaken for equal files")
+    }
+
+    func testDefaultKeeperIsTheOldestThenTheShortestPath() async throws {
+        let root = try fixture()
+        let newest = try write(root.appendingPathComponent("a-newest"), bytes: 20_000)
+        let oldLong = try write(root.appendingPathComponent("folder/deep/old-long"), bytes: 20_000)
+        let oldShort = try write(root.appendingPathComponent("old"), bytes: 20_000)
+        try age(newest, days: 1)
+        // Exactly the same age: the tie goes to the shortest path.
+        let stamp = Date(timeIntervalSince1970: Date().addingTimeInterval(-30 * 86_400).timeIntervalSince1970.rounded(.down))
+        for url in [oldLong, oldShort] {
+            try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: url.path)
+        }
+        let groups = try await DuplicateFinder().groups(in: try await catalogFiles(root))
+        XCTAssertEqual(groups.first?.files.map(\.path), [oldShort.path, oldLong.path, newest.path])
+        XCTAssertEqual(groups.first?.defaultKeeper.path, oldShort.path)
+    }
+
+    func testProgressIsMonotonicAndReachesTheTotalInBytes() async throws {
+        let root = try fixture()
+        try write(root.appendingPathComponent("a"), bytes: 150_000, byte: 1)
+        try write(root.appendingPathComponent("b"), bytes: 150_000, byte: 1)
+        try write(root.appendingPathComponent("c"), bytes: 150_000, byte: 2)
+        let recorder = ProgressRecorder()
+        _ = try await DuplicateFinder().groups(in: try await catalogFiles(root)) { recorder.add($0) }
+        let values = recorder.values
+        XCTAssertEqual(values.first?.completedBytes, 0)
+        XCTAssertEqual(values.last?.completedBytes, 450_000)
+        XCTAssertEqual(Set(values.map(\.totalBytes)), [450_000])
+        XCTAssertEqual(values.map(\.completedBytes), values.map(\.completedBytes).sorted())
+    }
+
+    func testUnreadableFileIsSkippedAndProgressStillCompletes() async throws {
+        let root = try fixture()
+        for name in ["a", "b", "locked"] { try write(root.appendingPathComponent(name), bytes: 40_000) }
+        let files = try await catalogFiles(root)
+        let locked = root.appendingPathComponent("locked")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        addTeardownBlock { _ = try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path) }
+        let recorder = ProgressRecorder()
+        let groups = try await DuplicateFinder().groups(in: files) { recorder.add($0) }
+        XCTAssertEqual(groups.count, 1)
+        XCTAssertEqual(Set(groups[0].files.map(\.name)), ["a", "b"])
+        XCTAssertEqual(recorder.values.last?.completedBytes, 120_000)
+    }
+
+    func testFileChangedAfterTheScanIsLeftOut() async throws {
+        let root = try fixture()
+        try write(root.appendingPathComponent("a"), bytes: 40_000)
+        let b = try write(root.appendingPathComponent("b"), bytes: 40_000)
+        let files = try await catalogFiles(root)
+        try write(b, bytes: 40_000, byte: 0x7A)
+        let groups = try await DuplicateFinder().groups(in: files)
+        XCTAssertTrue(groups.isEmpty)
+    }
+
+    func testCancellationThrows() async throws {
+        let root = try fixture()
+        for index in 0..<12 { try write(root.appendingPathComponent("f\(index)"), bytes: 500_000) }
+        let files = try await catalogFiles(root)
+        let task = Task { try await DuplicateFinder().groups(in: files) }
+        task.cancel()
+        do {
+            _ = try await task.value
+            XCTFail("Expected cancellation")
+        } catch is CancellationError {}
+    }
+}
+
+private final class ProgressRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [DuplicateProgress] = []
+    func add(_ progress: DuplicateProgress) { lock.withLock { storage.append(progress) } }
+    var values: [DuplicateProgress] { lock.withLock { storage } }
+}

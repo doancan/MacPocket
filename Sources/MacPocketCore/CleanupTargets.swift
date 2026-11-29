@@ -385,7 +385,7 @@ public struct CleanupScanner: Sendable {
                 let assessment = CleanupRules.assess(target: target, name: name, running: running)
                 items.append(CleanupItem(targetID: target.id, url: url, root: root, identity: identity, measurement: measurement,
                                          safety: assessment.safety, preselected: assessment.preselected && !target.isManagedSeparately,
-                                         warning: assessment.warning, isPackage: identity.isDirectory && FileScanner.isPackage(url),
+                                         warning: assessment.warning, isPackage: identity.isDirectory && isPackageDirectory(url),
                                          lastUsed: lastUsed,
                                          label: named && target.roots.count > 1 ? root.lastPathComponent + " › " + name : nil))
             }

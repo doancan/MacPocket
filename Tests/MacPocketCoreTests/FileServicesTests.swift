@@ -10,57 +10,6 @@ final class FileServicesTests: XCTestCase {
     }
     private func file(_ url: URL, _ contents: String) throws { try Data(contents.utf8).write(to: url) }
 
-    func testTraversalDoesNotFollowLinksOrDoubleCountHardLinks() async throws {
-        let root = try fixture()
-        let data = root.appendingPathComponent("data")
-        try file(data, "unique")
-        try FileManager.default.linkItem(at: data, to: root.appendingPathComponent("hard-link"))
-        let outside = try fixture()
-        try file(outside.appendingPathComponent("outside"), "should not count")
-        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("outside-link"), withDestinationURL: outside)
-        let report = try await FileScanner().scan(root)
-        XCTAssertEqual(report.fileCount, 1)
-        XCTAssertEqual(report.bytes, 6)
-        XCTAssertEqual(report.skippedLinks, 1)
-    }
-
-    func testLimitsAreExplicitAndLargestFilesAreRetained() async throws {
-        let root = try fixture()
-        try file(root.appendingPathComponent("small"), "a")
-        try file(root.appendingPathComponent("large"), "abcdef")
-        var options = FileScanOptions()
-        options.maximumRetainedFiles = 1
-        let report = try await FileScanner().scan(root, options: options)
-        XCTAssertEqual(report.bytes, 7)
-        XCTAssertEqual(report.files.first?.url.lastPathComponent, "large")
-        XCTAssertFalse(report.retainedAllFiles)
-        options.maximumEntries = 1
-        let limited = try await FileScanner().scan(root, options: options)
-        XCTAssertTrue(limited.limitReached)
-    }
-
-    func testFolderRollupMatchesUniqueBytes() async throws {
-        let root = try fixture()
-        let folder = root.appendingPathComponent("folder")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try file(folder.appendingPathComponent("one"), "12345")
-        let report = try await FileScanner().scan(root)
-        XCTAssertEqual(report.folders.first?.bytes, 5, "Root \(report.root.path) files \(report.files.map { $0.url.path }) issues \(report.issues)")
-        XCTAssertEqual(report.folders.first?.fileCount, 1)
-    }
-
-    func testContentComparisonDistinguishesSameSizeFiles() async throws {
-        let root = try fixture()
-        try file(root.appendingPathComponent("a"), "same")
-        try file(root.appendingPathComponent("b"), "same")
-        try file(root.appendingPathComponent("c"), "else")
-        let report = try await FileScanner().scan(root)
-        let groups = try await DuplicateFinder().groups(in: report.files)
-        XCTAssertEqual(groups.count, 1)
-        XCTAssertEqual(Set(groups[0].files.map { $0.url.lastPathComponent }), ["a", "b"])
-        XCTAssertEqual(groups[0].duplicateBytes, 4)
-    }
-
     func testTrashRejectsChangedFilesAndOutOfScopeItems() throws {
         let root = try fixture()
         let url = root.appendingPathComponent("item")

@@ -282,7 +282,7 @@ public struct StorageOverviewScanner: Sendable {
                 let measurement = DirectorySizer.measure(path, control: control, links: links, excluding: excluded)
                 let item = measurement.allocatedBytes > 0
                     ? StorageItemUsage(path: path, allocatedBytes: measurement.allocatedBytes,
-                                       isPackage: FileScanner.isPackage(URL(fileURLWithPath: path)))
+                                       isPackage: isPackageDirectory(URL(fileURLWithPath: path)))
                     : nil
                 merged.add(measurement, item: item, keep: largest)
             }
