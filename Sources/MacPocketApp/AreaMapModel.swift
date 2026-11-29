@@ -39,7 +39,6 @@ struct AreaMapFilter: Equatable {
     var isActive: Bool { !kinds.isEmpty || minimumBytes > 0 || olderThanDays > 0 }
 
     static let sizeSteps: [Int64] = [10_000_000, 100_000_000, 1_000_000_000]
-    static let ageSteps = [30, 90, 365]
     /// Types worth offering; "folder" and the synthetic remainder are not file types.
     static let offeredKinds: [SpaceLensKind] = [.image, .video, .audio, .archive, .diskImage, .document, .code, .package, .other]
 
@@ -56,6 +55,8 @@ struct AreaMapRow: Identifiable, Equatable {
     let path: String
     let name: String
     let kind: SpaceLensKind
+    /// Stored because the table sorts by it and a computed localized title would be rebuilt per comparison.
+    let kindTitle: String
     let allocatedBytes: Int64
     let logicalBytes: Int64
     let modified: Date
@@ -68,7 +69,16 @@ struct AreaMapRow: Identifiable, Equatable {
     var parent: String { (path as NSString).deletingLastPathComponent }
     var url: URL { URL(fileURLWithPath: path) }
     var isFolder: Bool { kind == .folder || kind == .package }
-    var kindTitle: String { kind.title }
+
+    init(path: String, name: String, kind: SpaceLensKind, allocatedBytes: Int64, logicalBytes: Int64, modified: Date) {
+        self.path = path
+        self.name = name
+        self.kind = kind
+        kindTitle = kind.title
+        self.allocatedBytes = allocatedBytes
+        self.logicalBytes = logicalBytes
+        self.modified = modified
+    }
 }
 
 /// An item that can be removed: it carries the identity captured at scan time.
@@ -135,10 +145,13 @@ final class AreaMapModel {
     private(set) var selectedEntries: [AreaMapEntry] = []
     private(set) var selectedBytes: Int64 = 0
 
-    private(set) var duplicateGroups: [DuplicateGroup] = [] { didSet { rebuildRows() } }
+    private(set) var duplicateGroups: [DuplicateGroup] = []
     private(set) var duplicateStatus = DuplicateStatus.idle
     /// The copy kept per group when the person chose another than the default; by group id.
-    private(set) var keeperOverrides: [String: String] = [:] { didSet { rebuildRows() } }
+    private(set) var keeperOverrides: [String: String] = [:]
+    /// Groups the selection would leave without a copy; kept current by `refreshSelection` and `duplicatesChanged`
+    /// because the tray reads it several times per render.
+    private(set) var groupsWithoutSurvivor: [DuplicateGroup] = []
 
     private(set) var rows: [AreaMapRow] = []
     private(set) var locations: [AreaMapLocation] = []
@@ -217,7 +230,15 @@ final class AreaMapModel {
 
     // MARK: Locations
 
+    /// Folder and volume lookups touch the disk, so they run off the main actor.
     func refreshLocations() {
+        Task { [weak self] in
+            let list = await Task.detached(priority: .utility) { Self.readLocations() }.value
+            self?.locations = list
+        }
+    }
+
+    private nonisolated static func readLocations() -> [AreaMapLocation] {
         let home = FileManager.default.homeDirectoryForCurrentUser
         var list = [AreaMapLocation(url: home, title: String(localized: "Ev"), symbol: "house", freeBytes: nil)]
         for (folder, title, symbol) in [("Downloads", String(localized: "İndirilenler"), "arrow.down.circle"),
@@ -232,7 +253,7 @@ final class AreaMapModel {
                   let capacity = try? VolumeCapacity.read(volume) else { continue }
             list.append(AreaMapLocation(url: volume, title: capacity.name, symbol: "externaldrive", freeBytes: capacity.importantAvailableBytes))
         }
-        locations = list
+        return list
     }
 
     /// Bytes measured by the last scan of a folder, shown on the location cards.
@@ -401,6 +422,7 @@ final class AreaMapModel {
                 let groups = try await DuplicateFinder().groups(in: files) { box.value = $0 }
                 guard let self, !Task.isCancelled else { return }
                 duplicateGroups = groups
+                duplicatesChanged()
                 duplicateStatus = .ready
             } catch is CancellationError {
                 // The cancelling caller sets the next status.
@@ -425,6 +447,7 @@ final class AreaMapModel {
     func setKeeper(_ path: String) {
         guard let group = duplicateGroups.first(where: { $0.files.contains { $0.path == path } }) else { return }
         keeperOverrides[group.id] = path
+        rebuildRows()
     }
 
     /// Selects every copy except the one kept in each group.
@@ -440,11 +463,19 @@ final class AreaMapModel {
     /// Groups the selection would leave without a copy: every copy is selected or inside a selected folder,
     /// and at least one copy was picked as a copy. Removing a whole folder alone is its own decision and is not
     /// blocked because duplicates happen to live in it.
-    var groupsWithoutSurvivor: [DuplicateGroup] {
-        guard !selection.isEmpty else { return [] }
-        return duplicateGroups.filter { group in
+    private func refreshGroupsWithoutSurvivor() {
+        guard !selection.isEmpty else {
+            groupsWithoutSurvivor = []
+            return
+        }
+        groupsWithoutSurvivor = duplicateGroups.filter { group in
             group.files.contains { selection.contains($0.path) } && group.files.allSatisfy { isCovered($0.path, by: selection) }
         }
+    }
+
+    private func duplicatesChanged() {
+        refreshGroupsWithoutSurvivor()
+        rebuildRows()
     }
 
     /// Why the selection cannot be removed, or nil when it can.
@@ -488,6 +519,7 @@ final class AreaMapModel {
     }
 
     private func refreshSelection() {
+        refreshGroupsWithoutSurvivor()
         guard !selection.isEmpty else {
             selectedEntries = []
             selectedBytes = 0
@@ -652,9 +684,11 @@ final class AreaMapModel {
         tree = updated
         catalog = catalog.removing(moved)
         duplicateGroups = duplicateGroups.compactMap { $0.removing(moved) }
-        keeperOverrides = keeperOverrides.filter { id, path in
+        let keptOverrides = keeperOverrides.filter { id, path in
             duplicateGroups.first { $0.id == id }?.files.contains { $0.path == path } == true
         }
+        if keptOverrides != keeperOverrides { keeperOverrides = keptOverrides }
+        // Assigning the selection refreshes `groupsWithoutSurvivor` against the groups updated above.
         selection = selection.filter { !isCovered($0, by: moved) }
         if let path = currentPath, tree?.node(at: path) == nil { currentPath = nil }
         rebuildRows()
