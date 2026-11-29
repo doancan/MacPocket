@@ -79,7 +79,7 @@ final class SystemDataAutomationService {
     /// Safe items that need no password, and only while their owning apps are closed.
     private func autoClean(report: SystemDataReport, state: inout SystemDataAutomationState, remember: Bool) async {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-        let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running)
+        let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running, unattended: true)
         state.lastAutoClean = Date()
         guard !items.isEmpty else { return }
         let outcomes = await SystemDataViewModel.liveRemover.remove(items, mode: RemovalModePreference.load(),

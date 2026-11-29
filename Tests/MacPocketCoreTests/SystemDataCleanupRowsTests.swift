@@ -309,3 +309,18 @@ private final class MovedURLs: @unchecked Sendable {
     var urls: [URL] { lock.withLock { storage } }
     func append(_ url: URL) { lock.withLock { storage.append(url) } }
 }
+
+@Suite struct SystemDataUnattendedCleanTests {
+    private func item(_ id: String, group: SystemDataGroup) -> SystemDataItem {
+        SystemDataItem(id: id, group: group, title: id, detail: "", safety: .safe, regeneration: .rebuildsLocally,
+                       paths: [NSHomeDirectory() + "/Library/Caches/" + id], sizeBytes: 1_000, action: .removeFolder)
+    }
+
+    /// The weekly clean and Shortcuts run unattended: they keep to the known rows, while a person clicking
+    /// "clean" also gets every app's own cache folder.
+    @Test func unattendedCleansLeaveAppCacheFoldersForAPerson() {
+        let items = [item("pkg.homebrew", group: .packages), item("appCache.com.example.app", group: .appCaches)]
+        #expect(SystemDataAutoClean.eligible(items).map(\.id) == ["pkg.homebrew", "appCache.com.example.app"])
+        #expect(SystemDataAutoClean.eligible(items, unattended: true).map(\.id) == ["pkg.homebrew"])
+    }
+}

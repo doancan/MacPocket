@@ -268,7 +268,7 @@ struct MacPocketProbe {
             let apply = arguments.contains("--apply")
             guard arguments.dropFirst().allSatisfy({ $0 == "--apply" }) else { throw ProbeError.usage("system-data clean [--apply]") }
             let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-            let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running)
+            let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running, unattended: true)
             let preview = SystemDataRemovalPlanner.preview(items: items, mode: .deletePermanently)
             print(preview.copyText)
             guard apply else { print("\n# dry run: \(items.count) items, \(ByteCountFormatter.string(fromByteCount: preview.totalBytes, countStyle: .file)). Add --apply to remove."); return }
