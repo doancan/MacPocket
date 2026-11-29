@@ -196,8 +196,13 @@ final class SystemDataViewModel {
         report = restored
         items = restored.items
         phase = .ready
-        // Free space is read now; only the rows are from the saved scan.
-        await refreshCapacity()
+        // Free space is read now; only the rows are from the saved scan. Nothing is written: the menu bar
+        // summary may be newer (the daily scan) and must not shrink to what survived on disk.
+        if let capacity = environment.capacity() {
+            report = SystemDataReport(scannedAt: restored.scannedAt, items: items, totalBytes: capacity.totalBytes, freeBytes: capacity.availableBytes,
+                                      purgeableBytes: capacity.purgeableBytes, complete: restored.complete,
+                                      unreadablePlaces: restored.unreadablePlaces, scope: restored.scope)
+        }
     }
     @ObservationIgnored private var restoreAttempted = false
 

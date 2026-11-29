@@ -123,12 +123,14 @@ import Testing
         let home = try makeHome()
         let outside = try makeHome()
         defer { try? FileManager.default.removeItem(at: home); try? FileManager.default.removeItem(at: outside) }
-        try write("precious/data.bin", in: outside)
+        try write("precious/data.bin", in: outside, megabytes: 150)   // past the large-folder threshold
         try write("Library/Caches/com.example.Real/x", in: home)
         try FileManager.default.createSymbolicLink(at: home.appending(path: "Library/Caches/linked"), withDestinationURL: outside.appending(path: "precious"))
         try FileManager.default.createSymbolicLink(at: home.appending(path: "Library/Caches/Yarn"), withDestinationURL: outside.appending(path: "precious"))
         try FileManager.default.createSymbolicLink(at: home.appending(path: "Downloads"), withDestinationURL: outside.appending(path: "precious"))
-        let ids = await scan(home, now: Date().addingTimeInterval(200 * Self.day)).map(\.id)
+        let found = await scan(home, now: Date().addingTimeInterval(200 * Self.day))
+        #expect(found.flatMap(\.paths).allSatisfy { $0.hasPrefix(home.path + "/") }, "nothing outside the home folder is offered")
+        let ids = found.map(\.id)
         #expect(ids.contains("appCache.com.example.Real"))
         #expect(!ids.contains("appCache.linked") && !ids.contains("pkg.yarn") && !ids.contains { $0.hasPrefix("downloads.") })
 

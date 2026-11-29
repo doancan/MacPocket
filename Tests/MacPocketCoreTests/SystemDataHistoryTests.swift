@@ -122,7 +122,7 @@ import MacPocketTestSupport
         #expect(await SystemDataHistoryStore(url: directory.appending(path: "history.json")).loadLastReport() == nil)
     }
 
-    @Test func aRestoredReportDropsGoneHiddenAndFolderlessRows() {
+    @Test func aRestoredReportDropsGoneAndHiddenRows() {
         func item(_ id: String, _ paths: [String]) -> SystemDataItem {
             SystemDataItem(id: id, group: .packages, title: id, detail: "", safety: .safe, regeneration: .downloadsAgain,
                            paths: paths, sizeBytes: 1, action: paths.isEmpty ? .run(SystemDataCommand("/usr/bin/true")) : .removeContents)
@@ -131,7 +131,7 @@ import MacPocketTestSupport
                                                                item("hidden", ["/a"]), item("docker.images", []), item("xcode.derivedData.App-x", ["/a"])],
                                      totalBytes: 9, freeBytes: 3, purgeableBytes: 1, complete: true, unreadablePlaces: 2)
         let restored = saved.restored(hidden: ["hidden", "xcode.derivedData"]) { $0 != "/gone" }
-        #expect(restored.items.map(\.id) == ["kept"])
+        #expect(restored.items.map(\.id) == ["kept", "docker.images"])
         #expect(restored.scannedAt == saved.scannedAt && restored.freeBytes == 3 && restored.unreadablePlaces == 2)
     }
 

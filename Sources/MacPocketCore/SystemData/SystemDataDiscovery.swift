@@ -236,7 +236,10 @@ extension SystemDataScanner {
         }
 
         let items = await concurrentMap(candidates) { candidate -> SystemDataItem? in
-            guard !control.isCancelled, let path = existingCanonicalPath(candidate.url) else { return nil }
+            // A folder reached through a link lives somewhere MacPocket did not choose; it is never offered.
+            let linked = candidate.url.path.hasPrefix(env.home.path + "/") ? !SystemDataCatalog.isUnlinked(candidate.url, home: env.home)
+                                                                         : !SystemDataProjectFinder.isRealDirectory(candidate.url.path)
+            guard !control.isCancelled, !linked, let path = existingCanonicalPath(candidate.url) else { return nil }
             var info = stat()
             guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else { return nil }
             // Inside a place another probe explains: skip. Containing one: measure only what is left over.

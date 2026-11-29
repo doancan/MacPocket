@@ -187,8 +187,10 @@ final class SystemDataExperienceTests: XCTestCase {
         page.requestRemoval(of: page.items.filter { $0.id == "pkg.homebrew" })
         await page.confirmRemoval()
 
+        let summary = SystemDataSummary.load(from: defaults)
         let relaunched = model(environment, defaults: defaults, root: root)
         await relaunched.restoreLastReport()
+        XCTAssertEqual(SystemDataSummary.load(from: defaults), summary, "restoring writes no summary")
         XCTAssertFalse(relaunched.isScanning, "opening the page never scans")
         XCTAssertEqual(relaunched.items.map(\.id), ["pkg.cargo"], "the removed row stays gone")
         // The file stores whole seconds.

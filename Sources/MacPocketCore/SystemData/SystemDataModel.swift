@@ -273,11 +273,11 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
     public var isPartial: Bool { !complete || unreadablePlaces > 0 }
 
     /// A saved report as it can still be shown: rows the person hid since, and rows whose folders are gone,
-    /// are dropped. So are rows without folders (snapshots, simulators, Docker): nothing on disk can confirm
-    /// they still exist, and only a new scan can.
+    /// are dropped. Rows without folders (snapshots, simulators, Docker) stay: their command is shown before it
+    /// runs and fails harmlessly when there is nothing left to remove.
     public func restored(hidden: Set<String>, pathExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> SystemDataReport {
         let kept = items.filter { item in
-            !SystemDataScanner.isHidden(item.id, in: hidden) && !item.paths.isEmpty && item.paths.allSatisfy(pathExists)
+            !SystemDataScanner.isHidden(item.id, in: hidden) && item.paths.allSatisfy(pathExists)
         }
         return SystemDataReport(scannedAt: scannedAt, items: kept, totalBytes: totalBytes, freeBytes: freeBytes,
                                 purgeableBytes: purgeableBytes, complete: complete, unreadablePlaces: unreadablePlaces, scope: scope)
