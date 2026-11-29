@@ -34,6 +34,15 @@ final class TreemapLayoutCacheTests: XCTestCase {
         XCTAssertEqual(cache.layoutCount, 3)
     }
 
+    func testLightFillsGetDarkTextAndDeepFillsKeepWhite() {
+        for kind in [SpaceLensKind.image, .document, .audio, .code] {
+            XCTAssertEqual(TreemapLabelStyle.forFill(kind.fillHex), .dark, "\(kind)")
+        }
+        for kind in [SpaceLensKind.package, .diskImage] {
+            XCTAssertEqual(TreemapLabelStyle.forFill(kind.fillHex), .light, "\(kind)")
+        }
+    }
+
     func testTheTooltipStaysInsideTheMapAtEveryEdge() {
         let bounds = CGSize(width: 400, height: 300)
         let tooltip = CGSize(width: 240, height: 90)

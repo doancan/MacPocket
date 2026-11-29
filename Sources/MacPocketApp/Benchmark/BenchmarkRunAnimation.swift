@@ -4,7 +4,8 @@ import SwiftUI
 
 // MARK: - Small building blocks
 
-/// A compact capsule with an icon: connection type, link speed, verdicts, device facts.
+/// A compact capsule with an icon: connection type, link speed, verdicts, device facts. Same look as
+/// `PocketStatusBadge`: the tint is the pale fill, the text a darker (or lighter) mix of it.
 struct MiniBadge: View {
     let text: String
     var systemImage: String?
@@ -16,10 +17,10 @@ struct MiniBadge: View {
             Text(text).lineLimit(1)
         }
         .font(.caption.weight(.medium))
-        .foregroundStyle(tint)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(tint.opacity(0.13), in: Capsule())
+        .foregroundStyle(tint.readableOnTintedFill)
+        .padding(.horizontal, PocketSpacing.s)
+        .padding(.vertical, PocketSpacing.xxs + 1)
+        .background(tint.opacity(0.12), in: Capsule())
     }
 }
 

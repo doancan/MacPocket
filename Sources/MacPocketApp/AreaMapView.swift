@@ -567,21 +567,24 @@ private struct AreaMapTable: View {
 // MARK: - Treemap
 
 extension SpaceLensKind {
-    var color: Color {
+    /// The tile fill of a kind, as a hex value: the label color is chosen from it.
+    var fillHex: UInt32 {
         switch self {
-        case .folder: Color(hex: 0x0A84FF)
-        case .package: Color(hex: 0x7B5CFF)
-        case .image: Color(hex: 0xFFB800)
-        case .video: Color(hex: 0xFF375F)
-        case .audio: Color(hex: 0xFF6FB5)
-        case .archive: Color(hex: 0xA2845E)
-        case .document: Color(hex: 0x30B0C7)
-        case .code: Color(hex: 0x32B76A)
-        case .diskImage: Color(hex: 0x5E5CE6)
-        case .other: Color(hex: 0x8E8E93)
-        case .remainder: Color(light: 0xC9CCD3, dark: 0x4A4D55)
+        case .folder: 0x0A84FF
+        case .package: 0x7B5CFF
+        case .image: 0xFFB800
+        case .video: 0xFF375F
+        case .audio: 0xFF6FB5
+        case .archive: 0xA2845E
+        case .document: 0x30B0C7
+        case .code: 0x32B76A
+        case .diskImage: 0x5E5CE6
+        case .other: 0x8E8E93
+        case .remainder: 0xC9CCD3
         }
     }
+
+    var color: Color { self == .remainder ? Color(light: 0xC9CCD3, dark: 0x4A4D55) : Color(hex: fillHex) }
 
     var symbol: String {
         switch self {
@@ -601,11 +604,63 @@ extension SpaceLensKind {
 }
 
 /// Folder colors rotate through cool hues so neighbouring folders stay distinguishable.
-private let folderPalette: [Color] = [0x0A84FF, 0x30B0C7, 0x5E5CE6, 0x22A55B, 0x00A6C8, 0x6C8CFF, 0x3D9BE9, 0x34C1A6]
-    .map { Color(hex: $0) }
+private let folderPaletteHex: [UInt32] = [0x0A84FF, 0x30B0C7, 0x5E5CE6, 0x22A55B, 0x00A6C8, 0x6C8CFF, 0x3D9BE9, 0x34C1A6]
+
+private func tileFillHex(_ node: SpaceLensNode, folderIndex: Int) -> UInt32 {
+    node.kind == .folder ? folderPaletteHex[folderIndex % folderPaletteHex.count] : node.kind.fillHex
+}
 
 private func tileColor(_ node: SpaceLensNode, folderIndex: Int) -> Color {
-    node.kind == .folder ? folderPalette[folderIndex % folderPalette.count] : node.kind.color
+    node.kind == .folder ? Color(hex: tileFillHex(node, folderIndex: folderIndex)) : node.kind.color
+}
+
+/// The text color of a tile label. White on yellow, teal or pink measured 1.5 to 2.5:1, so each fill gets the
+/// text color that reads better on it.
+enum TreemapLabelStyle: Equatable {
+    case light, dark
+    /// The remainder tile follows the appearance instead of a fixed fill.
+    case adaptive
+
+    private static let backdrops: [(r: Double, g: Double, b: Double)] = [(1, 1, 1), (0.12, 0.12, 0.12)]
+    /// The tile gradient runs from 92 % to 74 % opaque, so the page behind it shows through.
+    private static let opacities = [0.92, 0.74]
+
+    /// Picks the text color whose worst contrast is higher across the fill's opacities over a light and a dark page.
+    static func forFill(_ hex: UInt32) -> TreemapLabelStyle {
+        let fill = (r: Double(hex >> 16 & 0xFF) / 255, g: Double(hex >> 8 & 0xFF) / 255, b: Double(hex & 0xFF) / 255)
+        var whiteWorst = Double.infinity, blackWorst = Double.infinity
+        for backdrop in backdrops {
+            for opacity in opacities {
+                let blended = (r: fill.r * opacity + backdrop.r * (1 - opacity), g: fill.g * opacity + backdrop.g * (1 - opacity),
+                               b: fill.b * opacity + backdrop.b * (1 - opacity))
+                let light = relativeLuminance(blended)
+                whiteWorst = min(whiteWorst, 1.05 / (light + 0.05))
+                blackWorst = min(blackWorst, (light + 0.05) / 0.05)
+            }
+        }
+        return blackWorst > whiteWorst ? .dark : .light
+    }
+
+    private static func relativeLuminance(_ c: (r: Double, g: Double, b: Double)) -> Double {
+        func channel(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
+    }
+
+    var nameColor: Color {
+        switch self {
+        case .light: .white
+        case .dark: .black.opacity(0.88)
+        case .adaptive: .primary
+        }
+    }
+
+    var sizeColor: Color {
+        switch self {
+        case .light: .white.opacity(0.85)
+        case .dark: .black.opacity(0.72)
+        case .adaptive: .secondary
+        }
+    }
 }
 
 /// The hovered tile or row and the pointer. The page, the treemap and the list do not read it: only the views that
@@ -639,6 +694,7 @@ struct TreemapTile {
     let node: SpaceLensNode
     let rect: CGRect
     let color: Color
+    let label: TreemapLabelStyle
     let nested: [(rect: CGRect, color: Color)]
 
     /// The drawn shape: tiles keep a one-point gutter.
@@ -684,6 +740,8 @@ final class TreemapLayoutCache {
         return zip(children, rects).compactMap { child, rect in
             guard rect.width >= 1, rect.height >= 1 else { return nil }
             let color = tileColor(child, folderIndex: folderIndex)
+            let label = child.kind == .remainder ? TreemapLabelStyle.adaptive
+                : TreemapLabelStyle.forFill(tileFillHex(child, folderIndex: folderIndex))
             if child.kind == .folder { folderIndex += 1 }
             // A glimpse of the next level inside large folders.
             var nested: [(CGRect, Color)] = []
@@ -696,7 +754,7 @@ final class TreemapLayoutCache {
                     (innerRect, grandchild.kind == .folder ? Color.white : grandchild.kind.color)
                 }
             }
-            return TreemapTile(node: child, rect: rect, color: color, nested: nested)
+            return TreemapTile(node: child, rect: rect, color: color, label: label, nested: nested)
         }
     }
 }
@@ -776,10 +834,10 @@ private struct AreaMapTreemap: View {
         }
         guard rect.width > 54, rect.height > 22 else { return }
         // Tiles with nested children have no room below the name, so their size rides on the same line.
-        let label = tile.nested.isEmpty
-            ? Text(tile.node.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
-            : Text("\(Text(tile.node.name).font(.system(size: 11, weight: .semibold)))  \(Text(pocketDiskBytes(tile.node.allocatedBytes)).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.85)))").foregroundStyle(.white)
-        let size = Text(pocketDiskBytes(tile.node.allocatedBytes)).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+        let name = Text(tile.node.name).font(.system(size: 11, weight: .semibold))
+        let size = Text(pocketDiskBytes(tile.node.allocatedBytes)).font(.system(size: 10, weight: .medium)).foregroundStyle(tile.label.sizeColor)
+        let label = tile.nested.isEmpty ? name.foregroundStyle(tile.label.nameColor)
+            : Text("\(name)  \(size)").foregroundStyle(tile.label.nameColor)
         var clipped = context
         clipped.clip(to: Path(rect.insetBy(dx: 5, dy: 3)))
         clipped.draw(label, at: CGPoint(x: rect.minX + 6, y: rect.minY + 4), anchor: .topLeading)
@@ -849,13 +907,15 @@ private struct TreemapTooltipLayer: View {
                 Text("Dosya boyutu \(pocketDiskBytes(node.logicalBytes))").font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
             if node.kind != .remainder {
-                Text("Tıkla: seç").font(.caption2).foregroundStyle(.tertiary)
-                (node.kind == .folder ? Text("Çift tıkla: içine gir") : Text("Çift tıkla: Hızlı Bak")).font(.caption2).foregroundStyle(.tertiary)
+                Text("Tıkla: seç").font(.caption2).foregroundStyle(.secondary)
+                (node.kind == .folder ? Text("Çift tıkla: içine gir") : Text("Çift tıkla: Hızlı Bak")).font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, PocketSpacing.s).padding(.vertical, PocketSpacing.xs + 2)
         .frame(maxWidth: 260, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: PocketRadius.small + 2, style: .continuous))
+        // Opaque: over the colorful tiles a translucent panel lets the text lose its contrast.
+        .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: PocketRadius.small + 2, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: PocketRadius.small + 2, style: .continuous).strokeBorder(.separator, lineWidth: 0.5) }
         .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
         .fixedSize()
     }

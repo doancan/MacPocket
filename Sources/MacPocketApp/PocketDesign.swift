@@ -52,7 +52,13 @@ enum PocketTone {
     /// The tone's color darkened (light mode) or lightened (dark mode) toward the label color, so
     /// caption-size badge text reaches the 4.5:1 contrast WCAG AA asks for. The plain tone colors measure 2.1
     /// to 3.0:1 on their tinted badge.
-    var readableTextColor: Color { color.mix(with: .primary, by: 0.55) }
+    var readableTextColor: Color { color.readableOnTintedFill }
+}
+
+extension Color {
+    /// The color as text on its own pale fill: pulled toward the label color, so it stays readable in both
+    /// appearances.
+    var readableOnTintedFill: Color { mix(with: .primary, by: 0.55) }
 }
 
 // MARK: - Surfaces
