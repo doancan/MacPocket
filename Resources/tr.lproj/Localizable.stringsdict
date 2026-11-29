@@ -27,11 +27,6 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld aday bulundu.</string>
 	</dict>
-	<key>%lld analiz</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld analiz</string>
-	</dict>
 	<key>%lld araç</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -111,11 +106,6 @@
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld gizli kalemi geri getir</string>
-	</dict>
-	<key>%lld grup</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld grup</string>
 	</dict>
 	<key>%lld gün</key>
 	<dict>

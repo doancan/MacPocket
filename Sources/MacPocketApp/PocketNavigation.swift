@@ -73,7 +73,7 @@ enum DiskManagerTab: String, CaseIterable, Identifiable, Hashable {
 
 /// Raw values are stable identifiers; show `localizedTitle` instead.
 enum PocketTool: String, Identifiable {
-    case similarImages = "Benzer Görseller", screenCleaning = "Ekran Temizleme"
+    case screenCleaning = "Ekran Temizleme"
     case practical = "Pratik Araçlar"
     case taskManager = "Görev Yöneticisi", diagnostics = "Sistem Raporları", windowSwitcher = "Pencere Geçişi"
     case hiddenSettings = "Gizli Ayarlar", clipboard = "Pano Geçmişi", windowLayout = "Pencere Yerleşimi"

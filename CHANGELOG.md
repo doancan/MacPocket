@@ -16,6 +16,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ### Fixed
 - **Disk Manager:** SSD health stays visible: only the first reading used to work, and every refresh after it came back empty until the app quit.
 
+### Removed
+- **Tools:** Similar Images and the Tools page's Files category.
+
 ## 1.0.1 — November 27, 2026
 
 ### Features

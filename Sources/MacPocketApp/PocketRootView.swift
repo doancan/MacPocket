@@ -172,7 +172,6 @@ struct PocketRootView: View {
                     #else
                     PracticalToolsView()
                     #endif
-                case .similarImages: SimilarImagesView()
                 case .screenCleaning: ScreenCleaningView()
                 case .taskManager: TaskManagerView(model: model)
                 case .diagnostics: SystemToolsView()

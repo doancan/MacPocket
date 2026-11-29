@@ -13,7 +13,6 @@ extension PocketModel {
         case "shelf": navigation.open(.shelf)
         case "dock-preview": navigation.open(.dockPreview)
         case "practical-tools": navigation.open(.practical)
-        case "similar-images": navigation.open(.similarImages)
         case "screen-cleaning": navigation.open(.screenCleaning)
         case "quick-actions": navigation.open(.quickActions)
         case "quit-guard": navigation.open(.quitGuard)

@@ -167,7 +167,6 @@ extension PocketTool {
     var localizedTitle: String {
         switch self {
         case .practical: String(localized: "Pratik Araçlar")
-        case .similarImages: String(localized: "Benzer Görseller")
         case .screenCleaning: String(localized: "Ekran Temizleme")
         case .taskManager: String(localized: "Görev Yöneticisi")
         case .diagnostics: String(localized: "Sistem Raporları")

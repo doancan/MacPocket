@@ -82,22 +82,6 @@
 			<string>Found %lld candidates.</string>
 		</dict>
 	</dict>
-	<key>%lld analiz</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld analyzed</string>
-			<key>other</key>
-			<string>%lld analyzed</string>
-		</dict>
-	</dict>
 	<key>%lld araç</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -240,22 +224,6 @@
 			<string>%lld file is inside a package such as .app or .photoslibrary. It counts toward the totals but isn’t listed individually. Find packages as single items in the “Folders” view.</string>
 			<key>other</key>
 			<string>%lld files are inside packages such as .app or .photoslibrary. They count toward the totals but aren’t listed individually. Find packages as single items in the “Folders” view.</string>
-		</dict>
-	</dict>
-	<key>%lld grup</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld group</string>
-			<key>other</key>
-			<string>%lld groups</string>
 		</dict>
 	</dict>
 	<key>%lld gün</key>

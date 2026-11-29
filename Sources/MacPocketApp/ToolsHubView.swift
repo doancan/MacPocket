@@ -211,15 +211,12 @@ private struct HubTileButtonStyle: ButtonStyle {
 
 enum HubCategory: String, CaseIterable, Identifiable {
     case all = "Tümü", productivity = "Üretkenlik", system = "Sistem ve Bakım"
-    case files = "Dosyalar ve Disk"
     var id: String { rawValue }
     var title: String {
         switch self {
         case .all: String(localized: "Tümü")
         case .productivity: String(localized: "Üretkenlik")
         case .system: String(localized: "Sistem ve Bakım")
-        // Disk tools live in Disk Yöneticisi; the raw value stays as a stable identifier.
-        case .files: String(localized: "Dosyalar")
         }
     }
     static var groups: [HubCategory] { allCases.filter { $0 != .all } }
@@ -228,7 +225,6 @@ enum HubCategory: String, CaseIterable, Identifiable {
         case .all: "square.grid.2x2"
         case .productivity: "macwindow.on.rectangle"
         case .system: "wrench.and.screwdriver"
-        case .files: "doc.on.doc"
         }
     }
     /// Category color shared by its section header and tool icons.
@@ -237,7 +233,6 @@ enum HubCategory: String, CaseIterable, Identifiable {
         case .all: PocketTheme.brand
         case .productivity: PocketTheme.brand
         case .system: Color(hex: 0x00A6C8)
-        case .files: PocketTheme.disk
         }
     }
 }
@@ -292,7 +287,6 @@ struct HubTool: Identifiable {
         .init(id: "window-layout", title: "Pencere Yerleşimi", description: "Pencereleri kısayollarla yarıya, çeyreğe, üçte bire veya başka ekrana yerleştir; aralığı ve kısayolları özelleştir.", icon: "rectangle.split.2x1", category: .productivity),
         .init(id: "window-switcher", title: "Pencere Geçişi", description: "Açık pencereler arasında klavyeyle geçiş yap.", icon: "macwindow.on.rectangle", category: .productivity),
         .init(id: "screen-cleaning", title: "Ekran Temizleme Modu", description: "Ekranları kısa süre karart; MacPocket içindeki yanlış girişleri önle. Escape veya iki saniye basılı tutarak çık.", icon: "display", category: .productivity),
-        .init(id: "similar-images", title: "Benzer Görseller", description: "Görsel benzerliği bulunan adayları yan yana karşılaştır.", icon: "photo.on.rectangle", category: .files),
     ]
 }
 
