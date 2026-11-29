@@ -33,7 +33,9 @@ final class AreaMapRenderTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
-        XCTAssertGreaterThan(bitmap.pixelsWide, 0, name)
+        // A blank band (a view that failed to draw) is one flat colour; real content has text and shapes.
+        XCTAssertGreaterThan(distinctColors(in: bitmap, rows: 0..<100), 8, "\(name): the header rows are blank")
+        XCTAssertGreaterThan(distinctColors(in: bitmap, rows: 100..<bitmap.pixelsHigh), 8, "\(name): the content is blank")
         if let directory = ProcessInfo.processInfo.environment["MACPOCKET_RENDER_DIR"],
            let png = bitmap.representation(using: .png, properties: [:]) {
             try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
@@ -41,7 +43,26 @@ final class AreaMapRenderTests: XCTestCase {
         }
     }
 
+    private func distinctColors(in bitmap: NSBitmapImageRep, rows: Range<Int>) -> Int {
+        var seen = Set<UInt32>()
+        for y in stride(from: rows.lowerBound, to: min(rows.upperBound, bitmap.pixelsHigh), by: 3) {
+            for x in stride(from: 0, to: bitmap.pixelsWide, by: 3) {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                seen.insert(UInt32(color.redComponent * 255) << 16 | UInt32(color.greenComponent * 255) << 8 | UInt32(color.blueComponent * 255))
+            }
+        }
+        return seen.count
+    }
+
     func testEveryStateRendersOffScreen() async throws {
+        // Liquid Glass does not draw into an offscreen bitmap (it renders as a blank band), so the tab bar is
+        // rendered in its plain style here.
+        let glassKey = "MacPocket.liquidGlass"
+        let previous = UserDefaults.standard.object(forKey: glassKey)
+        UserDefaults.standard.set(false, forKey: glassKey)
+        addTeardownBlock {
+            if let previous { UserDefaults.standard.set(previous, forKey: glassKey) } else { UserDefaults.standard.removeObject(forKey: glassKey) }
+        }
         let defaults = temporaryDefaults()
         let model = AreaMapModel(defaults: defaults)
         try render(model, name: "0-empty")

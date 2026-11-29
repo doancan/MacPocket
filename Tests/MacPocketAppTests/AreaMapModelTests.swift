@@ -173,9 +173,53 @@ final class AreaMapModelTests: XCTestCase {
         await model.waitUntilIdle()
         XCTAssertTrue(FileManager.default.fileExists(atPath: original.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path), "the removal was refused")
-        // Covering the copies through a folder counts too.
-        model.select([root.appendingPathComponent("a").path, root.appendingPathComponent("b").path])
-        XCTAssertEqual(model.groupsWithoutSurvivor.count, 1)
+        XCTAssertNotNil(model.failure, "a refused removal says why instead of doing nothing")
+        XCTAssertEqual(model.removalRefusal, model.failure)
+    }
+
+    /// Removing a folder is its own decision: duplicates living inside it must not make it undeletable.
+    func testAFolderHoldingEveryCopyCanStillBeRemoved() async throws {
+        let root = try fixture()
+        try write(root.appendingPathComponent("pair/one.bin"), megabytes: 2)
+        try write(root.appendingPathComponent("pair/two.bin"), megabytes: 2)
+        try write(root.appendingPathComponent("keep/other.bin"), megabytes: 1.5, byte: 0x42)
+        let model = await scanned(root)
+        XCTAssertEqual(model.duplicateCount, 1)
+        let folder = root.appendingPathComponent("pair")
+        model.toggle(folder.path)
+        XCTAssertNil(model.removalRefusal)
+        model.removeSelection(mode: .deletePermanently)
+        await model.waitUntilIdle()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+        XCTAssertEqual(model.duplicateCount, 0)
+        XCTAssertNil(model.failure)
+    }
+
+    /// Files below the retained depth have no node of their own, yet every size above them has to shrink.
+    func testRemovingAFileBelowTheRetainedDepthShrinksEveryAncestor() async throws {
+        let root = try fixture()
+        let deep = try write(root.appendingPathComponent("a/b/c/d/e/big.bin"), megabytes: 4)
+        try write(root.appendingPathComponent("a/b/c/d/e/small.bin"), megabytes: 1.2, byte: 0x42)
+        try write(root.appendingPathComponent("a/sibling.bin"), megabytes: 1.1, byte: 0x43)
+        let model = await scanned(root)
+        let tree = try XCTUnwrap(model.tree)
+        XCTAssertNil(tree.node(at: deep.path), "the file lies below the retained levels")
+        let freed = try XCTUnwrap(model.entry(at: deep.path)).allocatedBytes
+        let before = ["a", "a/b", "a/b/c"].map { tree.node(at: root.appendingPathComponent($0).path) }
+        model.toggle(deep.path)
+        model.removeSelection(mode: .deletePermanently)
+        await model.waitUntilIdle()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: deep.path))
+        let after = try XCTUnwrap(model.tree)
+        XCTAssertEqual(after.allocatedBytes, tree.allocatedBytes - freed)
+        XCTAssertEqual(after.fileCount, tree.fileCount - 1)
+        for (index, name) in ["a", "a/b", "a/b/c"].enumerated() {
+            let node = try XCTUnwrap(after.node(at: root.appendingPathComponent(name).path))
+            XCTAssertEqual(node.allocatedBytes, try XCTUnwrap(before[index]).allocatedBytes - freed, name)
+            XCTAssertEqual(node.fileCount, try XCTUnwrap(before[index]).fileCount - 1, name)
+        }
+        XCTAssertFalse(model.catalog.large.contains { $0.path == deep.path })
+        XCTAssertEqual(model.duplicateCount, 0)
     }
 
     func testKeeperChoiceDrivesTheExtraCopiesSelection() async throws {

@@ -383,7 +383,8 @@ struct AreaMapView: View {
 
     private func requestRemoval(_ paths: [String]) {
         model.select(Set(paths))
-        confirmRemoval = true
+        // The confirmation would lead nowhere when the removal is refused: say why instead.
+        if let refusal = model.removalRefusal { model.failure = refusal } else { confirmRemoval = true }
     }
 
     /// What the confirmation lists: the first few items by name, so it is clear what goes.

@@ -429,11 +429,16 @@ final class AreaMapModel {
         selection = extra
     }
 
-    /// Groups whose every copy would be removed by the current selection: at least one copy must stay.
+    /// Groups whose every copy is selected: at least one copy must stay. Only copies picked themselves count;
+    /// removing a whole folder is its own decision and is not blocked because duplicates happen to live in it.
     var groupsWithoutSurvivor: [DuplicateGroup] {
         guard !selection.isEmpty else { return [] }
-        let covered = Set(selectedEntries.map(\.path))
-        return duplicateGroups.filter { group in group.files.allSatisfy { isCovered($0.path, by: covered) } }
+        return duplicateGroups.filter { group in group.files.allSatisfy { selection.contains($0.path) } }
+    }
+
+    /// Why the selection cannot be removed, or nil when it can.
+    var removalRefusal: String? {
+        groupsWithoutSurvivor.isEmpty ? nil : String(localized: "Her yinelenen grupta en az bir kopya kalmalı.")
     }
 
     // MARK: Selection
@@ -571,11 +576,16 @@ final class AreaMapModel {
     /// identity captured at scan time right before it goes; trees, catalog and duplicate groups are updated
     /// together afterwards.
     func removeSelection(mode removalMode: RemovalMode = RemovalModePreference.load()) {
-        guard !busy, let root = tree?.url, groupsWithoutSurvivor.isEmpty else { return }
+        guard !busy, let root = tree?.url else { return }
+        if let refusal = removalRefusal {
+            failure = refusal
+            return
+        }
         let entries = selectedEntries
         let requests = entries.map { FileTrashRequest(url: URL(fileURLWithPath: $0.path), identity: $0.identity, root: root) }
         guard !requests.isEmpty else { return }
-        let hashing = duplicateTask != nil
+        var hashing = false
+        if case .running = duplicateStatus { hashing = true }
         cancelDuplicates()
         working = true
         failure = nil
@@ -597,8 +607,15 @@ final class AreaMapModel {
     }
 
     private func applyRemoval(_ moved: Set<String>) {
-        guard !moved.isEmpty else { return }
-        tree = tree?.removing(moved)
+        guard !moved.isEmpty, var updated = tree else { return }
+        // Files below the retained depth or folded into a remainder have no node to drop; their ancestors shrink.
+        let unlisted = moved.filter { updated.node(at: $0) == nil }.compactMap { catalogIndex[$0] }
+        updated = updated.removing(moved)
+        for file in unlisted {
+            updated = updated.removing(unlisted: SpaceLensRemoval(path: file.path, allocatedBytes: file.allocatedBytes,
+                                                                  logicalBytes: file.logicalBytes))
+        }
+        tree = updated
         catalog = catalog.removing(moved)
         duplicateGroups = duplicateGroups.compactMap { $0.removing(moved) }
         keeperOverrides = keeperOverrides.filter { id, path in
