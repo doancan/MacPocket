@@ -42,6 +42,7 @@
 - **Wi-Fi analysis** — signal, noise, BSSID, channel congestion and a channel suggestion for your router.
 - **Cable impact map** — see the disks, open files, TCP/SSH sessions and display or audio dependencies of a USB or Thunderbolt device before you unplug it.
 - **Disk analysis** — opens macOS's "System Data" bucket: simulators, Xcode, package managers, Docker, AI models, logs and project build folders are measured individually, classified Safe / Review / Manual, and the exact command is shown before anything is deleted.
+- **Benchmark and stress test** — CPU (EEMBC CoreMark, compression, hashing), GPU (TFLOPS, bandwidth, matrix multiplication), memory (STREAM, latency) and disk (CrystalDiskMark profiles, internal and external drives, with the connection and its bottleneck explained) in standard units with a MacPocket Score, history and comparison; a stress test with live temperature, fan and power, a stability figure and automatic safety stops.
 - **Cleanup and app maintenance** — large and old files, duplicates (SHA-256), similar images, app leftovers, Homebrew updates and removal.
 - **Window switcher** — Alt+Tab-style cards with live previews, independent filters, appearance and release behavior for nine shortcuts, and customizable window actions.
 - **SSH manager** — lossless `ssh_config` editing, connection and ProxyJump tests, Terminal / iTerm2 / Ghostty launchers, keys, known hosts, backups and a quick-connect shortcut.

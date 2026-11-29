@@ -15,6 +15,8 @@ source of truth for behavior is the code and its tests; this page is the map.
 | Menu bar organizer | Collapse other apps' icons into a hidden group | Accessibility |
 | Weather | Temperature and forecast panel in the menu bar | – |
 | Keep awake | Prevent sleep manually or conditionally (power source, apps, schedule) | – |
+| Benchmark | CPU (CoreMark, LZFSE, SHA-256; single and all cores), GPU (FP32/FP16 TFLOPS, bandwidth, SGEMM), memory (STREAM, latency) and disk (CrystalDiskMark profiles on the internal and any external drives) in standard units, with a MacPocket Score, history and comparison. Each drive's connection (Thunderbolt/USB, enclosure, negotiated vs supported PCIe link, theoretical ceiling) and bottleneck is shown. Also `macpocket-probe benchmark` and `disk-connection` | Removable Volumes (asked the first time an external drive is tested); the disk test writes a temporary file of up to 4 GiB to each chosen volume |
+| Stress test | Sustained CPU, GPU and memory load with live rates, temperature, fan and power, a stability figure and automatic stops on critical heat, memory pressure or low battery. Also `macpocket-probe stress`. The memory check covers only the allocated memory and is not a memtest | – |
 
 ## Network
 

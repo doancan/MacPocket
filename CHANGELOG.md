@@ -3,6 +3,13 @@
 All notable changes to MacPocket are documented in this file. Each release lists only the
 sections that apply, in this order: Features, Improved, Changed, Fixed, Removed, Security.
 
+## Unreleased
+
+### Features
+- **Benchmark:** A new Benchmark page measures the CPU, GPU, memory and disk in standard units people can compare: EEMBC CoreMark (single and all cores), LZFSE compression and SHA-256; FP32/FP16 TFLOPS, GPU bandwidth and SGEMM through Metal; STREAM bandwidth and random-access latency; and CrystalDiskMark's SEQ1M/RND4K profiles on the internal SSD and any external drives you select in one run. Every result is validated, scored as a MacPocket Score against a reference Mac, saved to history and compared with earlier runs; results copy as text or save as JSON. Also available as `macpocket-probe benchmark`.
+- **Benchmark:** Each drive shows how it is attached — Apple internal SSD, Thunderbolt 3/4/5 or USB (with link speed), the enclosure's name, the PCIe link the drive negotiated against what the drive and its enclosure support, and the theoretical ceiling — and explains a bottleneck, such as a PCIe 4.0 SSD running at PCIe 3.0 in an older enclosure. Results show how much of the link a drive reached. Also available as `macpocket-probe disk-connection`.
+- **Benchmark:** A stress test loads the CPU, GPU and memory for 1 to 60 minutes with live rates, temperature, fan and power, reports how stable performance stayed, checks the allocated memory for bad reads, and stops by itself on critical heat, memory pressure or low battery. Also available as `macpocket-probe stress`.
+
 ## 1.0.1 — November 27, 2026
 
 ### Features

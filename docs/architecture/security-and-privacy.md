@@ -16,6 +16,11 @@ is limited to the features listed below.
 Nothing else leaves the Mac. Clipboard history, window titles, file listings and
 network device names stay on the machine.
 
+Benchmark results are stored in `~/Library/Application Support/MacPocket/benchmark-history.json`.
+The disk benchmark writes one temporary file (in the user's temporary folder for the
+startup disk, in a hidden `.MacPocketBenchmark` folder on other volumes) and deletes
+it when the test ends or is stopped; a file left by a crash is removed by the next run on that volume.
+
 ## Permissions
 
 MacPocket asks for a permission only when a feature needs it. Usage strings are in
@@ -31,6 +36,7 @@ MacPocket asks for a permission only when a feature needs it. Usage strings are 
 | Audio capture | Per-app volume mixer (audio is not stored) |
 | Location | Sunrise and sunset for night mode (stays on the Mac) |
 | Local Network | Discovering devices in the Local Network tool |
+| Removable Volumes | Writing the disk benchmark's temporary test file to an external drive |
 | Automation (Apple Events) | Quick actions via Finder and System Events; opening SSH sessions in the chosen terminal |
 
 Release entitlements are in `Resources/MacPocketRelease.entitlements`. The debug

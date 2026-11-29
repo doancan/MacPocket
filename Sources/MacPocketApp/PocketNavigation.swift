@@ -9,6 +9,8 @@ enum PocketPage: String, CaseIterable, Identifiable, Hashable {
     case cleanup = "Temizlik", storage = "Disk Analizi", applications = "Uygulamalar", tools = "Araçlar"
     case network = "Ağ Yönetimi"
     case ssh = "SSH Yöneticisi"
+    // Last, so ⌘1…⌘9 (the first nine cases) keep their pages.
+    case benchmark = "Performans"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -22,6 +24,7 @@ enum PocketPage: String, CaseIterable, Identifiable, Hashable {
         case .network: "network"
         case .ssh: "server.rack"
         case .menuBar: "menubar.rectangle"
+        case .benchmark: "gauge.with.dots.needle.67percent"
         }
     }
 }

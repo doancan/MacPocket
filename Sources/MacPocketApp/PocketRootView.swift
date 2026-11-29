@@ -44,6 +44,7 @@ struct PocketRootView: View {
                         Section("Mac’in") {
                             sidebarRow(.overview)
                             sidebarRow(.performance)
+                            sidebarRow(.benchmark)
                             sidebarRow(.power)
                             sidebarRow(.menuBar)
                         }
@@ -94,7 +95,8 @@ struct PocketRootView: View {
                                     .help("Araçlara dön (⌘[)")
                             }
                         }
-                        if navigation.page != .ssh && navigation.tool != .practical {
+                        // Pages that don't show live monitoring have no use for its controls.
+                        if ![.ssh, .benchmark].contains(navigation.page) && navigation.tool != .practical {
                             ToolbarItem(id: "refresh", placement: .primaryAction) { PocketRefreshButton(model: model) }
                             ToolbarItem(id: "pause", placement: .primaryAction) { PocketPauseButton(model: model) }
                             ToolbarItem(id: "interval", placement: .primaryAction) { PocketIntervalMenu(model: model) }
@@ -160,6 +162,7 @@ struct PocketRootView: View {
         case .ssh: SSHManagerView()
         case .menuBar: MenuBarStudioView(model: model)
         case .network: NetworkManagementView(model: model)
+        case .benchmark: BenchmarkView(model: model)
         case .tools:
             if let module = navigation.tool?.module, !modules.available.contains(module) {
                 DisabledModuleView(module: module)
