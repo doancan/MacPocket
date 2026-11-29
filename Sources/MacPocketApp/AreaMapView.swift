@@ -20,11 +20,30 @@ struct AreaMapHeadingActions: View {
     }
 }
 
+/// The running scan's row. It reads `progress` itself: every tick would otherwise re-evaluate the whole page.
+private struct AreaMapScanStatus: View {
+    let model: AreaMapModel
+
+    var body: some View {
+        let title = model.expandingPath.map { String(localized: "\(($0 as NSString).lastPathComponent) yükleniyor") }
+            ?? String(localized: "\(abbreviated(model.rootURL)) haritalanıyor")
+        PocketScanStatus(title: title, counters: pocketScanCounters(model.progress), current: model.progress?.currentName) {
+            model.stop()
+        }
+        .help("Büyük klasörler bir dakikayı bulabilir. Durdurursan o ana kadar ölçülenler gösterilir.")
+    }
+}
+
+private func abbreviated(_ url: URL?) -> String {
+    url.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? ""
+}
+
 /// Alan Haritası: the treemap and the large, folder, stale and duplicate lists of one scan, with one
 /// selection and one removal tray.
 struct AreaMapView: View {
     @Bindable var model: AreaMapModel
-    @State private var hovered: String?
+    /// Read only by the small views that draw it, so a pointer move does not re-evaluate this page.
+    @State private var hover = AreaMapHover()
     @State private var confirmRemoval = false
     @State private var showFilter = false
     @State private var showPartialInfo = false
@@ -40,6 +59,7 @@ struct AreaMapView: View {
             if !model.selection.isEmpty { tray }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .announcesScan(running: model.scanning)
         .task { model.refreshLocations() }
         .alert(removalMode == .deletePermanently ? "Seçilen öğeler kalıcı olarak silinsin mi?" : "Seçilen öğeler Çöp’e taşınsın mı?",
                isPresented: $confirmRemoval) {
@@ -111,10 +131,6 @@ struct AreaMapView: View {
         .scrollIndicators(.hidden)
     }
 
-    private func abbreviated(_ url: URL?) -> String {
-        url.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? ""
-    }
-
     private var filterButton: some View {
         Button { showFilter.toggle() } label: {
             Image(systemName: model.filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
@@ -130,13 +146,13 @@ struct AreaMapView: View {
 
     @ViewBuilder
     private var content: some View {
-        if model.scanning { scanStatus }
+        if model.scanning { AreaMapScanStatus(model: model) }
         if model.scanning, model.expandingPath == nil || !model.hasScan {
             EmptyView()
         } else if let current = model.current {
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
                 statusRow(current)
-                modePicker
+                AreaMapModePicker(model: model)
                 switch model.mode {
                 case .map: mapContent(current)
                 case .duplicates: duplicatesContent
@@ -146,15 +162,6 @@ struct AreaMapView: View {
         } else {
             emptyState
         }
-    }
-
-    private var scanStatus: some View {
-        let title = model.expandingPath.map { String(localized: "\(($0 as NSString).lastPathComponent) yükleniyor") }
-            ?? String(localized: "\(abbreviated(model.rootURL)) haritalanıyor")
-        return PocketScanStatus(title: title, counters: pocketScanCounters(model.progress), current: model.progress?.currentName) {
-            model.stop()
-        }
-        .help("Büyük klasörler bir dakikayı bulabilir. Durdurursan o ana kadar ölçülenler gösterilir.")
     }
 
     private var emptyState: some View {
@@ -236,30 +243,16 @@ struct AreaMapView: View {
         .padding(PocketSpacing.l)
     }
 
-    private var modePicker: some View {
-        GlassTabBar(tabs: AreaMapMode.allCases.map { mode in
-            GlassTab(id: mode, text: title(of: mode))
-        }, selection: $model.mode)
-        .accessibilityLabel("Görünüm")
-        .frame(maxWidth: 640)
-        .disabled(model.busy)
-    }
-
-    private func title(of mode: AreaMapMode) -> Text {
-        guard mode == .duplicates, case .ready = model.duplicateStatus, model.duplicateCount > 0 else { return Text(mode.title) }
-        return Text("\(Text(mode.title)) \(Text(verbatim: "\(model.duplicateCount)").foregroundStyle(.secondary))")
-    }
-
     // MARK: Map
 
     private func mapContent(_ current: SpaceLensNode) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             HStack(alignment: .top, spacing: PocketSpacing.m) {
-                AreaMapTreemap(model: model, node: current, hovered: $hovered, requestRemoval: requestRemoval)
+                AreaMapTreemap(model: model, node: current, hover: hover, requestRemoval: requestRemoval)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .frame(minHeight: 320)
                     .disabled(model.busy)
-                AreaMapChildList(model: model, node: current, hovered: $hovered, requestRemoval: requestRemoval)
+                AreaMapChildList(model: model, node: current, hover: hover, requestRemoval: requestRemoval)
                     .frame(width: 340)
             }
             legend
@@ -290,40 +283,11 @@ struct AreaMapView: View {
 
     private var duplicatesContent: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            duplicateControls
+            AreaMapDuplicateControls(model: model)
             AreaMapTable(model: model, rows: model.rows, requestRemoval: requestRemoval)
                 .disabled(model.busy)
                 .overlay { if model.rows.isEmpty { emptyList } }
         }
-    }
-
-    @ViewBuilder private var duplicateControls: some View {
-        HStack(spacing: PocketSpacing.m) {
-            switch model.duplicateStatus {
-            case .running(let progress):
-                PocketScanStatus(title: String(localized: "İçerikler karşılaştırılıyor"),
-                                 counters: "\(pocketDiskBytes(progress.completedBytes)) / \(pocketDiskBytes(progress.totalBytes))",
-                                 fraction: Double(progress.completedBytes) / Double(max(1, progress.totalBytes))) {
-                    model.cancelDuplicates()
-                }
-            case .ready:
-                let reclaimable = model.duplicateGroups.reduce(Int64(0)) { $0 + $1.reclaimableBytes }
-                Text("\(model.duplicateCount) grup · en çok \(pocketDiskBytes(reclaimable)) geri alınabilir").foregroundStyle(.secondary).monospacedDigit()
-                InfoButton(text: String(localized: "Klonlanmış kopyalar alan açmayabilir."))
-                Button("Fazla Kopyaları Seç") { model.selectExtraCopies() }
-                    .controlSize(.small)
-                    .disabled(model.duplicateGroups.isEmpty || model.busy)
-                    .help("Her grupta korunan kopya dışındakileri seç")
-                InfoButton(text: String(localized: "Yalnız 1 MB ve üstü dosyalara bakılır. Her grupta en eski kopya korunur; başka bir kopyayı korumak için satırın yıldızına tıkla. Kopyalardan en az biri her zaman kalır."))
-            case .failed(let message):
-                PocketMessage(message, tone: .warning)
-            case .idle:
-                Text("Yinelenen arama durduruldu").foregroundStyle(.secondary)
-                Button("Yeniden Ara") { model.findDuplicates() }.controlSize(.small).disabled(model.busy)
-            }
-            Spacer(minLength: 0)
-        }
-        .font(.callout)
     }
 
     @ViewBuilder private var emptyList: some View {
@@ -379,6 +343,61 @@ struct AreaMapView: View {
             ? String(localized: "Kalıcı olarak silinir; geri alınamaz. Alan hemen açılır.")
             : String(localized: "Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır.")
         return "\(String(localized: "\(model.selectedEntries.count) öğe · \(pocketDiskBytes(model.selectedBytes))"))\n\(lines.joined(separator: "\n"))\n\(consequence)"
+    }
+}
+
+// MARK: - Mode picker and duplicate controls
+
+/// Both read state that changes on every duplicate-scan tick (`duplicateStatus`), so they live apart from the page.
+private struct AreaMapModePicker: View {
+    @Bindable var model: AreaMapModel
+
+    var body: some View {
+        GlassTabBar(tabs: AreaMapMode.allCases.map { mode in
+            GlassTab(id: mode, text: title(of: mode))
+        }, selection: $model.mode)
+        .accessibilityLabel("Görünüm")
+        .frame(maxWidth: 640)
+        .disabled(model.busy)
+    }
+
+    private func title(of mode: AreaMapMode) -> Text {
+        guard mode == .duplicates, case .ready = model.duplicateStatus, model.duplicateCount > 0 else { return Text(mode.title) }
+        return Text("\(Text(mode.title)) \(Text(verbatim: "\(model.duplicateCount)").foregroundStyle(.secondary))")
+    }
+}
+
+private struct AreaMapDuplicateControls: View {
+    let model: AreaMapModel
+
+    var body: some View {
+        HStack(spacing: PocketSpacing.m) {
+            switch model.duplicateStatus {
+            case .running(let progress):
+                PocketScanStatus(title: String(localized: "İçerikler karşılaştırılıyor"),
+                                 counters: "\(pocketDiskBytes(progress.completedBytes)) / \(pocketDiskBytes(progress.totalBytes))",
+                                 fraction: Double(progress.completedBytes) / Double(max(1, progress.totalBytes))) {
+                    model.cancelDuplicates()
+                }
+            case .ready:
+                let reclaimable = model.duplicateGroups.reduce(Int64(0)) { $0 + $1.reclaimableBytes }
+                Text("\(model.duplicateCount) grup · en çok \(pocketDiskBytes(reclaimable)) geri alınabilir").foregroundStyle(.secondary).monospacedDigit()
+                InfoButton(text: String(localized: "Klonlanmış kopyalar alan açmayabilir."))
+                Button("Fazla Kopyaları Seç") { model.selectExtraCopies() }
+                    .controlSize(.small)
+                    .disabled(model.duplicateGroups.isEmpty || model.busy)
+                    .help("Her grupta korunan kopya dışındakileri seç")
+                InfoButton(text: String(localized: "Yalnız 1 MB ve üstü dosyalara bakılır. Her grupta en eski kopya korunur; başka bir kopyayı korumak için satırın yıldızına tıkla. Kopyalardan en az biri her zaman kalır."))
+            case .failed(let message):
+                PocketMessage(message, tone: .warning)
+            case .idle:
+                Text("Yinelenen arama durduruldu").foregroundStyle(.secondary)
+                Button("Yeniden Ara") { model.findDuplicates() }.controlSize(.small).disabled(model.busy)
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.callout)
+        .announcesScan(running: model.duplicateStatus.isRunning)
     }
 }
 
@@ -450,14 +469,32 @@ private struct AreaMapTable: View {
     let rows: [AreaMapRow]
     let requestRemoval: ([String]) -> Void
     @State private var sortOrder = [KeyPathComparator(\AreaMapRow.allocatedBytes, order: .reverse)]
+    /// Sorted once per change of rows or order, not in every `body`: the list can hold thousands of rows.
+    @State private var sortedRows: [AreaMapRow]
+    @State private var visibleIDs: Set<String>
+
+    init(model: AreaMapModel, rows: [AreaMapRow], requestRemoval: @escaping ([String]) -> Void) {
+        self.model = model
+        self.rows = rows
+        self.requestRemoval = requestRemoval
+        let order = [KeyPathComparator(\AreaMapRow.allocatedBytes, order: .reverse)]
+        _sortedRows = State(initialValue: Self.sorted(rows, by: order, mode: model.mode))
+        _visibleIDs = State(initialValue: Set(rows.map(\.id)))
+    }
 
     /// Duplicate copies stay adjacent in their groups; other lists follow the chosen column.
-    private var sortedRows: [AreaMapRow] { model.mode == .duplicates ? rows : rows.sorted(using: sortOrder) }
+    private static func sorted(_ rows: [AreaMapRow], by order: [KeyPathComparator<AreaMapRow>], mode: AreaMapMode) -> [AreaMapRow] {
+        mode == .duplicates ? rows : rows.sorted(using: order)
+    }
+
+    private func resort() {
+        sortedRows = Self.sorted(rows, by: sortOrder, mode: model.mode)
+        visibleIDs = Set(rows.map(\.id))
+    }
 
     private var selectionBinding: Binding<Set<String>> {
-        let visible = Set(rows.map(\.id))
-        return Binding(get: { model.selection.intersection(visible) },
-                       set: { model.replaceSelection(among: visible, with: $0) })
+        Binding(get: { model.selection.intersection(visibleIDs) },
+                set: { model.replaceSelection(among: visibleIDs, with: $0) })
     }
 
     var body: some View {
@@ -492,13 +529,15 @@ private struct AreaMapTable: View {
             .width(min: 100, ideal: 130)
         }
         .tableStyle(.inset)
+        .onChange(of: rows) { resort() }
+        .onChange(of: sortOrder) { resort() }
         .contextMenu(forSelectionType: String.self) { ids in
             if !ids.isEmpty { AreaMapItemMenu(model: model, paths: orderedPaths(ids), requestRemoval: requestRemoval) }
         } primaryAction: { ids in
             if ids.count == 1, let id = ids.first { model.activate(id) }
         }
         .onKeyPress(.space) {
-            let visible = orderedPaths(model.selection.intersection(rows.map(\.id)))
+            let visible = orderedPaths(model.selection.intersection(visibleIDs))
             guard !visible.isEmpty else { return .ignored }
             model.quickLook(visible)
             return .handled
@@ -569,80 +608,75 @@ private func tileColor(_ node: SpaceLensNode, folderIndex: Int) -> Color {
     node.kind == .folder ? folderPalette[folderIndex % folderPalette.count] : node.kind.color
 }
 
-private struct AreaMapTreemap: View {
-    let model: AreaMapModel
+/// The hovered tile or row and the pointer. The page, the treemap and the list do not read it: only the views that
+/// draw the highlight, the tooltip and a row's background do, so a pointer move invalidates nothing else.
+@MainActor
+@Observable
+final class AreaMapHover {
+    private(set) var id: String?
+    private(set) var pointer: CGPoint?
+    /// For action handlers (menus, keys): reading it registers no dependency.
+    @ObservationIgnored private(set) var currentID: String?
+
+    func move(to id: String?, at point: CGPoint) {
+        if self.id != id { self.id = id; currentID = id }
+        pointer = point
+    }
+
+    func set(_ id: String?) {
+        guard self.id != id else { return }
+        self.id = id
+        currentID = id
+    }
+
+    func clear() {
+        set(nil)
+        if pointer != nil { pointer = nil }
+    }
+}
+
+struct TreemapTile {
     let node: SpaceLensNode
-    @Binding var hovered: String?
-    let requestRemoval: ([String]) -> Void
-    @State private var pointer: CGPoint?
+    let rect: CGRect
+    let color: Color
+    let nested: [(rect: CGRect, color: Color)]
 
-    private struct Tile {
-        let node: SpaceLensNode
-        let rect: CGRect
-        let color: Color
-        let nested: [(rect: CGRect, color: Color)]
+    /// The drawn shape: tiles keep a one-point gutter.
+    var shapeRect: CGRect { rect.insetBy(dx: 1, dy: 1) }
+    var cornerRadius: CGFloat { min(6, min(shapeRect.width, shapeRect.height) / 4) }
+}
+
+/// Lays the tiles out once per folder, size and content. Pointer moves and progress ticks re-run views, but
+/// the layout (and the grandchildren glimpses) only change with these inputs.
+@MainActor
+final class TreemapLayoutCache {
+    private struct Key: Equatable {
+        let size: CGSize
+        let signature: Int
     }
 
-    var body: some View {
-        GeometryReader { proxy in
-            let tiles = layout(in: CGRect(origin: .zero, size: proxy.size))
-            ZStack(alignment: .topLeading) {
-                Canvas { context, _ in
-                    for tile in tiles { draw(tile, in: &context) }
-                }
-                if let hoveredTile = tiles.first(where: { $0.node.id == hovered }), let pointer {
-                    tooltip(hoveredTile.node)
-                        .position(tooltipPosition(pointer, in: proxy.size))
-                        .allowsHitTesting(false)
-                }
-            }
-            .contentShape(Rectangle())
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let location):
-                    pointer = location
-                    let id = tiles.first { $0.rect.contains(location) }?.node.id
-                    if hovered != id { hovered = id }
-                case .ended:
-                    pointer = nil
-                    hovered = nil
-                }
-            }
-            // A single click selects (folders too); a double click enters a folder or previews a file.
-            .gesture(SpatialTapGesture(count: 2).exclusively(before: SpatialTapGesture(count: 1)).onEnded { value in
-                switch value {
-                case .first(let tap):
-                    if let tile = tile(at: tap.location, in: tiles) { model.activate(tile.node.path) }
-                case .second(let tap):
-                    if let tile = tile(at: tap.location, in: tiles) { model.toggle(tile.node.path) }
-                }
-            })
-            .contextMenu {
-                if let id = hovered, let tile = tiles.first(where: { $0.node.id == id }), tile.node.kind != .remainder {
-                    AreaMapItemMenu(model: model, paths: [tile.node.path], requestRemoval: requestRemoval)
-                }
-            }
-            .focusable()
-            .focusEffectDisabled()
-            .onKeyPress(.space) {
-                let paths = hovered.map { [$0] } ?? model.selectedEntries.map(\.path)
-                guard !paths.isEmpty else { return .ignored }
-                model.quickLook(paths)
-                return .handled
-            }
-            .background(PocketTheme.sidebar, in: RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Alan haritası")
-            .accessibilityValue(tiles.prefix(5).map { "\($0.node.name) \(pocketDiskBytes($0.node.allocatedBytes))" }.joined(separator: ", "))
+    private var key: Key?
+    private var cached: [TreemapTile] = []
+    private(set) var layoutCount = 0
+
+    func tiles(for node: SpaceLensNode, in size: CGSize) -> [TreemapTile] {
+        var hasher = Hasher()
+        hasher.combine(node.id)
+        for child in node.children ?? [] {
+            hasher.combine(child.id)
+            hasher.combine(child.allocatedBytes)
+            hasher.combine(child.children?.count)
         }
+        let newKey = Key(size: size, signature: hasher.finalize())
+        if newKey != key {
+            cached = Self.layout(node, in: CGRect(origin: .zero, size: size))
+            key = newKey
+            layoutCount += 1
+        }
+        return cached
     }
 
-    private func tile(at point: CGPoint, in tiles: [Tile]) -> Tile? {
-        tiles.first { $0.rect.contains(point) && $0.node.kind != .remainder }
-    }
-
-    private func layout(in bounds: CGRect) -> [Tile] {
+    static func layout(_ node: SpaceLensNode, in bounds: CGRect) -> [TreemapTile] {
         let children = (node.children ?? []).filter { $0.allocatedBytes > 0 }
         guard !children.isEmpty else { return [] }
         let rects = Treemap.layout(children.map { Double($0.allocatedBytes) }, in: bounds.insetBy(dx: 2, dy: 2))
@@ -662,18 +696,76 @@ private struct AreaMapTreemap: View {
                     (innerRect, grandchild.kind == .folder ? Color.white : grandchild.kind.color)
                 }
             }
-            return Tile(node: child, rect: rect, color: color, nested: nested)
+            return TreemapTile(node: child, rect: rect, color: color, nested: nested)
+        }
+    }
+}
+
+private struct AreaMapTreemap: View {
+    let model: AreaMapModel
+    let node: SpaceLensNode
+    let hover: AreaMapHover
+    let requestRemoval: ([String]) -> Void
+    @State private var layoutCache = TreemapLayoutCache()
+
+    var body: some View {
+        GeometryReader { proxy in
+            let tiles = layoutCache.tiles(for: node, in: proxy.size)
+            ZStack(alignment: .topLeading) {
+                Canvas { context, _ in
+                    for tile in tiles { draw(tile, in: &context) }
+                }
+                TreemapHighlights(model: model, hover: hover, tiles: tiles)
+                TreemapTooltipLayer(hover: hover, tiles: tiles, size: proxy.size)
+            }
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let location):
+                    hover.move(to: tiles.first { $0.rect.contains(location) }?.node.id, at: location)
+                case .ended:
+                    hover.clear()
+                }
+            }
+            // A single click selects (folders too); a double click enters a folder or previews a file.
+            .gesture(SpatialTapGesture(count: 2).exclusively(before: SpatialTapGesture(count: 1)).onEnded { value in
+                switch value {
+                case .first(let tap):
+                    if let tile = tile(at: tap.location, in: tiles) { model.activate(tile.node.path) }
+                case .second(let tap):
+                    if let tile = tile(at: tap.location, in: tiles) { model.toggle(tile.node.path) }
+                }
+            })
+            .contextMenu {
+                if let id = hover.currentID, let tile = tiles.first(where: { $0.node.id == id }), tile.node.kind != .remainder {
+                    AreaMapItemMenu(model: model, paths: [tile.node.path], requestRemoval: requestRemoval)
+                }
+            }
+            .focusable()
+            .focusEffectDisabled()
+            .onKeyPress(.space) {
+                let paths = hover.currentID.map { [$0] } ?? model.selectedEntries.map(\.path)
+                guard !paths.isEmpty else { return .ignored }
+                model.quickLook(paths)
+                return .handled
+            }
+            .background(PocketTheme.sidebar, in: RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Alan haritası")
+            .accessibilityValue(tiles.prefix(5).map { "\($0.node.name) \(pocketDiskBytes($0.node.allocatedBytes))" }.joined(separator: ", "))
         }
     }
 
-    private func draw(_ tile: Tile, in context: inout GraphicsContext) {
-        let rect = tile.rect.insetBy(dx: 1, dy: 1)
+    private func tile(at point: CGPoint, in tiles: [TreemapTile]) -> TreemapTile? {
+        tiles.first { $0.rect.contains(point) && $0.node.kind != .remainder }
+    }
+
+    private func draw(_ tile: TreemapTile, in context: inout GraphicsContext) {
+        let rect = tile.shapeRect
         guard rect.width > 0, rect.height > 0 else { return }
-        let isHovered = hovered == tile.node.id
-        let isSelected = model.isSelected(tile.node.path)
-        let radius = min(6, min(rect.width, rect.height) / 4)
-        let shape = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
-        context.fill(shape, with: .linearGradient(Gradient(colors: [tile.color.opacity(isHovered ? 1 : 0.92), tile.color.opacity(isHovered ? 0.88 : 0.74)]),
+        let shape = Path(roundedRect: rect, cornerRadius: tile.cornerRadius, style: .continuous)
+        context.fill(shape, with: .linearGradient(Gradient(colors: [tile.color.opacity(0.92), tile.color.opacity(0.74)]),
                                                   startPoint: CGPoint(x: rect.minX, y: rect.minY),
                                                   endPoint: CGPoint(x: rect.minX, y: rect.maxY)))
         for nested in tile.nested {
@@ -681,13 +773,6 @@ private struct AreaMapTreemap: View {
             guard inner.width > 0, inner.height > 0 else { continue }
             context.fill(Path(roundedRect: inner, cornerRadius: min(3, min(inner.width, inner.height) / 4)),
                          with: .color(nested.color.opacity(nested.color == .white ? 0.18 : 0.55)))
-        }
-        if isSelected {
-            context.stroke(shape, with: .color(.white), lineWidth: 3)
-            context.stroke(Path(roundedRect: rect.insetBy(dx: 3, dy: 3), cornerRadius: max(0, radius - 2)),
-                           with: .color(.black.opacity(0.35)), lineWidth: 1)
-        } else if isHovered {
-            context.stroke(shape, with: .color(.white.opacity(0.9)), lineWidth: 2)
         }
         guard rect.width > 54, rect.height > 22 else { return }
         // Tiles with nested children have no room below the name, so their size rides on the same line.
@@ -700,6 +785,54 @@ private struct AreaMapTreemap: View {
         clipped.draw(label, at: CGPoint(x: rect.minX + 6, y: rect.minY + 4), anchor: .topLeading)
         if rect.height > 40, tile.nested.isEmpty {
             clipped.draw(size, at: CGPoint(x: rect.minX + 6, y: rect.minY + 19), anchor: .topLeading)
+        }
+    }
+}
+
+/// Hover and selection outlines over the tiles. Drawn apart from the tiles, so a hover or a selection change
+/// redraws a few strokes instead of every label.
+private struct TreemapHighlights: View {
+    let model: AreaMapModel
+    let hover: AreaMapHover
+    let tiles: [TreemapTile]
+
+    var body: some View {
+        let hoveredID = hover.id
+        let marked = tiles.filter { $0.node.id == hoveredID || model.isSelected($0.node.path) }
+        let selected = Set(marked.filter { model.isSelected($0.node.path) }.map(\.node.id))
+        Canvas { context, _ in
+            for tile in marked {
+                let rect = tile.shapeRect
+                guard rect.width > 0, rect.height > 0 else { continue }
+                let radius = tile.cornerRadius
+                let shape = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
+                if tile.node.id == hoveredID { context.fill(shape, with: .color(.white.opacity(0.12))) }
+                if selected.contains(tile.node.id) {
+                    context.stroke(shape, with: .color(.white), lineWidth: 3)
+                    context.stroke(Path(roundedRect: rect.insetBy(dx: 3, dy: 3), cornerRadius: max(0, radius - 2)),
+                                   with: .color(.black.opacity(0.35)), lineWidth: 1)
+                } else {
+                    context.stroke(shape, with: .color(.white.opacity(0.9)), lineWidth: 2)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The tooltip follows the pointer, so it is the only view that reads the pointer position.
+private struct TreemapTooltipLayer: View {
+    let hover: AreaMapHover
+    let tiles: [TreemapTile]
+    let size: CGSize
+    @State private var tooltipSize = CGSize(width: 220, height: 80)
+
+    var body: some View {
+        if let id = hover.id, let pointer = hover.pointer, let tile = tiles.first(where: { $0.node.id == id }) {
+            tooltip(tile.node)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { tooltipSize = $0 }
+                .offset(origin(for: pointer))
+                .allowsHitTesting(false)
         }
     }
 
@@ -727,22 +860,45 @@ private struct AreaMapTreemap: View {
         .fixedSize()
     }
 
-    private func tooltipPosition(_ point: CGPoint, in size: CGSize) -> CGPoint {
-        let width: CGFloat = 220, height: CGFloat = 80
-        var x = point.x + 16 + width / 2
-        var y = point.y + 18 + height / 2
-        if x + width / 2 > size.width { x = point.x - 16 - width / 2 }
-        if y + height / 2 > size.height { y = point.y - 18 - height / 2 }
-        return CGPoint(x: max(width / 2, x), y: max(height / 2, y))
+    /// Top-left corner of the tooltip: right below the pointer, flipped to the other side before it would leave the map.
+    private func origin(for point: CGPoint) -> CGSize {
+        TreemapTooltipPlacement.origin(pointer: point, tooltip: tooltipSize, in: size)
+    }
+}
+
+enum TreemapTooltipPlacement {
+    static let offset = CGSize(width: 16, height: 18)
+
+    static func origin(pointer: CGPoint, tooltip: CGSize, in bounds: CGSize) -> CGSize {
+        var x = pointer.x + offset.width
+        var y = pointer.y + offset.height
+        if x + tooltip.width > bounds.width { x = pointer.x - offset.width - tooltip.width }
+        if y + tooltip.height > bounds.height { y = pointer.y - offset.height - tooltip.height }
+        return CGSize(width: max(0, x), height: max(0, y))
     }
 }
 
 // MARK: - Children list
 
+/// A row's hover and selection tint; the row itself does not read the hover.
+private struct AreaMapRowBackground: View {
+    let hover: AreaMapHover
+    let id: String
+    let selected: Bool
+
+    var body: some View {
+        if hover.id == id {
+            Color.accentColor.opacity(0.1)
+        } else if selected {
+            Color.accentColor.opacity(0.06)
+        }
+    }
+}
+
 private struct AreaMapChildList: View {
     let model: AreaMapModel
     let node: SpaceLensNode
-    @Binding var hovered: String?
+    let hover: AreaMapHover
     let requestRemoval: ([String]) -> Void
 
     var body: some View {
@@ -819,9 +975,11 @@ private struct AreaMapChildList: View {
             }
         }
         .padding(.horizontal, PocketSpacing.m).padding(.vertical, 5)
-        .background(hovered == child.id ? Color.accentColor.opacity(0.1) : (selected ? Color.accentColor.opacity(0.06) : .clear))
+        .background { AreaMapRowBackground(hover: hover, id: child.id, selected: selected) }
         .contentShape(Rectangle())
-        .onHover { inside in hovered = inside ? child.id : (hovered == child.id ? nil : hovered) }
+        .onHover { inside in
+            if inside { hover.set(child.id) } else if hover.currentID == child.id { hover.set(nil) }
+        }
         .onTapGesture(count: 2) { if selectable { model.activate(child.path) } }
         .onTapGesture { if selectable { model.toggle(child.path) } }
         .help(child.kind == .remainder ? Text("Ayrı gösterilemeyecek kadar küçük öğelerin toplamı") : Text(verbatim: child.path))

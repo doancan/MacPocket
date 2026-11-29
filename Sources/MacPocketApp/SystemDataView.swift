@@ -35,9 +35,7 @@ struct SystemDataView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: PocketSpacing.l) {
                     FullDiskAccessBanner(consequence: "Uygulama kapsayıcıları, Mail ve Safari verileri Tam Disk Erişimi olmadan ölçülemez; tarama eksik kalır.")
-                    if case .scanning(let text) = model.phase {
-                        SystemDataScanStatus(text: text, progress: model.scanProgress, found: model.items.count) { model.cancelScan() }
-                    }
+                    if model.isScanning { SystemDataScanStatus(model: model) }
                     if let message = model.statusMessage { PocketMessage(message) }
                     if model.snapshotsMayHoldSpace {
                         HStack(alignment: .top, spacing: PocketSpacing.m) {
@@ -95,6 +93,7 @@ struct SystemDataView: View {
             searchFocused = true
         }
         .onChange(of: rememberChanges) { _, value in Task { await model.setRememberChanges(value) } }
+        .announcesScan(running: model.isScanning)
         .task {
             if let tab = SystemDataRouting.consumeRequestedTab() { model.tab = tab }
             await model.restoreLastReport()
@@ -143,21 +142,25 @@ struct SafetyLegendInfo: View {
     }
 }
 
-/// Disk Temizleyici's `PocketScanStatus`.
+/// Disk Temizleyici's `PocketScanStatus`. It reads the progress itself: every tick would otherwise re-evaluate
+/// the whole page.
 struct SystemDataScanStatus: View {
-    let text: String
-    let progress: SystemDataScanProgress?
-    let found: Int
-    let onCancel: () -> Void
+    let model: SystemDataViewModel
 
-    var body: some View {
-        var counters = [String(localized: "\(found) kalem")]
-        if let progress {
+    private var counters: String {
+        var counters = [String(localized: "\(model.items.count) kalem")]
+        if let progress = model.scanProgress {
             counters.insert(String(localized: "Aşama \(progress.phaseIndex)/\(progress.phaseCount)"), at: 0)
             counters.insert(String(localized: "\(progress.visitedEntries.formatted()) dosya tarandı"), at: 1)
         }
-        return PocketScanStatus(title: text, counters: counters.joined(separator: " · "), current: progress?.currentName,
-                                fraction: progress?.fraction, onCancel: onCancel)
+        return counters.joined(separator: " · ")
+    }
+
+    var body: some View {
+        if case .scanning(let text) = model.phase {
+            PocketScanStatus(title: text, counters: counters, current: model.scanProgress?.currentName,
+                             fraction: model.scanProgress?.fraction) { model.cancelScan() }
+        }
     }
 }
 

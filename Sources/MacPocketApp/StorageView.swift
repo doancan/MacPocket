@@ -120,6 +120,7 @@ struct StorageOverviewPanel<Top: View>: View {
         }
         .scrollIndicators(.automatic)
         .onAppear { model.loadIfNeeded() }
+        .announcesScan(running: model.scanning)
     }
 
     // MARK: Capacity

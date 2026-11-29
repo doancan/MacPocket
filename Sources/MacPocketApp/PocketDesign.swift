@@ -429,9 +429,16 @@ struct PocketScanStatus: View {
         .frame(minHeight: 22)
         .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
         .accessibilityElement(children: .contain)
-        // VoiceOver users cannot see the row appear or go.
-        .onAppear { AccessibilityNotification.Announcement(String(localized: "Tarama başladı")).post() }
-        .onDisappear { AccessibilityNotification.Announcement(String(localized: "Tarama bitti")).post() }
+    }
+}
+
+extension View {
+    /// VoiceOver users cannot see the scan row appear or go. The owner of the scan state says when it starts and
+    /// ends: the row itself also disappears when the person only switches tabs.
+    func announcesScan(running: Bool) -> some View {
+        onChange(of: running) { _, isRunning in
+            AccessibilityNotification.Announcement(isRunning ? String(localized: "Tarama başladı") : String(localized: "Tarama bitti")).post()
+        }
     }
 }
 

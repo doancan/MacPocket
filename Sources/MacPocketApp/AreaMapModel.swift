@@ -94,6 +94,8 @@ enum DuplicateStatus: Equatable {
     case running(DuplicateProgress)
     case ready
     case failed(String)
+
+    var isRunning: Bool { if case .running = self { true } else { false } }
 }
 
 /// Alan Haritası: one scan per folder feeds the treemap, the file lists and the duplicate finder, and one
