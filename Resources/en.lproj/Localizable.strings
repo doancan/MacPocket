@@ -5203,6 +5203,8 @@
 "Uygulama önbellekleri" = "App caches";
 "Yalnızca %lld gündür dokunulmadıysa; o arada kullanıldıysa silinmez." = "Only if untouched for %lld days; not deleted if it was used in the meantime.";
 "Taramadan sonra kullanıldı; silinmedi." = "Used after the scan; not deleted.";
+"Taramadan sonra kullanılıp kullanılmadığı anlaşılamadı; silinmedi." = "Could not tell whether it was used after the scan; not deleted.";
+"Yalnızca taramadan sonra değişmediyse; değiştiyse silinmez." = "Only if unchanged since the scan; not deleted if it changed.";
 "%@ yükleniyor" = "Loading %@";
 "20 MB’tan büyük node_modules, .build, Pods, target gibi klasörler aranır." = "Looks for folders over 20 MB such as node_modules, .build, Pods and target.";
 "Disk doluluğu son ölçümden bu yana çok değişti. Kategori boyutlarını güncellemek için Yeniden Tara’ya bas." = "Disk usage has changed a lot since the last measurement. Press Rescan to update the category sizes.";

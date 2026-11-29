@@ -69,7 +69,8 @@ public enum SystemDataRemovalPlanner {
         }
         switch item.action {
         case .removeFolder:
-            return (item.paths.map { remove($0) }, item.paths.contains(where: needsAdmin))
+            let recheck = item.group == .downloads ? ["# " + String(localized: "Yalnızca taramadan sonra değişmediyse; değiştiyse silinmez.")] : []
+            return (item.paths.map { remove($0) } + recheck, item.paths.contains(where: needsAdmin))
         case .removeContents:
             // In system folders macOS protects some entries even from an administrator; MacPocket skips them,
             // and the plan says so rather than show a command that would fail on them.
@@ -105,6 +106,8 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
     case commandFailed(String)
     case notRemovable
     case usedSinceScan
+    /// The re-check of a download could not finish, so it may have been used since the scan.
+    case couldNotCheck
     /// The folder is gone or now a link, or everything in it is protected or newer than the cutoff.
     case nothingToRemove
     /// The removal was cancelled before it reached every part of the row.
@@ -116,6 +119,7 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
         case .commandFailed(let detail): String(localized: "Komut başarısız oldu: \(detail)")
         case .notRemovable: String(localized: "Bu öğeyi MacPocket kaldırmaz.")
         case .usedSinceScan: String(localized: "Taramadan sonra kullanıldı; silinmedi.")
+        case .couldNotCheck: String(localized: "Taramadan sonra kullanılıp kullanılmadığı anlaşılamadı; silinmedi.")
         case .nothingToRemove: String(localized: "Silinecek bir şey kalmadı: klasör yok, korunuyor ya da içindekiler yeni.")
         case .interrupted: String(localized: "Kaldırma yarıda kesildi; bu öğe tamamen silinmedi.")
         }
@@ -186,11 +190,13 @@ public actor SystemDataRemover {
                 finish(item, error: SystemDataRemovalError.appRunning(name).localizedDescription)
                 continue
             }
+            if let refusal = await usedSinceScan(item) {
+                finish(item, error: refusal.localizedDescription)
+                continue
+            }
             switch item.action {
             case .run(let command): commandItems.append((item, command))
             case .manual: finish(item, error: SystemDataRemovalError.notRemovable.localizedDescription)
-            case .removeIfUntouched(let days) where !item.paths.allSatisfy({ SystemDataDownloads.isUntouched($0, days: days, now: now()) }):
-                finish(item, error: SystemDataRemovalError.usedSinceScan.localizedDescription)
             case .removeFolder, .removeContents, .removeContentsOlderThan, .removeIfUntouched:
                 fileRequests.append((item, Self.requests(for: item, now: now())))
             }
@@ -236,6 +242,31 @@ public actor SystemDataRemover {
         }
         return items.compactMap { outcomes[$0.id] }
     }
+
+    /// Downloads are the person's own files and a saved report can be days old: an entry goes only while
+    /// nothing in it is newer than the scan saw (a new download of the same name is), and an old entry only
+    /// while it is still past its age. An entry already gone is left to the "nothing to remove" outcome.
+    private func usedSinceScan(_ item: SystemDataItem) async -> SystemDataRemovalError? {
+        var days: Int?
+        if case .removeIfUntouched(let limit) = item.action { days = limit }
+        guard item.group == .downloads || days != nil else { return nil }
+        // A saved report keeps whole seconds.
+        guard let seen = item.lastActivity?.addingTimeInterval(1) else { return .usedSinceScan }
+        let cutoff = days.map { now().addingTimeInterval(-Double($0) * 86_400) }
+        let control = StorageScanControl(maximumDuration: Self.recheckSeconds)
+        for path in item.paths {
+            switch await StorageWork.run(control, { SystemDataDownloads.lastUse(path, control: control) }) {
+            case .gone: continue
+            case .unknown: return .couldNotCheck
+            case .at(let used):
+                if used > seen { return .usedSinceScan }
+                if let cutoff, used >= cutoff { return .usedSinceScan }
+            }
+        }
+        return nil
+    }
+
+    static let recheckSeconds: TimeInterval = 60
 
     /// Moving what is in the Trash to the Trash frees nothing, so the Trash row is always emptied for good,
     /// as the confirmation shows.

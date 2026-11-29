@@ -55,27 +55,39 @@ enum SystemDataDownloads {
         installerExtensions.contains((name as NSString).pathExtension.lowercased())
     }
 
+    enum LastUse: Equatable {
+        case gone
+        /// The walk was stopped or ran out of budget, or the entry itself could not be looked at: anything
+        /// inside may be newer, so it is never taken as untouched.
+        case unknown
+        case at(Date)
+    }
+
     /// When the entry was last used: the newest of its own change, any change inside it and when it arrived
     /// in the folder. A file downloaded yesterday keeps the change date the server gave it, so the change
-    /// date alone would call it old.
-    static func lastUsed(_ path: String) -> Date? {
+    /// date alone would call it old. Blocking; bounded by `control`.
+    static func lastUse(_ path: String, control: StorageScanControl) -> LastUse {
         var info = stat()
-        guard lstat(path, &info) == 0 else { return nil }
+        guard lstat(path, &info) == 0 else { return errno == ENOENT ? .gone : .unknown }
+        guard !control.isCancelled, !control.isStopped else { return .unknown }
         var newest = Double(info.st_mtimespec.tv_sec)
         if (info.st_mode & S_IFMT) == S_IFDIR {
+            var pending = 0
+            var cutShort = false
             TreeWalker.walk(path) { entry in
+                pending += 1
+                if pending >= DirectorySizer.batch {
+                    guard control.record(entries: pending, bytes: 0) else { cutShort = true; return .stop }
+                    pending = 0
+                }
                 if entry.kind == .file || entry.kind == .directory { newest = max(newest, Double(entry.modified)) }
                 return .proceed
             }
+            // A walk that finished counts even when its last batch crosses the budget.
+            if cutShort || !control.record(entries: pending, bytes: 0) && (control.isCancelled || control.isStopped) { return .unknown }
         }
         let added = (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.addedToDirectoryDateKey]))?.addedToDirectoryDate
-        return Date(timeIntervalSince1970: max(newest, added?.timeIntervalSince1970 ?? 0))
-    }
-
-    /// True while the entry exists and nothing about it is newer than `days` days.
-    static func isUntouched(_ path: String, days: Int, now: Date) -> Bool {
-        guard let used = lastUsed(path) else { return false }
-        return used < now.addingTimeInterval(-Double(days) * 86_400)
+        return .at(Date(timeIntervalSince1970: max(newest, added?.timeIntervalSince1970 ?? 0)))
     }
 }
 
@@ -125,18 +137,21 @@ extension SystemDataScanner {
               let root = existingCanonicalPath(downloads) else { return [] }
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []).sorted()
             .filter { !SystemDataAppCaches.ignoredNames.contains($0) }
-        let now = env.now()
+        let cutoff = env.now().addingTimeInterval(-Double(SystemDataDownloads.ageDays) * 86_400)
         let items = await concurrentMap(names) { name -> SystemDataItem? in
             let path = root + "/" + name
-            var info = stat()
-            // Links are never followed, measured or offered.
-            guard !control.isCancelled, lstat(path, &info) == 0, (info.st_mode & S_IFMT) != S_IFLNK else { return nil }
             let installer = SystemDataDownloads.isInstaller(name)
-            let lastUsed = SystemDataDownloads.lastUsed(path)
-            guard installer || SystemDataDownloads.isUntouched(path, days: SystemDataDownloads.ageDays, now: now) else { return nil }
-            control.setCurrent(name)
-            let entry = info
-            let measurement = await StorageWork.run(control) { measureEntry(path, info: entry, control: control, links: links) }
+            guard !control.isCancelled else { return nil }
+            let found = await StorageWork.run(control) { () -> (lastUsed: Date, measurement: StorageMeasurement)? in
+                var info = stat()
+                // Links are never followed, measured or offered.
+                guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) != S_IFLNK,
+                      case .at(let lastUsed) = SystemDataDownloads.lastUse(path, control: control),
+                      installer || lastUsed < cutoff else { return nil }
+                control.setCurrent(name)
+                return (lastUsed, measureEntry(path, info: info, control: control, links: links))
+            }
+            guard let (lastUsed, measurement) = found else { return nil }
             completeness.note(measurement)
             guard measurement.allocatedBytes >= SystemDataAppCaches.minimumBytes else { return nil }
             return SystemDataItem(

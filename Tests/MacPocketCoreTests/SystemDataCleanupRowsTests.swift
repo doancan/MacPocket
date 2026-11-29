@@ -198,10 +198,94 @@ import Testing
         #expect(refused.first?.error == SystemDataRemovalError.usedSinceScan.localizedDescription)
         #expect(FileManager.default.fileExists(atPath: file.path))
 
+        // Old by its dates again, but changed after that scan: only a newer scan may offer it.
         try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(-100 * Self.day)], ofItemAtPath: file.path)
-        let removed = await remover.remove([item], mode: .deletePermanently, administratorPrompt: nil)
+        #expect(await remover.remove([item], mode: .deletePermanently, administratorPrompt: nil).first?.error
+                == SystemDataRemovalError.usedSinceScan.localizedDescription)
+        let rescanned = try #require(await scan(home, now: now).first { $0.id == "downloads.old.report.zip" })
+        let removed = await remover.remove([rescanned], mode: .deletePermanently, administratorPrompt: nil)
         #expect(removed.first?.succeeded == true)
         #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func anOldDownloadIsRemovedOnlyWhileStillPastItsAge() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = try write("Downloads/report.zip", in: home)
+        let item = try #require(await scan(home, now: Date().addingTimeInterval(200 * Self.day)).first { $0.id == "downloads.old.report.zip" })
+        // Unchanged since the scan, but removal runs at a time when it is not that old.
+        let outcome = await SystemDataRemover().remove([item], mode: .deletePermanently, administratorPrompt: nil)
+        #expect(outcome.first?.error == SystemDataRemovalError.usedSinceScan.localizedDescription)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func aStoppedScanListsNoDownloadItCouldNotCheck() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Downloads/archive/part.bin", in: home)
+        try write("Downloads/Setup.dmg", in: home)
+        let now = Date().addingTimeInterval(200 * Self.day)
+        let environment = SystemDataEnvironment(home: home, systemRoot: home.appending(path: "system"), temporaryDirectory: home.appending(path: "tmp"),
+                                                run: { _, _ in nil }, now: { now }, capacity: { nil })
+        let control = StorageScanControl(maximumDuration: 60)
+        control.stop()
+        let items = await SystemDataScanner.downloadItems(env: environment, control: control, links: HardLinkRegistry(), completeness: ScanCompleteness())
+        #expect(items.isEmpty, "after Durdur nothing is walked, so nothing can be called untouched")
+    }
+
+    @Test func aWalkCutShortByTheBudgetDoesNotKnowWhenTheEntryWasUsed() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let folder = home.appending(path: "Downloads/many")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for index in 0..<300 { try Data().write(to: folder.appending(path: "f\(index)")) }
+        #expect(SystemDataDownloads.lastUse(folder.path, control: StorageScanControl(maximumEntries: 1)) == .unknown)
+        if case .at = SystemDataDownloads.lastUse(folder.path, control: StorageScanControl()) {} else { Issue.record("a full walk knows") }
+        #expect(SystemDataDownloads.lastUse(folder.appending(path: "missing").path, control: StorageScanControl()) == .gone)
+    }
+
+    @Test func anInstallerReplacedAfterTheScanIsNotRemoved() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = try write("Downloads/Setup.dmg", in: home)
+        let item = try #require(await scan(home).first { $0.id == "downloads.installer.Setup.dmg" })
+        let operations = SystemDataRemovalPlanner.preview(items: [item], mode: .deletePermanently).lines.first?.operations ?? []
+        #expect(operations.contains { $0.hasPrefix("# ") }, "the plan says the installer goes only if unchanged")
+
+        try FileManager.default.removeItem(at: file)
+        try write("Downloads/Setup.dmg", in: home)
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(120)], ofItemAtPath: file.path)
+        let refused = await SystemDataRemover().remove([item], mode: .deletePermanently, administratorPrompt: nil)
+        #expect(refused.first?.error == SystemDataRemovalError.usedSinceScan.localizedDescription)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+
+        let unchanged = try #require(await scan(home).first { $0.id == "downloads.installer.Setup.dmg" })
+        #expect(await SystemDataRemover().remove([unchanged], mode: .deletePermanently, administratorPrompt: nil).first?.succeeded == true)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    /// The saved report keeps whole seconds; that alone must not look like a change.
+    @Test func anUnchangedInstallerFromASavedReportIsRemoved() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = try write("Downloads/Setup.dmg", in: home)
+        let items = await scan(home)
+        let store = SystemDataHistoryStore(url: home.appending(path: "history.json"))
+        try await store.saveLastReport(SystemDataReport(scannedAt: Date(), items: items, totalBytes: 1, freeBytes: 1, purgeableBytes: 0, complete: true))
+        let saved = try #require(await store.loadLastReport()?.items.first { $0.id == "downloads.installer.Setup.dmg" })
+        #expect(await SystemDataRemover().remove([saved], mode: .deletePermanently, administratorPrompt: nil).first?.succeeded == true)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func anOldDownloadAlreadyDeletedHasNothingToRemove() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let now = Date().addingTimeInterval(200 * Self.day)
+        let file = try write("Downloads/report.zip", in: home)
+        let item = try #require(await scan(home, now: now).first { $0.id == "downloads.old.report.zip" })
+        try FileManager.default.removeItem(at: file)
+        let outcome = await SystemDataRemover(now: { now }).remove([item], mode: .deletePermanently, administratorPrompt: nil)
+        #expect(outcome.first?.error == SystemDataRemovalError.nothingToRemove.localizedDescription)
     }
 
     // MARK: Catalog rows that came over
