@@ -1,3 +1,4 @@
+import MacPocketBenchmark
 import AppKit
 import Foundation
 import MacPocketCore
@@ -178,6 +179,34 @@ struct MacPocketProbe {
                 let written = channel.set(code, value: value)
                 usleep(100_000)
                 try output(["written": "\(written)", "readBack": channel.get(code).map { "\($0.current)/\($0.maximum)" } ?? "no reply"])
+            case "benchmark":
+                try await benchmark(Array(arguments.dropFirst()))
+            case "disk-connection":
+                let paths = arguments.count > 1 ? Array(arguments.dropFirst()) : DiskBenchmarkVolume.available().map(\.path)
+                for path in paths {
+                    let connection = DiskConnection.read(volumePath: path)
+                    print("\(path): " + (connection.map { connection in
+                        var parts = ["bus=\(connection.bus.rawValue)", connection.isExternal ? "external" : "internal"]
+                        if let model = connection.deviceModel { parts.append("model=\(model)") }
+                        if let link = connection.negotiatedLink { parts.append("link=\(link.label)") }
+                        if let link = connection.deviceMaximumLink { parts.append("drive-max=\(link.label)") }
+                        if let link = connection.slotMaximumLink { parts.append("slot-max=\(link.label)") }
+                        if let thunderbolt = connection.thunderbolt { parts.append(thunderbolt.label) }
+                        if let enclosure = connection.enclosureName { parts.append("enclosure=\(enclosure)") }
+                        if let usb = connection.usbLinkBitsPerSecond { parts.append(String(format: "usb=%.0f Gb/s", usb / 1e9)) }
+                        if let ceiling = connection.ceiling {
+                            let reason = switch ceiling.limit {
+                            case let .pcieLink(running, capable): "link \(running.label) below drive \(capable.label)"
+                            case let .thunderboltTunnel(generation): "\(generation.label) tunnel"
+                            case let .usb(bits): String(format: "USB %.0f Gb/s", bits / 1e9)
+                            }
+                            parts.append(String(format: "ceiling=%.2f GB/s (%@)", ceiling.bytesPerSecond / 1e9, reason))
+                        }
+                        return parts.joined(separator: " ")
+                    } ?? "no local device"))
+                }
+            case "stress":
+                try await stress(Array(arguments.dropFirst()))
             case "help", "--help", "-h":
                 print("""
                 macpocket-probe — native MacPocket development and validation tool
@@ -203,13 +232,18 @@ struct MacPocketProbe {
                   fans                         Fan RPM, range and mode (read-only)
                   fan-set <fan> <rpm>          Set one fan's speed, verified by readback (needs root)
                   fan-release                  Hand every fan back to the system (needs root)
+                  benchmark [cpu|gpu|memory|disk…] [--disk-volume PATH]… [--disk-size MiB]
+                                               Run benchmarks (all when none named); progress on stderr, result JSON on stdout
+                  stress [cpu] [gpu] [memory] [--seconds N]
+                                               Sustained load with per-second rates and a stability figure (Ctrl-C stops)
                 Diagnostics: \(SystemDiagnostic.allCases.map(\.rawValue).joined(separator: ", "))
                 """)
             default:
                 throw ProbeError.usage("Unknown command. Use --help.")
             }
         } catch {
-            FileHandle.standardError.write(Data("MacPocket: \(error)\n".utf8))
+            let message = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+            FileHandle.standardError.write(Data("MacPocket: \(message)\n".utf8))
             exit(1)
         }
     }
@@ -249,6 +283,122 @@ struct MacPocketProbe {
         default:
             throw ProbeError.usage("system-data [--json] | free <GB> | clean [--apply]")
         }
+    }
+
+    static func benchmark(_ arguments: [String]) async throws {
+        let usage = "benchmark [cpu|gpu|memory|disk…] [--disk-volume PATH]… [--disk-size MiB, at least 16]"
+        var categories = Set<BenchmarkCategory>()
+        var volumePaths: [String] = []
+        var diskSize = DiskBenchmark.defaultFileSize
+        var index = 0
+        while index < arguments.count {
+            let argument = arguments[index]
+            switch argument {
+            case "--disk-volume", "--disk-size":
+                guard index + 1 < arguments.count else { throw ProbeError.usage(usage) }
+                if argument == "--disk-volume" {
+                    volumePaths.append(arguments[index + 1])
+                } else {
+                    guard let mebibytes = Int64(arguments[index + 1]), mebibytes >= 16 else { throw ProbeError.usage(usage) }
+                    diskSize = mebibytes << 20
+                }
+                index += 2
+                continue
+            default:
+                guard let category = BenchmarkCategory(rawValue: argument) else { throw ProbeError.usage(usage) }
+                categories.insert(category)
+            }
+            index += 1
+        }
+        if categories.isEmpty { categories = Set(BenchmarkCategory.allCases) }
+        var plan = BenchmarkPlan(categories: categories)
+        if categories.contains(.disk) {
+            let available = DiskBenchmarkVolume.available()
+            var seen = Set<String>()
+            let paths = (volumePaths.isEmpty ? ["/"] : volumePaths).filter { seen.insert($0).inserted }
+            let disks = try paths.map { path in
+                guard let volume = available.first(where: { $0.path == path }) else {
+                    throw ProbeError.usage("No writable local volume at \(path)")
+                }
+                return DiskBenchmark(volume: volume, fileSizeBytes: diskSize)
+            }
+            plan.disk = disks.first
+            plan.additionalDisks = Array(disks.dropFirst())
+        }
+        let stop = BenchmarkStop()
+        // Ctrl-C and `kill` (SIGTERM, as `timeout` sends) stop the run cleanly, so the disk test removes its file.
+        let signals = [SIGINT, SIGTERM].map { number -> DispatchSourceSignal in
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number)
+            source.setEventHandler { stop.request() }
+            source.resume()
+            return source
+        }
+        defer { signals.forEach { $0.cancel() } }
+        let result = try await BenchmarkSuite.run(plan, stop: stop) { event in
+            switch event {
+            case let .started(test): FileHandle.standardError.write(Data("… \(test.rawValue)\n".utf8))
+            case let .finished(measurement):
+                let iops = measurement.iops.map { String(format: " (%.0f IOPS)", $0) } ?? ""
+                FileHandle.standardError.write(Data(String(format: "✓ %@ = %.3f %@%@\n", measurement.test.rawValue, measurement.value,
+                                                           measurement.test.unit.rawValue, iops).utf8))
+            case let .failed(category, message): FileHandle.standardError.write(Data("✗ \(category.rawValue): \(message)\n".utf8))
+            case let .diskStarted(name, index, count): FileHandle.standardError.write(Data("— disk \(index + 1)/\(count): \(name)\n".utf8))
+            case .progress, .preparing: break
+            }
+        }
+        let scores = BenchmarkScoring.scores(for: result)
+        FileHandle.standardError.write(Data(("Scores: " + BenchmarkScoreGroup.allCases.compactMap { group in
+            scores.groups[group].map { "\(group.rawValue)=\($0)" }
+        }.joined(separator: " ") + (scores.overall.map { " overall=\($0)" } ?? "") + "\n").utf8))
+        try output(result)
+    }
+
+    static func stress(_ arguments: [String]) async throws {
+        let usage = "stress [cpu] [gpu] [memory] [--seconds N]"
+        var plan = StressTestPlan(cpu: false, gpu: false, memory: false)
+        var index = 0
+        while index < arguments.count {
+            switch arguments[index] {
+            case "cpu": plan.cpu = true
+            case "gpu": plan.gpu = true
+            case "memory": plan.memory = true
+            case "--seconds":
+                guard index + 1 < arguments.count, let seconds = Double(arguments[index + 1]), seconds >= 5 else { throw ProbeError.usage(usage) }
+                plan.durationSeconds = min(seconds, StressTestPlan.maximumDuration)
+                index += 1
+            default: throw ProbeError.usage(usage)
+            }
+            index += 1
+        }
+        if !plan.hasWorkload { plan.cpu = true }
+        let runner = StressTestRunner()
+        let signals = [SIGINT, SIGTERM].map { number -> DispatchSourceSignal in
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number)
+            source.setEventHandler { runner.stop() }
+            source.resume()
+            return source
+        }
+        defer { signals.forEach { $0.cancel() } }
+        let summary = await runner.run(plan) { sample in
+            var parts = [String(format: "%5.0fs", sample.elapsed)]
+            if let rate = sample.cpuRate { parts.append(String(format: "cpu %.0f rounds/s", rate)) }
+            if let rate = sample.gpuTeraflops { parts.append(String(format: "gpu %.2f TFLOPS", rate)) }
+            if let rate = sample.memoryGigabytesPerSecond { parts.append(String(format: "mem %.1f GB/s, %d errors", rate, sample.memoryErrors)) }
+            FileHandle.standardError.write(Data((parts.joined(separator: "  ") + "\n").utf8))
+        }
+        func percent(_ value: Double?) -> String { value.map { String(format: "%.1f%%", $0 * 100) } ?? "n/a" }
+        switch summary.reason {
+        case .memoryPressureAtStart:
+            throw ProbeError.usage("macOS is under memory pressure; the memory workload was not started (run without `memory`)")
+        case let .failed(message):
+            throw ProbeError.usage("stress test could not start: \(message)")
+        default: break
+        }
+        try output(["reason": String(describing: summary.reason), "seconds": String(format: "%.0f", summary.samples.last?.elapsed ?? 0), "samples": String(summary.samples.count),
+                    "cpuStability": percent(summary.cpuStability), "gpuStability": percent(summary.gpuStability),
+                    "memoryStability": percent(summary.memoryStability), "memoryErrors": String(summary.memoryErrors)])
     }
 
     static func output(_ value: [String: Int64], extra lines: [String]) throws {

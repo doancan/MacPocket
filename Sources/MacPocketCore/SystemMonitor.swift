@@ -190,7 +190,7 @@ public actor SystemMonitor {
         return getloadavg(&values, 3) == 3 ? values : nil
     }
 
-    private static func memoryPressure() -> (level: Int?, percent: Double?) {
+    public static func memoryPressure() -> (level: Int?, percent: Double?) {
         var level: Int32 = 0
         var size = MemoryLayout<Int32>.size
         let hasLevel = sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0
@@ -264,7 +264,7 @@ public actor SystemMonitor {
         return max(0, Date().timeIntervalSince1970 - booted)
     }
 
-    private static func hardwareModel() throws -> String {
+    public static func hardwareModel() throws -> String {
         var size = 0
         guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 1 else {
             throw SystemMonitorError.hardwareModelUnavailable
@@ -276,7 +276,7 @@ public actor SystemMonitor {
         return String(decoding: bytes.prefix(while: { $0 != 0 }).map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }
 
-    private static func thermalDescription() -> String {
+    public static func thermalDescription() -> String {
         switch ProcessInfo.processInfo.thermalState {
         case .nominal: return "nominal"
         case .fair: return "fair"
@@ -314,7 +314,7 @@ public actor SystemMonitor {
         }.sorted { $0.path < $1.path }
     }
 
-    private static func power() -> PowerSnapshot {
+    public static func power() -> PowerSnapshot {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else {
             return PowerSnapshot(source: "unknown", batteryPresent: false, chargePercent: nil,
                                  isCharging: nil, lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled)
