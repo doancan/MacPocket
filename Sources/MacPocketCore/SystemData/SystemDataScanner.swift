@@ -271,19 +271,25 @@ public actor SystemDataScanner {
         var items: [SystemDataItem] = []
         let runtimeJSON = await env.run("/usr/bin/xcrun", ["simctl", "runtime", "list", "-j"])
         let deviceJSON = await env.run("/usr/bin/xcrun", ["simctl", "list", "devices", "-j"])
+        let matchJSON = await env.run("/usr/bin/xcrun", ["simctl", "runtime", "match", "list", "-j"])
+        let matchedBuilds = matchJSON.flatMap { SystemDataParsers.matchedRuntimeBuilds(Data($0.utf8)) }
         let devices = deviceJSON.map { SystemDataParsers.simulatorDevices(Data($0.utf8)) } ?? []
         let runtimes = runtimeJSON.map { SystemDataParsers.simulatorRuntimes(Data($0.utf8)) } ?? []
 
         for runtime in runtimes where runtime.deletable && runtime.sizeBytes > 0 {
             let users = devices.filter { $0.runtimeIdentifier == runtime.runtimeIdentifier }
             let inUse = users.contains(where: \.isBooted)
+            // Only claimed when the match list was readable: then no installed SDK is paired with this build.
+            let unmatched = matchedBuilds.map { !runtime.build.isEmpty && !$0.contains(runtime.build) } ?? false
             let lastUsed = users.compactMap(\.lastBooted).max()
             let name = [runtime.platform.replacingOccurrences(of: "simulator", with: "").capitalized, runtime.version]
                 .filter { !$0.isEmpty }.joined(separator: " ")
             items.append(SystemDataItem(
                 id: "simulator.runtime.\(runtime.identifier)", group: .simulators,
                 title: String(localized: "Simülatör çalışma zamanı: \(name)"),
-                detail: users.isEmpty
+                detail: users.isEmpty && unmatched
+                    ? String(localized: "Kullanılmıyor: seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor ve bağlı simülatör aygıtı yok. Xcode güncellemeleri bunları geride bırakır.")
+                    : users.isEmpty
                     ? String(localized: "Bu sürüme bağlı simülatör aygıtı yok; Xcode güncellemeleri bunları geride bırakır.")
                     : String(localized: "Bu sürümde \(users.count) simülatör aygıtı var; kaldırırsan aygıtlar da kullanılamaz olur."),
                 safety: .review, regeneration: .downloadsAgain, paths: [], sizeBytes: runtime.sizeBytes, lastActivity: lastUsed,

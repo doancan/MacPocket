@@ -4531,6 +4531,7 @@
 "Bu Mac’te yeniden oluşur" = "Rebuilds on this Mac";
 "Bu sürümde açık bir simülatör var." = "A simulator is running on this version.";
 "Bu sürüme bağlı simülatör aygıtı yok; Xcode güncellemeleri bunları geride bırakır." = "No simulator device uses this version; Xcode updates leave these behind.";
+"Kullanılmıyor: seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor ve bağlı simülatör aygıtı yok. Xcode güncellemeleri bunları geride bırakır." = "Unused: none of the selected Xcode’s SDKs matches this version and no simulator device uses it. Xcode updates leave these behind.";
 "Bu öğeyi MacPocket kaldırmaz." = "MacPocket does not remove this item.";
 "BuildKit’in önbelleği; sonraki derlemeler yavaşlar." = "BuildKit’s cache; later builds get slower.";
 "Bun ve Deno önbelleği" = "Bun and Deno cache";

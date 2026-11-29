@@ -110,6 +110,49 @@ import MacPocketTestSupport
         #expect(report.systemDataBytes >= 11_000_000_000)
     }
 
+    private func runtimeDetails(match: String?, deviceJSON: String) async throws -> (detail: String, count: Int) {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let runtimeJSON = #"{"55C87D17-CC93-4CBF-BD1A-E576F74DFC6B":{"identifier":"55C87D17-CC93-4CBF-BD1A-E576F74DFC6B","deletable":true,"platformIdentifier":"com.apple.platform.iphonesimulator","runtimeIdentifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-0","sizeBytes":8000000000,"state":"Ready","version":"27.0","build":"24A434"}}"#
+        let report = await scan(home: home, run: { _, arguments in
+            if arguments.starts(with: ["simctl", "runtime", "match"]) { return match }
+            if arguments.starts(with: ["simctl", "runtime"]) { return runtimeJSON }
+            if arguments.starts(with: ["simctl", "list"]) { return deviceJSON }
+            return nil
+        })
+        let runtime = try #require(report.items.first { $0.id.hasPrefix("simulator.runtime.") })
+        #expect(runtime.safety == .review)
+        return (runtime.detail, report.items.count)
+    }
+
+    private static let noDevices = #"{"devices":{}}"#
+    private static let matchedElsewhere = #"{"iphoneos27.2":{"chosenRuntimeBuild":"24B8117"}}"#
+    private static let matchedHere = #"{"iphoneos27.0":{"chosenRuntimeBuild":"24A434"}}"#
+    private static let unusedText = String(localized: "Kullanılmıyor: seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor ve bağlı simülatör aygıtı yok. Xcode güncellemeleri bunları geride bırakır.")
+
+    @Test func runtimeNoSDKMatchesAndNoDeviceUsesIsMarkedUnused() async throws {
+        let result = try await runtimeDetails(match: Self.matchedElsewhere, deviceJSON: Self.noDevices)
+        #expect(result.detail == Self.unusedText)
+    }
+
+    @Test func runtimeAnSDKIsMatchedToIsNotMarkedUnused() async throws {
+        let result = try await runtimeDetails(match: Self.matchedHere, deviceJSON: Self.noDevices)
+        #expect(result.detail != Self.unusedText)
+    }
+
+    @Test func runtimeWithADeviceIsNotMarkedUnusedEvenWhenNoSDKMatches() async throws {
+        let devices = #"{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-0":[{"udid":"AC3F48EB-2EDE-4471-8EAE-538698A57971","name":"Pro","dataPath":"/x","dataPathSize":1,"isAvailable":true,"state":"Shutdown"}]}}"#
+        let result = try await runtimeDetails(match: Self.matchedElsewhere, deviceJSON: devices)
+        #expect(result.detail != Self.unusedText)
+    }
+
+    @Test func runtimeIsNotMarkedUnusedWhenTheMatchCommandFailsOrIsUnreadable() async throws {
+        for match in [nil, "garbage", "{}"] as [String?] {
+            let result = try await runtimeDetails(match: match, deviceJSON: Self.noDevices)
+            #expect(result.detail != Self.unusedText)
+        }
+    }
+
     @Test func unexplainedLargeFoldersGetAnOwnerFromTheirName() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }

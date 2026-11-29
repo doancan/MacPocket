@@ -53,6 +53,15 @@ enum SystemDataParsers {
         }.sorted { ($0.version, $0.identifier) < ($1.version, $1.identifier) }
     }
 
+    /// Reads `xcrun simctl runtime match list -j`: one entry per SDK of the selected Xcode, naming the runtime
+    /// build it is matched to. Returns those builds, or nil when the output is not that shape or lists no
+    /// SDK, so a caller never mistakes "could not tell" for "nothing is matched".
+    static func matchedRuntimeBuilds(_ data: Data) -> Set<String>? {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: [String: Any]] else { return nil }
+        let builds = Set(root.values.compactMap { $0["chosenRuntimeBuild"] as? String }.filter { !$0.isEmpty })
+        return builds.isEmpty ? nil : builds
+    }
+
     static func simulatorDevices(_ data: Data) -> [SimulatorDevice] {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let byRuntime = root["devices"] as? [String: [[String: Any]]] else { return [] }
