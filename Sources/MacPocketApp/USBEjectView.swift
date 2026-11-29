@@ -11,6 +11,10 @@ final class USBEjectModel: ObservableObject {
     @Published private(set) var checking: Set<String> = []
     @Published private(set) var usage: [String: DiskUsageReport] = [:]
     @Published private(set) var failures: [String: String] = [:]
+    /// Volume ids being mounted.
+    @Published private(set) var mounting: Set<String> = []
+    /// Why a volume could not be mounted, by drive id.
+    @Published private(set) var mountFailures: [String: String] = [:]
     @Published private(set) var error: String?
     @Published private(set) var success: String?
     @Published var selection: Set<String> = []
@@ -93,6 +97,19 @@ final class USBEjectModel: ObservableObject {
         } catch {
             if failures[drive.id] == nil { failures[drive.id] = error.localizedDescription }
         }
+    }
+
+    func mount(_ volume: EjectVolume, of drive: EjectDrive) async {
+        guard !mounting.contains(volume.id), !ejecting else { return }
+        mounting.insert(volume.id)
+        mountFailures[drive.id] = nil
+        defer { mounting.remove(volume.id) }
+        do {
+            try await USBEject.mount(volume, of: drive)
+        } catch {
+            mountFailures[drive.id] = error.localizedDescription
+        }
+        await refresh()
     }
 
     func eject(_ ids: Set<String>) async {
