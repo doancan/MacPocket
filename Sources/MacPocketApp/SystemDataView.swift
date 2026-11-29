@@ -352,7 +352,7 @@ private struct GroupSection: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("\(group.localizedTitle), \(byteText(bytes))"))
-            .accessibilityHint(Text(expanded ? "Daralt" : "Genişlet"))
+            .accessibilityValue(Text(expanded ? "Genişletilmiş" : "Daraltılmış"))
             if expanded {
                 Divider().padding(.vertical, PocketSpacing.s)
                 ForEach(items) { item in

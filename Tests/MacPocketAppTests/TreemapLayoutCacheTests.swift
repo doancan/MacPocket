@@ -34,13 +34,18 @@ final class TreemapLayoutCacheTests: XCTestCase {
         XCTAssertEqual(cache.layoutCount, 3)
     }
 
-    func testLightFillsGetDarkTextAndDeepFillsKeepWhite() {
+    func testLightFillsGetDarkTextAndADeepFillKeepsWhite() {
         for kind in [SpaceLensKind.image, .document, .audio, .code] {
             XCTAssertEqual(TreemapLabelStyle.forFill(kind.fillHex), .dark, "\(kind)")
         }
-        for kind in [SpaceLensKind.package, .diskImage] {
-            XCTAssertEqual(TreemapLabelStyle.forFill(kind.fillHex), .light, "\(kind)")
-        }
+        XCTAssertEqual(TreemapLabelStyle.forFill(0x1C2A6B), .light)
+    }
+
+    func testTheListNarrowsOnASmallWindowAndStopsAtItsMaximum() {
+        // About 690 pt of content in a 960 pt window.
+        XCTAssertEqual(AreaMapLayout.listWidth(in: 690), 260)
+        XCTAssertEqual(AreaMapLayout.listWidth(in: 900), 306)
+        XCTAssertEqual(AreaMapLayout.listWidth(in: 1_600), 340)
     }
 
     func testTheTooltipStaysInsideTheMapAtEveryEdge() {

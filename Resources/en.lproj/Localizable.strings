@@ -120,7 +120,6 @@
 "Adaptöre bağlı, şarj beklemede." = "Connected to the adapter; charging on hold.";
 "Adaptöre bağlı, şarj edilmiyor" = "Connected to the adapter, not charging";
 "Akım" = "Current";
-"Alan haritası" = "Space map";
 "Alma" = "Download";
 "Alınamadı" = "Unavailable";
 "Ana pencereyi açılışta göster" = "Show main window at launch";
@@ -4354,7 +4353,6 @@
 "CocoaPods önbelleği" = "CocoaPods cache";
 "Conda ortamları" = "Conda environments";
 "Cypress ve Playwright tarayıcıları" = "Cypress and Playwright browsers";
-"Daralt" = "Collapse";
 "Dağıtım için aldığın arşivler ve dSYM dosyaları; kaldırınca eski sürümlerin hata raporlarını çözemezsin." = "Archives and dSYM files from distribution builds; once removed you cannot symbolicate crash reports of old versions.";
 "DerivedData" = "DerivedData";
 "Derleme çıktısı; proje yeniden derlenince oluşur." = "Build output; recreated when the project is built again.";
@@ -4373,7 +4371,6 @@
 "Eski sistem günlükleri" = "Old system logs";
 "Eşleşen kalem yok" = "No matching items";
 "Geliştirici araçları" = "Developer tools";
-"Genişlet" = "Expand";
 "Geri gelmez" = "Does not come back";
 "Geçen haftaya göre %@" = "%@ compared with last week";
 "Geçici dosyalar" = "Temporary files";
@@ -5239,3 +5236,6 @@
 "Parola istiyor." = "Needs a password.";
 "Uygulama önbellekleri elle seçilir." = "App caches are selected by hand.";
 "%@ atlandı: %@" = "%1$@ not included: %2$@";
+"Bilgi" = "Info";
+"Genişletilmiş" = "Expanded";
+"Daraltılmış" = "Collapsed";

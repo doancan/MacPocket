@@ -20,6 +20,16 @@ struct AreaMapHeadingActions: View {
     }
 }
 
+enum AreaMapLayout {
+    static let listWidthRange: ClosedRange<CGFloat> = 260...340
+
+    /// The content list takes about a third of the page: 340 pt on a wide window, 260 pt at the 960 pt minimum,
+    /// where a fixed 340 pt left the treemap no wider than the list.
+    static func listWidth(in pageWidth: CGFloat) -> CGFloat {
+        min(listWidthRange.upperBound, max(listWidthRange.lowerBound, pageWidth * 0.34))
+    }
+}
+
 /// The running scan's row. It reads `progress` itself: every tick would otherwise re-evaluate the whole page.
 private struct AreaMapScanStatus: View {
     let model: AreaMapModel
@@ -47,11 +57,12 @@ struct AreaMapView: View {
     @State private var confirmRemoval = false
     @State private var showFilter = false
     @State private var showPartialInfo = false
+    @State private var mapWidth: CGFloat = 1_000
     @AppStorage(RemovalModePreference.storageKey) private var removalMode: RemovalMode = .deletePermanently
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            topRow
+            if model.hasScan { topRow }
             FullDiskAccessBanner(consequence: "Korunan klasörler boyutlara sayılmaz; toplamlar gerçek kullanımdan düşük görünebilir.")
             if let failure = model.failure { PocketMessage(failure, tone: model.hasScan ? .warning : .critical) }
             if let result = model.resultMessage { PocketMessage(result, tone: .success) }
@@ -77,16 +88,14 @@ struct AreaMapView: View {
     private var topRow: some View {
         HStack(spacing: PocketSpacing.s) {
             locationMenu
-            if model.hasScan {
-                Button { model.goUp() } label: { Image(systemName: "chevron.left") }
-                    .disabled(model.breadcrumb.count < 2 || model.busy)
-                    .keyboardShortcut(.upArrow, modifiers: .command)
-                    .help("Üst klasöre dön (⌘↑)")
-                    .accessibilityLabel("Üst klasör")
-                breadcrumb
-            }
+            Button { model.goUp() } label: { Image(systemName: "chevron.left") }
+                .disabled(model.breadcrumb.count < 2 || model.busy)
+                .keyboardShortcut(.upArrow, modifiers: .command)
+                .help("Üst klasöre dön (⌘↑)")
+                .accessibilityLabel("Üst klasör")
+            breadcrumb
             Spacer(minLength: PocketSpacing.s)
-            if model.hasScan { filterButton }
+            filterButton
         }
     }
 
@@ -189,10 +198,10 @@ struct AreaMapView: View {
         HStack(spacing: PocketSpacing.m) {
             Text(pocketDiskBytes(node.allocatedBytes)).font(.title2.weight(.bold)).monospacedDigit()
                 .help(node.logicalBytes > 0 ? Text("Diskte kapladığı alan. Dosya boyutları toplamı: \(pocketDiskBytes(node.logicalBytes))") : Text("Diskte kapladığı alan"))
-            Text("\(node.fileCount) dosya").foregroundStyle(.secondary).monospacedDigit()
+            Text("\(node.fileCount) dosya").foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
             if model.working {
                 ProgressView().controlSize(.small)
-                Text(removalMode == .deletePermanently ? "Siliniyor…" : "Çöp’e taşınıyor…").foregroundStyle(.secondary)
+                Text(removalMode == .deletePermanently ? "Siliniyor…" : "Çöp’e taşınıyor…").foregroundStyle(.secondary).lineLimit(1)
             }
             if model.isPartial { partialBadge }
             if model.catalog.cloudOnlyBytes > 0 {
@@ -203,7 +212,7 @@ struct AreaMapView: View {
             if let date = model.scannedAt {
                 TimelineView(.everyMinute) { _ in
                     Text("Son tarama: \(date.formatted(.relative(presentation: .named).locale(pocketLocale)))")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         .help(Text("Tarama zamanı: \(date.formatted(date: .abbreviated, time: .standard))"))
                 }
             }
@@ -253,8 +262,9 @@ struct AreaMapView: View {
                     .frame(minHeight: 320)
                     .disabled(model.busy)
                 AreaMapChildList(model: model, node: current, hover: hover, requestRemoval: requestRemoval)
-                    .frame(width: 340)
+                    .frame(width: AreaMapLayout.listWidth(in: mapWidth))
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { mapWidth = $0 }
             legend
         }
     }
@@ -309,7 +319,7 @@ struct AreaMapView: View {
         VStack(alignment: .leading, spacing: PocketSpacing.xs) {
             HStack(spacing: PocketSpacing.s) {
                 Text("\(model.selectedEntries.count) seçili · \(pocketDiskBytes(model.selectedBytes))")
-                    .font(.callout.weight(.medium)).monospacedDigit()
+                    .font(.callout.weight(.medium)).monospacedDigit().lineLimit(1)
                 Button("Seçimi Temizle") { model.clearSelection() }.buttonStyle(.borderless)
                 Spacer(minLength: PocketSpacing.s)
                 Button("Finder’da Göster") { model.reveal(model.selectedEntries.map(\.path)) }
@@ -353,11 +363,12 @@ private struct AreaMapModePicker: View {
     @Bindable var model: AreaMapModel
 
     var body: some View {
-        GlassTabBar(tabs: AreaMapMode.allCases.map { mode in
-            GlassTab(id: mode, text: title(of: mode))
-        }, selection: $model.mode)
-        .accessibilityLabel("Görünüm")
-        .frame(maxWidth: 640)
+        Picker("Görünüm", selection: $model.mode) {
+            ForEach(AreaMapMode.allCases) { mode in title(of: mode).tag(mode) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(maxWidth: 600)
         .disabled(model.busy)
     }
 
@@ -799,20 +810,29 @@ private struct AreaMapTreemap: View {
                     AreaMapItemMenu(model: model, paths: [tile.node.path], requestRemoval: requestRemoval)
                 }
             }
+            .background(PocketTheme.sidebar, in: RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
+            // After the clip, so the focus ring is not cut off by the rounded corners.
             .focusable()
-            .focusEffectDisabled()
             .onKeyPress(.space) {
-                let paths = hover.currentID.map { [$0] } ?? model.selectedEntries.map(\.path)
+                let paths = keyTarget.map { [$0] } ?? model.selectedEntries.map(\.path)
                 guard !paths.isEmpty else { return .ignored }
                 model.quickLook(paths)
                 return .handled
             }
-            .background(PocketTheme.sidebar, in: RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Alan haritası")
-            .accessibilityValue(tiles.prefix(5).map { "\($0.node.name) \(pocketDiskBytes($0.node.allocatedBytes))" }.joined(separator: ", "))
+            .onKeyPress(.return) {
+                guard let path = keyTarget, model.tree?.node(at: path)?.kind == .folder else { return .ignored }
+                model.enter(path)
+                return .handled
+            }
+            // The content list beside the map carries the same data, in a form VoiceOver can use.
+            .accessibilityHidden(true)
         }
+    }
+
+    /// What a key acts on: the tile under the pointer, else the one selected item.
+    private var keyTarget: String? {
+        hover.currentID ?? (model.selectedEntries.count == 1 ? model.selectedEntries.first?.path : nil)
     }
 
     private func tile(at point: CGPoint, in tiles: [TreemapTile]) -> TreemapTile? {
@@ -968,7 +988,7 @@ private struct AreaMapChildList: View {
             HStack {
                 Text("İçerik").font(.headline)
                 Spacer()
-                Text("\(children.count) öğe").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(children.count) öğe").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
             .padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
             Divider()
@@ -1045,6 +1065,18 @@ private struct AreaMapChildList: View {
         .help(child.kind == .remainder ? Text("Ayrı gösterilemeyecek kadar küçük öğelerin toplamı") : Text(verbatim: child.path))
         .contextMenu {
             if selectable { AreaMapItemMenu(model: model, paths: [child.path], requestRemoval: requestRemoval) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: child.name))
+        .accessibilityValue(Text(verbatim: "\(pocketDiskBytes(child.allocatedBytes)), \(share.formatted(.percent.precision(.fractionLength(0))))"))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityActions {
+            if selectable {
+                Button(selected ? ("Seçimi Kaldır" as LocalizedStringKey) : "Seç") { model.toggle(child.path) }
+                if child.kind == .folder { Button("İçine gir") { model.enter(child.path) } }
+                Button("Aç") { model.open([child.path]) }
+                Button("Hızlı Bak") { model.quickLook([child.path]) }
+            }
         }
     }
 
