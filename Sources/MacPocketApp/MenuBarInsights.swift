@@ -2,6 +2,7 @@ import AppKit
 import MacPocketCore
 import Observation
 import os
+import MacPocketShared
 
 /// The disk trend, the event timeline and the health report behind the menu bar's Overview, Health and
 /// Events pages. Fed with every snapshot by the status item controller; persisted to Application Support so
@@ -24,8 +25,7 @@ final class MenuBarInsights {
     private static let saveInterval: TimeInterval = 300
 
     init(directory: URL? = nil) {
-        self.directory = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MacPocket", isDirectory: true)
+        self.directory = directory ?? PocketIdentity.supportDirectory
         history = load(MetricHistory.self, "metric-history.json") ?? MetricHistory()
         events = load(SystemEventLog.self, "system-events.json") ?? SystemEventLog()
         observeWorkspace()

@@ -1,3 +1,4 @@
+import MacPocketShared
 import Foundation
 import MacPocketCore
 import OSLog
@@ -133,7 +134,8 @@ final class MacPocketHelperService: NSObject, MacPocketHelperXPC, NSXPCListenerD
 /// another app can't claim the identifier. An ad-hoc development build has no team to pin to and falls back
 /// to the identifier alone; that is acceptable only because such a build can't be distributed.
 func clientRequirement() -> String {
-    let identifier = "identifier \"com.doancan.MacPocket\""
+    // The helper inside MacPocket Dev serves only MacPocket Dev, and the release helper only the release app.
+    let identifier = "identifier \"\(PocketIdentity.appBundleIdentifier)\""
     // Any local process can sign itself with this identifier, so the fallback is logged at fault level: it
     // must never be the state of a distributed build.
     func identifierOnly(_ reason: String) -> String {

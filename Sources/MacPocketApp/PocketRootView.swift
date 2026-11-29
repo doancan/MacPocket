@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketCore
 import SwiftUI
+import MacPocketShared
 
 struct PocketRootView: View {
     let model: PocketModel
@@ -64,7 +65,7 @@ struct PocketRootView: View {
                     sidebarSearchFocused = true
                 }
                 .listStyle(.sidebar)
-                .navigationTitle("MacPocket")
+                .navigationTitle(PocketIdentity.displayName)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
                 .safeAreaInset(edge: .bottom) { PocketSidebarSettingsButton().padding(.horizontal, 10).padding(.bottom, 10) }
             } detail: {

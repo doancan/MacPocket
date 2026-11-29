@@ -1,4 +1,5 @@
 import Foundation
+import MacPocketShared
 
 public struct SystemDataScanRecord: Codable, Sendable, Equatable {
     public let date: Date
@@ -169,8 +170,7 @@ public actor SystemDataHistoryStore {
     public init(url: URL = SystemDataHistoryStore.defaultURL) { self.url = url }
 
     public static var defaultURL: URL {
-        URL.applicationSupportDirectory.appending(path: "MacPocket", directoryHint: .isDirectory)
-            .appending(path: "system-data-history.json", directoryHint: .notDirectory)
+        PocketIdentity.supportDirectory.appending(path: "system-data-history.json", directoryHint: .notDirectory)
     }
 
     public func load() -> SystemDataHistory {

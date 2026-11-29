@@ -1,4 +1,5 @@
 import Foundation
+import MacPocketShared
 
 public struct PowerHistoryEntry: Codable, Identifiable, Sendable {
     public let id: UUID
@@ -20,8 +21,7 @@ public actor PowerHistoryStore {
     private var cached: [PowerHistoryEntry]?
     private var linesOnDisk = 0
     public init(url: URL? = nil, maximumEntries: Int = 20_160) {
-        self.url = url ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MacPocket/power-history.json")
+        self.url = url ?? PocketIdentity.supportDirectory.appendingPathComponent("power-history.json")
         self.maximumEntries = max(1, maximumEntries)
     }
 

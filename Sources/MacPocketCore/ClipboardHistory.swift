@@ -1,4 +1,5 @@
 import Foundation
+import MacPocketShared
 
 // MARK: - Shortcut
 
@@ -433,8 +434,7 @@ public struct ClipboardArchive: Sendable {
     public init(directory: URL) { self.directory = directory }
 
     public static var standard: ClipboardArchive {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return ClipboardArchive(directory: base.appendingPathComponent("MacPocket/Clipboard", isDirectory: true))
+        ClipboardArchive(directory: PocketIdentity.supportDirectory.appendingPathComponent("Clipboard", isDirectory: true))
     }
 
     public func load() throws -> ClipboardHistory {

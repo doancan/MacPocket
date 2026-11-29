@@ -1,4 +1,5 @@
 import Foundation
+import MacPocketShared
 
 public struct ClaudeProfileFolder: Identifiable, Equatable, Sendable {
     public let directory: URL
@@ -58,7 +59,7 @@ public enum ClaudeProfileDiscovery {
                 for child in children(url) where markers.contains(where: { fm.fileExists(atPath: child.appending(path: $0).path) }) { add(child) }
             }
         }
-        let profiles = home.appending(path: "Library/Application Support/MacPocket/AIUsage/ClaudeProfiles")
+        let profiles = home.appending(path: PocketIdentity.supportPathInHome).appending(path: "AIUsage/ClaudeProfiles")
         for url in children(profiles) { add(url) }
         let sorted = found.values.sorted {
             if $0.isDefault != $1.isDefault { return $0.isDefault }

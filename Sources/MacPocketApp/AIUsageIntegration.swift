@@ -4,6 +4,7 @@ import MacPocketAIUsage
 import MacPocketCore
 import SwiftUI
 import UserNotifications
+import MacPocketShared
 
 /// UI lifecycle and account login are owned by MacPocket. UsageCore never launches a paid prompt.
 @MainActor
@@ -50,7 +51,8 @@ final class AIUsageIntegration: NSObject {
         let url = URL(fileURLWithPath: directory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         // The script contains only an environment path and a fixed CLI command, never credentials.
-        let scripts = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/MacPocket/AIUsage/Login")
+        let scripts = FileManager.default.homeDirectoryForCurrentUser.appending(path: PocketIdentity.supportPathInHome)
+            .appending(path: "AIUsage/Login")
         try FileManager.default.createDirectory(at: scripts, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let script = scripts.appending(path: "claude-\(account.id.uuidString).command")
         let text = ClaudeProfileLogin.script(directory: directory)

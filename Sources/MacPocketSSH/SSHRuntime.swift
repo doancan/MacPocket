@@ -3,6 +3,7 @@ import KeyboardShortcuts
 import Observation
 import SSHConfigKit
 import SwiftUI
+import MacPocketShared
 
 public enum SSHSection: String, CaseIterable, Identifiable {
     case servers, keys, knownHosts, backups, settings
@@ -65,9 +66,9 @@ public final class SSHRuntime {
             return
         }
         #endif
-        let defaults = UserDefaults(suiteName: "com.doancan.MacPocket.SSH") ?? .standard
+        let defaults = UserDefaults(suiteName: PocketIdentity.appBundleIdentifier + ".SSH") ?? .standard
         let home = FileManager.default.homeDirectoryForCurrentUser
-        let backups = home.appending(path: "Library/Application Support/MacPocket/SSH/Backups")
+        let backups = home.appending(path: PocketIdentity.supportPathInHome).appending(path: "SSH/Backups")
         var migrationError: (any Error)?
         do {
             try SSHStandaloneMigration.run(defaults: defaults,

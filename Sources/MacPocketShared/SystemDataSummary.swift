@@ -22,8 +22,7 @@ public struct SystemDataSummary: Codable, Equatable, Sendable {
     /// The widget cannot read the app's preferences, so the same numbers are also written to a small file
     /// next to its data.
     public static var fileURL: URL {
-        URL.applicationSupportDirectory.appending(path: "MacPocket", directoryHint: .isDirectory)
-            .appending(path: "system-data-summary.json", directoryHint: .notDirectory)
+        PocketIdentity.supportDirectory.appending(path: "system-data-summary.json", directoryHint: .notDirectory)
     }
 
     /// The file path computed from the real home folder. A sandboxed widget's `applicationSupportDirectory`
@@ -32,7 +31,7 @@ public struct SystemDataSummary: Codable, Equatable, Sendable {
     public static func realHomeFileURL() -> URL? {
         guard let entry = getpwuid(getuid()), let home = entry.pointee.pw_dir else { return nil }
         return URL(fileURLWithPath: String(cString: home), isDirectory: true)
-            .appending(path: "Library/Application Support/MacPocket/system-data-summary.json")
+            .appending(path: PocketIdentity.supportPathInHome).appending(path: "system-data-summary.json")
     }
 
     public static func load(fromFile url: URL) -> Self? {

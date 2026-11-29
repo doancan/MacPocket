@@ -1,4 +1,5 @@
 import Foundation
+import MacPocketShared
 
 /// Categories of the volume overview, in display order. "Sistem ve Diğer" is derived
 /// (used space minus everything measured) and is not walked.
@@ -266,9 +267,7 @@ public struct StorageOverviewCache: Sendable {
     public init(url: URL) { self.url = url }
 
     public static var standard: StorageOverviewCache {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return StorageOverviewCache(url: base.appendingPathComponent("MacPocket/storage-overview.json"))
+        StorageOverviewCache(url: PocketIdentity.supportDirectory.appendingPathComponent("storage-overview.json"))
     }
 
     public func load() -> StorageOverviewReport? {
