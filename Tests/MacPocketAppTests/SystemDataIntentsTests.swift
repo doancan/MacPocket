@@ -55,7 +55,7 @@ final class SystemDataIntentsTests: XCTestCase {
     }
 
     func testTheShortcutsProviderOffersEveryAction() {
-        // Open page and diagnose connection, then the two Disk Röntgeni actions; the system allows at most
+        // Open page and diagnose connection, then the two Sistem Verisi actions; the system allows at most
         // ten.
         XCTAssertEqual(SystemDataShortcuts.appShortcuts.count, 4)
     }
@@ -81,7 +81,7 @@ final class SystemDataMenuBarControllerTests: XCTestCase {
         XCTAssertTrue(tooltip.contains("41") && tooltip.contains("167"), tooltip)
         XCTAssertFalse(tooltip.contains("\\"), "the numbers are interpolated, not printed as code: \(tooltip)")
         XCTAssertNotNil(item.menu)
-        XCTAssertEqual(item.menu?.items.first?.title, String(localized: "Disk Röntgeni’ni Aç"))
+        XCTAssertEqual(item.menu?.items.first?.title, String(localized: "Sistem Verisi’ni Aç"))
 
         store.set(SystemDataMenuBarStyle.icon.rawValue, forKey: SystemDataMenuBarStyle.key)
         controller.refresh()

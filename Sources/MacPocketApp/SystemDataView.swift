@@ -124,7 +124,7 @@ struct SystemDataView: View {
 
 }
 
-/// Scan controls for Disk Yöneticisi's heading while the Disk Röntgeni tab is shown.
+/// Scan controls for Disk Yöneticisi's heading while the Sistem Verisi tab is shown.
 struct SystemDataHeadingActions: View {
     let model: SystemDataViewModel
 
@@ -162,7 +162,7 @@ private struct IntroCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             Text("Sistem Verisi neyle doluyor?").font(.headline)
-            Text("Depolama ayarlarındaki “Sistem Verisi” çoğu geliştirici Mac’inde en büyük satırdır ve içine bakılamaz. Disk Röntgeni simülatörleri, Xcode önbelleklerini, paket yöneticilerini, Docker’ı, yapay zekâ modellerini, günlükleri ve proje derleme klasörlerini tek tek ölçer. Hiçbir şeyi sen seçip onaylamadan silmez.")
+            Text("Depolama ayarlarındaki “Sistem Verisi” çoğu geliştirici Mac’inde en büyük satırdır ve içine bakılamaz. Bu tarama simülatörleri, Xcode önbelleklerini, paket yöneticilerini, Docker’ı, yapay zekâ modellerini, günlükleri ve proje derleme klasörlerini tek tek ölçer. Hiçbir şeyi sen seçip onaylamadan silmez.")
                 .foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
             Button("Taramayı Başlat", action: start).buttonStyle(.pocketPrimary)
         }

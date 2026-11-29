@@ -3,7 +3,7 @@ import MacPocketCore
 import Observation
 import SwiftUI
 
-/// Opens Disk Röntgeni from a notification, remembering which tab it should show.
+/// Opens Sistem Verisi from a notification, remembering which tab it should show.
 @MainActor
 enum SystemDataRouting {
     nonisolated static let notificationPrefix = "MacPocket.systemData."
@@ -23,7 +23,7 @@ enum SystemDataRouting {
     }
 }
 
-/// State and actions of the Disk Röntgeni page. Measuring and removing happen in the Core actors; this class
+/// State and actions of the Sistem Verisi page. Measuring and removing happen in the Core actors; this class
 /// only holds what the page shows and turns clicks into those calls.
 @MainActor
 @Observable

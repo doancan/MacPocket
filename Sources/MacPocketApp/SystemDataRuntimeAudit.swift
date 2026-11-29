@@ -3,7 +3,7 @@ import AppKit
 import MacPocketCore
 import SwiftUI
 
-/// Runs the Disk Röntgeni page end to end against a throwaway home folder: scan, select, confirm, remove.
+/// Runs the Sistem Verisi page end to end against a throwaway home folder: scan, select, confirm, remove.
 /// Nothing outside the fixture is measured or touched. Usage: `--audit-system-data <output directory>`.
 @MainActor enum SystemDataRuntimeAudit {
     static var requested: Bool { CommandLine.arguments.contains("--audit-system-data") }

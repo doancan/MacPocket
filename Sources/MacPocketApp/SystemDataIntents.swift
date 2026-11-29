@@ -2,11 +2,11 @@ import AppIntents
 import AppKit
 import MacPocketCore
 
-/// Shortcuts actions for Disk Röntgeni: read the size of System Data, or free the Safe items that need no
+/// Shortcuts actions for Sistem Verisi: read the size of System Data, or free the Safe items that need no
 /// password. They run the same scanner and remover as the page; nothing marked Review is ever touched.
 struct SystemDataSizeIntent: AppIntent {
     static let title: LocalizedStringResource = "Sistem Verisi Boyutunu Al"
-    static let description = IntentDescription("Disk Röntgeni’nin ölçtüğü Sistem Verisi boyutunu ve hemen güvenle boşaltılabilir miktarı verir.")
+    static let description = IntentDescription("Son taramanın ölçtüğü Sistem Verisi boyutunu ve hemen güvenle boşaltılabilir miktarı verir.")
     static let openAppWhenRun = false
 
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
@@ -30,7 +30,7 @@ struct FreeSafeSystemDataIntent: AppIntent {
     }
 }
 
-/// The app's one Shortcuts provider: page navigation, connection diagnosis and Disk Röntgeni.
+/// The app's one Shortcuts provider: page navigation, connection diagnosis and Sistem Verisi.
 struct SystemDataShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: OpenPocketPageIntent(), phrases: ["\(.applicationName) sayfası aç", "\(.applicationName)’te \(\.$page) aç"],

@@ -2,7 +2,7 @@ import AppKit
 import MacPocketCore
 import UserNotifications
 
-/// Runs the opt-in background work of Disk Röntgeni: the daily scan, its alerts and the weekly clean of Safe
+/// Runs the opt-in background work of Sistem Verisi: the daily scan, its alerts and the weekly clean of Safe
 /// items. `tick()` is cheap and is called from the existing monitoring loop; a scan starts only when one is
 /// due.
 @MainActor
@@ -60,7 +60,7 @@ final class SystemDataAutomationService {
         switch action {
         case .lowSpace(let free, let safe):
             await notify(id: "lowSpace", title: String(localized: "Disk alanı azaldı"),
-                         body: String(localized: "Başlangıç diskinde yalnız \(size(free)) boş alan kaldı. Disk Röntgeni’nde şu an \(size(safe)) güvenle boşaltılabilir."))
+                         body: String(localized: "Başlangıç diskinde yalnız \(size(free)) boş alan kaldı. Sistem Verisi’nde şu an \(size(safe)) güvenle boşaltılabilir."))
         case .growth(let alert):
             await notify(id: "growth." + alert.group.rawValue, title: String(localized: "Sistem Verisi olağandışı büyüdü"),
                          body: String(localized: "“\(alert.group.localizedTitle)” olağan \(size(alert.medianBytes)) boyutundan \(size(alert.currentBytes)) boyutuna çıktı."),

@@ -40,7 +40,8 @@ enum PocketPage: String, CaseIterable, Identifiable, Hashable {
 
 /// The tabs of Disk Yöneticisi. Raw values are stable identifiers (stored, and used as command-bar ids).
 enum DiskManagerTab: String, CaseIterable, Identifiable, Hashable {
-    case overview = "disk-overview", cleanup = "system-junk", systemData = "system-data", lens = "space-lens", files = "disk-files"
+    // Order is the tab order: System Data, the page's most used feature, comes right after the overview.
+    case overview = "disk-overview", systemData = "system-data", cleanup = "system-junk", lens = "space-lens", files = "disk-files"
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -55,7 +56,7 @@ enum DiskManagerTab: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .overview: String(localized: "Genel Bakış")
         case .cleanup: String(localized: "Temizlik")
-        case .systemData: String(localized: "Disk Röntgeni")
+        case .systemData: String(localized: "Sistem Verisi")
         case .lens: "Space Lens"
         case .files: String(localized: "Dosyalar")
         }

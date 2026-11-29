@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the optional Disk Röntgeni menu bar item shows next to its icon.
+/// What the optional Sistem Verisi menu bar item shows next to its icon.
 public enum SystemDataMenuBarStyle: String, CaseIterable, Identifiable, Sendable {
     case off, icon, systemData, freeSpace
     public var id: String { rawValue }

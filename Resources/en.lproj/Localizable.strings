@@ -4511,7 +4511,7 @@
 "Klavye ve fare boşta kalınca yalnızca ekran kapanır; Mac uyanık tutulurken arka plan işleri sürer. Fare veya klavyeye dokununca ekran anında açılır. “Ekranı da açık tut” seçiliyken bu ayar çalışmaz." = "When the keyboard and mouse are idle only the display turns off; background work continues while the Mac is kept awake. Touching the mouse or keyboard turns the display back on right away. This setting does nothing while “Keep the display on too” is selected.";
 "Ekran kapatılamadı." = "Could not turn the display off.";
 
-/* Disk Röntgeni */
+/* Sistem Verisi */
 "%@ açık; önce uygulamayı kapat." = "%@ is open; quit the app first.";
 "%@ tarafından bırakıldı; uygulama artık bu Mac’te kurulu değil." = "Left behind by %@, which is no longer installed on this Mac.";
 "%@ uygulamasına ait; silersen uygulamanın bu verisi sıfırlanır." = "Belongs to %@; deleting it resets that app’s data.";
@@ -4568,13 +4568,12 @@
 "Cypress ve Playwright tarayıcıları" = "Cypress and Playwright browsers";
 "Daralt" = "Collapse";
 "Dağıtım için aldığın arşivler ve dSYM dosyaları; kaldırınca eski sürümlerin hata raporlarını çözemezsin." = "Archives and dSYM files from distribution builds; once removed you cannot symbolicate crash reports of old versions.";
-"Depolama ayarlarındaki “Sistem Verisi” çoğu geliştirici Mac’inde en büyük satırdır ve içine bakılamaz. Disk Röntgeni simülatörleri, Xcode önbelleklerini, paket yöneticilerini, Docker’ı, yapay zekâ modellerini, günlükleri ve proje derleme klasörlerini tek tek ölçer. Hiçbir şeyi sen seçip onaylamadan silmez." = "“System Data” in Storage settings is the largest line on most developer Macs and cannot be opened. Disk X-Ray measures simulators, Xcode caches, package managers, Docker, AI models, logs and project build folders one by one. It deletes nothing you have not selected and confirmed.";
+"Depolama ayarlarındaki “Sistem Verisi” çoğu geliştirici Mac’inde en büyük satırdır ve içine bakılamaz. Bu tarama simülatörleri, Xcode önbelleklerini, paket yöneticilerini, Docker’ı, yapay zekâ modellerini, günlükleri ve proje derleme klasörlerini tek tek ölçer. Hiçbir şeyi sen seçip onaylamadan silmez." = "“System Data” in Storage settings is the largest line on most developer Macs and cannot be opened. This scan measures simulators, Xcode caches, package managers, Docker, AI models, logs and project build folders one by one. It deletes nothing you have not selected and confirmed.";
 "DerivedData" = "DerivedData";
 "Derleme çıktısı; proje yeniden derlenince oluşur." = "Build output; recreated when the project is built again.";
 "Developer, Projects, Code, dev, Desktop ve Documents klasörlerinde 20 MB’tan büyük node_modules, .build, Pods, target gibi klasörler aranır." = "Folders such as node_modules, .build, Pods and target larger than 20 MB are searched for in Developer, Projects, Code, dev, Desktop and Documents.";
 "Discord önbelleği" = "Discord cache";
 "Discord’un yeniden oluşturduğu önbellek klasörleri." = "Cache folders Discord recreates.";
-"Disk Röntgeni" = "Disk X-Ray";
 "Diğer büyük klasörler" = "Other large folders";
 "Docker" = "Docker";
 "Docker derleme önbelleği" = "Docker build cache";
@@ -4748,9 +4747,9 @@
 "İndirilen pod’lar." = "Downloaded pods.";
 "“tart delete <ad>” komutuyla sanal makineyi sil." = "Delete the virtual machine with “tart delete <name>”.";
 
-/* Disk Röntgeni: otomasyon */
+/* Sistem Verisi: otomasyon */
 "Aşağı inerken bir kez uyarır; boş alan eşiğin üstüne çıkana kadar sessiz kalır." = "Warns once on the way down; stays quiet until free space is back above the threshold.";
-"Başlangıç diskinde yalnız %@ boş alan kaldı. Disk Röntgeni’nde şu an %@ güvenle boşaltılabilir." = "Only %1$@ is free on the startup disk. %2$@ can be freed safely in Disk X-Ray right now.";
+"Başlangıç diskinde yalnız %@ boş alan kaldı. Sistem Verisi’nde şu an %@ güvenle boşaltılabilir." = "Only %1$@ is free on the startup disk. %2$@ can be freed safely in System Data right now.";
 "Bildirimler kapalı; uyarıları görmek için Sistem Ayarları’nda MacPocket’a izin ver." = "Notifications are off; allow MacPocket in System Settings to see the alerts.";
 "Bir grup olağandışı büyüyünce uyar" = "Warn when a group grows unusually";
 "Boş alan azalınca uyar" = "Warn when free space runs low";
@@ -4773,7 +4772,7 @@
 "henüz yok" = "not yet";
 "“%@” olağan %@ boyutundan %@ boyutuna çıktı." = "“%1$@” grew from its usual %2$@ to %3$@.";
 
-/* Disk Röntgeni: arşiv, harici disk, kapanış */
+/* Sistem Verisi: arşiv, harici disk, kapanış */
 "Arşiv doğrulanamadı; klasör olduğu gibi duruyor. %@" = "The archive could not be verified; the folder is left as it was. %@";
 "Arşiv için diskte yeterli boş alan yok." = "There is not enough free space on the disk for the archive.";
 "Arşivi Sil" = "Delete Archive";
@@ -4794,8 +4793,8 @@
 "Takılı disklerin en üstündeki Developer, Projects, Projeler, Code ve dev klasörlerine bakılır. Time Machine diskleri, ağ paylaşımları, salt okunur birimler ve Mac’in kendi diskleri taranmaz; diskin geri kalanına dokunulmaz. Değişiklik sonraki taramada geçerli olur." = "The Developer, Projects, Projeler, Code and dev folders at the top of plugged-in drives are searched. Time Machine disks, network shares, read-only volumes and the Mac’s own disks are not scanned, and nothing else on the drive is touched. The change applies to the next scan.";
 "“%@” geri yüklendi." = "“%@” was restored.";
 
-/* Disk Röntgeni: Shortcuts */
-"Disk Röntgeni’nin ölçtüğü Sistem Verisi boyutunu ve hemen güvenle boşaltılabilir miktarı verir." = "Returns the System Data size Disk X-Ray measured and how much can be freed safely right now.";
+/* Sistem Verisi: Shortcuts */
+"Son taramanın ölçtüğü Sistem Verisi boyutunu ve hemen güvenle boşaltılabilir miktarı verir." = "Returns the System Data size the last scan measured and how much can be freed safely right now.";
 "Güvenli Sistem Verisini Temizle" = "Clean Safe System Data";
 "Güvenlileri Temizle" = "Clean Safe Items";
 "Sistem Verisi %@; bunun %@ kadarı güvenle boşaltılabilir." = "System Data is %1$@; %2$@ of it can be freed safely.";
@@ -4804,11 +4803,11 @@
 "Yalnızca bu başarısız olursa yönetici parolası istenir." = "An administrator password is asked for only if this fails.";
 "Yalnızca “Güvenli” olan, parola istemeyen ve sahibi uygulaması kapalı kalemleri kaldırır. “İncele” kalemlerine dokunmaz." = "Removes only items marked “Safe” that need no password and whose app is closed. Never touches “Review” items.";
 
-/* Disk Röntgeni: küçült, menü çubuğu */
+/* Sistem Verisi: küçült, menü çubuğu */
 "Arşivle (Tek Dosyaya Al)" = "Archive (Pack into One File)";
 "Bu projenin derleme klasörlerini sıkıştırılmış olarak sakla; yollar ve kaynak dosyalar değişmez" = "Store this project’s build folders compressed; paths and source files stay the same";
-"Disk Röntgeni: henüz tarama yok" = "Disk X-Ray: no scan yet";
-"Disk Röntgeni’ni Aç" = "Open Disk X-Ray";
+"Sistem Verisi: henüz tarama yok" = "System Data: no scan yet";
+"Sistem Verisi’ni Aç" = "Open System Data";
 "Küçült (Sil Yerine Sıkıştır)" = "Shrink (Compress Instead of Delete)";
 "Küçültülecek öğe bir klasör olmalı." = "The item to shrink must be a folder.";
 "Sil yerine sıkıştırılmış olarak sakla; hiçbir yol değişmez" = "Store compressed instead of deleting; no path changes";
@@ -4818,7 +4817,7 @@
 "Sıkıştırma aracı başarısız oldu: %@" = "The compression tool failed: %@";
 "Sıkıştırılıyor…" = "Compressing…";
 
-/* Disk Röntgeni: deneyim */
+/* Sistem Verisi: deneyim */
 "%@ dosya tarandı" = "%@ files scanned";
 "%@ parola istemeden tek dokunuşla temizlenebilir" = "%@ can be cleaned in one tap, no password needed";
 "Aşama %lld/%lld" = "Step %1$lld of %2$lld";
@@ -4834,12 +4833,12 @@
 "Yerel dil modeli; “ollama rm” ile kaldırılır. Başka modellerle paylaştığı katmanlar boyuta dahil değil, çünkü onlar kalır." = "A local language model; removed with “ollama rm”. Layers it shares with other models are not counted, because they stay.";
 "İstediğin miktarı seç; en az endişe verici kalemler seçilir" = "Pick the amount; the least worrying items are selected";
 
-/* Disk Röntgeni: anlık görüntü uyarısı */
+/* Sistem Verisi: anlık görüntü uyarısı */
 "Anlık Görüntüleri Sil…" = "Delete Snapshots…";
 "Boş alan beklenen kadar artmadı: yerel Time Machine anlık görüntüleri silinen dosyaların alanını hâlâ tutuyor olabilir." = "Free space did not rise as much as expected: local Time Machine snapshots may still be holding the space of the deleted files.";
 "Tahmini alan, macOS’un gerektiğinde geri verebileceği miktardır; planlayabileceğin gerçek boş alan değildir. Dosya yazdığında kullanılmayabilir ve kendiliğinden yeniden dolabilir." = "The estimate is what macOS could give back if needed; it is not free space you can plan around. It may not be available when you write files and it can refill on its own.";
 
-/* Disk Röntgeni: küçültme (yerinde, dosya dosya) */
+/* Sistem Verisi: küçültme (yerinde, dosya dosya) */
 "%@ bu klasörde çalışıyor; iş bitince tekrar dene." = "%@ is running in this folder; try again when it has finished.";
 "En büyük dosyanın sıkıştırılmış kopyası için bile yeterli boş alan yok." = "There is not enough free space even for a compressed copy of the largest file.";
 "Bu klasörde sıkıştırılabilecek uygun dosya bulunmadı (hepsi küçük, zaten sıkıştırılmış, başka yerlerle paylaşımlı veya çok yeni)." = "No suitable files to compress in this folder (all are small, already compressed, shared with other places or too recent).";
@@ -4919,7 +4918,7 @@
 "Tüm olayları göster" = "Show all events";
 "Kopyalandı; hedef uygulama öne gelmediği için yapıştırılamadı. ⌘V ile yapıştır." = "Copied; the target app did not come to the front, so it was not pasted. Paste with ⌘V.";
 
-/* Ağ Yönetimi, Pratik Araçlar in Tools, menu bar placement, uninstall, Disk Röntgeni */
+/* Ağ Yönetimi, Pratik Araçlar in Tools, menu bar placement, uninstall, Sistem Verisi */
 "Araçlarını, uygulamalarını ve pencerelerini tek aramadan aç; pano geçmişini kullan." = "Open your tools, apps and windows from one search; use your clipboard history.";
 "Pano geçmişi yalnız modülü açıksa görünür. Arama içeriği kaydedilmez; son kullanılan komutların kimlikleri ve sabitlenenler bu Mac’te tutulur." = "Clipboard history appears only while its module is on. Searches are not saved; the IDs of recent and pinned commands stay on this Mac.";
 "Ağ Yönetimi" = "Network";
