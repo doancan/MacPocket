@@ -118,6 +118,12 @@ final class DiskDrivesModel: ObservableObject {
         }
     }
 
+    /// What the details are read from. Mounting a volume ("Bağla") keeps the drive's identity but adds a mount
+    /// path, and the card's free space has to follow it.
+    nonisolated static func detailsKey(_ drives: [EjectDrive]) -> [[String]] {
+        drives.map { [$0.identity] + $0.mountPaths }
+    }
+
     /// Re-reads connections and free space; cheap, so it follows every drive or health update.
     func reloadDetails() async {
         let drives = eject.drives.map { ($0.id, $0.mountPaths) }
@@ -222,7 +228,7 @@ private struct DrivesSection: View {
         }
         .task { await drives.run() }
         // Connections and free space follow the eject list (plug, unplug, eject) and each health reading.
-        .task(id: eject.drives.map(\.identity)) { await drives.reloadDetails() }
+        .task(id: DiskDrivesModel.detailsKey(eject.drives)) { await drives.reloadDetails() }
         .onChange(of: health.updatedAt) { Task { await drives.reloadDetails() } }
     }
 }
