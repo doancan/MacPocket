@@ -36,7 +36,8 @@ public struct DiskBenchmarkVolume: Codable, Equatable, Identifiable, Sendable {
             let isRoot = values.volumeIsRootFileSystem == true || url.path == "/"
             // The sealed system volume is read-only; the test file then goes to the writable data volume.
             guard isRoot || values.volumeIsReadOnly != true, isRoot || access(url.path, W_OK) == 0 else { return nil }
-            let available = values.volumeAvailableCapacityForImportantUsage ?? Int64(values.volumeAvailableCapacity ?? 0)
+            let available = DiskBenchmark.freeBytes(important: values.volumeAvailableCapacityForImportantUsage,
+                                                     plain: values.volumeAvailableCapacity)
             let path = isRoot ? "/" : url.path
             let connection = DiskConnection.read(volumePath: path)
             // Disk images are files on another drive; measuring them says little about either.
@@ -134,6 +135,11 @@ public struct DiskBenchmark: Sendable {
 
     func runBlocking(stop: BenchmarkStop, progress: BenchmarkProgressHandler) throws -> [BenchmarkMeasurement] {
         let directory = self.directory
+        // A drive unplugged since it was listed: creating the folder would fail with EACCES on /Volumes and
+        // be mistaken for a declined permission.
+        guard directoryOverride != nil || volume.path == "/" || FileManager.default.fileExists(atPath: volume.path) else {
+            throw BenchmarkError.diskTargetUnavailable(volume.name)
+        }
         // On an external volume the first write asks for permission; macOS holds this call until answered.
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -153,6 +159,11 @@ public struct DiskBenchmark: Sendable {
         let available = Self.availableBytes(at: directory) ?? volume.availableBytes
         guard available >= requiredFreeBytes else {
             throw BenchmarkError.notEnoughDiskSpace(needed: requiredFreeBytes, available: available)
+        }
+        // FAT32 tops out one byte short of 4 GiB; finding out after writing 4 GB would waste the whole fill.
+        if let maximum = try? directory.resourceValues(forKeys: [.volumeMaximumFileSizeKey]).volumeMaximumFileSize,
+           Int64(maximum) < fileSizeBytes {
+            throw BenchmarkError.fileTooLargeForVolume(volume.name)
         }
         let file = try TestFile(url: fileURL, volumeName: volume.name)
         // The open descriptor keeps the file usable; without a name, a crash or force quit can't leave
@@ -262,8 +273,15 @@ public struct DiskBenchmark: Sendable {
     }
 
     static func availableBytes(at url: URL) -> Int64? {
-        let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
-        return values?.volumeAvailableCapacityForImportantUsage ?? values?.volumeAvailableCapacity.map(Int64.init)
+        guard let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        else { return nil }
+        return freeBytes(important: values.volumeAvailableCapacityForImportantUsage, plain: values.volumeAvailableCapacity)
+    }
+
+    /// Some file systems (exFAT and FAT32 among them) report 0 rather than nothing for the "important usage"
+    /// capacity, so the larger of the two readings is the free space.
+    static func freeBytes(important: Int64?, plain: Int?) -> Int64 {
+        max(important ?? 0, Int64(plain ?? 0))
     }
 }
 

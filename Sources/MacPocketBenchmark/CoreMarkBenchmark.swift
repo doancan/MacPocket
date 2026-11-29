@@ -69,8 +69,17 @@ public enum CoreMarkRunner {
 
     /// A reportable performance run: CoreMark calibrates itself to at least 10 seconds.
     static func measure(contexts: Int) throws -> CoreMarkReport {
-        let text = try run(kind: MACPOCKET_COREMARK_PERFORMANCE, contexts: contexts, iterations: 0)
+        try checked(run(kind: MACPOCKET_COREMARK_PERFORMANCE, contexts: contexts, iterations: 0))
+    }
+
+    /// The report of a performance run, or why it can't be reported.
+    static func checked(_ text: String) throws -> CoreMarkReport {
         guard let report = CoreMarkReport.parse(text) else { throw BenchmarkError.validationFailed("CoreMark") }
+        // CoreMark calibrates once; a Mac busier while calibrating than while running can end under its
+        // 10-second rule. The CRCs are fine then, so say what actually went wrong.
+        if report.crcErrors.isEmpty, text.contains("at least 10 secs") {
+            throw BenchmarkError.validationFailed(String(localized: "CoreMark 10 saniyeden kısa sürdü; Mac o sırada meşguldü, yeniden dene"))
+        }
         guard report.validated else { throw BenchmarkError.validationFailed(report.crcErrors.first ?? "CoreMark") }
         return report
     }

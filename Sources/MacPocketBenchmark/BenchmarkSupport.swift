@@ -21,8 +21,6 @@ public final class BenchmarkStop: Sendable {
 /// Progress a run reports while it measures.
 public enum BenchmarkProgressEvent: Equatable, Sendable {
     case started(BenchmarkTestID)
-    /// 0…1 within the test, for tests long enough to need it.
-    case progress(BenchmarkTestID, Double)
     case finished(BenchmarkMeasurement)
     case failed(BenchmarkCategory, String)
     /// Work outside a single test, such as writing the disk test file.

@@ -84,13 +84,13 @@ public struct StressSummary: Equatable, Sendable {
     public let memoryStability: Double?
     public let memoryErrors: Int
 
-    public init(samples: [StressSample], reason: StressStopReason) {
+    public init(samples: [StressSample], reason: StressStopReason, memoryErrors: Int? = nil) {
         self.samples = samples
         self.reason = reason
         cpuStability = StressAnalysis.stability(samples.compactMap(\.cpuRate))
         gpuStability = StressAnalysis.stability(samples.compactMap(\.gpuTeraflops))
         memoryStability = StressAnalysis.stability(samples.compactMap(\.memoryGigabytesPerSecond))
-        memoryErrors = samples.last?.memoryErrors ?? 0
+        self.memoryErrors = memoryErrors ?? samples.last?.memoryErrors ?? 0
     }
 }
 
@@ -99,6 +99,8 @@ public enum StressAnalysis {
     public static let windowSeconds = 10
     /// Seconds ignored at the start while clocks and fans settle.
     public static let warmUpSeconds = 3
+    /// The shortest run that yields a stability figure: the warm-up plus three windows.
+    public static var minimumSeconds: Int { warmUpSeconds + 3 * windowSeconds }
 
     /// Sustained performance as 3DMark's stress tests report it: the slowest window's average over the
     /// fastest window's, 0…1. A Mac that throttles under load scores lower. Nil before three windows.
@@ -147,30 +149,16 @@ public enum StressAnalysis {
 /// Runs the stress workloads until the duration ends, the person stops it, or a safety condition trips.
 /// Keeps the Mac from idle sleep while it runs.
 public final class StressTestRunner: Sendable {
-    /// The run in progress; each run gets a fresh flag and counters, so one runner can run again.
-    private let current = Mutex<BenchmarkStop?>(nil)
-    /// A stop that arrived after `run` was called but before it set up `current`.
-    private let stopBeforeStart = Mutex(false)
-
     public init() {}
 
-    public func stop() {
-        current.withLock { run in
-            if let run { run.request() } else { stopBeforeStart.withLock { $0 = true } }
-        }
-    }
-
-    /// `onSample` is called once a second from a background thread.
-    public func run(_ plan: StressTestPlan, onSample: @escaping @Sendable (StressSample) -> Void) async -> StressSummary {
+    /// `stop` belongs to this run alone, so a late stop can't reach the next one. `onSample` is called once a
+    /// second from a background thread.
+    public func run(_ plan: StressTestPlan, stop: BenchmarkStop,
+                    onSample: @escaping @Sendable (StressSample) -> Void) async -> StressSummary {
         let sleepAssertion = BenchmarkSleepAssertion(reason: "MacPocket stress test")
         defer { withExtendedLifetime(sleepAssertion) {} }
         let failure = Mutex<String?>(nil)
-        let stop = BenchmarkStop(), counters = StressCounters()
-        current.withLock { run in
-            run = stop
-            if stopBeforeStart.withLock({ value in defer { value = false }; return value }) { stop.request() }
-        }
-        defer { current.withLock { if $0 === stop { $0 = nil } } }
+        let counters = StressCounters()
 
         var gpu: GPUCompute?
         if plan.gpu {
@@ -246,7 +234,7 @@ public final class StressTestRunner: Sendable {
             if let safety = StressAnalysis.safetyStop(thermalState: SystemMonitor.thermalDescription(),
                                                       memoryPressureLevel: SystemMonitor.memoryPressure().level,
                                                       memoryWorkload: plan.memory,
-                                                      onBattery: BenchmarkConditions.PowerSource.current() == .battery,
+                                                      onBattery: BenchmarkConditions.PowerSource.of(power) == .battery,
                                                       batteryPercent: power.chargePercent) {
                 reason = safety
                 break
@@ -255,7 +243,8 @@ public final class StressTestRunner: Sendable {
         }
         stop.request()
         await workers.value
-        return StressSummary(samples: samples, reason: reason)
+        // The pattern check runs until the workers stop, past the last whole-second sample.
+        return StressSummary(samples: samples, reason: reason, memoryErrors: Int(counters.snapshot().memoryErrors))
     }
 
     // MARK: Workers
@@ -286,7 +275,9 @@ public final class StressTestRunner: Sendable {
             iterations = UInt32(min(max(Double(iterations) * 0.05 / probe, 16), Double(1 << 20)))
             let flops = Double(threads) * Double(iterations) * GPUCompute.flopsPerIteration
             while !stop.isRequested {
-                _ = try gpu.runFMA(gpu.fmaFloat, output: output, threads: threads, iterations: iterations)
+                // One GCD block runs the whole stress test; without a pool each dispatch's autoreleased Metal
+                // objects would pile up until it ends.
+                try autoreleasepool { _ = try gpu.runFMA(gpu.fmaFloat, output: output, threads: threads, iterations: iterations) }
                 counters.gpuFlops.add(UInt64(flops), ordering: .relaxed)
             }
             return nil

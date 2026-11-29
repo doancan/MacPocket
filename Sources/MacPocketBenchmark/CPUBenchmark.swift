@@ -205,7 +205,7 @@ final class ThreadSlots<Value>: @unchecked Sendable {
     var all: [Value] { Array(slots) }
 }
 
-/// A pointer shared read-only across the threads of one `concurrentPerform`.
+/// A pointer shared read-only across the worker threads of one measurement.
 struct UnsafeSendable<Value>: @unchecked Sendable {
     // Safe only for memory nobody writes while the threads run; callers guarantee that.
     let value: Value

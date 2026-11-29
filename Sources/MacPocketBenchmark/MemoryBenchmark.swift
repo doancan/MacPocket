@@ -127,6 +127,8 @@ public struct MemoryBenchmark: Sendable {
 
     // MARK: Latency
 
+    static let latencyTrials = 3
+
     func latency(stop: BenchmarkStop) throws -> BenchmarkMeasurement {
         let stride = Self.latencyStride, slots = latencyBytes / stride
         guard let buffer = Self.allocate(bytes: slots * stride) else {
@@ -136,11 +138,18 @@ public struct MemoryBenchmark: Sendable {
         mp_chase_prepare(buffer, slots, stride, 0x5EED)
         try stop.check()
         _ = mp_chase_run(buffer, min(latencySteps, slots))
-        let start = BenchmarkClock.now()
-        let end = mp_chase_run(buffer, latencySteps)
-        let elapsed = BenchmarkClock.now() - start
-        guard end != nil else { throw BenchmarkError.validationFailed("latency") }
-        return BenchmarkMeasurement(test: .memoryLatency, value: elapsed / Double(latencySteps) * 1e9)
+        // Best of several chases, as the bandwidth tests keep their best trial: one chase that the scheduler
+        // interrupts would otherwise move the memory score by itself.
+        var best = Double.infinity
+        for _ in 0..<Self.latencyTrials {
+            try stop.check()
+            let start = BenchmarkClock.now()
+            let end = mp_chase_run(buffer, latencySteps)
+            let elapsed = BenchmarkClock.now() - start
+            guard end != nil else { throw BenchmarkError.validationFailed("latency") }
+            best = min(best, elapsed)
+        }
+        return BenchmarkMeasurement(test: .memoryLatency, value: best / Double(latencySteps) * 1e9)
     }
 
     static func allocate(bytes: Int) -> UnsafeMutableRawPointer? {

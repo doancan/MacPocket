@@ -221,7 +221,9 @@ extension DiskConnection {
             ?? chain.lazy.compactMap { ($0["Device Characteristics"] as? [String: Any])?["Product Name"] as? String }.first?
                 .trimmingCharacters(in: .whitespaces)
 
-        let pciDevices = chain.filter { $0["isPCIDevice"] as? Bool == true }
+        // PCIe devices past a USB device (the path runs from the drive up) are the host's USB controller —
+        // in a Thunderbolt dock, say — whose link says nothing about the drive.
+        let pciDevices = chain.prefix { $0["isUSBDevice"] as? Bool != true }.filter { $0["isPCIDevice"] as? Bool == true }
         if let drive = pciDevices.first {
             connection.deviceMaximumLink = (drive["IOPCIExpressLinkCapabilities"] as? NSNumber).flatMap { PCIeLink(register: $0.intValue) }
             connection.negotiatedLink = (drive["IOPCIExpressLinkStatus"] as? NSNumber).flatMap { PCIeLink(register: $0.intValue) }

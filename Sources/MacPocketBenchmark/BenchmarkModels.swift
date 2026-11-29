@@ -131,18 +131,27 @@ public struct BenchmarkConditions: Codable, Equatable, Sendable {
     public var thermalStateAtEnd: String
     public var lowPowerMode: Bool
     public var powerSource: PowerSource
+    /// The highest macOS memory pressure level seen at the start or end (1 normal, 2 warning, 4 critical);
+    /// nil in results saved before it was recorded.
+    public var memoryPressureLevel: Int?
 
-    public init(thermalStateAtStart: String, thermalStateAtEnd: String, lowPowerMode: Bool, powerSource: PowerSource) {
+    public init(thermalStateAtStart: String, thermalStateAtEnd: String, lowPowerMode: Bool, powerSource: PowerSource,
+                memoryPressureLevel: Int? = nil) {
         self.thermalStateAtStart = thermalStateAtStart
         self.thermalStateAtEnd = thermalStateAtEnd
         self.lowPowerMode = lowPowerMode
         self.powerSource = powerSource
+        self.memoryPressureLevel = memoryPressureLevel
     }
 
-    /// Low Power Mode, battery power or a hot machine lower results; the UI flags such runs.
+    /// A Mac short of memory swaps and deschedules threads; memory bandwidth and latency then swing by
+    /// multiples, so such runs are flagged like hot ones.
+    public var underMemoryPressure: Bool { (memoryPressureLevel ?? 0) >= StressAnalysis.pressureWarning }
+
+    /// Low Power Mode, battery power, a hot machine or memory pressure lower results; the UI flags such runs.
     public var mayLowerResults: Bool {
         lowPowerMode || powerSource == .battery || ["serious", "critical"].contains(thermalStateAtStart)
-            || ["serious", "critical"].contains(thermalStateAtEnd)
+            || ["serious", "critical"].contains(thermalStateAtEnd) || underMemoryPressure
     }
 }
 
@@ -226,6 +235,8 @@ public enum BenchmarkError: Error, LocalizedError, Equatable {
     case diskTargetUnavailable(String)
     /// macOS refused access (the person declined the removable-volume prompt, or turned it off later).
     case diskAccessDenied(String)
+    /// The volume's file system can't hold a file of the chosen size (FAT32: under 4 GiB).
+    case fileTooLargeForVolume(String)
     case io(String)
     case notEnoughMemory
 
@@ -240,6 +251,8 @@ public enum BenchmarkError: Error, LocalizedError, Equatable {
         case let .diskTargetUnavailable(name): String(localized: "\(name) birimine yazılamıyor.")
         case let .diskAccessDenied(name):
             String(localized: "macOS, \(name) diskine erişim izni vermedi. Sistem Ayarları › Gizlilik ve Güvenlik › Dosyalar ve Klasörler’de MacPocket için “Çıkarılabilir Birimler”i aç.")
+        case let .fileTooLargeForVolume(name):
+            String(localized: "\(name) diskinin dosya sistemi bu boyutta dosya tutamıyor; daha küçük bir test dosyası seç.")
         case let .io(detail): String(localized: "Disk testi tamamlanamadı: \(detail)")
         case .notEnoughMemory: String(localized: "Bellek testi için yeterli boş bellek yok.")
         }

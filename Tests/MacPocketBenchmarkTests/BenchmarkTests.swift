@@ -45,6 +45,18 @@ final class CoreMarkReportTests: XCTestCase {
         XCTAssertEqual(report.crcErrors, ["[0]ERROR! list crc 0x1234 - should be 0xe714"])
     }
 
+    /// Under CoreMark's 10-second rule the CRCs are fine; the reason must say so instead of "validation failed".
+    func testARunUnderTenSecondsSaysWhy() throws {
+        let short = Self.performanceOutput
+            .replacingOccurrences(of: "Correct operation validated. See README.md for run and reporting rules.\n",
+                                  with: "ERROR! Must execute for at least 10 secs for a valid result!\nErrors detected\n")
+        XCTAssertThrowsError(try CoreMarkRunner.checked(short)) { error in
+            guard case let .validationFailed(detail) = error as? BenchmarkError else { return XCTFail("\(error)") }
+            XCTAssertTrue(detail.contains("10"), detail)
+        }
+        XCTAssertNoThrow(try CoreMarkRunner.checked(Self.performanceOutput))
+    }
+
     func testOutputWithoutThroughputIsRejected() {
         XCTAssertNil(CoreMarkReport.parse("list_head structure too big for comparable data!"))
         XCTAssertNil(CoreMarkReport.parse(""))
@@ -370,6 +382,42 @@ final class BenchmarkSuiteTests: XCTestCase {
         XCTAssertNil(result.diskTarget)
     }
 
+    /// A drive pulled out after it was listed: creating its folder under /Volumes fails with EACCES, which
+    /// must not send the person to the privacy settings.
+    func testAnUnpluggedDriveIsReportedAsUnavailableNotAsDeniedAccess() throws {
+        let volume = DiskBenchmarkVolume(name: "Gone", path: "/Volumes/MacPocket-\(UUID().uuidString)", availableBytes: 10 << 30,
+                                         totalBytes: 10 << 30, isInternal: false)
+        let disk = DiskBenchmark(volume: volume, fileSizeBytes: 1 << 20, secondsPerTest: 0.01, pauseBetweenTests: 0, reserveBytes: 0)
+        XCTAssertThrowsError(try disk.runBlocking(stop: BenchmarkStop()) { _ in }) { error in
+            XCTAssertEqual(error as? BenchmarkError, .diskTargetUnavailable("Gone"))
+        }
+    }
+
+    /// exFAT and FAT32 report 0 for the "important usage" capacity; the plain figure is the free space then.
+    func testFreeSpaceTakesTheLargerOfTheTwoReadings() {
+        XCTAssertEqual(DiskBenchmark.freeBytes(important: 0, plain: 66_244_608), 66_244_608)
+        XCTAssertEqual(DiskBenchmark.freeBytes(important: 80 << 30, plain: 50 << 30), 80 << 30)
+        XCTAssertEqual(DiskBenchmark.freeBytes(important: nil, plain: nil), 0)
+    }
+
+    func testMemoryPressureFlagsAResult() {
+        let calm = BenchmarkConditions(thermalStateAtStart: "nominal", thermalStateAtEnd: "nominal", lowPowerMode: false,
+                                       powerSource: .adapter, memoryPressureLevel: 1)
+        XCTAssertFalse(calm.mayLowerResults)
+        var squeezed = calm
+        squeezed.memoryPressureLevel = 2
+        XCTAssertTrue(squeezed.underMemoryPressure)
+        XCTAssertTrue(squeezed.mayLowerResults)
+    }
+
+    /// Results saved before memory pressure was recorded still decode.
+    func testConditionsWithoutMemoryPressureDecode() throws {
+        let json = #"{"thermalStateAtStart":"nominal","thermalStateAtEnd":"nominal","lowPowerMode":false,"powerSource":"adapter"}"#
+        let conditions = try JSONDecoder().decode(BenchmarkConditions.self, from: Data(json.utf8))
+        XCTAssertNil(conditions.memoryPressureLevel)
+        XCTAssertFalse(conditions.mayLowerResults)
+    }
+
     func testAFailingCategoryIsReportedAndTheOthersStillRun() async throws {
         let volume = DiskBenchmarkVolume(name: "Missing", path: "/nonexistent", availableBytes: 0, totalBytes: 0, isInternal: false)
         let disk = DiskBenchmark(volume: volume, fileSizeBytes: 1 << 20, secondsPerTest: 0.01, pauseBetweenTests: 0, reserveBytes: 0,
@@ -524,24 +572,34 @@ final class StressTestTests: XCTestCase {
         XCTAssertFalse(StressTestPlan(cpu: false, gpu: false, memory: false).hasWorkload)
     }
 
-    /// One runner, two runs: the second must measure, not inherit the first run's stop request.
+    /// One runner, two runs: the second must measure, not inherit the first run's stop request — also when
+    /// a stop for the first run arrives after it ended.
     func testARunnerCanRunAgainAfterBeingStopped() async {
         let runner = StressTestRunner()
         let plan = StressTestPlan(cpu: true, durationSeconds: 30, cpuThreads: 1)
         for _ in 0..<2 {
-            let summary = await runner.run(plan) { _ in runner.stop() }
+            let stop = BenchmarkStop()
+            let summary = await runner.run(plan, stop: stop) { _ in stop.request() }
+            stop.request()
             XCTAssertEqual(summary.reason, .stoppedByUser)
             XCTAssertEqual(summary.samples.count, 1)
             XCTAssertGreaterThan(summary.samples.first?.cpuRate ?? 0, 0)
         }
     }
 
+    /// Errors the pattern check finds after the last whole-second sample still count.
+    func testSummaryKeepsMemoryErrorsFoundAfterTheLastSample() {
+        let sample = StressSample(elapsed: 1, cpuRate: nil, gpuTeraflops: nil, memoryGigabytesPerSecond: 10, memoryErrors: 0)
+        XCTAssertEqual(StressSummary(samples: [sample], reason: .stoppedByUser, memoryErrors: 2).memoryErrors, 2)
+        XCTAssertEqual(StressSummary(samples: [sample], reason: .stoppedByUser).memoryErrors, 0)
+    }
+
     /// Stopping mid-second must not add a partial second, whose low rate would read as throttling.
     func testAStopMidSecondAddsNoPartialSample() async {
-        let runner = StressTestRunner()
+        let stop = BenchmarkStop()
         // Stop half a second after the first sample, wherever the wall clock is.
-        let summary = await runner.run(StressTestPlan(cpu: true, durationSeconds: 30, cpuThreads: 1)) { _ in
-            DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { runner.stop() }
+        let summary = await StressTestRunner().run(StressTestPlan(cpu: true, durationSeconds: 30, cpuThreads: 1), stop: stop) { _ in
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { stop.request() }
         }
         XCTAssertEqual(summary.reason, .stoppedByUser)
         XCTAssertEqual(summary.samples.count, 1, "only the full first second is kept")
@@ -550,9 +608,9 @@ final class StressTestTests: XCTestCase {
     func testMemoryWorkloadFindsNoErrorsOnHealthyMemory() async throws {
         try XCTSkipUnless(StressAnalysis.memoryWorkloadAllowed(pressureLevel: SystemMonitor.memoryPressure().level),
                           "macOS is under memory pressure; the memory workload refuses to start")
-        let runner = StressTestRunner()
+        let stop = BenchmarkStop()
         let plan = StressTestPlan(cpu: false, memory: true, durationSeconds: 30, memoryBytes: 64 << 20)
-        let summary = await runner.run(plan) { _ in runner.stop() }
+        let summary = await StressTestRunner().run(plan, stop: stop) { _ in stop.request() }
         XCTAssertEqual(summary.memoryErrors, 0)
         XCTAssertGreaterThan(summary.samples.first?.memoryGigabytesPerSecond ?? 0, 0)
     }
@@ -623,6 +681,23 @@ final class DiskConnectionTests: XCTestCase {
         connection.thunderbolt = .thunderbolt5
         XCTAssertNil(connection.ceiling, "Thunderbolt 5 carries a PCIe 4.0 ×4 drive at full speed")
         XCTAssertEqual(try XCTUnwrap(connection.linkBytesPerSecond), 7.877e9, accuracy: 1e7)
+    }
+
+    /// A USB drive in a Thunderbolt dock: the dock's USB controller is a PCIe device further up the path,
+    /// and its link must not be reported as the drive's.
+    func testAUSBDriveBehindADockGetsNoPCIeLink() throws {
+        let chain: [[String: Any]] = [
+            ["name": "Media", "isPCIDevice": false, "isUSBDevice": false,
+             "Protocol Characteristics": ["Physical Interconnect": "USB", "Physical Interconnect Location": "External"]],
+            ["name": "IOUSBHostDevice", "isPCIDevice": false, "isUSBDevice": true, "UsbLinkSpeed": NSNumber(value: 5_000_000_000.0)],
+            ["name": "pci1b21,2142", "isPCIDevice": true, "isUSBDevice": false,
+             "IOPCIExpressLinkCapabilities": NSNumber(value: 0x43), "IOPCIExpressLinkStatus": NSNumber(value: 0x42)],
+        ]
+        let connection = try XCTUnwrap(DiskConnection.analyze(chain: chain)).connection
+        XCTAssertEqual(connection.bus, .usb)
+        XCTAssertNil(connection.negotiatedLink)
+        XCTAssertNil(connection.deviceMaximumLink)
+        XCTAssertEqual(connection.ceiling?.limit, .usb(bitsPerSecond: 5e9))
     }
 
     func testUSBBridgeLimitsTheDrive() throws {

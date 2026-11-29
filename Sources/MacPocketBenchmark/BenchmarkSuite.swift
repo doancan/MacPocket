@@ -32,7 +32,7 @@ public struct BenchmarkPlan: Sendable {
         switch category {
         case .cpu: 50
         case .gpu: 12
-        case .memory: 12
+        case .memory: 15
         case .disk: 60
         }
     }
@@ -51,6 +51,7 @@ public enum BenchmarkSuite {
         defer { withExtendedLifetime(sleepAssertion) {} }
         let started = Date(), clockStart = BenchmarkClock.now()
         let thermalAtStart = SystemMonitor.thermalDescription()
+        let pressureAtStart = SystemMonitor.memoryPressure().level
         let device = await BenchmarkThreads.runUnthrowing { BenchmarkDevice.current() }
         var measurements: [BenchmarkMeasurement] = []
         var additionalDisks: [BenchmarkDiskRun] = []
@@ -93,7 +94,8 @@ public enum BenchmarkSuite {
         if measurements.isEmpty && additionalDisks.isEmpty { throw firstFailure ?? BenchmarkError.cancelled }
         let conditions = BenchmarkConditions(thermalStateAtStart: thermalAtStart, thermalStateAtEnd: SystemMonitor.thermalDescription(),
                                              lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
-                                             powerSource: BenchmarkConditions.PowerSource.current())
+                                             powerSource: BenchmarkConditions.PowerSource.current(),
+                                             memoryPressureLevel: [pressureAtStart, SystemMonitor.memoryPressure().level].compactMap { $0 }.max())
         let scoredDisk = measurements.contains { $0.test.category == .disk }
         let diskTarget = scoredDisk ? plan.disk.map(target(for:)) : nil
         return BenchmarkResult(date: started, suiteVersion: version, device: device, conditions: conditions,
@@ -117,8 +119,10 @@ extension BenchmarkThreads {
 }
 
 extension BenchmarkConditions.PowerSource {
-    static func current() -> Self {
-        switch SystemMonitor.power().source {
+    static func current() -> Self { of(SystemMonitor.power()) }
+
+    static func of(_ power: PowerSnapshot) -> Self {
+        switch power.source {
         case kIOPSACPowerValue: .adapter
         case kIOPSBatteryPowerValue: .battery
         default: .unknown
