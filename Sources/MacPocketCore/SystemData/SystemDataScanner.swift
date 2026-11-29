@@ -204,16 +204,16 @@ public actor SystemDataScanner {
     static func measure(_ probe: SystemDataProbe, env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                         completeness: ScanCompleteness) async -> SystemDataItem? {
         let paths = SystemDataCatalog.resolve(probe.locations, home: env.home, systemRoot: env.systemRoot)
-        return await measure(probe, paths: paths, control: control, links: links, completeness: completeness)
+        return await measure(probe, paths: paths, control: control, links: links, completeness: completeness, flags: env.fileFlags)
     }
 
     /// Measures already-resolved folders as one item described by `probe`.
     static func measure(_ probe: SystemDataProbe, paths: [String], control: StorageScanControl, links: HardLinkRegistry,
-                        completeness: ScanCompleteness) async -> SystemDataItem? {
+                        completeness: ScanCompleteness,
+                        flags: @escaping SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags) async -> SystemDataItem? {
         guard !paths.isEmpty else { return nil }
         control.setCurrent(probe.title)
         // Protected children cannot be removed, so they are not part of what the row offers to free.
-        let flags = env.fileFlags
         let skipProtected = probe.action == .removeContents
         let measured = await StorageWork.run(control) {
             paths.map { path in

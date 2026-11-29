@@ -82,7 +82,7 @@ extension SystemDataScanner {
                     ? String(localized: "Hugging Face model deposu; kullanılırken yeniden indirilir.")
                     : String(localized: "Hugging Face veri seti; kullanılırken yeniden indirilir."),
                 safety: .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder)
-            if let item = await measure(probe, paths: [folder.path], control: control, links: links, completeness: completeness) { items.append(item) }
+            if let item = await measure(probe, paths: [folder.path], control: control, links: links, completeness: completeness, flags: env.fileFlags) { items.append(item) }
         }
         return items
     }
@@ -100,7 +100,7 @@ extension SystemDataScanner {
                 id: "jetbrains.oldVersion.\(name)", group: .toolchains, title: String(localized: "Eski JetBrains sürümü: \(name)"),
                 detail: String(localized: "Aynı IDE’nin daha yeni bir sürümü kurulu; bu sürümün ayarları, eklentileri ve dizinleri kalmış. Eski sürüme dönersen ayarları sıfırlanır."),
                 safety: .review, regeneration: .doesNotReturn, locations: [], action: .removeFolder)
-            if let item = await measure(probe, paths: [folder.path], control: control, links: links, completeness: completeness) { items.append(item) }
+            if let item = await measure(probe, paths: [folder.path], control: control, links: links, completeness: completeness, flags: env.fileFlags) { items.append(item) }
         }
         return items
     }
@@ -119,7 +119,7 @@ extension SystemDataScanner {
                 detail: String(localized: "Seçili geliştirici dizini olarak kullanılan Xcode’dan ayrı ikinci bir kopya. Başka bir sürüme ihtiyacın yoksa yer açar."),
                 safety: .manual, regeneration: .downloadsAgain, locations: [],
                 action: .manual(hint: String(localized: "Uygulamayı Finder’da Çöp’e taşı; gerekirse developer.apple.com’dan yeniden indirilir.")))
-            if let item = await measure(probe, paths: [path], control: control, links: links, completeness: completeness) { items.append(item) }
+            if let item = await measure(probe, paths: [path], control: control, links: links, completeness: completeness, flags: env.fileFlags) { items.append(item) }
         }
         return items
     }
@@ -140,7 +140,7 @@ extension SystemDataScanner {
                 detail: String(localized: "Kitaplığın önceden işlenmiş efekt ve geçiş görüntüleri; medya ve projeler korunur. Sonraki oynatmada yeniden işlenir, uzun projelerde bu zaman alır."),
                 safety: .review, regeneration: .rebuildsLocally, locations: [], action: .removeContents,
                 busyBundleIDs: ["com.apple.FinalCut"])
-            if let item = await measure(probe, paths: renders, control: control, links: links, completeness: completeness) { items.append(item) }
+            if let item = await measure(probe, paths: renders, control: control, links: links, completeness: completeness, flags: env.fileFlags) { items.append(item) }
         }
         return items
     }
