@@ -156,7 +156,9 @@ public enum DiskHealthReader {
         var score: Int32 = 0
         guard IOCreatePlugInInterfaceForService(service, userClientType, plugInInterface, &plugIn, &score) == KERN_SUCCESS,
               let plugIn, let vtable = plugIn.pointee?.pointee else { return nil }
-        defer { _ = vtable.Release(plugIn) }
+        // Destroying (not just releasing) the plug-in closes the drive's user client. Left open, it keeps the
+        // SMART interface busy: every later read, in this process or another, comes back empty.
+        defer { _ = IODestroyPlugInInterface(plugIn) }
         var smart: LPVOID?
         guard vtable.QueryInterface(plugIn, CFUUIDGetUUIDBytes(smartInterface), &smart) == S_OK, let smart else { return nil }
         let table = smart.assumingMemoryBound(to: UnsafePointer<UnsafeRawPointer?>.self).pointee
