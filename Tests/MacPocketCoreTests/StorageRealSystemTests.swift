@@ -91,4 +91,28 @@ final class StorageRealSystemTests: XCTestCase {
         let childSum = (report.root.children ?? []).reduce(Int64(0)) { $0 + $1.allocatedBytes }
         XCTAssertLessThanOrEqual(childSum, report.root.allocatedBytes)
     }
+    /// The catalog and the duplicate finder on a real developer folder (no privacy-protected locations).
+    func testCatalogAndDuplicatesOnProjectsFolder() async throws {
+        try XCTSkipUnless(enabled)
+        let projects = home.appendingPathComponent("Projects", isDirectory: true)
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: projects.path))
+        let options = SpaceLensOptions()
+        let control = StorageScanControl(maximumDuration: 60, maximumEntries: 5_000_000)
+        let started = Date()
+        let report = try await SpaceLensScanner().scan(projects, options: options, control: control)
+        let scanned = Date().timeIntervalSince(started)
+        let catalog = report.catalog
+        line("catalog scan \(String(format: "%.1f", scanned)) s, entries \(report.visitedEntries), large \(catalog.large.count), stale \(catalog.stale.count), cloud-only \(mb(catalog.cloudOnlyBytes))")
+        XCTAssertLessThanOrEqual(catalog.large.count, options.catalogLimit)
+        XCTAssertLessThanOrEqual(catalog.stale.count, options.catalogLimit)
+        XCTAssertEqual(catalog.large.map(\.allocatedBytes), catalog.large.map(\.allocatedBytes).sorted(by: >))
+        XCTAssertTrue(catalog.large.allSatisfy { $0.allocatedBytes >= options.largeFileThreshold })
+        for file in catalog.large.prefix(200) {
+            XCTAssertFalse(file.path.contains(".app/"), "package interiors are never listed: \(file.path)")
+        }
+        let hashStarted = Date()
+        let groups = try await DuplicateFinder().groups(in: catalog.large)
+        line("duplicates \(String(format: "%.1f", Date().timeIntervalSince(hashStarted))) s, groups \(groups.count), reclaimable \(mb(groups.reduce(0) { $0 + $1.reclaimableBytes }))")
+        for group in groups.prefix(3) { line("  \(group.files.count) copies of \((group.files[0].path as NSString).lastPathComponent), keeps \(group.defaultKeeper.path)") }
+    }
 }

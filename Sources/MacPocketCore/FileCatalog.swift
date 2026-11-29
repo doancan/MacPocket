@@ -42,8 +42,9 @@ public struct FileCatalog: Sendable, Equatable {
     }
 }
 
-/// True when `path` is one of `ancestors` or lies below one.
-func isCovered(_ path: String, by ancestors: Set<String>) -> Bool {
+/// True when `path` is one of `ancestors` or lies below one. Selections use it so a folder and its contents are
+/// never counted or removed twice.
+public func isCovered(_ path: String, by ancestors: Set<String>) -> Bool {
     if ancestors.contains(path) { return true }
     var current = path
     while true {

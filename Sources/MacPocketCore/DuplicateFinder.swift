@@ -18,6 +18,12 @@ public struct DuplicateGroup: Identifiable, Sendable, Equatable {
         self.files = files.sorted(by: Self.keepsFirst)
     }
 
+    /// The group without files at or below the given paths; nil once fewer than two copies are left.
+    public func removing(_ paths: Set<String>) -> DuplicateGroup? {
+        let remaining = files.filter { !isCovered($0.path, by: paths) }
+        return remaining.count >= 2 ? DuplicateGroup(id: id, files: remaining) : nil
+    }
+
     static func keepsFirst(_ lhs: CatalogFile, _ rhs: CatalogFile) -> Bool {
         if lhs.modifiedSeconds != rhs.modifiedSeconds { return lhs.modifiedSeconds < rhs.modifiedSeconds }
         if lhs.path.count != rhs.path.count { return lhs.path.count < rhs.path.count }
@@ -28,6 +34,11 @@ public struct DuplicateGroup: Identifiable, Sendable, Equatable {
 public struct DuplicateProgress: Sendable, Equatable {
     public let completedBytes: Int64
     public let totalBytes: Int64
+
+    public init(completedBytes: Int64, totalBytes: Int64) {
+        self.completedBytes = completedBytes
+        self.totalBytes = totalBytes
+    }
 }
 
 /// Finds duplicates among catalog files: group by size, then by the hash of the first 64 KB, and only then
