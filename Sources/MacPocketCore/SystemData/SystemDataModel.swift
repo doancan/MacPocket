@@ -130,6 +130,17 @@ public enum SystemDataAction: Codable, Sendable, Equatable {
     case run(SystemDataCommand)
     /// Not removable by MacPocket; the text says what to do.
     case manual(hint: String)
+
+    /// Removes a folder's children rather than the folder: those skip what macOS protects.
+    public var removesChildren: Bool {
+        switch self {
+        case .removeContents, .removeContentsOlderThan: true
+        default: false
+        }
+    }
+
+    /// What to do instead, for a row MacPocket won't delete.
+    public var manualHint: String? { if case .manual(let hint) = self { hint } else { nil } }
 }
 
 public struct SystemDataItem: Codable, Sendable, Identifiable, Equatable {

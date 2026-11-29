@@ -69,7 +69,7 @@ final class SystemDataAuthenticationTests: XCTestCase {
         await s.page.confirmRemoval()
         XCTAssertTrue(FileManager.default.fileExists(atPath: s.cacheFile.path))
         XCTAssertNotNil(s.page.pendingPreview, "the confirmation stays so the person can retry or cancel")
-        XCTAssertNotNil(s.page.errorMessage)
+        XCTAssertNotNil(s.page.confirmationProblem)
         XCTAssertFalse(s.page.removing)
     }
 
@@ -79,7 +79,7 @@ final class SystemDataAuthenticationTests: XCTestCase {
         await s.page.confirmRemoval()
         XCTAssertTrue(FileManager.default.fileExists(atPath: s.cacheFile.path))
         XCTAssertNotNil(s.page.pendingPreview)
-        XCTAssertNil(s.page.errorMessage, "dismissing the prompt is a choice, not an error")
+        XCTAssertNil(s.page.confirmationProblem, "dismissing the prompt is a choice, not an error")
     }
 
     func testSettingOnButUnavailableDoesNotBlockRemoval() async throws {
@@ -87,6 +87,6 @@ final class SystemDataAuthenticationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: s.root) }
         await s.page.confirmRemoval()
         XCTAssertFalse(FileManager.default.fileExists(atPath: s.cacheFile.path))
-        XCTAssertNil(s.page.errorMessage)
+        XCTAssertNil(s.page.confirmationProblem)
     }
 }

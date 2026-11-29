@@ -371,13 +371,16 @@ final class SystemDataViewModel {
     func requestRemoval(of subset: [SystemDataItem]? = nil) {
         let chosen = (subset ?? selectedItems).filter(\.isRemovable)
         guard !chosen.isEmpty, !removing else { return }
-        // A new confirmation starts clean; an earlier failure would read as this one's.
-        errorMessage = nil
+        confirmationProblem = nil
         pendingPreview = SystemDataRemovalPlanner.preview(items: chosen, mode: removalMode(), home: environment.home,
                                                           temporaryDirectory: environment.temporaryDirectory)
     }
 
-    func cancelRemoval() { pendingPreview = nil }
+    /// Why the open confirmation didn't go through (the identity check failed); belongs to that confirmation
+    /// alone, so no other operation's error shows in it.
+    private(set) var confirmationProblem: String?
+
+    func cancelRemoval() { pendingPreview = nil; confirmationProblem = nil }
 
     /// With the identity check on, a failed or dismissed prompt leaves the confirmation open to retry or cancel.
     /// Only this button is gated: automatic cleanup and Shortcuts are unattended or already explicit.
@@ -390,10 +393,10 @@ final class SystemDataViewModel {
             switch result {
             case .approved, .unavailable: break
             case .cancelled:
-                errorMessage = nil
+                confirmationProblem = nil
                 return
             case .failed:
-                errorMessage = String(localized: "Kimlik doğrulanamadı; hiçbir şey silinmedi.")
+                confirmationProblem = String(localized: "Kimlik doğrulanamadı; hiçbir şey silinmedi.")
                 return
             }
             // Changing the selection while the prompt is up withdraws the confirmation.

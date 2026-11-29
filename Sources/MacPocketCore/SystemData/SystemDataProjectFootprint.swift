@@ -5,6 +5,8 @@ import Foundation
 public enum SystemDataDerivedData {
     static let rootPath = "Library/Developer/Xcode/DerivedData"
     static let remainderID = "xcode.derivedData"
+    /// Per-project rows are this plus the DerivedData folder's name.
+    static let projectIDPrefix = remainderID + "."
 
     /// The project name in a per-project folder name; nil for Xcode's shared folders (`ModuleCache.noindex`,
     /// `SymbolCache.noindex`, `Logs`) and anything else that is not a project's own folder.
@@ -19,8 +21,6 @@ public enum SystemDataDerivedData {
         return path
     }
 
-    /// The folder that holds the `.xcodeproj`, `.xcworkspace` or `Package.swift` a DerivedData folder was
-    /// built for.
     /// The project's folder: the one holding an `.xcodeproj`/`.xcworkspace`, or the recorded path itself when
     /// Xcode opened a package folder directly.
     static func projectFolder(workspacePath: String) -> String {
@@ -30,7 +30,7 @@ public enum SystemDataDerivedData {
 
     /// Only "no such file" means gone: a folder macOS won't let MacPocket look into (Documents, Desktop without
     /// permission) still exists.
-    public static func pathIsGone(_ path: String) -> Bool {
+    static func pathIsGone(_ path: String) -> Bool {
         var info = stat()
         return lstat(path, &info) != 0 && errno == ENOENT
     }
@@ -74,7 +74,7 @@ extension SystemDataScanner {
                 : String(localized: "Xcode’un bu proje için derleme çıktıları ve dizinleri; sonraki derlemede yeniden oluşur.")
             // Several checkouts of one project share a name; the folder tells their rows apart.
             if let folder = origin?.projectFolder { detail += " " + (folder as NSString).abbreviatingWithTildeInPath }
-            let probe = SystemDataProbe(id: "xcode.derivedData.\(name)", group: .xcode, title: String(localized: "\(projectName) · DerivedData"),
+            let probe = SystemDataProbe(id: SystemDataDerivedData.projectIDPrefix + name, group: .xcode, title: String(localized: "\(projectName) · DerivedData"),
                                         detail: detail, safety: .safe, regeneration: .rebuildsLocally, locations: [],
                                         action: .removeFolder, busyBundleIDs: ["com.apple.dt.Xcode"])
             return await measure(probe, paths: [path], control: control, links: links, completeness: completeness,
@@ -118,7 +118,9 @@ public enum SystemDataProjectGrouping {
     /// the clearest thing to free; within each half the biggest project leads.
     public static func footprints(items: [SystemDataItem], now: Date = Date(),
                                   folderExists: (String) -> Bool) -> [SystemDataProjectFootprint] {
-        let byProject = Dictionary(grouping: items.filter { $0.projectPath != nil }, by: { $0.projectPath ?? "" })
+        let byProject = items.reduce(into: [String: [SystemDataItem]]()) { groups, item in
+            if let path = item.projectPath { groups[path, default: []].append(item) }
+        }
         return byProject.map { path, entries in
             let members = entries.sorted { $0.sizeBytes != $1.sizeBytes ? $0.sizeBytes > $1.sizeBytes : $0.id < $1.id }
             let newest = members.compactMap(\.lastActivity).max()
@@ -135,7 +137,7 @@ public enum SystemDataProjectGrouping {
     /// Xcode's own name for the project (the DerivedData folder's prefix) beats the folder name, which for a
     /// project kept in a subfolder is just "Apps" or "ios".
     static func projectName(_ members: [SystemDataItem]) -> String? {
-        let prefix = "xcode.derivedData."
+        let prefix = SystemDataDerivedData.projectIDPrefix
         return members.lazy.filter { $0.id.hasPrefix(prefix) }
             .compactMap { SystemDataDerivedData.projectName(folderName: String($0.id.dropFirst(prefix.count))) }.first
     }

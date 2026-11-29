@@ -69,7 +69,7 @@ enum SystemDataAppFolders {
 
 extension SystemDataScanner {
     /// Real (non-symlink) subfolders of `directory` with their canonical paths, sorted by name.
-    private static func childFolders(of directory: URL) -> [(name: String, path: String)] {
+    static func childFolders(of directory: URL) -> [(name: String, path: String)] {
         ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).sorted().compactMap { name in
             let url = directory.appending(path: name, directoryHint: .isDirectory)
             guard SystemDataProjectFinder.isRealDirectory(url.path), let path = existingCanonicalPath(url) else { return nil }
@@ -100,9 +100,10 @@ extension SystemDataScanner {
                                completeness: ScanCompleteness) async -> [SystemDataItem] {
         let support = env.home.appending(path: "Library/Application Support/JetBrains", directoryHint: .isDirectory)
         let folders = childFolders(of: support)
+        let stale = Set(SystemDataAppFolders.staleJetBrainsFolders(folders.map(\.name)))
         var items: [SystemDataItem] = []
-        for name in SystemDataAppFolders.staleJetBrainsFolders(folders.map(\.name)) {
-            guard let folder = folders.first(where: { $0.name == name }) else { continue }
+        for folder in folders where stale.contains(folder.name) {
+            let name = folder.name
             let probe = SystemDataProbe(
                 id: "jetbrains.oldVersion.\(name)", group: .toolchains, title: String(localized: "Eski JetBrains sürümü: \(name)"),
                 detail: String(localized: "Aynı IDE’nin daha yeni bir sürümünün ayar klasörü var; bu sürümün ayarları, eklentileri ve dizinleri kalmış. Eski sürüme dönersen ayarları sıfırlanır."),

@@ -100,7 +100,7 @@ struct SystemDataView: View {
                 // The confirmation lives in the page, docked where the selection summary was, so the list
                 // stays in view.
                 if let preview = model.pendingPreview {
-                    SystemDataConfirmation(preview: preview, problem: model.errorMessage, onCancel: { model.cancelRemoval() }) { Task { await model.confirmRemoval() } }
+                    SystemDataConfirmation(preview: preview, problem: model.confirmationProblem, onCancel: { model.cancelRemoval() }) { Task { await model.confirmRemoval() } }
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 } else {
                     SelectionTray(model: model)
@@ -485,7 +485,7 @@ private struct SystemDataRow: View {
                     }
                     Text(verbatim: item.detail).font(.callout).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
                     // A row MacPocket won't delete says what to do instead, without having to open it.
-                    if case .manual(let hint) = item.action {
+                    if let hint = item.action.manualHint {
                         Label { Text(verbatim: hint) } icon: { Image(systemName: "hand.point.right") }
                             .font(.caption).foregroundStyle(Color.readableSecondary).textSelection(.enabled)
                     }
@@ -517,7 +517,7 @@ private struct SystemDataRow: View {
     private var metaLine: some View {
         HStack(spacing: PocketSpacing.m) {
             // "Downloads again" would suggest an action a row without a delete button doesn't offer.
-            if !isManual { Text(item.regeneration.localizedTitle) }
+            if item.action.manualHint == nil { Text(item.regeneration.localizedTitle) }
             if let days = item.idleDays(), days >= 14 { Text("\(days) gündür dokunulmadı") }
             if let change = model.change(of: item), abs(change) >= 50_000_000 {
                 Text(verbatim: signedByteText(change) + " " + String(localized: "bu hafta")).foregroundStyle(change > 0 ? .orange : .secondary)
@@ -571,8 +571,6 @@ private struct SystemDataRow: View {
     }
 
     private var expanded: Bool { model.expandedItems.contains(item.id) }
-
-    private var isManual: Bool { if case .manual = item.action { true } else { false } }
 
     private func toggleDetails() {
         if expanded { model.expandedItems.remove(item.id) } else { model.expandedItems.insert(item.id) }
@@ -693,8 +691,9 @@ private struct SystemDataProjectsTab: View {
                 if project.isDeleted {
                     Text("Proje klasörü yok").font(.caption).foregroundStyle(.orange)
                 } else if let days = project.idleDays {
-                    Text(days >= 60 ? "\(days) gündür boşta" : "Son 60 günde kullanıldı").font(.caption)
-                        .foregroundStyle(days >= 60 ? AnyShapeStyle(.orange) : AnyShapeStyle(Color.readableSecondary))
+                    let idle = days >= 60
+                    Text(idle ? "\(days) gündür boşta" : "Son 60 günde kullanıldı").font(.caption)
+                        .foregroundStyle(idle ? Color.orange : Color.readableSecondary)
                 }
                 Text(verbatim: byteText(project.bytes)).font(.headline).monospacedDigit()
                 if project.items.contains(where: \.isShrinkable) {
@@ -708,14 +707,16 @@ private struct SystemDataProjectsTab: View {
                 }
             }
             // A single part is the card itself; listing it again would repeat the name and size.
-            ForEach(project.items.count > 1 ? project.items : []) { item in
-                HStack {
-                    Text(verbatim: item.title.components(separatedBy: " — ").first ?? item.title).font(.callout)
-                    Text(item.regeneration.localizedTitle).font(.caption).foregroundStyle(Color.readableSecondary)
-                    Spacer()
-                    Text(verbatim: byteText(item.sizeBytes)).font(.callout).monospacedDigit().foregroundStyle(Color.readableSecondary)
+            if project.items.count > 1 {
+                ForEach(project.items) { item in
+                    HStack {
+                        Text(verbatim: item.title.components(separatedBy: " — ").first ?? item.title).font(.callout)
+                        Text(item.regeneration.localizedTitle).font(.caption).foregroundStyle(Color.readableSecondary)
+                        Spacer()
+                        Text(verbatim: byteText(item.sizeBytes)).font(.callout).monospacedDigit().foregroundStyle(Color.readableSecondary)
+                    }
+                    .padding(.leading, 28)
                 }
-                .padding(.leading, 28)
             }
         }
         .pocketCard(padding: PocketSpacing.m)

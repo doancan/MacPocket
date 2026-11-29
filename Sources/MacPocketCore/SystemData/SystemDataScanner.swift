@@ -222,15 +222,12 @@ public actor SystemDataScanner {
     /// Measures already-resolved folders as one item described by `probe`.
     static func measure(_ probe: SystemDataProbe, paths: [String], control: StorageScanControl, links: HardLinkRegistry,
                         completeness: ScanCompleteness,
-                        flags: @escaping SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags,
+                        flags: @escaping SystemDataProtection.FlagReader,
                         projectPath: String? = nil) async -> SystemDataItem? {
         guard !paths.isEmpty else { return nil }
         control.setCurrent(probe.title)
         // Protected children cannot be removed, so they are not part of what the row offers to free.
-        let skipProtected: Bool = switch probe.action {
-        case .removeContents, .removeContentsOlderThan: true
-        default: false
-        }
+        let skipProtected = probe.action.removesChildren
         let measured = await StorageWork.run(control) {
             paths.map { path in
                 let protected = skipProtected ? SystemDataProtection.protectedChildren(of: path, flags: flags) : []
@@ -314,9 +311,11 @@ public actor SystemDataScanner {
 
     static func simulatorItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry) async -> [SystemDataItem] {
         var items: [SystemDataItem] = []
-        let runtimeJSON = await env.run("/usr/bin/xcrun", ["simctl", "runtime", "list", "-j"])
-        let deviceJSON = await env.run("/usr/bin/xcrun", ["simctl", "list", "devices", "-j"])
-        let matchJSON = await env.run("/usr/bin/xcrun", ["simctl", "runtime", "match", "list", "-j"])
+        // Three independent simctl processes; together they take as long as the slowest instead of the sum.
+        async let runtimeOutput = env.run("/usr/bin/xcrun", ["simctl", "runtime", "list", "-j"])
+        async let deviceOutput = env.run("/usr/bin/xcrun", ["simctl", "list", "devices", "-j"])
+        async let matchOutput = env.run("/usr/bin/xcrun", ["simctl", "runtime", "match", "list", "-j"])
+        let (runtimeJSON, deviceJSON, matchJSON) = await (runtimeOutput, deviceOutput, matchOutput)
         let matchedBuilds = matchJSON.flatMap { SystemDataParsers.matchedRuntimeBuilds(Data($0.utf8)) }
         let devices = deviceJSON.map { SystemDataParsers.simulatorDevices(Data($0.utf8)) } ?? []
         let runtimes = runtimeJSON.map { SystemDataParsers.simulatorRuntimes(Data($0.utf8)) } ?? []
