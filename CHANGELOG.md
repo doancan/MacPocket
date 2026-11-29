@@ -3,25 +3,29 @@
 All notable changes to MacPocket are documented in this file. Each release lists only the
 sections that apply, in this order: Features, Improved, Changed, Fixed, Removed, Security.
 
-## Unreleased
+## 1.1.0 — November 30, 2026
 
 ### Features
 - **Benchmark:** A new Benchmark page measures the CPU, GPU, memory and disk in standard units people can compare: EEMBC CoreMark (single and all cores), LZFSE compression and SHA-256; FP32/FP16 TFLOPS, GPU bandwidth and SGEMM through Metal; STREAM bandwidth and random-access latency; and CrystalDiskMark's SEQ1M/RND4K profiles on the internal SSD and any external drives you select in one run. Every result is validated, scored as a MacPocket Score against a reference Mac, saved to history and compared with earlier runs; results copy as text or save as JSON. A run made on battery, in Low Power Mode, while hot or under memory pressure is flagged, because those conditions lower the numbers. Also available as `macpocket-probe benchmark`.
 - **Benchmark:** Each drive shows how it is attached — Apple internal SSD, Thunderbolt 3/4/5 or USB (with link speed), the enclosure's name, the PCIe link the drive negotiated against what the drive and its enclosure support, and the theoretical ceiling — and explains a bottleneck, such as a PCIe 4.0 SSD running at PCIe 3.0 in an older enclosure. Results show how much of the link a drive reached. Also available as `macpocket-probe disk-connection`.
 - **Benchmark:** A stress test loads the CPU, GPU and memory for 1 to 60 minutes with live rates, temperature, fan and power, reports how stable performance stayed, checks the allocated memory for bad reads, and stops by itself on critical heat, memory pressure or low battery. Also available as `macpocket-probe stress`.
+- **Disk Manager:** A new page brings every disk task together in three tabs: Overview, Disk Cleaner and Space Map. It replaces the Cleanup and Disk Analysis pages and the disk tools, and saved launch pages, Shortcuts, menu bar links and command bar entries open the matching tab.
+- **Disk Manager:** Overview shows each drive in one card with free space, connection, link bottleneck, SSD health and temperature, mounts unmounted volumes, ejects drives safely and lists the apps keeping a drive busy. The space breakdown reads the APFS container, so system, snapshot and purgeable space are shown separately, and each category opens in the cleaner or the map.
+- **Disk Cleaner:** Explains what macOS reports as System Data: caches, logs, simulators, backups, build folders, container images, package manager caches, per-app caches and old downloads are measured one by one, each with a safety level, what removing it costs and the exact commands it runs. One button cleans what is safe to remove now; rows whose app is open or that need a password are skipped and the reason is shown.
+- **Disk Cleaner:** The last results are kept between launches, so the tab opens instantly without scanning. Automatic and Shortcuts cleaning only touch known safe items, never ask for a password and never include per-app caches.
+- **Space Map:** One scan of a folder or drive feeds a treemap, lists of large, old and duplicate files and a folder view, with one selection across all of them. Click selects a tile, double click opens a folder or previews a file with Quick Look. Duplicates are compared by content and always keep one copy, and files inside developer folders such as `.git` or `node_modules` are never offered as duplicates.
 
-### Changed
-- **Disk Manager:** Space Lens and Files are one tab, Space Map. A folder or drive is scanned once; the map, the large, folder and old file lists and the duplicate finder all read that scan, with one selection that survives folder and view changes and one removal tray (Trash or delete, following your choice). Single click selects a tile, double click opens a folder or previews a file with Quick Look (Space also previews). Duplicates are found automatically after the scan, the oldest copy of each group is kept by default, and you can keep another one. Stop keeps what was measured as a partial result, and unreadable folders and iCloud-only bytes are listed instead of hidden. Saved links to the old Files tab open Space Map.
-- **Disk Manager:** Cleanup, Disk Analysis and the Disk X-Ray, Disk Health and USB Eject tools are one page, Disk Manager, with Overview, Disk Cleaner and Space Map tabs. Disk Cleaner holds the former Disk X-Ray and Cleanup in one view. The overview shows every drive in one card: free space, connection and bottleneck, SSD health and safe eject, with the apps holding a drive. Saved launch pages, Shortcuts, menu bar links and command bar entries open the matching tab. The ⌘1–⌘9 page shortcuts follow the new sidebar order.
-- **Disk Manager:** Cleanup, Disk Analysis and the Disk X-Ray, Disk Health and USB Eject tools are one page, Disk Manager, with Overview, Disk Cleaner, Space Lens and Files tabs. Disk Cleaner holds the former Disk X-Ray and Cleanup in one view. The overview shows every drive in one card: free space, connection and bottleneck, SSD health and safe eject, with the apps holding a drive. Saved launch pages, Shortcuts, menu bar links and command bar entries open the matching tab. The ⌘1–⌘9 page shortcuts follow the new sidebar order.
-- **Disk Cleaner:** One view measures every row with its safety and what removing it costs; one button removes what can be cleaned now (Safe rows that need no password and whose apps are closed) through the same confirmation as any removal (every command, administrator prompt, open apps, Touch ID). It also lists each app's cache folder (selectable by hand, never part of the one-tap clean), old downloads and installers, and code editor and Signal caches. Gradle caches and device support files are Review. The tab never starts a scan on its own: it shows the last results instead.
+### Improved
+- **Disk Manager:** Every tab shares one scan status row, one empty state and one place for the scan button; ⌘R rescans, Esc stops and the layout fits a 960-point window. The map, lists and badges are readable with VoiceOver and the keyboard, and large maps stay smooth while hovering.
 
 ### Fixed
-- **Disk Manager:** SSD health stays visible: only the first reading used to work, and every refresh after it came back empty until the app quit.
-- **Disk Cleaner:** "Select Safe" no longer ticks the Trash, and "Ready to free" shows what the one-tap button removes. A cache location reached through a link in the home folder is no longer followed, and emptying the Trash in "Move to Trash" mode deletes its items instead of moving them back into the Trash.
+- **Disk Manager:** SSD health stays visible after the first reading.
 
 ### Removed
-- **Tools:** Similar Images and the Tools page's Files category.
+- **Tools:** Similar Images and the Files category, now covered by Space Map.
+
+### Security
+- **Disk Manager:** Removing from Disk Cleaner or Space Map asks for Touch ID or the password when that setting is on. A removal plan is checked again right before it runs: an item that changed since the scan, such as a newer download with the same name, is left in place, and a plan that empties the Trash says it is permanent even in Move to Trash mode.
 
 ## 1.0.1 — November 27, 2026
 
