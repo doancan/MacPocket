@@ -1,0 +1,856 @@
+import AppKit
+import MacPocketCore
+import SwiftUI
+
+/// Alan Haritası: the treemap and the large, folder, stale and duplicate lists of one scan, with one
+/// selection and one removal tray.
+struct AreaMapView: View {
+    @Bindable var model: AreaMapModel
+    @State private var hovered: String?
+    @State private var confirmRemoval = false
+    @State private var showFilter = false
+    @State private var showPartialInfo = false
+    @AppStorage(RemovalModePreference.storageKey) private var removalMode: RemovalMode = .deletePermanently
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
+            topRow
+            FullDiskAccessBanner(consequence: "Korunan klasörler boyutlara sayılmaz; toplamlar gerçek kullanımdan düşük görünebilir.")
+            if let failure = model.failure { PocketMessage(failure, tone: model.hasScan ? .warning : .critical) }
+            if let result = model.resultMessage { PocketMessage(result, tone: .success) }
+            content
+            if !model.selection.isEmpty { tray }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .task { model.refreshLocations() }
+        .alert(removalMode == .deletePermanently ? "Seçilen öğeler kalıcı olarak silinsin mi?" : "Seçilen öğeler Çöp’e taşınsın mı?",
+               isPresented: $confirmRemoval) {
+            Button("Vazgeç", role: .cancel) {}
+            Button(removalMode == .deletePermanently ? "Kalıcı Olarak Sil" : "Çöp’e Taşı", role: .destructive) {
+                model.removeSelection(mode: removalMode)
+            }
+        } message: {
+            Text(confirmationMessage)
+        }
+    }
+
+    // MARK: Top row
+
+    private var topRow: some View {
+        HStack(spacing: PocketSpacing.s) {
+            locationMenu
+            if model.hasScan {
+                Button { model.goUp() } label: { Image(systemName: "chevron.left") }
+                    .disabled(model.breadcrumb.count < 2 || model.busy)
+                    .keyboardShortcut(.upArrow, modifiers: .command)
+                    .help("Üst klasöre dön (⌘↑)")
+                    .accessibilityLabel("Üst klasör")
+                breadcrumb
+            }
+            Spacer(minLength: PocketSpacing.s)
+            if model.hasScan { filterButton }
+            if model.scanning {
+                Button("Durdur", role: .cancel) { model.stop() }
+                    .keyboardShortcut(.cancelAction)
+                    .help("Taramayı bitirir; o ana kadar ölçülenler kısmi sonuç olarak kalır")
+            } else if model.rootURL != nil {
+                Button { model.scan() } label: { Label(model.hasScan ? "Yeniden Tara" : "Tara", systemImage: "arrow.clockwise") }
+                    .buttonStyle(.pocketPrimary)
+                    .disabled(model.working)
+                    .help("\(abbreviated(model.rootURL)) klasörünü tara")
+            }
+        }
+    }
+
+    private var locationMenu: some View {
+        Menu {
+            ForEach(model.locations) { location in
+                Button { model.scan(location.url) } label: {
+                    Label(location.freeBytes.map { "\(location.title) · \(pocketDiskBytes($0)) boş" } ?? location.title,
+                          systemImage: location.symbol)
+                }
+            }
+            Divider()
+            Button("Klasör Seç…") { model.chooseFolder() }
+        } label: {
+            Label(model.rootURL.map { FileManager.default.displayName(atPath: $0.path) } ?? String(localized: "Konum seç"),
+                  systemImage: "folder")
+        }
+        .menuStyle(.button)
+        .fixedSize()
+        .disabled(model.busy)
+        .help("Haritalanacak konumu seç")
+    }
+
+    private var breadcrumb: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: PocketSpacing.xxs) {
+                let trail = model.breadcrumb
+                ForEach(Array(trail.enumerated()), id: \.element.id) { index, node in
+                    if index > 0 { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary) }
+                    Button { model.goTo(node.path) } label: {
+                        Text(index == 0 ? abbreviated(node.url) : node.name)
+                            .fontWeight(index == trail.count - 1 ? .semibold : .regular)
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(index == trail.count - 1 ? .primary : .secondary)
+                    .disabled(model.busy)
+                }
+            }
+            .font(.callout)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func abbreviated(_ url: URL?) -> String {
+        url.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? ""
+    }
+
+    private var filterButton: some View {
+        Button { showFilter.toggle() } label: {
+            Image(systemName: model.filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+        }
+        .buttonStyle(.borderless)
+        .disabled(!model.mode.isList)
+        .accessibilityLabel("Filtre")
+        .help(model.mode.isList ? Text("Türe, boyuta ve yaşa göre süz") : Text("Filtre liste görünümlerinde çalışır"))
+        .popover(isPresented: $showFilter, arrowEdge: .bottom) { AreaMapFilterPopover(filter: $model.filter) }
+    }
+
+    // MARK: Content
+
+    @ViewBuilder
+    private var content: some View {
+        if model.scanning, model.expandingPath == nil || !model.hasScan {
+            scanningState
+        } else if let current = model.current {
+            VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                statusRow(current)
+                modePicker
+                switch model.mode {
+                case .map: mapContent(current)
+                case .duplicates: duplicatesContent
+                default: listContent
+                }
+            }
+        } else {
+            emptyState
+        }
+    }
+
+    private var scanningState: some View {
+        VStack(spacing: PocketSpacing.l) {
+            PocketScanRing(tint: PocketPage.diskManager.tint, symbol: "square.grid.3x3.square", active: true)
+            Text("\(abbreviated(model.rootURL)) haritalanıyor").font(.title3.weight(.semibold))
+            Text(pocketScanProgressText(model.progress)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            Text("Büyük klasörler bir dakikayı bulabilir. Durdurursan o ana kadar ölçülenler gösterilir.")
+                .font(.subheadline).foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: PocketSpacing.l) {
+            VStack(spacing: PocketSpacing.xs) {
+                Image(systemName: "square.grid.3x3.square").font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
+                Text("Hangi konum haritalansın?").font(.title3.weight(.semibold))
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 190, maximum: 260), spacing: PocketSpacing.m)], spacing: PocketSpacing.m) {
+                ForEach(model.locations) { location in locationCard(location) }
+                Button { model.chooseFolder() } label: {
+                    Label("Klasör Seç…", systemImage: "folder.badge.plus")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .pocketCard(padding: PocketSpacing.m)
+            }
+            .frame(maxWidth: 760)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func locationCard(_ location: AreaMapLocation) -> some View {
+        Button { model.scan(location.url) } label: {
+            HStack(spacing: PocketSpacing.m) {
+                PocketIconTile(symbol: location.symbol, tint: PocketPage.diskManager.tint, size: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: location.title).font(.headline).lineLimit(1)
+                    if let free = location.freeBytes {
+                        Text("\(pocketDiskBytes(free)) boş").font(.caption).foregroundStyle(.secondary)
+                    } else if let last = model.lastScanBytes(for: location.url) {
+                        Text("Son tarama \(pocketDiskBytes(last))").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pocketCard(padding: PocketSpacing.m)
+        .help("\(abbreviated(location.url)) klasörünü tara")
+    }
+
+    // MARK: Status
+
+    private func statusRow(_ node: SpaceLensNode) -> some View {
+        HStack(spacing: PocketSpacing.m) {
+            Text(pocketDiskBytes(node.allocatedBytes)).font(.title2.weight(.bold)).monospacedDigit()
+                .help(node.logicalBytes > 0 ? Text("Diskte kapladığı alan. Dosya boyutları toplamı: \(pocketDiskBytes(node.logicalBytes))") : Text("Diskte kapladığı alan"))
+            Text("\(node.fileCount) dosya").foregroundStyle(.secondary).monospacedDigit()
+            if model.working {
+                ProgressView().controlSize(.small)
+                Text(removalMode == .deletePermanently ? "Siliniyor…" : "Çöp’e taşınıyor…").foregroundStyle(.secondary)
+            }
+            if model.scanning, let path = model.expandingPath {
+                ProgressView().controlSize(.small)
+                Text("\((path as NSString).lastPathComponent) yükleniyor · \(pocketScanProgressText(model.progress))")
+                    .foregroundStyle(.secondary).lineLimit(1)
+            }
+            if model.isPartial { partialBadge }
+            if model.catalog.cloudOnlyBytes > 0 {
+                MiniBadge(text: String(localized: "iCloud’da \(pocketDiskBytes(model.catalog.cloudOnlyBytes))"), systemImage: "icloud")
+                    .help("Bu dosyalar yalnız iCloud’da; Mac’te yer kaplamazlar. Boyut listelerine ve yinelenen aramasına dahil edilmez, içerikleri indirilmez.")
+            }
+            Spacer(minLength: 0)
+            if let date = model.scannedAt {
+                Text(date.formatted(.relative(presentation: .named).locale(pocketLocale)))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .help(Text("Tarama zamanı: \(date.formatted(date: .abbreviated, time: .standard))"))
+            }
+        }
+        .font(.callout)
+    }
+
+    private var partialBadge: some View {
+        Button { showPartialInfo.toggle() } label: {
+            PocketStatusBadge(text: "Kısmi sonuç", systemImage: PocketTone.warning.symbol, tone: .warning)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Nelerin eksik olduğunu göster")
+        .popover(isPresented: $showPartialInfo, arrowEdge: .bottom) { partialPopover }
+    }
+
+    private var partialPopover: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            Text("Bazı öğeler ölçülemedi").font(.headline)
+            if model.stoppedEarly { Label("Tarama durduruldu; o ana kadar ölçülenler gösteriliyor.", systemImage: "stop.circle") }
+            if model.limitReached { Label("Süre veya öğe sınırına ulaşıldı; bazı klasörler eksik ölçüldü.", systemImage: "timer") }
+            if let tree = model.tree, tree.inaccessibleCount > 0 {
+                Label("\(tree.inaccessibleCount) öğeye erişilemedi (izin gerekebilir).", systemImage: "lock")
+                ForEach(model.unreadablePaths, id: \.self) { path in
+                    Text(verbatim: (path as NSString).abbreviatingWithTildeInPath)
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
+                if !FullDiskAccessMonitor.shared.granted {
+                    Button("Tam Disk Erişimi Ver…") { FullDiskAccessMonitor.shared.requestAccess() }
+                        .controlSize(.small)
+                }
+            }
+        }
+        .font(.callout)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 340, alignment: .leading)
+        .padding(PocketSpacing.l)
+    }
+
+    private var modePicker: some View {
+        GlassTabBar(tabs: AreaMapMode.allCases.map { mode in
+            GlassTab(id: mode, text: title(of: mode))
+        }, selection: $model.mode)
+        .accessibilityLabel("Görünüm")
+        .frame(maxWidth: 640)
+        .disabled(model.busy)
+    }
+
+    private func title(of mode: AreaMapMode) -> Text {
+        guard mode == .duplicates, case .ready = model.duplicateStatus, model.duplicateCount > 0 else { return Text(mode.title) }
+        return Text("\(Text(mode.title)) \(Text(verbatim: "\(model.duplicateCount)").foregroundStyle(.secondary))")
+    }
+
+    // MARK: Map
+
+    private func mapContent(_ current: SpaceLensNode) -> some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            HStack(alignment: .top, spacing: PocketSpacing.m) {
+                AreaMapTreemap(model: model, node: current, hovered: $hovered, requestRemoval: requestRemoval)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minHeight: 320)
+                    .disabled(model.busy)
+                AreaMapChildList(model: model, node: current, hovered: $hovered, requestRemoval: requestRemoval)
+                    .frame(width: 340)
+            }
+            legend
+        }
+    }
+
+    private var legend: some View {
+        HStack(spacing: PocketSpacing.m) {
+            ForEach([SpaceLensKind.folder, .package, .image, .video, .archive, .document, .other], id: \.self) { kind in
+                HStack(spacing: PocketSpacing.xs) {
+                    RoundedRectangle(cornerRadius: 2).fill(kind.color).frame(width: 9, height: 9)
+                    Text(kind.title)
+                }
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+    }
+
+    // MARK: Lists
+
+    private var listContent: some View {
+        AreaMapTable(model: model, rows: model.rows, requestRemoval: requestRemoval)
+            .disabled(model.busy)
+            .overlay { if model.rows.isEmpty { emptyList } }
+    }
+
+    private var duplicatesContent: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            duplicateControls
+            AreaMapTable(model: model, rows: model.rows, requestRemoval: requestRemoval)
+                .disabled(model.busy)
+                .overlay { if model.rows.isEmpty { emptyList } }
+        }
+    }
+
+    @ViewBuilder private var duplicateControls: some View {
+        HStack(spacing: PocketSpacing.m) {
+            switch model.duplicateStatus {
+            case .running(let progress):
+                ProgressView(value: Double(progress.completedBytes), total: Double(max(1, progress.totalBytes)))
+                    .frame(width: 160)
+                Text("İçerikler karşılaştırılıyor · \(pocketDiskBytes(progress.completedBytes)) / \(pocketDiskBytes(progress.totalBytes))")
+                    .foregroundStyle(.secondary).monospacedDigit()
+                Button("Vazgeç") { model.cancelDuplicates() }.controlSize(.small)
+            case .ready:
+                let reclaimable = model.duplicateGroups.reduce(Int64(0)) { $0 + $1.reclaimableBytes }
+                Text("\(model.duplicateCount) grup · \(pocketDiskBytes(reclaimable)) geri alınabilir").foregroundStyle(.secondary).monospacedDigit()
+                Button("Fazla Kopyaları Seç") { model.selectExtraCopies() }
+                    .controlSize(.small)
+                    .disabled(model.duplicateGroups.isEmpty || model.busy)
+                    .help("Her grupta korunan kopya dışındakileri seç")
+                InfoButton(text: String(localized: "Yalnız 1 MB ve üstü dosyalara bakılır. Her grupta en eski kopya korunur; başka bir kopyayı korumak için satırın yıldızına tıkla. Kopyalardan en az biri her zaman kalır."))
+            case .failed(let message):
+                PocketMessage(message, tone: .warning)
+            case .idle:
+                Text("Yinelenen arama durduruldu").foregroundStyle(.secondary)
+                Button("Yeniden Ara") { model.findDuplicates() }.controlSize(.small).disabled(model.busy)
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.callout)
+    }
+
+    @ViewBuilder private var emptyList: some View {
+        if model.mode == .duplicates, case .running = model.duplicateStatus {
+            EmptyView()
+        } else if model.filter.isActive {
+            ContentUnavailableView("Bu görünümde öğe yok", systemImage: "line.3.horizontal.decrease.circle",
+                                   description: Text("Filtreyi değiştirmeyi dene."))
+        } else if model.mode == .duplicates {
+            ContentUnavailableView("Yinelenen dosya yok", systemImage: "doc.on.doc")
+        } else {
+            ContentUnavailableView("Bu görünümde öğe yok", systemImage: "tray")
+        }
+    }
+
+    // MARK: Selection tray and removal
+
+    private var tray: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+            HStack(spacing: PocketSpacing.s) {
+                Text("\(model.selectedEntries.count) seçili · \(pocketDiskBytes(model.selectedBytes))")
+                    .font(.callout.weight(.medium)).monospacedDigit()
+                Button("Seçimi Temizle") { model.clearSelection() }.buttonStyle(.borderless)
+                Spacer(minLength: PocketSpacing.s)
+                Button("Finder’da Göster") { model.reveal(model.selectedEntries.map(\.path)) }
+                RemovalModePicker().disabled(model.busy)
+                Button(removalMode.actionTitle, role: .destructive) { confirmRemoval = true }
+                    .keyboardShortcut(.delete, modifiers: .command)
+                    .disabled(model.selectedEntries.isEmpty || model.busy || !model.groupsWithoutSurvivor.isEmpty)
+                    .help("Seçili öğeleri kaldır (⌘⌫)")
+            }
+            if !model.groupsWithoutSurvivor.isEmpty {
+                Label("Her yinelenen grupta en az bir kopya kalmalı.", systemImage: PocketTone.warning.symbol)
+                    .font(.subheadline).foregroundStyle(PocketTone.warning.color)
+            }
+        }
+        .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
+    }
+
+    private func requestRemoval(_ paths: [String]) {
+        model.select(Set(paths))
+        confirmRemoval = true
+    }
+
+    /// What the confirmation lists: the first few items by name, so it is clear what goes.
+    private var confirmationMessage: String {
+        let shown = 5
+        var lines = model.selectedEntries.prefix(shown).map { "• \($0.name)" }
+        let more = model.selectedEntries.count - shown
+        if more > 0 { lines.append(String(localized: "… ve \(more) öğe daha")) }
+        let consequence = removalMode == .deletePermanently
+            ? String(localized: "Kalıcı olarak silinir; geri alınamaz. Alan hemen açılır.")
+            : String(localized: "Finder’daki Çöp’ten geri alabilirsin; alan Çöp boşaltılınca açılır.")
+        return "\(String(localized: "\(model.selectedEntries.count) öğe · \(pocketDiskBytes(model.selectedBytes))"))\n\(lines.joined(separator: "\n"))\n\(consequence)"
+    }
+}
+
+// MARK: - Filter
+
+private struct AreaMapFilterPopover: View {
+    @Binding var filter: AreaMapFilter
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
+            Text("Tür").font(.headline)
+            PocketFlowLayout(spacing: PocketSpacing.xs, lineSpacing: PocketSpacing.xs) {
+                ForEach(AreaMapFilter.offeredKinds, id: \.self) { kind in
+                    Toggle(isOn: Binding(get: { filter.kinds.contains(kind) }, set: { on in
+                        if on { filter.kinds.insert(kind) } else { filter.kinds.remove(kind) }
+                    })) { Label(kind.title, systemImage: kind.symbol) }
+                    .toggleStyle(.button)
+                    .controlSize(.small)
+                }
+            }
+            Picker("En az boyut", selection: $filter.minimumBytes) {
+                Text("Tüm boyutlar").tag(Int64(0))
+                ForEach(AreaMapFilter.sizeSteps, id: \.self) { Text("\(pocketDiskBytes($0))+").tag($0) }
+            }
+            Picker("Son değiştirilme", selection: $filter.olderThanDays) {
+                Text("Hepsi").tag(0)
+                Text("30 günden eski").tag(30)
+                Text("90 günden eski").tag(90)
+                Text("1 yıldan eski").tag(365)
+            }
+            HStack {
+                Spacer()
+                Button("Sıfırla") { filter = AreaMapFilter() }.disabled(!filter.isActive)
+            }
+        }
+        .frame(width: 320)
+        .padding(PocketSpacing.l)
+    }
+}
+
+// MARK: - Shared item actions
+
+/// The actions every surface offers for items: tiles, list rows and table rows.
+private struct AreaMapItemMenu: View {
+    let model: AreaMapModel
+    let paths: [String]
+    let requestRemoval: ([String]) -> Void
+    @AppStorage(RemovalModePreference.storageKey) private var removalMode: RemovalMode = .deletePermanently
+
+    var body: some View {
+        let allSelected = paths.allSatisfy(model.isSelected)
+        Button("Hızlı Bak") { model.quickLook(paths) }
+        Button("Aç") { model.open(paths) }
+        Button("Finder’da Göster") { model.reveal(paths) }
+        Button("Yolu Kopyala") { model.copyPaths(paths) }
+        Divider()
+        Button(allSelected ? ("Seçimi Kaldır" as LocalizedStringKey) : "Seç") {
+            if allSelected { model.select(model.selection.subtracting(paths)) } else { model.add(Set(paths)) }
+        }
+        Button(removalMode.actionTitle, role: .destructive) { requestRemoval(paths) }
+            .disabled(model.busy)
+    }
+}
+
+// MARK: - Lists
+
+private struct AreaMapTable: View {
+    let model: AreaMapModel
+    let rows: [AreaMapRow]
+    let requestRemoval: ([String]) -> Void
+    @State private var sortOrder = [KeyPathComparator(\AreaMapRow.allocatedBytes, order: .reverse)]
+
+    /// Duplicate copies stay adjacent in their groups; other lists follow the chosen column.
+    private var sortedRows: [AreaMapRow] { model.mode == .duplicates ? rows : rows.sorted(using: sortOrder) }
+
+    private var selectionBinding: Binding<Set<String>> {
+        let visible = Set(rows.map(\.id))
+        return Binding(get: { model.selection.intersection(visible) },
+                       set: { model.replaceSelection(among: visible, with: $0) })
+    }
+
+    var body: some View {
+        Table(sortedRows, selection: selectionBinding, sortOrder: $sortOrder) {
+            TableColumn("Ad", value: \.name) { row in
+                HStack(spacing: PocketSpacing.s) {
+                    Image(nsImage: PocketIconCache.typeIcon(for: row.url, isDirectory: row.isFolder))
+                        .resizable().scaledToFit().frame(width: 20, height: 20).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                        Text(verbatim: row.name).lineLimit(1)
+                        Text(verbatim: subtitle(row)).font(.subheadline).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                    if model.mode == .duplicates { keeperControl(row) }
+                }
+                .padding(.vertical, PocketSpacing.xxs)
+                .help(row.path)
+            }
+            .width(min: 260, ideal: 460)
+            TableColumn("Tür", value: \.kindTitle) { row in
+                Text(verbatim: row.kindTitle).foregroundStyle(.secondary)
+            }
+            .width(min: 70, ideal: 100)
+            TableColumn("Boyut", value: \.allocatedBytes) { row in
+                Text(pocketDiskBytes(row.allocatedBytes)).monospacedDigit()
+                    .help(Text("Diskte kapladığı alan. Dosya boyutu: \(pocketDiskBytes(row.logicalBytes))"))
+            }
+            .width(min: 80, ideal: 100)
+            TableColumn("Değiştirilme", value: \.modified) { row in
+                Text(row.modified.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(.secondary)
+            }
+            .width(min: 100, ideal: 130)
+        }
+        .tableStyle(.inset)
+        .contextMenu(forSelectionType: String.self) { ids in
+            if !ids.isEmpty { AreaMapItemMenu(model: model, paths: orderedPaths(ids), requestRemoval: requestRemoval) }
+        } primaryAction: { ids in
+            if ids.count == 1, let id = ids.first { model.activate(id) }
+        }
+        .onKeyPress(.space) {
+            let visible = orderedPaths(model.selection.intersection(rows.map(\.id)))
+            guard !visible.isEmpty else { return .ignored }
+            model.quickLook(visible)
+            return .handled
+        }
+    }
+
+    private func orderedPaths(_ ids: Set<String>) -> [String] { sortedRows.map(\.id).filter(ids.contains) }
+
+    private func subtitle(_ row: AreaMapRow) -> String {
+        guard let group = row.group else { return (row.parent as NSString).abbreviatingWithTildeInPath }
+        return String(localized: "Grup \(group) · \(row.groupSize) kopya") + " · " + (row.parent as NSString).abbreviatingWithTildeInPath
+    }
+
+    @ViewBuilder private func keeperControl(_ row: AreaMapRow) -> some View {
+        Spacer(minLength: 0)
+        if row.isKeeper {
+            MiniBadge(text: String(localized: "Korunur"), systemImage: "star.fill", tint: PocketTone.success.color)
+        } else {
+            Button { model.setKeeper(row.path) } label: { Image(systemName: "star") }
+                .buttonStyle(.borderless)
+                .help("Bunu koru, diğerlerini kaldırılabilir say")
+                .accessibilityLabel("Bunu koru")
+        }
+    }
+}
+
+// MARK: - Treemap
+
+extension SpaceLensKind {
+    var color: Color {
+        switch self {
+        case .folder: Color(hex: 0x0A84FF)
+        case .package: Color(hex: 0x7B5CFF)
+        case .image: Color(hex: 0xFFB800)
+        case .video: Color(hex: 0xFF375F)
+        case .audio: Color(hex: 0xFF6FB5)
+        case .archive: Color(hex: 0xA2845E)
+        case .document: Color(hex: 0x30B0C7)
+        case .code: Color(hex: 0x32B76A)
+        case .diskImage: Color(hex: 0x5E5CE6)
+        case .other: Color(hex: 0x8E8E93)
+        case .remainder: Color(light: 0xC9CCD3, dark: 0x4A4D55)
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .folder: "folder.fill"
+        case .package: "shippingbox.fill"
+        case .image: "photo"
+        case .video: "film"
+        case .audio: "waveform"
+        case .archive: "doc.zipper"
+        case .document: "doc.text"
+        case .code: "chevron.left.forwardslash.chevron.right"
+        case .diskImage: "externaldrive"
+        case .other: "doc"
+        case .remainder: "ellipsis"
+        }
+    }
+}
+
+/// Folder colors rotate through cool hues so neighbouring folders stay distinguishable.
+private let folderPalette: [Color] = [0x0A84FF, 0x30B0C7, 0x5E5CE6, 0x22A55B, 0x00A6C8, 0x6C8CFF, 0x3D9BE9, 0x34C1A6]
+    .map { Color(hex: $0) }
+
+private func tileColor(_ node: SpaceLensNode, folderIndex: Int) -> Color {
+    node.kind == .folder ? folderPalette[folderIndex % folderPalette.count] : node.kind.color
+}
+
+private struct AreaMapTreemap: View {
+    let model: AreaMapModel
+    let node: SpaceLensNode
+    @Binding var hovered: String?
+    let requestRemoval: ([String]) -> Void
+    @State private var pointer: CGPoint?
+
+    private struct Tile {
+        let node: SpaceLensNode
+        let rect: CGRect
+        let color: Color
+        let nested: [(rect: CGRect, color: Color)]
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let tiles = layout(in: CGRect(origin: .zero, size: proxy.size))
+            ZStack(alignment: .topLeading) {
+                Canvas { context, _ in
+                    for tile in tiles { draw(tile, in: &context) }
+                }
+                if let hoveredTile = tiles.first(where: { $0.node.id == hovered }), let pointer {
+                    tooltip(hoveredTile.node)
+                        .position(tooltipPosition(pointer, in: proxy.size))
+                        .allowsHitTesting(false)
+                }
+            }
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let location):
+                    pointer = location
+                    let id = tiles.first { $0.rect.contains(location) }?.node.id
+                    if hovered != id { hovered = id }
+                case .ended:
+                    pointer = nil
+                    hovered = nil
+                }
+            }
+            // A single click selects (folders too); a double click enters a folder or previews a file.
+            .gesture(SpatialTapGesture(count: 2).exclusively(before: SpatialTapGesture(count: 1)).onEnded { value in
+                switch value {
+                case .first(let tap):
+                    if let tile = tile(at: tap.location, in: tiles) { model.activate(tile.node.path) }
+                case .second(let tap):
+                    if let tile = tile(at: tap.location, in: tiles) { model.toggle(tile.node.path) }
+                }
+            })
+            .contextMenu {
+                if let id = hovered, let tile = tiles.first(where: { $0.node.id == id }), tile.node.kind != .remainder {
+                    AreaMapItemMenu(model: model, paths: [tile.node.path], requestRemoval: requestRemoval)
+                }
+            }
+            .focusable()
+            .focusEffectDisabled()
+            .onKeyPress(.space) {
+                let paths = hovered.map { [$0] } ?? model.selectedEntries.map(\.path)
+                guard !paths.isEmpty else { return .ignored }
+                model.quickLook(paths)
+                return .handled
+            }
+            .background(PocketTheme.sidebar, in: RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Alan haritası")
+            .accessibilityValue(tiles.prefix(5).map { "\($0.node.name) \(pocketDiskBytes($0.node.allocatedBytes))" }.joined(separator: ", "))
+        }
+    }
+
+    private func tile(at point: CGPoint, in tiles: [Tile]) -> Tile? {
+        tiles.first { $0.rect.contains(point) && $0.node.kind != .remainder }
+    }
+
+    private func layout(in bounds: CGRect) -> [Tile] {
+        let children = (node.children ?? []).filter { $0.allocatedBytes > 0 }
+        guard !children.isEmpty else { return [] }
+        let rects = Treemap.layout(children.map { Double($0.allocatedBytes) }, in: bounds.insetBy(dx: 2, dy: 2))
+        var folderIndex = 0
+        return zip(children, rects).compactMap { child, rect in
+            guard rect.width >= 1, rect.height >= 1 else { return nil }
+            let color = tileColor(child, folderIndex: folderIndex)
+            if child.kind == .folder { folderIndex += 1 }
+            // A glimpse of the next level inside large folders.
+            var nested: [(CGRect, Color)] = []
+            if child.kind == .folder, rect.width > 90, rect.height > 70, let grandchildren = child.children {
+                let inner = rect.insetBy(dx: 5, dy: 5)
+                let area = CGRect(x: inner.minX, y: inner.minY + 20, width: inner.width, height: max(0, inner.height - 20))
+                let visible = grandchildren.filter { $0.allocatedBytes > 0 }.prefix(60)
+                let innerRects = Treemap.layout(visible.map { Double($0.allocatedBytes) }, in: area)
+                nested = zip(visible, innerRects).filter { $1.width >= 3 && $1.height >= 3 }.map { grandchild, innerRect in
+                    (innerRect, grandchild.kind == .folder ? Color.white : grandchild.kind.color)
+                }
+            }
+            return Tile(node: child, rect: rect, color: color, nested: nested)
+        }
+    }
+
+    private func draw(_ tile: Tile, in context: inout GraphicsContext) {
+        let rect = tile.rect.insetBy(dx: 1, dy: 1)
+        guard rect.width > 0, rect.height > 0 else { return }
+        let isHovered = hovered == tile.node.id
+        let isSelected = model.isSelected(tile.node.path)
+        let radius = min(6, min(rect.width, rect.height) / 4)
+        let shape = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
+        context.fill(shape, with: .linearGradient(Gradient(colors: [tile.color.opacity(isHovered ? 1 : 0.92), tile.color.opacity(isHovered ? 0.88 : 0.74)]),
+                                                  startPoint: CGPoint(x: rect.minX, y: rect.minY),
+                                                  endPoint: CGPoint(x: rect.minX, y: rect.maxY)))
+        for nested in tile.nested {
+            let inner = nested.rect.insetBy(dx: 0.75, dy: 0.75)
+            guard inner.width > 0, inner.height > 0 else { continue }
+            context.fill(Path(roundedRect: inner, cornerRadius: min(3, min(inner.width, inner.height) / 4)),
+                         with: .color(nested.color.opacity(nested.color == .white ? 0.18 : 0.55)))
+        }
+        if isSelected {
+            context.stroke(shape, with: .color(.white), lineWidth: 3)
+            context.stroke(Path(roundedRect: rect.insetBy(dx: 3, dy: 3), cornerRadius: max(0, radius - 2)),
+                           with: .color(.black.opacity(0.35)), lineWidth: 1)
+        } else if isHovered {
+            context.stroke(shape, with: .color(.white.opacity(0.9)), lineWidth: 2)
+        }
+        guard rect.width > 54, rect.height > 22 else { return }
+        // Tiles with nested children have no room below the name, so their size rides on the same line.
+        let label = tile.nested.isEmpty
+            ? Text(tile.node.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+            : Text("\(Text(tile.node.name).font(.system(size: 11, weight: .semibold)))  \(Text(pocketDiskBytes(tile.node.allocatedBytes)).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.85)))").foregroundStyle(.white)
+        let size = Text(pocketDiskBytes(tile.node.allocatedBytes)).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+        var clipped = context
+        clipped.clip(to: Path(rect.insetBy(dx: 5, dy: 3)))
+        clipped.draw(label, at: CGPoint(x: rect.minX + 6, y: rect.minY + 4), anchor: .topLeading)
+        if rect.height > 40, tile.nested.isEmpty {
+            clipped.draw(size, at: CGPoint(x: rect.minX + 6, y: rect.minY + 19), anchor: .topLeading)
+        }
+    }
+
+    private func tooltip(_ node: SpaceLensNode) -> some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+            HStack(spacing: PocketSpacing.xs) {
+                Image(systemName: node.kind.symbol).foregroundStyle(node.kind == .folder ? PocketTheme.accent : node.kind.color)
+                Text(node.name).font(.callout.weight(.semibold)).lineLimit(1)
+            }
+            (node.fileCount > 1 ? Text("\(pocketDiskBytes(node.allocatedBytes)) · \(node.kind.title) · \(node.fileCount) dosya")
+                : Text(verbatim: "\(pocketDiskBytes(node.allocatedBytes)) · \(node.kind.title)"))
+                .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+            if node.logicalBytes > 0, node.logicalBytes != node.allocatedBytes {
+                Text("Dosya boyutu \(pocketDiskBytes(node.logicalBytes))").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+            if node.kind != .remainder {
+                Text("Tıkla: seç").font(.caption2).foregroundStyle(.tertiary)
+                (node.kind == .folder ? Text("Çift tıkla: içine gir") : Text("Çift tıkla: Hızlı Bak")).font(.caption2).foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.horizontal, PocketSpacing.s).padding(.vertical, PocketSpacing.xs + 2)
+        .frame(maxWidth: 260, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: PocketRadius.small + 2, style: .continuous))
+        .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+        .fixedSize()
+    }
+
+    private func tooltipPosition(_ point: CGPoint, in size: CGSize) -> CGPoint {
+        let width: CGFloat = 220, height: CGFloat = 80
+        var x = point.x + 16 + width / 2
+        var y = point.y + 18 + height / 2
+        if x + width / 2 > size.width { x = point.x - 16 - width / 2 }
+        if y + height / 2 > size.height { y = point.y - 18 - height / 2 }
+        return CGPoint(x: max(width / 2, x), y: max(height / 2, y))
+    }
+}
+
+// MARK: - Children list
+
+private struct AreaMapChildList: View {
+    let model: AreaMapModel
+    let node: SpaceLensNode
+    @Binding var hovered: String?
+    let requestRemoval: ([String]) -> Void
+
+    var body: some View {
+        let children = node.children ?? []
+        let total = Double(max(1, node.allocatedBytes))
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("İçerik").font(.headline)
+                Spacer()
+                Text("\(children.count) öğe").font(.subheadline).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
+            Divider()
+            if children.isEmpty {
+                ContentUnavailableView("Klasör boş", systemImage: "folder", description: Text("Burada ölçülecek öğe yok."))
+                    .frame(maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
+                            row(child, index: index, share: Double(child.allocatedBytes) / total)
+                        }
+                    }
+                    .padding(.vertical, PocketSpacing.xs)
+                }
+            }
+        }
+        .frame(maxHeight: .infinity)
+        .pocketCard(padding: 0, radius: PocketRadius.medium)
+    }
+
+    private func row(_ child: SpaceLensNode, index: Int, share: Double) -> some View {
+        let selectable = child.identity != nil && child.kind != .remainder
+        let selected = model.isSelected(child.path)
+        return HStack(spacing: PocketSpacing.s) {
+            Toggle("", isOn: Binding(get: { selected }, set: { _ in model.toggle(child.path) }))
+                .toggleStyle(.checkbox).labelsHidden()
+                .disabled(!selectable || model.busy)
+                .opacity(selectable ? 1 : 0)
+                .accessibilityLabel("\(child.name) seç")
+            Group {
+                if child.kind == .remainder {
+                    Image(systemName: "ellipsis.circle").resizable().foregroundStyle(.secondary)
+                } else {
+                    Image(nsImage: PocketIconCache.typeIcon(for: child.url, isDirectory: child.kind == .folder || child.kind == .package))
+                        .resizable()
+                }
+            }
+            .scaledToFit().frame(width: 20, height: 20).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: PocketSpacing.xs) {
+                    Text(verbatim: child.name).lineLimit(1).truncationMode(.middle)
+                    if !child.complete {
+                        Image(systemName: PocketTone.warning.symbol).font(.caption2).foregroundStyle(PocketTone.warning.color)
+                            .help("Bu klasör tam ölçülemedi.")
+                    }
+                }
+                GeometryReader { proxy in
+                    Capsule().fill(Color.secondary.opacity(0.15))
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(barColor(child, index: index)).frame(width: max(2, proxy.size.width * share))
+                        }
+                }
+                .frame(height: 3)
+            }
+            Text(pocketDiskBytes(child.allocatedBytes)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            if child.kind == .folder {
+                Button { model.enter(child.path) } label: { Image(systemName: "chevron.right") }
+                    .buttonStyle(.borderless)
+                    .disabled(model.busy)
+                    .help(child.needsExpansion ? Text("İçini tara ve aç") : Text("İçine gir"))
+                    .accessibilityLabel("\(child.name) klasörünü aç")
+            } else {
+                Image(systemName: "chevron.right").opacity(0).accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, PocketSpacing.m).padding(.vertical, 5)
+        .background(hovered == child.id ? Color.accentColor.opacity(0.1) : (selected ? Color.accentColor.opacity(0.06) : .clear))
+        .contentShape(Rectangle())
+        .onHover { inside in hovered = inside ? child.id : (hovered == child.id ? nil : hovered) }
+        .onTapGesture(count: 2) { if selectable { model.activate(child.path) } }
+        .onTapGesture { if selectable { model.toggle(child.path) } }
+        .help(child.kind == .remainder ? Text("Ayrı gösterilemeyecek kadar küçük öğelerin toplamı") : Text(verbatim: child.path))
+        .contextMenu {
+            if selectable { AreaMapItemMenu(model: model, paths: [child.path], requestRemoval: requestRemoval) }
+        }
+    }
+
+    private func barColor(_ child: SpaceLensNode, index: Int) -> Color {
+        guard child.kind == .folder else { return child.kind.color }
+        let folderIndex = (node.children ?? []).prefix(index).filter { $0.kind == .folder && $0.allocatedBytes > 0 }.count
+        return tileColor(child, folderIndex: folderIndex)
+    }
+}
