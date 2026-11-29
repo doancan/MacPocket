@@ -97,6 +97,34 @@ final class SpaceLensTests: StorageFixtureCase {
         XCTAssertEqual(updated.node(at: root.appendingPathComponent("a").path)?.children?.count, 1)
     }
 
+    func testUnlistedRemovalShrinksAncestorsAndTheRemainder() async throws {
+        let root = try fixture()
+        let deep = try write(root.appendingPathComponent("one/two/three/deep.bin"), bytes: 90_000)
+        for index in 0..<6 { try write(root.appendingPathComponent("many/f\(index)"), bytes: (index + 1) * 20_000) }
+        let report = try await scan(root) { $0.retainedDepth = 2; $0.childrenPerFolder = 3 }
+        let tree = report.root
+        XCTAssertNil(tree.node(at: deep.path))
+        let size = allocated(deep)
+        let shrunk = tree.removing(unlisted: SpaceLensRemoval(path: deep.path, allocatedBytes: size, logicalBytes: 90_000))
+        XCTAssertEqual(shrunk.allocatedBytes, tree.allocatedBytes - size)
+        XCTAssertEqual(shrunk.fileCount, tree.fileCount - 1)
+        let one = try XCTUnwrap(shrunk.node(at: root.appendingPathComponent("one").path))
+        XCTAssertEqual(one.allocatedBytes, try XCTUnwrap(tree.node(at: root.appendingPathComponent("one").path)).allocatedBytes - size)
+        XCTAssertEqual(shrunk.logicalBytes, tree.logicalBytes - 90_000)
+        // A file folded into the remainder of a wide folder shrinks that remainder instead.
+        let many = try XCTUnwrap(report.root.node(at: root.appendingPathComponent("many").path))
+        XCTAssertNotNil(many.children, "wide folders are retained at this depth")
+        let tiny = root.appendingPathComponent("many/f0")
+        let folded = tree.removing(unlisted: SpaceLensRemoval(path: tiny.path, allocatedBytes: allocated(tiny), logicalBytes: 20_000))
+        let remainder = try XCTUnwrap(folded.node(at: root.appendingPathComponent("many").path)?.children?.first { $0.kind == .remainder })
+        let originalRemainder = try XCTUnwrap(many.children?.first { $0.kind == .remainder })
+        XCTAssertEqual(remainder.allocatedBytes, originalRemainder.allocatedBytes - allocated(tiny))
+        XCTAssertEqual(remainder.fileCount, originalRemainder.fileCount - 1)
+        // Paths outside the tree change nothing.
+        XCTAssertEqual(tree.removing(unlisted: SpaceLensRemoval(path: "/elsewhere/x", allocatedBytes: 5, logicalBytes: 5)).allocatedBytes,
+                       tree.allocatedBytes)
+    }
+
     func testBudgetProducesHonestPartialTree() async throws {
         let root = try fixture()
         for index in 0..<3_000 { try write(root.appendingPathComponent("d\(index % 2)/f\(index)"), bytes: 1) }

@@ -91,6 +91,21 @@ final class StorageRealSystemTests: XCTestCase {
         let childSum = (report.root.children ?? []).reduce(Int64(0)) { $0 + $1.allocatedBytes }
         XCTAssertLessThanOrEqual(childSum, report.root.allocatedBytes)
     }
+    /// What collecting the file lists costs on a whole home folder (package lookups included): the same walk with
+    /// the catalog off and on, twice, so a cold cache does not favour either. Reports only: timings on a busy Mac vary too much to assert.
+    func testCatalogOverheadOnHome() async throws {
+        try XCTSkipUnless(enabled)
+        for collects in [false, true, false, true] {
+            var options = SpaceLensOptions()
+            options.collectsCatalog = collects
+            let control = StorageScanControl(maximumDuration: 90, maximumEntries: 5_000_000)
+            let started = Date()
+            let report = try await SpaceLensScanner().scan(home, options: options, control: control)
+            let elapsed = Date().timeIntervalSince(started)
+            line("home walk, \(collects ? "catalog on " : "catalog off"): \(String(format: "%.1f", elapsed)) s, entries \(report.visitedEntries), limit \(report.limitReached), complete \(report.root.complete), large \(report.catalog.large.count)")
+        }
+    }
+
     /// The catalog and the duplicate finder on a real developer folder (no privacy-protected locations).
     func testCatalogAndDuplicatesOnProjectsFolder() async throws {
         try XCTSkipUnless(enabled)

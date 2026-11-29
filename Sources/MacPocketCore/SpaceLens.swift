@@ -119,6 +119,45 @@ public struct SpaceLensNode: Identifiable, Sendable, Equatable {
     }
 }
 
+/// A file that was removed but has no node of its own in the tree: it lies deeper than the retained depth or
+/// was folded into a remainder. Its ancestors still have to shrink.
+public struct SpaceLensRemoval: Sendable {
+    public let path: String
+    public let allocatedBytes: Int64
+    public let logicalBytes: Int64
+
+    public init(path: String, allocatedBytes: Int64, logicalBytes: Int64) {
+        self.path = path
+        self.allocatedBytes = allocatedBytes
+        self.logicalBytes = logicalBytes
+    }
+}
+
+extension SpaceLensNode {
+    /// Returns a copy where every ancestor of the removed file is smaller by its size and one file. When the file
+    /// sat in a folded remainder (no retained folder leads to it), the remainder shrinks as well.
+    public func removing(unlisted removal: SpaceLensRemoval) -> SpaceLensNode {
+        guard removal.path.hasPrefix(path == "/" ? "/" : path + "/") else { return self }
+        var copy = self
+        copy.shrink(by: removal)
+        guard var children = copy.children else { return copy }
+        if let index = children.firstIndex(where: { $0.kind != .remainder && removal.path.hasPrefix($0.path + "/") }) {
+            children[index] = children[index].removing(unlisted: removal)
+        } else if let index = children.firstIndex(where: { $0.kind == .remainder }) {
+            children[index].shrink(by: removal)
+        }
+        copy.children = children.sorted { $0.allocatedBytes > $1.allocatedBytes }
+        return copy
+    }
+
+    private mutating func shrink(by removal: SpaceLensRemoval) {
+        self = SpaceLensNode(path: path, name: name, kind: kind, allocatedBytes: max(0, allocatedBytes - removal.allocatedBytes),
+                             fileCount: max(0, fileCount - 1), identity: identity, children: children, complete: complete,
+                             inaccessibleCount: inaccessibleCount, logicalBytes: max(0, logicalBytes - removal.logicalBytes),
+                             modifiedSeconds: modifiedSeconds)
+    }
+}
+
 public struct SpaceLensOptions: Sendable {
     /// Levels below the root whose children are kept in memory.
     public var retainedDepth = 3
@@ -406,13 +445,15 @@ struct SpaceLensAssembler {
             case .directory:
                 let parent = stack.last
                 let parentRetainsChildren = parent?.retainsChildren ?? parentRetains
-                // Package detection costs a LaunchServices lookup, so it only runs where the result matters: shown
-                // nodes, and folders whose files may be listed (a package interior must never be offered). A
-                // package always has an extension, which skips the lookup for most folders.
-                let needsPackageCheck = parentRetainsChildren || catalog != nil
+                // Package detection costs a LaunchServices lookup, so it only runs where the result matters. Shown
+                // nodes are checked exactly. Deeper folders are checked only for the file lists (a package
+                // interior must never be offered), and only when the name has an extension, which skips the
+                // lookup for most folders; an extensionless bundle there is still refused at removal.
                 let isPackage = level > 0 && (parent?.isPackage == true
-                    || (needsPackageCheck && !(entry.path as NSString).pathExtension.isEmpty
-                        && isPackageDirectory(URL(fileURLWithPath: entry.path))))
+                    || (parentRetainsChildren
+                        ? isPackageDirectory(URL(fileURLWithPath: entry.path))
+                        : catalog != nil && !(entry.path as NSString).pathExtension.isEmpty
+                            && isPackageDirectory(URL(fileURLWithPath: entry.path))))
                 let retains = !isPackage && level < options.retainedDepth
                 // Only shown nodes (which may be offered for Trash) need an exact identity; fts's stat
                 // lacks the nanoseconds FileTrashRequest compares, so it is read again with lstat.

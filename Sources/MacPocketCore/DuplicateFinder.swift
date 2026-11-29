@@ -53,19 +53,28 @@ public struct DuplicateFinder: Sendable {
     public init(concurrency: Int = 4) { self.concurrency = max(1, concurrency) }
 
     public func groups(in files: [CatalogFile], progress: @escaping @Sendable (DuplicateProgress) -> Void = { _ in }) async throws -> [DuplicateGroup] {
+        // The hashing blocks on disk reads, so it runs on GCD threads; cancellation reaches them through a flag.
+        let cancel = CancelFlag()
+        return try await withTaskCancellationHandler {
+            try await compare(files, progress: progress, cancel: cancel)
+        } onCancel: { cancel.set() }
+    }
+
+    private func compare(_ files: [CatalogFile], progress: @escaping @Sendable (DuplicateProgress) -> Void,
+                         cancel: CancelFlag) async throws -> [DuplicateGroup] {
         let candidates = Dictionary(grouping: files.filter { $0.logicalBytes > 0 }, by: \.logicalBytes).values.filter { $0.count > 1 }.flatMap { $0 }
         let tracker = ProgressTracker(total: candidates.reduce(0) { $0 + $1.logicalBytes }, report: progress)
         progress(DuplicateProgress(completedBytes: 0, totalBytes: tracker.total))
 
         // Stage 1: the first 64 KB tells apart almost everything that merely shares a size.
-        let prefixed = try await hashed(candidates) { file in Self.digest(of: file, limit: Self.prefixBytes, tracker: tracker) }
+        let prefixed = try await hashed(candidates) { file in Self.digest(of: file, limit: Self.prefixBytes, tracker: tracker, cancel: cancel) }
         var survivors: [CatalogFile] = []
         for group in Dictionary(grouping: prefixed, by: { Self.key($0.0.logicalBytes, $0.1) }).values {
             if group.count > 1 { survivors += group.map(\.0) } else { tracker.add(group[0].0.logicalBytes) }
         }
 
         // Stage 2: full content of what is still ambiguous.
-        let full = try await hashed(survivors) { file in Self.digest(of: file, limit: nil, tracker: tracker) }
+        let full = try await hashed(survivors) { file in Self.digest(of: file, limit: nil, tracker: tracker, cancel: cancel) }
         return Dictionary(grouping: full, by: { $0.1 }).compactMap { hash, members in
             members.count > 1 ? DuplicateGroup(id: hash, files: members.map(\.0)) : nil
         }.sorted { $0.reclaimableBytes == $1.reclaimableBytes ? $0.id < $1.id : $0.reclaimableBytes > $1.reclaimableBytes }
@@ -83,7 +92,10 @@ public struct DuplicateFinder: Sendable {
                 guard let file = iterator.next() else { return }
                 group.addTask {
                     try Task.checkCancellation()
-                    guard let value = hash(file) else { return nil }
+                    let value = await withCheckedContinuation { continuation in
+                        DispatchQueue.global(qos: .utility).async { continuation.resume(returning: hash(file)) }
+                    }
+                    guard let value else { return nil }
                     return (file, value)
                 }
             }
@@ -100,7 +112,7 @@ public struct DuplicateFinder: Sendable {
     /// Nil when the file changed, vanished or is unreadable. `limit` nil reads the whole file and adds each chunk
     /// to the tracker; a file that drops out counts as done so progress still reaches 100%. A prefix read
     /// counts nothing: a file is done once its prefix proves it unique, or once it is fully read.
-    private static func digest(of file: CatalogFile, limit: Int?, tracker: ProgressTracker) -> String? {
+    private static func digest(of file: CatalogFile, limit: Int?, tracker: ProgressTracker, cancel: CancelFlag) -> String? {
         var info = stat()
         guard lstat(file.path, &info) == 0, info.st_flags & WalkEntry.datalessFlag == 0,
               (try? FileIdentity.read(file.url)) == file.identity,
@@ -113,7 +125,7 @@ public struct DuplicateFinder: Sendable {
         var remaining = limit ?? Int.max
         var read: Int64 = 0
         while remaining > 0 {
-            if Task.isCancelled { return nil }
+            if cancel.isSet { return nil }
             guard let data = try? handle.read(upToCount: min(remaining, chunkBytes)), !data.isEmpty else { break }
             hasher.update(data: data)
             remaining -= data.count
@@ -147,4 +159,11 @@ private final class ProgressTracker: @unchecked Sendable {
         }
         report(DuplicateProgress(completedBytes: value, totalBytes: total))
     }
+}
+
+private final class CancelFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var flag = false
+    func set() { lock.withLock { flag = true } }
+    var isSet: Bool { lock.withLock { flag } }
 }
