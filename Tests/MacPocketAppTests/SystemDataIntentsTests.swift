@@ -220,6 +220,20 @@ final class SystemDataExperienceTests: XCTestCase {
         XCTAssertNil(forgetting.report, "with remembering off nothing is kept between launches")
     }
 
+    func testSelectingTheSafeItemsNeverTicksTheTrashAndMatchesTheOneTapSet() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let trashed = environment.home.appending(path: ".Trash/old.bin")
+        try FileManager.default.createDirectory(at: trashed.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(count: 6_000_000).write(to: trashed)
+        let page = model(environment, defaults: temporaryDefaults(), root: root)
+        try await scanned(page)
+        XCTAssertEqual(page.items.first { $0.id == "trash.user" }?.safety, .safe, "emptying the Trash is safe, just never automatic")
+        page.toggleSafe()
+        XCTAssertEqual(page.selection, ["pkg.homebrew"])
+        XCTAssertEqual(page.selection, Set(page.cleanableNow.map(\.id)))
+    }
+
     func testTheCleanButtonDoesNothingWhenNothingIsCleanable() async throws {
         let (root, environment, _) = try fixture(extraSafeMegabytes: 0)
         defer { try? FileManager.default.removeItem(at: root) }

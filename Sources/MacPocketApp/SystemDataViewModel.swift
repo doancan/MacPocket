@@ -279,9 +279,9 @@ final class SystemDataViewModel {
         if ids.isSubset(of: selection) { selection.subtract(ids) } else { selection.formUnion(ids) }
     }
 
-    /// Ticks every removable Safe item on screen, or unticks them when they already are.
+    /// Ticks every Safe item on screen, or unticks them when they already are. The Trash is never among them.
     func toggleSafe() {
-        let safe = Set(visibleItems.filter { $0.safety == .safe && $0.isRemovable && $0.sizeBytes > 0 }.map(\.id))
+        let safe = Set(visibleItems.filter(SystemDataAutoClean.isSafeCandidate).map(\.id))
         guard !safe.isEmpty else { return }
         if safe.isSubset(of: selection) { selection.subtract(safe) } else { selection.formUnion(safe) }
         freeUpNote = nil

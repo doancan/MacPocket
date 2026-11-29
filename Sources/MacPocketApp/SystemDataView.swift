@@ -261,15 +261,17 @@ private struct SystemDataOverview: View {
         let review = items.filter { $0.safety == .review }.reduce(Int64(0)) { $0 + $1.sizeBytes }
         let manual = items.filter { $0.safety == .manual || !$0.isRemovable && $0.safety == .safe }.reduce(Int64(0)) { $0 + $1.sizeBytes }
         let total = max(1, safe + review + manual)
+        // One definition of "can go now" for the tile and the one-tap card: what the button would remove.
         let cleanable = model.isScanning ? [] : model.cleanableNow
+        let cleanableBytes = cleanable.reduce(Int64(0)) { $0 + $1.sizeBytes }
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             // Three across while they fit, then fewer; the row always fills the width (no empty column on a
             // wide window).
             TileRow(minimumWidth: 250, spacing: PocketSpacing.m) {
                 PocketMetricTile(title: "Sistem Verisi", value: "\(byteText(items.reduce(0) { $0 + $1.sizeBytes }))",
                                  detail: weeklyDetail, icon: "scope", color: PocketTheme.accent)
-                PocketMetricTile(title: "Hemen boşaltılabilir", value: "\(byteText(safe))",
-                                 detail: "Güvenli olarak işaretli kalemlerin toplamı", icon: "checkmark.shield", color: PocketTone.success.color)
+                PocketMetricTile(title: "Hemen boşaltılabilir", value: "\(byteText(cleanableBytes))",
+                                 detail: "Parola istemeyen, uygulaması kapalı Güvenli kalemler", icon: "checkmark.shield", color: PocketTone.success.color)
                 // Free space comes with the finished report; until then say so instead of showing a false "0
                 // bytes".
                 Group {
@@ -286,11 +288,8 @@ private struct SystemDataOverview: View {
             }
             if !cleanable.isEmpty {
                 HStack(spacing: PocketSpacing.m) {
-                    VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                        Text("\(byteText(cleanable.reduce(0) { $0 + $1.sizeBytes })) parola istemeden tek dokunuşla temizlenebilir").font(.headline)
-                        Text("\(cleanable.count) Güvenli kalem; her komut silmeden önce gösterilir ve onayını bekler.")
-                            .font(.callout).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text("\(cleanable.count) Güvenli kalem tek dokunuşla temizlenebilir").font(.headline)
+                    InfoButton(text: String(localized: "Her komut silmeden önce gösterilir ve onayını bekler. Parola isteyenler ve uygulaması açık olanlar dahil değil; onları listeden seçebilirsin."))
                     Spacer(minLength: PocketSpacing.m)
                     Button { model.cleanSafeNow() } label: { Label("Güvenlileri Temizle…", systemImage: "sparkles") }
                         .buttonStyle(.pocketPrimary).disabled(model.removing)

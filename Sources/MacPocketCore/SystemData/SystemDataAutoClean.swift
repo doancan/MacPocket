@@ -8,11 +8,17 @@ public enum SystemDataAutoClean {
                                 home: URL = FileManager.default.homeDirectoryForCurrentUser,
                                 temporaryDirectory: URL = FileManager.default.temporaryDirectory) -> [SystemDataItem] {
         items.filter { item in
-            guard item.safety == .safe, item.isRemovable, item.sizeKnown, item.sizeBytes > 0,
-                  item.group != .trash, item.busyBundleIDs.allSatisfy({ !runningBundleIDs.contains($0) }) else { return false }
+            guard isSafeCandidate(item), item.busyBundleIDs.allSatisfy({ !runningBundleIDs.contains($0) }) else { return false }
             let preview = SystemDataRemovalPlanner.preview(items: [item], mode: .deletePermanently, home: home, temporaryDirectory: temporaryDirectory)
             return !(preview.lines.first?.requiresAdministrator ?? true)
         }
+    }
+
+    /// What "the Safe items" means wherever they are picked together ("Güvenlileri Seç", one tap, the weekly
+    /// clean): Safe, removable, with a known size. The Trash is Safe to empty but never emptied as part of
+    /// them, because what it holds does not come back.
+    public static func isSafeCandidate(_ item: SystemDataItem) -> Bool {
+        item.safety == .safe && item.isRemovable && item.sizeKnown && item.sizeBytes > 0 && item.group != .trash
     }
 
     /// A weekly clean is due once seven days have passed since the last one (or there never was one).
