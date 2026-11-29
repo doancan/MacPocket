@@ -1,4 +1,5 @@
 import Foundation
+import MacPocketShared
 
 /// What the privileged helper exposes to MacPocket. Replies carry an error message on failure, nil on
 /// success.
@@ -15,9 +16,10 @@ import Foundation
 
 public enum MacPocketHelperConstants {
     // These are persistent installation identities, despite the helper now serving more than fan control.
-    // Changing them creates a different service and discards the wizard's existing authorization.
-    public static let machServiceName = "com.doancan.MacPocket.FanHelper"
-    public static let daemonPlistName = "com.doancan.MacPocket.FanHelper.plist"
+    // Changing them creates a different service and discards the wizard's existing authorization. The release
+    // app keeps "com.doancan.MacPocket.FanHelper"; the development build gets its own helper next to it.
+    public static let machServiceName = PocketIdentity.helperServiceName
+    public static let daemonPlistName = PocketIdentity.helperServiceName + ".plist"
     /// The app sends a heartbeat this often while a manual profile is active.
     public static let heartbeatInterval: TimeInterval = 5
     /// The helper releases the fans after this long without one.

@@ -525,8 +525,7 @@ private struct PocketAdvancedSettings: View {
     }
 
     private func revealDataFolder() {
-        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MacPocket", isDirectory: true)
+        let folder = PocketIdentity.supportDirectory
         if FileManager.default.fileExists(atPath: folder.path) {
             NSWorkspace.shared.activateFileViewerSelecting([folder])
         } else {

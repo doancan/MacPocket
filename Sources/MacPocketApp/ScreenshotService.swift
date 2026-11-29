@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import MacPocketShared
 @preconcurrency import ScreenCaptureKit
 
 /// MacPocket's screenshot tool: shortcuts, freezing the screens, capturing an area, window or screen with
@@ -41,7 +42,7 @@ final class ScreenshotService: ObservableObject {
         #if DEBUG
         if let url = ModuleRuntimeAudit.dataURL("screenshot-history.json") { return url }
         #endif
-        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("MacPocket", isDirectory: true)
+        let folder = PocketIdentity.supportDirectory
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder.appendingPathComponent("screenshot-history.json")
     }()

@@ -22,6 +22,30 @@
 `macpocket-probe` exposes the core services without the UI, for example
 `swift run macpocket-probe system` or `swift run macpocket-probe processes`.
 
+## Development build (MacPocket Dev)
+
+`scripts/build/build-app.sh` (debug, the default) packages **MacPocket Dev**: bundle identifier
+`com.doancan.MacPocket.dev`, a black icon with a DEV badge, and no automatic updates. It runs next to an installed
+release copy without touching it:
+
+| | Release app | MacPocket Dev |
+| --- | --- | --- |
+| Preferences | `com.doancan.MacPocket` | `com.doancan.MacPocket.dev` |
+| Data | `~/Library/Application Support/MacPocket` | `~/Library/Application Support/MacPocket Dev` |
+| Privacy grants | its own | its own (granted once for the Dev build) |
+| Privileged helper | `com.doancan.MacPocket.FanHelper` | `com.doancan.MacPocket.dev.FanHelper` |
+| Widget | `com.doancan.MacPocket.Widget` | `com.doancan.MacPocket.dev.Widget` |
+
+All of these derive from `PocketIdentity` (`Sources/MacPocketShared`); new code that stores files uses
+`PocketIdentity.supportDirectory` instead of a literal folder. Global shortcuts are still per user, so give the
+Dev build different ones (or leave them off) when both run at once. The internet control filter needs the release
+identifiers' provisioning profiles and is left out of the Dev build.
+
+`MACPOCKET_VARIANT=release` packages a debug build as the release app, and `MACPOCKET_VARIANT=dev` an optimized
+build as MacPocket Dev (useful for benchmarking a change). `scripts/build/install-local.sh debug` installs
+`~/Applications/MacPocket Dev.app` without quitting the release app. The Dev icon is generated from the release
+icon with `swift scripts/build/generate-dev-icon.swift <AppIcon.iconset> <AppIconDev.iconset>` and `iconutil`.
+
 ## Signing and permissions
 
 `scripts/build/build-app.sh` signs with the first valid *Developer ID Application* or

@@ -2,6 +2,7 @@ import Combine
 import Foundation
 import MacPocketCore
 import UsageCore
+import MacPocketShared
 
 public struct AIUsageNotice: Sendable {
     public let accountID: UUID
@@ -40,7 +41,8 @@ public final class AIUsageService: ObservableObject {
     private var defaultsObserver: AnyCancellable?
 
     public init(defaults: UserDefaults = .standard,
-                cacheURL: URL? = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/MacPocket/AIUsage/accounts.json"),
+                cacheURL: URL? = FileManager.default.homeDirectoryForCurrentUser.appending(path: PocketIdentity.supportPathInHome)
+                    .appending(path: "AIUsage/accounts.json"),
                 factory: @escaping ProviderFactory = AIUsageProviderFactory.make) {
         self.defaults = defaults
         self.cacheURL = cacheURL

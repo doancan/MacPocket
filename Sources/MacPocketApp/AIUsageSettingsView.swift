@@ -3,6 +3,7 @@ import MacPocketAIUsage
 import MacPocketCore
 import SwiftUI
 import UsageCore
+import MacPocketShared
 
 struct AIUsageSettingsView: View {
     var embedded = false
@@ -353,8 +354,8 @@ private struct AIUsageAddAccountSheet: View {
         let source: AIUsageSource
         if provider == .claude {
             if newProfile {
-                let path = FileManager.default.homeDirectoryForCurrentUser
-                    .appending(path: "Library/Application Support/MacPocket/AIUsage/ClaudeProfiles/\(newID.uuidString)").path
+                let path = FileManager.default.homeDirectoryForCurrentUser.appending(path: PocketIdentity.supportPathInHome)
+                    .appending(path: "AIUsage/ClaudeProfiles/\(newID.uuidString)").path
                 source = .claudeProfile(directory: path, service: nil)
             } else {
                 let input = selectedPath.trimmingCharacters(in: .whitespacesAndNewlines)

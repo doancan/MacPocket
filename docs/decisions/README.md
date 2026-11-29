@@ -13,6 +13,7 @@ old one and update the old record's status.
 | [0002](0002-sparkle-updates-via-github-releases.md) | Ship updates with Sparkle and GitHub Releases | Accepted |
 | [0003](0003-privileged-helper-over-xpc.md) | Isolate privileged work in an XPC helper | Accepted |
 | [0004](0004-turkish-source-localization.md) | Turkish literals as localization keys | Accepted |
+| [0006](0006-separate-development-build-identity.md) | A separate identity for the development build | Accepted |
 
 ## Template
 

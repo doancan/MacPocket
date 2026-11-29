@@ -1,4 +1,5 @@
 import Foundation
+import MacPocketShared
 
 public struct SystemDataArchiveRecord: Codable, Sendable, Equatable, Identifiable {
     public let id: String
@@ -63,8 +64,7 @@ public actor SystemDataArchiver {
     }
 
     public static var defaultManifest: URL {
-        URL.applicationSupportDirectory.appending(path: "MacPocket", directoryHint: .isDirectory)
-            .appending(path: "system-data-archives.json", directoryHint: .notDirectory)
+        PocketIdentity.supportDirectory.appending(path: "system-data-archives.json", directoryHint: .notDirectory)
     }
 
     public static let liveRunner: CommandRunner = { executable, arguments in

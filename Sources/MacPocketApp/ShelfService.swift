@@ -2,6 +2,7 @@ import AppKit
 import ImageIO
 import MacPocketCore
 import UniformTypeIdentifiers
+import MacPocketShared
 
 struct ShelfRow: Equatable, Identifiable {
     let id: UUID
@@ -53,8 +54,7 @@ final class ShelfService: ObservableObject {
         #if DEBUG
         if let url = ModuleRuntimeAudit.dataURL("shelf") { return url }
         #endif
-        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MacPocket/Shelf", isDirectory: true)
+        return PocketIdentity.supportDirectory.appendingPathComponent("Shelf", isDirectory: true)
     }()
     private var filesDirectory: URL { directory.appendingPathComponent("Files", isDirectory: true) }
     private var archiveURL: URL { directory.appendingPathComponent("shelf.json") }

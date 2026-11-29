@@ -4,6 +4,22 @@ macpocket_root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$macpocket_root"
 macpocket_configuration="${1:-debug}"
 case "$macpocket_configuration" in debug|release) ;; *) echo "usage: build-app.sh [debug|release]" >&2; exit 1 ;; esac
+# Variant: "dev" packages MacPocket Dev (own bundle identifier, preferences, Application Support folder, privacy
+# grants and helper; black icon with a DEV badge; no auto-update), so it runs next to the installed release app.
+# Debug builds are dev and release builds are release unless MACPOCKET_VARIANT says otherwise.
+if [ "$macpocket_configuration" = debug ]; then macpocket_variant="${MACPOCKET_VARIANT:-dev}"; else macpocket_variant="${MACPOCKET_VARIANT:-release}"; fi
+case "$macpocket_variant" in dev|release) ;; *) echo "error: MACPOCKET_VARIANT must be dev or release" >&2; exit 1 ;; esac
+if [ "$macpocket_variant" = dev ]; then
+    macpocket_bundle_id="com.doancan.MacPocket.dev"
+    macpocket_display_name="MacPocket Dev"
+    macpocket_icon="Resources/AppIconDev.icns"
+else
+    macpocket_bundle_id="com.doancan.MacPocket"
+    macpocket_display_name="MacPocket"
+    macpocket_icon="Resources/AppIcon.icns"
+fi
+macpocket_helper_label="$macpocket_bundle_id.FanHelper"
+echo "variant: $macpocket_variant ($macpocket_bundle_id)" >&2
 # Optional, for release signing: MACPOCKET_SIGN_IDENTITY="Developer ID Application: ..."
 # Optional, for notarization: MACPOCKET_NOTARY_PROFILE=<profile name from xcrun notarytool store-credentials>
 # Without an explicit identity, prefer a valid Developer ID / Apple Development certificate: macOS ties
@@ -25,14 +41,25 @@ install -m 755 "$macpocket_binary_dir/MacPocket" "$macpocket_app_dir/Contents/Ma
 # Keep the installed executable and daemon identities used by the original setup wizard.
 install -m 755 "$macpocket_binary_dir/MacPocketHelper" "$macpocket_app_dir/Contents/MacOS/MacPocketFanHelper"
 mkdir -p "$macpocket_app_dir/Contents/Library/LaunchDaemons"
-install -m 644 Resources/Daemons/com.doancan.MacPocket.FanHelper.plist "$macpocket_app_dir/Contents/Library/LaunchDaemons/"
-plutil -lint "$macpocket_app_dir/Contents/Library/LaunchDaemons/com.doancan.MacPocket.FanHelper.plist" >/dev/null
+# The daemon's label, Mach service and owning app follow the variant (PocketIdentity.helperServiceName).
+macpocket_daemon_plist="$macpocket_app_dir/Contents/Library/LaunchDaemons/$macpocket_helper_label.plist"
+sed -e "s/com\.doancan\.MacPocket\.FanHelper/$macpocket_helper_label/g" \
+    -e "s/<string>com\.doancan\.MacPocket<\/string>/<string>$macpocket_bundle_id<\/string>/" \
+    Resources/Daemons/com.doancan.MacPocket.FanHelper.plist > "$macpocket_daemon_plist"
+chmod 644 "$macpocket_daemon_plist"
+plutil -lint "$macpocket_daemon_plist" >/dev/null
 install -m 644 Resources/Info.plist "$macpocket_app_dir/Contents/Info.plist"
+if [ "$macpocket_variant" = dev ]; then
+    macpocket_info="$macpocket_app_dir/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $macpocket_bundle_id" \
+        -c "Set :CFBundleName $macpocket_display_name" -c "Set :CFBundleDisplayName $macpocket_display_name" \
+        -c "Delete :SUFeedURL" -c "Set :SUEnableAutomaticChecks false" "$macpocket_info"
+fi
 # Sparkle (auto-update) ships as a framework next to the binary; the app loads it from Contents/Frameworks.
 mkdir -p "$macpocket_app_dir/Contents/Frameworks"
 ditto "$macpocket_binary_dir/Sparkle.framework" "$macpocket_app_dir/Contents/Frameworks/Sparkle.framework"
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$macpocket_app_dir/Contents/MacOS/MacPocket"
-install -m 644 Resources/AppIcon.icns "$macpocket_app_dir/Contents/Resources/AppIcon.icns"
+install -m 644 "$macpocket_icon" "$macpocket_app_dir/Contents/Resources/AppIcon.icns"
 install -m 644 Resources/SSHManagerIcon.icns "$macpocket_app_dir/Contents/Resources/SSHManagerIcon.icns"
 install -m 644 Resources/AIProviderClaude.png "$macpocket_app_dir/Contents/Resources/AIProviderClaude.png"
 install -m 644 Resources/AIProviderOpenAI.png "$macpocket_app_dir/Contents/Resources/AIProviderOpenAI.png"
@@ -81,7 +108,7 @@ else
     echo "warning: App Intents const-value files not found; Shortcuts actions not embedded" >&2
 fi
 # The helper is signed on its own, before the app seals it into the bundle.
-macpocket_helper_flags=(--force --identifier com.doancan.MacPocket.FanHelper --sign "$macpocket_identity")
+macpocket_helper_flags=(--force --identifier "$macpocket_helper_label" --sign "$macpocket_identity")
 if [ "$macpocket_configuration" = release ]; then macpocket_helper_flags+=(--options runtime); fi
 if [ "$macpocket_configuration" = release ] && [ "$macpocket_identity" != "-" ]; then macpocket_helper_flags+=(--timestamp); fi
 codesign "${macpocket_helper_flags[@]}" "$macpocket_app_dir/Contents/MacOS/MacPocketFanHelper"
@@ -96,13 +123,14 @@ codesign "${macpocket_sparkle_flags[@]}" "$macpocket_sparkle/Versions/B/Autoupda
 codesign "${macpocket_sparkle_flags[@]}" "$macpocket_sparkle/Versions/B/Updater.app"
 codesign "${macpocket_sparkle_flags[@]}" "$macpocket_sparkle"
 # The Disk Röntgeni widget (WidgetKit extension), signed before the app seals it. The app works without it.
-if ! ./scripts/build/embed-widget.sh "$macpocket_app_dir" "$macpocket_configuration" "$macpocket_identity"; then
+if ! ./scripts/build/embed-widget.sh "$macpocket_app_dir" "$macpocket_configuration" "$macpocket_identity" "$macpocket_variant"; then
     echo "warning: widget extension failed to embed; packaging the app without it" >&2
     rm -rf "$macpocket_app_dir/Contents/PlugIns/MacPocketWidget.appex"
 fi
 macpocket_app_entitlements="Resources/MacPocket.entitlements"
 if [ "$macpocket_configuration" = release ]; then macpocket_app_entitlements="Resources/MacPocketRelease.entitlements"; fi
-if [ -n "${MACPOCKET_FILTER_HOST_PROFILE:-}${MACPOCKET_FILTER_PROVIDER_PROFILE:-}" ]; then
+# The network filter's provisioning profiles name the release identifiers, so MacPocket Dev ships without it.
+if [ "$macpocket_variant" = release ] && [ -n "${MACPOCKET_FILTER_HOST_PROFILE:-}${MACPOCKET_FILTER_PROVIDER_PROFILE:-}" ]; then
     ./scripts/build/embed-network-filter.sh "$macpocket_app_dir" "$macpocket_configuration" "$macpocket_identity" "$macpocket_app_entitlements"
     macpocket_app_entitlements="$macpocket_root/.build/network-filter-$macpocket_configuration/host.entitlements"
 fi
@@ -116,7 +144,7 @@ else
     codesign "${macpocket_sign_flags[@]}" "$macpocket_app_dir"
 fi
 codesign --verify --strict --verbose=1 "$macpocket_app_dir"
-if [ "$macpocket_configuration" = release ]; then
+if [ "$macpocket_configuration" = release ] && [ "$macpocket_variant" = release ]; then
     macpocket_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
     macpocket_zip="$macpocket_root/.build/MacPocket-$macpocket_version-$(uname -m).zip"
     rm -f "$macpocket_zip"
