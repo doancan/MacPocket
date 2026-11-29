@@ -595,7 +595,7 @@ final class AreaMapModel {
         let entries = selectedEntries
         let requests = entries.map { FileTrashRequest(url: URL(fileURLWithPath: $0.path), identity: $0.identity, root: root) }
         guard !requests.isEmpty else { return }
-        let askFirst = defaults.bool(forKey: SystemDataViewModel.confirmDeleteWithAuthenticationKey)
+        let askFirst = RemovalAuthentication.isRequired(defaults: defaults)
         // Busy while the prompt is up, so a second removal cannot ask again.
         if askFirst { authenticating = true } else { working = true }
         failure = nil
@@ -604,13 +604,14 @@ final class AreaMapModel {
             guard let self else { return }
             // The same setting as Disk Temizleyici's: a failed or dismissed check removes nothing.
             if askFirst {
-                let result = await authenticate(String(localized: "seçilen öğeleri silmek için"))
+                let gate = await RemovalAuthentication.gate(defaults: defaults, reason: String(localized: "seçilen öğeleri silmek için"),
+                                                            ask: authenticate)
                 authenticating = false
-                switch result {
-                case .approved, .unavailable: break
+                switch gate {
+                case .proceed: break
                 case .cancelled: return
-                case .failed:
-                    failure = String(localized: "Kimlik doğrulanamadı; hiçbir şey silinmedi.")
+                case .denied(let message):
+                    failure = message
                     return
                 }
                 // Changing the selection while the prompt was up withdraws the confirmation; duplicate groups

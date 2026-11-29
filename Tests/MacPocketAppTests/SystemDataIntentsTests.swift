@@ -262,9 +262,12 @@ final class SystemDataExperienceTests: XCTestCase {
         let page = model(environment, defaults: temporaryDefaults(), root: root)
         try await scanned(page)
         let player = try XCTUnwrap(page.items.first { $0.group == .appCaches })
-        XCTAssertEqual(page.cleanBlock(for: player), .pickByHand)
+        func block(_ item: SystemDataItem) -> SystemDataCleanBlock? {
+            SystemDataAutoClean.block(for: item, runningBundleIDs: [], home: environment.home, temporaryDirectory: environment.temporaryDirectory)
+        }
+        XCTAssertEqual(block(player), .pickByHand)
         XCTAssertFalse(page.cleanableNow.contains { $0.id == player.id }, "an app's own cache is never part of one tap")
-        XCTAssertNil(page.cleanBlock(for: try XCTUnwrap(page.items.first { $0.id == "pkg.homebrew" })))
+        XCTAssertNil(block(try XCTUnwrap(page.items.first { $0.id == "pkg.homebrew" })))
         XCTAssertEqual(page.skippedSafeItems.map(\.item.id), [player.id], "the headline's second line names what one tap leaves out")
         XCTAssertEqual(page.skippedSafeItems.first?.block, .pickByHand)
     }

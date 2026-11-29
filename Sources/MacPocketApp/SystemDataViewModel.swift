@@ -45,7 +45,7 @@ final class SystemDataViewModel {
     static let shared = SystemDataViewModel()
 
     static let rememberChangesKey = "MacPocket.systemData.rememberChanges"
-    static let confirmDeleteWithAuthenticationKey = "MacPocket.systemData.confirmDeleteWithAuthentication"
+    static let confirmDeleteWithAuthenticationKey = RemovalAuthentication.requiredKey
     static let uiStateKey = "MacPocket.systemData.uiState"
     static let hiddenKey = "MacPocket.systemData.hidden"
     /// Paths the person marked "keep" in the quick cleaner before it became a view of this page. They are
@@ -333,25 +333,26 @@ final class SystemDataViewModel {
 
     /// What the one-tap button removes: Safe items that need no password, with their apps closed, and no app's
     /// own cache folder.
-    var cleanableNow: [SystemDataItem] {
-        SystemDataAutoClean.eligible(items, runningBundleIDs: runningBundleIDs, home: environment.home, temporaryDirectory: environment.temporaryDirectory)
-    }
-
-    /// Why a Safe row is not part of the one-tap clean, or nil when it is.
-    func cleanBlock(for item: SystemDataItem) -> SystemDataCleanBlock? {
-        SystemDataAutoClean.block(for: item, runningBundleIDs: runningBundleIDs, home: environment.home, temporaryDirectory: environment.temporaryDirectory)
-    }
-
-    private var runningBundleIDs: Set<String> { Set(environment.runningApplications().compactMap(\.bundleID)) }
+    var cleanableNow: [SystemDataItem] { classifySafeItems().cleanable }
 
     /// Safe rows the one-tap button leaves out, with why; the page names them next to the button so the number
     /// it shows is never mistaken for everything Safe.
-    var skippedSafeItems: [(item: SystemDataItem, block: SystemDataCleanBlock)] {
-        let running = runningBundleIDs
-        return items.filter(SystemDataAutoClean.isSafeCandidate).compactMap { item in
-            SystemDataAutoClean.block(for: item, runningBundleIDs: running, home: environment.home,
-                                      temporaryDirectory: environment.temporaryDirectory).map { (item, $0) }
+    var skippedSafeItems: [(item: SystemDataItem, block: SystemDataCleanBlock)] { classifySafeItems().skipped }
+
+    /// One pass over the Safe rows with one snapshot of the running apps, so the two lists always agree.
+    private func classifySafeItems() -> (cleanable: [SystemDataItem], skipped: [(item: SystemDataItem, block: SystemDataCleanBlock)]) {
+        let running = Set(environment.runningApplications().compactMap(\.bundleID))
+        var cleanable: [SystemDataItem] = []
+        var skipped: [(item: SystemDataItem, block: SystemDataCleanBlock)] = []
+        for item in items where SystemDataAutoClean.isSafeCandidate(item) {
+            if let block = SystemDataAutoClean.block(for: item, runningBundleIDs: running, home: environment.home,
+                                                     temporaryDirectory: environment.temporaryDirectory) {
+                skipped.append((item, block))
+            } else {
+                cleanable.append(item)
+            }
         }
+        return (cleanable, skipped)
     }
 
     func skipReason(_ block: SystemDataCleanBlock) -> String {
@@ -367,8 +368,12 @@ final class SystemDataViewModel {
         let skipped = skippedSafeItems
         guard !skipped.isEmpty else { return nil }
         let bytes = skipped.reduce(Int64(0)) { $0 + $1.item.sizeBytes }
-        var openApps: [String] = []
-        for case .appOpen(let bundleID) in skipped.map(\.block) where !openApps.contains(appName(bundleID)) { openApps.append(appName(bundleID)) }
+        let running = environment.runningApplications()
+        var seen = Set<String>()
+        let openApps = skipped.compactMap { entry -> String? in
+            guard case .appOpen(let bundleID) = entry.block else { return nil }
+            return appName(bundleID, among: running)
+        }.filter { seen.insert($0).inserted }
         var reasons: [String] = []
         if !openApps.isEmpty { reasons.append(String(localized: "\(openApps.joined(separator: ", ")) açık. Kapatınca temizlenir.")) }
         if skipped.contains(where: { $0.block == .needsPassword }) { reasons.append(skipReason(.needsPassword)) }
@@ -377,8 +382,9 @@ final class SystemDataViewModel {
     }
 
     /// The name people know an app by: the running app's, else the installed one's, else its identifier.
-    private func appName(_ bundleID: String) -> String {
-        environment.runningApplications().first { $0.bundleID == bundleID }?.name ?? environment.installedAppName(bundleID) ?? bundleID
+    private func appName(_ bundleID: String, among running: [RunningApplicationInfo]? = nil) -> String {
+        (running ?? environment.runningApplications()).first { $0.bundleID == bundleID }?.name
+            ?? environment.installedAppName(bundleID) ?? bundleID
     }
 
     /// How old a saved scan may be before one tap cleans from it: rows change (apps open, caches move), so after
@@ -514,17 +520,18 @@ final class SystemDataViewModel {
     /// Only this button is gated: automatic cleanup and Shortcuts are unattended or already explicit.
     func confirmRemoval() async {
         guard let preview = pendingPreview, !removing, !authenticating else { return }
-        if defaults.bool(forKey: Self.confirmDeleteWithAuthenticationKey) {
+        if RemovalAuthentication.isRequired(defaults: defaults) {
             authenticating = true
-            let result = await authenticate(String(localized: "seçilen öğeleri silmek için"))
+            let gate = await RemovalAuthentication.gate(defaults: defaults, reason: String(localized: "seçilen öğeleri silmek için"),
+                                                        ask: authenticate)
             authenticating = false
-            switch result {
-            case .approved, .unavailable: break
+            switch gate {
+            case .proceed: break
             case .cancelled:
                 confirmationProblem = nil
                 return
-            case .failed:
-                confirmationProblem = String(localized: "Kimlik doğrulanamadı; hiçbir şey silinmedi.")
+            case .denied(let message):
+                confirmationProblem = message
                 return
             }
             // Changing the selection while the prompt is up withdraws the confirmation.
@@ -558,7 +565,7 @@ final class SystemDataViewModel {
         let deleted = preview.mode == .deletePermanently ? succeeded : succeeded.filter { emptiedTrash.contains($0.itemID) }
         let movedToTrash = preview.mode == .deletePermanently ? [] : succeeded.filter { !emptiedTrash.contains($0.itemID) }
         func bytes(_ outcomes: [SystemDataRemovalOutcome]) -> Int64 { outcomes.reduce(0) { $0 + $1.sizeBytes } }
-        func text(_ outcomes: [SystemDataRemovalOutcome]) -> String { ByteCountFormatter.string(fromByteCount: bytes(outcomes), countStyle: .file) }
+        func text(_ outcomes: [SystemDataRemovalOutcome]) -> String { pocketDiskBytes(bytes(outcomes)) }
         let freeBefore = report?.freeBytes
         await refreshCapacity()
         snapshotsMayHoldSpace = Self.spaceDidNotComeBack(mode: .deletePermanently, freedBytes: bytes(deleted), freeBefore: freeBefore, freeAfter: report?.freeBytes)
