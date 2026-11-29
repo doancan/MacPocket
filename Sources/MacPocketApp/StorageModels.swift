@@ -28,19 +28,35 @@ final class StorageOverviewModel: ObservableObject {
     private var task: Task<Void, Never>?
     private var loaded = false
     private let cache = StorageOverviewCache.standard
+    private let home = StorageOverviewOptions().home
+    /// Until the cache file was read, "no report" does not yet mean "never measured".
+    @Published private(set) var cacheChecked = false
 
     func loadIfNeeded() {
         // Free space is cheap to read and changes between visits; only the cached category scan is loaded
         // once.
         if let current = try? VolumeCapacity.read() { volume = current }
-        guard !loaded else { return }
+        guard !loaded else { scanIfStale(); return }
         loaded = true
         let cache = cache
         Task { [weak self] in
             let cached = await Task.detached(priority: .utility) { cache.load() }.value
-            guard let self, self.report == nil else { return }
-            self.report = cached
+            guard let self else { return }
+            // A report of another home folder or volume describes a different disk: showing it would mislead.
+            if self.report == nil, let cached, self.volume.map({ cached.describes(home: self.home, volume: $0) }) ?? true {
+                self.report = cached
+            }
+            self.cacheChecked = true
+            self.scanIfStale()
         }
+    }
+
+    /// Opening the page measures again only when nothing usable is cached or the cache is old; the stale
+    /// result stays on screen meanwhile.
+    private func scanIfStale() {
+        guard cacheChecked, !scanning else { return }
+        if let report, !report.isOlderThanRefreshAge() { return }
+        scan()
     }
 
     func scan() {

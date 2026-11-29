@@ -17,16 +17,32 @@ final class StorageRealSystemTests: XCTestCase {
         let started = Date()
         let report = try await StorageOverviewScanner().scan(options, control: control)
         let elapsed = Date().timeIntervalSince(started)
-        line("overview \(String(format: "%.1f", elapsed)) s, entries \(control.snapshot.visitedEntries), partial \(report.isPartial), limit \(report.limitReached)")
+        line("overview \(String(format: "%.1f", elapsed)) s, entries \(control.snapshot.visitedEntries), budget exhausted \(report.budgetExhausted), unreadable \(report.unreadableCount), limit \(report.limitReached)")
         line("volume used \(mb(report.volume.usedBytes)) of \(mb(report.volume.totalBytes)), purgeable \(mb(report.volume.purgeableBytes))")
         for usage in report.categories {
             line("  \(usage.category.title): \(mb(usage.bytes)), files \(usage.measurement.fileCount), inaccessible \(usage.measurement.inaccessibleCount), top \(usage.largestItems.prefix(3).map { ($0.path as NSString).lastPathComponent })")
         }
         line("  Sistem ve Diğer: \(mb(report.systemAndOtherBytes))")
+        for row in report.apfs?.systemSideRows ?? [] { line("    APFS \(row.role.rawValue): \(mb(row.bytes))") }
+        line("  Açıklanamayan: \(mb(report.unexplainedBytes(usedBytes: report.volume.usedBytes)))")
         XCTAssertLessThan(elapsed, 75, "Bounded by the 60 s budget plus the walk in flight")
         XCTAssertGreaterThan(report.categories.first { $0.category == .applications }?.bytes ?? 0, 0)
         XCTAssertGreaterThan(report.volume.usedBytes, 0)
         XCTAssertLessThanOrEqual(report.measuredBytes, report.volume.totalBytes)
+    }
+
+    func testApfsContainerOfTheStartupVolumeAddsUp() async throws {
+        try XCTSkipUnless(enabled)
+        let read = await APFSContainerReader.read(volumeAt: home.path)
+        let usage = try XCTUnwrap(read)
+        for volume in usage.volumes { line("apfs \(usage.container) \(volume.name) [\(volume.role.rawValue)] \(mb(volume.bytes))") }
+        let volume = try VolumeCapacity.read(home)
+        let volumesTotal = usage.bytes(.data) + usage.systemSideBytes
+        line("container volumes \(mb(volumesTotal)) vs used \(mb(volume.usedBytes)) (purgeable \(mb(volume.purgeableBytes)))")
+        XCTAssertGreaterThan(usage.bytes(.data), 0)
+        XCTAssertGreaterThan(usage.bytes(.system), 0)
+        // Independent cross-check: the container's volumes and the file system's own used figure agree to a few percent.
+        XCTAssertEqual(Double(volumesTotal), Double(volume.usedBytes), accuracy: Double(volume.totalBytes) * 0.05)
     }
 
     func testCleanupScanFinishesAndIsReadOnly() async throws {

@@ -60,11 +60,14 @@ struct DiskManagerView: View {
             if navigation.diskTab.isCleaner { cleanerModePicker }
             switch navigation.diskTab {
             case .overview:
-                StorageOverviewPanel(model: storage.overview, openInLens: { url in
+                let links = StorageOverviewLinks(openInMap: { url in
                     navigation.open(DiskManagerTab.lens)
                     storage.lens.scan(url)
-                }) {
-                    DrivesSection(drives: model.drives, eject: model.drives.eject, health: model.drives.health)
+                }, openCleaner: { navigation.open(DiskManagerTab.systemData) },
+                openApplications: { navigation.select(.applications) })
+                StorageOverviewPanel(model: storage.overview, links: links) {
+                    DrivesSection(drives: model.drives, eject: model.drives.eject, health: model.drives.health,
+                                  openInMap: links.openInMap)
                 }
             case .cleanup: CleanupView(model: storage.junk)
             case .systemData: SystemDataView(model: .shared)
@@ -206,29 +209,39 @@ private struct DrivesSection: View {
     @ObservedObject var drives: DiskDrivesModel
     @ObservedObject var eject: USBEjectModel
     @ObservedObject var health: DiskHealthModel
+    let openInMap: (URL) -> Void
+    @State private var confirmEjectAll = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Sürücüler", icon: "externaldrive.connected.to.line.below") {
                 if eject.drives.count > 1 {
-                    Button { Task { await eject.eject(Set(eject.drives.map(\.id))) } } label: {
+                    Button { confirmEjectAll = true } label: {
                         Label("Tümünü Çıkar", systemImage: "eject")
                     }
                     .controlSize(.small)
                     .disabled(eject.ejecting)
                     .help("Bütün harici diskleri güvenle çıkar")
+                    .confirmationDialog("Bütün harici diskler çıkarılsın mı?", isPresented: $confirmEjectAll, titleVisibility: .visible) {
+                        Button("Tümünü Çıkar") { Task { await eject.eject(Set(eject.drives.map(\.id))) } }
+                    } message: {
+                        Text(verbatim: eject.drives.map(\.displayName).joined(separator: ", "))
+                    }
                 }
             }
             if let error = eject.error { CompactNotice(summary: String(localized: "Harici diskler okunamadı"), detail: error, tone: .warning) }
             if let success = eject.success { CompactNotice(summary: success, tone: .success) }
-            PocketEqualHeightGrid(minimumWidth: 380, spacing: PocketSpacing.m) {
-                DriveCard(kind: .startup, details: drives.startup, reading: drives.reading(for: drives.startup), healthLoaded: health.loaded)
+            // Two cards fit side by side at the minimum window width.
+            PocketEqualHeightGrid(minimumWidth: 320, spacing: PocketSpacing.m) {
+                DriveCard(kind: .startup, details: drives.startup, reading: drives.reading(for: drives.startup), healthLoaded: health.loaded,
+                          openInMap: openInMap)
                 ForEach(eject.drives) { drive in
                     let details = drives.external[drive.id]
-                    DriveCard(kind: .external(drive, eject), details: details, reading: drives.reading(for: details), healthLoaded: health.loaded)
+                    DriveCard(kind: .external(drive, eject), details: details, reading: drives.reading(for: details), healthLoaded: health.loaded,
+                              openInMap: openInMap)
                 }
                 ForEach(drives.unmatchedReadings()) { reading in
-                    DriveCard(kind: .healthOnly, details: nil, reading: reading, healthLoaded: health.loaded)
+                    DriveCard(kind: .healthOnly, details: nil, reading: reading, healthLoaded: health.loaded, openInMap: openInMap)
                 }
                 if eject.loaded, eject.drives.isEmpty { NoExternalDriveCard() }
             }
@@ -270,6 +283,7 @@ private struct DriveCard: View {
     let reading: DiskHealthReading?
     /// Until the first health read finishes, a missing reading means "not yet", not "none".
     let healthLoaded: Bool
+    let openInMap: (URL) -> Void
     @State private var showHealth = false
     @State private var showUsers = false
 
@@ -288,12 +302,16 @@ private struct DriveCard: View {
             ForEach(details?.volumes ?? []) { volume in
                 VolumeCapacityRow(volume: volume, showName: (details?.volumes.count ?? 0) > 1)
             }
-            if case let .external(drive, _) = kind, drive.volumes.allSatisfy({ $0.mountPath == nil }) {
-                Label("Bağlı bölüm yok", systemImage: "externaldrive").font(.callout).foregroundStyle(.secondary)
-            }
+            if case let .external(drive, eject) = kind { unmountedVolumes(of: drive, eject: eject) }
             Spacer(minLength: 0)
-            if case let .external(drive, eject) = kind, let failure = eject.failures[drive.id] {
-                CompactNotice(summary: String(localized: "Çıkarılamadı"), detail: failure, tone: .warning)
+            if case let .external(drive, eject) = kind {
+                if let failure = eject.failures[drive.id] {
+                    CompactNotice(summary: String(localized: "Çıkarılamadı"), detail: failure, tone: .warning)
+                    BlockingApps(users: eject.usage[drive.id]?.users ?? [])
+                }
+                if let failure = eject.mountFailures[drive.id] {
+                    CompactNotice(summary: String(localized: "Bağlanamadı"), detail: failure, tone: .warning)
+                }
             }
             actions
         }
@@ -306,7 +324,7 @@ private struct DriveCard: View {
     private var title: String {
         switch kind {
         case .startup: details?.volumes.first?.capacity.name ?? String(localized: "Başlangıç diski")
-        case let .external(drive, _): drive.volumes.first(where: { $0.mountPath != nil })?.name ?? drive.name
+        case let .external(drive, _): drive.displayName
         case .healthOnly: reading?.model ?? String(localized: "NVMe disk")
         }
     }
@@ -331,10 +349,20 @@ private struct DriveCard: View {
 
     private var tint: Color { isExternal ? Color(hex: 0x0A84FF) : PocketTheme.disk }
 
+    /// The startup card opens the whole disk; the capacity row measures the home folder's volume, whose path
+    /// is not the one people mean by "the disk".
+    private var browsePath: String? {
+        switch kind {
+        case .startup: "/"
+        case .external: details?.volumes.first?.path
+        case .healthOnly: nil
+        }
+    }
+
     @ViewBuilder private var badges: some View {
         if let connection = details?.connection {
             PocketFlowLayout(spacing: PocketSpacing.xs, lineSpacing: PocketSpacing.xs) {
-                ForEach(Array(connection.badges(measuredSequentialRead: nil).enumerated()), id: \.offset) { _, badge in
+                ForEach(Array(connection.badges(measuredSequentialRead: nil, deviationsOnly: true).enumerated()), id: \.offset) { _, badge in
                     MiniBadge(text: badge.text, systemImage: badge.symbol, tint: badge.tint)
                 }
                 if let temperature = reading?.health.temperatureCelsius {
@@ -347,23 +375,50 @@ private struct DriveCard: View {
         }
     }
 
+    /// Partitions macOS knows but has not mounted: dimmed, with a way to mount them. The EFI partition is
+    /// left out; it is never mounted by hand.
+    @ViewBuilder private func unmountedVolumes(of drive: EjectDrive, eject: USBEjectModel) -> some View {
+        let unmounted = drive.volumes.filter { $0.mountPath == nil && !$0.isEFI }
+        ForEach(unmounted, id: \.id) { volume in
+            HStack(spacing: PocketSpacing.s) {
+                Image(systemName: "externaldrive.badge.minus").foregroundStyle(.secondary).accessibilityHidden(true)
+                Text(verbatim: volume.name).lineLimit(1)
+                Text("Bağlı değil").font(.caption).foregroundStyle(.secondary)
+                Spacer(minLength: PocketSpacing.s)
+                Button("Bağla") { Task { await eject.mount(volume, of: drive) } }
+                    .controlSize(.small)
+                    .disabled(eject.mounting.contains(volume.id) || eject.ejecting)
+                    .help(Text("\(volume.name) bölümünü bağla"))
+            }
+            .font(.callout)
+            .opacity(0.7)
+            .accessibilityElement(children: .combine)
+        }
+        if unmounted.isEmpty, drive.volumes.allSatisfy({ $0.mountPath == nil }) {
+            Label("Bağlı bölüm yok", systemImage: "externaldrive").font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
     @ViewBuilder private var actions: some View {
         HStack(spacing: PocketSpacing.s) {
-            if let path = details?.volumes.first?.path {
-                Button { NSWorkspace.shared.open(URL(fileURLWithPath: path)) } label: { Label("Finder", systemImage: "folder") }
-                    .help("Finder’da aç")
+            if let path = browsePath {
+                iconButton("Finder", symbol: "folder", help: "Finder’da aç") { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
+                if isExternal {
+                    iconButton("Haritada Aç", symbol: "square.grid.3x3.square", help: "Diskin alanını haritada gör") {
+                        openInMap(URL(fileURLWithPath: path))
+                    }
+                }
             }
             if let reading {
-                Button { showHealth = true } label: { Label("Sağlık", systemImage: "heart.text.square") }
-                    .help("SSD’nin kendi bildirdiği yıpranma, yazılan veri ve hata sayaçları (NVMe SMART)")
+                iconButton("Sağlık", symbol: "heart.text.square",
+                           help: "SSD’nin kendi bildirdiği yıpranma, yazılan veri ve hata sayaçları (NVMe SMART)") { showHealth = true }
                     .popover(isPresented: $showHealth, arrowEdge: .bottom) {
                         ScrollView { DiskHealthCard(reading: reading).padding() }
                             .frame(width: 520, height: 460)
                     }
             }
             if case let .external(drive, eject) = kind {
-                Button { showUsers = true } label: { Label("Kullananlar", systemImage: "person.2") }
-                    .help("Diski kullanan uygulamaları ve açık dosyaları gör")
+                iconButton("Kullananlar", symbol: "person.2", help: "Diski kullanan uygulamaları ve açık dosyaları gör") { showUsers = true }
                     .popover(isPresented: $showUsers, arrowEdge: .bottom) {
                         DriveUsersList(eject: eject, drive: drive)
                             .padding()
@@ -378,6 +433,53 @@ private struct DriveCard: View {
             }
         }
         .controlSize(.small)
+    }
+
+    /// Icon only; the label stays for VoiceOver and the tooltip says what it does.
+    private func iconButton(_ title: LocalizedStringKey, symbol: String, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(title, systemImage: symbol).labelStyle(.iconOnly) }
+            .help(help)
+    }
+}
+
+extension EjectDrive {
+    /// What the card is called: the first mounted volume's name, as Finder shows it, else the media name.
+    var displayName: String { volumes.first(where: { $0.mountPath != nil })?.name ?? name }
+}
+
+/// Up to three apps that kept a drive from ejecting, each with a way to its window to close the file.
+private struct BlockingApps: View {
+    private static let shownLimit = 3
+    let users: [DiskUser]
+
+    var body: some View {
+        if !users.isEmpty {
+            VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                ForEach(users.prefix(Self.shownLimit)) { user in DriveUserHeader(user: user, showsPID: false) }
+                if users.count > Self.shownLimit {
+                    Text("ve \(users.count - Self.shownLimit) tane daha").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .font(.callout)
+        }
+    }
+}
+
+/// An app holding files open on a drive, with a button to bring it forward.
+private struct DriveUserHeader: View {
+    let user: DiskUser
+    var showsPID = true
+
+    var body: some View {
+        let app = NSRunningApplication(processIdentifier: user.pid)
+        HStack {
+            Text(verbatim: app?.localizedName ?? user.command).fontWeight(.medium)
+            if showsPID { Text(verbatim: "PID \(user.pid)").foregroundStyle(.secondary) }
+            Spacer()
+            if let url = app?.bundleURL {
+                Button("Uygulamaya Git") { NSWorkspace.shared.open(url) }.controlSize(.small)
+            }
+        }
     }
 }
 
@@ -408,23 +510,50 @@ private struct VolumeCapacityRow: View {
 
     var body: some View {
         let capacity = volume.capacity
-        let used = Double(capacity.usedBytes) / Double(max(1, capacity.totalBytes))
+        let total = Double(max(1, capacity.totalBytes))
+        let used = min(1, max(0, Double(capacity.usedBytes) / total))
         VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.xs) {
                 if showName { Text(verbatim: capacity.name).font(.callout.weight(.medium)).lineLimit(1) }
                 Text("\(pocketDiskBytes(capacity.availableBytes)) boş").font(.callout.weight(.semibold)).monospacedDigit()
+                if capacity.purgeableBytes > 0 {
+                    InfoButton(text: String(localized: "\(pocketDiskBytes(capacity.purgeableBytes)) temizlenebilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür."))
+                        .font(.caption)
+                }
                 Spacer(minLength: PocketSpacing.s)
                 Text("\(pocketDiskBytes(capacity.usedBytes)) / \(pocketDiskBytes(capacity.totalBytes))")
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
-            ProgressView(value: min(1, max(0, used))).tint(used > 0.9 ? PocketTone.critical.color : used > 0.8 ? .orange : PocketTheme.disk)
-            if capacity.purgeableBytes > 0 {
-                Text("\(pocketDiskBytes(capacity.purgeableBytes)) temizlenebilir alan; macOS gerektiğinde boşaltır")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .help("Boşaltılabilir (purgeable) veri: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler.")
-            }
+            DriveCapacityBar(used: used, purgeable: min(used, Double(capacity.purgeableBytes) / total),
+                        tint: used > 0.9 ? PocketTone.critical.color : used > 0.8 ? .orange : PocketTheme.disk)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Used space as a solid bar whose last part, the purgeable share, is hatched: the bar's filled length matches
+/// "used" and the free text beside it matches the rest.
+private struct DriveCapacityBar: View {
+    let used: Double
+    let purgeable: Double
+    let tint: Color
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            ZStack(alignment: .leading) {
+                Rectangle().fill(.quaternary)
+                Rectangle().fill(tint).frame(width: width * (used - purgeable))
+                if purgeable > 0 {
+                    PurgeableHatch(tint: tint)
+                        .frame(width: width * purgeable)
+                        .offset(x: width * (used - purgeable))
+                }
+            }
+            .clipShape(Capsule())
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
     }
 }
 
@@ -446,15 +575,7 @@ struct DriveUsersList: View {
                     VStack(alignment: .leading, spacing: PocketSpacing.s) {
                         ForEach(report.users) { user in
                             VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    let app = NSRunningApplication(processIdentifier: user.pid)
-                                    Text(verbatim: app?.localizedName ?? user.command).fontWeight(.medium)
-                                    Text(verbatim: "PID \(user.pid)").foregroundStyle(.secondary)
-                                    Spacer()
-                                    if let url = app?.bundleURL {
-                                        Button("Uygulamaya Git") { NSWorkspace.shared.open(url) }.controlSize(.small)
-                                    }
-                                }
+                                DriveUserHeader(user: user)
                                 Text(String(localized: "\(user.files.count) açık dosya")).font(.caption).foregroundStyle(.secondary)
                                 ForEach(Array(user.files.prefix(5)), id: \.self) { path in
                                     Text(verbatim: path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)

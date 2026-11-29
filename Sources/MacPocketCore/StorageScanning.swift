@@ -162,8 +162,12 @@ public struct StorageMeasurement: Codable, Sendable, Equatable {
     public var directoryCount = 0
     public var skippedLinks = 0
     public var inaccessibleCount = 0
-    /// False when the budget ran out or the walk was cancelled before finishing.
+    /// False when anything is missing from the numbers: the budget ran out, the walk was cancelled, or entries
+    /// were unreadable.
     public var complete = true
+    /// True only when the budget ran out or the walk was cancelled before finishing; a few unreadable
+    /// entries alone leave it false, so a nearly complete result is not presented as a cut-off one.
+    public var truncated = false
     /// Newest modification time seen anywhere in the item (seconds since 1970).
     public var newestModification: Int64 = 0
     public init() {}
@@ -176,6 +180,7 @@ public struct StorageMeasurement: Codable, Sendable, Equatable {
         skippedLinks += other.skippedLinks
         inaccessibleCount += other.inaccessibleCount
         complete = complete && other.complete
+        truncated = truncated || other.truncated
         newestModification = max(newestModification, other.newestModification)
     }
 }
@@ -223,6 +228,7 @@ enum DirectorySizer {
             if control.isCancelled { stopped = true }
         }
         if !started { result.inaccessibleCount += 1 }
+        result.truncated = stopped
         result.complete = started && !stopped && result.inaccessibleCount == 0
         return result
     }

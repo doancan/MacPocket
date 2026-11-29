@@ -1453,5 +1453,21 @@
 			<string>None of the selected Xcode’s SDKs matches this version; it may be left over from an update. It has %lld simulator devices, which become unusable if you remove them.</string>
 		</dict>
 	</dict>
+	<key>%lld öğe okunamadı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item couldn’t be read</string>
+			<key>other</key>
+			<string>%lld items couldn’t be read</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
