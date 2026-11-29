@@ -40,7 +40,7 @@ import MacPocketTestSupport
         let report = await scan(home: home)
         let derived = try #require(report.items.first { $0.id == "xcode.derivedData" })
         #expect(derived.sizeBytes >= 5_000_000)
-        #expect(derived.safety == .safe && derived.action == .removeContents)
+        #expect(derived.safety == .safe && derived.action == .removeFolder)
         #expect(report.items.contains { $0.id == "pkg.homebrew" })
         #expect(!report.items.contains { $0.id == "xcode.archives" })
     }

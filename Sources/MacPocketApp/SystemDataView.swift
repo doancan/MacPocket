@@ -631,45 +631,15 @@ private struct SystemDataProjectsTab: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .pocketCard(padding: PocketSpacing.m)
-            ForEach(model.projects, id: \.path) { project in
-                VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                    HStack(spacing: PocketSpacing.m) {
-                        Toggle(isOn: Binding(get: { Set(project.items.map(\.id)).isSubset(of: selection) },
-                                             set: { _ in model.toggleProject(project.items) })) { EmptyView() }
-                            .toggleStyle(.checkbox).labelsHidden().accessibilityLabel(Text(verbatim: project.name))
-                        VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                            Text(verbatim: project.name).font(.headline)
-                            Text(verbatim: project.path).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.readableSecondary)
-                                .lineLimit(1).truncationMode(.middle)
-                        }
-                        Spacer()
-                        if let days = project.idleDays {
-                            Text(days >= 60 ? "\(days) gündür boşta" : "Yakın zamanda çalışıldı").font(.caption)
-                                .foregroundStyle(days >= 60 ? .orange : .secondary)
-                        }
-                        Text(verbatim: byteText(project.bytes)).font(.headline).monospacedDigit()
-                        if project.items.contains(where: \.isShrinkable) {
-                            Button { Task { await model.shrink(project.items) } } label: { Label("Küçült", systemImage: "arrow.down.right.and.arrow.up.left") }
-                                .disabled(model.shrinkingID != nil || model.archivingID != nil)
-                                .help("Bu projenin derleme klasörlerini sıkıştırılmış olarak sakla; yollar ve kaynak dosyalar değişmez")
-                        }
-                        if project.items.contains(where: \.isArchivable) {
-                            Button { Task { await model.archive(project.items) } } label: { Label("Arşivle", systemImage: "archivebox") }
-                                .disabled(model.archivingID != nil).help("Bu projenin derleme klasörlerini sıkıştırılmış arşive al; kaynak dosyalara dokunulmaz")
-                        }
-                    }
-                    ForEach(project.items) { item in
-                        HStack {
-                            Text(verbatim: item.title.components(separatedBy: " — ").first ?? item.title).font(.callout)
-                            Text(item.regeneration.localizedTitle).font(.caption).foregroundStyle(Color.readableSecondary)
-                            Spacer()
-                            Text(verbatim: byteText(item.sizeBytes)).font(.callout).monospacedDigit().foregroundStyle(Color.readableSecondary)
-                        }
-                        .padding(.leading, 28)
-                    }
-                }
-                .pocketCard(padding: PocketSpacing.m)
+            let projects = model.projects
+            let deleted = projects.filter(\.isDeleted)
+            if !deleted.isEmpty {
+                Text("Silinmiş projeler").font(.headline)
+                Text("Proje klasörleri artık yok; geriye kalan derleme çıktıları yer kaplıyor.")
+                    .font(.caption).foregroundStyle(Color.readableSecondary)
             }
+            ForEach(deleted, id: \.path) { projectCard($0, selection: selection) }
+            ForEach(projects.filter { !$0.isDeleted }, id: \.path) { projectCard($0, selection: selection) }
             if !model.archives.isEmpty {
                 VStack(alignment: .leading, spacing: PocketSpacing.s) {
                     Text("Arşivler").font(.headline)
@@ -695,6 +665,46 @@ private struct SystemDataProjectsTab: View {
                     .frame(maxWidth: .infinity, minHeight: 180)
             }
         }
+    }
+
+    private func projectCard(_ project: SystemDataProjectFootprint, selection: Set<String>) -> some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            HStack(spacing: PocketSpacing.m) {
+                Toggle(isOn: Binding(get: { Set(project.items.map(\.id)).isSubset(of: selection) },
+                                     set: { _ in model.toggleProject(project.items) })) { EmptyView() }
+                    .toggleStyle(.checkbox).labelsHidden().accessibilityLabel(Text(verbatim: project.name))
+                VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                    Text(verbatim: project.name).font(.headline)
+                    Text(verbatim: project.path).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.readableSecondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                Spacer()
+                if let days = project.idleDays {
+                    Text(days >= 60 ? "\(days) gündür boşta" : "Yakın zamanda çalışıldı").font(.caption)
+                        .foregroundStyle(days >= 60 ? .orange : .secondary)
+                }
+                Text(verbatim: byteText(project.bytes)).font(.headline).monospacedDigit()
+                if project.items.contains(where: \.isShrinkable) {
+                    Button { Task { await model.shrink(project.items) } } label: { Label("Küçült", systemImage: "arrow.down.right.and.arrow.up.left") }
+                        .disabled(model.shrinkingID != nil || model.archivingID != nil)
+                        .help("Bu projenin derleme klasörlerini sıkıştırılmış olarak sakla; yollar ve kaynak dosyalar değişmez")
+                }
+                if project.items.contains(where: \.isArchivable) {
+                    Button { Task { await model.archive(project.items) } } label: { Label("Arşivle", systemImage: "archivebox") }
+                        .disabled(model.archivingID != nil).help("Bu projenin derleme klasörlerini sıkıştırılmış arşive al; kaynak dosyalara dokunulmaz")
+                }
+            }
+            ForEach(project.items) { item in
+                HStack {
+                    Text(verbatim: item.title.components(separatedBy: " — ").first ?? item.title).font(.callout)
+                    Text(item.regeneration.localizedTitle).font(.caption).foregroundStyle(Color.readableSecondary)
+                    Spacer()
+                    Text(verbatim: byteText(item.sizeBytes)).font(.callout).monospacedDigit().foregroundStyle(Color.readableSecondary)
+                }
+                .padding(.leading, 28)
+            }
+        }
+        .pocketCard(padding: PocketSpacing.m)
     }
 }
 

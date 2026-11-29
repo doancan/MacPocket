@@ -205,14 +205,8 @@ final class SystemDataViewModel {
         }.sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.group.rawValue < $1.group.rawValue }
     }
 
-    var projects: [(path: String, name: String, items: [SystemDataItem], bytes: Int64, idleDays: Int?)] {
-        let now = Date()
-        let byProject = Dictionary(grouping: visibleItems.filter { $0.group == .projects && $0.projectPath != nil }, by: { $0.projectPath! })
-        return byProject.map { path, members in
-            let newest = members.compactMap(\.lastActivity).max()
-            return (path, URL(fileURLWithPath: path).lastPathComponent, members.sorted { $0.sizeBytes > $1.sizeBytes },
-                    members.reduce(0) { $0 + $1.sizeBytes }, newest.map { max(0, Int(now.timeIntervalSince($0) / 86_400)) })
-        }.sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.path < $1.path }
+    var projects: [SystemDataProjectFootprint] {
+        SystemDataProjectGrouping.footprints(items: visibleItems) { FileManager.default.fileExists(atPath: $0) }
     }
 
     private func sorted(_ members: [SystemDataItem]) -> [SystemDataItem] {
@@ -267,7 +261,7 @@ final class SystemDataViewModel {
     }
 
     func selectIdleProjects(days: Int = 60) {
-        let idle = items.filter { $0.group == .projects && ($0.idleDays() ?? 0) >= days }.map(\.id)
+        let idle = items.filter { $0.projectPath != nil && ($0.idleDays() ?? 0) >= days }.map(\.id)
         selection.formUnion(idle)
     }
 

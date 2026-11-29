@@ -30,10 +30,7 @@ enum SystemDataCatalog {
     // MARK: Xcode
 
     private static let xcode: [SystemDataProbe] = [
-        .init(id: "xcode.derivedData", group: .xcode, title: String(localized: "DerivedData"),
-              detail: String(localized: "Xcode’un derleme çıktıları ve dizinleri; bir sonraki derlemede yeniden oluşur."),
-              safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Developer/Xcode/DerivedData"],
-              action: .removeContents, busyBundleIDs: ["com.apple.dt.Xcode"]),
+        // DerivedData is not a probe: the scanner lists one row per project folder (see derivedDataItems).
         .init(id: "xcode.deviceSupport", group: .xcode, title: String(localized: "Aygıt desteği dosyaları"),
               detail: String(localized: "Bağladığın iPhone, iPad, Watch ve TV aygıtlarının simge dosyaları; aygıt yeniden bağlanınca oluşur ve ilk bağlanma yavaş olur."),
               safety: .review, regeneration: .rebuildsLocally,

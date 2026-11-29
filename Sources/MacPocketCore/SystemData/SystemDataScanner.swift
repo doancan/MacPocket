@@ -166,6 +166,7 @@ public actor SystemDataScanner {
         for item in await Self.backupItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
         enter(String(localized: "Proje derleme klasörleri aranıyor…"))
+        for item in await Self.derivedDataItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.jetBrainsItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.inactiveXcodeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.finalCutItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
@@ -210,7 +211,8 @@ public actor SystemDataScanner {
     /// Measures already-resolved folders as one item described by `probe`.
     static func measure(_ probe: SystemDataProbe, paths: [String], control: StorageScanControl, links: HardLinkRegistry,
                         completeness: ScanCompleteness,
-                        flags: @escaping SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags) async -> SystemDataItem? {
+                        flags: @escaping SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags,
+                        projectPath: String? = nil) async -> SystemDataItem? {
         guard !paths.isEmpty else { return nil }
         control.setCurrent(probe.title)
         // Protected children cannot be removed, so they are not part of what the row offers to free.
@@ -227,7 +229,7 @@ public actor SystemDataScanner {
         return SystemDataItem(id: probe.id, group: probe.group, title: probe.title, detail: probe.detail, safety: probe.safety,
                               regeneration: probe.regeneration, paths: paths, sizeBytes: total.allocatedBytes,
                               lastActivity: total.newestModification > 0 ? Date(timeIntervalSince1970: Double(total.newestModification)) : nil,
-                              action: probe.action, warning: probe.warning, busyBundleIDs: probe.busyBundleIDs)
+                              action: probe.action, warning: probe.warning, busyBundleIDs: probe.busyBundleIDs, projectPath: projectPath)
     }
 
     // MARK: Temporary files

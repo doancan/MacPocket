@@ -4714,7 +4714,12 @@
 "Xcode arşivleri" = "Xcode archives";
 "Xcode kuruluysa gerekmeyebilir; “xcode-select --install” ile geri gelir." = "May not be needed if Xcode is installed; comes back with “xcode-select --install”.";
 "Xcode önbellekleri" = "Xcode caches";
-"Xcode’un derleme çıktıları ve dizinleri; bir sonraki derlemede yeniden oluşur." = "Xcode’s build products and indexes; recreated on the next build.";
+"Xcode’un bu proje için derleme çıktıları ve dizinleri; sonraki derlemede yeniden oluşur." = "Xcode’s build products and indexes for this project; recreated on the next build.";
+"Projesi artık yok. Xcode’un bu proje için derleme çıktıları ve dizinleri; kimse yeniden derlemeyecek, kaldırması güvenli." = "The project no longer exists. Xcode’s build products and indexes for it; nothing will rebuild them, so removing them is safe.";
+"Xcode’un projelere ait olmayan ortak önbellekleri (modül ve simge önbelleği, günlükler); bir sonraki derlemede yeniden oluşur." = "Xcode’s shared caches that belong to no project (module and symbol caches, logs); recreated on the next build.";
+"%@ · DerivedData" = "%@ · DerivedData";
+"Silinmiş projeler" = "Deleted projects";
+"Proje klasörleri artık yok; geriye kalan derleme çıktıları yer kaplıyor." = "These project folders no longer exist; their leftover build output still takes space.";
 "Xcode’un kendi önbelleği ve Swift paket önbelleği." = "Xcode’s own cache and the Swift package cache.";
 "Xcode’un oluşturduğu belge dizinleri." = "Documentation indexes Xcode created.";
 "Yakın zamanda büyüdü %@" = "Grew recently %@";
