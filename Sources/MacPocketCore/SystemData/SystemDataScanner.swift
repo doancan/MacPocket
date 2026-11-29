@@ -191,13 +191,24 @@ public actor SystemDataScanner {
         private let emit: @Sendable (SystemDataScanEvent) -> Void
         private(set) var items: [SystemDataItem] = []
         private var ids = Set<String>()
+        /// Paths of rows the person hid: still explained, so a folder holding them is not offered whole.
+        private var hiddenPaths: [String] = []
         init(hidden: Set<String>, emit: @escaping @Sendable (SystemDataScanEvent) -> Void) { self.hidden = hidden; self.emit = emit }
-        var coveredPaths: [String] { items.flatMap(\.paths) }
+        var coveredPaths: [String] { items.flatMap(\.paths) + hiddenPaths }
         func add(_ item: SystemDataItem?) {
-            guard let item, !hidden.contains(item.id), ids.insert(item.id).inserted else { return }
+            guard let item else { return }
+            if SystemDataScanner.isHidden(item.id, in: hidden) { hiddenPaths += item.paths; return }
+            guard ids.insert(item.id).inserted else { return }
             items.append(item)
             emit(.item(item))
         }
+    }
+
+    /// Hugging Face and DerivedData were one row each before they were split per repository and per
+    /// project; hiding the old row keeps hiding the rows it became.
+    static func isHidden(_ id: String, in hidden: Set<String>) -> Bool {
+        if hidden.contains(id) { return true }
+        return ["ai.huggingface", "xcode.derivedData"].contains { id.hasPrefix($0 + ".") && hidden.contains($0) }
     }
 
     // MARK: Fixed locations

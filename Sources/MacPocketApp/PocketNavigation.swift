@@ -9,7 +9,7 @@ enum PocketPage: String, CaseIterable, Identifiable, Hashable {
     case diskManager = "Disk Yöneticisi", applications = "Uygulamalar", tools = "Araçlar"
     case network = "Ağ Yönetimi"
     case ssh = "SSH Yöneticisi"
-    // Last, so ⌘1…⌘9 (the first nine cases) keep their pages.
+    // ⌘1…⌘9 go to the first nine cases in this order; last, so it takes no shortcut from another page.
     case benchmark = "Performans"
     var id: String { rawValue }
     var icon: String {

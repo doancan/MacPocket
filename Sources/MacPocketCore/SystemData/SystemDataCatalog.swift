@@ -18,10 +18,15 @@ struct SystemDataProbe: Sendable {
 
 enum SystemDataCatalog {
     /// JetBrains IDEs, so their rows wait until every one is closed.
-    static let jetBrainsBundleIDs: [String] = [
-        "com.jetbrains.intellij", "com.jetbrains.intellij.ce", "com.jetbrains.pycharm", "com.jetbrains.pycharm.ce",
-        "com.jetbrains.WebStorm", "com.jetbrains.goland", "com.jetbrains.rider", "com.jetbrains.CLion",
-        "com.jetbrains.datagrip", "com.jetbrains.rubymine", "com.jetbrains.PhpStorm"]
+    static let jetBrainsBundleIDs: [String] = {
+        let products = ["com.jetbrains.intellij", "com.jetbrains.intellij.ce", "com.jetbrains.pycharm", "com.jetbrains.pycharm.ce",
+                        "com.jetbrains.WebStorm", "com.jetbrains.goland", "com.jetbrains.rider", "com.jetbrains.CLion",
+                        "com.jetbrains.datagrip", "com.jetbrains.rubymine", "com.jetbrains.PhpStorm", "com.jetbrains.rustrover",
+                        "com.jetbrains.dataspell", "com.jetbrains.aqua", "com.jetbrains.writerside", "com.jetbrains.AppCode",
+                        "com.jetbrains.fleet"]
+        // Early-access builds run under their own identifier and share the same cache folder.
+        return products + products.map { $0 + "-EAP" }
+    }()
 
     /// Folders under a project that are build output; a project is any folder holding one of the marker
     /// files.

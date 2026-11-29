@@ -15,6 +15,16 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         #expect(!SystemDataDerivedData.pathIsGone(folder.path))
         #expect(SystemDataDerivedData.pathIsGone(folder.appending(path: "missing").path))
+        let unplugged = "/Volumes/MacPocket-\(UUID().uuidString)/App"
+        #expect(SystemDataDerivedData.pathIsGone(unplugged) && !SystemDataDerivedData.projectIsGone(unplugged),
+                "a project on a drive that isn't plugged in is unknown, not gone")
+    }
+
+    @Test func hidingAnOldCombinedRowKeepsHidingTheRowsItBecame() {
+        #expect(SystemDataScanner.isHidden("ai.huggingface.models--org--x", in: ["ai.huggingface"]))
+        #expect(SystemDataScanner.isHidden("xcode.derivedData.App-abc", in: ["xcode.derivedData"]))
+        #expect(!SystemDataScanner.isHidden("ai.huggingfaceX", in: ["ai.huggingface"]))
+        #expect(!SystemDataScanner.isHidden("xcode.derivedData.App-abc", in: []))
     }
 
     @Test func aCardIsNamedAfterItsXcodeProjectNotItsFolder() {

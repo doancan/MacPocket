@@ -61,7 +61,10 @@ public enum SystemDataRemovalPlanner {
         case .removeFolder:
             return (item.paths.map { remove($0) }, item.paths.contains(where: needsAdmin))
         case .removeContents:
-            return (item.paths.map { remove($0, glob: true) }, item.paths.contains(where: needsAdmin))
+            // In system folders macOS protects some entries even from an administrator; MacPocket skips them,
+            // and the plan says so rather than show a command that would fail on them.
+            let skipsProtected = item.paths.contains(where: needsAdmin) ? ["# " + String(localized: "macOS’un koruduğu öğeler atlanır.")] : []
+            return (item.paths.map { remove($0, glob: true) } + skipsProtected, item.paths.contains(where: needsAdmin))
         case .removeContentsOlderThan(let days):
             return (item.paths.map { String(localized: "\($0) içinde \(days) günden eski öğeleri sil") }, item.paths.contains(where: needsAdmin))
         case .run(let command):

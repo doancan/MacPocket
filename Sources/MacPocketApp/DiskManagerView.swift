@@ -143,6 +143,8 @@ final class DiskDrivesModel: ObservableObject {
 
     /// Health readings no card claimed (a drive without volumes, or a join that failed): still shown.
     func unmatchedReadings() -> [DiskHealthReading] {
+        // Until the drives are read, every reading would look unclaimed and the startup SSD would show twice.
+        guard startup != nil else { return [] }
         let claimed = Set(([startup] + external.values.map(Optional.some)).compactMap { $0?.storageDeviceID })
         return health.readings.filter { !claimed.contains($0.id) }
     }

@@ -123,7 +123,7 @@ import Testing
 
 @Suite struct SystemDataXcodeCopyTests {
     @Test func onlyXcodeBundlesCountAsCopies() {
-        for name in ["Xcode.app", "Xcode-26.2.app", "Xcode_beta.app", "Xcode 27.app"] { #expect(SystemDataAppFolders.isXcodeCopy(name), "\(name)") }
+        for name in ["Xcode.app", "Xcode-26.2.app", "Xcode_beta.app", "Xcode 27.app", "Xcode-16.3.0-Beta.app"] { #expect(SystemDataAppFolders.isXcodeCopy(name), "\(name)") }
         for name in ["Xcodes.app", "Xcode Helper Tool", "XcodeCleaner.app", "Xcode.app.zip"] { #expect(!SystemDataAppFolders.isXcodeCopy(name), "\(name)") }
     }
 

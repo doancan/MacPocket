@@ -210,7 +210,7 @@ final class SystemDataViewModel {
         SystemDataProjectGrouping.footprints(items: visibleItems) { [self] path in
             // The tab redraws on every checkbox; each project folder is looked up once per scan.
             if let known = projectFolderExists[path] { return known }
-            let exists = !SystemDataDerivedData.pathIsGone(path)
+            let exists = !SystemDataDerivedData.projectIsGone(path)
             projectFolderExists[path] = exists
             return exists
         }
@@ -371,6 +371,8 @@ final class SystemDataViewModel {
     func requestRemoval(of subset: [SystemDataItem]? = nil) {
         let chosen = (subset ?? selectedItems).filter(\.isRemovable)
         guard !chosen.isEmpty, !removing else { return }
+        // A new confirmation starts clean; an earlier failure would read as this one's.
+        errorMessage = nil
         pendingPreview = SystemDataRemovalPlanner.preview(items: chosen, mode: removalMode(), home: environment.home,
                                                           temporaryDirectory: environment.temporaryDirectory)
     }
@@ -387,7 +389,9 @@ final class SystemDataViewModel {
             authenticating = false
             switch result {
             case .approved, .unavailable: break
-            case .cancelled: return
+            case .cancelled:
+                errorMessage = nil
+                return
             case .failed:
                 errorMessage = String(localized: "Kimlik doğrulanamadı; hiçbir şey silinmedi.")
                 return

@@ -35,6 +35,11 @@ public enum SystemDataDerivedData {
         return lstat(path, &info) != 0 && errno == ENOENT
     }
 
+    /// A project folder that is certainly gone: missing, and not on a drive that is merely unplugged.
+    public static func projectIsGone(_ path: String) -> Bool {
+        isOrphaned(workspacePath: path, exists: { !pathIsGone($0) })
+    }
+
     /// True only when the workspace is certainly gone. A workspace on a volume that is not mounted is
     /// unknown, not gone, so its build output is not called orphaned.
     static func isOrphaned(workspacePath: String, exists: (String) -> Bool) -> Bool {

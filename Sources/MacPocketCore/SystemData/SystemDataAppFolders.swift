@@ -63,7 +63,7 @@ enum SystemDataAppFolders {
     /// `Xcode.app`, `Xcode-26.2.app`, `Xcode_beta.app`, `Xcode 27.app` — not a version manager or helper whose
     /// name merely starts with "Xcode".
     static func isXcodeCopy(_ name: String) -> Bool {
-        name.wholeMatch(of: #/Xcode(?:[-_ ][\w.]+)?\.app/#) != nil
+        name.wholeMatch(of: #/Xcode(?:[-_ ][\w.\-]+)?\.app/#) != nil
     }
 }
 
@@ -119,9 +119,15 @@ extension SystemDataScanner {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: applications.path)) ?? []
         guard names.filter(SystemDataAppFolders.isXcodeCopy).count > 1 else { return [] }
         let selected = await env.run("/usr/bin/xcode-select", ["-p"])?.trimmingCharacters(in: .whitespacesAndNewlines)
+        // `/Applications/Xcode.app` is often a link to a versioned copy; the copy it resolves to is the one in use.
+        let selectedApp = selected.flatMap { developer -> String? in
+            guard let end = developer.range(of: ".app/") ?? developer.range(of: ".app", options: .backwards) else { return nil }
+            return existingCanonicalPath(URL(fileURLWithPath: String(developer[..<end.lowerBound]) + ".app"))
+        }
         var items: [SystemDataItem] = []
         for name in SystemDataAppFolders.inactiveXcodeApps(applicationNames: names, selectedDeveloperDirectory: selected) {
-            guard let path = existingCanonicalPath(applications.appending(path: name, directoryHint: .isDirectory)) else { continue }
+            let url = applications.appending(path: name, directoryHint: .isDirectory)
+            guard SystemDataProjectFinder.isRealDirectory(url.path), let path = existingCanonicalPath(url), path != selectedApp else { continue }
             let probe = SystemDataProbe(
                 id: "xcode.inactive.\(name)", group: .xcode, title: String(localized: "Seçili olmayan Xcode: \(name)"),
                 detail: String(localized: "Şu an seçili olmayan ikinci bir Xcode kopyası (xcode-select başka bir kopyayı gösteriyor). Başka bir sürüme ihtiyacın yoksa yer açar; MacPocket uygulama silmez."),
