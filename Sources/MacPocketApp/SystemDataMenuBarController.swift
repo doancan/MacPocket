@@ -51,7 +51,7 @@ final class SystemDataMenuBarController: NSObject {
 
     private func menu(_ summary: SystemDataSummary?) -> NSMenu {
         let menu = NSMenu()
-        let open = NSMenuItem(title: String(localized: "Sistem Verisi’ni Aç"), action: #selector(openPage), keyEquivalent: "")
+        let open = NSMenuItem(title: String(localized: "Disk Temizleyici’yi Aç"), action: #selector(openPage), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
         if let summary {

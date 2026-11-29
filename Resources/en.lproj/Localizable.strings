@@ -4807,7 +4807,7 @@
 "Arşivle (Tek Dosyaya Al)" = "Archive (Pack into One File)";
 "Bu projenin derleme klasörlerini sıkıştırılmış olarak sakla; yollar ve kaynak dosyalar değişmez" = "Store this project’s build folders compressed; paths and source files stay the same";
 "Sistem Verisi: henüz tarama yok" = "System Data: no scan yet";
-"Sistem Verisi’ni Aç" = "Open System Data";
+"Disk Temizleyici’yi Aç" = "Open Disk Cleaner";
 "Küçült (Sil Yerine Sıkıştır)" = "Shrink (Compress Instead of Delete)";
 "Küçültülecek öğe bir klasör olmalı." = "The item to shrink must be a folder.";
 "Sil yerine sıkıştırılmış olarak sakla; hiçbir yol değişmez" = "Store compressed instead of deleting; no path changes";
@@ -5346,3 +5346,10 @@
 "macOS’un arka plan hizmetlerinin hesabın için tuttuğu veriler (Daemon Containers). macOS yönetir; silinirse bu hizmetler bozulabileceği için MacPocket silme düğmesi sunmaz." = "Data macOS background services keep for your account (Daemon Containers). macOS manages it; MacPocket offers no delete button because removing it can break those services.";
 "Şu an seçili olmayan ikinci bir Xcode kopyası (xcode-select başka bir kopyayı gösteriyor). Başka bir sürüme ihtiyacın yoksa yer açar; MacPocket uygulama silmez." = "A second Xcode copy that isn't the selected one (xcode-select points at another copy). Frees space if you don't need another version; MacPocket does not delete apps.";
 "macOS’un koruduğu öğeler atlanır." = "Entries macOS protects are skipped.";
+"Disk Temizleyici" = "Disk Cleaner";
+"Hızlı Temizlik" = "Quick Cleanup";
+"Derin Tarama" = "Deep Scan";
+"Hızlı" = "Quick";
+"Mod" = "Mode";
+"Her kalemi boyutu, güvenlik seviyesi ve silinince ne olacağıyla gösterir." = "Shows every item with its size, safety level and what happens if you delete it.";
+"Kategorileri seç, tek seferde tara ve temizle." = "Pick categories, then scan and clean them in one go.";

@@ -73,6 +73,15 @@ final class DiskManagerNavigationTests: XCTestCase {
         XCTAssertEqual(navigation.diskTab, .overview)
     }
 
+    /// Quick cleanup and the deep scan are two modes of one Disk Temizleyici tab.
+    func testBothCleanerModesShareOneTab() {
+        XCTAssertEqual(DiskManagerTab.tabs, [.overview, .systemData, .lens, .files])
+        XCTAssertEqual(DiskManagerTab.cleanup.tab, .systemData)
+        XCTAssertEqual(DiskManagerTab.systemData.tab, .systemData)
+        XCTAssertEqual(DiskManagerTab.lens.tab, .lens)
+        XCTAssertEqual(DiskManagerTab.cleanup.tabTitle, DiskManagerTab.systemData.tabTitle)
+    }
+
     func testMovedToolsAreFoundInSearchButNotListedInTools() {
         for id in ["usb-eject", "disk-health", "system-data"] {
             XCTAssertFalse(HubTool.catalog.contains { $0.id == id }, id)

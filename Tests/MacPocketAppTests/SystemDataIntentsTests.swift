@@ -81,7 +81,7 @@ final class SystemDataMenuBarControllerTests: XCTestCase {
         XCTAssertTrue(tooltip.contains("41") && tooltip.contains("167"), tooltip)
         XCTAssertFalse(tooltip.contains("\\"), "the numbers are interpolated, not printed as code: \(tooltip)")
         XCTAssertNotNil(item.menu)
-        XCTAssertEqual(item.menu?.items.first?.title, String(localized: "Sistem Verisi’ni Aç"))
+        XCTAssertEqual(item.menu?.items.first?.title, String(localized: "Disk Temizleyici’yi Aç"))
 
         store.set(SystemDataMenuBarStyle.icon.rawValue, forKey: SystemDataMenuBarStyle.key)
         controller.refresh()

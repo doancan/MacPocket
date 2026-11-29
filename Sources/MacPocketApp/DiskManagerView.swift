@@ -55,8 +55,9 @@ struct DiskManagerView: View {
                               icon: PocketPage.diskManager.icon) {
                 accessory
             }
-            .pocketPageSections(DiskManagerTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
-                                selection: $navigation.diskTab, label: "Bölüm")
+            .pocketPageSections(DiskManagerTab.tabs.map { GlassTab(id: $0, title: $0.tabTitle, symbol: $0.isCleaner ? "sparkles" : $0.symbol) },
+                                selection: tabSelection, label: "Bölüm")
+            if navigation.diskTab.isCleaner { cleanerModePicker }
             switch navigation.diskTab {
             case .overview:
                 StorageOverviewPanel(model: storage.overview, openInLens: { url in
@@ -72,6 +73,35 @@ struct DiskManagerView: View {
             }
         }
         .pocketPage()
+    }
+
+    /// The tab bar shows one Disk Temizleyici tab; choosing it returns to the mode used last.
+    private var tabSelection: Binding<DiskManagerTab> {
+        Binding(get: { navigation.diskTab.tab }, set: { tab in
+            navigation.open(tab.isCleaner ? DiskManagerTab(rawValue: lastCleanerMode) ?? .systemData : tab)
+        })
+    }
+
+    @AppStorage("MacPocket.diskCleanerMode") private var lastCleanerMode = DiskManagerTab.systemData.rawValue
+
+    /// Derin Tarama measures every item with its safety and what comes back; Hızlı picks categories and cleans
+    /// them in one go.
+    private var cleanerModePicker: some View {
+        HStack(spacing: PocketSpacing.m) {
+            Picker("Mod", selection: Binding(get: { navigation.diskTab }, set: { mode in
+                lastCleanerMode = mode.rawValue
+                navigation.open(mode)
+            })) {
+                Label("Derin Tarama", systemImage: DiskManagerTab.systemData.symbol).tag(DiskManagerTab.systemData)
+                Label("Hızlı", systemImage: DiskManagerTab.cleanup.symbol).tag(DiskManagerTab.cleanup)
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            Text(navigation.diskTab == .systemData
+                 ? "Her kalemi boyutu, güvenlik seviyesi ve silinince ne olacağıyla gösterir."
+                 : "Kategorileri seç, tek seferde tara ve temizle.")
+                .font(.callout).foregroundStyle(Color.readableSecondary).lineLimit(1)
+        }
+        .onChange(of: navigation.diskTab) { _, tab in if tab.isCleaner { lastCleanerMode = tab.rawValue } }
     }
 
     @ViewBuilder private var accessory: some View {

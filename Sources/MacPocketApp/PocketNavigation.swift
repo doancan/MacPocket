@@ -40,9 +40,16 @@ enum PocketPage: String, CaseIterable, Identifiable, Hashable {
 
 /// The tabs of Disk Yöneticisi. Raw values are stable identifiers (stored, and used as command-bar ids).
 enum DiskManagerTab: String, CaseIterable, Identifiable, Hashable {
-    // Order is the tab order: System Data, the page's most used feature, comes right after the overview.
+    // Disk Temizleyici is one tab with two modes: `systemData` (Derin Tarama) and `cleanup` (Hızlı).
     case overview = "disk-overview", systemData = "system-data", cleanup = "system-junk", lens = "space-lens", files = "disk-files"
     var id: String { rawValue }
+
+    /// The tab bar's entries; both cleaner modes share the Disk Temizleyici tab.
+    static let tabs: [DiskManagerTab] = [.overview, .systemData, .lens, .files]
+    var isCleaner: Bool { self == .systemData || self == .cleanup }
+    /// The entry in the tab bar this tab belongs to.
+    var tab: DiskManagerTab { isCleaner ? .systemData : self }
+    var tabTitle: String { isCleaner ? String(localized: "Disk Temizleyici") : localizedTitle }
     var symbol: String {
         switch self {
         case .overview: "internaldrive"
@@ -55,8 +62,8 @@ enum DiskManagerTab: String, CaseIterable, Identifiable, Hashable {
     var localizedTitle: String {
         switch self {
         case .overview: String(localized: "Genel Bakış")
-        case .cleanup: String(localized: "Temizlik")
-        case .systemData: String(localized: "Sistem Verisi")
+        case .cleanup: String(localized: "Hızlı Temizlik")
+        case .systemData: String(localized: "Derin Tarama")
         case .lens: "Space Lens"
         case .files: String(localized: "Dosyalar")
         }

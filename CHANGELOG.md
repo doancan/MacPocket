@@ -11,7 +11,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Benchmark:** A stress test loads the CPU, GPU and memory for 1 to 60 minutes with live rates, temperature, fan and power, reports how stable performance stayed, checks the allocated memory for bad reads, and stops by itself on critical heat, memory pressure or low battery. Also available as `macpocket-probe stress`.
 
 ### Changed
-- **Disk Manager:** Cleanup, Disk Analysis and the Disk X-Ray, Disk Health and USB Eject tools are one page, Disk Manager, with Overview, System Data (formerly Disk X-Ray), Cleanup, Space Lens and Files tabs. The overview shows every drive in one card: free space, connection and bottleneck, SSD health and safe eject, with the apps holding a drive. Saved launch pages, Shortcuts, menu bar links and command bar entries open the matching tab. The ⌘1–⌘9 page shortcuts follow the new sidebar order.
+- **Disk Manager:** Cleanup, Disk Analysis and the Disk X-Ray, Disk Health and USB Eject tools are one page, Disk Manager, with Overview, Disk Cleaner, Space Lens and Files tabs. Disk Cleaner holds the former Disk X-Ray as Deep Scan and the former Cleanup as Quick. The overview shows every drive in one card: free space, connection and bottleneck, SSD health and safe eject, with the apps holding a drive. Saved launch pages, Shortcuts, menu bar links and command bar entries open the matching tab. The ⌘1–⌘9 page shortcuts follow the new sidebar order.
 
 ### Fixed
 - **Disk Manager:** SSD health stays visible: only the first reading used to work, and every refresh after it came back empty until the app quit.
