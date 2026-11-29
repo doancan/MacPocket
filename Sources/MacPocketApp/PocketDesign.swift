@@ -847,8 +847,11 @@ struct PocketEqualHeightGrid: Layout {
     var minimumWidth: CGFloat
     var spacing: CGFloat = PocketSpacing.m
 
-    private func columnCount(for width: CGFloat) -> Int {
-        max(1, Int(((width + spacing) / (minimumWidth + spacing)).rounded(.down)))
+    func columnCount(for width: CGFloat) -> Int {
+        let columns = ((width + spacing) / (minimumWidth + spacing)).rounded(.down)
+        // An unbounded proposal (a parent measuring the largest size) has no column count of its own.
+        guard columns.isFinite else { return 1 }
+        return max(1, Int(columns))
     }
 
     private func rowHeights(subviews: Subviews, columns: Int, columnWidth: CGFloat) -> [CGFloat] {
@@ -861,7 +864,8 @@ struct PocketEqualHeightGrid: Layout {
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? minimumWidth
+        let proposed = proposal.width ?? minimumWidth
+        let width = proposed.isFinite ? proposed : minimumWidth
         let columns = columnCount(for: width)
         let columnWidth = (width - spacing * CGFloat(columns - 1)) / CGFloat(columns)
         let heights = rowHeights(subviews: subviews, columns: columns, columnWidth: columnWidth)
