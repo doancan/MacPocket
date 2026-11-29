@@ -68,6 +68,8 @@ final class BenchmarkModel {
     /// macOS is showing its removable-volume permission prompt.
     private(set) var diskAwaitingSince: Date?
     private(set) var runError: String?
+    /// The last run was stopped by the person; nothing was saved.
+    private(set) var runWasStopped = false
     private(set) var history: [BenchmarkResult] = []
     private(set) var historyError: String?
     /// The result the Benchmark section shows; nil shows the newest.
@@ -86,7 +88,7 @@ final class BenchmarkModel {
     private(set) var stressRunPlan: StressTestPlan?
 
     @ObservationIgnored private var benchmarkStop: BenchmarkStop?
-    @ObservationIgnored private let stressRunner = StressTestRunner()
+    @ObservationIgnored private var stressStop: BenchmarkStop?
     @ObservationIgnored private let store = BenchmarkHistoryStore()
     @ObservationIgnored private var historyLoaded = false
     @ObservationIgnored private var terminationPending = false
@@ -120,19 +122,31 @@ final class BenchmarkModel {
 
     @ObservationIgnored private lazy var device = BenchmarkDevice.current()
     @ObservationIgnored private var liveID = UUID()
+    /// The run's drives in order, and the finished ones' measurements: the test rows show only the drive in
+    /// progress, the live result keeps them all.
+    @ObservationIgnored private var liveDiskTargets: [BenchmarkDiskTarget] = []
+    private var liveDiskIndex = 0
+    private var finishedLiveDisks: [BenchmarkDiskRun] = []
 
-    /// What the run in progress has measured so far, shaped as a result so the page can show it as it comes.
+    /// What the run in progress has measured so far, shaped as a result so the page shows it as it comes —
+    /// from the start, so the previous run is never shown as if it were this one.
     var liveResult: BenchmarkResult? {
         guard isRunning else { return nil }
         let measured = plannedTests.compactMap { test -> BenchmarkMeasurement? in
             if case let .done(measurement) = testStatus[test] { return measurement }
             return nil
         }
-        guard !measured.isEmpty else { return nil }
+        var disks = finishedLiveDisks
+        let currentDisk = measured.filter { $0.test.category == .disk }
+        if !currentDisk.isEmpty, liveDiskTargets.indices.contains(liveDiskIndex) {
+            disks.append(BenchmarkDiskRun(target: liveDiskTargets[liveDiskIndex], measurements: currentDisk))
+        }
         return BenchmarkResult(id: liveID, date: runStartedAt ?? Date(), suiteVersion: BenchmarkSuite.version, device: device,
                                conditions: BenchmarkConditions(thermalStateAtStart: "nominal", thermalStateAtEnd: "nominal",
                                                                lowPowerMode: false, powerSource: .unknown),
-                               measurements: measured, diskTarget: nil, durationSeconds: 0)
+                               measurements: measured.filter { $0.test.category != .disk } + (disks.first?.measurements ?? []),
+                               diskTarget: disks.first?.target,
+                               additionalDisks: disks.count > 1 ? Array(disks.dropFirst()) : nil, durationSeconds: 0)
     }
 
     var isBusy: Bool { isRunning || stressRunning }
@@ -206,6 +220,13 @@ final class BenchmarkModel {
         testStatus = Dictionary(uniqueKeysWithValues: plannedTests.map { ($0, TestStatus.waiting) })
         categoryErrors = [:]
         runError = nil
+        runWasStopped = false
+        liveDiskTargets = plan.disks.map { disk in
+            BenchmarkDiskTarget(volumeName: disk.volume.name, volumePath: disk.volume.path, fileSizeBytes: disk.fileSizeBytes,
+                                connection: disk.volume.connection)
+        }
+        liveDiskIndex = 0
+        finishedLiveDisks = []
         diskPreparation = nil
         currentDisk = nil
         lastStartedTest = nil
@@ -235,7 +256,7 @@ final class BenchmarkModel {
             monitoring.suppressResourceAlerts = stressRunning
             switch outcome {
             case let .success(result): await record(result)
-            case .failure(BenchmarkError.cancelled): runError = nil
+            case .failure(BenchmarkError.cancelled): runError = nil; runWasStopped = true
             case let .failure(error): runError = error.localizedDescription
             }
             finishRun()
@@ -266,7 +287,6 @@ final class BenchmarkModel {
             testStatus[test] = .running(since: Date())
             lastStartedTest = test
             if test.category == .disk { diskPreparation = nil }
-        case .progress: break
         case let .finished(measurement):
             testStatus[measurement.test] = .done(measurement)
             completedTestCount += 1
@@ -284,8 +304,16 @@ final class BenchmarkModel {
             currentDisk = count > 1 ? "\(name) (\(index + 1)/\(count))" : name
             diskAwaitingSince = Date()
             if index > 0 {
+                let previous = plannedTests.compactMap { test -> BenchmarkMeasurement? in
+                    if case let .done(measurement) = testStatus[test], test.category == .disk { return measurement }
+                    return nil
+                }
+                if !previous.isEmpty, liveDiskTargets.indices.contains(liveDiskIndex) {
+                    finishedLiveDisks.append(BenchmarkDiskRun(target: liveDiskTargets[liveDiskIndex], measurements: previous))
+                }
                 for test in plannedTests where test.category == .disk { testStatus[test] = .waiting }
             }
+            liveDiskIndex = index
         }
     }
 
@@ -314,7 +342,8 @@ final class BenchmarkModel {
         stressStartedAt = Date()
         stressRunPlan = stressPlan
         monitoring.suppressResourceAlerts = true
-        let plan = stressPlan, runner = stressRunner
+        let plan = stressPlan, stop = BenchmarkStop()
+        stressStop = stop
         let (samples, continuation) = AsyncStream.makeStream(of: StressSample.self)
         let consumer = Task {
             for await sample in samples {
@@ -327,10 +356,11 @@ final class BenchmarkModel {
             }
         }
         Task {
-            let summary = await runner.run(plan) { continuation.yield($0) }
+            let summary = await StressTestRunner().run(plan, stop: stop) { continuation.yield($0) }
             continuation.finish()
             await consumer.value
             stressSummary = summary
+            stressStop = nil
             stressRunning = false
             stressStopping = false
             monitoring.suppressResourceAlerts = isRunning
@@ -341,7 +371,7 @@ final class BenchmarkModel {
     func stopStress() {
         guard stressRunning else { return }
         stressStopping = true
-        stressRunner.stop()
+        stressStop?.request()
     }
 
     // MARK: History

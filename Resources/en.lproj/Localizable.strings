@@ -5364,3 +5364,5 @@
 "Tek çekirdek çalışıyor" = "One core busy";
 "Tüm çekirdekler çalışıyor" = "All cores busy";
 "Veri akıyor" = "Data streaming";
+"%@ diskinin dosya sistemi bu boyutta dosya tutamıyor; daha küçük bir test dosyası seç." = "The file system on %@ can’t hold a file this large; choose a smaller test file.";
+"CoreMark 10 saniyeden kısa sürdü; Mac o sırada meşguldü, yeniden dene" = "CoreMark ran for less than 10 seconds because the Mac was busy; run it again";

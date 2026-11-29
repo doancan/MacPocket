@@ -299,7 +299,7 @@ struct MacPocketProbe {
                 if argument == "--disk-volume" {
                     volumePaths.append(arguments[index + 1])
                 } else {
-                    guard let mebibytes = Int64(arguments[index + 1]), mebibytes >= 16 else { throw ProbeError.usage(usage) }
+                    guard let mebibytes = Int64(arguments[index + 1]), (16...(Int64.max >> 20)).contains(mebibytes) else { throw ProbeError.usage(usage) }
                     diskSize = mebibytes << 20
                 }
                 index += 2
@@ -344,7 +344,7 @@ struct MacPocketProbe {
                                                            measurement.test.unit.rawValue, iops).utf8))
             case let .failed(category, message): FileHandle.standardError.write(Data("✗ \(category.rawValue): \(message)\n".utf8))
             case let .diskStarted(name, index, count): FileHandle.standardError.write(Data("— disk \(index + 1)/\(count): \(name)\n".utf8))
-            case .progress, .preparing: break
+            case .preparing: break
             }
         }
         let scores = BenchmarkScoring.scores(for: result)
@@ -372,16 +372,16 @@ struct MacPocketProbe {
             index += 1
         }
         if !plan.hasWorkload { plan.cpu = true }
-        let runner = StressTestRunner()
+        let stop = BenchmarkStop()
         let signals = [SIGINT, SIGTERM].map { number -> DispatchSourceSignal in
             signal(number, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: number)
-            source.setEventHandler { runner.stop() }
+            source.setEventHandler { stop.request() }
             source.resume()
             return source
         }
         defer { signals.forEach { $0.cancel() } }
-        let summary = await runner.run(plan) { sample in
+        let summary = await StressTestRunner().run(plan, stop: stop) { sample in
             var parts = [String(format: "%5.0fs", sample.elapsed)]
             if let rate = sample.cpuRate { parts.append(String(format: "cpu %.0f rounds/s", rate)) }
             if let rate = sample.gpuTeraflops { parts.append(String(format: "gpu %.2f TFLOPS", rate)) }
