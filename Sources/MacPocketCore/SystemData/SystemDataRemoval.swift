@@ -197,7 +197,8 @@ public actor SystemDataRemover {
         return items.compactMap { outcomes[$0.id] }
     }
 
-    static func requests(for item: SystemDataItem, now: Date) -> [FileTrashRequest] {
+    static func requests(for item: SystemDataItem, now: Date,
+                         flags: SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags) -> [FileTrashRequest] {
         var requests: [FileTrashRequest] = []
         for path in item.paths {
             let url = URL(fileURLWithPath: path)
@@ -208,8 +209,10 @@ public actor SystemDataRemover {
             case .removeContents, .removeContentsOlderThan:
                 var cutoff: TimeInterval?
                 if case .removeContentsOlderThan(let days) = item.action { cutoff = now.timeIntervalSince1970 - Double(days) * 86_400 }
+                let protected = SystemDataProtection.protectedChildren(of: path, flags: flags)
                 for name in ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).sorted() {
                     let child = url.appending(path: name)
+                    if protected.contains(child.path) { continue }
                     guard let identity = try? FileIdentity.read(child), !identity.isSymbolicLink else { continue }
                     if let cutoff, newestModification(of: child.path, identity: identity) >= cutoff { continue }
                     requests.append(FileTrashRequest(url: child, identity: identity, root: url))

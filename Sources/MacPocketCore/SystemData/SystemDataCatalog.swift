@@ -261,7 +261,7 @@ enum SystemDataCatalog {
               safety: .safe, regeneration: .downloadsAgain, locations: ["Library/Containers/com.apple.mail/Data/Library/Mail Downloads"],
               action: .removeContents, busyBundleIDs: ["com.apple.mail"]),
         .init(id: "sys.libraryCaches", group: .system, title: String(localized: "Sistem önbellekleri"),
-              detail: String(localized: "/Library/Caches altındaki paylaşılan önbellekler; silmek yönetici izni ister."),
+              detail: String(localized: "/Library/Caches altındaki paylaşılan önbellekler; macOS’un koruduğu öğeler hariç. Silmek yönetici izni ister."),
               safety: .review, regeneration: .rebuildsLocally, locations: ["/Library/Caches"], action: .removeContents),
         .init(id: "sys.commandLineTools", group: .system, title: String(localized: "Komut Satırı Araçları"),
               detail: String(localized: "Xcode kuruluysa gerekmeyebilir; “xcode-select --install” ile geri gelir."),

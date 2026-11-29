@@ -4498,7 +4498,7 @@
 "%lld GB" = "%lld GB";
 "%lld GB için %lld öğe seçildi (%@); Güvenli olanlar yetmediği için bazı “İncele” öğeleri de dahil." = "Selected %2$lld item(s) (%3$@) for %1$lld GB; some “Review” items are included because Safe ones were not enough.";
 "%lld GB için yalnızca Güvenli %lld öğe seçildi (%@)." = "Selected only %2$lld Safe item(s) (%3$@) for %1$lld GB.";
-"/Library/Caches altındaki paylaşılan önbellekler; silmek yönetici izni ister." = "Shared caches under /Library/Caches; deleting them needs administrator permission.";
+"/Library/Caches altındaki paylaşılan önbellekler; macOS’un koruduğu öğeler hariç. Silmek yönetici izni ister." = "Shared caches under /Library/Caches, except items macOS protects. Deleting them needs administrator permission.";
 "/Library/Logs altındaki çökme ve tanılama raporları; silmek yönetici izni ister." = "Crash and diagnostic reports under /Library/Logs; deleting them needs administrator permission.";
 "60 Gündür Boşta Olanları Seç" = "Select Projects Idle for 60 Days";
 "APFS’in Time Machine için tuttuğu yerel anlık görüntü. macOS boyutunu bildirmez; silince tuttuğu alan boşalır." = "A local APFS snapshot kept for Time Machine. macOS does not report its size; deleting it frees the space it holds.";

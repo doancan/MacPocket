@@ -205,6 +205,7 @@ enum DirectorySizer {
                 result.allocatedBytes += entry.allocatedBytes
                 pendingBytes += entry.allocatedBytes
             case .file:
+                if entry.level > 0, excluded.contains(entry.path) { return .proceed }
                 result.newestModification = max(result.newestModification, entry.modified)
                 if entry.links > 1, !links.insert(device: entry.device, inode: entry.inode) { return .proceed }
                 result.fileCount += 1

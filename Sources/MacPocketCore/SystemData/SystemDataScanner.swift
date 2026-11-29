@@ -22,6 +22,8 @@ public struct SystemDataEnvironment: Sendable {
     /// Display name of the installed app owning a bundle identifier, nil when no such app is installed.
     public var installedAppName: @Sendable (String) -> String?
     public var capacity: @Sendable () -> VolumeCapacity?
+    /// `lstat` flags of a path, nil when unreadable. Tests inject flags a non-root user cannot set.
+    var fileFlags: SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags
 
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
                 systemRoot: URL = URL(fileURLWithPath: "/"),
@@ -200,7 +202,15 @@ public actor SystemDataScanner {
         let paths = SystemDataCatalog.resolve(probe.locations, home: env.home, systemRoot: env.systemRoot)
         guard !paths.isEmpty else { return nil }
         control.setCurrent(probe.title)
-        let measured = await StorageWork.run(control) { paths.map { DirectorySizer.measure($0, control: control, links: links) } }
+        // Protected children cannot be removed, so they are not part of what the row offers to free.
+        let flags = env.fileFlags
+        let skipProtected = probe.action == .removeContents
+        let measured = await StorageWork.run(control) {
+            paths.map { path in
+                let protected = skipProtected ? SystemDataProtection.protectedChildren(of: path, flags: flags) : []
+                return DirectorySizer.measure(path, control: control, links: links, excluding: protected)
+            }
+        }
         var total = StorageMeasurement()
         for measurement in measured { total.add(measurement); completeness.note(measurement) }
         guard total.allocatedBytes > 0 else { return nil }
