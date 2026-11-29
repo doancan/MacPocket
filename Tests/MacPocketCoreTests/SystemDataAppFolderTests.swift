@@ -123,7 +123,7 @@ import Testing
 
 @Suite struct SystemDataCatalogRowTests {
     private let added = ["tool.jetbrainsCaches", "tool.unityCaches", "tool.unityEditors", "app.logicSounds", "app.telegramMedia",
-                         "app.whatsappMedia", "app.signalMedia"]
+                         "app.whatsappMedia", "app.signalMedia", "sys.daemonContainers", "sys.cryptexes"]
 
     private func probe(_ id: String) -> SystemDataProbe? { SystemDataCatalog.probes().first { $0.id == id } }
 
@@ -131,7 +131,7 @@ import Testing
         for id in ["tool.jetbrainsCaches", "tool.unityCaches"] {
             #expect(probe(id)?.safety == .safe && probe(id)?.action == .removeContents, "\(id)")
         }
-        for id in ["tool.unityEditors", "app.logicSounds", "app.telegramMedia", "app.whatsappMedia", "app.signalMedia"] {
+        for id in ["tool.unityEditors", "app.logicSounds", "app.telegramMedia", "app.whatsappMedia", "app.signalMedia", "sys.daemonContainers", "sys.cryptexes"] {
             let row = probe(id)
             #expect(row?.safety == .manual, "\(id)")
             if case .manual(let hint)? = row?.action { #expect(!hint.isEmpty) } else { Issue.record("\(id) must carry a hint") }
@@ -145,12 +145,13 @@ import Testing
         defer { try? FileManager.default.removeItem(at: home) }
         for folder in ["Library/Caches/JetBrains", "Library/Unity/cache", "Library/Caches/com.unity3d.UnityEditor5.x", "Library/Caches/com.unity3d.unityhub",
                        "Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram", "Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media",
-                       "Library/Application Support/Signal/attachments.noindex"] {
+                       "Library/Application Support/Signal/attachments.noindex", "Library/Daemon Containers"] {
             try FileManager.default.createDirectory(at: home.appending(path: folder), withIntermediateDirectories: true)
         }
         func resolved(_ id: String) -> [String] { SystemDataCatalog.resolve(probe(id)?.locations ?? [], home: home) }
         #expect(resolved("tool.jetbrainsCaches").map { $0.hasSuffix("Library/Caches/JetBrains") } == [true])
         #expect(resolved("tool.unityCaches").count == 3)
+        #expect(resolved("sys.daemonContainers").count == 1)
         #expect(resolved("app.telegramMedia").count == 1 && resolved("app.whatsappMedia").count == 1 && resolved("app.signalMedia").count == 1)
     }
 

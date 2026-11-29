@@ -169,6 +169,7 @@
 "Ara…" = "Find…";
 "Arka plan" = "Background";
 "Arka plan görevi" = "Background task";
+"Arka plan hizmetlerinin verisi" = "Background services data";
 "Arka plan uyanması" = "Dark wake";
 "Arka planda uyanmalar" = "Dark wakes";
 "Arşiv" = "Archive";
@@ -369,6 +370,7 @@
 "Diğer masaüstünde" = "On another desktop";
 "Dock ve Menü Çubuğu" = "Dock and Menu Bar";
 "Dock’ta göster" = "Show in Dock";
+"Dokunma; macOS kendi başına yönetir. Okunamıyorsa MacPocket’e Tam Disk Erişimi ver." = "Leave it alone; macOS manages it. If it cannot be read, give MacPocket Full Disk Access.";
 "Dolmasına" = "Until full";
 "Dolmasına %@ kaldı." = "%@ until full.";
 "Dolu" = "Charged";
@@ -410,6 +412,7 @@
 "Ekranı kapat" = "Turn display off";
 "Elektrik kesilip geri geldiğinde Mac kendiliğinden açılır." = "The Mac starts up on its own when power returns after an outage.";
 "Elektrik kesintisinden sonra başlat" = "Start up after a power failure";
+"Elle silinmez; macOS yazılım güncellemeleriyle eski sürümleri kendisi temizler." = "Not deleted by hand; macOS cleans up old versions itself with software updates.";
 "En az" = "At least";
 "En büyük %lld dosya listeleniyor." = "Showing the largest %lld files.";
 "En fazla %lld kısayol tanımlanabilir." = "You can define up to %lld shortcuts.";
@@ -684,6 +687,7 @@
 "Signal Desktop’ın sakladığı ek dosyaları; sohbet içeriğin olduğu için elle silinmez." = "Attachment files Signal Desktop keeps; not deleted by hand because they belong to your chats.";
 "Signal ekleri" = "Signal attachments";
 "Signal’de Ayarlar > Sohbetler bölümünden eski mesajları ve ekleri sil." = "In Signal, delete old messages and attachments from Settings > Chats.";
+"Sistem kriptekleri" = "System cryptexes";
 "Telegram medyası" = "Telegram media";
 "Telegram’da Ayarlar > Veri ve Depolama > Depolama Kullanımı’ndan önbelleği temizle." = "In Telegram, clear the cache from Settings > Data and Storage > Storage Usage.";
 "Telegram’ın indirdiği fotoğraf, video ve dosyalar ile yerel veritabanı; sohbet içeriğin olduğu için elle silinmez." = "Photos, videos and files Telegram downloaded, plus its local database; not deleted by hand because it holds your chats.";
@@ -696,6 +700,8 @@
 "WhatsApp medyası" = "WhatsApp media";
 "WhatsApp’ta Ayarlar > Depolama’dan sohbetlerin medyasını yönet." = "In WhatsApp, manage chat media from Settings > Storage.";
 "WhatsApp’ın bu Mac’e indirdiği fotoğraf, video ve belgeler; sohbet içeriğin olduğu için elle silinmez." = "Photos, videos and documents WhatsApp downloaded to this Mac; not deleted by hand because they belong to your chats.";
+"macOS’un arka plan hizmetlerinin senin hesabın için tuttuğu veriler (Daemon Containers); sistem yönetir, elle silinirse bu hizmetler bozulabilir." = "Data macOS background services keep for your account (Daemon Containers); the system manages it and deleting it by hand can break those services.";
+"macOS’un ayrı imzalı güncellenen parçaları (Safari, dyld önbelleği, Rosetta); sistem mühürlüdür, elle silinemez." = "The separately signed, separately updated parts of macOS (Safari, the dyld cache, Rosetta); the system is sealed and they cannot be deleted by hand.";
 "Ölçüm güncel değil" = "Measurement out of date";
 "Disk doluluğu son ölçümden bu yana çok değişti. Kategori boyutlarını güncellemek için Yenile’ye bas." = "Disk usage has changed a lot since the last measurement. Press Refresh to update the category sizes.";
 "Kısmi tarama" = "Partial Scan";
