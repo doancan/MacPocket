@@ -58,11 +58,6 @@ struct SystemDataView: View {
                         PocketEmptyState(title: "Sistem Verisi temiz görünüyor", systemImage: "checkmark.seal",
                                          detail: "Bilinen konumlarda ve büyük klasörlerde temizlenebilecek bir şey bulunmadı.")
                     } else {
-                        if model.report?.scope == .quick, !model.isScanning {
-                            CompactNotice(summary: String(localized: "Bu, Hızlı taramanın sonucu; yalnız güvenli kalemleri içerir."),
-                                          detail: String(localized: "Derin Tarama simülatörleri, Docker’ı, yedekleri, proje klasörlerini ve açıklanamayan büyük klasörleri de ölçer."),
-                                          tone: .accent)
-                        }
                         SystemDataOverview(model: model)
                         // The page's sections, in the standard full-width tab bar under the summary.
                         GlassTabBar(tabs: [GlassTab(id: SystemDataViewModel.Tab.items, title: "Öğeler", symbol: "list.bullet"),
@@ -109,11 +104,9 @@ struct SystemDataView: View {
 
 }
 
-/// Scan controls for Disk Yöneticisi's heading while Disk Temizleyici is shown, in either mode.
+/// Scan controls for Disk Yöneticisi's heading while Disk Temizleyici is shown.
 struct SystemDataHeadingActions: View {
     let model: SystemDataViewModel
-    /// What the scan button scans: Hızlı runs the quick scan, Derin Tarama the full one.
-    var scope = SystemDataScanScope.full
 
     var body: some View {
         if model.isScanning {
@@ -127,10 +120,8 @@ struct SystemDataHeadingActions: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
-            // After a quick scan, Derin Tarama has not run yet: its button starts it rather than "re"-scanning.
-            let rescan = model.report.map { scope == .quick || $0.scope == .full } ?? false
-            Button { model.startScan(scope: scope) } label: {
-                Label(rescan ? "Yeniden Tara" : "Tara", systemImage: "arrow.clockwise")
+            Button { model.startScan() } label: {
+                Label(model.report == nil ? "Tara" : "Yeniden Tara", systemImage: "arrow.clockwise")
             }
             .buttonStyle(.pocketPrimary)
             .keyboardShortcut("r", modifiers: .command)
@@ -152,7 +143,7 @@ struct SafetyLegendInfo: View {
     }
 }
 
-/// Derin and Hızlı share one scan; this is its `PocketScanStatus`.
+/// Disk Temizleyici's `PocketScanStatus`.
 struct SystemDataScanStatus: View {
     let text: String
     let progress: SystemDataScanProgress?

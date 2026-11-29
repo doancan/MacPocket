@@ -66,17 +66,6 @@ final class ScanCompleteness: @unchecked Sendable {
     var unreadable: Int { lock.withLock { count } }
 }
 
-/// How much a scan covers.
-public enum SystemDataScanScope: String, Codable, Sendable {
-    /// Everything: discovery, tools, projects and the large-folder catch-all.
-    case full
-    /// Hızlı: the Safe catalog rows plus the per-app caches, temporary files and DerivedData. Nothing that
-    /// runs a tool, searches for projects or walks the whole home folder, so it takes seconds.
-    case quick
-
-    public var phaseCount: Int { self == .full ? 5 : 1 }
-}
-
 /// A live reading of how far the scan is, sent a few times a second.
 public struct SystemDataScanProgress: Sendable, Equatable {
     /// 1-based position of the current phase among `phaseCount`.
@@ -118,16 +107,19 @@ public actor SystemDataScanner {
         self.maximumDuration = maximumDuration
     }
 
+    /// The phases a scan announces with `.phase`, for "Aşama 2/5".
+    static let phaseCount = 5
+
     public func cancel() { control?.cancel() }
 
     /// Streams each item as soon as it is measured, then the finished report.
     /// - Parameters:
     ///   - hidden: ids of rows the person hid.
     ///   - keptPaths: paths the person asked to keep; a row that is, holds or sits inside one is left out.
-    public nonisolated func scan(hidden: Set<String> = [], keptPaths: Set<String> = [], scope: SystemDataScanScope = .full) -> AsyncStream<SystemDataScanEvent> {
+    public nonisolated func scan(hidden: Set<String> = [], keptPaths: Set<String> = []) -> AsyncStream<SystemDataScanEvent> {
         AsyncStream { continuation in
             let task = Task { [self] in
-                let report = await run(hidden: hidden, keptPaths: keptPaths, scope: scope) { continuation.yield($0) }
+                let report = await run(hidden: hidden, keptPaths: keptPaths) { continuation.yield($0) }
                 continuation.yield(.finished(report))
                 continuation.finish()
             }
@@ -135,7 +127,7 @@ public actor SystemDataScanner {
         }
     }
 
-    private func run(hidden: Set<String>, keptPaths: Set<String>, scope: SystemDataScanScope,
+    private func run(hidden: Set<String>, keptPaths: Set<String>,
                      emit: @Sendable @escaping (SystemDataScanEvent) -> Void) async -> SystemDataReport {
         let control = StorageScanControl(maximumDuration: maximumDuration, maximumEntries: 12_000_000)
         self.control = control
@@ -150,7 +142,7 @@ public actor SystemDataScanner {
                 try? await Task.sleep(for: .milliseconds(400))
                 guard !Task.isCancelled else { return }
                 let reading = control.snapshot
-                emit(.progress(SystemDataScanProgress(phaseIndex: max(1, phases.current), phaseCount: scope.phaseCount, visitedEntries: reading.visitedEntries,
+                emit(.progress(SystemDataScanProgress(phaseIndex: max(1, phases.current), phaseCount: Self.phaseCount, visitedEntries: reading.visitedEntries,
                                                       measuredBytes: reading.measuredBytes, currentName: reading.currentName)))
             }
         }
@@ -158,9 +150,8 @@ public actor SystemDataScanner {
 
         enter(String(localized: "Bilinen konumlar ölçülüyor…"))
         let catalog = SystemDataCatalog.probes()
-        let probes = scope == .full ? catalog : catalog.filter { $0.safety == .safe }
         await withTaskGroup(of: Void.self) { group in
-            var iterator = probes.makeIterator()
+            var iterator = catalog.makeIterator()
             var running = 0
             func addNext() {
                 guard let probe = iterator.next() else { return }
@@ -176,12 +167,6 @@ public actor SystemDataScanner {
         let catalogPaths = catalog.flatMap { SystemDataCatalog.resolve($0.locations, home: env.home, systemRoot: env.systemRoot) }
         for item in await Self.appCacheItems(env: env, control: control, links: links, completeness: completeness, catalogPaths: catalogPaths) {
             await collector.add(item)
-        }
-
-        if scope == .quick {
-            for item in await Self.temporaryItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
-            for item in await Self.derivedDataItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
-            return await report(collector: collector, control: control, completeness: completeness, scope: scope)
         }
 
         enter(String(localized: "Geçici dosyalar, simülatörler ve anlık görüntüler…"))
@@ -207,17 +192,15 @@ public actor SystemDataScanner {
         let covered = await collector.coveredPaths + catalogPaths
         for item in await Self.catchAllItems(env: env, control: control, links: links, covered: Set(covered), completeness: completeness) { await collector.add(item) }
 
-        return await report(collector: collector, control: control, completeness: completeness, scope: scope)
+        return await report(collector: collector, control: control, completeness: completeness)
     }
 
-    private func report(collector: Collector, control: StorageScanControl, completeness: ScanCompleteness,
-                        scope: SystemDataScanScope) async -> SystemDataReport {
+    private func report(collector: Collector, control: StorageScanControl, completeness: ScanCompleteness) async -> SystemDataReport {
         let items = await collector.items.sorted { $0.sizeBytes != $1.sizeBytes ? $0.sizeBytes > $1.sizeBytes : $0.id < $1.id }
         let capacity = environment.capacity()
         return SystemDataReport(scannedAt: environment.now(), items: items, totalBytes: capacity?.totalBytes ?? 0,
                                 freeBytes: capacity?.availableBytes ?? 0, purgeableBytes: capacity?.purgeableBytes ?? 0,
-                                complete: !control.limitReached && !control.isCancelled, unreadablePlaces: completeness.unreadable,
-                                scope: scope)
+                                complete: !control.limitReached && !control.isCancelled, unreadablePlaces: completeness.unreadable)
     }
 
     /// Collects items from concurrent probes, drops hidden and duplicate ones and forwards each to the

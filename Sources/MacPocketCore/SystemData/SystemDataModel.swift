@@ -240,11 +240,9 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
     /// How many places could not be read (no permission), so their sizes are missing from the totals. A
     /// finished scan with unreadable places is still a scan; the page says what is missing.
     public let unreadablePlaces: Int
-    /// A quick scan lists only what Hızlı shows; the full list needs a full scan.
-    public let scope: SystemDataScanScope
 
     public init(scannedAt: Date, items: [SystemDataItem], totalBytes: Int64, freeBytes: Int64, purgeableBytes: Int64,
-                complete: Bool, unreadablePlaces: Int = 0, scope: SystemDataScanScope = .full) {
+                complete: Bool, unreadablePlaces: Int = 0) {
         self.scannedAt = scannedAt
         self.items = items
         self.totalBytes = totalBytes
@@ -252,21 +250,19 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
         self.purgeableBytes = purgeableBytes
         self.complete = complete
         self.unreadablePlaces = max(0, unreadablePlaces)
-        self.scope = scope
     }
 
     private enum CodingKeys: String, CodingKey {
-        case scannedAt, items, totalBytes, freeBytes, purgeableBytes, complete, unreadablePlaces, scope
+        case scannedAt, items, totalBytes, freeBytes, purgeableBytes, complete, unreadablePlaces
     }
 
-    /// Reports without a scope were full scans.
+    /// Reports from before unreadable places were counted have none.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(scannedAt: try container.decode(Date.self, forKey: .scannedAt), items: try container.decode([SystemDataItem].self, forKey: .items),
                   totalBytes: try container.decode(Int64.self, forKey: .totalBytes), freeBytes: try container.decode(Int64.self, forKey: .freeBytes),
                   purgeableBytes: try container.decode(Int64.self, forKey: .purgeableBytes), complete: try container.decode(Bool.self, forKey: .complete),
-                  unreadablePlaces: try container.decodeIfPresent(Int.self, forKey: .unreadablePlaces) ?? 0,
-                  scope: try container.decodeIfPresent(SystemDataScanScope.self, forKey: .scope) ?? .full)
+                  unreadablePlaces: try container.decodeIfPresent(Int.self, forKey: .unreadablePlaces) ?? 0)
     }
 
     /// True when the numbers may be lower than reality for any reason.
@@ -281,7 +277,7 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
             !SystemDataScanner.isHidden(item.id, in: hidden) && !SystemDataScanner.touches(item, keptPaths) && item.paths.allSatisfy(pathExists)
         }
         return SystemDataReport(scannedAt: scannedAt, items: kept, totalBytes: totalBytes, freeBytes: freeBytes,
-                                purgeableBytes: purgeableBytes, complete: complete, unreadablePlaces: unreadablePlaces, scope: scope)
+                                purgeableBytes: purgeableBytes, complete: complete, unreadablePlaces: unreadablePlaces)
     }
 
     public var systemDataBytes: Int64 { items.reduce(0) { $0 + $1.sizeBytes } }

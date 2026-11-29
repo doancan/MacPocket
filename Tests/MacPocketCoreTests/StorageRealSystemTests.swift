@@ -46,26 +46,6 @@ final class StorageRealSystemTests: XCTestCase {
     }
 
 
-    func testQuickCleanScanFinishesAndIsReadOnly() async throws {
-        try XCTSkipUnless(enabled)
-        let started = Date()
-        var finished: SystemDataReport?
-        for await event in SystemDataScanner(environment: SystemDataEnvironment(home: home), maximumDuration: 45).scan(scope: .quick) {
-            if case .finished(let report) = event { finished = report }
-        }
-        let report = try XCTUnwrap(finished)
-        let elapsed = Date().timeIntervalSince(started)
-        line("quick clean \(String(format: "%.1f", elapsed)) s, items \(report.items.count), safe \(mb(report.safeBytes)), complete \(report.complete)")
-        for item in report.items.prefix(25) { line("  \(item.id): \(item.safety.rawValue), \(mb(item.sizeBytes))") }
-        XCTAssertLessThan(elapsed, 60)
-        XCTAssertEqual(report.scope, .quick)
-        for item in report.items {
-            XCTAssertFalse(item.paths.isEmpty, "a quick scan runs no tool, so every row is a folder")
-            XCTAssertTrue(item.safety == .safe || item.group == .appCaches, item.id)
-            if item.group == .appCaches, item.title.hasPrefix("com.apple.") { XCTAssertEqual(item.safety, .review) }
-        }
-    }
-
     func testSpaceLensOnHomeFinishesWithinBounds() async throws {
         try XCTSkipUnless(enabled)
         let options = SpaceLensOptions()

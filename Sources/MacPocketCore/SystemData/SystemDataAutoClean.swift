@@ -13,7 +13,7 @@ public enum SystemDataCleanBlock: Equatable, Sendable {
 /// The one thing MacPocket may do without being asked item by item: remove Safe items. Drawn as narrowly as
 /// the confirmation dialog allows: nothing marked Review, nothing that needs an administrator password,
 /// nothing whose owning app is open, never an item whose size is unknown, and never an app's own cache
-/// folder. Every one-tap clean (Hızlı, the weekly clean, Shortcuts) uses this one rule.
+/// folder. Every one-tap clean (the button, the weekly clean, Shortcuts) uses this one rule.
 public enum SystemDataAutoClean {
     public static func eligible(_ items: [SystemDataItem], runningBundleIDs: Set<String> = [],
                                 home: URL = FileManager.default.homeDirectoryForCurrentUser,

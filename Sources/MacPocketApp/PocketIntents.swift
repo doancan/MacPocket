@@ -32,7 +32,7 @@ enum PocketPageIntentValue: String, AppEnum {
         case .power: navigation.select(.power)
         case .menuBar: navigation.select(.menuBar)
         case .diskManager: navigation.select(.diskManager)
-        case .cleanup: navigation.open(DiskManagerTab.cleanup)
+        case .cleanup: navigation.open(DiskManagerTab.systemData)
         case .storage: navigation.open(DiskManagerTab.overview)
         case .applications: navigation.select(.applications)
         case .tools: navigation.select(.tools)

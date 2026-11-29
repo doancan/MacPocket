@@ -206,7 +206,7 @@ final class SystemDataExperienceTests: XCTestCase {
         let page = model(environment, defaults: temporaryDefaults(), root: root)
         try await scanned(page)
         let items = page.items, report = page.report
-        page.startScan(scope: .quick)
+        page.startScan()
         page.cancelScan()
         try await waitWhileScanning(page)
         XCTAssertEqual(page.items, items)
@@ -217,7 +217,7 @@ final class SystemDataExperienceTests: XCTestCase {
         let (root, environment, _) = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }
         let page = model(environment, defaults: temporaryDefaults(), root: root)
-        page.startScan(scope: .quick)
+        page.startScan()
         page.cancelScan()
         try await waitWhileScanning(page)
         XCTAssertNil(page.report)
@@ -252,27 +252,8 @@ final class SystemDataExperienceTests: XCTestCase {
         XCTAssertEqual(relaunched.items.map(\.id), ["pkg.cargo"])
     }
 
-    /// Hızlı's rescan never replaces a Derin result with a smaller one, even before the saved one is shown.
-    func testHızlıRescanKeepsTheFullScopeOnceADeepScanExists() async throws {
-        let (root, environment, _) = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let defaults = temporaryDefaults()
-        let page = model(environment, defaults: defaults, root: root)
-        try await scanned(page)
-        page.startScan(scope: .quick)
-        try await waitWhileScanning(page)
-        XCTAssertEqual(page.report?.scope, .full)
-        XCTAssertTrue(page.items.contains { $0.id == "pkg.cargo" }, "the Derin rows are still there")
-
-        let relaunched = model(environment, defaults: defaults, root: root)
-        relaunched.startScan(scope: .quick)
-        try await Task.sleep(for: .milliseconds(20))
-        try await waitWhileScanning(relaunched)
-        XCTAssertEqual(relaunched.report?.scope, .full)
-    }
-
-    /// The headline counts what one tap removes; the rest is named with its reason, not silently dropped.
-    func testHızlıSaysWhatIsSkippedAndWhy() async throws {
+    /// The one-tap number counts what the button removes; the rest is named with its reason, not silently dropped.
+    func testOneTapSaysWhatItSkipsAndWhy() async throws {
         let (root, environment, _) = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }
         let appCache = environment.home.appending(path: "Library/Caches/com.example.Player/offline.bin")
@@ -372,33 +353,6 @@ final class SystemDataExperienceTests: XCTestCase {
         page.toggleSafe()
         XCTAssertEqual(page.selection, ["pkg.homebrew"])
         XCTAssertEqual(page.selection, Set(page.cleanableNow.map(\.id)))
-    }
-
-    func testAQuickScanFeedsHızlıButNeverTheHistoryOrTheMenuBarSummary() async throws {
-        let (root, environment, _) = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let trashed = environment.home.appending(path: ".Trash/old.bin")
-        try FileManager.default.createDirectory(at: trashed.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(count: 6_000_000).write(to: trashed)
-        let defaults = temporaryDefaults()
-        let page = model(environment, defaults: defaults, root: root)
-        page.startScan(scope: .quick)
-        for _ in 0..<400 where page.report == nil || page.isScanning { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertEqual(page.report?.scope, .quick)
-        XCTAssertEqual(Set(page.items.map(\.id)), ["pkg.homebrew", "trash.user"], "the Review row is not part of a quick scan")
-        XCTAssertEqual(page.safeGroups.flatMap(\.items).map(\.id), ["pkg.homebrew"], "the Trash has its own line")
-        XCTAssertTrue(page.history.scans.isEmpty, "a quick scan is not a smaller System Data")
-        XCTAssertNil(SystemDataSummary.load(from: defaults))
-
-        page.emptyTrash()
-        let preview = try XCTUnwrap(page.pendingPreview)
-        XCTAssertEqual(preview.lines.map(\.id), ["trash.user"])
-        XCTAssertTrue(preview.isPermanent)
-        page.cancelRemoval()
-
-        let relaunched = model(environment, defaults: defaults, root: root)
-        await relaunched.restoreLastReport()
-        XCTAssertEqual(relaunched.report?.scope, .quick, "Derin Tarama knows it is showing a quick result")
     }
 
     func testRowsKeptInTheOldCleanerStayHiddenUntilEverythingIsShownAgain() async throws {

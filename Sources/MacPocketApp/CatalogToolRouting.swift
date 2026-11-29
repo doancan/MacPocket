@@ -50,7 +50,7 @@ extension PocketModel {
         case "large-old":
             areaMap.mode = .stale
             navigation.open(DiskManagerTab.lens)
-        case "trash": navigation.open(DiskManagerTab.cleanup)
+        case "trash": navigation.open(DiskManagerTab.systemData)
         default: break
         }
     }

@@ -156,10 +156,7 @@ final class SystemDataViewModel {
 
     // MARK: Scanning
 
-    /// - Parameter scope: `.quick` for Hızlı. Only a full scan feeds the history and the menu bar summary, so a
-    /// quick one never looks like System Data shrank. Once a full report exists, Hızlı's rescan is full too
-    /// (see `effectiveScope`).
-    func startScan(scope requested: SystemDataScanScope = .full) {
+    func startScan() {
         guard !isScanning else { return }
         errorMessage = nil
         statusMessage = nil
@@ -176,8 +173,7 @@ final class SystemDataViewModel {
             let hidden = hiddenIDs
             let kept = Self.keptPaths(in: defaults)
             if rememberChanges { history = await store.load() }
-            let scope = await effectiveScope(requested, previous: beforeScan?.report)
-            for await event in scanner.scan(hidden: hidden, keptPaths: kept, scope: scope) {
+            for await event in scanner.scan(hidden: hidden, keptPaths: kept) {
                 // A stopped scan's events are dropped: its rows are incomplete.
                 guard scanID == id else { break }
                 switch event {
@@ -189,16 +185,6 @@ final class SystemDataViewModel {
             }
             if scanID == id, isScanning { phase = .ready }
         }
-    }
-
-    /// Hızlı shows the Safe rows of whichever report there is. A quick result must never replace a full one
-    /// (simulators, Docker and projects would silently go), so once a full report exists, in memory or on disk,
-    /// Hızlı's rescan is a full one.
-    private func effectiveScope(_ requested: SystemDataScanScope, previous: SystemDataReport?) async -> SystemDataScanScope {
-        guard requested == .quick else { return requested }
-        if let previous { return previous.scope }
-        guard rememberChanges else { return .quick }
-        return await store.loadLastReport()?.scope ?? .quick
     }
 
     /// Shows the last finished scan on the first visit after launch, without scanning. Rows whose folders
@@ -218,7 +204,7 @@ final class SystemDataViewModel {
         if let capacity = environment.capacity() {
             report = SystemDataReport(scannedAt: restored.scannedAt, items: items, totalBytes: capacity.totalBytes, freeBytes: capacity.availableBytes,
                                       purgeableBytes: capacity.purgeableBytes, complete: restored.complete,
-                                      unreadablePlaces: restored.unreadablePlaces, scope: restored.scope)
+                                      unreadablePlaces: restored.unreadablePlaces)
         }
     }
     @ObservationIgnored private var restoreAttempted = false
@@ -244,11 +230,11 @@ final class SystemDataViewModel {
         scanProgress = nil
         report = finished
         items = finished.items
-        if finished.scope == .full { SystemDataSummary(report: finished).save(to: defaults, file: summaryFile) }
+        SystemDataSummary(report: finished).save(to: defaults, file: summaryFile)
         selection.formIntersection(Set(items.map(\.id)))
         if rememberChanges, !Task.isCancelled {
             do {
-                if finished.scope == .full { history = try await store.update { $0.record(finished) } }
+                history = try await store.update { $0.record(finished) }
                 try await store.saveLastReport(finished)
             } catch { errorMessage = error.localizedDescription }
         }
@@ -366,26 +352,6 @@ final class SystemDataViewModel {
         return environment.now().timeIntervalSince(report.scannedAt) > Self.oneTapReportLifetime
     }
 
-    // MARK: Hızlı
-
-    /// The Safe rows Hızlı lists, by group, largest group first. The Trash has its own line.
-    var safeGroups: [(group: SystemDataGroup, items: [SystemDataItem], bytes: Int64)] {
-        let safe = items.filter(SystemDataAutoClean.isSafeCandidate)
-        return Dictionary(grouping: safe, by: \.group).map { group, members in
-            (group, members.sorted { $0.sizeBytes != $1.sizeBytes ? $0.sizeBytes > $1.sizeBytes : $0.id < $1.id },
-             members.reduce(0) { $0 + $1.sizeBytes })
-        }.sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.group.rawValue < $1.group.rawValue }
-    }
-
-    var trashItem: SystemDataItem? { items.first { $0.group == .trash && $0.isRemovable && $0.sizeBytes > 0 } }
-
-    /// Opens the confirmation for the Trash alone; it is emptied for good.
-    func emptyTrash() {
-        guard let trashItem else { return }
-        selection = [trashItem.id]
-        requestRemoval()
-    }
-
     /// One tap from the overview: select exactly the cleanable Safe items and show the confirmation with
     /// every command.
     func cleanSafeNow() {
@@ -403,9 +369,9 @@ final class SystemDataViewModel {
         report = SystemDataReport(scannedAt: current.scannedAt, items: items, totalBytes: capacity?.totalBytes ?? current.totalBytes,
                                   freeBytes: capacity?.availableBytes ?? current.freeBytes,
                                   purgeableBytes: capacity?.purgeableBytes ?? current.purgeableBytes,
-                                  complete: current.complete, unreadablePlaces: current.unreadablePlaces, scope: current.scope)
+                                  complete: current.complete, unreadablePlaces: current.unreadablePlaces)
         guard let report else { return }
-        if report.scope == .full { SystemDataSummary(report: report).save(to: defaults, file: summaryFile) }
+        SystemDataSummary(report: report).save(to: defaults, file: summaryFile)
         // What was removed stays gone on the next launch, too.
         if rememberChanges { try? await store.saveLastReport(report) }
     }
@@ -459,7 +425,7 @@ final class SystemDataViewModel {
         hiddenIDs = []
         defaults.removeObject(forKey: Self.hiddenKey)
         defaults.removeObject(forKey: Self.keptPathsKey)
-        startScan(scope: report?.scope ?? .full)
+        startScan()
     }
 
     func loadBreakdown(for item: SystemDataItem) async {

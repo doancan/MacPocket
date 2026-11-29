@@ -48,7 +48,7 @@ struct OverviewView: View {
                         }
                     }
                     SpeedTestTile(open: { navigation.open(NetworkTab.speedTest) })
-                    CleanupTile(cleaner: .shared, open: { navigation.open(DiskManagerTab.cleanup) })
+                    CleanupTile(cleaner: .shared, open: { navigation.open(DiskManagerTab.systemData) })
                     ApplicationsTile(applications: applications, open: { navigation.select(.applications) },
                                      openUpdates: { applications.section = .updates; navigation.select(.applications) })
                     QuickSettingsTile(open: { navigation.open(.quickActions) })
@@ -445,7 +445,7 @@ private struct SpeedTestTile: View {
     }
 }
 
-/// Disk Temizleyici at a glance: what Hızlı's button would remove now, from the same model and number.
+/// Disk Temizleyici at a glance: what its one-tap button would remove now, from the same model and number.
 private struct CleanupTile: View {
     var cleaner: SystemDataViewModel
     let open: () -> Void
@@ -463,8 +463,7 @@ private struct CleanupTile: View {
             }
         } bottom: {
             HStack(spacing: PocketSpacing.s) {
-                // A rescan keeps the depth of the last scan; a first scan is the quick one.
-                Button { cleaner.startScan(scope: cleaner.report?.scope ?? .quick) } label: {
+                Button { cleaner.startScan() } label: {
                     Label(cleaner.report == nil ? "Tara" : "Yeniden tara", systemImage: "magnifyingglass").frame(maxWidth: .infinity)
                 }
                 .disabled(cleaner.isScanning || cleaner.removing)

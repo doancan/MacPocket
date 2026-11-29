@@ -265,7 +265,7 @@ struct HealthMenuDetail: View {
                 } else if issue.kind == .diskLow {
                     Button(issue.actionTitle) {
                         close()
-                        model.navigation.open(DiskManagerTab.cleanup)
+                        model.navigation.open(DiskManagerTab.systemData)
                         model.openMainWindow?()
                     }
                     .buttonStyle(.link).font(.callout)

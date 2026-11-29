@@ -16,7 +16,7 @@ final class DiskManagerNavigationTests: XCTestCase {
     func testRememberedMergedPagesOpenTheirTab() {
         defaults.set(LaunchDestination.lastVisitedSetting, forKey: PocketPreferenceKey.launchPage)
         defaults.set("Temizlik", forKey: LaunchDestination.lastPageKey)
-        XCTAssertEqual(LaunchDestination.atLaunch(from: defaults), LaunchDestination(page: .diskManager, diskTab: .cleanup))
+        XCTAssertEqual(LaunchDestination.atLaunch(from: defaults), LaunchDestination(page: .diskManager, diskTab: .systemData))
         defaults.set("Disk Analizi", forKey: LaunchDestination.lastPageKey)
         XCTAssertEqual(LaunchDestination.atLaunch(from: defaults), LaunchDestination(page: .diskManager, diskTab: .overview))
     }
@@ -38,11 +38,11 @@ final class DiskManagerNavigationTests: XCTestCase {
 
     func testAFixedLaunchPageThatWasMergedOpensItsTabAndIsRewritten() {
         defaults.set("Temizlik", forKey: PocketPreferenceKey.launchPage)
-        XCTAssertEqual(LaunchDestination.atLaunch(from: defaults), LaunchDestination(page: .diskManager, diskTab: .cleanup))
+        XCTAssertEqual(LaunchDestination.atLaunch(from: defaults), LaunchDestination(page: .diskManager, diskTab: .systemData))
         LaunchDestination.migrateMergedPages(in: defaults)
         XCTAssertEqual(defaults.string(forKey: PocketPreferenceKey.launchPage), PocketPage.diskManager.rawValue,
                        "Settings shows the page selected")
-        XCTAssertEqual(LaunchDestination.atLaunch(from: defaults), LaunchDestination(page: .diskManager, diskTab: .cleanup),
+        XCTAssertEqual(LaunchDestination.atLaunch(from: defaults), LaunchDestination(page: .diskManager, diskTab: .systemData),
                        "later launches still open the tab")
         defaults.set(LaunchDestination.lastVisitedSetting, forKey: PocketPreferenceKey.launchPage)
         LaunchDestination.migrateMergedPages(in: defaults)
@@ -52,7 +52,7 @@ final class DiskManagerNavigationTests: XCTestCase {
     func testFormerToolIdsAndShortcutsRouteToTheirTab() {
         let model = PocketModel(startMonitoring: false)
         let expected: [(String, DiskManagerTab)] = [("usb-eject", .overview), ("disk-health", .overview), ("system-data", .systemData),
-                                                    ("system-junk", .cleanup), ("trash", .cleanup), ("duplicates", .lens),
+                                                    ("system-junk", .systemData), ("trash", .systemData), ("duplicates", .lens),
                                                     ("large-old", .lens), ("downloads", .lens), ("space-lens", .lens),
                                                     ("disk-files", .lens)]
         for (id, tab) in expected {
@@ -91,26 +91,22 @@ final class DiskManagerNavigationTests: XCTestCase {
         let navigation = PocketNavigation(launch: LaunchDestination(page: .overview))
         PocketPageIntentValue.cleanup.open(in: navigation)
         XCTAssertEqual(navigation.page, .diskManager)
-        XCTAssertEqual(navigation.diskTab, .cleanup)
+        XCTAssertEqual(navigation.diskTab, .systemData)
         PocketPageIntentValue.storage.open(in: navigation)
         XCTAssertEqual(navigation.diskTab, .overview)
     }
 
-    /// Quick cleanup and the deep scan are two modes of one Disk Temizleyici tab.
-    func testBothCleanerModesShareOneTab() {
-        XCTAssertEqual(DiskManagerTab.tabs, [.overview, .systemData, .lens])
-        XCTAssertEqual(DiskManagerTab.cleanup.tab, .systemData)
-        XCTAssertEqual(DiskManagerTab.systemData.tab, .systemData)
-        XCTAssertEqual(DiskManagerTab.lens.tab, .lens)
-        XCTAssertEqual(DiskManagerTab.cleanup.tabTitle, DiskManagerTab.systemData.tabTitle)
-    }
-
-    func testTheCleanerOpensInHızlıUntilDerinTaramaWasUsedLast() {
-        XCTAssertEqual(DiskManagerTab.cleanerMode(stored: nil), .cleanup, "first run lands on the curated view")
-        XCTAssertEqual(DiskManagerTab.cleanerMode(stored: "system-data"), .systemData)
-        XCTAssertEqual(DiskManagerTab.cleanerMode(stored: "system-junk"), .cleanup)
-        XCTAssertEqual(DiskManagerTab.cleanerMode(stored: "space-lens"), .cleanup, "only a cleaner mode is a mode")
-        XCTAssertEqual(DiskManagerTab.cleanerMode(stored: "garbage"), .cleanup)
+    /// The quick cleaner was folded into Disk Temizleyici; its stored id (a remembered tab, a link) opens it.
+    func testTheRetiredQuickCleanerIdOpensDiskTemizleyici() {
+        XCTAssertEqual(DiskManagerTab.allCases, [.overview, .systemData, .lens])
+        XCTAssertEqual(DiskManagerTab(stored: "system-junk"), .systemData)
+        XCTAssertEqual(DiskManagerTab(stored: "system-data"), .systemData)
+        XCTAssertNil(DiskManagerTab(stored: "garbage"))
+        let defaults = temporaryDefaults()
+        defaults.set(LaunchDestination.lastVisitedSetting, forKey: PocketPreferenceKey.launchPage)
+        defaults.set(PocketPage.diskManager.rawValue, forKey: LaunchDestination.lastPageKey)
+        defaults.set("system-junk", forKey: LaunchDestination.lastDiskTabKey)
+        XCTAssertEqual(LaunchDestination.atLaunch(from: defaults).diskTab, .systemData)
     }
 
     func testMovedToolsAreFoundInSearchButNotListedInTools() {
@@ -118,7 +114,7 @@ final class DiskManagerNavigationTests: XCTestCase {
             XCTAssertFalse(HubTool.catalog.contains { $0.id == id }, id)
         }
         let index = SidebarSearchIndex.shared
-        for query in ["disk sağlığı", "çıkar", "disk analizi", "disk röntgeni", "temizlik", "space lens", "alan haritası", "yinelenen"] {
+        for query in ["disk sağlığı", "çıkar", "disk analizi", "disk röntgeni", "temizlik", "hızlı temizlik", "sistem verisi", "derin tarama", "space lens", "alan haritası", "yinelenen"] {
             XCTAssertTrue(index.results(for: query).contains {
                 if case .tool(let id) = $0.destination { DiskManagerTab(rawValue: id) != nil } else { $0.destination == .page(.diskManager) }
             }, query)

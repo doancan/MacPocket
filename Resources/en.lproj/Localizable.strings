@@ -4255,7 +4255,6 @@
 "Korunan klasörler boyutlara sayılmaz; toplamlar gerçek kullanımdan düşük görünebilir." = "Protected folders are not counted; totals may look lower than real usage.";
 "Korunan klasörler kategori boyutlarına sayılmaz; \"Sistem ve Diğer\" payı gerçekte olduğundan büyük görünebilir." = "Protected folders are not counted in category sizes; the “System & Other” share may look larger than it really is.";
 "Korunan klasörlerdeki kalıntılar taramaya girmez." = "Leftovers in protected folders are not scanned.";
-"Mail ekleri ve uygulama kapsayıcıları gibi korunan klasörler taranamaz ve silinemez." = "Protected folders such as Mail attachments and app containers can be neither scanned nor deleted.";
 "Ortak tercihler" = "Shared preferences";
 "Ortak uygulama verileri" = "Shared app data";
 "Ortak önbellek" = "Shared cache";
@@ -5078,7 +5077,6 @@
 "Sürücülerin doluluğu, sağlığı ve bağlantısı; diskteki alanın dağılımı." = "Your drives' capacity, health and connection; how the disk's space is used.";
 "Sürücüler, doluluk, SSD sağlığı, güvenli çıkarma ve kategoriler" = "Drives, capacity, SSD health, safe eject and categories";
 "Önbellek, günlük, geliştirici artıkları ve Çöp Kutusu" = "Caches, logs, developer leftovers and the Trash";
-"Sistem Verisi’ni kalem kalem ölç ve temizle" = "Measure and clean System Data item by item";
 "Sürücüler" = "Drives";
 "Tümünü Çıkar" = "Eject All";
 "Bütün harici diskleri güvenle çıkar" = "Safely eject all external drives";
@@ -5123,10 +5121,6 @@
 "Şu an seçili olmayan ikinci bir Xcode kopyası (xcode-select başka bir kopyayı gösteriyor). Başka bir sürüme ihtiyacın yoksa yer açar; MacPocket uygulama silmez." = "A second Xcode copy that isn't the selected one (xcode-select points at another copy). Frees space if you don't need another version; MacPocket does not delete apps.";
 "macOS’un koruduğu öğeler atlanır." = "Entries macOS protects are skipped.";
 "Disk Temizleyici" = "Disk Cleaner";
-"Hızlı Temizlik" = "Quick Cleanup";
-"Derin Tarama" = "Deep Scan";
-"Hızlı" = "Quick";
-"Mod" = "Mode";
 "%@ bölümünü bağla" = "Mount %@";
 "%@ klasörünü haritada aç" = "Open %@ in the map";
 "%@ temizlenebilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür." = "%@ is purgeable: files that also live in iCloud, snapshots and caches. macOS frees it itself when it needs the room, so it isn’t counted as “free” and shows hatched in the bar.";
@@ -5138,8 +5132,6 @@
 "Bağlı değil" = "Not mounted";
 "Bölüm bağlanamadı: %@" = "Couldn’t mount the volume: %@";
 "Bütün harici diskler çıkarılsın mı?" = "Eject all external disks?";
-"Derin Tarama’da incele" = "Investigate in Deep Scan";
-"Derin Tarama’yı aç ve alanı kalem kalem ölç" = "Open Deep Scan and measure this space item by item";
 "Disk Temizleyici’de aç" = "Open in Disk Cleaner";
 "Diskin alanını haritada gör" = "See the disk’s space in the map";
 "Diğer birimler" = "Other volumes";
@@ -5158,7 +5150,6 @@
 "diskutil bir hata bildirdi." = "diskutil reported an error.";
 "macOS ve bölümleri" = "macOS and its volumes";
 "ve %lld tane daha" = "and %lld more";
-"Ölçülen kategorilere ve macOS bölümlerine sığmayan alan: anlık görüntüler, ~/Library’nin geri kalanı, korumalı klasörler. Derin Tarama bunları kalem kalem ölçer." = "Space that fits neither the measured categories nor the macOS volumes: snapshots, the rest of ~/Library, protected folders. Deep Scan measures these item by item.";
 "Önyükleme" = "Boot";
 "Darboğaz yok" = "No bottleneck";
 "Büyük Dosyalar" = "Large Files";
@@ -5207,16 +5198,6 @@
 "Klasörlerin alanını haritada gör; büyük, eski ve yinelenen dosyaları bul" = "See folders’ space on a map; find large, old and duplicate files";
 "Alan Haritası" = "Space Map";
 "Önbellek, günlük ve geliştirici artıklarını bul; seçtiklerini sil." = "Find cache, log and developer leftovers; delete what you choose.";
-"Hızlı yalnız güvenle silinebilecek önbellekleri saniyeler içinde bulur. Derin Tarama simülatörleri, Docker’ı, yedekleri, proje klasörlerini ve büyük klasörleri de ölçer; her kalemin güvenlik seviyesini ve silinince ne olacağını gösterir." = "Quick finds the caches that are safe to delete in seconds. Deep Scan also measures simulators, Docker, backups, project folders and large folders, and shows each item’s safety level and what happens when it is deleted.";
-"Önbellekleri ve artıkları saniyeler içinde bul" = "Find caches and leftovers in seconds";
-"Yalnız uygulamaların kendisinin yeniden oluşturduğu yerlere bakar; hiçbir şeyi onayın olmadan silmez." = "Looks only where apps rebuild things themselves; nothing is deleted without your confirmation.";
-"Çöp’tekiler geri gelmez, bu yüzden güvenli temizliğe hiç katılmaz; ayrıca ve her zaman kalıcı olarak boşaltılır." = "What is in the Trash does not come back, so it is never part of the safe clean; it is emptied separately and always permanently.";
-"Boşalt…" = "Empty…";
-"güvenle temizlenebilir" = "can be cleaned safely";
-"Atlanır" = "Skipped";
-"Parola istiyor veya uygulaması açık; tek dokunuşa katılmaz. Derin Tarama’dan seçebilirsin." = "Needs a password or its app is open, so the one-tap clean skips it. You can select it in Deep Scan.";
-"Bu, Hızlı taramanın sonucu; yalnız güvenli kalemleri içerir." = "This is a Quick scan result; it lists only safe items.";
-"Derin Tarama simülatörleri, Docker’ı, yedekleri, proje klasörlerini ve açıklanamayan büyük klasörleri de ölçer." = "Deep Scan also measures simulators, Docker, backups, project folders and unexplained large folders.";
 "Güvenli: sahibi olan araç kendisi yeniden oluşturur; kaybedilen yalnız zamandır. İncele: geri getirmek bir şeye mal olur (indirme, oturum, simülatör) ya da senin dosyandır; hiçbir zaman kendiliğinden seçilmez. Elle: MacPocket silmez; satır bunu nasıl yapacağını söyler." = "Safe: the owning tool rebuilds it; only time is lost. Review: getting it back costs something (a download, a sign-in, a simulator) or it is your own file; never selected for you. Manual: MacPocket does not delete it; the row tells you how to.";
 "Parola istemeyen, uygulaması kapalı Güvenli kalemler" = "Safe items that need no password and whose app is closed";
 "Her komut silmeden önce gösterilir ve onayını bekler. Parola isteyenler ve uygulaması açık olanlar dahil değil; onları listeden seçebilirsin." = "Every command is shown before deleting and waits for your confirmation. Items that need a password or whose app is open are not included; you can select them in the list.";
@@ -5247,4 +5228,6 @@
 "Kaldırma yarıda kesildi; bu öğe tamamen silinmedi." = "Removal was interrupted; this item was not fully removed.";
 "Çöp Kutusu kalıcı olarak boşaltılır; geri alınamaz." = "The Trash is emptied for good and cannot be undone.";
 "Çöp Kutusu boşaltıldı; %@ boşaldı." = "Trash emptied; %@ freed.";
-"Sonuçlar bir günden eski; temizlemeden önce yeniden tara." = "Results are over a day old; scan again before cleaning.";
+"Disk Temizleyici’de incele" = "Investigate in Disk Cleaner";
+"Disk Temizleyici’yi aç ve alanı kalem kalem ölç" = "Open Disk Cleaner and measure this space item by item";
+"Ölçülen kategorilere ve macOS bölümlerine sığmayan alan: anlık görüntüler, ~/Library’nin geri kalanı, korumalı klasörler. Disk Temizleyici bunları kalem kalem ölçer." = "Space that fits neither the measured categories nor the macOS volumes: snapshots, the rest of ~/Library, protected folders. Disk Cleaner measures these item by item.";

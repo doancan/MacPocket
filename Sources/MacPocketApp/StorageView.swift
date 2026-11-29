@@ -286,13 +286,13 @@ struct StorageOverviewPanel<Top: View>: View {
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     HStack(spacing: PocketSpacing.xs) {
                         Text("Açıklanamayan").font(.callout.weight(.medium))
-                        InfoButton(text: String(localized: "Ölçülen kategorilere ve macOS bölümlerine sığmayan alan: anlık görüntüler, ~/Library’nin geri kalanı, korumalı klasörler. Derin Tarama bunları kalem kalem ölçer."))
+                        InfoButton(text: String(localized: "Ölçülen kategorilere ve macOS bölümlerine sığmayan alan: anlık görüntüler, ~/Library’nin geri kalanı, korumalı klasörler. Disk Temizleyici bunları kalem kalem ölçer."))
                         Spacer(minLength: PocketSpacing.s)
                         Text(pocketDiskBytes(unexplained)).font(.callout.weight(.medium)).monospacedDigit()
                     }
-                    Button { links.openCleaner() } label: { Label("Derin Tarama’da incele", systemImage: "magnifyingglass") }
+                    Button { links.openCleaner() } label: { Label("Disk Temizleyici’de incele", systemImage: "magnifyingglass") }
                         .buttonStyle(.borderless).controlSize(.small)
-                        .help("Derin Tarama’yı aç ve alanı kalem kalem ölç")
+                        .help("Disk Temizleyici’yi aç ve alanı kalem kalem ölç")
                 }
             }
         }
