@@ -66,6 +66,7 @@ install -m 644 Resources/AIProviderOpenAI.png "$macpocket_app_dir/Contents/Resou
 mkdir -p "$macpocket_app_dir/Contents/Resources/Licenses"
 install -m 644 Packages/KeyboardShortcuts/license "$macpocket_app_dir/Contents/Resources/Licenses/KeyboardShortcuts.txt"
 install -m 644 Packages/AIUsageKit/LICENSE "$macpocket_app_dir/Contents/Resources/Licenses/AIUsageKit.txt"
+install -m 644 Sources/CCoreMark/LICENSE.md "$macpocket_app_dir/Contents/Resources/Licenses/CoreMark.txt"
 install -m 644 LICENSE "$macpocket_app_dir/Contents/Resources/Licenses/MacPocket.txt"
 # SwiftPM libraries can load their own resource bundles (for example the shortcut recorder's translations).
 for macpocket_resource_bundle in "$macpocket_binary_dir"/*.bundle; do

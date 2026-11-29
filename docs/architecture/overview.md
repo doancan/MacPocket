@@ -9,6 +9,9 @@ in `Package.swift`.
 | Target | Kind | Responsibility |
 | --- | --- | --- |
 | `MacPocketShared` | library | Types shared between the app and its extensions |
+| `MacPocketBenchmark` | library | Benchmarks (CPU, GPU, memory, disk), drive connection analysis, stress test, scores and history. Kept out of Core so the privileged helper doesn't carry it |
+| `CCoreMark` | C library | EEMBC CoreMark, vendored unmodified, with MacPocket's porting files (always `-O3`) |
+| `CBenchKernels` | C library | Memory, latency and stress loops for the benchmarks (always `-O3`) |
 | `MacPocketCore` | library | Domain and system services: sampling, disk, network, power, cleanup, clipboard, window logic. No UI |
 | `MacPocketNetworkPolicy` | library | Rule model and matching for per-app internet control |
 | `MacPocketAIUsage` | library | AI subscription quota tracking (accounts, credentials, refresh) on top of `UsageCore` |
@@ -37,10 +40,12 @@ in-app updates.
 ```
 MacPocketApp ──► MacPocketCore ──► MacPocketShared
       │                              ▲
+      ├──► MacPocketBenchmark ──► MacPocketCore, CCoreMark, CBenchKernels
       ├──► MacPocketSSH ──► SSHConfigKit, KeyboardShortcuts
       ├──► MacPocketAIUsage ──► MacPocketCore, UsageCore
       └──► MacPocketNetworkPolicy ◄── MacPocketNetworkFilter
 MacPocketHelper ──► MacPocketCore
+MacPocketProbe ──► MacPocketCore, MacPocketBenchmark
 MacPocketWidget ──► MacPocketWidgetUI ──► MacPocketShared
 ```
 

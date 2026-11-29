@@ -11,6 +11,7 @@ License texts for bundled code ship in the app under `Contents/Resources/License
 | [Sparkle](https://github.com/sparkle-project/Sparkle) | In-app updates | MIT (see the Sparkle repository for bundled component licenses) |
 | [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) 2.4.0 | Global shortcut recorder, vendored in `Packages/KeyboardShortcuts` | MIT, © Sindre Sorhus (`Packages/KeyboardShortcuts/license`) |
 | [gas](https://github.com/gilador/gas) (revision recorded in `Packages/AIUsageKit/UPSTREAM.json`) | AI provider usage transport and decoders, adapted as `AIUsageKit` | MIT (`Packages/AIUsageKit/LICENSE`) |
+| [CoreMark](https://github.com/eembc/coremark) (revision recorded in `Sources/CCoreMark/UPSTREAM.json`) | CPU benchmark, vendored unmodified in `Sources/CCoreMark` | Apache License 2.0 with the CoreMark Acceptable Use Agreement (`Sources/CCoreMark/LICENSE.md`). CoreMark® is a registered trademark of the Embedded Microprocessor Benchmark Consortium (EEMBC) |
 | IEEE OUI registries | Offline manufacturer lookup (`Resources/oui.tsv.lzfse`) | Public registry data |
 | [MACLookup](https://maclookup.app) database | Offline manufacturer lookup (`Resources/maclookup.json.lzfse`) | Subject to the MACLookup terms |
 | Provider logos | Claude and OpenAI marks in the AI usage UI | Trademarks of their owners, used to identify the services |

@@ -20,7 +20,14 @@ let package = Package(
     ],
     targets: [
         .target(name: "MacPocketShared"),
+        // Benchmark kernels are always built optimized so Debug and Release builds measure the same code.
+        // CoreMark's run rules require every file to share one set of flags; core_portme.h reports them.
+        .target(name: "CCoreMark", exclude: ["LICENSE.md", "UPSTREAM.json"],
+                cSettings: [.unsafeFlags(["-O3"])]),
+        .target(name: "CBenchKernels", cSettings: [.unsafeFlags(["-O3"])]),
         .target(name: "MacPocketCore", dependencies: ["MacPocketShared"]),
+        // Kept out of MacPocketCore so the privileged helper, which links Core, carries no benchmark code.
+        .target(name: "MacPocketBenchmark", dependencies: ["MacPocketShared", "MacPocketCore", "CCoreMark", "CBenchKernels"]),
         .target(name: "MacPocketWidgetUI", dependencies: ["MacPocketShared"]),
         .executableTarget(name: "MacPocketWidget", dependencies: ["MacPocketWidgetUI"],
                           linkerSettings: [.unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]),
@@ -28,14 +35,15 @@ let package = Package(
         .executableTarget(name: "MacPocketNetworkFilter", dependencies: ["MacPocketNetworkPolicy"]),
         .target(name: "MacPocketAIUsage", dependencies: ["MacPocketShared", "MacPocketCore", .product(name: "UsageCore", package: "AIUsageKit")]),
         .target(name: "MacPocketSSH", dependencies: ["MacPocketShared", .product(name: "SSHConfigKit", package: "SSHConfigKit"), "KeyboardShortcuts"]),
-        .executableTarget(name: "MacPocketProbe", dependencies: ["MacPocketCore"]),
-        .executableTarget(name: "MacPocketApp", dependencies: ["MacPocketCore", "MacPocketNetworkPolicy", "MacPocketSSH", "MacPocketAIUsage", .product(name: "Sparkle", package: "Sparkle")]),
+        .executableTarget(name: "MacPocketProbe", dependencies: ["MacPocketCore", "MacPocketBenchmark"]),
+        .executableTarget(name: "MacPocketApp", dependencies: ["MacPocketCore", "MacPocketBenchmark", "MacPocketNetworkPolicy", "MacPocketSSH", "MacPocketAIUsage", .product(name: "Sparkle", package: "Sparkle")]),
         .executableTarget(name: "MacPocketHelper", dependencies: ["MacPocketShared", "MacPocketCore"]),
         .target(name: "MacPocketTestSupport", path: "Tests/MacPocketTestSupport"),
         .testTarget(name: "MacPocketNetworkPolicyTests", dependencies: ["MacPocketNetworkPolicy"]),
         .testTarget(name: "MacPocketCoreTests", dependencies: ["MacPocketCore", "MacPocketTestSupport"]),
+        .testTarget(name: "MacPocketBenchmarkTests", dependencies: ["MacPocketBenchmark", "MacPocketCore", "CCoreMark", "CBenchKernels"]),
         .testTarget(name: "MacPocketWidgetTests", dependencies: ["MacPocketWidgetUI", "MacPocketShared", "MacPocketTestSupport"]),
-        .testTarget(name: "MacPocketAppTests", dependencies: ["MacPocketApp", "MacPocketCore", "MacPocketTestSupport"]),
+        .testTarget(name: "MacPocketAppTests", dependencies: ["MacPocketApp", "MacPocketCore", "MacPocketBenchmark", "MacPocketTestSupport"]),
         .testTarget(name: "MacPocketAIUsageTests", dependencies: ["MacPocketAIUsage", "MacPocketTestSupport", .product(name: "UsageCore", package: "AIUsageKit")]),
         .testTarget(name: "MacPocketSSHTests", dependencies: ["MacPocketSSH", .product(name: "SSHConfigKit", package: "SSHConfigKit")]),
     ]

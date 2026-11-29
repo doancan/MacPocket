@@ -48,9 +48,11 @@ public struct GPUSnapshot: Codable, Sendable, Equatable {
     }
 }
 
-struct GPUSampler {
+public struct GPUSampler {
+    public init() {}
+
     /// The busiest accelerator, so a Mac with several GPUs reports the one doing the work.
-    func sample() -> GPUSnapshot? {
+    public func sample() -> GPUSnapshot? {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS else { return nil }
         defer { IOObjectRelease(iterator) }

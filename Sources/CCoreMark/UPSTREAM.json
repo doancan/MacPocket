@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/eembc/coremark",
+  "revision": "1f483d5b8316753a742cbf5590caf5bd0a4e4777",
+  "license": "Apache License 2.0 with the CoreMark Acceptable Use Agreement (LICENSE.md)",
+  "unmodified": ["core_list_join.c", "core_main.c", "core_matrix.c", "core_state.c", "core_util.c", "coremark.h", "LICENSE.md"],
+  "porting_files": ["core_portme.c", "core_portme.h", "macpocket_coremark.c", "macpocket_coremark_internal.h", "include/CCoreMark.h"],
+  "notes": [
+    "The unmodified files are byte-identical to the upstream revision; verify with `git diff --no-index` against a checkout of it.",
+    "Upstream's coremark.md5 predates its own later typo fix in coremark.h, so `make check` reports that file even on a clean upstream checkout.",
+    "core_portme.h renames main() so the app can call it; the run rules allow changing the porting files and build options only."
+  ]
+}
