@@ -28,44 +28,8 @@ final class DiskHealthModel: ObservableObject {
     }
 }
 
-struct DiskHealthView: View {
-    @StateObject private var model = DiskHealthModel()
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            PocketPageHeading(title: "Disk Sağlığı",
-                              subtitle: "SSD’nin kendi bildirdiği yıpranma, yazılan veri, sıcaklık ve hata sayaçları (NVMe SMART).",
-                              icon: "internaldrive.fill") {
-                Button { Task { await model.refresh() } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
-                    .disabled(model.refreshing)
-            }
-            ScrollView {
-                VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                    if model.refreshing { PocketProgressRow(message: "Disk sağlığı okunuyor…") }
-                    if model.readings.isEmpty, model.loaded {
-                        ContentUnavailableView("SMART verisi okunamadı", systemImage: "internaldrive",
-                                               description: Text("Bu Mac’teki diskler NVMe SMART bilgisi yayınlamıyor."))
-                            .frame(maxWidth: .infinity, minHeight: 220)
-                            .pocketCard()
-                    } else {
-                        ForEach(model.readings) { DiskHealthCard(reading: $0) }
-                    }
-                    if let updatedAt = model.updatedAt {
-                        Text("Son okuma: \(updatedAt.formatted(date: .omitted, time: .shortened))")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    Text("Değerler diskin kendi ölçümleridir ve 10 saniyede bir okunur. Harici USB kutuları SMART verisini genellikle iletmez; bu yüzden yalnız dahili ve doğrudan bağlı NVMe diskler listelenir.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-                .padding(.bottom, PocketSpacing.l)
-            }
-        }
-        .pocketPage()
-        .task { await model.run() }
-    }
-}
-
-private struct DiskHealthCard: View {
+/// Every SMART value of one drive; Disk Yöneticisi shows it from a drive card's Sağlık button.
+struct DiskHealthCard: View {
     let reading: DiskHealthReading
     private var health: NVMeHealth { reading.health }
     private var assessment: DiskHealthAssessment { health.assessment }

@@ -5,7 +5,7 @@ import MacPocketCore
 /// The pages Shortcuts, Spotlight and Siri can open. A separate enum (not `PocketPage`) so its identifiers
 /// stay stable for saved shortcuts whatever the app renames.
 enum PocketPageIntentValue: String, AppEnum {
-    case overview, performance, power, menuBar, cleanup, storage, applications, tools, network, connectionDiagnosis, ssh, benchmark
+    case overview, performance, power, menuBar, diskManager, cleanup, storage, applications, tools, network, connectionDiagnosis, ssh, benchmark
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "MacPocket Sayfası"
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
@@ -13,6 +13,8 @@ enum PocketPageIntentValue: String, AppEnum {
         .performance: DisplayRepresentation(title: "Sistem İzleme", image: .init(systemName: "waveform.path.ecg")),
         .power: DisplayRepresentation(title: "Güç Merkezi", image: .init(systemName: "bolt.fill")),
         .menuBar: DisplayRepresentation(title: "İstatistik Çubuğu", image: .init(systemName: "menubar.rectangle")),
+        .diskManager: DisplayRepresentation(title: "Disk Yöneticisi", image: .init(systemName: "internaldrive.fill")),
+        // Now Disk Yöneticisi's tabs; kept so saved shortcuts keep working.
         .cleanup: DisplayRepresentation(title: "Temizlik", image: .init(systemName: "sparkles")),
         .storage: DisplayRepresentation(title: "Disk Analizi", image: .init(systemName: "internaldrive.fill")),
         .applications: DisplayRepresentation(title: "Uygulamalar", image: .init(systemName: "app.badge.fill")),
@@ -29,8 +31,9 @@ enum PocketPageIntentValue: String, AppEnum {
         case .performance: navigation.select(.performance)
         case .power: navigation.select(.power)
         case .menuBar: navigation.select(.menuBar)
-        case .cleanup: navigation.select(.cleanup)
-        case .storage: navigation.select(.storage)
+        case .diskManager: navigation.select(.diskManager)
+        case .cleanup: navigation.open(DiskManagerTab.cleanup)
+        case .storage: navigation.open(DiskManagerTab.overview)
         case .applications: navigation.select(.applications)
         case .tools: navigation.select(.tools)
         case .network: navigation.select(.network)

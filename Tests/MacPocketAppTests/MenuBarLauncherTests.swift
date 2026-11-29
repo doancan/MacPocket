@@ -61,7 +61,7 @@ import MacPocketTestSupport
         XCTAssertEqual(selected, .cpu)
         XCTAssertNil(opened)
         links.open(.disk)
-        XCTAssertEqual(opened, .storage, "no Disk tab: the main window's Disk Analysis page")
+        XCTAssertEqual(opened, .diskManager, "no Disk tab: the main window's Disk Manager page")
         XCTAssertFalse(links.canOpen(.timeline), "no tab and no page: the link is disabled")
         XCTAssertTrue(MenuBarPageLinks().canOpen(.power), "a separate popover still reaches the main window")
     }

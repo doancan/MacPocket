@@ -52,12 +52,8 @@ struct SystemDataView: View {
     init(model: SystemDataViewModel) { _model = State(initialValue: model) }
 
     var body: some View {
+        // A tab of Disk Yöneticisi: the page heading above carries `SystemDataHeadingActions`.
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            PocketPageHeading(title: "Disk Röntgeni",
-                              subtitle: "macOS’un “Sistem Verisi” dediği kovanın içini aç: her kalemin gerçek boyutunu, ne olduğunu ve silmenin neye mal olacağını gör.",
-                              icon: "scope") {
-                HStack(spacing: PocketSpacing.m) { headingActions }
-            }
             ScrollView {
                 VStack(alignment: .leading, spacing: PocketSpacing.l) {
                     FullDiskAccessBanner(consequence: "Uygulama kapsayıcıları, Mail ve Safari verileri Tam Disk Erişimi olmadan ölçülemez; tarama eksik kalır.")
@@ -112,7 +108,6 @@ struct SystemDataView: View {
             }
             .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: model.pendingPreview?.id)
         }
-        .pocketPage()
         .background {
             // ⌘F jumps to the search field from any tab.
             Button("Ara") { model.tab = .items; searchFocused = true }
@@ -127,7 +122,13 @@ struct SystemDataView: View {
         }
     }
 
-    @ViewBuilder private var headingActions: some View {
+}
+
+/// Scan controls for Disk Yöneticisi's heading while the Disk Röntgeni tab is shown.
+struct SystemDataHeadingActions: View {
+    let model: SystemDataViewModel
+
+    var body: some View {
         if model.isScanning {
             Button("Taramayı Durdur") { model.cancelScan() }
                 .keyboardShortcut(".", modifiers: .command)

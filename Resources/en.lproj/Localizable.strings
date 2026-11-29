@@ -29,7 +29,6 @@
 "%@ klasörünü tara. Taşınacak öğeleri sonuçlardan sen seçersin." = "Scan %@. You choose what to move from the results.";
 "%@ kullanılan alanın" = "%@ of used space";
 "%@ kullanılıyor" = "%@ in use";
-"%@ kullanımda · %@ toplam" = "%1$@ used · %2$@ total";
 "%@ kullanımda, %@ boş" = "%1$@ used, %2$@ free";
 "%@ listeden çıkar" = "Remove %@ from the list";
 "%@ seç" = "Select %@";
@@ -381,7 +380,6 @@
 "Disk ve dosya sistemleri" = "Disks and File Systems";
 "Disk · Boş" = "Disk · Free";
 "Disk üzerindeki sanal bellek" = "Virtual memory on disk";
-"Diskindeki alanın kategorilere göre dağılımı." = "How your disk space is used, by category.";
 "Diskleri uyut" = "Put disks to sleep";
 "Diskte kapladığı gerçek alan (ayrılmış boyut)" = "Actual space on disk (allocated size)";
 "Dizüstü kapağı açıldığında Mac uyanır." = "The Mac wakes when the laptop lid is opened.";
@@ -397,10 +395,8 @@
 "Dolu" = "Charged";
 "Doluluk (%)" = "Used (%)";
 "Donanım modeli okunamadı." = "Couldn’t read the hardware model.";
-"Dosya Araçları" = "File Tools";
 "Dosya değişmiş veya okunamıyor" = "File changed or unreadable";
 "Dosyalar" = "Files";
-"Dosyalar ve Disk" = "Files & Disk";
 "Duraklatıldı" = "Paused";
 "Durdur" = "Stop";
 "Durduruldu" = "Stopped";
@@ -1203,7 +1199,6 @@
 "Zorla Sonlandır" = "Force Quit";
 "alınamadı" = "unavailable";
 "bellek baskı altında" = "memory under pressure";
-"boş" = "free";
 "brew unpin ile sabitlemeyi kaldırmadan güncellenemez" = "Can’t be updated until you unpin it with brew unpin";
 "bu ekran" = "this display";
 "disk neredeyse dolu" = "disk almost full";
@@ -1234,7 +1229,6 @@
 "pmset okunamadı" = "Couldn’t read pmset";
 "sistem ısınıyor" = "system running hot";
 "yaz: ara" = "type: search";
-"· %@ temizlenebilir alan macOS tarafından gerektiğinde boşaltılır" = "· %@ of purgeable space is freed by macOS when needed";
 "Çalışma süresi" = "Uptime";
 "Çalıştırılabilir dosya yolu okunamıyor" = "Executable path unreadable";
 "Çalıştırılacak komut" = "Command to run";
@@ -1265,7 +1259,6 @@
 "Çıktıda ara…" = "Search Output…";
 "Çıkış" = "Quitting";
 "Çıkış kodu" = "Exit code";
-"Ölç" = "Measure";
 "Ölçmeyi Başlat" = "Start Measuring";
 "Ölçüm aralığında enerji kullanan süreç yok." = "No processes used energy during the sampling interval.";
 "Ölçüm duraklatıldı" = "Monitoring Paused";
@@ -2332,9 +2325,6 @@
 "Bir Wi-Fi ağına bağlı değil" = "Not connected to a Wi-Fi network";
 "Boş" = "Empty";
 "Bu Mac Thunderbolt portu bildirmedi." = "This Mac reported no Thunderbolt ports.";
-"Bu Mac’teki diskler NVMe SMART bilgisi yayınlamıyor." = "The drives in this Mac don’t publish NVMe SMART data.";
-"Değerler diskin kendi ölçümleridir ve 10 saniyede bir okunur. Harici USB kutuları SMART verisini genellikle iletmez; bu yüzden yalnız dahili ve doğrudan bağlı NVMe diskler listelenir." = "Values are the drive’s own measurements, read every 10 seconds. External USB enclosures usually don’t pass SMART data through, so only internal and directly attached NVMe drives are listed.";
-"Disk Sağlığı" = "Disk Health";
 "Disk salt okunur moda geçti." = "The drive has switched to read-only mode.";
 "Disk sıcaklığı güvenli aralığın dışında." = "The drive temperature is outside the safe range.";
 "Disk, güvenilirliğinin düştüğünü bildiriyor." = "The drive reports degraded reliability.";
@@ -2371,9 +2361,6 @@
 "Okunan veri" = "Data read";
 "Port" = "Port";
 "Port %@" = "Port %@";
-"SMART verisi okunamadı" = "Couldn’t read SMART data";
-"SSD’nin kendi bildirdiği yıpranma, yazılan veri, sıcaklık ve hata sayaçları (NVMe SMART)." = "Wear, data written, temperature and error counters as the SSD itself reports them (NVMe SMART).";
-"SSD’nin yıpranmasını, yazılan veriyi, sıcaklığını ve hata sayaçlarını gör." = "See your SSD’s wear, data written, temperature and error counters.";
 "Satır ekle" = "Add line";
 "Satır yok" = "No lines";
 "Satırı sil" = "Delete line";
@@ -2792,31 +2779,21 @@
 "%@ güvenle çıkarıldı." = "%@ was safely ejected.";
 "Bazı kullanım bilgileri okunamadı." = "Some usage information could not be read.";
 "Bağlı bölüm yok" = "No mounted volumes";
-"Bağlı değil" = "Not mounted";
 "Bağlı disk değişti. Listeyi yenileyip diski yeniden seç." = "The connected disk has changed. Refresh the list and select the disk again.";
 "Bu oturumda açık dosya bildirilmedi. macOS çıkarma sırasında yeniden denetler." = "No open files were reported in this session. macOS checks again when ejecting.";
 "Disk artık bağlı değil veya güvenli çıkarma için uygun değil." = "The disk is no longer connected or is not eligible for safe ejection.";
 "Disk çıkarılamadı: %@" = "Could not eject the disk: %@";
 "Diski kullanan süreçler okunamadı. Yeniden dene." = "Could not read the processes using this disk. Try again.";
 "Diski kullanan uygulamalar" = "Applications using this disk";
-"Diskin tüm bölümleri birlikte çıkarılır. İşlem tamamlandığında bağlantıyı kesebilirsin." = "All volumes on the disk are ejected together. Disconnect it after the operation finishes.";
-"Diskler çıkarılıyor…" = "Ejecting disks…";
 "Harici disk bağlı değil" = "No external disks connected";
 "Harici disk bilgileri okunamadı. Yeniden dene." = "Could not read external disk information. Try again.";
-"Harici diskler okunuyor…" = "Reading external disks…";
-"Harici diskleri güvenle çıkar; diski kullanan uygulamaları gör, seçili diskleri birlikte çıkar." = "Safely eject external disks, see which apps use them, and eject selected disks together.";
-"Harici disklerini güvenle çıkar; diski kullanan uygulamaları ve açık dosyaları gör." = "Safely eject external disks and see which apps and open files are using them.";
 "Kullanım denetleniyor…" = "Checking usage…";
 "Kullanımı Yenile" = "Refresh Usage";
-"Seçilenleri Çıkar (%lld)" = "Eject Selected (%lld)";
 "Tümünü Seç" = "Select All";
-"USB bellek veya harici SSD bağladığında burada görünür." = "Connect a USB drive or external SSD to see it here.";
-"USB Çıkarma Yöneticisi" = "USB Eject Manager";
 "Uygulamaya Git" = "Go to App";
 "Yalnız bu oturumda erişilebilen süreçler gösterilir. Açık dosyaları kaydedip ilgili uygulamayı kapatarak yeniden deneyebilirsin." = "Only processes accessible in this session are shown. Save open files and close the relevant app before trying again.";
 "macOS diskin kullanımda olduğunu bildirdi. Açık dosyaları kaydedip yeniden dene." = "macOS reported that the disk is in use. Save open files and try again.";
 "Çıkar" = "Eject";
-"Çıkarmak istediğin diskleri listeden seç." = "Select the disks you want to eject from the list.";
 
 /* Weather and location preferences */
 "%@ km/sa" = "%@ km/h";
@@ -2843,13 +2820,10 @@
 /* Tool interface states */
 "%@ kısayol döngüsünde" = "Include %@ in shortcut cycle";
 "Ağ trafiği okunamadı" = "Could not read network traffic";
-"Bağlantıyı kontrol edip disk listesini yeniden yükle." = "Check the connection and reload the disk list.";
 "Başlangıç öğeleri yenileniyor…" = "Refreshing startup items…";
 "Başlangıç öğesi ara" = "Search startup items";
 "Bir ses aygıtı bağla veya Yenile ile yeniden kontrol et." = "Connect an audio device or click Refresh to check again.";
 "Bluetooth aygıtları okunuyor…" = "Reading Bluetooth devices…";
-"Disk listesi alınamadı" = "Could not load the disk list";
-"Disk sağlığı okunuyor…" = "Reading disk health…";
 "Ekran Kaydı İznini Aç…" = "Open Screen Recording Permission…";
 "Kayıt dosyası bulunamadı. Kayıt klasörünü kontrol et." = "The recording file was not found. Check the recording folder.";
 "Kayıt dosyası tamamlanıyor…" = "Finishing the recording file…";
@@ -2860,7 +2834,6 @@
 "Port bilgisi alınamadı; Yenile ile tekrar dene." = "Could not load port information. Click Refresh to try again.";
 "Ses çıkışı bulunamadı" = "No audio output found";
 "Ses çıkışı değiştirilemedi. Aygıtın bağlantısını kontrol edip yeniden dene." = "Could not change the audio output. Check the device connection and try again.";
-"Son okuma: %@" = "Last read: %@";
 "Thunderbolt bilgileri okunamadı. Yeniden dene." = "Could not read Thunderbolt information. Try again.";
 "Thunderbolt portları okunuyor…" = "Reading Thunderbolt ports…";
 "USB aygıtları okunuyor…" = "Reading USB devices…";
@@ -4554,7 +4527,6 @@
 "Çerezler" = "Cookies";
 "Çöp’e taşınır" = "moved to the Trash";
 "Önbellek (ada göre)" = "Cache (matched by name)";
-"Önbellekleri, günlükleri ve geliştirici artıklarını bul; seçtiklerini kalıcı olarak sil." = "Find caches, logs and developer leftovers, then permanently delete what you select.";
 "İzin Ver…" = "Grant Access…";
 "Plan, bundle kimliğiyle ve uygulama adıyla birebir eşleşen klasörleri (uygulamaya ait App Group kapsayıcıları dahil) bulur. Yalnız üretici önekini paylaşan klasörler ve başka kurulu uygulamaların verileri eklenmez." = "The plan finds folders that exactly match the bundle identifier and the app name (including the app’s own App Group containers). Folders that only share the vendor prefix, and data of other installed apps, are not added.";
 "Kalan öğelere dokunulmadı." = "The remaining items were left untouched.";
@@ -4782,7 +4754,6 @@
 "macOS’un geri verebileceği tahmini %@ ayrıca var" = "macOS can also give back an estimated %@";
 "macOS’un kendi verisi; kaldırmak sistem özelliklerini sıfırlayabilir." = "macOS’s own data; removing it can reset system features.";
 "macOS’un yönettiği takas ve uyku dosyaları; elle silinmez." = "Swap and sleep files managed by macOS; not deleted by hand.";
-"macOS’un “Sistem Verisi” dediği kovanın içini aç: her kalemin gerçek boyutunu, ne olduğunu ve silmenin neye mal olacağını gör." = "Open the bucket macOS calls “System Data”: see each item’s real size, what it is and what deleting it costs.";
 "npm önbelleği" = "npm cache";
 "npm’in içerik adresli paket önbelleği ve günlükleri." = "npm’s content-addressed package cache and logs.";
 "nvm ile kurduğun Node.js sürümleri." = "Node.js versions installed with nvm.";
@@ -4805,7 +4776,6 @@
 "İndirilen Rust crate’leri ve git bağımlılıkları." = "Downloaded Rust crates and git dependencies.";
 "İndirilen oyunlar; istemciden kaldırmak daha doğrudur." = "Downloaded games; removing them from the client is cleaner.";
 "İndirilen pod’lar." = "Downloaded pods.";
-"“Sistem Verisi”nin içini aç: simülatörler, önbellekler, Docker, modeller ve proje klasörleri tek tek ölçülür, sınıflandırılır ve komutu gösterilerek silinir." = "Open up “System Data”: simulators, caches, Docker, models and project folders are measured one by one, classified and deleted with the command shown first.";
 "“tart delete <ad>” komutuyla sanal makineyi sil." = "Delete the virtual machine with “tart delete <name>”.";
 "Yakın zamanda çalışıldı" = "Worked on recently";
 
@@ -5355,3 +5325,28 @@
 "Test durduruldu; sonuç kaydedilmedi." = "Test stopped; nothing was saved.";
 "Bellek baskısı altında" = "Under memory pressure";
 "macOS ölçüm sırasında belleği sıkıştırıyor veya takas kullanıyordu; sonuçlar, özellikle bellek, düşük çıkmış olabilir." = "macOS was compressing memory or swapping during the run; results, memory above all, may be low.";
+"Sürücülerin doluluğu, sağlığı ve bağlantısı; diskteki alanın dağılımı." = "Your drives' capacity, health and connection; how the disk's space is used.";
+"Önbellekleri, günlükleri ve geliştirici artıklarını bul; seçtiklerini sil." = "Find caches, logs and developer leftovers; delete the ones you choose.";
+"macOS’un “Sistem Verisi” dediği alanın içini aç: her kalemin gerçek boyutu ve silmenin bedeli." = "Open up what macOS calls “System Data”: each item's real size and the cost of deleting it.";
+"Sürücüler, doluluk, SSD sağlığı, güvenli çıkarma ve kategoriler" = "Drives, capacity, SSD health, safe eject and categories";
+"Önbellek, günlük, geliştirici artıkları ve Çöp Kutusu" = "Caches, logs, developer leftovers and the Trash";
+"Sistem Verisi’ni kalem kalem ölç ve temizle" = "Measure and clean System Data item by item";
+"Klasörlerin alanını haritada gör" = "See folders' space on a map";
+"Büyük, eski ve yinelenen dosyalar" = "Large, old and duplicate files";
+"Sürücüleri, sağlık bilgisini ve boş alanı yeniden oku" = "Read drives, health and free space again";
+"Sürücüler" = "Drives";
+"Tümünü Çıkar" = "Eject All";
+"Bütün harici diskleri güvenle çıkar" = "Safely eject all external drives";
+"Harici diskler okunamadı" = "Couldn't read external drives";
+"USB bellek veya harici SSD bağladığında burada görünür; güvenle çıkarabilirsin." = "A USB stick or external SSD shows up here when connected, ready to eject safely.";
+"Çıkarılamadı" = "Couldn't eject";
+"SSD’nin kendi bildirdiği yıpranma, yazılan veri ve hata sayaçları (NVMe SMART)" = "Wear, data written and error counters as the SSD reports them (NVMe SMART)";
+"Kullananlar" = "In Use By";
+"Diski kullanan uygulamaları ve açık dosyaları gör" = "See the apps and open files using the drive";
+"Diskin bütün bölümlerini güvenle çıkar" = "Safely eject every volume on the drive";
+"%@ · Ömür %%%lld" = "%@ · %lld%% life";
+"%@ temizlenebilir alan; macOS gerektiğinde boşaltır" = "%@ purgeable; macOS frees it when needed";
+"Disk Yöneticisi" = "Disk Manager";
+"Sağlık verisi yok" = "No health data";
+"Bu disk SMART sağlık bilgisi yayınlamıyor. USB kutuları bu bilgiyi genellikle iletmez; dahili ve doğrudan bağlı NVMe diskler bildirir." = "This drive doesn't publish SMART health data. USB enclosures usually don't pass it through; internal and directly attached NVMe drives do.";
+"Alan dağılımı" = "Space breakdown";

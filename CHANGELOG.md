@@ -10,6 +10,12 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Benchmark:** Each drive shows how it is attached — Apple internal SSD, Thunderbolt 3/4/5 or USB (with link speed), the enclosure's name, the PCIe link the drive negotiated against what the drive and its enclosure support, and the theoretical ceiling — and explains a bottleneck, such as a PCIe 4.0 SSD running at PCIe 3.0 in an older enclosure. Results show how much of the link a drive reached. Also available as `macpocket-probe disk-connection`.
 - **Benchmark:** A stress test loads the CPU, GPU and memory for 1 to 60 minutes with live rates, temperature, fan and power, reports how stable performance stayed, checks the allocated memory for bad reads, and stops by itself on critical heat, memory pressure or low battery. Also available as `macpocket-probe stress`.
 
+### Changed
+- **Disk Manager:** Cleanup, Disk Analysis and the Disk X-Ray, Disk Health and USB Eject tools are one page, Disk Manager, with Overview, Cleanup, Disk X-Ray, Space Lens and Files tabs. The overview shows every drive in one card: free space, connection and bottleneck, SSD health and safe eject, with the apps holding a drive. Saved launch pages, Shortcuts, menu bar links and command bar entries open the matching tab. The ⌘1–⌘9 page shortcuts follow the new sidebar order.
+
+### Fixed
+- **Disk Manager:** SSD health stays visible: only the first reading used to work, and every refresh after it came back empty until the app quit.
+
 ## 1.0.1 — November 27, 2026
 
 ### Features

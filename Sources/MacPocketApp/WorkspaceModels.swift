@@ -3,26 +3,6 @@ import Combine
 import MacPocketCore
 import SwiftUI
 
-/// Sections of the Disk Analizi page.
-enum StorageTab: String, CaseIterable, Identifiable {
-    case overview = "Genel Bakış", lens = "Space Lens", files = "Dosya Araçları"
-    var id: String { rawValue }
-    var symbol: String {
-        switch self {
-        case .overview: "chart.bar.xaxis"
-        case .lens: "square.grid.3x3.square"
-        case .files: "doc.text.magnifyingglass"
-        }
-    }
-    var localizedTitle: String {
-        switch self {
-        case .overview: String(localized: "Genel Bakış")
-        case .lens: "Space Lens"
-        case .files: String(localized: "Dosya Araçları")
-        }
-    }
-}
-
 enum FileWorkspaceScope: String, CaseIterable, Identifiable {
     case large = "Dosyalar", folders = "Klasörler", old = "Eski Dosyalar", duplicates = "Yinelenenler"
     var id: String { rawValue }
@@ -61,14 +41,11 @@ final class FileWorkspaceModel: ObservableObject {
     @Published private(set) var duplicates: [FileDuplicateGroup] = [] { didSet { rebuildBaseRows() } }
     @Published var scope = FileWorkspaceScope.large {
         didSet {
-            // Shortcuts elsewhere set a scope to open a file tool; always reveal the tools tab.
-            if storageTab != .files { storageTab = .files }
             guard scope != oldValue else { return }
             selection = []
             rebuildBaseRows()
         }
     }
-    @Published var storageTab = StorageTab.overview
     /// Volume categories, Space Lens and System Junk; idle until their page is opened.
     let overview = StorageOverviewModel()
     let lens = SpaceLensModel()
@@ -98,13 +75,6 @@ final class FileWorkspaceModel: ObservableObject {
     private let scanner = FileScanner()
     private let finder = DuplicateFinder()
     private let trashService = FileTrashService()
-    private let cleanup: Bool
-
-    init(cleanup: Bool = false) {
-        self.cleanup = cleanup
-        if cleanup { root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches"); scope = .folders }
-        storageTab = .overview
-    }
 
     /// True when the visible results changed since the last scan (items were moved to Trash).
     var hasTrashedItems: Bool { !trashedPaths.isEmpty }

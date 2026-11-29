@@ -126,6 +126,7 @@ enum PocketTheme {
     static var accent: Color { brand }
     static let memory = Color(hex: 0x9B5CFF)
     static let disk = Color(hex: 0x22A55B)
+    static let cleanup = Color(hex: 0xF2545B)
     static let power = Color(hex: 0xFF8A00)
 }
 
@@ -136,8 +137,7 @@ extension PocketPage {
         case .overview: PocketTheme.brand
         case .performance: Color(hex: 0x00A6C8)
         case .power: PocketTheme.power
-        case .cleanup: Color(hex: 0xF2545B)
-        case .storage: PocketTheme.disk
+        case .diskManager: PocketTheme.disk
         case .applications: Color(hex: 0x7B5CFF)
         case .tools: Color(hex: 0x5F6B7E)
         case .network: Color(hex: 0x5E5CE6)

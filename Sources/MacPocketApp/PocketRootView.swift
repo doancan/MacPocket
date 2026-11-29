@@ -49,8 +49,7 @@ struct PocketRootView: View {
                             sidebarRow(.menuBar)
                         }
                         Section("Bakım") {
-                            sidebarRow(.cleanup)
-                            sidebarRow(.storage)
+                            sidebarRow(.diskManager)
                             sidebarRow(.applications)
                             sidebarRow(.tools)
                         }
@@ -153,11 +152,10 @@ struct PocketRootView: View {
 
     @ViewBuilder private var destination: some View {
         switch navigation.page {
-        case .overview: OverviewView(model: model, files: model.cleanup, applications: model.applications, navigation: navigation)
+        case .overview: OverviewView(model: model, files: model.storage, applications: model.applications, navigation: navigation)
         case .performance: PerformanceView(model: model)
         case .power: PowerManagementView(model: model)
-        case .cleanup: CleanupView(model: model.cleanup.junk)
-        case .storage: StorageView(model: model.storage)
+        case .diskManager: DiskManagerView(model: model)
         case .applications: ApplicationsView(model: model.applications)
         case .ssh: SSHManagerView()
         case .menuBar: MenuBarStudioView(model: model)
@@ -196,9 +194,6 @@ struct PocketRootView: View {
                 case .bluetoothBattery: BluetoothBatteryView()
                 case .displays: DisplaySettingsView()
                 case .peripherals: PeripheralsView()
-                case .usbEject: USBEjectView()
-                case .diskHealth: DiskHealthView()
-                case .systemData: SystemDataView(model: .shared)
                 case .powerSchedule: PowerScheduleView()
                 case .startupItems: StartupItemsView()
                 case .maintenance: MaintenanceView()

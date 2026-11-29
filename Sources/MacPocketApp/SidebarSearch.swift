@@ -36,6 +36,11 @@ struct SidebarSearchIndex {
                               keywords: section.searchKeywords + " " + section.detail, kind: .tool),
                  symbol: section.symbol, destination: .tool(section.id))
         }
+        items += DiskManagerTab.allCases.map { tab in
+            Item(entry: .init(id: "tool:" + tab.id, title: tab.localizedTitle, subtitle: PocketPage.diskManager.localizedTitle,
+                              keywords: tab.searchKeywords + " " + tab.detail, kind: .tool),
+                 symbol: tab.symbol, destination: .tool(tab.id))
+        }
         items += HubTool.catalog.map { tool in
             Item(entry: .init(id: "tool:" + tool.id, title: tool.title, subtitle: tool.category.title,
                               keywords: tool.searchKeywords + " " + tool.description, kind: .tool),

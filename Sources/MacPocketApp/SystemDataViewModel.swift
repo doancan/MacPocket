@@ -13,7 +13,7 @@ enum SystemDataRouting {
         requestedTab = rawValue.flatMap(SystemDataViewModel.Tab.init(rawValue:))
         let model = PocketApplicationState.shared.model
         model.openMainWindow?()
-        model.navigation.open(.systemData)
+        model.navigation.open(DiskManagerTab.systemData)
     }
 
     /// The tab a notification asked for, once; nil when the page was opened normally.

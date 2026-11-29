@@ -26,7 +26,7 @@ extension MenuBarModule {
         switch self {
         case .cpu, .gpu, .memory, .network: .performance
         case .power: .power
-        case .disk: .storage
+        case .disk: .diskManager
         default: nil
         }
     }
@@ -265,7 +265,7 @@ struct HealthMenuDetail: View {
                 } else if issue.kind == .diskLow {
                     Button(issue.actionTitle) {
                         close()
-                        model.navigation.select(.cleanup)
+                        model.navigation.open(DiskManagerTab.cleanup)
                         model.openMainWindow?()
                     }
                     .buttonStyle(.link).font(.callout)

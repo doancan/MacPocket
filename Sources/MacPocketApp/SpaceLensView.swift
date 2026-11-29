@@ -153,7 +153,7 @@ struct SpaceLensView: View {
 
     private var scanningState: some View {
         VStack(spacing: PocketSpacing.l) {
-            PocketScanRing(tint: PocketPage.storage.tint, symbol: "square.grid.3x3.square", active: true)
+            PocketScanRing(tint: PocketPage.diskManager.tint, symbol: "square.grid.3x3.square", active: true)
             Text("\((model.rootURL.path as NSString).abbreviatingWithTildeInPath) haritalanıyor")
                 .font(.title3.weight(.semibold))
             Text(pocketScanProgressText(model.progress))

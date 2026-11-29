@@ -29,6 +29,22 @@ extension CleanupGroup {
     }
 }
 
+/// Scan controls for Disk Yöneticisi's heading while the Temizlik tab is shown.
+struct CleanupHeadingActions: View {
+    var model: CleanupModel
+
+    var body: some View {
+        if model.report != nil, !model.busy {
+            HStack(spacing: PocketSpacing.s) {
+                Button("Kapsamı Değiştir") { model.editScanPlan() }
+                    .help("Taranacak kategorileri yeniden seç")
+                Button("Yeniden Tara") { model.scan() }.help("Seçili konumları yeniden tara")
+            }
+        }
+    }
+}
+
+/// The Temizlik tab of Disk Yöneticisi.
 struct CleanupView: View {
     var model: CleanupModel
     @Environment(\.pocketTint) private var tint
@@ -41,16 +57,6 @@ struct CleanupView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                PocketPageHeading(title: "Temizlik", subtitle: "Önbellekleri, günlükleri ve geliştirici artıklarını bul; seçtiklerini kalıcı olarak sil.",
-                                  icon: "sparkles") {
-                    if model.report != nil, !model.busy {
-                        HStack(spacing: PocketSpacing.s) {
-                            Button("Kapsamı Değiştir") { model.editScanPlan() }
-                                .help("Taranacak kategorileri yeniden seç")
-                            Button("Yeniden Tara") { model.scan() }.help("Seçili konumları yeniden tara")
-                        }
-                    }
-                }
                 hero
                 if let failure = model.failure { PocketMessage(failure, tone: .critical) }
                 FullDiskAccessBanner(consequence: "Mail ekleri ve uygulama kapsayıcıları gibi korunan klasörler taranamaz ve silinemez.")
@@ -61,7 +67,7 @@ struct CleanupView: View {
                     CleanupScanPlanner(model: model)
                 }
             }
-            .padding(PocketSpacing.page)
+            .padding(.bottom, PocketSpacing.l)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .alert(removalMode == .deletePermanently ? "Seçilen öğeler kalıcı olarak silinsin mi?" : "Seçilen öğeler Çöp’e taşınsın mı?", isPresented: $confirmClean) {

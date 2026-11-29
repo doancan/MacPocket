@@ -85,6 +85,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         #endif
         _ = PocketRelaunch.languageAtLaunch
         RetiredPreferences.remove()
+        LaunchDestination.migrateMergedPages()
         ConnectionWatchService.shared.start()
         PocketDock.apply()
         let commandService = SwitcherCommandService(controller: .shared)
@@ -143,7 +144,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in await ToolUIAudit.run(destination: destination) }
         }
         if arguments.contains("--open-usb-eject") {
-            PocketApplicationState.shared.model.navigation.open(.usbEject)
+            PocketApplicationState.shared.model.navigation.open(DiskManagerTab.overview)
         }
         if let index = arguments.firstIndex(of: "--snapshot-main-window"), arguments.indices.contains(index + 1) {
             let destination = URL(fileURLWithPath: arguments[index + 1])
@@ -285,8 +286,9 @@ final class PocketModel {
         }
     }
     let navigation = PocketNavigation()
+    /// Disk Yöneticisi's files, Space Lens, categories and cleanup; idle until their tab is opened.
     let storage = FileWorkspaceModel()
-    let cleanup = FileWorkspaceModel(cleanup: true)
+    let drives = DiskDrivesModel()
     let applications = ApplicationWorkspaceModel()
     var error: String?
     var lastUpdate: Date?

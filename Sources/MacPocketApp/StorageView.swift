@@ -79,49 +79,20 @@ func pocketScanProgressText(_ snapshot: StorageScanControl.Snapshot?) -> String 
     return text
 }
 
-// MARK: - Page
-
-struct StorageView: View {
-    @ObservedObject var model: FileWorkspaceModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            PocketPageHeading(title: "Disk Analizi", subtitle: subtitle, icon: "internaldrive")
-                .pocketPageSections(StorageTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
-                                    selection: $model.storageTab, label: "Bölüm")
-            switch model.storageTab {
-            case .overview:
-                StorageOverviewPanel(model: model.overview) { url in
-                    model.storageTab = .lens
-                    model.lens.scan(url)
-                }
-            case .lens: SpaceLensView(model: model.lens)
-            case .files: FileWorkspaceView(model: model)
-            }
-        }
-        .pocketPage()
-    }
-
-    private var subtitle: LocalizedStringKey {
-        switch model.storageTab {
-        case .overview: "Diskindeki alanın kategorilere göre dağılımı."
-        case .lens: "Bir klasörün alanını haritada keşfet, büyük öğeleri bul."
-        case .files: "Büyük, eski ve yinelenen dosyaları bul."
-        }
-    }
-}
-
 // MARK: - Volume overview
 
-struct StorageOverviewPanel: View {
+/// Disk Yöneticisi's overview: `top` (the drive cards) above the startup disk's capacity and categories.
+struct StorageOverviewPanel<Top: View>: View {
     @ObservedObject var model: StorageOverviewModel
     let openInLens: (URL) -> Void
+    @ViewBuilder let top: Top
     @State private var hovered: StorageCategory?
     @PocketReduceMotion private var reduceMotion
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
+                top
                 capacityCard
                 FullDiskAccessBanner(consequence: "Korunan klasörler kategori boyutlarına sayılmaz; \"Sistem ve Diğer\" payı gerçekte olduğundan büyük görünebilir.")
                 if let failure = model.failure { PocketMessage(failure, tone: .critical) }
@@ -155,24 +126,12 @@ struct StorageOverviewPanel: View {
         abs(currentUsedBytes(report) - report.volume.usedBytes) > report.volume.totalBytes / 10
     }
 
+    /// What fills the startup disk; its free space and purgeable share are on the drive card above.
     private var capacityCard: some View {
         let volume = model.volume ?? model.report?.volume
         return VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.m) {
-                VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                    Text(volume?.name ?? "Disk").font(.headline)
-                    if let volume {
-                        Text("\(pocketDiskBytes(volume.usedBytes)) kullanımda · \(pocketDiskBytes(volume.totalBytes)) toplam")
-                            .font(.callout).foregroundStyle(.secondary).monospacedDigit()
-                    }
-                }
-                Spacer(minLength: PocketSpacing.m)
-                if let volume {
-                    VStack(alignment: .trailing, spacing: PocketSpacing.xxs) {
-                        Text(pocketDiskBytes(volume.availableBytes)).font(.title.weight(.bold)).monospacedDigit()
-                        Text("boş").font(.callout).foregroundStyle(.secondary)
-                    }
-                }
+            PocketSectionHeader("Alan dağılımı", icon: "chart.bar.xaxis") {
+                Text(verbatim: volume?.name ?? "")
             }
             capacityBar(volume)
                 .frame(height: 22)
@@ -197,7 +156,7 @@ struct StorageOverviewPanel: View {
                     let width = max(0, Double(segment.1) * scale - 1.5)
                     if width >= 1 {
                         Rectangle()
-                            .fill(segment.0?.color ?? PocketPage.storage.tint)
+                            .fill(segment.0?.color ?? PocketPage.diskManager.tint)
                             .opacity(hovered == nil || hovered == segment.0 ? 1 : 0.35)
                             .frame(width: width)
                             .help(segment.0.map { Text(verbatim: "\($0.title): \(pocketDiskBytes(segment.1))") } ?? Text("Kullanılan: \(pocketDiskBytes(segment.1))"))
@@ -261,14 +220,11 @@ struct StorageOverviewPanel: View {
                 } else {
                     Label("Kategoriler henüz ölçülmedi", systemImage: "clock")
                 }
-                if let volume, volume.purgeableBytes > 0 {
-                    Text("· \(pocketDiskBytes(volume.purgeableBytes)) temizlenebilir alan macOS tarafından gerektiğinde boşaltılır")
-                        .lineLimit(1).truncationMode(.tail)
-                        .help("Boşaltılabilir (purgeable) veri: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler.")
-                }
                 Spacer(minLength: PocketSpacing.s)
-                Button(model.report == nil ? ("Ölç" as LocalizedStringKey) : "Yenile") { model.scan() }
-                    .help("Kategorileri yeniden ölç")
+                // Before the first scan the card below offers it, with what measuring does.
+                if model.report != nil {
+                    Button("Yenile") { model.scan() }.help("Kategorileri yeniden ölç")
+                }
             }
         }
         .font(.callout)

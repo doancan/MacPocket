@@ -33,7 +33,7 @@ struct OverviewView: View {
                           spacing: PocketSpacing.l) {
                     CPUTile(model: model, open: { navigation.select(.performance) })
                     MemoryTile(model: model, open: { navigation.select(.performance) })
-                    DiskTile(model: model, open: { navigation.select(.storage) })
+                    DiskTile(model: model, open: { navigation.open(DiskManagerTab.overview) })
                     NetworkTile(model: model, open: { navigation.open(NetworkTab.traffic) })
                     PowerTile(model: model, open: { navigation.select(.power) })
                     SystemTile(model: model, verdict: health, open: { navigation.select(.performance) })
@@ -49,7 +49,7 @@ struct OverviewView: View {
                         }
                     }
                     SpeedTestTile(open: { navigation.open(NetworkTab.speedTest) })
-                    CleanupTile(cleanup: files.junk, open: { navigation.select(.cleanup) })
+                    CleanupTile(cleanup: files.junk, open: { navigation.open(DiskManagerTab.cleanup) })
                     ApplicationsTile(applications: applications, open: { navigation.select(.applications) },
                                      openUpdates: { applications.section = .updates; navigation.select(.applications) })
                     QuickSettingsTile(open: { navigation.open(.quickActions) })
@@ -451,7 +451,7 @@ private struct CleanupTile: View {
     let open: () -> Void
 
     var body: some View {
-        DashboardTile(title: "Temizlik", icon: "sparkles", tint: PocketPage.cleanup.tint, open: open) {
+        DashboardTile(title: "Temizlik", icon: "sparkles", tint: PocketTheme.cleanup, open: open) {
             if cleanup.scanning {
                 TileValue(value: cleanup.progress.map { pocketDiskBytes($0.measuredBytes) } ?? "…", caption: String(localized: "Taranıyor…"), rolls: true)
             } else if let report = cleanup.report {

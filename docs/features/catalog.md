@@ -38,11 +38,9 @@ All network tools live on one page with tabs.
 
 | Tool | Description | Needs |
 | --- | --- | --- |
-| Disk analysis | Size breakdown including the "System Data" bucket; items classified Safe / Review / Manual with the exact command shown before deletion | Full Disk Access for protected areas |
-| Cleanup | Large and old files, duplicate files (SHA-256), similar images (Vision feature prints) | Full Disk Access |
+| Disk Manager | One page for drives and space. **Overview:** every drive with free space, connection and bottleneck, SSD health (NVMe SMART: wear, data written, temperature, errors), safe eject with the apps holding a drive, and the startup disk's categories. **Cleanup:** caches, logs, developer leftovers and the Trash. **Disk X-Ray:** the "System Data" bucket item by item, classified Safe / Review / Manual with the exact command shown before deletion. **Space Lens** and **Files:** a folder map; large, old and duplicate (SHA-256) files | Full Disk Access for protected areas |
+| Similar images | Visually similar photos side by side (Vision feature prints) | – |
 | Applications | Installed apps, complete uninstall with leftover discovery, update sources | – |
-| Disk health | SSD wear, data written and temperature from NVMe SMART | – |
-| USB eject manager | Safe eject with the processes holding the volume | – |
 | Cable impact map | Shows which disks, open files, network sessions and displays depend on a USB/Thunderbolt device before it is unplugged | – |
 
 ## Productivity
