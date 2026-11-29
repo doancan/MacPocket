@@ -14,7 +14,7 @@ struct AreaMapHeadingActions: View {
             Button { model.scan() } label: { Label(model.hasScan ? "Yeniden Tara" : "Tara", systemImage: "arrow.clockwise") }
                 .buttonStyle(.pocketPrimary)
                 .keyboardShortcut("r", modifiers: .command)
-                .disabled(model.working)
+                .disabled(model.busy)
                 .help("\((root.path as NSString).abbreviatingWithTildeInPath) klasörünü tara")
         }
     }

@@ -121,6 +121,8 @@ final class AreaMapModel {
     private(set) var unreadablePaths: [String] = []
     private(set) var scanning = false
     private(set) var working = false
+    /// The Touch ID or password prompt before a removal is up.
+    private(set) var authenticating = false
     /// Folder being expanded (a deeper level loaded on demand); nil during a full scan.
     private(set) var expandingPath: String?
     private(set) var progress: StorageScanControl.Snapshot?
@@ -148,16 +150,19 @@ final class AreaMapModel {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let trashService: FileTrashService
     @ObservationIgnored private let quickLook: QuickLookPanel
+    @ObservationIgnored private let authenticate: (String) async -> RemovalAuthentication
 
-    init(defaults: UserDefaults = .standard, trashService: FileTrashService = FileTrashService(), quickLook: QuickLookPanel = .shared) {
+    init(defaults: UserDefaults = .standard, trashService: FileTrashService = FileTrashService(), quickLook: QuickLookPanel = .shared,
+         authenticate: @escaping (String) async -> RemovalAuthentication = { await RemovalAuthentication.ask(reason: $0) }) {
         self.defaults = defaults
         self.trashService = trashService
         self.quickLook = quickLook
+        self.authenticate = authenticate
         mode = defaults.string(forKey: Self.modeKey).flatMap(AreaMapMode.init(rawValue:)) ?? .map
         rootURL = defaults.string(forKey: Self.rootKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 
-    var busy: Bool { scanning || working }
+    var busy: Bool { scanning || working || authenticating }
     var hasScan: Bool { tree != nil }
 
     /// A scan that ended early (stopped, or out of time or entries), or that could not read everything.
@@ -590,15 +595,37 @@ final class AreaMapModel {
         let entries = selectedEntries
         let requests = entries.map { FileTrashRequest(url: URL(fileURLWithPath: $0.path), identity: $0.identity, root: root) }
         guard !requests.isEmpty else { return }
-        var hashing = false
-        if case .running = duplicateStatus { hashing = true }
-        cancelDuplicates()
-        working = true
+        let askFirst = defaults.bool(forKey: SystemDataViewModel.confirmDeleteWithAuthenticationKey)
+        // Busy while the prompt is up, so a second removal cannot ask again.
+        if askFirst { authenticating = true } else { working = true }
         failure = nil
         resultMessage = nil
-        PocketOperationState.shared.preventTermination = true
         operation = Task { [weak self] in
             guard let self else { return }
+            // The same setting as Disk Temizleyici's: a failed or dismissed check removes nothing.
+            if askFirst {
+                let result = await authenticate(String(localized: "seçilen öğeleri silmek için"))
+                authenticating = false
+                switch result {
+                case .approved, .unavailable: break
+                case .cancelled: return
+                case .failed:
+                    failure = String(localized: "Kimlik doğrulanamadı; hiçbir şey silinmedi.")
+                    return
+                }
+                // Changing the selection while the prompt was up withdraws the confirmation; duplicate groups
+                // may have changed too, so the one-copy rule is checked again.
+                guard selectedEntries.map(\.path) == entries.map(\.path) else { return }
+                if let refusal = removalRefusal {
+                    failure = refusal
+                    return
+                }
+                working = true
+            }
+            var hashing = false
+            if case .running = duplicateStatus { hashing = true }
+            cancelDuplicates()
+            PocketOperationState.shared.preventTermination = true
             let results = await trashService.remove(requests, mode: removalMode)
             let moved = Set(results.filter(\.succeeded).map(\.id))
             let freed = entries.filter { moved.contains($0.path) }.reduce(Int64(0)) { $0 + $1.allocatedBytes }

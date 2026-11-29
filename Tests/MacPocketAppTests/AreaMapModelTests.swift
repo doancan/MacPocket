@@ -260,6 +260,104 @@ final class AreaMapModelTests: XCTestCase {
         XCTAssertTrue(model.groupsWithoutSurvivor.isEmpty)
     }
 
+    // MARK: "Silmeden önce Touch ID veya parola iste"
+
+    private final class Prompts: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        var asked: Int { lock.withLock { count } }
+        func record() { lock.withLock { count += 1 } }
+    }
+
+    /// Scans the standard fixture with the setting as given, selects one file and confirms its removal.
+    private func removeOneFile(requireAuthentication: Bool, outcome: RemovalAuthentication) async throws -> (model: AreaMapModel, file: URL, prompts: Prompts) {
+        defaults.set(requireAuthentication, forKey: SystemDataViewModel.confirmDeleteWithAuthenticationKey)
+        let prompts = Prompts()
+        let model = AreaMapModel(defaults: defaults, authenticate: { _ in prompts.record(); return outcome })
+        let root = try standardFixture()
+        model.scan(root)
+        await model.waitUntilIdle()
+        let file = root.appendingPathComponent("b/other.bin")
+        model.toggle(file.path)
+        model.removeSelection(mode: .deletePermanently)
+        await model.waitUntilIdle()
+        return (model, file, prompts)
+    }
+
+    func testRemovalWithTheSettingOffNeverPrompts() async throws {
+        let run = try await removeOneFile(requireAuthentication: false, outcome: .failed)
+        XCTAssertEqual(run.prompts.asked, 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: run.file.path))
+    }
+
+    func testRemovalWithTheSettingOnAsksAndRemovesOnceApproved() async throws {
+        let run = try await removeOneFile(requireAuthentication: true, outcome: .approved)
+        XCTAssertEqual(run.prompts.asked, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: run.file.path))
+        XCTAssertNil(run.model.failure)
+    }
+
+    func testAFailedCheckRemovesNothingAndExplains() async throws {
+        let run = try await removeOneFile(requireAuthentication: true, outcome: .failed)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: run.file.path))
+        XCTAssertNotNil(run.model.failure)
+        XCTAssertFalse(run.model.busy)
+        XCTAssertTrue(run.model.isSelected(run.file.path), "the selection stays for another try")
+    }
+
+    func testADismissedCheckRemovesNothingWithoutAnError() async throws {
+        let run = try await removeOneFile(requireAuthentication: true, outcome: .cancelled)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: run.file.path))
+        XCTAssertNil(run.model.failure, "dismissing the prompt is a choice, not an error")
+        XCTAssertFalse(run.model.busy)
+    }
+
+    func testTheMapIsBusyButNotRemovingWhileThePromptIsUp() async throws {
+        defaults.set(true, forKey: SystemDataViewModel.confirmDeleteWithAuthenticationKey)
+        let gate = AsyncStream<RemovalAuthentication>.makeStream()
+        let model = AreaMapModel(defaults: defaults, authenticate: { _ in
+            for await outcome in gate.stream { return outcome }
+            return .cancelled
+        })
+        let root = try standardFixture()
+        model.scan(root)
+        await model.waitUntilIdle()
+        let file = root.appendingPathComponent("b/other.bin")
+        model.toggle(file.path)
+        model.removeSelection(mode: .deletePermanently)
+        XCTAssertTrue(model.busy, "a second removal cannot ask again")
+        XCTAssertFalse(model.working, "nothing is being removed yet")
+        gate.continuation.yield(.approved)
+        await model.waitUntilIdle()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertFalse(model.busy)
+    }
+
+    func testChangingTheSelectionDuringThePromptWithdrawsTheRemoval() async throws {
+        defaults.set(true, forKey: SystemDataViewModel.confirmDeleteWithAuthenticationKey)
+        let gate = AsyncStream<RemovalAuthentication>.makeStream()
+        let model = AreaMapModel(defaults: defaults, authenticate: { _ in
+            for await outcome in gate.stream { return outcome }
+            return .cancelled
+        })
+        let root = try standardFixture()
+        model.scan(root)
+        await model.waitUntilIdle()
+        let file = root.appendingPathComponent("b/other.bin")
+        model.toggle(file.path)
+        model.removeSelection(mode: .deletePermanently)
+        model.toggle(file.path)
+        gate.continuation.yield(.approved)
+        await model.waitUntilIdle()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testACheckThatCannotRunDoesNotBlockRemoval() async throws {
+        let run = try await removeOneFile(requireAuthentication: true, outcome: .unavailable)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: run.file.path))
+        XCTAssertNil(run.model.failure)
+    }
+
     func testRemovalIsRefusedWhenTheFileChangedAfterTheScan() async throws {
         let root = try standardFixture()
         let model = await scanned(root)
