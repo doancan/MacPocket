@@ -25,14 +25,19 @@ jobs:
         run: |
           # The compiler decides whether cached objects are usable; runner images change more often than it does.
           compiler="$(swift --version 2>&1 | shasum | cut -c1-12)"
+          echo "compiler=build-app-v3-${compiler}" >> "$GITHUB_OUTPUT"
           echo "prefix=build-app-v3-${compiler}-${DEPENDENCIES}" >> "$GITHUB_OUTPUT"
+      # A change to the package manifests (a new target, a dependency bump) falls back to the newest cache of the
+      # same compiler: SwiftPM rebuilds what the change affects instead of the whole app.
       - name: Restore build cache
         id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build
           key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
-          restore-keys: ${{ steps.image.outputs.prefix }}-
+          restore-keys: |
+            ${{ steps.image.outputs.prefix }}-
+            ${{ steps.image.outputs.compiler }}-
       # A fresh checkout gives every file a new time, which would make the restored cache useless.
       - name: Keep unchanged files unchanged for the build system
         run: scripts/ci/restore-source-times.py .build/ci-source-hashes.json
@@ -56,7 +61,34 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The key extraction compiles the app with its own flags in its own build directory; cached like the app
+      # job's, so only changed files are compiled again.
+      - name: Name the build cache
+        id: image
+        env:
+          DEPENDENCIES: ${{ hashFiles('Package.swift', 'Package.resolved', 'Packages/*/Package.swift') }}
+        run: |
+          compiler="$(swift --version 2>&1 | shasum | cut -c1-12)"
+          echo "compiler=build-loc-v1-${compiler}" >> "$GITHUB_OUTPUT"
+          echo "prefix=build-loc-v1-${compiler}-${DEPENDENCIES}" >> "$GITHUB_OUTPUT"
+      - name: Restore build cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
+          restore-keys: |
+            ${{ steps.image.outputs.prefix }}-
+            ${{ steps.image.outputs.compiler }}-
+      - name: Keep unchanged files unchanged for the build system
+        run: scripts/ci/restore-source-times.py .build/ci-source-hashes.json
       - run: make verify-localizations
+      - name: Save build cache
+        if: success() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
   # One stable check name for branch protection. `always()` matters: without it a failed job would leave this
   # one skipped, and a skipped required check counts as passing.
   verify:
