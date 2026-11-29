@@ -5302,3 +5302,8 @@
 "Sağlık verisi yok" = "No health data";
 "Bu disk SMART sağlık bilgisi yayınlamıyor. USB kutuları bu bilgiyi genellikle iletmez; dahili ve doğrudan bağlı NVMe diskler bildirir." = "This drive doesn't publish SMART health data. USB enclosures usually don't pass it through; internal and directly attached NVMe drives do.";
 "Alan dağılımı" = "Space breakdown";
+
+"seçilen öğeleri silmek için" = "delete the selected items";
+"Kimlik doğrulanamadı; hiçbir şey silinmedi." = "Couldn’t verify your identity; nothing was deleted.";
+"Silmeden önce Touch ID veya parola iste" = "Ask for Touch ID or password before deleting";
+"Onayladığın silme, kimliğin doğrulanmadan çalışmaz. Otomatik temizlik, Kısayollar ve komut satırı bundan etkilenmez." = "A confirmed removal only runs after you verify your identity. Automatic cleanup, Shortcuts and the command line are not affected.";

@@ -44,6 +44,7 @@ final class SystemDataViewModel {
     static let shared = SystemDataViewModel()
 
     static let rememberChangesKey = "MacPocket.systemData.rememberChanges"
+    static let confirmDeleteWithAuthenticationKey = "MacPocket.systemData.confirmDeleteWithAuthentication"
     static let uiStateKey = "MacPocket.systemData.uiState"
     static let hiddenKey = "MacPocket.systemData.hidden"
     static let freeUpSizes = [5, 10, 20, 50, 100]
@@ -55,6 +56,7 @@ final class SystemDataViewModel {
     private(set) var hiddenIDs: Set<String>
     private(set) var breakdowns: [String: [SystemDataBreakdownEntry]] = [:]
     private(set) var removing = false
+    private(set) var authenticating = false
     private(set) var statusMessage: String?
     private(set) var errorMessage: String?
     private(set) var freeUpNote: String?
@@ -86,6 +88,7 @@ final class SystemDataViewModel {
     @ObservationIgnored private let environment: SystemDataEnvironment
     @ObservationIgnored private let removalMode: () -> RemovalMode
     @ObservationIgnored private let summaryFile: URL?
+    @ObservationIgnored private let authenticate: (String) async -> RemovalAuthentication
     @ObservationIgnored private var scanTask: Task<Void, Never>?
 
     /// Tests and the runtime audit pass a fixture environment and remover; the app uses the live ones.
@@ -93,11 +96,13 @@ final class SystemDataViewModel {
          environment: SystemDataEnvironment = SystemDataViewModel.liveEnvironment, remover: SystemDataRemover = SystemDataViewModel.liveRemover,
          archiver: SystemDataArchiver = SystemDataArchiver(), shrinker: SystemDataShrinker = SystemDataShrinker(),
          removalMode: @escaping () -> RemovalMode = { RemovalModePreference.load() },
-         summaryFile: URL? = SystemDataSummary.fileURL) {
+         summaryFile: URL? = SystemDataSummary.fileURL,
+         authenticate: @escaping (String) async -> RemovalAuthentication = { await RemovalAuthentication.ask(reason: $0) }) {
         self.defaults = defaults
         self.environment = environment
         self.removalMode = removalMode
         self.summaryFile = summaryFile
+        self.authenticate = authenticate
         self.store = store
         hiddenIDs = Set(defaults.stringArray(forKey: Self.hiddenKey) ?? [])
         scanner = SystemDataScanner(environment: environment)
@@ -367,8 +372,24 @@ final class SystemDataViewModel {
 
     func cancelRemoval() { pendingPreview = nil }
 
+    /// With the identity check on, a failed or dismissed prompt leaves the confirmation open to retry or cancel.
+    /// Only this button is gated: automatic cleanup and Shortcuts are unattended or already explicit.
     func confirmRemoval() async {
-        guard let preview = pendingPreview, !removing else { return }
+        guard let preview = pendingPreview, !removing, !authenticating else { return }
+        if defaults.bool(forKey: Self.confirmDeleteWithAuthenticationKey) {
+            authenticating = true
+            let result = await authenticate(String(localized: "seçilen öğeleri silmek için"))
+            authenticating = false
+            switch result {
+            case .approved, .unavailable: break
+            case .cancelled: return
+            case .failed:
+                errorMessage = String(localized: "Kimlik doğrulanamadı; hiçbir şey silinmedi.")
+                return
+            }
+            // Changing the selection while the prompt is up withdraws the confirmation.
+            guard pendingPreview == preview else { return }
+        }
         pendingPreview = nil
         removing = true
         errorMessage = nil

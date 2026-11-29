@@ -769,6 +769,7 @@ private struct SystemDataAutomationTab: View {
     @State private var notificationsDenied = false
     @AppStorage(SimulatorShutdown.defaultsKey) private var shutdownSimulators = SimulatorShutdown.defaultEnabled
     @AppStorage(SystemDataMenuBarStyle.key) private var menuBarStyle = SystemDataMenuBarStyle.off.rawValue
+    @AppStorage(SystemDataViewModel.confirmDeleteWithAuthenticationKey) private var confirmDeleteWithAuthentication = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
@@ -809,6 +810,13 @@ private struct SystemDataAutomationTab: View {
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
                 Toggle("Mac kapanırken açık simülatörleri hemen kapat", isOn: $shutdownSimulators)
                 Text("Açık bir iOS simülatörü kapatma isteğini yok sayar ve macOS onu 33 saniye bekleyip sonlandırır. Kapanış başlayınca simülatörleri kapatmak bu beklemeyi kaldırır.")
+                    .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pocketCard(padding: PocketSpacing.m)
+            VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                Toggle("Silmeden önce Touch ID veya parola iste", isOn: $confirmDeleteWithAuthentication)
+                Text("Onayladığın silme, kimliğin doğrulanmadan çalışmaz. Otomatik temizlik, Kısayollar ve komut satırı bundan etkilenmez.")
                     .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

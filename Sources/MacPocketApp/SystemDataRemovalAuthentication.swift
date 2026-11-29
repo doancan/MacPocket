@@ -1,0 +1,25 @@
+import LocalAuthentication
+
+/// How the optional identity check before a confirmed removal ended.
+enum RemovalAuthentication: Equatable, Sendable {
+    case approved
+    /// The person dismissed the prompt; that is a choice, not an error.
+    case cancelled
+    case failed
+    /// This Mac cannot check an identity (no login password is set). Deleting must not be blocked by that.
+    case unavailable
+
+    /// Touch ID, Apple Watch or the login password. `reason` completes "MacPocket wants to …" in the system prompt.
+    static func ask(reason: String) async -> RemovalAuthentication {
+        let context = LAContext()
+        var unavailableReason: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &unavailableReason) else { return .unavailable }
+        do {
+            return try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) ? .approved : .failed
+        } catch let error as LAError where [.userCancel, .systemCancel, .appCancel].contains(error.code) {
+            return .cancelled
+        } catch {
+            return .failed
+        }
+    }
+}
