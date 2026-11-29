@@ -16,7 +16,7 @@ struct StressTestSection: View {
                     StressSummaryCard(summary: summary, plan: benchmark.stressRunPlan ?? benchmark.stressPlan)
                 }
                 if benchmark.stressRunning || !benchmark.stressSamples.isEmpty {
-                    StressLiveTiles(benchmark: benchmark, monitoringPaused: model.paused)
+                    StressLiveTiles(benchmark: benchmark, monitoringPaused: model.paused) { model.paused = false }
                     StressCharts(samples: benchmark.stressSamples, plan: benchmark.stressRunPlan ?? benchmark.stressPlan)
                 }
                 if !benchmark.stressRunning { StressSetupCard(benchmark: benchmark, memoryPressureLevel: model.system?.memoryPressureLevel) }
@@ -64,7 +64,7 @@ private struct StressSetupCard: View {
             optionRow("Süre") {
                 Picker("Süre", selection: $benchmark.stressPlan.durationSeconds) {
                     ForEach(StressTestPlan.durationChoices, id: \.self) { seconds in
-                        Text(String(localized: "\(Int(seconds / 60)) dakika")).tag(seconds)
+                        Text(BenchmarkFormat.spokenDuration(seconds)).tag(seconds)
                     }
                 }
             }
@@ -102,8 +102,11 @@ private struct StressSetupCard: View {
 }
 
 private struct StressLiveTiles: View {
-    @Bindable var benchmark: BenchmarkModel
+    let benchmark: BenchmarkModel
     let monitoringPaused: Bool
+    /// Resumes MacPocket's monitoring; this page hides the toolbar's pause button.
+    let resumeMonitoring: () -> Void
+    @PocketReduceMotion private var reduceMotion
 
     var body: some View {
         let samples = benchmark.stressSamples
@@ -111,11 +114,14 @@ private struct StressLiveTiles: View {
         let plan = benchmark.stressRunPlan ?? benchmark.stressPlan
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             if benchmark.stressRunning {
-                StressRunHero(benchmark: benchmark).transition(.move(edge: .top).combined(with: .opacity))
+                StressRunHero(benchmark: benchmark).transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
             }
             if monitoringPaused {
-                CompactNotice(summary: String(localized: "İzleme duraklatıldı; sensörler gösterilmiyor"),
-                              detail: String(localized: "Canlı izleme duraklatıldığı için sıcaklık, fan ve güç gösterilmiyor. Araç çubuğundan izlemeyi sürdürebilirsin."))
+                HStack {
+                    CompactNotice(summary: String(localized: "İzleme duraklatıldı; sensörler gösterilmiyor"),
+                                  detail: String(localized: "Canlı izleme duraklatıldığı için sıcaklık, fan ve güç gösterilmiyor."))
+                    Button("Sürdür", action: resumeMonitoring)
+                }
             }
             PocketEqualHeightGrid(minimumWidth: 170, spacing: PocketSpacing.m) {
                 if plan.cpu {
@@ -169,17 +175,36 @@ private struct StressCharts: View {
     let plan: StressTestPlan
 
     private struct Point: Identifiable {
-        let id: String
+        let id: Int
         let elapsed: Double
         let percent: Double
         let series: String
     }
 
+    /// Points per line. An hour-long run has 3,600 seconds per series; redrawing all of them every second
+    /// costs the main thread more each minute, while the stress threads want every core.
+    static let maximumPoints = 600
+
+    /// Every n-th sample plus the last, at most `maximumPoints`.
+    private var plotted: [StressLiveSample] {
+        let step = max(1, (samples.count + Self.maximumPoints - 1) / Self.maximumPoints)
+        guard step > 1, let last = samples.last else { return samples }
+        var thinned = stride(from: 0, to: samples.count, by: step).map { samples[$0] }
+        if thinned.last?.id != last.id { thinned.append(last) }
+        return thinned
+    }
+
     /// Each workload as a share of its own best second, so CPU, GPU and memory share one axis.
     private var performance: [Point] {
+        let samples = plotted
+        var seriesIndex = 0
         func series(_ name: String, _ values: [(Double, Double)]) -> [Point] {
+            seriesIndex += 1
             guard let peak = values.map(\.1).max(), peak > 0 else { return [] }
-            return values.map { Point(id: name + "\($0.0)", elapsed: $0.0, percent: $0.1 / peak * 100, series: name) }
+            let base = seriesIndex * 1_000_000
+            return values.enumerated().map { index, value in
+                Point(id: base + index, elapsed: value.0, percent: value.1 / peak * 100, series: name)
+            }
         }
         var points: [Point] = []
         if plan.cpu { points += series(BenchmarkCategory.cpu.title, samples.compactMap { s in s.workload.cpuRate.map { (s.workload.elapsed, $0) } }) }
@@ -208,13 +233,14 @@ private struct StressCharts: View {
                 .frame(height: 200)
                 .accessibilityLabel(Text("Zamana göre performans grafiği"))
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .pocketCard()
-            .frame(maxHeight: .infinity, alignment: .top)
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
                 HStack(spacing: PocketSpacing.xs) {
                     PocketSectionHeader("Sıcaklık ve güç", icon: "thermometer.medium")
                     InfoButton(text: String(localized: "En sıcak sensör (°C) ve sistemin çektiği güç (W)."))
                 }
+                let samples = plotted
                 Chart {
                     ForEach(samples.filter { $0.hottestCelsius != nil }) { sample in
                         LineMark(x: .value("Süre", sample.workload.elapsed), y: .value("Değer", sample.hottestCelsius ?? 0))
@@ -225,14 +251,14 @@ private struct StressCharts: View {
                             .foregroundStyle(by: .value("Ölçüm", String(localized: "Güç W")))
                     }
                 }
-                .chartForegroundStyleScale(domain: [String(localized: "Sıcaklık °C"), String(localized: "Güç W")], range: [Color.red, Color.yellow])
+                .chartForegroundStyleScale(domain: [String(localized: "Sıcaklık °C"), String(localized: "Güç W")], range: [Color.red, PocketTheme.power])
                 .chartXAxisLabel("saniye")
                 .chartYAxisLabel("°C / W")
                 .frame(height: 200)
                 .accessibilityLabel(Text("Zamana göre sıcaklık ve güç grafiği"))
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .pocketCard()
-            .frame(maxHeight: .infinity, alignment: .top)
         }
     }
 
@@ -274,9 +300,9 @@ private struct StressSummaryCard: View {
     }
 
     @ViewBuilder private var reason: some View {
-        let duration = BenchmarkFormat.duration(summary.samples.last?.elapsed ?? 0)
+        let duration = BenchmarkFormat.spokenDuration(summary.samples.last?.elapsed ?? 0)
         switch summary.reason {
-        case .completed: CompactNotice(summary: String(localized: "\(duration) tamamlandı"), tone: .success)
+        case .completed: CompactNotice(summary: String(localized: "Tamamlandı · \(duration)"), tone: .success)
         case .stoppedByUser: CompactNotice(summary: String(localized: "\(duration) sonra durduruldu"))
         case .thermalCritical:
             CompactNotice(summary: String(localized: "Kritik ısı: \(duration) sonra durdu"),
@@ -304,14 +330,14 @@ private struct StressSummaryCard: View {
                 Text(pocketPercent(stability * 100, decimals: true)).monospacedDigit().font(.body.weight(.semibold))
                 PocketStatusBadge(text: verdict(stability), tone: stability >= 0.95 ? .success : stability >= 0.85 ? .warning : .critical)
             } else {
-                Text("En az 33 saniye gerekir").font(.callout).foregroundStyle(.secondary)
+                Text("Kararlılık için en az \(BenchmarkFormat.spokenDuration(Double(StressAnalysis.minimumSeconds)))").font(.callout).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
     }
 
     private func verdict(_ stability: Double) -> String {
-        stability >= 0.95 ? String(localized: "Kararlı") : stability >= 0.85 ? String(localized: "Hafif kısma") : String(localized: "Belirgin kısma")
+        stability >= 0.95 ? String(localized: "Kararlı") : stability >= 0.85 ? String(localized: "Hafif yavaşlama") : String(localized: "Belirgin yavaşlama")
     }
 }
 
@@ -350,7 +376,7 @@ struct BenchmarkHistorySection: View {
                 if let selected { benchmark.baselineID = selected.id; benchmark.section = .benchmark }
             } label: { Label("Karşılaştırmada Kullan", systemImage: "arrow.left.arrow.right") }
                 .disabled(selected == nil)
-            Button { if let selected { BenchmarkExport.save(selected) } } label: { Label("JSON Olarak Kaydet", systemImage: "square.and.arrow.down") }
+            Button { if let selected { BenchmarkExport.save(selected) } } label: { Label("JSON Olarak Kaydet…", systemImage: "square.and.arrow.down") }
                 .disabled(selected == nil)
             Button(role: .destructive) { if let selected { benchmark.remove(selected) } } label: { Label("Sil", systemImage: "trash") }
                 .disabled(selected == nil)
@@ -391,7 +417,7 @@ struct BenchmarkHistorySection: View {
             TableColumn("Koşullar") { result in
                 if result.conditions.mayLowerResults {
                     Label("Sonuçları düşürmüş olabilir", systemImage: "exclamationmark.triangle").foregroundStyle(.orange).labelStyle(.iconOnly)
-                        .help("Pil, Düşük Güç Modu veya ısınma sırasında ölçüldü")
+                        .help("Pil, Düşük Güç Modu, ısınma veya bellek baskısı sırasında ölçüldü")
                 } else {
                     Image(systemName: "checkmark.circle").foregroundStyle(.secondary).accessibilityLabel("Normal")
                 }

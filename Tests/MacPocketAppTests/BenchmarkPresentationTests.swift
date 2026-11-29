@@ -35,7 +35,7 @@ final class BenchmarkPresentationTests: XCTestCase {
     func testSummaryWarnsAboutConditionsThatLowerResults() {
         let battery = BenchmarkConditions(thermalStateAtStart: "nominal", thermalStateAtEnd: "nominal", lowPowerMode: false, powerSource: .battery)
         let text = BenchmarkFormat.summary(result(measurements: [BenchmarkMeasurement(test: .gpuFP32, value: 7.8)], conditions: battery))
-        XCTAssertTrue(text.contains(String(localized: "Not: Ölçüm koşulları sonuçları düşürmüş olabilir (pil, Düşük Güç Modu veya ısınma).")))
+        XCTAssertTrue(text.contains(String(localized: "Not: Ölçüm koşulları sonuçları düşürmüş olabilir (pil, Düşük Güç Modu, ısınma veya bellek baskısı).")))
     }
 
     func testChangeIsSignedAndCompact() {
@@ -47,6 +47,22 @@ final class BenchmarkPresentationTests: XCTestCase {
     func testDurationFormatting() {
         XCTAssertEqual(BenchmarkFormat.duration(125), "2:05")
         XCTAssertEqual(BenchmarkFormat.duration(3_600), "60:00")
+    }
+
+    func testEstimatesRoundUpToWholeMinutes() {
+        XCTAssertEqual(BenchmarkFormat.spokenDuration(134, estimate: true), BenchmarkFormat.spokenDuration(180))
+        XCTAssertEqual(BenchmarkFormat.spokenDuration(45, estimate: true), BenchmarkFormat.spokenDuration(45))
+        XCTAssertNotEqual(BenchmarkFormat.spokenDuration(134), BenchmarkFormat.spokenDuration(180))
+    }
+
+    /// When the negotiated link is the bottleneck, the bottleneck badge already names it.
+    func testConnectionBadgesDoNotRepeatTheLimitingLink() {
+        let gen3 = DiskConnection.PCIeLink(generation: 3, lanes: 4)
+        let held = DiskConnection(bus: .pcie, isExternal: true, deviceMaximumLink: .init(generation: 4, lanes: 4),
+                                  negotiatedLink: gen3, slotMaximumLink: gen3, thunderbolt: .thunderbolt3)
+        XCTAssertEqual(held.badges(measuredSequentialRead: 3_150).filter { $0.text.contains(gen3.label) }.count, 1)
+        let free = DiskConnection(bus: .pcie, isExternal: false, deviceMaximumLink: gen3, negotiatedLink: gen3)
+        XCTAssertTrue(free.badges(measuredSequentialRead: nil).contains { $0.text == gen3.label })
     }
 
     func testEveryTestAndGroupHasATitle() {

@@ -19,7 +19,7 @@ struct BenchmarkView: View {
             } summary: {
                 messages
             }
-            .pocketPageSections([GlassTab(id: BenchmarkModel.Section.benchmark, title: "Benchmark", symbol: "gauge.with.dots.needle.67percent"),
+            .pocketPageSections([GlassTab(id: BenchmarkModel.Section.benchmark, title: "Testler", symbol: "gauge.with.dots.needle.67percent"),
                                  GlassTab(id: BenchmarkModel.Section.stress, title: "Stres Testi", symbol: "flame"),
                                  GlassTab(id: BenchmarkModel.Section.history, title: "Geçmiş", symbol: "clock.arrow.circlepath")],
                                 selection: $benchmark.section, label: "Bölüm")
@@ -31,6 +31,9 @@ struct BenchmarkView: View {
         }
         .pocketPage()
         .onAppear { benchmark.appear() }
+        // A drive plugged in or pulled out while the page is open shows up (or goes) at once.
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in benchmark.refreshVolumes() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in benchmark.refreshVolumes() }
     }
 
     @ViewBuilder private var accessory: some View {
@@ -68,6 +71,15 @@ struct BenchmarkView: View {
     @ViewBuilder private var messages: some View {
         if let error = benchmark.runError {
             CompactNotice(summary: String(localized: "Test tamamlanamadı"), detail: error, tone: .warning)
+        } else if !benchmark.isRunning, !benchmark.categoryErrors.isEmpty {
+            // The progress card that listed them is gone once the run ends; the saved result just lacks them.
+            CompactNotice(summary: String(localized: "Bazı testler atlandı"),
+                          detail: benchmark.categoryErrors.sorted { $0.key.rawValue < $1.key.rawValue }
+                              .map { "\($0.key.title): \($0.value)" }.joined(separator: "\n"),
+                          tone: .warning)
+        }
+        if benchmark.runWasStopped, !benchmark.isRunning {
+            CompactNotice(summary: String(localized: "Test durduruldu; sonuç kaydedilmedi."))
         }
         if let error = benchmark.historyError {
             CompactNotice(summary: String(localized: "Geçmiş kaydedilemedi"), detail: error, tone: .warning)
@@ -79,18 +91,21 @@ struct BenchmarkView: View {
 
 private struct BenchmarkSection: View {
     let model: PocketModel
-    @Bindable var benchmark: BenchmarkModel
+    let benchmark: BenchmarkModel
     @State private var width: CGFloat = 1_000
+    @PocketReduceMotion private var reduceMotion
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
                 // Results take the wide column, test choices or progress the narrow one, so the details sit
                 // right under the score instead of below the taller side card.
+                // The run hero spans the page: beside the side card its ring, animation and step chips would
+                // be squeezed into a sliver at common window widths.
+                if benchmark.isRunning { BenchmarkRunHero(benchmark: benchmark).transition(heroTransition) }
                 if width >= 900 {
                     HStack(alignment: .top, spacing: PocketSpacing.l) {
                         VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                            if benchmark.isRunning { BenchmarkRunHero(benchmark: benchmark).transition(.move(edge: .top).combined(with: .opacity)) }
                             BenchmarkScoreCard(benchmark: benchmark)
                             details
                         }
@@ -98,7 +113,6 @@ private struct BenchmarkSection: View {
                         side.frame(width: 340)
                     }
                 } else {
-                    if benchmark.isRunning { BenchmarkRunHero(benchmark: benchmark) }
                     BenchmarkScoreCard(benchmark: benchmark)
                     side.frame(maxWidth: 560, alignment: .leading)
                     details
@@ -112,6 +126,10 @@ private struct BenchmarkSection: View {
         .scrollIndicators(.automatic)
     }
 
+    private var heroTransition: AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity)
+    }
+
     @ViewBuilder private var details: some View {
         if let result = benchmark.liveResult ?? benchmark.displayedResult {
             BenchmarkDetailGrid(result: result, baseline: benchmark.liveResult == nil ? benchmark.baseline : nil)
@@ -123,14 +141,14 @@ private struct BenchmarkSection: View {
         if benchmark.isRunning {
             BenchmarkProgressCard(benchmark: benchmark)
         } else {
-            BenchmarkSetupCard(model: model, benchmark: benchmark)
+            BenchmarkSetupCard(benchmark: benchmark)
         }
     }
 }
 
 /// The headline: MacPocket score, the group scores against the reference, and how the run compares.
 private struct BenchmarkScoreCard: View {
-    @Bindable var benchmark: BenchmarkModel
+    let benchmark: BenchmarkModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
@@ -149,7 +167,7 @@ private struct BenchmarkScoreCard: View {
     private var empty: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             PocketSectionHeader("MacPocket Puanı", icon: "gauge.with.dots.needle.67percent")
-            CompactNotice(summary: String(localized: "Henüz ölçüm yok · yaklaşık \(BenchmarkFormat.duration(benchmark.estimatedSeconds))"),
+            CompactNotice(summary: String(localized: "Henüz ölçüm yok"),
                           detail: String(localized: "Testleri seçip yukarıdaki “Testi Başlat”a bas. Sonuçlar standart birimlerle (MB/s, GB/s, TFLOPS, CoreMark) ve MacPocket Puanı olarak burada görünür. En doğru sonuç için Mac’i prize tak ve diğer uygulamaları kapat."))
         }
     }
@@ -198,18 +216,18 @@ private struct BenchmarkScoreCard: View {
                     Text("Genel puan için işlemci, GPU ve bellek testlerinin hepsi gerekir.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                Text(result.date.formatted(date: .abbreviated, time: .shortened) + " · " + BenchmarkFormat.duration(result.durationSeconds))
+                Text(result.date.formatted(date: .abbreviated, time: .shortened) + " · " + BenchmarkFormat.spokenDuration(result.durationSeconds))
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
         VStack(spacing: PocketSpacing.s) {
             ForEach(BenchmarkScoreGroup.allCases) { group in
                 if let value = scores.groups[group] {
-                    ScoreBar(group: group, score: value, change: change(value, baselineScores?.groups[group]))
+                    ScoreBar(group: group, score: value,
+                             change: group == .disk && !sameScoredDisk(result, benchmark.baseline) ? nil : change(value, baselineScores?.groups[group]))
                 }
             }
         }
-        highlights(result)
         Divider()
         PocketFlowLayout(spacing: PocketSpacing.xs, lineSpacing: PocketSpacing.xs) {
             MiniBadge(text: result.device.chip, systemImage: "cpu", tint: BenchmarkCategory.cpu.tint)
@@ -229,29 +247,11 @@ private struct BenchmarkScoreCard: View {
         }
     }
 
-    /// The standard figures people compare most, side by side.
-    @ViewBuilder private func highlights(_ result: BenchmarkResult) -> some View {
-        let picks: [(LocalizedStringKey, BenchmarkTestID)] = [("CoreMark tek", .coreMarkSingle), ("CoreMark çok", .coreMarkMulti),
-                                                               ("GPU FP32", .gpuFP32), ("Bellek (Triad)", .memoryTriad),
-                                                               ("Disk okuma", .diskSequentialQ8Read), ("Disk yazma", .diskSequentialQ8Write)]
-        let available = picks.filter { result.measurement($0.1) != nil }
-        if !available.isEmpty {
-            Divider()
-            Text("Hızlı bakış").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            PocketFlowLayout(spacing: PocketSpacing.s, lineSpacing: PocketSpacing.s) {
-                ForEach(available, id: \.1) { title, test in
-                    if let measurement = result.measurement(test) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(title).font(.caption).foregroundStyle(.secondary)
-                            Text(BenchmarkFormat.value(measurement)).font(.callout.weight(.semibold)).monospacedDigit()
-                        }
-                        .padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
-                        .background(test.category.tint.opacity(0.10), in: RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
-                        .help(test.explanation)
-                    }
-                }
-            }
-        }
+    /// A disk score compares only with the same drive measured with the same file; another drive or file
+    /// size would show a large "change" that says nothing about this drive.
+    private func sameScoredDisk(_ result: BenchmarkResult, _ baseline: BenchmarkResult?) -> Bool {
+        guard let target = result.diskTarget, let other = baseline?.diskTarget else { return false }
+        return target.volumePath == other.volumePath && target.fileSizeBytes == other.fileSizeBytes
     }
 
     private func change(_ value: Int?, _ baseline: Int?) -> Double? {
@@ -272,6 +272,10 @@ private struct BenchmarkScoreCard: View {
                 if ["serious", "critical"].contains(conditions.thermalStateAtEnd) || ["serious", "critical"].contains(conditions.thermalStateAtStart) {
                     PocketStatusBadge(text: String(localized: "Isı: \(BenchmarkFormat.thermal(conditions.thermalStateAtEnd))"),
                                       systemImage: "thermometer.high", tone: .warning)
+                }
+                if conditions.underMemoryPressure {
+                    PocketStatusBadge(text: "Bellek baskısı altında", systemImage: "memorychip", tone: .warning)
+                        .help("macOS ölçüm sırasında belleği sıkıştırıyor veya takas kullanıyordu; sonuçlar, özellikle bellek, düşük çıkmış olabilir.")
                 }
                 if result.suiteVersion != BenchmarkSuite.version {
                     PocketStatusBadge(text: String(localized: "Eski test sürümü (v\(result.suiteVersion))"), systemImage: "clock", tone: .neutral)
@@ -365,7 +369,6 @@ struct ChangeBadge: View {
 // MARK: Setup
 
 private struct BenchmarkSetupCard: View {
-    let model: PocketModel
     @Bindable var benchmark: BenchmarkModel
 
     var body: some View {
@@ -386,7 +389,7 @@ private struct BenchmarkSetupCard: View {
             if benchmark.selectedCategories.contains(.disk) { diskOptions }
             Divider()
             HStack(spacing: PocketSpacing.xs) {
-                Label(String(localized: "Yaklaşık \(BenchmarkFormat.duration(benchmark.estimatedSeconds)) sürer"), systemImage: "timer")
+                Label(String(localized: "Yaklaşık \(BenchmarkFormat.spokenDuration(benchmark.estimatedSeconds, estimate: true)) sürer"), systemImage: "timer")
                     .font(.callout).foregroundStyle(.secondary)
                 InfoButton(text: String(localized: "Test sırasında MacPocket’in canlı izlemesi duraklar. Diğer uygulamaları kapatmak sonuçları daha tutarlı yapar."))
             }
@@ -403,13 +406,17 @@ private struct BenchmarkSetupCard: View {
                 ForEach(benchmark.volumes) { volume in volumeRow(volume) }
             }
             Picker("Test dosyası", selection: $benchmark.diskFileSize) {
-                ForEach(DiskBenchmark.fileSizeChoices, id: \.self) { size in Text(BenchmarkFormat.binarySize(size)).tag(size) }
+                ForEach(DiskBenchmark.fileSizeChoices, id: \.self) { size in
+                    // Only the default size is scored; saying so here beats finding "Puansız" afterwards.
+                    Text(size == DiskBenchmark.defaultFileSize ? String(localized: "\(BenchmarkFormat.binarySize(size)) (puanlı)")
+                                                               : BenchmarkFormat.binarySize(size)).tag(size)
+                }
             }
             if let first = benchmark.selectedVolumes.first {
                 let disk = DiskBenchmark(volume: first, fileSizeBytes: benchmark.diskFileSize)
                 HStack(spacing: PocketSpacing.xs) {
-                    Text("Disk başına en fazla \(pocketDiskBytes(disk.maximumBytesWritten))").font(.caption).foregroundStyle(.secondary)
-                    InfoButton(text: String(localized: "Her disk için en fazla \(pocketDiskBytes(disk.maximumBytesWritten)) yazılır; test dosyası bitince silinir. Puana ilk seçili disk girer. Harici diskte macOS ilk seferde erişim izni sorar."))
+                    Text("Disk başına en fazla \(BenchmarkFormat.binarySize(disk.maximumBytesWritten)) yazar").font(.caption).foregroundStyle(.secondary)
+                    InfoButton(text: String(localized: "Her disk için en fazla \(BenchmarkFormat.binarySize(disk.maximumBytesWritten)) yazılır; test dosyası bitince silinir. Puana ilk seçili disk girer. Harici diskte macOS ilk seferde erişim izni sorar."))
                 }
             }
         }
@@ -446,22 +453,12 @@ private struct BenchmarkSetupCard: View {
 // MARK: Progress
 
 private struct BenchmarkProgressCard: View {
-    @Bindable var benchmark: BenchmarkModel
+    let benchmark: BenchmarkModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                HStack {
-                    PocketSectionHeader(benchmark.isStopping ? "Durduruluyor" : "Test sürüyor", icon: "gauge.with.dots.needle.67percent")
-                    Spacer()
-                    if let start = benchmark.runStartedAt {
-                        Text("\(min(benchmark.completedTestCount, benchmark.totalTestCount))/\(benchmark.totalTestCount) · \(BenchmarkFormat.duration(context.date.timeIntervalSince(start)))")
-                            .font(.callout).monospacedDigit().foregroundStyle(.secondary)
-                    }
-                }
-            }
-            ProgressView(value: Double(min(benchmark.completedTestCount, benchmark.totalTestCount)), total: Double(max(1, benchmark.totalTestCount)))
-                .tint(PocketPage.benchmark.tint)
+            // The run hero above carries the overall progress and clock; this card lists the tests.
+            PocketSectionHeader(benchmark.isStopping ? "Durduruluyor" : "Testler", icon: "checklist")
             if let start = benchmark.runStartedAt {
                 TimelineView(.periodic(from: start, by: 5)) { context in
                     let elapsed = context.date.timeIntervalSince(start), estimate = benchmark.estimatedSeconds
@@ -471,7 +468,7 @@ private struct BenchmarkProgressCard: View {
                             InfoButton(text: String(localized: "Yavaş bir disk ölçülüyor ya da macOS bir izin bekliyor olabilir."))
                         }
                     } else {
-                        Text("Kalan yaklaşık \(BenchmarkFormat.duration(max(5, estimate - elapsed)))")
+                        Text("Kalan yaklaşık \(BenchmarkFormat.spokenDuration(max(5, estimate - elapsed), estimate: true))")
                             .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     }
                 }
@@ -551,15 +548,17 @@ private struct BenchmarkDetailGrid: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            PocketEqualHeightGrid(minimumWidth: 360, spacing: PocketSpacing.l) {
+            // Wide enough that "CoreMark · tek çekirdek" fits beside its value, unit and change.
+            PocketEqualHeightGrid(minimumWidth: 420, spacing: PocketSpacing.l) {
                 ForEach(result.categories.filter { $0 != .disk }) { category in
-                    CategoryResultCard(category: category, result: result, baseline: baseline).frame(maxHeight: .infinity, alignment: .top)
+                    CategoryResultCard(category: category, result: result, baseline: baseline)
                 }
             }
             if !diskEntries.isEmpty {
-                // Each drive in its own card; cards in a row share one height so drives compare at a glance.
-                PocketEqualHeightGrid(minimumWidth: 360, spacing: PocketSpacing.l) {
-                    ForEach(diskEntries) { entry in DiskResultCard(entry: entry).frame(maxHeight: .infinity, alignment: .top) }
+                // Each drive in its own card; cards in a row share one height so drives compare at a glance,
+                // and the category cards' width so the two grids line up.
+                PocketEqualHeightGrid(minimumWidth: 420, spacing: PocketSpacing.l) {
+                    ForEach(diskEntries) { entry in DiskResultCard(entry: entry) }
                 }
             }
         }
@@ -571,11 +570,11 @@ private struct BenchmarkDetailGrid: View {
         let scored = result.measurements.filter { $0.test.category == .disk }
         if !scored.isEmpty {
             entries.append(DiskEntry(target: result.diskTarget, measurements: scored,
-                                     baseline: baseline.flatMap { diskBaseline(in: $0, path: result.diskTarget?.volumePath) }))
+                                     baseline: baseline.flatMap { diskBaseline(in: $0, like: result.diskTarget) }))
         }
         for run in result.additionalDisks ?? [] {
             entries.append(DiskEntry(target: run.target, measurements: run.measurements,
-                                     baseline: baseline.flatMap { diskBaseline(in: $0, path: run.target.volumePath) }))
+                                     baseline: baseline.flatMap { diskBaseline(in: $0, like: run.target) }))
         }
         return entries
     }
@@ -601,7 +600,8 @@ private struct CategoryResultCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Inside the card, so the card itself (not an invisible frame around it) takes the row's height.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .pocketCard()
     }
 }
@@ -632,11 +632,15 @@ private struct MeasurementRow: View {
 }
 
 extension BenchmarkDetailGrid {
-    /// The same volume's disk measurements in the compared run, wherever it sat in that run.
-    func diskBaseline(in other: BenchmarkResult, path: String?) -> [BenchmarkMeasurement]? {
-        guard let path else { return nil }
-        if other.diskTarget?.volumePath == path { return other.measurements.filter { $0.test.category == .disk } }
-        return other.additionalDisks?.first { $0.target.volumePath == path }?.measurements
+    /// The same volume's disk measurements in the compared run, wherever it sat in that run — only when that
+    /// run used the same file size: a small file lands in the drive's cache and would read as a speed change.
+    func diskBaseline(in other: BenchmarkResult, like target: BenchmarkDiskTarget?) -> [BenchmarkMeasurement]? {
+        guard let target else { return nil }
+        let sameDisk = { (candidate: BenchmarkDiskTarget) in
+            candidate.volumePath == target.volumePath && candidate.fileSizeBytes == target.fileSizeBytes
+        }
+        if let scored = other.diskTarget, sameDisk(scored) { return other.measurements.filter { $0.test.category == .disk } }
+        return other.additionalDisks?.first { sameDisk($0.target) }?.measurements
     }
 }
 
@@ -681,6 +685,8 @@ private struct DiskResultCard: View {
                     }
                 }
             }
+            // Pushes the tables to the bottom, so two drives' rows line up whatever their badges wrap to.
+            Spacer(minLength: 0)
             Grid(alignment: .trailing, horizontalSpacing: PocketSpacing.m, verticalSpacing: PocketSpacing.s) {
                 GridRow {
                     Text("").gridColumnAlignment(.leading)
@@ -700,7 +706,7 @@ private struct DiskResultCard: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .pocketCard()
     }
 
