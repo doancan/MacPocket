@@ -190,21 +190,35 @@ final class PowerLiveSystemTests: XCTestCase {
         if case let .failure(error) = result { XCTAssertTrue(error is CancellationError, "\(error)") }
     }
 
+    /// CPU time this process has used so far, from the kernel's own clock.
+    private static func processCPUSeconds() -> Double {
+        var time = timespec()
+        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &time)
+        return Double(time.tv_sec) + Double(time.tv_nsec) / 1_000_000_000
+    }
+
     func testEnergySamplerReadsOwnProcesses() async throws {
         let sampler = ProcessEnergySampler()
         let primed = await sampler.sample()
         XCTAssertTrue(primed.processes.isEmpty)
         XCTAssertGreaterThan(primed.readableCount, 0)
-        // Burn some CPU so this test process shows up.
+        // Burn some CPU so this test process shows up, and read how much it really used.
         var accumulator = 0.0
+        let cpuBefore = Self.processCPUSeconds()
         let end = Date().addingTimeInterval(0.4)
         while Date() < end { accumulator += sin(accumulator + 1) }
+        let cpuBurned = Self.processCPUSeconds() - cpuBefore
         XCTAssertFalse(accumulator.isNaN)
         let sample = await sampler.sample(limit: 500)
         XCTAssertGreaterThan(sample.interval, 0.3)
         XCTAssertGreaterThan(sample.unreadableCount, 0, "root processes should be unreadable without privileges")
         let me = try XCTUnwrap(sample.processes.first { $0.pid == getpid() })
-        XCTAssertGreaterThan(me.cpuPercent, 20)
+        // The sampler reports CPU time over the wall-clock time between its two samples. A busy Mac stretches
+        // that interval and dilutes the percentage, so a fixed threshold (once 20 %) fails there while the
+        // sampler is right. Compare with the same quantity measured independently instead.
+        let expected = cpuBurned / sample.interval * 100
+        XCTAssertGreaterThan(cpuBurned, 0.05, "the test process must have burned CPU")
+        XCTAssertGreaterThan(me.cpuPercent, expected * 0.5, "burned \(cpuBurned) s over an interval of \(sample.interval) s")
         // Virtual machines report no energy, so only the ordering can be checked there.
         if !TestEnvironment.isVirtualMachine { XCTAssertGreaterThan(me.milliwatts, 0) }
         XCTAssertEqual(sample.processes.map(\.milliwatts), sample.processes.map(\.milliwatts).sorted(by: >))
