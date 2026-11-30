@@ -48,3 +48,10 @@ let package = Package(
         .testTarget(name: "MacPocketSSHTests", dependencies: ["MacPocketSSH", .product(name: "SSHConfigKit", package: "SSHConfigKit")]),
     ]
 )
+
+// A warning is a defect that has not hurt yet. Every first-party Swift target compiles with warnings as errors, so
+// the compiler is the linter (docs/architecture/conventions.md). The vendored C kernels keep their own flags; the
+// packages under Packages/ are built with their own manifests.
+for target in package.targets where !["CCoreMark", "CBenchKernels"].contains(target.name) {
+    target.swiftSettings = (target.swiftSettings ?? []) + [.treatAllWarnings(as: .error)]
+}
