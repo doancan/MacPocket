@@ -522,17 +522,20 @@ private struct QuickSettingsTile: View {
     @ObservedObject private var modules = PocketModuleRuntime.shared
     @ObservedObject private var menuBar = MenuBarSettingsStore.shared
     @ObservedObject private var quickActions = QuickActionService.shared
-    @State private var hiddenFiles = HiddenSettingsService().state(of: Self.hiddenFilesSetting).value == .bool(true)
-    @State private var applying = false
+    @State private var hiddenFiles = HiddenSetting.setting(id: "finder.AppleShowAllFiles").map { HiddenFilesToggle(setting: $0) }
     let open: () -> Void
-
-    private static let hiddenFilesSetting = HiddenSetting.setting(id: "finder.AppleShowAllFiles")!
 
     var body: some View {
         DashboardTile(title: "Hızlı Ayarlar", icon: "switch.2", tint: PocketPage.tools.tint, open: open) {
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                row("Gizli dosyalar", icon: "eye", isOn: Binding(get: { hiddenFiles }, set: setHiddenFiles))
-                    .disabled(applying)
+                if let hiddenFiles {
+                    row("Gizli dosyalar", icon: "eye", isOn: Binding(get: { hiddenFiles.isOn }, set: { on in Task { await hiddenFiles.set(on) } }))
+                        .disabled(hiddenFiles.applying)
+                        .help("Gizli dosyalar Finder’ı yeniden başlatır.")
+                    if let failure = hiddenFiles.failure {
+                        Text(verbatim: failure).font(.caption).foregroundStyle(PocketTone.warning.color).lineLimit(2)
+                    }
+                }
                 if modules.available.contains(.windowLayout) {
                     DashboardWindowLayoutToggle()
                 } else {
@@ -553,8 +556,9 @@ private struct QuickSettingsTile: View {
             }
             .menuStyle(.borderedButton)
             .fixedSize()
-            .help("Gizli dosyalar Finder’ı yeniden başlatır.")
         }
+        .onAppear { hiddenFiles?.reload() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in hiddenFiles?.reload() }
     }
 
     private func row(_ title: LocalizedStringKey, icon: String, isOn: Binding<Bool>) -> some View {
@@ -564,16 +568,6 @@ private struct QuickSettingsTile: View {
             Toggle(isOn: isOn) { Text(title) }
                 .pocketSwitchRow()
                 .labelsHidden()
-        }
-    }
-
-    private func setHiddenFiles(_ isOn: Bool) {
-        hiddenFiles = isOn
-        applying = true
-        Task {
-            _ = try? await HiddenSettingsService().apply([.set(id: Self.hiddenFilesSetting.id, value: .bool(isOn))])
-            hiddenFiles = HiddenSettingsService().state(of: Self.hiddenFilesSetting).value == .bool(true)
-            applying = false
         }
     }
 }

@@ -1462,6 +1462,8 @@
 "Ölçümler güncellenmiyor; değerler eski olabilir." = "Readings are not updating; the values may be old.";
 "Ölçüm başarısız" = "Measurement failed";
 "Tarama başarısız" = "Scan failed";
+"Ayar kaydedilemedi." = "The setting could not be saved.";
+"Ayar kaydedildi ama Finder yeniden başlatılamadı; değişiklik Finder yeniden açılınca görünür." = "The setting was saved but Finder could not be restarted; the change shows when Finder reopens.";
 "Pil · ısı %@" = "Battery · thermal %@";
 "Uyanık Tut" = "Keep Awake";
 "Önbellek ve günlükleri tara" = "Scan caches and logs";
