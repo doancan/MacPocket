@@ -227,10 +227,15 @@ private struct SystemDataOverview: View {
                 }
                 .font(.caption)
             }
-            if !model.isScanning, let report, report.isPartial {
-                PocketMessage(report.complete
-                              ? "\(report.unreadablePlaces) yer okunamadı (izin yok); bunların boyutu toplamlara dahil değil. Tam Disk Erişimi daha eksiksiz bir tarama sağlar."
-                              : "Tarama süre sınırına ulaştı; liste eksik olabilir.", tone: .warning)
+            if !model.isScanning, let report, let notice = report.partialNotice(fullDiskAccessGranted: FullDiskAccessMonitor.shared.granted) {
+                switch notice {
+                case .timeLimit:
+                    PocketMessage("Tarama süre sınırına ulaştı; liste eksik olabilir.", tone: .warning)
+                case .unreadable(let count):
+                    PocketMessage("\(count) yer okunamadı (izin yok); bunların boyutu toplamlara dahil değil. Tam Disk Erişimi daha eksiksiz bir tarama sağlar.", tone: .warning)
+                case .protectedBySystem(let count):
+                    PocketMessage("\(count) yer macOS tarafından korunuyor ve Tam Disk Erişimi ile de okunamaz; bunların boyutu toplamlara dahil değil.", tone: .neutral)
+                }
             }
         }
     }

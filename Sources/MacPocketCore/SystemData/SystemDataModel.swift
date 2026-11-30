@@ -229,6 +229,16 @@ public struct SystemDataItem: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
+/// Why a System Data result is short, as the page words it.
+public enum SystemDataPartialNotice: Equatable, Sendable {
+    /// The time or entry budget ended the scan early.
+    case timeLimit
+    /// This many places were unreadable and Full Disk Access is not granted, so granting it may help.
+    case unreadable(Int)
+    /// This many places stay unreadable with Full Disk Access granted: macOS protects them from every app.
+    case protectedBySystem(Int)
+}
+
 public struct SystemDataReport: Codable, Sendable, Equatable {
     public let scannedAt: Date
     public let items: [SystemDataItem]
@@ -267,6 +277,16 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
 
     /// True when the numbers may be lower than reality for any reason.
     public var isPartial: Bool { !complete || unreadablePlaces > 0 }
+
+    /// What to tell the person about a partial result, nil when there is nothing to say. A cut-off scan is
+    /// reported as that and nothing else. For unreadable places the advice depends on Full Disk Access: it is
+    /// only worth suggesting while it is missing, because the places still unread once it is granted (root-only
+    /// system caches, the Spotlight index) are closed to every app.
+    public func partialNotice(fullDiskAccessGranted: Bool) -> SystemDataPartialNotice? {
+        if !complete { return .timeLimit }
+        guard unreadablePlaces > 0 else { return nil }
+        return fullDiskAccessGranted ? .protectedBySystem(unreadablePlaces) : .unreadable(unreadablePlaces)
+    }
 
     /// A saved report as it can still be shown: rows the person hid or kept since (the same rule as a scan), and
     /// rows whose folders are gone, are dropped. Rows without folders (snapshots, simulators, Docker) stay: their

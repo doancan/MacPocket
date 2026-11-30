@@ -909,6 +909,22 @@
 			<string>%lld places could not be read</string>
 		</dict>
 	</dict>
+	<key>%lld yer macOS tarafından korunuyor ve Tam Disk Erişimi ile de okunamaz; bunların boyutu toplamlara dahil değil.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld place is protected by macOS and cannot be read even with Full Disk Access; its size is not in the totals.</string>
+			<key>other</key>
+			<string>%lld places are protected by macOS and cannot be read even with Full Disk Access; their size is not in the totals.</string>
+		</dict>
+	</dict>
 	<key>%lld yinelenen grup bulundu.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
