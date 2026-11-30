@@ -70,6 +70,7 @@ struct TaskManagerView: View {
                     .frame(width: 260)
             }
             .pocketCard(padding: 0, radius: PocketRadius.medium)
+            residualRow
             footer(visibleCount: visible.count)
             if let status = model.signalStatus {
                 PocketMessage(status, tone: .accent)
@@ -164,6 +165,27 @@ struct TaskManagerView: View {
             } else {
                 ContentUnavailableView.search(text: search)
             }
+        }
+    }
+
+    /// What the list does not account for, so it adds up to the header. Pinned below the table whatever the
+    /// sort is, not selectable, and absent when the list is filtered (a filtered list is not the whole Mac).
+    @ViewBuilder private var residualRow: some View {
+        let scale = ProcessCPUScale.load(from: .standard)
+        if scale.showsResidualRow, search.isEmpty, scope == .all,
+           let residual = ProcessCPUResidual.wholeMacPercent(systemTotal: model.system?.cpuTotalPercent, processes: model.processes,
+                                                             logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount) {
+            HStack(spacing: PocketSpacing.s) {
+                Image(systemName: "gearshape.2").foregroundStyle(.secondary)
+                Text("Sistem ve diğer süreçler")
+                Spacer(minLength: PocketSpacing.s)
+                Text(pocketPercent(residual, decimals: true)).monospacedDigit()
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, PocketSpacing.m)
+            .help("kernel_task ve WindowServer gibi sistem süreçleri ile ölçüm aralığında kapanan süreçler. MacPocket bunları tek tek okuyamaz.")
+            .accessibilityElement(children: .combine)
         }
     }
 
