@@ -122,6 +122,16 @@ final class StorageScanningTests: StorageFixtureCase {
         XCTAssertLessThan(result.fileCount, 600)
     }
 
+    /// An entry that disappears while the scan runs (caches and temporary folders churn) is not a permission
+    /// problem: the page says "no permission" for what is counted here, so a vanished path must not be.
+    func testVanishedPathIsNotCountedAsUnreadable() throws {
+        let root = try fixture()
+        let gone = root.appendingPathComponent("gone").path
+        let result = DirectorySizer.measure(gone, control: control(), links: HardLinkRegistry())
+        XCTAssertEqual(result.inaccessibleCount, 0, "a path that does not exist is not an unreadable one")
+        XCTAssertEqual(result.allocatedBytes, 0)
+    }
+
     func testUnreadableFolderIsCountedAndMarksPartial() throws {
         let root = try fixture()
         let locked = try directory(root.appendingPathComponent("locked"))
