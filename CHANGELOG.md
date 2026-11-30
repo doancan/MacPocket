@@ -5,12 +5,6 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
-### Changed
-- **System Monitoring:** The "Live · 2 s" badge is gone (only "Paused" is shown) and the System card is removed, because the tiles above it already show those figures.
-- **System Monitoring:** The page now has three tabs: Overview, Compute and Task Manager. Task Manager moved out of Tools and is a tab of this page (⇧⌘T still opens it, and a saved "last visited" Task Manager opens there).
-- **Settings:** The page opened at launch can be a single System Monitoring tab. A fixed page now always opens its first tab; "Last open page" still restores the tab too.
-- **Overview:** The CPU and Memory tiles open the matching System Monitoring tab instead of whichever tab was open last.
-
 ### Improved
 - **System Monitoring:** The Overview has one memory and swap card: a donut of the components (cached files and free memory separated, always adding up to the physical memory), a tank filled to the swap in use that turns orange and then red as it nears full, and the kernel's pressure with the swap total. Its Memory cleaning section clears the file cache with the existing Maintenance `purge` task (one administrator prompt, confirmed first), reports the cache actually freed from a reading before and after, and advises from the pressure: when it is normal there is nothing to clean, and when it is raised the applications hold the memory, with a shortcut to the Task Manager sorted by memory.
 - **System Monitoring:** The Compute tab charts the processor and the GPU together over the last minute as smooth curves, shows the load of every core as slim columns (efficiency cores green, performance cores in the page colour; the kinds are read from the system, so every Apple silicon generation works) with the load averages, the GPU as rings and, next to it, a Metal memory and scene card for graphics developers (memory in use and allocated, parameter buffer, split scenes with their growth over the window).
@@ -20,6 +14,12 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Overview:** The Keep Awake tile now names the other apps and tools that are keeping the Mac awake, such as caffeinate, instead of saying automatic sleep works normally. Apple's own system services are not listed.
 - **Overview:** Tiles now say when something failed (reading the apps, the speed test, a cleanup scan, the clipboard, Keep Awake) instead of showing an endless "…" or an old result, and a banner says when live monitoring is paused or the readings stopped updating. The Applications tile says "All up to date" when no update is found.
 - **Overview:** Tiles that only show a reading (CPU, memory, disk, network, power, system) now open their page when you click the reading, the arrow next to every title is always visible, and the tooltip names the page the tile opens (CPU opens System Monitoring, Cleanup opens Disk Manager). Keep Awake lists an app once even when it runs twice.
+
+### Changed
+- **System Monitoring:** The "Live · 2 s" badge is gone (only "Paused" is shown) and the System card is removed, because the tiles above it already show those figures.
+- **System Monitoring:** The page now has three tabs: Overview, Compute and Task Manager. Task Manager moved out of Tools and is a tab of this page (⇧⌘T still opens it, and a saved "last visited" Task Manager opens there).
+- **Settings:** The page opened at launch can be a single System Monitoring tab. A fixed page now always opens its first tab; "Last open page" still restores the tab too.
+- **Overview:** The CPU and Memory tiles open the matching System Monitoring tab instead of whichever tab was open last.
 
 ### Fixed
 - **Task Manager:** Searching by name no longer depends on the system language (on a Turkish Mac "image" did not find "Image Capture"), sorting by name ignores case, and a right click builds its menu (terminate, force terminate, show in Finder, copy PID) for the row under the pointer instead of the previously selected one.
