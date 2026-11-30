@@ -3,6 +3,13 @@
 All notable changes to MacPocket are documented in this file. Each release lists only the
 sections that apply, in this order: Features, Improved, Changed, Fixed, Removed, Security.
 
+## Unreleased
+
+### Fixed
+- **Disk Cleaner:** When Full Disk Access is already on, the note about places that could not be read no longer asks for it again. It now says macOS protects those places from every app, such as the Spotlight index and some system caches.
+- **Disk Cleaner:** Resetting simulator device data while a simulator is running now stops with a clear message that says what to shut down, instead of failing with a raw tool error.
+- **Disk Cleaner:** A file that disappears while a scan runs is no longer counted as a place that could not be read.
+
 ## 1.1.0 — November 30, 2026
 
 ### Features
