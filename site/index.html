@@ -3,34 +3,72 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MacPocket – Monitor, maintain and explore your Mac</title>
-  <meta name="description" content="MacPocket is a native macOS app for system monitoring, power management, cleanup, networking and everyday utilities. Open source, local-first, no account.">
+  <title>MacPocket – Mac monitor, disk cleaner and tools for macOS</title>
+  <meta name="description" content="MacPocket is a native app for Apple Silicon: live system readings, disk cleanup, network diagnosis and everyday tools in one window. Open source, no account.">
   <meta name="theme-color" content="#0a5cff">
-  <link rel="icon" href="/assets/logo.png" type="image/png">
+  <link rel="icon" href="/assets/logo-96.png" type="image/png" sizes="96x96">
+  <link rel="apple-touch-icon" href="/assets/logo-180.png">
+  <link rel="alternate" type="application/atom+xml" title="MacPocket releases" href="https://github.com/doancan/MacPocket/releases.atom">
   <link rel="canonical" href="https://macpocket.app/">
   <link rel="alternate" hreflang="en" href="https://macpocket.app/">
   <link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/">
   <link rel="alternate" hreflang="x-default" href="https://macpocket.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MacPocket">
-  <meta property="og:title" content="MacPocket – Monitor, maintain and explore your Mac">
-  <meta property="og:description" content="A native macOS app for system monitoring, power management, cleanup, networking and everyday utilities. Open source and local-first.">
+  <meta property="og:title" content="MacPocket – Mac monitor, disk cleaner and tools for macOS">
+  <meta property="og:description" content="A native macOS app for Apple Silicon: live system readings, disk cleanup, network diagnosis and everyday tools in one window. Open source and local-first.">
   <meta property="og:url" content="https://macpocket.app/">
-  <meta property="og:image" content="https://macpocket.app/assets/overview.png">
-  <meta property="og:image:alt" content="The MacPocket overview page with live CPU, memory, disk and network cards">
+  <meta property="og:image" content="https://macpocket.app/assets/overview-light.png">
+  <meta property="og:image:width" content="2000">
+  <meta property="og:image:height" content="1257">
+  <meta property="og:image:alt" content="The MacPocket overview page with twelve live tiles for CPU, memory, disk, network, power and more">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MacPocket – Mac monitor, disk cleaner and tools for macOS">
+  <meta name="twitter:description" content="Live system readings, disk cleanup, network diagnosis and everyday tools in one native app for Apple Silicon. Open source, no account.">
+  <meta name="twitter:image" content="https://macpocket.app/assets/overview-light.png">
   <link rel="stylesheet" href="/style.css">
+  <!--release:jsonld-->
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "MacPocket",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "macOS 27 or later, Apple Silicon",
+  "softwareVersion": "1.1.0",
+  "description": "A native macOS app for Apple Silicon: live system readings, disk cleanup, network diagnosis and everyday tools in one window. Open source and local-first.",
+  "url": "https://macpocket.app/",
+  "downloadUrl": "https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg",
+  "image": "https://macpocket.app/assets/overview-light.png",
+  "license": "https://github.com/doancan/MacPocket/blob/main/LICENSE",
+  "isAccessibleForFree": true,
+  "inLanguage": [
+    "en",
+    "tr"
+  ],
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "sameAs": [
+    "https://github.com/doancan/MacPocket"
+  ]
+}
+  </script>
+  <!--/release:jsonld-->
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="top">
     <div class="wrap">
-      <a class="brand" href="/"><img src="/assets/logo.png" alt="" width="32" height="32">MacPocket</a>
+      <a class="brand" href="/"><img src="/assets/logo-96.png" alt="" width="32" height="32">MacPocket</a>
       <nav class="top-nav" aria-label="Main">
-        <a href="#features">Features</a>
-        <a href="#privacy">Privacy</a>
-        <a href="#about">About</a>
+        <a href="#inside">What's inside</a>
+        <a href="#new">What's new</a>
+        <a href="#trust">Trust</a>
+        <a href="#faq">FAQ</a>
         <a href="/changelog/">Changelog</a>
         <a href="https://github.com/doancan/MacPocket">GitHub</a>
         <a href="/tr/" hreflang="tr" lang="tr">Türkçe</a>
@@ -39,73 +77,201 @@
   </header>
 
   <main id="main">
-    <div class="hero wrap">
-      <h1>Monitor, maintain and explore your Mac.</h1>
-      <p class="lead">One native app for system monitoring, power management, cleanup, networking and the everyday tools you reach for.</p>
-      <div class="actions">
-        <a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download for macOS</a>
-        <a class="button" href="https://github.com/doancan/MacPocket">View source</a>
+    <section class="hero wrap">
+      <div class="hero-title">
+        <a class="version" href="/changelog/">Version <!--release:version-->1.1.0<!--/release:version--> · <!--release:date-->November 30, 2026<!--/release:date--></a>
+        <h1>See what your Mac is doing, and do something about it.</h1>
       </div>
-      <p class="fine">Free and open source. Requires an Apple Silicon Mac with macOS 27 or later. <a href="https://github.com/doancan/MacPocket/releases">All releases</a></p>
-      <div class="shot">
-        <img src="/assets/overview.png" width="2560" height="2080" alt="The MacPocket overview page with live CPU, memory, disk and network cards">
+      <div class="hero-text">
+        <p class="lead">MacPocket is a native app for Apple Silicon that puts live system readings, disk cleanup, network diagnosis and dozens of everyday tools in one window. It is open source, has no account and keeps your data on the Mac.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download for macOS</a>
+          <a class="button" href="https://github.com/doancan/MacPocket">Source on GitHub</a>
+        </div>
+        <p class="fine">Free, MIT license. Apple Silicon, macOS <!--release:macos-->27<!--/release:macos--> or later. <a href="https://github.com/doancan/MacPocket/releases">All releases and checksums</a></p>
       </div>
-    </div>
-
-    <section id="features" class="wrap">
-      <h2>Everything your Mac is doing, in one place.</h2>
-      <p class="sub">Live numbers where you want them, and the tools to act on them.</p>
-      <div class="grid">
-        <article class="card"><h3>Live system monitoring</h3><p>CPU, memory, disk, network and sensors, with the hottest sensor's trend and the indicators you choose in the menu bar.</p></article>
-        <article class="card"><h3>Connection diagnosis</h3><p>One click measures modem, internet and DNS separately and tells you where the problem is. Per-app traffic and Wi-Fi analysis included.</p></article>
-        <article class="card"><h3>Disk analysis and cleanup</h3><p>Open the "System Data" bucket and see what takes the space, classified Safe, Review or Manual, with the exact command shown before anything is deleted.</p></article>
-        <article class="card"><h3>Window switcher</h3><p>Alt+Tab-style cards with live previews, independent filters per shortcut and customizable window actions.</p></article>
-        <article class="card"><h3>SSH manager</h3><p>Lossless <code>ssh_config</code> editing, connection tests, keys, known hosts and backups, with quick connect from a shortcut.</p></article>
-        <article class="card"><h3>AI usage tracking</h3><p>Session and weekly quotas for Claude, Codex and Grok accounts, with menu bar indicators and threshold alerts.</p></article>
-        <article class="card"><h3>Power and fans</h3><p>Battery health, power schedule and fan profiles that always hand control back to macOS when something looks wrong.</p></article>
-        <article class="card"><h3>Everyday tools</h3><p>Clipboard history, screenshots, case converter, JSON, JWT, hashes, QR codes and more. Offline and always at hand.</p></article>
-      </div>
+      <figure class="window">
+        <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+        <picture>
+          <source srcset="/assets/overview-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="/assets/overview-light.png" width="2000" height="1257" fetchpriority="high" alt="The MacPocket overview page: twelve tiles with live CPU, memory, disk, network and power readings, a health verdict, keep-awake, clipboard, speed test, cleanup, applications and quick settings. The interface is shown in Turkish.">
+        </picture>
+        <figcaption>The Overview page. The interface is available in English and Turkish.</figcaption>
+      </figure>
     </section>
 
-    <section id="privacy" class="wrap">
+    <section class="facts-bar wrap" aria-label="Why people trust it">
+      <ul>
+        <li><strong>Signed and notarized</strong> by Apple, with a SHA-256 checksum for every download</li>
+        <li><strong>Open source</strong> under the MIT License</li>
+        <li><strong>No account, no analytics</strong> and permissions asked only when a feature needs one</li>
+        <li><strong>Updates itself</strong> from GitHub Releases, verified before installing</li>
+      </ul>
+    </section>
+
+    <section id="inside" class="wrap">
+      <h2>What's inside</h2>
+      <p class="sub">The main pages, grouped the way the sidebar groups them.</p>
+      <div class="index">
+        <div class="index-group group-mac">
+          <h3>Your Mac</h3>
+          <dl>
+            <dt>Overview</dt>
+            <dd>Twelve live tiles for CPU, memory, disk, network, power and system, one health verdict that matches the menu bar, and the controls you reach for most.</dd>
+            <dt>System Monitor</dt>
+            <dd>CPU, memory, disk and thermal state live, with the trend of the hottest sensor.</dd>
+            <dt>Power Center</dt>
+            <dd>Battery health, power schedule, keep-awake rules and fan profiles that always hand control back to macOS when something looks wrong.</dd>
+            <dt>Stats Bar</dt>
+            <dd>CPU, GPU, RAM, disk, network (ping, Wi-Fi, VPN), power and sensor readings in the menu bar, arranged with a drag-and-drop editor, plus AI usage quotas for Claude, Codex and Grok accounts.</dd>
+            <dt>Benchmark</dt>
+            <dd>CPU, GPU, memory and disk in standard units (CoreMark, TFLOPS, STREAM, CrystalDiskMark profiles) with a MacPocket Score, history and a stress test.</dd>
+          </dl>
+        </div>
+        <div class="index-group group-maintenance">
+          <h3>Maintenance</h3>
+          <dl>
+            <dt>Disk Manager</dt>
+            <dd>Every drive's space, connection and SSD health, safe eject, a folder map, large and duplicate files, and a cleanup that explains macOS's "System Data" item by item.</dd>
+            <dt>Applications</dt>
+            <dd>Complete uninstall with leftover discovery, and Homebrew updates and removal.</dd>
+            <dt>Tools</dt>
+            <dd>Dozens of everyday tools on one searchable page: window switcher, clipboard history, screenshots, display and audio controls, and JSON, JWT and hash utilities.</dd>
+          </dl>
+        </div>
+        <div class="index-group group-connection">
+          <h3>Connection</h3>
+          <dl>
+            <dt>Network</dt>
+            <dd>One click measures modem, internet and DNS separately and says where the problem is. Per-app traffic, Wi-Fi analysis, a speed test and listening ports.</dd>
+            <dt>SSH Manager</dt>
+            <dd>Lossless <code>ssh_config</code> editing, connection and ProxyJump tests, keys, known hosts, backups and a quick-connect shortcut.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <figure class="window showcase">
+        <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+        <picture>
+          <source srcset="/assets/tools-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="/assets/tools-light.png" width="2000" height="1143" loading="lazy" alt="The Tools page: every tool as a card, grouped into productivity and system and maintenance, with a search field and favorites. The interface is shown in Turkish.">
+        </picture>
+        <figcaption>The Tools page finds every tool by what it is for. The interface is shown in Turkish.</figcaption>
+      </figure>
+
+      <h3 class="tools-title">The tools, by kind</h3>
+      <table class="tools">
+        <tbody>
+          <tr><th scope="row">Network</th><td>Connection diagnosis, network traffic, Wi-Fi analysis, local network, speed test, port manager, hosts file</td></tr>
+          <tr><th scope="row">System</th><td>Task manager, USB and Thunderbolt, system reports, hidden settings, maintenance, login items</td></tr>
+          <tr><th scope="row">Disk and files</th><td>Disk health, USB eject manager, disk analysis, large and old files, duplicate files, similar images, app leftovers</td></tr>
+          <tr><th scope="row">Display</th><td>Display settings, brightness, screenshot, screen recording, grab text, QR codes and colors from the screen, screen cleaning</td></tr>
+          <tr><th scope="row">Productivity</th><td>Window switcher, window layout, clipboard history, quick actions, close protection, app freezer, keep awake</td></tr>
+          <tr><th scope="row">Audio and devices</th><td>Audio output, audio mixer, mouse scrolling, Bluetooth batteries</td></tr>
+          <tr><th scope="row">Utilities</th><td>Case converter, JSON, Base64 and URL encoding, JWT inspector, hashes, UUID, password generator, Unix time, line diff, QR codes</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="new" class="wrap">
       <div class="split">
         <div>
-          <h2>Local-first, by design.</h2>
-          <p class="sub">MacPocket has no account and sends no analytics. Each permission is requested only when the feature that needs it is used.</p>
+          <h2>What's new in <!--release:version-->1.1.0<!--/release:version--></h2>
+          <p class="sub">Released <!--release:date-->November 30, 2026<!--/release:date-->. Every release lists what changed, and you can read the notes before you update.</p>
+          <p><a class="button" href="/changelog/">Read the full changelog</a></p>
         </div>
-        <ul class="facts">
-          <li>Your clipboard, window titles and file listings never leave the Mac.</li>
-          <li>Updates are signed and delivered through GitHub Releases.</li>
-          <li>The privileged helper exposes a narrow, validated interface.</li>
-          <li>The whole source is public under the MIT License.</li>
+        <ul class="highlights">
+<!--release:highlights-->
+          <li><strong>Benchmark</strong><span>A new Benchmark page measures the CPU, GPU, memory and disk in standard units people can compare.</span></li>
+          <li><strong>Disk Manager</strong><span>A new page brings every disk task together in three tabs.</span></li>
+          <li><strong>Disk Cleaner</strong><span>Explains what macOS reports as System Data.</span></li>
+          <li><strong>Space Map</strong><span>One scan of a folder or drive feeds a treemap, lists of large, old and duplicate files and a folder view, with one selection across all of them.</span></li>
+<!--/release:highlights-->
         </ul>
       </div>
     </section>
 
-    <section id="about" class="wrap">
+    <section id="trust" class="wrap">
       <div class="split">
         <div>
-          <h2>About MacPocket.</h2>
-          <p class="sub">MacPocket is a native macOS app written in Swift and SwiftUI for Apple Silicon. It is developed in the open by the MacPocket contributors and released under the MIT License.</p>
+          <h2>Check it yourself.</h2>
+          <p class="sub">Every release is signed with a Developer ID certificate, notarized by Apple and published with SHA-256 checksums. The app only installs an update after verifying its signature.</p>
+          <p class="sub">MacPocket has no account and sends no analytics. Your clipboard, window titles and file listings never leave the Mac, and the privileged helper exposes a narrow, validated interface. The whole source is public, so none of this has to be taken on trust.</p>
         </div>
-        <ul class="facts">
-          <li>Every release is signed with a Developer ID certificate, notarized by Apple and published with a SHA-256 checksum.</li>
-          <li>The app checks for updates itself and installs one only after verifying its signature. <a href="/changelog/">See what changed in each release.</a></li>
-          <li>Found a bug or have an idea? <a href="https://github.com/doancan/MacPocket/issues/new">Open an issue</a>. Security reports follow the <a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">security policy</a>.</li>
-        </ul>
+        <div class="code" role="group" aria-label="Commands to verify a download">
+          <p class="lead-in">Check a download before you open it:</p>
+<pre><code>shasum -a 256 -c SHA256SUMS
+spctl --assess --type open \
+  --context context:primary-signature -v \
+  MacPocket-*-macOS-arm64.dmg</code></pre>
+          <p>Run them in the folder where you saved the disk image and <code>SHA256SUMS</code> from the <a href="https://github.com/doancan/MacPocket/releases/latest">release page</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="wrap">
+      <h2>Install in a minute.</h2>
+      <ol class="steps">
+        <li><strong>Download</strong> the disk image from the button above or the <a href="https://github.com/doancan/MacPocket/releases/latest">latest release</a>.</li>
+        <li><strong>Drag MacPocket</strong> to Applications and open it.</li>
+        <li><strong>Grant a permission only when you use something that needs it</strong>: Accessibility for the window switcher, Screen Recording for window previews, Full Disk Access for protected folders. Later versions install from inside the app.</li>
+      </ol>
+    </section>
+
+    <section id="faq" class="wrap">
+      <h2>Questions</h2>
+      <div class="faq">
+        <details>
+          <summary>Does MacPocket send my data anywhere?</summary>
+          <p>No account and no analytics. Features that obviously need the network use it, such as update checks, the speed test, weather and the usage quotas of the AI accounts you add. Your clipboard, window titles and file listings stay on the Mac.</p>
+        </details>
+        <details>
+          <summary>Which Macs and macOS versions does it support?</summary>
+          <p>Apple Silicon Macs running macOS <!--release:macos-->27<!--/release:macos--> or later. There is no Intel build.</p>
+        </details>
+        <details>
+          <summary>Is fan control safe?</summary>
+          <p>The helper hands the fans back to macOS when the app stops talking to it or the machine runs hot. Fan control and battery behavior are developed and verified on a desktop Mac and are not validated on MacBooks yet.</p>
+        </details>
+        <details>
+          <summary>Why does it ask for so many permissions?</summary>
+          <p>It does not ask for them up front. Each one is requested the first time you use the feature that needs it, and the feature catalog lists which. Anything that needs the privileged helper asks for a one-time approval in System Settings.</p>
+        </details>
+        <details>
+          <summary>How do I update, and how do I know an update is genuine?</summary>
+          <p>MacPocket checks GitHub Releases itself and installs an update only after verifying its signature. Release notes are on the <a href="/changelog/">changelog</a> before you install.</p>
+        </details>
+        <details>
+          <summary>Is it free?</summary>
+          <p>Yes. It is released under the MIT License. Found a bug or have an idea? <a href="https://github.com/doancan/MacPocket/issues/new">Open an issue</a>. Security reports follow the <a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">security policy</a>.</p>
+        </details>
       </div>
     </section>
   </main>
 
   <footer>
     <div class="wrap">
-      <span>© 2026 MacPocket contributors. MIT License.</span>
-      <ul>
-        <li><a href="https://github.com/doancan/MacPocket/releases">Releases</a></li>
-        <li><a href="/changelog/">Changelog</a></li>
-        <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">Security</a></li>
-        <li><a href="https://github.com/doancan/MacPocket/blob/main/LICENSE">License</a></li>
-      </ul>
+      <div class="foot-brand">
+        <a class="brand" href="/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
+        <p>Version <!--release:version-->1.1.0<!--/release:version--> · MIT License · © 2026 MacPocket contributors</p>
+      </div>
+      <nav class="foot-links" aria-label="Footer">
+        <ul>
+          <li><a href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download</a></li>
+          <li><a href="/changelog/">Changelog</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/releases">Releases</a></li>
+        </ul>
+        <ul>
+          <li><a href="https://github.com/doancan/MacPocket">Source code</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/issues">Issues</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">Security policy</a></li>
+        </ul>
+        <ul>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/docs/features/catalog.md">Feature catalog</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li>
+          <li><a href="/tr/" hreflang="tr" lang="tr">Türkçe</a></li>
+        </ul>
+      </nav>
     </div>
   </footer>
 </body>

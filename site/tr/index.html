@@ -3,34 +3,72 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MacPocket – Mac'ini izle, bakımını yap, keşfet</title>
-  <meta name="description" content="MacPocket; sistem izleme, güç yönetimi, temizlik, ağ araçları ve günlük yardımcı araçlar sunan yerel bir macOS uygulamasıdır. Açık kaynak, hesapsız, verilerin Mac'inde kalır.">
+  <title>MacPocket – Mac izleme, disk temizleme ve araçlar (macOS)</title>
+  <meta name="description" content="MacPocket, Apple Silicon için yerel bir macOS uygulaması: canlı sistem ölçümleri, disk temizliği, ağ tanılama ve günlük araçlar. Açık kaynak, hesap gerekmez.">
   <meta name="theme-color" content="#0a5cff">
-  <link rel="icon" href="/assets/logo.png" type="image/png">
+  <link rel="icon" href="/assets/logo-96.png" type="image/png" sizes="96x96">
+  <link rel="apple-touch-icon" href="/assets/logo-180.png">
+  <link rel="alternate" type="application/atom+xml" title="MacPocket sürümleri" href="https://github.com/doancan/MacPocket/releases.atom">
   <link rel="canonical" href="https://macpocket.app/tr/">
   <link rel="alternate" hreflang="en" href="https://macpocket.app/">
   <link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/">
   <link rel="alternate" hreflang="x-default" href="https://macpocket.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MacPocket">
-  <meta property="og:title" content="MacPocket – Mac'ini izle, bakımını yap, keşfet">
-  <meta property="og:description" content="Sistem izleme, güç yönetimi, temizlik, ağ araçları ve günlük yardımcılar sunan yerel bir macOS uygulaması. Açık kaynak, verilerin Mac'inde kalır.">
+  <meta property="og:title" content="MacPocket – Mac izleme, disk temizleme ve araçlar (macOS)">
+  <meta property="og:description" content="Apple Silicon için yerel bir macOS uygulaması: canlı sistem ölçümleri, disk temizliği, ağ tanılama ve günlük araçlar tek pencerede. Açık kaynak, verilerin Mac'inde kalır.">
   <meta property="og:url" content="https://macpocket.app/tr/">
-  <meta property="og:image" content="https://macpocket.app/assets/overview.png">
-  <meta property="og:image:alt" content="MacPocket genel bakış sayfası: canlı CPU, bellek, disk ve ağ kartları">
+  <meta property="og:image" content="https://macpocket.app/assets/overview-light.png">
+  <meta property="og:image:width" content="2000">
+  <meta property="og:image:height" content="1257">
+  <meta property="og:image:alt" content="MacPocket genel bakış sayfası: CPU, bellek, disk, ağ ve güç için on iki canlı kutucuk">
   <meta property="og:locale" content="tr_TR">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MacPocket – Mac izleme, disk temizleme ve araçlar (macOS)">
+  <meta name="twitter:description" content="Canlı sistem ölçümleri, disk temizliği, ağ tanılama ve günlük araçlar, Apple Silicon için tek yerel uygulamada. Açık kaynak, hesap gerekmez.">
+  <meta name="twitter:image" content="https://macpocket.app/assets/overview-light.png">
   <link rel="stylesheet" href="/style.css">
+  <!--release:jsonld-->
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "MacPocket",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "macOS 27 veya üstü, Apple Silicon",
+  "softwareVersion": "1.1.0",
+  "description": "Apple Silicon için yerel bir macOS uygulaması: canlı sistem ölçümleri, disk temizliği, ağ tanılama ve günlük araçlar tek pencerede. Açık kaynak, verilerin Mac'inde kalır.",
+  "url": "https://macpocket.app/tr/",
+  "downloadUrl": "https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg",
+  "image": "https://macpocket.app/assets/overview-light.png",
+  "license": "https://github.com/doancan/MacPocket/blob/main/LICENSE",
+  "isAccessibleForFree": true,
+  "inLanguage": [
+    "en",
+    "tr"
+  ],
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "sameAs": [
+    "https://github.com/doancan/MacPocket"
+  ]
+}
+  </script>
+  <!--/release:jsonld-->
 </head>
 <body>
   <a class="skip" href="#main">İçeriğe geç</a>
   <header class="top">
     <div class="wrap">
-      <a class="brand" href="/tr/"><img src="/assets/logo.png" alt="" width="32" height="32">MacPocket</a>
+      <a class="brand" href="/tr/"><img src="/assets/logo-96.png" alt="" width="32" height="32">MacPocket</a>
       <nav class="top-nav" aria-label="Ana menü">
-        <a href="#ozellikler">Özellikler</a>
-        <a href="#gizlilik">Gizlilik</a>
-        <a href="#hakkinda">Hakkında</a>
+        <a href="#icerik">İçinde neler var</a>
+        <a href="#yenilikler">Yenilikler</a>
+        <a href="#guven">Güven</a>
+        <a href="#sss">Sık sorulanlar</a>
         <a href="/changelog/" hreflang="en" lang="en">Changelog</a>
         <a href="https://github.com/doancan/MacPocket">GitHub</a>
         <a href="/" hreflang="en" lang="en">English</a>
@@ -39,73 +77,201 @@
   </header>
 
   <main id="main">
-    <div class="hero wrap">
-      <h1>Mac'ini izle, bakımını yap, keşfet.</h1>
-      <p class="lead">Sistem izleme, güç yönetimi, temizlik, ağ araçları ve her gün elinin altında olması gereken yardımcılar tek bir yerel uygulamada.</p>
-      <div class="actions">
-        <a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">macOS için indir</a>
-        <a class="button" href="https://github.com/doancan/MacPocket">Kaynak kodu</a>
+    <section class="hero wrap">
+      <div class="hero-title">
+        <a class="version" href="/changelog/" hreflang="en">Sürüm <!--release:version-->1.1.0<!--/release:version--> · <!--release:date-->30 Kasım 2026<!--/release:date--></a>
+        <h1>Mac'inin ne yaptığını gör, gerekirse müdahale et.</h1>
       </div>
-      <p class="fine">Ücretsiz ve açık kaynak. Apple Silicon ve macOS 27 veya üstü gerekir. <a href="https://github.com/doancan/MacPocket/releases">Tüm sürümler</a></p>
-      <div class="shot">
-        <img src="/assets/overview.png" width="2560" height="2080" alt="MacPocket genel bakış sayfası: canlı CPU, bellek, disk ve ağ kartları">
+      <div class="hero-text">
+        <p class="lead">MacPocket, Apple Silicon için yerel bir uygulama: canlı sistem ölçümleri, disk temizliği, ağ tanılama ve onlarca günlük araç tek pencerede. Açık kaynak, hesap gerektirmez ve verilerin Mac'inde kalır.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">macOS için indir</a>
+          <a class="button" href="https://github.com/doancan/MacPocket">GitHub'da kaynak kodu</a>
+        </div>
+        <p class="fine">Ücretsiz, MIT lisansı. Apple Silicon, macOS <!--release:macos-->27<!--/release:macos--> veya üstü. <a href="https://github.com/doancan/MacPocket/releases">Tüm sürümler ve sağlama toplamları</a></p>
       </div>
-    </div>
-
-    <section id="ozellikler" class="wrap">
-      <h2>Mac'inin yaptığı her şey, tek yerde.</h2>
-      <p class="sub">İstediğin yerde canlı veriler ve onlara müdahale edecek araçlar.</p>
-      <div class="grid">
-        <article class="card"><h3>Canlı sistem izleme</h3><p>CPU, bellek, disk, ağ ve sensörler; en sıcak sensörün eğilimi ve menü çubuğunda seçtiğin göstergeler.</p></article>
-        <article class="card"><h3>Bağlantı tanılama</h3><p>Tek tıkla modem, internet ve DNS ayrı ayrı ölçülür, sorunun nerede olduğu söylenir. Uygulama başına trafik ve Wi-Fi analizi de var.</p></article>
-        <article class="card"><h3>Disk analizi ve temizlik</h3><p>"Sistem Verisi" kovasının içini aç, yer kaplayanları Güvenli, İncele veya Elle olarak sınıflandır; silmeden önce çalışacak komut gösterilir.</p></article>
-        <article class="card"><h3>Pencere geçişi</h3><p>Canlı önizlemeli Alt+Tab tarzı kartlar, her kısayol için bağımsız filtreler ve özelleştirilebilir pencere eylemleri.</p></article>
-        <article class="card"><h3>SSH yöneticisi</h3><p>Kayıpsız <code>ssh_config</code> düzenleme, bağlantı testleri, anahtarlar, known_hosts ve yedekler; kısayolla hızlı bağlantı.</p></article>
-        <article class="card"><h3>AI kullanım takibi</h3><p>Claude, Codex ve Grok hesapları için oturum ve haftalık kotalar, menü çubuğu göstergeleri ve eşik uyarıları.</p></article>
-        <article class="card"><h3>Güç ve fanlar</h3><p>Pil sağlığı, güç zamanlaması ve bir şey ters giderse kontrolü her zaman macOS'a geri veren fan profilleri.</p></article>
-        <article class="card"><h3>Günlük araçlar</h3><p>Pano geçmişi, ekran görüntüsü, büyük/küçük harf dönüştürücü, JSON, JWT, özetler, QR kodları ve daha fazlası. Çevrimdışı çalışır.</p></article>
-      </div>
+      <figure class="window">
+        <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+        <picture>
+          <source srcset="/assets/overview-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="/assets/overview-light.png" width="2000" height="1257" fetchpriority="high" alt="MacPocket genel bakış sayfası: CPU, bellek, disk, ağ ve güç için canlı değerler gösteren on iki kutucuk, sağlık özeti, uyanık tutma, pano geçmişi, hız testi, temizlik, uygulamalar ve hızlı ayarlar.">
+        </picture>
+        <figcaption>Genel Bakış sayfası. Arayüz İngilizce ve Türkçe olarak kullanılabilir.</figcaption>
+      </figure>
     </section>
 
-    <section id="gizlilik" class="wrap">
+    <section class="facts-bar wrap" aria-label="Neden güvenilir">
+      <ul>
+        <li><strong>İmzalı ve noter onaylı</strong> Apple tarafından, her indirme için SHA-256 sağlama toplamıyla</li>
+        <li><strong>Açık kaynak</strong> MIT Lisansı ile</li>
+        <li><strong>Hesap yok, analitik yok</strong> ve izin yalnızca bir özellik gerektirdiğinde istenir</li>
+        <li><strong>Kendini günceller</strong> GitHub Releases'tan, kurmadan önce doğrulayarak</li>
+      </ul>
+    </section>
+
+    <section id="icerik" class="wrap">
+      <h2>İçinde neler var</h2>
+      <p class="sub">Ana sayfalar, kenar çubuğunun gruplandırdığı gibi.</p>
+      <div class="index">
+        <div class="index-group group-mac">
+          <h3>Mac'in</h3>
+          <dl>
+            <dt>Genel Bakış</dt>
+            <dd>CPU, bellek, disk, ağ, güç ve sistem için on iki canlı kutucuk, menü çubuğuyla aynı tek bir sağlık özeti ve en sık kullandığın kontroller.</dd>
+            <dt>Sistem İzleme</dt>
+            <dd>CPU, bellek, disk ve ısıl durum canlı olarak, en sıcak sensörün eğilimiyle birlikte.</dd>
+            <dt>Güç Merkezi</dt>
+            <dd>Pil sağlığı, güç takvimi, uyanık tutma kuralları ve bir şey ters giderse kontrolü her zaman macOS'a geri veren fan profilleri.</dd>
+            <dt>İstatistik Çubuğu</dt>
+            <dd>CPU, GPU, RAM, disk, ağ (ping, Wi-Fi, VPN), güç ve sensör değerleri menü çubuğunda, sürükle-bırak düzenleyiciyle; ayrıca Claude, Codex ve Grok hesaplarının AI kullanım kotaları.</dd>
+            <dt>Performans</dt>
+            <dd>CPU, GPU, bellek ve disk standart birimlerle (CoreMark, TFLOPS, STREAM, CrystalDiskMark profilleri); MacPocket Skoru, geçmiş ve stres testi.</dd>
+          </dl>
+        </div>
+        <div class="index-group group-maintenance">
+          <h3>Bakım</h3>
+          <dl>
+            <dt>Disk Yöneticisi</dt>
+            <dd>Her sürücünün alanı, bağlantısı ve SSD sağlığı, güvenli çıkarma, klasör haritası, büyük ve yinelenen dosyalar ve macOS'un "Sistem Verileri" kalemini tek tek açıklayan bir temizlik.</dd>
+            <dt>Uygulamalar</dt>
+            <dd>Kalıntıları bulan eksiksiz kaldırma ile Homebrew güncelleme ve kaldırma.</dd>
+            <dt>Araçlar</dt>
+            <dd>Tek bir aranabilir sayfada onlarca günlük araç: pencere geçişi, pano geçmişi, ekran görüntüsü, ekran ve ses kontrolleri ile JSON, JWT ve özet (hash) araçları.</dd>
+          </dl>
+        </div>
+        <div class="index-group group-connection">
+          <h3>Bağlantı</h3>
+          <dl>
+            <dt>Ağ</dt>
+            <dd>Tek tıkla modem, internet ve DNS ayrı ayrı ölçülür ve sorunun nerede olduğu söylenir. Uygulama başına trafik, Wi-Fi analizi, hız testi ve dinleyen portlar.</dd>
+            <dt>SSH Yöneticisi</dt>
+            <dd>Kayıpsız <code>ssh_config</code> düzenleme, bağlantı ve ProxyJump testleri, anahtarlar, known hosts, yedekler ve hızlı bağlanma kısayolu.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <figure class="window showcase">
+        <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+        <picture>
+          <source srcset="/assets/tools-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="/assets/tools-light.png" width="2000" height="1143" loading="lazy" alt="Araçlar sayfası: her araç bir kart olarak, üretkenlik ile sistem ve bakım gruplarında, arama alanı ve favorilerle.">
+        </picture>
+        <figcaption>Araçlar sayfası, her aracı ne işe yaradığına göre bulur.</figcaption>
+      </figure>
+
+      <h3 class="tools-title">Araçlar, türlerine göre</h3>
+      <table class="tools">
+        <tbody>
+          <tr><th scope="row">Ağ</th><td>Bağlantı tanılama, ağ trafiği, Wi-Fi analizi, yerel ağ, hız testi, port yöneticisi, hosts dosyası</td></tr>
+          <tr><th scope="row">Sistem</th><td>Görev yöneticisi, USB ve Thunderbolt, sistem raporları, gizli ayarlar, bakım, oturum açılışı öğeleri</td></tr>
+          <tr><th scope="row">Disk ve dosyalar</th><td>Disk sağlığı, USB çıkarma yöneticisi, disk analizi, büyük ve eski dosyalar, yinelenen dosyalar, benzer görseller, uygulama kalıntıları</td></tr>
+          <tr><th scope="row">Ekran</th><td>Ekran ayarları, parlaklık, ekran görüntüsü, ekran kaydı, ekrandan metin, QR kodu ve renk okuma, ekran temizleme</td></tr>
+          <tr><th scope="row">Üretkenlik</th><td>Pencere geçişi, pencere yerleşimi, pano geçmişi, hızlı işlemler, kapatma koruması, uygulama dondurucu, uyanık tutma</td></tr>
+          <tr><th scope="row">Ses ve cihazlar</th><td>Ses çıkışı, ses mikseri, fare kaydırma, Bluetooth pilleri</td></tr>
+          <tr><th scope="row">Yardımcılar</th><td>Harf biçimi dönüştürücü, JSON, Base64 ve URL kodlama, JWT inceleyici, özetler, UUID, parola üretici, Unix zamanı, satır farkı, QR kodları</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="yenilikler" class="wrap">
       <div class="split">
         <div>
-          <h2>Tasarımı gereği yerel.</h2>
-          <p class="sub">MacPocket'ın hesabı yoktur ve analitik göndermez. Her izin yalnızca ihtiyaç duyan özellik kullanıldığında istenir.</p>
+          <h2><!--release:version-->1.1.0<!--/release:version--> sürümünde yenilikler</h2>
+          <p class="sub"><!--release:date-->30 Kasım 2026<!--/release:date--> tarihinde yayınlandı. Her sürümün ne değiştirdiği listelenir; güncellemeden önce notları okuyabilirsin. Notlar İngilizce yazılır.</p>
+          <p><a class="button" href="/changelog/" hreflang="en" lang="en">Full changelog</a></p>
         </div>
-        <ul class="facts">
-          <li>Panon, pencere başlıkların ve dosya listelerin Mac'inden çıkmaz.</li>
-          <li>Güncellemeler imzalıdır ve GitHub Releases üzerinden gelir.</li>
-          <li>Yetkili yardımcı servis dar ve doğrulanan bir arayüz sunar.</li>
-          <li>Kaynak kodun tamamı MIT Lisansı ile herkese açıktır.</li>
+        <ul class="highlights" lang="en">
+<!--release:highlights-->
+          <li><strong>Benchmark</strong><span>A new Benchmark page measures the CPU, GPU, memory and disk in standard units people can compare.</span></li>
+          <li><strong>Disk Manager</strong><span>A new page brings every disk task together in three tabs.</span></li>
+          <li><strong>Disk Cleaner</strong><span>Explains what macOS reports as System Data.</span></li>
+          <li><strong>Space Map</strong><span>One scan of a folder or drive feeds a treemap, lists of large, old and duplicate files and a folder view, with one selection across all of them.</span></li>
+<!--/release:highlights-->
         </ul>
       </div>
     </section>
 
-    <section id="hakkinda" class="wrap">
+    <section id="guven" class="wrap">
       <div class="split">
         <div>
-          <h2>MacPocket hakkında.</h2>
-          <p class="sub">MacPocket, Apple Silicon için Swift ve SwiftUI ile yazılmış yerel bir macOS uygulamasıdır. MacPocket katkıcıları tarafından açıkta geliştirilir ve MIT Lisansı ile yayımlanır.</p>
+          <h2>Kendin doğrula.</h2>
+          <p class="sub">Her sürüm Developer ID sertifikasıyla imzalanır, Apple tarafından noter onayından geçer ve SHA-256 sağlama toplamlarıyla yayınlanır. Uygulama, bir güncellemeyi yalnızca imzasını doğruladıktan sonra kurar. </p>
+          <p class="sub">MacPocket hesap gerektirmez ve analitik göndermez. Panon, pencere başlıkların ve dosya listelerin Mac'inden çıkmaz; ayrıcalıklı yardımcı dar ve doğrulanmış bir arayüz sunar. Kaynak kodun tamamı açık, bunların hiçbiri körü körüne güvenmeni gerektirmez.</p>
         </div>
-        <ul class="facts">
-          <li>Her sürüm Developer ID sertifikasıyla imzalanır, Apple tarafından noter onayından geçer ve SHA-256 özetiyle yayımlanır.</li>
-          <li>Uygulama güncellemeleri kendisi denetler ve bir güncellemeyi yalnızca imzasını doğruladıktan sonra kurar. <a href="/changelog/" hreflang="en" lang="en">Her sürümde neyin değiştiğini görün (İngilizce).</a></li>
-          <li>Bir hata mı buldun ya da bir fikrin mi var? <a href="https://github.com/doancan/MacPocket/issues/new">Sorun bildir</a>. Güvenlik bildirimleri <a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">güvenlik politikasını</a> izler.</li>
-        </ul>
+        <div class="code" role="group" aria-label="Bir indirmeyi doğrulama komutları">
+          <p class="lead-in">Bir indirmeyi açmadan önce şöyle kontrol et:</p>
+<pre><code>shasum -a 256 -c SHA256SUMS
+spctl --assess --type open \
+  --context context:primary-signature -v \
+  MacPocket-*-macOS-arm64.dmg</code></pre>
+          <p>Bunları, disk imajını ve <a href="https://github.com/doancan/MacPocket/releases/latest">sürüm sayfasındaki</a> <code>SHA256SUMS</code> dosyasını kaydettiğin klasörde çalıştır.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="kurulum" class="wrap">
+      <h2>Bir dakikada kur.</h2>
+      <ol class="steps">
+        <li><strong>Disk imajını indir</strong>: yukarıdaki düğmeden veya <a href="https://github.com/doancan/MacPocket/releases/latest">son sürümden</a>.</li>
+        <li><strong>MacPocket'i Uygulamalar'a sürükle</strong> ve aç.</li>
+        <li><strong>İzni yalnızca gerektiren bir şeyi kullanırken ver</strong>: pencere geçişi için Erişilebilirlik, pencere önizlemeleri için Ekran Kaydı, korunan klasörler için Tam Disk Erişimi. Sonraki sürümler uygulamanın içinden kurulur.</li>
+      </ol>
+    </section>
+
+    <section id="sss" class="wrap">
+      <h2>Sık sorulanlar</h2>
+      <div class="faq">
+        <details>
+          <summary>MacPocket verilerimi bir yere gönderiyor mu?</summary>
+          <p>Hesap yok, analitik yok. Ağa gerçekten ihtiyaç duyan özellikler onu kullanır: güncelleme denetimi, hız testi, hava durumu ve eklediğin AI hesaplarının kullanım kotaları. Panon, pencere başlıkların ve dosya listelerin Mac'inde kalır.</p>
+        </details>
+        <details>
+          <summary>Hangi Mac'ler ve macOS sürümleri destekleniyor?</summary>
+          <p>macOS <!--release:macos-->27<!--/release:macos--> veya üstünü çalıştıran Apple Silicon Mac'ler. Intel sürümü yok.</p>
+        </details>
+        <details>
+          <summary>Fan kontrolü güvenli mi?</summary>
+          <p>Yardımcı, uygulama onunla konuşmayı bıraktığında veya makine ısındığında fanları macOS'a geri verir. Fan kontrolü ve pil davranışı bir masaüstü Mac'te geliştirilip doğrulanmıştır; MacBook'larda henüz doğrulanmamıştır.</p>
+        </details>
+        <details>
+          <summary>Neden bu kadar çok izin istiyor?</summary>
+          <p>Başta istemez. Her izin, ona ihtiyaç duyan özelliği ilk kullandığında istenir; hangisinin ne için gerektiği özellik kataloğunda yazar. Ayrıcalıklı yardımcıya ihtiyaç duyan her şey, Sistem Ayarları'nda tek seferlik onay ister.</p>
+        </details>
+        <details>
+          <summary>Nasıl güncellerim, güncellemenin gerçek olduğunu nasıl anlarım?</summary>
+          <p>MacPocket GitHub Releases'ı kendisi denetler ve bir güncellemeyi yalnızca imzasını doğruladıktan sonra kurar. Sürüm notları kurmadan önce <a href="/changelog/" hreflang="en" lang="en">changelog</a> sayfasındadır.</p>
+        </details>
+        <details>
+          <summary>Ücretsiz mi?</summary>
+          <p>Evet. MIT Lisansı ile yayınlanır. Bir hata mı buldun ya da bir fikrin mi var? <a href="https://github.com/doancan/MacPocket/issues/new">Bir issue aç</a>. Güvenlik bildirimleri <a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">güvenlik politikasını</a> izler.</p>
+        </details>
       </div>
     </section>
   </main>
 
   <footer>
     <div class="wrap">
-      <span>© 2026 MacPocket contributors. MIT Lisansı.</span>
-      <ul>
-        <li><a href="https://github.com/doancan/MacPocket/releases">Sürümler</a></li>
-        <li><a href="/changelog/" hreflang="en" lang="en">Değişiklik günlüğü (EN)</a></li>
-        <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">Güvenlik</a></li>
-        <li><a href="https://github.com/doancan/MacPocket/blob/main/LICENSE">Lisans</a></li>
-      </ul>
+      <div class="foot-brand">
+        <a class="brand" href="/tr/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
+        <p>Sürüm <!--release:version-->1.1.0<!--/release:version--> · MIT Lisansı · © 2026 MacPocket katkıda bulunanlar</p>
+      </div>
+      <nav class="foot-links" aria-label="Alt menü">
+        <ul>
+          <li><a href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">İndir</a></li>
+          <li><a href="/changelog/" hreflang="en" lang="en">Changelog</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/releases">Sürümler</a></li>
+        </ul>
+        <ul>
+          <li><a href="https://github.com/doancan/MacPocket">Kaynak kodu</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/issues">Sorunlar</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">Güvenlik politikası</a></li>
+        </ul>
+        <ul>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/docs/features/catalog.md">Özellik kataloğu</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/THIRD_PARTY_NOTICES.md">Üçüncü taraf bildirimleri</a></li>
+          <li><a href="/" hreflang="en" lang="en">English</a></li>
+        </ul>
+      </nav>
     </div>
   </footer>
 </body>

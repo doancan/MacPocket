@@ -10,6 +10,10 @@ struct OverviewView: View {
     var model: PocketModel
     var applications: ApplicationWorkspaceModel
     let navigation: PocketNavigation
+    /// Shown under the heading. Injectable so images for the public site can use a neutral name.
+    var computerName: String = OverviewView.computerName
+    /// Replaces the live health report; for images and previews only.
+    var healthReport: HealthReport?
     @State private var width: CGFloat = 0
 
     /// The computer name only changes from System Settings; reading it per render is wasted IPC.
@@ -24,7 +28,7 @@ struct OverviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                PocketPageHeading(title: "Genel Bakış", subtitle: "\(Self.computerName) · \(Self.osVersion)", icon: PocketPage.overview.icon) {
+                PocketPageHeading(title: "Genel Bakış", subtitle: "\(computerName) · \(Self.osVersion)", icon: PocketPage.overview.icon) {
                     healthBadge
                 }
                 // Re-evaluated every few seconds so readings that stop arriving show up without waiting for a redraw.
@@ -81,7 +85,7 @@ struct OverviewView: View {
 
     /// One glanceable verdict instead of a wall of numbers, from the shared health report.
     private var verdict: OverviewVerdict {
-        OverviewVerdict.make(report: model.system.map { MenuBarInsights.shared.health($0, processes: model.processes) })
+        OverviewVerdict.make(report: healthReport ?? model.system.map { MenuBarInsights.shared.health($0, processes: model.processes) })
     }
 
     private var healthBadge: some View {

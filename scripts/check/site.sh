@@ -1,10 +1,13 @@
 #!/bin/bash
-# The public site must agree with the sources it mirrors: the generated changelog page matches CHANGELOG.md, and
+# The public site must agree with the sources it mirrors: the generated changelog page, version and release highlights match CHANGELOG.md, search-engine essentials hold, and
 # the download button names the disk image the release workflow actually attaches.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
+python3 -I scripts/site/build-changelog.py --self-test
 python3 -I scripts/site/build-changelog.py --check
+python3 -I scripts/check/site-seo.py --self-test
+python3 -I scripts/check/site-seo.py
 
 asset="MacPocket-macOS-arm64.dmg"
 grep -q "$asset" .github/workflows/release.yml || { echo "site: release workflow no longer attaches $asset" >&2; exit 1; }
