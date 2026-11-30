@@ -158,9 +158,26 @@ final class PowerLiveSystemTests: XCTestCase {
 
     func testStreamingLogReaderFindsEventsWithBoundedOutput() async throws {
         let events = try await PowerCommandReader.recentLogEvents(limit: 20)
-        XCTAssertFalse(events.isEmpty, "pmset -g log should contain at least the powerd start event")
         XCTAssertLessThanOrEqual(events.count, 20)
         XCTAssertEqual(events.map(\.date), events.map(\.date).sorted())
+        // Whether the log holds any sleep/wake event depends on the Mac: one that has stayed awake for days
+        // (a caffeinate session, a build machine) has only assertion rows. So the streaming reader is checked
+        // against parsing the whole log at once, which is empty exactly when the log has no events.
+        let output = FileManager.default.temporaryDirectory.appending(path: "pmset-log-\(UUID().uuidString).txt")
+        XCTAssertTrue(FileManager.default.createFile(atPath: output.path, contents: nil))
+        defer { try? FileManager.default.removeItem(at: output) }
+        let sink = try FileHandle(forWritingTo: output)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: PMSetCommand.executable)
+        process.arguments = ["-g", "log"]
+        process.environment = ["LC_ALL": "C", "PATH": "/usr/bin:/usr/sbin:/bin:/sbin"]
+        process.standardOutput = sink
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        try sink.close()
+        let whole = String(decoding: try Data(contentsOf: output), as: UTF8.self)
+        XCTAssertEqual(events, Array(PMLogParser.parse(whole).suffix(20)), "the streamed events must be the newest ones of the whole log")
     }
 
     func testLogReaderCancellation() async {
