@@ -8,6 +8,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ### Improved
 - **Task Manager:** The process list now ends with a "System and other processes" row, the CPU of system processes MacPocket cannot read one by one (such as kernel_task and WindowServer) and of processes that exited meanwhile, so the rows add up to the total in the header. It shows in the whole-Mac scale on the unfiltered list.
 - **Overview:** The Keep Awake tile now names the other apps and tools that are keeping the Mac awake, such as caffeinate, instead of saying automatic sleep works normally. Apple's own system services are not listed.
+- **Overview:** Tiles now say when something failed (reading the apps, the speed test, a cleanup scan, the clipboard, Keep Awake) instead of showing an endless "…" or an old result, and a banner says when live monitoring is paused or the readings stopped updating. The Applications tile says "All up to date" when no update is found.
 
 ### Fixed
 - **Disk Cleaner:** When Full Disk Access is already on, the note about places that could not be read no longer asks for it again. It now says macOS protects those places from every app, such as the Spotlight index and some system caches.

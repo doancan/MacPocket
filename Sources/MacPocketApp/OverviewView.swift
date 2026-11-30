@@ -27,7 +27,16 @@ struct OverviewView: View {
                 PocketPageHeading(title: "Genel Bakış", subtitle: "\(Self.computerName) · \(Self.osVersion)", icon: PocketPage.overview.icon) {
                     healthBadge
                 }
-                if let error = model.error { PocketMessage(error, tone: .critical) }
+                // Re-evaluated every few seconds so readings that stop arriving show up without waiting for a redraw.
+                TimelineView(.periodic(from: .now, by: 5)) { timeline in
+                    switch OverviewBanner.make(paused: model.paused, error: model.error, lastUpdate: model.lastUpdate,
+                                               refreshSeconds: model.refreshSeconds, now: timeline.date) {
+                    case .none: EmptyView()
+                    case .error(let message): PocketMessage(message, tone: .critical)
+                    case .paused: PocketMessage("Canlı ölçüm duraklatıldı; değerler güncel değil.", tone: .warning)
+                    case .stale: PocketMessage("Ölçümler güncellenmiyor; değerler eski olabilir.", tone: .warning)
+                    }
+                }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PocketSpacing.l, alignment: .top), count: columnCount),
                           spacing: PocketSpacing.l) {
                     CPUTile(model: model, open: { navigation.select(.performance) })
@@ -162,6 +171,8 @@ private struct TileValue: View {
     let caption: String
     var tint: Color = .primary
     var rolls = false
+    /// The full message when the caption reports a failure: shown in the warning colour, with the detail as help.
+    var problem: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -173,9 +184,10 @@ private struct TileValue: View {
                 .contentTransition(rolls ? .numericText() : .identity)
                 .animation(rolls ? .snappy(duration: 0.35) : nil, value: value)
             Text(verbatim: caption)
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(problem == nil ? Color.secondary : PocketTone.warning.color)
                 .lineLimit(1).truncationMode(.tail)
         }
+        .help(problem ?? "")
         .accessibilityElement(children: .combine)
     }
 }
@@ -361,7 +373,8 @@ private struct KeepAwakeTile: View {
                     Text(session.keepDisplayAwake ? "Mac ve ekran uyanık" : "Mac uyanık tutuluyor").font(.subheadline).foregroundStyle(.secondary)
                 }
             } else {
-                TileValue(value: String(localized: "Kapalı"), caption: AwakeCaption.make(holders: model.sleepHolders))
+                TileValue(value: String(localized: "Kapalı"), caption: AwakeCaption.make(holders: model.sleepHolders, error: model.awakeError),
+                          problem: model.awakeError)
             }
         } bottom: {
             if session != nil {
@@ -394,8 +407,10 @@ private struct ClipboardTile: View {
             Toggle("Pano geçmişi", isOn: $service.settings.enabled).pocketSwitch().labelsHidden().controlSize(.small)
         } value: {
             TileValue(value: service.settings.enabled ? String(localized: "\(service.history.items.count) öğe") : String(localized: "Kapalı"),
-                      caption: service.settings.enabled ? String(localized: "\(service.settings.shortcut.displayName) ile panel")
-                                                        : String(localized: "Kopyaladıkların kaydedilmiyor"), rolls: true)
+                      caption: service.lastError != nil ? String(localized: "Pano hatası")
+                          : service.settings.enabled ? String(localized: "\(service.settings.shortcut.displayName) ile panel")
+                                                     : String(localized: "Kopyaladıkların kaydedilmiyor"), rolls: true,
+                      problem: service.lastError)
         } bottom: {
             HStack(spacing: PocketSpacing.s) {
                 Button { service.togglePanel() } label: { Label("Paneli aç", systemImage: "rectangle.and.text.magnifyingglass").frame(maxWidth: .infinity) }
@@ -423,8 +438,9 @@ private struct SpeedTestTile: View {
                 }
             } else {
                 TileValue(value: "↓ " + SpeedFormatter.bitRate(latest?.downloadBitsPerSecond),
-                          caption: latest.map { "↑ " + SpeedFormatter.bitRate($0.uploadBitsPerSecond) + ($0.responsivenessRPM.map { " · \(Int($0)) RPM" } ?? "") }
-                              ?? String(localized: "Henüz ölçüm yok"), rolls: true)
+                          caption: model.error != nil ? String(localized: "Ölçüm başarısız")
+                              : latest.map { "↑ " + SpeedFormatter.bitRate($0.uploadBitsPerSecond) + ($0.responsivenessRPM.map { " · \(Int($0)) RPM" } ?? "") }
+                              ?? String(localized: "Henüz ölçüm yok"), rolls: true, problem: model.error)
             }
         } bottom: {
             if model.running {
@@ -450,6 +466,8 @@ private struct CleanupTile: View {
         DashboardTile(title: "Temizlik", icon: "sparkles", tint: PocketTheme.cleanup, open: open) {
             if cleaner.isScanning {
                 TileValue(value: cleaner.scanProgress.map { pocketDiskBytes($0.measuredBytes) } ?? "…", caption: String(localized: "Taranıyor…"), rolls: true)
+            } else if let failure = cleaner.errorMessage {
+                TileValue(value: "—", caption: String(localized: "Tarama başarısız"), problem: failure)
             } else if cleaner.report != nil {
                 let cleanable = cleaner.cleanableNow
                 TileValue(value: pocketDiskBytes(cleanable.reduce(Int64(0)) { $0 + $1.sizeBytes }),
@@ -477,10 +495,11 @@ private struct ApplicationsTile: View {
 
     var body: some View {
         DashboardTile(title: "Uygulamalar", icon: "app.badge", tint: PocketPage.applications.tint, open: open) {
-            TileValue(value: applications.loaded ? "\(applications.listedApplications.count)" : "…",
-                      caption: applications.updatesCheckedAt == nil ? String(localized: "Güncellemeler denetlenmedi")
-                          : applications.availableUpdateCount == 0 ? String(localized: "Kaynak sonuçlarını incele")
-                          : String(localized: "\(applications.availableUpdateCount) güncelleme hazır"), rolls: true)
+            let text = ApplicationsTileText.make(loaded: applications.loaded, failed: applications.failure != nil,
+                                                 count: applications.listedApplications.count,
+                                                 updatesChecked: applications.updatesCheckedAt != nil,
+                                                 updateCount: applications.availableUpdateCount)
+            TileValue(value: text.value, caption: text.caption, rolls: true, problem: text.isProblem ? applications.failure : nil)
         } bottom: {
             HStack(spacing: PocketSpacing.s) {
                 Button { Task { await applications.checkUpdates() } } label: {
