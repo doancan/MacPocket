@@ -6,6 +6,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ## Unreleased
 
 ### Improved
+- **Menu bar:** The CPU popover shows efficiency cores in green and performance cores in the usual colour. The kinds are read from the system, so every Apple silicon generation works, and an Intel Mac simply has one colour.
 - **Task Manager:** The process list now ends with a "System and other processes" row, the CPU of system processes MacPocket cannot read one by one (such as kernel_task and WindowServer) and of processes that exited meanwhile, so the rows add up to the total in the header. It shows in the whole-Mac scale on the unfiltered list.
 - **Overview:** The Keep Awake tile now names the other apps and tools that are keeping the Mac awake, such as caffeinate, instead of saying automatic sleep works normally. Apple's own system services are not listed.
 - **Overview:** Tiles now say when something failed (reading the apps, the speed test, a cleanup scan, the clipboard, Keep Awake) instead of showing an endless "…" or an old result, and a banner says when live monitoring is paused or the readings stopped updating. The Applications tile says "All up to date" when no update is found.

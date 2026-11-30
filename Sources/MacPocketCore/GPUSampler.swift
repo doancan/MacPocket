@@ -15,15 +15,33 @@ public struct GPUSnapshot: Codable, Sendable, Equatable {
     public let memoryInUseBytes: UInt64?
     public let model: String?
     public let coreCount: Int?
+    /// "Alloc system memory": unified memory the driver has set aside for the GPU, in use or not.
+    public let allocatedMemoryBytes: UInt64?
+    /// "Allocated PB Size": the parameter buffer the tiler fills with the scene's geometry.
+    public let parameterBufferBytes: UInt64?
+    /// "TiledSceneBytes": parameter buffer bytes the current scene occupies.
+    public let tiledSceneBytes: UInt64?
+    /// "SplitSceneCount": scenes the GPU had to split because they overflowed the parameter buffer. A counter
+    /// since boot; each split costs frame time.
+    public let splitSceneCount: UInt64?
+    /// "recoveryCount": GPU resets after a hang or timeout, since boot.
+    public let recoveryCount: UInt64?
 
     public init(utilizationPercent: Double, rendererPercent: Double? = nil, tilerPercent: Double? = nil,
-                memoryInUseBytes: UInt64? = nil, model: String? = nil, coreCount: Int? = nil) {
+                memoryInUseBytes: UInt64? = nil, model: String? = nil, coreCount: Int? = nil,
+                allocatedMemoryBytes: UInt64? = nil, parameterBufferBytes: UInt64? = nil, tiledSceneBytes: UInt64? = nil,
+                splitSceneCount: UInt64? = nil, recoveryCount: UInt64? = nil) {
         self.utilizationPercent = utilizationPercent
         self.rendererPercent = rendererPercent
         self.tilerPercent = tilerPercent
         self.memoryInUseBytes = memoryInUseBytes
         self.model = model
         self.coreCount = coreCount
+        self.allocatedMemoryBytes = allocatedMemoryBytes
+        self.parameterBufferBytes = parameterBufferBytes
+        self.tiledSceneBytes = tiledSceneBytes
+        self.splitSceneCount = splitSceneCount
+        self.recoveryCount = recoveryCount
     }
 
     /// Parses one accelerator's registry properties; nil when it publishes no utilization.
@@ -35,7 +53,16 @@ public struct GPUSnapshot: Codable, Sendable, Equatable {
                   tilerPercent: Self.number(statistics["Tiler Utilization %"]).map { min(100, max(0, $0)) },
                   memoryInUseBytes: Self.number(statistics["In use system memory"]).map { UInt64(max(0, $0)) },
                   model: properties["model"] as? String,
-                  coreCount: Self.number(properties["gpu-core-count"]).map { Int($0) })
+                  coreCount: Self.number(properties["gpu-core-count"]).map { Int($0) },
+                  allocatedMemoryBytes: Self.counter(statistics["Alloc system memory"]),
+                  parameterBufferBytes: Self.counter(statistics["Allocated PB Size"]),
+                  tiledSceneBytes: Self.counter(statistics["TiledSceneBytes"]),
+                  splitSceneCount: Self.counter(statistics["SplitSceneCount"]),
+                  recoveryCount: Self.counter(statistics["recoveryCount"]))
+    }
+
+    private static func counter(_ value: Any?) -> UInt64? {
+        number(value).map { UInt64(max(0, min($0, Double(UInt64.max / 2)))) }
     }
 
     private static func number(_ value: Any?) -> Double? {

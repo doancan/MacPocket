@@ -344,11 +344,14 @@ private struct CPUDetail: View {
                 VStack(alignment: .leading, spacing: PocketSpacing.xs + 2) {
                     SectionTitle(title: "Çekirdekler", trailing: "\(cores.count)")
                     HStack(alignment: .bottom, spacing: cores.count > 16 ? 1.5 : 3) {
-                        ForEach(Array(cores.enumerated()), id: \.offset) { _, value in
+                        ForEach(Array(cores.enumerated()), id: \.offset) { index, value in
+                            // Efficiency cores are green (the kinds come from the system, so every chip is covered).
+                            let efficiency = CPUTopology.current.kind(at: index) == .efficiency
                             ZStack(alignment: .bottom) {
                                 RoundedRectangle(cornerRadius: 2, style: .continuous).fill(Color.primary.opacity(0.08))
                                 RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                    .fill(LinearGradient(colors: [module.tint, PocketTheme.brandSecondary], startPoint: .bottom, endPoint: .top))
+                                    .fill(LinearGradient(colors: efficiency ? [.green, .mint] : [module.tint, PocketTheme.brandSecondary],
+                                                         startPoint: .bottom, endPoint: .top))
                                     .frame(height: max(2, 40 * CGFloat(value / 100)))
                             }
                             .frame(maxWidth: .infinity)
