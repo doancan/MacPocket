@@ -8,4 +8,4 @@
 - **A security problem:** do not open a public issue. Follow [SECURITY.md](SECURITY.md).
 - **Contributing a change:** see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-MacPocket is maintained by volunteers; there is no support-level agreement, and answers can take a few days.
+Support is best effort: there is no support-level agreement, and answers can take a few days.
