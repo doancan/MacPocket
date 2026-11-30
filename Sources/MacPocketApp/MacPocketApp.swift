@@ -344,14 +344,17 @@ final class PocketModel {
     @ObservationIgnored private var pollingTask: Task<Void, Never>?
     private let readSystemSnapshot: (@Sendable () async throws -> SystemSnapshot)?
     private let readProcessSnapshot: (@Sendable () async throws -> ProcessSnapshot)?
+    private let readSleepHolders: @Sendable () -> [SleepHolder]
 
     init(sleepController: any SleepControlling = SleepController(), startMonitoring: Bool = true,
          readSystemSnapshot: (@Sendable () async throws -> SystemSnapshot)? = nil,
          readProcessSnapshot: (@Sendable () async throws -> ProcessSnapshot)? = nil,
+         readSleepHolders: @escaping @Sendable () -> [SleepHolder] = { SleepHolders.current() },
          historyStore: PowerHistoryStore? = nil) {
         self.sleepController = sleepController
         self.readSystemSnapshot = readSystemSnapshot
         self.readProcessSnapshot = readProcessSnapshot
+        self.readSleepHolders = readSleepHolders
         if let historyStore { self.historyStore = historyStore }
         let interval = UserDefaults.standard.double(forKey: "MacPocket.refreshSeconds")
         if [1.0, 2.0, 5.0, 10.0].contains(interval) { refreshSeconds = interval }
@@ -482,7 +485,7 @@ final class PocketModel {
         do {
             let system = if let readSystemSnapshot { try await readSystemSnapshot() } else { try await systemMonitor.snapshot() }
             self.system = system
-            let holders = SleepHolders.current()
+            let holders = readSleepHolders()
             if holders != sleepHolders { sleepHolders = holders }
             // Resolve automatic demand after the await: the window may have become hidden meanwhile.
             if includeProcesses ?? processSamplingWanted {
