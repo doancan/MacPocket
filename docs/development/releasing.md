@@ -31,7 +31,15 @@ The **PR rules** check (`.github/workflows/pr-rules.yml`, rules in `scripts/chec
 - a `feat`, `fix` or `perf` PR touches `CHANGELOG.md`. A change users cannot notice (a CI fix, an internal
   correction) carries the `no-changelog` label instead.
 
-`make verify` runs the script's self-test. Add **PR rules** to the required checks of `main` next to `verify`.
+`make verify` runs the script's self-test.
+
+## Protection of `main`
+
+`main` only changes through a pull request whose **verify** and **PR rules** checks passed, and only by squash
+merge (linear history). Force pushes and deleting the branch are refused, and review conversations must be
+resolved. No approval is required, so one maintainer can merge their own change. Administrators are not
+bound by these rules (`enforce_admins` is off), which is what lets the release commit in step 3 of the checklist
+go straight to `main`; use that only for the release commit.
 
 ## Changelog format
 
