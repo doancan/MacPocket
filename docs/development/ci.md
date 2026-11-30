@@ -1,0 +1,50 @@
+# Continuous integration
+
+Two workflows guard `main`; a third builds releases ([Releasing](releasing.md)).
+
+## CI (`.github/workflows/ci.yml`)
+
+| Job | What it runs |
+| --- | --- |
+| **Changes** | Decides whether the pull request touches anything the build reads (`scripts/ci/needs-build.sh`) |
+| **App tests** | `make verify-app` |
+| **Package tests** | `make verify-packages` |
+| **Localizations** | `make verify-localizations`: translations, installer strings, the site, and the self-tests of the repository's scripts |
+| **verify** | The one check name branch protection requires. It passes when the three jobs passed, or when `Changes` succeeded and said nothing needs building and all three were skipped |
+
+`make verify` runs the same three parts locally; `make -j3 verify` runs them in parallel.
+
+### What a pull request skips
+
+Only files that no build, test or check reads: `docs/`, the Markdown files at the repository root except
+`CHANGELOG.md`, the issue templates, the pull request template, `CODEOWNERS` and `LICENSE`. Everything else runs
+everything, including `CHANGELOG.md` (the public changelog page is checked against it), `site/`, `scripts/`,
+`Resources/` and the workflows. An empty or unknown change list runs everything, and so does every push to `main`.
+
+Do not skip jobs with `paths:` on the workflow: a required check that never starts leaves the pull request
+waiting for it forever.
+
+### Build cache
+
+Compiling the app from scratch is most of the time. The build directory is cached per compiler and dependency set.
+Only runs on `main` save a cache; pull requests restore the newest one and compile what changed. A pull request's
+own cache is private to it and never reused, so saving one only crowds out the entries that are.
+
+Runs of a pull request are cancelled when a newer commit arrives. Runs on `main` are not: the release workflow
+looks for a passing run of the tagged commit, and a cancelled one counts as missing.
+
+## PR rules (`.github/workflows/pr-rules.yml`)
+
+Checks the title and the changelog (`scripts/check/pr-rules.sh`; see
+[Changelog in pull requests](releasing.md#changelog-in-pull-requests)). It runs again when the title or the
+labels change, which is why it is separate from CI: editing a title must not restart a build.
+
+## Dependency updates
+
+Dependabot opens weekly pull requests titled `ci(deps): …` (GitHub Actions, grouped) and `build(deps): …`
+(Swift packages), so they pass the PR rules and become valid commit messages.
+
+## Adding a script check
+
+A script with logic carries a `--self-test` and is listed in `verify-localizations` in the `Makefile`. Break the
+behaviour on purpose once to confirm the self-test fails.
