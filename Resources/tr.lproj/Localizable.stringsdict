@@ -282,6 +282,11 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld yer okunamadı (izin yok); bunların boyutu toplamlara dahil değil. Tam Disk Erişimi daha eksiksiz bir tarama sağlar.</string>
 	</dict>
+	<key>%lld yer macOS tarafından korunuyor ve Tam Disk Erişimi ile de okunamaz; bunların boyutu toplamlara dahil değil.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld yer macOS tarafından korunuyor ve Tam Disk Erişimi ile de okunamaz; bunların boyutu toplamlara dahil değil.</string>
+	</dict>
 	<key>%lld yinelenen grup bulundu.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
