@@ -5,6 +5,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Improved
+- **Task Manager:** The process list now ends with a "System and other processes" row, the CPU of system processes MacPocket cannot read one by one (such as kernel_task and WindowServer) and of processes that exited meanwhile, so the rows add up to the total in the header. It shows in the whole-Mac scale on the unfiltered list.
+
 ### Fixed
 - **Disk Cleaner:** When Full Disk Access is already on, the note about places that could not be read no longer asks for it again. It now says macOS protects those places from every app, such as the Spotlight index and some system caches.
 - **Disk Cleaner:** Resetting simulator device data while a simulator is running now stops with a clear message that says what to shut down, instead of failing with a raw tool error.

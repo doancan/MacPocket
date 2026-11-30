@@ -377,3 +377,31 @@ public actor ProcessMonitor {
         return name
     }
 }
+
+/// The part of the whole-Mac CPU total that the process list does not account for: root-owned processes
+/// (`kernel_task`, `WindowServer`) that an unprivileged app cannot read, and short-lived processes that exited
+/// between two samples. Shown as one row so the list adds up to the header instead of leaving people to wonder
+/// where the rest went.
+public enum ProcessCPUResidual {
+    /// Below this the difference is rounding and window offsets, not worth a row.
+    public static let minimumPoints = 1.0
+
+    /// - Parameters:
+    ///   - systemTotal: the header's whole-Mac CPU, 0-100.
+    ///   - processes: the list; each `cpuPercent` is per core.
+    /// - Returns: the residual in whole-Mac percent, or nil when there is nothing meaningful to show.
+    public static func wholeMacPercent(systemTotal: Double?, processes: [ProcessEntry], logicalCPUCount: Int) -> Double? {
+        guard let systemTotal else { return nil }
+        // A process without a baseline reports 0 without being idle; with no usable sample the list says nothing.
+        let sampled = processes.filter(\.cpuSampleAvailable)
+        guard !sampled.isEmpty else { return nil }
+        let listed = sampled.reduce(0) { $0 + $1.cpuPercent } / Double(max(1, logicalCPUCount))
+        let residual = systemTotal - listed
+        return residual >= minimumPoints ? residual : nil
+    }
+}
+
+extension ProcessCPUScale {
+    /// Per-core values are not shares of the header, so the residual only exists in the whole-Mac scale.
+    public var showsResidualRow: Bool { self == .wholeMac }
+}
