@@ -263,4 +263,29 @@ final class ProcessCPUScaleTests: XCTestCase {
         defaults.set(ProcessCPUScale.perCore.rawValue, forKey: ProcessCPUScale.key)
         XCTAssertEqual(ProcessCPUScale.load(from: defaults), .perCore)
     }
+
+    // The labels must say what the active scale really is. The Task Manager once said "per core" while the
+    // default divided every process by the core count, so one busy thread read 6 % next to a 100 % header.
+    func testFooterNamesTheScaleInUse() {
+        let whole = ProcessCPUScale.wholeMac.footerNote(logicalCPUCount: 16)
+        let perCore = ProcessCPUScale.perCore.footerNote(logicalCPUCount: 16)
+        XCTAssertNotEqual(whole, perCore)
+        XCTAssertTrue(whole.contains("16"), "the whole-Mac footer names the core count: \(whole)")
+        XCTAssertFalse(perCore.contains("16"), perCore)
+    }
+
+    func testTooltipsStateWhatOneBusyCoreLooksLike() {
+        XCTAssertEqual(ProcessCPUScale.oneCoreShare(logicalCPUCount: 16), 6.25)
+        XCTAssertEqual(ProcessCPUScale.oneCoreShare(logicalCPUCount: 0), 100, "a missing core count must not divide by zero")
+        let share = ProcessCPUScale.oneCoreShareText(logicalCPUCount: 16)
+        XCTAssertTrue(ProcessCPUScale.wholeMac.columnTooltip(logicalCPUCount: 16).contains(share))
+        XCTAssertTrue(ProcessCPUScale.wholeMac.footerHelp(logicalCPUCount: 16).contains(share))
+        XCTAssertFalse(ProcessCPUScale.perCore.columnTooltip(logicalCPUCount: 16).contains(share))
+    }
+
+    func testEveryScaleHasADistinctMenuBarNote() {
+        XCTAssertNotEqual(ProcessCPUScale.wholeMac.menuBarListNote, ProcessCPUScale.perCore.menuBarListNote)
+        XCTAssertFalse(ProcessCPUScale.wholeMac.menuBarListNote.isEmpty)
+        XCTAssertFalse(ProcessCPUScale.perCore.menuBarListNote.isEmpty)
+    }
 }

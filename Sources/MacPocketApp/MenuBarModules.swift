@@ -196,7 +196,8 @@ private struct TopProcessList: View {
         case .memory: Array(processes.filter(\.memorySampleAvailable).sorted { $0.residentBytes > $1.residentBytes }.prefix(5))
         }
         VStack(alignment: .leading, spacing: PocketSpacing.xs + 1) {
-            SectionTitle(title: metric == .cpu ? "En çok CPU kullananlar" : "En çok bellek kullananlar")
+            SectionTitle(title: metric == .cpu ? "En çok CPU kullananlar" : "En çok bellek kullananlar",
+                         trailing: metric == .cpu ? ProcessCPUScale.load(from: .standard).menuBarListNote : nil)
             if sorted.isEmpty {
                 HStack(spacing: PocketSpacing.s) {
                     ProgressView().controlSize(.mini)
