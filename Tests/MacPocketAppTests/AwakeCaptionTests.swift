@@ -15,6 +15,13 @@ final class AwakeCaptionTests: XCTestCase {
         XCTAssertTrue(two.contains("caffeinate") && two.contains("Claude"), two)
     }
 
+    func testTwoNamesAreJoinedInTheAppsLanguageNotTheSystems() {
+        let turkish = AwakeCaption.make(holders: [holder("caffeinate"), holder("Claude")], locale: Locale(identifier: "tr_TR"))
+        XCTAssertTrue(turkish.contains("caffeinate ve Claude"), turkish)
+        let english = AwakeCaption.make(holders: [holder("caffeinate"), holder("Claude")], locale: Locale(identifier: "en_US"))
+        XCTAssertTrue(english.contains("caffeinate and Claude"), english)
+    }
+
     func testMoreThanTwoAreCounted() {
         let many = AwakeCaption.make(holders: [holder("a"), holder("b"), holder("c"), holder("d")])
         XCTAssertTrue(many.contains("a") && many.contains("b"), many)

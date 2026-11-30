@@ -1454,6 +1454,14 @@
 "Menü çubuğu simgesi" = "Menu bar icon";
 "Otomatik uyku normal çalışıyor" = "Automatic sleep works normally";
 "Uyanık tutan: %@" = "Kept awake by %@";
+"Pano hatası" = "Clipboard error";
+"Uygulamalar okunamadı" = "Applications could not be read";
+"Hepsi güncel" = "All up to date";
+"Uyanık tutulamadı" = "Could not keep the Mac awake";
+"Canlı ölçüm duraklatıldı; değerler güncel değil." = "Live monitoring is paused; the values are not current.";
+"Ölçümler güncellenmiyor; değerler eski olabilir." = "Readings are not updating; the values may be old.";
+"Ölçüm başarısız" = "Measurement failed";
+"Tarama başarısız" = "Scan failed";
 "Pil · ısı %@" = "Battery · thermal %@";
 "Uyanık Tut" = "Keep Awake";
 "Önbellek ve günlükleri tara" = "Scan caches and logs";
@@ -3038,7 +3046,6 @@
 "Kanal: %@" = "Channel: %@";
 "Kaynak durumlarını kontrol et. Eşleşmeyen, atlanan veya hatalı kaynaklar güncel sayılmaz; kanal ve sistem gereksinimleri uygulanır." = "Review source statuses. Unmatched, skipped, or failed sources are not considered up to date; channel and system requirements apply.";
 "Kaynak hataları" = "Source errors";
-"Kaynak sonuçlarını incele" = "Review source results";
 "Mağaza ülke kodu" = "Store country code";
 "Seçilen kaynaklarda yeni sürümleri ara" = "Check selected sources for new versions";
 "Uygun güncelleme bulunamadı" = "No eligible updates found";
