@@ -1454,6 +1454,16 @@
 "Menü çubuğu simgesi" = "Menu bar icon";
 "Otomatik uyku normal çalışıyor" = "Automatic sleep works normally";
 "Uyanık tutan: %@" = "Kept awake by %@";
+"Finder’daki gibi, boşaltılabilir alan dahil. df ve diskutil daha az gösterir." = "As Finder shows it, including purgeable space. df and diskutil show less.";
+"İndirme %@, yükleme %@" = "Download %@, upload %@";
+"Henüz taranmadı" = "Not scanned yet";
+"Önce tara" = "Scan first";
+"Sonuçları incele" = "Review the results";
+"Pano geçmişi panelini aç" = "Open the clipboard history panel";
+"Pil şarjı" = "Battery charge";
+"Mac’in son yeniden başlatmadan beri açık kalma süresi" = "How long the Mac has been on since its last restart";
+"Güncelleme kaynağı seçilmedi" = "No update source selected";
+"Güncellemeleri denetle" = "Check for updates";
 "Pano hatası" = "Clipboard error";
 "Uygulamalar okunamadı" = "Applications could not be read";
 "Hepsi güncel" = "All up to date";
@@ -1466,7 +1476,6 @@
 "Ayar kaydedildi ama Finder yeniden başlatılamadı; değişiklik Finder yeniden açılınca görünür." = "The setting was saved but Finder could not be restarted; the change shows when Finder reopens.";
 "Pil · ısı %@" = "Battery · thermal %@";
 "Uyanık Tut" = "Keep Awake";
-"Önbellek ve günlükleri tara" = "Scan caches and logs";
 "İnceleniyor" = "Checking";
 "%@ durdurulsun mu?" = "Stop %@?";
 "Ağa açık" = "Open to network";

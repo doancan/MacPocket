@@ -198,18 +198,22 @@ private struct TileBar: View {
     /// The bar keeps its tile's colour unless the tile gives thresholds (see `OverviewBarLevel`).
     var warnAbove: Double?
     var criticalAbove: Double?
+    /// What the bar measures, spoken by VoiceOver together with its value.
+    var label: LocalizedStringKey = ""
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.primary.opacity(0.08))
                 Capsule().fill(color.gradient)
-                    .frame(width: max(8, proxy.size.width * min(1, max(0, fraction))))
+                    .frame(width: OverviewBarLevel.fillWidth(fraction: fraction, total: proxy.size.width))
                     .animation(.snappy(duration: 0.4), value: fraction)
             }
         }
         .frame(height: 8)
-        .accessibilityHidden(true)
+        .accessibilityElement()
+        .accessibilityLabel(label)
+        .accessibilityValue(pocketPercent(min(1, max(0, fraction)) * 100))
     }
 
     private var color: Color {
@@ -229,9 +233,8 @@ private struct CPUTile: View {
 
     var body: some View {
         let system = model.system
-        let caption = system.flatMap { snapshot in
-            snapshot.cpuUserPercent.flatMap { user in snapshot.cpuSystemPercent.map { String(localized: "Kullanıcı \(pocketPercent(user)) · Sistem \(pocketPercent($0))") } }
-        } ?? String(localized: "\(system?.logicalCPUCount ?? 0) çekirdek")
+        let caption = OverviewText.cpuCaption(user: system?.cpuUserPercent, system: system?.cpuSystemPercent,
+                                              coreCount: system?.logicalCPUCount)
         DashboardTile(title: "İşlemci", icon: "cpu", tint: PocketPage.performance.tint, open: open) {
             TileValue(value: model.cpuLabel, caption: caption)
         } bottom: {
@@ -268,10 +271,11 @@ private struct DiskTile: View {
         DashboardTile(title: "Disk", icon: "internaldrive", tint: PocketTheme.disk, open: open) {
             TileValue(value: volume.map { pocketDiskBytes($0.availableBytes) } ?? "—",
                       caption: volume.map { String(localized: "\($0.name) · \(pocketDiskBytes($0.totalBytes)) içinde boş") } ?? String(localized: "Okunuyor…"))
+                .help("Finder’daki gibi, boşaltılabilir alan dahil. df ve diskutil daha az gösterir.")
         } bottom: {
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
                 // The same limits as the health verdict: under 10 % free warns, under 5 % is critical.
-                TileBar(fraction: used ?? 0, tint: PocketTheme.disk, warnAbove: 0.90, criticalAbove: 0.95)
+                TileBar(fraction: used ?? 0, tint: PocketTheme.disk, warnAbove: 0.90, criticalAbove: 0.95, label: "Disk doluluğu")
                 Text(used.map { String(localized: "\(pocketPercent($0 * 100)) dolu") } ?? " ")
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
@@ -291,6 +295,8 @@ private struct NetworkTile: View {
         let address = network?.localIPv4.map { " · \($0)" } ?? ""
         DashboardTile(title: "Ağ", icon: "arrow.up.arrow.down", tint: MenuBarModule.network.tint, open: open) {
             TileValue(value: "↓ " + down, caption: "↑ " + up + address)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(OverviewText.spokenNetwork(down: down, up: up))
         } bottom: {
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 PocketSparkline(values: history.graph(for: .network, settings: MenuBarModuleSettings(value: .networkCombined), count: 60)
@@ -320,7 +326,7 @@ private struct PowerTile: View {
         } bottom: {
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
                 TileBar(fraction: power?.batteryPresent == true ? (power?.chargePercent ?? 0) / 100 : fastest?.fraction ?? 0,
-                        tint: PocketPage.power.tint)
+                        tint: PocketPage.power.tint, label: power?.batteryPresent == true ? "Pil şarjı" : "Azami fan hızına oran")
                 Text(power?.batteryPresent == true ? String(localized: "Şarj") : fastest != nil ? String(localized: "Azami fan hızına oran") : " ")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -338,6 +344,7 @@ private struct SystemTile: View {
             TileValue(value: system.map { pocketDuration($0.uptimeSeconds) } ?? "—",
                       caption: [system?.hardwareModel, system.map { String(localized: "\($0.logicalCPUCount) çekirdek · \(pocketBytes($0.physicalMemoryBytes))") }]
                           .compactMap { $0 }.joined(separator: " · "))
+                .help("Mac’in son yeniden başlatmadan beri açık kalma süresi")
         } bottom: {
             HStack(spacing: PocketSpacing.s) {
                 Text("1 dk yük ortalaması").font(.callout).foregroundStyle(.secondary).lineLimit(1)
@@ -394,6 +401,7 @@ private struct KeepAwakeTile: View {
     private func awake(_ title: LocalizedStringKey, _ seconds: Double?) -> some View {
         Button { Task { await model.startAwake(duration: seconds) } } label: { Text(title).frame(maxWidth: .infinity) }
             .controlSize(.regular)
+            .accessibilityLabel(OverviewText.spokenDuration(seconds: seconds))
             .help(seconds == nil ? Text("Durdurana kadar uyanık tut") : Text("\(Text(title)) uyanık tut"))
     }
 }
@@ -415,6 +423,7 @@ private struct ClipboardTile: View {
             HStack(spacing: PocketSpacing.s) {
                 Button { service.togglePanel() } label: { Label("Paneli aç", systemImage: "rectangle.and.text.magnifyingglass").frame(maxWidth: .infinity) }
                     .disabled(!service.settings.enabled)
+                    .help(service.settings.enabled ? Text("Pano geçmişi panelini aç") : Text("Pano geçmişi kapalı"))
                 Button { service.clearSystemClipboard() } label: { Image(systemName: "xmark.bin") }
                     .help("Sistem panosunu boşalt")
                     .accessibilityLabel("Sistem panosunu boşalt")
@@ -437,7 +446,7 @@ private struct SpeedTestTile: View {
                     Text("Ölçülüyor…").font(.subheadline).foregroundStyle(.secondary)
                 }
             } else {
-                TileValue(value: "↓ " + SpeedFormatter.bitRate(latest?.downloadBitsPerSecond),
+                TileValue(value: OverviewText.speedValue(downloadBitsPerSecond: latest?.downloadBitsPerSecond),
                           caption: model.error != nil ? String(localized: "Ölçüm başarısız")
                               : latest.map { "↑ " + SpeedFormatter.bitRate($0.uploadBitsPerSecond) + ($0.responsivenessRPM.map { " · \(Int($0)) RPM" } ?? "") }
                               ?? String(localized: "Henüz ölçüm yok"), rolls: true, problem: model.error)
@@ -471,9 +480,9 @@ private struct CleanupTile: View {
             } else if cleaner.report != nil {
                 let cleanable = cleaner.cleanableNow
                 TileValue(value: pocketDiskBytes(cleanable.reduce(Int64(0)) { $0 + $1.sizeBytes }),
-                          caption: String(localized: "\(cleanable.count) kalem şimdi temizlenebilir"), rolls: true)
+                          caption: OverviewText.cleanupCaption(cleanableCount: cleanable.count, scannedAt: cleaner.report?.scannedAt ?? Date()), rolls: true)
             } else {
-                TileValue(value: "—", caption: String(localized: "Önbellek ve günlükleri tara"), rolls: true)
+                TileValue(value: "—", caption: OverviewText.unscannedCleanupCaption, rolls: true)
             }
         } bottom: {
             HStack(spacing: PocketSpacing.s) {
@@ -482,6 +491,7 @@ private struct CleanupTile: View {
                 }
                 .disabled(cleaner.isScanning || cleaner.removing)
                 Button("İncele", action: open).disabled(cleaner.report == nil)
+                    .help(cleaner.report == nil ? Text("Önce tara") : Text("Sonuçları incele"))
             }
         }
         .task { await cleaner.restoreLastReport() }
@@ -510,6 +520,7 @@ private struct ApplicationsTile: View {
                     }
                 }
                 .disabled(applications.checkingUpdates || applications.busy || applications.updatingToken != nil || applications.updateSettings.sources.isEmpty)
+                .help(applications.updateSettings.sources.isEmpty ? Text("Güncelleme kaynağı seçilmedi") : Text("Güncellemeleri denetle"))
                 Button("Güncellemeler", action: openUpdates)
             }
         }
