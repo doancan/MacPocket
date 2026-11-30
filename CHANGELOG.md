@@ -6,11 +6,12 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ## Unreleased
 
 ### Changed
-- **System Monitoring:** The page now has three tabs: Overview, Compute and Task Manager. Task Manager moved out of Tools and is a tab of this page (⇧⌘T still opens it, and a saved "last visited" Task Manager opens there). The CPU history chart is on the Compute tab.
+- **System Monitoring:** The page now has three tabs: Overview, Compute and Task Manager. Task Manager moved out of Tools and is a tab of this page (⇧⌘T still opens it, and a saved "last visited" Task Manager opens there).
 - **Settings:** The page opened at launch can be a single System Monitoring tab. A fixed page now always opens its first tab; "Last open page" still restores the tab too.
 - **Overview:** The CPU and Memory tiles open the matching System Monitoring tab instead of whichever tab was open last.
 
 ### Improved
+- **System Monitoring:** The Compute tab charts the processor and the GPU together over the last minute as smooth curves, shows the load of every core as slim columns (efficiency cores green, performance cores in the page colour; the kinds are read from the system, so every Apple silicon generation works) with the load averages, the GPU as rings and, next to it, a Metal memory and scene card for graphics developers (memory in use and allocated, parameter buffer, split scenes with their growth over the window).
 - **Task Manager:** Processes of one application (a browser and its helpers) fold into one row with their totals, with a switch to turn that off. By default the list shows the 60 busiest rows, with "Show all" for the rest (a search always covers every process), which keeps it responsive. A Growth column shows how much a process's resident memory changed since the list was first shown (it can be reset from the Columns menu), and a strip above the list shows the process and thread counts, the CPU and memory use, and the busiest process by CPU and by memory (one click selects it). Rows are shorter, show application icons and have a bar behind the CPU and memory numbers, and the details panel opens only when a process is selected.
 - **Menu bar:** The CPU popover shows efficiency cores in green and performance cores in the usual colour. The kinds are read from the system, so every Apple silicon generation works, and an Intel Mac simply has one colour.
 - **Task Manager:** The process list now ends with a "System and other processes" row, the CPU of system processes MacPocket cannot read one by one (such as kernel_task and WindowServer) and of processes that exited meanwhile, so the rows add up to the total in the header. It shows in the whole-Mac scale on the unfiltered list.
