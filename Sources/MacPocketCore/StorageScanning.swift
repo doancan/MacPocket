@@ -235,7 +235,8 @@ enum DirectorySizer {
                 result.logicalBytes += entry.logicalBytes
                 pendingBytes += entry.allocatedBytes
             case .symlink: result.skippedLinks += 1
-            case .unreadable: result.inaccessibleCount += 1
+            // An entry that vanished mid-walk has nothing to read; only a refusal means something is missing.
+            case .unreadable: if entry.error != ENOENT { result.inaccessibleCount += 1 }
             case .directoryPost, .other: break
             }
             return .proceed
