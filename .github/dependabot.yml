@@ -1,10 +1,23 @@
 version: 2
+# Titles follow Conventional Commits (`ci(deps): bump ...`) because the PR rules check, and the squash commit,
+# need them. Updates arrive weekly and grouped, so one pull request replaces a handful.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ["*"]
   - package-ecosystem: swift
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    open-pull-requests-limit: 3
