@@ -65,14 +65,16 @@ struct ProcessNativeTable: NSViewRepresentable {
                 // values.
                 column.resizingMask = key == "name" ? [.autoresizingMask, .userResizingMask] : .userResizingMask
                 if ["pid", "cpu", "memory", "threads"].contains(key) { column.headerCell.alignment = .right }
-                column.headerToolTip = key == "cpu" ? String(localized: "Tek mantıksal çekirdeğe göre")
-                    : key == "memory" ? String(localized: "Yerleşik bellek (RSS)") : nil
+                column.headerToolTip = key == "memory" ? String(localized: "Yerleşik bellek (RSS)") : nil
                 if key != "threads" {
                     column.sortDescriptorPrototype = NSSortDescriptor(key: key, ascending: key == "name")
                 }
                 table.addTableColumn(column)
             }
         }
+        // The scale is a setting: the tooltip follows it on every update, not only when the columns are built.
+        table.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("cpu"))?.headerToolTip = ProcessCPUScale.load(from: .standard)
+            .columnTooltip(logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount)
         if columnsChanged || (entriesChanged && !sameRows) {
             table.reloadData()
         } else if sameRows {

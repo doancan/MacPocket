@@ -409,4 +409,52 @@ public enum ProcessCPUScale: String, CaseIterable, Identifiable, Sendable {
         case .perCore: perCorePercent
         }
     }
+
+    // MARK: Labels
+    // The header and the menu bar show the whole Mac (0-100 %), so a list in the other scale must say so: a
+    // label that names the wrong scale made one busy thread read 6 % next to "100 %".
+
+    /// What one fully busy core reads in the whole-Mac scale, in percent.
+    public static func oneCoreShare(logicalCPUCount: Int) -> Double { 100 / Double(max(1, logicalCPUCount)) }
+
+    /// `oneCoreShare` written for people ("6,25 %"), in the current locale.
+    public static func oneCoreShareText(logicalCPUCount: Int) -> String {
+        (oneCoreShare(logicalCPUCount: logicalCPUCount) / 100).formatted(.percent.precision(.fractionLength(0...2)))
+    }
+
+    /// The Task Manager footer line.
+    public func footerNote(logicalCPUCount: Int) -> String {
+        switch self {
+        case .wholeMac: String(localized: "CPU: tüm Mac’e göre (\(max(1, logicalCPUCount)) çekirdek) · Bellek: RSS")
+        case .perCore: String(localized: "CPU: tek çekirdeğe göre · Bellek: RSS")
+        }
+    }
+
+    /// The footer's help text.
+    public func footerHelp(logicalCPUCount: Int) -> String {
+        switch self {
+        case .wholeMac:
+            String(localized: "CPU yüzdesi Mac’in toplam işlemci gücünün payıdır: bir çekirdeği tamamen dolduran süreç yaklaşık \(Self.oneCoreShareText(logicalCPUCount: logicalCPUCount)) görünür. Sistem süreçleri (örneğin kernel_task) tek tek okunamadığı için satırların toplamı üstteki Mac geneli değerden küçük çıkabilir. RSS paylaşılan sayfaları içerebilir, süreçlerin toplamı sistemin kullanılan belleği değildir.")
+        case .perCore:
+            String(localized: "CPU yüzdesi tek mantıksal çekirdeğe göredir; çok iş parçacıklı süreçler %100’ü aşabilir. RSS paylaşılan sayfaları içerebilir, süreçlerin toplamı sistemin kullanılan belleği değildir.")
+        }
+    }
+
+    /// The tooltip of the CPU column header.
+    public func columnTooltip(logicalCPUCount: Int) -> String {
+        switch self {
+        case .wholeMac:
+            String(localized: "Mac’in toplam işlemci gücünden aldığı pay. Tek çekirdeği tamamen dolduran süreç yaklaşık \(Self.oneCoreShareText(logicalCPUCount: logicalCPUCount)) görünür.")
+        case .perCore:
+            String(localized: "Tek mantıksal çekirdeğe göre; Etkinlik İzleyici ile aynı ölçek. %100 bir çekirdeğin tamamen dolu olması demektir.")
+        }
+    }
+
+    /// Added to the title of the menu bar's top-CPU list.
+    public var menuBarListNote: String {
+        switch self {
+        case .wholeMac: String(localized: "Mac’in tamamına göre")
+        case .perCore: String(localized: "çekirdek başına")
+        }
+    }
 }

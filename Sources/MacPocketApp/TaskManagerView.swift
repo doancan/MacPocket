@@ -171,8 +171,9 @@ struct TaskManagerView: View {
         HStack(spacing: PocketSpacing.s) {
             Text("\(visibleCount) gösterilen · \(model.processes.count) okunabilen · \(model.unreadableCount) erişilemeyen/çıkmış")
             Spacer(minLength: PocketSpacing.s)
-            Label("CPU: tek çekirdeğe göre · Bellek: RSS", systemImage: "info.circle")
-                .help("CPU yüzdesi tek mantıksal çekirdeğe göredir; çok iş parçacıklı süreçler %100'ü aşabilir. RSS paylaşılan sayfaları içerebilir, süreçlerin toplamı sistemin kullanılan belleği değildir.")
+            Label(ProcessCPUScale.load(from: .standard).footerNote(logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount),
+                  systemImage: "info.circle")
+                .help(ProcessCPUScale.load(from: .standard).footerHelp(logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount))
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)

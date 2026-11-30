@@ -276,11 +276,17 @@
 "CPU" = "CPU";
 "CPU %" = "CPU %";
 "CPU hız sınırı" = "CPU speed limit";
-"CPU yüzdesi tek mantıksal çekirdeğe göredir; çok iş parçacıklı süreçler %100'ü aşabilir. RSS paylaşılan sayfaları içerebilir, süreçlerin toplamı sistemin kullanılan belleği değildir." = "CPU percentage is relative to one logical core; multithreaded processes can exceed 100%. RSS may include shared pages, so the sum across processes isn’t the system’s memory used.";
 "CPU: %@ kullanıcı" = "CPU: %@ user";
 "CPU: %@ kullanım" = "CPU: %@ usage";
 "CPU: %@ sistem" = "CPU: %@ system";
 "CPU: tek çekirdeğe göre · Bellek: RSS" = "CPU: per core · Memory: RSS";
+"CPU: tüm Mac’e göre (%lld çekirdek) · Bellek: RSS" = "CPU: whole Mac (%lld cores) · Memory: RSS";
+"CPU yüzdesi Mac’in toplam işlemci gücünün payıdır: bir çekirdeği tamamen dolduran süreç yaklaşık %@ görünür. Sistem süreçleri (örneğin kernel_task) tek tek okunamadığı için satırların toplamı üstteki Mac geneli değerden küçük çıkabilir. RSS paylaşılan sayfaları içerebilir, süreçlerin toplamı sistemin kullanılan belleği değildir." = "CPU percentage is a share of the Mac’s total processor power: a process that fully loads one core reads about %@. System processes (such as kernel_task) cannot be read one by one, so the rows can add up to less than the whole-Mac value above. RSS can include shared pages; the sum of processes is not the system’s used memory.";
+"CPU yüzdesi tek mantıksal çekirdeğe göredir; çok iş parçacıklı süreçler %100’ü aşabilir. RSS paylaşılan sayfaları içerebilir, süreçlerin toplamı sistemin kullanılan belleği değildir." = "CPU percentage is relative to one logical core; multi-threaded processes can exceed 100%. RSS can include shared pages; the sum of processes is not the system’s used memory.";
+"Mac’in toplam işlemci gücünden aldığı pay. Tek çekirdeği tamamen dolduran süreç yaklaşık %@ görünür." = "Its share of the Mac’s total processor power. A process that fully loads one core reads about %@.";
+"Tek mantıksal çekirdeğe göre; Etkinlik İzleyici ile aynı ölçek. %100 bir çekirdeğin tamamen dolu olması demektir." = "Relative to one logical core, the same scale as Activity Monitor. 100% means one core is completely busy.";
+"Mac’in tamamına göre" = "Whole Mac";
+"çekirdek başına" = "Per core";
 "Canlı küçük resimler (panel açıkken yenilenir)" = "Live thumbnails (refresh while the panel is open)";
 "Canlı · %lld sn" = "Live · %lld s";
 "Canlı ölçüm duraklatıldı." = "Live monitoring is paused.";
@@ -883,7 +889,6 @@
 "Tarama zamanı: %@" = "Scanned: %@";
 "Taranıyor…" = "Scanning…";
 "Taşınmış veya başka diskteki uygulamaların verileri de aday olarak görünebilir." = "Data from apps that were moved or live on another disk may also appear as candidates.";
-"Tek mantıksal çekirdeğe göre" = "Relative to one logical core";
 "Tek renk" = "Monochrome";
 "Tema" = "Theme";
 "Temizle" = "Clean";
