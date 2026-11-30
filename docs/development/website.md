@@ -8,6 +8,7 @@ JavaScript. English lives at `/`, Turkish at `/tr/`.
 | `site/index.html`, `site/tr/index.html` | The two language versions of the landing page |
 | `site/style.css` | Shared styles, light and dark |
 | `site/_headers` | Security and cache headers served by Cloudflare Pages. The Content-Security-Policy allows no inline styles or scripts |
+| `site/_redirects` | Redirects for retired URLs. `/assets/overview.png` (an early screenshot that showed a real computer name and address) leads to the current image |
 | `site/changelog/index.html` | **Generated** from `CHANGELOG.md` (see below). English only; the Turkish pages link to it |
 | `site/sitemap.xml`, `site/robots.txt` | Search engine entry points. The changelog's `lastmod` is generated |
 | `site/404.html` | Not-found page (`noindex`) |
