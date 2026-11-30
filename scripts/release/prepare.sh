@@ -110,7 +110,7 @@ self_test() {
         local landing='<!--release:version-->0<!--/release:version--> <!--release:date-->0<!--/release:date--><!--release:jsonld--><!--/release:jsonld-->'
         printf '<html>%s</html>\n' "$landing" >"$dir/site/index.html"
         printf '<html>%s</html>\n' "$landing" >"$dir/site/tr/index.html"
-        printf '<urlset><lastmod><!--release:isodate-->0<!--/release:isodate--></lastmod></urlset>\n' >"$dir/site/sitemap.xml"
+        printf '<urlset><!--release:lastmod--><lastmod>0</lastmod><!--/release:lastmod--></urlset>\n' >"$dir/site/sitemap.xml"
         cat >"$dir/Resources/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -146,7 +146,7 @@ PLIST
     grep -q '1.2.0' "$dir/site/changelog/index.html" || { echo "self-test: site page not regenerated" >&2; failures=$((failures + 1)); }
     grep -q '<!--release:version-->1.2.0<!--/release:version--> <!--release:date-->June 5, 2027' "$dir/site/index.html" || { echo "self-test: landing page version not updated" >&2; failures=$((failures + 1)); }
     grep -q '<!--release:date-->5 Haziran 2027' "$dir/site/tr/index.html" || { echo "self-test: Turkish landing page date not updated" >&2; failures=$((failures + 1)); }
-    grep -q '<!--release:isodate-->2027-06-05' "$dir/site/sitemap.xml" || { echo "self-test: sitemap lastmod not updated" >&2; failures=$((failures + 1)); }
+    grep -q '<lastmod>2027-06-05</lastmod>' "$dir/site/sitemap.xml" || { echo "self-test: sitemap lastmod not updated" >&2; failures=$((failures + 1)); }
 
     dir="$scratch/check"; fixture "$dir" "$good"; hash="$(shasum "$dir/CHANGELOG.md" | cut -d' ' -f1)"
     expect pass "check ok" "$dir" 1.2.0 --check

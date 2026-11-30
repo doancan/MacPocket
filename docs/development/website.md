@@ -24,7 +24,8 @@ current release, and the generated files are committed:
   highlights (the first entry of up to four areas from the release's Features and Improved sections) and the
   schema.org `SoftwareApplication` data. The structured data is generated as a whole `<script>` element: an HTML comment inside JSON
   would become part of its text;
-- the `lastmod` of the changelog in `sitemap.xml`.
+- the `lastmod` of the changelog in `sitemap.xml`. A marker wraps a whole element (`<!--release:lastmod--><lastmod>…</lastmod><!--/release:lastmod-->`);
+  it never sits inside one, because the comment would become part of the element's text.
 
 Only released versions appear. `## Unreleased` never reaches the site, so the site can be updated and deployed without
 cutting a release; the next release only changes what the markers show. Never type a version number into the
