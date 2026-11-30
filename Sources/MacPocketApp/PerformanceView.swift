@@ -30,7 +30,7 @@ struct PerformanceView: View {
                                 selection: Binding(get: { navigation.performanceTab }, set: { navigation.open($0) }), label: "Bölüm")
             switch navigation.performanceTab {
             case .overview: scrolling { PerformanceOverviewTab(model: model) }
-            case .cpu: scrolling { PerformanceCPUChartTab(model: model) }
+            case .cpu: scrolling { PerformanceCPUTab(model: model) }
             case .processes: ProcessesView(model: model, state: processList, focusSearch: $focusProcessSearch)
             }
         }
@@ -149,63 +149,5 @@ private struct PerformanceOverviewTab: View {
         let cached = system.physicalMemoryBytes > used ? system.physicalMemoryBytes - used : 0
         parts.append(.init(title: String(localized: "Önbellek ve boş"), bytes: cached, color: Color.secondary.opacity(0.35)))
         return parts
-    }
-}
-
-// MARK: - İşlem Gücü
-
-private struct PerformanceCPUChartTab: View {
-    let model: PocketModel
-    @Environment(\.pocketTint) private var tint
-
-    var body: some View {
-        cpuChart
-    }
-
-    private var cpuChart: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("İşlemci kullanımı", icon: "cpu") {
-                if let system = model.system, let user = system.cpuUserPercent, let kernel = system.cpuSystemPercent {
-                    Text("Kullanıcı \(pocketPercent(user, decimals: true)) · Sistem \(pocketPercent(kernel, decimals: true))")
-                        .monospacedDigit()
-                }
-            }
-            if model.samples.count < 2 {
-                ContentUnavailableView("Örnekler toplanıyor", systemImage: "chart.xyaxis.line",
-                                       description: Text("İlk ölçüm aralığından sonra grafik oluşur."))
-                    .frame(height: 220)
-            } else {
-                let systemSeries = String(localized: "Sistem"), userSeries = String(localized: "Kullanıcı")
-                Chart(model.samples) { sample in
-                    AreaMark(x: .value(Text("Zaman"), sample.date), y: .value(Text("Kullanım"), sample.cpuSystem))
-                        .foregroundStyle(by: .value(Text("Tür"), systemSeries))
-                    AreaMark(x: .value(Text("Zaman"), sample.date), y: .value(Text("Kullanım"), sample.cpuUser))
-                        .foregroundStyle(by: .value(Text("Tür"), userSeries))
-                }
-                .chartForegroundStyleScale([
-                    userSeries: LinearGradient(colors: [tint.opacity(0.85), tint.opacity(0.25)], startPoint: .top, endPoint: .bottom),
-                    systemSeries: LinearGradient(colors: [PocketTheme.brandSecondary.opacity(0.9), PocketTheme.brandSecondary.opacity(0.35)],
-                                             startPoint: .top, endPoint: .bottom),
-                ])
-                .chartYScale(domain: 0...100)
-                .chartYAxis {
-                    AxisMarks(values: [0, 25, 50, 75, 100]) { value in
-                        AxisGridLine()
-                        AxisValueLabel { if let number = value.as(Int.self) { Text(verbatim: pocketPercent(Double(number))) } }
-                    }
-                }
-                .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 5)) { _ in
-                        AxisGridLine()
-                        AxisValueLabel(format: .dateTime.hour().minute().second())
-                    }
-                }
-                .chartLegend(position: .bottom, alignment: .leading)
-                .frame(height: 220)
-                .accessibilityLabel("İşlemci kullanım grafiği")
-                .accessibilityValue(model.cpuLabel)
-            }
-        }
-        .pocketCard()
     }
 }

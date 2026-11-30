@@ -507,7 +507,8 @@ final class PocketModel {
             if let user = system.cpuUserPercent, let kernel = system.cpuSystemPercent {
                 let memory = system.usedMemoryBytes.map { Double($0) / Double(max(1, system.physicalMemoryBytes)) }
                 var updated = samples
-                updated.append(PocketSample(date: system.capturedAt, cpuUser: user, cpuSystem: kernel, memoryUsedFraction: memory))
+                updated.append(PocketSample(date: system.capturedAt, cpuUser: user, cpuSystem: kernel, memoryUsedFraction: memory,
+                                                gpu: system.gpu?.utilizationPercent, gpuSplitScenes: system.gpu?.splitSceneCount))
                 if updated.count > Self.sampleCapacity { updated.removeFirst(updated.count - Self.sampleCapacity) }
                 samples = updated
             }
@@ -605,6 +606,10 @@ struct PocketSample: Identifiable, Sendable {
     let cpuUser: Double
     let cpuSystem: Double
     let memoryUsedFraction: Double?
+    /// GPU utilization in percent; nil when the Mac publishes none.
+    var gpu: Double? = nil
+    /// The GPU's split-scene counter (since boot), for the change over the window.
+    var gpuSplitScenes: UInt64? = nil
     var id: Date { date }
     var cpuTotal: Double { min(100, cpuUser + cpuSystem) }
 }
