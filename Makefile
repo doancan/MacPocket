@@ -24,6 +24,7 @@ verify-localizations:
 	./scripts/check/pr-rules.sh --self-test
 	./scripts/release/prepare.sh --self-test
 	./scripts/ci/needs-build.sh --self-test
+	python3 -I scripts/site/build-changelog.py --self-test
 	./scripts/release/release-checks.sh --self-test
 
 # Regenerate the changelog page from CHANGELOG.md (release commits include the result).

@@ -31,6 +31,11 @@ def parse(markdown):
     for line in markdown.splitlines():
         if line.startswith("## "):
             match = HEADING.match(line)
+            # Only the section being collected for the next release may be left out of the page. Any other
+            # heading that does not read "## X.Y.Z — Month D, YYYY" would drop a release from the site while
+            # every check stayed green.
+            if not match and line.strip() != "## Unreleased":
+                raise ValueError(f'unrecognised heading {line!r}; use "## X.Y.Z — Month D, YYYY" (em dash) or "## Unreleased"')
             releases.append({"version": match[1], "date": match[2], "intro": [], "sections": []} if match else None)
         elif releases and releases[-1] is not None:
             current = releases[-1]
@@ -114,8 +119,28 @@ def render(releases):
 """
 
 
+def self_test():
+    good = "# Changelog\n\n## Unreleased\n\n### Fixed\n- **A:** x.\n\n## 1.1.0 — November 30, 2026\n\n### Features\n- **B:** y.\n"
+    releases = parse(good)
+    assert [r["version"] for r in releases] == ["1.1.0"], releases
+    assert releases[0]["sections"] == [("Features", ["**B:** y."])], releases
+    for bad in ("## 1.1.0 - November 30, 2026", "## 1.1 — November 30, 2026", "## 1.1.0 — 30 November 2026", "## Soon", "## unreleased"):
+        try:
+            parse(good + "\n" + bad + "\n")
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted a malformed heading: {bad!r}")
+    print("build-changelog: self-test passed")
+
+
 def main():
-    releases = parse(SOURCE.read_text(encoding="utf-8"))
+    if "--self-test" in sys.argv:
+        self_test()
+        return
+    try:
+        releases = parse(SOURCE.read_text(encoding="utf-8"))
+    except ValueError as error:
+        sys.exit(f"build-changelog: {error}")
     if not releases:
         sys.exit("build-changelog: no released version found in CHANGELOG.md")
     page = render(releases)
