@@ -30,8 +30,10 @@ Compiling the app from scratch is most of the time. The build directory is cache
 Only runs on `main` save a cache; pull requests restore the newest one and compile what changed. A pull request's
 own cache is private to it and never reused, so saving one only crowds out the entries that are.
 
-Runs of a pull request are cancelled when a newer commit arrives. Runs on `main` are not: the release workflow
-looks for a passing run of the tagged commit, and a cancelled one counts as missing.
+Runs of a pull request are cancelled when a newer commit arrives. Runs on `main` are not, and each commit there has
+its own concurrency group: a group lets only one run wait, so two quick merges into a shared group would cancel the
+first one's queued run. The release workflow looks for a passing run of the tagged commit, and a cancelled one counts
+as missing.
 
 ## PR rules (`.github/workflows/pr-rules.yml`)
 
