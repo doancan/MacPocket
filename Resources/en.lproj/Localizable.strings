@@ -1453,6 +1453,7 @@
 "Mac ve ekran uyanık" = "Mac and display awake";
 "Menü çubuğu simgesi" = "Menu bar icon";
 "Otomatik uyku normal çalışıyor" = "Automatic sleep works normally";
+"Uyanık tutan: %@" = "Kept awake by %@";
 "Pil · ısı %@" = "Battery · thermal %@";
 "Uyanık Tut" = "Keep Awake";
 "Önbellek ve günlükleri tara" = "Scan caches and logs";

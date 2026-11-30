@@ -1,0 +1,24 @@
+import XCTest
+import MacPocketCore
+@testable import MacPocketApp
+
+final class AwakeCaptionTests: XCTestCase {
+    private func holder(_ name: String) -> SleepHolder { SleepHolder(pid: 1, name: name, preventsDisplaySleep: false, reason: nil) }
+
+    func testNoHolderKeepsTheUsualSentence() {
+        XCTAssertEqual(AwakeCaption.make(holders: []), String(localized: "Otomatik uyku normal çalışıyor"))
+    }
+
+    func testOneAndTwoHoldersAreNamed() {
+        XCTAssertTrue(AwakeCaption.make(holders: [holder("caffeinate")]).contains("caffeinate"))
+        let two = AwakeCaption.make(holders: [holder("caffeinate"), holder("Claude")])
+        XCTAssertTrue(two.contains("caffeinate") && two.contains("Claude"), two)
+    }
+
+    func testMoreThanTwoAreCounted() {
+        let many = AwakeCaption.make(holders: [holder("a"), holder("b"), holder("c"), holder("d")])
+        XCTAssertTrue(many.contains("a") && many.contains("b"), many)
+        XCTAssertFalse(many.contains("c"), "the caption stays one line")
+        XCTAssertTrue(many.contains("2"), "and says how many more there are: \(many)")
+    }
+}

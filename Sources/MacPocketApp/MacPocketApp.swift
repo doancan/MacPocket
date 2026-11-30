@@ -299,6 +299,8 @@ final class PocketModel {
     var signalStatus: String?
     var terminatingPID: Int32?
     var awakeSession: AwakeSession?
+    /// Other apps and tools keeping the Mac awake (Apple's own services left out); read on every refresh.
+    private(set) var sleepHolders: [SleepHolder] = []
     var awakeError: String?
     var powerHistory: [PowerHistoryEntry] = []
     var powerHistoryError: String?
@@ -480,6 +482,8 @@ final class PocketModel {
         do {
             let system = if let readSystemSnapshot { try await readSystemSnapshot() } else { try await systemMonitor.snapshot() }
             self.system = system
+            let holders = SleepHolders.current()
+            if holders != sleepHolders { sleepHolders = holders }
             // Resolve automatic demand after the await: the window may have become hidden meanwhile.
             if includeProcesses ?? processSamplingWanted {
                 // All requests received so far are fulfilled by this read. A request arriving
