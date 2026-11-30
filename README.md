@@ -112,7 +112,8 @@ exposes the window switcher to the terminal, for example
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
-[documentation index](docs/README.md). Security issues: see [SECURITY.md](SECURITY.md).
+[documentation index](docs/README.md). Questions and bug reports: [SUPPORT.md](SUPPORT.md), support is best
+effort. Security issues: see [SECURITY.md](SECURITY.md).
 
 ## License
 
