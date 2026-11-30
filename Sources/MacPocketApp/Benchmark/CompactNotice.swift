@@ -21,8 +21,8 @@ struct CompactNotice: View {
     }
 }
 
-/// An "i" that shows an explanation in a popover; reachable by keyboard. VoiceOver reads the explanation
-/// itself as the label: with twenty of these on a page, "Details" twenty times says nothing.
+/// An "i" that shows an explanation in a popover; reachable by keyboard. VoiceOver says "Bilgi" and reads the
+/// explanation as the value, so a page of these is not twenty paragraphs of labels.
 struct InfoButton: View {
     let text: String
     @State private var shown = false
@@ -32,8 +32,11 @@ struct InfoButton: View {
             Image(systemName: "info.circle").foregroundStyle(.secondary)
         }
         .buttonStyle(.plain)
+        // The glyph is small: the click target reaches a few points past it.
+        .contentShape(Rectangle().inset(by: -4))
         .help(text)
-        .accessibilityLabel(Text(text))
+        .accessibilityLabel("Bilgi")
+        .accessibilityValue(Text(text))
         .popover(isPresented: $shown, arrowEdge: .bottom) {
             Text(text).font(.callout).textSelection(.enabled)
                 .frame(width: 320, alignment: .leading)

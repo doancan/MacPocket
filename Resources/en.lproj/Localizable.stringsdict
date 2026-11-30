@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>%lld bağlantı</key>
+	<key>%@ içinde %lld günden eski öğeleri sil</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
+		<string>Delete items in %@ older than %#@count@</string>
 		<key>count</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -13,15 +13,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld connection</string>
+			<string>%lld day</string>
 			<key>other</key>
-			<string>%lld connections</string>
+			<string>%lld days</string>
 		</dict>
 	</dict>
-	<key>%lld açık dosya</key>
+	<key>%lld Güvenli kalem tek dokunuşla temizlenebilir</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
+		<string>%#@count@ can be cleaned with one tap</string>
 		<key>count</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -29,9 +29,25 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld open file</string>
+			<string>%lld Safe item</string>
 			<key>other</key>
-			<string>%lld open files</string>
+			<string>%lld Safe items</string>
+		</dict>
+	</dict>
+	<key>%lld Güvenli kalem; her komut silmeden önce gösterilir ve onayını bekler.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@; every command is shown before deleting and waits for your confirmation.</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Safe item</string>
+			<key>other</key>
+			<string>%lld Safe items</string>
 		</dict>
 	</dict>
 	<key>%lld Homebrew güncellemesi</key>
@@ -82,22 +98,6 @@
 			<string>Found %lld candidates.</string>
 		</dict>
 	</dict>
-	<key>%lld analiz</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld analyzed</string>
-			<key>other</key>
-			<string>%lld analyzed</string>
-		</dict>
-	</dict>
 	<key>%lld araç</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -146,6 +146,81 @@
 			<string>%lld settings saved.</string>
 		</dict>
 	</dict>
+	<key>%lld aygıtın uygulamaları, verileri ve fotoğrafları. Sıfırlamak aygıtı fabrika durumuna getirir.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Apps, data and photos of %lld device. Erasing resets it to factory state.</string>
+			<key>other</key>
+			<string>Apps, data and photos of %lld devices. Erasing resets a device to factory state.</string>
+		</dict>
+	</dict>
+	<key>%lld açık dosya</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld open file</string>
+			<key>other</key>
+			<string>%lld open files</string>
+		</dict>
+	</dict>
+	<key>%lld bağlantı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld connection</string>
+			<key>other</key>
+			<string>%lld connections</string>
+		</dict>
+	</dict>
+	<key>%lld bölüm · %lld piksel</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@sections@ · %#@pixels@</string>
+		<key>pixels</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pixel</string>
+			<key>other</key>
+			<string>%lld pixels</string>
+		</dict>
+		<key>sections</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld section</string>
+			<key>other</key>
+			<string>%lld sections</string>
+		</dict>
+	</dict>
 	<key>%lld dakika odaklandın. Kısa bir mola iyi gelir.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -160,6 +235,22 @@
 			<string>You focused for %lld minute. A short break helps.</string>
 			<key>other</key>
 			<string>You focused for %lld minutes. A short break helps.</string>
+		</dict>
+	</dict>
+	<key>%lld dakika uyanık tut</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Keep awake for %lld minute</string>
+			<key>other</key>
+			<string>Keep awake for %lld minutes</string>
 		</dict>
 	</dict>
 	<key>%lld değişiklik bekliyor</key>
@@ -242,10 +333,42 @@
 			<string>%lld files are inside packages such as .app or .photoslibrary. They count toward the totals but aren’t listed individually. Find packages as single items in the “Folders” view.</string>
 		</dict>
 	</dict>
-	<key>%lld grup</key>
+	<key>%lld favori</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld favorite</string>
+			<key>other</key>
+			<string>%lld favorites</string>
+		</dict>
+	</dict>
+	<key>%lld gizli kalemi geri getir</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Bring back %lld hidden item</string>
+			<key>other</key>
+			<string>Bring back %lld hidden items</string>
+		</dict>
+	</dict>
+	<key>%lld grup · en çok %@ geri alınabilir</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@ · up to %@ reclaimable</string>
 		<key>count</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -322,6 +445,150 @@
 			<string>Downloads untouched for more than %lld days. Review before selecting.</string>
 		</dict>
 	</dict>
+	<key>%lld gündür boşta</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Idle for %lld day</string>
+			<key>other</key>
+			<string>Idle for %lld days</string>
+		</dict>
+	</dict>
+	<key>%lld gündür dokunulmadı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Untouched for %lld day</string>
+			<key>other</key>
+			<string>Untouched for %lld days</string>
+		</dict>
+	</dict>
+	<key>%lld güvenli kalem kaldırıldı; %@ boşaldı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@; %@ freed.</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld safe item removed</string>
+			<key>other</key>
+			<string>%lld safe items removed</string>
+		</dict>
+	</dict>
+	<key>%lld güvenli öğe kaldırıldı; %@ boşaldı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@; %@ freed.</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld safe item removed</string>
+			<key>other</key>
+			<string>%lld safe items removed</string>
+		</dict>
+	</dict>
+	<key>%lld hatalı okuma</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld bad read</string>
+			<key>other</key>
+			<string>%lld bad reads</string>
+		</dict>
+	</dict>
+	<key>%lld işlem yönetici parolası ister; mümkün olan her şey tek istemde toplanır.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld operation needs the administrator password; everything possible is folded into one prompt.</string>
+			<key>other</key>
+			<string>%lld operations need the administrator password; everything possible is folded into one prompt.</string>
+		</dict>
+	</dict>
+	<key>%lld kalem</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld items</string>
+		</dict>
+	</dict>
+	<key>%lld kalem şimdi temizlenebilir</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@ can be cleaned now</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld items</string>
+		</dict>
+	</dict>
+	<key>%lld karakter</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld character</string>
+			<key>other</key>
+			<string>%lld characters</string>
+		</dict>
+	</dict>
 	<key>%lld kez çalıştır</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -336,6 +603,38 @@
 			<string>Run %lld time</string>
 			<key>other</key>
 			<string>Run %lld times</string>
+		</dict>
+	</dict>
+	<key>%lld klasör arşivlendi; %@ kazanıldı. Gerektiğinde “Arşivler”den geri yükleyebilirsin.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@; %@ saved. You can restore from “Archives” when needed.</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld folder archived</string>
+			<key>other</key>
+			<string>%lld folders archived</string>
+		</dict>
+	</dict>
+	<key>%lld konu dikkat istiyor.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld issue needs attention.</string>
+			<key>other</key>
+			<string>%lld issues need attention.</string>
 		</dict>
 	</dict>
 	<key>%lld kurulu uygulama</key>
@@ -418,6 +717,102 @@
 			<string>%lld logical cores</string>
 		</dict>
 	</dict>
+	<key>%lld pencere</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld window</string>
+			<key>other</key>
+			<string>%lld windows</string>
+		</dict>
+	</dict>
+	<key>%lld raf öğesi</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld shelf item</string>
+			<key>other</key>
+			<string>%lld shelf items</string>
+		</dict>
+	</dict>
+	<key>%lld sensör</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld sensor</string>
+			<key>other</key>
+			<string>%lld sensors</string>
+		</dict>
+	</dict>
+	<key>%lld sensör; en yüksek ve ortalama</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld sensor; maximum and average</string>
+			<key>other</key>
+			<string>%lld sensors; maximum and average</string>
+		</dict>
+	</dict>
+	<key>%lld seçili öğe filtre yüzünden görünmüyor</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld selected item is hidden by the filter</string>
+			<key>other</key>
+			<string>%lld selected items are hidden by the filter</string>
+		</dict>
+	</dict>
+	<key>%lld sonuç</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld result</string>
+			<key>other</key>
+			<string>%lld results</string>
+		</dict>
+	</dict>
 	<key>%lld süreç ağdan gelen bağlantılara açık; diğerleri yalnız bu Mac’ten erişilebilir.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -498,6 +893,22 @@
 			<string>%lld sleep blockers</string>
 		</dict>
 	</dict>
+	<key>%lld yer okunamadı (izin yok); bunların boyutu toplamlara dahil değil. Tam Disk Erişimi daha eksiksiz bir tarama sağlar.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@ (no permission); their size is not in the totals. Full Disk Access gives a more complete scan.</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld place could not be read</string>
+			<key>other</key>
+			<string>%lld places could not be read</string>
+		</dict>
+	</dict>
 	<key>%lld yinelenen grup bulundu.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -546,10 +957,10 @@
 			<string>%lld items</string>
 		</dict>
 	</dict>
-	<key>Pano geçmişinde %lld öğe</key>
+	<key>%lld öğe kaldırılamadı. İlki: %@: %@</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
+		<string>%#@count@ First: %@: %@</string>
 		<key>count</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -557,15 +968,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld item in clipboard history</string>
+			<string>%lld item could not be removed.</string>
 			<key>other</key>
-			<string>%lld items in clipboard history</string>
+			<string>%lld items could not be removed.</string>
 		</dict>
 	</dict>
-	<key>%lld favori</key>
+	<key>%lld öğe kaldırıldı; %@ boşaldı.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
+		<string>%#@count@; %@ freed.</string>
 		<key>count</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -573,12 +984,12 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld favorite</string>
+			<string>%lld item removed</string>
 			<key>other</key>
-			<string>%lld favorites</string>
+			<string>%lld items removed</string>
 		</dict>
 	</dict>
-	<key>%lld konu dikkat istiyor.</key>
+	<key>%lld öğe kalıcı olarak silindi.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@</string>
@@ -589,12 +1000,12 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld issue needs attention.</string>
+			<string>%lld item permanently deleted.</string>
 			<key>other</key>
-			<string>%lld issues need attention.</string>
+			<string>%lld items permanently deleted.</string>
 		</dict>
 	</dict>
-	<key>Son haftanın hızıyla yaklaşık %lld gün içinde dolacak.</key>
+	<key>%lld öğe kalıcı olarak siliniyor…</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@</string>
@@ -605,12 +1016,12 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>At last week’s pace it fills in about %lld day.</string>
+			<string>Permanently deleting %lld item…</string>
 			<key>other</key>
-			<string>At last week’s pace it fills in about %lld days.</string>
+			<string>Permanently deleting %lld items…</string>
 		</dict>
 	</dict>
-	<key>Bu hızla yaklaşık %lld gün içinde dolar.</key>
+	<key>%lld öğe okunamadı</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@</string>
@@ -621,9 +1032,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>At this pace it fills in about %lld day.</string>
+			<string>%lld item couldn’t be read</string>
 			<key>other</key>
-			<string>At this pace it fills in about %lld days.</string>
+			<string>%lld items couldn’t be read</string>
 		</dict>
 	</dict>
 	<key>%lld öğe seçili</key>
@@ -640,6 +1051,70 @@
 			<string>%lld item selected</string>
 			<key>other</key>
 			<string>%lld items selected</string>
+		</dict>
+	</dict>
+	<key>%lld öğe seçili · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@ · %@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item selected</string>
+			<key>other</key>
+			<string>%lld items selected</string>
+		</dict>
+	</dict>
+	<key>%lld öğe sıkıştırıldı; %@ kazanıldı. Hiçbir şey silinmedi, tüm yollar çalışmaya devam ediyor.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@; %@ saved. Nothing was deleted and every path keeps working.</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item compressed</string>
+			<key>other</key>
+			<string>%lld items compressed</string>
+		</dict>
+	</dict>
+	<key>%lld öğe · toplam %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@ · total %@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item</string>
+			<key>other</key>
+			<string>%lld items</string>
+		</dict>
+	</dict>
+	<key>%lld öğe Çöp’e taşındı (%@); alan Çöp boşaltılınca geri gelir.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@ (%@); the space returns when you empty it.</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item moved to the Trash</string>
+			<key>other</key>
+			<string>%lld items moved to the Trash</string>
 		</dict>
 	</dict>
 	<key>%lld öğe Çöp’e taşındı.</key>
@@ -722,38 +1197,6 @@
 			<string>Couldn’t access %lld items (permission may be required).</string>
 		</dict>
 	</dict>
-	<key>%lld öğeye erişilemedi.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Couldn’t access %lld item.</string>
-			<key>other</key>
-			<string>Couldn’t access %lld items.</string>
-		</dict>
-	</dict>
-	<key>%lld öğeye erişilemedi; boyut eksik olabilir.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Couldn’t access %lld item; the size may be incomplete.</string>
-			<key>other</key>
-			<string>Couldn’t access %lld items; the size may be incomplete.</string>
-		</dict>
-	</dict>
 	<key>24 saatte %lld uyku</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -786,6 +1229,38 @@
 			<string>Uptime: %lld hours</string>
 		</dict>
 	</dict>
+	<key>Bellek kontrolünde %lld hatalı okuma bulundu. Testi tekrarla; sürerse Apple Diagnostics ile donanımı denetlet.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>The memory check found %lld bad read. Run the test again; if it persists, check the hardware with Apple Diagnostics.</string>
+			<key>other</key>
+			<string>The memory check found %lld bad reads. Run the test again; if it persists, check the hardware with Apple Diagnostics.</string>
+		</dict>
+	</dict>
+	<key>Bu hızla yaklaşık %lld gün içinde dolar.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>At this pace it fills in about %lld day.</string>
+			<key>other</key>
+			<string>At this pace it fills in about %lld days.</string>
+		</dict>
+	</dict>
 	<key>Bu oturumda %lld kez genişletildi.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -800,6 +1275,22 @@
 			<string>Expanded %lld time this session.</string>
 			<key>other</key>
 			<string>Expanded %lld times this session.</string>
+		</dict>
+	</dict>
+	<key>Bu sürümde %lld simülatör aygıtı var; kaldırırsan aygıtlar da kullanılamaz olur.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>This version has %lld simulator device; removing it makes it unusable too.</string>
+			<key>other</key>
+			<string>This version has %lld simulator devices; removing it makes them unusable too.</string>
 		</dict>
 	</dict>
 	<key>En büyük %lld dosya listeleniyor.</key>
@@ -818,6 +1309,54 @@
 			<string>Showing the largest %lld files.</string>
 		</dict>
 	</dict>
+	<key>Klasördeki %lld dosya başka dosyalarla aynı alanı paylaşıyor (sabit bağ veya APFS klonu); sıkıştırmak bu paylaşımı bozar. Dokunulmadı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld file in the folder shares its space with other files (hard link or APFS clone); compressing would break that sharing. Left untouched.</string>
+			<key>other</key>
+			<string>%lld files in the folder share their space with other files (hard links or APFS clones); compressing would break that sharing. Left untouched.</string>
+		</dict>
+	</dict>
+	<key>Kullanıcı geçici klasöründe %lld günden uzun süredir dokunulmamış dosyalar.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Files in the user temporary folder untouched for more than %lld day.</string>
+			<key>other</key>
+			<string>Files in the user temporary folder untouched for more than %lld days.</string>
+		</dict>
+	</dict>
+	<key>Mac %lld dakika uyanık tutulacak</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Your Mac will stay awake for %lld minute</string>
+			<key>other</key>
+			<string>Your Mac will stay awake for %lld minutes</string>
+		</dict>
+	</dict>
 	<key>Oturum %lld dakikada bitirildi.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -834,6 +1373,38 @@
 			<string>Session ended after %lld minutes.</string>
 		</dict>
 	</dict>
+	<key>Pano geçmişinde %lld öğe</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld item in clipboard history</string>
+			<key>other</key>
+			<string>%lld items in clipboard history</string>
+		</dict>
+	</dict>
+	<key>Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; güncelleme sonrası geride kalmış olabilir. Üzerinde %lld simülatör aygıtı var, kaldırırsan onlar da kullanılamaz olur.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>None of the selected Xcode’s SDKs matches this version; it may be left over from an update. It has %lld simulator device, which becomes unusable if you remove it.</string>
+			<key>other</key>
+			<string>None of the selected Xcode’s SDKs matches this version; it may be left over from an update. It has %lld simulator devices, which become unusable if you remove them.</string>
+		</dict>
+	</dict>
 	<key>Son %lld ölçüm:</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -848,6 +1419,38 @@
 			<string>Last %lld sample:</string>
 			<key>other</key>
 			<string>Last %lld samples:</string>
+		</dict>
+	</dict>
+	<key>Son haftanın hızıyla yaklaşık %lld gün içinde dolacak.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>At last week’s pace it fills in about %lld day.</string>
+			<key>other</key>
+			<string>At last week’s pace it fills in about %lld days.</string>
+		</dict>
+	</dict>
+	<key>Çalışma zamanı kaldırılmış %lld aygıt; hiçbir zaman açılamazlar.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld device whose runtime was removed; it can never boot.</string>
+			<key>other</key>
+			<string>%lld devices whose runtime was removed; they can never boot.</string>
 		</dict>
 	</dict>
 	<key>Çentik başına %lld satır</key>
@@ -882,10 +1485,10 @@
 			<string>For %lld minutes, CPU use has stayed above %@. Task Manager shows the processes using the most.</string>
 		</dict>
 	</dict>
-	<key>%lld sensör</key>
+	<key>… ve %lld öğe daha</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
+		<string>… and %#@count@</string>
 		<key>count</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -893,580 +1496,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld sensor</string>
+			<string>%lld more item</string>
 			<key>other</key>
-			<string>%lld sensors</string>
-		</dict>
-	</dict>
-	<key>%lld sensör; en yüksek ve ortalama</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld sensor; maximum and average</string>
-			<key>other</key>
-			<string>%lld sensors; maximum and average</string>
-		</dict>
-	</dict>
-	<key>%lld sonuç</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld result</string>
-			<key>other</key>
-			<string>%lld results</string>
-		</dict>
-	</dict>
-	<key>%lld dakika uyanık tut</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Keep awake for %lld minute</string>
-			<key>other</key>
-			<string>Keep awake for %lld minutes</string>
-		</dict>
-	</dict>
-	<key>Mac %lld dakika uyanık tutulacak</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Your Mac will stay awake for %lld minute</string>
-			<key>other</key>
-			<string>Your Mac will stay awake for %lld minutes</string>
-		</dict>
-	</dict>
-	<key>%lld karakter</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld character</string>
-			<key>other</key>
-			<string>%lld characters</string>
-		</dict>
-	</dict>
-	<key>%lld raf öğesi</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld shelf item</string>
-			<key>other</key>
-			<string>%lld shelf items</string>
-		</dict>
-	</dict>
-	<key>%lld pencere</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld window</string>
-			<key>other</key>
-			<string>%lld windows</string>
-		</dict>
-	</dict>
-	<key>%lld bölüm · %lld piksel</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@sections@ · %#@pixels@</string>
-		<key>sections</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld section</string>
-			<key>other</key>
-			<string>%lld sections</string>
-		</dict>
-		<key>pixels</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld pixel</string>
-			<key>other</key>
-			<string>%lld pixels</string>
-		</dict>
-	</dict>
-	<key>%lld öğe kalıcı olarak silindi.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld item permanently deleted.</string>
-			<key>other</key>
-			<string>%lld items permanently deleted.</string>
-		</dict>
-	</dict>
-	<key>%lld öğe kalıcı olarak siliniyor…</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Permanently deleting %lld item…</string>
-			<key>other</key>
-			<string>Permanently deleting %lld items…</string>
-		</dict>
-	</dict>
-	<key>%lld öğe seçili · %@</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@ · %@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld item selected</string>
-			<key>other</key>
-			<string>%lld items selected</string>
-		</dict>
-	</dict>
-	<key>%lld seçili öğe filtre yüzünden görünmüyor</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld selected item is hidden by the filter</string>
-			<key>other</key>
-			<string>%lld selected items are hidden by the filter</string>
-		</dict>
-	</dict>
-	<key>%lld gizli kalemi geri getir</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Bring back %lld hidden item</string>
-			<key>other</key>
-			<string>Bring back %lld hidden items</string>
-		</dict>
-	</dict>
-	<key>%lld öğe Çöp’e taşındı (%@); alan Çöp boşaltılınca geri gelir.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@ (%@); the space returns when you empty it.</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld item moved to the Trash</string>
-			<key>other</key>
-			<string>%lld items moved to the Trash</string>
-		</dict>
-	</dict>
-	<key>%lld öğe kaldırıldı; %@ boşaldı.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@; %@ freed.</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld item removed</string>
-			<key>other</key>
-			<string>%lld items removed</string>
-		</dict>
-	</dict>
-	<key>%lld öğe kaldırılamadı. İlki: %@: %@</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@ First: %@: %@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld item could not be removed.</string>
-			<key>other</key>
-			<string>%lld items could not be removed.</string>
-		</dict>
-	</dict>
-	<key>%lld güvenli öğe kaldırıldı; %@ boşaldı.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@; %@ freed.</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld safe item removed</string>
-			<key>other</key>
-			<string>%lld safe items removed</string>
-		</dict>
-	</dict>
-	<key>%lld işlem yönetici parolası ister; mümkün olan her şey tek istemde toplanır.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld operation needs the administrator password; everything possible is folded into one prompt.</string>
-			<key>other</key>
-			<string>%lld operations need the administrator password; everything possible is folded into one prompt.</string>
-		</dict>
-	</dict>
-	<key>%lld aygıtın uygulamaları, verileri ve fotoğrafları. Sıfırlamak aygıtı fabrika durumuna getirir.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Apps, data and photos of %lld device. Erasing resets it to factory state.</string>
-			<key>other</key>
-			<string>Apps, data and photos of %lld devices. Erasing resets a device to factory state.</string>
-		</dict>
-	</dict>
-	<key>Bu sürümde %lld simülatör aygıtı var; kaldırırsan aygıtlar da kullanılamaz olur.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>This version has %lld simulator device; removing it makes it unusable too.</string>
-			<key>other</key>
-			<string>This version has %lld simulator devices; removing it makes them unusable too.</string>
-		</dict>
-	</dict>
-	<key>Çalışma zamanı kaldırılmış %lld aygıt; hiçbir zaman açılamazlar.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld device whose runtime was removed; it can never boot.</string>
-			<key>other</key>
-			<string>%lld devices whose runtime was removed; they can never boot.</string>
-		</dict>
-	</dict>
-	<key>%lld gündür boşta</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Idle for %lld day</string>
-			<key>other</key>
-			<string>Idle for %lld days</string>
-		</dict>
-	</dict>
-	<key>%lld gündür dokunulmadı</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Untouched for %lld day</string>
-			<key>other</key>
-			<string>Untouched for %lld days</string>
-		</dict>
-	</dict>
-	<key>Kullanıcı geçici klasöründe %lld günden uzun süredir dokunulmamış dosyalar.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>Files in the user temporary folder untouched for more than %lld day.</string>
-			<key>other</key>
-			<string>Files in the user temporary folder untouched for more than %lld days.</string>
-		</dict>
-	</dict>
-	<key>%@ içinde %lld günden eski öğeleri sil</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>Delete items in %@ older than %#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld day</string>
-			<key>other</key>
-			<string>%lld days</string>
-		</dict>
-	</dict>
-	<key>%lld klasör arşivlendi; %@ kazanıldı. Gerektiğinde “Arşivler”den geri yükleyebilirsin.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@; %@ saved. You can restore from “Archives” when needed.</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld folder archived</string>
-			<key>other</key>
-			<string>%lld folders archived</string>
-		</dict>
-	</dict>
-	<key>%lld güvenli kalem kaldırıldı; %@ boşaldı.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@; %@ freed.</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld safe item removed</string>
-			<key>other</key>
-			<string>%lld safe items removed</string>
-		</dict>
-	</dict>
-	<key>%lld öğe sıkıştırıldı; %@ kazanıldı. Hiçbir şey silinmedi, tüm yollar çalışmaya devam ediyor.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@; %@ saved. Nothing was deleted and every path keeps working.</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld item compressed</string>
-			<key>other</key>
-			<string>%lld items compressed</string>
-		</dict>
-	</dict>
-	<key>Klasördeki %lld dosya başka dosyalarla aynı alanı paylaşıyor (sabit bağ veya APFS klonu); sıkıştırmak bu paylaşımı bozar. Dokunulmadı.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld file in the folder shares its space with other files (hard link or APFS clone); compressing would break that sharing. Left untouched.</string>
-			<key>other</key>
-			<string>%lld files in the folder share their space with other files (hard links or APFS clones); compressing would break that sharing. Left untouched.</string>
-		</dict>
-	</dict>
-	<key>%lld Güvenli kalem; her komut silmeden önce gösterilir ve onayını bekler.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@; every command is shown before deleting and waits for your confirmation.</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld Safe item</string>
-			<key>other</key>
-			<string>%lld Safe items</string>
-		</dict>
-	</dict>
-	<key>%lld kalem</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld item</string>
-			<key>other</key>
-			<string>%lld items</string>
-		</dict>
-	</dict>
-	<key>%lld yer okunamadı (izin yok); bunların boyutu toplamlara dahil değil. Tam Disk Erişimi daha eksiksiz bir tarama sağlar.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@ (no permission); their size is not in the totals. Full Disk Access gives a more complete scan.</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld place could not be read</string>
-			<key>other</key>
-			<string>%lld places could not be read</string>
-		</dict>
-	</dict>
-	<key>%lld öğe · toplam %@</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@ · total %@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld item</string>
-			<key>other</key>
-			<string>%lld items</string>
-		</dict>
-	</dict>
-	<key>%lld hatalı okuma</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>%lld bad read</string>
-			<key>other</key>
-			<string>%lld bad reads</string>
-		</dict>
-	</dict>
-	<key>Bellek kontrolünde %lld hatalı okuma bulundu. Testi tekrarla; sürerse Apple Diagnostics ile donanımı denetlet.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>lld</string>
-			<key>one</key>
-			<string>The memory check found %lld bad read. Run the test again; if it persists, check the hardware with Apple Diagnostics.</string>
-			<key>other</key>
-			<string>The memory check found %lld bad reads. Run the test again; if it persists, check the hardware with Apple Diagnostics.</string>
+			<string>%lld more items</string>
 		</dict>
 	</dict>
 </dict>

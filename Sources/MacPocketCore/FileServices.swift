@@ -1,4 +1,3 @@
-import CryptoKit
 import Darwin
 import Foundation
 
@@ -32,148 +31,10 @@ public struct FileIdentity: Codable, Equatable, Sendable {
     var objectKey: String { "\(device):\(inode)" }
 }
 
-public struct ScannedFile: Identifiable, Codable, Sendable, Equatable {
-    public var id: String { url.path }
-    public let url: URL
-    public let identity: FileIdentity
-    public var bytes: Int64 { max(0, identity.size) }
-    public var modifiedAt: Date { Date(timeIntervalSince1970: Double(identity.modifiedSeconds)) }
-}
-
-public struct FolderUsage: Identifiable, Sendable {
-    public var id: String { url.path }
-    public let url: URL
-    public let identity: FileIdentity
-    public var bytes: Int64
-    public var fileCount: Int
-}
-
-public struct FileScanOptions: Sendable {
-    public var maximumEntries = 200_000
-    public var maximumRetainedFiles = 8_000
-    public var maximumDuration: TimeInterval = 45
-    public var includeHidden = true
-    /// Nil scans all regular files; filtering precedes retention and byte totals.
-    public var allowedExtensions: Set<String>? = nil
-    public init() {}
-}
-
-public struct FileScanProgress: Sendable {
-    public let visitedEntries: Int
-    public let fileCount: Int
-    public let bytes: Int64
-}
-
-public struct FileScanReport: Sendable {
-    public let root: URL
-    public let scannedAt: Date
-    public let files: [ScannedFile]
-    public let folders: [FolderUsage]
-    public let fileCount: Int
-    public let bytes: Int64
-    public let skippedLinks: Int
-    public let inaccessibleCount: Int
-    public let issues: [String]
-    public let limitReached: Bool
-    /// Files inside packages; counted in totals but intentionally not listed.
-    public var packagedFileCount = 0
-    public var retainedAllFiles: Bool { files.count + packagedFileCount == fileCount }
-}
-
-/// Metadata-only traversal. Symlinks are not followed and hard links count once.
-public actor FileScanner {
-    public init() {}
-    public func scan(_ root: URL, options: FileScanOptions = .init(),
-                     progress: @Sendable (FileScanProgress) async -> Void = { _ in }) async throws -> FileScanReport {
-        let root = try canonicalFileURL(root.standardizedFileURL)
-        let rootIdentity = try FileIdentity.read(root)
-        guard rootIdentity.isDirectory else { throw FileServiceError.notDirectory }
-        let started = Date()
-        let allowedExtensions = options.allowedExtensions.map { Set($0.map { $0.lowercased() }) }
-        let maximumEntries = max(1, options.maximumEntries)
-        let retainedLimit = min(50_000, max(1, options.maximumRetainedFiles))
-        let deadline = started.addingTimeInterval(max(0.1, min(300, options.maximumDuration)))
-        var files: [ScannedFile] = []
-        var folders: [String: FolderUsage] = [:]
-        var seen = Set<String>()
-        var visited = 0, fileCount = 0, skippedLinks = 0
-        var bytes: Int64 = 0
-        var limited = false
-        var packagedFileCount = 0
-        // DirectoryEnumerator's error callback is synchronous on this traversal.
-        let errors = ScanErrors()
-        let enumerationOptions: FileManager.DirectoryEnumerationOptions = options.includeHidden ? [] : [.skipsHiddenFiles]
-        guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil,
-                                                              options: enumerationOptions, errorHandler: { url, error in
-            errors.count += 1
-            if errors.messages.count < 24 { errors.messages.append("\(url.lastPathComponent): \(error.localizedDescription)") }
-            return true
-        }) else { throw FileServiceError.unreadable }
-        // Enumeration is depth-first, so the innermost open package is a single prefix.
-        var packagePrefix: String?
-        while let url = enumerator.nextObject() as? URL {
-            try Task.checkCancellation()
-            if visited >= maximumEntries || Date() >= deadline { limited = true; break }
-            visited += 1
-            // Reported before any `continue`, so filtered scans still show progress.
-            if visited.isMultiple(of: 128) {
-                await progress(.init(visitedEntries: visited, fileCount: fileCount, bytes: bytes))
-                await Task.yield()
-            }
-            if let prefix = packagePrefix, !url.path.hasPrefix(prefix) { packagePrefix = nil }
-            do {
-                let identity = try FileIdentity.read(url)
-                if identity.isSymbolicLink { skippedLinks += 1; enumerator.skipDescendants(); continue }
-                if identity.device != rootIdentity.device { enumerator.skipDescendants(); continue }
-                if identity.isDirectory, packagePrefix == nil, Self.isPackage(url) { packagePrefix = url.path + "/" }
-                guard identity.isRegularFile else { continue }
-                if let extensions = allowedExtensions, !extensions.contains(url.pathExtension.lowercased()) { continue }
-                guard seen.insert(identity.objectKey).inserted else { continue }
-                let file = ScannedFile(url: url, identity: identity)
-                // Package contents (.app, .photoslibrary, ...) count toward totals but are never offered
-                // individually: trashing one resource inside a bundle corrupts the whole package.
-                if packagePrefix == nil {
-                    files.append(file)
-                    if files.count > retainedLimit * 2 {
-                        files.sort { $0.bytes > $1.bytes }
-                        files.removeLast(files.count - retainedLimit)
-                    }
-                } else { packagedFileCount += 1 }
-                fileCount += 1
-                bytes = bytes.addingReportingOverflow(file.bytes).overflow ? Int64.max : bytes + file.bytes
-                let relative = Array(url.pathComponents.dropFirst(root.pathComponents.count))
-                if relative.count > 1, let first = relative.first {
-                    if folders[first] == nil {
-                        let folderURL = root.appendingPathComponent(first, isDirectory: true)
-                        folders[first] = FolderUsage(url: folderURL, identity: try FileIdentity.read(folderURL), bytes: 0, fileCount: 0)
-                    }
-                    folders[first]?.bytes += file.bytes
-                    folders[first]?.fileCount += 1
-                }
-            } catch {
-                errors.count += 1
-                if errors.messages.count < 24 { errors.messages.append("\(url.lastPathComponent): \(error.localizedDescription)") }
-            }
-        }
-        try Task.checkCancellation()
-        files.sort { $0.bytes > $1.bytes }
-        if files.count > retainedLimit { files.removeLast(files.count - retainedLimit) }
-        await progress(.init(visitedEntries: visited, fileCount: fileCount, bytes: bytes))
-        return FileScanReport(root: root, scannedAt: started, files: files,
-                              folders: folders.values.sorted { $0.bytes > $1.bytes },
-                              fileCount: fileCount, bytes: bytes, skippedLinks: skippedLinks,
-                              inaccessibleCount: errors.count, issues: errors.messages, limitReached: limited,
-                              packagedFileCount: packagedFileCount)
-    }
-
-    static func isPackage(_ url: URL) -> Bool {
-        (try? url.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true
-    }
-}
-
-private final class ScanErrors {
-    var count = 0
-    var messages: [String] = []
+/// True for bundles such as .app or .photoslibrary. Their contents are measured but never offered one by one:
+/// removing a single resource corrupts the whole package.
+func isPackageDirectory(_ url: URL) -> Bool {
+    (try? url.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true
 }
 
 public enum FileServiceError: Error, LocalizedError {
@@ -227,7 +88,7 @@ public struct FileTrashRequest: Sendable {
         if descendant {
             var ancestor = url.deletingLastPathComponent()
             while ancestor.path.count > root.path.count, ancestor.path.hasPrefix(root.path) {
-                if FileScanner.isPackage(ancestor) { throw FileServiceError.insidePackage }
+                if isPackageDirectory(ancestor) { throw FileServiceError.insidePackage }
                 ancestor = ancestor.deletingLastPathComponent()
             }
         }
@@ -341,50 +202,4 @@ public actor FileTrashService {
         }
         return results
     }
-}
-
-public struct DuplicateFileGroup: Identifiable, Sendable {
-    public let id: String
-    public let files: [ScannedFile]
-    public var duplicateBytes: Int64 { (files.first?.bytes ?? 0) * Int64(max(0, files.count - 1)) }
-}
-
-public actor DuplicateFinder {
-    public init() {}
-    public func groups(in files: [ScannedFile], progress: @Sendable (Int, Int) async -> Void = { _, _ in }) async throws -> [DuplicateFileGroup] {
-        let candidates = Dictionary(grouping: files.filter { $0.bytes > 0 }, by: \.bytes).values.filter { $0.count > 1 }.flatMap { $0 }
-        var hashes: [String: [ScannedFile]] = [:]
-        for (index, file) in candidates.enumerated() {
-            try Task.checkCancellation()
-            // One unreadable, vanished or cloud-only file must not discard the whole comparison.
-            if let hash = try await Self.hash(file) { hashes[hash, default: []].append(file) }
-            await progress(index + 1, candidates.count)
-        }
-        return hashes.compactMap { hash, group in
-            group.count > 1 ? DuplicateFileGroup(id: hash, files: group.sorted { $0.url.path < $1.url.path }) : nil
-        }.sorted { $0.duplicateBytes > $1.duplicateBytes }
-    }
-
-    /// Nil when the file changed, is unreadable, or is an iCloud placeholder (reading would download it).
-    private static func hash(_ file: ScannedFile) async throws -> String? {
-        var info = stat()
-        guard lstat(file.url.path, &info) == 0, info.st_flags & datalessFlag == 0,
-              (try? FileIdentity.read(file.url)) == file.identity,
-              let handle = try? FileHandle(forReadingFrom: file.url) else { return nil }
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        do {
-            while let data = try handle.read(upToCount: 1_048_576), !data.isEmpty {
-                try Task.checkCancellation()
-                hasher.update(data: data)
-                await Task.yield()
-            }
-        } catch is CancellationError { throw CancellationError() }
-        catch { return nil }
-        guard (try? FileIdentity.read(file.url)) == file.identity else { return nil }
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
-    }
-
-    /// SF_DATALESS from <sys/stat.h>; not exported to Swift.
-    private static let datalessFlag: UInt32 = 0x4000_0000
 }

@@ -3,6 +3,8 @@ import Foundation
 extension SystemDataCatalog {
     /// Existing, canonical directories for catalog locations. A trailing `*` matches any suffix in the last
     /// component. Paths nested inside another returned path are dropped so nothing is counted twice.
+    /// A home location reached through a link anywhere below the home folder is skipped: its contents live
+    /// somewhere MacPocket did not choose, and removing "the contents of" it would reach there.
     static func resolve(_ locations: [String], home: URL, systemRoot: URL = URL(fileURLWithPath: "/")) -> [String] {
         var found = Set<String>()
         for location in locations {
@@ -19,6 +21,7 @@ extension SystemDataCatalog {
             }
             for url in candidates {
                 guard let canonical = existingCanonicalPath(url) else { continue }
+                if !location.hasPrefix("/"), !isUnlinked(url, canonical: canonical, home: home) { continue }
                 var info = stat()
                 guard lstat(canonical, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else { continue }
                 found.insert(canonical)
@@ -26,6 +29,14 @@ extension SystemDataCatalog {
         }
         let sorted = found.sorted()
         return sorted.filter { path in !sorted.contains { $0 != path && path.hasPrefix($0 + "/") } }
+    }
+
+    /// True when no link sits between the home folder and `url`: its real path is the home's real path plus
+    /// the same relative path.
+    static func isUnlinked(_ url: URL, canonical: String? = nil, home: URL) -> Bool {
+        guard let real = canonical ?? existingCanonicalPath(url), let realHome = existingCanonicalPath(home),
+              url.path.hasPrefix(home.path + "/") else { return false }
+        return real == realHome + url.path.dropFirst(home.path.count)
     }
 
     /// An absolute location under `systemRoot`; with the real root this is the path itself.
@@ -225,7 +236,10 @@ extension SystemDataScanner {
         }
 
         let items = await concurrentMap(candidates) { candidate -> SystemDataItem? in
-            guard !control.isCancelled, let path = existingCanonicalPath(candidate.url) else { return nil }
+            // A folder reached through a link lives somewhere MacPocket did not choose; it is never offered.
+            let linked = candidate.url.path.hasPrefix(env.home.path + "/") ? !SystemDataCatalog.isUnlinked(candidate.url, home: env.home)
+                                                                         : !SystemDataProjectFinder.isRealDirectory(candidate.url.path)
+            guard !control.isCancelled, !linked, let path = existingCanonicalPath(candidate.url) else { return nil }
             var info = stat()
             guard lstat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else { return nil }
             // Inside a place another probe explains: skip. Containing one: measure only what is left over.
@@ -237,11 +251,17 @@ extension SystemDataScanner {
             guard measurement.allocatedBytes >= candidate.threshold else { return nil }
             let name = candidate.url.lastPathComponent
             let (detail, regeneration) = ownerDescription(name: name, env: env)
+            // The size leaves out folders other rows explain, but removing the folder would take them too — some of
+            // them rows MacPocket deliberately won't delete (chat media, a newer IDE's settings). Such a folder is
+            // shown, not offered.
+            let holdsOtherRows = !inside.isEmpty
             return SystemDataItem(
-                id: "other.\(path)", group: .other, title: name, detail: detail, safety: .review, regeneration: regeneration,
-                paths: [path], sizeBytes: measurement.allocatedBytes,
+                id: "other.\(path)", group: .other, title: name, detail: detail, safety: holdsOtherRows ? .manual : .review,
+                regeneration: regeneration, paths: [path], sizeBytes: measurement.allocatedBytes,
                 lastActivity: measurement.newestModification > 0 ? Date(timeIntervalSince1970: Double(measurement.newestModification)) : nil,
-                action: .removeFolder)
+                action: holdsOtherRows
+                    ? .manual(hint: String(localized: "Bu klasörün içindeki bazı parçalar ayrı satırlarda; klasörü bütün olarak silme, o satırları kullan."))
+                    : .removeFolder)
         }
         return items.sorted { $0.id < $1.id }
     }

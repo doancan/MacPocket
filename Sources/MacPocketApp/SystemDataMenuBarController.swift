@@ -1,7 +1,7 @@
 import AppKit
 import MacPocketCore
 
-/// The optional Disk Röntgeni menu bar item: System Data size, free space or just the icon, from the last
+/// The optional Sistem Verisi menu bar item: System Data size, free space or just the icon, from the last
 /// scan. It owns its own status item, separate from the app's main ones, and only exists while the user has
 /// switched it on.
 @MainActor
@@ -31,7 +31,7 @@ final class SystemDataMenuBarController: NSObject {
         let item = statusItem ?? statusBar.statusItem(withLength: NSStatusItem.variableLength)
         statusItem = item
         guard let button = item.button else { return }
-        button.image = NSImage(systemSymbolName: "scope", accessibilityDescription: String(localized: "Disk Röntgeni"))
+        button.image = NSImage(systemSymbolName: "scope", accessibilityDescription: String(localized: "Sistem Verisi"))
         button.imagePosition = style.title(for: summary) == nil ? .imageOnly : .imageLeading
         button.title = style.title(for: summary).map { " " + $0 } ?? ""
         button.toolTip = tooltip(summary)
@@ -44,14 +44,14 @@ final class SystemDataMenuBarController: NSObject {
     }
 
     private func tooltip(_ summary: SystemDataSummary?) -> String {
-        guard let summary else { return String(localized: "Disk Röntgeni: henüz tarama yok") }
+        guard let summary else { return String(localized: "Sistem Verisi: henüz tarama yok") }
         func size(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file, spellsOutZero: false)) }
         return String(localized: "Sistem Verisi \(size(summary.systemDataBytes)), güvenle boşaltılabilir \(size(summary.safeBytes)), boş alan \(size(summary.freeBytes))")
     }
 
     private func menu(_ summary: SystemDataSummary?) -> NSMenu {
         let menu = NSMenu()
-        let open = NSMenuItem(title: String(localized: "Disk Röntgeni’ni Aç"), action: #selector(openPage), keyEquivalent: "")
+        let open = NSMenuItem(title: String(localized: "Disk Temizleyici’yi Aç"), action: #selector(openPage), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
         if let summary {

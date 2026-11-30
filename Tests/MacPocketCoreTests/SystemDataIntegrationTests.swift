@@ -9,7 +9,7 @@ import MacPocketTestSupport
 @Suite struct SystemDataIntegrationTests {
     private func makeRoot() throws -> URL {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-int-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-int-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }

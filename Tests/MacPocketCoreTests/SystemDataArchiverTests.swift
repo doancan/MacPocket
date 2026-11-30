@@ -5,7 +5,7 @@ import Testing
 @Suite struct SystemDataArchiverTests {
     private func makeRoot() throws -> URL {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-arc-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-arc-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }

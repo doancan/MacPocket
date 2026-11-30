@@ -6,10 +6,10 @@ import SwiftUI
 enum PocketPage: String, CaseIterable, Identifiable, Hashable {
     case overview = "Genel Bakış", performance = "Sistem İzleme", power = "Güç Merkezi"
     case menuBar = "İstatistik Çubuğu"
-    case cleanup = "Temizlik", storage = "Disk Analizi", applications = "Uygulamalar", tools = "Araçlar"
+    case diskManager = "Disk Yöneticisi", applications = "Uygulamalar", tools = "Araçlar"
     case network = "Ağ Yönetimi"
     case ssh = "SSH Yöneticisi"
-    // Last, so ⌘1…⌘9 (the first nine cases) keep their pages.
+    // ⌘1…⌘9 go to the first nine cases in this order; last, so it takes no shortcut from another page.
     case benchmark = "Performans"
     var id: String { rawValue }
     var icon: String {
@@ -17,8 +17,7 @@ enum PocketPage: String, CaseIterable, Identifiable, Hashable {
         case .overview: "square.grid.2x2.fill"
         case .performance: "waveform.path.ecg"
         case .power: "bolt.fill"
-        case .cleanup: "sparkles"
-        case .storage: "internaldrive.fill"
+        case .diskManager: "internaldrive.fill"
         case .applications: "app.badge.fill"
         case .tools: "wrench.and.screwdriver.fill"
         case .network: "network"
@@ -27,11 +26,63 @@ enum PocketPage: String, CaseIterable, Identifiable, Hashable {
         case .benchmark: "gauge.with.dots.needle.67percent"
         }
     }
+
+    /// A stored page name, including pages merged into Disk Yöneticisi: they open the tab they became.
+    static func stored(_ value: String) -> (page: PocketPage, diskTab: DiskManagerTab?)? {
+        if let page = PocketPage(rawValue: value) { return (page, nil) }
+        switch value {
+        case "Temizlik": return (.diskManager, .systemData)
+        case "Disk Analizi": return (.diskManager, .overview)
+        default: return nil
+        }
+    }
+}
+
+/// The tabs of Disk Yöneticisi. Raw values are stable identifiers (stored, and used as command-bar ids).
+enum DiskManagerTab: String, CaseIterable, Identifiable, Hashable {
+    // `systemData` is Disk Temizleyici. `lens` is the Alan Haritası tab; it kept its stored id when the file
+    // lists were merged into it.
+    case overview = "disk-overview", systemData = "system-data", lens = "space-lens"
+    var id: String { rawValue }
+
+    /// A stored or linked tab id, including retired ones: the Dosyalar tab became part of the map, and the
+    /// quick cleaner (`system-junk`) became part of Disk Temizleyici.
+    init?(stored value: String) {
+        switch value {
+        case "disk-files": self = .lens
+        case "system-junk": self = .systemData
+        default: self.init(rawValue: value)
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .overview: "internaldrive"
+        case .systemData: "sparkles"
+        case .lens: "square.grid.3x3.square"
+        }
+    }
+    var localizedTitle: String {
+        switch self {
+        case .overview: String(localized: "Genel Bakış")
+        case .systemData: String(localized: "Disk Temizleyici")
+        case .lens: String(localized: "Alan Haritası")
+        }
+    }
+
+    /// Tools that moved into Disk Yöneticisi: a stored or linked tool name opens its tab instead.
+    static func replacing(tool value: String) -> DiskManagerTab? {
+        switch value {
+        case "Disk Sağlığı", "USB Çıkarma Yöneticisi": .overview
+        case "Disk Röntgeni": .systemData
+        default: nil
+        }
+    }
 }
 
 /// Raw values are stable identifiers; show `localizedTitle` instead.
 enum PocketTool: String, Identifiable {
-    case similarImages = "Benzer Görseller", screenCleaning = "Ekran Temizleme"
+    case screenCleaning = "Ekran Temizleme"
     case practical = "Pratik Araçlar"
     case taskManager = "Görev Yöneticisi", diagnostics = "Sistem Raporları", windowSwitcher = "Pencere Geçişi"
     case hiddenSettings = "Gizli Ayarlar", clipboard = "Pano Geçmişi", windowLayout = "Pencere Yerleşimi"
@@ -42,10 +93,9 @@ enum PocketTool: String, Identifiable {
     case mouseButtons = "Fare Tuşları"
     case mouseScroll = "Fare Kaydırma", audio = "Ses Çıkışı", mixer = "Ses Mikseri"
     case recorder = "Ekran Kaydı", screenshot = "Ekran Görüntüsü", bluetoothBattery = "Bluetooth Pilleri", displays = "Ekran Ayarları"
-    case peripherals = "USB ve Thunderbolt", diskHealth = "Disk Sağlığı", systemData = "Disk Röntgeni"
+    case peripherals = "USB ve Thunderbolt"
     case powerSchedule = "Güç Zamanlaması"
     case startupItems = "Başlangıç Öğeleri", maintenance = "Bakım"
-    case usbEject = "USB Çıkarma Yöneticisi"
     case commandBar = "Komut Çubuğu"
     case shelf = "Dosya Rafı"
     case menuBarOrganizer = "Menü Çubuğu Düzenleyici"
@@ -65,16 +115,19 @@ final class PocketNavigation: ObservableObject {
     @Published var menuBarModule: MenuBarModule?
     /// The tab the Ağ Yönetimi page shows; kept while the person visits other pages.
     @Published var networkTab: NetworkTab { didSet { rememberIfChanged(oldValue != networkTab) } }
+    /// The tab Disk Yöneticisi shows; kept while the person visits other pages.
+    @Published var diskTab: DiskManagerTab { didSet { rememberIfChanged(oldValue != diskTab) } }
 
     init(launch: LaunchDestination = .atLaunch()) {
         page = launch.page
         tool = launch.tool
         networkTab = launch.networkTab ?? .diagnosis
+        diskTab = launch.diskTab ?? .overview
     }
 
     private func rememberIfChanged(_ changed: Bool) {
         guard changed else { return }
-        LaunchDestination(page: page, tool: tool, networkTab: networkTab).remember()
+        LaunchDestination(page: page, tool: tool, networkTab: networkTab, diskTab: diskTab).remember()
     }
     var title: String { page == .tools ? tool?.localizedTitle ?? page.localizedTitle : page.localizedTitle }
     func select(_ page: PocketPage) {
@@ -95,6 +148,11 @@ final class PocketNavigation: ObservableObject {
         page = .tools
         self.tool = tool
     }
+    func open(_ tab: DiskManagerTab) {
+        diskTab = tab
+        tool = nil
+        page = .diskManager
+    }
 }
 
 @MainActor
@@ -108,30 +166,49 @@ struct LaunchDestination: Equatable {
     var page: PocketPage
     var tool: PocketTool?
     var networkTab: NetworkTab?
+    var diskTab: DiskManagerTab?
 
     /// Stored in the launch page setting instead of a page name.
     static let lastVisitedSetting = "lastVisited"
     static let lastPageKey = "MacPocket.lastPage"
     static let lastToolKey = "MacPocket.lastTool"
     static let lastNetworkTabKey = "MacPocket.lastNetworkTab"
+    static let lastDiskTabKey = "MacPocket.lastDiskTab"
 
     static func atLaunch(from defaults: UserDefaults = .standard) -> LaunchDestination {
         let setting = defaults.string(forKey: PocketPreferenceKey.launchPage)
+        let rememberedDiskTab = defaults.string(forKey: lastDiskTabKey).flatMap(DiskManagerTab.init(stored:))
         guard setting == lastVisitedSetting else {
-            return LaunchDestination(page: setting.flatMap(PocketPage.init(rawValue:)) ?? .overview)
+            let stored = setting.flatMap(PocketPage.stored)
+            return LaunchDestination(page: stored?.page ?? .overview, diskTab: stored?.diskTab ?? rememberedDiskTab)
         }
-        // Pages and tools removed in later versions fall back to the overview.
-        guard let page = defaults.string(forKey: lastPageKey).flatMap(PocketPage.init(rawValue:)) else {
+        // Pages and tools removed in later versions fall back to the overview; merged ones open where they went.
+        guard let stored = defaults.string(forKey: lastPageKey).flatMap(PocketPage.stored) else {
             return LaunchDestination(page: .overview)
         }
-        return LaunchDestination(page: page,
-                                 tool: page == .tools ? defaults.string(forKey: lastToolKey).flatMap(PocketTool.init(rawValue:)) : nil,
-                                 networkTab: defaults.string(forKey: lastNetworkTabKey).flatMap(NetworkTab.init(rawValue:)))
+        let toolName = stored.page == .tools ? defaults.string(forKey: lastToolKey) : nil
+        if let toolName, let tab = DiskManagerTab.replacing(tool: toolName) {
+            return LaunchDestination(page: .diskManager, diskTab: tab)
+        }
+        return LaunchDestination(page: stored.page,
+                                 tool: toolName.flatMap(PocketTool.init(rawValue:)),
+                                 networkTab: defaults.string(forKey: lastNetworkTabKey).flatMap(NetworkTab.init(rawValue:)),
+                                 diskTab: stored.diskTab ?? rememberedDiskTab)
     }
 
     func remember(in defaults: UserDefaults = .standard) {
         defaults.set(page.rawValue, forKey: Self.lastPageKey)
         if let tool { defaults.set(tool.rawValue, forKey: Self.lastToolKey) } else { defaults.removeObject(forKey: Self.lastToolKey) }
         if let networkTab { defaults.set(networkTab.rawValue, forKey: Self.lastNetworkTabKey) }
+        if let diskTab { defaults.set(diskTab.rawValue, forKey: Self.lastDiskTabKey) }
+    }
+
+    /// Rewrites a launch-page setting that names a page merged into Disk Yöneticisi, so Settings shows it
+    /// selected; the tab it became is remembered, so later launches still open there.
+    static func migrateMergedPages(in defaults: UserDefaults = .standard) {
+        guard let setting = defaults.string(forKey: PocketPreferenceKey.launchPage), PocketPage(rawValue: setting) == nil,
+              let stored = PocketPage.stored(setting) else { return }
+        defaults.set(stored.page.rawValue, forKey: PocketPreferenceKey.launchPage)
+        if let tab = stored.diskTab { defaults.set(tab.rawValue, forKey: lastDiskTabKey) }
     }
 }

@@ -1,0 +1,471 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%@ içinde %lld günden eski öğeleri sil</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@ içinde %lld günden eski öğeleri sil</string>
+	</dict>
+	<key>%lld Güvenli kalem tek dokunuşla temizlenebilir</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld Güvenli kalem tek dokunuşla temizlenebilir</string>
+	</dict>
+	<key>%lld Güvenli kalem; her komut silmeden önce gösterilir ve onayını bekler.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld Güvenli kalem; her komut silmeden önce gösterilir ve onayını bekler.</string>
+	</dict>
+	<key>%lld Homebrew güncellemesi</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld Homebrew güncellemesi</string>
+	</dict>
+	<key>%lld aday</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld aday</string>
+	</dict>
+	<key>%lld aday bulundu.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld aday bulundu.</string>
+	</dict>
+	<key>%lld araç</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld araç</string>
+	</dict>
+	<key>%lld arka plan uyanması</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld arka plan uyanması</string>
+	</dict>
+	<key>%lld ayar kaydedildi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld ayar kaydedildi.</string>
+	</dict>
+	<key>%lld aygıtın uygulamaları, verileri ve fotoğrafları. Sıfırlamak aygıtı fabrika durumuna getirir.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld aygıtın uygulamaları, verileri ve fotoğrafları. Sıfırlamak aygıtı fabrika durumuna getirir.</string>
+	</dict>
+	<key>%lld açık dosya</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld açık dosya</string>
+	</dict>
+	<key>%lld bağlantı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld bağlantı</string>
+	</dict>
+	<key>%lld bölüm · %lld piksel</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld bölüm · %lld piksel</string>
+	</dict>
+	<key>%lld dakika odaklandın. Kısa bir mola iyi gelir.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld dakika odaklandın. Kısa bir mola iyi gelir.</string>
+	</dict>
+	<key>%lld dakika uyanık tut</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld dakika uyanık tut</string>
+	</dict>
+	<key>%lld değişiklik bekliyor</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld değişiklik bekliyor</string>
+	</dict>
+	<key>%lld disk çıkarıldı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld disk çıkarıldı.</string>
+	</dict>
+	<key>%lld disk çıkarıldı; kullanımda olduğu için çıkarılamayan: %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld disk çıkarıldı; kullanımda olduğu için çıkarılamayan: %@.</string>
+	</dict>
+	<key>%lld dosya</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld dosya</string>
+	</dict>
+	<key>%lld dosya .app veya .photoslibrary gibi paketlerin içinde; toplamlara dahil ama tek tek listelenmez. Paketleri “Klasörler” görünümünde tek öğe olarak bulabilirsin.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld dosya .app veya .photoslibrary gibi paketlerin içinde; toplamlara dahil ama tek tek listelenmez. Paketleri “Klasörler” görünümünde tek öğe olarak bulabilirsin.</string>
+	</dict>
+	<key>%lld favori</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld favori</string>
+	</dict>
+	<key>%lld gizli kalemi geri getir</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld gizli kalemi geri getir</string>
+	</dict>
+	<key>%lld grup · en çok %@ geri alınabilir</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld grup · en çok %@ geri alınabilir</string>
+	</dict>
+	<key>%lld gün</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld gün</string>
+	</dict>
+	<key>%lld güncelleme</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld güncelleme</string>
+	</dict>
+	<key>%lld güncelleme hazır</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld güncelleme hazır</string>
+	</dict>
+	<key>%lld günden uzun süredir dokunulmamış indirilen öğeler. Seçmeden önce incele.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld günden uzun süredir dokunulmamış indirilen öğeler. Seçmeden önce incele.</string>
+	</dict>
+	<key>%lld gündür boşta</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld gündür boşta</string>
+	</dict>
+	<key>%lld gündür dokunulmadı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld gündür dokunulmadı</string>
+	</dict>
+	<key>%lld güvenli kalem kaldırıldı; %@ boşaldı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld güvenli kalem kaldırıldı; %@ boşaldı.</string>
+	</dict>
+	<key>%lld güvenli öğe kaldırıldı; %@ boşaldı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld güvenli öğe kaldırıldı; %@ boşaldı.</string>
+	</dict>
+	<key>%lld hatalı okuma</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld hatalı okuma</string>
+	</dict>
+	<key>%lld işlem yönetici parolası ister; mümkün olan her şey tek istemde toplanır.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld işlem yönetici parolası ister; mümkün olan her şey tek istemde toplanır.</string>
+	</dict>
+	<key>%lld kalem</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kalem</string>
+	</dict>
+	<key>%lld kalem şimdi temizlenebilir</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kalem şimdi temizlenebilir</string>
+	</dict>
+	<key>%lld karakter</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld karakter</string>
+	</dict>
+	<key>%lld kez çalıştır</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kez çalıştır</string>
+	</dict>
+	<key>%lld klasör arşivlendi; %@ kazanıldı. Gerektiğinde “Arşivler”den geri yükleyebilirsin.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld klasör arşivlendi; %@ kazanıldı. Gerektiğinde “Arşivler”den geri yükleyebilirsin.</string>
+	</dict>
+	<key>%lld konu dikkat istiyor.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld konu dikkat istiyor.</string>
+	</dict>
+	<key>%lld kurulu uygulama</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kurulu uygulama</string>
+	</dict>
+	<key>%lld küçük öğe</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld küçük öğe</string>
+	</dict>
+	<key>%lld makro dışa aktarıldı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld makro dışa aktarıldı.</string>
+	</dict>
+	<key>%lld makro içe aktarıldı. Kısayolları kontrol et.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld makro içe aktarıldı. Kısayolları kontrol et.</string>
+	</dict>
+	<key>%lld mantıksal çekirdek</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld mantıksal çekirdek</string>
+	</dict>
+	<key>%lld pencere</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld pencere</string>
+	</dict>
+	<key>%lld raf öğesi</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld raf öğesi</string>
+	</dict>
+	<key>%lld sensör</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld sensör</string>
+	</dict>
+	<key>%lld sensör; en yüksek ve ortalama</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld sensör; en yüksek ve ortalama</string>
+	</dict>
+	<key>%lld seçili öğe filtre yüzünden görünmüyor</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld seçili öğe filtre yüzünden görünmüyor</string>
+	</dict>
+	<key>%lld sonuç</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld sonuç</string>
+	</dict>
+	<key>%lld süreç ağdan gelen bağlantılara açık; diğerleri yalnız bu Mac’ten erişilebilir.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld süreç ağdan gelen bağlantılara açık; diğerleri yalnız bu Mac’ten erişilebilir.</string>
+	</dict>
+	<key>%lld tekil dosya</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld tekil dosya</string>
+	</dict>
+	<key>%lld uyanma</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld uyanma</string>
+	</dict>
+	<key>%lld uygulama</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld uygulama</string>
+	</dict>
+	<key>%lld uyku engeli</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld uyku engeli</string>
+	</dict>
+	<key>%lld yer okunamadı (izin yok); bunların boyutu toplamlara dahil değil. Tam Disk Erişimi daha eksiksiz bir tarama sağlar.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld yer okunamadı (izin yok); bunların boyutu toplamlara dahil değil. Tam Disk Erişimi daha eksiksiz bir tarama sağlar.</string>
+	</dict>
+	<key>%lld yinelenen grup bulundu.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld yinelenen grup bulundu.</string>
+	</dict>
+	<key>%lld çekirdek</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld çekirdek</string>
+	</dict>
+	<key>%lld öğe</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe</string>
+	</dict>
+	<key>%lld öğe kaldırılamadı. İlki: %@: %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe kaldırılamadı. İlki: %@: %@</string>
+	</dict>
+	<key>%lld öğe kaldırıldı; %@ boşaldı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe kaldırıldı; %@ boşaldı.</string>
+	</dict>
+	<key>%lld öğe kalıcı olarak silindi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe kalıcı olarak silindi.</string>
+	</dict>
+	<key>%lld öğe kalıcı olarak siliniyor…</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe kalıcı olarak siliniyor…</string>
+	</dict>
+	<key>%lld öğe okunamadı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe okunamadı</string>
+	</dict>
+	<key>%lld öğe seçili</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe seçili</string>
+	</dict>
+	<key>%lld öğe seçili · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe seçili · %@</string>
+	</dict>
+	<key>%lld öğe sıkıştırıldı; %@ kazanıldı. Hiçbir şey silinmedi, tüm yollar çalışmaya devam ediyor.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe sıkıştırıldı; %@ kazanıldı. Hiçbir şey silinmedi, tüm yollar çalışmaya devam ediyor.</string>
+	</dict>
+	<key>%lld öğe · toplam %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe · toplam %@</string>
+	</dict>
+	<key>%lld öğe Çöp’e taşındı (%@); alan Çöp boşaltılınca geri gelir.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe Çöp’e taşındı (%@); alan Çöp boşaltılınca geri gelir.</string>
+	</dict>
+	<key>%lld öğe Çöp’e taşındı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe Çöp’e taşındı.</string>
+	</dict>
+	<key>%lld öğe Çöp’e taşındı. Toplamlar bir sonraki taramada güncellenir.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe Çöp’e taşındı. Toplamlar bir sonraki taramada güncellenir.</string>
+	</dict>
+	<key>%lld öğe Çöp’e taşınıyor…</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğe Çöp’e taşınıyor…</string>
+	</dict>
+	<key>%lld öğenin uygulaması açık veya incelenmesi gerekiyor.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğenin uygulaması açık veya incelenmesi gerekiyor.</string>
+	</dict>
+	<key>%lld öğeye erişilemedi (izin gerekebilir).</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld öğeye erişilemedi (izin gerekebilir).</string>
+	</dict>
+	<key>24 saatte %lld uyku</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>24 saatte %lld uyku</string>
+	</dict>
+	<key>Açık kalma süresi: %lld saat</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Açık kalma süresi: %lld saat</string>
+	</dict>
+	<key>Bellek kontrolünde %lld hatalı okuma bulundu. Testi tekrarla; sürerse Apple Diagnostics ile donanımı denetlet.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Bellek kontrolünde %lld hatalı okuma bulundu. Testi tekrarla; sürerse Apple Diagnostics ile donanımı denetlet.</string>
+	</dict>
+	<key>Bu hızla yaklaşık %lld gün içinde dolar.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Bu hızla yaklaşık %lld gün içinde dolar.</string>
+	</dict>
+	<key>Bu oturumda %lld kez genişletildi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Bu oturumda %lld kez genişletildi.</string>
+	</dict>
+	<key>Bu sürümde %lld simülatör aygıtı var; kaldırırsan aygıtlar da kullanılamaz olur.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Bu sürümde %lld simülatör aygıtı var; kaldırırsan aygıtlar da kullanılamaz olur.</string>
+	</dict>
+	<key>En büyük %lld dosya listeleniyor.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>En büyük %lld dosya listeleniyor.</string>
+	</dict>
+	<key>Klasördeki %lld dosya başka dosyalarla aynı alanı paylaşıyor (sabit bağ veya APFS klonu); sıkıştırmak bu paylaşımı bozar. Dokunulmadı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Klasördeki %lld dosya başka dosyalarla aynı alanı paylaşıyor (sabit bağ veya APFS klonu); sıkıştırmak bu paylaşımı bozar. Dokunulmadı.</string>
+	</dict>
+	<key>Kullanıcı geçici klasöründe %lld günden uzun süredir dokunulmamış dosyalar.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Kullanıcı geçici klasöründe %lld günden uzun süredir dokunulmamış dosyalar.</string>
+	</dict>
+	<key>Mac %lld dakika uyanık tutulacak</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Mac %lld dakika uyanık tutulacak</string>
+	</dict>
+	<key>Oturum %lld dakikada bitirildi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Oturum %lld dakikada bitirildi.</string>
+	</dict>
+	<key>Pano geçmişinde %lld öğe</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Pano geçmişinde %lld öğe</string>
+	</dict>
+	<key>Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; güncelleme sonrası geride kalmış olabilir. Üzerinde %lld simülatör aygıtı var, kaldırırsan onlar da kullanılamaz olur.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; güncelleme sonrası geride kalmış olabilir. Üzerinde %lld simülatör aygıtı var, kaldırırsan onlar da kullanılamaz olur.</string>
+	</dict>
+	<key>Son %lld ölçüm:</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Son %lld ölçüm:</string>
+	</dict>
+	<key>Son haftanın hızıyla yaklaşık %lld gün içinde dolacak.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Son haftanın hızıyla yaklaşık %lld gün içinde dolacak.</string>
+	</dict>
+	<key>Çalışma zamanı kaldırılmış %lld aygıt; hiçbir zaman açılamazlar.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Çalışma zamanı kaldırılmış %lld aygıt; hiçbir zaman açılamazlar.</string>
+	</dict>
+	<key>Çentik başına %lld satır</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Çentik başına %lld satır</string>
+	</dict>
+	<key>İşlemci kullanımı %lld dakikadır %@ üzerinde. Görev Yöneticisi’nden en çok tüketen süreçlere bakabilirsin.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>İşlemci kullanımı %lld dakikadır %@ üzerinde. Görev Yöneticisi’nden en çok tüketen süreçlere bakabilirsin.</string>
+	</dict>
+	<key>… ve %lld öğe daha</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>… ve %lld öğe daha</string>
+	</dict>
+</dict>
+</plist>

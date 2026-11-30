@@ -7,10 +7,15 @@ public struct EjectVolume: Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
     public let mountPath: String?
-    public init(id: String, name: String, mountPath: String?) {
+    /// The partition's content type (`EFI`, `Apple_APFS`…); nil for APFS volumes.
+    public let content: String?
+    /// The EFI system partition is never mounted by hand; it only looks like a missing volume.
+    public var isEFI: Bool { content == "EFI" }
+    public init(id: String, name: String, mountPath: String?, content: String? = nil) {
         self.id = id
         self.name = name
         self.mountPath = mountPath
+        self.content = content
     }
 }
 
@@ -45,13 +50,14 @@ public struct DiskUsageReport: Sendable {
 }
 
 public enum USBEjectError: Error, LocalizedError, Equatable {
-    case invalidResponse, unavailable, changed, refused(String)
+    case invalidResponse, unavailable, changed, refused(String), mountRefused(String)
     public var errorDescription: String? {
         switch self {
         case .invalidResponse: String(localized: "Harici disk bilgileri okunamadı. Yeniden dene.")
         case .unavailable: String(localized: "Disk artık bağlı değil veya güvenli çıkarma için uygun değil.")
         case .changed: String(localized: "Bağlı disk değişti. Listeyi yenileyip diski yeniden seç.")
         case .refused(let reason): String(localized: "Disk çıkarılamadı: \(reason)")
+        case .mountRefused(let reason): String(localized: "Bölüm bağlanamadı: \(reason)")
         }
     }
 }
@@ -142,7 +148,8 @@ public enum USBEject {
             let volumes = descendants.compactMap { node -> EjectVolume? in
                 guard let volumeID = node["DeviceIdentifier"] as? String,
                       let name = node["VolumeName"] as? String, seen.insert(volumeID).inserted else { return nil }
-                return EjectVolume(id: volumeID, name: name, mountPath: node["MountPoint"] as? String)
+                return EjectVolume(id: volumeID, name: name, mountPath: node["MountPoint"] as? String,
+                                   content: node["Content"] as? String)
             }
             let identities = descendants.compactMap { $0["VolumeUUID"] as? String ?? $0["DiskUUID"] as? String }.sorted()
             let name = details["MediaName"] as? String ?? volumes.first?.name ?? id
@@ -237,6 +244,21 @@ public enum USBEject {
         guard let current = try await load(execute: execute).first(where: { $0.id == drive.id }) else { throw USBEjectError.unavailable }
         guard current.identity == drive.identity else { throw USBEjectError.changed }
         try await (eject ?? nativeEject)(current.id)
+    }
+
+    /// Mounts one unmounted volume of a drive with `diskutil mount`, no force. Like an eject, the drive and the
+    /// volume are checked again right before acting.
+    public static func mount(_ volume: EjectVolume, of drive: EjectDrive, execute: Execute? = nil) async throws {
+        guard let current = try await load(execute: execute).first(where: { $0.id == drive.id }) else { throw USBEjectError.unavailable }
+        guard current.identity == drive.identity else { throw USBEjectError.changed }
+        guard let target = current.volumes.first(where: { $0.id == volume.id }), !target.isEFI,
+              target.id.range(of: #"^disk[0-9]+s[0-9]+$"#, options: .regularExpression) != nil else { throw USBEjectError.unavailable }
+        guard target.mountPath == nil else { return }
+        let result = try await (execute ?? Self.execute)("/usr/sbin/diskutil", ["mount", target.id], 30)
+        guard result.status == 0 else {
+            let reason = result.errorOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+            throw USBEjectError.mountRefused(reason.isEmpty ? String(localized: "diskutil bir hata bildirdi.") : reason)
+        }
     }
 
     static func nativeEject(_ id: String) async throws {

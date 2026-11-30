@@ -13,6 +13,7 @@ public final class StorageScanControl: @unchecked Sendable {
     public let entryLimit: Int
     private let lock = NSLock()
     private var cancelledFlag = false
+    private var stopFlag = false
     private var visited = 0
     private var bytes: Int64 = 0
     private var limitFlag = false
@@ -28,6 +29,9 @@ public final class StorageScanControl: @unchecked Sendable {
 
     public func cancel() { lock.withLock { cancelledFlag = true } }
     public var isCancelled: Bool { lock.withLock { cancelledFlag } }
+    /// Ends the walk early but, unlike `cancel()`, keeps what was measured so far as a partial result.
+    public func stop() { lock.withLock { stopFlag = true } }
+    public var isStopped: Bool { lock.withLock { stopFlag } }
     /// True once the time or entry budget ran out; results are then partial.
     public var limitReached: Bool { lock.withLock { limitFlag } }
 
@@ -55,7 +59,7 @@ public final class StorageScanControl: @unchecked Sendable {
         lock.withLock {
             visited += entries
             bytes = bytes.addingReportingOverflow(added).overflow ? Int64.max : bytes + added
-            if cancelledFlag { return false }
+            if cancelledFlag || stopFlag { return false }
             if visited >= entryLimit || Date() >= deadline { limitFlag = true; return false }
             return true
         }
@@ -93,7 +97,20 @@ struct WalkEntry {
     let allocatedBytes: Int64
     let logicalBytes: Int64
     let modified: Int64
+    /// `st_flags`; carries `SF_DATALESS` for iCloud placeholders whose content is not on this disk.
+    let flags: UInt32
     let error: Int32
+
+    /// SF_DATALESS from <sys/stat.h>; not exported to Swift.
+    static let datalessFlag: UInt32 = 0x4000_0000
+    var isDataless: Bool { flags & Self.datalessFlag != 0 }
+}
+
+extension stat {
+    /// Allocated size: `st_blocks * 512`. APFS clones and sparse files report what they really use.
+    var allocatedByteCount: Int64 { max(0, Int64(st_blocks) * 512) }
+    /// An iCloud placeholder whose content is not on this disk.
+    var isDataless: Bool { st_flags & WalkEntry.datalessFlag != 0 }
 }
 
 enum WalkAction { case proceed, skipDescendants, stop }
@@ -140,8 +157,8 @@ enum TreeWalker {
             }
             let walkEntry = WalkEntry(kind: kind, path: path, level: Int(entry.fts_level),
                                       device: info.st_dev, inode: info.st_ino, links: info.st_nlink, mode: info.st_mode,
-                                      allocatedBytes: max(0, Int64(info.st_blocks) * 512), logicalBytes: max(0, info.st_size),
-                                      modified: Int64(info.st_mtimespec.tv_sec), error: entry.fts_errno)
+                                      allocatedBytes: info.allocatedByteCount, logicalBytes: max(0, info.st_size),
+                                      modified: Int64(info.st_mtimespec.tv_sec), flags: info.st_flags, error: entry.fts_errno)
             switch visit(walkEntry) {
             case .proceed: break
             case .skipDescendants: if kind == .directory { fts_set(fts, pointer, Int32(FTS_SKIP)) }
@@ -162,8 +179,12 @@ public struct StorageMeasurement: Codable, Sendable, Equatable {
     public var directoryCount = 0
     public var skippedLinks = 0
     public var inaccessibleCount = 0
-    /// False when the budget ran out or the walk was cancelled before finishing.
+    /// False when anything is missing from the numbers: the budget ran out, the walk was cancelled, or entries
+    /// were unreadable.
     public var complete = true
+    /// True only when the budget ran out or the walk was cancelled before finishing; a few unreadable
+    /// entries alone leave it false, so a nearly complete result is not presented as a cut-off one.
+    public var truncated = false
     /// Newest modification time seen anywhere in the item (seconds since 1970).
     public var newestModification: Int64 = 0
     public init() {}
@@ -176,6 +197,7 @@ public struct StorageMeasurement: Codable, Sendable, Equatable {
         skippedLinks += other.skippedLinks
         inaccessibleCount += other.inaccessibleCount
         complete = complete && other.complete
+        truncated = truncated || other.truncated
         newestModification = max(newestModification, other.newestModification)
     }
 }
@@ -205,6 +227,7 @@ enum DirectorySizer {
                 result.allocatedBytes += entry.allocatedBytes
                 pendingBytes += entry.allocatedBytes
             case .file:
+                if entry.level > 0, excluded.contains(entry.path) { return .proceed }
                 result.newestModification = max(result.newestModification, entry.modified)
                 if entry.links > 1, !links.insert(device: entry.device, inode: entry.inode) { return .proceed }
                 result.fileCount += 1
@@ -222,6 +245,7 @@ enum DirectorySizer {
             if control.isCancelled { stopped = true }
         }
         if !started { result.inaccessibleCount += 1 }
+        result.truncated = stopped
         result.complete = started && !stopped && result.inaccessibleCount == 0
         return result
     }

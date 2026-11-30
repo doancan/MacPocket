@@ -14,6 +14,8 @@ public struct SystemDataRemovalPreview: Sendable, Equatable {
         public let operations: [String]
         public let warning: String?
         public let requiresAdministrator: Bool
+        /// Emptying the Trash: deleted for good whatever the removal mode is.
+        public let alwaysPermanent: Bool
     }
 
     public let lines: [Line]
@@ -24,6 +26,20 @@ public struct SystemDataRemovalPreview: Sendable, Equatable {
     public var networkBytes: Int64 { lines.filter { $0.regeneration.needsNetwork }.reduce(0) { $0 + $1.sizeBytes } }
     public var requiresAdministrator: Bool { lines.contains(where: \.requiresAdministrator) }
     public var administratorLineCount: Int { lines.filter(\.requiresAdministrator).count }
+    /// True when anything in the plan is deleted for good, so the confirmation may not be accepted with Return
+    /// as if it were recoverable.
+    public var isPermanent: Bool { mode == .deletePermanently || emptiesTrash }
+    /// The Trash row is in the plan; it is emptied for good whatever the mode.
+    public var emptiesTrash: Bool { lines.contains(where: \.alwaysPermanent) }
+    /// Some rows go to the Trash (and can be put back from there).
+    public var movesToTrash: Bool { mode == .moveToTrash && lines.contains { !$0.alwaysPermanent } }
+
+    /// The confirmation's heading. Its button deletes for good as soon as anything does, so a plan that moves
+    /// some rows to the Trash and empties the Trash says that, rather than ask about the Trash alone.
+    public var question: String {
+        if movesToTrash && emptiesTrash { return String(localized: "Bazı öğeler kalıcı silinecek") }
+        return movesToTrash ? String(localized: "Seçilen öğeler Çöp’e taşınsın mı?") : String(localized: "Seçilen öğeler kalıcı olarak silinsin mi?")
+    }
 
     /// The whole plan as plain text, for the pasteboard.
     public var copyText: String {
@@ -40,9 +56,10 @@ public enum SystemDataRemovalPlanner {
                                home: URL = FileManager.default.homeDirectoryForCurrentUser,
                                temporaryDirectory: URL = FileManager.default.temporaryDirectory) -> SystemDataRemovalPreview {
         let lines = items.filter(\.isRemovable).map { item -> SystemDataRemovalPreview.Line in
-            let (operations, admin) = operations(for: item, mode: mode, home: home.path, temporary: temporaryDirectory.path)
+            let (operations, admin) = operations(for: item, mode: SystemDataRemover.mode(for: item, chosen: mode), home: home.path,
+                                                 temporary: temporaryDirectory.path)
             return .init(id: item.id, title: item.title, sizeBytes: item.sizeBytes, safety: item.safety, regeneration: item.regeneration,
-                         operations: operations, warning: item.warning, requiresAdministrator: admin)
+                         operations: operations, warning: item.warning, requiresAdministrator: admin, alwaysPermanent: item.group == .trash)
         }
         return SystemDataRemovalPreview(lines: lines, mode: mode)
     }
@@ -59,11 +76,18 @@ public enum SystemDataRemovalPlanner {
         }
         switch item.action {
         case .removeFolder:
-            return (item.paths.map { remove($0) }, item.paths.contains(where: needsAdmin))
+            let recheck = item.group == .downloads ? ["# " + String(localized: "Yalnızca taramadan sonra değişmediyse; değiştiyse silinmez.")] : []
+            return (item.paths.map { remove($0) } + recheck, item.paths.contains(where: needsAdmin))
         case .removeContents:
-            return (item.paths.map { remove($0, glob: true) }, item.paths.contains(where: needsAdmin))
+            // In system folders macOS protects some entries even from an administrator; MacPocket skips them,
+            // and the plan says so rather than show a command that would fail on them.
+            let skipsProtected = item.paths.contains(where: needsAdmin) ? ["# " + String(localized: "macOS’un koruduğu öğeler atlanır.")] : []
+            return (item.paths.map { remove($0, glob: true) } + skipsProtected, item.paths.contains(where: needsAdmin))
         case .removeContentsOlderThan(let days):
             return (item.paths.map { String(localized: "\($0) içinde \(days) günden eski öğeleri sil") }, item.paths.contains(where: needsAdmin))
+        case .removeIfUntouched(let days):
+            return (item.paths.map { remove($0) } + ["# " + String(localized: "Yalnızca \(days) gündür dokunulmadıysa; o arada kullanıldıysa silinmez.")],
+                    item.paths.contains(where: needsAdmin))
         case .run(let command):
             let note = command.administratorFallback ? ["# " + String(localized: "Yalnızca bu başarısız olursa yönetici parolası istenir.")] : []
             return ([command.displayLine] + note, command.asAdministrator)
@@ -88,12 +112,23 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
     case appRunning(String)
     case commandFailed(String)
     case notRemovable
+    case usedSinceScan
+    /// The re-check of a download could not finish, so it may have been used since the scan.
+    case couldNotCheck
+    /// The folder is gone or now a link, or everything in it is protected or newer than the cutoff.
+    case nothingToRemove
+    /// The removal was cancelled before it reached every part of the row.
+    case interrupted
 
     public var errorDescription: String? {
         switch self {
         case .appRunning(let name): String(localized: "\(name) açık; önce uygulamayı kapat.")
         case .commandFailed(let detail): String(localized: "Komut başarısız oldu: \(detail)")
         case .notRemovable: String(localized: "Bu öğeyi MacPocket kaldırmaz.")
+        case .usedSinceScan: String(localized: "Taramadan sonra kullanıldı; silinmedi.")
+        case .couldNotCheck: String(localized: "Taramadan sonra kullanılıp kullanılmadığı anlaşılamadı; silinmedi.")
+        case .nothingToRemove: String(localized: "Silinecek bir şey kalmadı: klasör yok, korunuyor ya da içindekiler yeni.")
+        case .interrupted: String(localized: "Kaldırma yarıda kesildi; bu öğe tamamen silinmedi.")
         }
     }
 }
@@ -162,20 +197,38 @@ public actor SystemDataRemover {
                 finish(item, error: SystemDataRemovalError.appRunning(name).localizedDescription)
                 continue
             }
+            if let refusal = await usedSinceScan(item) {
+                finish(item, error: refusal.localizedDescription)
+                continue
+            }
             switch item.action {
             case .run(let command): commandItems.append((item, command))
             case .manual: finish(item, error: SystemDataRemovalError.notRemovable.localizedDescription)
-            case .removeFolder, .removeContents, .removeContentsOlderThan:
+            case .removeFolder, .removeContents, .removeContentsOlderThan, .removeIfUntouched:
                 fileRequests.append((item, Self.requests(for: item, now: now())))
             }
         }
 
-        let allRequests = fileRequests.flatMap(\.requests)
-        let results = allRequests.isEmpty ? [] : await trash.remove(allRequests, mode: mode, administratorPrompt: administratorPrompt)
-        let failures = Dictionary(results.compactMap { result in result.error.map { (result.source.path, $0) } }, uniquingKeysWith: { first, _ in first })
+        var results: [FileTrashResult] = []
+        for removalMode in [mode, .deletePermanently] {
+            let batch = fileRequests.filter { Self.mode(for: $0.item, chosen: mode) == removalMode }.flatMap(\.requests)
+            guard !batch.isEmpty else { continue }
+            results += await trash.remove(batch, mode: removalMode, administratorPrompt: administratorPrompt)
+            if mode == .deletePermanently { break }
+        }
+        let resultsByPath = Dictionary(results.map { ($0.source.path, $0) }, uniquingKeysWith: { first, _ in first })
         for (item, requests) in fileRequests {
-            let failed = requests.compactMap { failures[$0.url.path] }
-            finish(item, error: failed.first)
+            // A row only counts as removed when it had something to remove and every part of it went; its size
+            // goes into "freed" and the history.
+            guard !requests.isEmpty else { finish(item, error: SystemDataRemovalError.nothingToRemove.localizedDescription); continue }
+            let itemResults = requests.map { resultsByPath[$0.url.path] }
+            if let failure = itemResults.lazy.compactMap({ $0?.error }).first {
+                finish(item, error: failure)
+            } else if itemResults.contains(where: { $0 == nil }) {
+                finish(item, error: SystemDataRemovalError.interrupted.localizedDescription)
+            } else {
+                finish(item, error: nil)
+            }
         }
 
         for (item, command) in commandItems {
@@ -197,19 +250,53 @@ public actor SystemDataRemover {
         return items.compactMap { outcomes[$0.id] }
     }
 
-    static func requests(for item: SystemDataItem, now: Date) -> [FileTrashRequest] {
+    /// Downloads are the person's own files and a saved report can be days old: an entry goes only while
+    /// nothing in it is newer than the scan saw (a new download of the same name is), and an old entry only
+    /// while it is still past its age. An entry already gone is left to the "nothing to remove" outcome.
+    private func usedSinceScan(_ item: SystemDataItem) async -> SystemDataRemovalError? {
+        var days: Int?
+        if case .removeIfUntouched(let limit) = item.action { days = limit }
+        guard item.group == .downloads || days != nil else { return nil }
+        // A saved report keeps whole seconds.
+        guard let seen = item.lastActivity?.addingTimeInterval(1) else { return .usedSinceScan }
+        let cutoff = days.map { now().addingTimeInterval(-Double($0) * 86_400) }
+        let control = StorageScanControl(maximumDuration: Self.recheckSeconds)
+        for path in item.paths {
+            switch await StorageWork.run(control, { SystemDataDownloads.lastUse(path, control: control) }) {
+            case .gone: continue
+            case .unknown: return .couldNotCheck
+            case .at(let used):
+                if used > seen { return .usedSinceScan }
+                if let cutoff, used >= cutoff { return .usedSinceScan }
+            }
+        }
+        return nil
+    }
+
+    static let recheckSeconds: TimeInterval = 60
+
+    /// Moving what is in the Trash to the Trash frees nothing, so the Trash row is always emptied for good,
+    /// as the confirmation shows.
+    static func mode(for item: SystemDataItem, chosen: RemovalMode) -> RemovalMode {
+        item.group == .trash ? .deletePermanently : chosen
+    }
+
+    static func requests(for item: SystemDataItem, now: Date,
+                         flags: SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags) -> [FileTrashRequest] {
         var requests: [FileTrashRequest] = []
         for path in item.paths {
             let url = URL(fileURLWithPath: path)
             switch item.action {
-            case .removeFolder:
+            case .removeFolder, .removeIfUntouched:
                 guard let identity = try? FileIdentity.read(url), !identity.isSymbolicLink else { continue }
                 requests.append(FileTrashRequest(url: url, identity: identity, root: url.deletingLastPathComponent()))
             case .removeContents, .removeContentsOlderThan:
                 var cutoff: TimeInterval?
                 if case .removeContentsOlderThan(let days) = item.action { cutoff = now.timeIntervalSince1970 - Double(days) * 86_400 }
+                let protected = SystemDataProtection.protectedChildren(of: path, flags: flags)
                 for name in ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).sorted() {
                     let child = url.appending(path: name)
+                    if protected.contains(child.path) { continue }
                     guard let identity = try? FileIdentity.read(child), !identity.isSymbolicLink else { continue }
                     if let cutoff, newestModification(of: child.path, identity: identity) >= cutoff { continue }
                     requests.append(FileTrashRequest(url: child, identity: identity, root: url))

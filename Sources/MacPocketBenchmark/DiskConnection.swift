@@ -146,6 +146,11 @@ extension DiskConnection {
     /// Reads the connection of the drive holding `volumePath`. Nil when the volume isn't backed by a local
     /// device (network shares, disk images without a physical store).
     public static func read(volumePath: String) -> DiskConnection? {
+        bsdName(volumePath: volumePath).flatMap(read(bsdName:))
+    }
+
+    /// The BSD name ("disk3s1s1") of the device a volume is mounted from; nil for network shares.
+    public static func bsdName(volumePath: String) -> String? {
         // The startup disk's root is a sealed snapshot; its data volume shares the same physical store.
         let path = volumePath == "/" ? "/System/Volumes/Data" : volumePath
         var stats = statfs()
@@ -154,10 +159,30 @@ extension DiskConnection {
             String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
         }
         guard device.hasPrefix("/dev/") else { return nil }
-        return read(bsdName: String(device.dropFirst(5)))
+        return String(device.dropFirst(5))
     }
 
-    static func read(bsdName: String) -> DiskConnection? {
+    /// The registry entry ID of the block storage device (the drive itself) under a BSD name — the same ID
+    /// `DiskHealthReader` reports, so a health reading can be matched to its volumes exactly.
+    public static func storageDeviceID(bsdName: String) -> UInt64? {
+        guard let matching = IOBSDNameMatching(kIOMainPortDefault, 0, bsdName) else { return nil }
+        var entry = IOServiceGetMatchingService(kIOMainPortDefault, matching)
+        while entry != 0 {
+            if IOObjectConformsTo(entry, "IOBlockStorageDevice") != 0 {
+                var id: UInt64 = 0
+                let found = IORegistryEntryGetRegistryEntryID(entry, &id) == KERN_SUCCESS
+                IOObjectRelease(entry)
+                return found ? id : nil
+            }
+            var parent: io_registry_entry_t = 0
+            let status = IORegistryEntryGetParentEntry(entry, kIOServicePlane, &parent)
+            IOObjectRelease(entry)
+            entry = status == KERN_SUCCESS ? parent : 0
+        }
+        return nil
+    }
+
+    public static func read(bsdName: String) -> DiskConnection? {
         guard let matching = IOBSDNameMatching(kIOMainPortDefault, 0, bsdName) else { return nil }
         let media = IOServiceGetMatchingService(kIOMainPortDefault, matching)
         guard media != 0 else { return nil }

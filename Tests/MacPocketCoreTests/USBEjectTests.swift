@@ -29,11 +29,11 @@ final class USBEjectTests: XCTestCase {
         String(decoding: try PropertyListSerialization.data(fromPropertyList: object, format: .xml, options: 0), as: UTF8.self)
     }
 
-    private func fixture(internalDisk: Bool = false, bootStore: String = "disk0s2", bootWhole: String = "disk3", uuid: String = "original", mediaID: String = "first-attachment", multiStore: Bool = false) throws -> Fixture {
+    private func fixture(internalDisk: Bool = false, bootStore: String = "disk0s2", bootWhole: String = "disk3", uuid: String = "original", mediaID: String = "first-attachment", multiStore: Bool = false, efi: Bool = false) throws -> Fixture {
         let physical: [String: Any] = ["DeviceIdentifier": "disk4", "Size": 1_000_000_000, "Partitions": [
             ["DeviceIdentifier": "disk4s1", "VolumeName": "Shared", "DiskUUID": uuid, "MountPoint": "/Volumes/Shared"],
             ["DeviceIdentifier": "disk4s2", "DiskUUID": "apfs-partition"],
-        ]]
+        ] + (efi ? [["DeviceIdentifier": "disk4s3", "VolumeName": "EFI", "Content": "EFI", "DiskUUID": "efi-partition"]] : [])]
         let stores = multiStore ? [["DeviceIdentifier": "disk4s2"], ["DeviceIdentifier": "disk8s2"]] : [["DeviceIdentifier": "disk4s2"]]
         let apfs: [String: Any] = ["DeviceIdentifier": "disk9", "APFSPhysicalStores": stores, "APFSVolumes": [
             ["DeviceIdentifier": "disk9s1", "VolumeName": "Work Drive", "VolumeUUID": "work", "MountPoint": "/Volumes/Work Drive"],
@@ -115,6 +115,82 @@ final class USBEjectTests: XCTestCase {
             try await USBEject.eject(disk, execute: self.fixture(internalDisk: true).execute, eject: { _ in XCTFail("Internal disks must be rejected") })
             XCTFail("Expected rejection")
         } catch { XCTAssertEqual(error as? USBEjectError, .unavailable) }
+    }
+
+    private actor MountCalls {
+        var arguments: [[String]] = []
+        func add(_ value: [String]) { arguments.append(value) }
+    }
+
+    /// Answers the discovery queries from the fixture and records every `diskutil mount`.
+    private func mountExecute(_ fixture: Fixture, calls: MountCalls, status: Int32 = 0, errorOutput: String = "") -> USBEject.Execute {
+        let discovery = fixture.execute
+        return { path, arguments, timeout in
+            guard arguments.first == "mount" else { return try await discovery(path, arguments, timeout) }
+            await calls.add(arguments)
+            return .init(status: status, output: "", errorOutput: errorOutput)
+        }
+    }
+
+    func testMountRunsDiskutilMountForTheUnmountedVolumeOnly() async throws {
+        let fixture = try fixture()
+        let loaded = try await USBEject.load(execute: fixture.execute)
+        let disk = try XCTUnwrap(loaded.first)
+        let backup = try XCTUnwrap(disk.volumes.first { $0.id == "disk9s2" })
+        XCTAssertNil(backup.mountPath)
+        let calls = MountCalls()
+        try await USBEject.mount(backup, of: disk, execute: mountExecute(fixture, calls: calls))
+        let recorded = await calls.arguments
+        XCTAssertEqual(recorded, [["mount", "disk9s2"]], "no force, no other volume")
+    }
+
+    func testMountSkipsAVolumeThatIsAlreadyMounted() async throws {
+        let fixture = try fixture()
+        let loaded = try await USBEject.load(execute: fixture.execute)
+        let disk = try XCTUnwrap(loaded.first)
+        let work = try XCTUnwrap(disk.volumes.first { $0.id == "disk9s1" })
+        let calls = MountCalls()
+        try await USBEject.mount(work, of: disk, execute: mountExecute(fixture, calls: calls))
+        let recorded = await calls.arguments
+        XCTAssertTrue(recorded.isEmpty)
+    }
+
+    func testMountRefusesForeignVolumesChangedDrivesAndTheEFIPartition() async throws {
+        let calls = MountCalls()
+        let fixture = try fixture(efi: true)
+        let loaded = try await USBEject.load(execute: fixture.execute)
+        let disk = try XCTUnwrap(loaded.first)
+        let efi = try XCTUnwrap(disk.volumes.first { $0.id == "disk4s3" })
+        XCTAssertTrue(efi.isEFI)
+        do {
+            try await USBEject.mount(efi, of: disk, execute: mountExecute(fixture, calls: calls))
+            XCTFail("EFI must not be mounted")
+        } catch { XCTAssertEqual(error as? USBEjectError, .unavailable) }
+        let stranger = EjectVolume(id: "disk0s2", name: "Internal", mountPath: nil)
+        do {
+            try await USBEject.mount(stranger, of: disk, execute: mountExecute(fixture, calls: calls))
+            XCTFail("A volume of another disk must not be mounted")
+        } catch { XCTAssertEqual(error as? USBEjectError, .unavailable) }
+        let backup = try XCTUnwrap(disk.volumes.first { $0.id == "disk9s2" })
+        let replugged = try self.fixture(uuid: "another-drive", efi: true)
+        do {
+            try await USBEject.mount(backup, of: disk, execute: mountExecute(replugged, calls: calls))
+            XCTFail("A different drive on the same BSD id must be refused")
+        } catch { XCTAssertEqual(error as? USBEjectError, .changed) }
+        let recorded = await calls.arguments
+        XCTAssertTrue(recorded.isEmpty, "Nothing reached diskutil mount")
+    }
+
+    func testMountFailureCarriesDiskutilsReason() async throws {
+        let fixture = try fixture()
+        let loaded = try await USBEject.load(execute: fixture.execute)
+        let disk = try XCTUnwrap(loaded.first)
+        let backup = try XCTUnwrap(disk.volumes.first { $0.id == "disk9s2" })
+        let calls = MountCalls()
+        do {
+            try await USBEject.mount(backup, of: disk, execute: mountExecute(fixture, calls: calls, status: 1, errorOutput: "Volume is locked\n"))
+            XCTFail("Expected failure")
+        } catch { XCTAssertEqual(error as? USBEjectError, .mountRefused("Volume is locked")) }
     }
 
     func testNullDelimitedFileNamesPIDGroupingAndVolumeBoundaries() {

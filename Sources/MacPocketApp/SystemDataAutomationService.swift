@@ -2,7 +2,7 @@ import AppKit
 import MacPocketCore
 import UserNotifications
 
-/// Runs the opt-in background work of Disk Röntgeni: the daily scan, its alerts and the weekly clean of Safe
+/// Runs the opt-in background work of Sistem Verisi: the daily scan, its alerts and the weekly clean of Safe
 /// items. `tick()` is cheap and is called from the existing monitoring loop; a scan starts only when one is
 /// due.
 @MainActor
@@ -39,7 +39,8 @@ final class SystemDataAutomationService {
         let hidden = Set(defaults.stringArray(forKey: SystemDataViewModel.hiddenKey) ?? [])
         let scanner = SystemDataScanner(environment: SystemDataViewModel.liveEnvironment)
         var finished: SystemDataReport?
-        for await event in scanner.scan(hidden: hidden) { if case .finished(let report) = event { finished = report } }
+        let kept = SystemDataViewModel.keptPaths(in: defaults)
+        for await event in scanner.scan(hidden: hidden, keptPaths: kept) { if case .finished(let report) = event { finished = report } }
         guard let report = finished, report.complete else { return }
         SystemDataSummary(report: report).save(to: defaults, file: SystemDataSummary.fileURL)
 
@@ -60,7 +61,7 @@ final class SystemDataAutomationService {
         switch action {
         case .lowSpace(let free, let safe):
             await notify(id: "lowSpace", title: String(localized: "Disk alanı azaldı"),
-                         body: String(localized: "Başlangıç diskinde yalnız \(size(free)) boş alan kaldı. Disk Röntgeni’nde şu an \(size(safe)) güvenle boşaltılabilir."))
+                         body: String(localized: "Başlangıç diskinde yalnız \(size(free)) boş alan kaldı. Sistem Verisi’nde şu an \(size(safe)) güvenle boşaltılabilir."))
         case .growth(let alert):
             await notify(id: "growth." + alert.group.rawValue, title: String(localized: "Sistem Verisi olağandışı büyüdü"),
                          body: String(localized: "“\(alert.group.localizedTitle)” olağan \(size(alert.medianBytes)) boyutundan \(size(alert.currentBytes)) boyutuna çıktı."),
@@ -81,8 +82,7 @@ final class SystemDataAutomationService {
         let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running)
         state.lastAutoClean = Date()
         guard !items.isEmpty else { return }
-        let outcomes = await SystemDataViewModel.liveRemover.remove(items, mode: RemovalModePreference.load(),
-                                                                    administratorPrompt: String(localized: "MacPocket yönetici izni istiyor."))
+        let outcomes = await SystemDataAutoClean.removeUnattended(items, remover: SystemDataViewModel.liveRemover, mode: RemovalModePreference.load())
         let done = outcomes.filter(\.succeeded)
         guard !done.isEmpty else { return }
         let freed = done.reduce(Int64(0)) { $0 + $1.sizeBytes }

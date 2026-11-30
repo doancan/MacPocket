@@ -6,7 +6,7 @@ import MacPocketTestSupport
 @Suite struct SystemDataScannerTests {
     private func makeHome() throws -> URL {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let url = URL(fileURLWithPath: base).appending(path: "sysdata-home-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let url = URL(fileURLWithPath: base).appending(path: "system-data-home-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
@@ -38,9 +38,9 @@ import MacPocketTestSupport
         try write("Library/Developer/Xcode/DerivedData/App-abc/Build/out.bin", in: home, megabytes: 5)
         try write("Library/Caches/Homebrew/downloads/pkg.tar", in: home, megabytes: 2)
         let report = await scan(home: home)
-        let derived = try #require(report.items.first { $0.id == "xcode.derivedData" })
+        let derived = try #require(report.items.first { $0.id == SystemDataDerivedData.remainderID })
         #expect(derived.sizeBytes >= 5_000_000)
-        #expect(derived.safety == .safe && derived.action == .removeContents)
+        #expect(derived.safety == .safe && derived.action == .removeFolder)
         #expect(report.items.contains { $0.id == "pkg.homebrew" })
         #expect(!report.items.contains { $0.id == "xcode.archives" })
     }
@@ -110,6 +110,60 @@ import MacPocketTestSupport
         #expect(report.systemDataBytes >= 11_000_000_000)
     }
 
+    private func runtimeDetails(match: String?, deviceJSON: String) async throws -> (detail: String, count: Int) {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let runtimeJSON = #"{"55C87D17-CC93-4CBF-BD1A-E576F74DFC6B":{"identifier":"55C87D17-CC93-4CBF-BD1A-E576F74DFC6B","deletable":true,"platformIdentifier":"com.apple.platform.iphonesimulator","runtimeIdentifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-0","sizeBytes":8000000000,"state":"Ready","version":"27.0","build":"24A434"}}"#
+        let report = await scan(home: home, run: { _, arguments in
+            if arguments.starts(with: ["simctl", "runtime", "match"]) { return match }
+            if arguments.starts(with: ["simctl", "runtime"]) { return runtimeJSON }
+            if arguments.starts(with: ["simctl", "list"]) { return deviceJSON }
+            return nil
+        })
+        let runtime = try #require(report.items.first { $0.id.hasPrefix("simulator.runtime.") })
+        #expect(runtime.safety == .review)
+        return (runtime.detail, report.items.count)
+    }
+
+    private static let noDevices = #"{"devices":{}}"#
+    private static let matchedElsewhere = #"{"iphoneos27.2":{"chosenRuntimeBuild":"24B8117"}}"#
+    private static let matchedHere = #"{"iphoneos27.0":{"chosenRuntimeBuild":"24A434"}}"#
+    private static let unusedText = String(localized: "Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor ve bağlı simülatör aygıtı yok. Xcode güncellemeleri bunları geride bırakır.")
+
+    @Test func runtimeNoSDKMatchesAndNoDeviceUsesIsMarkedUnused() async throws {
+        let result = try await runtimeDetails(match: Self.matchedElsewhere, deviceJSON: Self.noDevices)
+        #expect(result.detail == Self.unusedText)
+    }
+
+    @Test func runtimeAnSDKIsMatchedToIsNotMarkedUnused() async throws {
+        let result = try await runtimeDetails(match: Self.matchedHere, deviceJSON: Self.noDevices)
+        #expect(result.detail != Self.unusedText)
+    }
+
+    /// Every runtime comes with stock devices, so an update leftover still has some: it is flagged as possibly
+    /// left behind, with the devices it would take along.
+    @Test func runtimeWithDevicesButNoMatchingSDKIsFlaggedAsALeftover() async throws {
+        let devices = #"{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-0":[{"udid":"AC3F48EB-2EDE-4471-8EAE-538698A57971","name":"Pro","dataPath":"/x","dataPathSize":1,"isAvailable":true,"state":"Shutdown"}]}}"#
+        let result = try await runtimeDetails(match: Self.matchedElsewhere, deviceJSON: devices)
+        #expect(result.detail != Self.unusedText)
+        #expect(result.detail.contains("geride kalmış olabilir"))
+        let matched = try await runtimeDetails(match: Self.matchedHere, deviceJSON: devices)
+        #expect(!matched.detail.contains("geride kalmış olabilir"))
+    }
+
+    @Test func runtimeTitlesNameThePlatformAndBuild() {
+        let runtime = SystemDataParsers.SimulatorRuntime(identifier: "X", version: "27.2", build: "24B8117", platform: "iphonesimulator",
+                                                         sizeBytes: 1, state: "Ready", deletable: true, runtimeIdentifier: "R")
+        #expect(SystemDataScanner.runtimeTitle(runtime) == "iOS 27.2 (24B8117)")
+    }
+
+    @Test func runtimeIsNotMarkedUnusedWhenTheMatchCommandFailsOrIsUnreadable() async throws {
+        for match in [nil, "garbage", "{}"] as [String?] {
+            let result = try await runtimeDetails(match: match, deviceJSON: Self.noDevices)
+            #expect(result.detail != Self.unusedText)
+        }
+    }
+
     @Test func unexplainedLargeFoldersGetAnOwnerFromTheirName() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
@@ -123,6 +177,19 @@ import MacPocketTestSupport
         #expect(gone.regeneration == .notNeededAgain && gone.detail.contains("com.gone.app"))
         #expect(here.regeneration == .doesNotReturn && here.detail.contains("Here"))
         #expect(!others.contains { $0.title == "Small" })
+    }
+
+    /// A large folder that holds another row's folder shows only what is left, but deleting it would take
+    /// the other row too — chat media MacPocket deliberately leaves alone — so it is shown, never offered.
+    @Test func aLeftoverFolderHoldingAnotherRowIsNotOffered() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Library/Application Support/Signal/attachments.noindex/a.bin", in: home, megabytes: 30)
+        try write("Library/Application Support/Signal/sql/db.bin", in: home, megabytes: 220)
+        let report = await scan(home: home, appName: { _ in nil })
+        let signal = try #require(report.items.first { $0.group == .other && $0.title == "Signal" })
+        #expect(signal.safety == .manual && !signal.isRemovable)
+        if case .manual = signal.action {} else { Issue.record("expected a manual row, got \(signal.action)") }
     }
 
     @Test func foldersExplainedByAProbeAreNotReportedTwice() async throws {
@@ -192,7 +259,7 @@ import MacPocketTestSupport
 @Suite struct SystemDataBreakdownTests {
     @Test func returnsTheLargestChildrenFirstAndSkipsSymlinks() async throws {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-breakdown-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-breakdown-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         for (name, megabytes) in [("small.bin", 1), ("big/inner.bin", 6), ("medium.bin", 3)] {
@@ -210,7 +277,7 @@ import MacPocketTestSupport
 @Suite struct SystemDataIsolationTests {
     @Test func absoluteLocationsResolveUnderTheSystemRootAndNeverTouchTheRealSystem() async throws {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-iso-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-iso-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         let system = root.appending(path: "system", directoryHint: .isDirectory)
         for directory in [home.appending(path: "tmp"), system.appending(path: "Library/Logs/DiagnosticReports")] {
@@ -258,7 +325,7 @@ import MacPocketTestSupport
 
     @Test func projectsOnAnExternalDriveAreFoundOnlyWhenSwitchedOnAndOnlyInProjectFolders() async throws {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-ext-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-ext-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home"), drive = root.appending(path: "drive")
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }

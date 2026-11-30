@@ -1,6 +1,6 @@
 import AppIntents
 import Foundation
-import MacPocketCore
+@testable import MacPocketCore
 import XCTest
 @testable import MacPocketApp
 import MacPocketTestSupport
@@ -9,7 +9,7 @@ import MacPocketTestSupport
 final class SystemDataIntentsTests: XCTestCase {
     private func fixture() throws -> (root: URL, environment: SystemDataEnvironment) {
         let base = try XCTUnwrap(realpath(FileManager.default.temporaryDirectory.path, nil).map { String(cString: $0) })
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-intent-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-intent-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         func write(_ relative: String, megabytes: Int) throws {
@@ -35,6 +35,23 @@ final class SystemDataIntentsTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: environment.home.appending(path: ".cargo/registry/crate.bin").path), "Review items are never touched")
     }
 
+    /// Shortcuts run with nobody watching: a permission error stays an error instead of popping a password
+    /// dialog.
+    func testFreeSafeItemsNeverAsksForAnAdministratorPassword() async throws {
+        let (root, environment) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let prompts = Locked(0)
+        let denied = FileTrashService(move: { _ in throw CocoaError(.fileWriteNoPermission) },
+                                      delete: { _ in throw CocoaError(.fileWriteNoPermission) },
+                                      administrator: AdministratorRemover { _ in
+            prompts.mutate { $0 += 1 }
+            return .init(status: 0, output: "", errorOutput: "") })
+        let result = await SystemDataIntentRunner.freeSafeItems(environment: environment, remover: SystemDataRemover(trash: denied, runCommand: { _, _ in (1, "unused") }),
+                                                                 mode: .deletePermanently, runningBundleIDs: [])
+        XCTAssertEqual(prompts.value, 0, "no password dialog")
+        XCTAssertEqual(result.removedCount, 0)
+    }
+
     func testFreeSafeItemsSkipsAnItemWhoseAppIsRunning() async throws {
         let (root, environment) = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -55,7 +72,7 @@ final class SystemDataIntentsTests: XCTestCase {
     }
 
     func testTheShortcutsProviderOffersEveryAction() {
-        // Open page and diagnose connection, then the two Disk Röntgeni actions; the system allows at most
+        // Open page and diagnose connection, then the two Sistem Verisi actions; the system allows at most
         // ten.
         XCTAssertEqual(SystemDataShortcuts.appShortcuts.count, 4)
     }
@@ -81,7 +98,7 @@ final class SystemDataMenuBarControllerTests: XCTestCase {
         XCTAssertTrue(tooltip.contains("41") && tooltip.contains("167"), tooltip)
         XCTAssertFalse(tooltip.contains("\\"), "the numbers are interpolated, not printed as code: \(tooltip)")
         XCTAssertNotNil(item.menu)
-        XCTAssertEqual(item.menu?.items.first?.title, String(localized: "Disk Röntgeni’ni Aç"))
+        XCTAssertEqual(item.menu?.items.first?.title, String(localized: "Disk Temizleyici’yi Aç"))
 
         store.set(SystemDataMenuBarStyle.icon.rawValue, forKey: SystemDataMenuBarStyle.key)
         controller.refresh()
@@ -125,7 +142,7 @@ final class SystemDataExperienceTests: XCTestCase {
 
     private func fixture(extraSafeMegabytes: Int = 10) throws -> (root: URL, environment: SystemDataEnvironment, capacity: Capacity) {
         let base = try XCTUnwrap(realpath(FileManager.default.temporaryDirectory.path, nil).map { String(cString: $0) })
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-ux-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-ux-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         if extraSafeMegabytes > 0 {
@@ -146,6 +163,124 @@ final class SystemDataExperienceTests: XCTestCase {
         SystemDataViewModel(defaults: defaults, store: SystemDataHistoryStore(url: root.appending(path: "history.json")), environment: environment,
                             remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }), archiver: SystemDataArchiver(manifest: root.appending(path: "a.json")),
                             removalMode: { .deletePermanently }, summaryFile: nil)
+    }
+
+    private func waitWhileScanning(_ model: SystemDataViewModel) async throws {
+        for _ in 0..<400 where model.isScanning { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertFalse(model.isScanning, "the scan did not end")
+    }
+
+    private func addTrash(to environment: SystemDataEnvironment) throws {
+        let trashed = environment.home.appending(path: ".Trash/old.bin")
+        try FileManager.default.createDirectory(at: trashed.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(count: 6_000_000).write(to: trashed)
+    }
+
+    // MARK: Fix list A
+
+    /// The Trash is emptied for good even in "Çöp’e taşı" mode: it is not one of the items "moved to the Trash".
+    func testEmptyingTheTrashWithOtherRowsInTrashModeIsNotCountedAsMovedToTheTrash() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try addTrash(to: environment)
+        let moved = Locked<[URL]>([])
+        let trash = FileTrashService(move: { url in moved.mutate { $0.append(url) }; return url })
+        let page = SystemDataViewModel(defaults: temporaryDefaults(), store: SystemDataHistoryStore(url: root.appending(path: "history.json")),
+                                       environment: environment, remover: SystemDataRemover(trash: trash, runCommand: { _, _ in (1, "unused") }),
+                                       archiver: SystemDataArchiver(manifest: root.appending(path: "a.json")), removalMode: { .moveToTrash }, summaryFile: nil)
+        try await scanned(page)
+        page.requestRemoval(of: page.items.filter { ["pkg.homebrew", "trash.user"].contains($0.id) })
+        let preview = try XCTUnwrap(page.pendingPreview)
+        XCTAssertTrue(preview.isPermanent, "Return must not confirm a selection that empties the Trash")
+        await page.confirmRemoval()
+        XCTAssertEqual(moved.value.map(\.lastPathComponent), ["pkg.tar"], "only the cache went to the Trash")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: environment.home.appending(path: ".Trash/old.bin").path))
+        let movedText = ByteCountFormatter.string(fromByteCount: try XCTUnwrap(preview.lines.first { $0.id == "pkg.homebrew" }).sizeBytes, countStyle: .file)
+        XCTAssertTrue(try XCTUnwrap(page.statusMessage).hasPrefix(String(localized: "\(1) öğe Çöp’e taşındı (\(movedText)); alan Çöp boşaltılınca geri gelir.")),
+                      page.statusMessage ?? "")
+    }
+
+    func testStoppingAScanBringsBackThePreviousResultInsteadOfAPartialList() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let page = model(environment, defaults: temporaryDefaults(), root: root)
+        try await scanned(page)
+        let items = page.items, report = page.report
+        page.startScan()
+        page.cancelScan()
+        try await waitWhileScanning(page)
+        XCTAssertEqual(page.items, items)
+        XCTAssertEqual(page.report, report)
+    }
+
+    func testStoppingTheFirstScanLeavesNothingToClean() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let page = model(environment, defaults: temporaryDefaults(), root: root)
+        page.startScan()
+        page.cancelScan()
+        try await waitWhileScanning(page)
+        XCTAssertNil(page.report)
+        XCTAssertTrue(page.items.isEmpty)
+        XCTAssertTrue(page.cleanableNow.isEmpty)
+    }
+
+    /// One tap acts on what a saved scan found; after a day the rows may be stale, so it asks for a rescan.
+    func testAReportOlderThanADayAsksForARescanBeforeOneTapCleaning() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let clock = Locked(Date())
+        var aging = environment
+        aging.now = { clock.value }
+        let page = model(aging, defaults: temporaryDefaults(), root: root)
+        try await scanned(page)
+        XCTAssertFalse(page.needsRescanBeforeCleaning)
+        clock.mutate { $0 = $0.addingTimeInterval(25 * 3_600) }
+        XCTAssertTrue(page.needsRescanBeforeCleaning)
+        page.cleanSafeNow()
+        XCTAssertNil(page.pendingPreview)
+    }
+
+    func testRestoringASavedReportHonoursPathsMarkedKeep() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let defaults = temporaryDefaults()
+        try await scanned(model(environment, defaults: defaults, root: root))
+        defaults.set([environment.home.appending(path: "Library/Caches/Homebrew/pkg.tar").path], forKey: SystemDataViewModel.keptPathsKey)
+        let relaunched = model(environment, defaults: defaults, root: root)
+        await relaunched.restoreLastReport()
+        XCTAssertEqual(relaunched.items.map(\.id), ["pkg.cargo"])
+    }
+
+    /// The one-tap number counts what the button removes; the rest is named with its reason, not silently dropped.
+    func testOneTapSaysWhatItSkipsAndWhy() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let appCache = environment.home.appending(path: "Library/Caches/com.example.Player/offline.bin")
+        try FileManager.default.createDirectory(at: appCache.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(count: 3_000_000).write(to: appCache)
+        let page = model(environment, defaults: temporaryDefaults(), root: root)
+        try await scanned(page)
+        let player = try XCTUnwrap(page.items.first { $0.group == .appCaches })
+        func block(_ item: SystemDataItem) -> SystemDataCleanBlock? {
+            SystemDataAutoClean.block(for: item, runningBundleIDs: [], home: environment.home, temporaryDirectory: environment.temporaryDirectory)
+        }
+        XCTAssertEqual(block(player), .pickByHand)
+        XCTAssertFalse(page.cleanableNow.contains { $0.id == player.id }, "an app's own cache is never part of one tap")
+        XCTAssertNil(block(try XCTUnwrap(page.items.first { $0.id == "pkg.homebrew" })))
+        XCTAssertEqual(page.skippedSafeItems.map(\.item.id), [player.id], "the headline's second line names what one tap leaves out")
+        XCTAssertEqual(page.skippedSafeItems.first?.block, .pickByHand)
+    }
+
+    /// The reason names the open app as the person knows it.
+    func testASkippedRowNamesItsOpenApp() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        var running = environment
+        running.runningApplications = { [RunningApplicationInfo(bundleID: "com.example.editor", name: "Editor")] }
+        let page = model(running, defaults: temporaryDefaults(), root: root)
+        XCTAssertEqual(page.skipReason(.appOpen(bundleID: "com.example.editor")), String(localized: "\("Editor") açık. Kapatınca temizlenir."))
+        XCTAssertEqual(page.skipReason(.appOpen(bundleID: "com.example.gone")), String(localized: "\("com.example.gone") açık. Kapatınca temizlenir."))
     }
 
     private func scanned(_ model: SystemDataViewModel) async throws {
@@ -175,6 +310,82 @@ final class SystemDataExperienceTests: XCTestCase {
         XCTAssertEqual(page.report?.freeBytes, freeBefore + 10_000_000, "free space updates without a rescan")
         XCTAssertTrue(page.cleanableNow.isEmpty)
         XCTAssertNotNil(page.statusMessage)
+    }
+
+    func testTheNextLaunchShowsTheLastScanWithoutScanningAndWithoutWhatWasRemoved() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let defaults = temporaryDefaults()
+        let page = model(environment, defaults: defaults, root: root)
+        try await scanned(page)
+        XCTAssertEqual(Set(page.items.map(\.id)), ["pkg.homebrew", "pkg.cargo"])
+        page.requestRemoval(of: page.items.filter { $0.id == "pkg.homebrew" })
+        await page.confirmRemoval()
+
+        let summary = SystemDataSummary.load(from: defaults)
+        let relaunched = model(environment, defaults: defaults, root: root)
+        await relaunched.restoreLastReport()
+        XCTAssertEqual(SystemDataSummary.load(from: defaults), summary, "restoring writes no summary")
+        XCTAssertFalse(relaunched.isScanning, "opening the page never scans")
+        XCTAssertEqual(relaunched.items.map(\.id), ["pkg.cargo"], "the removed row stays gone")
+        // The file stores whole seconds.
+        XCTAssertEqual(try XCTUnwrap(relaunched.report?.scannedAt).timeIntervalSince1970,
+                       try XCTUnwrap(page.report?.scannedAt).timeIntervalSince1970, accuracy: 1)
+
+        try FileManager.default.removeItem(at: environment.home.appending(path: ".cargo/registry"))
+        let afterFolderWentAway = model(environment, defaults: defaults, root: root)
+        await afterFolderWentAway.restoreLastReport()
+        XCTAssertTrue(afterFolderWentAway.items.isEmpty, "a row whose folder is gone is not shown")
+    }
+
+    func testACancelledScanKeepsTheSavedReportAndRememberingOffKeepsNone() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let defaults = temporaryDefaults()
+        try await scanned(model(environment, defaults: defaults, root: root))
+        let cancelled = model(environment, defaults: defaults, root: root)
+        cancelled.startScan()
+        cancelled.cancelScan()
+        for _ in 0..<200 where cancelled.isScanning { try await Task.sleep(for: .milliseconds(20)) }
+        let next = model(environment, defaults: defaults, root: root)
+        await next.restoreLastReport()
+        XCTAssertEqual(Set(next.items.map(\.id)), ["pkg.homebrew", "pkg.cargo"])
+
+        await next.setRememberChanges(false)
+        let forgetting = model(environment, defaults: defaults, root: root)
+        await forgetting.restoreLastReport()
+        XCTAssertNil(forgetting.report, "with remembering off nothing is kept between launches")
+    }
+
+    func testSelectingTheSafeItemsNeverTicksTheTrashAndMatchesTheOneTapSet() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let trashed = environment.home.appending(path: ".Trash/old.bin")
+        try FileManager.default.createDirectory(at: trashed.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(count: 6_000_000).write(to: trashed)
+        let page = model(environment, defaults: temporaryDefaults(), root: root)
+        try await scanned(page)
+        XCTAssertEqual(page.items.first { $0.id == "trash.user" }?.safety, .safe, "emptying the Trash is safe, just never automatic")
+        page.toggleSafe()
+        XCTAssertEqual(page.selection, ["pkg.homebrew"])
+        XCTAssertEqual(page.selection, Set(page.cleanableNow.map(\.id)))
+    }
+
+    func testRowsKeptInTheOldCleanerStayHiddenUntilEverythingIsShownAgain() async throws {
+        let (root, environment, _) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let defaults = temporaryDefaults()
+        defaults.set([environment.home.appending(path: "Library/Caches/Homebrew/pkg.tar").path], forKey: SystemDataViewModel.keptPathsKey)
+        let page = model(environment, defaults: defaults, root: root)
+        try await scanned(page)
+        XCTAssertEqual(page.items.map(\.id), ["pkg.cargo"])
+        XCTAssertEqual(page.hiddenCount, 1)
+        page.unhideAll()
+        for _ in 0..<400 where page.isScanning || !page.items.contains(where: { $0.id == "pkg.homebrew" }) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertNil(defaults.stringArray(forKey: SystemDataViewModel.keptPathsKey))
+        XCTAssertTrue(page.items.contains { $0.id == "pkg.homebrew" })
     }
 
     func testTheCleanButtonDoesNothingWhenNothingIsCleanable() async throws {
@@ -231,18 +442,6 @@ final class SystemDataExperienceTests: XCTestCase {
     }
 }
 
-final class TileRowLayoutTests: XCTestCase {
-    func testTheColumnCountSurvivesEveryWidthSwiftUIProbesWith() {
-        let cases: [(CGFloat, Int)] = [(.infinity, 3), (.nan, 3), (0, 3), (-10, 3), (.greatestFiniteMagnitude, 3), (1, 1), (249, 1), (520, 2), (800, 3), (1_500, 3)]
-        for (width, expected) in cases {
-            XCTAssertEqual(TileRow.columnCount(width: width, count: 3, minimumWidth: 250, spacing: 12), expected, "width \(width)")
-        }
-        XCTAssertEqual(TileRow.columnCount(width: 900, count: 0, minimumWidth: 250, spacing: 12), 1)
-        XCTAssertEqual(TileRow.columnCount(width: 900, count: 3, minimumWidth: .infinity, spacing: 12), 3)
-        XCTAssertEqual(TileRow.columnCount(width: 900, count: 1, minimumWidth: 250, spacing: 12), 1, "never more columns than tiles, so no empty slot")
-    }
-}
-
 @MainActor
 final class SnapshotNoticeTests: XCTestCase {
     func testTheNoticeFiresOnlyWhenAPermanentRemovalGaveLittleBack() {
@@ -257,7 +456,7 @@ final class SnapshotNoticeTests: XCTestCase {
 
     func testRemovingSnapshotsOpensTheNormalConfirmationWithTheirCommand() async throws {
         let base = try XCTUnwrap(realpath(FileManager.default.temporaryDirectory.path, nil).map { String(cString: $0) })
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-snap-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-snap-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }

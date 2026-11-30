@@ -32,7 +32,7 @@ public enum SystemDataBreakdown {
                     if (childInfo.st_mode & S_IFMT) == S_IFDIR {
                         bytes = DirectorySizer.measure(child, control: control, links: links).allocatedBytes
                     } else {
-                        bytes = max(0, Int64(childInfo.st_blocks) * 512)
+                        bytes = childInfo.allocatedByteCount
                     }
                     if bytes > 0 { entries.append(.init(name: (child as NSString).lastPathComponent, path: child, bytes: bytes)) }
                 }

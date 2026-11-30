@@ -146,7 +146,9 @@ final class StorageOverviewTests: StorageFixtureCase {
     private func options(home: URL, volumeUsed: Int64) -> StorageOverviewOptions {
         var options = StorageOverviewOptions(home: home)
         // /Applications is a real system path; it is exercised by the real-system check instead.
-        options.categories = StorageCategory.allCases.filter { $0 != .system && $0 != .applications }
+        // The system library roots are absolute (/Library, /opt…) and covered by the real-system check too.
+        options.categories = StorageCategory.allCases.filter { ![.system, .applications, .systemLibrary].contains($0) }
+        options.apfsUsage = { _ in nil }
         options.volume = VolumeCapacity(name: "Test", totalBytes: volumeUsed * 4, availableBytes: volumeUsed * 3,
                                         importantAvailableBytes: volumeUsed * 3)
         return options
@@ -175,6 +177,9 @@ final class StorageOverviewTests: StorageFixtureCase {
         try write(home.appendingPathComponent("Projects/app/main.swift"), bytes: 25_000)
         try write(home.appendingPathComponent(".config/tool/settings.json"), bytes: 2_000)
         try write(home.appendingPathComponent("Library/Containers/com.example/Data/blob"), bytes: 900_000)
+        try write(home.appendingPathComponent("Library/Group Containers/group.com.example/shared.db"), bytes: 150_000)
+        // Mail and friends stay unmeasured: walking the rest of ~/Library triggers privacy prompts.
+        try write(home.appendingPathComponent("Library/Mail/V10/message.emlx"), bytes: 700_000)
         let library = try directory(home.appendingPathComponent("Pictures/Photos Library.photoslibrary"))
         for index in 0..<5 { try write(library.appendingPathComponent("originals/\(index).heic"), bytes: 80_000) }
 
@@ -208,11 +213,15 @@ final class StorageOverviewTests: StorageFixtureCase {
         XCTAssertLessThan(other.bytes, 900_000)
 
         // Every file of the fixture is attributed exactly once.
+        let containers = try usage(.appContainers)
+        XCTAssertEqual(containers.measurement.fileCount, 2, "Containers and Group Containers")
+        XCTAssertGreaterThanOrEqual(containers.bytes, 1_050_000)
         let totalFiles = report.categories.reduce(0) { $0 + $1.measurement.fileCount }
-        XCTAssertEqual(totalFiles, 3 + 1 + 2 + 1 + 1 + 5 + 2, "The ~/Library/Containers file is left to Sistem ve Diğer")
+        XCTAssertEqual(totalFiles, 3 + 1 + 2 + 1 + 1 + 5 + 2 + 2, "~/Library/Mail is left to Sistem ve Diğer")
         XCTAssertEqual(report.systemAndOtherBytes, 100_000_000 - report.measuredBytes)
         XCTAssertEqual(report.segments.last?.category, .system)
-        XCTAssertFalse(report.isPartial)
+        XCTAssertFalse(report.budgetExhausted)
+        XCTAssertEqual(report.homePath, home.path)
     }
 
     func testSystemAndOtherCanBeRecomputedAgainstLiveUsedSpace() async throws {
@@ -241,7 +250,51 @@ final class StorageOverviewTests: StorageFixtureCase {
         let report = try await StorageOverviewScanner().scan(options(home: home, volumeUsed: 10_000_000),
                                                              control: control(entries: 500))
         XCTAssertTrue(report.limitReached)
-        XCTAssertTrue(report.isPartial)
+        XCTAssertTrue(report.budgetExhausted)
+        XCTAssertTrue(try XCTUnwrap(report.categories.first { $0.category == .documents }).measurement.truncated)
+    }
+
+    func testUnreadableEntriesAreNotABudgetHit() async throws {
+        let home = try fixture()
+        try write(home.appendingPathComponent("Documents/readable.txt"), bytes: 1_000)
+        let locked = try directory(home.appendingPathComponent("Documents/locked"))
+        try write(locked.appendingPathComponent("hidden.txt"), bytes: 1_000)
+        // Root can read anything; the scenario needs a denied directory.
+        try XCTSkipIf(geteuid() == 0)
+        XCTAssertEqual(chmod(locked.path, 0), 0)
+        addTeardownBlock { _ = chmod(locked.path, 0o755) }
+        let report = try await StorageOverviewScanner().scan(options(home: home, volumeUsed: 10_000_000), control: control())
+        let documents = try XCTUnwrap(report.categories.first { $0.category == .documents })
+        XCTAssertEqual(report.unreadableCount, 1)
+        XCTAssertFalse(documents.measurement.complete, "complete keeps meaning \"nothing is missing\"")
+        XCTAssertFalse(documents.measurement.truncated)
+        XCTAssertFalse(report.budgetExhausted)
+        XCTAssertFalse(report.limitReached)
+    }
+
+    func testCachedReportStalenessAndIdentity() async throws {
+        let home = try fixture()
+        let report = try await StorageOverviewScanner().scan(options(home: home, volumeUsed: 1_000_000), control: control())
+        let volume = report.volume
+        XCTAssertTrue(report.describes(home: home, volume: volume))
+        XCTAssertFalse(report.describes(home: home.appendingPathComponent("other"), volume: volume), "another home folder")
+        XCTAssertFalse(report.describes(home: home, volume: VolumeCapacity(name: "Other", totalBytes: volume.totalBytes,
+                                                                            availableBytes: 0, importantAvailableBytes: 0)))
+        XCTAssertFalse(report.describes(home: home, volume: VolumeCapacity(name: volume.name, totalBytes: volume.totalBytes * 2,
+                                                                            availableBytes: 0, importantAvailableBytes: 0)))
+        let day = StorageOverviewReport.refreshAge
+        XCTAssertFalse(report.isOlderThanRefreshAge(now: report.scannedAt.addingTimeInterval(day - 60)))
+        XCTAssertTrue(report.isOlderThanRefreshAge(now: report.scannedAt.addingTimeInterval(day + 60)))
+    }
+
+    func testOutdatedThresholdIsFivePercentOfCapacity() async throws {
+        let home = try fixture()
+        let report = try await StorageOverviewScanner().scan(options(home: home, volumeUsed: 1_000_000), control: control())
+        let used = report.volume.usedBytes
+        let fivePercent = report.volume.totalBytes / 20
+        XCTAssertFalse(report.isOutdated(usedBytes: used + fivePercent - 10))
+        XCTAssertTrue(report.isOutdated(usedBytes: used + fivePercent + 10))
+        XCTAssertTrue(report.isOutdated(usedBytes: used - fivePercent - 10), "freeing space counts too")
     }
 
     func testCancelledScanThrows() async throws {

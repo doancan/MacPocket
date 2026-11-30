@@ -7,7 +7,7 @@ import Testing
 @Suite(.serialized) struct SystemDataDeepTests {
     private func makeRoot() throws -> URL {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-deep-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-deep-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }
@@ -148,12 +148,13 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
 
-    @Test func aFolderThatVanishedBeforeRemovalIsNotAnError() async throws {
+    /// Nothing was freed, so it is not counted as removed; the reason says why rather than a raw error.
+    @Test func aFolderThatVanishedBeforeRemovalIsReportedAsNothingToRemove() async throws {
         let root = try makeRoot()
         defer { dispose(root) }
         let gone = root.appending(path: "gone").path
         let outcomes = await SystemDataRemover().remove([item("gone", paths: [gone], action: .removeFolder)], mode: .deletePermanently, administratorPrompt: nil)
-        #expect(outcomes.allSatisfy { $0.succeeded })
+        #expect(outcomes.map(\.error) == [SystemDataRemovalError.nothingToRemove.localizedDescription])
     }
 
     // MARK: Scanning
@@ -303,7 +304,7 @@ import Testing
 @Suite struct SystemDataProgressTests {
     @Test func aSlowScanReportsMonotonicProgressByPhase() async throws {
         let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
-        let root = URL(fileURLWithPath: base).appending(path: "sysdata-progress-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-progress-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: home.appending(path: "Library/Caches/Homebrew"), withIntermediateDirectories: true)
@@ -322,10 +323,10 @@ import Testing
             case .item: break
             }
         }
-        #expect(phases == SystemDataScanProgress.phaseCount, "every phase announces itself")
+        #expect(phases == SystemDataScanner.phaseCount, "every phase announces itself")
         #expect(readings.count >= 3, "progress arrives while the scan runs, not only at the end")
         #expect(readings.map(\.phaseIndex) == readings.map(\.phaseIndex).sorted(), "the phase never goes backwards")
-        #expect(readings.allSatisfy { (0...1).contains($0.fraction) && $0.phaseIndex <= SystemDataScanProgress.phaseCount })
+        #expect(readings.allSatisfy { (0...1).contains($0.fraction) && $0.phaseIndex <= SystemDataScanner.phaseCount })
         #expect(readings.map(\.visitedEntries) == readings.map(\.visitedEntries).sorted())
     }
 }

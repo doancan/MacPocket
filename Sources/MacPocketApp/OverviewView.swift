@@ -8,7 +8,6 @@ import SystemConfiguration
 struct OverviewView: View {
     @ObservedObject private var modules = PocketModuleRuntime.shared
     var model: PocketModel
-    @ObservedObject var files: FileWorkspaceModel
     var applications: ApplicationWorkspaceModel
     let navigation: PocketNavigation
     @State private var width: CGFloat = 0
@@ -33,7 +32,7 @@ struct OverviewView: View {
                           spacing: PocketSpacing.l) {
                     CPUTile(model: model, open: { navigation.select(.performance) })
                     MemoryTile(model: model, open: { navigation.select(.performance) })
-                    DiskTile(model: model, open: { navigation.select(.storage) })
+                    DiskTile(model: model, open: { navigation.open(DiskManagerTab.overview) })
                     NetworkTile(model: model, open: { navigation.open(NetworkTab.traffic) })
                     PowerTile(model: model, open: { navigation.select(.power) })
                     SystemTile(model: model, verdict: health, open: { navigation.select(.performance) })
@@ -49,7 +48,7 @@ struct OverviewView: View {
                         }
                     }
                     SpeedTestTile(open: { navigation.open(NetworkTab.speedTest) })
-                    CleanupTile(cleanup: files.junk, open: { navigation.select(.cleanup) })
+                    CleanupTile(cleaner: .shared, open: { navigation.open(DiskManagerTab.systemData) })
                     ApplicationsTile(applications: applications, open: { navigation.select(.applications) },
                                      openUpdates: { applications.section = .updates; navigation.select(.applications) })
                     QuickSettingsTile(open: { navigation.open(.quickActions) })
@@ -446,28 +445,32 @@ private struct SpeedTestTile: View {
     }
 }
 
+/// Disk Temizleyici at a glance: what its one-tap button would remove now, from the same model and number.
 private struct CleanupTile: View {
-    var cleanup: CleanupModel
+    var cleaner: SystemDataViewModel
     let open: () -> Void
 
     var body: some View {
-        DashboardTile(title: "Temizlik", icon: "sparkles", tint: PocketPage.cleanup.tint, open: open) {
-            if cleanup.scanning {
-                TileValue(value: cleanup.progress.map { pocketDiskBytes($0.measuredBytes) } ?? "…", caption: String(localized: "Taranıyor…"), rolls: true)
-            } else if let report = cleanup.report {
-                TileValue(value: pocketDiskBytes(report.bytes), caption: String(localized: "\(report.itemCount.formatted()) öğe temizlenebilir"), rolls: true)
+        DashboardTile(title: "Temizlik", icon: "sparkles", tint: PocketTheme.cleanup, open: open) {
+            if cleaner.isScanning {
+                TileValue(value: cleaner.scanProgress.map { pocketDiskBytes($0.measuredBytes) } ?? "…", caption: String(localized: "Taranıyor…"), rolls: true)
+            } else if cleaner.report != nil {
+                let cleanable = cleaner.cleanableNow
+                TileValue(value: pocketDiskBytes(cleanable.reduce(Int64(0)) { $0 + $1.sizeBytes }),
+                          caption: String(localized: "\(cleanable.count) kalem şimdi temizlenebilir"), rolls: true)
             } else {
                 TileValue(value: "—", caption: String(localized: "Önbellek ve günlükleri tara"), rolls: true)
             }
         } bottom: {
             HStack(spacing: PocketSpacing.s) {
-                Button { cleanup.scan() } label: {
-                    Label(cleanup.report == nil ? "Tara" : "Yeniden tara", systemImage: "magnifyingglass").frame(maxWidth: .infinity)
+                Button { cleaner.startScan() } label: {
+                    Label(cleaner.report == nil ? "Tara" : "Yeniden tara", systemImage: "magnifyingglass").frame(maxWidth: .infinity)
                 }
-                .disabled(cleanup.busy)
-                Button("İncele", action: open).disabled(cleanup.report == nil)
+                .disabled(cleaner.isScanning || cleaner.removing)
+                Button("İncele", action: open).disabled(cleaner.report == nil)
             }
         }
+        .task { await cleaner.restoreLastReport() }
     }
 }
 

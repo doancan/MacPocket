@@ -45,11 +45,12 @@ for name in names {
         pixels[index + 2] = mix(ink.b)
     }
 
-    // The badge, in 1024-point icon coordinates scaled to this size.
+    // The badge, in 1024-point icon coordinates scaled to this size. It stays inside the plate (100…923, with its
+    // rounded corner): artwork reaching past the standard shape makes macOS shrink the icon onto a grey tile.
     let scale = CGFloat(width) / 1024
-    let badge = CGRect(x: 560 * scale, y: 92 * scale, width: 400 * scale, height: 190 * scale)
-    let path = CGPath(roundedRect: badge, cornerWidth: 95 * scale, cornerHeight: 95 * scale, transform: nil)
-    context.setShadow(offset: CGSize(width: 0, height: -6 * scale), blur: 14 * scale,
+    let badge = CGRect(x: 500 * scale, y: 160 * scale, width: 350 * scale, height: 150 * scale)
+    let path = CGPath(roundedRect: badge, cornerWidth: 75 * scale, cornerHeight: 75 * scale, transform: nil)
+    context.setShadow(offset: CGSize(width: 0, height: -4 * scale), blur: 10 * scale,
                       color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.28))
     context.addPath(path)
     context.setFillColor(CGColor(srgbRed: 1.0, green: 0.48, blue: 0.0, alpha: 1))
@@ -61,7 +62,7 @@ for name in names {
     context.strokePath()
     // Below 64 pixels the letters would only be noise; the orange badge alone tells the builds apart.
     if width >= 64 {
-        let font = NSFont.systemFont(ofSize: 128 * scale, weight: .heavy)
+        let font = NSFont.systemFont(ofSize: 108 * scale, weight: .heavy)
         let text = NSAttributedString(string: "DEV", attributes: [.font: font, .foregroundColor: NSColor.white, .kern: 4 * scale])
         let line = CTLineCreateWithAttributedString(text)
         let bounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)

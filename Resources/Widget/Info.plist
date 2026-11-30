@@ -6,8 +6,8 @@
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleExecutable</key><string>MacPocketWidget</string>
   <key>CFBundleIdentifier</key><string>com.doancan.MacPocket.Widget</string>
-  <key>CFBundleName</key><string>Disk Röntgeni</string>
-  <key>CFBundleDisplayName</key><string>Disk Röntgeni</string>
+  <key>CFBundleName</key><string>Sistem Verisi</string>
+  <key>CFBundleDisplayName</key><string>Sistem Verisi</string>
   <key>CFBundlePackageType</key><string>XPC!</string>
   <key>LSMinimumSystemVersion</key><string>27.0</string>
   <key>NSExtension</key>

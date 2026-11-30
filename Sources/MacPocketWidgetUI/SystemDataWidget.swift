@@ -70,8 +70,8 @@ public struct SystemDataWidgetView: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("Disk Röntgeni", systemImage: "scope").font(.headline)
-            Text("Henüz tarama yok. MacPocket’ta Disk Röntgeni’ni aç ve tara.").font(.caption).foregroundStyle(.secondary)
+            Label("Sistem Verisi", systemImage: "scope").font(.headline)
+            Text("Henüz tarama yok. MacPocket’ta Sistem Verisi’ni aç ve tara.").font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -90,7 +90,7 @@ public struct SystemDataWidgetView: View {
 
     private func medium(_ summary: SystemDataSummary) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Disk Röntgeni", systemImage: "scope").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Label("Sistem Verisi", systemImage: "scope").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             HStack(alignment: .top, spacing: 16) {
                 metric("Sistem Verisi", sizeText(summary.systemDataBytes), .primary)
                 metric("Güvenle boşaltılabilir", sizeText(summary.safeBytes), .green)
@@ -132,7 +132,7 @@ public struct SystemDataWidget: Widget {
         StaticConfiguration(kind: Self.kind, provider: SystemDataProvider()) { entry in
             SystemDataWidgetView(entry: entry)
         }
-        .configurationDisplayName("Disk Röntgeni")
+        .configurationDisplayName("Sistem Verisi")
         .description("Sistem Verisi boyutu, güvenle boşaltılabilir miktar ve boş alan; son taramaya göre.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }

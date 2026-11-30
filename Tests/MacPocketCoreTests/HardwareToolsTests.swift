@@ -257,3 +257,15 @@ final class HostsFileTests: XCTestCase {
         XCTAssertTrue(try HostsWriter.command(source: "/var/folders/x/T/macpocket-hosts-1.txt").contains("> /etc/hosts"))
     }
 }
+
+final class DiskHealthReaderTests: XCTestCase {
+    /// The reader once left each drive's SMART user client open: the first read worked, every later one (in
+    /// any process) came back empty, so a page refreshing every 10 seconds lost its health data.
+    func testRepeatedReadsKeepFindingTheSameDrives() throws {
+        let first = DiskHealthReader.read()
+        try XCTSkipIf(first.isEmpty, "no NVMe drive publishes SMART data on this Mac")
+        for _ in 0..<3 {
+            XCTAssertEqual(DiskHealthReader.read().map(\.id), first.map(\.id))
+        }
+    }
+}

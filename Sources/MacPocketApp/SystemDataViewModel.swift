@@ -1,9 +1,10 @@
 import AppKit
 import MacPocketCore
 import Observation
+import os
 import SwiftUI
 
-/// Opens Disk Röntgeni from a notification, remembering which tab it should show.
+/// Opens Sistem Verisi from a notification, remembering which tab it should show.
 @MainActor
 enum SystemDataRouting {
     nonisolated static let notificationPrefix = "MacPocket.systemData."
@@ -13,7 +14,7 @@ enum SystemDataRouting {
         requestedTab = rawValue.flatMap(SystemDataViewModel.Tab.init(rawValue:))
         let model = PocketApplicationState.shared.model
         model.openMainWindow?()
-        model.navigation.open(.systemData)
+        model.navigation.open(DiskManagerTab.systemData)
     }
 
     /// The tab a notification asked for, once; nil when the page was opened normally.
@@ -23,7 +24,7 @@ enum SystemDataRouting {
     }
 }
 
-/// State and actions of the Disk Röntgeni page. Measuring and removing happen in the Core actors; this class
+/// State and actions of the Sistem Verisi page. Measuring and removing happen in the Core actors; this class
 /// only holds what the page shows and turns clicks into those calls.
 @MainActor
 @Observable
@@ -44,8 +45,12 @@ final class SystemDataViewModel {
     static let shared = SystemDataViewModel()
 
     static let rememberChangesKey = "MacPocket.systemData.rememberChanges"
+    static let confirmDeleteWithAuthenticationKey = RemovalAuthentication.requiredKey
     static let uiStateKey = "MacPocket.systemData.uiState"
     static let hiddenKey = "MacPocket.systemData.hidden"
+    /// Paths the person marked "keep" in the quick cleaner before it became a view of this page. They are
+    /// honoured as hidden rows, so nothing that holds one is ever offered again.
+    static let keptPathsKey = "MacPocket.cleanup.protected"
     static let freeUpSizes = [5, 10, 20, 50, 100]
 
     private(set) var phase = Phase.idle
@@ -55,6 +60,7 @@ final class SystemDataViewModel {
     private(set) var hiddenIDs: Set<String>
     private(set) var breakdowns: [String: [SystemDataBreakdownEntry]] = [:]
     private(set) var removing = false
+    private(set) var authenticating = false
     private(set) var statusMessage: String?
     private(set) var errorMessage: String?
     private(set) var freeUpNote: String?
@@ -86,6 +92,7 @@ final class SystemDataViewModel {
     @ObservationIgnored private let environment: SystemDataEnvironment
     @ObservationIgnored private let removalMode: () -> RemovalMode
     @ObservationIgnored private let summaryFile: URL?
+    @ObservationIgnored private let authenticate: (String) async -> RemovalAuthentication
     @ObservationIgnored private var scanTask: Task<Void, Never>?
 
     /// Tests and the runtime audit pass a fixture environment and remover; the app uses the live ones.
@@ -93,11 +100,13 @@ final class SystemDataViewModel {
          environment: SystemDataEnvironment = SystemDataViewModel.liveEnvironment, remover: SystemDataRemover = SystemDataViewModel.liveRemover,
          archiver: SystemDataArchiver = SystemDataArchiver(), shrinker: SystemDataShrinker = SystemDataShrinker(),
          removalMode: @escaping () -> RemovalMode = { RemovalModePreference.load() },
-         summaryFile: URL? = SystemDataSummary.fileURL) {
+         summaryFile: URL? = SystemDataSummary.fileURL,
+         authenticate: @escaping (String) async -> RemovalAuthentication = { await RemovalAuthentication.ask(reason: $0) }) {
         self.defaults = defaults
         self.environment = environment
         self.removalMode = removalMode
         self.summaryFile = summaryFile
+        self.authenticate = authenticate
         self.store = store
         hiddenIDs = Set(defaults.stringArray(forKey: Self.hiddenKey) ?? [])
         scanner = SystemDataScanner(environment: environment)
@@ -107,9 +116,16 @@ final class SystemDataViewModel {
         restoreUIState()
     }
 
+    static func keptPaths(in defaults: UserDefaults) -> Set<String> { Set(defaults.stringArray(forKey: keptPathsKey) ?? []) }
+
+    /// Hidden rows, counting each kept path as one.
+    var hiddenCount: Int { hiddenIDs.count + Self.keptPaths(in: defaults).count }
+
     static var liveEnvironment: SystemDataEnvironment {
         SystemDataEnvironment(includeExternalProjects: SystemDataExternalVolumes.isEnabled(), installedAppName: { id in
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { FileManager.default.displayName(atPath: $0.path) }
+        }, runningApplications: {
+            NSWorkspace.shared.runningApplications.map { RunningApplicationInfo(bundleID: $0.bundleIdentifier, name: $0.localizedName) }
         })
     }
 
@@ -148,12 +164,19 @@ final class SystemDataViewModel {
         freeUpNote = nil
         phase = .scanning(String(localized: "Taramaya hazırlanıyor…"))
         scanProgress = nil
+        projectFolderExists = [:]
+        beforeScan = (report, items)
         items = []
+        let id = UUID()
+        scanID = id
         scanTask = Task { [weak self] in
             guard let self else { return }
             let hidden = hiddenIDs
+            let kept = Self.keptPaths(in: defaults)
             if rememberChanges { history = await store.load() }
-            for await event in scanner.scan(hidden: hidden) {
+            for await event in scanner.scan(hidden: hidden, keptPaths: kept) {
+                // A stopped scan's events are dropped: its rows are incomplete.
+                guard scanID == id else { break }
                 switch event {
                 case .phase(let text): phase = .scanning(text)
                 case .progress(let reading): scanProgress = reading
@@ -161,14 +184,48 @@ final class SystemDataViewModel {
                 case .finished(let finished): await finish(finished)
                 }
             }
-            if isScanning { phase = .ready }
+            if scanID == id, isScanning { phase = .ready }
         }
     }
 
+    /// Shows the last finished scan on the first visit after launch, without scanning. Rows whose folders
+    /// are gone are left out; removal checks every path again anyway.
+    func restoreLastReport() async {
+        guard !restoreAttempted else { return }
+        restoreAttempted = true
+        guard report == nil, !isScanning, items.isEmpty, rememberChanges else { return }
+        history = await store.load()
+        guard let saved = await store.loadLastReport(), report == nil, !isScanning else { return }
+        let restored = saved.restored(hidden: hiddenIDs, keptPaths: Self.keptPaths(in: defaults))
+        report = restored
+        items = restored.items
+        phase = .ready
+        // Free space is read now; only the rows are from the saved scan. Nothing is written: the menu bar
+        // summary may be newer (the daily scan) and must not shrink to what survived on disk.
+        if let capacity = environment.capacity() {
+            report = SystemDataReport(scannedAt: restored.scannedAt, items: items, totalBytes: capacity.totalBytes, freeBytes: capacity.availableBytes,
+                                      purgeableBytes: capacity.purgeableBytes, complete: restored.complete,
+                                      unreadablePlaces: restored.unreadablePlaces)
+        }
+    }
+    @ObservationIgnored private var restoreAttempted = false
+
+    /// "Durdur": the rows found so far are an incomplete list, and nothing may be cleaned from one. What was
+    /// shown before the scan comes back (or nothing, after a first scan).
     func cancelScan() {
+        guard isScanning else { return }
+        scanID = UUID()
         scanTask?.cancel()
         Task { await scanner.cancel() }
+        report = beforeScan?.report
+        items = beforeScan?.items ?? []
+        beforeScan = nil
+        selection.formIntersection(Set(items.map(\.id)))
+        scanProgress = nil
+        phase = report == nil ? .idle : .ready
     }
+    @ObservationIgnored private var scanID = UUID()
+    @ObservationIgnored private var beforeScan: (report: SystemDataReport?, items: [SystemDataItem])?
 
     private func finish(_ finished: SystemDataReport) async {
         scanProgress = nil
@@ -177,8 +234,10 @@ final class SystemDataViewModel {
         SystemDataSummary(report: finished).save(to: defaults, file: summaryFile)
         selection.formIntersection(Set(items.map(\.id)))
         if rememberChanges, !Task.isCancelled {
-            do { history = try await store.update { $0.record(finished) } }
-            catch { errorMessage = error.localizedDescription }
+            do {
+                history = try await store.update { $0.record(finished) }
+                try await store.saveLastReport(finished)
+            } catch { errorMessage = error.localizedDescription }
         }
         phase = .ready
     }
@@ -200,15 +259,16 @@ final class SystemDataViewModel {
         }.sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.group.rawValue < $1.group.rawValue }
     }
 
-    var projects: [(path: String, name: String, items: [SystemDataItem], bytes: Int64, idleDays: Int?)] {
-        let now = Date()
-        let byProject = Dictionary(grouping: visibleItems.filter { $0.group == .projects && $0.projectPath != nil }, by: { $0.projectPath! })
-        return byProject.map { path, members in
-            let newest = members.compactMap(\.lastActivity).max()
-            return (path, URL(fileURLWithPath: path).lastPathComponent, members.sorted { $0.sizeBytes > $1.sizeBytes },
-                    members.reduce(0) { $0 + $1.sizeBytes }, newest.map { max(0, Int(now.timeIntervalSince($0) / 86_400)) })
-        }.sorted { $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.path < $1.path }
+    var projects: [SystemDataProjectFootprint] {
+        SystemDataProjectGrouping.footprints(items: visibleItems) { [self] path in
+            // The tab redraws on every checkbox; each project folder is looked up once per scan.
+            if let known = projectFolderExists[path] { return known }
+            let exists = !SystemDataDerivedData.projectIsGone(path)
+            projectFolderExists[path] = exists
+            return exists
+        }
     }
+    @ObservationIgnored private var projectFolderExists: [String: Bool] = [:]
 
     private func sorted(_ members: [SystemDataItem]) -> [SystemDataItem] {
         switch sort {
@@ -253,47 +313,120 @@ final class SystemDataViewModel {
         if ids.isSubset(of: selection) { selection.subtract(ids) } else { selection.formUnion(ids) }
     }
 
-    /// Ticks every removable Safe item on screen, or unticks them when they already are.
+    /// Ticks every Safe item on screen, or unticks them when they already are. The Trash is never among them.
     func toggleSafe() {
-        let safe = Set(visibleItems.filter { $0.safety == .safe && $0.isRemovable && $0.sizeBytes > 0 }.map(\.id))
+        let safe = Set(visibleItems.filter(SystemDataAutoClean.isSafeCandidate).map(\.id))
         guard !safe.isEmpty else { return }
         if safe.isSubset(of: selection) { selection.subtract(safe) } else { selection.formUnion(safe) }
         freeUpNote = nil
     }
 
+    /// Projects whose folder is gone (their build output is the safest thing to free) and parts untouched for
+    /// `days`.
     func selectIdleProjects(days: Int = 60) {
-        let idle = items.filter { $0.group == .projects && ($0.idleDays() ?? 0) >= days }.map(\.id)
-        selection.formUnion(idle)
+        let deleted = projects.filter(\.isDeleted).flatMap(\.items)
+        let idle = items.filter { $0.projectPath != nil && ($0.idleDays() ?? 0) >= days }
+        selection.formUnion((deleted + idle).filter(\.isRemovable).map(\.id))
     }
 
     func clearSelection() { selection = []; freeUpNote = nil }
 
-    /// What the one-tap button removes: Safe items that need no password, with their apps closed.
-    var cleanableNow: [SystemDataItem] {
-        SystemDataAutoClean.eligible(items, runningBundleIDs: Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)),
-                                     home: environment.home, temporaryDirectory: environment.temporaryDirectory)
+    /// What the one-tap button removes: Safe items that need no password, with their apps closed, and no app's
+    /// own cache folder.
+    var cleanableNow: [SystemDataItem] { classifySafeItems().cleanable }
+
+    /// Safe rows the one-tap button leaves out, with why; the page names them next to the button so the number
+    /// it shows is never mistaken for everything Safe.
+    var skippedSafeItems: [(item: SystemDataItem, block: SystemDataCleanBlock)] { classifySafeItems().skipped }
+
+    /// One pass over the Safe rows with one snapshot of the running apps, so the two lists always agree.
+    private func classifySafeItems() -> (cleanable: [SystemDataItem], skipped: [(item: SystemDataItem, block: SystemDataCleanBlock)]) {
+        let running = Set(environment.runningApplications().compactMap(\.bundleID))
+        var cleanable: [SystemDataItem] = []
+        var skipped: [(item: SystemDataItem, block: SystemDataCleanBlock)] = []
+        for item in items where SystemDataAutoClean.isSafeCandidate(item) {
+            if let block = SystemDataAutoClean.block(for: item, runningBundleIDs: running, home: environment.home,
+                                                     temporaryDirectory: environment.temporaryDirectory) {
+                skipped.append((item, block))
+            } else {
+                cleanable.append(item)
+            }
+        }
+        return (cleanable, skipped)
+    }
+
+    func skipReason(_ block: SystemDataCleanBlock) -> String {
+        switch block {
+        case .appOpen(let bundleID): String(localized: "\(appName(bundleID)) açık. Kapatınca temizlenir.")
+        case .needsPassword: String(localized: "Parola istiyor.")
+        case .pickByHand: String(localized: "Uygulama önbellekleri elle seçilir.")
+        }
+    }
+
+    /// "3 GB atlandı: Xcode açık. Kapatınca temizlenir." Nil when one tap leaves nothing Safe out.
+    var skippedSummary: String? {
+        let skipped = skippedSafeItems
+        guard !skipped.isEmpty else { return nil }
+        let bytes = skipped.reduce(Int64(0)) { $0 + $1.item.sizeBytes }
+        let running = environment.runningApplications()
+        var seen = Set<String>()
+        let openApps = skipped.compactMap { entry -> String? in
+            guard case .appOpen(let bundleID) = entry.block else { return nil }
+            return appName(bundleID, among: running)
+        }.filter { seen.insert($0).inserted }
+        var reasons: [String] = []
+        if !openApps.isEmpty { reasons.append(String(localized: "\(openApps.joined(separator: ", ")) açık. Kapatınca temizlenir.")) }
+        if skipped.contains(where: { $0.block == .needsPassword }) { reasons.append(skipReason(.needsPassword)) }
+        if skipped.contains(where: { $0.block == .pickByHand }) { reasons.append(skipReason(.pickByHand)) }
+        return String(localized: "\(pocketDiskBytes(bytes)) atlandı: \(reasons.joined(separator: " "))")
+    }
+
+    /// The name people know an app by: the running app's, else the installed one's, else its identifier.
+    private func appName(_ bundleID: String, among running: [RunningApplicationInfo]? = nil) -> String {
+        (running ?? environment.runningApplications()).first { $0.bundleID == bundleID }?.name
+            ?? environment.installedAppName(bundleID) ?? bundleID
+    }
+
+    /// How old a saved scan may be before one tap cleans from it: rows change (apps open, caches move), so after
+    /// a day the page asks for a rescan first.
+    static let oneTapReportLifetime: TimeInterval = 86_400
+
+    var needsRescanBeforeCleaning: Bool {
+        guard let report else { return false }
+        return environment.now().timeIntervalSince(report.scannedAt) > Self.oneTapReportLifetime
     }
 
     /// One tap from the overview: select exactly the cleanable Safe items and show the confirmation with
     /// every command.
     func cleanSafeNow() {
         let ids = Set(cleanableNow.map(\.id))
-        guard !ids.isEmpty else { return }
+        guard !ids.isEmpty, !needsRescanBeforeCleaning else { return }
         selection = ids
         freeUpNote = nil
         requestRemoval()
     }
 
     /// Reads the disk again so "free space" moves as soon as something was removed, without a new scan.
-    private func refreshCapacity() {
+    private func refreshCapacity() async {
         guard let current = report else { return }
         let capacity = environment.capacity()
         report = SystemDataReport(scannedAt: current.scannedAt, items: items, totalBytes: capacity?.totalBytes ?? current.totalBytes,
                                   freeBytes: capacity?.availableBytes ?? current.freeBytes,
                                   purgeableBytes: capacity?.purgeableBytes ?? current.purgeableBytes,
                                   complete: current.complete, unreadablePlaces: current.unreadablePlaces)
-        if let report { SystemDataSummary(report: report).save(to: defaults, file: summaryFile) }
+        guard let report else { return }
+        SystemDataSummary(report: report).save(to: defaults, file: summaryFile)
+        // What was removed stays gone on the next launch, too. A failed save would bring removed rows back
+        // then, so it is logged and shown; a problem of the operation itself takes precedence on screen.
+        guard rememberChanges else { return }
+        do {
+            try await store.saveLastReport(report)
+        } catch {
+            Self.logger.error("Saving the last report failed: \(error.localizedDescription)")
+            if errorMessage == nil { errorMessage = error.localizedDescription }
+        }
     }
+    private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "SystemData")
 
     var unreadablePlaces: Int { report?.unreadablePlaces ?? 0 }
 
@@ -343,6 +476,7 @@ final class SystemDataViewModel {
     func unhideAll() {
         hiddenIDs = []
         defaults.removeObject(forKey: Self.hiddenKey)
+        defaults.removeObject(forKey: Self.keptPathsKey)
         startScan()
     }
 
@@ -361,14 +495,48 @@ final class SystemDataViewModel {
     func requestRemoval(of subset: [SystemDataItem]? = nil) {
         let chosen = (subset ?? selectedItems).filter(\.isRemovable)
         guard !chosen.isEmpty, !removing else { return }
+        confirmationProblem = nil
         pendingPreview = SystemDataRemovalPlanner.preview(items: chosen, mode: removalMode(), home: environment.home,
                                                           temporaryDirectory: environment.temporaryDirectory)
     }
 
-    func cancelRemoval() { pendingPreview = nil }
+    /// Why the open confirmation didn't go through (the identity check failed); belongs to that confirmation
+    /// alone, so no other operation's error shows in it.
+    private(set) var confirmationProblem: String?
 
+    func cancelRemoval() { pendingPreview = nil; confirmationProblem = nil }
+
+    /// The mode was changed in the open confirmation: the plan is rebuilt so what it shows is what runs. While
+    /// the identity prompt is up, the changed plan withdraws that confirmation.
+    func removalModeChanged() {
+        guard let preview = pendingPreview, !removing, preview.mode != removalMode() else { return }
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let chosen = preview.lines.compactMap { byID[$0.id] }
+        pendingPreview = chosen.isEmpty ? nil : SystemDataRemovalPlanner.preview(items: chosen, mode: removalMode(), home: environment.home,
+                                                                                 temporaryDirectory: environment.temporaryDirectory)
+    }
+
+    /// With the identity check on, a failed or dismissed prompt leaves the confirmation open to retry or cancel.
+    /// Only this button is gated: automatic cleanup and Shortcuts are unattended or already explicit.
     func confirmRemoval() async {
-        guard let preview = pendingPreview, !removing else { return }
+        guard let preview = pendingPreview, !removing, !authenticating else { return }
+        if RemovalAuthentication.isRequired(defaults: defaults) {
+            authenticating = true
+            let gate = await RemovalAuthentication.gate(defaults: defaults, reason: String(localized: "seçilen öğeleri silmek için"),
+                                                        ask: authenticate)
+            authenticating = false
+            switch gate {
+            case .proceed: break
+            case .cancelled:
+                confirmationProblem = nil
+                return
+            case .denied(let message):
+                confirmationProblem = message
+                return
+            }
+            // Changing the selection while the prompt is up withdraws the confirmation.
+            guard pendingPreview == preview else { return }
+        }
         pendingPreview = nil
         removing = true
         errorMessage = nil
@@ -392,15 +560,26 @@ final class SystemDataViewModel {
         let gone = Set(succeeded.map(\.itemID))
         items.removeAll { gone.contains($0.id) }
         selection.subtract(gone)
-        let freed = succeeded.reduce(Int64(0)) { $0 + $1.sizeBytes }
-        let freedText = ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)
+        // The Trash row is emptied for good in either mode; only the other rows can have gone to the Trash.
+        let emptiedTrash = Set(preview.lines.filter(\.alwaysPermanent).map(\.id))
+        let deleted = preview.mode == .deletePermanently ? succeeded : succeeded.filter { emptiedTrash.contains($0.itemID) }
+        let movedToTrash = preview.mode == .deletePermanently ? [] : succeeded.filter { !emptiedTrash.contains($0.itemID) }
+        func bytes(_ outcomes: [SystemDataRemovalOutcome]) -> Int64 { outcomes.reduce(0) { $0 + $1.sizeBytes } }
+        func text(_ outcomes: [SystemDataRemovalOutcome]) -> String { pocketDiskBytes(bytes(outcomes)) }
         let freeBefore = report?.freeBytes
-        refreshCapacity()
-        snapshotsMayHoldSpace = Self.spaceDidNotComeBack(mode: preview.mode, freedBytes: freed, freeBefore: freeBefore, freeAfter: report?.freeBytes)
+        await refreshCapacity()
+        snapshotsMayHoldSpace = Self.spaceDidNotComeBack(mode: .deletePermanently, freedBytes: bytes(deleted), freeBefore: freeBefore, freeAfter: report?.freeBytes)
             && items.contains { $0.group == .snapshots }
-        statusMessage = preview.mode == .moveToTrash
-            ? String(localized: "\(succeeded.count) öğe Çöp’e taşındı (\(freedText)); alan Çöp boşaltılınca geri gelir.")
-            : String(localized: "\(succeeded.count) öğe kaldırıldı; \(freedText) boşaldı.")
+        var summary: [String] = []
+        if !movedToTrash.isEmpty {
+            summary.append(String(localized: "\(movedToTrash.count) öğe Çöp’e taşındı (\(text(movedToTrash))); alan Çöp boşaltılınca geri gelir."))
+        }
+        if !deleted.isEmpty {
+            summary.append(movedToTrash.isEmpty
+                ? String(localized: "\(deleted.count) öğe kaldırıldı; \(text(deleted)) boşaldı.")
+                : String(localized: "Çöp Kutusu boşaltıldı; \(text(deleted)) boşaldı."))
+        }
+        statusMessage = summary.isEmpty ? nil : summary.joined(separator: " ")
         if let first = failed.first {
             errorMessage = failed.count == 1
                 ? "\(first.title): \(first.error ?? "")"
@@ -432,11 +611,11 @@ final class SystemDataViewModel {
             }
         }
         shrinkingID = nil
-        refreshCapacity()
+        await refreshCapacity()
         if done > 0 {
             statusMessage = String(localized: "\(done) öğe sıkıştırıldı; \(ByteCountFormatter.string(fromByteCount: saved, countStyle: .file)) kazanıldı. Hiçbir şey silinmedi, tüm yollar çalışmaya devam ediyor.")
         }
-        errorMessage = firstProblem
+        if let firstProblem { errorMessage = firstProblem }
     }
 
     // MARK: Archives
@@ -466,7 +645,7 @@ final class SystemDataViewModel {
             }
         }
         archivingID = nil
-        refreshCapacity()
+        await refreshCapacity()
         archives = await archiver.records()
         if done > 0 {
             statusMessage = String(localized: "\(done) klasör arşivlendi; \(ByteCountFormatter.string(fromByteCount: saved, countStyle: .file)) kazanıldı. Gerektiğinde “Arşivler”den geri yükleyebilirsin.")

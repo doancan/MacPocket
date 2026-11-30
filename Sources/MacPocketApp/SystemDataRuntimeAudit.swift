@@ -3,7 +3,7 @@ import AppKit
 import MacPocketCore
 import SwiftUI
 
-/// Runs the Disk Röntgeni page end to end against a throwaway home folder: scan, select, confirm, remove.
+/// Runs the Sistem Verisi page end to end against a throwaway home folder: scan, select, confirm, remove.
 /// Nothing outside the fixture is measured or touched. Usage: `--audit-system-data <output directory>`.
 @MainActor enum SystemDataRuntimeAudit {
     static var requested: Bool { CommandLine.arguments.contains("--audit-system-data") }
@@ -145,10 +145,12 @@ import SwiftUI
             }
             let slowModel = try stateModel(home: home, slow: true)
             let scanningWindow = stateWindow(slowModel)
+            // The page never scans on its own; the audit presses the button.
+            slowModel.startScan()
             try? await Task.sleep(for: .milliseconds(2300))
             snapshot(scanningWindow.contentView, to: output.appending(path: "scanning.png"))
             checks["progressShownWhileScanning"] = slowModel.isScanning && slowModel.scanProgress != nil && !slowModel.items.isEmpty
-            details0["progressWhileScanning"] = slowModel.scanProgress.map { "phase \($0.phaseIndex)/\(SystemDataScanProgress.phaseCount), \($0.visitedEntries) entries, \(slowModel.items.count) items so far" } ?? "none"
+            details0["progressWhileScanning"] = slowModel.scanProgress.map { "phase \($0.phaseIndex)/\($0.phaseCount), \($0.visitedEntries) entries, \(slowModel.items.count) items so far" } ?? "none"
             slowModel.cancelScan()
             _ = await wait { !slowModel.isScanning }
             scanningWindow.close()
@@ -157,6 +159,7 @@ import SwiftUI
             try FileManager.default.createDirectory(at: emptyHome.appending(path: "tmp"), withIntermediateDirectories: true)
             let emptyModel = try stateModel(home: emptyHome, slow: false)
             let emptyWindow = stateWindow(emptyModel)
+            emptyModel.startScan()
             _ = await wait { emptyModel.report != nil && !emptyModel.isScanning }
             try? await Task.sleep(for: .milliseconds(500))
             snapshot(emptyWindow.contentView, to: output.appending(path: "empty.png"))
@@ -173,10 +176,11 @@ import SwiftUI
             // SwiftUI builds its accessibility tree only for an assistive client; this is what VoiceOver
             // switches on.
             NSApp.setValue(true, forKey: "accessibilityEnhancedUserInterface")
+            model.startScan()
 
             checks["scanFinished"] = await wait { model.phase == .ready && model.report != nil }
             let ids = Set(model.items.map(\.id))
-            checks["foundDerivedData"] = ids.contains("xcode.derivedData")
+            checks["foundDerivedData"] = ids.contains { $0.hasPrefix("xcode.derivedData") }
             checks["foundHomebrew"] = ids.contains("pkg.homebrew")
             checks["foundProject"] = model.items.contains { $0.group == .projects }
             checks["foundOrphanContainer"] = model.items.contains { $0.title == "com.gone.app" }

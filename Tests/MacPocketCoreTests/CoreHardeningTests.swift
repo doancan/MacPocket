@@ -13,48 +13,6 @@ final class CoreHardeningTests: XCTestCase {
         return try canonicalFileURL(root)
     }
 
-    func testPackageContentsCountButAreNeverOfferedIndividually() async throws {
-        let root = try fixture()
-        let resources = root.appendingPathComponent("Sample.app/Contents/Resources", isDirectory: true)
-        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
-        try Data("inside-bundle".utf8).write(to: resources.appendingPathComponent("asset.bin"))
-        try Data("loose".utf8).write(to: root.appendingPathComponent("loose.txt"))
-
-        let report = try await FileScanner().scan(root)
-        XCTAssertEqual(report.fileCount, 2)
-        XCTAssertEqual(report.bytes, 18)
-        XCTAssertEqual(report.files.map(\.url.lastPathComponent), ["loose.txt"])
-        XCTAssertEqual(report.packagedFileCount, 1)
-        XCTAssertTrue(report.retainedAllFiles)
-        XCTAssertEqual(report.folders.first?.url.lastPathComponent, "Sample.app")
-
-        let asset = resources.appendingPathComponent("asset.bin")
-        let request = FileTrashRequest(url: asset, identity: try FileIdentity.read(asset), root: root)
-        XCTAssertThrowsError(try request.validate()) { error in
-            guard case FileServiceError.insidePackage = error else { return XCTFail("Unexpected \(error)") }
-        }
-        let bundle = root.appendingPathComponent("Sample.app")
-        XCTAssertNoThrow(try FileTrashRequest(url: bundle, identity: try FileIdentity.read(bundle), root: root).validate())
-    }
-
-    func testDuplicateComparisonSkipsUnreadableFileInsteadOfFailing() async throws {
-        let root = try fixture()
-        for name in ["a", "b", "locked"] {
-            try Data("same-content".utf8).write(to: root.appendingPathComponent(name))
-        }
-        let locked = root.appendingPathComponent("locked")
-        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
-        addTeardownBlock { _ = try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path) }
-
-        let report = try await FileScanner().scan(root)
-        let progressCalls = ProgressCounter()
-        let groups = try await DuplicateFinder().groups(in: report.files) { _, _ in await progressCalls.increment() }
-        XCTAssertEqual(groups.count, 1)
-        XCTAssertEqual(Set(groups[0].files.map(\.url.lastPathComponent)), ["a", "b"])
-        let calls = await progressCalls.value
-        XCTAssertEqual(calls, 3, "Progress must advance for skipped files too")
-    }
-
     func testSessionCriticalProcessesAreProtected() {
         XCTAssertTrue(ProcessMonitor.isSessionCritical("/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow"))
         XCTAssertTrue(ProcessMonitor.isSessionCritical("/usr/libexec/trustd"))
@@ -101,9 +59,4 @@ final class CoreHardeningTests: XCTestCase {
         XCTAssertEqual(snapshot.usedMemoryBytes, 550)
         XCTAssertEqual(snapshot.cpuTotalPercent, 100, "Clamped to 100")
     }
-}
-
-private actor ProgressCounter {
-    private(set) var value = 0
-    func increment() { value += 1 }
 }

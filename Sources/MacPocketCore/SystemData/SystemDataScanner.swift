@@ -22,6 +22,10 @@ public struct SystemDataEnvironment: Sendable {
     /// Display name of the installed app owning a bundle identifier, nil when no such app is installed.
     public var installedAppName: @Sendable (String) -> String?
     public var capacity: @Sendable () -> VolumeCapacity?
+    /// Apps open at scan time; a cache folder whose app is open gets that app as its busy owner.
+    public var runningApplications: @Sendable () -> [RunningApplicationInfo]
+    /// `lstat` flags of a path, nil when unreadable. Tests inject flags a non-root user cannot set.
+    var fileFlags: SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags
 
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
                 systemRoot: URL = URL(fileURLWithPath: "/"),
@@ -32,7 +36,8 @@ public struct SystemDataEnvironment: Sendable {
                 run: @escaping CommandRunner = SystemDataEnvironment.liveRunner,
                 now: @escaping @Sendable () -> Date = { Date() },
                 installedAppName: @escaping @Sendable (String) -> String? = { _ in nil },
-                capacity: @escaping @Sendable () -> VolumeCapacity? = { try? VolumeCapacity.read() }) {
+                capacity: @escaping @Sendable () -> VolumeCapacity? = { try? VolumeCapacity.read() },
+                runningApplications: @escaping @Sendable () -> [RunningApplicationInfo] = { [] }) {
         self.home = home
         self.systemRoot = systemRoot
         self.temporaryDirectory = temporaryDirectory
@@ -43,6 +48,7 @@ public struct SystemDataEnvironment: Sendable {
         self.now = now
         self.installedAppName = installedAppName
         self.capacity = capacity
+        self.runningApplications = runningApplications
     }
 
     public static let liveRunner: CommandRunner = { executable, arguments in
@@ -62,16 +68,16 @@ final class ScanCompleteness: @unchecked Sendable {
 
 /// A live reading of how far the scan is, sent a few times a second.
 public struct SystemDataScanProgress: Sendable, Equatable {
-    public static let phaseCount = 5
     /// 1-based position of the current phase among `phaseCount`.
     public let phaseIndex: Int
+    public let phaseCount: Int
     public let visitedEntries: Int
     public let measuredBytes: Int64
     public let currentName: String
 
     /// 0…1, by phase: a scan has no honest per-file percentage because nothing knows how many files are
     /// ahead.
-    public var fraction: Double { min(1, max(0, (Double(phaseIndex) - 0.5) / Double(Self.phaseCount))) }
+    public var fraction: Double { min(1, max(0, (Double(phaseIndex) - 0.5) / Double(max(1, phaseCount)))) }
 }
 
 final class ScanPhaseBox: @unchecked Sendable {
@@ -101,13 +107,19 @@ public actor SystemDataScanner {
         self.maximumDuration = maximumDuration
     }
 
+    /// The phases a scan announces with `.phase`, for "Aşama 2/5".
+    static let phaseCount = 5
+
     public func cancel() { control?.cancel() }
 
     /// Streams each item as soon as it is measured, then the finished report.
-    public nonisolated func scan(hidden: Set<String> = []) -> AsyncStream<SystemDataScanEvent> {
+    /// - Parameters:
+    ///   - hidden: ids of rows the person hid.
+    ///   - keptPaths: paths the person asked to keep; a row that is, holds or sits inside one is left out.
+    public nonisolated func scan(hidden: Set<String> = [], keptPaths: Set<String> = []) -> AsyncStream<SystemDataScanEvent> {
         AsyncStream { continuation in
             let task = Task { [self] in
-                let report = await run(hidden: hidden) { continuation.yield($0) }
+                let report = await run(hidden: hidden, keptPaths: keptPaths) { continuation.yield($0) }
                 continuation.yield(.finished(report))
                 continuation.finish()
             }
@@ -115,13 +127,14 @@ public actor SystemDataScanner {
         }
     }
 
-    private func run(hidden: Set<String>, emit: @Sendable @escaping (SystemDataScanEvent) -> Void) async -> SystemDataReport {
+    private func run(hidden: Set<String>, keptPaths: Set<String>,
+                     emit: @Sendable @escaping (SystemDataScanEvent) -> Void) async -> SystemDataReport {
         let control = StorageScanControl(maximumDuration: maximumDuration, maximumEntries: 12_000_000)
         self.control = control
         let links = HardLinkRegistry()
         let completeness = ScanCompleteness()
         let env = environment
-        let collector = Collector(hidden: hidden, emit: emit)
+        let collector = Collector(hidden: hidden, keptPaths: keptPaths, emit: emit)
         let phases = ScanPhaseBox()
         func enter(_ text: String) { _ = phases.advance(); emit(.phase(text)) }
         let ticker = Task {
@@ -129,16 +142,16 @@ public actor SystemDataScanner {
                 try? await Task.sleep(for: .milliseconds(400))
                 guard !Task.isCancelled else { return }
                 let reading = control.snapshot
-                emit(.progress(SystemDataScanProgress(phaseIndex: max(1, phases.current), visitedEntries: reading.visitedEntries,
+                emit(.progress(SystemDataScanProgress(phaseIndex: max(1, phases.current), phaseCount: Self.phaseCount, visitedEntries: reading.visitedEntries,
                                                       measuredBytes: reading.measuredBytes, currentName: reading.currentName)))
             }
         }
         defer { ticker.cancel() }
 
         enter(String(localized: "Bilinen konumlar ölçülüyor…"))
-        let probes = SystemDataCatalog.probes()
+        let catalog = SystemDataCatalog.probes()
         await withTaskGroup(of: Void.self) { group in
-            var iterator = probes.makeIterator()
+            var iterator = catalog.makeIterator()
             var running = 0
             func addNext() {
                 guard let probe = iterator.next() else { return }
@@ -151,28 +164,41 @@ public actor SystemDataScanner {
                 if !Task.isCancelled { addNext() }
             }
         }
+        let catalogPaths = catalog.flatMap { SystemDataCatalog.resolve($0.locations, home: env.home, systemRoot: env.systemRoot) }
+        for item in await Self.appCacheItems(env: env, control: control, links: links, completeness: completeness, catalogPaths: catalogPaths) {
+            await collector.add(item)
+        }
 
         enter(String(localized: "Geçici dosyalar, simülatörler ve anlık görüntüler…"))
         for item in await Self.temporaryItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.downloadItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.snapshotItems(env: env) { await collector.add(item) }
         for item in await Self.simulatorItems(env: env, control: control, links: links) { await collector.add(item) }
 
         enter(String(localized: "Docker, yapay zekâ modelleri ve yedekler…"))
+        for item in await Self.huggingFaceItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.dockerItems(env: env) { await collector.add(item) }
         for item in await Self.ollamaItems(env: env) { await collector.add(item) }
         for item in await Self.backupItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
         enter(String(localized: "Proje derleme klasörleri aranıyor…"))
+        for item in await Self.derivedDataItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.jetBrainsItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.inactiveXcodeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.finalCutItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.projectItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
         enter(String(localized: "Açıklanamayan büyük klasörler aranıyor…"))
-        let covered = await collector.coveredPaths
-            + SystemDataCatalog.probes().flatMap { SystemDataCatalog.resolve($0.locations, home: env.home, systemRoot: env.systemRoot) }
+        let covered = await collector.coveredPaths + catalogPaths
         for item in await Self.catchAllItems(env: env, control: control, links: links, covered: Set(covered), completeness: completeness) { await collector.add(item) }
 
+        return await report(collector: collector, control: control, completeness: completeness)
+    }
+
+    private func report(collector: Collector, control: StorageScanControl, completeness: ScanCompleteness) async -> SystemDataReport {
         let items = await collector.items.sorted { $0.sizeBytes != $1.sizeBytes ? $0.sizeBytes > $1.sizeBytes : $0.id < $1.id }
-        let capacity = env.capacity()
-        return SystemDataReport(scannedAt: env.now(), items: items, totalBytes: capacity?.totalBytes ?? 0,
+        let capacity = environment.capacity()
+        return SystemDataReport(scannedAt: environment.now(), items: items, totalBytes: capacity?.totalBytes ?? 0,
                                 freeBytes: capacity?.availableBytes ?? 0, purgeableBytes: capacity?.purgeableBytes ?? 0,
                                 complete: !control.limitReached && !control.isCancelled, unreadablePlaces: completeness.unreadable)
     }
@@ -181,15 +207,49 @@ public actor SystemDataScanner {
     /// stream.
     private actor Collector {
         private let hidden: Set<String>
+        private let keptPaths: Set<String>
         private let emit: @Sendable (SystemDataScanEvent) -> Void
         private(set) var items: [SystemDataItem] = []
         private var ids = Set<String>()
-        init(hidden: Set<String>, emit: @escaping @Sendable (SystemDataScanEvent) -> Void) { self.hidden = hidden; self.emit = emit }
-        var coveredPaths: [String] { items.flatMap(\.paths) }
+        /// Paths of rows the person hid: still explained, so a folder holding them is not offered whole.
+        private var hiddenPaths: [String] = []
+        init(hidden: Set<String>, keptPaths: Set<String>, emit: @escaping @Sendable (SystemDataScanEvent) -> Void) {
+            self.hidden = hidden
+            self.keptPaths = keptPaths
+            self.emit = emit
+        }
+        var coveredPaths: [String] { items.flatMap(\.paths) + hiddenPaths }
         func add(_ item: SystemDataItem?) {
-            guard let item, !hidden.contains(item.id), ids.insert(item.id).inserted else { return }
+            guard let item else { return }
+            if SystemDataScanner.isHidden(item, in: hidden) || SystemDataScanner.touches(item, keptPaths) { hiddenPaths += item.paths; return }
+            guard ids.insert(item.id).inserted else { return }
             items.append(item)
             emit(.item(item))
+        }
+    }
+
+    /// A folder hidden while it was an `other.<path>` row stays hidden after a newer version lists it as its
+    /// own kind of row (an app cache, for one). Only a row of that one folder: a hidden folder does not hide a
+    /// row that also covers others.
+    static func isHidden(_ item: SystemDataItem, in hidden: Set<String>) -> Bool {
+        if isHidden(item.id, in: hidden) { return true }
+        guard item.paths.count == 1, let path = item.paths.first else { return false }
+        return hidden.contains("other." + path)
+    }
+
+    /// Hugging Face and DerivedData were one row each before they were split per repository and per
+    /// project; hiding the old row keeps hiding the rows it became.
+    static func isHidden(_ id: String, in hidden: Set<String>) -> Bool {
+        if hidden.contains(id) { return true }
+        if id == SystemDataDerivedData.remainderID, hidden.contains(SystemDataDerivedData.legacyID) { return true }
+        return ["ai.huggingface", SystemDataDerivedData.legacyID].contains { id.hasPrefix($0 + ".") && hidden.contains($0) }
+    }
+
+    /// True when removing the item would reach a kept path: the item is it, holds it or sits inside it.
+    static func touches(_ item: SystemDataItem, _ keptPaths: Set<String>) -> Bool {
+        guard !keptPaths.isEmpty else { return false }
+        return item.paths.contains { path in
+            keptPaths.contains { kept in kept == path || kept.hasPrefix(path + "/") || path.hasPrefix(kept + "/") }
         }
     }
 
@@ -198,16 +258,31 @@ public actor SystemDataScanner {
     static func measure(_ probe: SystemDataProbe, env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                         completeness: ScanCompleteness) async -> SystemDataItem? {
         let paths = SystemDataCatalog.resolve(probe.locations, home: env.home, systemRoot: env.systemRoot)
+        return await measure(probe, paths: paths, control: control, links: links, completeness: completeness, flags: env.fileFlags)
+    }
+
+    /// Measures already-resolved folders as one item described by `probe`.
+    static func measure(_ probe: SystemDataProbe, paths: [String], control: StorageScanControl, links: HardLinkRegistry,
+                        completeness: ScanCompleteness,
+                        flags: @escaping SystemDataProtection.FlagReader,
+                        projectPath: String? = nil) async -> SystemDataItem? {
         guard !paths.isEmpty else { return nil }
         control.setCurrent(probe.title)
-        let measured = await StorageWork.run(control) { paths.map { DirectorySizer.measure($0, control: control, links: links) } }
+        // Protected children cannot be removed, so they are not part of what the row offers to free.
+        let skipProtected = probe.action.removesChildren
+        let measured = await StorageWork.run(control) {
+            paths.map { path in
+                let protected = skipProtected ? SystemDataProtection.protectedChildren(of: path, flags: flags) : []
+                return DirectorySizer.measure(path, control: control, links: links, excluding: protected)
+            }
+        }
         var total = StorageMeasurement()
         for measurement in measured { total.add(measurement); completeness.note(measurement) }
         guard total.allocatedBytes > 0 else { return nil }
         return SystemDataItem(id: probe.id, group: probe.group, title: probe.title, detail: probe.detail, safety: probe.safety,
                               regeneration: probe.regeneration, paths: paths, sizeBytes: total.allocatedBytes,
                               lastActivity: total.newestModification > 0 ? Date(timeIntervalSince1970: Double(total.newestModification)) : nil,
-                              action: probe.action, warning: probe.warning, busyBundleIDs: probe.busyBundleIDs)
+                              action: probe.action, warning: probe.warning, busyBundleIDs: probe.busyBundleIDs, projectPath: projectPath)
     }
 
     // MARK: Temporary files
@@ -236,17 +311,21 @@ public actor SystemDataScanner {
             let child = path + "/" + name
             var info = stat()
             guard lstat(child, &info) == 0 else { continue }
-            let measurement = (info.st_mode & S_IFMT) == S_IFDIR ? DirectorySizer.measure(child, control: control, links: links) : {
-                var single = StorageMeasurement()
-                single.allocatedBytes = max(0, Int64(info.st_blocks) * 512)
-                single.logicalBytes = max(0, info.st_size)
-                single.newestModification = Int64(info.st_mtimespec.tv_sec)
-                return single
-            }()
+            let measurement = measureEntry(child, info: info, control: control, links: links)
             let newest = max(measurement.newestModification, Int64(info.st_mtimespec.tv_sec))
             if Double(newest) < cutoff.timeIntervalSince1970 { total.add(measurement) }
         }
         return total
+    }
+
+    /// A folder is walked; anything else counts its own blocks.
+    static func measureEntry(_ path: String, info: stat, control: StorageScanControl, links: HardLinkRegistry) -> StorageMeasurement {
+        if (info.st_mode & S_IFMT) == S_IFDIR { return DirectorySizer.measure(path, control: control, links: links) }
+        var single = StorageMeasurement()
+        single.allocatedBytes = info.allocatedByteCount
+        single.logicalBytes = max(0, info.st_size)
+        single.newestModification = Int64(info.st_mtimespec.tv_sec)
+        return single
     }
 
     // MARK: Time Machine snapshots
@@ -267,25 +346,47 @@ public actor SystemDataScanner {
 
     // MARK: Simulators
 
+    private static let runtimePlatformNames = ["iphonesimulator": "iOS", "appletvsimulator": "tvOS",
+                                               "watchsimulator": "watchOS", "xrsimulator": "visionOS"]
+
+    /// "iOS 27.2 (24B8117)": the build tells apart two runtimes of one version (a release and a device-specific one).
+    static func runtimeTitle(_ runtime: SystemDataParsers.SimulatorRuntime) -> String {
+        let platform = runtimePlatformNames[runtime.platform] ?? runtime.platform.replacingOccurrences(of: "simulator", with: "")
+        return [platform, runtime.version, runtime.build.isEmpty ? "" : "(\(runtime.build))"].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
     static func simulatorItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry) async -> [SystemDataItem] {
         var items: [SystemDataItem] = []
-        let runtimeJSON = await env.run("/usr/bin/xcrun", ["simctl", "runtime", "list", "-j"])
-        let deviceJSON = await env.run("/usr/bin/xcrun", ["simctl", "list", "devices", "-j"])
+        // Three independent simctl processes; together they take as long as the slowest instead of the sum.
+        async let runtimeOutput = env.run("/usr/bin/xcrun", ["simctl", "runtime", "list", "-j"])
+        async let deviceOutput = env.run("/usr/bin/xcrun", ["simctl", "list", "devices", "-j"])
+        async let matchOutput = env.run("/usr/bin/xcrun", ["simctl", "runtime", "match", "list", "-j"])
+        let (runtimeJSON, deviceJSON, matchJSON) = await (runtimeOutput, deviceOutput, matchOutput)
+        let matchedBuilds = matchJSON.flatMap { SystemDataParsers.matchedRuntimeBuilds(Data($0.utf8)) }
         let devices = deviceJSON.map { SystemDataParsers.simulatorDevices(Data($0.utf8)) } ?? []
         let runtimes = runtimeJSON.map { SystemDataParsers.simulatorRuntimes(Data($0.utf8)) } ?? []
 
         for runtime in runtimes where runtime.deletable && runtime.sizeBytes > 0 {
             let users = devices.filter { $0.runtimeIdentifier == runtime.runtimeIdentifier }
             let inUse = users.contains(where: \.isBooted)
+            // Only claimed when the match list was readable: then no installed SDK is paired with this build.
+            let unmatched = matchedBuilds.map { !runtime.build.isEmpty && !$0.contains(runtime.build) } ?? false
             let lastUsed = users.compactMap(\.lastBooted).max()
-            let name = [runtime.platform.replacingOccurrences(of: "simulator", with: "").capitalized, runtime.version]
-                .filter { !$0.isEmpty }.joined(separator: " ")
+            let detail: String = switch (unmatched, users.isEmpty) {
+            case (true, true):
+                String(localized: "Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor ve bağlı simülatör aygıtı yok. Xcode güncellemeleri bunları geride bırakır.")
+            // Every runtime comes with stock devices, so "no SDK matches" is the real sign of an update leftover.
+            case (true, false):
+                String(localized: "Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; güncelleme sonrası geride kalmış olabilir. Üzerinde \(users.count) simülatör aygıtı var, kaldırırsan onlar da kullanılamaz olur.")
+            case (false, true):
+                String(localized: "Bu sürüme bağlı simülatör aygıtı yok; Xcode güncellemeleri bunları geride bırakır.")
+            case (false, false):
+                String(localized: "Bu sürümde \(users.count) simülatör aygıtı var; kaldırırsan aygıtlar da kullanılamaz olur.")
+            }
             items.append(SystemDataItem(
                 id: "simulator.runtime.\(runtime.identifier)", group: .simulators,
-                title: String(localized: "Simülatör çalışma zamanı: \(name)"),
-                detail: users.isEmpty
-                    ? String(localized: "Bu sürüme bağlı simülatör aygıtı yok; Xcode güncellemeleri bunları geride bırakır.")
-                    : String(localized: "Bu sürümde \(users.count) simülatör aygıtı var; kaldırırsan aygıtlar da kullanılamaz olur."),
+                title: String(localized: "Simülatör çalışma zamanı: \(runtimeTitle(runtime))"),
+                detail: detail,
                 safety: .review, regeneration: .downloadsAgain, paths: [], sizeBytes: runtime.sizeBytes, lastActivity: lastUsed,
                 action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "runtime", "delete", runtime.identifier])),
                 warning: inUse ? String(localized: "Bu sürümde açık bir simülatör var.") : nil))

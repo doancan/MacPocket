@@ -39,7 +39,7 @@ public enum SystemDataRegeneration: String, Codable, Sendable {
 
 public enum SystemDataGroup: String, Codable, Sendable, CaseIterable, Identifiable {
     case snapshots, simulators, xcode, packages, toolchains, aiModels, logs, temporary
-    case docker, virtualMachines, trash, backups, android, appData, projects, system, other
+    case docker, virtualMachines, trash, backups, android, appData, appCaches, downloads, projects, system, other
     public var id: String { rawValue }
 
     public var localizedTitle: String {
@@ -58,6 +58,8 @@ public enum SystemDataGroup: String, Codable, Sendable, CaseIterable, Identifiab
         case .backups: String(localized: "iOS aygıt yedekleri")
         case .android: String(localized: "Android")
         case .appData: String(localized: "Uygulama verileri ve önbellekleri")
+        case .appCaches: String(localized: "Uygulama önbellekleri")
+        case .downloads: String(localized: "İndirilenler")
         case .projects: String(localized: "Proje derleme klasörleri")
         case .system: String(localized: "Sistem")
         case .other: String(localized: "Diğer büyük klasörler")
@@ -80,6 +82,8 @@ public enum SystemDataGroup: String, Codable, Sendable, CaseIterable, Identifiab
         case .backups: "iphone.and.arrow.forward"
         case .android: "smartphone"
         case .appData: "archivebox"
+        case .appCaches: "square.stack.3d.up"
+        case .downloads: "arrow.down.circle"
         case .projects: "folder.badge.gearshape"
         case .system: "gearshape.2"
         case .other: "questionmark.folder"
@@ -127,9 +131,23 @@ public enum SystemDataAction: Codable, Sendable, Equatable {
     case removeContents
     /// Direct children not touched for this many days go.
     case removeContentsOlderThan(days: Int)
+    /// The entry itself goes, but only while it is still untouched for this many days when removal runs: a
+    /// saved report can be days old, and a file of the same name may have arrived since.
+    case removeIfUntouched(days: Int)
     case run(SystemDataCommand)
     /// Not removable by MacPocket; the text says what to do.
     case manual(hint: String)
+
+    /// Removes a folder's children rather than the folder: those skip what macOS protects.
+    public var removesChildren: Bool {
+        switch self {
+        case .removeContents, .removeContentsOlderThan: true
+        default: false
+        }
+    }
+
+    /// What to do instead, for a row MacPocket won't delete.
+    public var manualHint: String? { if case .manual(let hint) = self { hint } else { nil } }
 }
 
 public struct SystemDataItem: Codable, Sendable, Identifiable, Equatable {
@@ -234,8 +252,33 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
         self.unreadablePlaces = max(0, unreadablePlaces)
     }
 
+    private enum CodingKeys: String, CodingKey {
+        case scannedAt, items, totalBytes, freeBytes, purgeableBytes, complete, unreadablePlaces
+    }
+
+    /// Reports from before unreadable places were counted have none.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(scannedAt: try container.decode(Date.self, forKey: .scannedAt), items: try container.decode([SystemDataItem].self, forKey: .items),
+                  totalBytes: try container.decode(Int64.self, forKey: .totalBytes), freeBytes: try container.decode(Int64.self, forKey: .freeBytes),
+                  purgeableBytes: try container.decode(Int64.self, forKey: .purgeableBytes), complete: try container.decode(Bool.self, forKey: .complete),
+                  unreadablePlaces: try container.decodeIfPresent(Int.self, forKey: .unreadablePlaces) ?? 0)
+    }
+
     /// True when the numbers may be lower than reality for any reason.
     public var isPartial: Bool { !complete || unreadablePlaces > 0 }
+
+    /// A saved report as it can still be shown: rows the person hid or kept since (the same rule as a scan), and
+    /// rows whose folders are gone, are dropped. Rows without folders (snapshots, simulators, Docker) stay: their
+    /// command is shown before it runs and fails harmlessly when there is nothing left to remove.
+    public func restored(hidden: Set<String>, keptPaths: Set<String>,
+                         pathExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> SystemDataReport {
+        let kept = items.filter { item in
+            !SystemDataScanner.isHidden(item, in: hidden) && !SystemDataScanner.touches(item, keptPaths) && item.paths.allSatisfy(pathExists)
+        }
+        return SystemDataReport(scannedAt: scannedAt, items: kept, totalBytes: totalBytes, freeBytes: freeBytes,
+                                purgeableBytes: purgeableBytes, complete: complete, unreadablePlaces: unreadablePlaces)
+    }
 
     public var systemDataBytes: Int64 { items.reduce(0) { $0 + $1.sizeBytes } }
     public var safeBytes: Int64 { items.filter { $0.safety == .safe && $0.isRemovable }.reduce(0) { $0 + $1.sizeBytes } }

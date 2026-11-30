@@ -111,6 +111,22 @@ import Testing
         #expect(runtimes[0].runtimeIdentifier.hasSuffix("iOS-27-0"))
     }
 
+    @Test func runtimeMatchListYieldsTheBuildsTheSelectedXcodeIsPairedWith() {
+        let json = """
+        {"iphoneos27.2":{"chosenRuntimeBuild":"24B8117","defaultBuild":"24B8118","platform":"com.apple.platform.iphoneos",
+         "sdkBuild":"24B8118","sdkDirectory":"/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk","sdkVersion":"27.2"},
+         "watchos27.2":{"chosenRuntimeBuild":"24S118","defaultBuild":"24S118","platform":"com.apple.platform.watchos","sdkBuild":"24S118","sdkVersion":"27.2"},
+         "broken":{"sdkVersion":"1"}}
+        """
+        #expect(SystemDataParsers.matchedRuntimeBuilds(Data(json.utf8)) == ["24B8117", "24S118"])
+    }
+
+    @Test func unreadableRuntimeMatchListClaimsNothing() {
+        #expect(SystemDataParsers.matchedRuntimeBuilds(Data("garbage".utf8)) == nil)
+        #expect(SystemDataParsers.matchedRuntimeBuilds(Data("{}".utf8)) == nil)
+        #expect(SystemDataParsers.matchedRuntimeBuilds(Data(#"{"a":{"sdkVersion":"1"}}"#.utf8)) == nil)
+    }
+
     @Test func simulatorDevicesCarryTheirSizeAndAvailability() {
         let json = """
         {"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-0":[

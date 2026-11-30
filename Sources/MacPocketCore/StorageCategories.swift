@@ -2,9 +2,9 @@ import Foundation
 import MacPocketShared
 
 /// Categories of the volume overview, in display order. "Sistem ve Diğer" is derived
-/// (used space minus everything measured) and is not walked.
+/// (used space minus everything measured) and is not walked; the APFS container reports most of it exactly.
 public enum StorageCategory: String, Codable, CaseIterable, Sendable, Identifiable {
-    case applications, documents, developer, appData, caches, logs, downloads, photos, media, otherUser, trash, system
+    case applications, documents, developer, appData, appContainers, caches, logs, downloads, photos, media, otherUser, systemLibrary, trash, system
     public var id: String { rawValue }
 
     public var title: String {
@@ -13,12 +13,14 @@ public enum StorageCategory: String, Codable, CaseIterable, Sendable, Identifiab
         case .documents: String(localized: "Belgeler")
         case .developer: String(localized: "Geliştirici")
         case .appData: String(localized: "Uygulama Verileri")
+        case .appContainers: String(localized: "Uygulama Konteynerleri")
         case .caches: String(localized: "Önbellekler")
         case .logs: String(localized: "Günlükler")
         case .downloads: String(localized: "İndirilenler")
         case .photos: String(localized: "Fotoğraflar")
         case .media: String(localized: "Müzik ve Filmler")
         case .otherUser: String(localized: "Diğer Kullanıcı Dosyaları")
+        case .systemLibrary: String(localized: "Sistem Kitaplığı")
         case .trash: String(localized: "Çöp Kutusu")
         case .system: String(localized: "Sistem ve Diğer")
         }
@@ -30,12 +32,14 @@ public enum StorageCategory: String, Codable, CaseIterable, Sendable, Identifiab
         case .documents: String(localized: "Belgeler, Masaüstü ve yerelde tutulan iCloud Drive dosyaları.")
         case .developer: String(localized: "Xcode verileri, simülatörler ve paket yöneticisi önbellekleri.")
         case .appData: String(localized: "Uygulamaların ~/Library/Application Support altında tuttuğu veriler.")
+        case .appContainers: String(localized: "Korumalı uygulamaların ve paylaşılan grup verilerinin ~/Library/Containers ve Group Containers altındaki verileri.")
         case .caches: String(localized: "Uygulamaların yeniden oluşturabildiği önbellek dosyaları.")
         case .logs: String(localized: "Uygulama ve sistem günlükleri, çökme raporları.")
         case .downloads: String(localized: "İndirilenler klasörü.")
         case .photos: String(localized: "Resimler klasörü ve Fotoğraflar arşivi (tek paket olarak).")
         case .media: String(localized: "Müzik ve Filmler klasörleri, Müzik ve TV arşivleri.")
         case .otherUser: String(localized: "Ev klasöründeki diğer klasörler: projeler, gizli klasörler ve araç verileri (~/Library hariç).")
+        case .systemLibrary: String(localized: "/Library, /opt, /usr/local ve /Users/Shared: tüm kullanıcılar için kurulan bileşenler ve paylaşılan dosyalar.")
         case .trash: String(localized: "Çöp Kutusu’ndaki öğeler; Çöp boşaltılana kadar yer kaplar.")
         case .system: String(localized: "macOS, sanal bellek, APFS anlık görüntüleri ve ölçülmeyen diğer veriler.")
         }
@@ -47,12 +51,14 @@ public enum StorageCategory: String, Codable, CaseIterable, Sendable, Identifiab
         case .documents: "doc.text"
         case .developer: "hammer"
         case .appData: "archivebox"
+        case .appContainers: "shippingbox.and.arrow.backward"
         case .caches: "shippingbox"
         case .logs: "list.bullet.rectangle"
         case .downloads: "arrow.down.circle"
         case .photos: "photo.on.rectangle"
         case .media: "music.note"
         case .otherUser: "person.crop.square"
+        case .systemLibrary: "books.vertical"
         case .trash: "trash"
         case .system: "gearshape.2"
         }
@@ -70,20 +76,24 @@ public enum StorageCategory: String, Codable, CaseIterable, Sendable, Identifiab
                     h(".cocoapods"), h(".android"), h("Library/Caches/Homebrew"), h("Library/Caches/pip"),
                     h("Library/Caches/Yarn"), h("Library/Caches/CocoaPods"), h("Library/Caches/com.apple.dt.Xcode")]
         case .appData: return [h("Library/Application Support")]
+        // Only these two folders of ~/Library: walking it wholesale would trigger privacy prompts.
+        case .appContainers: return [h("Library/Containers"), h("Library/Group Containers")]
         case .caches: return [h("Library/Caches")]
         case .logs: return [h("Library/Logs")]
         case .downloads: return [h("Downloads")]
         case .photos: return [h("Pictures")]
         case .media: return [h("Music"), h("Movies")]
         case .otherUser: return [home]
+        case .systemLibrary:
+            return ["/Library", "/opt", "/usr/local", "/Users/Shared"].map { URL(fileURLWithPath: $0, isDirectory: true) }
         case .trash: return [h(".Trash")]
         case .system: return []
         }
     }
 
     /// Paths never walked for this category besides other categories' roots. The rest of ~/Library
-    /// (other apps' containers, Mail, Messages…) is left to "Sistem ve Diğer": reading it triggers
-    /// privacy prompts and it is not user-managed data.
+    /// (Mail, Messages…) is left to "Sistem ve Diğer": reading it triggers privacy prompts and it is not
+    /// user-managed data.
     public func excludedPaths(home: URL) -> Set<String> {
         self == .otherUser ? [home.appendingPathComponent("Library").path] : []
     }
@@ -105,6 +115,13 @@ public struct StorageCategoryUsage: Codable, Sendable, Equatable, Identifiable {
     /// Roots that exist; missing roots are skipped.
     public var measuredRoots: [String]
     public var bytes: Int64 { measurement.allocatedBytes }
+
+    /// The folder a map should open for this category: the root holding its largest item, so the map starts
+    /// where the space is rather than always at the first root (Belgeler has three).
+    public func mapFolder() -> String? {
+        guard let largest = largestItems.first else { return measuredRoots.first }
+        return (largest.path as NSString).deletingLastPathComponent
+    }
 }
 
 public struct StorageOverviewReport: Codable, Sendable, Equatable {
@@ -114,11 +131,54 @@ public struct StorageOverviewReport: Codable, Sendable, Equatable {
     public let categories: [StorageCategoryUsage]
     /// True when the budget ran out or the scan was cancelled.
     public let limitReached: Bool
+    /// The home folder the categories were measured under; part of what a cached report describes.
+    public let homePath: String
+    /// Exact consumption of the volume's APFS container, when it could be read.
+    public let apfs: APFSContainerUsage?
+
+    /// A cached report older than this is shown, but a new scan starts on opening the page.
+    public static let refreshAge: TimeInterval = 24 * 3600
+    /// The disk counts as changed since the scan when its used space moved by more than this share of its capacity.
+    public static let outdatedFraction = 0.05
+    /// Categories below this share of the used space are folded into one entry.
+    public static let smallCategoryFraction = 0.005
 
     public var measuredBytes: Int64 { categories.reduce(0) { $0 + $1.bytes } }
     /// Used space not attributed to a measured category.
     public var systemAndOtherBytes: Int64 { systemAndOtherBytes(usedBytes: volume.usedBytes) }
-    public var isPartial: Bool { limitReached || categories.contains { !$0.measurement.complete } }
+    /// True when the time or entry budget ran out and a walk was cut short, so sizes really are missing. A
+    /// budget crossed by the very last batch of a finished walk, or a few unreadable entries
+    /// (`unreadableCount`), do not count.
+    public var budgetExhausted: Bool { categories.contains { $0.measurement.truncated } }
+    /// Entries the scan was not allowed to read, over all categories.
+    public var unreadableCount: Int { categories.reduce(0) { $0 + $1.measurement.inaccessibleCount } }
+
+    /// True when this report was measured for the same home folder on the same volume.
+    public func describes(home: URL, volume current: VolumeCapacity) -> Bool {
+        homePath == home.path && volume.name == current.name && volume.totalBytes == current.totalBytes
+    }
+
+    public func isOlderThanRefreshAge(now: Date = Date()) -> Bool { now.timeIntervalSince(scannedAt) > Self.refreshAge }
+
+    /// True when the live used space differs so much from the scan's that its category sizes no longer describe the disk.
+    public func isOutdated(usedBytes: Int64) -> Bool {
+        Double(abs(usedBytes - volume.usedBytes)) > Double(volume.totalBytes) * Self.outdatedFraction
+    }
+
+    /// Used space neither measured nor held by a system-owned APFS volume: what only a deep scan can explain.
+    public func unexplainedBytes(usedBytes: Int64) -> Int64 {
+        max(0, systemAndOtherBytes(usedBytes: usedBytes) - (apfs?.systemSideBytes ?? 0))
+    }
+
+    /// Non-empty categories, largest first, split into those worth a card and those folded into one entry.
+    /// A single small category stays on its own: folding one entry saves nothing.
+    public func splitSmall(usedBytes: Int64) -> (large: [StorageCategoryUsage], small: [StorageCategoryUsage]) {
+        let sorted = categories.filter { $0.bytes > 0 }.sorted { $0.bytes > $1.bytes }
+        let limit = Double(usedBytes) * Self.smallCategoryFraction
+        let small = sorted.filter { Double($0.bytes) < limit }
+        guard small.count > 1 else { return (sorted, []) }
+        return (sorted.filter { Double($0.bytes) >= limit }, small)
+    }
 
     /// The same remainder against another used-space figure, e.g. the live volume when this scan is old.
     public func systemAndOtherBytes(usedBytes: Int64) -> Int64 { max(0, usedBytes - measuredBytes) }
@@ -137,6 +197,8 @@ public struct StorageOverviewOptions: Sendable {
     public var home: URL
     public var largestItemCount = 8
     public var categories: [StorageCategory] = StorageCategory.allCases.filter { $0 != .system }
+    /// Reads the APFS container of the volume holding the given home; tests replace it so they never run `diskutil`.
+    public var apfsUsage: @Sendable (URL) async -> APFSContainerUsage? = { await APFSContainerReader.read(volumeAt: $0.path) }
     /// Parallel category walks; the SSD and the metadata cache handle a few at once well.
     public var concurrency = 4
     /// Overridable for tests; nil reads the volume that holds `home`.
@@ -151,6 +213,7 @@ public struct StorageOverviewScanner: Sendable {
     public func scan(_ options: StorageOverviewOptions, control: StorageScanControl) async throws -> StorageOverviewReport {
         let started = Date()
         let volume = try options.volume ?? VolumeCapacity.read(options.home)
+        async let apfs = options.apfsUsage(options.home)
         let links = HardLinkRegistry()
         let home = URL(fileURLWithPath: existingCanonicalPath(options.home) ?? options.home.path, isDirectory: true)
         // Every category root, canonical; used to prune nested roots of other categories.
@@ -191,7 +254,8 @@ public struct StorageOverviewScanner: Sendable {
         let order = Dictionary(uniqueKeysWithValues: StorageCategory.allCases.enumerated().map { ($1, $0) })
         usages.sort { order[$0.category, default: 0] < order[$1.category, default: 0] }
         return StorageOverviewReport(scannedAt: started, duration: Date().timeIntervalSince(started), volume: volume,
-                                     categories: usages, limitReached: control.limitReached)
+                                     categories: usages, limitReached: control.limitReached,
+                                     homePath: options.home.path, apfs: await apfs)
     }
 
     /// Walks each root one top-level child at a time so the largest items can be reported.
@@ -218,7 +282,7 @@ public struct StorageOverviewScanner: Sendable {
                 let measurement = DirectorySizer.measure(path, control: control, links: links, excluding: excluded)
                 let item = measurement.allocatedBytes > 0
                     ? StorageItemUsage(path: path, allocatedBytes: measurement.allocatedBytes,
-                                       isPackage: FileScanner.isPackage(URL(fileURLWithPath: path)))
+                                       isPackage: isPackageDirectory(URL(fileURLWithPath: path)))
                     : nil
                 merged.add(measurement, item: item, keep: largest)
             }
@@ -234,10 +298,11 @@ private final class MeasurementMerger: @unchecked Sendable {
     private var total = StorageMeasurement()
     private var items: [StorageItemUsage] = []
 
-    /// Marks the category partial; `unreadable` also counts an item that could not be read.
+    /// Marks the category partial. An unreadable root counts as an unreadable item; a child skipped because
+    /// the budget ran out or the scan was cancelled makes the result truncated.
     func fail(unreadable: Bool = false) {
         lock.withLock {
-            if unreadable { total.inaccessibleCount += 1 }
+            if unreadable { total.inaccessibleCount += 1 } else { total.truncated = true }
             total.complete = false
         }
     }

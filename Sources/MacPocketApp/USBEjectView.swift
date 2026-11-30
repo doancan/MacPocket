@@ -11,6 +11,10 @@ final class USBEjectModel: ObservableObject {
     @Published private(set) var checking: Set<String> = []
     @Published private(set) var usage: [String: DiskUsageReport] = [:]
     @Published private(set) var failures: [String: String] = [:]
+    /// Volume ids being mounted.
+    @Published private(set) var mounting: Set<String> = []
+    /// Why a volume could not be mounted, by drive id.
+    @Published private(set) var mountFailures: [String: String] = [:]
     @Published private(set) var error: String?
     @Published private(set) var success: String?
     @Published var selection: Set<String> = []
@@ -23,10 +27,26 @@ final class USBEjectModel: ObservableObject {
     private var changes: AsyncStream<Void>.Continuation?
     private var runGeneration = UUID()
 
+    private let ejectDrive: @Sendable (EjectDrive) async throws -> Void
+    /// How long "… güvenle çıkarıldı." stays: it reports the eject that just happened, not the card's state.
+    private let noticeLifetime: Duration
+    private var noticeExpiry: Task<Void, Never>?
+
     init(loadDrives: @escaping @Sendable () async throws -> [EjectDrive] = { try await USBEject.load() },
-         observeChanges: @escaping ObserveChanges = DiskChangeObservation.observe) {
+         observeChanges: @escaping ObserveChanges = DiskChangeObservation.observe,
+         ejectDrive: @escaping @Sendable (EjectDrive) async throws -> Void = { try await USBEject.eject($0) },
+         noticeLifetime: Duration = .seconds(5)) {
         self.loadDrives = loadDrives
         self.observeChanges = observeChanges
+        self.ejectDrive = ejectDrive
+        self.noticeLifetime = noticeLifetime
+    }
+
+    /// Ejects the drives a confirmation listed. A drive plugged in since, even one that reuses a listed BSD id,
+    /// was never shown, so it is left alone.
+    func eject(_ shown: [EjectDrive]) async {
+        let identities = Set(shown.map(\.identity))
+        await eject(Set(drives.filter { identities.contains($0.identity) }.map(\.id)))
     }
 
     func run() async {
@@ -95,18 +115,32 @@ final class USBEjectModel: ObservableObject {
         }
     }
 
+    func mount(_ volume: EjectVolume, of drive: EjectDrive) async {
+        guard !mounting.contains(volume.id), !ejecting else { return }
+        mounting.insert(volume.id)
+        mountFailures[drive.id] = nil
+        defer { mounting.remove(volume.id) }
+        do {
+            try await USBEject.mount(volume, of: drive)
+        } catch {
+            mountFailures[drive.id] = error.localizedDescription
+        }
+        await refresh()
+    }
+
     func eject(_ ids: Set<String>) async {
         guard !ejecting, !ids.isEmpty else { return }
         let targets = drives.filter { ids.contains($0.id) }
         guard !targets.isEmpty else { return }
         ejecting = true
+        noticeExpiry?.cancel()
         success = nil
         defer { ejecting = false }
         var removed: [String] = []
         for drive in targets {
             failures[drive.id] = nil
             do {
-                try await USBEject.eject(drive)
+                try await ejectDrive(drive)
                 removed.append(drive.name)
                 selection.remove(drive.id)
                 usage[drive.id] = nil
@@ -115,138 +149,14 @@ final class USBEjectModel: ObservableObject {
                 await inspect(drive)
             }
         }
-        if !removed.isEmpty { success = String(localized: "\(removed.joined(separator: ", ")) güvenle çıkarıldı.") }
+        if !removed.isEmpty {
+            success = String(localized: "\(removed.joined(separator: ", ")) güvenle çıkarıldı.")
+            noticeExpiry = Task { [weak self, noticeLifetime] in
+                try? await Task.sleep(for: noticeLifetime)
+                guard !Task.isCancelled else { return }
+                self?.success = nil
+            }
+        }
         await refresh(force: true)
-    }
-}
-
-struct USBEjectView: View {
-    @StateObject private var model = USBEjectModel()
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            PocketPageHeading(title: "USB Çıkarma Yöneticisi",
-                              subtitle: "Harici disklerini güvenle çıkar; diski kullanan uygulamaları ve açık dosyaları gör.",
-                              icon: "eject.circle") {
-                Button { Task { await model.refresh() } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
-                    .disabled(model.refreshing || model.ejecting)
-                Button { Task { await model.eject(model.selection) } } label: {
-                    Label("Seçilenleri Çıkar (\(model.selection.count))", systemImage: "eject.fill")
-                }
-                .buttonStyle(.pocketPrimary)
-                .disabled(model.selection.isEmpty || model.ejecting)
-                .help("Çıkarmak istediğin diskleri listeden seç.")
-            }
-            ScrollView {
-                VStack(alignment: .leading, spacing: PocketSpacing.m) {
-                    if let error = model.error { PocketMessage(error, tone: .warning) }
-                    if let success = model.success { PocketMessage(success, tone: .success) }
-                    if model.ejecting { ProgressView("Diskler çıkarılıyor…").controlSize(.small) }
-                    if !model.loaded {
-                        ProgressView("Harici diskler okunuyor…").frame(maxWidth: .infinity, minHeight: 180)
-                    } else if model.drives.isEmpty, model.error != nil {
-                        ContentUnavailableView {
-                            Label("Disk listesi alınamadı", systemImage: "externaldrive.badge.exclamationmark")
-                        } description: {
-                            Text("Bağlantıyı kontrol edip disk listesini yeniden yükle.")
-                        } actions: {
-                            Button("Yeniden Dene") { Task { await model.refresh() } }.disabled(model.refreshing)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 220).pocketCard()
-                    } else if model.drives.isEmpty {
-                        ContentUnavailableView("Harici disk bağlı değil", systemImage: "externaldrive",
-                                               description: Text("USB bellek veya harici SSD bağladığında burada görünür."))
-                            .frame(maxWidth: .infinity, minHeight: 220).pocketCard()
-                    } else {
-                        Toggle("Tümünü Seç", isOn: Binding(get: {
-                            !model.drives.isEmpty && model.selection.count == model.drives.count
-                        }, set: { model.selection = $0 ? Set(model.drives.map(\.id)) : [] }))
-                        .toggleStyle(.checkbox).disabled(model.ejecting)
-                        ForEach(model.drives) { drive in driveRow(drive) }
-                    }
-                    Text("Diskin tüm bölümleri birlikte çıkarılır. İşlem tamamlandığında bağlantıyı kesebilirsin.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                .padding(.bottom, PocketSpacing.l)
-            }
-        }
-        .pocketPage()
-        .task { await model.run() }
-    }
-
-    private func driveRow(_ drive: EjectDrive) -> some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            HStack(spacing: PocketSpacing.m) {
-                Toggle(isOn: Binding(get: { model.selection.contains(drive.id) }, set: {
-                    if $0 { model.selection.insert(drive.id) } else { model.selection.remove(drive.id) }
-                })) { Text(verbatim: drive.name).font(.headline).lineLimit(2) }
-                .toggleStyle(.checkbox).disabled(model.ejecting)
-                Spacer(minLength: PocketSpacing.s)
-                Text(verbatim: [drive.connection, pocketDiskBytes(drive.capacity), drive.id].joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                Button { Task { await model.eject([drive.id]) } } label: { Label("Çıkar", systemImage: "eject") }
-                    .disabled(model.ejecting)
-            }
-            if drive.volumes.isEmpty {
-                Label("Bağlı bölüm yok", systemImage: "externaldrive").font(.callout).foregroundStyle(.secondary)
-            }
-            ForEach(drive.volumes) { volume in
-                HStack {
-                    Label { Text(verbatim: volume.name) } icon: { Image(systemName: "externaldrive") }
-                    if let path = volume.mountPath {
-                        Text(verbatim: path).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(2)
-                        Spacer()
-                        Button("Finder’da Göster") { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
-                            .controlSize(.small).disabled(model.ejecting)
-                    } else { Text("Bağlı değil").foregroundStyle(.secondary) }
-                }.font(.callout)
-            }
-            if let failure = model.failures[drive.id] { PocketMessage(failure, tone: .warning) }
-            DisclosureGroup(isExpanded: Binding(get: { model.expanded.contains(drive.id) }, set: {
-                if $0 {
-                    model.expanded.insert(drive.id)
-                    if model.usage[drive.id] == nil { Task { await model.inspect(drive) } }
-                } else { model.expanded.remove(drive.id) }
-            })) {
-                usage(drive).padding(.top, PocketSpacing.s)
-            } label: { Text("Diski kullanan uygulamalar") }
-            .disabled(model.ejecting)
-        }
-        .pocketCard()
-    }
-
-    @ViewBuilder private func usage(_ drive: EjectDrive) -> some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            if model.checking.contains(drive.id) { ProgressView("Kullanım denetleniyor…").controlSize(.small) }
-            if let report = model.usage[drive.id] {
-                if report.users.isEmpty {
-                    Text("Bu oturumda açık dosya bildirilmedi. macOS çıkarma sırasında yeniden denetler.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                ForEach(report.users) { user in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            let app = NSRunningApplication(processIdentifier: user.pid)
-                            Text(verbatim: app?.localizedName ?? user.command).fontWeight(.medium)
-                            Text(verbatim: "PID \(user.pid)").foregroundStyle(.secondary)
-                            Spacer()
-                            if let url = app?.bundleURL {
-                                Button("Uygulamaya Git") { NSWorkspace.shared.open(url) }.controlSize(.small)
-                            }
-                        }
-                        Text(String(localized: "\(user.files.count) açık dosya")).font(.caption).foregroundStyle(.secondary)
-                        ForEach(Array(user.files.prefix(5)), id: \.self) { path in
-                            Text(verbatim: path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }.font(.callout).padding(.vertical, 4)
-                }
-                if report.limited { PocketMessage(String(localized: "Bazı kullanım bilgileri okunamadı."), tone: .warning) }
-            }
-            Text("Yalnız bu oturumda erişilebilen süreçler gösterilir. Açık dosyaları kaydedip ilgili uygulamayı kapatarak yeniden deneyebilirsin.")
-                .font(.caption).foregroundStyle(.secondary)
-            Button("Kullanımı Yenile") { Task { await model.inspect(drive) } }
-                .controlSize(.small).disabled(model.checking.contains(drive.id))
-        }
     }
 }

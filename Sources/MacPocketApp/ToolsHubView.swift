@@ -211,14 +211,12 @@ private struct HubTileButtonStyle: ButtonStyle {
 
 enum HubCategory: String, CaseIterable, Identifiable {
     case all = "Tümü", productivity = "Üretkenlik", system = "Sistem ve Bakım"
-    case files = "Dosyalar ve Disk"
     var id: String { rawValue }
     var title: String {
         switch self {
         case .all: String(localized: "Tümü")
         case .productivity: String(localized: "Üretkenlik")
         case .system: String(localized: "Sistem ve Bakım")
-        case .files: String(localized: "Dosyalar ve Disk")
         }
     }
     static var groups: [HubCategory] { allCases.filter { $0 != .all } }
@@ -227,7 +225,6 @@ enum HubCategory: String, CaseIterable, Identifiable {
         case .all: "square.grid.2x2"
         case .productivity: "macwindow.on.rectangle"
         case .system: "wrench.and.screwdriver"
-        case .files: "internaldrive"
         }
     }
     /// Category color shared by its section header and tool icons.
@@ -236,7 +233,6 @@ enum HubCategory: String, CaseIterable, Identifiable {
         case .all: PocketTheme.brand
         case .productivity: PocketTheme.brand
         case .system: Color(hex: 0x00A6C8)
-        case .files: PocketTheme.disk
         }
     }
 }
@@ -272,9 +268,6 @@ struct HubTool: Identifiable {
         .init(id: "startup-items", title: "Başlangıç Öğeleri", description: "Oturum açılışında ve Mac başlarken kendiliğinden çalışan öğeleri, sahipleriyle ve durumlarıyla gör.", icon: "power", category: .system),
         .init(id: "power-schedule", title: "Güç Zamanlaması", description: "Mac’in belirli saatlerde uyanmasını, açılmasını, uyumasını veya kapanmasını planla.", icon: "calendar.badge.clock", category: .system),
         .init(id: "peripherals", title: "USB ve Thunderbolt", description: "Takılı aygıtları, bağlantı hızlarını ve çektikleri gücü gör; yavaş kablo veya portu fark et.", icon: "cable.connector", category: .system),
-        .init(id: "usb-eject", title: "USB Çıkarma Yöneticisi", description: "Harici diskleri güvenle çıkar; diski kullanan uygulamaları gör, seçili diskleri birlikte çıkar.", icon: "eject.circle", category: .files),
-        .init(id: "system-data", title: "Disk Röntgeni", description: "“Sistem Verisi”nin içini aç: simülatörler, önbellekler, Docker, modeller ve proje klasörleri tek tek ölçülür, sınıflandırılır ve komutu gösterilerek silinir.", icon: "scope", category: .files),
-        .init(id: "disk-health", title: "Disk Sağlığı", description: "SSD’nin yıpranmasını, yazılan veriyi, sıcaklığını ve hata sayaçlarını gör.", icon: "internaldrive.fill", category: .files),
         .init(id: "task-manager", title: "Görev Yöneticisi", description: "Süreçleri ve kaynak kullanımını incele, seçtiğin uygulamayı sonlandır.", icon: "list.bullet.rectangle", category: .system),
         .init(id: "hidden-settings", title: "Gizli Ayarlar", description: "Sistem Ayarları’nda olmayan Dock, Finder, ekran görüntüsü ve klavye ayarlarını Terminal’e girmeden değiştir.", icon: "terminal", category: .system),
         .init(id: "system-reports", title: "Sistem Raporları", description: "Bellek, ağ, açık dosyalar ve güç için salt okunur tanılar.", icon: "terminal", category: .system),
@@ -294,7 +287,6 @@ struct HubTool: Identifiable {
         .init(id: "window-layout", title: "Pencere Yerleşimi", description: "Pencereleri kısayollarla yarıya, çeyreğe, üçte bire veya başka ekrana yerleştir; aralığı ve kısayolları özelleştir.", icon: "rectangle.split.2x1", category: .productivity),
         .init(id: "window-switcher", title: "Pencere Geçişi", description: "Açık pencereler arasında klavyeyle geçiş yap.", icon: "macwindow.on.rectangle", category: .productivity),
         .init(id: "screen-cleaning", title: "Ekran Temizleme Modu", description: "Ekranları kısa süre karart; MacPocket içindeki yanlış girişleri önle. Escape veya iki saniye basılı tutarak çık.", icon: "display", category: .productivity),
-        .init(id: "similar-images", title: "Benzer Görseller", description: "Görsel benzerliği bulunan adayları yan yana karşılaştır.", icon: "photo.on.rectangle", category: .files),
     ]
 }
 

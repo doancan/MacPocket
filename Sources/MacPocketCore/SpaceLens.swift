@@ -2,7 +2,7 @@ import Darwin
 import CoreGraphics
 import Foundation
 
-/// Broad type of a Space Lens node, used for color and icons.
+/// Broad type of an area-map node, used for color and icons.
 public enum SpaceLensKind: String, Codable, Sendable, CaseIterable {
     case folder, package, image, video, audio, archive, document, code, diskImage, other, remainder
 
@@ -45,7 +45,7 @@ public enum SpaceLensKind: String, Codable, Sendable, CaseIterable {
     }
 }
 
-/// One node of the Space Lens tree. Children are retained only near the scanned root and only the
+/// One node of the area-map tree. Children are retained only near the scanned root and only the
 /// largest ones per folder; the rest are folded into a single `remainder` node so sizes still add up.
 public struct SpaceLensNode: Identifiable, Sendable, Equatable {
     public var id: String { path }
@@ -62,6 +62,10 @@ public struct SpaceLensNode: Identifiable, Sendable, Equatable {
     /// False when this subtree was not fully measured (budget, cancellation or unreadable items).
     public let complete: Bool
     public let inaccessibleCount: Int
+    /// Sum of logical file sizes below this node; only shown in tooltips, since allocated size is what removal frees.
+    public var logicalBytes: Int64 = 0
+    /// Modification time of the file or folder itself (seconds since 1970).
+    public var modifiedSeconds: Int64 = 0
 
     public var isDirectory: Bool { kind == .folder }
     public var url: URL { URL(fileURLWithPath: path) }
@@ -91,23 +95,66 @@ public struct SpaceLensNode: Identifiable, Sendable, Equatable {
     public func removing(_ paths: Set<String>) -> SpaceLensNode {
         guard let children, !paths.isEmpty else { return self }
         var removedBytes: Int64 = 0
+        var removedLogical: Int64 = 0
         var removedFiles = 0
         var kept: [SpaceLensNode] = []
         for child in children {
             if paths.contains(child.path) {
                 removedBytes += child.allocatedBytes
+                removedLogical += child.logicalBytes
                 removedFiles += child.fileCount
                 continue
             }
             let updated = child.removing(paths)
             removedBytes += child.allocatedBytes - updated.allocatedBytes
+            removedLogical += child.logicalBytes - updated.logicalBytes
             removedFiles += child.fileCount - updated.fileCount
             kept.append(updated)
         }
         kept.sort { $0.allocatedBytes > $1.allocatedBytes }
         return SpaceLensNode(path: path, name: name, kind: kind, allocatedBytes: max(0, allocatedBytes - removedBytes),
                              fileCount: max(0, fileCount - removedFiles), identity: identity, children: kept,
-                             complete: complete, inaccessibleCount: inaccessibleCount)
+                             complete: complete, inaccessibleCount: inaccessibleCount,
+                             logicalBytes: max(0, logicalBytes - removedLogical), modifiedSeconds: modifiedSeconds)
+    }
+}
+
+/// A file that was removed but has no node of its own in the tree: it lies deeper than the retained depth or
+/// was folded into a remainder. Its ancestors still have to shrink.
+public struct SpaceLensRemoval: Sendable {
+    public let path: String
+    public let allocatedBytes: Int64
+    public let logicalBytes: Int64
+
+    public init(path: String, allocatedBytes: Int64, logicalBytes: Int64) {
+        self.path = path
+        self.allocatedBytes = allocatedBytes
+        self.logicalBytes = logicalBytes
+    }
+}
+
+extension SpaceLensNode {
+    /// Returns a copy where every ancestor of the removed file is smaller by its size and one file. When the file
+    /// sat in a folded remainder (no retained folder leads to it), the remainder shrinks as well.
+    public func removing(unlisted removal: SpaceLensRemoval) -> SpaceLensNode {
+        guard removal.path.hasPrefix(path == "/" ? "/" : path + "/") else { return self }
+        var copy = self
+        copy.shrink(by: removal)
+        guard var children = copy.children else { return copy }
+        if let index = children.firstIndex(where: { $0.kind != .remainder && removal.path.hasPrefix($0.path + "/") }) {
+            children[index] = children[index].removing(unlisted: removal)
+        } else if let index = children.firstIndex(where: { $0.kind == .remainder }) {
+            children[index].shrink(by: removal)
+        }
+        copy.children = children.sorted { $0.allocatedBytes > $1.allocatedBytes }
+        return copy
+    }
+
+    private mutating func shrink(by removal: SpaceLensRemoval) {
+        self = SpaceLensNode(path: path, name: name, kind: kind, allocatedBytes: max(0, allocatedBytes - removal.allocatedBytes),
+                             fileCount: max(0, fileCount - 1), identity: identity, children: children, complete: complete,
+                             inaccessibleCount: inaccessibleCount, logicalBytes: max(0, logicalBytes - removal.logicalBytes),
+                             modifiedSeconds: modifiedSeconds)
     }
 }
 
@@ -118,6 +165,15 @@ public struct SpaceLensOptions: Sendable {
     public var childrenPerFolder = 150
     /// Upper bound on retained nodes for the whole tree.
     public var maximumRetainedNodes = 80_000
+    /// Collect the large and stale file lists during the walk. A deeper rescan of one folder turns this off:
+    /// the full scan already listed everything below it.
+    public var collectsCatalog = true
+    /// Files kept per list.
+    public var catalogLimit = 5_000
+    /// Smallest allocated size that makes a file "large" (1 MB).
+    public var largeFileThreshold: Int64 = 1_048_576
+    /// A file is stale when it was not modified for this long.
+    public var staleAfter: TimeInterval = 30 * 86_400
     public init() {}
 }
 
@@ -127,9 +183,14 @@ public struct SpaceLensReport: Sendable {
     public let duration: TimeInterval
     public let visitedEntries: Int
     public let limitReached: Bool
+    /// True when the person stopped the scan; the tree is then partial but kept.
+    public let stopped: Bool
+    public let catalog: FileCatalog
+    /// The first few folders and files that could not be read, for the "what was skipped" explanation.
+    public let unreadablePaths: [String]
 }
 
-/// Builds the Space Lens tree: symlinks are not followed, other volumes are skipped, hard links count once.
+/// Builds the area-map tree: symlinks are not followed, other volumes are skipped, hard links count once.
 public struct SpaceLensScanner: Sendable {
     public init() {}
 
@@ -146,7 +207,9 @@ public struct SpaceLensScanner: Sendable {
         let shared = SpaceLensAssembly(options: options, control: control)
         let assembler = SpaceLensAssembler(shared: shared)
         let top = SpaceLensAssembler.Builder(path: rootPath, level: 0, identity: rootIdentity, isPackage: false,
-                                             retainsChildren: options.retainedDepth > 0, bytes: allocatedSize(rootPath))
+                                             retainsChildren: options.retainedDepth > 0, bytes: allocatedSize(rootPath),
+                                             logicalBytes: 0, modified: rootIdentity.modifiedSeconds)
+        var topCatalog = shared.catalog?.makeLocal()
         var subtrees: [String] = []
         for name in names.sorted() {
             let path = rootPath == "/" ? "/" + name : rootPath + "/" + name
@@ -155,9 +218,17 @@ public struct SpaceLensScanner: Sendable {
             if identity.isDirectory { subtrees.append(path); continue }
             guard identity.isRegularFile else { continue }
             if identity.links > 1, !shared.links.insert(device: identity.device, inode: identity.inode) { continue }
+            let allocated = allocatedSize(path)
             assembler.append(SpaceLensNode(path: path, name: name, kind: .forFile(extension: (name as NSString).pathExtension),
-                                           allocatedBytes: allocatedSize(path), fileCount: 1, identity: identity, children: nil,
-                                           complete: true, inaccessibleCount: 0), to: top)
+                                           allocatedBytes: allocated, fileCount: 1, identity: identity, children: nil,
+                                           complete: true, inaccessibleCount: 0, logicalBytes: max(0, identity.size),
+                                           modifiedSeconds: identity.modifiedSeconds), to: top)
+            if isDataless(path) {
+                topCatalog?.addCloudOnly(logicalBytes: max(0, identity.size))
+            } else {
+                topCatalog?.add(CatalogCandidate(path: path, allocatedBytes: allocated, logicalBytes: max(0, identity.size),
+                                                 modified: identity.modifiedSeconds))
+            }
         }
         let retainsTop = top.retainsChildren
         var nodes: [SpaceLensNode] = []
@@ -165,7 +236,8 @@ public struct SpaceLensScanner: Sendable {
         await withTaskGroup(of: SpaceLensNode?.self) { group in
             var pending = subtrees[...]
             func launch() {
-                guard let path = pending.popFirst() else { return }
+                // A stopped scan leaves the folders not yet started out; the result is marked partial below.
+                guard !control.isStopped, let path = pending.popFirst() else { return }
                 group.addTask {
                     await StorageWork.run(control) {
                         SpaceLensAssembler(shared: shared).walk(path, levelOffset: 1, parentRetains: retainsTop)
@@ -181,10 +253,14 @@ public struct SpaceLensScanner: Sendable {
         if control.isCancelled { throw CancellationError() }
         if unreadable > 0 { top.inaccessible += unreadable; top.complete = false }
         for node in nodes { assembler.append(node, to: top) }
-        if control.limitReached { top.complete = false }
+        let stopped = control.isStopped
+        if control.limitReached || stopped { top.complete = false }
+        if let topCatalog { shared.catalog?.merge(topCatalog) }
         let tree = assembler.finish(top, stopped: false)
         return SpaceLensReport(root: tree, scannedAt: started, duration: Date().timeIntervalSince(started),
-                               visitedEntries: control.snapshot.visitedEntries, limitReached: control.limitReached)
+                               visitedEntries: control.snapshot.visitedEntries, limitReached: control.limitReached,
+                               stopped: stopped, catalog: shared.catalog?.build() ?? FileCatalog(),
+                               unreadablePaths: shared.unreadablePaths)
     }
 
     /// Single-threaded build of a whole tree.
@@ -194,21 +270,44 @@ public struct SpaceLensScanner: Sendable {
     }
 }
 
+private func isDataless(_ path: String) -> Bool {
+    var info = stat()
+    return lstat(path, &info) == 0 && info.isDataless
+}
+
 private func allocatedSize(_ path: String) -> Int64 {
     var info = stat()
     guard lstat(path, &info) == 0 else { return 0 }
-    return max(0, Int64(info.st_blocks) * 512)
+    return info.allocatedByteCount
 }
 
-/// State shared by the parallel walkers of one Space Lens scan.
+/// State shared by the parallel walkers of one area-map scan.
 final class SpaceLensAssembly: @unchecked Sendable {
+    /// How many unreadable paths are remembered for the explanation; the count itself is exact.
+    static let unreadableSampleLimit = 8
+
     let options: SpaceLensOptions
     let control: StorageScanControl
     let links = HardLinkRegistry()
+    let catalog: FileCatalogCollector?
     private let lock = NSLock()
     private var retained = 0
+    private var unreadable: [String] = []
 
-    init(options: SpaceLensOptions, control: StorageScanControl) { self.options = options; self.control = control }
+    init(options: SpaceLensOptions, control: StorageScanControl) {
+        self.options = options
+        self.control = control
+        catalog = options.collectsCatalog
+            ? FileCatalogCollector(limit: options.catalogLimit, largeThreshold: options.largeFileThreshold,
+                                   staleCutoff: Int64(Date().addingTimeInterval(-options.staleAfter).timeIntervalSince1970))
+            : nil
+    }
+
+    func noteUnreadable(_ path: String) {
+        lock.withLock { if unreadable.count < Self.unreadableSampleLimit, !unreadable.contains(path) { unreadable.append(path) } }
+    }
+
+    var unreadablePaths: [String] { lock.withLock { unreadable.sorted() } }
 
     /// Reserves room for one more retained node; false once the tree-wide limit is reached.
     func reserve() -> Bool {
@@ -235,21 +334,27 @@ struct SpaceLensAssembler {
         let isPackage: Bool
         let retainsChildren: Bool
         var bytes: Int64
+        var logicalBytes: Int64
+        let modified: Int64
         var files = 0
         var inaccessible = 0
         var complete = true
         var children: [SpaceLensNode] = []
         var foldedBytes: Int64 = 0
+        var foldedLogical: Int64 = 0
         var foldedFiles = 0
         var foldedCount = 0
 
-        init(path: String, level: Int, identity: FileIdentity?, isPackage: Bool, retainsChildren: Bool, bytes: Int64) {
+        init(path: String, level: Int, identity: FileIdentity?, isPackage: Bool, retainsChildren: Bool, bytes: Int64,
+             logicalBytes: Int64, modified: Int64) {
             self.path = path
             self.level = level
             self.identity = identity
             self.isPackage = isPackage
             self.retainsChildren = retainsChildren
             self.bytes = bytes
+            self.logicalBytes = logicalBytes
+            self.modified = modified
         }
     }
 
@@ -257,11 +362,13 @@ struct SpaceLensAssembler {
 
     func append(_ node: SpaceLensNode, to parent: Builder) {
         parent.bytes += node.allocatedBytes
+        parent.logicalBytes += node.logicalBytes
         parent.files += node.fileCount
         parent.inaccessible += node.inaccessibleCount
         if !node.complete { parent.complete = false }
         guard parent.retainsChildren, shared.reserve() else {
             parent.foldedBytes += node.allocatedBytes
+            parent.foldedLogical += node.logicalBytes
             parent.foldedFiles += node.fileCount
             parent.foldedCount += 1
             shared.release(Self.descendantCount(node))
@@ -278,6 +385,7 @@ struct SpaceLensAssembler {
         var released = 0
         for node in builder.children[perFolder...] {
             builder.foldedBytes += node.allocatedBytes
+            builder.foldedLogical += node.logicalBytes
             builder.foldedFiles += node.fileCount
             builder.foldedCount += 1
             released += 1 + Self.descendantCount(node)
@@ -298,7 +406,8 @@ struct SpaceLensAssembler {
             if builder.foldedCount > 0 {
                 list.append(SpaceLensNode(path: builder.path + "/\u{0}remainder", name: String(localized: "\(builder.foldedCount) küçük öğe"),
                                           kind: .remainder, allocatedBytes: builder.foldedBytes, fileCount: builder.foldedFiles,
-                                          identity: nil, children: nil, complete: true, inaccessibleCount: 0))
+                                          identity: nil, children: nil, complete: true, inaccessibleCount: 0,
+                                          logicalBytes: builder.foldedLogical))
             }
             list.sort { $0.allocatedBytes > $1.allocatedBytes }
             children = list
@@ -307,7 +416,8 @@ struct SpaceLensAssembler {
                              kind: builder.isPackage ? .package : .folder, allocatedBytes: builder.bytes,
                              fileCount: builder.files, identity: builder.identity,
                              children: builder.isPackage ? nil : children,
-                             complete: builder.complete && !stopped, inaccessibleCount: builder.inaccessible)
+                             complete: builder.complete && !stopped, inaccessibleCount: builder.inaccessible,
+                             logicalBytes: builder.logicalBytes, modifiedSeconds: builder.modified)
     }
 
     /// Walks `rootPath`, whose depth below the Space Lens root is `levelOffset`. Nil when it cannot be read.
@@ -319,6 +429,7 @@ struct SpaceLensAssembler {
         var pendingEntries = 0
         var pendingBytes: Int64 = 0
         var stopped = false
+        var catalog = shared.catalog?.makeLocal()
 
         let started = TreeWalker.walk(rootPath) { entry in
             pendingEntries += 1
@@ -334,15 +445,22 @@ struct SpaceLensAssembler {
             case .directory:
                 let parent = stack.last
                 let parentRetainsChildren = parent?.retainsChildren ?? parentRetains
-                // Package detection costs a LaunchServices lookup, so it only runs where the result is shown.
+                // Package detection costs a LaunchServices lookup, so it only runs where the result matters. Shown
+                // nodes are checked exactly. Deeper folders are checked only for the file lists (a package
+                // interior must never be offered), and only when the name has an extension, which skips the
+                // lookup for most folders; an extensionless bundle there is still refused at removal.
                 let isPackage = level > 0 && (parent?.isPackage == true
-                    || (parentRetainsChildren && FileScanner.isPackage(URL(fileURLWithPath: entry.path))))
+                    || (parentRetainsChildren
+                        ? isPackageDirectory(URL(fileURLWithPath: entry.path))
+                        : catalog != nil && !(entry.path as NSString).pathExtension.isEmpty
+                            && isPackageDirectory(URL(fileURLWithPath: entry.path))))
                 let retains = !isPackage && level < options.retainedDepth
                 // Only shown nodes (which may be offered for Trash) need an exact identity; fts's stat
                 // lacks the nanoseconds FileTrashRequest compares, so it is read again with lstat.
                 let needsIdentity = level == 0 || parentRetainsChildren
                 stack.append(Builder(path: entry.path, level: level, identity: needsIdentity ? lstatIdentity(entry.path) : nil,
-                                     isPackage: isPackage, retainsChildren: retains, bytes: entry.allocatedBytes))
+                                     isPackage: isPackage, retainsChildren: retains, bytes: entry.allocatedBytes,
+                                     logicalBytes: 0, modified: entry.modified))
             case .directoryPost:
                 guard let builder = stack.popLast() else { break }
                 let node = finish(builder, stopped: false)
@@ -354,21 +472,31 @@ struct SpaceLensAssembler {
                     let name = (entry.path as NSString).lastPathComponent
                     result = SpaceLensNode(path: entry.path, name: name, kind: .forFile(extension: (name as NSString).pathExtension),
                                            allocatedBytes: entry.allocatedBytes, fileCount: 1, identity: lstatIdentity(entry.path),
-                                           children: nil, complete: true, inaccessibleCount: 0)
+                                           children: nil, complete: true, inaccessibleCount: 0,
+                                           logicalBytes: entry.logicalBytes, modifiedSeconds: entry.modified)
                     break
+                }
+                if entry.isDataless {
+                    catalog?.addCloudOnly(logicalBytes: entry.logicalBytes)
+                } else if !parent.isPackage {
+                    catalog?.add(CatalogCandidate(path: entry.path, allocatedBytes: entry.allocatedBytes,
+                                                  logicalBytes: entry.logicalBytes, modified: entry.modified))
                 }
                 if parent.retainsChildren {
                     let name = (entry.path as NSString).lastPathComponent
                     append(SpaceLensNode(path: entry.path, name: name, kind: .forFile(extension: (name as NSString).pathExtension),
                                          allocatedBytes: entry.allocatedBytes, fileCount: 1, identity: lstatIdentity(entry.path),
-                                         children: nil, complete: true, inaccessibleCount: 0), to: parent)
+                                         children: nil, complete: true, inaccessibleCount: 0,
+                                         logicalBytes: entry.logicalBytes, modifiedSeconds: entry.modified), to: parent)
                 } else {
                     parent.bytes += entry.allocatedBytes
+                    parent.logicalBytes += entry.logicalBytes
                     parent.files += 1
                 }
             case .symlink, .other:
                 break  // Never followed; the link itself is not counted.
             case .unreadable:
+                shared.noteUnreadable(entry.path)
                 // fts reports a directory it cannot open as FTS_D followed by FTS_DNR/FTS_ERR instead of
                 // FTS_DP, so an error for the open directory itself closes it.
                 if let open = stack.last, open.path == entry.path {
@@ -384,7 +512,9 @@ struct SpaceLensAssembler {
             }
             return .proceed
         }
-        guard started else { return nil }
+        // A stopped or unreadable walk still contributes what it found.
+        if let catalog { shared.catalog?.merge(catalog) }
+        guard started else { shared.noteUnreadable(rootPath); return nil }
         if !stopped { _ = control.record(entries: pendingEntries, bytes: pendingBytes) }
         // A stopped walk leaves folders open: close them bottom-up so partial sizes still roll up.
         while let builder = stack.popLast() {

@@ -115,7 +115,8 @@ struct DiskConnectionSummary: View {
 
 extension DiskConnection {
     /// The connection as a few badges: interface, negotiated link, and whether the link holds the drive back.
-    func badges(measuredSequentialRead: Double?) -> [(text: String, symbol: String, tint: Color)] {
+    /// `deviationsOnly` leaves out the reassuring "no bottleneck" badge, for places where only problems deserve a chip.
+    func badges(measuredSequentialRead: Double?, deviationsOnly: Bool = false) -> [(text: String, symbol: String, tint: Color)] {
         var badges: [(String, String, Color)] = [(interfaceTitle, symbol, BenchmarkCategory.disk.tint)]
         // When that same link is the bottleneck, the bottleneck badge already names it.
         if let link = negotiatedLink, !Self.isLimit(link, ceiling?.limit) {
@@ -133,7 +134,7 @@ extension DiskConnection {
             case let .usb(bits): Self.usbTitle(bits)
             }
             badges.append((String(localized: "Darboğaz: \(limit)"), "exclamationmark.triangle.fill", .orange))
-        } else if bus == .appleFabric || negotiatedLink != nil {
+        } else if !deviationsOnly, bus == .appleFabric || negotiatedLink != nil {
             badges.append((String(localized: "Darboğaz yok"), "checkmark.circle.fill", PocketTone.success.color))
         }
         return badges.map { (text: $0.0, symbol: $0.1, tint: $0.2) }
