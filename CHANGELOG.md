@@ -10,6 +10,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Disk Cleaner:** Resetting simulator device data while a simulator is running now stops with a clear message that says what to shut down, instead of failing with a raw tool error.
 - **Disk Cleaner:** A file that disappears while a scan runs is no longer counted as a place that could not be read.
 - **Task Manager:** The footer, the CPU column tooltip and the menu bar's top-CPU list now say how process CPU is measured. By default 100% is the whole Mac, so one busy core reads about 6% on a 16-core Mac, and the footer used to claim the opposite (per core).
+- **Overview:** The health badge now uses the same report as the menu bar's Health item, so a Mac with memory pressure, a sustained load or little free disk space is no longer "in good shape" on one and a warning on the other. Clicking it opens System Monitoring, and the Disk bar turns orange below 10% free and red below 5%; bars that are not about capacity keep their colour.
 
 ### Security
 - **Privileged helper:** The helper of a release build now refuses to serve any client when its own signature carries no Apple team, instead of trusting the app's bundle identifier alone, which any local process can claim. Development builds are unchanged.

@@ -298,7 +298,6 @@
 "Değer" = "Value";
 "Değişiklikler yalnızca %@ profiline uygulanır ve yönetici parolası ister." = "Changes apply only to the %@ profile and require an administrator password.";
 "Değiştirilme" = "Modified";
-"Dikkat: %@" = "Attention: %@";
 "Dil" = "Language";
 "Dil / Language" = "Language / Dil";
 "Disk" = "Disk";
@@ -639,6 +638,8 @@
 "Mac’in" = "Your Mac";
 "Mac’in güç girişinden çektiği anlık güç (PowerTelemetry)" = "Instantaneous power the Mac draws from its power input (PowerTelemetry)";
 "Mac’in iyi durumda" = "Your Mac is in good shape";
+"1 dk yük ortalaması" = "1-minute load average";
+"Sistem sağlığı ayrıntılarını aç" = "Open system health details";
 "Maksimum kapasite" = "Maximum capacity";
 "Mantıksal çekirdek" = "Logical cores";
 "Masaüstü" = "Desktop";
@@ -1048,13 +1049,10 @@
 "Zombi" = "Zombie";
 "Zorla Sonlandır" = "Force Quit";
 "alınamadı" = "unavailable";
-"bellek baskı altında" = "memory under pressure";
 "brew unpin ile sabitlemeyi kaldırmadan güncellenemez" = "Can’t be updated until you unpin it with brew unpin";
 "bu ekran" = "this display";
-"disk neredeyse dolu" = "disk almost full";
 "geliştirme" = "development";
 "güncelleniyor" = "updating";
-"işlemci yoğun" = "CPU busy";
 "kaldırılıyor" = "uninstalling";
 "macOS Erişilebilirlik ayarlarında Hareketi azalt açık; sayfa geçişleri ve pencere geçişi animasyonları zaten azaltılıyor." = "Reduce Motion is on in macOS Accessibility settings, so page transitions and window switcher animations are already reduced.";
 "macOS bu uygulamanın giriş kaydını bulamadı." = "macOS couldn’t find this app’s login item.";
@@ -1073,7 +1071,6 @@
 "pmset bu Mac için ayar bildirmedi." = "pmset reported no settings for this Mac.";
 "pmset engel bildirmiyor" = "pmset reports no blockers";
 "pmset okunamadı" = "Couldn’t read pmset";
-"sistem ısınıyor" = "system running hot";
 "yaz: ara" = "type: search";
 "Çalışma süresi" = "Uptime";
 "Çalıştırılabilir dosya yolu okunamıyor" = "Executable path unreadable";
@@ -1456,7 +1453,6 @@
 "Otomatik uyku normal çalışıyor" = "Automatic sleep works normally";
 "Pil · ısı %@" = "Battery · thermal %@";
 "Uyanık Tut" = "Keep Awake";
-"Yük %@" = "Load %@";
 "Önbellek ve günlükleri tara" = "Scan caches and logs";
 "İnceleniyor" = "Checking";
 "%@ durdurulsun mu?" = "Stop %@?";
