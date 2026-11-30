@@ -5,6 +5,9 @@
 - Swift 6 language mode with strict concurrency. UI types are `@MainActor`;
   shared mutable state is isolated in actors. Every `@unchecked Sendable` needs a
   comment explaining the invariant that makes it safe.
+- Warnings are errors: every first-party Swift target compiles with
+  `treatAllWarnings(as: .error)` (the loop at the end of `Package.swift`). Fix the cause; do not
+  silence it. A new Xcode release that adds a warning fails the build until the code is updated.
 - No force unwraps, `try!` or empty `catch` in production code. Errors are typed and
   carry context; user-facing messages are safe and localized, details go to the log.
 - System access (IOKit, XPC, file system, network, processes) sits behind a protocol
