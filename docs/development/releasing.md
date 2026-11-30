@@ -68,14 +68,22 @@ update dialog, so write them for users, not for maintainers.
 ## What the pipeline does
 
 1. Checks the tag against `Info.plist`.
-2. Checks that CI (`make verify`: tests, package tests, localizations) passed for the tagged commit.
-3. Imports the Developer ID certificate into a temporary keychain.
-4. Builds the signed Apple Silicon app (including the helper, widget and network
-   filter) and notarizes and staples it.
-5. Builds, notarizes and staples the disk image.
-6. Signs the update zip with the Sparkle EdDSA key and generates `appcast.xml`.
-7. Creates the GitHub release with the zip, the dmg, a version-less copy of the dmg (the website's download link), `SHA256SUMS` and `appcast.xml`.
-8. Deletes the temporary keychain and signing material.
+2. Preflight (`scripts/release/release-checks.sh preflight`): the tagged commit is on `main`, `CHANGELOG.md` has
+   entries for the version, and `CFBundleVersion` is higher than the previous tag's. These fail in seconds
+   instead of after the build.
+3. Checks that CI (`make verify`: tests, package tests, localizations) passed for the tagged commit.
+4. Imports the Developer ID certificate into a temporary keychain.
+5. Builds the signed Apple Silicon app (including the helper, widget and network
+   filter) and checks that the app, the helper and every extension are signed by the release team. A
+   component without a team would make the privileged helper trust its bundle identifier alone.
+6. Notarizes and staples the app.
+7. Builds, notarizes and staples the disk image.
+8. Signs the update zip with the Sparkle EdDSA key and generates `appcast.xml`.
+9. Creates the GitHub release with the zip, the dmg, a version-less copy of the dmg (the website's download link), `SHA256SUMS` and `appcast.xml`.
+10. Deletes the temporary keychain and signing material.
+11. A second job (`verify-published`) downloads the published assets and checks the checksums, that the
+    version-less dmg equals the versioned one, the appcast version, build, URL and archive length, the
+    notarization ticket and Gatekeeper's verdict. A failure leaves the release up but turns the run red.
 
 The app's `SUFeedURL` points at `releases/latest/download/appcast.xml`, so
 publishing a release is what ships the update to existing installs.

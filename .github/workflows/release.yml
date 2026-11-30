@@ -13,10 +13,10 @@ jobs:
   release:
     runs-on: xcode-27
     timeout-minutes: 90
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: Check release version
         shell: bash
         run: |
@@ -25,8 +25,15 @@ jobs:
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
           [[ "$GITHUB_REF_NAME" == "v$version" ]]
           echo "VERSION=$version" >> "$GITHUB_ENV"
+      # The notes, the build number and the tag's place on main are known before the build; finding out after nine
+      # minutes of signing and notarization is the expensive way.
+      - name: Check the tag, the release notes and the build number
+        shell: bash
+        run: scripts/release/release-checks.sh preflight "$VERSION" "$GITHUB_REF_NAME"
       # CI already runs `make verify` on every push to main; repeating it here would only delay the release.
       - name: Require a passing CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -78,6 +85,11 @@ jobs:
           codesign --verify --strict --verbose=2 "$filter"
           codesign --verify --strict --deep --verbose=2 "$app"
           codesign -dvv "$app" 2>&1 | grep -q 'flags=0x10000(runtime)'
+      - name: Check that every component is signed by the team
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        shell: bash
+        run: scripts/release/release-checks.sh signing .build/MacPocket.app "$APPLE_TEAM_ID"
       - name: Notarize and staple
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -143,6 +155,8 @@ jobs:
           [[ -n "$SPARKLE_ED_PRIVATE_KEY" ]] || { echo "SPARKLE_ED_PRIVATE_KEY secret is missing" >&2; exit 1; }
           scripts/release/make-appcast.sh "dist/MacPocket-$VERSION-macOS-arm64.zip" dist/appcast.xml
       - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -164,3 +178,26 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
           rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/filter-host.provisionprofile" "$RUNNER_TEMP/filter-provider.provisionprofile"
+  # Downloads the published assets and checks them as a user would receive them. A failure leaves the release up
+  # (people may already have it) but turns the run red, so a broken release is noticed within minutes.
+  verify-published:
+    name: Verify published assets
+    needs: release
+    runs-on: xcode-27
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download the release assets and check them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Resources/Info.plist)
+          assets="$RUNNER_TEMP/published"
+          mkdir -p "$assets"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir "$assets"
+          scripts/release/release-checks.sh published "$assets" "$version" "$build" "$GITHUB_REF_NAME"
