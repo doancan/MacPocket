@@ -305,7 +305,9 @@ final class PocketModel {
     @ObservationIgnored private(set) var mainWindowVisible = false
     /// Set by the menu bar while a popover showing top processes is open; process sampling is
     /// otherwise limited to the visible Task Manager.
-    @ObservationIgnored var menuBarProcessesWanted = false
+    @ObservationIgnored var menuBarProcessesWanted = false {
+        didSet { if oldValue != menuBarProcessesWanted { forgetProcessesIfUnwanted() } }
+    }
     /// Set while MacPocket itself loads the Mac (benchmarks, stress test): that load must not raise the
     /// CPU, memory or temperature alerts meant for unexpected load.
     @ObservationIgnored var suppressResourceAlerts = false
@@ -394,10 +396,18 @@ final class PocketModel {
         (mainWindowVisible && navigation.tool == .taskManager) || menuBarProcessesWanted
     }
 
+    /// Processes are sampled only while something shows them, and `ProcessMonitor` drops its CPU baselines
+    /// after a long gap. A list kept past that point is old, and would show next to a fresh system total
+    /// when a surface opens again.
+    private func forgetProcessesIfUnwanted() {
+        if !processes.isEmpty && !processSamplingWanted { processes = [] }
+    }
+
     func setMainWindowVisible(_ visible: Bool) {
         guard mainWindowVisible != visible else { return }
         let wasWanted = processSamplingWanted
         mainWindowVisible = visible
+        forgetProcessesIfUnwanted()
         if visible && !wasWanted && processSamplingWanted && !paused {
             if refreshing { pendingAutomaticProcessRefresh = true }
             else {
@@ -479,6 +489,8 @@ final class PocketModel {
                 processes = snapshot.processes
                 if unreadableCount != snapshot.unreadableProcessCount { unreadableCount = snapshot.unreadableProcessCount }
             }
+            // Leaving the Task Manager page (the window stays open) is not a visibility change.
+            if !(includeProcesses ?? processSamplingWanted) { forgetProcessesIfUnwanted() }
             lastUpdate = system.capturedAt
             if !suppressResourceAlerts { alerts.evaluate(system) }
             do {

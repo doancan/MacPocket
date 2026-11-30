@@ -36,6 +36,41 @@ private actor SamplingReaders {
         }
         return false
     }
+    private func entry() throws -> ProcessEntry {
+        try JSONDecoder().decode(ProcessEntry.self, from: Data(#"{"canTerminate":true,"command":"/bin/x","cpuPercent":42,"cpuSampleAvailable":true,"identity":{"effectiveUserID":1,"executablePath":"/bin/x","pid":99,"realUserID":1,"startMicroseconds":1,"startSeconds":1},"memorySampleAvailable":true,"name":"x","parentPID":1,"pid":99,"residentBytes":1,"state":"running","threadCount":1,"user":"u"}"#.utf8))
+    }
+
+    // Processes are sampled only while something shows them. A list kept after that is old, and reopening the
+    // popover would show it next to a fresh system total.
+    func testTheProcessListIsForgottenWhenNothingShowsItAnymore() async throws {
+        let (model, _) = fixture()
+        model.navigation.open(.taskManager)
+        model.setMainWindowVisible(true)
+        model.processes = [try entry()]
+        model.setMainWindowVisible(false)
+        XCTAssertTrue(model.processes.isEmpty, "closing the Task Manager forgets its list")
+
+        model.menuBarProcessesWanted = true
+        model.processes = [try entry()]
+        model.menuBarProcessesWanted = false
+        XCTAssertTrue(model.processes.isEmpty, "closing the menu bar popover forgets it too")
+    }
+
+    func testAStaleListIsClearedByTheNextRefreshWhenNoOneWantsIt() async throws {
+        let (model, _) = fixture()
+        model.processes = [try entry()]
+        await model.refresh()
+        XCTAssertTrue(model.processes.isEmpty)
+    }
+
+    func testAListSomethingIsShowingIsKept() async throws {
+        let (model, _) = fixture()
+        model.menuBarProcessesWanted = true
+        model.processes = [try entry()]
+        model.setMainWindowVisible(false)
+        XCTAssertEqual(model.processes.count, 1)
+    }
+
     func testHiddenTaskManagerDoesNotScanButSystemTelemetryContinues() async {
         let (model, reads) = fixture()
         model.navigation.open(.taskManager)

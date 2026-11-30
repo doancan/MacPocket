@@ -19,6 +19,47 @@ final class ProcessMonitorTests: XCTestCase, @unchecked Sendable {
         ))
     }
 
+    // Processes are only sampled while the Task Manager or the menu popover is open. The first sample after
+    // a closed gap divided the CPU used over the whole gap by the whole gap, so a busy minute read as ~0 %.
+    func testASampleAfterALongGapHasNoBaseline() {
+        let identity = mach_timebase_info_data_t(numer: 1, denom: 1) // one tick is one nanosecond
+        let second: UInt64 = 1_000_000_000
+        XCTAssertFalse(ProcessMonitor.isStale(previousClock: 0, currentClock: 2 * second, maximumSeconds: 30, timebase: identity))
+        XCTAssertFalse(ProcessMonitor.isStale(previousClock: 0, currentClock: 30 * second, maximumSeconds: 30, timebase: identity),
+                       "exactly the limit is still a usable interval")
+        XCTAssertTrue(ProcessMonitor.isStale(previousClock: 0, currentClock: 31 * second, maximumSeconds: 30, timebase: identity))
+    }
+
+    func testStalenessUsesTheMachTimebaseOfAppleSilicon() {
+        // Apple Silicon: 125/3 ns per tick, so 24 million ticks are one second.
+        let appleSilicon = mach_timebase_info_data_t(numer: 125, denom: 3)
+        XCTAssertFalse(ProcessMonitor.isStale(previousClock: 0, currentClock: 24_000_000 * 29, maximumSeconds: 30, timebase: appleSilicon))
+        XCTAssertTrue(ProcessMonitor.isStale(previousClock: 0, currentClock: 24_000_000 * 31, maximumSeconds: 30, timebase: appleSilicon))
+    }
+
+    func testAClockThatWentBackwardsIsNotStaleItIsNotMeasurable() {
+        let identity = mach_timebase_info_data_t(numer: 1, denom: 1)
+        XCTAssertFalse(ProcessMonitor.isStale(previousClock: 100, currentClock: 50, maximumSeconds: 30, timebase: identity))
+    }
+
+    func testAnOldBaselineIsNotUsedByTheMonitor() async throws {
+        let monitor = ProcessMonitor(maximumSampleGap: 0.05)
+        _ = try await monitor.snapshot()
+        try await Task.sleep(for: .milliseconds(300))
+        let late = try await monitor.snapshot()
+        let own = try XCTUnwrap(late.processes.first { $0.pid == getpid() })
+        XCTAssertFalse(own.cpuSampleAvailable, "the gap was longer than the limit, so there is no usable baseline")
+    }
+
+    func testAFreshBaselineStillMeasures() async throws {
+        let monitor = ProcessMonitor(maximumSampleGap: 30)
+        _ = try await monitor.snapshot()
+        try await Task.sleep(for: .milliseconds(100))
+        let second = try await monitor.snapshot()
+        let own = try XCTUnwrap(second.processes.first { $0.pid == getpid() })
+        XCTAssertTrue(own.cpuSampleAvailable)
+    }
+
     func testFirstSnapshotMarksCPUUnavailableAndSecondMeasures() async throws {
         let monitor = ProcessMonitor()
         let first = try await monitor.snapshot()

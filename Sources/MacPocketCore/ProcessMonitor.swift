@@ -85,6 +85,11 @@ public actor ProcessMonitor {
     }
 
     private var previousCPU: [Int32: CPUObservation] = [:]
+    private let timebase: mach_timebase_info_data_t = {
+        var info = mach_timebase_info_data_t()
+        mach_timebase_info(&info)
+        return info
+    }()
     private var observed: [Int32: ProcessEntry] = [:]
     /// A process's executable and whether it is session-critical do not change while it lives (same pid and
     /// start time), and reading them was most of each snapshot's cost. Termination re-reads both anyway.
@@ -98,7 +103,13 @@ public actor ProcessMonitor {
     private var userNames: [UInt32: String] = [:]
     private let protectedPIDs: Set<Int32>
 
-    public init() {
+    private let maximumSampleGap: Double
+
+    public init() { self.init(maximumSampleGap: Self.maximumSampleGapSeconds) }
+
+    /// - Parameter maximumSampleGap: seconds after which a CPU baseline is discarded; tests shorten it.
+    init(maximumSampleGap: Double) {
+        self.maximumSampleGap = maximumSampleGap
         var ancestors: Set<Int32> = [0, 1, getpid()]
         var next = getppid()
         while next > 1 && ancestors.insert(next).inserted {
@@ -149,6 +160,8 @@ public actor ProcessMonitor {
                 let sum = task.ptinfo.pti_total_user.addingReportingOverflow(task.ptinfo.pti_total_system)
                 if !sum.overflow {
                     if let previous = previousCPU[pid], previous.identity == identity,
+                       !Self.isStale(previousClock: previous.sampledAtTicks, currentClock: sampledAt,
+                                     maximumSeconds: maximumSampleGap, timebase: timebase),
                        let measured = Self.cpuPercentage(
                         previousCounter: previous.counterTicks,
                         currentCounter: sum.partialValue,
@@ -259,6 +272,20 @@ public actor ProcessMonitor {
         let critical: Set<String> = ["loginwindow", "launchd", "WindowServer", "SystemUIServer", "ControlCenter",
                                      "cfprefsd", "distnoted", "UserEventAgent", "secd", "trustd"]
         return critical.contains(URL(fileURLWithPath: executable).lastPathComponent)
+    }
+
+    /// The longest gap between two samples that still gives a meaningful CPU percentage. Processes are only
+    /// sampled while a surface that shows them is open, and the longest refresh interval a person can choose is
+    /// 10 s; after three times that, the counters describe a stretch no one was watching and their average over
+    /// it says nothing about now.
+    static let maximumSampleGapSeconds = 30.0
+
+    /// True when `currentClock` is more than `maximumSeconds` after `previousClock`. A clock that did not move
+    /// forward is not stale; `cpuPercentage` rejects it on its own.
+    static func isStale(previousClock: UInt64, currentClock: UInt64, maximumSeconds: Double, timebase: mach_timebase_info_data_t) -> Bool {
+        guard currentClock > previousClock, timebase.denom > 0 else { return false }
+        let nanoseconds = Double(currentClock - previousClock) * Double(timebase.numer) / Double(timebase.denom)
+        return nanoseconds > maximumSeconds * 1_000_000_000
     }
 
     // Task CPU counters and mach_absolute_time both use native Mach ticks.
