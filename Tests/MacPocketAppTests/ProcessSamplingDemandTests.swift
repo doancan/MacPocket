@@ -44,7 +44,7 @@ private actor SamplingReaders {
     // popover would show it next to a fresh system total.
     func testTheProcessListIsForgottenWhenNothingShowsItAnymore() async throws {
         let (model, _) = fixture()
-        model.navigation.open(.taskManager)
+        model.navigation.open(PerformanceTab.processes)
         model.setMainWindowVisible(true)
         model.processes = [try entry()]
         model.setMainWindowVisible(false)
@@ -73,7 +73,7 @@ private actor SamplingReaders {
 
     func testHiddenTaskManagerDoesNotScanButSystemTelemetryContinues() async {
         let (model, reads) = fixture()
-        model.navigation.open(.taskManager)
+        model.navigation.open(PerformanceTab.processes)
         for _ in 0..<3 { await model.refresh() }
         let systems = await reads.systems, processes = await reads.processes
         XCTAssertEqual(systems, 3)
@@ -81,7 +81,7 @@ private actor SamplingReaders {
     }
     func testVisibleTaskManagerResumesImmediatelyAndStopsWhenHidden() async {
         let (model, reads) = fixture()
-        model.navigation.open(.taskManager)
+        model.navigation.open(PerformanceTab.processes)
         model.setMainWindowVisible(true)
         let resumed = await wait { await reads.processes == 1 }
         XCTAssertTrue(resumed)
@@ -130,7 +130,7 @@ private actor SamplingReaders {
     }
     func testPausedWindowRestorationDoesNotStartAutomaticRead() async {
         let (model, reads) = fixture()
-        model.navigation.open(.taskManager)
+        model.navigation.open(PerformanceTab.processes)
         model.paused = true
         model.setMainWindowVisible(true)
         await Task.yield()
@@ -140,7 +140,7 @@ private actor SamplingReaders {
     }
     func testVisibilityIsResolvedAfterAwaitAndRequestsAreCoalesced() async {
         let (model, reads) = fixture()
-        model.navigation.open(.taskManager)
+        model.navigation.open(PerformanceTab.processes)
         await reads.block()
         let refresh = Task { await model.refresh() }
         let entered = await wait { await reads.systems == 1 }
@@ -156,7 +156,7 @@ private actor SamplingReaders {
     }
     func testWindowHiddenDuringInFlightReadCancelsAutomaticProcessDemand() async {
         let (model, reads) = fixture()
-        model.navigation.open(.taskManager)
+        model.navigation.open(PerformanceTab.processes)
         await reads.block()
         let refresh = Task { await model.refresh() }
         let entered = await wait { await reads.systems == 1 }
@@ -169,5 +169,18 @@ private actor SamplingReaders {
         try? await Task.sleep(for: .milliseconds(30))
         let count = await reads.processes
         XCTAssertEqual(count, 0)
+    }
+
+    func testOnlyTheProcessesTabAsksForProcessSampling() {
+        let (model, _) = fixture()
+        model.setMainWindowVisible(true)
+        model.navigation.open(PerformanceTab.overview)
+        XCTAssertFalse(model.processSamplingWanted, "the other tabs of Sistem İzleme do not show processes")
+        model.navigation.open(PerformanceTab.processes)
+        XCTAssertTrue(model.processSamplingWanted)
+        model.navigation.select(.power)
+        XCTAssertFalse(model.processSamplingWanted, "leaving the page stops it, though the tab is remembered")
+        model.navigation.select(.performance)
+        XCTAssertTrue(model.processSamplingWanted)
     }
 }

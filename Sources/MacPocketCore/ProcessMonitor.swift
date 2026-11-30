@@ -31,6 +31,18 @@ public struct ProcessEntry: Identifiable, Codable, Sendable, Equatable {
     public let canTerminate: Bool
 }
 
+extension ProcessEntry {
+    /// One row standing for several processes of an application: it keeps the lead process's identity (so
+    /// terminating it goes through the usual identity re-check) and carries the totals of the group.
+    public func standingForGroup(name: String, cpuPercent: Double, residentBytes: UInt64, threadCount: Int32?,
+                                 cpuSampleAvailable: Bool, memorySampleAvailable: Bool) -> ProcessEntry {
+        ProcessEntry(pid: pid, name: name, user: user, state: state, cpuPercent: cpuPercent,
+                     cpuSampleAvailable: cpuSampleAvailable, residentBytes: residentBytes,
+                     memorySampleAvailable: memorySampleAvailable, threadCount: threadCount, parentPID: parentPID,
+                     command: command, identity: identity, canTerminate: canTerminate)
+    }
+}
+
 public struct ProcessSnapshot: Codable, Sendable {
     public let capturedAt: Date
     public let processes: [ProcessEntry]

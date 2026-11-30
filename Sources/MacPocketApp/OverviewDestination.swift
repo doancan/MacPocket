@@ -8,7 +8,8 @@ enum OverviewDestination: CaseIterable {
 
     @MainActor func open(in navigation: PocketNavigation) {
         switch self {
-        case .cpu, .memory, .system: navigation.select(.performance)
+        case .cpu: navigation.open(PerformanceTab.cpu)
+        case .memory, .system: navigation.open(PerformanceTab.overview)
         case .disk: navigation.open(DiskManagerTab.overview)
         case .network: navigation.open(NetworkTab.traffic)
         case .power, .keepAwake: navigation.select(.power)

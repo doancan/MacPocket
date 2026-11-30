@@ -1,0 +1,518 @@
+import AppKit
+import Darwin
+import MacPocketCore
+import SwiftUI
+
+enum ProcessScope: String, CaseIterable, Identifiable {
+    case all = "Tümü", app = "Uygulamalar", background = "Arka plan", system = "Sistem"
+    var id: String { rawValue }
+    var localizedTitle: LocalizedStringKey {
+        switch self {
+        case .all: "Tümü"
+        case .app: "Uygulamalar"
+        case .background: "Arka plan"
+        case .system: "Sistem"
+        }
+    }
+}
+
+/// Matches a process by name, PID or user. Case- and diacritic-insensitive without a locale, so the result
+/// does not depend on the system language (a Turkish locale would otherwise pair "I" with "ı", not "i").
+enum ProcessSearch {
+    static func matches(_ entry: ProcessEntry, query: String) -> Bool {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return true }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        let needle = foldDotlessI(query)
+        return foldDotlessI(entry.name).range(of: needle, options: options) != nil
+            || String(entry.pid).contains(query)
+            || foldDotlessI(entry.user).range(of: needle, options: options) != nil
+    }
+
+    /// "ı" has no diacritic to fold and no case pair in a non-Turkish comparison, so it is mapped to "i" first:
+    /// typing "ısık" finds "isik" and "ISIK" finds "ışık" whichever keyboard the person uses.
+    private static func foldDotlessI(_ text: String) -> String {
+        text.replacingOccurrences(of: "ı", with: "i")
+    }
+}
+
+/// What the person set in the Görev Yöneticisi list (search, scope, sort, selection). The page keeps it, so it
+/// survives a look at another tab.
+@MainActor @Observable
+final class ProcessListState {
+    var search = ""
+    var scope = ProcessScope.all
+    var selectedPID: Int32?
+    var selectedIdentity: ProcessIdentity?
+    /// A column key of `ProcessNativeTable`.
+    var sortKey = "cpu"
+    var sortAscending = false
+    /// The first resident size seen per process: the "Büyüme" column counts from it.
+    var growthBaselines: [ProcessIdentity: UInt64] = [:]
+}
+
+/// The Görev Yöneticisi tab of Sistem İzleme: every process, with details and termination. The page owns the heading.
+struct ProcessesView: View {
+    var model: PocketModel
+    @Bindable var state: ProcessListState
+    @Binding var focusSearch: Bool
+    @FocusState private var searchFocused: Bool
+    @State private var pendingEntry: ProcessEntry?
+    @State private var pendingForce = false
+    @State private var confirmTermination = false
+    @AppStorage("manager.showUser") private var showUser = true
+    @AppStorage("manager.showThreads") private var showThreads = true
+    @AppStorage("manager.groupByApp") private var groupByApp = true
+    @AppStorage("manager.showGrowth") private var showGrowth = true
+    @AppStorage("manager.showAllRows") private var showAllRows = false
+    /// The processes folded by application and the figures above the table; rebuilt once per sample, not per
+    /// body pass.
+    @State private var groups = ProcessGroups()
+    @State private var summary = ProcessSummary()
+    @State private var growth: [Int32: Int64] = [:]
+
+    /// The rows shown when the person has not asked for all of them: a thousand rows rebuilt every sample made the
+    /// list stutter, and the busiest processes are what a task manager is opened for.
+    static let defaultRowLimit = 60
+
+    /// Filters and sorts the process list, then keeps its first rows unless all were asked for (or a search is typed:
+    /// a search has to find any process). `body` evaluates it once and passes the result down.
+    private func filteredProcesses() -> (rows: [ProcessEntry], total: Int) {
+        let currentUser = getuid()
+        let filtered = groups.rows.filter { (entry: ProcessEntry) in
+            guard ProcessSearch.matches(entry, query: state.search) else { return false }
+            let application = model.appPIDs.contains(entry.pid)
+            let system = entry.identity.effectiveUserID != currentUser
+            switch state.scope {
+            case .all: return true
+            case .app: return application
+            case .system: return system
+            case .background: return !application && !system
+            }
+        }
+        let sorted = ProcessOrdering.sorted(filtered, key: state.sortKey, ascending: state.sortAscending, growth: growth)
+        let limit = showAllRows || !state.search.isEmpty ? nil : Self.defaultRowLimit
+        return (ProcessRowLimit.apply(sorted, limit: limit, keeping: state.selectedIdentity), sorted.count)
+    }
+
+    var body: some View {
+        let (visible, total) = filteredProcesses()
+        let selected = state.selectedIdentity.flatMap { identity in visible.first { $0.identity == identity } }
+
+        VStack(alignment: .leading, spacing: PocketSpacing.l) {
+            controls
+            summaryStrip
+            HStack(spacing: 0) {
+                processTable(visible, selected: selected)
+                // The details open only for a selected process; until then the table gets the whole width.
+                if selected != nil {
+                    Divider()
+                    inspector(selected)
+                        .frame(width: 280)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            }
+            .animation(.snappy(duration: 0.2), value: selected?.identity)
+            // The AppKit table paints square rows and header; the card's corners clip them.
+            .clipShape(RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
+            .pocketCard(padding: 0, radius: PocketRadius.medium)
+            residualRow
+            footer(visibleCount: visible.count, total: total)
+            if let status = model.signalStatus {
+                PocketMessage(status, tone: .accent)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .task { if !model.paused { await model.refresh() } }
+        .onChange(of: focusSearch, initial: true) { _, requested in
+            guard requested else { return }
+            focusSearch = false
+            // The field is created in this same update, so the focus is set after it exists.
+            Task { @MainActor in searchFocused = true }
+        }
+        .onChange(of: model.lastUpdate, initial: true) { _, _ in regroup() }
+        .onChange(of: groupByApp) { _, _ in regroup() }
+        .onChange(of: state.search.isEmpty) { _, _ in regroup() }
+        .onChange(of: state.selectedPID) { _, pid in
+            state.selectedIdentity = pid.flatMap { pid in visible.first { $0.pid == pid }?.identity }
+        }
+        .onChange(of: state.search) { _, _ in validateSelection(in: visible) }
+        .onChange(of: state.scope) { _, _ in validateSelection(in: visible) }
+        .onChange(of: model.lastUpdate) { _, _ in validateSelection(in: visible) }
+        .alert(pendingForce ? "Süreç zorla sonlandırılsın mı?" : "Süreç sonlandırılsın mı?", isPresented: $confirmTermination) {
+            Button("Vazgeç", role: .cancel) { pendingEntry = nil }
+            Button(pendingForce ? "Zorla Sonlandır" : "Sonlandır", role: .destructive) {
+                if let entry = pendingEntry {
+                    let force = pendingForce
+                    Task { await model.terminate(entry, force: force) }
+                }
+                pendingEntry = nil
+            }
+        } message: {
+            if let entry = pendingEntry {
+                let note: LocalizedStringKey = pendingForce ? "Kaydedilmemiş değişiklikler kaybolabilir." : "Normal sonlandırma isteği gönderilecek."
+                Text("\(entry.name) · PID \(String(entry.pid))\n\(Text(note))")
+            }
+        }
+    }
+
+    // MARK: - Sections
+
+    private var controls: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: PocketSpacing.m) {
+                searchField
+                scopePicker
+                Spacer(minLength: PocketSpacing.s)
+                groupToggle
+                columnsMenu
+            }
+            VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                HStack(spacing: PocketSpacing.m) {
+                    searchField
+                    groupToggle
+                    columnsMenu
+                }
+                scopePicker
+            }
+        }
+    }
+
+    private var searchField: some View {
+        PocketSearchField("Ad, PID veya kullanıcı ara…", text: $state.search, focus: $searchFocused)
+            .frame(minWidth: 150, maxWidth: 260)
+            .accessibilityLabel("Süreç ara")
+    }
+
+    private var scopePicker: some View {
+        Picker("Kapsam", selection: $state.scope) {
+            ForEach(ProcessScope.allCases) { Text($0.localizedTitle).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityLabel("Kapsam")
+        .fixedSize()
+        .help("Süreçleri türüne göre filtrele")
+    }
+
+    private var groupToggle: some View {
+        Toggle(isOn: $groupByApp) { Label("Uygulamaya göre grupla", systemImage: "square.stack.3d.up") }
+            .toggleStyle(.button)
+            .fixedSize()
+            .help("Bir uygulamanın yardımcı süreçlerini tek satırda topla. Aramada liste her zaman düzdür.")
+    }
+
+    /// Folds by application unless a search is typed: searching for a helper must find the helper itself.
+    private func regroup() {
+        groups = groupByApp && state.search.isEmpty
+            ? ProcessGrouping.group(model.processes, preferredLeads: model.appPIDs)
+            : ProcessGroups(rows: model.processes)
+        summary = ProcessSummary.make(all: model.processes, rows: groups.rows)
+        ProcessGrowth.update(&state.growthBaselines, with: model.processes)
+        growth = ProcessGrowth.deltas(rows: groups.rows, members: groups.members, baselines: state.growthBaselines)
+    }
+
+    private var summaryStrip: some View {
+        HStack(spacing: PocketSpacing.l) {
+            figure("Süreç", summary.processCount.formatted())
+            figure("İş parçacığı", summary.threadCount.formatted())
+            if let cpu = model.system?.cpuTotalPercent { figure("CPU", pocketPercent(cpu, decimals: true)) }
+            if let system = model.system, let used = system.usedMemoryBytes {
+                figure("Bellek", "\(pocketBytes(used)) / \(pocketBytes(system.physicalMemoryBytes))")
+            }
+            Spacer(minLength: PocketSpacing.s)
+            if let top = summary.topCPU, top.cpuPercent > 0 {
+                busiest("En çok CPU", top, value: pocketProcessCPU(top.cpuPercent))
+            }
+            if let top = summary.topMemory {
+                busiest("En çok bellek", top, value: pocketBytes(top.residentBytes))
+            }
+        }
+        .font(.callout)
+        .lineLimit(1)
+        .padding(.horizontal, PocketSpacing.m)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func figure(_ title: LocalizedStringKey, _ value: String) -> some View {
+        HStack(spacing: PocketSpacing.xs) {
+            Text(title).foregroundStyle(.secondary)
+            Text(value).monospacedDigit().fontWeight(.medium)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// A busiest-process chip: one click selects it in the table (and clears a filter that would hide it).
+    private func busiest(_ title: LocalizedStringKey, _ entry: ProcessEntry, value: String) -> some View {
+        Button {
+            state.search = ""
+            state.scope = .all
+            state.selectedPID = entry.pid
+        } label: {
+            HStack(spacing: PocketSpacing.xs) {
+                Text(title).foregroundStyle(.secondary)
+                Text(verbatim: "\(entry.name) · \(value)").monospacedDigit().fontWeight(.medium)
+            }
+        }
+        .buttonStyle(.plain)
+        .help("Tabloda seç")
+    }
+
+    private var columnsMenu: some View {
+        Menu {
+            Toggle("Kullanıcı", isOn: $showUser)
+            Toggle("İş parçacığı", isOn: $showThreads)
+            Toggle("Büyüme", isOn: $showGrowth)
+            Divider()
+            Button("Büyümeyi Sıfırla") {
+                state.growthBaselines = [:]
+                regroup()
+            }
+        } label: {
+            Label("Sütunlar", systemImage: "rectangle.split.3x1")
+        }
+        .fixedSize()
+        .help("Tabloda gösterilecek isteğe bağlı sütunlar")
+    }
+
+    private func processTable(_ visible: [ProcessEntry], selected: ProcessEntry?) -> some View {
+        ProcessNativeTable(entries: visible, selection: $state.selectedPID,
+                           showUser: showUser, showThreads: showThreads, showGrowth: showGrowth, growth: growth,
+                           icon: { entry in
+                               model.appPIDs.contains(entry.pid) ? NSRunningApplication(processIdentifier: entry.pid)?.icon : nil
+                           },
+                           sortKey: state.sortKey, sortAscending: state.sortAscending,
+                           canSignal: canSignal,
+                           requestTermination: requestTermination,
+                           sort: { key, ascending in
+                               state.sortKey = key
+                               state.sortAscending = ascending
+                           })
+        .overlay { tableOverlay(isEmpty: visible.isEmpty) }
+    }
+
+    @ViewBuilder
+    private func tableOverlay(isEmpty: Bool) -> some View {
+        if model.processes.isEmpty {
+            if let error = model.error {
+                PocketMessage(error, error: true).padding(PocketSpacing.l)
+            } else if model.paused {
+                ContentUnavailableView("Ölçüm duraklatıldı", systemImage: "pause.circle",
+                                       description: Text("Süreçleri görmek için canlı ölçümü sürdür."))
+            } else {
+                ProgressView("Süreçler okunuyor…").controlSize(.small)
+            }
+        } else if isEmpty {
+            if state.search.isEmpty {
+                ContentUnavailableView("Bu kapsamda süreç yok", systemImage: "list.bullet.rectangle",
+                                       description: Text("Farklı bir kapsam seç."))
+            } else {
+                ContentUnavailableView.search(text: state.search)
+            }
+        }
+    }
+
+    /// What the list does not account for, so it adds up to the header. Pinned below the table whatever the
+    /// sort is, not selectable, and absent when the list is filtered (a filtered list is not the whole Mac).
+    @ViewBuilder private var residualRow: some View {
+        let scale = cpuScale
+        if scale.showsResidualRow, state.search.isEmpty, state.scope == .all,
+           let residual = ProcessCPUResidual.wholeMacPercent(systemTotal: model.system?.cpuTotalPercent, processes: model.processes,
+                                                             logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount) {
+            HStack(spacing: PocketSpacing.s) {
+                Image(systemName: "gearshape.2").foregroundStyle(.secondary)
+                Text("Sistem ve diğer süreçler")
+                Spacer(minLength: PocketSpacing.s)
+                Text(pocketPercent(residual, decimals: true)).monospacedDigit()
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, PocketSpacing.m)
+            .help("kernel_task ve WindowServer gibi sistem süreçleri ile ölçüm aralığında kapanan süreçler. MacPocket bunları tek tek okuyamaz.")
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var cpuScale: ProcessCPUScale { ProcessCPUScale.load(from: .standard) }
+
+    private func footer(visibleCount: Int, total: Int) -> some View {
+        let scale = cpuScale
+        let cores = ProcessInfo.processInfo.activeProcessorCount
+        return HStack(spacing: PocketSpacing.s) {
+            Text("\(visibleCount) gösterilen · \(model.processes.count) okunabilen · \(model.unreadableCount) erişilemeyen/çıkmış")
+            if total > Self.defaultRowLimit && state.search.isEmpty {
+                Button(showAllRows ? "İlk \(Self.defaultRowLimit) satırı göster" : "Tümünü göster (\(total))") { showAllRows.toggle() }
+                    .buttonStyle(.link)
+                    .help(showAllRows ? "Listeyi en çok kaynak kullanan satırlarla sınırla" : "Tüm süreçleri listele; çok sayıda satır listeyi yavaşlatabilir")
+            }
+            Spacer(minLength: PocketSpacing.s)
+            Label(scale.footerNote(logicalCPUCount: cores), systemImage: "info.circle")
+                .help(scale.footerHelp(logicalCPUCount: cores))
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+    }
+
+    // MARK: - Inspector
+
+    @ViewBuilder
+    private func inspector(_ selected: ProcessEntry?) -> some View {
+        if let entry = selected {
+            ScrollView {
+                VStack(alignment: .leading, spacing: PocketSpacing.m) {
+                    inspectorHeader(entry)
+                    Grid(alignment: .leading, horizontalSpacing: PocketSpacing.m, verticalSpacing: PocketSpacing.s) {
+                        detail("Kullanıcı", entry.user)
+                        detail("Durum", entry.canTerminate ? pocketProcessStateTitle(entry.state) : String(localized: "Korunuyor"))
+                        detail("Üst süreç", String(entry.parentPID))
+                        detail("CPU", entry.cpuSampleAvailable ? pocketProcessCPU(entry.cpuPercent) : String(localized: "Örnek bekleniyor"))
+                        detail("Bellek · RSS", entry.memorySampleAvailable ? pocketBytes(entry.residentBytes) : String(localized: "Okunamıyor"))
+                        detail("İş parçacığı", entry.threadCount.map { String($0) } ?? "—")
+                        detail("Başlangıç", Date(timeIntervalSince1970: Double(entry.identity.startSeconds))
+                            .formatted(date: .abbreviated, time: .shortened))
+                    }
+                    .font(.callout)
+                    .monospacedDigit()
+                    if let members = groups.members[entry.pid] { groupMembers(members) }
+                    Text(verbatim: entry.command.isEmpty ? String(localized: "Çalıştırılabilir dosya yolu okunamıyor") : entry.command)
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .padding(PocketSpacing.s)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(PocketTheme.group, in: RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous))
+                    Divider()
+                    actions(entry)
+                }
+                .padding(PocketSpacing.l)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    /// The busiest processes behind a group row. Resident sizes of processes that share pages overlap, so the
+    /// total can exceed what the application really holds.
+    private func groupMembers(_ members: [ProcessEntry]) -> some View {
+        let shown = members.prefix(Self.shownGroupMembers)
+        return VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            Text("\(members.count) süreç").font(.subheadline.weight(.semibold))
+            Grid(alignment: .leading, horizontalSpacing: PocketSpacing.m, verticalSpacing: PocketSpacing.xs) {
+                ForEach(shown) { member in
+                    GridRow {
+                        Text(verbatim: member.name).lineLimit(1).truncationMode(.middle)
+                        Text(member.cpuSampleAvailable ? pocketProcessCPU(member.cpuPercent) : "—")
+                            .gridColumnAlignment(.trailing)
+                        Text(member.memorySampleAvailable ? pocketBytes(member.residentBytes) : "—")
+                            .gridColumnAlignment(.trailing)
+                    }
+                }
+            }
+            .font(.caption)
+            .monospacedDigit()
+            if members.count > shown.count {
+                Text("ve \(members.count - shown.count) süreç daha").font(.caption).foregroundStyle(.secondary)
+            }
+            Text("Ortak bellek sayfaları her süreçte yeniden sayıldığı için toplam bellek gerçek kullanımdan büyük görünebilir.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private static let shownGroupMembers = 8
+
+    private func inspectorHeader(_ entry: ProcessEntry) -> some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            processIcon(entry)
+            Text(entry.name)
+                .font(.headline)
+                .textSelection(.enabled)
+                .lineLimit(2)
+            HStack(spacing: PocketSpacing.s) {
+                Text(verbatim: "PID \(String(entry.pid))")
+                    .font(.system(.callout, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                if !entry.canTerminate {
+                    PocketStatusBadge(text: "Korunan süreç", systemImage: "lock.shield", tone: .warning)
+                        .help("macOS oturumu için kritik, sisteme veya başka bir kullanıcıya ait süreçler MacPocket'ten sonlandırılamaz.")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func processIcon(_ entry: ProcessEntry) -> some View {
+        if model.appPIDs.contains(entry.pid),
+           let url = NSRunningApplication(processIdentifier: entry.pid)?.bundleURL {
+            PocketAppIcon(url: url, size: 40)
+        } else {
+            Image(systemName: entry.canTerminate ? "gearshape.2" : "lock.shield")
+                .font(.title2)
+                .foregroundStyle(entry.canTerminate ? PocketTheme.accent : .secondary)
+                .frame(width: 40, height: 40)
+                .background(PocketTheme.group, in: RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func actions(_ entry: ProcessEntry) -> some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            Button { requestTermination(entry, force: false) } label: {
+                Label("Sonlandır", systemImage: "stop.circle").frame(maxWidth: .infinity)
+            }
+            .controlSize(.large)
+            .disabled(!canSignal(entry))
+            .help("Normal sonlandırma isteği (SIGTERM) gönderir")
+            Button(role: .destructive) { requestTermination(entry, force: true) } label: {
+                Label("Zorla Sonlandır", systemImage: "xmark.octagon").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .tint(.red)
+            .controlSize(.large)
+            .disabled(!canSignal(entry))
+            .help("Süreci hemen durdurur (SIGKILL); kaydedilmemiş değişiklikler kaybolabilir")
+            if groups.members[entry.pid] != nil {
+                Text("Sonlandırma uygulamanın ana sürecine gider; yardımcı süreçleri onunla birlikte kapanır.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(entry.canTerminate
+                 ? "İşlem, sürecin kimliği yeniden doğrulandıktan sonra uygulanır."
+                 : "Bu süreç korunuyor veya sonlandırma erişimi bulunmuyor.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func detail(_ title: LocalizedStringKey, _ value: String) -> some View {
+        GridRow {
+            Text(title).foregroundStyle(.secondary)
+            Text(value)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .textSelection(.enabled)
+        }
+    }
+
+    // MARK: - Actions
+
+    private func canSignal(_ entry: ProcessEntry) -> Bool { entry.canTerminate && model.terminatingPID == nil }
+
+    private func requestTermination(_ entry: ProcessEntry, force: Bool) {
+        pendingEntry = entry
+        pendingForce = force
+        confirmTermination = true
+    }
+
+    private func validateSelection(in visible: [ProcessEntry]) {
+        // The list is empty while the tab is not shown and until the first sample after it opens again: that is not a
+        // reason to forget the selection.
+        guard let identity = state.selectedIdentity, !model.processes.isEmpty else { return }
+        if !visible.contains(where: { $0.identity == identity }) {
+            state.selectedPID = nil
+            state.selectedIdentity = nil
+        }
+    }
+}

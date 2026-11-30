@@ -5,7 +5,13 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Changed
+- **System Monitoring:** The page now has three tabs: Overview, Compute and Task Manager. Task Manager moved out of Tools and is a tab of this page (⇧⌘T still opens it, and a saved "last visited" Task Manager opens there). The CPU history chart is on the Compute tab.
+- **Settings:** The page opened at launch can be a single System Monitoring tab. A fixed page now always opens its first tab; "Last open page" still restores the tab too.
+- **Overview:** The CPU and Memory tiles open the matching System Monitoring tab instead of whichever tab was open last.
+
 ### Improved
+- **Task Manager:** Processes of one application (a browser and its helpers) fold into one row with their totals, with a switch to turn that off. By default the list shows the 60 busiest rows, with "Show all" for the rest (a search always covers every process), which keeps it responsive. A Growth column shows how much a process's resident memory changed since the list was first shown (it can be reset from the Columns menu), and a strip above the list shows the process and thread counts, the CPU and memory use, and the busiest process by CPU and by memory (one click selects it). Rows are shorter, show application icons and have a bar behind the CPU and memory numbers, and the details panel opens only when a process is selected.
 - **Menu bar:** The CPU popover shows efficiency cores in green and performance cores in the usual colour. The kinds are read from the system, so every Apple silicon generation works, and an Intel Mac simply has one colour.
 - **Task Manager:** The process list now ends with a "System and other processes" row, the CPU of system processes MacPocket cannot read one by one (such as kernel_task and WindowServer) and of processes that exited meanwhile, so the rows add up to the total in the header. It shows in the whole-Mac scale on the unfiltered list.
 - **Overview:** The Keep Awake tile now names the other apps and tools that are keeping the Mac awake, such as caffeinate, instead of saying automatic sleep works normally. Apple's own system services are not listed.
@@ -13,6 +19,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Overview:** Tiles that only show a reading (CPU, memory, disk, network, power, system) now open their page when you click the reading, the arrow next to every title is always visible, and the tooltip names the page the tile opens (CPU opens System Monitoring, Cleanup opens Disk Manager). Keep Awake lists an app once even when it runs twice.
 
 ### Fixed
+- **Task Manager:** Searching by name no longer depends on the system language (on a Turkish Mac "image" did not find "Image Capture"), sorting by name ignores case, and a right click builds its menu (terminate, force terminate, show in Finder, copy PID) for the row under the pointer instead of the previously selected one.
 - **Disk Cleaner:** When Full Disk Access is already on, the note about places that could not be read no longer asks for it again. It now says macOS protects those places from every app, such as the Spotlight index and some system caches.
 - **Disk Cleaner:** Resetting simulator device data while a simulator is running now stops with a clear message that says what to shut down, instead of failing with a raw tool error.
 - **Disk Cleaner:** A file that disappears while a scan runs is no longer counted as a place that could not be read.
