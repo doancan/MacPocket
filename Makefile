@@ -22,6 +22,7 @@ verify-localizations:
 	./scripts/check/installer-strings.sh
 	./scripts/check/site.sh
 	./scripts/check/pr-rules.sh --self-test
+	./scripts/release/prepare.sh --self-test
 
 # Regenerate the changelog page from CHANGELOG.md (release commits include the result).
 site-changelog:
