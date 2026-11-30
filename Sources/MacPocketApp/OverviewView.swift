@@ -361,7 +361,7 @@ private struct KeepAwakeTile: View {
                     Text(session.keepDisplayAwake ? "Mac ve ekran uyanık" : "Mac uyanık tutuluyor").font(.subheadline).foregroundStyle(.secondary)
                 }
             } else {
-                TileValue(value: String(localized: "Kapalı"), caption: String(localized: "Otomatik uyku normal çalışıyor"))
+                TileValue(value: String(localized: "Kapalı"), caption: AwakeCaption.make(holders: model.sleepHolders))
             }
         } bottom: {
             if session != nil {
