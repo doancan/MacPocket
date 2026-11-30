@@ -1,9 +1,8 @@
-import Charts
 import MacPocketCore
 import SwiftUI
 
-/// Sistem İzleme: a heading with the live status and three tabs. Each tab is its own view, so a sample only redraws the
-/// tab on screen; the process list is sampled only while the Görev Yöneticisi tab is showing.
+/// Sistem İzleme: a heading and three tabs. Each tab is its own view, so a sample only
+/// redraws the tab on screen; the process list is sampled only while the Görev Yöneticisi tab is showing.
 struct PerformanceView: View {
     let model: PocketModel
     @ObservedObject private var navigation: PocketNavigation
@@ -12,6 +11,9 @@ struct PerformanceView: View {
     @State private var focusProcessSearch = false
     /// Kept here so the list's search, scope, sort and selection survive a look at another tab.
     @State private var processList = ProcessListState()
+    /// Kept here, not on the Genel tab: leaving the tab must not forget a cleaning that is under way (and its
+    /// administrator prompt), nor let a second one start.
+    @State private var memoryCleaner = MemoryCleaner()
 
     init(model: PocketModel) {
         self.model = model
@@ -20,16 +22,15 @@ struct PerformanceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            PocketPageHeading(title: "Sistem İzleme", subtitle: "İşlemci, bellek, disk ve termal durumun canlı ölçümü.",
+            PocketPageHeading(title: "Sistem İzleme", subtitle: "İşlemci, GPU, bellek, süreçler ve termal durumun canlı ölçümü.",
                               icon: PocketPage.performance.icon) {
-                PocketStatusBadge(text: model.paused ? "Duraklatıldı" : "Canlı · \(Int(model.refreshSeconds)) sn",
-                                  systemImage: model.paused ? "pause.circle" : "dot.radiowaves.left.and.right",
-                                  tone: model.paused ? .warning : .success)
+                // Nothing while the measurement is live; only the unusual state is worth a badge.
+                if model.paused { PocketStatusBadge(text: "Duraklatıldı", systemImage: "pause.circle", tone: .warning) }
             }
             .pocketPageSections(PerformanceTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
                                 selection: Binding(get: { navigation.performanceTab }, set: { navigation.open($0) }), label: "Bölüm")
             switch navigation.performanceTab {
-            case .overview: scrolling { PerformanceOverviewTab(model: model) }
+            case .overview: scrolling { PerformanceOverviewTab(model: model, cleaner: memoryCleaner, openProcessesByMemory: openProcessesByMemory) }
             case .cpu: scrolling { PerformanceCPUTab(model: model) }
             case .processes: ProcessesView(model: model, state: processList, focusSearch: $focusProcessSearch)
             }
@@ -41,6 +42,12 @@ struct PerformanceView: View {
         }
     }
 
+    private func openProcessesByMemory() {
+        processList.sortKey = "memory"
+        processList.sortAscending = false
+        navigation.open(PerformanceTab.processes)
+    }
+
     private func scrolling<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         ScrollView { content().frame(maxWidth: .infinity, alignment: .topLeading) }
     }
@@ -50,104 +57,22 @@ struct PerformanceView: View {
 
 private struct PerformanceOverviewTab: View {
     let model: PocketModel
+    let cleaner: MemoryCleaner
+    let openProcessesByMemory: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.xl) {
             ResourceStrip(model: model)
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: PocketSpacing.l) { memoryCard; systemCard }
-                    .fixedSize(horizontal: false, vertical: true)
-                VStack(spacing: PocketSpacing.l) { memoryCard; systemCard }
-            }
+            MemorySwapCard(system: model.system, cleaner: cleaner, read: reading, openProcessesByMemory: openProcessesByMemory)
             PocketSensorsCard(system: model.system)
-            Text("Grafikler yalnız bu oturumda toplanan son \(PocketModel.sampleCapacity) örneği gösterir. Bellek değerleri Activity Monitor’ün “Kullanılan Bellek” hesabıyla aynı bileşenlerden oluşur.")
+            Text("Grafikler yalnız bu oturumda toplanan son \(PocketModel.sampleCapacity) örneği gösterir.")
                 .font(.subheadline).foregroundStyle(.secondary)
         }
     }
 
-    private var memoryCard: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Bellek", icon: "memorychip") {
-                if let system = model.system { Text("\(pocketBytes(system.physicalMemoryBytes)) fiziksel") }
-            }
-            if let system = model.system {
-                let parts = memoryParts(system)
-                Chart(parts, id: \.title) { part in
-                    BarMark(x: .value(Text("Bayt"), part.bytes), stacking: .normalized)
-                        .foregroundStyle(by: .value(Text("Bileşen"), part.title))
-                }
-                .chartForegroundStyleScale(domain: parts.map(\.title), range: parts.map(\.color))
-                .chartXAxis(.hidden)
-                .chartLegend(.hidden)
-                .frame(height: 22)
-                .clipShape(RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous))
-                .accessibilityHidden(true)
-                Grid(alignment: .leading, horizontalSpacing: PocketSpacing.l, verticalSpacing: PocketSpacing.s) {
-                    ForEach(parts, id: \.title) { part in
-                        GridRow {
-                            Label { Text(part.title) } icon: { Circle().fill(part.color).frame(width: 8, height: 8) }
-                            Text(pocketBytes(part.bytes)).monospacedDigit().gridColumnAlignment(.trailing)
-                        }
-                    }
-                    if let swap = system.swapUsedBytes {
-                        Divider().gridCellColumns(2)
-                        GridRow {
-                            Text("Swap kullanımı").foregroundStyle(.secondary)
-                            Text(pocketBytes(swap)).monospacedDigit().gridColumnAlignment(.trailing)
-                        }
-                    }
-                }
-                .font(.callout)
-            } else {
-                PocketProgressRow(message: "Bellek örneği bekleniyor…")
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .pocketCard()
-    }
-
-    private var systemCard: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Sistem", icon: "desktopcomputer")
-            if let system = model.system {
-                Grid(alignment: .leading, horizontalSpacing: PocketSpacing.l, verticalSpacing: PocketSpacing.s) {
-                    row("Model", system.hardwareModel)
-                    row("Mantıksal çekirdek", "\(system.logicalCPUCount)")
-                    row("Açık kalma süresi", pocketDuration(system.uptimeSeconds))
-                    row("Termal durum", pocketThermalTitle(system.thermalState))
-                    row("Güç kaynağı", pocketPowerSourceTitle(system.power.source))
-                    row("Düşük güç modu", system.power.lowPowerMode ? String(localized: "Açık") : String(localized: "Kapalı"))
-                    ForEach(system.volumes, id: \.path) { volume in
-                        row("\(volume.name)", "\(pocketDiskBytes(volume.availableBytes)) boş / \(pocketDiskBytes(volume.totalBytes))")
-                    }
-                }
-                .font(.callout)
-            } else {
-                PocketProgressRow(message: "Sistem örneği bekleniyor…")
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .pocketCard()
-    }
-
-    private func row(_ title: LocalizedStringKey, _ value: String) -> some View {
-        GridRow {
-            Text(title).foregroundStyle(.secondary)
-            Text(value).monospacedDigit().textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-    }
-
-    private struct MemoryPart { let title: String; let bytes: UInt64; let color: Color }
-
-    private func memoryParts(_ system: SystemSnapshot) -> [MemoryPart] {
-        var parts: [MemoryPart] = []
-        if let app = system.appMemoryBytes { parts.append(.init(title: String(localized: "Uygulama belleği"), bytes: app, color: PocketTheme.memory)) }
-        parts.append(.init(title: String(localized: "Wired"), bytes: system.wiredMemoryBytes, color: .orange))
-        parts.append(.init(title: String(localized: "Sıkıştırılmış"), bytes: system.compressedMemoryBytes, color: .yellow))
-        let used = parts.reduce(UInt64(0)) { $0 &+ $1.bytes }
-        let cached = system.physicalMemoryBytes > used ? system.physicalMemoryBytes - used : 0
-        parts.append(.init(title: String(localized: "Önbellek ve boş"), bytes: cached, color: Color.secondary.opacity(0.35)))
-        return parts
+    /// A fresh reading for the cleaning's before and after.
+    private func reading() async -> MemoryCleaner.Sample? {
+        await model.refresh()
+        return model.system.map { MemoryCleaner.Sample(cached: $0.cachedFilesBytes, free: $0.freeMemoryBytes, takenAt: $0.capturedAt) }
     }
 }
