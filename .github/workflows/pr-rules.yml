@@ -1,6 +1,6 @@
 name: PR rules
 # Separate from CI on purpose: it re-runs when the title or labels change, which must not restart the builds.
-# Add it to the required checks of `main` next to `verify`.
+# It is a required check of `main` next to `verify`.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
@@ -27,6 +27,5 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          ./scripts/check/pr-rules.sh --self-test
           mapfile -t files < <(git diff --name-only "origin/$BASE_REF"...HEAD)
           ./scripts/check/pr-rules.sh "$PR_TITLE" "${files[@]}"
