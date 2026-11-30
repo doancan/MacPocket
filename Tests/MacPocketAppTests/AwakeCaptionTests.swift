@@ -22,6 +22,13 @@ final class AwakeCaptionTests: XCTestCase {
         XCTAssertTrue(english.contains("caffeinate and Claude"), english)
     }
 
+    func testTheSameNameIsListedOnce() {
+        // two `caffeinate` processes are one thing to read, not "caffeinate, caffeinate"
+        let caption = AwakeCaption.make(holders: [holder("caffeinate"), holder("caffeinate"), holder("Claude")], locale: Locale(identifier: "en_US"))
+        XCTAssertTrue(caption.contains("caffeinate and Claude"), caption)
+        XCTAssertFalse(caption.contains("caffeinate, caffeinate"), caption)
+    }
+
     func testMoreThanTwoAreCounted() {
         let many = AwakeCaption.make(holders: [holder("a"), holder("b"), holder("c"), holder("d")])
         XCTAssertTrue(many.contains("a") && many.contains("b"), many)
