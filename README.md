@@ -29,8 +29,8 @@
 
 <p align="center">
   <picture>
-    <source srcset="docs/assets/overview-dark.png" media="(prefers-color-scheme: dark)">
-    <img src="docs/assets/overview-light.png" width="880" alt="MacPocket overview page with live CPU, memory, disk and network tiles (interface shown in Turkish)">
+    <source srcset="docs/assets/overview-en-dark.png" media="(prefers-color-scheme: dark)">
+    <img src="docs/assets/overview-en-light.png" width="880" alt="MacPocket overview page with live CPU, memory, disk and network tiles">
   </picture>
 </p>
 

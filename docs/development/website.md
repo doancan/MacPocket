@@ -35,17 +35,21 @@ a release commit updates the site too.
 
 ## Images
 
-The pictures of the app come from `SiteScreenshotTests`, which draws the Overview and Tools pages off screen from
-**made-up readings** (a neutral computer name, a documentation-style address, round numbers). A screenshot of a real
-Mac shows its owner's name and network, so do not take one for the site. Regenerate them with
+The pictures of the app come from `SiteScreenshotTests`, which draws the window (the sidebar from the app's own section
+list, with the page selected, beside the Overview or Tools page) off screen from **made-up readings** (a neutral
+computer name, a documentation-style address, round numbers). A screenshot of a real Mac shows its owner's name and
+network, so do not take one for the site. The English page uses the English images and the Turkish page the Turkish
+ones: `overview-<language>-<light|dark>.png` and `tools-<language>-<light|dark>.png` in `docs/assets/`. Regenerate
+all eight with
 
 ```sh
-MACPOCKET_RENDER_DIR=/tmp/site-images swift test --filter SiteScreenshotTests
+scripts/site/render-images.sh
 ```
 
-then scale them to 2000 px wide (`sips -Z 2000`) into `docs/assets/` as `overview-light.png`, `overview-dark.png`,
-`tools-light.png` and `tools-dark.png`. They show the Turkish interface because the tests run without the app bundle's
-English strings; the pages say so.
+The script runs the test once per language, with the process language and locale set so that the text, numbers and
+units follow it, and scales the images to 2000 px wide. The test runner has no app bundle, so the test swaps
+`Bundle.main` for a throwaway bundle holding `Resources/<language>.lproj`. `site/_redirects` keeps the earlier image
+names working.
 
 ## Preview locally
 

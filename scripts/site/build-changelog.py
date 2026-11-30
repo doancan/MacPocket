@@ -134,7 +134,7 @@ def structured_data(release, lang, macos):
         "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MacPocket",
         "applicationCategory": "UtilitiesApplication", "operatingSystem": text["os"].format(macos=macos),
         "softwareVersion": release["version"], "description": text["description"], "url": text["url"],
-        "downloadUrl": DOWNLOAD, "image": "https://macpocket.app/assets/overview-light.png",
+        "downloadUrl": DOWNLOAD, "image": "https://macpocket.app/assets/overview-en-light.png",
         "license": "https://github.com/doancan/MacPocket/blob/main/LICENSE", "isAccessibleForFree": True,
         "inLanguage": ["en", "tr"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
         "sameAs": ["https://github.com/doancan/MacPocket"],
@@ -237,7 +237,7 @@ def render(releases):
   <meta property="og:title" content="MacPocket changelog – release notes for every version">
   <meta property="og:description" content="New features, improvements, changes, fixes and security updates in every MacPocket release.">
   <meta property="og:url" content="https://macpocket.app/changelog/">
-  <meta property="og:image" content="https://macpocket.app/assets/overview-light.png">
+  <meta property="og:image" content="https://macpocket.app/assets/overview-en-light.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/style.css">
 </head>

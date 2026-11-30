@@ -1,3 +1,8 @@
 # The first overview screenshot showed a real computer name and address and was replaced.
 # Send the old URL to the current image so no cached copy of it is served.
-/assets/overview.png /assets/overview-light.png 301
+/assets/overview.png /assets/overview-en-light.png 301
+# Images renamed when the pages got one set per language.
+/assets/overview-light.png /assets/overview-en-light.png 301
+/assets/overview-dark.png /assets/overview-en-dark.png 301
+/assets/tools-light.png /assets/tools-en-light.png 301
+/assets/tools-dark.png /assets/tools-en-dark.png 301

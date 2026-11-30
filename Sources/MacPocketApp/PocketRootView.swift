@@ -41,21 +41,8 @@ struct PocketRootView: View {
                             sidebarSearch = ""
                         }
                     } else {
-                        Section("Mac’in") {
-                            sidebarRow(.overview)
-                            sidebarRow(.performance)
-                            sidebarRow(.benchmark)
-                            sidebarRow(.power)
-                            sidebarRow(.menuBar)
-                        }
-                        Section("Bakım") {
-                            sidebarRow(.diskManager)
-                            sidebarRow(.applications)
-                            sidebarRow(.tools)
-                        }
-                        Section("Bağlantı") {
-                            sidebarRow(.network)
-                            sidebarRow(.ssh)
+                        ForEach(PocketSidebarSection.all) { section in
+                            Section(section.title) { ForEach(section.pages) { sidebarRow($0) } }
                         }
                     }
                 }
@@ -211,8 +198,22 @@ struct PocketRootView: View {
 
 }
 
+/// The sidebar's sections and the pages in each, in order. The window and the images of the public site
+/// (`SiteScreenshotTests`) draw from this one list.
+struct PocketSidebarSection: Identifiable {
+    let id: String
+    let title: LocalizedStringKey
+    let pages: [PocketPage]
+
+    static var all: [PocketSidebarSection] {
+        [PocketSidebarSection(id: "mac", title: "Mac’in", pages: [.overview, .performance, .benchmark, .power, .menuBar]),
+         PocketSidebarSection(id: "maintenance", title: "Bakım", pages: [.diskManager, .applications, .tools]),
+         PocketSidebarSection(id: "connection", title: "Bağlantı", pages: [.network, .ssh])]
+    }
+}
+
 /// A sidebar row's icon, following Ayarlar → Kenar çubuğu simgeleri.
-private struct PocketSidebarIcon: View {
+struct PocketSidebarIcon: View {
     let symbol: String
     let tint: Color
     let size: CGFloat
