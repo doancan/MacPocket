@@ -5,15 +5,17 @@ Releases are produced by `.github/workflows/release.yml` when a `v*` tag is push
 
 ## Checklist
 
-1. Update the version in `Resources/Info.plist`: `CFBundleShortVersionString` and
-   an incremented `CFBundleVersion`.
-2. Turn the `Unreleased` section of `CHANGELOG.md` into one for the version (see [Changelog format](#changelog-format)).
-   The release workflow and `scripts/release/make-appcast.sh` extract the notes for that
-   version by its heading. Run `make site-changelog` so the public changelog page matches
-   (`make verify` fails otherwise).
-3. Run `make verify`, commit, and push to `main`.
-4. Wait for the **CI** check on that commit to pass.
-5. Tag the commit: `git tag -a v<version> -m "MacPocket <version>" && git push origin v<version>`.
+1. On a clean checkout of `main`, run `scripts/release/prepare.sh <version>` (add `--check` first to validate
+   without changing anything). It raises `CFBundleShortVersionString` to the version and `CFBundleVersion` by
+   one, turns the `## Unreleased` section of `CHANGELOG.md` into `## <version> — <Month D, YYYY>` (leaving a fresh
+   empty `Unreleased` above it) and regenerates the public changelog page. It stops if there is nothing to
+   release, if a subheading or entry does not follow the [Changelog format](#changelog-format), if the version
+   is not newer than the current one, if the tag exists, or if the working tree is dirty. It never commits,
+   pushes or tags.
+2. On a `chore/release-<version>` branch run `make verify`, commit as `chore(release): <version>`, open a pull
+   request and merge it once CI is green.
+3. Pull `main` and wait for the **CI** check on the merge commit to pass.
+4. Tag the commit: `git tag -a v<version> -m "MacPocket <version>" && git push origin v<version>`.
 
 The workflow refuses to run if the tag does not equal `v` + the version in
 `Info.plist`, if the commit has no passing CI run, or if the changelog section is empty.
@@ -37,9 +39,9 @@ The **PR rules** check (`.github/workflows/pr-rules.yml`, rules in `scripts/chec
 
 `main` only changes through a pull request whose **verify** and **PR rules** checks passed, and only by squash
 merge (linear history). Force pushes and deleting the branch are refused, and review conversations must be
-resolved. No approval is required, so one maintainer can merge their own change. Administrators are not
-bound by these rules (`enforce_admins` is off), which is what lets the release commit in step 3 of the checklist
-go straight to `main`; use that only for the release commit.
+resolved. No approval is required, so one maintainer can merge their own change, and the release commit
+goes through a pull request like any other change. Administrators are not bound by these rules
+(`enforce_admins` is off) so a broken `main` can still be repaired; do not use that for routine work.
 
 ## Changelog format
 

@@ -1,0 +1,183 @@
+#!/bin/bash
+# Prepares the files of a release in one step, so the checklist cannot be followed half-way:
+#   scripts/release/prepare.sh <version> [--date "June 5, 2027"]   edit the files
+#   scripts/release/prepare.sh <version> --check                    validate only, change nothing
+#   scripts/release/prepare.sh --self-test                          check the script itself
+#
+# It sets CFBundleShortVersionString to <version> and raises CFBundleVersion by one, turns the `## Unreleased`
+# section of CHANGELOG.md into `## <version> — <date>` (leaving a fresh empty Unreleased above it) and regenerates
+# the public changelog page. It stops before anything is committed, pushed or tagged: those stay a person's
+# decision (docs/development/releasing.md).
+set -euo pipefail
+
+root="${MACPOCKET_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+plist_buddy=/usr/libexec/PlistBuddy
+
+die() { echo "prepare: $*" >&2; exit 1; }
+
+# Prints "<short version> <build>" of the Info.plist under $1.
+read_versions() {
+    local plist="$1/Resources/Info.plist"
+    [[ -f "$plist" ]] || die "$plist not found"
+    echo "$("$plist_buddy" -c 'Print :CFBundleShortVersionString' "$plist") $("$plist_buddy" -c 'Print :CFBundleVersion' "$plist")"
+}
+
+# Validates the changelog and prints the new text (or nothing with CHECK_ONLY=1). Exits non-zero with a reason.
+rewrite_changelog() { # <changelog> <version> <date> <write:0|1>
+    python3 -I - "$@" <<'PY'
+import pathlib, re, sys
+
+path, version, date, write = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == "1"
+text = pathlib.Path(path).read_text(encoding="utf-8")
+order = ["Features", "Improved", "Changed", "Fixed", "Removed", "Security"]
+
+def fail(message):
+    sys.exit("prepare: " + message)
+
+if len(re.findall(r"^## Unreleased[ \t]*$", text, re.M)) != 1:
+    fail('CHANGELOG.md must have exactly one "## Unreleased" section')
+match = re.search(r"^## Unreleased[ \t]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+body = match.group(1)
+if not re.search(r"^- ", body, re.M):
+    fail("the Unreleased section has no entries; there is nothing to release")
+if re.search(r"^## " + re.escape(version) + r" —", text, re.M):
+    fail(f"CHANGELOG.md already has a section for {version}")
+headings = re.findall(r"^### (.+?)\s*$", body, re.M)
+unknown = [h for h in headings if h not in order]
+if unknown:
+    fail(f"unknown subheading {unknown[0]!r}; use only {', '.join(order)}")
+positions = [order.index(h) for h in headings]
+if positions != sorted(positions) or len(set(positions)) != len(positions):
+    fail(f"subheadings must follow the order {', '.join(order)}, each once")
+if re.search(r"^- (?!\*\*[^*]+:\*\* )", body, re.M):
+    fail("every entry must read '- **Area:** sentence' (see Changelog format in docs/development/releasing.md)")
+if write:
+    updated = text[:match.start()] + "## Unreleased\n\n" + f"## {version} — {date}\n" + body + text[match.end():]
+    pathlib.Path(path).write_text(updated, encoding="utf-8")
+PY
+}
+
+# "June 5, 2027" for today, in English whatever the locale (the release tooling parses this shape).
+today() {
+    python3 -I -c 'import datetime; d = datetime.date.today(); m = ["January","February","March","April","May","June","July","August","September","October","November","December"][d.month - 1]; print(f"{m} {d.day}, {d.year}")'
+}
+
+prepare() { # <version> <date> <check:0|1>
+    local version="$1" date="$2" check="$3"
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "version must look like 1.2.0, got \"$version\""
+    [[ "$date" =~ ^[A-Z][a-z]+\ [0-9]{1,2},\ [0-9]{4}$ ]] || die "date must look like \"June 5, 2027\", got \"$date\""
+    local current build
+    read -r current build <<<"$(read_versions "$root")"
+    [[ "$build" =~ ^[0-9]+$ ]] || die "CFBundleVersion \"$build\" is not a whole number"
+    python3 -I -c 'import sys; a, b = (tuple(map(int, v.split("."))) for v in sys.argv[1:3]); sys.exit(0 if b > a else 1)' "$current" "$version" \
+        || die "$version is not newer than the current version $current"
+    if git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
+        git -C "$root" rev-parse -q --verify "refs/tags/v$version" >/dev/null && die "tag v$version already exists"
+        if [[ "$check" == 0 && -n "$(git -C "$root" status --porcelain)" ]]; then
+            die "the working tree has uncommitted changes; commit or stash them first so the release commit holds only the release"
+        fi
+    fi
+    rewrite_changelog "$root/CHANGELOG.md" "$version" "$date" 0
+    if [[ "$check" == 1 ]]; then
+        echo "prepare: ok to release $version (build $((build + 1))) dated $date; nothing was changed"
+        return 0
+    fi
+    rewrite_changelog "$root/CHANGELOG.md" "$version" "$date" 1
+    "$plist_buddy" -c "Set :CFBundleShortVersionString $version" "$root/Resources/Info.plist"
+    "$plist_buddy" -c "Set :CFBundleVersion $((build + 1))" "$root/Resources/Info.plist"
+    python3 -I "$root/scripts/site/build-changelog.py"
+    cat <<EOF
+prepare: $current (build $build) -> $version (build $((build + 1))), dated $date
+next:
+  1. git switch -c chore/release-$version && make verify
+  2. commit "chore(release): $version", open a pull request and merge it once CI is green
+  3. on main: git tag -a v$version -m "MacPocket $version" && git push origin v$version
+EOF
+}
+
+self_test() {
+    local scratch failures=0
+    scratch="$(mktemp -d)"
+    trap 'rm -rf "$scratch"' RETURN
+    local repo_root
+    repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
+
+    fixture() { # <dir> <unreleased body>
+        local dir="$1"
+        mkdir -p "$dir/Resources" "$dir/scripts/site"
+        cp "$repo_root/scripts/site/build-changelog.py" "$dir/scripts/site/"
+        cat >"$dir/Resources/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleShortVersionString</key><string>1.1.0</string>
+<key>CFBundleVersion</key><string>18</string>
+</dict></plist>
+PLIST
+        {
+            printf '# Changelog\n\nintro\n\n## Unreleased\n%s\n## 1.1.0 — November 30, 2026\n\n### Features\n- **Page:** First.\n' "$2"
+        } >"$dir/CHANGELOG.md"
+    }
+    run() { MACPOCKET_ROOT="$1" "$0" "${@:2}"; }
+    expect() { # <pass|fail> <description> <dir> <args...>
+        local want="$1" label="$2" dir="$3"; shift 3
+        local got=pass
+        run "$dir" "$@" >/dev/null 2>&1 || got=fail
+        if [[ "$got" != "$want" ]]; then echo "self-test: $label: expected $want, got $got" >&2; failures=$((failures + 1)); fi
+    }
+    same() { # <label> <dir> <expected CHANGELOG hash> : files untouched
+        [[ "$(shasum "$2/CHANGELOG.md" | cut -d' ' -f1)" == "$3" ]] || { echo "self-test: $1: CHANGELOG.md changed" >&2; failures=$((failures + 1)); }
+    }
+
+    local good=$'\n### Fixed\n- **Disk Cleaner:** A fix.\n'
+    local dir hash
+
+    dir="$scratch/happy"; fixture "$dir" "$good"
+    run "$dir" 1.2.0 --date "June 5, 2027" >/dev/null 2>&1 || { echo "self-test: happy path failed" >&2; failures=$((failures + 1)); }
+    [[ "$(read_versions "$dir")" == "1.2.0 19" ]] || { echo "self-test: versions not updated: $(read_versions "$dir")" >&2; failures=$((failures + 1)); }
+    grep -q '^## 1.2.0 — June 5, 2027$' "$dir/CHANGELOG.md" || { echo "self-test: heading not renamed" >&2; failures=$((failures + 1)); }
+    [[ "$(grep -n '^## ' "$dir/CHANGELOG.md" | head -1 | cut -d: -f2)" == "## Unreleased" ]] || { echo "self-test: fresh Unreleased missing" >&2; failures=$((failures + 1)); }
+    grep -q '1.2.0' "$dir/site/changelog/index.html" || { echo "self-test: site page not regenerated" >&2; failures=$((failures + 1)); }
+
+    dir="$scratch/check"; fixture "$dir" "$good"; hash="$(shasum "$dir/CHANGELOG.md" | cut -d' ' -f1)"
+    expect pass "check ok" "$dir" 1.2.0 --check
+    same "check leaves files" "$dir" "$hash"
+    [[ "$(read_versions "$dir")" == "1.1.0 18" ]] || { echo "self-test: --check changed the plist" >&2; failures=$((failures + 1)); }
+
+    dir="$scratch/empty"; fixture "$dir" $'\n'; hash="$(shasum "$dir/CHANGELOG.md" | cut -d' ' -f1)"
+    expect fail "empty Unreleased" "$dir" 1.2.0
+    same "empty Unreleased" "$dir" "$hash"
+    [[ "$(read_versions "$dir")" == "1.1.0 18" ]] || { echo "self-test: failed run changed the plist" >&2; failures=$((failures + 1)); }
+
+    dir="$scratch/old"; fixture "$dir" "$good"
+    expect fail "same version" "$dir" 1.1.0
+    expect fail "older version" "$dir" 1.0.9
+    expect fail "bad version" "$dir" 1.2
+    expect fail "bad date" "$dir" 1.2.0 --date "5 June 2027"
+
+    dir="$scratch/order"; fixture "$dir" $'\n### Fixed\n- **A:** x.\n\n### Features\n- **B:** y.\n'
+    expect fail "subheadings out of order" "$dir" 1.2.0
+    dir="$scratch/unknown"; fixture "$dir" $'\n### Bugs\n- **A:** x.\n'
+    expect fail "unknown subheading" "$dir" 1.2.0
+    dir="$scratch/shape"; fixture "$dir" $'\n### Fixed\n- A fix without an area.\n'
+    expect fail "entry without area" "$dir" 1.2.0
+    dir="$scratch/missing"; fixture "$dir" "$good"; sed -i '' 's/^## Unreleased$/## Soon/' "$dir/CHANGELOG.md"
+    expect fail "no Unreleased section" "$dir" 1.2.0
+
+    [[ $failures -eq 0 ]] && echo "prepare: self-test passed"
+    return $((failures > 0))
+}
+
+if [[ "${1:-}" == "--self-test" ]]; then self_test; exit $?; fi
+[[ $# -ge 1 ]] || die "usage: prepare.sh <version> [--date \"June 5, 2027\"] [--check]"
+version="$1"; shift
+date=""; check=0
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --date) [[ $# -ge 2 ]] || die "--date needs a value"; date="$2"; shift ;;
+        --check) check=1 ;;
+        *) die "unknown option $1" ;;
+    esac
+    shift
+done
+prepare "$version" "${date:-$(today)}" "$check"
