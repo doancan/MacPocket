@@ -34,8 +34,11 @@ final class AreaMapRenderTests: XCTestCase {
         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         // A blank band (a view that failed to draw) is one flat colour; real content has text and shapes.
-        XCTAssertGreaterThan(distinctColors(in: bitmap, rows: 0..<100), 8, "\(name): the header rows are blank")
-        XCTAssertGreaterThan(distinctColors(in: bitmap, rows: 100..<bitmap.pixelsHigh), 8, "\(name): the content is blank")
+        // The bands are 100 points tall: a Retina bitmap has twice the pixels per point, so the boundary is in
+        // pixels only after scaling (the empty state's first content starts about 63 pt down).
+        let headerHeight = 100 * max(1, bitmap.pixelsWide / Int(host.bounds.width))
+        XCTAssertGreaterThan(distinctColors(in: bitmap, rows: 0..<headerHeight), 8, "\(name): the header rows are blank")
+        XCTAssertGreaterThan(distinctColors(in: bitmap, rows: headerHeight..<bitmap.pixelsHigh), 8, "\(name): the content is blank")
         if let directory = ProcessInfo.processInfo.environment["MACPOCKET_RENDER_DIR"],
            let png = bitmap.representation(using: .png, properties: [:]) {
             try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
