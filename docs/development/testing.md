@@ -1,0 +1,50 @@
+# Testing
+
+`make verify` is the one command that must pass before a push ([Getting started](getting-started.md)). It runs
+only tests that give the same answer on any Mac and on the CI runner. Anything that reads the real machine is
+either opt-in (below) or asserts only what holds on every Mac.
+
+## What runs by default
+
+- **App, core, benchmark, SSH, network-policy, widget and AI-usage tests** (`make verify-app`): unit tests with
+  temporary folders, injected clocks and fake command runners. Mocks sit only at the system's edge: processes,
+  the network, the clock, third-party services.
+- **Local package tests** (`make verify-packages`): each vendored package's own suite.
+- **Script self-tests and checks** (`make verify-localizations`): translations, the site, the PR rules, the release
+  scripts and the CI path classifier each carry a `--self-test`.
+
+The suite does not need a network, a particular time zone or locale, a trackpad, an external drive, a developer
+account or administrator rights. A test that needs one of them must skip with a reason or be opt-in, never fail.
+
+## Opt-in tests
+
+Set the variable for one run, for example `MACPOCKET_LIVE_SCAN=1 swift test --filter SystemDataLiveScanTests`.
+
+| Variable | What it enables |
+| --- | --- |
+| `MACPOCKET_LIVE_SCAN=1` | A read-only System Data scan of this Mac, with timings |
+| `MACPOCKET_LIVE_SYSTEM=1` | System Data tests that touch the real machine (a local snapshot, a simulator boot) |
+| `MACPOCKET_LIVE_ADMIN_PROMPT=1` | Opens the real administrator password dialog; someone has to press Cancel |
+| `MACPOCKET_LIVE_SHRINK_FOLDER=/path` | Read-only estimate of what compressing that folder would save |
+| `MACPOCKET_LIVE_SHRINK_RUN=/path` | **Really compresses** that folder in place |
+| `MACPOCKET_REAL_SYSTEM_CHECK=1` | Read-only scanners against the real home folder |
+| `MACPOCKET_USB_EJECT_IMAGE_TESTS=1` | Eject tests against an isolated disk image |
+| `MACPOCKET_WEATHER_LIVE=1` | Acceptance test of the public weather API |
+| `MACPOCKET_TEST_TRACKPAD=1` | Switcher gesture tests that need a trackpad |
+| `MACPOCKET_RENDER_DIR=<dir>` | Keep the images the Space Map render test draws, to look at them |
+| `MACPOCKET_MENUBAR_GALLERY=<dir>` | Write contact sheets of every menu bar option (`MACPOCKET_MENUBAR_GALLERY_SCALE` sets the scale) |
+| `MACPOCKET_SPARKLINE_BENCHMARK=1` | Keep the sparkline renderings and time the renderers |
+
+## Writing a test that reads the machine
+
+Ask what is true on every Mac. A Mac that has been awake for days has no sleep or wake events in its power log, a
+Retina display doubles the pixels per point, a virtual machine has no Neural Engine. Two tests once failed for
+exactly these reasons while the code was right:
+
+- the power log reader was compared with "the log has at least one event"; it is now compared with parsing the
+  whole log, which is empty exactly when the log is;
+- the render test measured a band in pixels; it now measures points, scaled by the bitmap's pixels per point.
+
+Prefer one of these shapes: compare against an independent reading of the same source, derive the expectation from
+the environment (`XCTSkipIf` with the reason), or make the test opt-in with a variable listed above. When a test
+fails on one Mac and passes on CI, treat the test as the suspect first.

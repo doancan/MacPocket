@@ -12,6 +12,7 @@ the [changelog](../CHANGELOG.md).
 | Architecture | [Security and privacy](architecture/security-and-privacy.md) | know which permissions, entitlements and data MacPocket touches |
 | Architecture | [Conventions](architecture/conventions.md) | write code that matches the codebase |
 | Development | [Getting started](development/getting-started.md) | build, run, test and verify locally |
+| Development | [Testing](development/testing.md) | know what `make verify` runs, which tests are opt-in and how to write one that reads the machine |
 | Development | [Continuous integration](development/ci.md) | understand the CI jobs, what a pull request skips and the cache policy |
 | Development | [Localization](development/localization.md) | add or change user-facing text |
 | Development | [Releasing](development/releasing.md) | cut a signed, notarized release |
