@@ -19,6 +19,20 @@ The workflow refuses to run if the tag does not equal `v` + the version in
 `Info.plist`, if the commit has no passing CI run, or if the changelog section is empty.
 If you tagged before CI finished, wait for it and re-run the workflow.
 
+## Changelog in pull requests
+
+A change users can notice adds its line to the `## Unreleased` section at the top of `CHANGELOG.md` in the
+same pull request, so release day only renames that heading to the version. Use the subheadings below.
+
+The **PR rules** check (`.github/workflows/pr-rules.yml`, rules in `scripts/check/pr-rules.sh`) enforces it:
+
+- the PR title is a Conventional Commit (`type(scope): summary`), because squash merging makes it the commit message;
+- the title does not use project-management words (task, sprint, story, epic, ticket, issue);
+- a `feat`, `fix` or `perf` PR touches `CHANGELOG.md`. A change users cannot notice (a CI fix, an internal
+  correction) carries the `no-changelog` label instead.
+
+`make verify` runs the script's self-test. Add **PR rules** to the required checks of `main` next to `verify`.
+
 ## Changelog format
 
 Each release has one section, newest first. The heading shape is fixed because the
