@@ -31,7 +31,7 @@ Set the variable for one run, for example `MACPOCKET_LIVE_SCAN=1 swift test --fi
 | `MACPOCKET_USB_EJECT_IMAGE_TESTS=1` | Eject tests against an isolated disk image |
 | `MACPOCKET_WEATHER_LIVE=1` | Acceptance test of the public weather API |
 | `MACPOCKET_TEST_TRACKPAD=1` | Switcher gesture tests that need a trackpad |
-| `MACPOCKET_RENDER_DIR=<dir>` | Keep the images the Space Map render test draws, write the public site's images from made-up readings (`SiteScreenshotTests`, see [Website](website.md)), and write images of pages (`PageRenderHarness`: four sizes and appearances, drawn off screen with this Mac's live readings) to review a page without touching a running window |
+| `MACPOCKET_RENDER_DIR=<dir>` | Keep the images the Space Map render test draws, write the public site's images from made-up readings (`SiteScreenshotTests`, run per language by `scripts/site/render-images.sh`, see [Website](website.md)), and write images of pages (`PageRenderHarness`: four sizes and appearances, drawn off screen with this Mac's live readings) to review a page without touching a running window |
 | `MACPOCKET_MENUBAR_GALLERY=<dir>` | Write contact sheets of every menu bar option (`MACPOCKET_MENUBAR_GALLERY_SCALE` sets the scale) |
 | `MACPOCKET_SPARKLINE_BENCHMARK=1` | Keep the sparkline renderings and time the renderers |
 

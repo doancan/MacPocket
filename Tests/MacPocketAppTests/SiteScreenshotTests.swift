@@ -1,3 +1,4 @@
+import ObjectiveC
 import SwiftUI
 import XCTest
 @testable import MacPocketApp
@@ -11,7 +12,7 @@ final class SiteScreenshotTests: XCTestCase {
     private nonisolated static let gigabyte: UInt64 = 1_000_000_000
 
     /// A calm laptop: a little CPU load that rises and falls, half the memory used, a charged battery.
-    private nonisolated static func snapshot(step: Int) -> SystemSnapshot {
+    nonisolated static func snapshot(step: Int) -> SystemSnapshot {
         let wave = 0.5 + 0.5 * sin(Double(step) / 5)
         let user = 7 + 16 * wave, system = 3 + 7 * wave
         let total: Int64 = 994_000_000_000
@@ -34,7 +35,11 @@ final class SiteScreenshotTests: XCTestCase {
         return snapshot
     }
 
-    func testOverviewForTheSite() async throws {
+    /// One interface language (`MACPOCKET_SITE_LANGUAGE`, `tr` or `en`) in light and dark, written as
+    /// `<page>-<language>-<appearance>.png`: the English page shows the English app and the Turkish page the
+    /// Turkish one. Numbers follow the process locale, so run it once per language with matching arguments
+    /// (`-AppleLanguages "(en)" -AppleLocale en_US`), as `scripts/site/render-images.sh` does.
+    func testWindowForTheSite() async throws {
         let directory = try PageRenderHarness.outputDirectory()
         PageRenderHarness.withPlainChrome(self)
         let store = PowerHistoryStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("site-shots-\(UUID().uuidString).json"))
@@ -45,16 +50,108 @@ final class SiteScreenshotTests: XCTestCase {
         for _ in 0..<60 { await model.refresh(includeProcesses: false) }
         await model.applications.load()
         let report = HealthReport(score: 100, issues: [])
-        let page = OverviewView(model: model, applications: model.applications, navigation: model.navigation,
-                                computerName: "MacBook Pro", healthReport: report)
-        let variants = [PageRenderHarness.Variant(name: "light", width: 1_400, height: 770, dark: false),
-                        PageRenderHarness.Variant(name: "dark", width: 1_400, height: 770, dark: true)]
-        let files = try PageRenderHarness.render(page, name: "overview", into: directory, variants: variants)
-        XCTAssertEqual(files.count, 2)
-        // The Tools page is a static catalog: nothing about the machine appears on it.
-        let tools = try PageRenderHarness.render(ToolsHubView(model: model), name: "tools", into: directory,
-                                                 variants: variants.map { PageRenderHarness.Variant(name: $0.name, width: 1_400, height: 800, dark: $0.dark) })
-        XCTAssertEqual(tools.count, 2)
+        let overview = OverviewView(model: model, applications: model.applications, navigation: model.navigation,
+                                    computerName: "MacBook Pro", healthReport: report)
+        let tools = ToolsHubView(model: model)
+
+        var written = 0
+        let language = ProcessInfo.processInfo.environment["MACPOCKET_SITE_LANGUAGE"] ?? "tr"
+        try SiteLanguage.use(language, in: self)
+        do {
+            for dark in [false, true] {
+                let variant = { (name: String, height: CGFloat) in
+                    PageRenderHarness.Variant(name: "\(language)-\(dark ? "dark" : "light")", width: 1_500, height: height, dark: dark)
+                }
+                written += try PageRenderHarness.render(SiteWindow(selected: .overview, page: overview), name: "overview", into: directory,
+                                                        variants: [variant("", 800)]).count
+                written += try PageRenderHarness.render(SiteWindow(selected: .tools, page: tools), name: "tools", into: directory,
+                                                        variants: [variant("", 800)]).count
+            }
+        }
+        XCTAssertEqual(written, 4)
+    }
+}
+
+/// The app's window as the site shows it: the sidebar from the same section list the app uses, with the page
+/// selected, beside the page itself. The real window is a split view, which does not draw off screen.
+private struct SiteWindow<Page: View>: View {
+    let selected: PocketPage
+    let page: Page
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sidebar.frame(width: 232).background(Color(nsColor: .underPageBackgroundColor).opacity(0.6))
+            Divider()
+            page.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .buttonStyle(.pocketSecondary)
+                .background { PocketBackdrop(tint: selected.tint) }
+                .environment(\.pocketTint, selected.tint)
+        }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Text("Sayfa veya araç ara").foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(Color(nsColor: .controlBackgroundColor), in: Capsule())
+            .padding(.horizontal, 10).padding(.top, 12).padding(.bottom, 8)
+            ForEach(PocketSidebarSection.all) { section in
+                Text(section.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 4)
+                ForEach(section.pages) { row($0) }
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 10) {
+                PocketSidebarIcon(symbol: "gearshape.fill", tint: Color(hex: 0x8E8E93), size: 22, style: .colorful)
+                Text("Ayarlar")
+                Spacer()
+                Text("⌘,").font(.subheadline).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 18).padding(.bottom, 14)
+        }
+    }
+
+    private func row(_ page: PocketPage) -> some View {
+        HStack(spacing: 10) {
+            PocketSidebarIcon(symbol: page.icon, tint: page.tint, size: 24, style: .colorful)
+            Text(page.localizedTitle).font(.body)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background(page == selected ? Color.primary.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .padding(.horizontal, 10)
+    }
+}
+
+/// Makes the app's text come out in the chosen language inside the test process. The test runner's own bundle
+/// carries no translations, so `Bundle.main` is replaced by a throwaway bundle holding the app's table for that
+/// language (`Resources/<language>.lproj`); both SwiftUI and `String(localized:)` then read it.
+private enum SiteLanguage {
+    private nonisolated(unsafe) static var original: IMP?
+
+    @MainActor static func use(_ language: String, in test: XCTestCase) throws {
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/\(language).lproj")
+        let bundleURL = FileManager.default.temporaryDirectory.appendingPathComponent("site-\(language)-\(UUID().uuidString).bundle")
+        let target = bundleURL.appendingPathComponent("Contents/Resources/\(language).lproj")
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: resources, to: target)
+        let info: [String: Any] = ["CFBundleIdentifier": "site.\(language)", "CFBundleDevelopmentRegion": language]
+        try (info as NSDictionary).write(to: bundleURL.appendingPathComponent("Contents/Info.plist"))
+        let replacement = try XCTUnwrap(Bundle(url: bundleURL))
+
+        let method = try XCTUnwrap(class_getClassMethod(Bundle.self, NSSelectorFromString("mainBundle")))
+        if original == nil { original = method_getImplementation(method) }
+        let block: @convention(block) (AnyObject) -> Bundle = { _ in replacement }
+        method_setImplementation(method, imp_implementationWithBlock(block))
+        test.addTeardownBlock {
+            if let original = Self.original { method_setImplementation(method, original) }
+            try? FileManager.default.removeItem(at: bundleURL)
+        }
     }
 }
 
