@@ -168,7 +168,6 @@ extension PocketTool {
         switch self {
         case .practical: String(localized: "Pratik Araçlar")
         case .screenCleaning: String(localized: "Ekran Temizleme")
-        case .taskManager: String(localized: "Görev Yöneticisi")
         case .diagnostics: String(localized: "Sistem Raporları")
         case .windowSwitcher: String(localized: "Pencere Geçişi")
         case .hiddenSettings: String(localized: "Gizli Ayarlar")

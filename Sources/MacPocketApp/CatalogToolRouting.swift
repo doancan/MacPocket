@@ -34,7 +34,7 @@ extension PocketModel {
         case "power-schedule": navigation.open(.powerSchedule)
         case "startup-items": navigation.open(.startupItems)
         case "maintenance": navigation.open(.maintenance)
-        case "task-manager": navigation.open(.taskManager)
+        case "task-manager": navigation.open(PerformanceTab.processes)
         case "system-reports": navigation.open(.diagnostics)
         case "window-switcher": navigation.open(.windowSwitcher)
         case "hidden-settings": navigation.open(.hiddenSettings)

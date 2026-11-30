@@ -165,7 +165,7 @@ enum ToolUIAudit {
         let originalFrame = window.frame
         var rows: [[String: Any]] = []
         let changed = ["startup-items", "network-traffic", "peripherals", "usb-eject", "disk-health", "bluetooth-battery",
-                       "audio", "recorder", "task-manager", "system-reports", "local-network", "screen-cleaning"]
+                       "audio", "recorder", "system-reports", "local-network", "screen-cleaning"]
         let tools = CommandLine.arguments.contains("--audit-tools-changed") ? changed : ToolsHubView.diagnosticCatalogIDs
         func save() {
             let report: [String: Any] = ["rows": rows, "scope": "read-only navigation and in-process accessibility tree",
@@ -212,7 +212,7 @@ enum ToolUIAudit {
                 window.contentView?.layoutSubtreeIfNeeded()
                 snapshot("tool-\(id)-\(Int(width))")
                 var searchFocused = false
-                if ["startup-items", "task-manager"].contains(id) {
+                if id == "startup-items" {
                     NotificationCenter.default.post(name: .pocketFind, object: nil)
                     try? await Task.sleep(for: .milliseconds(150))
                     searchFocused = window.firstResponder is NSTextView || window.firstResponder is NSTextField

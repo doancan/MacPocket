@@ -398,7 +398,7 @@ final class PocketModel {
     var cpuLabel: String { system?.cpuTotalPercent.map { pocketPercent($0) } ?? "—" }
 
     var processSamplingWanted: Bool {
-        (mainWindowVisible && navigation.tool == .taskManager) || menuBarProcessesWanted
+        (mainWindowVisible && navigation.page == .performance && navigation.performanceTab == .processes) || menuBarProcessesWanted
     }
 
     /// Processes are sampled only while something shows them, and `ProcessMonitor` drops its CPU baselines

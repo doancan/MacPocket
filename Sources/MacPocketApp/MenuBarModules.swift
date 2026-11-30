@@ -244,7 +244,7 @@ private struct TopProcessList: View {
             }
         }
         Button("Görev Yöneticisi’nde Aç") {
-            model.navigation.open(.taskManager)
+            model.navigation.open(PerformanceTab.processes)
             model.openMainWindow?()
         }
     }

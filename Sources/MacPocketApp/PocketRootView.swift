@@ -160,7 +160,6 @@ struct PocketRootView: View {
                     PracticalToolsView()
                     #endif
                 case .screenCleaning: ScreenCleaningView()
-                case .taskManager: TaskManagerView(model: model)
                 case .diagnostics: SystemToolsView()
                 case .windowSwitcher: WindowSwitcherView()
                 case .hiddenSettings: HiddenSettingsView()
@@ -362,7 +361,7 @@ struct PocketCommands: Commands {
                     .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
             }
             Divider()
-            Button("Görev Yöneticisi") { navigation.open(.taskManager); showPocketWindow(openWindow) }
+            Button("Görev Yöneticisi") { navigation.open(PerformanceTab.processes); showPocketWindow(openWindow) }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
             Button("Araçlara Dön") { navigation.select(.tools) }.keyboardShortcut("[", modifiers: .command).disabled(navigation.tool == nil)
         }
