@@ -8,7 +8,8 @@ Releases are produced by `.github/workflows/release.yml` when a `v*` tag is push
 1. On a clean checkout of `main`, run `scripts/release/prepare.sh <version>` (add `--check` first to validate
    without changing anything). It raises `CFBundleShortVersionString` to the version and `CFBundleVersion` by
    one, turns the `## Unreleased` section of `CHANGELOG.md` into `## <version> — <Month D, YYYY>` (leaving a fresh
-   empty `Unreleased` above it) and regenerates the public changelog page. It stops if there is nothing to
+   empty `Unreleased` above it) and regenerates what the public site shows of the release: the changelog page, and the version, date and highlights
+   on the landing pages. It stops if there is nothing to
    release, if a subheading or entry does not follow the [Changelog format](#changelog-format), if the version
    is not newer than the current one, if the tag exists, or if the working tree is dirty. It never commits,
    pushes or tags.

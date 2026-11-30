@@ -7,10 +7,43 @@ JavaScript. English lives at `/`, Turkish at `/tr/`.
 | --- | --- |
 | `site/index.html`, `site/tr/index.html` | The two language versions of the landing page |
 | `site/style.css` | Shared styles, light and dark |
-| `site/_headers` | Security and cache headers served by Cloudflare Pages |
-| `site/changelog/index.html` | **Generated** from `CHANGELOG.md` by `scripts/site/build-changelog.py` (`make site-changelog`) and committed. English only; the Turkish pages link to it |
-| `site/404.html` | Not-found page |
+| `site/_headers` | Security and cache headers served by Cloudflare Pages. The Content-Security-Policy allows no inline styles or scripts |
+| `site/changelog/index.html` | **Generated** from `CHANGELOG.md` (see below). English only; the Turkish pages link to it |
+| `site/sitemap.xml`, `site/robots.txt` | Search engine entry points. The changelog's `lastmod` is generated |
+| `site/404.html` | Not-found page (`noindex`) |
 | `site/assets/` | **Not committed.** Copied from `docs/assets` at build time so each image has one source |
+
+## What is generated
+
+`scripts/site/build-changelog.py` (`make site-changelog`) turns `CHANGELOG.md` into everything on the site that depends on the
+current release, and the generated files are committed:
+
+- the whole changelog page;
+- on both landing pages, between `<!--release:NAME-->` and `<!--/release:NAME-->` markers: the version, the release date
+  (written out in the page's language), the minimum macOS version from `Resources/Info.plist`, the "What's new"
+  highlights (the first entry of up to four areas from the release's Features and Improved sections) and the
+  schema.org `SoftwareApplication` data. The structured data is generated as a whole `<script>` element: an HTML comment inside JSON
+  would become part of its text;
+- the `lastmod` of the changelog in `sitemap.xml`.
+
+Only released versions appear. `## Unreleased` never reaches the site, so the site can be updated and deployed without
+cutting a release; the next release only changes what the markers show. Never type a version number into the
+landing pages by hand: write a marker and let the script fill it. `scripts/release/prepare.sh` runs the same script, so
+a release commit updates the site too.
+
+## Images
+
+The pictures of the app come from `SiteScreenshotTests`, which draws the Overview and Tools pages off screen from
+**made-up readings** (a neutral computer name, a documentation-style address, round numbers). A screenshot of a real
+Mac shows its owner's name and network, so do not take one for the site. Regenerate them with
+
+```sh
+MACPOCKET_RENDER_DIR=/tmp/site-images swift test --filter SiteScreenshotTests
+```
+
+then scale them to 2000 px wide (`sips -Z 2000`) into `docs/assets/` as `overview-light.png`, `overview-dark.png`,
+`tools-light.png` and `tools-dark.png`. They show the Turkish interface because the tests run without the app bundle's
+English strings; the pages say so.
 
 ## Preview locally
 
@@ -22,7 +55,7 @@ make site   # http://localhost:8000
 
 The site is deployed by Cloudflare Pages through its GitHub integration, so there is no
 workflow or secret in this repository. Every push to `main` publishes; pull requests
-get a preview URL.
+get a preview URL. A change to the site therefore reaches visitors when its pull request is merged, with no release.
 
 Pages project settings:
 
@@ -40,10 +73,11 @@ The canonical URLs, `hreflang` links and `sitemap.xml` use that domain, so chang
 ## Editing
 
 - Keep both languages in step: a change to a section in one file belongs in the other.
-- `scripts/check/site.sh` (part of `make verify`) fails when the changelog page is stale or the download link
-  stops matching the release workflow's asset name. Release commits regenerate the page; never edit it by hand.
-- Apart from the generated changelog, do not copy version numbers into the site. The download button points at
-  `releases/latest/download/MacPocket-macOS-arm64.dmg`, a version-less copy of the disk image that the
-  release workflow attaches to every release, so the link always downloads the newest build.
+- `scripts/check/site.sh` (part of `make verify`) fails when a generated part is stale, the download link stops matching the release
+  workflow's asset name, or a search-engine essential breaks: `scripts/check/site-seo.py` checks title and description
+  length, one `<h1>`, canonical and `hreflang` links, social tags, that every image and local link resolves, that the
+  structured data parses, and that the sitemap lists every page.
+- The download button points at `releases/latest/download/MacPocket-macOS-arm64.dmg`, a version-less copy of the disk
+  image that the release workflow attaches to every release, so the link always downloads the newest build.
 - The Sparkle update feed stays on GitHub Releases (`SUFeedURL` in `Resources/Info.plist`);
   moving it to the domain would orphan installed copies.
