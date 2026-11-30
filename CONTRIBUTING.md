@@ -21,8 +21,13 @@ make verify   # app and package tests + localization check; must pass before you
    ([Localization](docs/development/localization.md)).
 5. Keep documentation in step with the code ([docs/README.md](docs/README.md)).
 6. Use [Conventional Commits](https://www.conventionalcommits.org/), for example
-   `fix(clipboard): avoid rewriting unchanged history`.
-7. Open a pull request describing the user-visible change and how you verified it.
+   `fix(clipboard): avoid rewriting unchanged history`. The pull request title is checked the same way,
+   because squash merging makes it the commit message.
+7. A change users can notice (`feat`, `fix`, `perf`) adds a line to the `Unreleased` section of
+   `CHANGELOG.md` ([format](docs/development/releasing.md#changelog-format)). A change they cannot notice
+   gets the `no-changelog` label instead.
+8. Open a pull request describing the user-visible change and how you verified it. `main` accepts only
+   squash merges whose **verify** and **PR rules** checks pass.
 
 Read the [conventions](docs/architecture/conventions.md) first. Changes that add a
 dependency, a process or a privileged operation need a
