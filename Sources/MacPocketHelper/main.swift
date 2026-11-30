@@ -130,28 +130,30 @@ final class MacPocketHelperService: NSObject, MacPocketHelperXPC, NSXPCListenerD
     }
 }
 
-/// Who may talk to the helper. A signed helper only accepts a MacPocket signed by the same Apple team, so
-/// another app can't claim the identifier. An ad-hoc development build has no team to pin to and falls back
-/// to the identifier alone; that is acceptable only because such a build can't be distributed.
-func clientRequirement() -> String {
+/// Who may talk to the helper: the signed MacPocket of the same Apple team (`HelperClientRequirement`). The
+/// development build has no team and falls back to the identifier alone; the release helper never does, so a
+/// release that lost its signature serves nobody instead of serving any process that claims the identifier.
+func clientRequirement() -> String? {
     // The helper inside MacPocket Dev serves only MacPocket Dev, and the release helper only the release app.
-    let identifier = "identifier \"\(PocketIdentity.appBundleIdentifier)\""
-    // Any local process can sign itself with this identifier, so the fallback is logged at fault level: it
-    // must never be the state of a distributed build.
-    func identifierOnly(_ reason: String) -> String {
-        Logger(subsystem: "com.doancan.MacPocket.FanHelper", category: "Security")
-            .fault("Client requirement falls back to the identifier alone: \(reason, privacy: .public)")
-        return identifier
-    }
     var code: SecCode?
-    var info: CFDictionary?
-    guard SecCodeCopySelf([], &code) == errSecSuccess, let code else { return identifierOnly("own code object unavailable") }
     var staticCode: SecStaticCode?
-    guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
-          SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
-          let team = (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] as? String, !team.isEmpty
-    else { return identifierOnly("helper has no signing team") }
-    return "anchor apple generic and \(identifier) and certificate leaf[subject.OU] = \"\(team)\""
+    var info: CFDictionary?
+    var team: String?
+    if SecCodeCopySelf([], &code) == errSecSuccess, let code,
+       SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
+       SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess {
+        team = (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] as? String
+    }
+    let requirement = HelperClientRequirement.requirement(identifier: PocketIdentity.appBundleIdentifier, team: team,
+                                                          isDevelopment: PocketIdentity.isDevelopment)
+    let log = Logger(subsystem: "com.doancan.MacPocket.FanHelper", category: "Security")
+    if requirement == nil {
+        log.fault("The release helper has no signing team, so it refuses to serve any client")
+    } else if requirement?.hasPrefix("identifier") == true {
+        // Any local process can sign itself with this identifier: acceptable only for the unsigned development build.
+        log.fault("Development helper without a signing team: trusting the bundle identifier alone")
+    }
+    return requirement
 }
 
 // Network discovery remains available even on hardware without an accessible SMC.
@@ -159,7 +161,8 @@ let controller = AppleSMCTransport().map { FanController(transport: $0) }
 let service = MacPocketHelperService(controller: controller)
 let listener = NSXPCListener(machServiceName: MacPocketHelperConstants.machServiceName)
 listener.delegate = service
-listener.setConnectionCodeSigningRequirement(clientRequirement())
+guard let requirement = clientRequirement() else { exit(EXIT_FAILURE) }
+listener.setConnectionCodeSigningRequirement(requirement)
 
 nonisolated(unsafe) var signalSources: [DispatchSourceSignal] = []
 for signalNumber in [SIGTERM, SIGINT] {

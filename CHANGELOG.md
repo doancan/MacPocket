@@ -10,6 +10,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Disk Cleaner:** Resetting simulator device data while a simulator is running now stops with a clear message that says what to shut down, instead of failing with a raw tool error.
 - **Disk Cleaner:** A file that disappears while a scan runs is no longer counted as a place that could not be read.
 
+### Security
+- **Privileged helper:** The helper of a release build now refuses to serve any client when its own signature carries no Apple team, instead of trusting the app's bundle identifier alone, which any local process can claim. Development builds are unchanged.
+
 ## 1.1.0 — November 30, 2026
 
 ### Features

@@ -15,6 +15,7 @@ old one and update the old record's status.
 | [0004](0004-turkish-source-localization.md) | Turkish literals as localization keys | Accepted |
 | [0005](0005-benchmarks-coremark-and-standard-methods.md) | Benchmarks: vendored CoreMark and standard methods | Accepted |
 | [0006](0006-separate-development-build-identity.md) | A separate identity for the development build | Accepted |
+| [0007](0007-release-helper-requires-a-signing-team.md) | The release helper refuses to serve without a signing team | Accepted |
 
 ## Template
 
