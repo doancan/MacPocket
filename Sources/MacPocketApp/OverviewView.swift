@@ -35,7 +35,7 @@ struct OverviewView: View {
                     DiskTile(model: model, open: { navigation.open(DiskManagerTab.overview) })
                     NetworkTile(model: model, open: { navigation.open(NetworkTab.traffic) })
                     PowerTile(model: model, open: { navigation.select(.power) })
-                    SystemTile(model: model, verdict: health, open: { navigation.select(.performance) })
+                    SystemTile(model: model, open: { navigation.select(.performance) })
                     KeepAwakeTile(model: model, open: { navigation.select(.power) })
                     if modules.available.contains(.clipboard) {
                         ClipboardTile(open: { navigation.open(.clipboard) })
@@ -69,34 +69,20 @@ struct OverviewView: View {
 
     // MARK: Health
 
-    struct Verdict {
-        let title: String
-        let symbol: String
-        let tone: PocketTone
-    }
-
-    /// One glanceable verdict instead of a wall of numbers.
-    private var health: Verdict {
-        guard let system = model.system else {
-            return Verdict(title: String(localized: "İnceleniyor"), symbol: "hourglass", tone: .neutral)
-        }
-        var issues: [String] = []
-        if let volume = system.volumes.first, volume.totalBytes > 0,
-           Double(volume.availableBytes) / Double(volume.totalBytes) < 0.1 { issues.append(String(localized: "disk neredeyse dolu")) }
-        if let used = system.usedMemoryBytes, Double(used) / Double(max(1, system.physicalMemoryBytes)) > 0.9 {
-            issues.append(String(localized: "bellek baskı altında"))
-        }
-        if ["serious", "critical"].contains(system.thermalState) { issues.append(String(localized: "sistem ısınıyor")) }
-        if (system.cpuTotalPercent ?? 0) > 85 { issues.append(String(localized: "işlemci yoğun")) }
-        guard !issues.isEmpty else { return Verdict(title: String(localized: "Mac’in iyi durumda"), symbol: "checkmark.seal.fill", tone: .success) }
-        return Verdict(title: String(localized: "Dikkat: \(issues.joined(separator: ", "))"), symbol: "exclamationmark.triangle.fill", tone: .warning)
+    /// One glanceable verdict instead of a wall of numbers, from the shared health report.
+    private var verdict: OverviewVerdict {
+        OverviewVerdict.make(report: model.system.map { MenuBarInsights.shared.health($0, processes: model.processes) })
     }
 
     private var healthBadge: some View {
-        let verdict = health
-        return PocketStatusBadge(text: verdict.title, systemImage: verdict.symbol, tone: verdict.tone)
-            .font(.callout)
-            .contentTransition(.opacity)
+        let verdict = verdict
+        return Button { navigation.select(.performance) } label: {
+            PocketStatusBadge(text: verdict.title, systemImage: verdict.symbol, tone: verdict.tone)
+                .font(.callout)
+                .contentTransition(.opacity)
+        }
+        .buttonStyle(.plain)
+        .help(verdict.details.isEmpty ? String(localized: "Sistem sağlığı ayrıntılarını aç") : verdict.details.joined(separator: "\n"))
     }
 }
 
@@ -197,6 +183,9 @@ private struct TileValue: View {
 private struct TileBar: View {
     let fraction: Double
     let tint: Color
+    /// The bar keeps its tile's colour unless the tile gives thresholds (see `OverviewBarLevel`).
+    var warnAbove: Double?
+    var criticalAbove: Double?
 
     var body: some View {
         GeometryReader { proxy in
@@ -211,7 +200,13 @@ private struct TileBar: View {
         .accessibilityHidden(true)
     }
 
-    private var color: Color { fraction > 0.9 ? .red : fraction > 0.8 ? .orange : tint }
+    private var color: Color {
+        switch OverviewBarLevel.level(fraction: fraction, warnAbove: warnAbove, criticalAbove: criticalAbove) {
+        case .critical: .red
+        case .warning: .orange
+        case .normal: tint
+        }
+    }
 }
 
 // MARK: - Monitoring tiles
@@ -263,7 +258,8 @@ private struct DiskTile: View {
                       caption: volume.map { String(localized: "\($0.name) · \(pocketDiskBytes($0.totalBytes)) içinde boş") } ?? String(localized: "Okunuyor…"))
         } bottom: {
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                TileBar(fraction: used ?? 0, tint: PocketTheme.disk)
+                // The same limits as the health verdict: under 10 % free warns, under 5 % is critical.
+                TileBar(fraction: used ?? 0, tint: PocketTheme.disk, warnAbove: 0.90, criticalAbove: 0.95)
                 Text(used.map { String(localized: "\(pocketPercent($0 * 100)) dolu") } ?? " ")
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
@@ -322,7 +318,6 @@ private struct PowerTile: View {
 
 private struct SystemTile: View {
     var model: PocketModel
-    let verdict: OverviewView.Verdict
     let open: () -> Void
 
     var body: some View {
@@ -333,11 +328,12 @@ private struct SystemTile: View {
                           .compactMap { $0 }.joined(separator: " · "))
         } bottom: {
             HStack(spacing: PocketSpacing.s) {
-                Image(systemName: verdict.symbol).foregroundStyle(verdict.tone.color)
-                Text(verbatim: verdict.title).font(.callout.weight(.medium)).lineLimit(1)
+                Text("1 dk yük ortalaması").font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 0)
                 if let load = system?.loadAverages?.first {
-                    Text("Yük \(MenuBarFormatter.number(load, fractionDigits: 2))").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Text(MenuBarFormatter.number(load, fractionDigits: 2)).font(.callout.weight(.medium)).monospacedDigit()
+                } else {
+                    Text("—").foregroundStyle(.secondary)
                 }
             }
             .accessibilityElement(children: .combine)
