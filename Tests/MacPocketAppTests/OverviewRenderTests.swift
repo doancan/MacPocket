@@ -1,0 +1,22 @@
+import SwiftUI
+import XCTest
+@testable import MacPocketApp
+@testable import MacPocketCore
+
+/// Writes images of Genel Bakış with this Mac's live readings, for review. Opt-in (`MACPOCKET_RENDER_DIR`).
+@MainActor
+final class OverviewRenderTests: XCTestCase {
+    func testOverviewRendersAtEveryWidth() async throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        PageRenderHarness.withPlainChrome(self)
+        let model = PocketModel(startMonitoring: false)
+        // CPU and network are rates: they need two samples.
+        await model.refresh(includeProcesses: true)
+        try await Task.sleep(for: .seconds(2))
+        await model.refresh(includeProcesses: true)
+        let files = try PageRenderHarness.render(
+            OverviewView(model: model, applications: model.applications, navigation: model.navigation),
+            name: "overview", into: directory)
+        XCTAssertEqual(files.count, PageRenderHarness.Variant.standard.count)
+    }
+}

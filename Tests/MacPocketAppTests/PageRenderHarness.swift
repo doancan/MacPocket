@@ -1,0 +1,67 @@
+import AppKit
+import SwiftUI
+import XCTest
+
+/// Draws a SwiftUI page off screen at chosen sizes and appearances and writes PNGs, so a page can be reviewed
+/// without touching a person's running window. Opt-in: set `MACPOCKET_RENDER_DIR=<dir>` (see
+/// docs/development/testing.md).
+@MainActor
+enum PageRenderHarness {
+    struct Variant {
+        let name: String
+        let width: CGFloat
+        let height: CGFloat
+        let dark: Bool
+
+        static let standard = [
+            Variant(name: "narrow", width: 720, height: 900, dark: false),
+            Variant(name: "medium", width: 1_000, height: 900, dark: false),
+            Variant(name: "wide", width: 1_400, height: 900, dark: false),
+            Variant(name: "medium-dark", width: 1_000, height: 900, dark: true),
+        ]
+    }
+
+    /// The directory the images go to, or a skip when the run did not ask for them.
+    static func outputDirectory() throws -> URL {
+        guard let path = ProcessInfo.processInfo.environment["MACPOCKET_RENDER_DIR"] else {
+            throw XCTSkip("Set MACPOCKET_RENDER_DIR to write page images.")
+        }
+        let url = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    /// Liquid Glass does not draw into an offscreen bitmap (a blank band), so pages render in the plain style.
+    static func withPlainChrome(_ test: XCTestCase) {
+        let key = "MacPocket.liquidGlass"
+        let previous = UserDefaults.standard.object(forKey: key)
+        UserDefaults.standard.set(false, forKey: key)
+        test.addTeardownBlock {
+            if let previous { UserDefaults.standard.set(previous, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+        }
+    }
+
+    /// Renders `content` once per variant and returns the PNG paths.
+    @discardableResult
+    static func render<Content: View>(_ content: @autoclosure () -> Content, name: String, into directory: URL,
+                                      variants: [Variant] = Variant.standard) throws -> [URL] {
+        try variants.map { variant in
+            let host = NSHostingView(rootView: content()
+                .frame(width: variant.width, height: variant.height, alignment: .topLeading)
+                .background(Color(nsColor: .windowBackgroundColor)))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: variant.width, height: variant.height),
+                                  styleMask: [.titled], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+            let file = directory.appendingPathComponent("\(name)-\(variant.name).png")
+            try png.write(to: file)
+            return file
+        }
+    }
+}
