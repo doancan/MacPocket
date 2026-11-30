@@ -5218,6 +5218,7 @@
 "İçerikler karşılaştırılıyor" = "Comparing contents";
 "Silinecek bir şey kalmadı: klasör yok, korunuyor ya da içindekiler yeni." = "Nothing left to remove: the folder is gone, protected or holds only recent items.";
 "Kaldırma yarıda kesildi; bu öğe tamamen silinmedi." = "Removal was interrupted; this item was not fully removed.";
+"Açık bir simülatör var, bu yüzden sıfırlanamaz. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices ya da “xcrun simctl shutdown all”), sonra tekrar dene." = "A simulator is running, so it cannot be reset. Shut it down first (Simulator ▸ Device ▸ Shut Down All Devices, or “xcrun simctl shutdown all”), then try again.";
 "Çöp Kutusu kalıcı olarak boşaltılır; geri alınamaz." = "The Trash is emptied for good and cannot be undone.";
 "Çöp Kutusu boşaltıldı; %@ boşaldı." = "Trash emptied; %@ freed.";
 "Disk Temizleyici’de incele" = "Investigate in Disk Cleaner";

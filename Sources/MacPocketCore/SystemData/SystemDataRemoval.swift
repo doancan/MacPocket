@@ -119,6 +119,8 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
     case nothingToRemove
     /// The removal was cancelled before it reached every part of the row.
     case interrupted
+    /// `simctl erase` refuses a booted simulator, so the reset is not started while one is running.
+    case simulatorsRunning
 
     public var errorDescription: String? {
         switch self {
@@ -129,6 +131,7 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
         case .couldNotCheck: String(localized: "Taramadan sonra kullanılıp kullanılmadığı anlaşılamadı; silinmedi.")
         case .nothingToRemove: String(localized: "Silinecek bir şey kalmadı: klasör yok, korunuyor ya da içindekiler yeni.")
         case .interrupted: String(localized: "Kaldırma yarıda kesildi; bu öğe tamamen silinmedi.")
+        case .simulatorsRunning: String(localized: "Açık bir simülatör var, bu yüzden sıfırlanamaz. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices ya da “xcrun simctl shutdown all”), sonra tekrar dene.")
         }
     }
 }
@@ -140,17 +143,36 @@ public actor SystemDataRemover {
     private let trash: FileTrashService
     private let runCommand: CommandRunner
     private let isRunning: @Sendable (String) -> String?
+    private let bootedSimulators: @Sendable () async -> Int?
     private let now: @Sendable () -> Date
 
-    /// - Parameter runningAppName: the display name when the app with this bundle identifier is running, otherwise nil.
+    /// - Parameters:
+    ///   - runningAppName: the display name when the app with this bundle identifier is running, otherwise nil.
+    ///   - bootedSimulatorCount: how many simulators are booted right now, nil when that cannot be told.
     public init(trash: FileTrashService = FileTrashService(),
                 runCommand: @escaping CommandRunner = SystemDataRemover.liveRunner,
                 runningAppName: @escaping @Sendable (String) -> String? = { _ in nil },
+                bootedSimulatorCount: @escaping @Sendable () async -> Int? = SystemDataRemover.liveBootedSimulatorCount,
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.trash = trash
         self.runCommand = runCommand
         self.isRunning = runningAppName
+        self.bootedSimulators = bootedSimulatorCount
         self.now = now
+    }
+
+    /// Asks `simctl` at this moment; nil when it is missing or does not answer in time.
+    public static let liveBootedSimulatorCount: @Sendable () async -> Int? = {
+        let executable = "/usr/bin/xcrun"
+        guard FileManager.default.isExecutableFile(atPath: executable),
+              let result = try? await BoundedProcess.run(executable, ["simctl", "list", "devices", "booted", "-j"], timeout: 15),
+              result.status == 0 else { return nil }
+        return SystemDataParsers.simulatorDevices(Data(result.output.utf8)).filter(\.isBooted).count
+    }
+
+    /// True for the commands `simctl` refuses on a booted device.
+    static func needsSimulatorsShutDown(_ command: SystemDataCommand) -> Bool {
+        command.arguments.starts(with: ["simctl", "erase"])
     }
 
     public static let liveRunner: CommandRunner = { command, prompt in
@@ -232,6 +254,10 @@ public actor SystemDataRemover {
         }
 
         for (item, command) in commandItems {
+            if Self.needsSimulatorsShutDown(command), let booted = await bootedSimulators(), booted > 0 {
+                finish(item, error: SystemDataRemovalError.simulatorsRunning.localizedDescription)
+                continue
+            }
             var result: CommandResult
             if command.asAdministrator, administratorPrompt == nil {
                 result = (1, "administrator permission is not available")   // never started: nothing may ask for a password
