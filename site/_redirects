@@ -1,0 +1,3 @@
+# The first overview screenshot showed a real computer name and address and was replaced.
+# Send the old URL to the current image so no cached copy of it is served.
+/assets/overview.png /assets/overview-light.png 301
