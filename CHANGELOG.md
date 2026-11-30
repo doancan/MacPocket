@@ -5,6 +5,8 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.2.0 — November 30, 2026
+
 ### Improved
 - **System Monitoring:** The Overview has one memory and swap card: a donut of the components (cached files and free memory separated, always adding up to the physical memory), a tank filled to the swap in use that turns orange and then red as it nears full, and the kernel's pressure with the swap total. Its Memory cleaning section clears the file cache with the existing Maintenance `purge` task (one administrator prompt, confirmed first), reports the cache actually freed from a reading before and after, and advises from the pressure: when it is normal there is nothing to clean, and when it is raised the applications hold the memory, with a shortcut to the Task Manager sorted by memory.
 - **System Monitoring:** The Compute tab charts the processor and the GPU together over the last minute as smooth curves, shows the load of every core as slim columns (efficiency cores green, performance cores in the page colour; the kinds are read from the system, so every Apple silicon generation works) with the load averages, the GPU as rings and, next to it, a Metal memory and scene card for graphics developers (memory in use and allocated, parameter buffer, split scenes with their growth over the window).
