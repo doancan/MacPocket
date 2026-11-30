@@ -113,8 +113,9 @@ def check_sitemap(markup):
         target = resolve(location)
         if target is None or not target.exists():
             problems.append(f"sitemap.xml: {location} does not resolve to a page")
-    if "<!--release:" in markup.replace("<!--release:isodate-->", "").replace("<!--/release:isodate-->", ""):
-        problems.append("sitemap.xml: unknown release marker")
+    # A marker may wrap a whole element, never sit inside one: its text would carry the comment.
+    if re.search(r"<(\w+)>[^<]*<!--release:", markup):
+        problems.append("sitemap.xml: a release marker sits inside an element; wrap the whole element instead")
     return problems
 
 
@@ -165,6 +166,10 @@ def self_test():
         assert check_page("index.html", markup, "en", f"{ORIGIN}/", True), f"did not catch a broken {name}"
     assert check_not_found("<meta name=\"robots\" content=\"noindex\">") == [] and check_not_found("<p>x</p>")
     assert check_sitemap("<loc>https://macpocket.app/</loc>")  # the other pages are missing
+    locs = "".join(f"<url><loc>{canonical}</loc></url>" for _, canonical, _ in INDEXABLE.values())
+    assert check_sitemap(locs) == [], check_sitemap(locs)
+    assert check_sitemap(locs + "<lastmod><!--release:lastmod-->2027-01-01<!--/release:lastmod--></lastmod>"), "a marker inside an element must be reported"
+    assert check_sitemap(locs + "<!--release:lastmod--><lastmod>2027-01-01</lastmod><!--/release:lastmod-->") == [], "a marker around an element is fine"
     print("site-seo: self-test passed")
 
 

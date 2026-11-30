@@ -10,7 +10,7 @@ Generated:
   - site/changelog/index.html, the whole page;
   - the version, the release date, the minimum macOS version and the release highlights on the landing pages,
     between `<!--release:NAME-->` and `<!--/release:NAME-->` markers (NAME: version, date, macos, highlights,
-    isodate), and the `lastmod` of the changelog in site/sitemap.xml.
+    jsonld), and the `lastmod` element of the changelog in site/sitemap.xml (marker: lastmod).
 
 usage: build-changelog.py [--check | --self-test]   (without an option everything is written)
 """
@@ -145,7 +145,7 @@ def structured_data(release, lang, macos):
 
 def landing_values(release, lang, plist_path=INFO_PLIST):
     macos = minimum_macos(plist_path)
-    return {"version": release["version"], "date": localized_date(release["date"], lang), "isodate": iso(release["date"]),
+    return {"version": release["version"], "date": localized_date(release["date"], lang), "lastmod": f"<lastmod>{iso(release['date'])}</lastmod>",
             "macos": macos, "highlights": highlights_html(release), "jsonld": structured_data(release, lang, macos)}
 
 
@@ -288,7 +288,7 @@ def expected(releases):
     files = {TARGET: render(releases)}
     for lang, path in LANDING.items():
         files[path] = fill(path.read_text(encoding="utf-8"), landing_values(releases[0], lang), str(path.relative_to(ROOT)))
-    files[SITEMAP] = fill(SITEMAP.read_text(encoding="utf-8"), landing_values(releases[0], "en"), "site/sitemap.xml", required=("isodate",))
+    files[SITEMAP] = fill(SITEMAP.read_text(encoding="utf-8"), landing_values(releases[0], "en"), "site/sitemap.xml", required=("lastmod",))
     return files
 
 
@@ -309,14 +309,14 @@ def self_test():
     assert areas[0][1] == "A new page measures the CPU in standard units people can compare.", areas[0]
     assert areas[1][1] == "One page for every disk task.", areas[1]
     assert len(highlights(releases[0], limit=2)) == 2
-    values = {"version": "2.0.0", "date": "March 5, 2027", "isodate": "2027-03-05", "macos": "27", "highlights": "<li>x</li>", "jsonld": "<s/>"}
+    values = {"version": "2.0.0", "date": "March 5, 2027", "lastmod": "<lastmod>2027-03-05</lastmod>", "macos": "27", "highlights": "<li>x</li>", "jsonld": "<s/>"}
     data = structured_data(releases[0], "tr", "27")
     parsed = json.loads(re.search(r"<script[^>]*>(.*)</script>", data, re.S)[1])
     assert parsed["softwareVersion"] == "2.0.0" and parsed["operatingSystem"] == "macOS 27 veya üstü, Apple Silicon", parsed
     assert "<!--" not in data, "an HTML comment inside JSON-LD would become part of its text"
-    assert landing_values(releases[0], "en", plist_path=INFO_PLIST)["isodate"] == "2027-03-05"
-    assert fill("<lastmod><!--release:isodate-->x<!--/release:isodate--></lastmod>", values, required=("isodate",)) == \
-        "<lastmod><!--release:isodate-->2027-03-05<!--/release:isodate--></lastmod>"
+    assert landing_values(releases[0], "en", plist_path=INFO_PLIST)["lastmod"] == "<lastmod>2027-03-05</lastmod>"
+    assert fill("<url><!--release:lastmod--><lastmod>x</lastmod><!--/release:lastmod--></url>", values, required=("lastmod",)) == \
+        "<url><!--release:lastmod--><lastmod>2027-03-05</lastmod><!--/release:lastmod--></url>"
     page = "<p>v<!--release:version-->0<!--/release:version--> on <!--release:date-->?<!--/release:date--><!--release:jsonld--><!--/release:jsonld--></p>"
     assert fill(page, values) == "<p>v<!--release:version-->2.0.0<!--/release:version--> on <!--release:date-->March 5, 2027<!--/release:date--><!--release:jsonld--><s/><!--/release:jsonld--></p>"
     for broken in ("<!--release:nope-->x<!--/release:nope--><!--release:version-->0<!--/release:version--><!--release:date-->0<!--/release:date--><!--release:jsonld--><!--/release:jsonld-->",
