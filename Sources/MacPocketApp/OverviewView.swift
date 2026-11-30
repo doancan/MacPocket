@@ -39,28 +39,29 @@ struct OverviewView: View {
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PocketSpacing.l, alignment: .top), count: columnCount),
                           spacing: PocketSpacing.l) {
-                    CPUTile(model: model, open: { navigation.select(.performance) })
-                    MemoryTile(model: model, open: { navigation.select(.performance) })
-                    DiskTile(model: model, open: { navigation.open(DiskManagerTab.overview) })
-                    NetworkTile(model: model, open: { navigation.open(NetworkTab.traffic) })
-                    PowerTile(model: model, open: { navigation.select(.power) })
-                    SystemTile(model: model, open: { navigation.select(.performance) })
-                    KeepAwakeTile(model: model, open: { navigation.select(.power) })
+                    CPUTile(model: model, navigation: navigation)
+                    MemoryTile(model: model, navigation: navigation)
+                    DiskTile(model: model, navigation: navigation)
+                    NetworkTile(model: model, navigation: navigation)
+                    PowerTile(model: model, navigation: navigation)
+                    SystemTile(model: model, navigation: navigation)
+                    KeepAwakeTile(model: model, navigation: navigation)
                     if modules.available.contains(.clipboard) {
-                        ClipboardTile(open: { navigation.open(.clipboard) })
+                        ClipboardTile(navigation: navigation)
                     } else {
                         DashboardTile(title: "Pano Geçmişi", icon: "doc.on.clipboard", tint: PocketTheme.brandSecondary,
-                                      open: { navigation.open(.clipboard) }) {
+                                      open: { OverviewDestination.clipboard.open(in: navigation) },
+                                      destinationName: OverviewDestination.clipboard.pageName) {
                             TileValue(value: String(localized: "Modül kapalı"), caption: String(localized: "Ayarların ve geçmişin korunuyor"))
                         } bottom: {
                             Button("Modülü Aç") { modules.setAvailable(.clipboard, true) }
                         }
                     }
-                    SpeedTestTile(open: { navigation.open(NetworkTab.speedTest) })
-                    CleanupTile(cleaner: .shared, open: { navigation.open(DiskManagerTab.systemData) })
-                    ApplicationsTile(applications: applications, open: { navigation.select(.applications) },
+                    SpeedTestTile(navigation: navigation)
+                    CleanupTile(cleaner: .shared, navigation: navigation)
+                    ApplicationsTile(applications: applications, navigation: navigation,
                                      openUpdates: { applications.section = .updates; navigation.select(.applications) })
-                    QuickSettingsTile(open: { navigation.open(.quickActions) })
+                    QuickSettingsTile(navigation: navigation)
                 }
             }
             .padding(PocketSpacing.page)
@@ -104,6 +105,11 @@ private struct DashboardTile<Accessory: View, Value: View, Bottom: View>: View {
     let icon: String
     let tint: Color
     let open: () -> Void
+    /// The page the tile opens, for its help text ("Sistem İzleme’yi aç").
+    var destinationName: String = ""
+    /// A tile that only shows a reading opens its page from the reading too; a tile with controls inside keeps the
+    /// header as its one target so a click never lands on the wrong thing.
+    var valueOpens = false
     @ViewBuilder var accessory: () -> Accessory
     @ViewBuilder var value: () -> Value
     @ViewBuilder var bottom: () -> Bottom
@@ -122,18 +128,22 @@ private struct DashboardTile<Accessory: View, Value: View, Bottom: View>: View {
                         Text(title).font(.headline).lineLimit(1)
                         Image(systemName: "chevron.right")
                             .font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
-                            .opacity(hovering ? 1 : 0)
+                            .opacity(hovering ? 1 : 0.4)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(Text("\(Text(title)) ayrıntılarını aç"))
+                .help(destinationName.isEmpty ? Text("\(Text(title)) ayrıntılarını aç") : Text("\(destinationName) sayfasını aç"))
                 Spacer(minLength: PocketSpacing.s)
                 accessory()
             }
             .frame(height: 28)
             Spacer(minLength: PocketSpacing.s)
-            value()
+            if valueOpens {
+                value().contentShape(Rectangle()).onTapGesture(perform: open)
+            } else {
+                value()
+            }
             Spacer(minLength: PocketSpacing.s)
             bottom()
                 .frame(maxWidth: .infinity, minHeight: Self.bottomHeight, maxHeight: Self.bottomHeight, alignment: .bottomLeading)
@@ -157,9 +167,10 @@ private struct DashboardTile<Accessory: View, Value: View, Bottom: View>: View {
 }
 
 extension DashboardTile where Accessory == EmptyView {
-    init(title: LocalizedStringKey, icon: String, tint: Color, open: @escaping () -> Void,
-         @ViewBuilder value: @escaping () -> Value, @ViewBuilder bottom: @escaping () -> Bottom) {
-        self.init(title: title, icon: icon, tint: tint, open: open, accessory: { EmptyView() }, value: value, bottom: bottom)
+    init(title: LocalizedStringKey, icon: String, tint: Color, open: @escaping () -> Void, destinationName: String = "",
+         valueOpens: Bool = false, @ViewBuilder value: @escaping () -> Value, @ViewBuilder bottom: @escaping () -> Bottom) {
+        self.init(title: title, icon: icon, tint: tint, open: open, destinationName: destinationName, valueOpens: valueOpens,
+                  accessory: { EmptyView() }, value: value, bottom: bottom)
     }
 }
 
@@ -229,13 +240,15 @@ private struct TileBar: View {
 
 private struct CPUTile: View {
     var model: PocketModel
-    let open: () -> Void
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.cpu.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.cpu.pageName }
 
     var body: some View {
         let system = model.system
         let caption = OverviewText.cpuCaption(user: system?.cpuUserPercent, system: system?.cpuSystemPercent,
                                               coreCount: system?.logicalCPUCount)
-        DashboardTile(title: "İşlemci", icon: "cpu", tint: PocketPage.performance.tint, open: open) {
+        DashboardTile(title: "İşlemci", icon: "cpu", tint: PocketPage.performance.tint, open: open, destinationName: destinationName, valueOpens: true) {
             TileValue(value: model.cpuLabel, caption: caption)
         } bottom: {
             PocketSparkline(values: model.samples.suffix(60).map(\.cpuTotal), color: PocketPage.performance.tint)
@@ -245,13 +258,15 @@ private struct CPUTile: View {
 
 private struct MemoryTile: View {
     var model: PocketModel
-    let open: () -> Void
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.memory.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.memory.pageName }
 
     var body: some View {
         let system = model.system
         let used = system?.usedMemoryBytes
         let fraction = used.map { Double($0) / Double(max(1, system?.physicalMemoryBytes ?? 1)) }
-        DashboardTile(title: "Bellek", icon: "memorychip", tint: PocketTheme.memory, open: open) {
+        DashboardTile(title: "Bellek", icon: "memorychip", tint: PocketTheme.memory, open: open, destinationName: destinationName, valueOpens: true) {
             TileValue(value: fraction.map { pocketPercent($0 * 100) } ?? "—",
                       caption: used.map { String(localized: "\(pocketBytes($0)) / \(pocketBytes(system?.physicalMemoryBytes ?? 0)) kullanılıyor") }
                           ?? String(localized: "Ölçülüyor…"))
@@ -263,12 +278,14 @@ private struct MemoryTile: View {
 
 private struct DiskTile: View {
     var model: PocketModel
-    let open: () -> Void
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.disk.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.disk.pageName }
 
     var body: some View {
         let volume = model.system?.volumes.first { $0.path == "/" } ?? model.system?.volumes.first
         let used = volume.map { Double(max(0, $0.totalBytes - $0.availableBytes)) / Double(max(1, $0.totalBytes)) }
-        DashboardTile(title: "Disk", icon: "internaldrive", tint: PocketTheme.disk, open: open) {
+        DashboardTile(title: "Disk", icon: "internaldrive", tint: PocketTheme.disk, open: open, destinationName: destinationName, valueOpens: true) {
             TileValue(value: volume.map { pocketDiskBytes($0.availableBytes) } ?? "—",
                       caption: volume.map { String(localized: "\($0.name) · \(pocketDiskBytes($0.totalBytes)) içinde boş") } ?? String(localized: "Okunuyor…"))
                 .help("Finder’daki gibi, boşaltılabilir alan dahil. df ve diskutil daha az gösterir.")
@@ -286,14 +303,16 @@ private struct DiskTile: View {
 private struct NetworkTile: View {
     var model: PocketModel
     @ObservedObject private var history = MenuBarHistory.shared
-    let open: () -> Void
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.network.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.network.pageName }
 
     var body: some View {
         let network = model.system?.network
         let down = MenuBarFormatter.rate(network?.receivedBytesPerSecond, binary: true)
         let up = MenuBarFormatter.rate(network?.sentBytesPerSecond, binary: true)
         let address = network?.localIPv4.map { " · \($0)" } ?? ""
-        DashboardTile(title: "Ağ", icon: "arrow.up.arrow.down", tint: MenuBarModule.network.tint, open: open) {
+        DashboardTile(title: "Ağ", icon: "arrow.up.arrow.down", tint: MenuBarModule.network.tint, open: open, destinationName: destinationName, valueOpens: true) {
             TileValue(value: "↓ " + down, caption: "↑ " + up + address)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(OverviewText.spokenNetwork(down: down, up: up))
@@ -310,7 +329,9 @@ private struct NetworkTile: View {
 
 private struct PowerTile: View {
     var model: PocketModel
-    let open: () -> Void
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.power.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.power.pageName }
 
     var body: some View {
         let system = model.system
@@ -321,7 +342,7 @@ private struct PowerTile: View {
         let thermal = pocketThermalTitle(system?.thermalState)
         let caption = power?.batteryPresent == true ? String(localized: "Pil · ısı \(thermal)")
             : fastest != nil ? String(localized: "En hızlı fan · ısı \(thermal)") : String(localized: "Isı \(thermal)")
-        DashboardTile(title: "Güç ve Isı", icon: "bolt.fill", tint: PocketPage.power.tint, open: open) {
+        DashboardTile(title: "Güç ve Isı", icon: "bolt.fill", tint: PocketPage.power.tint, open: open, destinationName: destinationName, valueOpens: true) {
             TileValue(value: value, caption: caption)
         } bottom: {
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
@@ -336,11 +357,13 @@ private struct PowerTile: View {
 
 private struct SystemTile: View {
     var model: PocketModel
-    let open: () -> Void
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.system.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.system.pageName }
 
     var body: some View {
         let system = model.system
-        DashboardTile(title: "Sistem", icon: "desktopcomputer", tint: PocketTheme.brand, open: open) {
+        DashboardTile(title: "Sistem", icon: "desktopcomputer", tint: PocketTheme.brand, open: open, destinationName: destinationName, valueOpens: true) {
             TileValue(value: system.map { pocketDuration($0.uptimeSeconds) } ?? "—",
                       caption: [system?.hardwareModel, system.map { String(localized: "\($0.logicalCPUCount) çekirdek · \(pocketBytes($0.physicalMemoryBytes))") }]
                           .compactMap { $0 }.joined(separator: " · "))
@@ -364,11 +387,13 @@ private struct SystemTile: View {
 
 private struct KeepAwakeTile: View {
     var model: PocketModel
-    let open: () -> Void
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.keepAwake.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.keepAwake.pageName }
 
     var body: some View {
         let session = model.awakeSession?.active == true ? model.awakeSession : nil
-        DashboardTile(title: "Uyanık Tut", icon: "cup.and.saucer.fill", tint: Color(hex: 0xA0703C), open: open) {
+        DashboardTile(title: "Uyanık Tut", icon: "cup.and.saucer.fill", tint: Color(hex: 0xA0703C), open: open, destinationName: destinationName) {
             if let session {
                 VStack(alignment: .leading, spacing: 2) {
                     if let end = session.endsAt {
@@ -408,10 +433,12 @@ private struct KeepAwakeTile: View {
 
 private struct ClipboardTile: View {
     @ObservedObject private var service = ClipboardService.shared
-    let open: () -> Void
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.clipboard.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.clipboard.pageName }
 
     var body: some View {
-        DashboardTile(title: "Pano Geçmişi", icon: "doc.on.clipboard", tint: PocketTheme.brandSecondary, open: open) {
+        DashboardTile(title: "Pano Geçmişi", icon: "doc.on.clipboard", tint: PocketTheme.brandSecondary, open: open, destinationName: destinationName) {
             Toggle("Pano geçmişi", isOn: $service.settings.enabled).pocketSwitch().labelsHidden().controlSize(.small)
         } value: {
             TileValue(value: service.settings.enabled ? String(localized: "\(service.history.items.count) öğe") : String(localized: "Kapalı"),
@@ -434,11 +461,13 @@ private struct ClipboardTile: View {
 
 private struct SpeedTestTile: View {
     @ObservedObject private var model = SpeedTestModel.shared
-    let open: () -> Void
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.speedTest.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.speedTest.pageName }
 
     var body: some View {
         let latest = model.latest
-        DashboardTile(title: "Ağ Hızı", icon: "speedometer", tint: Color(hex: 0x00A6C8), open: open) {
+        DashboardTile(title: "Ağ Hızı", icon: "speedometer", tint: Color(hex: 0x00A6C8), open: open, destinationName: destinationName) {
             if model.running, let started = model.startedAt {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(timerInterval: started...Date.distantFuture, countsDown: false)
@@ -469,10 +498,12 @@ private struct SpeedTestTile: View {
 /// Disk Temizleyici at a glance: what its one-tap button would remove now, from the same model and number.
 private struct CleanupTile: View {
     var cleaner: SystemDataViewModel
-    let open: () -> Void
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.cleanup.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.cleanup.pageName }
 
     var body: some View {
-        DashboardTile(title: "Temizlik", icon: "sparkles", tint: PocketTheme.cleanup, open: open) {
+        DashboardTile(title: "Temizlik", icon: "sparkles", tint: PocketTheme.cleanup, open: open, destinationName: destinationName) {
             if cleaner.isScanning {
                 TileValue(value: cleaner.scanProgress.map { pocketDiskBytes($0.measuredBytes) } ?? "…", caption: String(localized: "Taranıyor…"), rolls: true)
             } else if let failure = cleaner.errorMessage {
@@ -500,11 +531,13 @@ private struct CleanupTile: View {
 
 private struct ApplicationsTile: View {
     var applications: ApplicationWorkspaceModel
-    let open: () -> Void
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.applications.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.applications.pageName }
     let openUpdates: () -> Void
 
     var body: some View {
-        DashboardTile(title: "Uygulamalar", icon: "app.badge", tint: PocketPage.applications.tint, open: open) {
+        DashboardTile(title: "Uygulamalar", icon: "app.badge", tint: PocketPage.applications.tint, open: open, destinationName: destinationName) {
             let text = ApplicationsTileText.make(loaded: applications.loaded, failed: applications.failure != nil,
                                                  count: applications.listedApplications.count,
                                                  updatesChecked: applications.updatesCheckedAt != nil,
@@ -534,10 +567,12 @@ private struct QuickSettingsTile: View {
     @ObservedObject private var menuBar = MenuBarSettingsStore.shared
     @ObservedObject private var quickActions = QuickActionService.shared
     @State private var hiddenFiles = HiddenSetting.setting(id: "finder.AppleShowAllFiles").map { HiddenFilesToggle(setting: $0) }
-    let open: () -> Void
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.quickSettings.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.quickSettings.pageName }
 
     var body: some View {
-        DashboardTile(title: "Hızlı Ayarlar", icon: "switch.2", tint: PocketPage.tools.tint, open: open) {
+        DashboardTile(title: "Hızlı Ayarlar", icon: "switch.2", tint: PocketPage.tools.tint, open: open, destinationName: destinationName) {
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
                 if let hiddenFiles {
                     row("Gizli dosyalar", icon: "eye", isOn: Binding(get: { hiddenFiles.isOn }, set: { on in Task { await hiddenFiles.set(on) } }))

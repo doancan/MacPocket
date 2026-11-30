@@ -1464,6 +1464,7 @@
 "Mac’in son yeniden başlatmadan beri açık kalma süresi" = "How long the Mac has been on since its last restart";
 "Güncelleme kaynağı seçilmedi" = "No update source selected";
 "Güncellemeleri denetle" = "Check for updates";
+"%@ sayfasını aç" = "Open %@";
 "Pano hatası" = "Clipboard error";
 "Uygulamalar okunamadı" = "Applications could not be read";
 "Hepsi güncel" = "All up to date";
