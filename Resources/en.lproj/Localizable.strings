@@ -5441,3 +5441,6 @@
 "Onaylar" = "Confirmations";
 "Çıkarıldı · kabloyu çekebilirsin" = "Ejected · safe to unplug";
 "Disk güvenle çıkarıldı. Bazı kasalar kablo çekilene kadar listede görünmeye devam eder." = "The disk was ejected safely. Some enclosures stay in the list until the cable is pulled.";
+"Sistem panosunu boşalt; içerik geçmişte kalır" = "Clear the system clipboard; the content stays in the history";
+"Sistem panosu boşaltılsın mı?" = "Clear the system clipboard?";
+"Pano geçmişi kapalı olduğu için şu an panoda olan içerik geri getirilemez." = "Clipboard history is off, so what is on the clipboard now can’t be brought back.";

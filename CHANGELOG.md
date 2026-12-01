@@ -24,6 +24,8 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Status colours:** A fully charged Bluetooth device or a fan at top speed is no longer drawn orange or red in the menu bar panels.
 - **Memory pressure:** A level macOS doesn't define reads "Unknown" everywhere instead of "Critical" on the memory card and "Unknown" in the menu bar.
 - **Wi-Fi:** "Fair" and "Weak" start at −70 and −80 dBm, the same points where the signal turns orange and red.
+- **Overview:** Clearing the system clipboard asks first when clipboard history is off, because the content can't be brought back; with history on it stays one click and the content remains in the history.
+- **Toolbar:** Refresh, pause and the refresh interval appear only on pages that show live monitoring (not in Disk Manager, Applications, SSH or Benchmark), and the Settings button appears in the toolbar only while the sidebar, which ends with Settings, is hidden.
 - **Applications:** A symlinked app in an application folder no longer hides the apps in the folder listed right after it.
 - **Disk Manager:** Ejecting an APFS drive (most external SSDs) no longer fails with “in use” while Finder ejects it at once: the APFS container’s volumes are unmounted before the drive is ejected. A drive whose enclosure stays attached after ejecting is marked “Ejected · safe to unplug” instead of offering Eject again.
 - **Search fields:** Search fields show the system focus ring while you type in them.
