@@ -13,6 +13,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Keep Awake:** Keep the Mac awake until a time of day ("until 18:30", tomorrow when that time has passed). The Power page and the menu bar choose the duration from one pop-up menu with a Start button, which remembers the last choice.
 - **Keep Awake:** Battery protection ends a session on battery power when the charge falls to 10%, 20% or 30%, and says why.
 - **Applications:** The page opens on a summary of the apps found, available updates, apps not opened for 90 days, leftovers and installer files in Downloads and on the Desktop, each with a Review button and one main action. "Manage Apps" opens a manager with Uninstaller, Updater and Leftovers sections, filters with counts (all, unused, suspicious, selected, by store and vendor), search, sorting by name, size or last use, and a checklist that removes the ticked apps together.
+- **Benchmark:** When a benchmark or stress test ends while MacPocket is in the background, a notification gives the score or the stability (if notifications are allowed).
 - **Confirmations:** Confirmation dialogs for removing apps, installer files and leftovers, clearing the shelf and clearing the outage history have a “Don’t ask again” checkbox; once ticked, the button acts at once. Settings › General › Confirmations shows them again.
 
 ### Changed
@@ -20,6 +21,11 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Applications:** Sizes, last use and signatures are measured in parallel in the background and remembered until an app changes, so the list appears at once and fills in as it goes.
 
 ### Fixed
+- **Benchmark:** "Start" says why it is unavailable (no test, or no drive for the disk test) instead of estimating "0 s"; run notices stay on the Tests tab and "Stopped" can be closed; deleting one result asks first.
+- **Benchmark:** The history chart fits its axis to the scores and plots only the current test version; score bars no longer fill up at 2,000 on fast Macs; the compare menu tells runs apart and marks the one in use; an older result says so with a way back to the newest; unscored test file sizes are marked before a run.
+- **Benchmark:** The copied summary names the conditions that may have lowered a result instead of a generic list.
+- **Benchmark:** History written by a newer version keeps its extra fields and its order by date; when the first chosen drive fails, the next drive that measures is the scored one; drives whose file system lacks a full flush (some FUSE/NTFS drivers) fall back to fsync instead of failing.
+- **Accessibility:** On the Performance page the test file pop-up has a name, score bars and stress tiles read their values, decorative symbols are hidden, disk cells say what they measure, and VoiceOver reads the score before the setup.
 - **Applications:** A symlinked app in an application folder no longer hides the apps in the folder listed right after it.
 - **Disk Manager:** Ejecting an APFS drive (most external SSDs) no longer fails with “in use” while Finder ejects it at once: the APFS container’s volumes are unmounted before the drive is ejected. A drive whose enclosure stays attached after ejecting is marked “Ejected · safe to unplug” instead of offering Eject again.
 - **Search fields:** Search fields show the system focus ring while you type in them.

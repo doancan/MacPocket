@@ -8,7 +8,8 @@ import UniformTypeIdentifiers
 /// history.
 struct BenchmarkView: View {
     let model: PocketModel
-    @Bindable private var benchmark = BenchmarkModel.shared
+    /// Always `shared` in the app; render tests pass a model over a copy of a history file.
+    @Bindable var benchmark: BenchmarkModel = .shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
@@ -48,7 +49,8 @@ struct BenchmarkView: View {
                 Button { benchmark.startBenchmark(monitoring: model) } label: { Label("Testi Başlat", systemImage: "play.fill") }
                     .buttonStyle(.pocketPrimary)
                     .disabled(!benchmark.canStart)
-                    .help(benchmark.stressRunning ? "Stres testi sürerken benchmark başlatılamaz." : "Seçili testleri başlat")
+                    .help(benchmark.stressRunning ? String(localized: "Stres testi sürerken benchmark başlatılamaz.")
+                          : benchmark.startBlockedReason ?? String(localized: "Seçili testleri başlat"))
             }
         case .stress:
             if benchmark.stressRunning {
@@ -69,6 +71,14 @@ struct BenchmarkView: View {
     }
 
     @ViewBuilder private var messages: some View {
+        // A run's outcome belongs to Testler; above Stres Testi or Geçmiş it reads as news about that section.
+        if benchmark.section == .benchmark { runNotices }
+        if benchmark.section != .stress, let error = benchmark.historyError {
+            CompactNotice(summary: String(localized: "Geçmiş kaydedilemedi"), detail: error, tone: .warning)
+        }
+    }
+
+    @ViewBuilder private var runNotices: some View {
         if let error = benchmark.runError {
             CompactNotice(summary: String(localized: "Test tamamlanamadı"), detail: error, tone: .warning)
         } else if !benchmark.isRunning, !benchmark.categoryErrors.isEmpty {
@@ -79,10 +89,19 @@ struct BenchmarkView: View {
                           tone: .warning)
         }
         if benchmark.runWasStopped, !benchmark.isRunning {
+            // Closed by hand rather than on leaving the section: the person stopped the run on purpose, and a
+            // notice that vanishes on its own could go before it is read.
             CompactNotice(summary: String(localized: "Test durduruldu; sonuç kaydedilmedi."))
-        }
-        if let error = benchmark.historyError {
-            CompactNotice(summary: String(localized: "Geçmiş kaydedilemedi"), detail: error, tone: .warning)
+                .overlay(alignment: .trailing) {
+                    Button { benchmark.dismissStoppedNotice() } label: {
+                        Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            .frame(width: 20, height: 20).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, PocketSpacing.s)
+                    .help("Kapat")
+                    .accessibilityLabel("Bildirimi kapat")
+                }
         }
     }
 }
@@ -104,13 +123,16 @@ private struct BenchmarkSection: View {
                 // be squeezed into a sliver at common window widths.
                 if benchmark.isRunning { BenchmarkRunHero(benchmark: benchmark).transition(heroTransition) }
                 if width >= 900 {
+                    // Each column is its own accessibility container: VoiceOver otherwise reads the two columns
+                    // row by row, mixing setup switches into the score. Results first, as on screen.
                     HStack(alignment: .top, spacing: PocketSpacing.l) {
                         VStack(alignment: .leading, spacing: PocketSpacing.l) {
                             BenchmarkScoreCard(benchmark: benchmark)
                             details
                         }
                         .frame(maxWidth: .infinity)
-                        side.frame(width: 340)
+                        .accessibilityElement(children: .contain)
+                        side.frame(width: 340).accessibilityElement(children: .contain)
                     }
                 } else {
                     BenchmarkScoreCard(benchmark: benchmark)
@@ -162,6 +184,8 @@ private struct BenchmarkScoreCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pocketCard()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("MacPocket Puanı")
     }
 
     private var empty: some View {
@@ -184,9 +208,10 @@ private struct BenchmarkScoreCard: View {
             .font(.system(size: 52, weight: .bold, design: .rounded)).monospacedDigit()
             .foregroundStyle(PocketPage.benchmark.tint.opacity(scores.overall == nil ? 0.35 : 1))
         Text("Sonuçlar geldikçe görünür.").font(.callout).foregroundStyle(.secondary)
+        let scale = ScoreBar.scale(for: scores)
         VStack(spacing: PocketSpacing.s) {
             ForEach(BenchmarkScoreGroup.allCases) { group in
-                if let value = scores.groups[group] { ScoreBar(group: group, score: value, change: nil) }
+                if let value = scores.groups[group] { ScoreBar(group: group, score: value, change: nil, scale: scale) }
             }
         }
     }
@@ -196,6 +221,7 @@ private struct BenchmarkScoreCard: View {
         let baselineScores = benchmark.baseline.map(BenchmarkScoring.scores(for:))
         HStack(alignment: .firstTextBaseline) {
             PocketSectionHeader("MacPocket Puanı", icon: "gauge.with.dots.needle.67percent")
+            if result.id != benchmark.history.first?.id { olderResultNotice }
             Spacer()
             actions(result)
         }
@@ -220,23 +246,26 @@ private struct BenchmarkScoreCard: View {
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
+        let scale = ScoreBar.scale(for: scores)
         VStack(spacing: PocketSpacing.s) {
             ForEach(BenchmarkScoreGroup.allCases) { group in
                 if let value = scores.groups[group] {
                     ScoreBar(group: group, score: value,
-                             change: group == .disk && !sameScoredDisk(result, benchmark.baseline) ? nil : change(value, baselineScores?.groups[group]))
+                             change: group == .disk && !sameScoredDisk(result, benchmark.baseline) ? nil : change(value, baselineScores?.groups[group]),
+                             scale: scale)
                 }
             }
         }
         Divider()
         PocketFlowLayout(spacing: PocketSpacing.xs, lineSpacing: PocketSpacing.xs) {
-            MiniBadge(text: result.device.chip, systemImage: "cpu", tint: BenchmarkCategory.cpu.tint)
-            MiniBadge(text: "\(result.device.performanceCores)P + \(result.device.efficiencyCores)E", systemImage: "square.grid.2x2")
+            MiniBadge(text: result.device.chip, systemImage: "cpu", tint: BenchmarkCategory.cpu.tint).spokenAsText()
+            MiniBadge(text: "\(result.device.performanceCores)P + \(result.device.efficiencyCores)E", systemImage: "square.grid.2x2").spokenAsText()
             if let cores = result.device.gpuCores {
                 MiniBadge(text: String(localized: "\(cores) çekirdekli GPU"), systemImage: "square.stack.3d.up", tint: BenchmarkCategory.gpu.tint)
+                    .spokenAsText()
             }
-            MiniBadge(text: pocketBytes(result.device.memoryBytes), systemImage: "memorychip", tint: BenchmarkCategory.memory.tint)
-            MiniBadge(text: "macOS \(result.device.systemVersion)", systemImage: "apple.logo")
+            MiniBadge(text: pocketBytes(result.device.memoryBytes), systemImage: "memorychip", tint: BenchmarkCategory.memory.tint).spokenAsText()
+            MiniBadge(text: "macOS \(result.device.systemVersion)", systemImage: "apple.logo").spokenAsText()
         }
         conditions(result)
         HStack(spacing: PocketSpacing.xs) {
@@ -284,25 +313,44 @@ private struct BenchmarkScoreCard: View {
         }
     }
 
+    /// Shown when Geçmiş's "Göster" picked an older run, so it isn't taken for the latest.
+    private var olderResultNotice: some View {
+        HStack(spacing: PocketSpacing.s) {
+            PocketStatusBadge(text: "Eski bir sonuç gösteriliyor", systemImage: "clock.arrow.circlepath", tone: .accent)
+            Button("En Yeniyi Göster") { benchmark.displayedResultID = nil }
+                .controlSize(.small)
+        }
+    }
+
     @ViewBuilder private func baselinePicker(_ result: BenchmarkResult) -> some View {
-        let candidates = benchmark.history.filter { $0.id != result.id }
+        let candidates = Array(benchmark.history.filter { $0.id != result.id }.prefix(20))
         if !candidates.isEmpty {
+            // An inline picker gives the menu its checkmark. Choosing the shown result itself means "the run
+            // before", so the mark sits on that row then.
+            let selection = Binding<BenchmarkResult.ID?>(get: { benchmark.baseline?.id == benchmark.baselineID ? benchmark.baselineID : nil },
+                                                        set: { benchmark.baselineID = $0 })
             Menu {
-                Button("Önceki çalıştırma") { benchmark.baselineID = nil }
-                Divider()
-                ForEach(candidates.prefix(20)) { candidate in
-                    Button(candidate.date.formatted(date: .abbreviated, time: .shortened) + " · "
-                           + BenchmarkFormat.score(BenchmarkScoring.scores(for: candidate).overall)) {
-                        benchmark.baselineID = candidate.id
+                Picker("Karşılaştır", selection: selection) {
+                    Text("Önceki çalıştırma").tag(BenchmarkResult.ID?.none)
+                    Divider()
+                    ForEach(candidates) { candidate in
+                        Text(BaselineChoice.title(candidate, among: candidates)).tag(Optional(candidate.id))
                     }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
             } label: {
-                Label(benchmark.baseline.map { String(localized: "Karşılaştır: \($0.date.formatted(date: .abbreviated, time: .shortened))") }
-                      ?? String(localized: "Karşılaştır"), systemImage: "arrow.left.arrow.right")
+                Label(baselineLabel, systemImage: "arrow.left.arrow.right")
             }
             .fixedSize()
             .help("Bu sonucu hangi ölçümle karşılaştıracağını seç")
         }
+    }
+
+    private var baselineLabel: String {
+        guard let baseline = benchmark.baseline else { return String(localized: "Karşılaştır") }
+        let date = baseline.date.formatted(date: .abbreviated, time: .shortened)
+        return baseline.id == benchmark.baselineID ? String(localized: "Karşılaştır: \(date)") : String(localized: "Karşılaştır: önceki (\(date))")
     }
 
     private func actions(_ result: BenchmarkResult) -> some View {
@@ -321,13 +369,47 @@ private struct BenchmarkScoreCard: View {
     }
 }
 
-private struct ScoreBar: View {
+/// One row of the "Karşılaştır" menu, told apart from its neighbours: partial runs name what they measured, and
+/// runs within the same minute show seconds.
+enum BaselineChoice {
+    @MainActor
+    static func title(_ result: BenchmarkResult, among candidates: [BenchmarkResult]) -> String {
+        let minute = { (date: Date) in Int(date.timeIntervalSince1970 / 60) }
+        let sharesMinute = candidates.contains { $0.id != result.id && minute($0.date) == minute(result.date) }
+        let date = sharesMinute ? result.date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute().second())
+                                : result.date.formatted(date: .abbreviated, time: .shortened)
+        return [date, measured(result)].joined(separator: " · ")
+    }
+
+    @MainActor
+    private static func measured(_ result: BenchmarkResult) -> String {
+        let scores = BenchmarkScoring.scores(for: result)
+        if let overall = scores.overall { return String(localized: "Puan \(BenchmarkFormat.score(overall))") }
+        let groups = BenchmarkScoreGroup.allCases.compactMap { group in
+            scores.groups[group].map { "\(group.title) \(BenchmarkFormat.score($0))" }
+        }
+        if !groups.isEmpty { return groups.joined(separator: ", ") }
+        // A disk run with an unscored file size has no score to show; its drive and file say which run it was.
+        if let disk = result.diskTarget { return "\(disk.volumeName), \(BenchmarkFormat.binarySize(disk.fileSizeBytes))" }
+        return result.categories.map(\.title).joined(separator: ", ")
+    }
+}
+
+struct ScoreBar: View {
     let group: BenchmarkScoreGroup
     let score: Int
     let change: Double?
+    /// The score at the bar's full width; see `scale(for:)`.
+    let scale: Double
 
-    /// Bars are drawn on a 0…2000 scale: the reference sits in the middle.
-    private var fraction: Double { min(1, Double(score) / 2 / BenchmarkScoring.referenceScore) }
+    /// Twice the reference, so the reference sits mid-bar; on a Mac faster than that, the best group rounded up
+    /// to the next 500, so its bars don't all end at the edge.
+    static func scale(for scores: BenchmarkScores) -> Double {
+        let best = Double(scores.groups.values.max() ?? 0)
+        return max(2 * BenchmarkScoring.referenceScore, (best / 500).rounded(.up) * 500)
+    }
+
+    private var fraction: Double { min(1, Double(score) / scale) }
 
     var body: some View {
         HStack(spacing: PocketSpacing.m) {
@@ -337,7 +419,8 @@ private struct ScoreBar: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(group.tint.opacity(0.12))
                     Capsule().fill(group.tint.gradient).frame(width: max(6, proxy.size.width * fraction))
-                    Rectangle().fill(.secondary.opacity(0.5)).frame(width: 1).offset(x: proxy.size.width / 2)
+                    Rectangle().fill(.secondary.opacity(0.5)).frame(width: 1)
+                        .offset(x: proxy.size.width * BenchmarkScoring.referenceScore / scale)
                 }
             }
             .frame(height: 10)
@@ -347,13 +430,15 @@ private struct ScoreBar: View {
             }
             .frame(width: 64, alignment: .trailing)
         }
+        // The score is part of the label: a bare group name is all some accessibility clients show.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(group.title))
-        .accessibilityValue(Text(change.map { "\(BenchmarkFormat.score(score)), \(BenchmarkFormat.change($0))" } ?? BenchmarkFormat.score(score)))
+        .accessibilityLabel(Text(verbatim: "\(group.title): \(BenchmarkFormat.score(score))"))
+        .accessibilityValue(Text(change.map(ChangeBadge.spoken) ?? ""))
     }
 }
 
-/// "+4,2%" in green, "−3,0%" in orange; changes under 1 % are noise and shown neutral.
+/// "+4,2%" in green, "−3,0%" in orange; changes under 1 % are noise and shown neutral. The sign says better or
+/// worse, not up or down: a latency that drops shows as +.
 struct ChangeBadge: View {
     let fraction: Double
 
@@ -361,14 +446,22 @@ struct ChangeBadge: View {
         let tone: PocketTone = abs(fraction) < 0.01 ? .neutral : fraction > 0 ? .success : .warning
         Text(BenchmarkFormat.change(fraction))
             .font(.caption.weight(.semibold)).monospacedDigit()
-            .foregroundStyle(tone.color)
-            .help("Karşılaştırılan ölçüme göre değişim")
+            // The plain tone colors measure 2.3 to 4.0:1 on the light card; small text needs 4.5:1.
+            .foregroundStyle(tone.readableTextColor)
+            .help("Karşılaştırılan ölçüme göre değişim; + daha iyi, − daha kötü demek (gecikmede düşüş de + gösterir)")
+            .accessibilityLabel(Text(Self.spoken(fraction)))
+    }
+
+    static func spoken(_ fraction: Double) -> String {
+        let change = BenchmarkFormat.change(fraction)
+        if abs(fraction) < 0.01 { return String(localized: "\(change), belirgin fark yok") }
+        return fraction > 0 ? String(localized: "\(change), daha iyi") : String(localized: "\(change), daha kötü")
     }
 }
 
 // MARK: Setup
 
-private struct BenchmarkSetupCard: View {
+struct BenchmarkSetupCard: View {
     @Bindable var benchmark: BenchmarkModel
 
     var body: some View {
@@ -389,12 +482,25 @@ private struct BenchmarkSetupCard: View {
             if benchmark.selectedCategories.contains(.disk) { diskOptions }
             Divider()
             HStack(spacing: PocketSpacing.xs) {
-                Label(String(localized: "Yaklaşık \(BenchmarkFormat.spokenDuration(benchmark.estimatedSeconds, estimate: true)) sürer"), systemImage: "timer")
-                    .font(.callout).foregroundStyle(.secondary)
-                InfoButton(text: String(localized: "Test sırasında MacPocket’in canlı izlemesi duraklar. Diğer uygulamaları kapatmak sonuçları daha tutarlı yapar."))
+                // "Testi Başlat" is off for a reason only this card can show; an estimate would mislead then.
+                if let reason = benchmark.startBlockedReason {
+                    // Primary text: the secondary label measures 3.95:1 on the light card, under AA for this size.
+                    Label {
+                        Text(reason)
+                    } icon: {
+                        Image(systemName: "exclamationmark.circle").foregroundStyle(PocketTone.warning.readableTextColor)
+                    }
+                    .font(.callout)
+                } else {
+                    Label(String(localized: "Yaklaşık \(BenchmarkFormat.spokenDuration(benchmark.estimatedSeconds, estimate: true)) sürer"), systemImage: "timer")
+                        .font(.callout).foregroundStyle(.secondary)
+                    InfoButton(text: String(localized: "Test sırasında MacPocket’in canlı izlemesi duraklar. Diğer uygulamaları kapatmak sonuçları daha tutarlı yapar."))
+                }
             }
         }
         .pocketCard()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Testler")
     }
 
     @ViewBuilder private var diskOptions: some View {
@@ -409,9 +515,11 @@ private struct BenchmarkSetupCard: View {
                 ForEach(DiskBenchmark.fileSizeChoices, id: \.self) { size in
                     // Only the default size is scored; saying so here beats finding "Puansız" afterwards.
                     Text(size == DiskBenchmark.defaultFileSize ? String(localized: "\(BenchmarkFormat.binarySize(size)) (puanlı)")
-                                                               : BenchmarkFormat.binarySize(size)).tag(size)
+                                                               : String(localized: "\(BenchmarkFormat.binarySize(size)) (puansız)")).tag(size)
                 }
             }
+            // The pop-up's visible title is a separate text on macOS; without this it is announced by its value alone.
+            .accessibilityLabel("Test dosyası")
             if let first = benchmark.selectedVolumes.first {
                 let disk = DiskBenchmark(volume: first, fileSizeBytes: benchmark.diskFileSize)
                 HStack(spacing: PocketSpacing.xs) {
@@ -442,12 +550,29 @@ private struct BenchmarkSetupCard: View {
                 DiskConnectionSummary(connection: connection).padding(.leading, 20)
             }
             if !fits {
-                Label("Yer yetersiz", systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
+                Label("Yer yetersiz", systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                     .help(String(localized: "En az \(pocketDiskBytes(disk.requiredFreeBytes)) boş alan gerekir."))
                     .padding(.leading, 20)
             }
         }
     }
+}
+
+extension BenchmarkModel {
+    /// Why "Testi Başlat" is off when no run explains it; nil when it can start, or while the drive list is still
+    /// loading (the card shows that itself).
+    var startBlockedReason: String? {
+        if selectedCategories.isEmpty { return String(localized: "Başlatmak için en az bir test seç") }
+        if selectedCategories.contains(.disk), !volumes.isEmpty, selectedVolumes.isEmpty {
+            return String(localized: "Disk testi için en az bir disk seç")
+        }
+        return nil
+    }
+}
+
+private extension MiniBadge {
+    /// The badge's symbol only decorates its text; VoiceOver otherwise reads symbol names ("Cpu Çipi").
+    func spokenAsText() -> some View { accessibilityElement(children: .ignore).accessibilityLabel(Text(text)) }
 }
 
 // MARK: Progress
@@ -491,7 +616,7 @@ private struct BenchmarkProgressCard: View {
                         .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     if let error = benchmark.categoryErrors[category] {
                         HStack(spacing: PocketSpacing.xs) {
-                            Label("Atlandı", systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
+                            Label("Atlandı", systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
                             InfoButton(text: error)
                         }
                     }
@@ -675,13 +800,13 @@ private struct DiskResultCard: View {
             PocketFlowLayout(spacing: PocketSpacing.xs, lineSpacing: PocketSpacing.xs) {
                 if let connection = entry.target?.connection {
                     ForEach(Array(connection.badges(measuredSequentialRead: read).enumerated()), id: \.offset) { _, badge in
-                        MiniBadge(text: badge.text, systemImage: badge.symbol, tint: badge.tint)
+                        MiniBadge(text: badge.text, systemImage: badge.symbol, tint: badge.tint).spokenAsText()
                     }
                 }
                 if let target = entry.target {
-                    MiniBadge(text: BenchmarkFormat.binarySize(target.fileSizeBytes), systemImage: "doc")
+                    MiniBadge(text: BenchmarkFormat.binarySize(target.fileSizeBytes), systemImage: "doc").spokenAsText()
                     if target.fileSizeBytes != DiskBenchmark.defaultFileSize {
-                        MiniBadge(text: String(localized: "Puansız"), systemImage: "minus.circle")
+                        MiniBadge(text: String(localized: "Puansız"), systemImage: "minus.circle").spokenAsText()
                     }
                 }
             }
@@ -700,8 +825,8 @@ private struct DiskResultCard: View {
                             Text(profile.label).font(.caption2.monospaced()).foregroundStyle(.secondary)
                         }
                         .gridColumnAlignment(.leading)
-                        cell(profile.read)
-                        cell(profile.write)
+                        cell(profile.read, profile: profile)
+                        cell(profile.write, profile: profile)
                     }
                 }
             }
@@ -712,24 +837,29 @@ private struct DiskResultCard: View {
 
     private var read: Double? { entry.measurement(.diskSequentialQ8Read)?.value }
 
-    @ViewBuilder private func cell(_ test: BenchmarkTestID) -> some View {
+    @ViewBuilder private func cell(_ test: BenchmarkTestID, profile: DiskTestProfile) -> some View {
         if let measurement = entry.measurement(test) {
+            let change = entry.baseline?.first(where: { $0.test == test })
+                .flatMap { BenchmarkScoring.improvement(test, value: measurement.value, baseline: $0.value) }
             VStack(alignment: .trailing, spacing: 0) {
                 HStack(spacing: PocketSpacing.xs) {
                     Text(BenchmarkFormat.number(measurement.value, unit: .megabytesPerSecond)).monospacedDigit().font(.body.weight(.semibold))
-                    if let previous = entry.baseline?.first(where: { $0.test == test }),
-                       let change = BenchmarkScoring.improvement(test, value: measurement.value, baseline: previous.value) {
-                        ChangeBadge(fraction: change)
-                    }
+                    if let change { ChangeBadge(fraction: change) }
                 }
                 if let iops = measurement.iops {
                     Text(BenchmarkFormat.iops(iops)).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
             .help(test.explanation)
+            // Named by row and column, so the cell doesn't read as the long help text.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "\(profile.plainTitle), \(test.title): \(BenchmarkFormat.value(measurement))"))
+            .accessibilityValue(Text([measurement.iops.map(BenchmarkFormat.iops), change.map(ChangeBadge.spoken)].compactMap { $0 }.joined(separator: ", ")))
             .transition(.scale(scale: 0.9).combined(with: .opacity))
         } else {
             Text("—").foregroundStyle(.tertiary)
+                .accessibilityLabel(Text(verbatim: "\(profile.plainTitle), \(test.title)"))
+                .accessibilityValue(Text("Ölçülmedi"))
         }
     }
 }

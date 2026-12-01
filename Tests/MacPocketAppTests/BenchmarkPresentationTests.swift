@@ -35,7 +35,35 @@ final class BenchmarkPresentationTests: XCTestCase {
     func testSummaryWarnsAboutConditionsThatLowerResults() {
         let battery = BenchmarkConditions(thermalStateAtStart: "nominal", thermalStateAtEnd: "nominal", lowPowerMode: false, powerSource: .battery)
         let text = BenchmarkFormat.summary(result(measurements: [BenchmarkMeasurement(test: .gpuFP32, value: 7.8)], conditions: battery))
-        XCTAssertTrue(text.contains(String(localized: "Not: Ölçüm koşulları sonuçları düşürmüş olabilir (pil, Düşük Güç Modu, ısınma veya bellek baskısı).")))
+        XCTAssertTrue(text.contains(BenchmarkFormat.conditionNotes(battery).joined(separator: ", ")))
+        XCTAssertEqual(BenchmarkFormat.conditionNotes(battery), [String(localized: "pille ölçüldü")])
+    }
+
+    /// The note names each condition that was present, not a generic list of what might have been.
+    func testConditionNotesNameOnlyWhatHappened() {
+        let squeezedAndHot = BenchmarkConditions(thermalStateAtStart: "nominal", thermalStateAtEnd: "serious", lowPowerMode: true,
+                                                 powerSource: .adapter, memoryPressureLevel: 4)
+        XCTAssertEqual(BenchmarkFormat.conditionNotes(squeezedAndHot).count, 3)
+        let calm = BenchmarkConditions(thermalStateAtStart: "nominal", thermalStateAtEnd: "nominal", lowPowerMode: false, powerSource: .adapter)
+        XCTAssertTrue(BenchmarkFormat.conditionNotes(calm).isEmpty)
+    }
+
+    func testCompletionNoticeNamesTheScoreAndTheConditions() {
+        let measurements = [BenchmarkMeasurement(test: .gpuFP32, value: 7.70)]
+        let calm = BenchmarkFormat.completionNotice(for: result(measurements: measurements))
+        XCTAssertTrue(calm.body.contains(BenchmarkScoreGroup.gpu.title), "without an overall score the measured groups are named")
+        XCTAssertFalse(calm.body.contains("\n"))
+        let battery = BenchmarkConditions(thermalStateAtStart: "nominal", thermalStateAtEnd: "nominal", lowPowerMode: false, powerSource: .battery)
+        XCTAssertTrue(BenchmarkFormat.completionNotice(for: result(measurements: measurements, conditions: battery)).body
+            .contains(String(localized: "pille ölçüldü")))
+    }
+
+    func testStressNoticeSaysHowItEndedAndTheLowestStability() {
+        let samples = (1...40).map { second in StressSample(elapsed: Double(second), cpuRate: second > 30 ? 80 : 100, gpuTeraflops: nil, memoryGigabytesPerSecond: nil, memoryErrors: 0) }
+        let summary = StressSummary(samples: samples, reason: .thermalCritical)
+        let text = BenchmarkFormat.stressNotice(summary, plan: StressTestPlan(cpu: true, gpu: false, memory: false, durationSeconds: 60, memoryBytes: 0))
+        XCTAssertTrue(text.hasPrefix(String(localized: "Kritik ısı: \(BenchmarkFormat.spokenDuration(40)) sonra durdu")))
+        XCTAssertTrue(text.contains("%"), "names the stability")
     }
 
     func testChangeIsSignedAndCompact() {
