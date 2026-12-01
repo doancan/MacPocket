@@ -13,6 +13,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Keep Awake:** Keep the Mac awake until a time of day ("until 18:30", tomorrow when that time has passed). The Power page and the menu bar choose the duration from one pop-up menu with a Start button, which remembers the last choice.
 - **Keep Awake:** Battery protection ends a session on battery power when the charge falls to 10%, 20% or 30%, and says why.
 - **Applications:** The page opens on a summary of the apps found, available updates, apps not opened for 90 days, leftovers and installer files in Downloads and on the Desktop, each with a Review button and one main action. "Manage Apps" opens a manager with Uninstaller, Updater and Leftovers sections, filters with counts (all, unused, suspicious, selected, by store and vendor), search, sorting by name, size or last use, and a checklist that removes the ticked apps together.
+- **Benchmark:** When a benchmark or stress test ends while MacPocket is in the background, a notification gives the score or the stability (if notifications are allowed).
 - **Confirmations:** Confirmation dialogs for removing apps, installer files and leftovers, clearing the shelf and clearing the outage history have a “Don’t ask again” checkbox; once ticked, the button acts at once. Settings › General › Confirmations shows them again.
 
 ### Changed
@@ -28,6 +29,11 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Disk:** Space macOS can free on its own is called "purgeable" and is kept apart from what Disk Cleaner can clean.
 - **Health:** The disk trend warning says when the disk could fill ("At this rate the disk could fill in about 12 days") instead of "Disk almost full", and its detail explains how the estimate is made.
 - **Local network:** A router found on the network that ignores ping reads "Ignores ping" instead of "No reply".
+- **Benchmark:** "Start" says why it is unavailable (no test, or no drive for the disk test) instead of estimating "0 s"; run notices stay on the Tests tab and "Stopped" can be closed; deleting one result asks first.
+- **Benchmark:** The history chart fits its axis to the scores and plots only the current test version; score bars no longer fill up at 2,000 on fast Macs; the compare menu tells runs apart and marks the one in use; an older result says so with a way back to the newest; unscored test file sizes are marked before a run.
+- **Benchmark:** The copied summary names the conditions that may have lowered a result instead of a generic list.
+- **Benchmark:** History written by a newer version keeps its extra fields and its order by date; when the first chosen drive fails, the next drive that measures is the scored one; drives whose file system lacks a full flush (some FUSE/NTFS drivers) fall back to fsync instead of failing.
+- **Accessibility:** On the Performance page the test file pop-up has a name, score bars and stress tiles read their values, decorative symbols are hidden, disk cells say what they measure, and VoiceOver reads the score before the setup.
 - **Status colours:** Every screen now uses one set of limits, so the same reading is never orange on one page and fine on another: disk 90 % full warns and 95 % is critical (Disk Manager used to warn at 80 % and the menu bar panel at 85 %), temperature 80/95 °C, battery 20/10 %, Wi-Fi −70/−80 dBm, swap 2/8 GB. A menu bar item's own limits, once set, still apply to that item.
 - **Status colours:** A fully charged Bluetooth device or a fan at top speed is no longer drawn orange or red in the menu bar panels.
 - **Memory pressure:** A level macOS doesn't define reads "Unknown" everywhere instead of "Critical" on the memory card and "Unknown" in the menu bar.

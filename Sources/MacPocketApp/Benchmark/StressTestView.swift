@@ -167,6 +167,10 @@ private struct StressLiveTiles: View {
         PocketMetricTile(title: title, value: "\(value)", detail: "\(detail)", icon: symbol, color: tint,
                          history: Array(history.suffix(120)), historyCeiling: nil)
             .frame(maxHeight: .infinity)
+            // The reading with its unit goes in the label: a bare title is all some accessibility clients show.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("\(Text(title)): \(value)"))
+            .accessibilityValue(Text(detail))
     }
 }
 
@@ -291,7 +295,7 @@ private struct StressSummaryCard: View {
                                   detail: String(localized: "Bellek kontrolünde \(summary.memoryErrors) hatalı okuma bulundu. Testi tekrarla; sürerse Apple Diagnostics ile donanımı denetlet."),
                                   tone: .critical)
                 } else if !summary.samples.isEmpty {
-                    Label("Bellek kontrolünde hatalı okuma bulunmadı.", systemImage: "checkmark.circle").foregroundStyle(PocketTone.success.color)
+                    Label("Bellek kontrolünde hatalı okuma bulunmadı.", systemImage: "checkmark.circle").foregroundStyle(PocketTone.success.readableTextColor)
                 }
             }
         }
@@ -347,16 +351,21 @@ struct BenchmarkHistorySection: View {
     @Bindable var benchmark: BenchmarkModel
     @State private var selection: BenchmarkResult.ID?
     @State private var confirmClear = false
+    /// The row "Sil" was asked for, captured then so the dialog deletes that one even if the selection moves.
+    @State private var pendingRemoval: BenchmarkResult?
 
     var body: some View {
+        // Scoring walks every measurement; once per result per render, shared by the table cells and the trend.
+        let scores = Dictionary(benchmark.history.map { ($0.id, BenchmarkScoring.scores(for: $0)) }, uniquingKeysWith: { first, _ in first })
+        let trendPoints = trendPoints(scores)
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             if benchmark.history.isEmpty {
                 PocketMessage("Henüz kayıtlı sonuç yok. Her benchmark bu Mac’te saklanır; burada karşılaştırabilir, dışa aktarabilir veya silebilirsin.",
                               tone: .neutral)
             } else {
-                if benchmark.history.compactMap({ BenchmarkScoring.scores(for: $0).overall }).count >= 2 { trend }
+                if trendPoints.count >= 2 { trend(trendPoints) }
                 toolbar
-                table
+                table(scores)
             }
         }
         .confirmationDialog("Tüm benchmark geçmişi silinsin mi?", isPresented: $confirmClear) {
@@ -378,7 +387,7 @@ struct BenchmarkHistorySection: View {
                 .disabled(selected == nil)
             Button { if let selected { BenchmarkExport.save(selected) } } label: { Label("JSON Olarak Kaydet…", systemImage: "square.and.arrow.down") }
                 .disabled(selected == nil)
-            Button(role: .destructive) { if let selected { benchmark.remove(selected) } } label: { Label("Sil", systemImage: "trash") }
+            Button(role: .destructive) { pendingRemoval = selected } label: { Label("Sil", systemImage: "trash") }
                 .disabled(selected == nil)
             Spacer()
             Button(role: .destructive) { confirmClear = true } label: { Label("Tümünü Sil", systemImage: "trash.slash") }
@@ -386,7 +395,7 @@ struct BenchmarkHistorySection: View {
         .controlSize(.small)
     }
 
-    private var table: some View {
+    private func table(_ scores: [BenchmarkResult.ID: BenchmarkScores]) -> some View {
         Table(benchmark.history, selection: $selection) {
             TableColumn("Tarih") { result in
                 VStack(alignment: .leading, spacing: 0) {
@@ -396,16 +405,16 @@ struct BenchmarkHistorySection: View {
             }
             .width(min: 150, ideal: 180)
             TableColumn("MacPocket Puanı") { result in
-                Text(BenchmarkFormat.score(BenchmarkScoring.scores(for: result).overall)).monospacedDigit().fontWeight(.semibold)
+                Text(BenchmarkFormat.score(scores[result.id]?.overall)).monospacedDigit().fontWeight(.semibold)
             }
             .width(min: 90, ideal: 110)
-            TableColumn("Tek Çekirdek") { scoreCell($0, .cpuSingle) }.width(min: 70, ideal: 90)
-            TableColumn("Çok Çekirdek") { scoreCell($0, .cpuMulti) }.width(min: 70, ideal: 90)
-            TableColumn("GPU") { scoreCell($0, .gpu) }.width(min: 60, ideal: 80)
-            TableColumn("Bellek") { scoreCell($0, .memory) }.width(min: 60, ideal: 80)
+            TableColumn("Tek Çekirdek") { scoreCell(scores[$0.id], .cpuSingle) }.width(min: 70, ideal: 90)
+            TableColumn("Çok Çekirdek") { scoreCell(scores[$0.id], .cpuMulti) }.width(min: 70, ideal: 90)
+            TableColumn("GPU") { scoreCell(scores[$0.id], .gpu) }.width(min: 60, ideal: 80)
+            TableColumn("Bellek") { scoreCell(scores[$0.id], .memory) }.width(min: 60, ideal: 80)
             TableColumn("Disk") { result in
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(BenchmarkFormat.score(BenchmarkScoring.scores(for: result).groups[.disk])).monospacedDigit()
+                    Text(BenchmarkFormat.score(scores[result.id]?.groups[.disk])).monospacedDigit()
                     if let target = result.diskTarget {
                         let others = result.additionalDisks?.count ?? 0
                         Text(others > 0 ? String(localized: "\(target.volumeName) +\(others) disk") : target.volumeName)
@@ -416,13 +425,21 @@ struct BenchmarkHistorySection: View {
             .width(min: 70, ideal: 110)
             TableColumn("Koşullar") { result in
                 if result.conditions.mayLowerResults {
-                    Label("Sonuçları düşürmüş olabilir", systemImage: "exclamationmark.triangle").foregroundStyle(.orange).labelStyle(.iconOnly)
+                    Label("Sonuçları düşürmüş olabilir", systemImage: "exclamationmark.triangle").foregroundStyle(PocketTone.warning.readableTextColor)
+                        .labelStyle(.iconOnly)
                         .help("Pil, Düşük Güç Modu, ısınma veya bellek baskısı sırasında ölçüldü")
                 } else {
                     Image(systemName: "checkmark.circle").foregroundStyle(.secondary).accessibilityLabel("Normal")
                 }
             }
             .width(min: 60, ideal: 70)
+        }
+        // On the table, apart from "Tümünü Sil"'s dialog on the section, so each dialog has its own view.
+        .confirmationDialog("Bu sonuç silinsin mi?", isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
+                            presenting: pendingRemoval) { result in
+            Button("Sil", role: .destructive) { benchmark.remove(result) }
+        } message: { result in
+            Text("\(result.date.formatted(date: .abbreviated, time: .shortened)) tarihli sonuç geçmişten silinir. Bu işlem geri alınamaz.")
         }
         .contextMenu(forSelectionType: BenchmarkResult.ID.self) { ids in
             if let id = ids.first, let result = benchmark.history.first(where: { $0.id == id }) {
@@ -434,7 +451,7 @@ struct BenchmarkHistorySection: View {
                 }
                 Button("JSON Olarak Kaydet…") { BenchmarkExport.save(result) }
                 Divider()
-                Button("Sil", role: .destructive) { benchmark.remove(result) }
+                Button("Sil", role: .destructive) { pendingRemoval = result }
             }
         } primaryAction: { ids in
             if let id = ids.first, let result = benchmark.history.first(where: { $0.id == id }) { benchmark.show(result) }
@@ -442,21 +459,54 @@ struct BenchmarkHistorySection: View {
         .frame(minHeight: 260)
     }
 
-    private func scoreCell(_ result: BenchmarkResult, _ group: BenchmarkScoreGroup) -> some View {
-        Text(BenchmarkFormat.score(BenchmarkScoring.scores(for: result).groups[group])).monospacedDigit()
+    private func scoreCell(_ scores: BenchmarkScores?, _ group: BenchmarkScoreGroup) -> some View {
+        Text(BenchmarkFormat.score(scores?.groups[group])).monospacedDigit()
     }
 
-    private var trend: some View {
-        let points = benchmark.history.reversed().compactMap { result in
-            BenchmarkScoring.scores(for: result).overall.map { (result.id, result.date, $0) }
+    private struct TrendPoint: Identifiable {
+        let id: BenchmarkResult.ID
+        let date: Date
+        let score: Int
+    }
+
+    /// Overall scores, oldest first, of the runs made with the newest run's test version: a score from another
+    /// version of the tests isn't comparable.
+    private func trendPoints(_ scores: [BenchmarkResult.ID: BenchmarkScores]) -> [TrendPoint] {
+        guard let version = benchmark.history.first?.suiteVersion else { return [] }
+        return benchmark.history.reversed().filter { $0.suiteVersion == version }.compactMap { result in
+            scores[result.id]?.overall.map { TrendPoint(id: result.id, date: result.date, score: $0) }
         }
+    }
+
+    private func trend(_ points: [TrendPoint]) -> some View {
+        let values = points.map(\.score)
+        let low = Double(values.min() ?? 0), high = Double(values.max() ?? 0)
+        // Fitted to the data: from zero, 859 against 996 draws a flat line. The padding keeps points off the edges.
+        let padding = max(25, (high - low) * 0.2)
+        let dates = points.map(\.date)
+        let first = dates.min() ?? .now, last = dates.max() ?? .now
+        let span = last.timeIntervalSince(first)
+        // Ticks a day apart are labelled by date alone; within one day by time too, so no two labels read the same.
+        let dayTicks = span >= 86_400 && span <= 14 * 86_400
+        let crossesYears = Calendar.current.component(.year, from: first) != Calendar.current.component(.year, from: last)
+        let labelFormat: Date.FormatStyle = span < 86_400 ? .dateTime.day().month(.abbreviated).hour().minute()
+            : crossesYears ? .dateTime.day().month(.abbreviated).year() : .dateTime.day().month(.abbreviated)
         return VStack(alignment: .leading, spacing: PocketSpacing.s) {
             PocketSectionHeader("MacPocket Puanı zamanla", icon: "chart.line.uptrend.xyaxis")
-            Chart(points, id: \.0) { point in
-                LineMark(x: .value("Tarih", point.1), y: .value("Puan", point.2))
+            Chart(points) { point in
+                LineMark(x: .value("Tarih", point.date), y: .value("Puan", point.score))
                     .foregroundStyle(PocketPage.benchmark.tint)
-                PointMark(x: .value("Tarih", point.1), y: .value("Puan", point.2))
+                PointMark(x: .value("Tarih", point.date), y: .value("Puan", point.score))
                     .foregroundStyle(PocketPage.benchmark.tint)
+            }
+            .chartYScale(domain: max(0, low - padding)...(high + padding))
+            // Day ticks start at the first run's midnight, so its day gets a label too.
+            .chartXScale(domain: dayTicks ? Calendar.current.startOfDay(for: first)...last : first...last)
+            .chartXAxis {
+                AxisMarks(values: dayTicks ? .stride(by: .day) : .automatic(desiredCount: 4)) { _ in
+                    AxisGridLine()
+                    AxisValueLabel(format: labelFormat)
+                }
             }
             .frame(height: 140)
             .accessibilityLabel(Text("MacPocket Puanının zamana göre grafiği"))

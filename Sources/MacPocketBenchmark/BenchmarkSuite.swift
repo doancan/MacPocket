@@ -56,6 +56,7 @@ public enum BenchmarkSuite {
         var measurements: [BenchmarkMeasurement] = []
         var additionalDisks: [BenchmarkDiskRun] = []
         var firstFailure: Error?
+        var scoredDisk: DiskBenchmark?
         for category in BenchmarkCategory.allCases where plan.categories.contains(category) {
             try stop.check()
             do {
@@ -70,7 +71,10 @@ public enum BenchmarkSuite {
                         progress(.diskStarted(volumeName: disk.volume.name, index: index, count: disks.count))
                         do {
                             let results = try await disk.run(stop: stop, progress: progress)
-                            if index == 0 {
+                            // The first drive that gives results is the scored one, so a failed first choice
+                            // (full, ejected) doesn't leave the run without a disk score.
+                            if scoredDisk == nil {
+                                scoredDisk = disk
                                 measurements += results
                             } else {
                                 additionalDisks.append(BenchmarkDiskRun(target: target(for: disk), measurements: results))
@@ -96,8 +100,7 @@ public enum BenchmarkSuite {
                                              lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
                                              powerSource: BenchmarkConditions.PowerSource.current(),
                                              memoryPressureLevel: [pressureAtStart, SystemMonitor.memoryPressure().level].compactMap { $0 }.max())
-        let scoredDisk = measurements.contains { $0.test.category == .disk }
-        let diskTarget = scoredDisk ? plan.disk.map(target(for:)) : nil
+        let diskTarget = scoredDisk.map(target(for:))
         return BenchmarkResult(date: started, suiteVersion: version, device: device, conditions: conditions,
                                measurements: measurements, diskTarget: diskTarget,
                                additionalDisks: additionalDisks.isEmpty ? nil : additionalDisks,

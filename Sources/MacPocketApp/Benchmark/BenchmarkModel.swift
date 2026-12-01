@@ -3,6 +3,7 @@ import AppKit
 import MacPocketCore
 import Observation
 import SwiftUI
+import UserNotifications
 
 /// One stress-test second as the page shows it: the workloads' rates plus the sensors at that moment.
 struct StressLiveSample: Identifiable, Equatable {
@@ -89,7 +90,7 @@ final class BenchmarkModel {
 
     @ObservationIgnored private var benchmarkStop: BenchmarkStop?
     @ObservationIgnored private var stressStop: BenchmarkStop?
-    @ObservationIgnored private let store = BenchmarkHistoryStore()
+    @ObservationIgnored private let store: BenchmarkHistoryStore
     @ObservationIgnored private var historyLoaded = false
     @ObservationIgnored private var terminationPending = false
 
@@ -104,7 +105,9 @@ final class BenchmarkModel {
         static let stressMemoryBytes = "MacPocket.stress.memoryBytes"
     }
 
-    private init() {
+    /// The app uses `shared`; render tests make their own over a copy of a history file.
+    init(store: BenchmarkHistoryStore = BenchmarkHistoryStore()) {
+        self.store = store
         let defaults = UserDefaults.standard
         let stored = (defaults.stringArray(forKey: Keys.categories) ?? []).compactMap(BenchmarkCategory.init(rawValue:))
         selectedCategories = stored.isEmpty ? Set(BenchmarkCategory.allCases) : Set(stored)
@@ -255,7 +258,10 @@ final class BenchmarkModel {
             monitoring.paused = wasPaused
             monitoring.suppressResourceAlerts = stressRunning
             switch outcome {
-            case let .success(result): await record(result)
+            case let .success(result):
+                await record(result)
+                let notice = BenchmarkFormat.completionNotice(for: result)
+                Self.notifyIfInBackground(title: notice.title, body: notice.body, id: "benchmark")
             case .failure(BenchmarkError.cancelled): runError = nil; runWasStopped = true
             case let .failure(error): runError = error.localizedDescription
             }
@@ -274,6 +280,9 @@ final class BenchmarkModel {
         displayedResultID = nil
         baselineID = nil
     }
+
+    /// Hides "Test durduruldu" once the person has read it; the next run clears it anyway.
+    func dismissStoppedNotice() { runWasStopped = false }
 
     func stopBenchmark() {
         guard isRunning else { return }
@@ -360,6 +369,10 @@ final class BenchmarkModel {
             continuation.finish()
             await consumer.value
             stressSummary = summary
+            if summary.reason != .stoppedByUser {
+                Self.notifyIfInBackground(title: String(localized: "Stres testi bitti"),
+                                          body: BenchmarkFormat.stressNotice(summary, plan: plan), id: "stress")
+            }
             stressStop = nil
             stressRunning = false
             stressStopping = false
@@ -400,6 +413,24 @@ final class BenchmarkModel {
     func show(_ result: BenchmarkResult) {
         displayedResultID = result.id
         section = .benchmark
+    }
+
+    // MARK: Notifying
+
+    /// A run can take minutes; when the person has moved to another app, a notification says it ended. In the
+    /// foreground the page itself shows it. Sent only when notifications are already allowed.
+    private static func notifyIfInBackground(title: String, body: String, id: String) {
+        guard !NSApp.isActive, PocketAlertNotifier.isAvailable else { return }
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let status = await center.notificationSettings().authorizationStatus
+            guard status == .authorized || status == .provisional else { return }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.sound = .default
+            try? await center.add(UNNotificationRequest(identifier: "MacPocket.benchmark." + id, content: content, trigger: nil))
+        }
     }
 
     // MARK: Quitting
