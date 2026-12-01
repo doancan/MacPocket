@@ -24,7 +24,7 @@ struct PocketSensorsCard: View {
                         row("Sistem gücü", powerWatts(watts), help: "SMC: Mac’in toplam anlık güç tüketimi")
                     }
                     if let watts = system.powerInputWatts {
-                        row("DC giriş gücü", powerWatts(watts), help: "SMC: güç kaynağından gelen giriş gücü; dönüşüm kayıplarını da içerir")
+                        row("DC giriş gücü", powerWatts(watts), help: "SMC (PDTR) değeri. Neyi ölçtüğü modele göre değişir; Sistem gücüyle doğrudan karşılaştırılamaz.")
                     }
                     if let fans = system.fans {
                         ForEach(Array(fans.enumerated()), id: \.offset) { index, fan in

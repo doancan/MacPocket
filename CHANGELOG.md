@@ -5,6 +5,12 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Fixed
+- **Overview:** Clearing the system clipboard asks first when clipboard history is off, because the content can't be brought back; with history on it stays one click and the content remains in the history.
+- **Toolbar:** Refresh, pause and the refresh interval appear only on pages that show live monitoring (not in Disk Manager, Applications, SSH or Benchmark), and the Settings button appears in the toolbar only while the sidebar, which ends with Settings, is hidden.
+
+## 1.2.1 — December 1, 2026
+
 ### Features
 - **Stats Bar:** "Icons only" shows every menu bar item, and the CPU, Memory, Disk… tabs of the panel it opens, as just their symbols, in the least room; each keeps its own look for when it is switched off again.
 - **Stats Bar:** The General page is now a compact settings list with pop-up menus: Menu bar (show, layout, icons only, refresh, size unit), All items (text size, label, symbol, color rule, accent and decimals for every item at once, "Mixed" while they differ), Grouped icon and Panel. The panel options choose the tab style (icon and name, icon only, name only), its height, the opening tab and which tabs it shows, without turning off their menu bar items. Style rows in each module's settings are pop-up menus too.
@@ -21,6 +27,14 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Applications:** Sizes, last use and signatures are measured in parallel in the background and remembered until an app changes, so the list appears at once and fills in as it goes.
 
 ### Fixed
+- **Network diagnosis:** A router (or a network) that ignores ping while traffic gets through reads "Ignores ping" without a green check, the verdict no longer says the router answered, and a weak Wi-Fi signal is no longer blamed for it. Without a gateway the result no longer calls the router working. Each step tells VoiceOver whether it is OK or failing.
+- **Wi-Fi:** The link rate shows "—" instead of "0 Mb/s" when macOS reports none, a hidden BSSID says it needs Location access, and a placeholder sample (−128 dBm, noise 0) that macOS returns between real ones no longer flashes on the Wi-Fi page, in the menu bar item or in the diagnosis; the last real reading stays.
+- **Drives:** A link slower than the drive ("Bottleneck: PCIe 3.0 ×4") is shown as information, not as a warning triangle, and explains itself on hover in Disk Manager. Badge symbols are no longer read aloud by VoiceOver.
+- **Power:** Scheduled power events whose time has passed are no longer listed as upcoming.
+- **Sensors:** The DC input power help no longer claims it includes conversion losses; what it measures varies by model.
+- **Disk:** Space macOS can free on its own is called "purgeable" and is kept apart from what Disk Cleaner can clean.
+- **Health:** The disk trend warning says when the disk could fill ("At this rate the disk could fill in about 12 days") instead of "Disk almost full", and its detail explains how the estimate is made.
+- **Local network:** A router found on the network that ignores ping reads "Ignores ping" instead of "No reply".
 - **Benchmark:** "Start" says why it is unavailable (no test, or no drive for the disk test) instead of estimating "0 s"; run notices stay on the Tests tab and "Stopped" can be closed; deleting one result asks first.
 - **Benchmark:** The history chart fits its axis to the scores and plots only the current test version; score bars no longer fill up at 2,000 on fast Macs; the compare menu tells runs apart and marks the one in use; an older result says so with a way back to the newest; unscored test file sizes are marked before a run.
 - **Benchmark:** The copied summary names the conditions that may have lowered a result instead of a generic list.
@@ -30,8 +44,6 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Status colours:** A fully charged Bluetooth device or a fan at top speed is no longer drawn orange or red in the menu bar panels.
 - **Memory pressure:** A level macOS doesn't define reads "Unknown" everywhere instead of "Critical" on the memory card and "Unknown" in the menu bar.
 - **Wi-Fi:** "Fair" and "Weak" start at −70 and −80 dBm, the same points where the signal turns orange and red.
-- **Overview:** Clearing the system clipboard asks first when clipboard history is off, because the content can't be brought back; with history on it stays one click and the content remains in the history.
-- **Toolbar:** Refresh, pause and the refresh interval appear only on pages that show live monitoring (not in Disk Manager, Applications, SSH or Benchmark), and the Settings button appears in the toolbar only while the sidebar, which ends with Settings, is hidden.
 - **Applications:** A symlinked app in an application folder no longer hides the apps in the folder listed right after it.
 - **Disk Manager:** Ejecting an APFS drive (most external SSDs) no longer fails with “in use” while Finder ejects it at once: the APFS container’s volumes are unmounted before the drive is ejected. A drive whose enclosure stays attached after ejecting is marked “Ejected · safe to unplug” instead of offering Eject again.
 - **Search fields:** Search fields show the system focus ring while you type in them.

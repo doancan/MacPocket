@@ -472,7 +472,8 @@ struct LANScannerView: View {
                                  detail: "\(results.map { networkTitle($0.network) }.joined(separator: ", "))", icon: "point.3.connected.trianglepath.dotted",
                                  color: PocketTheme.brandSecondary)
                 PocketMetricTile(title: "Yönlendirici", value: "\(primary.network.gateway ?? "—")",
-                                 detail: "\(primary.devices.first(where: \.isGateway)?.latency.map(lanLatencyText) ?? String(localized: "Yanıt yok"))",
+                                 // A router found on the network but silent to ping is present, just not answering ping.
+                                 detail: "\(primary.devices.first(where: \.isGateway).map { $0.latency.map(lanLatencyText) ?? String(localized: "Ping’e kapalı") } ?? "—")",
                                  icon: "wifi.router", color: PocketTheme.disk)
                 PocketMetricTile(title: "Yeni", value: "\(model.fresh.count)",
                                  detail: "\(String(localized: "\(vendors) farklı üretici"))", icon: "sparkles", color: PocketTheme.power)

@@ -1696,7 +1696,6 @@
 "Sıcaklıklar" = "Temperatures";
 "SMC: Mac’in toplam anlık güç tüketimi" = "SMC: the Mac’s total power draw right now";
 "DC giriş gücü" = "DC input power";
-"SMC: güç kaynağından gelen giriş gücü; dönüşüm kayıplarını da içerir" = "SMC: input power from the power supply, including conversion losses";
 "Tüm sensörler" = "All sensors";
 "Bu Mac sıcaklık sensörü yayınlamıyor." = "This Mac doesn’t publish temperature sensors.";
 "Sensörler okunuyor…" = "Reading sensors…";
@@ -4478,7 +4477,6 @@
 "iOS yedeği: %@" = "iOS backup: %@";
 "macOS ihtiyaca göre büyütüp küçültür; yeniden başlatmak boşaltır." = "macOS grows and shrinks it as needed; restarting empties it.";
 "macOS kurulum dosyaları" = "macOS installer files";
-"macOS’un geri verebileceği tahmini %@ ayrıca var" = "macOS can also give back an estimated %@";
 "macOS’un kendi verisi; kaldırmak sistem özelliklerini sıfırlayabilir." = "macOS’s own data; removing it can reset system features.";
 "macOS’un yönettiği takas ve uyku dosyaları; elle silinmez." = "Swap and sleep files managed by macOS; not deleted by hand.";
 "npm önbelleği" = "npm cache";
@@ -4661,7 +4659,6 @@
 "İşlemci, bellek, ısı ve disk normal aralıkta." = "Processor, memory, heat and disk are within normal ranges.";
 "%lld favori" = "%lld favorites";
 "%lld konu dikkat istiyor." = "%lld issues need attention.";
-"Son haftanın hızıyla yaklaşık %lld gün içinde dolacak." = "At last week’s pace it fills in about %lld days.";
 "Hava" = "Weather";
 "Son olaylar" = "Recent Events";
 "Uyanık" = "Awake";
@@ -5093,7 +5090,7 @@
 "Disk Temizleyici" = "Disk Cleaner";
 "%@ bölümünü bağla" = "Mount %@";
 "%@ klasörünü haritada aç" = "Open %@ in the map";
-"%@ temizlenebilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür." = "%@ is purgeable: files that also live in iCloud, snapshots and caches. macOS frees it itself when it needs the room, so it isn’t counted as “free” and shows hatched in the bar.";
+"%@ boşaltılabilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür. MacPocket’in Disk Temizleyici’de temizleyebileceği alandan ayrıdır." = "%@ is purgeable: files that also live in iCloud, snapshots and caches. macOS frees it itself when it needs the room, so it isn’t counted as “free” and shows hatched in the bar. It is separate from what MacPocket’s Disk Cleaner can clean.";
 "/Library, /opt, /usr/local ve /Users/Shared: tüm kullanıcılar için kurulan bileşenler ve paylaşılan dosyalar." = "/Library, /opt, /usr/local and /Users/Shared: components installed for all users and shared files.";
 "APFS kapsayıcısının bildirdiği, bu bölümlerin gerçekten kapladığı alan; tahmin değil." = "What the APFS container reports these volumes really occupy; not an estimate.";
 "Açıklanamayan" = "Unexplained";
@@ -5113,7 +5110,7 @@
 "Sistem Kitaplığı" = "System Library";
 "Süre sınırına ulaşıldı" = "Time limit reached";
 "Tam değer" = "Exact";
-"Temizlenebilir: %@" = "Purgeable: %@";
+"Boşaltılabilir (macOS): %@" = "Purgeable (macOS): %@";
 "Uygulama Konteynerleri" = "App Containers";
 "Uygulamalar sayfasını aç" = "Open the Applications page";
 "diskutil bir hata bildirdi." = "diskutil reported an error.";
@@ -5447,6 +5444,20 @@
 "Sistem panosunu boşalt; içerik geçmişte kalır" = "Clear the system clipboard; the content stays in the history";
 "Sistem panosu boşaltılsın mı?" = "Clear the system clipboard?";
 "Pano geçmişi kapalı olduğu için şu an panoda olan içerik geri getirilemez." = "Clipboard history is off, so what is on the clipboard now can’t be brought back.";
+"Konum izni gerekir" = "Needs Location access";
+"Bu hızla disk bir günde dolabilir" = "At this rate the disk could fill within a day";
+"1.1.1.1 ping’e yanıt vermedi ama alan adları çözülüyor; bu ağ ping’i engelliyor olabilir." = "1.1.1.1 didn’t answer ping but names resolve; this network may block ping.";
+"Ayrıca macOS’un kendisinin boşaltabileceği tahmini %@ boşaltılabilir alan var" = "macOS can also free about %@ of purgeable space on its own";
+"Bu hızla disk yaklaşık %lld günde dolabilir" = "At this rate the disk could fill in about %lld days";
+"Modem ping’e yanıt vermiyor ama trafik üzerinden geçiyor; birçok modem ping’i bilerek yanıtsız bırakır." = "The router doesn’t answer ping but traffic passes through it; many routers ignore ping on purpose.";
+"Ping’e kapalı" = "Ignores ping";
+"SMC (PDTR) değeri. Neyi ölçtüğü modele göre değişir; Sistem gücüyle doğrudan karşılaştırılamaz." = "SMC (PDTR) value. What it measures varies by model; it can’t be compared directly with System power.";
+"Tahmin, son bir haftadaki doluluk artışından yapılır; bir kez yer açmak tahmini uzatır." = "Estimated from how fast the disk filled over the last week; freeing space once pushes the estimate out.";
+"Varsayılan ağ geçidi bulunamadı, bu yüzden modem ölçülemedi." = "No default gateway was found, so the router couldn’t be measured.";
+"sorunlu" = "failing";
+"tamam" = "OK";
+"İnternet ve DNS normal; ping’e yanıt vermeyen adımlar var ama trafik geçiyor." = "Internet and DNS are fine; some steps don’t answer ping but traffic passes.";
+"İnternete ulaşılamıyor" = "Can’t reach the internet";
 "Performans testi bitti" = "Benchmark finished";
 "Stres testi bitti" = "Stress test finished";
 "kararlılık %@" = "stability %@";

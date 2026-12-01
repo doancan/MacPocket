@@ -83,6 +83,17 @@ final class BenchmarkPresentationTests: XCTestCase {
         XCTAssertNotEqual(BenchmarkFormat.spokenDuration(134), BenchmarkFormat.spokenDuration(180))
     }
 
+    /// A link slower than the drive is a fact about the enclosure or port, not a fault: the badge informs in a
+    /// neutral tone instead of a warning triangle.
+    func testABottleneckIsInformationNotAWarning() throws {
+        let gen3 = DiskConnection.PCIeLink(generation: 3, lanes: 4), gen4 = DiskConnection.PCIeLink(generation: 4, lanes: 4)
+        let held = DiskConnection(bus: .pcie, isExternal: true, deviceMaximumLink: gen4, negotiatedLink: gen3, slotMaximumLink: gen3,
+                                  thunderbolt: .thunderbolt3)
+        let badge = try XCTUnwrap(held.badges(measuredSequentialRead: nil).first { $0.text.contains(gen3.label) })
+        XCTAssertNotEqual(badge.symbol, "exclamationmark.triangle.fill")
+        XCTAssertNotEqual(badge.tint, .orange)
+    }
+
     /// When the negotiated link is the bottleneck, the bottleneck badge already names it.
     func testConnectionBadgesDoNotRepeatTheLimitingLink() {
         let gen3 = DiskConnection.PCIeLink(generation: 3, lanes: 4)

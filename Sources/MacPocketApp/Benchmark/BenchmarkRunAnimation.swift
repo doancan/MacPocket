@@ -13,7 +13,8 @@ struct MiniBadge: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            if let systemImage { Image(systemName: systemImage).imageScale(.small) }
+            // The text carries the meaning; the symbol is decoration and must not be read as "Disconnect" or "Speed".
+            if let systemImage { Image(systemName: systemImage).imageScale(.small).accessibilityHidden(true) }
             Text(text).lineLimit(1)
         }
         .font(.caption.weight(.medium))
