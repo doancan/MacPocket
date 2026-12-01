@@ -54,7 +54,8 @@ final class FanSnapshotTests: XCTestCase {
 
 final class FanAndThermalReadingTests: XCTestCase {
     private func snapshot(fans: [FanSnapshot]?, thermal: String = "nominal", diskFree: Int64 = 125 << 30,
-                          pressureLevel: Int? = 1) -> SystemSnapshot {
+                          pressureLevel: Int? = 1,
+                          power: PowerSnapshot = PowerSnapshot(source: "AC Power", batteryPresent: false, chargePercent: nil, isCharging: nil, lowPowerMode: false)) -> SystemSnapshot {
         var snapshot = SystemSnapshot(
             capturedAt: Date(), hardwareModel: "fixture", logicalCPUCount: 2,
             cpuUserPercent: 8, cpuSystemPercent: 4, cpuIdlePercent: 88,
@@ -62,7 +63,7 @@ final class FanAndThermalReadingTests: XCTestCase {
             compressedMemoryBytes: 1 << 30, appMemoryBytes: 5 << 30, swapUsedBytes: 0, uptimeSeconds: 100,
             thermalState: thermal,
             volumes: [VolumeSnapshot(name: "Macintosh HD", path: "/", totalBytes: 500 << 30, availableBytes: diskFree)],
-            power: PowerSnapshot(source: "AC Power", batteryPresent: false, chargePercent: nil, isCharging: nil, lowPowerMode: false))
+            power: power)
         snapshot.fans = fans
         snapshot.memoryPressureLevel = pressureLevel
         return snapshot
@@ -132,31 +133,32 @@ final class FanAndThermalReadingTests: XCTestCase {
 
     // MARK: Attention dot
 
+    private func attention(_ snapshot: SystemSnapshot?, battery: Double = 15) -> MenuBarAttention {
+        MenuBarAttention(health: snapshot.map { SystemHealth.evaluate($0) }, snapshot: snapshot, batteryThreshold: battery)
+    }
+
     func testCalmMacNeedsNoAttention() {
-        let calm = snapshot(fans: macStudioFans)
-        XCTAssertFalse(MenuBarAttention.isNeeded(calm, diskFreeThreshold: 10))
-        XCTAssertEqual(MenuBarAttention.reasons(calm, diskFreeThreshold: 10), [])
-        XCTAssertFalse(MenuBarAttention.isNeeded(nil, diskFreeThreshold: 10))
+        XCTAssertFalse(attention(snapshot(fans: macStudioFans)).isNeeded)
+        XCTAssertFalse(attention(nil).isNeeded)
     }
 
-    func testEachConditionRaisesAttentionWithItsReason() {
-        // 20 GB free of 500 GB = 4 %, below the 10 % threshold.
-        XCTAssertEqual(MenuBarAttention.reasons(snapshot(fans: nil, diskFree: 20 << 30), diskFreeThreshold: 10), ["Disk alanı azaldı"])
-        XCTAssertEqual(MenuBarAttention.reasons(snapshot(fans: nil, thermal: "serious"), diskFreeThreshold: 10), ["Isı yüksek"])
-        XCTAssertEqual(MenuBarAttention.reasons(snapshot(fans: nil, pressureLevel: 4), diskFreeThreshold: 10), ["Bellek baskısı kritik"])
-    }
-
-    func testDiskThresholdComesFromTheCaller() {
-        // 25 % free: fine at a 10 % threshold, low at 30 %.
-        let quarterFree = snapshot(fans: nil, diskFree: 125 << 30)
-        XCTAssertFalse(MenuBarAttention.isNeeded(quarterFree, diskFreeThreshold: 10))
-        XCTAssertTrue(MenuBarAttention.isNeeded(quarterFree, diskFreeThreshold: 30))
-    }
-
-    func testMultipleReasonsKeepAStableOrder() {
+    func testTheDotGivesTheSameVerdictAsTheHealthReport() {
+        // 20 GB free of 500 GB = 4 %: Health calls the disk critically low, so does the dot.
+        let lowDisk = attention(snapshot(fans: nil, diskFree: 20 << 30))
+        XCTAssertEqual(lowDisk.issues.map(\.kind), [.diskLow])
+        // "fair" is a warning in Health; the dot used to stay off for it.
+        XCTAssertEqual(attention(snapshot(fans: nil, thermal: "fair")).issues.map(\.kind), [.thermal])
+        XCTAssertEqual(attention(snapshot(fans: nil, pressureLevel: 4)).issues.map(\.kind), [.memoryPressure])
         let troubled = snapshot(fans: nil, thermal: "critical", diskFree: 1 << 30, pressureLevel: 4)
-        XCTAssertEqual(MenuBarAttention.reasons(troubled, diskFreeThreshold: 10),
-                       ["Disk alanı azaldı", "Isı yüksek", "Bellek baskısı kritik"])
+        XCTAssertEqual(attention(troubled).issues, SystemHealth.evaluate(troubled).issues)
+    }
+
+    func testLowBatteryFollowsTheAlertThreshold() {
+        let onBattery = snapshot(fans: nil, power: PowerSnapshot(source: "Battery Power", batteryPresent: true, chargePercent: 18,
+                                                                 isCharging: false, lowPowerMode: false))
+        XCTAssertFalse(attention(onBattery, battery: 15).lowBattery)
+        XCTAssertTrue(attention(onBattery, battery: 20).lowBattery)
+        XCTAssertTrue(attention(onBattery, battery: 20).isNeeded)
     }
 }
 

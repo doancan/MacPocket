@@ -11,7 +11,7 @@ struct MenuBarModuleInspector: View {
     @State private var confirmsReset = false
 
     private var settings: Binding<MenuBarModuleSettings> { store.settings(module) }
-    private var current: MenuBarModuleSettings { store.preferences.settings(for: module) }
+    private var current: MenuBarModuleSettings { MenuBarSharedThresholds.applied(module, store.preferences.settings(for: module)) }
     private var volumes: [VolumeSnapshot] { model.system?.volumes ?? [] }
     private var sensors: [TemperatureReading] {
         (model.system?.temperatures ?? []).filter { TemperatureGroup.classify($0.name) != nil }.sorted { $0.name < $1.name }
@@ -25,6 +25,11 @@ struct MenuBarModuleInspector: View {
                 StudioCard(title: "Hesaplar", icon: "person.2.fill") { AIUsageSettingsView(embedded: true) }
             }
             if hasDataOptions { dataCard }
+            if module == .awake { awakeCard }
+            if store.preferences.iconsOnly {
+                PocketMessage("“Yalnız simgeler” açık: bu öğe şu an yalnız simgesini gösteriyor. Aşağıdaki görünüm, o ayar kapanınca geri gelir.",
+                              tone: .neutral)
+            }
             appearanceCard
             if current.style == .graph { graphCard }
             if current.style != .icon { contentCard }
@@ -65,6 +70,26 @@ struct MenuBarModuleInspector: View {
             }
             .pickerStyle(.segmented).labelsHidden()
             .disabled(!store.preferences.enabled.contains(module))
+        }
+    }
+
+    // MARK: Keep awake
+
+    private var awakeCard: some View {
+        StudioCard(title: "Uyanık tut simgesi", icon: "cup.and.saucer",
+                   footer: "Kapalıyken içi boş, Mac uyanık tutulurken dolu çizilir. Rengini aşağıdaki Renk bölümünden seçebilirsin.") {
+            StudioRow(title: "Simge") {
+                Picker("Simge", selection: $store.preferences.awakeSymbol) {
+                    ForEach(MenuBarAwakeSymbol.allCases) { symbol in
+                        Label(symbol.title, systemImage: symbol.on).tag(symbol)
+                    }
+                }
+                .labelsHidden().pocketMenuPicker().fixedSize()
+            }
+            Divider()
+            StudioToggle(title: "Sağ tıkla aç/kapat",
+                         detail: "Öğeye sağ tıklamak uyanık tutmayı son seçtiğin süreyle başlatır ya da durdurur; hızlı menü yerine geçer.",
+                         isOn: $store.preferences.awakeRightClickToggles)
         }
     }
 
@@ -252,7 +277,11 @@ struct MenuBarModuleInspector: View {
             AccentSwatches(selection: settings.accent)
             if current.value.thresholdUnit != nil, current.colorMode == .thresholds {
                 Divider()
-                ThresholdEditor(settings: settings, currentValue: provider.thresholdValue(module))
+                switch module {
+                case .bluetooth: BluetoothThresholdPicker()
+                case .aiUsage: ThresholdEditor(settings: MenuBarSharedThresholds.aiUsageBinding(settings), currentValue: provider.thresholdValue(module))
+                default: ThresholdEditor(settings: settings, currentValue: provider.thresholdValue(module))
+                }
             }
         }
     }

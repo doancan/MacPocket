@@ -6,6 +6,7 @@ import SwiftUI
 /// When the tabs no longer fit, the bar scrolls sideways (with faded edges) instead of shrinking them.
 struct MenuBarTabBar: View {
     let tabs: [GlassTab<MenuBarModule>]
+    var style: MenuBarPanelTabStyle = .iconAndTitle
     @Binding var selection: MenuBarModule
 
     @Namespace private var highlight
@@ -40,7 +41,7 @@ struct MenuBarTabBar: View {
     private var row: some View {
         HStack(spacing: PocketSpacing.xs) {
             ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
-                MenuBarTabButton(tab: tab, index: index, selected: tab.id == selection, highlight: highlight) {
+                MenuBarTabButton(tab: tab, index: index, style: style, selected: tab.id == selection, highlight: highlight) {
                     // Only the highlight moves; the content swaps at once, so nothing slides or resizes.
                     withAnimation(reduceMotion ? nil : Self.highlightSpring) { selection = tab.id }
                 }
@@ -54,6 +55,7 @@ struct MenuBarTabBar: View {
 private struct MenuBarTabButton: View {
     let tab: GlassTab<MenuBarModule>
     let index: Int
+    let style: MenuBarPanelTabStyle
     let selected: Bool
     let highlight: Namespace.ID
     let action: () -> Void
@@ -64,16 +66,22 @@ private struct MenuBarTabButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: PocketSpacing.xs + 1) {
-                Image(systemName: tab.symbol ?? "circle")
-                    .font(.body.weight(.semibold))
-                    .imageScale(.medium)
-                tab.title
-                    .font(.callout.weight(.semibold))
-                    .lineLimit(1)
-                    .fixedSize()
+                if style.showsIcon {
+                    Image(systemName: tab.symbol ?? "circle")
+                        .font(.body.weight(.semibold))
+                        .imageScale(.medium)
+                        // Icons alone line up on a common width, so the row reads as a toolbar.
+                        .frame(minWidth: style.showsTitle ? nil : 18)
+                }
+                if style.showsTitle {
+                    tab.title
+                        .font(.callout.weight(.semibold))
+                        .lineLimit(1)
+                        .fixedSize()
+                }
             }
             .foregroundStyle(selected ? Color.white : Color.primary)
-            .padding(.horizontal, PocketSpacing.s + 2)
+            .padding(.horizontal, style.showsTitle ? PocketSpacing.s + 2 : PocketSpacing.s)
             .frame(height: Self.height)
             .background {
                 if selected {

@@ -710,6 +710,10 @@ let pocketLocale: Locale = {
     return Locale(components: components)
 }()
 
+/// The "Boyut birimi" choice (Stats Bar › Genel) for network rates and transferred data on every surface, so the
+/// menu bar, Overview and the traffic page print the same number. Disk sizes stay decimal like Finder's.
+@MainActor var pocketBinaryUnits: Bool { MenuBarSettingsStore.shared.preferences.binaryUnits }
+
 @MainActor private let pocketByteFormatter: ByteCountFormatter = {
     let formatter = ByteCountFormatter()
     formatter.countStyle = .binary

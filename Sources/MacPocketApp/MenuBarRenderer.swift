@@ -715,6 +715,8 @@ enum MenuBarRenderer {
         /// `.value`: the metric's text and the widest text it can show.
         var text = ""
         var reserve = ""
+        /// `.symbol`: the SF Symbol chosen for the grouped item.
+        var glyph = MenuBarPreferences.defaultGroupedSymbol
     }
 
     static func groupedState(preferences: MenuBarPreferences, snapshot: SystemSnapshot?, history: MenuBarHistory,
@@ -723,7 +725,7 @@ enum MenuBarRenderer {
         let settings = preferences.settings(for: metric)
         let reading = MenuBarFormatter.reading(metric, settings: settings, snapshot: snapshot, binaryUnits: preferences.binaryUnits)
         let level = reading.fraction ?? history.graph(for: metric, settings: settings, count: graphSamples).last ?? 0
-        let style = preferences.groupedStyle
+        let style = preferences.displayedGroupedStyle
         var series: [Double] = []
         switch style {
         case .bars:
@@ -744,13 +746,19 @@ enum MenuBarRenderer {
                             badgeEnabled: preferences.groupedBadge,
                             alarm: style.isLive ? MenuBarThresholds.level(reading, settings: settings) : .normal,
                             series: series, accent: preferences.groupedAccent,
-                            text: showsText ? reading.lines[0] : "", reserve: showsText ? (reading.reserve.first ?? "") : "")
+                            text: showsText ? reading.lines[0] : "", reserve: showsText ? (reading.reserve.first ?? "") : "",
+                            glyph: existingSymbol(preferences.groupedSymbol) ?? MenuBarPreferences.defaultGroupedSymbol)
+    }
+
+    /// `name` when this macOS has that SF Symbol: a typed name that does not exist must not leave an empty item.
+    static func existingSymbol(_ name: String) -> String? {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil) == nil ? nil : name
     }
 
     static func groupedKey(_ state: GroupedState) -> Key {
         let quantized = state.series.map { Int(($0 * 40).rounded()) }
         let usesSymbol = state.style == .ring || state.style == .value
-        return Key(parts: [state.style.rawValue, usesSymbol ? state.symbol : "", state.attention ? "attention" : "",
+        return Key(parts: [state.style.rawValue, usesSymbol ? state.symbol : "", state.style == .symbol ? state.glyph : "", state.attention ? "attention" : "",
                            state.badgeEnabled ? "badge" : "", "\(state.alarm.rawValue)", state.accent.rawValue, state.text, state.reserve],
                    levels: state.style == .bars || state.style == .sparkline ? quantized
                        : state.style.isLive && state.style != .value ? [Int((state.level * Double(levelSteps)).rounded())] : [])
@@ -780,7 +788,7 @@ enum MenuBarRenderer {
         return image(width: width, color: color, appearance: appearance) {
             switch state.style {
             case .symbol:
-                drawSymbol("gauge.with.dots.needle.67percent", in: box, pointSize: 15, weight: .regular)
+                drawSymbol(state.glyph, in: box, pointSize: 15, weight: .regular)
             case .dial:
                 drawDial(level, in: box)
             case .ring:

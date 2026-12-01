@@ -22,6 +22,11 @@ private actor ManualAwakeAuditController: SleepControlling {
     }
     func startIfIdle(sessionID: UUID, durationSeconds: Double, keepDisplayAwake: Bool) -> AwakeSession? { nil }
     func stop() { session = nil }
+    func setKeepDisplayAwake(_ keepDisplayAwake: Bool) -> AwakeSession? {
+        guard let old = session else { return nil }
+        session = AwakeSession(id: old.id, startedAt: old.startedAt, endsAt: old.endsAt, keepDisplayAwake: keepDisplayAwake)
+        return session
+    }
     func stop(sessionID: UUID) -> Bool {
         guard session?.id == sessionID else { return false }
         session = nil

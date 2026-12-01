@@ -69,7 +69,7 @@ struct StudioToggle: View {
     }
 }
 
-/// Segmented choice with a trailing title row; the picker keeps the system's glass segmented look.
+/// A choice with a trailing title row, as a pop-up menu.
 struct StudioSegmented<ID: Hashable & Identifiable>: View where ID: CaseIterable {
     let title: LocalizedStringKey
     var detail: LocalizedStringKey?
@@ -82,7 +82,8 @@ struct StudioSegmented<ID: Hashable & Identifiable>: View where ID: CaseIterable
             Picker(title, selection: $selection) {
                 ForEach(options) { label($0).tag($0) }
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            // A pop-up keeps every row one control wide, however many choices the option has.
+            .labelsHidden().pocketMenuPicker().fixedSize()
         }
     }
 }

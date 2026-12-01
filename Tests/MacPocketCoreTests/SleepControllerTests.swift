@@ -47,6 +47,42 @@ final class SleepControllerTests: XCTestCase {
         return current.filter { ($0[kIOPMAssertionNameKey as String] as? String)?.contains(session.id.uuidString) == true }
     }
 
+    func testDisplayChoiceAppliesToTheRunningSessionWithoutRestartingIt() async throws {
+        let controller = SleepController()
+        let session = try await controller.start(durationSeconds: 600, keepDisplayAwake: false)
+        do {
+            let types = { try Set(self.nativeAssertions(for: session).compactMap { $0[kIOPMAssertionTypeKey as String] as? String }) }
+            XCTAssertEqual(try types(), [kIOPMAssertionTypePreventUserIdleSystemSleep as String])
+
+            let withDisplay = try await controller.setKeepDisplayAwake(true)
+            XCTAssertEqual(withDisplay?.id, session.id)
+            XCTAssertEqual(withDisplay?.endsAt, session.endsAt)
+            XCTAssertEqual(withDisplay?.keepDisplayAwake, true)
+            XCTAssertEqual(try types(), [kIOPMAssertionTypePreventUserIdleSystemSleep as String,
+                                         kIOPMAssertionTypePreventUserIdleDisplaySleep as String])
+            let again = try await controller.setKeepDisplayAwake(true)
+            XCTAssertEqual(try self.nativeAssertions(for: session).count, 2, "turning it on twice must not stack assertions")
+            XCTAssertEqual(again?.keepDisplayAwake, true)
+
+            let systemOnly = try await controller.setKeepDisplayAwake(false)
+            XCTAssertEqual(systemOnly?.id, session.id)
+            XCTAssertEqual(systemOnly?.keepDisplayAwake, false)
+            XCTAssertEqual(try types(), [kIOPMAssertionTypePreventUserIdleSystemSleep as String])
+            let status = await controller.status()
+            XCTAssertEqual(status, systemOnly)
+        } catch { try? await controller.stop(); throw error }
+        try await controller.stop()
+        XCTAssertTrue(try nativeAssertions(for: session).isEmpty)
+    }
+
+    func testDisplayChoiceWithoutASessionStartsNothing() async throws {
+        let controller = SleepController()
+        let result = try await controller.setKeepDisplayAwake(true)
+        XCTAssertNil(result)
+        let status = await controller.status()
+        XCTAssertNil(status)
+    }
+
     func testNativeSystemAndDisplayAssertionsAreCreatedAndReleased() async throws {
         let controller = SleepController()
         let session = try await controller.start(durationSeconds: nil, keepDisplayAwake: true)

@@ -289,6 +289,17 @@ extension HealthReport {
     static func color(_ score: Int) -> Color { score >= 85 ? .green : score >= 60 ? .orange : .red }
 }
 
+extension MenuBarAttention {
+    /// The dot for the current readings: the Health report Overview shows, and the battery alert threshold.
+    @MainActor static func current(model: PocketModel) -> MenuBarAttention {
+        MenuBarAttention(health: model.system.map { MenuBarInsights.shared.health($0, processes: model.processes) },
+                         snapshot: model.system, batteryThreshold: ResourceAlertSettings.load(from: .standard).batteryPercent)
+    }
+
+    /// Spoken reasons, most serious first, for the accessibility label and tooltip.
+    var reasons: [String] { issues.map(\.title) + (lowBattery ? [String(localized: "Pil azaldı")] : []) }
+}
+
 extension HealthIssue {
     /// The module that shows what the issue is about; nil when the action leaves the popover (cleanup).
     var target: MenuBarModule? {
@@ -312,14 +323,14 @@ extension HealthIssue {
         }
     }
 
-    var explanation: String {
+    @MainActor var explanation: String {
         switch kind {
         case .cpuBusy:
             if let subject { String(localized: "Çalışmayı bekleyen iş çekirdek sayısını aşıyor; en çok \(subject) kullanıyor.") }
             else { String(localized: "Çalışmayı bekleyen iş çekirdek sayısını aşıyor.") }
         case .memoryPressure: String(localized: "macOS belleği sıkıştırıyor; uygulamalar yavaşlayabilir.")
         case .swap:
-            String(localized: "Diske takas edilen bellek: \(MenuBarFormatter.bytes(value ?? 0, binary: true)). Ağır uygulamaları kapatmak yardımcı olur.")
+            String(localized: "Diske takas edilen bellek: \(MenuBarFormatter.bytes(value ?? 0, binary: pocketBinaryUnits)). Ağır uygulamaları kapatmak yardımcı olur.")
         case .thermal: String(localized: "Sistem ısıyı düşürmek için işlemciyi yavaşlatıyor olabilir.")
         case .diskLow:
             String(localized: "Boş alan %\(Int(((value ?? 0) * 100).rounded())); güncellemeler ve takas alanı için yer gerekir.")

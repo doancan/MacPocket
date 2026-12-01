@@ -5,6 +5,25 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Features
+- **Stats Bar:** "Icons only" shows every menu bar item, and the CPU, Memory, Disk… tabs of the panel it opens, as just their symbols, in the least room; each keeps its own look for when it is switched off again.
+- **Stats Bar:** The General page is now a compact settings list with pop-up menus: Menu bar (show, layout, icons only, refresh, size unit), All items (text size, label, symbol, color rule, accent and decimals for every item at once, "Mixed" while they differ), Grouped icon and Panel. The panel options choose the tab style (icon and name, icon only, name only), its height, the opening tab and which tabs it shows, without turning off their menu bar items. Style rows in each module's settings are pop-up menus too.
+- **Stats Bar:** The grouped item's fixed-symbol style can use another symbol: pick one from a gallery or type any SF Symbol name.
+- **Keep Awake:** The menu bar item can use a cup, eye, moon, lightbulb or bolt (outlined while off, filled while awake), and a right click on it can start or stop keeping awake with the duration you chose last.
+- **Keep Awake:** Keep the Mac awake until a time of day ("until 18:30", tomorrow when that time has passed). The Power page and the menu bar choose the duration from one pop-up menu with a Start button, which remembers the last choice.
+- **Keep Awake:** Battery protection ends a session on battery power when the charge falls to 10%, 20% or 30%, and says why.
+
+### Fixed
+- **Stats Bar:** The AI Quotas item's warning and critical sliders now change the item's colors: they edit the same alert levels as the AI Quotas window, which the item always used, so moving them no longer did nothing.
+- **Stats Bar:** The Bluetooth Batteries item is colored like its panel and page: at or below the low-battery threshold red, up to 15 points above it orange. The Stats Bar edits that same threshold, so changing it on the page recolors the item at once.
+- **Stats Bar:** The Power panel colors the battery ring with the item's battery thresholds instead of fixed 10% and 20%, so the ring and the item agree at every charge.
+- **Stats Bar:** The grouped item's warning dot now gives the same verdict as Overview and the Health item (one health report), plus a low battery under the alert threshold set in Settings › Notifications. The dot no longer warned about a disk Overview called fine, or stayed off while Overview warned about heat or swap.
+- **Network:** Download and upload speeds and transferred data on Overview, the Network Traffic page and the Health hint now use the size unit chosen in the Stats Bar (binary or decimal), like the menu bar. Disk sizes stay decimal, as in Finder.
+- **Displays:** The menu bar's night mode offers the same pause as the Displays page: "Bir saatliğine kapat" in the day too, and "Yeniden aç" to end it. The "set by hand" note shows only while a schedule runs, as on the page.
+- **Clipboard:** In the menu bar, a click says "copy" when pasting on select is off, images no longer offer "plain text", and the menu adds "Finder’da göster" for files and link cleaning, like the Clipboard History page.
+- **Stats Bar:** The Launcher and Events items update when a favorite is added or an event is recorded, also while monitoring is paused.
+- **Keep Awake:** Switching "Keep the display on too" now changes the running session at once, in the Power page and in the menu bar alike, instead of waiting for the next session; both show the session's real state. The Power page and the menu bar now offer the same durations (15 min, 30 min, 1, 2, 4 and 8 hours, or until stopped), and an open menu bar panel follows automation being switched on or off in the window.
+
 ## 1.2.0 — November 30, 2026
 
 ### Improved
