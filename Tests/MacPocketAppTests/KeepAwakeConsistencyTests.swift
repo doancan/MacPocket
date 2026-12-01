@@ -90,6 +90,21 @@ actor RecordingSleepController: SleepControlling {
         XCTAssertEqual(Set(AwakeDurationChoice.all.map(\.id)).count, AwakeDurationChoice.all.count)
     }
 
+    /// Regression: another process (a parallel test class, a second copy) writing the same defaults key made the
+    /// quick toggle start that process's duration instead of the one chosen here.
+    func testQuickToggleIgnoresADurationWrittenByAnotherProcess() async throws {
+        let controller = RecordingSleepController()
+        let model = PocketModel(sleepController: controller, startMonitoring: false)
+        _ = await model.startAwake(duration: 7200)
+        await model.stopAwake()
+        UserDefaults.standard.set(600.0, forKey: PocketModel.awakeLastDurationKey)
+
+        await model.toggleAwake()
+        let session = try XCTUnwrap(model.awakeSession)
+        XCTAssertEqual(try XCTUnwrap(session.endsAt).timeIntervalSince(session.startedAt), 7200, accuracy: 1)
+        await model.stopAwake()
+    }
+
     func testQuickToggleReusesTheLastDurationAndStops() async throws {
         let controller = RecordingSleepController()
         let model = PocketModel(sleepController: controller, startMonitoring: false)
