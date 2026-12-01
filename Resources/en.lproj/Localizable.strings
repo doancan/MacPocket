@@ -2855,7 +2855,6 @@
 "Rafa Dosya Ekle" = "Add Files to Shelf";
 "Rafa Ekle" = "Add to Shelf";
 "Sabitle / Çöz" = "Pin / Unpin";
-"Sabitlenmeyenleri Temizle" = "Clear Unpinned";
 "Seçilen öğeler kopyalandı." = "Selected items copied.";
 "Seçilen öğeler panoya yazılamadı." = "Could not copy the selected items to the clipboard.";
 "Seçilenleri Raftan Kaldır" = "Remove Selected from Shelf";
@@ -5421,5 +5420,20 @@
 "Sistem dosyaları için yönetici parolası istenecek." = "An administrator password will be requested for the system files.";
 "Tümünü Kalıcı Sil…" = "Delete All Permanently…";
 "kalıcı olarak silinir" = "permanently deleted";
+
+/* General UI: focus and confirmations */
+"Bu uygulamanın kuralını kaldır; uygulamanın internet erişimine yeniden izin verilir" = "Remove this app’s rule; the app is allowed internet access again";
+"Diğer işlemler" = "More actions";
+"Geçmişi Sil" = "Delete History";
+"Geçmişi Temizle…" = "Clear History…";
+"Kaydedilen tüm internet kesintileri silinir. Bu işlem geri alınamaz." = "Every recorded internet outage is deleted. This can’t be undone.";
+"Kesinti geçmişi silinsin mi?" = "Delete the outage history?";
+"Sabitlenmemiş tüm öğeler raftan kalkar; MacPocket’in onlar için tuttuğu kopyalar silinir. Orijinal dosyalara dokunulmaz." = "Every unpinned item leaves the shelf, and the copies MacPocket kept for them are deleted. The original files aren’t touched.";
+"Sabitlenmeyen öğeler temizlensin mi?" = "Clear the unpinned items?";
+"Sabitlenmeyenleri Temizle…" = "Clear Unpinned…";
+"Atlanan onaylar" = "Skipped confirmations";
+"Yeniden Sor" = "Ask Again";
+"“Bir daha sorma” ile kapattığın onay pencereleri yeniden gösterilir." = "Shows the confirmations you turned off with “Don’t ask again” once more.";
+"Onaylar" = "Confirmations";
 "Çıkarıldı · kabloyu çekebilirsin" = "Ejected · safe to unplug";
 "Disk güvenle çıkarıldı. Bazı kasalar kablo çekilene kadar listede görünmeye devam eder." = "The disk was ejected safely. Some enclosures stay in the list until the cable is pulled.";

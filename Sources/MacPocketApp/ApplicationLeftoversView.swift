@@ -166,7 +166,7 @@ struct ApplicationLeftoversSection: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .pocketFind)) { _ in searchFocused = true }
         .onDisappear { model.cancel() }
-        .alert("Seçili adaylar kalıcı olarak silinsin mi?", isPresented: $confirm) {
+        .pocketConfirmation(Text("Seçili adaylar kalıcı olarak silinsin mi?"), isPresented: $confirm, skip: .deleteLeftovers) {
             Button("Vazgeç", role: .cancel) {}
             Button("Kalıcı Olarak Sil", role: .destructive) { model.trash() }
         } message: {
@@ -253,7 +253,9 @@ struct ApplicationLeftoversSection: View {
                 }
                 .disabled(model.selection.isEmpty)
                 .help("Seçili öğeleri Finder’da göster")
-                Button("Kalıcı Olarak Sil", role: .destructive) { confirm = true }
+                Button("Kalıcı Olarak Sil", role: .destructive) {
+                    if PocketConfirmation.deleteLeftovers.isSkipped { model.trash() } else { confirm = true }
+                }
                     .keyboardShortcut(.delete, modifiers: .command)
                     .disabled(model.selectedRows.isEmpty || model.busy)
                     .help("Seçili adayları kaldır (⌘⌫)")

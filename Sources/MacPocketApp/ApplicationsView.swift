@@ -40,7 +40,9 @@ struct ApplicationsView: View {
                 ApplicationsOverview(model: model, leftovers: leftovers, working: working,
                                      reviewUnused: { model.checkUnused(); model.section = .installed },
                                      showInstallers: { showInstallers = true },
-                                     trashAllInstallers: { confirmInstallers = true })
+                                     trashAllInstallers: {
+                                         if PocketConfirmation.deleteInstallers.isSkipped { deleteAllInstallers() } else { confirmInstallers = true }
+                                     })
             }
         }
         .pocketPage()
@@ -58,18 +60,18 @@ struct ApplicationsView: View {
             UninstallPlanView(plan: plan, model: model)
         }
         .sheet(isPresented: $showInstallers) { InstallerFilesSheet(model: model) }
-        .alert(batchTitle, isPresented: $confirmBatch) {
+        .pocketConfirmation(Text(batchTitle), isPresented: $confirmBatch, skip: .removeApplications) {
             Button("Vazgeç", role: .cancel) {}
             Button("Kalıcı Olarak Sil", role: .destructive) { Task { await model.uninstallChecked() } }
         } message: {
             Text(batchMessage)
         }
-        .alert("Seçili dosyalar kalıcı olarak silinsin mi?", isPresented: $confirmInstallers) {
+        .pocketConfirmation(Text("Seçili dosyalar kalıcı olarak silinsin mi?"), isPresented: $confirmInstallers, skip: .deleteInstallers) {
             Button("Vazgeç", role: .cancel) {}
-            Button("Kalıcı Olarak Sil", role: .destructive) { Task { await model.deleteInstallers(Set(model.installerFiles.map(\.id))) } }
+            Button("Kalıcı Olarak Sil", role: .destructive, action: deleteAllInstallers)
         } message: {
             Text(String(localized: "\(model.installerFiles.count) disk görüntüsü veya kurulum paketi.") + " "
-                 + model.installerBytes.formatted(.byteCount(style: .file)) + "\n" + String(localized: "Kalıcı silme geri alınamaz."))
+                 + model.installerBytes.formatted(.byteCount(style: .file, spellsOutZero: false)) + "\n" + String(localized: "Kalıcı silme geri alınamaz."))
         }
         .alert("Uygulama güncellensin mi?", isPresented: $confirmUpdate) {
             Button("Vazgeç", role: .cancel) { pendingUpdate = nil }
@@ -84,11 +86,15 @@ struct ApplicationsView: View {
         }
     }
 
+    private func deleteAllInstallers() {
+        Task { await model.deleteInstallers(Set(model.installerFiles.map(\.id))) }
+    }
+
     private var batchTitle: String {
         String(localized: "\(model.checked.count) uygulama kaldırılsın mı?")
     }
     private var batchMessage: String {
-        let size = model.catalogQuery.bytes(of: model.checked).formatted(.byteCount(style: .file))
+        let size = model.catalogQuery.bytes(of: model.checked).formatted(.byteCount(style: .file, spellsOutZero: false))
         let names = model.listedApplications.filter { model.checked.contains($0.id) }.map(\.name)
         let listed = names.prefix(5).joined(separator: ", ") + (names.count > 5 ? "…" : "")
         return listed + "\n\n" + String(localized: "Seçilen uygulamalar (\(size)) ve bulunan tüm ilişkili dosyaları, kullanıcı verileri dahil, kalıcı olarak silinir. Çalışan uygulamalara önce çıkış isteği gönderilir; kapanmayanlar atlanır. Bu işlem geri alınamaz.")
@@ -164,7 +170,10 @@ struct ApplicationsView: View {
                 switch model.section {
                 case .installed:
                     ApplicationUninstaller(model: model, working: working, searchFocused: $searchFocused,
-                                           review: openPlan, confirmRemoval: { confirmBatch = true })
+                                           review: openPlan, confirmRemoval: {
+                                               if PocketConfirmation.removeApplications.isSkipped { Task { await model.uninstallChecked() } }
+                                               else { confirmBatch = true }
+                                           })
                 case .updates: updateList.padding(PocketSpacing.l)
                 case .leftovers: ApplicationLeftoversSection(model: leftovers).padding(PocketSpacing.l)
                 }

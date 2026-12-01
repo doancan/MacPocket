@@ -26,7 +26,7 @@ struct ApplicationsOverview: View {
                         title: "Kullanılmayan uygulamalar", symbol: "moon.zzz",
                         value: model.measuring && unused.isEmpty ? nil : String(localized: "\(unused.count) uygulama"),
                         detail: unused.isEmpty ? String(localized: "Son 90 günde açılmamış uygulama yok.")
-                            : String(localized: "90 günden uzun süredir açılmadı · \(unusedBytes.formatted(.byteCount(style: .file)))"),
+                            : String(localized: "90 günden uzun süredir açılmadı · \(unusedBytes.formatted(.byteCount(style: .file, spellsOutZero: false)))"),
                         review: ("İncele", { model.filter = .unused; model.section = .installed }),
                         primary: unused.isEmpty ? nil : ("Seç ve İncele", reviewUnused),
                         disabled: working)
@@ -67,7 +67,7 @@ struct ApplicationsOverview: View {
 
     private var heroDetail: String {
         let measured = model.footprints.values.compactMap(\.bytes)
-        let total = measured.reduce(0, +).formatted(.byteCount(style: .file))
+        let total = measured.reduce(0, +).formatted(.byteCount(style: .file, spellsOutZero: false))
         if model.measuring { return String(localized: "Boyutlar hesaplanıyor… \(measured.count)/\(model.listedApplications.count) · \(total)") }
         if let failure = model.measureFailure { return failure }
         return String(localized: "Toplam \(total) · macOS ile gelen uygulamalar listelenmez")
@@ -89,7 +89,7 @@ struct ApplicationsOverview: View {
     }
 
     private var leftoversCard: some View {
-        let bytes = leftovers.totalBytes.formatted(.byteCount(style: .file))
+        let bytes = leftovers.totalBytes.formatted(.byteCount(style: .file, spellsOutZero: false))
         let value: String? = leftovers.busy || (leftovers.sizing && leftovers.rows.isEmpty == false && leftovers.totalBytes == 0) ? nil
             : (leftovers.scanned ? bytes : String(localized: "Taranmadı"))
         let detail: String = if let failure = leftovers.failure { failure }
@@ -112,7 +112,7 @@ struct ApplicationsOverview: View {
         case .failed(let message):
             (value, detail, tone) = (String(localized: "Okunamadı"), message, .warning)
         case .loaded:
-            value = model.installerBytes.formatted(.byteCount(style: .file))
+            value = model.installerBytes.formatted(.byteCount(style: .file, spellsOutZero: false))
             detail = model.installerFiles.isEmpty ? String(localized: "İndirilenler ve Masaüstü’nde disk görüntüsü veya paket yok.")
                 : String(localized: "\(model.installerFiles.count) disk görüntüsü veya kurulum paketi.")
             tone = .neutral
@@ -284,7 +284,7 @@ struct ApplicationUninstaller: View {
 
     private func footer(_ query: ApplicationCatalogQuery) -> some View {
         let count = model.checked.count
-        let bytes = query.bytes(of: model.checked).formatted(.byteCount(style: .file))
+        let bytes = query.bytes(of: model.checked).formatted(.byteCount(style: .file, spellsOutZero: false))
         return HStack(spacing: PocketSpacing.m) {
             Button("Görünenleri Seç") { model.toggleAllVisible() }
                 .disabled(working)
@@ -345,7 +345,7 @@ private struct ApplicationChecklistRow: View {
                 .help("Son kullanım")
             Group {
                 if let bytes = footprint?.bytes {
-                    Text(bytes.formatted(.byteCount(style: .file)))
+                    Text(bytes.formatted(.byteCount(style: .file, spellsOutZero: false)))
                 } else if measuring {
                     ProgressView().controlSize(.mini).accessibilityLabel("Boyut hesaplanıyor")
                 } else {
@@ -398,15 +398,17 @@ struct InstallerFilesSheet: View {
             }
             .padding(PocketSpacing.xl)
             Divider()
-            content.frame(minHeight: 280)
+            content.frame(maxWidth: .infinity, minHeight: 280, maxHeight: .infinity)
             Divider()
             HStack(spacing: PocketSpacing.m) {
                 Text(selection.isEmpty ? String(localized: "Dosya seçilmedi")
-                     : String(localized: "\(selection.count) dosya seçili · \(selectedBytes.formatted(.byteCount(style: .file)))"))
+                     : String(localized: "\(selection.count) dosya seçili · \(selectedBytes.formatted(.byteCount(style: .file, spellsOutZero: false)))"))
                     .font(.callout.weight(.medium)).monospacedDigit()
                 Spacer()
                 Button("Kapat") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Kalıcı Olarak Sil…", role: .destructive) { confirm = true }
+                Button("Kalıcı Olarak Sil…", role: .destructive) {
+                    if PocketConfirmation.deleteInstallers.isSkipped { deleteSelected() } else { confirm = true }
+                }
                     .buttonStyle(.pocketPrimary)
                     .disabled(selection.isEmpty || pending || model.busy)
             }
@@ -414,19 +416,22 @@ struct InstallerFilesSheet: View {
         }
         .frame(width: 620, height: 480)
         .onAppear { selection = Set(model.installerFiles.map(\.id)) }
-        .alert("Seçili dosyalar kalıcı olarak silinsin mi?", isPresented: $confirm) {
+        .pocketConfirmation(Text("Seçili dosyalar kalıcı olarak silinsin mi?"), isPresented: $confirm, skip: .deleteInstallers) {
             Button("Vazgeç", role: .cancel) {}
-            Button("Kalıcı Olarak Sil", role: .destructive) {
-                pending = true
-                let ids = selection
-                Task {
-                    await model.deleteInstallers(ids)
-                    selection.subtract(ids)
-                    pending = false
-                }
-            }
+            Button("Kalıcı Olarak Sil", role: .destructive, action: deleteSelected)
         } message: {
             Text("Kalıcı silme geri alınamaz.")
+        }
+    }
+
+    private func deleteSelected() {
+        guard !pending else { return }
+        pending = true
+        let ids = selection
+        Task {
+            await model.deleteInstallers(ids)
+            selection.subtract(ids)
+            pending = false
         }
     }
 
@@ -458,7 +463,7 @@ struct InstallerFilesSheet: View {
                     }
                     Spacer()
                     Text(file.modified.formatted(date: .abbreviated, time: .omitted)).font(.callout).foregroundStyle(.secondary)
-                    Text(file.bytes.formatted(.byteCount(style: .file))).font(.callout).monospacedDigit()
+                    Text(file.bytes.formatted(.byteCount(style: .file, spellsOutZero: false))).font(.callout).monospacedDigit()
                         .frame(width: 80, alignment: .trailing)
                 }
                 .accessibilityElement(children: .combine)

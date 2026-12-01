@@ -9,6 +9,8 @@ struct UninstallPlanView: View {
     @State private var selected: Set<String>
     @StateObject private var preparation: UninstallPreparationModel
     @State private var confirm = false
+    /// Force-quitting is never skippable: it has its own alert without "Don't ask again".
+    @State private var confirmForce = false
     @State private var forceConfirmation = false
     @State private var forceConsent = Set<ProcessIdentity>()
     @State private var confirmedSelection = Set<String>()
@@ -85,7 +87,11 @@ struct UninstallPlanView: View {
         }
         .onAppear { processesExpanded = error != nil }
         .onDisappear { work?.cancel(); preparation.cancel() }
-        .alert(confirmationTitle, isPresented: $confirm) {
+        .pocketConfirmation(Text(confirmationTitle), isPresented: $confirm, skip: .removeApplicationItems) {
+            Button("Vazgeç", role: .cancel) {}
+            Button(confirmationAction, role: .destructive, action: execute)
+        } message: { Text(confirmationMessage) }
+        .alert(confirmationTitle, isPresented: $confirmForce) {
             Button("Vazgeç", role: .cancel) {}
             Button(confirmationAction, role: .destructive, action: execute)
         } message: { Text(confirmationMessage) }
@@ -266,7 +272,7 @@ struct UninstallPlanView: View {
         forceConfirmation = force
         confirmedSelection = selected
         forceConsent = force ? preparation.forceIdentities : []
-        confirm = true
+        present(force: force)
     }
     /// One click, nothing to pick: the app and everything found for it, user data included.
     private func askCompleteRemoval() {
@@ -274,7 +280,13 @@ struct UninstallPlanView: View {
         forceConfirmation = false
         confirmedSelection = plan.completeSelection
         forceConsent = []
-        confirm = true
+        present(force: false)
+    }
+    /// The button already said what happens; once the user ticked "Don't ask again", it acts at once.
+    private func present(force: Bool) {
+        if force { confirmForce = true }
+        else if PocketConfirmation.removeApplicationItems.isSkipped { execute() }
+        else { confirm = true }
     }
     private func execute() {
         let selection = confirmedSelection, consent = forceConfirmation ? forceConsent : nil

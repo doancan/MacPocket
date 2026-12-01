@@ -227,10 +227,12 @@ private actor UninstallTrashFixture {
             return await trash.record(requests)
         })
         workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
-        async let first = workspace.uninstall(plan, selected: [plan.application.id])
-        await Task.yield()
+        let first = Task { await workspace.uninstall(plan, selected: [plan.application.id]) }
+        // The second click lands while the first removal is under way, however the tasks are scheduled.
+        for _ in 0..<1_000 where !workspace.busy { await Task.yield() }
+        XCTAssertTrue(workspace.busy, "the first removal never started")
         let second = await workspace.uninstall(plan, selected: [plan.application.id])
-        let firstResult = await first
+        let firstResult = await first.value
         XCTAssertTrue(firstResult, workspace.failure ?? "")
         XCTAssertFalse(second)
         let paths = await trash.paths()
@@ -248,10 +250,11 @@ private actor UninstallTrashFixture {
                                          version: "1", build: "1", channel: .unknown, identity: plan.application.identity, sipProtected: false)
         workspace.applications = [plan.application, apple]
         workspace.checked = [plan.application.id, apple.id]
-        async let first = workspace.uninstallChecked()
-        await Task.yield()
+        let first = Task { await workspace.uninstallChecked() }
+        for _ in 0..<1_000 where workspace.batchProgress == nil { await Task.yield() }
+        XCTAssertNotNil(workspace.batchProgress, "the first batch never started")
         let second = await workspace.uninstallChecked()
-        let firstResult = await first
+        let firstResult = await first.value
         XCTAssertFalse(second)
         XCTAssertFalse(firstResult, "the protected app is reported")
         let paths = await trash.paths()

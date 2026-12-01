@@ -606,7 +606,7 @@ struct LauncherMenuDetail: View {
             TextField("https://", text: $link).frame(width: 240).onSubmit(addLink)
             HStack {
                 Spacer()
-                Button("Vazgeç") { addingLink = false }
+                Button("Vazgeç") { addingLink = false }.keyboardShortcut(.cancelAction)
                 Button("Ekle", action: addLink).keyboardShortcut(.defaultAction).disabled(validLink == nil)
             }
         }

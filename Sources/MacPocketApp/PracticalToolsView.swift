@@ -544,12 +544,7 @@ struct PracticalToolsView: View {
                 Button { paste(into: text) } label: { Label("Panodan Al", systemImage: "clipboard") }
                     .controlSize(.small).disabled(workspace.running != nil)
             }
-            TextEditor(text: text).font(.system(.callout, design: .monospaced))
-                .scrollContentBackground(.hidden).padding(7)
-                .frame(height: tool == .diff ? 170 : 150)
-                .background(PocketTheme.sidebar, in: RoundedRectangle(cornerRadius: PocketRadius.small))
-                .overlay { RoundedRectangle(cornerRadius: PocketRadius.small).strokeBorder(PocketTheme.line) }
-                .accessibilityLabel(Text(title))
+            PracticalTextEditor(title: title, text: text, height: tool == .diff ? 170 : 150)
             Text("UTF-8 bayt: \(text.wrappedValue.utf8.count) / \(tool == .caseConverter ? CaseConverter.maximumInputBytes : PracticalTools.maximumInputBytes)")
                 .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
         }
@@ -674,4 +669,24 @@ struct PracticalToolsView: View {
     }
 
     private func open(_ id: String) { NotificationCenter.default.post(name: .pocketOpenTool, object: id) }
+}
+
+/// A monospaced input box. Its custom surface hides the system chrome, so it draws the focus ring itself.
+private struct PracticalTextEditor: View {
+    let title: LocalizedStringKey
+    @Binding var text: String
+    let height: CGFloat
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: PocketRadius.small)
+        TextEditor(text: $text).font(.system(.callout, design: .monospaced))
+            .scrollContentBackground(.hidden).padding(7)
+            .focused($focused)
+            .frame(height: height)
+            .background(PocketTheme.sidebar, in: shape)
+            .overlay { shape.strokeBorder(PocketTheme.line) }
+            .pocketFocusRing(focused, in: shape)
+            .accessibilityLabel(Text(title))
+    }
 }

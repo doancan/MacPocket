@@ -52,7 +52,8 @@ struct InternetControlView: View {
                             Text("Engelle").tag(AppNetworkAction.deny)
                         }.frame(maxWidth: 180, alignment: .trailing).disabled(model.busy)
                             .pocketMenuPicker()
-                        Button("Kaldır") { model.remove(rule.id) }.disabled(model.busy)
+                        Button("Kaldır", role: .destructive) { model.remove(rule.id) }.disabled(model.busy)
+                            .help("Bu uygulamanın kuralını kaldır; uygulamanın internet erişimine yeniden izin verilir")
                     }
                 }
             }

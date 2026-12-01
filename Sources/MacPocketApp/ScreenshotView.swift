@@ -454,6 +454,8 @@ private struct HistoryTile: View {
                                 .frame(width: 24, height: 24).background(.black.opacity(0.55), in: Circle())
                         }
                         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                        .help("Diğer işlemler")
+                        .accessibilityLabel("Diğer işlemler")
                     }
                     .padding(6)
                     .disabled(outputBusy)

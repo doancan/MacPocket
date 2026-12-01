@@ -40,6 +40,7 @@ struct PocketSettingsView: View {
 // MARK: - General
 
 private struct PocketGeneralSettings: View {
+    @State private var confirmationsSkipped = false
     var model: PocketModel
     @ObservedObject var loginItem: LoginItemController
     @State private var language = AppLanguage.stored
@@ -129,6 +130,15 @@ private struct PocketGeneralSettings: View {
             } header: { Text("Çıkış") }
 
             UpdateSettingsSection()
+
+            Section {
+                LabeledContent("Atlanan onaylar") {
+                    Button("Yeniden Sor") { PocketConfirmation.resetAll(); confirmationsSkipped = false }
+                        .disabled(!confirmationsSkipped)
+                }
+                Text("“Bir daha sorma” ile kapattığın onay pencereleri yeniden gösterilir.").font(.callout).foregroundStyle(.secondary)
+            } header: { Text("Onaylar") }
+            .onAppear { confirmationsSkipped = PocketConfirmation.anySkipped }
 
             Section {
                 LabeledContent("Pencere Geçişi") {
