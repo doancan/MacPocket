@@ -5,6 +5,8 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.2.1 — December 1, 2026
+
 ### Features
 - **Stats Bar:** "Icons only" shows every menu bar item, and the CPU, Memory, Disk… tabs of the panel it opens, as just their symbols, in the least room; each keeps its own look for when it is switched off again.
 - **Stats Bar:** The General page is now a compact settings list with pop-up menus: Menu bar (show, layout, icons only, refresh, size unit), All items (text size, label, symbol, color rule, accent and decimals for every item at once, "Mixed" while they differ), Grouped icon and Panel. The panel options choose the tab style (icon and name, icon only, name only), its height, the opening tab and which tabs it shows, without turning off their menu bar items. Style rows in each module's settings are pop-up menus too.
