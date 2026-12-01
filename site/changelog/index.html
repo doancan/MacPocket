@@ -40,12 +40,13 @@
   <main id="main" class="wrap changelog">
     <div class="intro">
       <h1>Changelog</h1>
-      <p>What changed in each release. The latest version is 1.2.0; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
-      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.2.0</a></p>
+      <p>What changed in each release. The latest version is 1.2.1; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.2.1</a></p>
     </div>
     <nav class="versions" aria-label="Versions">
       <h2>Versions</h2>
       <ol>
+        <li><a href="#v1-2-1">1.2.1</a></li>
         <li><a href="#v1-2-0">1.2.0</a></li>
         <li><a href="#v1-1-0">1.1.0</a></li>
         <li><a href="#v1-0-1">1.0.1</a></li>
@@ -64,8 +65,65 @@
       </ol>
     </nav>
     <div class="releases">
+      <section class="release" id="v1-2-1">
+        <h2>1.2.1 <span class="badge-latest">Latest</span> <time datetime="2026-12-01">December 1, 2026</time></h2>
+        <h3 class="kind-features">Features</h3>
+        <ul>
+          <li><strong>Stats Bar:</strong> "Icons only" shows every menu bar item, and the CPU, Memory, Disk… tabs of the panel it opens, as just their symbols, in the least room; each keeps its own look for when it is switched off again.</li>
+          <li><strong>Stats Bar:</strong> The General page is now a compact settings list with pop-up menus: Menu bar (show, layout, icons only, refresh, size unit), All items (text size, label, symbol, color rule, accent and decimals for every item at once, "Mixed" while they differ), Grouped icon and Panel. The panel options choose the tab style (icon and name, icon only, name only), its height, the opening tab and which tabs it shows, without turning off their menu bar items. Style rows in each module's settings are pop-up menus too.</li>
+          <li><strong>Stats Bar:</strong> The grouped item's fixed-symbol style can use another symbol: pick one from a gallery or type any SF Symbol name.</li>
+          <li><strong>Keep Awake:</strong> The menu bar item can use a cup, eye, moon, lightbulb or bolt (outlined while off, filled while awake), and a right click on it can start or stop keeping awake with the duration you chose last.</li>
+          <li><strong>Keep Awake:</strong> Keep the Mac awake until a time of day ("until 18:30", tomorrow when that time has passed). The Power page and the menu bar choose the duration from one pop-up menu with a Start button, which remembers the last choice.</li>
+          <li><strong>Keep Awake:</strong> Battery protection ends a session on battery power when the charge falls to 10%, 20% or 30%, and says why.</li>
+          <li><strong>Applications:</strong> The page opens on a summary of the apps found, available updates, apps not opened for 90 days, leftovers and installer files in Downloads and on the Desktop, each with a Review button and one main action. "Manage Apps" opens a manager with Uninstaller, Updater and Leftovers sections, filters with counts (all, unused, suspicious, selected, by store and vendor), search, sorting by name, size or last use, and a checklist that removes the ticked apps together.</li>
+          <li><strong>Benchmark:</strong> When a benchmark or stress test ends while MacPocket is in the background, a notification gives the score or the stability (if notifications are allowed).</li>
+          <li><strong>Confirmations:</strong> Confirmation dialogs for removing apps, installer files and leftovers, clearing the shelf and clearing the outage history have a “Don’t ask again” checkbox; once ticked, the button acts at once. Settings › General › Confirmations shows them again.</li>
+        </ul>
+        <h3 class="kind-changed">Changed</h3>
+        <ul>
+          <li><strong>Applications:</strong> Uninstalling, removing several apps at once, app leftovers and installer files always delete permanently, so the space comes back at once; the Trash option is gone from this page. Every confirmation names what goes and says it can’t be undone.</li>
+          <li><strong>Applications:</strong> Sizes, last use and signatures are measured in parallel in the background and remembered until an app changes, so the list appears at once and fills in as it goes.</li>
+        </ul>
+        <h3 class="kind-fixed">Fixed</h3>
+        <ul>
+          <li><strong>Network diagnosis:</strong> A router (or a network) that ignores ping while traffic gets through reads "Ignores ping" without a green check, the verdict no longer says the router answered, and a weak Wi-Fi signal is no longer blamed for it. Without a gateway the result no longer calls the router working. Each step tells VoiceOver whether it is OK or failing.</li>
+          <li><strong>Wi-Fi:</strong> The link rate shows "—" instead of "0 Mb/s" when macOS reports none, a hidden BSSID says it needs Location access, and a placeholder sample (−128 dBm, noise 0) that macOS returns between real ones no longer flashes on the Wi-Fi page, in the menu bar item or in the diagnosis; the last real reading stays.</li>
+          <li><strong>Drives:</strong> A link slower than the drive ("Bottleneck: PCIe 3.0 ×4") is shown as information, not as a warning triangle, and explains itself on hover in Disk Manager. Badge symbols are no longer read aloud by VoiceOver.</li>
+          <li><strong>Power:</strong> Scheduled power events whose time has passed are no longer listed as upcoming.</li>
+          <li><strong>Sensors:</strong> The DC input power help no longer claims it includes conversion losses; what it measures varies by model.</li>
+          <li><strong>Disk:</strong> Space macOS can free on its own is called "purgeable" and is kept apart from what Disk Cleaner can clean.</li>
+          <li><strong>Health:</strong> The disk trend warning says when the disk could fill ("At this rate the disk could fill in about 12 days") instead of "Disk almost full", and its detail explains how the estimate is made.</li>
+          <li><strong>Local network:</strong> A router found on the network that ignores ping reads "Ignores ping" instead of "No reply".</li>
+          <li><strong>Benchmark:</strong> "Start" says why it is unavailable (no test, or no drive for the disk test) instead of estimating "0 s"; run notices stay on the Tests tab and "Stopped" can be closed; deleting one result asks first.</li>
+          <li><strong>Benchmark:</strong> The history chart fits its axis to the scores and plots only the current test version; score bars no longer fill up at 2,000 on fast Macs; the compare menu tells runs apart and marks the one in use; an older result says so with a way back to the newest; unscored test file sizes are marked before a run.</li>
+          <li><strong>Benchmark:</strong> The copied summary names the conditions that may have lowered a result instead of a generic list.</li>
+          <li><strong>Benchmark:</strong> History written by a newer version keeps its extra fields and its order by date; when the first chosen drive fails, the next drive that measures is the scored one; drives whose file system lacks a full flush (some FUSE/NTFS drivers) fall back to fsync instead of failing.</li>
+          <li><strong>Accessibility:</strong> On the Performance page the test file pop-up has a name, score bars and stress tiles read their values, decorative symbols are hidden, disk cells say what they measure, and VoiceOver reads the score before the setup.</li>
+          <li><strong>Status colours:</strong> Every screen now uses one set of limits, so the same reading is never orange on one page and fine on another: disk 90 % full warns and 95 % is critical (Disk Manager used to warn at 80 % and the menu bar panel at 85 %), temperature 80/95 °C, battery 20/10 %, Wi-Fi −70/−80 dBm, swap 2/8 GB. A menu bar item's own limits, once set, still apply to that item.</li>
+          <li><strong>Status colours:</strong> A fully charged Bluetooth device or a fan at top speed is no longer drawn orange or red in the menu bar panels.</li>
+          <li><strong>Memory pressure:</strong> A level macOS doesn't define reads "Unknown" everywhere instead of "Critical" on the memory card and "Unknown" in the menu bar.</li>
+          <li><strong>Wi-Fi:</strong> "Fair" and "Weak" start at −70 and −80 dBm, the same points where the signal turns orange and red.</li>
+          <li><strong>Applications:</strong> A symlinked app in an application folder no longer hides the apps in the folder listed right after it.</li>
+          <li><strong>Disk Manager:</strong> Ejecting an APFS drive (most external SSDs) no longer fails with “in use” while Finder ejects it at once: the APFS container’s volumes are unmounted before the drive is ejected. A drive whose enclosure stays attached after ejecting is marked “Ejected · safe to unplug” instead of offering Eject again.</li>
+          <li><strong>Search fields:</strong> Search fields show the system focus ring while you type in them.</li>
+          <li><strong>Text fields:</strong> Clicking an empty part of a window ends editing in a text field, so the caret no longer stays in it.</li>
+          <li><strong>Tools:</strong> The text boxes of the practical tools and an AI account's name show the focus ring while you edit them.</li>
+          <li><strong>Shelf and Network:</strong> Clearing the shelf's unpinned items and the internet outage history now ask first and say what is deleted; removing a shelf item or an internet control rule is marked as destructive.</li>
+          <li><strong>Accessibility:</strong> The "…" menu on screenshot history tiles has a name for VoiceOver, and Esc closes the menu bar's add-link popover.</li>
+          <li><strong>Applications:</strong> The installer files sheet centers its empty and error states, and empty sizes read “0 KB” instead of “Zero kB”.</li>
+          <li><strong>Stats Bar:</strong> The AI Quotas item's warning and critical sliders now change the item's colors: they edit the same alert levels as the AI Quotas window, which the item always used, so moving them no longer did nothing.</li>
+          <li><strong>Stats Bar:</strong> The Bluetooth Batteries item is colored like its panel and page: at or below the low-battery threshold red, up to 15 points above it orange. The Stats Bar edits that same threshold, so changing it on the page recolors the item at once.</li>
+          <li><strong>Stats Bar:</strong> The Power panel colors the battery ring with the item's battery thresholds instead of fixed 10% and 20%, so the ring and the item agree at every charge.</li>
+          <li><strong>Stats Bar:</strong> The grouped item's warning dot now gives the same verdict as Overview and the Health item (one health report), plus a low battery under the alert threshold set in Settings › Notifications. The dot no longer warned about a disk Overview called fine, or stayed off while Overview warned about heat or swap.</li>
+          <li><strong>Network:</strong> Download and upload speeds and transferred data on Overview, the Network Traffic page and the Health hint now use the size unit chosen in the Stats Bar (binary or decimal), like the menu bar. Disk sizes stay decimal, as in Finder.</li>
+          <li><strong>Displays:</strong> The menu bar's night mode offers the same pause as the Displays page: "Bir saatliğine kapat" in the day too, and "Yeniden aç" to end it. The "set by hand" note shows only while a schedule runs, as on the page.</li>
+          <li><strong>Clipboard:</strong> In the menu bar, a click says "copy" when pasting on select is off, images no longer offer "plain text", and the menu adds "Finder’da göster" for files and link cleaning, like the Clipboard History page.</li>
+          <li><strong>Stats Bar:</strong> The Launcher and Events items update when a favorite is added or an event is recorded, also while monitoring is paused.</li>
+          <li><strong>Keep Awake:</strong> Switching "Keep the display on too" now changes the running session at once, in the Power page and in the menu bar alike, instead of waiting for the next session; both show the session's real state. The Power page and the menu bar now offer the same durations (15 min, 30 min, 1, 2, 4 and 8 hours, or until stopped), and an open menu bar panel follows automation being switched on or off in the window.</li>
+        </ul>
+      </section>
       <section class="release" id="v1-2-0">
-        <h2>1.2.0 <span class="badge-latest">Latest</span> <time datetime="2026-11-30">November 30, 2026</time></h2>
+        <h2>1.2.0 <time datetime="2026-11-30">November 30, 2026</time></h2>
         <h3 class="kind-improved">Improved</h3>
         <ul>
           <li><strong>System Monitoring:</strong> The Overview has one memory and swap card: a donut of the components (cached files and free memory separated, always adding up to the physical memory), a tank filled to the swap in use that turns orange and then red as it nears full, and the kernel's pressure with the swap total. Its Memory cleaning section clears the file cache with the existing Maintenance <code>purge</code> task (one administrator prompt, confirmed first), reports the cache actually freed from a reading before and after, and advises from the pressure: when it is normal there is nothing to clean, and when it is raised the applications hold the memory, with a shortcut to the Task Manager sorted by memory.</li>
@@ -549,7 +607,7 @@
     <div class="wrap">
       <div class="foot-brand">
         <a class="brand" href="/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>Version 1.2.0 · MIT License · © 2026 MacPocket contributors</p>
+        <p>Version 1.2.1 · MIT License · © 2026 MacPocket contributors</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
         <ul>
