@@ -69,7 +69,24 @@ public enum ConnectionVerdict: String, Sendable, CaseIterable {
     case healthy, noLink, routerUnreachable, noInternet, dnsFailing, weakWiFi, slow
 }
 
+/// What the router's ping says about it.
+public enum RouterReply: Sendable, Equatable {
+    case answered
+    /// No echo, but the internet or the resolver answered through it: it forwards traffic and just ignores ping,
+    /// as many routers do.
+    case ignoresPing
+    /// No echo and nothing beyond it answered either.
+    case noReply
+    case noGateway
+}
+
 public enum ConnectionDiagnosis {
+    public static func routerReply(_ measurement: ConnectionMeasurement) -> RouterReply {
+        guard let router = measurement.router else { return .noGateway }
+        if router.reachable { return .answered }
+        return measurement.internet.reachable || measurement.dns.reachable ? .ignoresPing : .noReply
+    }
+
     /// A Wi-Fi signal at or below this is weak enough to explain a slow or lossy first hop.
     static let weakSignal = -75
     static let slowRouterMilliseconds = 30.0
@@ -90,8 +107,9 @@ public enum ConnectionDiagnosis {
         }
         // A network that blocks ICMP still resolves names; that is not an outage.
         if internetUp && !namesUp { return .dnsFailing }
-        if let rssi = measurement.wifiRSSI, rssi <= weakSignal, let router = measurement.router,
-           (router.milliseconds ?? .infinity) > slowRouterMilliseconds || router.loss >= lossyThreshold || !router.reachable {
+        // A router that ignores ping says nothing about the first hop once traffic beyond it gets through.
+        if let rssi = measurement.wifiRSSI, rssi <= weakSignal, let router = measurement.router, router.reachable,
+           (router.milliseconds ?? .infinity) > slowRouterMilliseconds || router.loss >= lossyThreshold {
             return .weakWiFi
         }
         let slowInternet = internetUp

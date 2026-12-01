@@ -23,6 +23,15 @@ struct WiFiLink: Equatable, Sendable {
 
     var isAssociated: Bool { powerOn && channel != nil && rssi != 0 }
 
+    /// CoreWLAN reports 0 when it has no rate for the link; that is "unknown", not a dead connection.
+    var transmitRateText: String { transmitRate > 0 ? "\(Int(transmitRate.rounded())) Mb/s" : "—" }
+
+    /// macOS hides the BSSID from apps without Location access; say so instead of a bare dash.
+    func bssidText(canShowNames: Bool) -> String {
+        if let bssid { return bssid }
+        return canShowNames ? "—" : String(localized: "Konum izni gerekir")
+    }
+
     var observation: WiFiNetworkObservation? {
         guard let channel, let band else { return nil }
         return WiFiNetworkObservation(ssid: ssid, bssid: bssid, rssi: rssi, channel: channel, band: band, widthMHz: widthMHz)
@@ -308,9 +317,9 @@ struct WiFiView: View {
                 metric("Gürültü", "\(link.noise) dBm", symbol: "waveform")
                 metric("Sinyal/gürültü (SNR)", "\(link.rssi - link.noise) dB", symbol: "chart.line.uptrend.xyaxis",
                        tint: link.rssi - link.noise < 25 ? .orange : .secondary)
-                metric("Bağlantı hızı", "\(Int(link.transmitRate)) Mb/s", symbol: "speedometer")
+                metric("Bağlantı hızı", link.transmitRateText, symbol: "speedometer")
                 metric("Kanal", channelText(link), symbol: "dot.radiowaves.left.and.right")
-                metric("BSSID (modem)", link.bssid ?? "—", symbol: "antenna.radiowaves.left.and.right")
+                metric("BSSID (modem)", link.bssidText(canShowNames: model.canShowNames), symbol: "antenna.radiowaves.left.and.right")
                 metric("Bu Mac’in adresi", link.hardwareAddress ?? "—", symbol: "desktopcomputer")
                 if let country = link.countryCode { metric("Ülke kodu", country, symbol: "globe") }
             }

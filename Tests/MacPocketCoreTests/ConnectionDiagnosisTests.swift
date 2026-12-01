@@ -41,6 +41,23 @@ final class ConnectionDiagnosisTests: XCTestCase {
         XCTAssertEqual(ConnectionDiagnosis.verdict(measurement(router: probe(5, loss: 1.0 / 3), internet: probe(15), dns: probe(20), rssi: -78)), .weakWiFi)
     }
 
+    /// A router that ignores ping while the internet answers is forwarding traffic: that is not a weak first
+    /// hop, however weak the signal.
+    func testARouterThatIgnoresPingIsNotBlamedOnTheWiFi() {
+        XCTAssertEqual(ConnectionDiagnosis.verdict(measurement(router: probe(nil), internet: probe(15), dns: probe(20), rssi: -80)), .healthy)
+        // With only names answering the silent router still says nothing about the first hop.
+        XCTAssertEqual(ConnectionDiagnosis.verdict(measurement(router: probe(nil), internet: probe(nil), dns: probe(20), rssi: -80)), .healthy)
+    }
+
+    /// How the router hop is described: a silent router behind a working path is "ignores ping", not "no reply".
+    func testRouterReplyDistinguishesASilentRouterFromADeadOne() {
+        XCTAssertEqual(ConnectionDiagnosis.routerReply(measurement(router: probe(3), internet: probe(12), dns: probe(20))), .answered)
+        XCTAssertEqual(ConnectionDiagnosis.routerReply(measurement(router: probe(nil), internet: probe(12), dns: probe(20))), .ignoresPing)
+        XCTAssertEqual(ConnectionDiagnosis.routerReply(measurement(router: probe(nil), internet: probe(nil), dns: probe(20))), .ignoresPing)
+        XCTAssertEqual(ConnectionDiagnosis.routerReply(measurement(router: probe(nil), internet: probe(nil), dns: probe(nil))), .noReply)
+        XCTAssertEqual(ConnectionDiagnosis.routerReply(measurement(internet: probe(12), dns: probe(20))), .noGateway)
+    }
+
     func testSlowLatencyLossOrDNS() {
         XCTAssertEqual(ConnectionDiagnosis.verdict(measurement(router: probe(3), internet: probe(220), dns: probe(20))), .slow)
         XCTAssertEqual(ConnectionDiagnosis.verdict(measurement(router: probe(3), internet: probe(20, loss: 1.0 / 3), dns: probe(20))), .slow)

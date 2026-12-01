@@ -20,6 +20,13 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Applications:** Sizes, last use and signatures are measured in parallel in the background and remembered until an app changes, so the list appears at once and fills in as it goes.
 
 ### Fixed
+- **Network diagnosis:** A router that ignores ping while the internet answers through it reads "Ignores ping · traffic passes" instead of "No reply", and a weak Wi-Fi signal is no longer blamed for it.
+- **Wi-Fi:** The link rate shows "—" instead of "0 Mb/s" when macOS reports none, and a hidden BSSID says it needs Location access.
+- **Drives:** A link slower than the drive ("Bottleneck: PCIe 3.0 ×4") is shown as information, not as a warning triangle.
+- **Power:** Scheduled power events whose time has passed are no longer listed as upcoming.
+- **Sensors:** The DC input power help no longer claims it includes conversion losses; on some Macs it reads below System power.
+- **Disk:** Space macOS can free on its own is called "purgeable" and is kept apart from what Disk Cleaner can clean.
+- **Health:** The disk trend warning says when the disk could fill ("At this rate the disk could fill in ~12 days") instead of "Disk almost full".
 - **Applications:** A symlinked app in an application folder no longer hides the apps in the folder listed right after it.
 - **Disk Manager:** Ejecting an APFS drive (most external SSDs) no longer fails with “in use” while Finder ejects it at once: the APFS container’s volumes are unmounted before the drive is ejected. A drive whose enclosure stays attached after ejecting is marked “Ejected · safe to unplug” instead of offering Eject again.
 - **Search fields:** Search fields show the system focus ring while you type in them.

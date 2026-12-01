@@ -518,7 +518,7 @@ private struct VolumeCapacityRow: View {
                 if showName { Text(verbatim: capacity.name).font(.callout.weight(.medium)).lineLimit(1) }
                 Text("\(pocketDiskBytes(capacity.availableBytes)) boş").font(.callout.weight(.semibold)).monospacedDigit()
                 if capacity.purgeableBytes > 0 {
-                    InfoButton(text: String(localized: "\(pocketDiskBytes(capacity.purgeableBytes)) temizlenebilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür."))
+                    InfoButton(text: String(localized: "\(pocketDiskBytes(capacity.purgeableBytes)) boşaltılabilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür. MacPocket’in Disk Temizleyici’de temizleyebileceği alandan ayrıdır."))
                         .font(.caption)
                 }
                 Spacer(minLength: PocketSpacing.s)

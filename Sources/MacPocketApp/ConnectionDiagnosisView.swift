@@ -310,7 +310,10 @@ struct ConnectionDiagnosisView: View {
         case .mac:
             guard measurement.hasLink else { return String(localized: "Ağ yok") }
             return measurement.wifiRSSI.map { "Wi-Fi \($0) dBm" } ?? String(localized: "Bağlı")
-        case .router: return text(measurement.router)
+        case .router:
+            // Many routers drop ping; once traffic gets past them, silence is not a fault.
+            if ConnectionDiagnosis.routerReply(measurement) == .ignoresPing { return String(localized: "Ping’e kapalı · trafik geçiyor") }
+            return text(measurement.router)
         case .internet: return text(measurement.internet)
         case .dns: return text(measurement.dns)
         }

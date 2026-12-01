@@ -372,6 +372,11 @@ public enum PMScheduleParser {
         return events
     }
 
+    /// What is still to come: pmset keeps listing one-shot events after their time has passed.
+    public static func upcoming(_ events: [PMScheduledEvent], now: Date) -> [PMScheduledEvent] {
+        events.filter { event in event.repeating || (event.date.map { $0 >= now } ?? true) }
+    }
+
     static func parseDate(_ text: String) -> Date? {
         // pmset prints either a 2- or 4-digit year; a 4-digit pattern would read "26" as year 26.
         guard let datePart = text.split(separator: " ").first,

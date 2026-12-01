@@ -1696,7 +1696,6 @@
 "Sıcaklıklar" = "Temperatures";
 "SMC: Mac’in toplam anlık güç tüketimi" = "SMC: the Mac’s total power draw right now";
 "DC giriş gücü" = "DC input power";
-"SMC: güç kaynağından gelen giriş gücü; dönüşüm kayıplarını da içerir" = "SMC: input power from the power supply, including conversion losses";
 "Tüm sensörler" = "All sensors";
 "Bu Mac sıcaklık sensörü yayınlamıyor." = "This Mac doesn’t publish temperature sensors.";
 "Sensörler okunuyor…" = "Reading sensors…";
@@ -5086,7 +5085,7 @@
 "Disk Temizleyici" = "Disk Cleaner";
 "%@ bölümünü bağla" = "Mount %@";
 "%@ klasörünü haritada aç" = "Open %@ in the map";
-"%@ temizlenebilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür." = "%@ is purgeable: files that also live in iCloud, snapshots and caches. macOS frees it itself when it needs the room, so it isn’t counted as “free” and shows hatched in the bar.";
+"%@ boşaltılabilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür. MacPocket’in Disk Temizleyici’de temizleyebileceği alandan ayrıdır." = "%@ is purgeable: files that also live in iCloud, snapshots and caches. macOS frees it itself when it needs the room, so it isn’t counted as “free” and shows hatched in the bar. It is separate from what MacPocket’s Disk Cleaner can clean.";
 "/Library, /opt, /usr/local ve /Users/Shared: tüm kullanıcılar için kurulan bileşenler ve paylaşılan dosyalar." = "/Library, /opt, /usr/local and /Users/Shared: components installed for all users and shared files.";
 "APFS kapsayıcısının bildirdiği, bu bölümlerin gerçekten kapladığı alan; tahmin değil." = "What the APFS container reports these volumes really occupy; not an estimate.";
 "Açıklanamayan" = "Unexplained";
@@ -5106,7 +5105,7 @@
 "Sistem Kitaplığı" = "System Library";
 "Süre sınırına ulaşıldı" = "Time limit reached";
 "Tam değer" = "Exact";
-"Temizlenebilir: %@" = "Purgeable: %@";
+"Boşaltılabilir (macOS): %@" = "Purgeable (macOS): %@";
 "Uygulama Konteynerleri" = "App Containers";
 "Uygulamalar sayfasını aç" = "Open the Applications page";
 "diskutil bir hata bildirdi." = "diskutil reported an error.";
@@ -5437,3 +5436,8 @@
 "Onaylar" = "Confirmations";
 "Çıkarıldı · kabloyu çekebilirsin" = "Ejected · safe to unplug";
 "Disk güvenle çıkarıldı. Bazı kasalar kablo çekilene kadar listede görünmeye devam eder." = "The disk was ejected safely. Some enclosures stay in the list until the cable is pulled.";
+"Ping’e kapalı · trafik geçiyor" = "Ignores ping · traffic passes";
+"Konum izni gerekir" = "Needs Location access";
+"SMC (PDTR): güç girişinin bildirdiği değer. Her Mac’te tüm sistemi kapsamaz; masaüstü Mac’lerde Sistem gücünden düşük çıkabilir, ikisini karşılaştırma." = "SMC (PDTR): the value the power input reports. It doesn’t cover the whole system on every Mac; on desktop Macs it can read lower than System power, so don’t compare the two.";
+"Bu hızla disk bir günde dolabilir" = "At this rate the disk could fill within a day";
+"Bu hızla disk ~%lld günde dolabilir" = "At this rate the disk could fill in ~%lld days";
