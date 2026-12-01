@@ -192,7 +192,7 @@ private struct SystemDataOverview: View {
                     // bytes".
                     if let report {
                         stat("Boş alan", byteText(report.freeBytes),
-                             help: "macOS’un geri verebileceği tahmini \(byteText(report.purgeableBytes)) ayrıca var")
+                             help: "Ayrıca macOS’un kendisinin boşaltabileceği tahmini \(byteText(report.purgeableBytes)) boşaltılabilir alan var")
                     } else {
                         stat("Boş alan", "—", help: "Tarama bitince gösterilir")
                     }

@@ -21,6 +21,14 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Applications:** Sizes, last use and signatures are measured in parallel in the background and remembered until an app changes, so the list appears at once and fills in as it goes.
 
 ### Fixed
+- **Network diagnosis:** A router (or a network) that ignores ping while traffic gets through reads "Ignores ping" without a green check, the verdict no longer says the router answered, and a weak Wi-Fi signal is no longer blamed for it. Without a gateway the result no longer calls the router working. Each step tells VoiceOver whether it is OK or failing.
+- **Wi-Fi:** The link rate shows "—" instead of "0 Mb/s" when macOS reports none, a hidden BSSID says it needs Location access, and a placeholder sample (−128 dBm, noise 0) that macOS returns between real ones no longer flashes on the Wi-Fi page, in the menu bar item or in the diagnosis; the last real reading stays.
+- **Drives:** A link slower than the drive ("Bottleneck: PCIe 3.0 ×4") is shown as information, not as a warning triangle, and explains itself on hover in Disk Manager. Badge symbols are no longer read aloud by VoiceOver.
+- **Power:** Scheduled power events whose time has passed are no longer listed as upcoming.
+- **Sensors:** The DC input power help no longer claims it includes conversion losses; what it measures varies by model.
+- **Disk:** Space macOS can free on its own is called "purgeable" and is kept apart from what Disk Cleaner can clean.
+- **Health:** The disk trend warning says when the disk could fill ("At this rate the disk could fill in about 12 days") instead of "Disk almost full", and its detail explains how the estimate is made.
+- **Local network:** A router found on the network that ignores ping reads "Ignores ping" instead of "No reply".
 - **Benchmark:** "Start" says why it is unavailable (no test, or no drive for the disk test) instead of estimating "0 s"; run notices stay on the Tests tab and "Stopped" can be closed; deleting one result asks first.
 - **Benchmark:** The history chart fits its axis to the scores and plots only the current test version; score bars no longer fill up at 2,000 on fast Macs; the compare menu tells runs apart and marks the one in use; an older result says so with a way back to the newest; unscored test file sizes are marked before a run.
 - **Benchmark:** The copied summary names the conditions that may have lowered a result instead of a generic list.

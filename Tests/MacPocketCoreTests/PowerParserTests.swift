@@ -290,6 +290,20 @@ final class PowerParserTests: XCTestCase {
         XCTAssertTrue(PMScheduleParser.parse("").isEmpty)
     }
 
+    /// pmset keeps listing one-shot events whose time has passed; they are history, not schedule. Repeating
+    /// events and ones whose date couldn't be read stay.
+    func testPastOneShotEventsAreNotUpcoming() throws {
+        let events = PMScheduleParser.parse(Self.schedule)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "MM/dd/yyyy HH:mm:ss"
+        let now = try XCTUnwrap(formatter.date(from: "10/31/2026 12:00:00"))
+        let upcoming = PMScheduleParser.upcoming(events, now: now)
+        XCTAssertEqual(upcoming.map(\.type), ["wakepoweron", "sleep", "wakeorpoweron"], "the 30 Oct wake has passed")
+        let unreadable = PMScheduleParser.parse("Scheduled power events:\n [0]  wake at sometime by 'x'")
+        XCTAssertEqual(PMScheduleParser.upcoming(unreadable, now: now).count, 1, "an unparsed date is kept, not hidden")
+    }
+
     // MARK: timeline
 
     func testTimelineMergeDeduplicatesLocalRecords() throws {

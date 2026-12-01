@@ -178,7 +178,7 @@ struct StorageOverviewPanel<Top: View>: View {
                     PurgeableHatch(tint: PocketPage.diskManager.tint)
                         .frame(width: purgeableWidth)
                         .offset(x: usedWidth - purgeableWidth)
-                        .help(Text("Temizlenebilir: \(pocketDiskBytes(volume.purgeableBytes))"))
+                        .help(Text("Boşaltılabilir (macOS): \(pocketDiskBytes(volume.purgeableBytes))"))
                 }
             }
             .background { PocketTheme.sidebar }

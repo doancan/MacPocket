@@ -175,7 +175,7 @@ final class PowerCenterModel {
 
     func loadSchedule() async {
         do {
-            assign(\.schedule, try await PowerCommandReader.schedule())
+            assign(\.schedule, PMScheduleParser.upcoming(try await PowerCommandReader.schedule(), now: Date()))
             assign(\.scheduleError, nil)
         } catch is CancellationError {
         } catch {

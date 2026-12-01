@@ -361,6 +361,7 @@ private struct DriveCard: View {
             PocketFlowLayout(spacing: PocketSpacing.xs, lineSpacing: PocketSpacing.xs) {
                 ForEach(Array(connection.badges(measuredSequentialRead: nil, deviationsOnly: true).enumerated()), id: \.offset) { _, badge in
                     MiniBadge(text: badge.text, systemImage: badge.symbol, tint: badge.tint)
+                        .help(connection.detailText(measuredSequentialRead: nil))
                 }
                 if let temperature = reading?.health.temperatureCelsius {
                     MiniBadge(text: "\(temperature.formatted(.number.precision(.fractionLength(0)))) °C", systemImage: "thermometer.medium")
@@ -523,7 +524,7 @@ private struct VolumeCapacityRow: View {
                     Text(verbatim: "· \(note)").font(.callout).foregroundStyle(PocketTone(status: level).readableTextColor)
                 }
                 if capacity.purgeableBytes > 0 {
-                    InfoButton(text: String(localized: "\(pocketDiskBytes(capacity.purgeableBytes)) temizlenebilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür."))
+                    InfoButton(text: String(localized: "\(pocketDiskBytes(capacity.purgeableBytes)) boşaltılabilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür. MacPocket’in Disk Temizleyici’de temizleyebileceği alandan ayrıdır."))
                         .font(.caption)
                 }
                 Spacer(minLength: PocketSpacing.s)

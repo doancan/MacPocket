@@ -321,7 +321,15 @@ extension HealthIssue {
         case .swap: String(localized: "Takas alanı büyüdü")
         case .thermal: String(localized: "Mac ısınıyor")
         case .diskLow: String(localized: "Başlangıç diskinde yer az")
-        case .diskFillingSoon: String(localized: "Disk dolmak üzere")
+        case .diskFillingSoon:
+            // About the rate of filling, not fullness: saying when keeps it from reading as a contradiction of a
+            // disk bar that is not orange yet.
+            if let days = value, days.isFinite {
+                days < 1.5 ? String(localized: "Bu hızla disk bir günde dolabilir")
+                    : String(localized: "Bu hızla disk yaklaşık \(Int(days.rounded())) günde dolabilir")
+            } else {
+                String(localized: "Disk dolmak üzere")
+            }
         }
     }
 
@@ -337,7 +345,8 @@ extension HealthIssue {
         case .diskLow:
             String(localized: "Boş alan %\(Int(((value ?? 0) * 100).rounded())); güncellemeler ve takas alanı için yer gerekir.")
         case .diskFillingSoon:
-            String(localized: "Son haftanın hızıyla yaklaşık \(Int((value ?? 0).rounded())) gün içinde dolacak.")
+            // The title already says when; this says how the estimate was made.
+            String(localized: "Tahmin, son bir haftadaki doluluk artışından yapılır; bir kez yer açmak tahmini uzatır.")
         }
     }
 

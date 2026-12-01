@@ -23,6 +23,33 @@ struct WiFiLink: Equatable, Sendable {
 
     var isAssociated: Bool { powerOn && channel != nil && rssi != 0 }
 
+    /// CoreWLAN sometimes returns a placeholder sample (−128 dBm, noise 0) between real ones; it is not a reading.
+    var hasValidSignal: Bool { WiFiSignal.isPlausible(rssi) }
+    var hasValidNoise: Bool { WiFiSignal.isPlausible(noise) }
+    var noiseText: String { hasValidNoise ? "\(noise) dBm" : "—" }
+
+    /// The link to show. CoreWLAN hands back placeholders between real samples (−128 dBm, noise 0, rate 0), one
+    /// field at a time; each keeps its last real value on the same network instead of flashing on screen.
+    static func settled(_ new: WiFiLink?, previous: WiFiLink?) -> WiFiLink? {
+        guard let new else { return nil }
+        guard new.isAssociated, let previous, previous.isAssociated, previous.channel == new.channel else { return new }
+        var shown = new
+        if !new.hasValidSignal, previous.hasValidSignal { shown.rssi = previous.rssi }
+        if !new.hasValidNoise, previous.hasValidNoise { shown.noise = previous.noise }
+        if new.transmitRate <= 0, previous.transmitRate > 0 { shown.transmitRate = previous.transmitRate }
+        return shown
+    }
+    var snrText: String { hasValidSignal && hasValidNoise ? "\(rssi - noise) dB" : "—" }
+
+    /// CoreWLAN reports 0 when it has no rate for the link; that is "unknown", not a dead connection.
+    var transmitRateText: String { transmitRate > 0 ? "\(Int(transmitRate.rounded())) Mb/s" : "—" }
+
+    /// macOS hides the BSSID from apps without Location access; say so instead of a bare dash.
+    func bssidText(canShowNames: Bool) -> String {
+        if let bssid { return bssid }
+        return canShowNames ? "—" : String(localized: "Konum izni gerekir")
+    }
+
     var observation: WiFiNetworkObservation? {
         guard let channel, let band else { return nil }
         return WiFiNetworkObservation(ssid: ssid, bssid: bssid, rssi: rssi, channel: channel, band: band, widthMHz: widthMHz)
@@ -152,8 +179,8 @@ final class WiFiModel: NSObject, ObservableObject, CLLocationManagerDelegate {
         Task { await scan() }
         while !Task.isCancelled {
             let link = await Task.detached(priority: .utility) { WiFiReader.link() }.value
-            self.link = link
-            if let link, link.isAssociated {
+            self.link = WiFiLink.settled(link, previous: self.link)
+            if let link, link.isAssociated, link.hasValidSignal {
                 history.append(Double(link.rssi))
                 if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
             }
@@ -305,12 +332,12 @@ struct WiFiView: View {
             Divider()
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: PocketSpacing.m)], alignment: .leading,
                       spacing: PocketSpacing.m) {
-                metric("Gürültü", "\(link.noise) dBm", symbol: "waveform")
-                metric("Sinyal/gürültü (SNR)", "\(link.rssi - link.noise) dB", symbol: "chart.line.uptrend.xyaxis",
-                       tint: link.rssi - link.noise < 25 ? .orange : .secondary)
-                metric("Bağlantı hızı", "\(Int(link.transmitRate)) Mb/s", symbol: "speedometer")
+                metric("Gürültü", link.noiseText, symbol: "waveform")
+                metric("Sinyal/gürültü (SNR)", link.snrText, symbol: "chart.line.uptrend.xyaxis",
+                       tint: link.hasValidSignal && link.hasValidNoise && link.rssi - link.noise < 25 ? .orange : .secondary)
+                metric("Bağlantı hızı", link.transmitRateText, symbol: "speedometer")
                 metric("Kanal", channelText(link), symbol: "dot.radiowaves.left.and.right")
-                metric("BSSID (modem)", link.bssid ?? "—", symbol: "antenna.radiowaves.left.and.right")
+                metric("BSSID (modem)", link.bssidText(canShowNames: model.canShowNames), symbol: "antenna.radiowaves.left.and.right")
                 metric("Bu Mac’in adresi", link.hardwareAddress ?? "—", symbol: "desktopcomputer")
                 if let country = link.countryCode { metric("Ülke kodu", country, symbol: "globe") }
             }

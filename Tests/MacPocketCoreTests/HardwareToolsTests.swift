@@ -122,6 +122,9 @@ final class WiFiAnalysisTests: XCTestCase {
     }
 
     func testSignalQuality() {
+        XCTAssertFalse(WiFiSignal.isPlausible(-128), "CoreWLAN's placeholder between samples")
+        XCTAssertFalse(WiFiSignal.isPlausible(0))
+        XCTAssertTrue(WiFiSignal.isPlausible(-63))
         XCTAssertEqual(WiFiSignalQuality(rssi: -41), .excellent)
         XCTAssertEqual(WiFiSignalQuality(rssi: -60), .good)
         XCTAssertEqual(WiFiSignalQuality(rssi: -70), .fair)

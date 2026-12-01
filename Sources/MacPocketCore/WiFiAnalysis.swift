@@ -33,6 +33,13 @@ public struct WiFiNetworkObservation: Equatable, Sendable {
     }
 }
 
+public enum WiFiSignal {
+    /// CoreWLAN reports 0 or −128 dBm between real samples; real readings (signal and noise) sit in this range.
+    public static let plausibleRange = -120 ... -1
+
+    public static func isPlausible(_ dBm: Int) -> Bool { plausibleRange.contains(dBm) }
+}
+
 public enum WiFiSignalQuality: Int, Sendable, Comparable {
     case weak, fair, good, excellent
 
