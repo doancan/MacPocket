@@ -171,8 +171,8 @@ final class FanSensor {
         }
     }
 
-    /// Power in watts on Apple silicon: total system draw (PSTR) and the DC input reading (PDTR). PDTR does not
-    /// cover the whole system on every model (a Mac Studio reads well below PSTR), so the two are shown side
+    /// Power in watts on Apple silicon: total system draw (PSTR) and the DC input reading (PDTR). What PDTR covers
+    /// varies by model (on a Mac Studio it read from about half of PSTR to nearly equal), so the two are shown side
     /// by side, never compared. Nil where the SMC does not publish them, e.g. Intel Macs.
     func power() -> (system: Double?, input: Double?) {
         guard transport != nil else { return (nil, nil) }

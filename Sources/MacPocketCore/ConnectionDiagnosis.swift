@@ -69,22 +69,29 @@ public enum ConnectionVerdict: String, Sendable, CaseIterable {
     case healthy, noLink, routerUnreachable, noInternet, dnsFailing, weakWiFi, slow
 }
 
-/// What the router's ping says about it.
-public enum RouterReply: Sendable, Equatable {
+/// What a hop's ping says about it.
+public enum PingReply: Sendable, Equatable {
     case answered
-    /// No echo, but the internet or the resolver answered through it: it forwards traffic and just ignores ping,
-    /// as many routers do.
+    /// No echo, but something beyond it answered: it carries traffic and just ignores ping, as many routers and
+    /// some networks do.
     case ignoresPing
     /// No echo and nothing beyond it answered either.
     case noReply
+    /// There is no default gateway to ping.
     case noGateway
 }
 
 public enum ConnectionDiagnosis {
-    public static func routerReply(_ measurement: ConnectionMeasurement) -> RouterReply {
+    public static func routerReply(_ measurement: ConnectionMeasurement) -> PingReply {
         guard let router = measurement.router else { return .noGateway }
         if router.reachable { return .answered }
         return measurement.internet.reachable || measurement.dns.reachable ? .ignoresPing : .noReply
+    }
+
+    /// The public address by IP: a network that blocks ping still resolves names, so silence there is not an outage.
+    public static func internetReply(_ measurement: ConnectionMeasurement) -> PingReply {
+        if measurement.internet.reachable { return .answered }
+        return measurement.dns.reachable ? .ignoresPing : .noReply
     }
 
     /// A Wi-Fi signal at or below this is weak enough to explain a slow or lossy first hop.

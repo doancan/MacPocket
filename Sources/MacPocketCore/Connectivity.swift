@@ -89,7 +89,8 @@ final class ConnectivityMonitor: @unchecked Sendable {
         if startPing { runPing() }
         let link = path?.link ?? .none
         var rssi: Int?
-        if link == .wifi, let value = CWWiFiClient.shared().interface()?.rssiValue(), value != 0 { rssi = value }
+        // A placeholder sample (0 or −128 dBm) is no reading; the menu bar shows unknown rather than a dead signal.
+        if link == .wifi, let value = CWWiFiClient.shared().interface()?.rssiValue(), WiFiSignal.isPlausible(value) { rssi = value }
         return ConnectivitySnapshot(online: path?.online, link: link,
                                     vpnActive: VPNDetector.isActive(scopedInterfaces: VPNDetector.scopedInterfaces()),
                                     wifiRSSI: rssi, pingMilliseconds: ping?.milliseconds, pingFailed: ping?.failed ?? false)

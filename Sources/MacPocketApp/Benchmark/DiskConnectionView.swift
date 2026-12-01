@@ -105,7 +105,7 @@ struct DiskConnectionSummary: View {
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             if connection.bottleneckExplanation != nil {
                 // Same tone as the bottleneck badge: worth knowing before a disk test, not a fault.
-                Image(systemName: "speedometer").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "gauge.with.dots.needle.33percent").font(.caption).foregroundStyle(PocketTone.accent.color)
                     .accessibilityLabel(Text("Bağlantı diski yavaşlatıyor"))
             }
             InfoButton(text: connection.detailText(measuredSequentialRead: measuredSequentialRead)).font(.caption)
@@ -135,7 +135,7 @@ extension DiskConnection {
             case let .usb(bits): Self.usbTitle(bits)
             }
             // A fact about the enclosure or port, not a fault: inform, don't alarm. The info button explains it.
-            badges.append((String(localized: "Darboğaz: \(limit)"), "speedometer", .secondary))
+            badges.append((String(localized: "Darboğaz: \(limit)"), "gauge.with.dots.needle.33percent", PocketTone.accent.color))
         } else if !deviationsOnly, bus == .appleFabric || negotiatedLink != nil {
             badges.append((String(localized: "Darboğaz yok"), "checkmark.circle.fill", PocketTone.success.color))
         }

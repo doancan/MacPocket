@@ -361,6 +361,7 @@ private struct DriveCard: View {
             PocketFlowLayout(spacing: PocketSpacing.xs, lineSpacing: PocketSpacing.xs) {
                 ForEach(Array(connection.badges(measuredSequentialRead: nil, deviationsOnly: true).enumerated()), id: \.offset) { _, badge in
                     MiniBadge(text: badge.text, systemImage: badge.symbol, tint: badge.tint)
+                        .help(connection.detailText(measuredSequentialRead: nil))
                 }
                 if let temperature = reading?.health.temperatureCelsius {
                     MiniBadge(text: "\(temperature.formatted(.number.precision(.fractionLength(0)))) °C", systemImage: "thermometer.medium")

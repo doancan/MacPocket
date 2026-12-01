@@ -58,6 +58,12 @@ final class ConnectionDiagnosisTests: XCTestCase {
         XCTAssertEqual(ConnectionDiagnosis.routerReply(measurement(internet: probe(12), dns: probe(20))), .noGateway)
     }
 
+    func testInternetReplyTellsABlockedPingFromAnOutage() {
+        XCTAssertEqual(ConnectionDiagnosis.internetReply(measurement(router: probe(3), internet: probe(12), dns: probe(20))), .answered)
+        XCTAssertEqual(ConnectionDiagnosis.internetReply(measurement(router: probe(3), internet: probe(nil), dns: probe(20))), .ignoresPing)
+        XCTAssertEqual(ConnectionDiagnosis.internetReply(measurement(router: probe(3), internet: probe(nil), dns: probe(nil))), .noReply)
+    }
+
     func testSlowLatencyLossOrDNS() {
         XCTAssertEqual(ConnectionDiagnosis.verdict(measurement(router: probe(3), internet: probe(220), dns: probe(20))), .slow)
         XCTAssertEqual(ConnectionDiagnosis.verdict(measurement(router: probe(3), internet: probe(20, loss: 1.0 / 3), dns: probe(20))), .slow)

@@ -123,34 +123,35 @@ final class ConnectionDiagnosisModel {
         running = true
         defer { running = false }
         let online = ConnectionWatchService.shared.online
-        let rssi = await Task.detached(priority: .utility) { WiFiReader.link()?.rssi }.value
+        // A placeholder sample (0 or −128 dBm) must not read as a weak signal or show as "Wi-Fi −128 dBm".
+        let rssi = await Task.detached(priority: .utility) { WiFiReader.link()?.rssi }.value.flatMap { WiFiSignal.isPlausible($0) ? $0 : nil }
         measurement = await ConnectionDiagnostics.measure(hasLink: online != false, wifiRSSI: rssi)
         measuredAt = Date()
     }
 }
 
 extension ConnectionVerdict {
-    var title: LocalizedStringKey {
+    var titleText: String {
         switch self {
-        case .healthy: "Bağlantı sağlıklı"
-        case .noLink: "Ağa bağlı değilsin"
-        case .routerUnreachable: "Modeme ulaşılamıyor"
-        case .noInternet: "Modem çalışıyor, internet yok"
-        case .dnsFailing: "İnternet var, alan adları çözülemiyor"
-        case .weakWiFi: "Wi-Fi sinyali zayıf"
-        case .slow: "Bağlantı yavaş"
+        case .healthy: String(localized: "Bağlantı sağlıklı")
+        case .noLink: String(localized: "Ağa bağlı değilsin")
+        case .routerUnreachable: String(localized: "Modeme ulaşılamıyor")
+        case .noInternet: String(localized: "Modem çalışıyor, internet yok")
+        case .dnsFailing: String(localized: "İnternet var, alan adları çözülemiyor")
+        case .weakWiFi: String(localized: "Wi-Fi sinyali zayıf")
+        case .slow: String(localized: "Bağlantı yavaş")
         }
     }
 
-    var advice: LocalizedStringKey {
+    var adviceText: String {
         switch self {
-        case .healthy: "Modem, internet ve DNS normal yanıt veriyor."
-        case .noLink: "Wi-Fi’yi aç veya bir ağa katıl; kablolu bağlantıda kabloyu kontrol et."
-        case .routerUnreachable: "Modemi kapatıp 30 saniye sonra aç. Wi-Fi’deysen ağdan çıkıp yeniden katıl."
-        case .noInternet: "Sorun büyük olasılıkla servis sağlayıcıda. Modemin internet ışığını kontrol et veya sağlayıcını ara."
-        case .dnsFailing: "DNS sunucusu yanıt vermiyor. Sistem Ayarları › Ağ › Ayrıntılar › DNS’e 1.1.1.1 ekleyebilirsin."
-        case .weakWiFi: "Modeme yaklaş, aradaki engelleri azalt veya Wi-Fi Analizi’nden daha boş bir kanal seç."
-        case .slow: "Gecikme veya paket kaybı yüksek. Ağı yoğun kullanan uygulamaları Trafik sekmesinden kontrol et."
+        case .healthy: String(localized: "Modem, internet ve DNS normal yanıt veriyor.")
+        case .noLink: String(localized: "Wi-Fi’yi aç veya bir ağa katıl; kablolu bağlantıda kabloyu kontrol et.")
+        case .routerUnreachable: String(localized: "Modemi kapatıp 30 saniye sonra aç. Wi-Fi’deysen ağdan çıkıp yeniden katıl.")
+        case .noInternet: String(localized: "Sorun büyük olasılıkla servis sağlayıcıda. Modemin internet ışığını kontrol et veya sağlayıcını ara.")
+        case .dnsFailing: String(localized: "DNS sunucusu yanıt vermiyor. Sistem Ayarları › Ağ › Ayrıntılar › DNS’e 1.1.1.1 ekleyebilirsin.")
+        case .weakWiFi: String(localized: "Modeme yaklaş, aradaki engelleri azalt veya Wi-Fi Analizi’nden daha boş bir kanal seç.")
+        case .slow: String(localized: "Gecikme veya paket kaybı yüksek. Ağı yoğun kullanan uygulamaları Trafik sekmesinden kontrol et.")
         }
     }
 
@@ -258,8 +259,8 @@ struct ConnectionDiagnosisView: View {
                     .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                    Text(verdict.title).font(.title3.weight(.semibold))
-                    Text(verdict.advice).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: model.measurement.map { ConnectionPath.title(verdict, in: $0) } ?? verdict.titleText).font(.title3.weight(.semibold))
+                    Text(verbatim: model.measurement.map { ConnectionPath.advice(verdict, in: $0) } ?? verdict.adviceText).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if let date = model.measuredAt {
                         Text("Ölçüm \(date.formatted(date: .omitted, time: .standard))").font(.caption).foregroundStyle(.tertiary)
                     }
@@ -291,7 +292,8 @@ struct ConnectionDiagnosisView: View {
                         Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
                             .frame(maxWidth: 40).accessibilityHidden(true)
                     }
-                    HopTile(hop: hop, detail: detail(for: hop), state: state(for: hop))
+                    HopTile(hop: hop, detail: detail(for: hop), state: state(for: hop),
+                            help: model.measurement.flatMap { ConnectionPath.help(for: hop, in: $0) })
                 }
             }
         }
@@ -300,34 +302,12 @@ struct ConnectionDiagnosisView: View {
 
     private func detail(for hop: ConnectionHop) -> String {
         guard let measurement = model.measurement else { return "—" }
-        func text(_ probe: ConnectionProbe?) -> String {
-            guard let probe else { return String(localized: "Ağ geçidi yok") }
-            guard let milliseconds = probe.milliseconds else { return String(localized: "Yanıt yok") }
-            let time = milliseconds.formatted(.number.precision(.fractionLength(0))) + " ms"
-            return probe.loss > 0 ? time + " · " + String(localized: "%\(Int((probe.loss * 100).rounded())) kayıp") : time
-        }
-        switch hop {
-        case .mac:
-            guard measurement.hasLink else { return String(localized: "Ağ yok") }
-            return measurement.wifiRSSI.map { "Wi-Fi \($0) dBm" } ?? String(localized: "Bağlı")
-        case .router:
-            // Many routers drop ping; once traffic gets past them, silence is not a fault.
-            if ConnectionDiagnosis.routerReply(measurement) == .ignoresPing { return String(localized: "Ping’e kapalı · trafik geçiyor") }
-            return text(measurement.router)
-        case .internet: return text(measurement.internet)
-        case .dns: return text(measurement.dns)
-        }
+        return ConnectionPath.detail(for: hop, in: measurement)
     }
 
     private func state(for hop: ConnectionHop) -> HopTile.State {
-        guard !model.running, let verdict = model.verdict else { return .unknown }
-        if verdict.failingHop == hop { return verdict.tone == .warning ? .warning : .failed }
-        let order = ConnectionHop.allCases
-        if let failing = verdict.failingHop, let failingIndex = order.firstIndex(of: failing),
-           let index = order.firstIndex(of: hop), index > failingIndex, verdict.tone == .critical {
-            return .unknown
-        }
-        return .ok
+        guard !model.running, let verdict = model.verdict, let measurement = model.measurement else { return .unknown }
+        return ConnectionPath.state(for: hop, in: measurement, verdict: verdict)
     }
 
     // MARK: Outages
@@ -379,11 +359,12 @@ struct ConnectionDiagnosisView: View {
     }
 }
 
-private struct HopTile: View {
+struct HopTile: View {
     enum State { case unknown, ok, warning, failed }
     let hop: ConnectionHop
     let detail: String
     let state: State
+    var help: String? = nil
 
     private var color: Color {
         switch state {
@@ -391,6 +372,16 @@ private struct HopTile: View {
         case .ok: PocketTone.success.color
         case .warning: PocketTone.warning.color
         case .failed: PocketTone.critical.color
+        }
+    }
+
+    /// The state in words, so the badge's colour and shape are not the only signal.
+    private var stateName: String? {
+        switch state {
+        case .unknown: nil
+        case .ok: String(localized: "tamam")
+        case .warning: String(localized: "uyarı")
+        case .failed: String(localized: "sorunlu")
         }
     }
 
@@ -420,6 +411,10 @@ private struct HopTile: View {
             Text(hop.title).font(.callout.weight(.semibold))
             Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
         }
+        .help(help ?? "")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(hop.title))
+        .accessibilityValue(Text(verbatim: [detail, stateName].compactMap { $0 }.joined(separator: ", ")))
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
@@ -439,5 +434,73 @@ private struct OutageRow: View {
         .font(.callout)
         .padding(.vertical, PocketSpacing.s)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// What each hop of the path card says, from one measurement: the text, the badge and the help. A hop that only
+/// ignores ping (or a missing gateway) is neither fine nor failing, so it gets no green check.
+enum ConnectionPath {
+    static func detail(for hop: ConnectionHop, in measurement: ConnectionMeasurement) -> String {
+        func text(_ probe: ConnectionProbe) -> String {
+            guard let milliseconds = probe.milliseconds else { return String(localized: "Yanıt yok") }
+            let time = milliseconds.formatted(.number.precision(.fractionLength(0))) + " ms"
+            return probe.loss > 0 ? time + " · " + String(localized: "%\(Int((probe.loss * 100).rounded())) kayıp") : time
+        }
+        switch hop {
+        case .mac:
+            guard measurement.hasLink else { return String(localized: "Ağ yok") }
+            return measurement.wifiRSSI.map { "Wi-Fi \($0) dBm" } ?? String(localized: "Bağlı")
+        case .router:
+            switch ConnectionDiagnosis.routerReply(measurement) {
+            case .noGateway: return String(localized: "Ağ geçidi yok")
+            case .ignoresPing: return String(localized: "Ping’e kapalı")
+            case .answered, .noReply: return measurement.router.map(text) ?? "—"
+            }
+        case .internet:
+            return ConnectionDiagnosis.internetReply(measurement) == .ignoresPing ? String(localized: "Ping’e kapalı") : text(measurement.internet)
+        case .dns: return text(measurement.dns)
+        }
+    }
+
+    static func help(for hop: ConnectionHop, in measurement: ConnectionMeasurement) -> String? {
+        switch hop {
+        case .router where ConnectionDiagnosis.routerReply(measurement) == .ignoresPing:
+            String(localized: "Modem ping’e yanıt vermiyor ama trafik üzerinden geçiyor; birçok modem ping’i bilerek yanıtsız bırakır.")
+        case .router where ConnectionDiagnosis.routerReply(measurement) == .noGateway:
+            String(localized: "Varsayılan ağ geçidi bulunamadı, bu yüzden modem ölçülemedi.")
+        case .internet where ConnectionDiagnosis.internetReply(measurement) == .ignoresPing:
+            String(localized: "1.1.1.1 ping’e yanıt vermedi ama alan adları çözülüyor; bu ağ ping’i engelliyor olabilir.")
+        default: nil
+        }
+    }
+
+    static func state(for hop: ConnectionHop, in measurement: ConnectionMeasurement, verdict: ConnectionVerdict) -> HopTile.State {
+        if verdict.failingHop == hop { return verdict.tone == .warning ? .warning : .failed }
+        let order = ConnectionHop.allCases
+        if let failing = verdict.failingHop, let failingIndex = order.firstIndex(of: failing),
+           let index = order.firstIndex(of: hop), index > failingIndex, verdict.tone == .critical {
+            return .unknown
+        }
+        switch hop {
+        case .router where ConnectionDiagnosis.routerReply(measurement) != .answered: return .unknown
+        case .internet where ConnectionDiagnosis.internetReply(measurement) != .answered: return .unknown
+        default: return .ok
+        }
+    }
+
+    /// The verdict's advice, worded for what was actually measured.
+    static func advice(_ verdict: ConnectionVerdict, in measurement: ConnectionMeasurement) -> String {
+        guard verdict == .healthy else { return verdict.adviceText }
+        let silent = ConnectionDiagnosis.routerReply(measurement) == .ignoresPing || ConnectionDiagnosis.internetReply(measurement) == .ignoresPing
+        return silent ? String(localized: "İnternet ve DNS normal; ping’e yanıt vermeyen adımlar var ama trafik geçiyor.")
+                      : verdict.adviceText
+    }
+
+    /// The verdict's title; without a gateway the router was never measured, so it is not called working.
+    static func title(_ verdict: ConnectionVerdict, in measurement: ConnectionMeasurement) -> String {
+        if verdict == .noInternet, ConnectionDiagnosis.routerReply(measurement) == .noGateway {
+            return String(localized: "İnternete ulaşılamıyor")
+        }
+        return verdict.titleText
     }
 }
