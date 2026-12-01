@@ -68,6 +68,15 @@ confirmation. Items are classified (safe, review, manual) and anything that cann
 be regenerated is called out. Deletion goes through `FileRemoval` so every path is
 checked against protected locations first.
 
+The Applications page deletes permanently ([ADR 0008](../decisions/0008-uninstall-deletes-permanently.md));
+an item that needs an administrator is deleted as root after one password prompt. Apps that ship
+with macOS (in `/System` or carrying SIP's restricted flag) and MacPocket itself are refused with a typed reason;
+a running app or helper stops the removal before anything moves. Every candidate is resolved with `realpath`
+and must lie inside an application folder or a Library (`UninstallScope`), so a symlinked folder or `..` in a
+path cannot widen the reach. To show sizes, last use and signatures, the Applications page reads Spotlight's
+last-used date and checks each bundle's code signature locally; it lists disk images and installer packages in
+Downloads and on the Desktop (two levels deep), which macOS may ask the user to allow the first time.
+
 ## Reporting a vulnerability
 
 See [SECURITY.md](../../SECURITY.md).

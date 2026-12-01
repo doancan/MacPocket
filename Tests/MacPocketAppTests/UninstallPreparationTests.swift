@@ -131,6 +131,7 @@ private actor UninstallTrashFixture {
         let plan = try await fixture(), service = UninstallProcessFixture(), trash = UninstallTrashFixture()
         service.processes = [process(42, main: false)]
         let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, _, _, _ in await trash.record(requests) })
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
         let removed = await workspace.uninstall(plan, selected: [plan.application.id])
         let paths = await trash.paths()
         XCTAssertFalse(removed)
@@ -151,6 +152,7 @@ private actor UninstallTrashFixture {
             }
             return await trash.record(requests)
         })
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
         let removed = await workspace.uninstall(plan, selected: [preference.id, plan.application.id])
         let paths = await trash.paths()
         XCTAssertTrue(removed)
@@ -163,6 +165,7 @@ private actor UninstallTrashFixture {
         service.relaunchOnInspection = 3
         service.relaunched = process(42, main: false)
         let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, _, _, _ in await trash.record(requests) })
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
         let removed = await workspace.uninstall(plan, selected: [preference.id, plan.application.id])
         let paths = await trash.paths()
         XCTAssertFalse(removed)
@@ -171,10 +174,9 @@ private actor UninstallTrashFixture {
         XCTAssertTrue(FileManager.default.fileExists(atPath: plan.application.url.path))
     }
 
-    /// macOS can refuse to delete a user-owned app bundle (App Management, root-owned files inside): the
-    /// bundle, like every other permanently deleted item, must get the single administrator retry instead of
-    /// failing.
-    func testBundleDeletionGetsTheAdministratorFallback() async throws {
+    /// macOS can refuse to delete a user-owned app bundle (App Management, root-owned files inside): the bundle,
+    /// like every other item, must get the single administrator retry instead of failing.
+    func testBundleRemovalGetsTheAdministratorFallback() async throws {
         let plan = try await fixture(), service = UninstallProcessFixture()
         nonisolated(unsafe) var prompts: [String: String?] = [:]
         let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, mode, prompt, _ in
@@ -183,10 +185,79 @@ private actor UninstallTrashFixture {
                 return FileTrashResult(source: request.url, trashURL: nil, error: nil, mode: mode)
             }
         })
-        let removed = await workspace.uninstall(plan, selected: [plan.application.id], mode: .deletePermanently)
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
+        let removed = await workspace.uninstall(plan, selected: [plan.application.id])
         XCTAssertTrue(removed, workspace.failure ?? "")
         let bundlePrompt = prompts[plan.application.url.lastPathComponent] ?? nil
         XCTAssertNotNil(bundlePrompt, "the app bundle was deleted without an administrator fallback")
+    }
+
+    /// Uninstalling deletes for good: every request reaches the backend as a permanent deletion.
+    func testUninstallAlwaysDeletesPermanently() async throws {
+        let plan = try await fixture(), service = UninstallProcessFixture()
+        nonisolated(unsafe) var modes: [RemovalMode] = []
+        let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, mode, _, _ in
+            modes.append(mode)
+            return requests.map { FileTrashResult(source: $0.url, trashURL: nil, error: nil, mode: mode) }
+        })
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
+        let removed = await workspace.uninstall(plan, selected: [], everything: true)
+        XCTAssertTrue(removed, workspace.failure ?? "")
+        XCTAssertFalse(modes.isEmpty)
+        XCTAssertEqual(Set(modes), [.deletePermanently])
+    }
+
+    /// Without the fixture folder among the allowed roots, the realpath check must refuse the whole removal
+    /// before anything moves.
+    func testUninstallRefusesItemsOutsideTheAllowedRoots() async throws {
+        let plan = try await fixture(), service = UninstallProcessFixture(), trash = UninstallTrashFixture()
+        let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, _, _, _ in await trash.record(requests) })
+        let removed = await workspace.uninstall(plan, selected: [plan.application.id])
+        let paths = await trash.paths()
+        XCTAssertFalse(removed)
+        XCTAssertTrue(paths.isEmpty)
+        XCTAssertEqual(workspace.failure, UninstallError.outsideAllowedRoots(path: plan.application.url.path).localizedDescription)
+    }
+
+    /// A double click (two calls before the first finishes) removes once; the second call is refused.
+    func testSecondUninstallWhileOneRunsIsRefused() async throws {
+        let plan = try await fixture(), service = UninstallProcessFixture(), trash = UninstallTrashFixture()
+        let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, _, _, _ in
+            try? await Task.sleep(for: .milliseconds(30))
+            return await trash.record(requests)
+        })
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
+        async let first = workspace.uninstall(plan, selected: [plan.application.id])
+        await Task.yield()
+        let second = await workspace.uninstall(plan, selected: [plan.application.id])
+        let firstResult = await first
+        XCTAssertTrue(firstResult, workspace.failure ?? "")
+        XCTAssertFalse(second)
+        let paths = await trash.paths()
+        XCTAssertEqual(paths, [plan.application.id], "the second click must not remove anything")
+    }
+
+    func testCheckedBatchSkipsProtectedAppsAndRefusesASecondRun() async throws {
+        let plan = try await fixture(), service = UninstallProcessFixture(), trash = UninstallTrashFixture()
+        let workspace = ApplicationWorkspaceModel(uninstallProcesses: service, uninstallRemoval: { requests, _, _, _ in
+            try? await Task.sleep(for: .milliseconds(30))
+            return await trash.record(requests)
+        })
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
+        let apple = InstalledApplication(url: URL(fileURLWithPath: "/Applications/Safari.app"), name: "Safari", bundleID: "com.apple.Safari",
+                                         version: "1", build: "1", channel: .unknown, identity: plan.application.identity, sipProtected: false)
+        workspace.applications = [plan.application, apple]
+        workspace.checked = [plan.application.id, apple.id]
+        async let first = workspace.uninstallChecked()
+        await Task.yield()
+        let second = await workspace.uninstallChecked()
+        let firstResult = await first
+        XCTAssertFalse(second)
+        XCTAssertFalse(firstResult, "the protected app is reported")
+        let paths = await trash.paths()
+        XCTAssertTrue(paths.contains(plan.application.id))
+        XCTAssertFalse(paths.contains(apple.url.path))
+        XCTAssertEqual(workspace.checked, [apple.id])
     }
 
     /// Real file system, real `FileTrashService`: nothing is mocked except the process list.
@@ -211,7 +282,8 @@ private actor UninstallTrashFixture {
         XCTAssertGreaterThanOrEqual(fresh.candidates.count, 7)
 
         let workspace = ApplicationWorkspaceModel(uninstallProcesses: service)
-        let removed = await workspace.uninstall(fresh, selected: [], everything: true, mode: .deletePermanently)
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
+        let removed = await workspace.uninstall(fresh, selected: [], everything: true)
         XCTAssertTrue(removed, workspace.failure ?? "")
         for candidate in fresh.candidates {
             XCTAssertFalse(FileManager.default.fileExists(atPath: candidate.request.url.path), "\(candidate.request.url.path) survived")
@@ -226,7 +298,8 @@ private actor UninstallTrashFixture {
         let plan = try await fixture(), service = UninstallProcessFixture()
         service.processes = [process(7, main: true)]
         let workspace = ApplicationWorkspaceModel(uninstallProcesses: service)
-        let removed = await workspace.uninstall(plan, selected: [], everything: true, mode: .deletePermanently)
+        workspace.extraUninstallRoots = [plan.application.url.deletingLastPathComponent()]
+        let removed = await workspace.uninstall(plan, selected: [], everything: true)
         XCTAssertFalse(removed)
         XCTAssertTrue(FileManager.default.fileExists(atPath: plan.application.url.path))
         for candidate in plan.candidates { XCTAssertTrue(FileManager.default.fileExists(atPath: candidate.request.url.path)) }

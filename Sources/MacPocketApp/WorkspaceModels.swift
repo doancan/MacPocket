@@ -13,16 +13,19 @@ enum ApplicationsSection: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     private var titleResource: LocalizedStringResource {
         switch self {
-        case .installed: "Kurulu Uygulamalar"
-        case .updates: "Güncellemeler"
-        case .leftovers: "Uygulama Kalıntıları"
+        case .installed: "Kaldırıcı"
+        case .updates: "Güncelleyici"
+        case .leftovers: "Artıklar"
         }
     }
     var title: String { String(localized: titleResource) }
-    var searchKeywords: String { titleResource.bilingualSearchText }
+    /// The leftovers section was called "Uygulama Kalıntıları"; the old name keeps finding it in search.
+    var searchKeywords: String {
+        self == .leftovers ? titleResource.bilingualSearchText + " Uygulama Kalıntıları App leftovers" : titleResource.bilingualSearchText
+    }
     var symbol: String {
         switch self {
-        case .installed: "square.grid.2x2"
+        case .installed: "trash"
         case .updates: "arrow.down.circle"
         case .leftovers: "square.dashed"
         }
@@ -68,10 +71,28 @@ final class ApplicationWorkspaceModel {
     var updatesCheckedAt: Date?
     var failure: String?
     var resultMessage: String?
-    var section: ApplicationsSection = .installed
+    /// Choosing a section (from the page, search or another page) opens the manager on it.
+    var section: ApplicationsSection = .installed { didSet { showsManager = true } }
+    /// False: the summary cards; true: the manager with sections, filters and the checklist.
+    var showsManager = false
     var selection: String?
     var search = ""
+    // Manager state.
+    var checked = Set<String>()
+    var filter: ApplicationFilter = .all
+    var sort: ApplicationSort = .name
+    var footprints: [String: ApplicationFootprint] = [:]
+    var measuring = false
+    var measureFailure: String?
+    var installerFiles: [InstallerFile] = []
+    var installerState: InstallerScanState = .idle
+    var batchProgress: String?
+    @ObservationIgnored let footprintCache = ApplicationFootprintCache()
+    @ObservationIgnored var measureTask: Task<Void, Never>?
+    @ObservationIgnored var installerTask: Task<Void, Never>?
     @ObservationIgnored private var additionalRoots: [URL] = []
+    /// Application folders outside the standard ones that the inventory was pointed at (tests, `scan(roots:)`).
+    @ObservationIgnored var extraUninstallRoots: [URL] = []
     private let inventory = ApplicationInventory()
     private let homebrew = HomebrewApplications()
     private let updateScanner: ApplicationUpdateScanner
@@ -108,7 +129,13 @@ final class ApplicationWorkspaceModel {
         guard !busy, !checkingUpdates else { return }
         busy = true
         defer { busy = false }
-        do { applications = try await inventory.scan(roots: ApplicationInventory.defaultRoots + additionalRoots); loaded = true; failure = nil }
+        do {
+            applications = try await inventory.scan(roots: ApplicationInventory.defaultRoots + additionalRoots)
+            loaded = true
+            failure = nil
+            checked.formIntersection(Set(listedApplications.map(\.id)))
+            measureFootprints()
+        }
         catch { failure = error.localizedDescription }
         if casks.isEmpty { casks = (try? await homebrew.installed()) ?? [] }
     }
@@ -194,11 +221,16 @@ final class ApplicationWorkspaceModel {
     ///   - selected: the plan items the user ticked; ignored when `everything` is set.
     ///   - everything: "remove completely": the plan is rebuilt after the app quits and every item found,
     ///     user data included, is removed, so files the app wrote while quitting do not survive.
-    ///   - mode: items under /Library cannot be recovered from the Trash and are always deleted permanently.
+    /// Removal is permanent, so the space comes back at once. Items that need an administrator (/Library,
+    /// root-owned bundles) are deleted together after one password prompt.
     @discardableResult
-    func uninstall(_ plan: UninstallPlan, selected: Set<String>, everything: Bool = false,
-                   mode: RemovalMode = RemovalModePreference.load()) async -> Bool {
-        guard !busy, !checkingUpdates, updatingToken == nil else { return false }
+    func uninstall(_ plan: UninstallPlan, selected: Set<String>, everything: Bool = false) async -> Bool {
+        let mode = RemovalMode.deletePermanently
+        // A second click (or a second sheet) while one removal runs is refused, not queued.
+        guard !busy, !checkingUpdates, updatingToken == nil else {
+            failure = UninstallError.alreadyInProgress.localizedDescription
+            return false
+        }
         guard everything || (!selected.isEmpty && selected.isSubset(of: Set(plan.candidates.map(\.id)))) else {
             failure = String(localized: "Kaldırılacak öğeleri geçerli plandan seç.")
             return false
@@ -225,6 +257,10 @@ final class ApplicationWorkspaceModel {
             let fresh = try UninstallPlanner.plan(plan.application, home: plan.home, systemLibrary: plan.systemLibrary,
                                                   siblingIDs: plan.siblingIDs)
             let chosen = everything ? fresh.candidates : fresh.candidates.filter { selected.contains($0.id) }
+            // realpath containment: nothing outside the application folders and the two Libraries is touched,
+            // whatever the plan says. One bad item stops the whole removal before anything moves.
+            let scope = uninstallScope(home: plan.home, systemLibrary: plan.systemLibrary)
+            for candidate in chosen { try scope.validate(candidate) }
             var removedByHomebrew = false
             if let cask = cask(for: plan.application), chosen.contains(where: \.request.applicationBundle) {
                 try await requireStopped(plan.application, validateBundle: true)
@@ -257,30 +293,27 @@ final class ApplicationWorkspaceModel {
                 try await requireStopped(plan.application, validateBundle: !removedByHomebrew)
                 await stopAgents([candidate])
                 let removed = await removal([candidate], mode: mode)
-                if mode == .deletePermanently, removed.first?.permissionDenied == true { needsAdministrator.append(candidate) }
+                if removed.first?.permissionDenied == true { needsAdministrator.append(candidate) }
                 else { record(removed) }
             }
             // 2. Everything that needs root in one go: denied user files, /Library items, then a root-owned app last.
             var elevated = needsAdministrator + systemLevel
-            if mode == .deletePermanently, let app = bundle.first, !Self.isOwnedByCurrentUser(app.request.url) { elevated += bundle }
+            if let app = bundle.first, !Self.isOwnedByCurrentUser(app.request.url) { elevated += bundle }
             if !halted, !elevated.isEmpty {
                 try Task.checkCancellation()
                 try await requireStopped(plan.application, validateBundle: !removedByHomebrew)
                 await stopAgents(elevated)
                 let daemons = elevated.filter { $0.request.url.deletingLastPathComponent().lastPathComponent == "LaunchDaemons" }
-                record(await removal(elevated, mode: .deletePermanently, prompt: prompt, labels: daemons.compactMap(\.launchdLabel)))
+                record(await removal(elevated, mode: mode, prompt: prompt, labels: daemons.compactMap(\.launchdLabel)))
             } else if halted { failures.append(String(localized: "Kalan öğelere dokunulmadı.")) }
             // 3. The application bundle last, so a failure above never leaves leftovers without their app.
             let bundleDone = elevated.contains { $0.request.applicationBundle }
             if !halted, !bundle.isEmpty, !bundleDone {
                 try Task.checkCancellation()
                 try await requireStopped(plan.application, validateBundle: !removedByHomebrew)
-                // A user-owned bundle can still be refused (App Management, root-owned files inside it): a
-                // permanent deletion then gets the same single administrator retry as everything else.
-                let removed = await removal(bundle, mode: mode, prompt: mode == .deletePermanently ? prompt : nil)
-                if mode == .moveToTrash, removed.contains(where: \.permissionDenied) {
-                    failures.append(String(localized: "macOS uygulamayı Çöp’e taşımaya izin vermedi. Silme biçimini “Kalıcı sil” yapıp yönetici parolasıyla kaldırabilir veya Sistem Ayarları › Gizlilik ve Güvenlik › Uygulama Yönetimi’nde MacPocket’e izin verebilirsin."))
-                }
+                // A user-owned bundle can still be refused (App Management, root-owned files inside it): it gets
+                // the same single administrator retry as everything else.
+                let removed = await removal(bundle, mode: mode, prompt: prompt)
                 record(removed)
             }
             if !failures.isEmpty {
@@ -314,11 +347,14 @@ final class ApplicationWorkspaceModel {
     }
     private func requireStopped(_ application: InstalledApplication, validateBundle: Bool) async throws {
         let running = try await uninstallProcesses.inspect(application, validateBundle: validateBundle)
-        guard running.isEmpty else {
-            throw NSError(domain: "MacPocket.Uninstall", code: 3, userInfo: [NSLocalizedDescriptionKey:
-                String(localized: "\(application.name) veya yardımcı süreçleri çalışıyor. Dosyalar kaldırılmadan önce kapatılmaları gerekiyor.")])
-        }
+        guard running.isEmpty else { throw UninstallError.applicationRunning(name: application.name) }
         try Task.checkCancellation()
+    }
+    /// The folders an uninstall may take items from: the standard application folders, those the user added,
+    /// and the user's and the machine's Library.
+    func uninstallScope(home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                        systemLibrary: URL? = UninstallPlanner.defaultSystemLibrary) -> UninstallScope {
+        .standard(home: home, additionalApplicationRoots: additionalRoots + extraUninstallRoots, systemLibrary: systemLibrary)
     }
     func upgrade(_ cask: HomebrewCask) async {
         guard !busy, !checkingUpdates, updatingToken == nil, !cask.pinned else { return }

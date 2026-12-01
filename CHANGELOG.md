@@ -12,8 +12,14 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Keep Awake:** The menu bar item can use a cup, eye, moon, lightbulb or bolt (outlined while off, filled while awake), and a right click on it can start or stop keeping awake with the duration you chose last.
 - **Keep Awake:** Keep the Mac awake until a time of day ("until 18:30", tomorrow when that time has passed). The Power page and the menu bar choose the duration from one pop-up menu with a Start button, which remembers the last choice.
 - **Keep Awake:** Battery protection ends a session on battery power when the charge falls to 10%, 20% or 30%, and says why.
+- **Applications:** The page opens on a summary of the apps found, available updates, apps not opened for 90 days, leftovers and installer files in Downloads and on the Desktop, each with a Review button and one main action. "Manage Apps" opens a manager with Uninstaller, Updater and Leftovers sections, filters with counts (all, unused, suspicious, selected, by store and vendor), search, sorting by name, size or last use, and a checklist that removes the ticked apps together.
+
+### Changed
+- **Applications:** Uninstalling, removing several apps at once, app leftovers and installer files always delete permanently, so the space comes back at once; the Trash option is gone from this page. Every confirmation names what goes and says it can’t be undone.
+- **Applications:** Sizes, last use and signatures are measured in parallel in the background and remembered until an app changes, so the list appears at once and fills in as it goes.
 
 ### Fixed
+- **Applications:** A symlinked app in an application folder no longer hides the apps in the folder listed right after it.
 - **Stats Bar:** The AI Quotas item's warning and critical sliders now change the item's colors: they edit the same alert levels as the AI Quotas window, which the item always used, so moving them no longer did nothing.
 - **Stats Bar:** The Bluetooth Batteries item is colored like its panel and page: at or below the low-battery threshold red, up to 15 points above it orange. The Stats Bar edits that same threshold, so changing it on the page recolors the item at once.
 - **Stats Bar:** The Power panel colors the battery ring with the item's battery thresholds instead of fixed 10% and 20%, so the ring and the item agree at every charge.

@@ -16,7 +16,10 @@
 - Lists and scans are bounded and paginated; filesystem walks check for cancellation.
 - UI that shows data has loading, error and empty states, accessibility labels, and
   protection against double submission.
-- Removal and uninstall paths go through the protected-path checks in `FileRemoval`.
+- Removal and uninstall paths go through the protected-path checks in `FileRemoval`; uninstall candidates
+  also pass `UninstallScope` (realpath containment).
+- `FileManager` enumerators: call `skipDescendants()` only on a directory. On a symlink or file it carries
+  over to the next directory and silently hides its contents.
 - Prefer extending an existing helper to writing a near-duplicate.
 
 ## Git
