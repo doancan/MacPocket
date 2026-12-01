@@ -7,7 +7,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ### Fixed
 - **Overview:** Clearing the system clipboard asks first when clipboard history is off, because the content can't be brought back; with history on it stays one click and the content remains in the history.
-- **Toolbar:** Refresh, pause and the refresh interval appear only on pages that show live monitoring (not in Disk Manager, Applications, SSH or Benchmark), and the Settings button appears in the toolbar only while the sidebar, which ends with Settings, is hidden.
+- **Toolbar:** Refresh, pause and the refresh interval appear only on pages that show live monitoring (Overview, System Monitor, Power and Stats Bar), and the Settings button appears in the toolbar only while the sidebar, which ends with Settings, is hidden.
 
 ## 1.2.1 — December 1, 2026
 

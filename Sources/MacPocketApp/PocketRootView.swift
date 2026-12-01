@@ -85,8 +85,10 @@ struct PocketRootView: View {
                             ToolbarItem(id: "refresh", placement: .primaryAction) { PocketRefreshButton(model: model) }
                             ToolbarItem(id: "pause", placement: .primaryAction) { PocketPauseButton(model: model) }
                             ToolbarItem(id: "interval", placement: .primaryAction) { PocketIntervalMenu(model: model) }
-                            // Monitoring controls share one glass group; Settings sits in its own.
-                            ToolbarSpacer(.fixed, placement: .primaryAction)
+                            // Monitoring controls share one glass group; Settings, when shown, sits in its own.
+                            if PocketToolbarPolicy.showsSettingsButton(sidebar: columnVisibility) {
+                                ToolbarSpacer(.fixed, placement: .primaryAction)
+                            }
                         }
                         if PocketToolbarPolicy.showsSettingsButton(sidebar: columnVisibility) {
                             ToolbarItem(id: "settings", placement: .primaryAction) {
@@ -404,9 +406,9 @@ enum PocketToolbarPolicy {
     /// Refresh, pause and interval drive live monitoring; pages that show none of it have no use for them.
     static func showsMonitoringControls(page: PocketPage, tool: PocketTool?) -> Bool {
         switch page {
-        case .overview, .performance, .power, .menuBar, .network: true
-        case .tools: tool != .practical
-        case .diskManager, .applications, .ssh, .benchmark: false
+        // Network's tabs and the tools refresh on their own (Ports and Traffic have their own timers).
+        case .overview, .performance, .power, .menuBar: true
+        case .network, .tools, .diskManager, .applications, .ssh, .benchmark: false
         }
     }
 

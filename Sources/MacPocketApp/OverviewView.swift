@@ -459,7 +459,7 @@ private struct ClipboardTile: View {
                     if ClipboardService.clearNeedsConfirmation(historyEnabled: service.settings.enabled) { confirmClear = true }
                     else { service.clearSystemClipboard() }
                 } label: { Image(systemName: "xmark.bin") }
-                    .help(service.settings.enabled ? Text("Sistem panosunu boşalt; içerik geçmişte kalır") : Text("Sistem panosunu boşalt"))
+                    .help(service.settings.enabled ? Text("Sistem panosunu boşalt; kopyalanan içerik genellikle geçmişte kalır (parolalar kaydedilmez)") : Text("Sistem panosunu boşalt"))
                     .accessibilityLabel("Sistem panosunu boşalt")
                     .pocketConfirmation(Text("Sistem panosu boşaltılsın mı?"), isPresented: $confirmClear, skip: .clearClipboard) {
                         Button("Boşalt", role: .destructive) { service.clearSystemClipboard() }
