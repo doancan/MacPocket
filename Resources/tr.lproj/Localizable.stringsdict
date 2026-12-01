@@ -472,5 +472,40 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>… ve %lld öğe daha</string>
 	</dict>
+	<key>%lld uygulama seçili · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld uygulama seçili · %@</string>
+	</dict>
+	<key>%lld dosya seçili · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld dosya seçili · %@</string>
+	</dict>
+	<key>%lld uygulama kaldırılsın mı?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld uygulama kaldırılsın mı?</string>
+	</dict>
+	<key>%lld disk görüntüsü veya kurulum paketi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld disk görüntüsü veya kurulum paketi.</string>
+	</dict>
+	<key>Kaldırılmış uygulamalardan kalan %lld öğe.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Kaldırılmış uygulamalardan kalan %lld öğe.</string>
+	</dict>
+	<key>Mac’inde %lld uygulama bulundu.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Mac’inde %lld uygulama bulundu.</string>
+	</dict>
+	<key>%lld uygulama ve ilişkili dosyaları kalıcı olarak silindi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld uygulama ve ilişkili dosyaları kalıcı olarak silindi.</string>
+	</dict>
 </dict>
 </plist>

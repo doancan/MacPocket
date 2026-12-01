@@ -66,6 +66,7 @@ final class ShelfPanelController: NSWindowController, NSWindowDelegate {
 
 struct ShelfView: View {
     @ObservedObject var service: ShelfService
+    @State private var confirmClear = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -112,11 +113,19 @@ struct ShelfView: View {
                         .disabled(!service.selectedRows.contains { $0.url?.isFileURL == true })
                     Button("Dosya Durumunu Yenile") { service.refreshRows() }
                     Divider()
-                    Button("Seçilenleri Raftan Kaldır") { service.removeSelection() }.disabled(service.selection.isEmpty)
-                    Button("Sabitlenmeyenleri Temizle") { service.clearUnpinned() }
+                    Button("Seçilenleri Raftan Kaldır", role: .destructive) { service.removeSelection() }.disabled(service.selection.isEmpty)
+                    Button("Sabitlenmeyenleri Temizle…", role: .destructive) {
+                        if PocketConfirmation.clearShelf.isSkipped { service.clearUnpinned() } else { confirmClear = true }
+                    }
                         .disabled(!service.shelf.items.contains { !$0.pinned })
                 } label: { Label("İşlemler", systemImage: "ellipsis.circle") }
                 .fixedSize()
+                .pocketConfirmation(Text("Sabitlenmeyen öğeler temizlensin mi?"), isPresented: $confirmClear, skip: .clearShelf) {
+                    Button("Temizle", role: .destructive) { service.clearUnpinned() }
+                    Button("Vazgeç", role: .cancel) {}
+                } message: {
+                    Text("Sabitlenmemiş tüm öğeler raftan kalkar; MacPocket’in onlar için tuttuğu kopyalar silinir. Orijinal dosyalara dokunulmaz.")
+                }
             }
             .padding(PocketSpacing.m)
             if service.preparing > 0 {

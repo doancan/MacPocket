@@ -97,7 +97,7 @@ final class USBEjectTests: XCTestCase {
         let original = try await USBEject.load(execute: fixture().execute)
         for replacement in [try fixture(uuid: "replacement"), try fixture(mediaID: "new-attachment-same-UUID")] {
             do {
-                try await USBEject.eject(try XCTUnwrap(original.first), execute: replacement.execute, eject: { _ in XCTFail("Must not eject a replacement drive") })
+                try await USBEject.eject(try XCTUnwrap(original.first), execute: replacement.execute, eject: { _, _ in XCTFail("Must not eject a replacement drive") })
                 XCTFail("Expected stale identity to be rejected")
             } catch { XCTAssertEqual(error as? USBEjectError, .changed) }
         }
@@ -108,11 +108,11 @@ final class USBEjectTests: XCTestCase {
         let loaded = try await USBEject.load(execute: fixture.execute)
         let disk = try XCTUnwrap(loaded.first)
         let calls = EjectCalls()
-        try await USBEject.eject(disk, execute: fixture.execute, eject: { id in await calls.add(id) })
+        try await USBEject.eject(disk, execute: fixture.execute, eject: { id, _ in await calls.add(id) })
         let ids = await calls.ids
         XCTAssertEqual(ids, ["disk4"])
         do {
-            try await USBEject.eject(disk, execute: self.fixture(internalDisk: true).execute, eject: { _ in XCTFail("Internal disks must be rejected") })
+            try await USBEject.eject(disk, execute: self.fixture(internalDisk: true).execute, eject: { _, _ in XCTFail("Internal disks must be rejected") })
             XCTFail("Expected rejection")
         } catch { XCTAssertEqual(error as? USBEjectError, .unavailable) }
     }
@@ -278,5 +278,56 @@ final class USBEjectTests: XCTestCase {
         try handle.close()
         try await USBEject.nativeEject(String(device.dropFirst(5)))
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testContainersOfADriveAreItsSynthesizedAPFSDisks() {
+        let volumes = [EjectVolume(id: "disk7s1", name: "SSD", mountPath: "/Volumes/SSD"),
+                       EjectVolume(id: "disk7s2", name: "Data", mountPath: nil),
+                       EjectVolume(id: "disk6s1", name: "EFI", mountPath: nil, content: "EFI"),
+                       EjectVolume(id: "disk9s1", name: "Second", mountPath: "/Volumes/Second")]
+        let drive = EjectDrive(id: "disk6", identity: "x", name: "SSD", connection: "USB", capacity: 1, volumes: volumes)
+        XCTAssertEqual(USBEject.containerDisks(of: drive), ["disk7", "disk9"])
+    }
+
+    /// Regression: an APFS SSD could not be ejected ("in use") while Finder ejected it at once. Its volumes live on
+    /// a synthesized container disk, which unmounting the physical disk "whole" does not reach.
+    func testNativeEjectionOfAnAPFSDiskImageUnmountsItsContainerFirstWhenEnabled() async throws {
+        guard ProcessInfo.processInfo.environment["MACPOCKET_USB_EJECT_IMAGE_TESTS"] == "1" else {
+            throw XCTSkip("Set MACPOCKET_USB_EJECT_IMAGE_TESTS=1 for an isolated disk-image integration test")
+        }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("MacPocketEjectAPFS-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let image = directory.appendingPathComponent("fixture.sparseimage")
+        let created = try await BoundedProcess.run("/usr/bin/hdiutil", ["create", "-size", "64m", "-fs", "APFS", "-type", "SPARSE",
+                                                                       "-volname", "MacPocket APFS Fixture", image.path], timeout: 60)
+        XCTAssertEqual(created.status, 0, created.errorOutput)
+        let attached = try await BoundedProcess.run("/usr/bin/hdiutil", ["attach", "-plist", "-nobrowse", image.path], timeout: 60)
+        XCTAssertEqual(attached.status, 0, attached.errorOutput)
+        let result = try XCTUnwrap(try PropertyListSerialization.propertyList(from: Data(attached.output.utf8), format: nil) as? [String: Any])
+        let entries = try XCTUnwrap(result["system-entities"] as? [[String: Any]]).compactMap { $0["dev-entry"] as? String }
+            .map { String($0.dropFirst(5)) }
+        let wholeDisks = entries.filter(USBEject.isWholeDisk)
+        let mounted = try XCTUnwrap(try XCTUnwrap(result["system-entities"] as? [[String: Any]]).first { $0["mount-point"] != nil })
+        let volume = String(try XCTUnwrap(mounted["dev-entry"] as? String).dropFirst(5))
+        let container = try XCTUnwrap(wholeDisks.first { volume.hasPrefix($0 + "s") })
+        let physical = try XCTUnwrap(wholeDisks.first { $0 != container })
+        defer {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+            process.arguments = ["detach", "-force", "/dev/" + physical]
+            try? process.run()
+            process.waitUntilExit()
+        }
+        let drive = EjectDrive(id: physical, identity: "image", name: "Fixture", connection: "Image", capacity: 0,
+                               volumes: [EjectVolume(id: volume, name: "Fixture", mountPath: mounted["mount-point"] as? String)])
+        XCTAssertEqual(USBEject.containerDisks(of: drive), [container])
+        // The root cause: the physical disk alone is refused while its container's volume is mounted.
+        do {
+            try await USBEject.nativeEject(physical)
+            XCTFail("Ejecting only the physical store should be refused while the APFS volume is mounted")
+        } catch { XCTAssertNotNil(error as? USBEjectError) }
+        try await USBEject.nativeEject(physical, containers: USBEject.containerDisks(of: drive))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: "/dev/" + physical), "the physical disk must be gone after the eject")
     }
 }

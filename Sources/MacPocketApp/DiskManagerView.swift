@@ -192,9 +192,9 @@ private struct DrivesSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Sürücüler", icon: "externaldrive.connected.to.line.below") {
-                if eject.drives.count > 1 {
+                if eject.drives.filter({ !eject.isEjected($0) }).count > 1 {
                     Button {
-                        ejectAllTargets = eject.drives
+                        ejectAllTargets = eject.drives.filter { !eject.isEjected($0) }
                         confirmEjectAll = true
                     } label: {
                         Label("Tümünü Çıkar", systemImage: "eject")
@@ -423,10 +423,16 @@ private struct DriveCard: View {
                             .task { if eject.usage[drive.id] == nil { await eject.inspect(drive) } }
                     }
                 Spacer(minLength: 0)
-                Button { Task { await eject.eject([drive.id]) } } label: { Label("Çıkar", systemImage: "eject.fill") }
-                    .buttonStyle(.pocketPrimary)
-                    .disabled(eject.ejecting)
-                    .help("Diskin bütün bölümlerini güvenle çıkar")
+                if eject.isEjected(drive) {
+                    Label("Çıkarıldı · kabloyu çekebilirsin", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(PocketTone.success.color)
+                        .help("Disk güvenle çıkarıldı. Bazı kasalar kablo çekilene kadar listede görünmeye devam eder.")
+                } else {
+                    Button { Task { await eject.eject([drive.id]) } } label: { Label("Çıkar", systemImage: "eject.fill") }
+                        .buttonStyle(.pocketPrimary)
+                        .disabled(eject.ejecting)
+                        .help("Diskin bütün bölümlerini güvenle çıkar")
+                }
             }
         }
         .controlSize(.small)

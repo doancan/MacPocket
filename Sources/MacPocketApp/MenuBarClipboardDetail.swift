@@ -76,6 +76,7 @@ struct ClipboardMenuDetail: View {
         .padding(.horizontal, 10)
         .frame(height: 30)
         .background(MenuBarPlatter.fill, in: RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous))
+        .pocketFocusRing(searchFocused, in: RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous))
     }
 
     private var kindFilter: some View {

@@ -12,7 +12,30 @@ final class ApplicationLeftoversModel: ObservableObject {
     @Published var message: String?
     @Published var failure: String?
     @Published var search = "" { didSet { if search != oldValue { selection = [] } } }
+    /// Allocated size of each candidate, filled in after a scan.
+    @Published private(set) var sizes: [String: Int64] = [:]
+    @Published private(set) var sizing = false
     private var operation: Task<Void, Never>?
+    private var sizingTask: Task<Void, Never>?
+
+    var totalBytes: Int64 { rows.reduce(0) { $0 + (sizes[$1.id] ?? 0) } }
+
+    /// Measures each candidate in the background; a new scan cancels the previous measurement.
+    private func measure() {
+        sizingTask?.cancel()
+        let targets = rows.map(\.request.url)
+        sizing = true
+        sizingTask = Task { [weak self] in
+            let probe = SystemApplicationFootprintProbe()
+            for url in targets {
+                guard !Task.isCancelled else { return }
+                // A candidate that vanished or can't be read counts as zero rather than hiding the total.
+                let bytes = (try? await probe.bytes(of: url)) ?? 0
+                self?.sizes[url.path] = bytes
+            }
+            self?.sizing = false
+        }
+    }
 
     var filtered: [ApplicationLeftover] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -43,6 +66,8 @@ final class ApplicationLeftoversModel: ObservableObject {
                 let candidates = try await ApplicationLeftoverScanner().scan(installedIDs: Set(installed.map(\.bundleID)))
                 rows = candidates.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.bundleID) == nil }
                 scanned = true
+                sizes = [:]
+                measure()
                 let shared = rows.filter(\.sharedVendor).count
                 message = shared > 0
                     ? String(localized: "\(rows.count) aday bulundu. \(shared) öğenin üreticisine ait başka bir uygulama kurulu.")
@@ -84,7 +109,8 @@ final class ApplicationLeftoversModel: ObservableObject {
                 !installedIDs.contains(where: { candidate.bundleID == $0 || candidate.bundleID.hasPrefix($0 + ".") })
                     && NSWorkspace.shared.urlForApplication(withBundleIdentifier: candidate.bundleID) == nil
             }
-            let mode = RemovalModePreference.load()
+            // Applications deletes for good, like uninstalling: the space comes back at once.
+            let mode = RemovalMode.deletePermanently
             progress = mode.inProgress(stillUnregistered.count)
             let results = await FileTrashService().remove(stillUnregistered.map(\.request), mode: mode)
             let moved = Set(results.filter(\.succeeded).map(\.id))
@@ -105,7 +131,6 @@ struct ApplicationLeftoversSection: View {
     @ObservedObject var model: ApplicationLeftoversModel
     @State private var confirm = false
     @State private var showInfo = false
-    @AppStorage(RemovalModePreference.storageKey) private var removalMode: RemovalMode = .deletePermanently
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -141,9 +166,9 @@ struct ApplicationLeftoversSection: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .pocketFind)) { _ in searchFocused = true }
         .onDisappear { model.cancel() }
-        .alert(removalMode == .deletePermanently ? "Seçili adaylar kalıcı olarak silinsin mi?" : "Seçili adaylar Çöp’e taşınsın mı?", isPresented: $confirm) {
+        .pocketConfirmation(Text("Seçili adaylar kalıcı olarak silinsin mi?"), isPresented: $confirm, skip: .deleteLeftovers) {
             Button("Vazgeç", role: .cancel) {}
-            Button(removalMode == .deletePermanently ? "Kalıcı Olarak Sil" : "Çöp’e Taşı", role: .destructive) { model.trash() }
+            Button("Kalıcı Olarak Sil", role: .destructive) { model.trash() }
         } message: {
             Text(confirmationMessage)
         }
@@ -159,7 +184,7 @@ struct ApplicationLeftoversSection: View {
     }
 
     private var recoveryNote: String {
-        removalMode == .deletePermanently ? String(localized: "Kalıcı silme geri alınamaz.") : String(localized: "Gerekirse Finder’daki Çöp’ten geri alabilirsin.")
+        String(localized: "Kalıcı silme geri alınamaz.")
     }
 
     private var infoPopover: some View {
@@ -168,7 +193,7 @@ struct ApplicationLeftoversSection: View {
             Label("Taşınmış veya başka diskteki uygulamaların verileri de aday olarak görünebilir.", systemImage: "externaldrive.badge.questionmark")
             Label("“Üretici uygulaması kurulu” işaretli öğeler aynı üreticinin başka bir uygulaması tarafından kullanılıyor olabilir.", systemImage: "building.2")
             Label("Kullanıcı Library içindeki yedi konumun her birinde en fazla 10.000 doğrudan öğe incelenir; erişilemeyen klasörler atlanır.", systemImage: "folder.badge.questionmark")
-            Label("Silmeden önce envanter yeniden doğrulanır. Çöp’e taşıma seçiliyse öğeler Çöp’ten geri alınabilir.", systemImage: "trash")
+            Label("Silmeden önce envanter yeniden doğrulanır. Silinen öğeler geri alınamaz.", systemImage: "trash")
         }
         .font(.callout)
         .fixedSize(horizontal: false, vertical: true)
@@ -228,8 +253,9 @@ struct ApplicationLeftoversSection: View {
                 }
                 .disabled(model.selection.isEmpty)
                 .help("Seçili öğeleri Finder’da göster")
-                RemovalModePicker().disabled(model.busy)
-                Button(removalMode.actionTitle, role: .destructive) { confirm = true }
+                Button("Kalıcı Olarak Sil", role: .destructive) {
+                    if PocketConfirmation.deleteLeftovers.isSkipped { model.trash() } else { confirm = true }
+                }
                     .keyboardShortcut(.delete, modifiers: .command)
                     .disabled(model.selectedRows.isEmpty || model.busy)
                     .help("Seçili adayları kaldır (⌘⌫)")

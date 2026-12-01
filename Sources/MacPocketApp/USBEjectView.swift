@@ -19,6 +19,11 @@ final class USBEjectModel: ObservableObject {
     @Published private(set) var success: String?
     @Published var selection: Set<String> = []
     @Published var expanded: Set<String> = []
+    /// Drives (by identity) that were ejected but are still attached: some enclosures stay visible until the
+    /// cable is pulled. They are shown as safe to unplug instead of offering Eject again.
+    @Published private(set) var ejectedIdentities: Set<String> = []
+
+    func isEjected(_ drive: EjectDrive) -> Bool { ejectedIdentities.contains(drive.identity) }
 
     typealias ObserveChanges = @MainActor (@escaping @MainActor () -> Void) -> (@MainActor () -> Void)?
     private let loadDrives: @Sendable () async throws -> [EjectDrive]
@@ -94,6 +99,10 @@ final class USBEjectModel: ObservableObject {
                 // selection.
                 selection.formIntersection(unchanged)
                 expanded.formIntersection(unchanged)
+                // Forget an ejected drive once it is unplugged or one of its volumes is mounted again.
+                ejectedIdentities = ejectedIdentities.filter { identity in
+                    latest.contains { $0.identity == identity && $0.mountPaths.isEmpty }
+                }
                 error = nil
             } catch {
                 if !Task.isCancelled { self.error = error.localizedDescription }
@@ -142,6 +151,7 @@ final class USBEjectModel: ObservableObject {
             do {
                 try await ejectDrive(drive)
                 removed.append(drive.name)
+                ejectedIdentities.insert(drive.identity)
                 selection.remove(drive.id)
                 usage[drive.id] = nil
             } catch {

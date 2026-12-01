@@ -85,6 +85,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         #endif
         _ = PocketRelaunch.languageAtLaunch
         RetiredPreferences.remove()
+        FocusRelease.install()
         LaunchDestination.migrateMergedPages()
         ConnectionWatchService.shared.start()
         PocketDock.apply()
@@ -571,10 +572,15 @@ final class PocketModel {
     /// The last duration started by hand, in seconds; 0 means until stopped. A quick toggle reuses it.
     static let awakeLastDurationKey = "MacPocket.power.awakeLastSeconds"
     static let awakeQuickDurationDefault: Double = 1800
+    /// Last duration started in this process, in the stored form (0 = until stopped).
+    @ObservationIgnored private var lastAwakeDuration: Double?
 
     /// What a quick toggle (right click on the item, a shortcut) starts: the last duration chosen by hand.
+    /// The choice made in this process wins over the stored one: another process writing the same defaults
+    /// domain (a second copy, a parallel test run) must not change what this toggle starts.
     var awakeQuickDuration: Double? {
-        guard let stored = UserDefaults.standard.object(forKey: Self.awakeLastDurationKey) as? Double else { return Self.awakeQuickDurationDefault }
+        let stored = lastAwakeDuration ?? UserDefaults.standard.object(forKey: Self.awakeLastDurationKey) as? Double
+        guard let stored else { return Self.awakeQuickDurationDefault }
         return stored > 0 ? stored : nil
     }
 
@@ -589,6 +595,7 @@ final class PocketModel {
             awakeError = SleepControllerError.invalidDuration.localizedDescription
             return nil
         }
+        lastAwakeDuration = duration ?? 0
         UserDefaults.standard.set(duration ?? 0, forKey: Self.awakeLastDurationKey)
         awakeOperationGeneration += 1
         let generation = awakeOperationGeneration

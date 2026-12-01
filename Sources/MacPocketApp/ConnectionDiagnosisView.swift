@@ -216,6 +216,7 @@ struct ConnectionDiagnosisView: View {
     @State private var watch = ConnectionWatchService.shared
     @AppStorage(ConnectionWatchService.alertsKey) private var alertsEnabled = false
     @State private var notificationsDenied = false
+    @State private var confirmClearHistory = false
 
     var body: some View {
         ScrollView {
@@ -332,7 +333,16 @@ struct ConnectionDiagnosisView: View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("İnternet kesintileri", icon: "bolt.horizontal.circle") {
                 if !watch.log.outages.isEmpty {
-                    Button("Geçmişi Temizle") { watch.clearHistory() }.buttonStyle(.link)
+                    Button("Geçmişi Temizle…", role: .destructive) {
+                        if PocketConfirmation.clearOutageHistory.isSkipped { watch.clearHistory() } else { confirmClearHistory = true }
+                    }
+                    .buttonStyle(.link)
+                    .pocketConfirmation(Text("Kesinti geçmişi silinsin mi?"), isPresented: $confirmClearHistory, skip: .clearOutageHistory) {
+                            Button("Geçmişi Sil", role: .destructive) { watch.clearHistory() }
+                            Button("Vazgeç", role: .cancel) {}
+                        } message: {
+                            Text("Kaydedilen tüm internet kesintileri silinir. Bu işlem geri alınamaz.")
+                        }
                 }
             }
             Toggle("Bağlantı koptuğunda ve geri geldiğinde bildirim gönder", isOn: $alertsEnabled)

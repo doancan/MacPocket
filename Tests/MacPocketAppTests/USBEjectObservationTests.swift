@@ -203,4 +203,33 @@ private final class EjectLog: @unchecked Sendable {
         await model.eject(shown)
         XCTAssertEqual(ejected.identities, ["a"])
     }
+
+    /// Regression: an enclosure that stays attached after a successful eject came back as a normal drive with an
+    /// Eject button, which read as "the eject failed". It now stays marked as safe to unplug.
+    func testAnEjectedDriveThatStaysAttachedIsShownAsEjectedUntilUnpluggedOrMountedAgain() async {
+        let reader = DiskListFixture()
+        let mounted = EjectDrive(id: "disk6", identity: "ssd", name: "SSD", connection: "USB", capacity: 1000,
+                                 volumes: [EjectVolume(id: "disk7s1", name: "SSD", mountPath: "/Volumes/SSD")])
+        let unmounted = EjectDrive(id: "disk6", identity: "ssd", name: "SSD", connection: "USB", capacity: 1000,
+                                   volumes: [EjectVolume(id: "disk7s1", name: "SSD", mountPath: nil)])
+        await reader.set([mounted])
+        let model = USBEjectModel(loadDrives: { await reader.load() }, observeChanges: { _ in nil }, ejectDrive: { _ in
+            await reader.set([unmounted])
+        })
+        await model.refresh()
+        XCTAssertFalse(model.isEjected(mounted))
+        await model.eject(["disk6"])
+        XCTAssertTrue(model.isEjected(unmounted), "still attached after the eject: safe to unplug, not ejectable again")
+
+        await reader.set([mounted])
+        await model.refresh()
+        XCTAssertFalse(model.isEjected(mounted), "mounting a volume again makes it a normal drive")
+
+        await model.eject(["disk6"])
+        await reader.set([])
+        await model.refresh()
+        await reader.set([unmounted])
+        await model.refresh()
+        XCTAssertFalse(model.isEjected(unmounted), "a replugged drive starts fresh")
+    }
 }

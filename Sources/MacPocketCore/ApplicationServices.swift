@@ -30,13 +30,91 @@ public struct InstalledApplication: Identifiable, Sendable, Equatable {
     /// Ships with macOS and can't be removed. Apple apps from the App Store or a download (Xcode, Compressor)
     /// are not.
     public var builtIn: Bool { channel == .system || sipProtected }
-    public var protected: Bool { builtIn || bundleID == "com.doancan.MacPocket" }
+    public var protected: Bool { protectionReason != nil }
+
+    /// Why the application can't be uninstalled here, or nil when it can.
+    public var protectionReason: ApplicationProtectionReason? {
+        if sipProtected { return .sipProtected }
+        if channel == .system { return .builtIn }
+        if bundleID.lowercased().hasPrefix("com.doancan.macpocket") { return .macPocket }
+        // Apple apps that ship with macOS live in /System or carry SIP's flag (Safari in /Applications is a
+        // restricted symlink into a system cryptex, which the inventory never follows). Apple apps the user
+        // installed (Xcode, Pages, Compressor) are theirs to remove.
+        return nil
+    }
 
     /// Whether the item at `url` (not a symlink's target) has SIP's restricted flag set.
     static func isSIPRestricted(_ url: URL) -> Bool {
         var info = stat()
         guard lstat(url.path, &info) == 0 else { return false }
         return info.st_flags & UInt32(SF_RESTRICTED) != 0
+    }
+}
+
+public enum ApplicationProtectionReason: String, Sendable, Equatable {
+    case sipProtected, builtIn, macPocket
+
+    public var localizedDescription: String {
+        switch self {
+        case .sipProtected: String(localized: "Sistem Bütünlüğü Koruması bu uygulamayı kilitliyor.")
+        case .builtIn: String(localized: "macOS ile gelen uygulamalar kaldırılamaz.")
+        case .macPocket: String(localized: "MacPocket kendini kaldıramaz.")
+        }
+    }
+}
+
+/// Why an uninstall was refused before anything moved. Every case names what it refers to, so the message
+/// shown to the user says which app or path stopped the operation.
+public enum UninstallError: Error, LocalizedError, Equatable {
+    case protectedApplication(name: String, reason: ApplicationProtectionReason)
+    case applicationRunning(name: String)
+    case outsideAllowedRoots(path: String)
+    case symbolicLink(path: String)
+    case alreadyInProgress
+
+    public var errorDescription: String? {
+        switch self {
+        case .protectedApplication(let name, let reason): String(localized: "\(name) kaldırılamaz. \(reason.localizedDescription)")
+        case .applicationRunning(let name):
+            String(localized: "\(name) veya yardımcı süreçleri çalışıyor. Dosyalar kaldırılmadan önce kapatılmaları gerekiyor.")
+        case .outsideAllowedRoots(let path): String(localized: "Bu öğe izin verilen konumların dışında olduğu için dokunulmadı: \(path)")
+        case .symbolicLink(let path): String(localized: "Bağlantı üzerinden erişilen öğe kaldırılmaz: \(path)")
+        case .alreadyInProgress: String(localized: "Başka bir kaldırma işlemi sürüyor.")
+        }
+    }
+}
+
+/// The only places an uninstall may take something from. Every candidate is resolved with `realpath` and must
+/// sit strictly inside one of these canonical roots: a symlinked folder along the way, a `..` component or an
+/// item that moved since the scan is refused.
+public struct UninstallScope: Sendable, Equatable {
+    public let applicationRoots: [URL]
+    public let libraryRoots: [URL]
+
+    public init(applicationRoots: [URL], libraryRoots: [URL]) {
+        self.applicationRoots = applicationRoots.compactMap { try? canonicalFileURL($0) }
+        self.libraryRoots = libraryRoots.compactMap { try? canonicalFileURL($0) }
+    }
+
+    /// /Applications, ~/Applications and any folder the user added; ~/Library and /Library for leftovers.
+    /// /System is never a root.
+    public static func standard(home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                                additionalApplicationRoots: [URL] = [], systemLibrary: URL? = UninstallPlanner.defaultSystemLibrary) -> Self {
+        .init(applicationRoots: [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")] + additionalApplicationRoots,
+              libraryRoots: [home.appendingPathComponent("Library")] + (systemLibrary.map { [$0] } ?? []))
+    }
+
+    public func validate(_ candidate: UninstallCandidate) throws {
+        let url = candidate.request.url
+        let path = url.path
+        // `standardizedFileURL` would also rewrite /private/var to /var, so "." and ".." are rejected directly.
+        guard path.hasPrefix("/"), !url.pathComponents.contains(".."), !url.pathComponents.contains("."),
+              !path.contains("//") else { throw UninstallError.outsideAllowedRoots(path: path) }
+        if let identity = lstatIdentity(path), identity.isSymbolicLink { throw UninstallError.symbolicLink(path: path) }
+        guard let canonical = existingCanonicalPath(url) else { throw UninstallError.outsideAllowedRoots(path: path) }
+        guard canonical == path else { throw UninstallError.symbolicLink(path: path) }
+        let roots = candidate.request.applicationBundle ? applicationRoots : libraryRoots
+        guard roots.contains(where: { canonical.hasPrefix($0.path + "/") }) else { throw UninstallError.outsideAllowedRoots(path: path) }
     }
 }
 
@@ -47,30 +125,61 @@ public actor ApplicationInventory {
          FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications"),
          URL(fileURLWithPath: "/System/Applications")]
     }
+    /// Roots are walked concurrently and bundles are read on a bounded task group, so a large /Applications
+    /// does not hold up the rest. Cancelling the calling task stops every walker. A bundle reachable from two
+    /// roots (a hard link or a nested root) is listed once, from the first root that holds it.
     public func scan(roots: [URL]? = nil) async throws -> [InstalledApplication] {
-        let roots = roots ?? Self.defaultRoots
-        var applications: [InstalledApplication] = []
-        var seen = Set<String>()
-        for suppliedRoot in roots {
-            guard let root = try? canonicalFileURL(suppliedRoot) else { continue }
-            guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil,
-                options: [.skipsHiddenFiles], errorHandler: { _, _ in true }) else { continue }
-            var count = 0
-            while let url = enumerator.nextObject() as? URL {
-                try Task.checkCancellation()
-                count += 1
-                if count > 20_000 { break }
-                if enumerator.level > 4 { enumerator.skipDescendants(); continue }
-                guard let identity = try? FileIdentity.read(url) else { continue }
-                if identity.isSymbolicLink { enumerator.skipDescendants(); continue }
-                guard url.pathExtension.lowercased() == "app", identity.isDirectory else { continue }
-                enumerator.skipDescendants()
-                guard seen.insert(identity.objectKey).inserted, let application = Self.read(url) else { continue }
-                applications.append(application)
-                if count.isMultiple(of: 64) { await Task.yield() }
-            }
+        let roots = (roots ?? Self.defaultRoots).compactMap { try? canonicalFileURL($0) }
+        let bundles = try await withThrowingTaskGroup(of: (Int, [URL]).self) { group in
+            for (index, root) in roots.enumerated() { group.addTask { (index, try Self.bundleURLs(in: root)) } }
+            var found = [[URL]](repeating: [], count: roots.count)
+            for try await (index, urls) in group { found[index] = urls }
+            return found.flatMap { $0 }
         }
+        let read = try await withThrowingTaskGroup(of: (Int, InstalledApplication?).self) { group in
+            var results = [InstalledApplication?](repeating: nil, count: bundles.count)
+            var next = 0
+            func enqueue() {
+                guard next < bundles.count else { return }
+                let index = next, url = bundles[index]
+                next += 1
+                group.addTask { try Task.checkCancellation(); return (index, Self.read(url)) }
+            }
+            for _ in 0..<min(Self.readConcurrency, bundles.count) { enqueue() }
+            while let (index, application) = try await group.next() {
+                results[index] = application
+                enqueue()
+            }
+            return results
+        }
+        var seen = Set<String>()
+        let applications = read.compactMap { $0 }.filter { seen.insert($0.identity.objectKey).inserted }
         return applications.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    static let readConcurrency = 8
+    static let entryLimit = 20_000
+
+    /// `.app` directories under `root`, at most four levels deep; symlinks are never followed.
+    static func bundleURLs(in root: URL) throws -> [URL] {
+        guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles], errorHandler: { _, _ in true }) else { return [] }
+        var urls: [URL] = []
+        var count = 0
+        while let url = enumerator.nextObject() as? URL {
+            count += 1
+            if count.isMultiple(of: 256) { try Task.checkCancellation() }
+            if count > entryLimit { break }
+            if enumerator.level > 4 { enumerator.skipDescendants(); continue }
+            guard let identity = try? FileIdentity.read(url) else { continue }
+            // The enumerator never descends into a symlink. Calling skipDescendants on one would carry over to the
+            // next directory and hide its apps.
+            if identity.isSymbolicLink { continue }
+            guard url.pathExtension.lowercased() == "app", identity.isDirectory else { continue }
+            enumerator.skipDescendants()
+            urls.append(url)
+        }
+        return urls
     }
 
     static func read(_ url: URL) -> InstalledApplication? {
@@ -125,7 +234,7 @@ public enum UninstallPlanner {
     public static let defaultSystemLibrary = URL(fileURLWithPath: "/Library", isDirectory: true)
 
     public static func validateApplication(_ application: InstalledApplication) throws {
-        guard !application.protected else { throw FileServiceError.protectedItem }
+        if let reason = application.protectionReason { throw UninstallError.protectedApplication(name: application.name, reason: reason) }
         guard application.url.pathExtension.lowercased() == "app", application.identity.isDirectory,
               !application.identity.isSymbolicLink else { throw FileServiceError.outsideScope }
         guard try FileIdentity.read(application.url) == application.identity,

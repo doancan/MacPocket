@@ -13,6 +13,7 @@ struct AIUsageSettingsView: View {
     @State private var adding = false
     @State private var removing: AIUsageAccount?
     @State private var error: String?
+    @FocusState private var editingName: AIUsageAccount.ID?
     @Environment(\.openWindow) private var openWindow
 
     init(embedded: Bool = false, service: AIUsageService = .shared, initiallyAdding: Bool = false) {
@@ -219,6 +220,9 @@ struct AIUsageSettingsView: View {
                     a.name = value
                     service.update(a) }))
                     .font(.headline).textFieldStyle(.plain).labelsHidden().multilineTextAlignment(.leading)
+                    .focused($editingName, equals: account.id)
+                    // An inline name reads as a label until focused; the ring shows it is being edited.
+                    .pocketFocusRing(editingName == account.id, in: RoundedRectangle(cornerRadius: PocketRadius.small))
                     Text(account.provider.localizedTitle).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()

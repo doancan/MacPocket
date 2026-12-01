@@ -2,17 +2,22 @@ import AppKit
 import MacPocketCore
 import SwiftUI
 
+/// The Applications page: summary cards first, then a manager with sections (uninstaller, updater,
+/// leftovers), filters with counts and a checklist that removes the ticked apps into the Trash.
 struct ApplicationsView: View {
     @Bindable var model: ApplicationWorkspaceModel
     @StateObject private var leftovers = ApplicationLeftoversModel()
     @State private var uninstallPlan: UninstallPlan?
-    @State private var removeEverything = false
     @State private var pendingUpdate: HomebrewCask?
     @State private var confirmUpdate = false
+    @State private var confirmBatch = false
+    @State private var showInstallers = false
+    @State private var confirmInstallers = false
     @FocusState private var searchFocused: Bool
 
-    private var working: Bool { model.busy || model.checkingUpdates || model.updatingToken != nil }
+    private var working: Bool { model.busy || model.checkingUpdates || model.updatingToken != nil || model.batchProgress != nil }
     private var progressMessage: String {
+        if let batch = model.batchProgress, !batch.isEmpty { return batch }
         if let token = model.updatingToken {
             // `packageAction` names the running Homebrew command; compared in both raw and localized form.
             let removing = ["kaldırılıyor", String(localized: "kaldırılıyor")].contains(model.packageAction)
@@ -23,30 +28,50 @@ struct ApplicationsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            PocketPageHeading(title: "Uygulamalar", subtitle: "Kurulu uygulamalar, güncellemeler ve ilişkili dosyalar.", icon: "app.badge") {
+            PocketPageHeading(title: "Uygulamalar", subtitle: "Kurulu uygulamalar, güncellemeler ve geride kalan dosyalar.", icon: "app.badge") {
                 headingActions
             }
-            .pocketPageSections(ApplicationsSection.allCases.map { GlassTab(id: $0, title: $0.title, symbol: $0.symbol) },
-                                selection: $model.section, label: "Bölüm")
-            if model.section == .leftovers {
-                ApplicationLeftoversSection(model: leftovers)
+            if working, !(model.showsManager && model.section == .leftovers) { PocketProgressRow(message: progressMessage) }
+            if let error = model.failure { PocketMessage(error, tone: .warning) }
+            if let result = model.resultMessage { lastOperation(result) }
+            if model.showsManager {
+                manager
             } else {
-                if working { PocketProgressRow(message: progressMessage) }
-                if let error = model.failure { PocketMessage(error, tone: .warning) }
-                if let result = model.resultMessage { lastOperation(result) }
-                if model.section == .updates { updateList } else { installedList }
+                ApplicationsOverview(model: model, leftovers: leftovers, working: working,
+                                     reviewUnused: { model.checkUnused(); model.section = .installed },
+                                     showInstallers: { showInstallers = true },
+                                     trashAllInstallers: {
+                                         if PocketConfirmation.deleteInstallers.isSkipped { deleteAllInstallers() } else { confirmInstallers = true }
+                                     })
             }
         }
         .pocketPage()
-        .task { if !model.loaded { await model.load() } }
+        .task {
+            if !model.loaded { await model.load() }
+            if model.installerState == .idle { model.scanInstallers() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .pocketFind)) { _ in
-            // The leftovers tab focuses its own search field.
-            guard model.section != .leftovers else { return }
+            // The leftovers section focuses its own search field.
+            guard !(model.showsManager && model.section == .leftovers) else { return }
             model.section = .installed
             searchFocused = true
         }
         .sheet(item: $uninstallPlan) { plan in
-            UninstallPlanView(plan: plan, model: model, removeEverything: removeEverything)
+            UninstallPlanView(plan: plan, model: model)
+        }
+        .sheet(isPresented: $showInstallers) { InstallerFilesSheet(model: model) }
+        .pocketConfirmation(Text(batchTitle), isPresented: $confirmBatch, skip: .removeApplications) {
+            Button("Vazgeç", role: .cancel) {}
+            Button("Kalıcı Olarak Sil", role: .destructive) { Task { await model.uninstallChecked() } }
+        } message: {
+            Text(batchMessage)
+        }
+        .pocketConfirmation(Text("Seçili dosyalar kalıcı olarak silinsin mi?"), isPresented: $confirmInstallers, skip: .deleteInstallers) {
+            Button("Vazgeç", role: .cancel) {}
+            Button("Kalıcı Olarak Sil", role: .destructive, action: deleteAllInstallers)
+        } message: {
+            Text(String(localized: "\(model.installerFiles.count) disk görüntüsü veya kurulum paketi.") + " "
+                 + model.installerBytes.formatted(.byteCount(style: .file, spellsOutZero: false)) + "\n" + String(localized: "Kalıcı silme geri alınamaz."))
         }
         .alert("Uygulama güncellensin mi?", isPresented: $confirmUpdate) {
             Button("Vazgeç", role: .cancel) { pendingUpdate = nil }
@@ -61,29 +86,50 @@ struct ApplicationsView: View {
         }
     }
 
+    private func deleteAllInstallers() {
+        Task { await model.deleteInstallers(Set(model.installerFiles.map(\.id))) }
+    }
+
+    private var batchTitle: String {
+        String(localized: "\(model.checked.count) uygulama kaldırılsın mı?")
+    }
+    private var batchMessage: String {
+        let size = model.catalogQuery.bytes(of: model.checked).formatted(.byteCount(style: .file, spellsOutZero: false))
+        let names = model.listedApplications.filter { model.checked.contains($0.id) }.map(\.name)
+        let listed = names.prefix(5).joined(separator: ", ") + (names.count > 5 ? "…" : "")
+        return listed + "\n\n" + String(localized: "Seçilen uygulamalar (\(size)) ve bulunan tüm ilişkili dosyaları, kullanıcı verileri dahil, kalıcı olarak silinir. Çalışan uygulamalara önce çıkış isteği gönderilir; kapanmayanlar atlanır. Bu işlem geri alınamaz.")
+    }
+
     @ViewBuilder
     private var headingActions: some View {
         HStack(spacing: PocketSpacing.s) {
-            switch model.section {
-            case .leftovers:
-                ApplicationLeftoversActions(model: leftovers)
-            case .updates:
-                if model.checkingUpdates {
-                    Button("Denetimi İptal Et") { model.cancelUpdateCheck() }
-                } else {
-                    Button("Güncellemeleri Kontrol Et") { Task { await model.checkUpdates() } }
-                        .buttonStyle(.pocketPrimary)
-                        .disabled(model.busy || model.updatingToken != nil || model.updateSettings.sources.isEmpty)
-                        .help("Seçilen kaynaklarda yeni sürümleri ara")
+            if model.showsManager {
+                Button { model.showsManager = false } label: { Label("Özet", systemImage: "chevron.left") }
+                    .help("Özet ekranına dön")
+                switch model.section {
+                case .leftovers:
+                    ApplicationLeftoversActions(model: leftovers)
+                case .updates:
+                    if model.checkingUpdates {
+                        Button("Denetimi İptal Et") { model.cancelUpdateCheck() }
+                    } else {
+                        Button("Güncellemeleri Kontrol Et") { Task { await model.checkUpdates() } }
+                            .buttonStyle(.pocketPrimary)
+                            .disabled(working || model.updateSettings.sources.isEmpty)
+                            .help("Seçilen kaynaklarda yeni sürümleri ara")
+                    }
+                case .installed:
+                    Button("Klasör Ekle…") { model.chooseApplicationFolder() }
+                        .disabled(working)
+                        .help("Standart konumlar dışındaki bir uygulama klasörünü envantere ekle")
                 }
-            case .installed:
-                Button("Klasör Ekle…") { model.chooseApplicationFolder() }
-                    .disabled(working)
-                    .help("Standart konumlar dışındaki bir uygulama klasörünü envantere ekle")
-                Button("Yenile") { Task { await model.load() } }
-                    .disabled(working)
-                    .help("Uygulama envanterini yeniden oku")
             }
+            Button("Yenile") {
+                Task { await model.load() }
+                model.scanInstallers()
+            }
+            .disabled(working)
+            .help("Uygulama envanterini yeniden oku")
         }
     }
 
@@ -104,44 +150,50 @@ struct ApplicationsView: View {
         .pocketCard(padding: PocketSpacing.m)
     }
 
-    // MARK: Installed
+    // MARK: Manager
 
-    private var installedList: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            HStack(spacing: PocketSpacing.m) {
-                PocketSearchField("Uygulama veya bundle kimliği ara…", text: $model.search, focus: $searchFocused)
-                    .frame(maxWidth: 380)
-                    .accessibilityLabel("Uygulama ara")
-                Spacer(minLength: PocketSpacing.s)
-                Text("\(model.filtered.count) uygulama")
-                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
-            }
-            HStack(spacing: 0) {
-                InstalledApplicationsTable(model: model)
-                    .overlay { installedEmptyState }
-                if let app = model.selectedApplication {
-                    Divider()
-                    ApplicationInspector(app: app, model: model) { plan, everything in removeEverything = everything; uninstallPlan = plan }
-                        .frame(width: 280)
+    private var manager: some View {
+        HStack(spacing: 0) {
+            List(selection: Binding(get: { model.section }, set: { if let value = $0 { model.section = value } })) {
+                ForEach(ApplicationsSection.allCases) { section in
+                    Label(section.title, systemImage: section.symbol)
+                        .badge(badge(for: section))
+                        .tag(section)
                 }
             }
-            .overlay {
-                RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous)
-                    .strokeBorder(PocketTheme.line.opacity(0.6), lineWidth: 0.5)
+            .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+            .frame(width: 170)
+            .accessibilityLabel("Bölümler")
+            Divider()
+            Group {
+                switch model.section {
+                case .installed:
+                    ApplicationUninstaller(model: model, working: working, searchFocused: $searchFocused,
+                                           review: openPlan, confirmRemoval: {
+                                               if PocketConfirmation.removeApplications.isSkipped { Task { await model.uninstallChecked() } }
+                                               else { confirmBatch = true }
+                                           })
+                case .updates: updateList.padding(PocketSpacing.l)
+                case .leftovers: ApplicationLeftoversSection(model: leftovers).padding(PocketSpacing.l)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .pocketCard(padding: 0, radius: PocketRadius.medium)
+    }
+
+    private func badge(for section: ApplicationsSection) -> Int {
+        switch section {
+        case .installed: model.listedApplications.count
+        case .updates: model.availableUpdateCount
+        case .leftovers: leftovers.rows.count
         }
     }
 
-    @ViewBuilder
-    private var installedEmptyState: some View {
-        if model.filtered.isEmpty && !model.busy {
-            if !model.search.isEmpty {
-                ContentUnavailableView.search(text: model.search)
-            } else if model.loaded {
-                ContentUnavailableView("Uygulama bulunamadı", systemImage: "app.dashed",
-                                       description: Text("Standart Applications konumlarında uygulama yok. Klasör Ekle… ile başka bir konum ekleyebilirsin."))
-            }
-        }
+    private func openPlan(_ application: InstalledApplication) {
+        do { uninstallPlan = try UninstallPlanner.plan(application, siblingIDs: Set(model.applications.map(\.bundleID))) }
+        catch { model.failure = error.localizedDescription }
     }
 
     // MARK: Updates
@@ -230,128 +282,5 @@ struct ApplicationsView: View {
         }
         .pocketCard(padding: PocketSpacing.m)
         .accessibilityElement(children: .contain)
-    }
-}
-
-private struct ApplicationInspector: View {
-    let app: InstalledApplication
-    var model: ApplicationWorkspaceModel
-    /// The flag asks for the one-click "remove everything" flow instead of the item-by-item review.
-    let reviewUninstall: (UninstallPlan, Bool) -> Void
-    /// Other installed apps' identifiers keep a prefix match (`com.x.App` vs `com.x.App.beta`) from taking
-    /// their data.
-    private var siblingIDs: Set<String> { Set(model.applications.map(\.bundleID)) }
-
-    private var channel: String { model.cask(for: app) != nil ? ApplicationUpdateSource.homebrew.localizedTitle : app.channel.localizedTitle }
-    private var version: String { app.build.isEmpty || app.build == app.version ? app.version : "\(app.version) (\(app.build))" }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                VStack(spacing: PocketSpacing.s) {
-                    PocketAppIcon(url: app.url, size: 64)
-                    Text(app.name).font(.headline).multilineTextAlignment(.center).lineLimit(2)
-                    Text("Sürüm \(version)").font(.callout).foregroundStyle(.secondary).monospacedDigit()
-                    if app.protected {
-                        PocketStatusBadge(text: "Korunuyor" as LocalizedStringKey, systemImage: "lock", tone: .neutral)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-
-                Divider()
-
-                VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                    inspectorRow("Kanal", value: channel)
-                    inspectorRow("Bundle kimliği", value: app.bundleID, monospaced: true)
-                    inspectorRow("Konum", value: app.url.deletingLastPathComponent().path)
-                }
-
-                Divider()
-
-                VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                    Button { NSWorkspace.shared.open(app.url) } label: {
-                        Label("Uygulamayı Aç", systemImage: "arrow.up.forward.app").frame(maxWidth: .infinity)
-                    }
-                    Button { NSWorkspace.shared.activateFileViewerSelecting([app.url]) } label: {
-                        Label("Finder’da Göster", systemImage: "folder").frame(maxWidth: .infinity)
-                    }
-                }
-
-                Divider()
-
-                VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                    Button(role: .destructive) { openPlan(everything: true) } label: {
-                        Label("Tamamen Kaldır…", systemImage: "trash.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.pocketPrimary)
-                    .disabled(app.protected || model.busy || model.updatingToken != nil)
-                    .help("Uygulamayı ve bulunan tüm ilişkili dosyaları, kullanıcı verileri dahil, kalıcı olarak siler")
-                    Button { openPlan(everything: false) } label: {
-                        Label("Kaldırma Planını İncele…", systemImage: "checklist").frame(maxWidth: .infinity)
-                    }
-                    .disabled(app.protected || model.busy || model.updatingToken != nil)
-                    .help("Kaldırılacak öğeleri tek tek seçersin")
-                    Text(app.protected ? "Sistem uygulamaları ve MacPocket korunuyor."
-                         : "Tamamen Kaldır, uygulamayı ve bulunan tüm ilişkili dosyaları tek onayla kalıcı olarak siler.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(PocketSpacing.l)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .background { PocketTheme.panel }
-    }
-
-    private func openPlan(everything: Bool) {
-        do { reviewUninstall(try UninstallPlanner.plan(app, siblingIDs: siblingIDs), everything) }
-        catch { model.failure = error.localizedDescription }
-    }
-
-    private func inspectorRow(_ title: LocalizedStringKey, value: String, monospaced: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
-            Text(value)
-                .font(monospaced ? .system(.callout, design: .monospaced) : .callout)
-                .lineLimit(3)
-                .truncationMode(.middle)
-                .textSelection(.enabled)
-                .help(value)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct InstalledApplicationsTable: View {
-    @Bindable var model: ApplicationWorkspaceModel
-    var body: some View {
-        Table(model.filtered, selection: $model.selection) {
-            TableColumn("Uygulama") { app in
-                HStack(spacing: PocketSpacing.s) {
-                    PocketAppIcon(url: app.url, size: 24)
-                    Text(app.name).lineLimit(1)
-                    if app.protected {
-                        Image(systemName: "lock.fill").font(.subheadline).foregroundStyle(.tertiary)
-                            .help("Korunan uygulama")
-                            .accessibilityLabel("Korunan uygulama")
-                    }
-                }
-                .padding(.vertical, PocketSpacing.xxs)
-            }
-            .width(min: 180, ideal: 320)
-            TableColumn("Sürüm") { app in Text(app.version).lineLimit(1).monospacedDigit() }
-                .width(min: 70, ideal: 120)
-            TableColumn("Kanal") { app in
-                Text(verbatim: model.cask(for: app) != nil ? ApplicationUpdateSource.homebrew.localizedTitle : app.channel.localizedTitle).foregroundStyle(.secondary)
-            }
-            .width(min: 80, ideal: 105)
-        }
-        .tableStyle(.inset)
-        .contextMenu(forSelectionType: String.self) { ids in
-            if let app = model.applications.first(where: { ids.contains($0.id) }) {
-                Button("Uygulamayı Aç") { NSWorkspace.shared.open(app.url) }
-                Button("Finder’da Göster") { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
-            }
-        }
     }
 }
