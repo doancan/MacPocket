@@ -61,6 +61,8 @@ public struct MemoryBenchmark: Sendable {
     func streamBandwidth(stop: BenchmarkStop) throws -> [BenchmarkMeasurement] {
         let count = elementsPerArray
         guard let arrays = StreamArrays(count: count) else { throw BenchmarkError.notEnoughMemory }
+        // The kernels below reach the arrays only through raw pointers; keep their owner alive until the end.
+        defer { withExtendedLifetime(arrays) {} }
         let chunks = Self.chunks(count: count, parts: threads)
         let a = arrays.a, b = arrays.b, c = arrays.c, scalar = Self.scalar
         let team = ThreadTeam(count: chunks.count)

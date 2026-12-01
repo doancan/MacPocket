@@ -330,8 +330,13 @@ final class TestFile: Sendable {
     }
 
     /// Asks the drive to write its cache to permanent storage, as a real save would.
+    /// Commits writes to the drive itself. Some local file systems (FUSE and NTFS drivers among them) don't
+    /// support F_FULLFSYNC; plain fsync is the most they offer, and failing the whole disk over it helps no one.
     func flush() -> String? {
-        fcntl(descriptor, F_FULLFSYNC) == 0 ? nil : String(cString: strerror(errno))
+        if fcntl(descriptor, F_FULLFSYNC) == 0 { return nil }
+        let fullSyncError = errno
+        guard fullSyncError == ENOTSUP || fullSyncError == ENOTTY || fullSyncError == EINVAL else { return String(cString: strerror(fullSyncError)) }
+        return fsync(descriptor) == 0 ? nil : String(cString: strerror(errno))
     }
 }
 

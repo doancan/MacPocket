@@ -18,6 +18,9 @@ public actor BenchmarkHistoryStore {
     /// Entries this version can't decode (say, written by a newer version with a test this one doesn't know),
     /// kept as raw JSON and written back unchanged so they survive until a version that reads them.
     private var unreadable: [Any] = []
+    /// Each decoded entry as it was read. Results never change once saved, so writing the original back keeps
+    /// fields a newer version added that this version's types would drop.
+    private var originals: [UUID: [String: Any]] = [:]
 
     /// Only a file that isn't a JSON list at all is treated as corrupt (moved aside, history restarts).
     public func results() throws -> [BenchmarkResult] {
@@ -32,10 +35,12 @@ public actor BenchmarkHistoryStore {
         }
         var decoded: [BenchmarkResult] = []
         unreadable = []
+        originals = [:]
         for entry in entries {
-            if let entryData = try? JSONSerialization.data(withJSONObject: entry),
+            if let object = entry as? [String: Any], let entryData = try? JSONSerialization.data(withJSONObject: object),
                let result = try? Self.decoder.decode(BenchmarkResult.self, from: entryData) {
                 decoded.append(result)
+                originals[result.id] = object
             } else {
                 unreadable.append(entry)
             }
@@ -48,9 +53,8 @@ public actor BenchmarkHistoryStore {
     public func add(_ result: BenchmarkResult) throws -> [BenchmarkResult] {
         var values = try results()
         values.insert(result, at: 0)
-        if values.count > Self.limit { values.removeLast(values.count - Self.limit) }
         try write(values)
-        return values
+        return cached ?? values
     }
 
     @discardableResult
@@ -63,15 +67,33 @@ public actor BenchmarkHistoryStore {
     /// Removes everything, including entries this version couldn't read.
     public func clear() throws {
         unreadable = []
+        originals = [:]
         try write([])
     }
 
+    /// Writes readable and unreadable entries together, newest first by date, keeping at most `limit`.
     private func write(_ values: [BenchmarkResult]) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        var entries = try JSONSerialization.jsonObject(with: Self.encoder.encode(values)) as? [Any] ?? []
-        entries += unreadable
-        try JSONSerialization.data(withJSONObject: entries, options: [.sortedKeys]).write(to: url, options: .atomic)
-        cached = values
+        var readable: [Any] = []
+        for value in values {
+            if let original = originals[value.id] {
+                readable.append(original)
+            } else if let encoded = try JSONSerialization.jsonObject(with: Self.encoder.encode(value)) as? [String: Any] {
+                readable.append(encoded)
+                originals[value.id] = encoded
+            }
+        }
+        // ISO 8601 dates in UTC sort as text; an entry without one counts as oldest. The sort is stable.
+        let date = { (entry: Any) in (entry as? [String: Any])?["date"] as? String ?? "" }
+        let kept = (readable + unreadable).enumerated()
+            .sorted { date($0.element) != date($1.element) ? date($0.element) > date($1.element) : $0.offset < $1.offset }
+            .prefix(Self.limit).map(\.element)
+        let keptIDs = Set(kept.compactMap { ($0 as? [String: Any])?["id"] as? String })
+        try JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys]).write(to: url, options: .atomic)
+        unreadable = unreadable.filter { entry in ((entry as? [String: Any])?["id"] as? String).map(keptIDs.contains) ?? true }
+        let remaining = values.filter { keptIDs.contains($0.id.uuidString) }
+        originals = originals.filter { id, _ in keptIDs.contains(id.uuidString) }
+        cached = remaining
     }
 
     static let encoder: JSONEncoder = {

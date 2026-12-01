@@ -235,9 +235,54 @@ enum BenchmarkFormat {
             lines.append("")
             lines += standard
         }
-        if result.conditions.mayLowerResults {
-            lines.append(String(localized: "Not: Ölçüm koşulları sonuçları düşürmüş olabilir (pil, Düşük Güç Modu, ısınma veya bellek baskısı)."))
+        let notes = conditionNotes(result.conditions)
+        if !notes.isEmpty {
+            lines.append("")
+            lines.append(String(localized: "Not: Bu koşullar sonuçları düşürmüş olabilir: \(notes.joined(separator: ", "))."))
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// The notification sent when a run ends while MacPocket is in the background.
+    static func completionNotice(for result: BenchmarkResult) -> (title: String, body: String) {
+        let scores = BenchmarkScoring.scores(for: result)
+        var body = scores.overall.map { String(localized: "MacPocket Puanı: \(score($0))") }
+            ?? BenchmarkScoreGroup.allCases.compactMap { group in scores.groups[group].map { "\(group.title) \(score($0))" } }.joined(separator: " · ")
+        let notes = conditionNotes(result.conditions)
+        if !notes.isEmpty { body += "\n" + String(localized: "Not: Bu koşullar sonuçları düşürmüş olabilir: \(notes.joined(separator: ", "))." ) }
+        return (String(localized: "Performans testi bitti"), body)
+    }
+
+    /// The notification body for a stress run: how it ended, then the lowest stability among the workloads.
+    static func stressNotice(_ summary: StressSummary, plan: StressTestPlan) -> String {
+        let duration = spokenDuration(summary.samples.last?.elapsed ?? 0)
+        let ending = switch summary.reason {
+        case .completed: String(localized: "Tamamlandı · \(duration)")
+        case .stoppedByUser: String(localized: "\(duration) sonra durduruldu")
+        case .thermalCritical: String(localized: "Kritik ısı: \(duration) sonra durdu")
+        case .memoryPressure: String(localized: "Bellek baskısı: \(duration) sonra durdu")
+        case .lowBattery: String(localized: "Pil azaldı: \(duration) sonra durdu")
+        case .memoryPressureAtStart: String(localized: "Bellek baskısı nedeniyle başlamadı")
+        case .failed: String(localized: "Test başlatılamadı")
+        }
+        var parts = [ending]
+        let stabilities = [(plan.cpu, summary.cpuStability), (plan.gpu, summary.gpuStability), (plan.memory, summary.memoryStability)]
+            .compactMap { used, value in used ? value : nil }
+        if let lowest = stabilities.min() { parts.append(String(localized: "kararlılık \(pocketPercent(lowest * 100, decimals: true))")) }
+        if plan.memory, summary.memoryErrors > 0 { parts.append(String(localized: "\(summary.memoryErrors) hatalı okuma")) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// The conditions present during a run that can lower its results, each as a short phrase.
+    static func conditionNotes(_ conditions: BenchmarkConditions) -> [String] {
+        var notes: [String] = []
+        if conditions.powerSource == .battery { notes.append(String(localized: "pille ölçüldü")) }
+        if conditions.lowPowerMode { notes.append(String(localized: "Düşük Güç Modu açıktı")) }
+        let hot = ["serious", "critical"]
+        if let state = [conditions.thermalStateAtEnd, conditions.thermalStateAtStart].first(where: hot.contains) {
+            notes.append(String(localized: "ısı durumu: \(thermal(state))"))
+        }
+        if conditions.underMemoryPressure { notes.append(String(localized: "bellek baskısı vardı")) }
+        return notes
     }
 }
