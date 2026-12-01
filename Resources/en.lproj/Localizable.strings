@@ -5421,3 +5421,5 @@
 "Sistem dosyaları için yönetici parolası istenecek." = "An administrator password will be requested for the system files.";
 "Tümünü Kalıcı Sil…" = "Delete All Permanently…";
 "kalıcı olarak silinir" = "permanently deleted";
+"Çıkarıldı · kabloyu çekebilirsin" = "Ejected · safe to unplug";
+"Disk güvenle çıkarıldı. Bazı kasalar kablo çekilene kadar listede görünmeye devam eder." = "The disk was ejected safely. Some enclosures stay in the list until the cable is pulled.";

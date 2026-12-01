@@ -20,6 +20,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ### Fixed
 - **Applications:** A symlinked app in an application folder no longer hides the apps in the folder listed right after it.
+- **Disk Manager:** Ejecting an APFS drive (most external SSDs) no longer fails with “in use” while Finder ejects it at once: the APFS container’s volumes are unmounted before the drive is ejected. A drive whose enclosure stays attached after ejecting is marked “Ejected · safe to unplug” instead of offering Eject again.
 - **Search fields:** Search fields show the system focus ring while you type in them.
 - **Text fields:** Clicking an empty part of a window ends editing in a text field, so the caret no longer stays in it.
 - **Stats Bar:** The AI Quotas item's warning and critical sliders now change the item's colors: they edit the same alert levels as the AI Quotas window, which the item always used, so moving them no longer did nothing.

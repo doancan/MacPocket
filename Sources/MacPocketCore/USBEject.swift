@@ -64,7 +64,8 @@ public enum USBEjectError: Error, LocalizedError, Equatable {
 
 public enum USBEject {
     public typealias Execute = @Sendable (String, [String], TimeInterval) async throws -> BoundedProcess.Result
-    public typealias Eject = @Sendable (String) async throws -> Void
+    /// The whole disk to eject and, before it, the synthesized APFS containers whose volumes live on it.
+    public typealias Eject = @Sendable (_ disk: String, _ containers: [String]) async throws -> Void
     public static let execute: Execute = { try await BoundedProcess.run($0, $1, timeout: $2) }
 
     public static func load(execute: Execute? = nil) async throws -> [EjectDrive] {
@@ -243,7 +244,21 @@ public enum USBEject {
         // Revalidate immediately before every action, including each item in a batch.
         guard let current = try await load(execute: execute).first(where: { $0.id == drive.id }) else { throw USBEjectError.unavailable }
         guard current.identity == drive.identity else { throw USBEjectError.changed }
-        try await (eject ?? nativeEject)(current.id)
+        try await (eject ?? nativeEject)(current.id, containerDisks(of: current))
+    }
+
+    /// The synthesized APFS container disks (`disk7` for an SSD at `disk6`) whose volumes the drive lists. Their
+    /// volumes are not partitions of the physical disk, so unmounting the physical disk "whole" leaves them
+    /// mounted and the eject is refused as busy; they are unmounted first, as `diskutil eject` and Finder do.
+    static func containerDisks(of drive: EjectDrive) -> [String] {
+        var containers: [String] = []
+        for volume in drive.volumes {
+            guard let range = volume.id.range(of: #"^disk[0-9]+"#, options: .regularExpression) else { continue }
+            let whole = String(volume.id[range])
+            guard whole != drive.id, isWholeDisk(whole), !containers.contains(whole) else { continue }
+            containers.append(whole)
+        }
+        return containers
     }
 
     /// Mounts one unmounted volume of a drive with `diskutil mount`, no force. Like an eject, the drive and the
@@ -261,10 +276,10 @@ public enum USBEject {
         }
     }
 
-    static func nativeEject(_ id: String) async throws {
-        guard isWholeDisk(id) else { throw USBEjectError.unavailable }
+    static func nativeEject(_ id: String, containers: [String] = []) async throws {
+        guard isWholeDisk(id), containers.allSatisfy(isWholeDisk) else { throw USBEjectError.unavailable }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            guard let operation = NativeDiskEjection(id: id, continuation: continuation) else {
+            guard let operation = NativeDiskEjection(id: id, containers: containers, continuation: continuation) else {
                 continuation.resume(throwing: USBEjectError.unavailable)
                 return
             }
@@ -273,15 +288,18 @@ public enum USBEject {
     }
 }
 
-/// Disk Arbitration unmounts every volume normally before ejecting the physical disk. No force option is
-/// used.
+/// Disk Arbitration unmounts every volume normally before ejecting the physical disk: first each APFS container
+/// that lives on it, then the disk itself. No force option is used.
+// @unchecked Sendable: every callback runs on `queue`, one after another, and `pendingContainers` is only
+// touched there.
 private final class NativeDiskEjection: @unchecked Sendable {
     private let session: DASession
     private let disk: DADisk
+    private var pendingContainers: [DADisk]
     private let continuation: CheckedContinuation<Void, Error>
     private let queue = DispatchQueue(label: "MacPocket.disk-eject")
 
-    init?(id: String, continuation: CheckedContinuation<Void, Error>) {
+    init?(id: String, containers: [String], continuation: CheckedContinuation<Void, Error>) {
         guard let session = DASessionCreate(kCFAllocatorDefault),
               let disk = DADiskCreateFromBSDName(kCFAllocatorDefault, session, "/dev/" + id),
               let description = DADiskCopyDescription(disk) as? [String: Any],
@@ -289,14 +307,39 @@ private final class NativeDiskEjection: @unchecked Sendable {
               // Virtual media can omit this attribute; explicitly internal media are still refused here.
               description[kDADiskDescriptionDeviceInternalKey as String] as? Bool != true,
               description[kDADiskDescriptionMediaWholeKey as String] as? Bool == true else { return nil }
+        var containerDisks: [DADisk] = []
+        for container in containers {
+            guard let containerDisk = DADiskCreateFromBSDName(kCFAllocatorDefault, session, "/dev/" + container) else { return nil }
+            containerDisks.append(containerDisk)
+        }
         self.session = session
         self.disk = disk
+        pendingContainers = containerDisks
         self.continuation = continuation
     }
 
     func start() {
         DASessionSetDispatchQueue(session, queue)
         let context = Unmanaged.passRetained(self).toOpaque()
+        queue.async { self.unmountNextContainer(context: context) }
+    }
+
+    /// Containers one at a time; a container that is already unmounted is not an error.
+    private func unmountNextContainer(context: UnsafeMutableRawPointer) {
+        guard !pendingContainers.isEmpty else { return unmountDisk(context: context) }
+        let container = pendingContainers.removeFirst()
+        DADiskUnmount(container, DADiskUnmountOptions(kDADiskUnmountOptionWhole), { _, dissenter, context in
+            guard let context else { return }
+            let operation = Unmanaged<NativeDiskEjection>.fromOpaque(context).takeUnretainedValue()
+            if let dissenter, DADissenterGetStatus(dissenter) != kDAReturnNotMounted {
+                operation.finish(dissenter, context: context)
+            } else {
+                operation.unmountNextContainer(context: context)
+            }
+        }, context)
+    }
+
+    private func unmountDisk(context: UnsafeMutableRawPointer) {
         DADiskUnmount(disk, DADiskUnmountOptions(kDADiskUnmountOptionWhole), { _, dissenter, context in
             guard let context else { return }
             let operation = Unmanaged<NativeDiskEjection>.fromOpaque(context).takeUnretainedValue()
