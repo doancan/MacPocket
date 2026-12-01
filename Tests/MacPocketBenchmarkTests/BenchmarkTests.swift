@@ -430,6 +430,23 @@ final class BenchmarkSuiteTests: XCTestCase {
         XCTAssertEqual(result.categories, [.memory])
         XCTAssertTrue(events.all.contains { if case .failed(.disk, _) = $0 { true } else { false } })
     }
+
+    /// When the first chosen drive fails, the next one that measures becomes the scored drive.
+    func testTheFirstDriveThatMeasuresIsTheScoredOne() async throws {
+        let missing = DiskBenchmark(volume: DiskBenchmarkVolume(name: "Missing", path: "/nonexistent", availableBytes: 0, totalBytes: 0, isInternal: false),
+                                    fileSizeBytes: 1 << 20, secondsPerTest: 0.01, pauseBetweenTests: 0, reserveBytes: 0,
+                                    directoryOverride: URL(fileURLWithPath: "/nonexistent/MacPocketBenchmark"))
+        let folder = FileManager.default.temporaryDirectory.appending(path: "benchmark-disk-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let working = DiskBenchmark(volume: DiskBenchmarkVolume(name: "Scratch", path: "/", availableBytes: 0, totalBytes: 0, isInternal: true),
+                                    fileSizeBytes: 4 << 20, secondsPerTest: 0.05, pauseBetweenTests: 0, reserveBytes: 0, directoryOverride: folder)
+        var plan = BenchmarkPlan(categories: [.disk], disk: missing)
+        plan.additionalDisks = [working]
+        let result = try await BenchmarkSuite.run(plan, stop: BenchmarkStop()) { _ in }
+        XCTAssertEqual(result.diskTarget?.volumeName, "Scratch")
+        XCTAssertFalse(result.measurements.filter { $0.test.category == .disk }.isEmpty)
+        XCTAssertNil(result.additionalDisks)
+    }
 }
 
 final class BenchmarkHistoryTests: XCTestCase {
@@ -501,6 +518,32 @@ final class BenchmarkHistoryTests: XCTestCase {
         XCTAssertEqual(reloaded.map(\.id), [added.id, good.id])
         try await store.clear()
         XCTAssertFalse(String(decoding: try Data(contentsOf: url), as: UTF8.self).contains("quantumFlux"), "clearing removes everything")
+    }
+
+    /// A newer version's entry keeps its place by date when this version writes the file, and counts toward the limit.
+    func testAnUnreadableEntryKeepsItsPlaceByDate() async throws {
+        let older = Self.result(date: Date(timeIntervalSince1970: 1_000_000))
+        let newerUnreadable = Self.result(date: Date(timeIntervalSince1970: 2_000_000))
+        let olderJSON = String(decoding: try BenchmarkHistoryStore.encoder.encode(older), as: UTF8.self)
+        let futureJSON = String(decoding: try BenchmarkHistoryStore.encoder.encode(newerUnreadable), as: UTF8.self)
+            .replacingOccurrences(of: "\"gpuFP32\"", with: "\"quantumFlux\"")
+        try Data("[\(futureJSON),\(olderJSON)]".utf8).write(to: url)
+        let added = Self.result(date: Date(timeIntervalSince1970: 3_000_000))
+        try await BenchmarkHistoryStore(url: url).add(added)
+        let entries = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+        XCTAssertEqual(entries.compactMap { $0["id"] as? String },
+                       [added.id.uuidString, newerUnreadable.id.uuidString, older.id.uuidString], "newest first, wherever each came from")
+    }
+
+    /// Fields a newer version added survive this version rewriting the history.
+    func testFieldsThisVersionDoesNotKnowSurviveARewrite() async throws {
+        let existing = Self.result(date: Date(timeIntervalSince1970: 1_000_000))
+        var object = try XCTUnwrap(try JSONSerialization.jsonObject(with: BenchmarkHistoryStore.encoder.encode(existing)) as? [String: Any])
+        object["addedByANewerVersion"] = ["note": "kept"]
+        try JSONSerialization.data(withJSONObject: [object]).write(to: url)
+        try await BenchmarkHistoryStore(url: url).add(Self.result())
+        let raw = String(decoding: try Data(contentsOf: url), as: UTF8.self)
+        XCTAssertTrue(raw.contains("addedByANewerVersion"))
     }
 
     func testACorruptFileIsMovedAsideAndHistoryRestarts() async throws {
