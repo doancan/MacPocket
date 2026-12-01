@@ -83,7 +83,7 @@ struct PocketSensorsCard: View {
     }
 
     private static func tint(_ celsius: Double) -> Color {
-        celsius >= 90 ? .red : celsius >= 75 ? .orange : .green
+        pocketStatusColor(StatusScale.temperatureCelsius.level(celsius), tint: PocketTone.success.color)
     }
 
     private func groupValue(_ summary: TemperatureGroupSummary) -> String {

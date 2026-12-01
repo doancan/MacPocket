@@ -26,6 +26,10 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Benchmark:** The copied summary names the conditions that may have lowered a result instead of a generic list.
 - **Benchmark:** History written by a newer version keeps its extra fields and its order by date; when the first chosen drive fails, the next drive that measures is the scored one; drives whose file system lacks a full flush (some FUSE/NTFS drivers) fall back to fsync instead of failing.
 - **Accessibility:** On the Performance page the test file pop-up has a name, score bars and stress tiles read their values, decorative symbols are hidden, disk cells say what they measure, and VoiceOver reads the score before the setup.
+- **Status colours:** Every screen now uses one set of limits, so the same reading is never orange on one page and fine on another: disk 90 % full warns and 95 % is critical (Disk Manager used to warn at 80 % and the menu bar panel at 85 %), temperature 80/95 °C, battery 20/10 %, Wi-Fi −70/−80 dBm, swap 2/8 GB. A menu bar item's own limits, once set, still apply to that item.
+- **Status colours:** A fully charged Bluetooth device or a fan at top speed is no longer drawn orange or red in the menu bar panels.
+- **Memory pressure:** A level macOS doesn't define reads "Unknown" everywhere instead of "Critical" on the memory card and "Unknown" in the menu bar.
+- **Wi-Fi:** "Fair" and "Weak" start at −70 and −80 dBm, the same points where the signal turns orange and red.
 - **Applications:** A symlinked app in an application folder no longer hides the apps in the folder listed right after it.
 - **Disk Manager:** Ejecting an APFS drive (most external SSDs) no longer fails with “in use” while Finder ejects it at once: the APFS container’s volumes are unmounted before the drive is ejected. A drive whose enclosure stays attached after ejecting is marked “Ejected · safe to unplug” instead of offering Eject again.
 - **Search fields:** Search fields show the system focus ring while you type in them.

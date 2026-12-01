@@ -2180,7 +2180,11 @@
 "İyi" = "Good";
 "“%@” geçerli bir IPv4 ya da IPv6 adresi değil." = "“%@” isn’t a valid IPv4 or IPv6 address.";
 "“%@” geçerli bir alan adı değil." = "“%@” isn’t a valid domain name.";
-"−55 dBm ve üstü mükemmel, −65’e kadar iyi, −75’e kadar orta sayılır. SNR 25 dB’nin altına düşerse bağlantı kararsızlaşabilir." = "−55 dBm or better is excellent, down to −65 good, down to −75 fair. Below 25 dB SNR the connection can become unstable.";
+"Mükemmel: %@ dBm ve üstü · İyi: %@ dBm’e kadar · Orta: %@ ile %@ dBm arası · Zayıf: %@ dBm ve altı. SNR 25 dB’nin altına düşerse bağlantı kararsızlaşabilir." = "Excellent: %@ dBm or better · Good: down to %@ dBm · Fair: %@ to %@ dBm · Weak: %@ dBm or worse. Below 25 dB SNR the connection can become unstable.";
+"yer azalıyor" = "running low on space";
+"yer çok az" = "almost full";
+"uyarı" = "warning";
+"kritik" = "critical";
 
 "%lld sn’de bir tara" = "Scan every %lld s";
 "Ad, BSSID veya kanal ara…" = "Search name, BSSID or channel…";
