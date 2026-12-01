@@ -17,12 +17,12 @@ final class OverviewTextTests: XCTestCase {
     }
 
     func testAnEmptyBarIsEmptyAndATinyOneIsStillVisible() {
-        XCTAssertEqual(OverviewBarLevel.fillWidth(fraction: 0, total: 200), 0, "0 % or unknown must not look like a reading")
-        XCTAssertEqual(OverviewBarLevel.fillWidth(fraction: .nan, total: 200), 0)
-        XCTAssertEqual(OverviewBarLevel.fillWidth(fraction: -1, total: 200), 0)
-        XCTAssertEqual(OverviewBarLevel.fillWidth(fraction: 0.001, total: 200), 8, "a real but tiny reading keeps a visible sliver")
-        XCTAssertEqual(OverviewBarLevel.fillWidth(fraction: 0.5, total: 200), 100)
-        XCTAssertEqual(OverviewBarLevel.fillWidth(fraction: 3, total: 200), 200, "never wider than the bar")
+        XCTAssertEqual(OverviewBarGeometry.fillWidth(fraction: 0, total: 200), 0, "0 % or unknown must not look like a reading")
+        XCTAssertEqual(OverviewBarGeometry.fillWidth(fraction: .nan, total: 200), 0)
+        XCTAssertEqual(OverviewBarGeometry.fillWidth(fraction: -1, total: 200), 0)
+        XCTAssertEqual(OverviewBarGeometry.fillWidth(fraction: 0.001, total: 200), 8, "a real but tiny reading keeps a visible sliver")
+        XCTAssertEqual(OverviewBarGeometry.fillWidth(fraction: 0.5, total: 200), 100)
+        XCTAssertEqual(OverviewBarGeometry.fillWidth(fraction: 3, total: 200), 200, "never wider than the bar")
     }
 
     func testNoSpeedMeasurementIsOneDashNotAnArrowWithADash() {

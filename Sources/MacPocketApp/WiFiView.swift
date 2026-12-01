@@ -314,7 +314,7 @@ struct WiFiView: View {
                 metric("Bu Mac’in adresi", link.hardwareAddress ?? "—", symbol: "desktopcomputer")
                 if let country = link.countryCode { metric("Ülke kodu", country, symbol: "globe") }
             }
-            Text("−55 dBm ve üstü mükemmel, −65’e kadar iyi, −75’e kadar orta sayılır. SNR 25 dB’nin altına düşerse bağlantı kararsızlaşabilir.")
+            Text(wifiSignalScaleNote())
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .pocketCard()
@@ -548,4 +548,11 @@ private struct SignalBar: View {
             .frame(width: 70, height: 6)
             .accessibilityHidden(true)
     }
+}
+
+/// The signal classes in words, from the same limits that colour them (`StatusScale.wifiRSSI`).
+func wifiSignalScaleNote() -> String {
+    let warning = Int(StatusScale.wifiRSSI.warning), critical = Int(StatusScale.wifiRSSI.critical)
+    func dBm(_ value: Int) -> String { (value < 0 ? "−" : "") + String(abs(value)) }
+    return String(localized: "Mükemmel: \(dBm(-55)) dBm ve üstü · İyi: \(dBm(warning + 1)) dBm’e kadar · Orta: \(dBm(warning)) ile \(dBm(critical + 1)) dBm arası · Zayıf: \(dBm(critical)) dBm ve altı. SNR 25 dB’nin altına düşerse bağlantı kararsızlaşabilir.")
 }

@@ -55,6 +55,21 @@ public enum SystemHealth {
     public static let warningPenalty = 12
     public static let criticalPenalty = 25
 
+    /// A volume's fullness on `StatusScale.diskUsedPercent`; available space includes purgeable space.
+    public static func diskLevel(availableBytes: Int64, totalBytes: Int64) -> MenuBarLevel {
+        guard totalBytes > 0 else { return .normal }
+        let used = Double(totalBytes - min(totalBytes, max(0, availableBytes))) / Double(totalBytes) * 100
+        return StatusScale.diskUsedPercent.level(used)
+    }
+
+    private static func severity(_ level: MenuBarLevel?) -> HealthIssue.Severity? {
+        switch level {
+        case .critical: .critical
+        case .warning: .warning
+        case .normal, nil: nil
+        }
+    }
+
     public static func evaluate(_ snapshot: SystemSnapshot, busiestProcess: String? = nil, diskDaysLeft: Double? = nil) -> HealthReport {
         var issues: [HealthIssue] = []
         // One-minute load per logical CPU: above 1 the CPUs have more work than they can run.
@@ -63,23 +78,18 @@ public enum SystemHealth {
             if perCore >= 1.5 { issues.append(HealthIssue(kind: .cpuBusy, severity: .critical, subject: busiestProcess, value: perCore)) }
             else if perCore >= 1 { issues.append(HealthIssue(kind: .cpuBusy, severity: .warning, subject: busiestProcess, value: perCore)) }
         }
-        switch snapshot.memoryPressureLevel {
-        case 4: issues.append(HealthIssue(kind: .memoryPressure, severity: .critical))
-        case 2: issues.append(HealthIssue(kind: .memoryPressure, severity: .warning))
-        default: break
+        if let severity = Self.severity(StatusScale.memoryPressure(snapshot.memoryPressureLevel)) {
+            issues.append(HealthIssue(kind: .memoryPressure, severity: severity))
         }
-        if let used = snapshot.swapUsedBytes, used >= 2 << 30 {
-            issues.append(HealthIssue(kind: .swap, severity: used >= 8 << 30 ? .critical : .warning, value: Double(used)))
+        if let used = snapshot.swapUsedBytes, let severity = Self.severity(StatusScale.swapBytes.level(Double(used))) {
+            issues.append(HealthIssue(kind: .swap, severity: severity, value: Double(used)))
         }
-        switch snapshot.thermalState.lowercased() {
-        case "serious", "critical": issues.append(HealthIssue(kind: .thermal, severity: .critical))
-        case "fair": issues.append(HealthIssue(kind: .thermal, severity: .warning))
-        default: break
+        if let severity = Self.severity(StatusScale.thermal(snapshot.thermalState)) {
+            issues.append(HealthIssue(kind: .thermal, severity: severity))
         }
-        if let startup = snapshot.startupVolume, startup.totalBytes > 0 {
-            let freeShare = Double(startup.availableBytes) / Double(startup.totalBytes)
-            if freeShare < 0.05 { issues.append(HealthIssue(kind: .diskLow, severity: .critical, value: freeShare)) }
-            else if freeShare < 0.10 { issues.append(HealthIssue(kind: .diskLow, severity: .warning, value: freeShare)) }
+        if let startup = snapshot.startupVolume, startup.totalBytes > 0,
+           let severity = Self.severity(diskLevel(availableBytes: startup.availableBytes, totalBytes: startup.totalBytes)) {
+            issues.append(HealthIssue(kind: .diskLow, severity: severity, value: Double(startup.availableBytes) / Double(startup.totalBytes)))
         }
         if let days = diskDaysLeft, !issues.contains(where: { $0.kind == .diskLow }) {
             if days < 7 { issues.append(HealthIssue(kind: .diskFillingSoon, severity: .critical, value: days)) }

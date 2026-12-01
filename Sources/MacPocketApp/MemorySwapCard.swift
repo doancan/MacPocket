@@ -199,7 +199,7 @@ private struct DonutSlice: Shape {
     }
 }
 
-/// A glass tank filled to the swap in use. It turns orange, then red, as the swap nears full.
+/// A glass tank filled to the swap in use. It turns orange, then red, at the health verdict's swap limits.
 private struct SwapTank: View {
     let used: UInt64
     let total: UInt64
@@ -207,7 +207,7 @@ private struct SwapTank: View {
 
     var body: some View {
         let level = min(1, max(0, Double(used) / Double(max(1, total))))
-        let color: Color = level >= 0.9 ? .red : level >= 0.7 ? .orange : .teal
+        let color = pocketStatusColor(StatusScale.swapBytes.level(Double(used)), tint: .teal)
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(spacing: PocketSpacing.xs) {
             ZStack(alignment: .bottom) {
@@ -267,19 +267,7 @@ enum MemoryBreakdown {
     }
 
     /// `kern.memorystatus_vm_pressure_level`: 1 normal, 2 warning, 4 critical.
-    static func pressureTone(_ level: Int) -> PocketTone {
-        switch level {
-        case ...1: .success
-        case 2: .warning
-        default: .critical
-        }
-    }
+    static func pressureTone(_ level: Int) -> PocketTone { PocketTone(status: StatusScale.memoryPressure(level)) }
 
-    static func pressureTitle(_ level: Int) -> String {
-        switch level {
-        case ...1: String(localized: "Normal")
-        case 2: String(localized: "Uyarı")
-        default: String(localized: "Kritik")
-        }
-    }
+    static func pressureTitle(_ level: Int) -> String { StatusScale.memoryPressureTitle(level) }
 }

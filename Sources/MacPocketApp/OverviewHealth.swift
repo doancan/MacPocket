@@ -26,14 +26,5 @@ struct OverviewVerdict: Equatable {
     }
 }
 
-/// How a dashboard bar is coloured. A bar is its tile's colour unless the tile gives thresholds: a full battery
-/// or a fan near its top speed is not a warning, a nearly full disk is.
-enum OverviewBarLevel: Equatable {
-    case normal, warning, critical
-
-    static func level(fraction: Double, warnAbove: Double?, criticalAbove: Double?) -> OverviewBarLevel {
-        if let criticalAbove, fraction > criticalAbove { return .critical }
-        if let warnAbove, fraction > warnAbove { return .warning }
-        return .normal
-    }
-}
+/// How much of a dashboard bar is filled. Its colour comes from the tile's `StatusScale` level, never from the fill.
+enum OverviewBarGeometry {}

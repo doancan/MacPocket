@@ -700,9 +700,10 @@ struct ResourceStrip: View {
                              icon: "memorychip", color: PocketTheme.memory,
                              history: model.samples.compactMap(\.memoryUsedFraction).map { $0 * 100 })
         case 2:
+            let diskLevel = volume.map { SystemHealth.diskLevel(availableBytes: $0.availableBytes, totalBytes: $0.totalBytes) }
             PocketMetricTile(title: "Disk · Boş", value: "\(volume.map { pocketDiskBytes($0.availableBytes) } ?? "—")",
-                             detail: volume.map { "\($0.name) · \(pocketDiskBytes($0.totalBytes)) toplam" } ?? "—",
-                             icon: "internaldrive", color: PocketTheme.disk)
+                             detail: "\(volume.map { volume in [String(localized: "\(volume.name) · \(pocketDiskBytes(volume.totalBytes)) toplam"), pocketDiskLevelNote(diskLevel)].compactMap { $0 }.joined(separator: " · ") } ?? "—")",
+                             icon: "internaldrive", color: pocketStatusColor(diskLevel, tint: PocketTheme.disk))
         default:
             PocketMetricTile(title: "Termal durum", value: "\(pocketThermalTitle(system?.thermalState))",
                              detail: "Güç: \(pocketPowerSourceTitle(system?.power.source))",
