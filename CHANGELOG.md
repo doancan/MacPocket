@@ -5,6 +5,11 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Features
+- **Benchmark:** "How is it calculated?" next to the MacPocket Score explains the score with a worked example taken from the result on screen: each test against the reference Mac, the group's geometric mean, then the overall score, and why disk is scored apart.
+- **Benchmark:** Each result says in one line what the test means for everyday use and how it compares with the reference Mac; a switch shows the change against the compared run instead. Raw output and every disk test stay one click away.
+- **Benchmark:** Each drive card shows what the drive can handle for video ("Comfortable", "Borderline", "Not enough") for 4K and 8K ProRes playback and recording, from Apple's published ProRes data rates.
+
 ## 1.2.1 — December 1, 2026
 
 ### Features

@@ -32,6 +32,9 @@ public enum BenchmarkScoring {
         .diskRandomQ32Read: 652, .diskRandomQ32Write: 170.5, .diskRandomQ1Read: 58.8, .diskRandomQ1Write: 38.6,
     ]
 
+    /// The reference Mac's value for a test, in the test's unit; for explaining a score, not for scoring.
+    public static func reference(for test: BenchmarkTestID) -> Double? { references[test] }
+
     /// One test's score; nil for a test without a reference or an invalid value.
     public static func score(_ measurement: BenchmarkMeasurement) -> Double? {
         guard let reference = references[measurement.test], reference > 0,
