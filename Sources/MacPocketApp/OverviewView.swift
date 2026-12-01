@@ -90,7 +90,7 @@ struct OverviewView: View {
 
     private var healthBadge: some View {
         let verdict = verdict
-        return Button { navigation.select(.performance) } label: {
+        return Button { navigation.open(PerformanceTab.overview) } label: {
             PocketStatusBadge(text: verdict.title, systemImage: verdict.symbol, tone: verdict.tone)
                 .font(.callout)
                 .contentTransition(.opacity)

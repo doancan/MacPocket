@@ -13,12 +13,6 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Keep Awake:** Keep the Mac awake until a time of day ("until 18:30", tomorrow when that time has passed). The Power page and the menu bar choose the duration from one pop-up menu with a Start button, which remembers the last choice.
 - **Keep Awake:** Battery protection ends a session on battery power when the charge falls to 10%, 20% or 30%, and says why.
 
-### Improved
-- **Task Manager:** The process list now ends with a "System and other processes" row, the CPU of system processes MacPocket cannot read one by one (such as kernel_task and WindowServer) and of processes that exited meanwhile, so the rows add up to the total in the header. It shows in the whole-Mac scale on the unfiltered list.
-- **Overview:** The Keep Awake tile now names the other apps and tools that are keeping the Mac awake, such as caffeinate, instead of saying automatic sleep works normally. Apple's own system services are not listed.
-- **Overview:** Tiles now say when something failed (reading the apps, the speed test, a cleanup scan, the clipboard, Keep Awake) instead of showing an endless "…" or an old result, and a banner says when live monitoring is paused or the readings stopped updating. The Applications tile says "All up to date" when no update is found.
-- **Overview:** Tiles that only show a reading (CPU, memory, disk, network, power, system) now open their page when you click the reading, the arrow next to every title is always visible, and the tooltip names the page the tile opens (CPU opens System Monitoring, Cleanup opens Disk Manager). Keep Awake lists an app once even when it runs twice.
-
 ### Fixed
 - **Stats Bar:** The AI Quotas item's warning and critical sliders now change the item's colors: they edit the same alert levels as the AI Quotas window, which the item always used, so moving them no longer did nothing.
 - **Stats Bar:** The Bluetooth Batteries item is colored like its panel and page: at or below the low-battery threshold red, up to 15 points above it orange. The Stats Bar edits that same threshold, so changing it on the page recolors the item at once.
@@ -29,6 +23,27 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Clipboard:** In the menu bar, a click says "copy" when pasting on select is off, images no longer offer "plain text", and the menu adds "Finder’da göster" for files and link cleaning, like the Clipboard History page.
 - **Stats Bar:** The Launcher and Events items update when a favorite is added or an event is recorded, also while monitoring is paused.
 - **Keep Awake:** Switching "Keep the display on too" now changes the running session at once, in the Power page and in the menu bar alike, instead of waiting for the next session; both show the session's real state. The Power page and the menu bar now offer the same durations (15 min, 30 min, 1, 2, 4 and 8 hours, or until stopped), and an open menu bar panel follows automation being switched on or off in the window.
+
+## 1.2.0 — November 30, 2026
+
+### Improved
+- **System Monitoring:** The Overview has one memory and swap card: a donut of the components (cached files and free memory separated, always adding up to the physical memory), a tank filled to the swap in use that turns orange and then red as it nears full, and the kernel's pressure with the swap total. Its Memory cleaning section clears the file cache with the existing Maintenance `purge` task (one administrator prompt, confirmed first), reports the cache actually freed from a reading before and after, and advises from the pressure: when it is normal there is nothing to clean, and when it is raised the applications hold the memory, with a shortcut to the Task Manager sorted by memory.
+- **System Monitoring:** The Compute tab charts the processor and the GPU together over the last minute as smooth curves, shows the load of every core as slim columns (efficiency cores green, performance cores in the page colour; the kinds are read from the system, so every Apple silicon generation works) with the load averages, the GPU as rings and, next to it, a Metal memory and scene card for graphics developers (memory in use and allocated, parameter buffer, split scenes with their growth over the window).
+- **Task Manager:** Processes of one application (a browser and its helpers) fold into one row with their totals, with a switch to turn that off. By default the list shows the 60 busiest rows, with "Show all" for the rest (a search always covers every process), which keeps it responsive. A Growth column shows how much a process's resident memory changed since the list was first shown (it can be reset from the Columns menu), and a strip above the list shows the process and thread counts, the CPU and memory use, and the busiest process by CPU and by memory (one click selects it). Rows are shorter, show application icons and have a bar behind the CPU and memory numbers, and the details panel opens only when a process is selected.
+- **Menu bar:** The CPU popover shows efficiency cores in green and performance cores in the usual colour. The kinds are read from the system, so every Apple silicon generation works, and an Intel Mac simply has one colour.
+- **Task Manager:** The process list now ends with a "System and other processes" row, the CPU of system processes MacPocket cannot read one by one (such as kernel_task and WindowServer) and of processes that exited meanwhile, so the rows add up to the total in the header. It shows in the whole-Mac scale on the unfiltered list.
+- **Overview:** The Keep Awake tile now names the other apps and tools that are keeping the Mac awake, such as caffeinate, instead of saying automatic sleep works normally. Apple's own system services are not listed.
+- **Overview:** Tiles now say when something failed (reading the apps, the speed test, a cleanup scan, the clipboard, Keep Awake) instead of showing an endless "…" or an old result, and a banner says when live monitoring is paused or the readings stopped updating. The Applications tile says "All up to date" when no update is found.
+- **Overview:** Tiles that only show a reading (CPU, memory, disk, network, power, system) now open their page when you click the reading, the arrow next to every title is always visible, and the tooltip names the page the tile opens (CPU opens System Monitoring, Cleanup opens Disk Manager). Keep Awake lists an app once even when it runs twice.
+
+### Changed
+- **System Monitoring:** The "Live · 2 s" badge is gone (only "Paused" is shown) and the System card is removed, because the tiles above it already show those figures.
+- **System Monitoring:** The page now has three tabs: Overview, Compute and Task Manager. Task Manager moved out of Tools and is a tab of this page (⇧⌘T still opens it, and a saved "last visited" Task Manager opens there).
+- **Settings:** The page opened at launch can be a single System Monitoring tab. A fixed page now always opens its first tab; "Last open page" still restores the tab too.
+- **Overview:** The CPU and Memory tiles open the matching System Monitoring tab instead of whichever tab was open last.
+
+### Fixed
+- **Task Manager:** Searching by name no longer depends on the system language (on a Turkish Mac "image" did not find "Image Capture"), sorting by name ignores case, and a right click builds its menu (terminate, force terminate, show in Finder, copy PID) for the row under the pointer instead of the previously selected one.
 - **Disk Cleaner:** When Full Disk Access is already on, the note about places that could not be read no longer asks for it again. It now says macOS protects those places from every app, such as the Spotlight index and some system caches.
 - **Disk Cleaner:** Resetting simulator device data while a simulator is running now stops with a clear message that says what to shut down, instead of failing with a raw tool error.
 - **Disk Cleaner:** A file that disappears while a scan runs is no longer counted as a place that could not be read.

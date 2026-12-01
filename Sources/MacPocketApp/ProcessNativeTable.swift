@@ -8,17 +8,28 @@ struct ProcessNativeTable: NSViewRepresentable {
     @Binding var selection: Int32?
     let showUser: Bool
     let showThreads: Bool
+    let showGrowth: Bool
+    /// The change of resident memory since the list was first shown, per row PID.
+    let growth: [Int32: Int64]
+    /// The icon of an application's process; other processes get a generic one.
+    let icon: (ProcessEntry) -> NSImage?
+    /// The column the list is sorted by, so the header shows the arrow.
+    let sortKey: String
+    let sortAscending: Bool
+    let canSignal: (ProcessEntry) -> Bool
+    let requestTermination: (ProcessEntry, Bool) -> Void
     let sort: (String, Bool) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSScrollView()
-        let table = NSTableView()
+        let table = RowSelectingTableView()
+        table.menuForRow = { [weak coordinator = context.coordinator] row in coordinator?.menu(forRow: row) }
         table.delegate = context.coordinator
         table.dataSource = context.coordinator
         table.style = .inset
-        table.rowHeight = 24
+        table.rowHeight = 20
         table.intercellSpacing = NSSize(width: 6, height: 0)
         table.usesAlternatingRowBackgroundColors = true
         table.setAccessibilityLabel(String(localized: "Süreç listesi"))
@@ -32,6 +43,9 @@ struct ProcessNativeTable: NSViewRepresentable {
         scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
+        // The card behind the table is the background: the table's own opaque white would show square corners.
+        scroll.drawsBackground = false
+        table.backgroundColor = .clear
         return scroll
     }
 
@@ -40,19 +54,28 @@ struct ProcessNativeTable: NSViewRepresentable {
         let coordinator = context.coordinator
         let previous = coordinator.parent.entries
         let entriesChanged = previous != entries
-        // Same processes in the same order (the common case between samples): refresh only the
-        // visible rows instead of reloading and re-laying out the whole table.
+        // Growth is recomputed apart from the entries (a reset changes it with the same entries).
+        let growthChanged = coordinator.parent.growth != growth
+        coordinator.largestResident = entries.map(\.residentBytes).max() ?? 0
+        coordinator.cpuScale = ProcessCPUScale.load(from: .standard)
+        coordinator.pruneIcons()
+        // The same number of rows (the common case between samples, even when a CPU sort reorders them): refresh the
+        // contents of the visible rows instead of tearing down and rebuilding every row view. Rows scrolled into view
+        // later are built from the new entries anyway.
         let sameRows = entriesChanged && previous.count == entries.count
-            && zip(previous, entries).allSatisfy { $0.identity == $1.identity }
         coordinator.parent = self
         coordinator.updating = true
         defer { coordinator.updating = false }
         let columns: [(String, String, CGFloat)] = [
-            ("name", String(localized: "Süreç"), 190), ("pid", "PID", 58),
-        ] + (showUser ? [("user", String(localized: "Kullanıcı"), 90)] : []) + [
-            ("state", String(localized: "Durum"), 85), ("cpu", String(localized: "CPU %"), 75),
-            ("memory", String(localized: "Bellek · RSS"), 100),
-        ] + (showThreads ? [("threads", String(localized: "İş parç."), 60)] : [])
+            ("name", String(localized: "Süreç"), 220), ("pid", "PID", 52),
+        ] + (showUser ? [("user", String(localized: "Kullanıcı"), 80)] : []) + [
+            ("state", String(localized: "Durum"), 76), ("cpu", String(localized: "CPU %"), 86),
+            ("memory", String(localized: "Bellek · RSS"), 104),
+        ] + (showGrowth ? [("growth", String(localized: "Büyüme"), 80)] : []) + (showThreads ? [("threads", String(localized: "İş parç."), 56)] : [])
+        let descriptor = NSSortDescriptor(key: sortKey, ascending: sortAscending)
+        if table.sortDescriptors.first?.key != sortKey || table.sortDescriptors.first?.ascending != sortAscending {
+            table.sortDescriptors = [descriptor]
+        }
         let columnsChanged = Set(table.tableColumns.map { $0.identifier.rawValue }) != Set(columns.map { $0.0 })
         if columnsChanged {
             for column in table.tableColumns { table.removeTableColumn(column) }
@@ -64,8 +87,12 @@ struct ProcessNativeTable: NSViewRepresentable {
                 // Extra width goes to the name column; number headers line up with their right-aligned
                 // values.
                 column.resizingMask = key == "name" ? [.autoresizingMask, .userResizingMask] : .userResizingMask
-                if ["pid", "cpu", "memory", "threads"].contains(key) { column.headerCell.alignment = .right }
-                column.headerToolTip = key == "memory" ? String(localized: "Yerleşik bellek (RSS)") : nil
+                if ["pid", "cpu", "memory", "growth", "threads"].contains(key) { column.headerCell.alignment = .right }
+                column.headerToolTip = switch key {
+                case "memory": String(localized: "Yerleşik bellek (RSS)")
+                case "growth": String(localized: "Listenin ilk gösterildiği andan beri yerleşik bellekteki değişim. Sıkıştırılan veya diske atılan sayfalar da değeri düşürür; bu bir sızıntı kanıtı değil, eğilim göstergesidir.")
+                default: nil
+                }
                 if key != "threads" {
                     column.sortDescriptorPrototype = NSSortDescriptor(key: key, ascending: key == "name")
                 }
@@ -77,7 +104,7 @@ struct ProcessNativeTable: NSViewRepresentable {
             .columnTooltip(logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount)
         if columnsChanged || (entriesChanged && !sameRows) {
             table.reloadData()
-        } else if sameRows {
+        } else if sameRows || growthChanged {
             let visible = table.rows(in: table.visibleRect)
             if visible.length > 0 {
                 table.reloadData(forRowIndexes: IndexSet(integersIn: visible.location..<NSMaxRange(visible)),
@@ -89,53 +116,132 @@ struct ProcessNativeTable: NSViewRepresentable {
         } else if table.selectedRow != -1 { table.deselectAll(nil) }
     }
 
+    /// A right click selects the row under the pointer and builds the menu for that row, so the menu never acts
+    /// on the previously selected one.
+    final class RowSelectingTableView: NSTableView {
+        var menuForRow: ((Int) -> NSMenu?)?
+
+        override func menu(for event: NSEvent) -> NSMenu? {
+            let row = row(at: convert(event.locationInWindow, from: nil))
+            guard row >= 0 else { return nil }
+            if !selectedRowIndexes.contains(row) { selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false) }
+            return menuForRow?(row)
+        }
+    }
+
     @MainActor
     final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         var parent: ProcessNativeTable
         var updating = false
+        /// The biggest resident size in the list: a memory bar is full for it.
+        var largestResident: UInt64 = 0
+        var cpuScale = ProcessCPUScale.wholeMac
+        /// Icons of application processes only, so a process that becomes an application later gets its icon.
+        private var icons: [String: NSImage] = [:]
+        private static let genericIcon = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
+
+        /// Bounded: a long session sees many short-lived applications.
+        func pruneIcons() { if icons.count > 256 { icons.removeAll() } }
         init(_ parent: ProcessNativeTable) { self.parent = parent }
         func numberOfRows(in tableView: NSTableView) -> Int { parent.entries.count }
+
+        // MARK: Context menu
+
+        func menu(forRow row: Int) -> NSMenu? {
+            guard parent.entries.indices.contains(row) else { return nil }
+            let entry = parent.entries[row]
+            let menu = NSMenu()
+            let signal = parent.canSignal(entry)
+            menu.addItem(item(String(localized: "Sonlandır"), #selector(terminate(_:)), entry, enabled: signal))
+            menu.addItem(item(String(localized: "Zorla Sonlandır"), #selector(forceTerminate(_:)), entry, enabled: signal))
+            menu.addItem(.separator())
+            if !entry.command.isEmpty {
+                menu.addItem(item(String(localized: "Finder’da Göster"), #selector(reveal(_:)), entry, enabled: true))
+            }
+            menu.addItem(item(String(localized: "PID’yi Kopyala"), #selector(copyPID(_:)), entry, enabled: true))
+            return menu
+        }
+
+        private func item(_ title: String, _ action: Selector, _ entry: ProcessEntry, enabled: Bool) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: enabled ? action : nil, keyEquivalent: "")
+            item.target = self
+            item.tag = Int(entry.pid)
+            return item
+        }
+
+        /// The row's process by PID, looked up again when the item is chosen: the list may have refreshed.
+        private func entry(of item: NSMenuItem) -> ProcessEntry? { parent.entries.first { Int($0.pid) == item.tag } }
+        @objc private func terminate(_ item: NSMenuItem) { entry(of: item).map { parent.requestTermination($0, false) } }
+        @objc private func forceTerminate(_ item: NSMenuItem) { entry(of: item).map { parent.requestTermination($0, true) } }
+        @objc private func reveal(_ item: NSMenuItem) {
+            guard let entry = entry(of: item) else { return }
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: entry.command)])
+        }
+        @objc private func copyPID(_ item: NSMenuItem) {
+            guard let entry = entry(of: item) else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(String(entry.pid), forType: .string)
+        }
+
         func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
             guard parent.entries.indices.contains(row), let key = tableColumn?.identifier.rawValue else { return nil }
             let entry = parent.entries[row]
             let id = NSUserInterfaceItemIdentifier("cell-" + key)
-            let cell = (tableView.makeView(withIdentifier: id, owner: nil) as? NSTableCellView) ?? Self.makeCell(id)
+            let cell = (tableView.makeView(withIdentifier: id, owner: nil) as? ProcessCellView) ?? Self.makeCell(id, key: key)
             guard let label = cell.textField else { return cell }
-            let numeric = ["pid", "cpu", "memory", "threads"].contains(key)
+            let numeric = ["pid", "cpu", "memory", "growth", "threads"].contains(key)
             label.font = numeric ? Self.numberFont : Self.textFont
             label.alignment = numeric ? .right : .left
             label.textColor = .secondaryLabelColor
-            label.drawsBackground = false
+            cell.barFraction = 0
             switch key {
-            case "name": label.stringValue = entry.name
-            label.textColor = .labelColor
+            case "name":
+                label.stringValue = entry.name
+                label.textColor = .labelColor
+                cell.toolTip = entry.command.isEmpty ? entry.name : "\(entry.name)\n\(entry.command)"
+                let appIcon = applicationIcon(entry)
+                cell.imageView?.image = appIcon ?? Self.genericIcon
+                cell.imageView?.contentTintColor = appIcon == nil ? .tertiaryLabelColor : nil
             case "pid": label.stringValue = String(entry.pid)
             case "user": label.stringValue = entry.user
             case "state": label.stringValue = entry.canTerminate ? pocketProcessStateTitle(entry.state) : String(localized: "Korunuyor")
             case "cpu":
                 label.stringValue = entry.cpuSampleAvailable ? pocketProcessCPU(entry.cpuPercent) : "—"
-                if entry.cpuSampleAvailable && entry.cpuPercent > 1 {
-                    label.backgroundColor = NSColor.systemBlue.withAlphaComponent(0.15)
-                    label.drawsBackground = true
-                }
+                // The bar shows the number: a full bar is 100 % in the scale the column uses.
+                cell.barFraction = entry.cpuSampleAvailable
+                    ? min(1, cpuScale.value(entry.cpuPercent, logicalCPUCount: ProcessInfo.processInfo.activeProcessorCount) / 100) : 0
+                cell.barColor = .systemBlue
             case "memory":
                 label.stringValue = entry.memorySampleAvailable ? pocketBytes(entry.residentBytes) : "—"
-                if entry.residentBytes > UInt64(536_870_912) {
-                    label.backgroundColor = NSColor.systemPurple.withAlphaComponent(0.15)
-                    label.drawsBackground = true
-                }
+                cell.barFraction = entry.memorySampleAvailable && largestResident > 0
+                    ? Double(entry.residentBytes) / Double(largestResident) : 0
+                cell.barColor = .systemPurple
+            case "growth":
+                let delta = parent.growth[entry.pid]
+                label.stringValue = delta.map(ProcessGrowth.text) ?? "—"
+                // Growth beyond 50 MB is worth a look.
+                label.textColor = (delta ?? 0) > 50_000_000 ? .systemOrange : .secondaryLabelColor
             case "threads": label.stringValue = entry.threadCount.map { String($0) } ?? "—"
             default: label.stringValue = "—"
             }
             return cell
         }
 
+        private func applicationIcon(_ entry: ProcessEntry) -> NSImage? {
+            let key = "\(entry.pid)-\(entry.identity.startSeconds)"
+            if let cached = icons[key] { return cached }
+            guard let image = parent.icon(entry) else { return nil }
+            icons[key] = image
+            return image
+        }
+
         private static let textFont = NSFont.systemFont(ofSize: NSFont.systemFontSize)
         private static let numberFont = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
 
-        /// Cell view with a vertically centered, truncating label.
-        private static func makeCell(_ id: NSUserInterfaceItemIdentifier) -> NSTableCellView {
-            let cell = NSTableCellView()
+        /// Cell view with a vertically centered, truncating label; the name column also has an icon, the CPU and
+        /// memory columns a proportional bar behind the number.
+        private static func makeCell(_ id: NSUserInterfaceItemIdentifier, key: String) -> ProcessCellView {
+            let cell = ProcessCellView()
             cell.identifier = id
             let label = NSTextField(labelWithString: "")
             label.lineBreakMode = .byTruncatingTail
@@ -144,9 +250,24 @@ struct ProcessNativeTable: NSViewRepresentable {
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             cell.addSubview(label)
             cell.textField = label
+            var leading = label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2)
+            if key == "name" {
+                let imageView = NSImageView()
+                imageView.translatesAutoresizingMaskIntoConstraints = false
+                imageView.imageScaling = .scaleProportionallyUpOrDown
+                cell.addSubview(imageView)
+                cell.imageView = imageView
+                NSLayoutConstraint.activate([
+                    imageView.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2),
+                    imageView.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+                    imageView.widthAnchor.constraint(equalToConstant: 16),
+                    imageView.heightAnchor.constraint(equalToConstant: 16),
+                ])
+                leading = label.leadingAnchor.constraint(equalTo: imageView.trailingAnchor, constant: 6)
+            }
             NSLayoutConstraint.activate([
-                label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2),
-                label.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -2),
+                leading,
+                label.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
                 label.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
             ])
             return cell
@@ -161,5 +282,19 @@ struct ProcessNativeTable: NSViewRepresentable {
             guard !updating, let descriptor = tableView.sortDescriptors.first, let key = descriptor.key else { return }
             parent.sort(key, descriptor.ascending)
         }
+    }
+}
+
+/// A table cell that can draw a proportional bar behind its number.
+final class ProcessCellView: NSTableCellView {
+    var barFraction: Double = 0 { didSet { if barFraction != oldValue { needsDisplay = true } } }
+    var barColor: NSColor = .systemBlue { didSet { needsDisplay = true } }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard barFraction > 0 else { return }
+        let bar = NSRect(x: 2, y: 3, width: max(2, (bounds.width - 4) * barFraction), height: bounds.height - 6)
+        barColor.withAlphaComponent(0.22).setFill()
+        NSBezierPath(roundedRect: bar, xRadius: 3, yRadius: 3).fill()
     }
 }

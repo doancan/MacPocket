@@ -94,6 +94,10 @@ private struct PocketGeneralSettings: View {
                     Text("Son açık sayfa").tag(LaunchDestination.lastVisitedSetting)
                     Divider()
                     ForEach(PocketPage.allCases) { Text($0.localizedTitle).tag($0.rawValue) }
+                    Divider()
+                    ForEach(PerformanceTab.allCases) { tab in
+                        Text(verbatim: "\(PocketPage.performance.localizedTitle) · \(tab.localizedTitle)").tag(tab.rawValue)
+                    }
                 }
                     .pocketMenuPicker()
             } header: { Text(String(localized: "Settings.startupSection", defaultValue: "Başlangıç")) }

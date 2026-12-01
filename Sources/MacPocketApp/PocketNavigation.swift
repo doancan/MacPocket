@@ -80,11 +80,37 @@ enum DiskManagerTab: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
+/// The tabs of Sistem İzleme. Raw values are stable identifiers (stored, also as the launch page setting).
+enum PerformanceTab: String, CaseIterable, Identifiable, Hashable {
+    case overview = "performance-overview", cpu = "performance-cpu", processes = "performance-processes"
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .overview: "gauge.with.dots.needle.50percent"
+        case .cpu: "cpu"
+        case .processes: "list.bullet.rectangle"
+        }
+    }
+    var localizedTitle: String {
+        switch self {
+        case .overview: String(localized: "Genel")
+        case .cpu: String(localized: "İşlem Gücü")
+        case .processes: String(localized: "Görev Yöneticisi")
+        }
+    }
+
+    /// The tool that became the Süreçler tab: a stored or linked tool name opens it instead.
+    static func replacing(tool value: String) -> PerformanceTab? {
+        value == "Görev Yöneticisi" ? .processes : nil
+    }
+}
+
 /// Raw values are stable identifiers; show `localizedTitle` instead.
 enum PocketTool: String, Identifiable {
     case screenCleaning = "Ekran Temizleme"
     case practical = "Pratik Araçlar"
-    case taskManager = "Görev Yöneticisi", diagnostics = "Sistem Raporları", windowSwitcher = "Pencere Geçişi"
+    case diagnostics = "Sistem Raporları", windowSwitcher = "Pencere Geçişi"
     case hiddenSettings = "Gizli Ayarlar", clipboard = "Pano Geçmişi", windowLayout = "Pencere Yerleşimi"
     case quickActions = "Hızlı İşlemler"
     case quitGuard = "Kapatma Koruması", brightness = "Ekran Parlaklığı"
@@ -117,17 +143,20 @@ final class PocketNavigation: ObservableObject {
     @Published var networkTab: NetworkTab { didSet { rememberIfChanged(oldValue != networkTab) } }
     /// The tab Disk Yöneticisi shows; kept while the person visits other pages.
     @Published var diskTab: DiskManagerTab { didSet { rememberIfChanged(oldValue != diskTab) } }
+    /// The tab Sistem İzleme shows; kept while the person visits other pages.
+    @Published var performanceTab: PerformanceTab { didSet { rememberIfChanged(oldValue != performanceTab) } }
 
     init(launch: LaunchDestination = .atLaunch()) {
         page = launch.page
         tool = launch.tool
         networkTab = launch.networkTab ?? .diagnosis
         diskTab = launch.diskTab ?? .overview
+        performanceTab = launch.performanceTab ?? .overview
     }
 
     private func rememberIfChanged(_ changed: Bool) {
         guard changed else { return }
-        LaunchDestination(page: page, tool: tool, networkTab: networkTab, diskTab: diskTab).remember()
+        LaunchDestination(page: page, tool: tool, networkTab: networkTab, diskTab: diskTab, performanceTab: performanceTab).remember()
     }
     var title: String { page == .tools ? tool?.localizedTitle ?? page.localizedTitle : page.localizedTitle }
     func select(_ page: PocketPage) {
@@ -148,6 +177,11 @@ final class PocketNavigation: ObservableObject {
         page = .tools
         self.tool = tool
     }
+    func open(_ tab: PerformanceTab) {
+        performanceTab = tab
+        tool = nil
+        page = .performance
+    }
     func open(_ tab: DiskManagerTab) {
         diskTab = tab
         tool = nil
@@ -167,6 +201,7 @@ struct LaunchDestination: Equatable {
     var tool: PocketTool?
     var networkTab: NetworkTab?
     var diskTab: DiskManagerTab?
+    var performanceTab: PerformanceTab?
 
     /// Stored in the launch page setting instead of a page name.
     static let lastVisitedSetting = "lastVisited"
@@ -174,11 +209,16 @@ struct LaunchDestination: Equatable {
     static let lastToolKey = "MacPocket.lastTool"
     static let lastNetworkTabKey = "MacPocket.lastNetworkTab"
     static let lastDiskTabKey = "MacPocket.lastDiskTab"
+    static let lastPerformanceTabKey = "MacPocket.lastPerformanceTab"
 
     static func atLaunch(from defaults: UserDefaults = .standard) -> LaunchDestination {
         let setting = defaults.string(forKey: PocketPreferenceKey.launchPage)
         let rememberedDiskTab = defaults.string(forKey: lastDiskTabKey).flatMap(DiskManagerTab.init(stored:))
+        let rememberedPerformanceTab = defaults.string(forKey: lastPerformanceTabKey).flatMap(PerformanceTab.init(rawValue:))
         guard setting == lastVisitedSetting else {
+            // A chosen Sistem İzleme tab opens that tab; a chosen page opens its first tab, so the launch is the same
+            // every time instead of depending on where the person last went.
+            if let tab = setting.flatMap(PerformanceTab.init(rawValue:)) { return LaunchDestination(page: .performance, performanceTab: tab) }
             let stored = setting.flatMap(PocketPage.stored)
             return LaunchDestination(page: stored?.page ?? .overview, diskTab: stored?.diskTab ?? rememberedDiskTab)
         }
@@ -190,10 +230,14 @@ struct LaunchDestination: Equatable {
         if let toolName, let tab = DiskManagerTab.replacing(tool: toolName) {
             return LaunchDestination(page: .diskManager, diskTab: tab)
         }
+        if let toolName, let tab = PerformanceTab.replacing(tool: toolName) {
+            return LaunchDestination(page: .performance, performanceTab: tab)
+        }
         return LaunchDestination(page: stored.page,
                                  tool: toolName.flatMap(PocketTool.init(rawValue:)),
                                  networkTab: defaults.string(forKey: lastNetworkTabKey).flatMap(NetworkTab.init(rawValue:)),
-                                 diskTab: stored.diskTab ?? rememberedDiskTab)
+                                 diskTab: stored.diskTab ?? rememberedDiskTab,
+                                 performanceTab: rememberedPerformanceTab)
     }
 
     func remember(in defaults: UserDefaults = .standard) {
@@ -201,6 +245,7 @@ struct LaunchDestination: Equatable {
         if let tool { defaults.set(tool.rawValue, forKey: Self.lastToolKey) } else { defaults.removeObject(forKey: Self.lastToolKey) }
         if let networkTab { defaults.set(networkTab.rawValue, forKey: Self.lastNetworkTabKey) }
         if let diskTab { defaults.set(diskTab.rawValue, forKey: Self.lastDiskTabKey) }
+        if let performanceTab { defaults.set(performanceTab.rawValue, forKey: Self.lastPerformanceTabKey) }
     }
 
     /// Rewrites a launch-page setting that names a page merged into Disk Yöneticisi, so Settings shows it

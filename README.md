@@ -38,7 +38,7 @@
 
 ## Highlights
 
-- **Live system monitoring** — CPU, RAM, disk, network and sensors, with the hottest sensor's trend and the indicators you choose in the menu bar.
+- **Live system monitoring** — CPU, RAM, disk, network, sensors and a task manager, with the hottest sensor's trend and the indicators you choose in the menu bar.
 - **Flexible menu bar** — combined or separate CPU, GPU, RAM, disk, network (ping, Wi-Fi, VPN), power and sensor items, a drag-and-drop editor and per-module threshold colors.
 - **Connection diagnosis** — one click measures modem, internet and DNS separately and answers "is it Wi-Fi, the modem, my provider or DNS?" in a sentence. Optional outage notifications and history. Also available as `macpocket-probe connection`.
 - **Per-app network traffic** — how much each app is uploading and downloading right now, helper processes folded into their app.
@@ -69,7 +69,7 @@ New versions install from inside the app (Sparkle).
 | | Group | Tools |
 | :-: | --- | --- |
 | 🌐 | **Network** | Connection diagnosis · Network traffic · Wi-Fi analysis · Local network · Speed test · Port manager · Hosts file · Internet control |
-| 🖥️ | **System** | Task manager · USB and Thunderbolt · System reports · Hidden settings · Maintenance · Login items |
+| 🖥️ | **System** | USB and Thunderbolt · System reports · Hidden settings · Maintenance · Login items |
 | 💽 | **Disk and files** | Disk health · USB eject manager · Disk analysis · Large and old files · Duplicate files · Similar images · App leftovers |
 | 🪟 | **Display** | Display settings (hidden HiDPI modes, refresh rate, mirroring) · Brightness · Screenshot · Screen recording · Grab from screen (text, QR, color) · Screen cleaning |
 | ⚡ | **Productivity** | Window switcher · Window layout · Clipboard history · Quick actions · Close protection · App freezer · Keep awake |
