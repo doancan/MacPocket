@@ -67,14 +67,17 @@ final class OverviewHealthTests: XCTestCase {
 
     // MARK: Bars
 
-    func testBarsAreTheirOwnColourUnlessAThresholdIsGiven() {
-        XCTAssertEqual(OverviewBarLevel.level(fraction: 0.99, warnAbove: nil, criticalAbove: nil), .normal,
-                       "a charged battery or a fan near its top speed is not a warning")
+    func testBarsAreTheirOwnColourUnlessALevelIsGiven() {
+        XCTAssertEqual(pocketStatusColor(nil, tint: .green), .green, "a charged battery or a fan near its top speed is not a warning")
+        XCTAssertEqual(pocketStatusColor(.normal, tint: .green), .green)
     }
 
-    func testTheDiskBarTurnsWithTheSameThresholdsAsTheHealthVerdict() {
-        XCTAssertEqual(OverviewBarLevel.level(fraction: 0.88, warnAbove: 0.90, criticalAbove: 0.95), .normal)
-        XCTAssertEqual(OverviewBarLevel.level(fraction: 0.91, warnAbove: 0.90, criticalAbove: 0.95), .warning)
-        XCTAssertEqual(OverviewBarLevel.level(fraction: 0.96, warnAbove: 0.90, criticalAbove: 0.95), .critical)
+    /// The Overview's disk bar takes the health verdict's own level, so the two can't disagree.
+    func testTheDiskBarUsesTheHealthVerdictsLevel() {
+        let total: Int64 = 1_000
+        XCTAssertEqual(SystemHealth.diskLevel(availableBytes: 101, totalBytes: total), .normal)
+        XCTAssertEqual(SystemHealth.diskLevel(availableBytes: 100, totalBytes: total), .warning)
+        XCTAssertEqual(SystemHealth.diskLevel(availableBytes: 50, totalBytes: total), .critical)
+        XCTAssertEqual(verdict(snapshot(freeShare: 0.10)).tone, .warning, "90 % full is already a warning")
     }
 }

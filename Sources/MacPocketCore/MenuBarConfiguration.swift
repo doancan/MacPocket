@@ -484,17 +484,19 @@ extension MenuBarValue {
         case .gpuMemory: (50, 75)
         case .memoryUsedPercent, .memoryUsedBytes, .memoryFreeBytes: (80, 92)
         case .memoryPressure: (50, 80)
-        case .diskFreeBytes, .diskUsedPercent, .diskFreePercent: (85, 95)
-        case .powerBattery, .powerTimeRemaining, .bluetoothLowest: (20, 10)
+        case .diskFreeBytes, .diskUsedPercent, .diskFreePercent: Self.limits(StatusScale.diskUsedPercent)
+        case .powerBattery, .powerTimeRemaining, .bluetoothLowest: Self.limits(StatusScale.batteryPercent)
         case .powerFanSpeed, .powerFanPercent: (70, 90)
         case .powerThermal: (50, 75)
         case .aiQuota: (65, 85)
-        case .powerTemperature: (80, 95)
+        case .powerTemperature: Self.limits(StatusScale.temperatureCelsius)
         case .networkPing: (100, 250)
-        case .networkWifiSignal: (-70, -80)
+        case .networkWifiSignal: Self.limits(StatusScale.wifiRSSI)
         default: nil
         }
     }
+
+    private static func limits(_ scale: StatusScale.Limits) -> (warning: Double, critical: Double) { (scale.warning, scale.critical) }
 
     /// Short description for settings, e.g. "üstüne çıkınca" or "altına düşünce".
     public var thresholdDirection: String {
@@ -517,7 +519,7 @@ public enum MenuBarThresholds {
     /// when it shows the charge, the defaults otherwise.
     public static func batteryLimits(_ settings: MenuBarModuleSettings) -> (warning: Double, critical: Double) {
         if settings.value == .powerBattery, let limits = settings.thresholds { return limits }
-        return MenuBarValue.powerBattery.defaultThresholds ?? (20, 10)
+        return MenuBarValue.powerBattery.defaultThresholds ?? (StatusScale.batteryPercent.warning, StatusScale.batteryPercent.critical)
     }
 
     /// The level of a battery charge under `batteryLimits` (lower is worse, limits inclusive like the item).

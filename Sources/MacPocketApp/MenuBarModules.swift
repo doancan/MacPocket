@@ -95,6 +95,9 @@ struct SectionTitle: View {
 struct CapacityBar: View {
     let fraction: Double
     let tint: Color
+    /// The reading's `StatusScale` level; the bar keeps `tint` unless it is a warning or critical. A full fan
+    /// or a fully charged battery is not a warning, so the fraction alone never colours the bar.
+    var level: MenuBarLevel? = nil
     var height: CGFloat = 6
 
     var body: some View {
@@ -109,7 +112,10 @@ struct CapacityBar: View {
         .accessibilityHidden(true)
     }
 
-    private var color: Color { fraction > 0.95 ? .red : fraction > 0.85 ? .orange : tint }
+    private var color: Color { Self.color(fraction: fraction, tint: tint, level: level) }
+
+    /// How full the bar is never decides its colour; only the reading's level does.
+    static func color(fraction: Double, tint: Color, level: MenuBarLevel?) -> Color { pocketStatusColor(level, tint: tint) }
 }
 
 /// Stacked segments (e.g. memory composition).
@@ -458,8 +464,10 @@ private struct MemoryDetail: View {
                     SectionTitle(title: "Bellek baskısı")
                     PocketStatusBadge(text: pressureTitle, tone: pressureTone)
                 }
-                CapacityBar(fraction: (system?.memoryPressurePercent ?? 0) / 100,
-                            tint: pressureTone == .neutral ? module.tint : pressureTone.color)
+                // Without a kernel level the percentage alone says nothing; the bar stays empty rather than read as 0 %.
+                CapacityBar(fraction: StatusScale.memoryPressure(system?.memoryPressureLevel) == nil ? 0 : (system?.memoryPressurePercent ?? 0) / 100,
+                            tint: module.tint,
+                            level: StatusScale.memoryPressure(system?.memoryPressureLevel))
             }
             .menuBarSection()
             .accessibilityElement(children: .ignore)
@@ -496,12 +504,7 @@ private struct MemoryDetail: View {
     }
 
     private func pressure(_ level: Int?) -> (String, PocketTone) {
-        switch level {
-        case 1: (String(localized: "Normal"), .success)
-        case 2: (String(localized: "Uyarı"), .warning)
-        case 4: (String(localized: "Kritik"), .critical)
-        default: (String(localized: "Bilinmiyor"), .neutral)
-        }
+        (StatusScale.memoryPressureTitle(level), PocketTone(status: StatusScale.memoryPressure(level)))
     }
 }
 
@@ -543,8 +546,9 @@ private struct DiskDetail: View {
                             Spacer()
                             Text(percentText(usedFraction * 100)).font(.callout).monospacedDigit().foregroundStyle(.secondary)
                         }
-                        CapacityBar(fraction: usedFraction, tint: module.tint)
-                        Text("\(MenuBarFormatter.bytes(free, binary: binary)) boş · \(MenuBarFormatter.bytes(total, binary: binary)) toplam")
+                        CapacityBar(fraction: usedFraction, tint: module.tint, level: StatusScale.diskUsedPercent.level(usedFraction * 100))
+                        Text([String(localized: "\(MenuBarFormatter.bytes(free, binary: binary)) boş · \(MenuBarFormatter.bytes(total, binary: binary)) toplam"),
+                              pocketDiskLevelNote(StatusScale.diskUsedPercent.level(usedFraction * 100))].compactMap { $0 }.joined(separator: " · "))
                             .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     }
                     .accessibilityElement(children: .ignore)
@@ -992,7 +996,7 @@ private struct BluetoothMenuRow: View {
     let device: BluetoothBatteryDevice
     let threshold: Int
 
-    private func color(_ level: Int) -> Color { level <= threshold ? .red : level <= threshold + 15 ? .orange : .green }
+    private func color(_ level: Int) -> Color { level <= threshold ? .red : level <= threshold + MenuBarSharedThresholds.bluetoothWarningMargin ? .orange : .green }
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.xs) {

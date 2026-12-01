@@ -93,7 +93,9 @@ struct OverviewMenuDetail: View {
                 Text(value).font(.title2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
                 Group {
                     if let fill {
-                        CapacityBar(fraction: fill, tint: module.tint).frame(maxHeight: .infinity, alignment: .bottom)
+                        // Only the disk tile has a fill: its fullness on the same scale as the health verdict.
+                        CapacityBar(fraction: fill, tint: module.tint, level: StatusScale.diskUsedPercent.level(fill * 100))
+                            .frame(maxHeight: .infinity, alignment: .bottom)
                     } else if series.count > 1 {
                         PocketSparkline(values: series, color: module.tint, ceiling: 1, floor: 0)
                     } else {
