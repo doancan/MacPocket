@@ -773,12 +773,42 @@ func pocketThermalTitle(_ state: String?) -> String {
 }
 
 func pocketThermalTone(_ state: String?) -> PocketTone {
-    switch state {
-    case "nominal": .success
-    case "fair": .warning
-    case "serious", "critical": .critical
-    default: .neutral
+    PocketTone(status: StatusScale.thermal(state))
+}
+
+extension PocketTone {
+    /// A `StatusScale` level as a tone: normal reads as success, an unknown reading as neutral.
+    init(status level: MenuBarLevel?, normal: PocketTone = .success) {
+        switch level {
+        case .critical: self = .critical
+        case .warning: self = .warning
+        case .normal: self = normal
+        case nil: self = .neutral
+        }
     }
+}
+
+/// What a disk's `StatusScale` level means in words, so colour is never the only signal; nil when normal.
+func pocketDiskLevelNote(_ level: MenuBarLevel?) -> String? {
+    switch level {
+    case .warning: String(localized: "yer azalıyor")
+    case .critical: String(localized: "yer çok az")
+    case .normal, nil: nil
+    }
+}
+
+/// A generic level in words for VoiceOver; nil when normal or unknown.
+func pocketLevelNote(_ level: MenuBarLevel?) -> String? {
+    switch level {
+    case .warning: String(localized: "uyarı")
+    case .critical: String(localized: "kritik")
+    case .normal, nil: nil
+    }
+}
+
+/// A bar or ring in its own colour until its reading reaches a `StatusScale` warning or critical level.
+func pocketStatusColor(_ level: MenuBarLevel?, tint: Color) -> Color {
+    PocketTone(status: level, normal: .neutral) == .neutral ? tint : PocketTone(status: level).color
 }
 
 func pocketPowerSourceTitle(_ source: String?) -> String {

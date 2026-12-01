@@ -95,7 +95,8 @@ public enum ConnectionDiagnosis {
     }
 
     /// A Wi-Fi signal at or below this is weak enough to explain a slow or lossy first hop.
-    static let weakSignal = -75
+    /// From the Wi-Fi page's "Orta" class down, the same limit that turns the signal orange.
+    static let weakSignal = Int(StatusScale.wifiRSSI.warning)
     static let slowRouterMilliseconds = 30.0
     static let slowInternetMilliseconds = 150.0
     static let slowDNSMilliseconds = 500.0

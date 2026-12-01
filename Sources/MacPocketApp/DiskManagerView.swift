@@ -514,10 +514,15 @@ private struct VolumeCapacityRow: View {
         let capacity = volume.capacity
         let total = Double(max(1, capacity.totalBytes))
         let used = min(1, max(0, Double(capacity.usedBytes) / total))
+        // Purgeable space counts as free here, as in the health verdict, so this bar agrees with the Overview.
+        let level = SystemHealth.diskLevel(availableBytes: capacity.availableBytes + capacity.purgeableBytes, totalBytes: capacity.totalBytes)
         VStack(alignment: .leading, spacing: PocketSpacing.xs) {
             HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.xs) {
                 if showName { Text(verbatim: capacity.name).font(.callout.weight(.medium)).lineLimit(1) }
                 Text("\(pocketDiskBytes(capacity.availableBytes)) boş").font(.callout.weight(.semibold)).monospacedDigit()
+                if let note = pocketDiskLevelNote(level) {
+                    Text(verbatim: "· \(note)").font(.callout).foregroundStyle(PocketTone(status: level).readableTextColor)
+                }
                 if capacity.purgeableBytes > 0 {
                     InfoButton(text: String(localized: "\(pocketDiskBytes(capacity.purgeableBytes)) boşaltılabilir alan: iCloud’da da bulunan dosyalar, anlık görüntüler ve önbellekler. macOS yer gerektiğinde bunu kendisi boşaltır; bu yüzden “boş” değerine dahil değildir ve çubukta taralı görünür. MacPocket’in Disk Temizleyici’de temizleyebileceği alandan ayrıdır."))
                         .font(.caption)
@@ -527,7 +532,7 @@ private struct VolumeCapacityRow: View {
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
             DriveCapacityBar(used: used, purgeable: min(used, Double(capacity.purgeableBytes) / total),
-                        tint: used > 0.9 ? PocketTone.critical.color : used > 0.8 ? .orange : PocketTheme.disk)
+                        tint: pocketStatusColor(level, tint: PocketTheme.disk))
         }
         .accessibilityElement(children: .combine)
     }

@@ -210,34 +210,29 @@ private struct TileValue: View {
 private struct TileBar: View {
     let fraction: Double
     let tint: Color
-    /// The bar keeps its tile's colour unless the tile gives thresholds (see `OverviewBarLevel`).
-    var warnAbove: Double?
-    var criticalAbove: Double?
+    /// The bar keeps its tile's colour unless the tile passes a `StatusScale` warning or critical level.
+    var level: MenuBarLevel?
     /// What the bar measures, spoken by VoiceOver together with its value.
     var label: LocalizedStringKey = ""
+    /// The level in words for VoiceOver, so the colour is never the only signal.
+    var note: String? = nil
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.primary.opacity(0.08))
                 Capsule().fill(color.gradient)
-                    .frame(width: OverviewBarLevel.fillWidth(fraction: fraction, total: proxy.size.width))
+                    .frame(width: OverviewBarGeometry.fillWidth(fraction: fraction, total: proxy.size.width))
                     .animation(.snappy(duration: 0.4), value: fraction)
             }
         }
         .frame(height: 8)
         .accessibilityElement()
         .accessibilityLabel(label)
-        .accessibilityValue(pocketPercent(min(1, max(0, fraction)) * 100))
+        .accessibilityValue([pocketPercent(min(1, max(0, fraction)) * 100), note ?? pocketLevelNote(level)].compactMap { $0 }.joined(separator: ", "))
     }
 
-    private var color: Color {
-        switch OverviewBarLevel.level(fraction: fraction, warnAbove: warnAbove, criticalAbove: criticalAbove) {
-        case .critical: .red
-        case .warning: .orange
-        case .normal: tint
-        }
-    }
+    private var color: Color { pocketStatusColor(level, tint: tint) }
 }
 
 // MARK: - Monitoring tiles
@@ -295,9 +290,10 @@ private struct DiskTile: View {
                 .help("Finder’daki gibi, boşaltılabilir alan dahil. df ve diskutil daha az gösterir.")
         } bottom: {
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                // The same limits as the health verdict: under 10 % free warns, under 5 % is critical.
-                TileBar(fraction: used ?? 0, tint: PocketTheme.disk, warnAbove: 0.90, criticalAbove: 0.95, label: "Disk doluluğu")
-                Text(used.map { String(localized: "\(pocketPercent($0 * 100)) dolu") } ?? " ")
+                // The health verdict's own level, so the bar and the header never disagree.
+                let level = volume.map { SystemHealth.diskLevel(availableBytes: $0.availableBytes, totalBytes: $0.totalBytes) }
+                TileBar(fraction: used ?? 0, tint: PocketTheme.disk, level: level, label: "Disk doluluğu", note: pocketDiskLevelNote(level))
+                Text(used.map { [String(localized: "\(pocketPercent($0 * 100)) dolu"), pocketDiskLevelNote(level)].compactMap { $0 }.joined(separator: " · ") } ?? " ")
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         }
@@ -350,8 +346,11 @@ private struct PowerTile: View {
             TileValue(value: value, caption: caption)
         } bottom: {
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                // A fan at top speed is not a warning; a low battery is, on the same scale as the Power page.
                 TileBar(fraction: power?.batteryPresent == true ? (power?.chargePercent ?? 0) / 100 : fastest?.fraction ?? 0,
-                        tint: PocketPage.power.tint, label: power?.batteryPresent == true ? "Pil şarjı" : "Azami fan hızına oran")
+                        tint: PocketPage.power.tint,
+                        level: power?.batteryPresent == true ? power?.chargePercent.map { StatusScale.batteryPercent.level($0) } : nil,
+                        label: power?.batteryPresent == true ? "Pil şarjı" : "Azami fan hızına oran")
                 Text(power?.batteryPresent == true ? String(localized: "Şarj") : fastest != nil ? String(localized: "Azami fan hızına oran") : " ")
                     .font(.caption).foregroundStyle(.secondary)
             }

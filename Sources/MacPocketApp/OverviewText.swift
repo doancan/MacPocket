@@ -52,7 +52,7 @@ enum OverviewText {
     }
 }
 
-extension OverviewBarLevel {
+extension OverviewBarGeometry {
     /// The filled part of a bar. Nothing measured (or 0 %) is empty; a real but tiny reading keeps a visible sliver.
     static func fillWidth(fraction: Double, total: CGFloat) -> CGFloat {
         guard fraction > 0 else { return 0 }

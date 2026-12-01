@@ -61,15 +61,13 @@ final class MemorySwapCardTests: XCTestCase {
         XCTAssertEqual(parts.map(\.bytes), [10, 10, 10, 70, 0])
     }
 
-    func testPressureLevelsOutsideTheKernelValuesAreHandledAndTitlesAgreeWithTones() {
-        XCTAssertEqual(MemoryBreakdown.pressureTone(0), .success)
-        XCTAssertEqual(MemoryBreakdown.pressureTone(-1), .success)
-        XCTAssertEqual(MemoryBreakdown.pressureTone(Int.min), .success)
-        XCTAssertNotEqual(MemoryBreakdown.pressureTone(3), .success)
-        XCTAssertEqual(MemoryBreakdown.pressureTone(Int.max), .critical)
-        XCTAssertEqual(MemoryBreakdown.pressureTitle(0), MemoryBreakdown.pressureTitle(1))
-        XCTAssertEqual(MemoryBreakdown.pressureTitle(-1), MemoryBreakdown.pressureTitle(1))
-        XCTAssertEqual(MemoryBreakdown.pressureTitle(Int.max), MemoryBreakdown.pressureTitle(4))
+    /// Only 1, 2 and 4 are kernel levels; anything else reads as unknown (neutral, "Bilinmiyor"), never as
+    /// healthy or critical, and titles agree with tones.
+    func testPressureLevelsOutsideTheKernelValuesAreUnknown() {
+        for odd in [0, -1, 3, Int.min, Int.max] {
+            XCTAssertEqual(MemoryBreakdown.pressureTone(odd), .neutral, "level \(odd)")
+            XCTAssertEqual(MemoryBreakdown.pressureTitle(odd), StatusScale.memoryPressureTitle(nil), "level \(odd)")
+        }
         XCTAssertNotEqual(MemoryBreakdown.pressureTitle(1), MemoryBreakdown.pressureTitle(2))
         XCTAssertNotEqual(MemoryBreakdown.pressureTitle(2), MemoryBreakdown.pressureTitle(4))
     }

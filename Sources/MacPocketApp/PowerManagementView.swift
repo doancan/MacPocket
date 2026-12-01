@@ -126,7 +126,7 @@ struct PowerHeroCard: View {
         if let battery = overview.internalBattery, let percent = battery.chargePercent {
             PocketRingMetric(title: battery.isCharging == true ? "Şarj oluyor" : (battery.isCharged == true ? "Dolu" : "Pil"),
                              value: "\(pocketPercent(percent))", fraction: percent / 100,
-                             color: percent < 20 ? .red : (percent < 40 ? .orange : PocketTheme.disk), size: 110)
+                             color: pocketStatusColor(StatusScale.batteryPercent.level(percent), tint: PocketTheme.disk), size: 110)
         } else if let watts = center.wattHistory.last?.watts {
             let peak = max(1, center.wattHistory.map(\.watts).max() ?? 1)
             PocketRingMetric(title: "Sistem girişi", value: "\(powerWatts(watts))",

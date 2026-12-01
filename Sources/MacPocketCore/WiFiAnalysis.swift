@@ -43,12 +43,13 @@ public enum WiFiSignal {
 public enum WiFiSignalQuality: Int, Sendable, Comparable {
     case weak, fair, good, excellent
 
+    /// Fair and weak start at `StatusScale.wifiRSSI`'s warning and critical limits, so the label and its colour agree.
     public init(rssi: Int) {
-        self = switch rssi {
-        case (-55)...: .excellent
-        case -65 ..< -55: .good
-        case -75 ..< -65: .fair
-        default: .weak
+        let signal = Double(rssi)
+        self = switch StatusScale.wifiRSSI.level(signal) {
+        case .critical: .weak
+        case .warning: .fair
+        case .normal: signal >= -55 ? .excellent : .good
         }
     }
 
