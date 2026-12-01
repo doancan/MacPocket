@@ -20,6 +20,8 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ### Fixed
 - **Applications:** A symlinked app in an application folder no longer hides the apps in the folder listed right after it.
+- **Search fields:** Search fields show the system focus ring while you type in them.
+- **Text fields:** Clicking an empty part of a window ends editing in a text field, so the caret no longer stays in it.
 - **Stats Bar:** The AI Quotas item's warning and critical sliders now change the item's colors: they edit the same alert levels as the AI Quotas window, which the item always used, so moving them no longer did nothing.
 - **Stats Bar:** The Bluetooth Batteries item is colored like its panel and page: at or below the low-battery threshold red, up to 15 points above it orange. The Stats Bar edits that same threshold, so changing it on the page recolors the item at once.
 - **Stats Bar:** The Power panel colors the battery ring with the item's battery thresholds instead of fixed 10% and 20%, so the ring and the item agree at every charge.

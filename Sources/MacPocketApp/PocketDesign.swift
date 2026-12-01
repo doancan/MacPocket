@@ -853,6 +853,7 @@ struct PocketSearchField: View {
         .padding(.horizontal, 9)
         .frame(height: 30)
         .modifier(PocketSearchFieldSurface(isFocused: isFocused))
+        .pocketFocusRing(isFocused, in: Capsule())
         .animation(.easeOut(duration: 0.12), value: isFocused)
     }
 
@@ -863,6 +864,20 @@ struct PocketSearchField: View {
             .accessibilityLabel(Text(prompt))
             .onExitCommand { text = "" }
         if let focus { textField.focused(focus) } else { textField.focused($ownFocus) }
+    }
+}
+
+extension View {
+    /// The system keyboard focus ring around a custom text-field surface. A `.plain` text field draws no ring
+    /// of its own, so without this a focused field looked the same as an idle one.
+    func pocketFocusRing<S: InsettableShape>(_ isFocused: Bool, in shape: S) -> some View {
+        overlay {
+            shape.strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
+                .padding(-3)
+                .opacity(isFocused ? 1 : 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 

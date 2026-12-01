@@ -85,6 +85,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         #endif
         _ = PocketRelaunch.languageAtLaunch
         RetiredPreferences.remove()
+        FocusRelease.install()
         LaunchDestination.migrateMergedPages()
         ConnectionWatchService.shared.start()
         PocketDock.apply()

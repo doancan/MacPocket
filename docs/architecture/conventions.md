@@ -18,6 +18,8 @@
   protection against double submission.
 - Removal and uninstall paths go through the protected-path checks in `FileRemoval`; uninstall candidates
   also pass `UninstallScope` (realpath containment).
+- Text fields drawn with `.textFieldStyle(.plain)` inside a custom surface add `pocketFocusRing`; a plain
+  field draws no focus ring of its own.
 - `FileManager` enumerators: call `skipDescendants()` only on a directory. On a symlink or file it carries
   over to the next directory and silently hides its contents.
 - Prefer extending an existing helper to writing a near-duplicate.

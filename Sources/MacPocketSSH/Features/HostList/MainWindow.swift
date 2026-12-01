@@ -31,6 +31,11 @@ struct MainWindow: View {
                     }
                     .padding(.horizontal, 10).frame(height: 28)
                     .background(.quaternary.opacity(0.6), in: Capsule())
+                    // A `.plain` field draws no focus ring of its own; this is the system's.
+                    .overlay {
+                        Capsule().strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
+                            .padding(-3).opacity(searchFocused ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true)
+                    }
                     .padding(8)
                     SidebarView(model: model)
                 }
