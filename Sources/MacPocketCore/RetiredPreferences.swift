@@ -8,6 +8,7 @@ public enum RetiredPreferences {
         "MacPocket.workspaces",                      // Masa Düzenleri: saved window layouts
         "MacPocket.modules.workspaces.available",
         "MacPocket.updateCenter.repositories",       // Güncelleme Merkezi: per-app GitHub repositories
+        "MacPocket.power.awakeMinutes",              // Power page duration picker, replaced by duration buttons
     ]
 
     public static func remove(from defaults: UserDefaults = .standard) {

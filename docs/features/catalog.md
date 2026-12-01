@@ -11,10 +11,10 @@ source of truth for behavior is the code and its tests; this page is the map.
 | System monitor | CPU per interval, memory (physical, wired, compressed), disk, network, thermal state, uptime | – |
 | Sensors and fans | Hottest-sensor trend; fan profiles with automatic hand-back to macOS | Helper (root, one-time install) |
 | Power center | Power source, battery health and details, power schedule | – |
-| Menu bar | Combined or separate CPU, GPU, RAM, disk, network (ping, Wi-Fi, VPN), power and sensor items; drag-and-drop editor, per-module thresholds | – |
+| Menu bar | Combined or separate CPU, GPU, RAM, disk, network (ping, Wi-Fi, VPN), power and sensor items; drag-and-drop editor, per-module thresholds; icons-only mode (items and panel tabs), a custom grouped symbol, and panel options (tab style, height, opening tab, visible tabs). Modules whose page has its own alert level (AI quotas, Bluetooth batteries) take their colors from it | – |
 | Menu bar organizer | Collapse other apps' icons into a hidden group | Accessibility |
 | Weather | Temperature and forecast panel in the menu bar | – |
-| Keep awake | Prevent sleep manually or conditionally (power source, apps, schedule) | – |
+| Keep awake | Prevent sleep manually or conditionally (power source, apps, schedule). The Power page and the menu bar share one control: the same durations, and a display choice that applies to the running session, "until a time of day", battery protection, and a menu bar item with a choice of symbol and right-click toggle | – |
 | Benchmark | CPU (CoreMark, LZFSE, SHA-256; single and all cores), GPU (FP32/FP16 TFLOPS, bandwidth, SGEMM), memory (STREAM, latency) and disk (CrystalDiskMark profiles on the internal and any external drives) in standard units, with a MacPocket Score, history and comparison. Each drive's connection (Thunderbolt/USB, enclosure, negotiated vs supported PCIe link, theoretical ceiling) and bottleneck is shown. Also `macpocket-probe benchmark` and `disk-connection` | Removable Volumes (asked the first time an external drive is tested); the disk test writes a temporary file of up to 4 GiB to each chosen volume |
 | Stress test | Sustained CPU, GPU and memory load with live rates, temperature, fan and power, a stability figure and automatic stops on critical heat, memory pressure or low battery. Also `macpocket-probe stress`. The memory check covers only the allocated memory and is not a memtest | – |
 

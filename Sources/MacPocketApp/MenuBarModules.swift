@@ -770,12 +770,14 @@ private struct PowerDetail: View {
         }
     }
 
+    /// Same limits as the Power item in the menu bar (Stats Bar › Güç ve Fan › Renk).
     private func batteryColor(_ power: PowerSnapshot) -> Color {
         if power.isCharging == true { return PocketTheme.disk }
-        switch power.chargePercent ?? 100 {
-        case ..<10: return .red
-        case ..<20: return .orange
-        default: return power.lowPowerMode ? .yellow : PocketTheme.disk
+        let settings = MenuBarSettingsStore.shared.preferences.settings(for: .power)
+        switch MenuBarThresholds.batteryLevel(percent: power.chargePercent ?? 100, settings: settings) {
+        case .critical: return .red
+        case .warning: return .orange
+        case .normal: return power.lowPowerMode ? .yellow : PocketTheme.disk
         }
     }
 
@@ -831,21 +833,16 @@ private struct MenuBarModuleOff: View {
 
 private struct AwakeMenuDetail: View {
     var model: PocketModel
-    @AppStorage(PocketModel.awakeDisplayKey) private var keepsDisplayAwake = PocketModel.awakeDisplayDefault
+    @ObservedObject private var store = MenuBarSettingsStore.shared
     private let module = MenuBarModule.awake
+    /// The symbol chosen for the item (Stats Bar › Uyanık tut), so the panel matches what was clicked.
+    private var symbol: MenuBarAwakeSymbol { store.preferences.awakeSymbol }
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s + 2) {
             if let session = model.awakeSession, session.active { active(session) } else { idle }
             VStack(alignment: .leading, spacing: PocketSpacing.xs + 2) {
-                Toggle(isOn: $keepsDisplayAwake) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Ekranı da açık tut")
-                        Text(model.awakeSession?.active == true ? "Sonraki oturumda uygulanır." : "Kapalıyken yalnız sistem uyumaz; ekran kararabilir.")
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .pocketSwitchRow()
+                AwakeDisplayToggle(model: model)
                 Divider()
                 AwakeAutomationLine(model: model)
             }
@@ -867,7 +864,7 @@ private struct AwakeMenuDetail: View {
                 } else {
                     PocketRing(fraction: 1, color: module.tint, lineWidth: 6)
                 }
-                Image(systemName: "cup.and.saucer.fill").font(.title3).foregroundStyle(module.tint)
+                Image(systemName: symbol.on).font(.title3).foregroundStyle(module.tint)
             }
             .frame(width: 52, height: 52)
             .accessibilityHidden(true)
@@ -894,41 +891,32 @@ private struct AwakeMenuDetail: View {
     private var idle: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             HStack(spacing: PocketSpacing.s + 2) {
-                PocketIconTile(symbol: "cup.and.saucer", tint: module.tint, size: PocketIconSize.item)
+                PocketIconTile(symbol: symbol.off, tint: module.tint, size: PocketIconSize.item)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Kapalı").font(.title)
                     Text("Mac normal enerji ayarlarına göre uyur.").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .accessibilityElement(children: .combine)
-            HStack(spacing: PocketSpacing.xs + 2) {
-                awakeButton("30 dk", spoken: "30 dk uyanık tut", seconds: 1800)
-                awakeButton("1 sa", spoken: "1 sa uyanık tut", seconds: 3600)
-                awakeButton("2 sa", spoken: "2 sa uyanık tut", seconds: 7200)
-                awakeButton("Süresiz", spoken: "Süresiz uyanık tut", seconds: nil)
-            }
+            AwakeDurationButtons(model: model, controlSize: .small)
         }
         .menuBarSection()
-    }
-
-    private func awakeButton(_ title: LocalizedStringKey, spoken: LocalizedStringKey, seconds: Double?) -> some View {
-        Button { Task { await model.startAwake(duration: seconds) } } label: {
-            Text(title).frame(maxWidth: .infinity)
-        }
-        // The popover is already glass on macOS 26; a glass button here would be glass on glass.
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .accessibilityLabel(spoken)
     }
 }
 
 /// Automation state without creating the automation service: it exists only once the user configured it.
 private struct AwakeAutomationLine: View {
     var model: PocketModel
+    /// Observed so an open panel follows automation being switched on or off in the window.
+    @AppStorage(AwakeAutomationSettings.key) private var stored = Data()
+
+    private var enabled: Bool {
+        (try? JSONDecoder().decode(AwakeAutomationSettings.self, from: stored))?.enabled ?? false
+    }
 
     var body: some View {
         HStack(spacing: PocketSpacing.s) {
-            if AwakeAutomationSettings.load(from: .standard).enabled {
+            if enabled {
                 AwakeAutomationStatusText(service: model.awakeAutomation)
             } else {
                 Text("Otomasyon kapalı").font(.callout).foregroundStyle(.secondary)
@@ -1084,8 +1072,9 @@ private struct DisplayBrightnessSection: View {
                                          value: display.level, height: 28) { service.setLevel($0, for: display.id) }
                 }
             }
-            if let until = service.overrideUntil, until > Date() {
-                Text("Elle ayarlandı; \(until.formatted(date: .omitted, time: .shortened))’de zamanlamaya döner.")
+            // Same rule and words as the Displays page: the note matters only while a schedule is running.
+            if let until = service.overrideUntil, until > Date(), service.schedule.enabled {
+                Text("Elle ayarlandı; \(until.formatted(date: .omitted, time: .shortened))’de çizelgeye döner.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1137,17 +1126,24 @@ private struct NightModeSection: View {
                   detail: until.map { String(localized: "\($0.formatted(date: .omitted, time: .shortened))’de yeniden başlar") }
                       ?? String(localized: "Bir istisna nedeniyle duraklatıldı"),
                   settings: settings) {
-                if until != nil { Button("Sürdür") { night.resume() }.controlSize(.small) }
+                if until != nil { Button("Yeniden aç") { night.resume() }.controlSize(.small) }
             }
         case let .active(target) where target.night > 0:
             state(symbol: "moon.fill", title: target.night >= 1 ? "Açık" : "Geçişte",
                   detail: String(localized: "Gece \(MenuBarFormatter.percent(target.night * 100, decimals: false)) · \(Int(target.kelvin)) K · parlaklık ×\(MenuBarFormatter.number(target.level, fractionDigits: 2))"),
                   settings: settings) {
-                Button("1 Saat Duraklat") { night.pauseForAnHour() }.controlSize(.small)
+                pauseButton
             }
         default:
-            state(symbol: "sun.max", title: "Gündüz", detail: String(localized: "Gün batımında kendiliğinden başlar"), settings: settings) { EmptyView() }
+            // Like the Displays page, a pause can be taken in the day too: tonight's start then waits an hour.
+            state(symbol: "sun.max", title: "Gündüz", detail: String(localized: "Gün batımında kendiliğinden başlar"), settings: settings) {
+                pauseButton
+            }
         }
+    }
+
+    private var pauseButton: some View {
+        Button("Bir saatliğine kapat") { night.pauseForAnHour() }.controlSize(.small)
     }
 
     private func state<Action: View>(symbol: String, title: LocalizedStringKey, detail: String, settings: NightSettings,

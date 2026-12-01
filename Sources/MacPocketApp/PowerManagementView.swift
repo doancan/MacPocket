@@ -282,8 +282,6 @@ struct PowerOverviewPanel: View {
 
 struct PowerKeepAwakeCard: View {
     var model: PocketModel
-    @AppStorage("MacPocket.power.awakeMinutes") private var minutes = 30.0
-    @AppStorage(PocketModel.awakeDisplayKey) private var displayAwake = PocketModel.awakeDisplayDefault
     @State private var changing = false
     @State private var idleOff = IdleDisplayOffSettings.load(from: .standard)
 
@@ -295,7 +293,7 @@ struct PowerKeepAwakeCard: View {
                     Image(systemName: "cup.and.saucer.fill").font(.title2).foregroundStyle(PocketTheme.power)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                        Text(model.awakeIsAutomatic ? "Koşullu uyanık tutma etkin" : "Mac uyanık tutuluyor").font(.headline)
+                        Text(model.awakeIsAutomatic ? "Otomasyon uyanık tutuyor" : "Mac uyanık tutuluyor").font(.headline)
                         if let end = session.endsAt {
                             TimelineView(.periodic(from: .now, by: 1)) { context in
                                 Text("\(remaining(until: end, now: context.date)) kaldı · bitiş \(end.formatted(date: .omitted, time: .shortened))")
@@ -307,32 +305,15 @@ struct PowerKeepAwakeCard: View {
                         }
                     }
                 }
-                Text(session.keepDisplayAwake ? "Ekran da açık tutuluyor." : "Ekran normal şekilde kararabilir.")
-                    .font(.callout).foregroundStyle(.secondary)
                 Button(role: .destructive) { run { await model.stopAwake() } } label: {
                     Label("Uyanık Tutmayı Durdur", systemImage: "stop.circle")
                 }
                 .disabled(changing)
             } else {
-                Picker("Süre", selection: $minutes) {
-                    Text("5 dakika").tag(5.0)
-                    Text("15 dakika").tag(15.0)
-                    Text("30 dakika").tag(30.0)
-                    Text("1 saat").tag(60.0)
-                    Text("2 saat").tag(120.0)
-                    Text("4 saat").tag(240.0)
-                    Text("8 saat").tag(480.0)
-                    Divider()
-                    Text("Ben durdurana kadar").tag(0.0)
-                }
-                    .pocketMenuPicker()
-                Toggle("Ekranı da açık tut", isOn: $displayAwake)
-                Button { run { await model.startAwake(duration: minutes > 0 ? minutes * 60 : nil, display: displayAwake) } } label: {
-                    Label("Uyanık Tutmayı Başlat", systemImage: "cup.and.saucer")
-                }
-                .buttonStyle(.pocketPrimary)
-                .disabled(changing)
+                AwakeDurationButtons(model: model)
             }
+            AwakeDisplayToggle(model: model)
+            AwakeBatteryGuardPicker()
             Text("Boşta uyku geçici olarak engellenir; süre dolunca veya MacPocket kapanınca sona erer. Kalıcı ayar değişmez.")
                 .font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

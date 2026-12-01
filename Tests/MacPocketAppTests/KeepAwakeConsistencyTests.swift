@@ -1,0 +1,128 @@
+import XCTest
+@testable import MacPocketCore
+@testable import MacPocketApp
+
+/// Records what the model asks of the controller; the native assertions are covered by `SleepControllerTests`.
+actor RecordingSleepController: SleepControlling {
+    private var session: AwakeSession?
+    private(set) var starts = 0
+    var failDisplayChange = false
+    func setFailDisplayChange(_ value: Bool) { failDisplayChange = value }
+    func status() -> AwakeSession? { session }
+    func start(durationSeconds: Double?, keepDisplayAwake: Bool) -> AwakeSession {
+        starts += 1
+        let created = AwakeSession(startedAt: .now, endsAt: durationSeconds.map { Date().addingTimeInterval($0) }, keepDisplayAwake: keepDisplayAwake)
+        session = created
+        return created
+    }
+    func startIfIdle(sessionID: UUID, durationSeconds: Double, keepDisplayAwake: Bool) -> AwakeSession? { nil }
+    func stop() { session = nil }
+    func stop(sessionID: UUID) -> Bool {
+        guard session?.id == sessionID else { return false }
+        session = nil
+        return true
+    }
+    func setKeepDisplayAwake(_ keepDisplayAwake: Bool) throws -> AwakeSession? {
+        if failDisplayChange { throw SleepControllerError.nativeCall(operation: "FixtureDisplay", code: -1) }
+        guard let old = session else { return nil }
+        session = AwakeSession(id: old.id, startedAt: old.startedAt, endsAt: old.endsAt, keepDisplayAwake: keepDisplayAwake)
+        return session
+    }
+}
+
+@MainActor final class KeepAwakeConsistencyTests: XCTestCase {
+    private static let touchedKeys = [PocketModel.awakeDisplayKey, PocketModel.awakeLastDurationKey]
+    private var saved: [String: Any] = [:]
+
+    override func setUp() async throws {
+        saved = [:]
+        for key in Self.touchedKeys { if let value = UserDefaults.standard.object(forKey: key) { saved[key] = value } }
+    }
+
+    override func tearDown() async throws {
+        for key in Self.touchedKeys {
+            if let value = saved[key] { UserDefaults.standard.set(value, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+        }
+    }
+
+    func testDisplayChoiceChangesTheRunningSessionInPlace() async throws {
+        let controller = RecordingSleepController()
+        let model = PocketModel(sleepController: controller, startMonitoring: false)
+        let maybeStarted = await model.startAwake(duration: 600, display: false)
+        let started = try XCTUnwrap(maybeStarted)
+
+        await model.setAwakeDisplay(true)
+
+        XCTAssertEqual(model.awakeSession?.id, started.id, "the session keeps running; it is not restarted")
+        XCTAssertEqual(model.awakeSession?.endsAt, started.endsAt)
+        XCTAssertEqual(model.awakeSession?.keepDisplayAwake, true)
+        XCTAssertEqual(UserDefaults.standard.object(forKey: PocketModel.awakeDisplayKey) as? Bool, true)
+        let starts = await controller.starts
+        XCTAssertEqual(starts, 1)
+        XCTAssertNil(model.awakeError)
+    }
+
+    func testDisplayChoiceWhileIdleIsSavedForTheNextSession() async throws {
+        let controller = RecordingSleepController()
+        let model = PocketModel(sleepController: controller, startMonitoring: false)
+
+        await model.setAwakeDisplay(false)
+        XCTAssertNil(model.awakeSession)
+        let maybeCreated = await model.startAwake(duration: nil)
+        let created = try XCTUnwrap(maybeCreated)
+        XCTAssertFalse(created.keepDisplayAwake)
+    }
+
+    func testFailedDisplayChangeReportsAndKeepsTheRealState() async throws {
+        let controller = RecordingSleepController()
+        let model = PocketModel(sleepController: controller, startMonitoring: false)
+        _ = await model.startAwake(duration: 600, display: false)
+        await controller.setFailDisplayChange(true)
+
+        await model.setAwakeDisplay(true)
+
+        XCTAssertEqual(model.awakeSession?.keepDisplayAwake, false, "shows what the controller really holds")
+        XCTAssertNotNil(model.awakeError)
+    }
+
+    func testEverySurfaceOffersTheSameDurations() {
+        XCTAssertEqual(AwakeDurationChoice.all.map(\.seconds), [900, 1800, 3600, 7200, 14400, 28800, nil])
+        XCTAssertEqual(Set(AwakeDurationChoice.all.map(\.id)).count, AwakeDurationChoice.all.count)
+    }
+
+    func testQuickToggleReusesTheLastDurationAndStops() async throws {
+        let controller = RecordingSleepController()
+        let model = PocketModel(sleepController: controller, startMonitoring: false)
+        _ = await model.startAwake(duration: 7200)
+        await model.stopAwake()
+
+        await model.toggleAwake()
+        let session = try XCTUnwrap(model.awakeSession)
+        XCTAssertEqual(try XCTUnwrap(session.endsAt).timeIntervalSince(session.startedAt), 7200, accuracy: 1)
+
+        await model.toggleAwake()
+        XCTAssertNil(model.awakeSession)
+
+        _ = await model.startAwake(duration: nil)
+        await model.stopAwake()
+        await model.toggleAwake()
+        XCTAssertNil(model.awakeSession?.endsAt, "until stopped is remembered too")
+        XCTAssertNotNil(model.awakeSession)
+    }
+
+    func testBatteryProtectionEndsTheSessionAndSaysWhy() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "KeepAwakeBattery." + UUID().uuidString))
+        defaults.set(20, forKey: AwakeBatteryGuard.key)
+        let model = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false)
+        _ = await model.startAwake(duration: nil)
+
+        let charging = PowerSnapshot(source: "AC Power", batteryPresent: true, chargePercent: 15, isCharging: true, lowPowerMode: false)
+        await model.stopAwakeIfBatteryLow(power: charging, defaults: defaults)
+        XCTAssertNotNil(model.awakeSession, "charging is never a reason to stop")
+
+        let draining = PowerSnapshot(source: "Battery Power", batteryPresent: true, chargePercent: 19, isCharging: false, lowPowerMode: false)
+        await model.stopAwakeIfBatteryLow(power: draining, defaults: defaults)
+        XCTAssertNil(model.awakeSession)
+        XCTAssertNotNil(model.awakeError)
+    }
+}

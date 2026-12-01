@@ -48,3 +48,16 @@ exactly these reasons while the code was right:
 Prefer one of these shapes: compare against an independent reading of the same source, derive the expectation from
 the environment (`XCTSkipIf` with the reason), or make the test opt-in with a variable listed above. When a test
 fails on one Mac and passes on CI, treat the test as the suspect first.
+
+## Checking the menu bar and Keep Awake in the running app
+
+`AwakeLiveRuntimeAudit` (Debug builds only) drives the real status items, the real keep-awake assertions and the
+grouped panel inside the running app, then writes a JSON report and the items' images next to it. Build the Dev
+app, which keeps its own preferences, and run it with the flag:
+
+```bash
+./scripts/build/build-app.sh debug && open -n .build/MacPocket.app --args --audit-awake-live /tmp/awake/report.json
+```
+
+The app quits when the report is written; `"passed": true` means every check held. It restores the Dev app's
+menu bar settings when it ends.

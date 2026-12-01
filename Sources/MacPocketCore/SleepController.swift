@@ -25,6 +25,8 @@ public protocol IdleSleepControlling: Sendable {
 public protocol SleepControlling: IdleSleepControlling {
     func start(durationSeconds: Double?, keepDisplayAwake: Bool) async throws -> AwakeSession
     func stop() async throws
+    /// Applies the display choice to the running session in place (same id and end time). Nil when idle.
+    @discardableResult func setKeepDisplayAwake(_ keepDisplayAwake: Bool) async throws -> AwakeSession?
 }
 
 public enum SleepControllerError: Error, LocalizedError, Sendable {
@@ -119,6 +121,35 @@ public actor SleepController: SleepControlling {
         return newSession
     }
 
+    /// Adds or releases only the display assertion; the system assertion, the session's id and its timer stay.
+    /// A failed native call leaves the session as it was.
+    @discardableResult public func setKeepDisplayAwake(_ keepDisplayAwake: Bool) throws -> AwakeSession? {
+        guard let current = status() else { return nil }
+        let holdsDisplay = assertions.contains { $0.display }
+        if keepDisplayAwake && !holdsDisplay {
+            assertions.append(try Self.makeAssertion(sessionID: current.id, display: true))
+        } else if !keepDisplayAwake && holdsDisplay {
+            var remaining: [OwnedAssertion] = []
+            var firstFailure: Int32?
+            for assertion in assertions {
+                guard assertion.display else { remaining.append(assertion); continue }
+                let result = IOPMAssertionRelease(assertion.id)
+                if result != kIOReturnSuccess && result != kIOReturnNotFound {
+                    remaining.append(assertion)
+                    if firstFailure == nil { firstFailure = result }
+                }
+            }
+            assertions = remaining
+            if let firstFailure {
+                throw SleepControllerError.nativeCall(operation: "IOPMAssertionRelease", code: firstFailure)
+            }
+        }
+        let updated = AwakeSession(id: current.id, startedAt: current.startedAt, endsAt: current.endsAt,
+                                   keepDisplayAwake: keepDisplayAwake, active: true)
+        session = updated
+        return updated
+    }
+
     /// Idempotent: releases this controller's handles and cancels its own timer.
     /// If a native release fails, its handle remains owned for a subsequent retry.
     public func stop() throws {
@@ -168,5 +199,41 @@ public actor SleepController: SleepControlling {
             throw SleepControllerError.nativeCall(operation: "IOPMAssertionCreateWithName", code: result)
         }
         return OwnedAssertion(id: id, display: display)
+    }
+}
+
+/// Ends a keep-awake session before it drains the battery: off (0) or a charge floor in percent.
+public enum AwakeBatteryGuard {
+    public static let key = "MacPocket.power.awakeBatteryFloor"
+    public static let choices = [0, 10, 20, 30]
+
+    /// True on battery power, not charging, at or below `floor`.
+    public static func shouldStop(chargePercent: Double?, discharging: Bool, floor: Int) -> Bool {
+        guard floor > 0, discharging, let chargePercent else { return false }
+        return chargePercent <= Double(floor)
+    }
+
+    public static func floor(from defaults: UserDefaults) -> Int {
+        let stored = defaults.integer(forKey: key)
+        return choices.contains(stored) ? stored : 0
+    }
+}
+
+/// "Keep awake until 18:30": the seconds to the next time the clock shows `minuteOfDay` (minutes after
+/// midnight). Today when that is still ahead, tomorrow otherwise; never less than a minute.
+public enum AwakeUntil {
+    public static func seconds(untilMinuteOfDay minuteOfDay: Int, now: Date, calendar: Calendar = .current) -> Double {
+        let minute = ((minuteOfDay % 1440) + 1440) % 1440
+        let start = calendar.startOfDay(for: now)
+        var components = DateComponents()
+        components.hour = minute / 60
+        components.minute = minute % 60
+        guard var target = calendar.nextDate(after: start.addingTimeInterval(-1), matching: components, matchingPolicy: .nextTime)
+        else { return 60 }
+        while target.timeIntervalSince(now) < 60 {
+            guard let next = calendar.nextDate(after: target, matching: components, matchingPolicy: .nextTime) else { return 60 }
+            target = next
+        }
+        return target.timeIntervalSince(now)
     }
 }

@@ -159,11 +159,11 @@ struct NetworkTrafficView: View {
 
     private var summary: some View {
         HStack(spacing: PocketSpacing.m) {
-            TrafficStat(title: "İndirme", value: MenuBarFormatter.rate(traffic.downloadRate, binary: false),
+            TrafficStat(title: "İndirme", value: MenuBarFormatter.rate(traffic.downloadRate, binary: pocketBinaryUnits),
                         symbol: "arrow.down", tint: .blue)
-            TrafficStat(title: "Yükleme", value: MenuBarFormatter.rate(traffic.uploadRate, binary: false),
+            TrafficStat(title: "Yükleme", value: MenuBarFormatter.rate(traffic.uploadRate, binary: pocketBinaryUnits),
                         symbol: "arrow.up", tint: .orange)
-            TrafficStat(title: "Toplam", value: MenuBarFormatter.bytes(Double(traffic.sessionTotal), binary: false),
+            TrafficStat(title: "Toplam", value: MenuBarFormatter.bytes(Double(traffic.sessionTotal), binary: pocketBinaryUnits),
                         symbol: "sum", tint: .secondary,
                         footnote: String(localized: "\(traffic.startedAt.formatted(date: .omitted, time: .shortened)) itibarıyla"))
         }
@@ -300,7 +300,7 @@ private struct TrafficGroupRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 rate(group.downloadRate)
                 rate(group.uploadRate)
-                Text(verbatim: MenuBarFormatter.bytes(Double(group.sessionTotal), binary: false))
+                Text(verbatim: MenuBarFormatter.bytes(Double(group.sessionTotal), binary: pocketBinaryUnits))
                     .frame(width: TrafficColumns.total, alignment: .trailing).foregroundStyle(.secondary)
                 Group {
                     if canQuit {
@@ -322,7 +322,7 @@ private struct TrafficGroupRow: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         rate(row.downloadRate).font(.callout)
                         rate(row.uploadRate).font(.callout)
-                        Text(verbatim: MenuBarFormatter.bytes(Double(row.sessionTotal), binary: false)).font(.callout)
+                        Text(verbatim: MenuBarFormatter.bytes(Double(row.sessionTotal), binary: pocketBinaryUnits)).font(.callout)
                             .frame(width: TrafficColumns.total, alignment: .trailing).foregroundStyle(.secondary)
                         Color.clear.frame(width: TrafficColumns.action, height: 1)
                     }
@@ -339,7 +339,7 @@ private struct TrafficGroupRow: View {
     }
 
     private func rate(_ value: Double) -> some View {
-        Text(verbatim: value <= 0 ? "—" : value < 500 ? "< 1 KB/s" : MenuBarFormatter.rate(value, binary: false))
+        Text(verbatim: value <= 0 ? "—" : value < 500 ? "< 1 KB/s" : MenuBarFormatter.rate(value, binary: pocketBinaryUnits))
             .frame(width: TrafficColumns.rate, alignment: .trailing)
             .foregroundStyle(value > 0 ? .primary : .tertiary)
     }

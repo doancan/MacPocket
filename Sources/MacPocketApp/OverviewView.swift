@@ -313,8 +313,8 @@ private struct NetworkTile: View {
 
     var body: some View {
         let network = model.system?.network
-        let down = MenuBarFormatter.rate(network?.receivedBytesPerSecond, binary: true)
-        let up = MenuBarFormatter.rate(network?.sentBytesPerSecond, binary: true)
+        let down = MenuBarFormatter.rate(network?.receivedBytesPerSecond, binary: pocketBinaryUnits)
+        let up = MenuBarFormatter.rate(network?.sentBytesPerSecond, binary: pocketBinaryUnits)
         let address = network?.localIPv4.map { " · \($0)" } ?? ""
         DashboardTile(title: "Ağ", icon: "arrow.up.arrow.down", tint: MenuBarModule.network.tint, open: open, destinationName: destinationName, valueOpens: true) {
             TileValue(value: "↓ " + down, caption: "↑ " + up + address)

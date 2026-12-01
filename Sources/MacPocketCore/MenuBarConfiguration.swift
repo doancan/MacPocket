@@ -513,6 +513,18 @@ public enum MenuBarThresholds {
         }
         return value >= limits.critical ? .critical : value >= limits.warning ? .warning : .normal
     }
+    /// The battery limits the Power item uses, so its panel colors the charge the same way: the module's own
+    /// when it shows the charge, the defaults otherwise.
+    public static func batteryLimits(_ settings: MenuBarModuleSettings) -> (warning: Double, critical: Double) {
+        if settings.value == .powerBattery, let limits = settings.thresholds { return limits }
+        return MenuBarValue.powerBattery.defaultThresholds ?? (20, 10)
+    }
+
+    /// The level of a battery charge under `batteryLimits` (lower is worse, limits inclusive like the item).
+    public static func batteryLevel(percent: Double, settings: MenuBarModuleSettings) -> MenuBarLevel {
+        let limits = batteryLimits(settings)
+        return percent <= limits.critical ? .critical : percent <= limits.warning ? .warning : .normal
+    }
 }
 
 // MARK: - Settings
@@ -684,6 +696,19 @@ public struct MenuBarPreferences: Equatable, Sendable {
     public var modules: [MenuBarModule: MenuBarModuleSettings]
     /// Binary (1024) units when true, decimal (1000) otherwise.
     public var binaryUnits: Bool
+    /// Every item draws only its symbol, whatever its own style; the styles are kept for when this is off.
+    public var iconsOnly: Bool
+    /// SF Symbol of the grouped item in its fixed-symbol style (and in icons-only mode).
+    public var groupedSymbol: String
+    /// The Keep Awake item's symbol pair (off / running).
+    public var awakeSymbol: MenuBarAwakeSymbol
+    /// A right click on the Keep Awake item starts or stops a session instead of opening the quick menu.
+    public var awakeRightClickToggles: Bool
+    /// The grouped panel: how its tabs read, how tall it is, which tab it opens on and which tabs it leaves out.
+    public var panelTabStyle: MenuBarPanelTabStyle
+    public var panelHeight: MenuBarPanelHeight
+    public var panelOpensOnLastTab: Bool
+    public var panelHiddenTabs: Set<MenuBarModule>
 
     public static let visibleKey = "MacPocket.showMenuBar"
     public static let layoutKey = "MacPocket.menubar.layout"
@@ -697,6 +722,19 @@ public struct MenuBarPreferences: Equatable, Sendable {
     /// grouped.
     public static let defaultOwnItems = Set(MenuBarModule.allCases.filter(\.keepsOwnItemWhenGrouped))
     public static let unitsKey = "MacPocket.bar.units"
+    public static let iconsOnlyKey = "MacPocket.menubar.iconsOnly"
+    public static let groupedSymbolKey = "MacPocket.menubar.groupedSymbol"
+    public static let awakeSymbolKey = "MacPocket.menubar.awakeSymbol"
+    public static let awakeRightClickKey = "MacPocket.menubar.awakeRightClick"
+    public static let panelTabStyleKey = "MacPocket.menubar.panelTabStyle"
+    public static let panelHeightKey = "MacPocket.menubar.panelHeight"
+    public static let panelOpensOnLastTabKey = "MacPocket.menubar.panelOpensOnLastTab"
+    public static let panelHiddenTabsKey = "MacPocket.menubar.panelHiddenTabs"
+    public static let defaultGroupedSymbol = "gauge.with.dots.needle.67percent"
+    /// Symbols offered for the grouped item; any other SF Symbol name can be typed.
+    public static let groupedSymbolChoices = [defaultGroupedSymbol, "bolt.fill", "cpu", "memorychip", "waveform.path.ecg",
+                                              "gauge.with.needle", "chart.bar.fill", "sparkles", "leaf.fill", "flame.fill",
+                                              "star.fill", "heart.fill", "moon.stars.fill", "sun.max.fill", "macbook", "desktopcomputer"]
     public static let schemaKey = "MacPocket.menubar.schema"
     public static let schemaVersion = 1
     public static func moduleKey(_ module: MenuBarModule) -> String { "MacPocket.menubar.module.\(module.rawValue)" }
@@ -706,7 +744,11 @@ public struct MenuBarPreferences: Equatable, Sendable {
                 groupedAccent: MenuBarAccent = .automatic, order: [MenuBarModule] = MenuBarModule.allCases,
                 enabled: Set<MenuBarModule> = Set(MenuBarModule.allCases.filter(\.enabledByDefault)),
                 ownItems: Set<MenuBarModule> = defaultOwnItems,
-                modules: [MenuBarModule: MenuBarModuleSettings] = [:], binaryUnits: Bool = true) {
+                modules: [MenuBarModule: MenuBarModuleSettings] = [:], binaryUnits: Bool = true,
+                iconsOnly: Bool = false, groupedSymbol: String = defaultGroupedSymbol,
+                awakeSymbol: MenuBarAwakeSymbol = .cup, awakeRightClickToggles: Bool = false,
+                panelTabStyle: MenuBarPanelTabStyle = .iconAndTitle, panelHeight: MenuBarPanelHeight = .standard,
+                panelOpensOnLastTab: Bool = true, panelHiddenTabs: Set<MenuBarModule> = []) {
         self.visible = visible
         self.layout = layout
         self.groupedStyle = groupedStyle
@@ -718,10 +760,74 @@ public struct MenuBarPreferences: Equatable, Sendable {
         self.ownItems = ownItems
         self.modules = modules
         self.binaryUnits = binaryUnits
+        self.iconsOnly = iconsOnly
+        let symbol = groupedSymbol.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.groupedSymbol = Self.isValidSymbolName(symbol) ? symbol : Self.defaultGroupedSymbol
+        self.awakeSymbol = awakeSymbol
+        self.awakeRightClickToggles = awakeRightClickToggles
+        self.panelTabStyle = panelTabStyle
+        self.panelHeight = panelHeight
+        self.panelOpensOnLastTab = panelOpensOnLastTab
+        self.panelHiddenTabs = panelHiddenTabs
+    }
+
+    /// The value every module's settings share for `key`, or nil when they differ ("mixed" in the UI).
+    /// Modules that can't take a value (an item that never shows a label) don't make it mixed.
+    public func sharedValue<Value: Equatable>(_ key: WritableKeyPath<MenuBarModuleSettings, Value>) -> Value? {
+        let current = MenuBarModule.allCases.map { ($0, settings(for: $0)[keyPath: key]) }
+        for (_, candidate) in current {
+            let holds = current.allSatisfy { module, value in
+                value == candidate || !accepts(module, key, candidate)
+            }
+            if holds { return candidate }
+        }
+        return nil
+    }
+
+    private func accepts<Value: Equatable>(_ module: MenuBarModule, _ key: WritableKeyPath<MenuBarModuleSettings, Value>, _ value: Value) -> Bool {
+        var settings = settings(for: module)
+        settings[keyPath: key] = value
+        return settings.normalized(for: module)[keyPath: key] == value
+    }
+
+    /// Sets `key` on every module at once (Stats Bar › Tüm öğeler); each module can still change it later.
+    public mutating func setForAllModules<Value>(_ key: WritableKeyPath<MenuBarModuleSettings, Value>, _ value: Value) {
+        for module in MenuBarModule.allCases {
+            var settings = settings(for: module)
+            settings[keyPath: key] = value
+            modules[module] = settings.normalized(for: module)
+        }
+    }
+
+    /// The grouped panel's tabs, in menu bar order: the enabled modules (every module when none is), without
+    /// the ones hidden from the panel. Hiding every tab is ignored, so the panel never opens empty.
+    public func panelTabs(available: (MenuBarModule) -> Bool = { _ in true }) -> [MenuBarModule] {
+        let enabled = enabledModules.filter(available)
+        let base = enabled.isEmpty ? order.filter(available) : enabled
+        let shown = base.filter { !panelHiddenTabs.contains($0) }
+        return shown.isEmpty ? base : shown
     }
 
     public func settings(for module: MenuBarModule) -> MenuBarModuleSettings {
         (modules[module] ?? .defaults(for: module)).normalized(for: module)
+    }
+
+    /// What the item of `module` draws with: its settings, as a bare symbol while icons-only is on.
+    public func displayedSettings(for module: MenuBarModule) -> MenuBarModuleSettings {
+        var settings = settings(for: module)
+        if iconsOnly { settings.style = .icon }
+        return settings
+    }
+
+    /// The grouped item's style as drawn: the fixed symbol while icons-only is on.
+    public var displayedGroupedStyle: MenuBarGroupedStyle { iconsOnly ? .symbol : groupedStyle }
+
+    /// The panel's tabs as drawn: icons only follows the menu bar into the panel it opens.
+    public var displayedPanelTabStyle: MenuBarPanelTabStyle { iconsOnly ? .iconOnly : panelTabStyle }
+
+    /// SF Symbol names are short, lowercase words joined by dots; anything else falls back to the default.
+    public static func isValidSymbolName(_ name: String) -> Bool {
+        !name.isEmpty && name.count <= 64 && name.allSatisfy { $0.isLowercase || $0.isNumber || $0 == "." }
     }
 
     /// Enabled modules in display order.
@@ -778,7 +884,16 @@ public struct MenuBarPreferences: Equatable, Sendable {
                         Set(stored.split(separator: ",").compactMap { MenuBarModule(rawValue: String($0)) })
                     } ?? defaultOwnItems,
                     modules: modules,
-                    binaryUnits: defaults.string(forKey: unitsKey) != "decimal")
+                    binaryUnits: defaults.string(forKey: unitsKey) != "decimal",
+                    iconsOnly: defaults.bool(forKey: iconsOnlyKey),
+                    groupedSymbol: defaults.string(forKey: groupedSymbolKey) ?? defaultGroupedSymbol,
+                    awakeSymbol: defaults.string(forKey: awakeSymbolKey).flatMap(MenuBarAwakeSymbol.init(rawValue:)) ?? .cup,
+                    awakeRightClickToggles: defaults.bool(forKey: awakeRightClickKey),
+                    panelTabStyle: defaults.string(forKey: panelTabStyleKey).flatMap(MenuBarPanelTabStyle.init(rawValue:)) ?? .iconAndTitle,
+                    panelHeight: defaults.string(forKey: panelHeightKey).flatMap(MenuBarPanelHeight.init(rawValue:)) ?? .standard,
+                    panelOpensOnLastTab: defaults.object(forKey: panelOpensOnLastTabKey) as? Bool ?? true,
+                    panelHiddenTabs: Set((defaults.string(forKey: panelHiddenTabsKey) ?? "").split(separator: ",")
+                        .compactMap { MenuBarModule(rawValue: String($0)) }))
     }
 
     /// Writes only values that differ from what is stored, so observers of
@@ -797,6 +912,14 @@ public struct MenuBarPreferences: Equatable, Sendable {
         set(order.map(\.rawValue).joined(separator: ","), Self.orderKey)
         set(MenuBarModule.allCases.filter(ownItems.contains).map(\.rawValue).joined(separator: ","), Self.ownItemsKey)
         set(binaryUnits ? "binary" : "decimal", Self.unitsKey)
+        set(iconsOnly, Self.iconsOnlyKey)
+        set(groupedSymbol, Self.groupedSymbolKey)
+        set(awakeSymbol.rawValue, Self.awakeSymbolKey)
+        set(awakeRightClickToggles, Self.awakeRightClickKey)
+        set(panelTabStyle.rawValue, Self.panelTabStyleKey)
+        set(panelHeight.rawValue, Self.panelHeightKey)
+        set(panelOpensOnLastTab, Self.panelOpensOnLastTabKey)
+        set(MenuBarModule.allCases.filter(panelHiddenTabs.contains).map(\.rawValue).joined(separator: ","), Self.panelHiddenTabsKey)
         for module in MenuBarModule.allCases {
             set(enabled.contains(module), module.enabledKey)
             if let settings = modules[module], let data = try? Self.encoder.encode(settings) {
@@ -1247,6 +1370,66 @@ public enum MenuBarFormatter {
     }
 }
 
+/// How the grouped panel's tabs read.
+public enum MenuBarPanelTabStyle: String, Codable, Sendable, CaseIterable, Identifiable {
+    case iconAndTitle, iconOnly, titleOnly
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .iconAndTitle: String(localized: "Simge ve ad")
+        case .iconOnly: String(localized: "Yalnız simge")
+        case .titleOnly: String(localized: "Yalnız ad")
+        }
+    }
+    public var showsIcon: Bool { self != .titleOnly }
+    public var showsTitle: Bool { self != .iconOnly }
+}
+
+/// Height of the grouped panel's content; every tab keeps it, taller content scrolls.
+public enum MenuBarPanelHeight: String, Codable, Sendable, CaseIterable, Identifiable {
+    case compact, standard, tall
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .compact: String(localized: "Kısa")
+        case .standard: String(localized: "Normal")
+        case .tall: String(localized: "Uzun")
+        }
+    }
+    public var points: Double {
+        switch self {
+        case .compact: 420
+        case .standard: 520
+        case .tall: 640
+        }
+    }
+}
+
+/// The symbol pair the Keep Awake item shows: outlined while off, filled while the Mac is held awake.
+public enum MenuBarAwakeSymbol: String, Codable, Sendable, CaseIterable, Identifiable {
+    case cup, eye, moon, lightbulb, bolt
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .cup: String(localized: "Fincan")
+        case .eye: String(localized: "Göz")
+        case .moon: String(localized: "Ay")
+        case .lightbulb: String(localized: "Ampul")
+        case .bolt: String(localized: "Şimşek")
+        }
+    }
+    public var off: String {
+        switch self {
+        case .cup: "cup.and.saucer"
+        case .eye: "eye"
+        case .moon: "moon"
+        case .lightbulb: "lightbulb"
+        case .bolt: "bolt"
+        }
+    }
+    public var on: String { off + ".fill" }
+}
+
 // MARK: - Timers and accessories
 
 extension MenuBarFormatter {
@@ -1255,14 +1438,14 @@ extension MenuBarFormatter {
 
     /// Off: only the outlined cup. Timed: minutes left and the share of the session still to run. Until
     /// stopped: "∞".
-    public static func awakeReading(_ session: AwakeSession?, now: Date = Date()) -> MenuBarReading {
+    public static func awakeReading(_ session: AwakeSession?, now: Date = Date(), symbol: MenuBarAwakeSymbol = .cup) -> MenuBarReading {
         guard let session, session.active else {
             return MenuBarReading(lines: [""], reserve: [""], fraction: nil, magnitude: nil,
-                                  accessibility: String(localized: "Uyanık tut: kapalı"), symbol: "cup.and.saucer")
+                                  accessibility: String(localized: "Uyanık tut: kapalı"), symbol: symbol.off)
         }
         guard let end = session.endsAt else {
             return MenuBarReading(lines: ["∞"], reserve: ["∞"], fraction: 1, magnitude: nil,
-                                  accessibility: String(localized: "Mac süresiz uyanık tutuluyor"), symbol: "cup.and.saucer.fill")
+                                  accessibility: String(localized: "Mac süresiz uyanık tutuluyor"), symbol: symbol.on)
         }
         let minutes = minutesLeft(until: end, now: now)
         let text = duration(minutes: minutes)
@@ -1270,7 +1453,7 @@ extension MenuBarFormatter {
         let fraction = total > 0 ? min(1, max(0, end.timeIntervalSince(now) / total)) : 0
         return MenuBarReading(lines: [text], reserve: [minutes >= 60 ? "99:59" : duration(minutes: 59)], fraction: fraction,
                               magnitude: Double(minutes), accessibility: String(localized: "Mac uyanık tutuluyor, \(text) kaldı"),
-                              symbol: "cup.and.saucer.fill")
+                              symbol: symbol.on)
     }
 
     /// The accessory that runs out first, with its kind's symbol.
@@ -1378,26 +1561,19 @@ extension BluetoothBatteryDevice.Kind {
 
 // MARK: - Attention
 
-/// Whether the grouped icon carries its attention dot. Independent of notification settings: the dot is a
-/// glanceable state, not an alert. Uses the same rules as resource alerts, with every condition enabled.
-public enum MenuBarAttention {
-    public static func isNeeded(_ snapshot: SystemSnapshot?, diskFreeThreshold: Double) -> Bool {
-        !reasons(snapshot, diskFreeThreshold: diskFreeThreshold).isEmpty
-    }
+/// Whether the grouped icon carries its attention dot. It gives the same verdict as Overview and the Health item
+/// (one `HealthReport`), plus a low battery under the user's alert threshold, which health does not score.
+/// Independent of notification settings: the dot is a glanceable state, not an alert.
+public struct MenuBarAttention: Equatable, Sendable {
+    public let issues: [HealthIssue]
+    public let lowBattery: Bool
 
-    /// Spoken reasons, in a stable order, for the accessibility label and tooltip.
-    public static func reasons(_ snapshot: SystemSnapshot?, diskFreeThreshold: Double) -> [String] {
-        guard let snapshot else { return [] }
-        let everything = ResourceAlertSettings(enabled: Set(ResourceAlertKind.allCases), diskFreePercent: diskFreeThreshold)
-        let triggered = ResourceAlertReading(snapshot).triggered(everything)
-        return ResourceAlertKind.allCases.filter(triggered.contains).map { kind in
-            switch kind {
-            case .lowDisk: String(localized: "Disk alanı azaldı")
-            case .thermal: String(localized: "Isı yüksek")
-            case .memoryPressure: String(localized: "Bellek baskısı kritik")
-            case .sustainedCPU: String(localized: "İşlemci uzun süredir yoğun")
-            case .lowBattery: String(localized: "Pil azaldı")
-            }
-        }
+    public var isNeeded: Bool { !issues.isEmpty || lowBattery }
+
+    public init(health: HealthReport?, snapshot: SystemSnapshot?, batteryThreshold: Double) {
+        issues = health?.issues ?? []
+        guard let snapshot else { lowBattery = false; return }
+        let battery = ResourceAlertSettings(enabled: [.lowBattery], batteryPercent: batteryThreshold)
+        lowBattery = ResourceAlertReading(snapshot).triggered(battery).contains(.lowBattery)
     }
 }

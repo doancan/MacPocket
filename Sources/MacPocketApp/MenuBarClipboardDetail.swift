@@ -221,11 +221,21 @@ private struct ClipboardMenuRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("Yapıştırmak için tıkla")
+        // A click only copies when "paste on select" is off (`ClipboardService.paste`); say what it will do.
+        .help(service.settings.pasteOnSelect ? "Yapıştırmak için tıkla" : "Kopyalamak için tıkla")
         .contextMenu {
-            Button("Yapıştır", action: paste)
-            Button("Düz metin olarak yapıştır", action: pastePlain)
-            Button("Kopyala", action: copy)
+            Button(service.settings.pasteOnSelect ? "Yapıştır" : "Kopyala", action: paste)
+            // The same actions as the Clipboard History page, in the same conditions.
+            if item.content.kind != .image {
+                Button(service.settings.pasteOnSelect ? "Düz metin olarak yapıştır" : "Düz metin olarak kopyala", action: pastePlain)
+            }
+            if service.settings.pasteOnSelect { Button("Kopyala", action: copy) }
+            if service.canClean(item) {
+                Button("İzleme parametrelerini temizle") { service.cleanLink(item) }
+            }
+            if case let .files(urls) = item.content {
+                Button("Finder’da göster") { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+            }
             Divider()
             Button(item.pinned ? "Sabitlemeyi kaldır" : "Sabitle") { service.setPinned(!item.pinned, item) }
             Button("Sil", role: .destructive) { service.remove(item) }

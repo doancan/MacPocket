@@ -80,6 +80,9 @@ final class PocketStatusItemController: NSObject {
         observe({ (WeatherService.shared.snapshot, WeatherService.shared.location) }) { controller, _ in controller.refresh() }
         observe({ [model] in model.paused }) { controller, _ in controller.updateTooltips() }
         observe({ [model] in model.awakeSession }) { controller, _ in controller.refresh() }
+        // Favorites and events change without a new sample (and samples stop while monitoring is paused).
+        observe({ LauncherStore.shared.items.count }) { controller, _ in controller.refresh() }
+        observe({ MenuBarInsights.shared.events.events.count }) { controller, _ in controller.refresh() }
         // The clipboard item and tab come and go with clipboard history; its count follows the history.
         ClipboardService.shared.$history.map(\.items.count).removeDuplicates()
             .combineLatest(ClipboardService.shared.$settings.map(\.enabled).removeDuplicates())
@@ -87,6 +90,10 @@ final class PocketStatusItemController: NSObject {
                 MainActor.assumeIsolated { self?.refresh() }
             }.store(in: &subscriptions)
         BluetoothBatteryService.shared.$devices.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }.store(in: &subscriptions)
+        // The item's colors follow the Bluetooth page's alert threshold (`MenuBarSharedThresholds`).
+        BluetoothBatteryService.shared.$settings.map(\.threshold).dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
@@ -156,11 +163,7 @@ final class PocketStatusItemController: NSObject {
             let renderKey: MenuBarRenderer.Key
             let spoken: String
             if let module = MenuBarModule(rawValue: key) {
-                var settings = preferences.settings(for: module)
-                if module == .aiUsage {
-                    settings.warningThreshold = AIUsageService.shared.settings.warning
-                    settings.criticalThreshold = AIUsageService.shared.settings.critical
-                }
+                let settings = MenuBarSharedThresholds.applied(module, preferences.displayedSettings(for: module))
                 let reading = MenuBarFormatter.reading(module, settings: settings, snapshot: snapshot,
                                                        binaryUnits: preferences.binaryUnits, weather: WeatherService.shared.snapshot, aiUsage: AIUsageService.shared.menuBarReading,
                                                        external: MenuBarExternalReadings.reading(for: module, model: model, settings: settings))
@@ -180,7 +183,7 @@ final class PocketStatusItemController: NSObject {
                     ($0, MenuBarFormatter.reading($0, settings: preferences.settings(for: $0), snapshot: snapshot,
                                                   binaryUnits: preferences.binaryUnits, weather: WeatherService.shared.snapshot, aiUsage: AIUsageService.shared.menuBarReading))
                 }
-                let reasons = MenuBarAttention.reasons(snapshot, diskFreeThreshold: diskFreeThreshold)
+                let reasons = MenuBarAttention.current(model: model).reasons
                 let state = MenuBarRenderer.groupedState(preferences: preferences, snapshot: snapshot, history: history,
                                                          attention: !reasons.isEmpty)
                 var groupedKey = MenuBarRenderer.groupedKey(state)
@@ -251,9 +254,6 @@ final class PocketStatusItemController: NSObject {
         }
     }
 
-    /// The same low-disk threshold the resource alerts use (Settings → Notifications).
-    private var diskFreeThreshold: Double { ResourceAlertSettings.load(from: .standard).diskFreePercent }
-
     private func rebuildItems(_ keys: [String]) {
         presentation.close()
         for item in items.values { NSStatusBar.system.removeStatusItem(item) }
@@ -290,11 +290,20 @@ final class PocketStatusItemController: NSObject {
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
         guard let key = items.first(where: { $0.value.button === sender })?.key else { return }
         if NSApp.currentEvent?.type == .rightMouseUp {
-            presentation.close()
-            showQuickMenu(for: key)
+            rightClick(key)
             return
         }
         presentation.toggle(key)
+    }
+
+    /// The Keep Awake item toggles on a right click when the user chose that; every other item opens the quick menu.
+    private func rightClick(_ key: String) {
+        presentation.close()
+        if key == MenuBarModule.awake.rawValue, store.preferences.awakeRightClickToggles {
+            Task { await model.toggleAwake() }
+            return
+        }
+        showQuickMenu(for: key)
     }
 
     /// Called from inside the popover; a method so the lazy presenter does not reference itself.
@@ -308,6 +317,22 @@ final class PocketStatusItemController: NSObject {
 
 
     #if DEBUG
+    /// The live item of `key` as the menu bar shows it: its image and spoken label.
+    func diagnosticItem(_ key: String) -> (image: NSImage?, label: String?) {
+        guard let button = items[key]?.button else { return (nil, nil) }
+        return (button.image, button.accessibilityLabel())
+    }
+    var diagnosticKeys: [String] { itemOrder }
+    /// Opens the real popover of `key` and returns its content view once shown.
+    func diagnosticShowPopover(_ key: String) -> NSView? {
+        showPopover(for: key)
+        return popover.contentViewController?.view
+    }
+    /// Runs the real right-click path of the item `key` (without a menu, which would block the audit).
+    func diagnosticRightClick(_ key: String) {
+        guard key == MenuBarModule.awake.rawValue, store.preferences.awakeRightClickToggles else { return }
+        rightClick(key)
+    }
     func showAIUsageForDiagnostics() -> NSWindow? {
         showPopover(for: MenuBarModule.aiUsage.rawValue)
         return popover.contentViewController?.view.window
@@ -371,7 +396,7 @@ final class PocketStatusItemController: NSObject {
     static func reading(for module: MenuBarModule, model: PocketModel, settings: MenuBarModuleSettings, now: Date = Date()) -> MenuBarReading? {
         switch module {
         case .awake:
-            return MenuBarFormatter.awakeReading(model.awakeSession, now: now)
+            return MenuBarFormatter.awakeReading(model.awakeSession, now: now, symbol: MenuBarSettingsStore.shared.preferences.awakeSymbol)
         case .bluetooth:
             guard PocketModule.bluetoothBattery.isAvailable() else {
                 return MenuBarReading(lines: ["—"], reserve: ["—"], fraction: nil, magnitude: nil,

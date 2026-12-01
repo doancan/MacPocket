@@ -16,10 +16,9 @@ struct MenuBarImageProvider {
     /// `demo`, modules that have nothing to show right now (no timer running, no device connected) draw
     /// sample values, so a style tile still shows what the style looks like.
     func image(_ module: MenuBarModule, settings override: MenuBarModuleSettings? = nil, demo: Bool = false) -> NSImage {
-        var settings = override ?? preferences.settings(for: module)
+        var settings = override ?? preferences.displayedSettings(for: module)
+        MenuBarSharedThresholds.apply(module, to: &settings, aiUsage: aiUsage.settings)
         if module == .aiUsage {
-            settings.warningThreshold = aiUsage.settings.warning
-            settings.criticalThreshold = aiUsage.settings.critical
             if let image = AIUsageMenuBarImage.make(service: aiUsage, settings: settings, dark: false) { return image }
         }
         var external = MenuBarExternalReadings.reading(for: module, model: model, settings: settings)
@@ -44,7 +43,7 @@ struct MenuBarImageProvider {
     /// The single grouped icon; `override` previews other grouped options.
     func grouped(_ override: MenuBarPreferences? = nil) -> NSImage {
         let preferences = override ?? self.preferences
-        let attention = MenuBarAttention.isNeeded(model.system, diskFreeThreshold: ResourceAlertSettings.load(from: .standard).diskFreePercent)
+        let attention = MenuBarAttention.current(model: model).isNeeded
         return MenuBarRenderer.grouped(MenuBarRenderer.groupedState(preferences: preferences, snapshot: model.system,
                                                                    history: history, attention: attention))
     }

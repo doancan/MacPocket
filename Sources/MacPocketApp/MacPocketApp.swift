@@ -109,6 +109,10 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         if let index = arguments.firstIndex(of: "--audit-switcher"), arguments.indices.contains(index + 1) {
             Task { @MainActor in await WindowSwitcherRuntimeAudit.run(destination: URL(fileURLWithPath: arguments[index + 1])) }
         }
+        if let index = arguments.firstIndex(of: "--audit-awake-live"), arguments.indices.contains(index + 1) {
+            let destination = URL(fileURLWithPath: arguments[index + 1])
+            Task { @MainActor in await AwakeLiveRuntimeAudit.run(destination: destination); NSApp.terminate(nil) }
+        }
         if let index = arguments.firstIndex(of: "--audit-ai-usage"), arguments.indices.contains(index + 1) {
             Task { @MainActor in await AIUsageRuntimeAudit.run(destination: URL(fileURLWithPath: arguments[index + 1])) }
         }
@@ -449,7 +453,19 @@ final class PocketModel {
         if !paused {
             await refresh()
         }
+        await stopAwakeIfBatteryLow()
         return refreshSeconds
+    }
+
+    /// Battery protection (Power › Keep Awake): ends the session when the charge falls to the chosen floor
+    /// on battery, and says why.
+    func stopAwakeIfBatteryLow(power: PowerSnapshot? = nil, defaults: UserDefaults = .standard) async {
+        guard awakeSession?.active == true, let power = power ?? system?.power, power.batteryPresent else { return }
+        let floor = AwakeBatteryGuard.floor(from: defaults)
+        let discharging = power.source == "Battery Power" && power.isCharging != true
+        guard AwakeBatteryGuard.shouldStop(chargePercent: power.chargePercent, discharging: discharging, floor: floor) else { return }
+        await stopAwake()
+        if awakeSession == nil { awakeError = String(localized: "Pil %\(floor) seviyesine indiği için uyanık tutma durduruldu.") }
     }
 
     /// Turns only the display off (the keep-awake assertion keeps the Mac running); keyboard or mouse input
@@ -536,12 +552,43 @@ final class PocketModel {
     /// Users expect "keep awake" to keep the screen on, so the display is held unless they opt out.
     static let awakeDisplayDefault = true
 
+    /// Saves the display choice and applies it to the running session in place: the window, the menu bar
+    /// panel and the item all show the same state without a restart of the session.
+    func setAwakeDisplay(_ keepDisplayAwake: Bool) async {
+        UserDefaults.standard.set(keepDisplayAwake, forKey: Self.awakeDisplayKey)
+        guard let session = awakeSession, session.active, session.keepDisplayAwake != keepDisplayAwake else { return }
+        let generation = awakeOperationGeneration
+        do {
+            let updated = try await sleepController.setKeepDisplayAwake(keepDisplayAwake)
+            if generation == awakeOperationGeneration { awakeSession = updated; awakeError = nil }
+        } catch {
+            let current = await sleepController.status()
+            if generation == awakeOperationGeneration { awakeError = error.localizedDescription; awakeSession = current }
+        }
+    }
+
+    /// The last duration started by hand, in seconds; 0 means until stopped. A quick toggle reuses it.
+    static let awakeLastDurationKey = "MacPocket.power.awakeLastSeconds"
+    static let awakeQuickDurationDefault: Double = 1800
+
+    /// What a quick toggle (right click on the item, a shortcut) starts: the last duration chosen by hand.
+    var awakeQuickDuration: Double? {
+        guard let stored = UserDefaults.standard.object(forKey: Self.awakeLastDurationKey) as? Double else { return Self.awakeQuickDurationDefault }
+        return stored > 0 ? stored : nil
+    }
+
+    /// Stops a running session, or starts one for `awakeQuickDuration`.
+    func toggleAwake() async {
+        if awakeSession?.active == true { await stopAwake() } else { await startAwake(duration: awakeQuickDuration) }
+    }
+
     /// `duration` nil keeps the Mac awake until stopped; `display` nil follows the saved preference.
     @discardableResult func startAwake(duration: Double? = 1800, display: Bool? = nil) async -> AwakeSession? {
         if let duration, (!duration.isFinite || duration <= 0 || duration > SleepController.maximumDurationSeconds) {
             awakeError = SleepControllerError.invalidDuration.localizedDescription
             return nil
         }
+        UserDefaults.standard.set(duration ?? 0, forKey: Self.awakeLastDurationKey)
         awakeOperationGeneration += 1
         let generation = awakeOperationGeneration
         awakeAutomation.pauseForManualControl()

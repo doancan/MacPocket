@@ -34,28 +34,27 @@ struct PocketMenuBarView: View {
         self.content = content
         self.close = close
         closer = MenuBarPopoverCloser(close)
-        // Reopen on the last tab without a first frame on the default tab.
+        // Reopen on the last tab (or the first, when the user chose that) without a first frame on another tab.
+        let preferences = MenuBarSettingsStore.shared.preferences
         let stored = UserDefaults.standard.string(forKey: Self.selectedTabKey) ?? ""
-        _selection = State(initialValue: MenuBarModule(rawValue: stored) ?? .cpu)
+        let first = preferences.panelTabs(available: \.isRuntimeAvailable).first ?? .cpu
+        _selection = State(initialValue: preferences.panelOpensOnLastTab ? (MenuBarModule(rawValue: stored) ?? first) : first)
     }
 
     /// Width of the popover and its content.
     static let width: CGFloat = 368
     static let selectedTabKey = "MacPocket.menubar.selectedTab"
-    /// The grouped popover keeps one size for every tab, so switching tabs never resizes or jumps it; taller
-    /// content scrolls.
-    static let groupedContentHeight: CGFloat = 520
+    /// The grouped popover keeps one size for every tab (Stats Bar › Açılır panel), so switching tabs never
+    /// resizes or jumps it; taller content scrolls.
+    private var groupedContentHeight: CGFloat { CGFloat(store.preferences.panelHeight.points) }
 
     private var module: MenuBarModule {
         if case let .module(module) = content { return module }
         return selection
     }
 
-    /// The enabled modules, in menu bar order; with none enabled the popover still offers every module.
-    private var tabModules: [MenuBarModule] {
-        let enabled = store.preferences.enabledModules.filter(\.isRuntimeAvailable)
-        return enabled.isEmpty ? store.preferences.order.filter(\.isRuntimeAvailable) : enabled
-    }
+    /// The enabled modules in menu bar order, without those hidden from the panel (`MenuBarPreferences.panelTabs`).
+    private var tabModules: [MenuBarModule] { store.preferences.panelTabs(available: \.isRuntimeAvailable) }
 
     private var tabs: [GlassTab<MenuBarModule>] {
         tabModules.map { GlassTab(id: $0, title: $0.tabTitle, symbol: $0.symbol, tint: $0.tint) }
@@ -100,13 +99,13 @@ struct PocketMenuBarView: View {
     /// Tab bar, content and footer at a fixed size; the content swaps without a transition.
     private var grouped: some View {
         VStack(spacing: 0) {
-            MenuBarTabBar(tabs: tabs, selection: $selection)
+            MenuBarTabBar(tabs: tabs, style: store.preferences.displayedPanelTabStyle, selection: $selection)
                 .background { GlassTabKeyboardShortcuts(tabs: tabs, selection: $selection) }
                 .padding(.horizontal, PocketSpacing.s)
                 .padding(.top, PocketSpacing.s)
             ScrollView(.vertical) { detail.id(module) }
                 .scrollIndicators(.automatic)
-                .frame(height: Self.groupedContentHeight)
+                .frame(height: groupedContentHeight)
             Divider()
             footer.padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
         }
