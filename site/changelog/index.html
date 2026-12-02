@@ -40,12 +40,13 @@
   <main id="main" class="wrap changelog">
     <div class="intro">
       <h1>Changelog</h1>
-      <p>What changed in each release. The latest version is 1.2.1; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
-      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.2.1</a></p>
+      <p>What changed in each release. The latest version is 1.2.2; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.2.2</a></p>
     </div>
     <nav class="versions" aria-label="Versions">
       <h2>Versions</h2>
       <ol>
+        <li><a href="#v1-2-2">1.2.2</a></li>
         <li><a href="#v1-2-1">1.2.1</a></li>
         <li><a href="#v1-2-0">1.2.0</a></li>
         <li><a href="#v1-1-0">1.1.0</a></li>
@@ -65,8 +66,37 @@
       </ol>
     </nav>
     <div class="releases">
+      <section class="release" id="v1-2-2">
+        <h2>1.2.2 <span class="badge-latest">Latest</span> <time datetime="2026-12-02">December 2, 2026</time></h2>
+        <h3 class="kind-features">Features</h3>
+        <ul>
+          <li><strong>Benchmark:</strong> "How is it calculated?" next to the MacPocket Score explains the score with a worked example taken from the result on screen: each test against the reference Mac, the group's geometric mean, then the overall score, and why disk is scored apart.</li>
+          <li><strong>Benchmark:</strong> Each result says in one line what the test means for everyday use and how it compares with the reference Mac; a switch shows the change against the compared run instead. Raw output and every disk test stay one click away.</li>
+          <li><strong>Benchmark:</strong> Each drive card shows what the drive can handle for video ("Comfortable", "Borderline", "Not enough") for 4K and 8K ProRes playback and recording, from Apple's published ProRes data rates.</li>
+          <li><strong>SSH Manager:</strong> "Back Up SSH…" copies config, its Include files, keys and known_hosts into one new private folder you choose, and "Restore from Backup…" (in SSH Settings and on the empty start screen) brings it back on a new Mac: on an empty configuration the whole file returns as it was, keys and Include files get owner-only permissions, missing known_hosts entries are appended, and nothing is ever overwritten. A report then checks each key pair, each host with <code>ssh -G</code> and the permissions, and adds keys to the agent and Keychain.</li>
+          <li><strong>SSH Manager:</strong> A permission check finds ~/.ssh, config, private keys, .pub files and known_hosts that ssh would refuse (or another user owns) and fixes them with one click; it only changes modes, never follows a symbolic link and never deletes anything.</li>
+          <li><strong>SSH Manager:</strong> "Show in Finder" next to the config and known_hosts paths in SSH Settings.</li>
+        </ul>
+        <h3 class="kind-changed">Changed</h3>
+        <ul>
+          <li><strong>SSH Manager:</strong> The unsaved-changes status in the toolbar no longer squeezes against the test results: it opens the save review, offers discarding, and Save becomes the prominent toolbar button while there is something to save.</li>
+          <li><strong>SSH Manager:</strong> Import also brings the source's known_hosts entries; a host whose key differs from the one on this Mac is listed as a conflict and is added only if you choose.</li>
+          <li><strong>SSH Manager:</strong> The per-save backups are called Save History, so they aren't confused with a full SSH backup. A <code>Host *</code> block shows "Pattern" and what it does instead of an alias.</li>
+        </ul>
+        <h3 class="kind-fixed">Fixed</h3>
+        <ul>
+          <li><strong>Overview:</strong> The Quick Settings switch is now called "Hidden files and folders" and says what it does: it shows hidden files and hidden folders such as Library in Finder.</li>
+          <li><strong>SSH Manager:</strong> Importing onto a Mac that has no ~/.ssh/config yet, or adding the first host there, no longer fails: the file is created first, readable only by you.</li>
+          <li><strong>Overview:</strong> Clearing the system clipboard asks first when clipboard history is off, because the content can't be brought back; with history on it stays one click and the content remains in the history.</li>
+          <li><strong>Toolbar:</strong> Refresh, pause and the refresh interval appear only on pages that show live monitoring (Overview, System Monitor, Power and Stats Bar), and the Settings button appears in the toolbar only while the sidebar, which ends with Settings, is hidden.</li>
+        </ul>
+        <h3 class="kind-removed">Removed</h3>
+        <ul>
+          <li><strong>SSH Manager:</strong> iCloud download handling for the config, known_hosts and import folder.</li>
+        </ul>
+      </section>
       <section class="release" id="v1-2-1">
-        <h2>1.2.1 <span class="badge-latest">Latest</span> <time datetime="2026-12-01">December 1, 2026</time></h2>
+        <h2>1.2.1 <time datetime="2026-12-01">December 1, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
           <li><strong>Stats Bar:</strong> "Icons only" shows every menu bar item, and the CPU, Memory, Disk… tabs of the panel it opens, as just their symbols, in the least room; each keeps its own look for when it is switched off again.</li>
@@ -607,7 +637,7 @@
     <div class="wrap">
       <div class="foot-brand">
         <a class="brand" href="/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>Version 1.2.1 · MIT License · © 2026 MacPocket contributors</p>
+        <p>Version 1.2.2 · MIT License · © 2026 MacPocket contributors</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
         <ul>
