@@ -323,6 +323,9 @@ final class PocketModel {
     let processMonitor = ProcessMonitor()
     let systemMonitor = SystemMonitor()
     let sleepController: any SleepControlling
+    /// Where the Keep Awake choices (display, last duration) are kept; tests pass a private store so parallel
+    /// test processes don't overwrite each other's values in the shared one.
+    let awakePreferences: UserDefaults
     @ObservationIgnored private var awakeOperationGeneration = 0
     @ObservationIgnored private var idleDisplayPolicy = IdleDisplayOffPolicy()
     @ObservationIgnored private var awakeAutomationInstance: AwakeAutomationService?
@@ -355,8 +358,9 @@ final class PocketModel {
          readSystemSnapshot: (@Sendable () async throws -> SystemSnapshot)? = nil,
          readProcessSnapshot: (@Sendable () async throws -> ProcessSnapshot)? = nil,
          readSleepHolders: @escaping @Sendable () -> [SleepHolder] = { SleepHolders.current() },
-         historyStore: PowerHistoryStore? = nil) {
+         historyStore: PowerHistoryStore? = nil, awakePreferences: UserDefaults = .standard) {
         self.sleepController = sleepController
+        self.awakePreferences = awakePreferences
         self.readSystemSnapshot = readSystemSnapshot
         self.readProcessSnapshot = readProcessSnapshot
         self.readSleepHolders = readSleepHolders
@@ -557,7 +561,7 @@ final class PocketModel {
     /// Saves the display choice and applies it to the running session in place: the window, the menu bar
     /// panel and the item all show the same state without a restart of the session.
     func setAwakeDisplay(_ keepDisplayAwake: Bool) async {
-        UserDefaults.standard.set(keepDisplayAwake, forKey: Self.awakeDisplayKey)
+        awakePreferences.set(keepDisplayAwake, forKey: Self.awakeDisplayKey)
         guard let session = awakeSession, session.active, session.keepDisplayAwake != keepDisplayAwake else { return }
         let generation = awakeOperationGeneration
         do {
@@ -579,7 +583,7 @@ final class PocketModel {
     /// The choice made in this process wins over the stored one: another process writing the same defaults
     /// domain (a second copy, a parallel test run) must not change what this toggle starts.
     var awakeQuickDuration: Double? {
-        let stored = lastAwakeDuration ?? UserDefaults.standard.object(forKey: Self.awakeLastDurationKey) as? Double
+        let stored = lastAwakeDuration ?? awakePreferences.object(forKey: Self.awakeLastDurationKey) as? Double
         guard let stored else { return Self.awakeQuickDurationDefault }
         return stored > 0 ? stored : nil
     }
@@ -596,12 +600,12 @@ final class PocketModel {
             return nil
         }
         lastAwakeDuration = duration ?? 0
-        UserDefaults.standard.set(duration ?? 0, forKey: Self.awakeLastDurationKey)
+        awakePreferences.set(duration ?? 0, forKey: Self.awakeLastDurationKey)
         awakeOperationGeneration += 1
         let generation = awakeOperationGeneration
         awakeAutomation.pauseForManualControl()
         let keepDisplayAwake = display
-            ?? (UserDefaults.standard.object(forKey: Self.awakeDisplayKey) as? Bool ?? Self.awakeDisplayDefault)
+            ?? (awakePreferences.object(forKey: Self.awakeDisplayKey) as? Bool ?? Self.awakeDisplayDefault)
         do {
             let created = try await sleepController.start(durationSeconds: duration, keepDisplayAwake: keepDisplayAwake)
             if generation == awakeOperationGeneration { awakeSession = created; awakeError = nil }
