@@ -8,11 +8,41 @@ struct MainWindow: View {
     @State private var saveFlow: SaveFlowModel?
     @State private var showExternalDiff = false
     @State private var confirmSaveWithPending = false
+    @State private var confirmDiscard = false
     @FocusState private var searchFocused: Bool
 
     private var deleteTitle: String {
         guard case .host(let alias, _)? = model.pendingDelete else { return "" }
         return String(localized: "SSH.delete.confirm.title %@", defaultValue: "“\(alias)” silinsin mi?")
+    }
+
+    private var isDirty: Bool { model.store.hasUnsavedChanges || model.hasPendingGroupDraft }
+
+    /// Save is the window's primary action while there is something to save: prominent, with its title.
+    @ViewBuilder private var saveButton: some View {
+        let button = Button(action: requestSave) {
+            Label(String(localized: "SSH.action.save", defaultValue: "Kaydet"), systemImage: "square.and.arrow.down")
+        }
+        .keyboardShortcut("s", modifiers: .command)
+        .disabled(!isDirty || model.store.isSaving)
+        .help(String(localized: "SSH.toolbar.save.help", defaultValue: "Değişiklikleri gözden geçirip kaydeder (⌘S)."))
+        if isDirty {
+            button.labelStyle(.titleAndIcon).buttonStyle(.glassProminent)
+        } else {
+            button
+        }
+    }
+
+    private func requestSave() {
+        // An unapplied group draft is applied first; only blocked form edits need the warning.
+        model.applyPendingGroupDraft()
+        if model.hasBlockedFormEdits {
+            confirmSaveWithPending = true
+        } else if model.hasPendingGroupDraft {
+            // The draft could not be applied; its error is showing. Do not save without it.
+        } else {
+            saveFlow = model.makeSaveFlow()
+        }
     }
 
     var body: some View {
@@ -67,17 +97,10 @@ struct MainWindow: View {
             }
             // Liquid Glass groups neighbouring items on one background: Add, then the tools, then Save.
             ToolbarSpacer(.fixed, placement: .primaryAction)
-            if !model.statusCounts.isEmpty {
+            // One status item (never an empty capsule): test results, then the unsaved state with its actions.
+            if !model.statusCounts.isEmpty || model.store.hasUnsavedChanges {
                 ToolbarItem(placement: .status) {
-                    StatusSummaryView(model: model)
-                }
-            }
-            ToolbarItem(placement: .status) {
-                if model.store.hasUnsavedChanges {
-                    Label(String(localized: "SSH.toolbar.unsaved", defaultValue: "Kaydedilmemiş değişiklikler"), systemImage: "circle.fill")
-                        .labelStyle(.titleAndIcon)
-                        .foregroundStyle(.orange)
-                        .font(.callout)
+                    ToolbarStatusView(model: model, review: requestSave, discard: { confirmDiscard = true })
                 }
             }
             ToolbarItem(placement: .primaryAction) {
@@ -114,21 +137,7 @@ struct MainWindow: View {
             }
             ToolbarSpacer(.fixed, placement: .primaryAction)
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    // An unapplied group draft is applied first; only blocked form edits need the warning.
-                    model.applyPendingGroupDraft()
-                    if model.hasBlockedFormEdits {
-                        confirmSaveWithPending = true
-                    } else if model.hasPendingGroupDraft {
-                        // The draft could not be applied; its error is showing. Do not save without it.
-                    } else {
-                        saveFlow = model.makeSaveFlow()
-                    }
-                } label: {
-                    Label(String(localized: "SSH.action.save", defaultValue: "Kaydet"), systemImage: "square.and.arrow.down")
-                }
-                .keyboardShortcut("s", modifiers: .command)
-                .disabled(!(model.store.hasUnsavedChanges || model.hasPendingGroupDraft) || model.store.isSaving)
+                saveButton
             }
         }
         .confirmationDialog(
@@ -138,6 +147,17 @@ struct MainWindow: View {
             Button(String(localized: "SSH.action.delete", defaultValue: "Sil"), role: .destructive) { model.confirmPendingDelete() }
         } message: {
             Text(String(localized: "SSH.delete.confirm.message", defaultValue: "Host, kaydettiğinizde dosyadan kaldırılır."))
+        }
+        .confirmationDialog(
+            String(localized: "SSH.discardChanges.title", defaultValue: "Kaydedilmemiş değişiklikler atılsın mı?"), isPresented: $confirmDiscard
+        ) {
+            Button(String(localized: "SSH.discardChanges.action", defaultValue: "Değişiklikleri At"), role: .destructive) {
+                model.store.discardChanges()
+                model.groupDraft = nil
+                model.resetEditor()
+            }
+        } message: {
+            Text(String(localized: "SSH.discardChanges.message", defaultValue: "Dosya diskteki son kaydedilmiş hâline döner. Bu geri alınamaz."))
         }
         .confirmationDialog(
             String(localized: "SSH.saveWithPending.title", defaultValue: "Diğer değişiklikler yine de kaydedilsin mi?"), isPresented: $confirmSaveWithPending

@@ -75,3 +75,48 @@ struct StatusSummaryView: View {
         }
     }
 }
+
+/// The toolbar's one status item: connection test counts, then — separated — the unsaved state. Clicking the
+/// unsaved state opens the save review (the diff); its menu also offers discarding. Fixed size with its own
+/// padding, so nothing is clipped by the capsule; when the window is too narrow the toolbar moves the whole
+/// item into its overflow menu instead of squeezing it.
+struct ToolbarStatusView: View {
+    @Bindable var model: AppModel
+    let review: () -> Void
+    let discard: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if !model.statusCounts.isEmpty {
+                StatusSummaryView(model: model)
+            }
+            if !model.statusCounts.isEmpty && model.store.hasUnsavedChanges {
+                Divider().frame(height: 16)
+            }
+            if model.store.hasUnsavedChanges {
+                Menu {
+                    Button(String(localized: "SSH.toolbar.unsaved.review", defaultValue: "Gözden Geçir ve Kaydet…"), action: review)
+                    Divider()
+                    Button(String(localized: "SSH.discardChanges.action", defaultValue: "Değişiklikleri At"), role: .destructive, action: discard)
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle().fill(.orange).frame(width: 8, height: 8).accessibilityHidden(true)
+                        Text(String(localized: "SSH.toolbar.unsaved", defaultValue: "Kaydedilmemiş değişiklikler"))
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                    }
+                } primaryAction: {
+                    review()
+                }
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
+                .menuIndicator(.visible)
+                .fixedSize()
+                .help(String(localized: "SSH.toolbar.unsaved.help", defaultValue: "Değişiklikler henüz dosyaya yazılmadı. Tıklayınca farkı gösterir; okla atabilirsiniz."))
+            }
+        }
+        .padding(.horizontal, 8)
+        .fixedSize()
+    }
+}

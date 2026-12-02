@@ -15,7 +15,7 @@ struct BackupsView: View {
         GeometryReader { bounds in
         HSplitView {
             VStack(spacing: 0) {
-                Picker(String(localized: "SSH.settings.backups", defaultValue: "Yedekler"), selection: $backups.fileKind) {
+                Picker(String(localized: "SSH.settings.backups", defaultValue: "Kayıt Geçmişi"), selection: $backups.fileKind) {
                     Text(String(localized: "SSH.backups.kind.config", defaultValue: "SSH config")).tag(BackupFileKind.config)
                     Text(String(localized: "SSH.backups.kind.knownHosts", defaultValue: "known_hosts")).tag(BackupFileKind.knownHosts)
                 }
@@ -58,7 +58,7 @@ struct BackupsView: View {
                 }
                 .padding()
             } else {
-                ContentUnavailableView(String(localized: "SSH.settings.backups", defaultValue: "Yedekler"), systemImage: "clock.arrow.circlepath")
+                ContentUnavailableView(String(localized: "SSH.settings.backups", defaultValue: "Kayıt Geçmişi"), systemImage: "clock.arrow.circlepath")
             }
             }
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)

@@ -149,9 +149,22 @@ public final class KnownHostsStore {
         try write(text)
     }
 
-    private func write(_ text: String) throws {
+    /// Appends the lines the file does not have yet (an import); creates the file when missing. Existing lines
+    /// are never removed or reordered. Returns the lines actually added.
+    @discardableResult
+    public func append(lines: [String]) throws -> [String] {
+        guard loadState == .loaded || loadState == .missing else { throw KnownHostsStoreError.notEditable }
+        let old = document.render()
+        let added = KnownHostsMerge.linesToAdd(from: lines.joined(separator: "\n"), into: old)
+        guard !added.isEmpty else { return [] }
+        // A known_hosts created here gets the mode ssh itself creates it with; an existing one keeps its mode.
+        try write(KnownHostsMerge.appending(added, to: old), newFileMode: 0o644)
+        return added
+    }
+
+    private func write(_ text: String, newFileMode: Int = 0o600) throws {
         do {
-            try writer.write(text, to: fileURL, expected: diskFingerprint, backupKind: backupKind)
+            try writer.write(text, to: fileURL, expected: diskFingerprint, backupKind: backupKind, newFileMode: newFileMode)
         } catch SafeFileWriterError.conflict {
             load()
             throw KnownHostsStoreError.conflict
