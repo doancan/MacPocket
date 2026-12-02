@@ -2,7 +2,7 @@ import Foundation
 import MacPocketCore
 import Observation
 
-/// The state behind the Quick Settings tile's "Gizli dosyalar" switch: the Finder preference, whether a change is
+/// The state behind the Quick Settings tile's "Gizli dosya ve klasörler" switch: the Finder preference, whether a change is
 /// being applied, and why the last one failed. The tile used to read the preference once when it was created, throw
 /// every failure away, and force unwrap the setting lookup.
 @MainActor @Observable

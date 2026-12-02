@@ -588,9 +588,9 @@ private struct QuickSettingsTile: View {
         DashboardTile(title: "Hızlı Ayarlar", icon: "switch.2", tint: PocketPage.tools.tint, open: open, destinationName: destinationName) {
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
                 if let hiddenFiles {
-                    row("Gizli dosyalar", icon: "eye", isOn: Binding(get: { hiddenFiles.isOn }, set: { on in Task { await hiddenFiles.set(on) } }))
+                    row("Gizli dosya ve klasörler", icon: "eye", isOn: Binding(get: { hiddenFiles.isOn }, set: { on in Task { await hiddenFiles.set(on) } }))
                         .disabled(hiddenFiles.applying)
-                        .help("Gizli dosyalar Finder’ı yeniden başlatır.")
+                        .help("Gizli dosyaları ve Kitaplık gibi gizli klasörleri Finder’da gösterir; Finder yeniden başlar.")
                     if let failure = hiddenFiles.failure {
                         Text(verbatim: failure).font(.caption).foregroundStyle(PocketTone.warning.color).lineLimit(2)
                     }
