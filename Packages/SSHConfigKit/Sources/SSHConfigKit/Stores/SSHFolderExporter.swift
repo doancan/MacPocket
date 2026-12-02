@@ -24,10 +24,18 @@ public struct SSHFolderExporter: Sendable {
     private static let maxFileSize = 16 << 20
 
     private let source: URL
+    private let configFile: URL?
+    private let knownHostsFile: URL?
     private let now: @Sendable () -> Date
 
-    public init(source: URL, now: @escaping @Sendable () -> Date = { Date() }) {
+    /// - Parameters:
+    ///   - configFile, knownHostsFile: the files the app manages when they live outside `source` (a custom
+    ///     path). The config then becomes the backup's `config`; the known_hosts entries are merged into the
+    ///     backup's `known_hosts`. Files inside `source` are copied with it anyway.
+    public init(source: URL, configFile: URL? = nil, knownHostsFile: URL? = nil, now: @escaping @Sendable () -> Date = { Date() }) {
         self.source = source
+        self.configFile = configFile
+        self.knownHostsFile = knownHostsFile
         self.now = now
     }
 
@@ -45,6 +53,7 @@ public struct SSHFolderExporter: Sendable {
         var files: [String] = []
         var skipped: [String] = []
         try copyContents(of: URL(filePath: sourcePath), to: folder, relative: "", depth: 0, files: &files, skipped: &skipped)
+        try addOutsideFiles(to: folder, sourcePath: sourcePath, files: &files)
         return SSHExportResult(folder: folder, files: files.sorted(), skipped: skipped.sorted())
     }
 
@@ -93,6 +102,29 @@ public struct SSHFolderExporter: Sendable {
             default:
                 skipped.append(path)   // sockets (ControlMaster), FIFOs, devices
             }
+        }
+    }
+
+    /// A config or known_hosts the app uses from outside `source`: what restoring must bring back.
+    private func addOutsideFiles(to folder: URL, sourcePath: String, files: inout [String]) throws {
+        func outside(_ url: URL?) -> URL? {
+            guard let url else { return nil }
+            let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+            return path.hasPrefix(sourcePath + "/") ? nil : url
+        }
+        if let config = outside(configFile), let data = try? RegularFile.read(config, limit: Self.maxFileSize) {
+            let target = folder.appending(path: "config")
+            unlink(target.path)   // the copy of ~/.ssh/config just made in our own new folder
+            try Self.writeNew(data, to: target)
+            if !files.contains("config") { files.append("config") }
+        }
+        if let known = outside(knownHostsFile), let data = try? RegularFile.read(known, limit: Self.maxFileSize) {
+            let target = folder.appending(path: "known_hosts")
+            let ours = (try? RegularFile.read(target, limit: Self.maxFileSize)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            let merged = KnownHostsMerge.appending(KnownHostsMerge.linesToAdd(from: String(decoding: data, as: UTF8.self), into: ours), to: ours)
+            unlink(target.path)
+            try Self.writeNew(Data(merged.utf8), to: target)
+            if !files.contains("known_hosts") { files.append("known_hosts") }
         }
     }
 

@@ -5577,7 +5577,7 @@
 "SSH.permissions.tooOpen %@ %@ %@" = "%@: %@ → %@";
 "SSH.permissions.wrongOwner %@" = "%@ belongs to another user; ssh may not use it. Fix it with chown as an administrator.";
 "SSH.restore.choose" = "Restore from Backup…";
-"SSH.restore.configReplaced" = "Config file restored from the backup";
+"SSH.restore.configReplaced" = "Config restored from the backup; press Save to write it to the file";
 "SSH.restore.host.valid" = "ssh accepts it";
 "SSH.restore.hosts" = "Hosts (ssh -G)";
 "SSH.restore.hostsAdded %@" = "%@ hosts added";

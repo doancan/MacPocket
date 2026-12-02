@@ -184,4 +184,19 @@ struct SSHRestoreRoundTripTests {
         #expect(plan.includeFiles.isEmpty)
         #expect(plan.warnings.contains(.settingsSkipped(2)))
     }
+
+    @Test func aCustomConfigAndKnownHostsOutsideSshAreInTheBackup() throws {
+        let tmp = try TempDir()
+        try tmp.file(".ssh/config", "Include ~/dotfiles/ssh_config\n")
+        try tmp.file(".ssh/known_hosts", "a ssh-ed25519 AAAA\n")
+        let config = try tmp.file("dotfiles/ssh_config", "Host work\n  HostName w\n")
+        let known = try tmp.file("dotfiles/known_hosts", "a ssh-ed25519 AAAA\nb ssh-ed25519 BBBB\n")
+        let result = try SSHFolderExporter(source: tmp.url.appending(path: ".ssh"), configFile: config, knownHostsFile: known)
+            .export(into: tmp.url)
+        #expect(result.files == ["config", "known_hosts"])
+        #expect(try String(contentsOf: result.folder.appending(path: "config"), encoding: .utf8) == "Host work\n  HostName w\n")
+        #expect(try String(contentsOf: result.folder.appending(path: "known_hosts"), encoding: .utf8) == "a ssh-ed25519 AAAA\nb ssh-ed25519 BBBB\n")
+        #expect(try mode(result.folder.appending(path: "config")) == 0o600)
+    }
 }
+

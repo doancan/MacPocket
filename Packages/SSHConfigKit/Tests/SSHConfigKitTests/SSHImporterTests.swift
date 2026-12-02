@@ -218,5 +218,19 @@ struct SSHImporterTests {
         // Another key type for the host is a normal addition; the same entry with other spacing is not new.
         #expect(plan.knownHostsToAdd == [otherType.trimmingCharacters(in: .newlines)])
     }
+
+    @Test func aConfigWithAnotherAccountsKeyPathsIsMergedSoThePathsAreRewritten() throws {
+        let setup = try makeSetup(config: "Host *\n  ServerAliveInterval 30\nHost a\n  HostName a\n  IdentityFile /Users/old/.ssh/id_ed25519\n")
+        let plan = setup.importer.plan(source: setup.source, into: .empty)
+        #expect(plan.configReplacement == nil)
+        #expect(plan.hosts.first?.draft.directives.first { $0.key == "IdentityFile" }?.value == "~/.ssh/id_ed25519")
+        #expect(plan.warnings.contains(.settingsSkipped(1)))
+    }
+
+    @Test func aConfigWhoseKeyPathsAlreadyFitIsTakenAsIs() throws {
+        let config = "Host *\n  ServerAliveInterval 30\nHost a\n  HostName a\n  IdentityFile ~/.ssh/id_ed25519\n"
+        let setup = try makeSetup(config: config)
+        #expect(setup.importer.plan(source: setup.source, into: .empty).configReplacement == config)
+    }
 }
 

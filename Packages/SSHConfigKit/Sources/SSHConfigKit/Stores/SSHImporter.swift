@@ -122,15 +122,6 @@ public struct SSHImporter: Sendable {
                     entries.append(SourceHost(entry: included.entry, group: nil, origin: included.file))
                 }
                 warnings.append(contentsOf: Self.matchWarning(root))
-                let destinationIsEmpty = document.render().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                let renamed = plan.keys.contains { if case .renamed = $0.disposition { true } else { false } }
-                if destinationIsEmpty && !renamed, let files = restorableIncludeFiles(of: root, in: directory) {
-                    plan.configReplacement = text
-                    plan.includeFiles = files
-                } else {
-                    let skipped = root.globalDirectives.count + root.hosts.filter(\.isPattern).count
-                    if skipped > 0 { warnings.append(.settingsSkipped(skipped)) }
-                }
                 for source in entries where !source.entry.isPattern {
                     let (entry, group, origin) = (source.entry, source.group, source.origin)
                     let alias = entry.patterns.joined(separator: " ")
@@ -140,6 +131,20 @@ public struct SSHImporter: Sendable {
                     }
                     let draft = HostDraft(patterns: entry.patterns, directives: rewrittenDirectives(of: entry, keys: plan.keys, warnings: &warnings))
                     plan.hosts.append(ImportHost(draft: draft, group: group, origin: origin))
+                }
+                // The file is taken as is only when nothing in it needs rewriting: no key was renamed and every
+                // IdentityFile already names the copy (an absolute path from another account would not).
+                let destinationIsEmpty = document.render().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                var ignored: [ImportWarning] = []
+                let pathsHold = entries.allSatisfy { source in
+                    rewrittenDirectives(of: source.entry, keys: plan.keys, warnings: &ignored).map(\.value) == source.entry.directives.map(\.value)
+                }
+                if destinationIsEmpty && pathsHold, let files = restorableIncludeFiles(of: root, in: directory) {
+                    plan.configReplacement = text
+                    plan.includeFiles = files
+                } else {
+                    let skipped = root.globalDirectives.count + root.hosts.filter(\.isPattern).count
+                    if skipped > 0 { warnings.append(.settingsSkipped(skipped)) }
                 }
             case .failure(.unreadable):
                 warnings.append(.unreadable(configFile.path))

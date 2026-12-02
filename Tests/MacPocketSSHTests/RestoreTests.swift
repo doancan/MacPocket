@@ -4,7 +4,8 @@ import Testing
 @testable import MacPocketSSH
 
 /// "Back up on the old Mac, restore on a fresh one" through the app model, with real ssh-keygen and ssh.
-/// Both homes are temporary directories; the user's own ~/.ssh is never read or written.
+/// Both homes are temporary directories; the user's own ~/.ssh is never written. (`ssh -G` checks resolve a
+/// relative Include against the real ~/.ssh, read-only, as ssh itself does.)
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct RestoreTests {
@@ -82,6 +83,8 @@ struct RestoreTests {
         #expect(Set(report.hostChecks.map(\.alias)) == ["web", "db", "work"])
         #expect(report.hostChecks.allSatisfy { $0.outcome == .valid })
         #expect(model.permissionIssues.isEmpty)
+        // Every restored key has a Keys row, so "Add to Agent" is offered for it.
+        for key in report.keys { #expect(model.keys.row(for: key.url) != nil) }
 
         // Saving writes exactly the backed-up config.
         try await model.store.save()

@@ -103,9 +103,10 @@ extension AppModel {
         restoreReport = nil
     }
 
-    /// Copies `~/.ssh` into a new private folder inside `parent` (a backup that Import restores from).
+    /// Copies `~/.ssh` (and a config or known_hosts used from a custom path) into a new private folder inside
+    /// `parent`: a backup that Import restores from.
     func exportSSHFolder(to parent: URL) async {
-        let exporter = SSHFolderExporter(source: sshDirectory)
+        let exporter = SSHFolderExporter(source: sshDirectory, configFile: store.fileURL, knownHostsFile: knownHosts.fileURL)
         do {
             exportResult = try await Task.detached(priority: .userInitiated) { try exporter.export(into: parent) }.value
         } catch {

@@ -13,7 +13,7 @@ struct RestoreReportView: View {
         Form {
             Section(String(localized: "SSH.restore.summary", defaultValue: "Geri Yüklenenler")) {
                 if report.configReplaced {
-                    Label(String(localized: "SSH.restore.configReplaced", defaultValue: "Config dosyası yedekten alındı"), systemImage: "doc.text")
+                    Label(String(localized: "SSH.restore.configReplaced", defaultValue: "Config yedekten alındı; dosyaya yazmak için Kaydet’e basın"), systemImage: "doc.text")
                 } else if !report.aliases.isEmpty {
                     let count = String(report.aliases.count)
                     Label(String(localized: "SSH.restore.hostsAdded %@", defaultValue: "\(count) host eklendi"), systemImage: "server.rack")
@@ -59,7 +59,7 @@ struct RestoreReportView: View {
 
     @ViewBuilder
     private func agentControl(for key: RestoreReport.Key) -> some View {
-        if let row = model.keys.rows.first(where: { $0.key.privateURL?.standardizedFileURL == key.url.standardizedFileURL }) {
+        if let row = model.keys.row(for: key.url) {
             if row.inAgent == true {
                 Label(String(localized: "SSH.restore.inAgent", defaultValue: "Agent'ta yüklü"), systemImage: "checkmark.circle.fill")
                     .labelStyle(.iconOnly)
