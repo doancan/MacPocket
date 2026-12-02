@@ -5,6 +5,8 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.2.2 — December 2, 2026
+
 ### Features
 - **Benchmark:** "How is it calculated?" next to the MacPocket Score explains the score with a worked example taken from the result on screen: each test against the reference Mac, the group's geometric mean, then the overall score, and why disk is scored apart.
 - **Benchmark:** Each result says in one line what the test means for everyday use and how it compares with the reference Mac; a switch shows the change against the compared run instead. Raw output and every disk test stay one click away.
