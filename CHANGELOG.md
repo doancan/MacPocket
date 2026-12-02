@@ -11,6 +11,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Benchmark:** Each drive card shows what the drive can handle for video ("Comfortable", "Borderline", "Not enough") for 4K and 8K ProRes playback and recording, from Apple's published ProRes data rates.
 
 ### Fixed
+- **Overview:** The Quick Settings switch is now called "Hidden files and folders" and says what it does: it shows hidden files and hidden folders such as Library in Finder.
 - **Overview:** Clearing the system clipboard asks first when clipboard history is off, because the content can't be brought back; with history on it stays one click and the content remains in the history.
 - **Toolbar:** Refresh, pause and the refresh interval appear only on pages that show live monitoring (Overview, System Monitor, Power and Stats Bar), and the Settings button appears in the toolbar only while the sidebar, which ends with Settings, is hidden.
 

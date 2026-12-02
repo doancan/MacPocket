@@ -1210,7 +1210,7 @@
 "Gizlenen Dock’un görünme gecikmesi" = "Delay before a hidden Dock appears";
 "Gizlenen uygulamaları soluk göster" = "Dim hidden apps";
 "Gizli Ayarlar" = "Hidden Settings";
-"Gizli dosyaları her zaman göster" = "Always show hidden files";
+"Gizli dosya ve klasörleri her zaman göster" = "Always show hidden files and folders";
 "Hemen" = "Immediately";
 "Kapatınca Kaydet paneli iCloud Drive yerine bu Mac’teki bir konumla açılır." = "When off, the Save panel opens at a location on this Mac instead of iCloud Drive.";
 "Kapatınca bir tuşa basılı tutmak harf seçenekleri yerine tuşu tekrarlar (kod yazarken ve oyunlarda kullanışlı)." = "When off, holding a key repeats it instead of showing letter options (useful for coding and games).";
@@ -1219,7 +1219,7 @@
 "Kaydet panelleri gibi açılır sayfaların ve pencere yeniden boyutlandırma animasyonlarının süresi." = "Duration of sheet animations, such as Save panels, and of window resizing.";
 "Komutu gizle" = "Hide command";
 "Komutu kopyala" = "Copy command";
-"Nokta ile başlayan dosyalar ve sistem klasörleri tüm Finder pencerelerinde görünür (⇧⌘. kısayolunun kalıcı hâli)." = "Files starting with a dot and system folders appear in every Finder window (a permanent ⇧⌘.).";
+"Nokta ile başlayan dosya ve klasörler ile Kitaplık gibi gizli klasörler tüm Finder pencerelerinde görünür (⇧⌘. kısayolunun kalıcı hâli)." = "Files and folders starting with a dot and hidden folders such as Library appear in every Finder window (a permanent ⇧⌘.).";
 "Oturum yeniden açılınca" = "At next login";
 "Pencere başlığında tam yolu göster" = "Show full path in window titles";
 "Pencere görüntülerinde gölgeyi kaldır" = "Remove shadows from window captures";
@@ -1418,8 +1418,8 @@
 "Denetle" = "Check";
 "Durdurana kadar uyanık tut" = "Keep awake until stopped";
 "En hızlı fan · ısı %@" = "Fastest fan · thermal %@";
-"Gizli dosyalar" = "Hidden files";
-"Gizli dosyalar Finder’ı yeniden başlatır." = "Hidden files restarts Finder.";
+"Gizli dosya ve klasörler" = "Hidden files and folders";
+"Gizli dosyaları ve Kitaplık gibi gizli klasörleri Finder’da gösterir; Finder yeniden başlar." = "Shows hidden files and hidden folders such as Library in Finder; Finder restarts.";
 "Güncellemeler denetlenmedi" = "Updates not checked";
 "Güç ve Isı" = "Power and Heat";
 "Hızlı Ayarlar" = "Quick Settings";

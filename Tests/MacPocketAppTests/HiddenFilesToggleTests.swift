@@ -32,7 +32,7 @@ private actor FakeRestarter: HiddenSettingsRestarting {
     }
 }
 
-/// The Quick Settings tile's "Gizli dosyalar" switch. It once read the Finder preference only when the tile was
+/// The Quick Settings tile's "Gizli dosya ve klasörler" switch. It once read the Finder preference only when the tile was
 /// created (so it went stale after Terminal or ⇧⌘. changed it), threw every failure away with `try?`, and force
 /// unwrapped the setting lookup.
 @MainActor final class HiddenFilesToggleTests: XCTestCase {

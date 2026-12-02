@@ -239,8 +239,8 @@ extension HiddenSetting {
         // Finder
         HiddenSetting(id: "finder.AppleShowAllFiles", group: .finder, domain: .finder, key: "AppleShowAllFiles",
                       kind: .toggle(systemDefault: false), effect: .restarts(.finder),
-                      title: String(localized: "Gizli dosyaları her zaman göster"),
-                      detail: String(localized: "Nokta ile başlayan dosyalar ve sistem klasörleri tüm Finder pencerelerinde görünür (⇧⌘. kısayolunun kalıcı hâli).")),
+                      title: String(localized: "Gizli dosya ve klasörleri her zaman göster"),
+                      detail: String(localized: "Nokta ile başlayan dosya ve klasörler ile Kitaplık gibi gizli klasörler tüm Finder pencerelerinde görünür (⇧⌘. kısayolunun kalıcı hâli).")),
         HiddenSetting(id: "finder._FXShowPosixPathInTitle", group: .finder, domain: .finder, key: "_FXShowPosixPathInTitle",
                       kind: .toggle(systemDefault: false), effect: .restarts(.finder),
                       title: String(localized: "Pencere başlığında tam yolu göster"),
