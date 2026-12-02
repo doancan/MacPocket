@@ -26,6 +26,12 @@ final class AppModel {
     var importPlan: SSHImportPlan?
     /// The system-ssh link being reviewed (a sheet shows it); nil when none.
     var systemLinkPlan: SystemLinkPlan?
+    /// What the last confirmed import restored and how it checked out (the import sheet's second step).
+    var restoreReport: RestoreReport?
+    /// The last "Back Up ~/.ssh" result, shown until dismissed.
+    var exportResult: SSHExportResult?
+    /// Modes and owners in ~/.ssh that ssh objects to (`refreshPermissions()`).
+    var permissionIssues: [PermissionIssue] = []
     /// Narrows the sidebar to hosts whose last connection test fell in this category.
     var statusFilter: StatusCategory?
     /// A host waiting for the user to confirm its deletion (menu, context menu or the delete key).
@@ -104,6 +110,7 @@ final class AppModel {
         migrateLegacyKeys(for: settings.knownHostsURL, kind: knownHostsKind, prefix: "known_hosts")
         keys.app = self
         observeSavedState()
+        refreshPermissions()
     }
 
     /// The saved file changed (save, reload, external change): results measured against the old
@@ -234,6 +241,7 @@ final class AppModel {
         let kind = Self.knownHostsBackupKind(for: url, home: settings.homeDirectory)
         migrateLegacyKeys(for: url, kind: kind, prefix: "known_hosts")
         knownHosts = makeKnownHostsStore(url, backupManager, kind)
+        refreshPermissions()
         return true
     }
 
@@ -771,6 +779,8 @@ final class AppModel {
     /// A failure is logged and shown.
     private func performCreation(_ creation: HostCreation) {
         do {
+            // A fresh Mac has no config yet: the first host creates it (0600 in a 0700 ~/.ssh).
+            if store.loadState == .missing { try store.createFile() }
             switch creation {
             case .new: select(try HostCommands.addHost(to: store))
             case .duplicate(let item): if let copy = try HostCommands.duplicate(item, in: store) { select(copy) }
@@ -902,6 +912,7 @@ final class AppModel {
         pendingCreation = nil
         searchText = ""
         errorMessage = nil
+        refreshPermissions()
         return .switched
     }
 

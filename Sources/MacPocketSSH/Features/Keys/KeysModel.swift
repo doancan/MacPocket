@@ -160,6 +160,11 @@ final class KeysModel {
         return outcome
     }
 
+    /// The row of the private key at `url`, however the path is spelled (`/var` vs `/private/var`, symlinks).
+    func row(for url: URL) -> KeyRow? {
+        rows.first { $0.key.privateURL.map { KeyUsage.sameFile($0, url) } ?? false }
+    }
+
     func addToAgent(_ row: KeyRow, passphrase: String?) async -> Bool {
         guard let url = row.key.privateURL else { return false }
         passphraseRequestedFor = nil

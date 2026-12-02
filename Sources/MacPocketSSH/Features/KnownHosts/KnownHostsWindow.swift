@@ -75,7 +75,7 @@ struct KnownHostsWindow: View {
         ) { _ in
             Button(String(localized: "SSH.knownHosts.delete", defaultValue: "Sil"), role: .destructive) { model.confirmRemoval() }
         } message: { rows in
-            Text(verbatim: KnownHostsModel.summary(of: rows) + "\n\n" + String(localized: "SSH.knownHosts.delete.confirm.message", defaultValue: "Önce yedek alınır. Yedekler ekranından geri yükleyebilirsiniz."))
+            Text(verbatim: KnownHostsModel.summary(of: rows) + "\n\n" + String(localized: "SSH.knownHosts.delete.confirm.message", defaultValue: "Önce yedek alınır. Kayıt Geçmişi ekranından geri yükleyebilirsiniz."))
         }
         .alert(
             String(localized: "SSH.error.title", defaultValue: "Bir Sorun Oluştu"),

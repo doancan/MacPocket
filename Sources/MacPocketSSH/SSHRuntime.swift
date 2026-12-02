@@ -13,7 +13,7 @@ public enum SSHSection: String, CaseIterable, Identifiable {
         case .servers: String(localized: "Sunucular")
         case .keys: String(localized: "SSH Anahtarları")
         case .knownHosts: String(localized: "Bilinen Sunucular")
-        case .backups: String(localized: "Yedekler")
+        case .backups: String(localized: "Kayıt Geçmişi")
         case .settings: String(localized: "SSH Ayarları")
         }
     }
@@ -100,7 +100,10 @@ public final class SSHRuntime {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 let becameActive = note.name == NSApplication.didBecomeActiveNotification
                 MainActor.assumeIsolated {
-                    if becameActive { self?.model.refreshIncludes() }
+                    if becameActive {
+                        self?.model.refreshIncludes()
+                        self?.model.refreshPermissions()
+                    }
                     self?.updateCommandAvailability()
                 }
             })
@@ -187,7 +190,7 @@ public struct SSHWorkspaceView: View {
         }
         .environment(\.sshNavigate, { runtime.section = $0 })
         .buttonStyle(.bordered)
-        .sheet(isPresented: Binding(get: { runtime.model.importPlan != nil }, set: { if !$0 { runtime.model.importPlan = nil } })) {
+        .sheet(isPresented: Binding(get: { runtime.model.importPlan != nil }, set: { if !$0 { runtime.model.finishImport() } })) {
             if let plan = runtime.model.importPlan { ImportSheet(model: runtime.model, plan: plan) }
         }
         .sheet(isPresented: Binding(get: { runtime.model.systemLinkPlan != nil }, set: { if !$0 { runtime.model.systemLinkPlan = nil } })) {

@@ -241,4 +241,15 @@ struct KnownHostsStoreTests {
         #expect(store.revision == 1)
         #expect(store.loadState == .missing)
     }
+
+    @Test func appendAddsOnlyMissingLinesAndCreatesAMissingFile() throws {
+        let tmp = try TempDir()
+        let store = try makeStore(tmp, contents: nil)
+        #expect(try store.append(lines: ["x.example ssh-ed25519 \(Self.ed)"]) == ["x.example ssh-ed25519 \(Self.ed)"])
+        #expect(try tmp.read("known_hosts") == "x.example ssh-ed25519 \(Self.ed)\n")
+        let mode = try FileManager.default.attributesOfItem(atPath: tmp.url.appending(path: "known_hosts").path)[.posixPermissions] as? Int
+        #expect(mode == 0o644)
+        #expect(try store.append(lines: ["x.example ssh-ed25519 \(Self.ed)"]).isEmpty)
+        #expect(store.document.entries.count == 1)
+    }
 }

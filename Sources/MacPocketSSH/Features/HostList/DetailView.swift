@@ -49,8 +49,10 @@ struct DetailView: View {
         }
     }
 
+    /// No hosts yet, including a fresh Mac without a config file: start here or restore a backup.
     private var showsOnboarding: Bool {
-        model.store.loadState == .loaded && model.store.document.hosts.allSatisfy(\.isPattern) && model.store.includedHosts.isEmpty
+        (model.store.loadState == .loaded || model.store.loadState == .missing)
+            && model.store.document.hosts.allSatisfy(\.isPattern) && model.store.includedHosts.isEmpty
     }
 
     @ViewBuilder

@@ -21,7 +21,8 @@ public struct SafeFileWriter: Sendable {
         to url: URL,
         expected: FileFingerprint?,
         ignoreConflict: Bool = false,
-        backupKind: String
+        backupKind: String,
+        newFileMode: Int = 0o600
     ) throws {
         let fm = FileManager.default
         let target: URL
@@ -43,7 +44,7 @@ public struct SafeFileWriter: Sendable {
 
         let permissions = exists
             ? ((try? fm.attributesOfItem(atPath: target.path)[.posixPermissions]) as? Int ?? 0o600)
-            : 0o600
+            : newFileMode
         let temp = target.deletingLastPathComponent()
             .appending(path: ".\(target.lastPathComponent).tmp-\(UUID().uuidString)")
 

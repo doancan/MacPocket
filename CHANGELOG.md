@@ -9,11 +9,23 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Benchmark:** "How is it calculated?" next to the MacPocket Score explains the score with a worked example taken from the result on screen: each test against the reference Mac, the group's geometric mean, then the overall score, and why disk is scored apart.
 - **Benchmark:** Each result says in one line what the test means for everyday use and how it compares with the reference Mac; a switch shows the change against the compared run instead. Raw output and every disk test stay one click away.
 - **Benchmark:** Each drive card shows what the drive can handle for video ("Comfortable", "Borderline", "Not enough") for 4K and 8K ProRes playback and recording, from Apple's published ProRes data rates.
+- **SSH Manager:** "Back Up SSH…" copies config, its Include files, keys and known_hosts into one new private folder you choose, and "Restore from Backup…" (in SSH Settings and on the empty start screen) brings it back on a new Mac: on an empty configuration the whole file returns as it was, keys and Include files get owner-only permissions, missing known_hosts entries are appended, and nothing is ever overwritten. A report then checks each key pair, each host with `ssh -G` and the permissions, and adds keys to the agent and Keychain.
+- **SSH Manager:** A permission check finds ~/.ssh, config, private keys, .pub files and known_hosts that ssh would refuse (or another user owns) and fixes them with one click; it only changes modes, never follows a symbolic link and never deletes anything.
+- **SSH Manager:** "Show in Finder" next to the config and known_hosts paths in SSH Settings.
+
+### Changed
+- **SSH Manager:** The unsaved-changes status in the toolbar no longer squeezes against the test results: it opens the save review, offers discarding, and Save becomes the prominent toolbar button while there is something to save.
+- **SSH Manager:** Import also brings the source's known_hosts entries; a host whose key differs from the one on this Mac is listed as a conflict and is added only if you choose.
+- **SSH Manager:** The per-save backups are called Save History, so they aren't confused with a full SSH backup. A `Host *` block shows "Pattern" and what it does instead of an alias.
 
 ### Fixed
 - **Overview:** The Quick Settings switch is now called "Hidden files and folders" and says what it does: it shows hidden files and hidden folders such as Library in Finder.
+- **SSH Manager:** Importing onto a Mac that has no ~/.ssh/config yet, or adding the first host there, no longer fails: the file is created first, readable only by you.
 - **Overview:** Clearing the system clipboard asks first when clipboard history is off, because the content can't be brought back; with history on it stays one click and the content remains in the history.
 - **Toolbar:** Refresh, pause and the refresh interval appear only on pages that show live monitoring (Overview, System Monitor, Power and Stats Bar), and the Settings button appears in the toolbar only while the sidebar, which ends with Settings, is hidden.
+
+### Removed
+- **SSH Manager:** iCloud download handling for the config, known_hosts and import folder.
 
 ## 1.2.1 — December 1, 2026
 

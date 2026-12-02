@@ -1,7 +1,7 @@
 import Foundation
 
 /// What it takes for the system's own `ssh` (Terminal, VS Code Remote-SSH, git) to see a configuration the app
-/// edits somewhere else, for example in iCloud Drive: a line in `~/.ssh/config` that includes it, and the
+/// edits somewhere else, for example in a dotfiles folder: a line in `~/.ssh/config` that includes it, and the
 /// known_hosts entries it is missing.
 public struct SystemLinkPlan: Equatable, Sendable {
     /// `~/.ssh/config` as it is now and as it would be; nil when the system config already reaches the file.
@@ -64,11 +64,7 @@ public struct SystemLinker: Sendable {
         if !KeyUsage.sameFile(knownHosts, systemKnownHosts) {
             switch (Self.read(knownHosts), Self.read(systemKnownHosts)) {
             case (.success(let theirs), .success(let ours)):
-                let have = Set(ours.split(whereSeparator: { $0.isNewline }).map { $0.trimmingCharacters(in: .whitespaces) })
-                var seen = Set<String>()
-                plan.knownHostsToAdd = theirs.split(whereSeparator: { $0.isNewline })
-                    .map { $0.trimmingCharacters(in: .whitespaces) }
-                    .filter { !$0.isEmpty && !$0.hasPrefix("#") && !have.contains($0) && seen.insert($0).inserted }
+                plan.knownHostsToAdd = KnownHostsMerge.linesToAdd(from: theirs, into: ours)
             case (.failure(let note), _), (_, .failure(let note)): plan.notes.append(note)
             }
         }
@@ -89,8 +85,7 @@ public struct SystemLinker: Sendable {
         }
         if !plan.knownHostsToAdd.isEmpty {
             let old = (try? String(contentsOf: plan.knownHostsTarget, encoding: .utf8)) ?? ""
-            let separator = old.isEmpty || old.hasSuffix("\n") ? "" : "\n"
-            let new = old + separator + plan.knownHostsToAdd.joined(separator: "\n") + "\n"
+            let new = KnownHostsMerge.appending(plan.knownHostsToAdd, to: old)
             try writer.write(new, to: plan.knownHostsTarget, expected: Self.fingerprint(of: old, at: plan.knownHostsTarget),
                              backupKind: "system-known-hosts")
         }
