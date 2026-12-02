@@ -5441,6 +5441,9 @@
 "Onaylar" = "Confirmations";
 "Çıkarıldı · kabloyu çekebilirsin" = "Ejected · safe to unplug";
 "Disk güvenle çıkarıldı. Bazı kasalar kablo çekilene kadar listede görünmeye devam eder." = "The disk was ejected safely. Some enclosures stay in the list until the cable is pulled.";
+"Sistem panosunu boşalt; kopyalanan içerik genellikle geçmişte kalır (parolalar kaydedilmez)" = "Clear the system clipboard; copied content usually stays in the history (passwords aren’t kept)";
+"Sistem panosu boşaltılsın mı?" = "Clear the system clipboard?";
+"Pano geçmişi kapalı olduğu için şu an panoda olan içerik geri getirilemez." = "Clipboard history is off, so what is on the clipboard now can’t be brought back.";
 "Konum izni gerekir" = "Needs Location access";
 "Bu hızla disk bir günde dolabilir" = "At this rate the disk could fill within a day";
 "1.1.1.1 ping’e yanıt vermedi ama alan adları çözülüyor; bu ağ ping’i engelliyor olabilir." = "1.1.1.1 didn’t answer ping but names resolve; this network may block ping.";
