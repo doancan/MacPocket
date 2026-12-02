@@ -1,3 +1,4 @@
+import MacPocketTestSupport
 import XCTest
 @testable import MacPocketCore
 @testable import MacPocketApp
@@ -31,23 +32,17 @@ actor RecordingSleepController: SleepControlling {
 }
 
 @MainActor final class KeepAwakeConsistencyTests: XCTestCase {
-    private static let touchedKeys = [PocketModel.awakeDisplayKey, PocketModel.awakeLastDurationKey]
-    private var saved: [String: Any] = [:]
+    /// A private store per test: `swift test --parallel` runs tests in separate processes, and values written to
+    /// the shared `UserDefaults.standard` by one were read or removed by another.
+    private var store: TemporaryDefaults!
+    private var preferences: UserDefaults { store.defaults }
 
-    override func setUp() async throws {
-        saved = [:]
-        for key in Self.touchedKeys { if let value = UserDefaults.standard.object(forKey: key) { saved[key] = value } }
-    }
-
-    override func tearDown() async throws {
-        for key in Self.touchedKeys {
-            if let value = saved[key] { UserDefaults.standard.set(value, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
-        }
-    }
+    override func setUp() async throws { store = try TemporaryDefaults() }
+    override func tearDown() async throws { try store.remove() }
 
     func testDisplayChoiceChangesTheRunningSessionInPlace() async throws {
         let controller = RecordingSleepController()
-        let model = PocketModel(sleepController: controller, startMonitoring: false)
+        let model = PocketModel(sleepController: controller, startMonitoring: false, awakePreferences: preferences)
         let maybeStarted = await model.startAwake(duration: 600, display: false)
         let started = try XCTUnwrap(maybeStarted)
 
@@ -56,7 +51,7 @@ actor RecordingSleepController: SleepControlling {
         XCTAssertEqual(model.awakeSession?.id, started.id, "the session keeps running; it is not restarted")
         XCTAssertEqual(model.awakeSession?.endsAt, started.endsAt)
         XCTAssertEqual(model.awakeSession?.keepDisplayAwake, true)
-        XCTAssertEqual(UserDefaults.standard.object(forKey: PocketModel.awakeDisplayKey) as? Bool, true)
+        XCTAssertEqual(preferences.object(forKey: PocketModel.awakeDisplayKey) as? Bool, true)
         let starts = await controller.starts
         XCTAssertEqual(starts, 1)
         XCTAssertNil(model.awakeError)
@@ -64,7 +59,7 @@ actor RecordingSleepController: SleepControlling {
 
     func testDisplayChoiceWhileIdleIsSavedForTheNextSession() async throws {
         let controller = RecordingSleepController()
-        let model = PocketModel(sleepController: controller, startMonitoring: false)
+        let model = PocketModel(sleepController: controller, startMonitoring: false, awakePreferences: preferences)
 
         await model.setAwakeDisplay(false)
         XCTAssertNil(model.awakeSession)
@@ -75,7 +70,7 @@ actor RecordingSleepController: SleepControlling {
 
     func testFailedDisplayChangeReportsAndKeepsTheRealState() async throws {
         let controller = RecordingSleepController()
-        let model = PocketModel(sleepController: controller, startMonitoring: false)
+        let model = PocketModel(sleepController: controller, startMonitoring: false, awakePreferences: preferences)
         _ = await model.startAwake(duration: 600, display: false)
         await controller.setFailDisplayChange(true)
 
@@ -94,10 +89,10 @@ actor RecordingSleepController: SleepControlling {
     /// quick toggle start that process's duration instead of the one chosen here.
     func testQuickToggleIgnoresADurationWrittenByAnotherProcess() async throws {
         let controller = RecordingSleepController()
-        let model = PocketModel(sleepController: controller, startMonitoring: false)
+        let model = PocketModel(sleepController: controller, startMonitoring: false, awakePreferences: preferences)
         _ = await model.startAwake(duration: 7200)
         await model.stopAwake()
-        UserDefaults.standard.set(600.0, forKey: PocketModel.awakeLastDurationKey)
+        preferences.set(600.0, forKey: PocketModel.awakeLastDurationKey)
 
         await model.toggleAwake()
         let session = try XCTUnwrap(model.awakeSession)
@@ -107,7 +102,7 @@ actor RecordingSleepController: SleepControlling {
 
     func testQuickToggleReusesTheLastDurationAndStops() async throws {
         let controller = RecordingSleepController()
-        let model = PocketModel(sleepController: controller, startMonitoring: false)
+        let model = PocketModel(sleepController: controller, startMonitoring: false, awakePreferences: preferences)
         _ = await model.startAwake(duration: 7200)
         await model.stopAwake()
 
@@ -128,7 +123,7 @@ actor RecordingSleepController: SleepControlling {
     func testBatteryProtectionEndsTheSessionAndSaysWhy() async throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "KeepAwakeBattery." + UUID().uuidString))
         defaults.set(20, forKey: AwakeBatteryGuard.key)
-        let model = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false)
+        let model = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false, awakePreferences: preferences)
         _ = await model.startAwake(duration: nil)
 
         let charging = PowerSnapshot(source: "AC Power", batteryPresent: true, chargePercent: 15, isCharging: true, lowPowerMode: false)
