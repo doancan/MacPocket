@@ -436,6 +436,7 @@ private struct KeepAwakeTile: View {
 
 private struct ClipboardTile: View {
     @ObservedObject private var service = ClipboardService.shared
+    @State private var confirmClear = false
     let navigation: PocketNavigation
     private var open: () -> Void { { OverviewDestination.clipboard.open(in: navigation) } }
     private var destinationName: String { OverviewDestination.clipboard.pageName }
@@ -454,9 +455,18 @@ private struct ClipboardTile: View {
                 Button { service.togglePanel() } label: { Label("Paneli aç", systemImage: "rectangle.and.text.magnifyingglass").frame(maxWidth: .infinity) }
                     .disabled(!service.settings.enabled)
                     .help(service.settings.enabled ? Text("Pano geçmişi panelini aç") : Text("Pano geçmişi kapalı"))
-                Button { service.clearSystemClipboard() } label: { Image(systemName: "xmark.bin") }
-                    .help("Sistem panosunu boşalt")
+                Button {
+                    if ClipboardService.clearNeedsConfirmation(historyEnabled: service.settings.enabled) { confirmClear = true }
+                    else { service.clearSystemClipboard() }
+                } label: { Image(systemName: "xmark.bin") }
+                    .help(service.settings.enabled ? Text("Sistem panosunu boşalt; kopyalanan içerik genellikle geçmişte kalır (parolalar kaydedilmez)") : Text("Sistem panosunu boşalt"))
                     .accessibilityLabel("Sistem panosunu boşalt")
+                    .pocketConfirmation(Text("Sistem panosu boşaltılsın mı?"), isPresented: $confirmClear, skip: .clearClipboard) {
+                        Button("Boşalt", role: .destructive) { service.clearSystemClipboard() }
+                        Button("Vazgeç", role: .cancel) {}
+                    } message: {
+                        Text("Pano geçmişi kapalı olduğu için şu an panoda olan içerik geri getirilemez.")
+                    }
             }
         }
     }

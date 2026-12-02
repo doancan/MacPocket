@@ -81,16 +81,19 @@ struct PocketRootView: View {
                                     .help("Araçlara dön (⌘[)")
                             }
                         }
-                        // Pages that don't show live monitoring have no use for its controls.
-                        if ![.ssh, .benchmark].contains(navigation.page) && navigation.tool != .practical {
+                        if PocketToolbarPolicy.showsMonitoringControls(page: navigation.page, tool: navigation.tool) {
                             ToolbarItem(id: "refresh", placement: .primaryAction) { PocketRefreshButton(model: model) }
                             ToolbarItem(id: "pause", placement: .primaryAction) { PocketPauseButton(model: model) }
                             ToolbarItem(id: "interval", placement: .primaryAction) { PocketIntervalMenu(model: model) }
-                            // Monitoring controls share one glass group; Settings sits in its own.
-                            ToolbarSpacer(.fixed, placement: .primaryAction)
+                            // Monitoring controls share one glass group; Settings, when shown, sits in its own.
+                            if PocketToolbarPolicy.showsSettingsButton(sidebar: columnVisibility) {
+                                ToolbarSpacer(.fixed, placement: .primaryAction)
+                            }
                         }
-                        ToolbarItem(id: "settings", placement: .primaryAction) {
-                            SettingsLink { Label("Ayarlar", systemImage: "gearshape") }.help("Ayarlar (⌘,)")
+                        if PocketToolbarPolicy.showsSettingsButton(sidebar: columnVisibility) {
+                            ToolbarItem(id: "settings", placement: .primaryAction) {
+                                SettingsLink { Label("Ayarlar", systemImage: "gearshape") }.help("Ayarlar (⌘,)")
+                            }
                         }
                     }
             }
@@ -396,4 +399,20 @@ enum PocketLinks {
     static let help = repository.appending(path: "blob/main/README.md")
     static let changelog = repository.appending(path: "blob/main/CHANGELOG.md")
     static let issues = repository.appending(path: "issues/new")
+}
+
+/// What the main window's toolbar carries, so it only offers what the page in view uses.
+enum PocketToolbarPolicy {
+    /// Refresh, pause and interval drive live monitoring; pages that show none of it have no use for them.
+    static func showsMonitoringControls(page: PocketPage, tool: PocketTool?) -> Bool {
+        switch page {
+        // Network's tabs and the tools refresh on their own (Ports and Traffic have their own timers).
+        case .overview, .performance, .power, .menuBar: true
+        case .network, .tools, .diskManager, .applications, .ssh, .benchmark: false
+        }
+    }
+
+    /// The sidebar ends with Settings; the toolbar shows it only while the sidebar is hidden, so there is always
+    /// exactly one visible way in (besides ⌘,).
+    static func showsSettingsButton(sidebar: NavigationSplitViewVisibility) -> Bool { sidebar == .detailOnly }
 }
