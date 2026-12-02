@@ -169,8 +169,9 @@ private struct BenchmarkSection: View {
 }
 
 /// The headline: MacPocket score, the group scores against the reference, and how the run compares.
-private struct BenchmarkScoreCard: View {
+struct BenchmarkScoreCard: View {
     let benchmark: BenchmarkModel
+    @State private var explanationShown = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
@@ -245,6 +246,7 @@ private struct BenchmarkScoreCard: View {
                 Text(result.date.formatted(date: .abbreviated, time: .shortened) + " · " + BenchmarkFormat.spokenDuration(result.durationSeconds))
                     .font(.callout).foregroundStyle(.secondary)
             }
+            explanationButton(result)
         }
         let scale = ScoreBar.scale(for: scores)
         VStack(spacing: PocketSpacing.s) {
@@ -268,11 +270,25 @@ private struct BenchmarkScoreCard: View {
             MiniBadge(text: "macOS \(result.device.systemVersion)", systemImage: "apple.logo").spokenAsText()
         }
         conditions(result)
-        HStack(spacing: PocketSpacing.xs) {
-            Text("1.000 = referans Mac").font(.caption).foregroundStyle(.secondary)
-            InfoButton(text: String(localized: "Referans: \(BenchmarkScoring.referenceDevice). Çubuklardaki dikey çizgi bu Mac’i gösterir; 2.000 iki kat hızlı demektir. Disk puanı genel puana katılmaz, çünkü seçilen diske ve dosya boyutuna bağlıdır."))
-            Spacer(minLength: PocketSpacing.s)
-            baselinePicker(result)
+        baselinePicker(result).frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    /// Beside the score it explains, worked through with this run's own numbers.
+    private func explanationButton(_ result: BenchmarkResult) -> some View {
+        Button { explanationShown.toggle() } label: {
+            Label("Nasıl hesaplanır?", systemImage: "info.circle").font(.callout).lineLimit(1).fixedSize()
+                // An explicit color: a borderless label turns grey in an inactive window and loses AA.
+                .foregroundStyle(PocketTone.accent.readableTextColor)
+                .padding(.horizontal, PocketSpacing.s)
+                .padding(.vertical, PocketSpacing.xxs + 1)
+                .background(PocketTone.accent.color.opacity(0.12), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help("MacPocket Puanı’nın bu sonuçtan nasıl hesaplandığını göster")
+        .accessibilityLabel("MacPocket Puanı nasıl hesaplanır?")
+        .popover(isPresented: $explanationShown, arrowEdge: .bottom) {
+            ScoreExplanationView(explanation: ScoreExplanation(result: result))
         }
     }
 
@@ -667,25 +683,50 @@ private struct ProgressRow: View {
 
 // MARK: Details
 
+/// What the result rows measure against: the reference Mac, or the run picked in "Karşılaştır". One at a time,
+/// so two percentages that mean different things never sit side by side.
+enum ResultYardstick: Hashable {
+    case reference, baseline
+}
+
 private struct BenchmarkDetailGrid: View {
     let result: BenchmarkResult
     let baseline: BenchmarkResult?
+    @State private var yardstick = ResultYardstick.reference
+
+    /// Without a compared run there is only the reference.
+    private var shown: ResultYardstick { baseline == nil ? .reference : yardstick }
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            // Wide enough that "CoreMark · tek çekirdek" fits beside its value, unit and change.
+            if let baseline { yardstickPicker(baseline) }
+            // Wide enough that "CoreMark · tek çekirdek" fits beside its value and percentage.
             PocketEqualHeightGrid(minimumWidth: 420, spacing: PocketSpacing.l) {
                 ForEach(result.categories.filter { $0 != .disk }) { category in
-                    CategoryResultCard(category: category, result: result, baseline: baseline)
+                    CategoryResultCard(category: category, result: result, baseline: baseline, yardstick: shown)
                 }
             }
             if !diskEntries.isEmpty {
                 // Each drive in its own card; cards in a row share one height so drives compare at a glance,
                 // and the category cards' width so the two grids line up.
                 PocketEqualHeightGrid(minimumWidth: 420, spacing: PocketSpacing.l) {
-                    ForEach(diskEntries) { entry in DiskResultCard(entry: entry) }
+                    ForEach(diskEntries) { entry in DiskResultCard(entry: entry, yardstick: shown) }
                 }
             }
+        }
+    }
+
+    private func yardstickPicker(_ baseline: BenchmarkResult) -> some View {
+        HStack(spacing: PocketSpacing.s) {
+            Text("Sonuç yüzdeleri").font(.callout).foregroundStyle(PocketTone.neutral.readableTextColor)
+            Picker("Sonuç yüzdeleri", selection: $yardstick) {
+                Text("Referansa göre").tag(ResultYardstick.reference)
+                Text("Karşılaştırmaya göre").tag(ResultYardstick.baseline)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .help(String(localized: "Karşılaştırılan ölçüm: \(baseline.date.formatted(date: .abbreviated, time: .shortened))"))
         }
     }
 
@@ -705,54 +746,180 @@ private struct BenchmarkDetailGrid: View {
     }
 }
 
-private struct CategoryResultCard: View {
+/// One category as a table: what each test stands for, its result, and how it stands against the yardstick.
+struct CategoryResultCard: View {
     let category: BenchmarkCategory
     let result: BenchmarkResult
     let baseline: BenchmarkResult?
+    let yardstick: ResultYardstick
+
+    private let quiet = PocketTone.neutral.readableTextColor
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             HStack(spacing: PocketSpacing.s) {
                 PocketIconTile(symbol: category.symbol, tint: category.tint, size: 28).accessibilityHidden(true)
                 Text(category.title).font(.headline)
-                Spacer()
+                Spacer(minLength: PocketSpacing.s)
+                groupScores
             }
-            ForEach(result.measurements.filter { $0.test.category == category }) { measurement in
-                MeasurementRow(measurement: measurement, baseline: baseline?.measurement(measurement.test))
+            Grid(alignment: .leading, horizontalSpacing: PocketSpacing.m, verticalSpacing: PocketSpacing.s) {
+                GridRow {
+                    Text("Test")
+                    Text("Sonuç").gridColumnAlignment(.trailing)
+                    Text(yardstick == .reference ? "Referansa göre" : "Karşılaştırmaya göre").gridColumnAlignment(.trailing)
+                }
+                .font(.caption.weight(.medium)).foregroundStyle(quiet)
+                .accessibilityHidden(true)
+                ForEach(result.measurements.filter { $0.test.category == category }) { measurement in
+                    Divider().gridCellUnsizedAxes(.horizontal)
+                    row(measurement)
+                }
             }
-            if category == .cpu, let standard = result.measurement(.coreMarkSingle)?.standardReport {
-                Text(standard).font(.caption2.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            footnote
         }
         // Inside the card, so the card itself (not an invisible frame around it) takes the row's height.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .pocketCard()
     }
-}
 
-private struct MeasurementRow: View {
-    let measurement: BenchmarkMeasurement
-    let baseline: BenchmarkMeasurement?
-
-    var body: some View {
+    /// The groups this card feeds, as on the score card: "Tek 919 · Çok 727", or "Grup 891".
+    @ViewBuilder private var groupScores: some View {
+        let scores = BenchmarkScoring.scores(for: result)
+        let groups = BenchmarkScoreGroup.allCases.filter { $0.category == category }
         HStack(spacing: PocketSpacing.s) {
-            Text(measurement.test.title).lineLimit(1)
-            InfoButton(text: measurement.test.explanation).font(.caption)
-            Spacer(minLength: PocketSpacing.s)
-            Text(BenchmarkFormat.number(measurement.value, unit: measurement.test.unit)).monospacedDigit().font(.body.weight(.semibold))
-            Text(measurement.test.unit.symbol).font(.caption).foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
-            Group {
-                if let baseline, let change = BenchmarkScoring.improvement(measurement.test, value: measurement.value, baseline: baseline.value) {
-                    ChangeBadge(fraction: change)
-                } else {
-                    Color.clear.frame(height: 1)
+            ForEach(groups) { group in
+                if let score = scores.groups[group] {
+                    HStack(spacing: 3) {
+                        Text(groups.count > 1 ? group.shortTitle : String(localized: "Grup")).foregroundStyle(quiet)
+                        Text(BenchmarkFormat.score(score)).fontWeight(.semibold).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: "\(group.title): \(BenchmarkFormat.score(score))"))
                 }
             }
-            .frame(width: 56, alignment: .trailing)
         }
-        .accessibilityElement(children: .combine)
-        .help(measurement.test.explanation)
+        .font(.callout)
+    }
+
+    private func row(_ measurement: BenchmarkMeasurement) -> some View {
+        let test = measurement.test
+        return GridRow {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: PocketSpacing.xs) {
+                    Text(test.title).lineLimit(1)
+                    InfoButton(text: test.explanation).font(.caption)
+                }
+                if let meaning = test.meaning {
+                    Text(meaning).font(.caption).foregroundStyle(quiet).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text(test.meaning ?? ""))
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(BenchmarkFormat.number(measurement.value, unit: test.unit)).monospacedDigit().font(.body.weight(.semibold))
+                Text(test.unit.symbol).font(.caption).foregroundStyle(quiet)
+            }
+            .fixedSize()
+            .accessibilityElement(children: .combine)
+            ResultRelation(measurement: measurement, baseline: baseline?.measurement(test), yardstick: yardstick,
+                           diskFileSize: nil, tint: category.tint)
+        }
+    }
+
+    @ViewBuilder private var footnote: some View {
+        if category == .cpu {
+            let lines = [BenchmarkTestID.coreMarkSingle, .coreMarkMulti].compactMap { result.measurement($0)?.standardReport }
+            if !lines.isEmpty {
+                // The standard CoreMark line, for comparing with published results; kept out of the way.
+                DisclosureGroup("Ham çıktı") {
+                    Text(lines.joined(separator: "\n")).font(.caption2.monospaced()).foregroundStyle(quiet).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, PocketSpacing.xs)
+                }
+                .font(.caption)
+            }
+        }
+        if category == .memory, let latency = result.measurement(.memoryLatency), yardstick == .reference,
+           let reference = BenchmarkScoring.reference(for: .memoryLatency) {
+            let unit = BenchmarkTestID.memoryLatency.unit
+            Text("Gecikmede düşük değer iyi; yüzde buna göre ters çevrilir (\(BenchmarkFormat.number(reference, unit: unit)) ÷ \(BenchmarkFormat.number(latency.value, unit: unit))).")
+                .font(.caption).foregroundStyle(quiet).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private extension BenchmarkScoreGroup {
+    /// Beside the score in a category card, where the category already says "İşlemci".
+    var shortTitle: String {
+        switch self {
+        case .cpuSingle: String(localized: "Tek")
+        case .cpuMulti: String(localized: "Çok")
+        default: title
+        }
+    }
+}
+
+/// The trailing cell of a result: a meter and percentage against the reference Mac, or the change against the
+/// compared run.
+private struct ResultRelation: View {
+    let measurement: BenchmarkMeasurement
+    let baseline: BenchmarkMeasurement?
+    let yardstick: ResultYardstick
+    let diskFileSize: Int64?
+    let tint: Color
+
+    var body: some View {
+        switch yardstick {
+        case .reference:
+            if let percent = measurement.percentOfReference(diskFileSize: diskFileSize) {
+                HStack(spacing: PocketSpacing.s) {
+                    ReferenceMeter(percent: percent, tint: tint).frame(width: 52, height: 10)
+                    Text(pocketPercent(percent)).font(.callout.weight(.semibold)).monospacedDigit()
+                        .frame(minWidth: 44, alignment: .trailing)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Referansa göre")
+                .accessibilityValue(Text(pocketPercent(percent)))
+            } else {
+                missing
+            }
+        case .baseline:
+            if let baseline, let change = BenchmarkScoring.improvement(measurement.test, value: measurement.value, baseline: baseline.value) {
+                ChangeBadge(fraction: change).font(.callout)
+            } else {
+                missing
+            }
+        }
+    }
+
+    private var missing: some View {
+        Text(verbatim: "—").foregroundStyle(PocketTone.neutral.readableTextColor).accessibilityLabel("Karşılaştırma yok")
+    }
+}
+
+/// A short bar of the result against the reference, which sits at the tick; past 130 % the bar is full.
+private struct ReferenceMeter: View {
+    let percent: Double
+    let tint: Color
+
+    private static let fullScale = 130.0
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(tint.opacity(0.16)).frame(height: 5)
+                Capsule().fill(tint).frame(width: max(4, width * min(1, percent / Self.fullScale)), height: 5)
+                Rectangle().fill(.primary.opacity(0.55)).frame(width: 1.5, height: proxy.size.height)
+                    .offset(x: width * 100 / Self.fullScale)
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -778,9 +945,13 @@ struct DiskEntry: Identifiable {
     func measurement(_ test: BenchmarkTestID) -> BenchmarkMeasurement? { measurements.first { $0.test == test } }
 }
 
-/// One drive: name and connection badges, then CrystalDiskMark's grid of read and write.
-private struct DiskResultCard: View {
+/// One drive: name and connection badges, the four everyday figures, what video it keeps up with, and
+/// CrystalDiskMark's full grid one click away.
+struct DiskResultCard: View {
     let entry: DiskEntry
+    var yardstick: ResultYardstick = .reference
+
+    private let quiet = PocketTone.neutral.readableTextColor
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
@@ -789,7 +960,7 @@ private struct DiskResultCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(entry.target?.volumeName ?? BenchmarkCategory.disk.title).font(.headline).lineLimit(1)
                     if let model = entry.target?.connection?.deviceModel {
-                        Text(model).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(model).font(.caption).foregroundStyle(quiet).lineLimit(1)
                     }
                 }
                 Spacer(minLength: PocketSpacing.s)
@@ -810,25 +981,17 @@ private struct DiskResultCard: View {
                     }
                 }
             }
-            // Pushes the tables to the bottom, so two drives' rows line up whatever their badges wrap to.
+            // Pushes the figures to the bottom, so two drives' rows line up whatever their badges wrap to.
             Spacer(minLength: 0)
-            Grid(alignment: .trailing, horizontalSpacing: PocketSpacing.m, verticalSpacing: PocketSpacing.s) {
-                GridRow {
-                    Text("").gridColumnAlignment(.leading)
-                    Label("Okuma", systemImage: "arrow.up.doc").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    Label("Yazma", systemImage: "arrow.down.doc").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                }
-                ForEach(DiskTestProfile.all, id: \.read) { profile in
-                    GridRow {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(profile.plainTitle).font(.callout)
-                            Text(profile.label).font(.caption2.monospaced()).foregroundStyle(.secondary)
-                        }
-                        .gridColumnAlignment(.leading)
-                        cell(profile.read, profile: profile)
-                        cell(profile.write, profile: profile)
-                    }
-                }
+            keyFigures
+            if showsVideoFit {
+                Divider()
+                DiskVideoFitTable(entry: entry)
+            }
+            DisclosureGroup {
+                allTests.padding(.top, PocketSpacing.s)
+            } label: {
+                Text("Tüm disk testleri (\(entry.measurements.count))").font(.callout)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -837,17 +1000,100 @@ private struct DiskResultCard: View {
 
     private var read: Double? { entry.measurement(.diskSequentialQ8Read)?.value }
 
+    /// A small test file reads partly from the drive's cache; formats would look easier than they are.
+    private var showsVideoFit: Bool {
+        (entry.target.map { $0.fileSizeBytes >= DiskBenchmark.defaultFileSize } ?? true)
+            && (entry.measurement(DiskVideoFit.playbackTest) != nil || entry.measurement(DiskVideoFit.recordingTest) != nil)
+    }
+
+    /// The single-stream figures: what one copy, one video or one app launch sees.
+    private var keyFigures: some View {
+        let figures: [(BenchmarkTestID, String)] = [
+            (.diskSequentialQ1Read, String(localized: "Sıralı okuma, tek akış")),
+            (.diskSequentialQ1Write, String(localized: "Sıralı yazma, tek akış")),
+            (.diskRandomQ1Read, String(localized: "Küçük dosya okuma")),
+            (.diskRandomQ1Write, String(localized: "Küçük dosya yazma")),
+        ]
+        // One row of four, or two by two; never three and an orphan.
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: PocketSpacing.m) {
+                ForEach(figures, id: \.0) { test, title in keyFigure(test, title: title) }
+            }
+            Grid(alignment: .topLeading, horizontalSpacing: PocketSpacing.m, verticalSpacing: PocketSpacing.m) {
+                GridRow { ForEach(figures.prefix(2), id: \.0) { test, title in keyFigure(test, title: title) } }
+                GridRow { ForEach(figures.suffix(2), id: \.0) { test, title in keyFigure(test, title: title) } }
+            }
+        }
+    }
+
+    private func keyFigure(_ test: BenchmarkTestID, title: String) -> some View {
+        let measurement = entry.measurement(test)
+        return VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+            Text(title).font(.caption).foregroundStyle(quiet).lineLimit(1).fixedSize()
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(measurement.map { BenchmarkFormat.number($0.value, unit: .megabytesPerSecond) } ?? "—")
+                    .font(.title3.weight(.semibold)).monospacedDigit()
+                if measurement != nil { Text(verbatim: "MB/s").font(.caption).foregroundStyle(quiet) }
+            }
+            if let measurement { relation(measurement).font(.caption) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func relation(_ measurement: BenchmarkMeasurement) -> some View {
+        switch yardstick {
+        case .reference:
+            if let percent = measurement.percentOfReference(diskFileSize: entry.target?.fileSizeBytes) {
+                Text("referansa göre \(pocketPercent(percent))").foregroundStyle(quiet).monospacedDigit()
+            }
+        case .baseline:
+            if let change = change(measurement) {
+                HStack(spacing: 3) {
+                    ChangeBadge(fraction: change)
+                    Text("karşılaştırmaya göre").foregroundStyle(quiet)
+                }
+            }
+        }
+    }
+
+    private func change(_ measurement: BenchmarkMeasurement) -> Double? {
+        entry.baseline?.first(where: { $0.test == measurement.test })
+            .flatMap { BenchmarkScoring.improvement(measurement.test, value: measurement.value, baseline: $0.value) }
+    }
+
+    /// CrystalDiskMark's grid of read and write, for comparing with its results.
+    private var allTests: some View {
+        Grid(alignment: .trailing, horizontalSpacing: PocketSpacing.m, verticalSpacing: PocketSpacing.s) {
+            GridRow {
+                Text("").gridColumnAlignment(.leading)
+                Label("Okuma", systemImage: "arrow.up.doc").font(.caption.weight(.semibold)).foregroundStyle(quiet)
+                Label("Yazma", systemImage: "arrow.down.doc").font(.caption.weight(.semibold)).foregroundStyle(quiet)
+            }
+            ForEach(DiskTestProfile.all, id: \.read) { profile in
+                GridRow {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(profile.plainTitle).font(.callout)
+                        Text(profile.label).font(.caption2.monospaced()).foregroundStyle(quiet)
+                    }
+                    .gridColumnAlignment(.leading)
+                    cell(profile.read, profile: profile)
+                    cell(profile.write, profile: profile)
+                }
+            }
+        }
+    }
+
     @ViewBuilder private func cell(_ test: BenchmarkTestID, profile: DiskTestProfile) -> some View {
         if let measurement = entry.measurement(test) {
-            let change = entry.baseline?.first(where: { $0.test == test })
-                .flatMap { BenchmarkScoring.improvement(test, value: measurement.value, baseline: $0.value) }
+            let change = yardstick == .baseline ? change(measurement) : nil
             VStack(alignment: .trailing, spacing: 0) {
                 HStack(spacing: PocketSpacing.xs) {
                     Text(BenchmarkFormat.number(measurement.value, unit: .megabytesPerSecond)).monospacedDigit().font(.body.weight(.semibold))
                     if let change { ChangeBadge(fraction: change) }
                 }
                 if let iops = measurement.iops {
-                    Text(BenchmarkFormat.iops(iops)).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                    Text(BenchmarkFormat.iops(iops)).font(.caption2).monospacedDigit().foregroundStyle(quiet)
                 }
             }
             .help(test.explanation)
@@ -855,9 +1101,8 @@ private struct DiskResultCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: "\(profile.plainTitle), \(test.title): \(BenchmarkFormat.value(measurement))"))
             .accessibilityValue(Text([measurement.iops.map(BenchmarkFormat.iops), change.map(ChangeBadge.spoken)].compactMap { $0 }.joined(separator: ", ")))
-            .transition(.scale(scale: 0.9).combined(with: .opacity))
         } else {
-            Text("—").foregroundStyle(.tertiary)
+            Text("—").foregroundStyle(quiet)
                 .accessibilityLabel(Text(verbatim: "\(profile.plainTitle), \(test.title)"))
                 .accessibilityValue(Text("Ölçülmedi"))
         }

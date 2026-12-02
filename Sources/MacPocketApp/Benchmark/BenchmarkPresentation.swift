@@ -286,3 +286,149 @@ enum BenchmarkFormat {
         return notes
     }
 }
+
+extension BenchmarkTestID {
+    /// What the test stands for in everyday use, one short line under its name. Disk tests have their
+    /// profile's plain title instead.
+    var meaning: String? {
+        switch self {
+        case .coreMarkSingle: String(localized: "Tek işin hızı: uygulama açılışı, arayüzün tepkisi")
+        case .coreMarkMulti: String(localized: "Bütün çekirdekler birlikte: derleme, dışa aktarma")
+        case .compressionSingle: String(localized: "Arşiv oluşturma ve açma, tek dosya")
+        case .compressionMulti: String(localized: "Çok dosyayı aynı anda sıkıştırma")
+        case .hashSingle: String(localized: "Dosya doğrulama, indirme kontrolü, imzalama")
+        case .hashMulti: String(localized: "Toplu doğrulama, yedek bütünlük kontrolü")
+        case .gpuFP32: String(localized: "GPU’nun ham hesap gücü: 3B, efekt, oyun")
+        case .gpuFP16: String(localized: "Yarım hassasiyet: fotoğraf filtreleri, yapay zekâ")
+        case .gpuBandwidth: String(localized: "Büyük doku ve video karelerini taşıma hızı")
+        case .gpuMatrix: String(localized: "Makine öğrenmesinin temel işlemi")
+        case .memoryCopy: String(localized: "Büyük veriyi bellekte bir yerden ötekine taşıma")
+        case .memoryScale: String(localized: "Taşırken her değeri çarpma")
+        case .memoryAdd: String(localized: "İki diziyi toplayıp yazma")
+        case .memoryTriad: String(localized: "Bilimsel hesapların tipik bellek yükü")
+        case .memoryTriadSingle: String(localized: "Tek çekirdeğin bellekten çekebildiği")
+        case .memoryLatency: String(localized: "Dağınık bir veriye ulaşma süresi; düşük olan iyi")
+        default: nil
+        }
+    }
+}
+
+extension BenchmarkMeasurement {
+    /// The result as a percentage of the reference Mac's, 100 = the same; for latency a lower time gives a
+    /// higher percentage, as in the score. Nil for a disk measured with another file size than the reference's:
+    /// a small file lands in the drive's cache and would read as a faster drive.
+    func percentOfReference(diskFileSize: Int64?) -> Double? {
+        if test.category == .disk, let diskFileSize, diskFileSize != DiskBenchmark.defaultFileSize { return nil }
+        return BenchmarkScoring.score(self).map { $0 / BenchmarkScoring.referenceScore * 100 }
+    }
+}
+
+/// The numbers behind "Nasıl hesaplanır?": one test of the shown result scored step by step, its group, and
+/// the overall score. Every number comes from `BenchmarkScoring`, so the example can't drift from the score.
+struct ScoreExplanation: Equatable {
+    struct TestStep: Equatable {
+        let test: BenchmarkTestID
+        let measured: Double
+        let reference: Double
+        /// Already turned around for a lower-is-better test.
+        let ratio: Double
+        let points: Int
+    }
+
+    struct GroupStep: Equatable {
+        let group: BenchmarkScoreGroup
+        let testPoints: [Int]
+        let score: Int
+    }
+
+    struct Tally: Equatable {
+        let group: BenchmarkScoreGroup
+        let testCount: Int
+        let score: Int?
+    }
+
+    let example: TestStep?
+    let exampleGroup: GroupStep?
+    /// The groups of the overall score, in its order, with how many tests each had in this run.
+    let overallGroups: [Tally]
+    let overall: Int?
+    /// Nil when the run had no disk test; a nil score inside means the disk ran unscored.
+    let disk: Tally?
+
+    init(result: BenchmarkResult) {
+        let scores = BenchmarkScoring.scores(for: result)
+        let scored = { (group: BenchmarkScoreGroup) in
+            result.measurements.filter { $0.test.scoreGroup == group }.compactMap { measurement in
+                BenchmarkScoring.score(measurement).map { (measurement, $0) }
+            }
+        }
+        let exampleGroup = BenchmarkScoring.overallGroups.first { !scored($0).isEmpty && scores.groups[$0] != nil }
+        if let exampleGroup, let groupScore = scores.groups[exampleGroup] {
+            let tests = scored(exampleGroup)
+            let (measurement, points) = tests[0]
+            example = BenchmarkScoring.reference(for: measurement.test).map {
+                TestStep(test: measurement.test, measured: measurement.value, reference: $0,
+                         ratio: points / BenchmarkScoring.referenceScore, points: Int(points.rounded()))
+            }
+            self.exampleGroup = GroupStep(group: exampleGroup, testPoints: tests.map { Int($0.1.rounded()) }, score: groupScore)
+        } else {
+            example = nil
+            self.exampleGroup = nil
+        }
+        overallGroups = BenchmarkScoring.overallGroups.map { group in
+            Tally(group: group, testCount: result.measurements.filter { $0.test.scoreGroup == group }.count, score: scores.groups[group])
+        }
+        overall = scores.overall
+        let diskTests = result.measurements.filter { $0.test.category == .disk }.count
+        disk = diskTests > 0 ? Tally(group: .disk, testCount: diskTests, score: scores.groups[.disk]) : nil
+    }
+}
+
+/// "Bu disk ne kaldırır?": whether a drive's single-stream speed keeps up with common ProRes formats.
+/// Playback and editing read one stream, so they are held against sequential read at queue depth 1; recording
+/// and export write one, held against sequential write.
+enum DiskVideoFit {
+    struct Format: Equatable {
+        let name: String
+        let resolution: String
+        /// Apple ProRes White Paper (April 2022), "Target Data Rates".
+        let megabitsPerSecond: Double
+        var megabytesPerSecond: Double { megabitsPerSecond / 8 }
+    }
+
+    static let formats = [
+        Format(name: "4K ProRes 422 HQ · 30p", resolution: "3840×2160", megabitsPerSecond: 884),
+        Format(name: "4K ProRes 422 HQ · 60p", resolution: "3840×2160", megabitsPerSecond: 1_768),
+        Format(name: "8K ProRes 422 HQ · 30p", resolution: "8192×4320", megabitsPerSecond: 3_771),
+        Format(name: "8K ProRes 422 HQ · 60p", resolution: "8192×4320", megabitsPerSecond: 7_542),
+        Format(name: "8K ProRes 4444 XQ · 60p", resolution: "8192×4320", megabitsPerSecond: 16_970),
+    ]
+
+    static let playbackTest = BenchmarkTestID.diskSequentialQ1Read
+    static let recordingTest = BenchmarkTestID.diskSequentialQ1Write
+
+    /// Headroom asked for before a format counts as comfortable: a drive running at its measured limit
+    /// drops frames once anything else touches it.
+    static let comfortableRatio = 1.5
+    /// Above this the ratio says nothing a "Rahat" doesn't.
+    static let ratioShownBelow = 3.0
+
+    enum Verdict: Equatable {
+        case comfortable, borderline, insufficient
+    }
+
+    struct Fit: Equatable {
+        let verdict: Verdict
+        /// Measured speed ÷ required speed.
+        let ratio: Double
+        /// One decimal, rounded down, so 1.49 never shows as "1.5×" beside "Sınırda".
+        var shownRatio: Double { (ratio * 10).rounded(.down) / 10 }
+    }
+
+    static func fit(measured: Double, required: Double) -> Fit? {
+        guard measured.isFinite, measured > 0, required > 0 else { return nil }
+        let ratio = measured / required
+        let verdict: Verdict = ratio >= comfortableRatio ? .comfortable : ratio >= 1 ? .borderline : .insufficient
+        return Fit(verdict: verdict, ratio: ratio)
+    }
+}

@@ -56,6 +56,65 @@ final class BenchmarkRenderTests: XCTestCase {
         XCTAssertEqual(benchmark.startBlockedReason, "Disk testi için en az bir disk seç")
     }
 
+    /// "Nasıl hesaplanır?" beside the score card it explains, and each drive's card with "Bu disk ne kaldırır?":
+    /// the popover's content is drawn on its own (a popover does not draw into an offscreen bitmap), and the cards
+    /// on their own so the table isn't below the fold.
+    func testExplanationAndDiskCards() async throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        PageRenderHarness.withPlainChrome(self)
+        let benchmark = try await Self.modelOverHistoryCopy()
+        let result = try XCTUnwrap(benchmark.displayedResult)
+        let sizes: [(name: String, width: CGFloat)] = [("narrow", 760), ("wide", 1_440)]
+        let variants = { (height: CGFloat) in
+            sizes.flatMap { size in [false, true].map { dark in
+                PageRenderHarness.Variant(name: size.name + (dark ? "-dark" : ""), width: size.width, height: height, dark: dark)
+            } }
+        }
+
+        let explanation = {
+            ScoreExplanationView(explanation: ScoreExplanation(result: result))
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        }
+        // Side by side where the window is wide enough, the popover under the card otherwise.
+        let scoreWithExplanation = ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 24) { BenchmarkScoreCard(benchmark: benchmark).frame(width: 680); explanation() }
+            VStack(alignment: .leading, spacing: 24) { BenchmarkScoreCard(benchmark: benchmark); explanation() }
+        }
+        .padding(24)
+        try PageRenderHarness.render(scoreWithExplanation, name: "explanation", into: directory, variants: variants(1_300))
+
+        // The real drives, then a slow one missing its write test: every verdict and the "—" cell.
+        var entries = result.measurements.contains { $0.test.category == .disk }
+            ? [DiskEntry(target: result.diskTarget, measurements: result.measurements.filter { $0.test.category == .disk }, baseline: nil)] : []
+        entries += (result.additionalDisks ?? []).map { DiskEntry(target: $0.target, measurements: $0.measurements, baseline: nil) }
+        XCTAssertFalse(entries.isEmpty, "the shown run has no disk")
+        entries.append(DiskEntry(target: BenchmarkDiskTarget(volumeName: "USB Bellek", volumePath: "/Volumes/USB", fileSizeBytes: DiskBenchmark.defaultFileSize),
+                                 measurements: [BenchmarkMeasurement(test: .diskSequentialQ1Read, value: 300),
+                                                BenchmarkMeasurement(test: .diskRandomQ1Read, value: 9.4),
+                                                BenchmarkMeasurement(test: .diskRandomQ1Write, value: 2.1)],
+                                 baseline: nil))
+        let cards = ScrollView {
+            PocketEqualHeightGrid(minimumWidth: 420, spacing: 16) {
+                ForEach(entries) { entry in DiskResultCard(entry: entry) }
+            }
+            .padding(24)
+        }
+        try PageRenderHarness.render(cards, name: "disk-fit", into: directory, variants: variants(1_500))
+
+        // "Karşılaştırmaya göre" on a category card: one column of changes, no reference percentages.
+        let baselineResult = try XCTUnwrap(benchmark.baseline)
+        try PageRenderHarness.render(CategoryResultCard(category: .memory, result: result, baseline: baselineResult, yardstick: .baseline)
+                                        .fixedSize(horizontal: false, vertical: true).padding(24),
+                                     name: "category-compared", into: directory, variants: variants(700))
+
+        // "Karşılaştırmaya göre": the figures show the change instead of the reference percentage.
+        let first = entries[0]
+        let compared = DiskEntry(target: first.target, measurements: first.measurements,
+                                 baseline: first.measurements.map { BenchmarkMeasurement(test: $0.test, value: $0.value * 1.04) })
+        try PageRenderHarness.render(DiskResultCard(entry: compared, yardstick: .baseline).fixedSize(horizontal: false, vertical: true).padding(24), name: "disk-fit-compared",
+                                     into: directory, variants: variants(900))
+    }
+
     /// Score bars on a Mac faster than twice the reference: the scale grows and the reference tick moves left.
     func testScoreBarsBeyondTwiceTheReference() throws {
         let directory = try PageRenderHarness.outputDirectory()
@@ -100,6 +159,15 @@ final class BenchmarkRenderTests: XCTestCase {
             ("Large: stress tile memory", BenchmarkCategory.memory.tint, nil, panel),
             ("Large: stress tile temperature", .orange, nil, panel),
             ("Large: stress tile power", PocketTheme.power, nil, panel),
+            // Result tables, disk figures and the score explanation.
+            ("Quiet caption on card", PocketTone.neutral.readableTextColor, nil, panel),
+            ("Quiet caption on page", PocketTone.neutral.readableTextColor, nil, PocketTheme.background),
+            ("Quiet caption on explanation flow", PocketTone.neutral.readableTextColor, PocketTone.neutral.readableTextColor.opacity(0.08), panel),
+            ("Nasıl hesaplanır? button", PocketTone.accent.readableTextColor, PocketTone.accent.color.opacity(0.12), panel),
+            ("Verdict Yetmez badge", PocketTone.critical.readableTextColor, PocketTone.critical.color.opacity(0.12), panel),
+            ("UI: reference tick", Color.primary.opacity(0.55), nil, panel),
+            ("UI: meter memory fill", BenchmarkCategory.memory.tint, nil, panel),
+            ("UI: meter disk fill", BenchmarkCategory.disk.tint, nil, panel),
             ("Reference: disk green #22A55B", PocketTheme.disk, nil, panel),
         ]
         let swatch: CGFloat = 24
