@@ -7,10 +7,11 @@ struct BannerStack: View {
     @Binding var showExternalDiff: Bool
     @Environment(\.sshNavigate) private var navigate
     @State private var confirmReload = false
+    @State private var showPermissionDetails = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let banners = BannerBuilder.banners(for: model.store)
+        let banners = BannerBuilder.banners(for: model.store, permissionIssues: model.permissionIssues)
         // One container: the cards render together and materialize in and out as file state changes. Its
         // spacing stays below the 6 pt gap between cards so neighbouring cards do not merge at rest.
         GlassEffectContainer(spacing: 2) {
@@ -46,10 +47,6 @@ struct BannerStack: View {
                 }
                 Button(String(localized: "SSH.banner.missing.choose", defaultValue: "Başka Dosya Seç…")) { navigate(.settings) }
             }
-        case .notDownloaded:
-            BannerRow(icon: "icloud.and.arrow.down", tint: .blue, message: Messages.text(for: ConfigLoadState.notDownloaded) ?? "") {
-                Button(String(localized: "SSH.banner.retry", defaultValue: "Yeniden Dene")) { model.store.load() }
-            }
         case .notUTF8:
             BannerRow(icon: "exclamationmark.triangle", tint: .red, message: Messages.text(for: ConfigLoadState.notUTF8) ?? "") {
                 EmptyView()
@@ -62,6 +59,17 @@ struct BannerStack: View {
             BannerRow(icon: "exclamationmark.triangle", tint: .orange, message: String(localized: "SSH.banner.bom", defaultValue: "Bu dosya ssh'in okuyamadığı bir bayt sıra işaretiyle (BOM) başlıyor.")) {
                 Button(String(localized: "SSH.banner.bom.remove", defaultValue: "BOM'u Kaldır")) {
                     do { try model.store.apply { $0.removeByteOrderMark() } } catch { model.errorMessage = Messages.text(for: error) }
+                }
+            }
+        case .permissions(let total, let fixable):
+            let count = String(total)
+            BannerRow(icon: "lock.trianglebadge.exclamationmark", tint: .orange,
+                      message: String(localized: "SSH.banner.permissions %@", defaultValue: "~/.ssh içinde izni ya da sahibi uygun olmayan \(count) öğe var; ssh bazılarını kullanmayı reddedebilir.")) {
+                Button(String(localized: "SSH.banner.permissions.details", defaultValue: "Ayrıntılar")) { showPermissionDetails = true }
+                    .popover(isPresented: $showPermissionDetails, arrowEdge: .bottom) { PermissionDetails(model: model) }
+                if fixable > 0 {
+                    Button(String(localized: "SSH.banner.permissions.fix", defaultValue: "İzinleri Düzelt")) { model.fixPermissions() }
+                        .help(String(localized: "SSH.banner.permissions.fix.help", defaultValue: "Yalnızca listelenen öğelerin izinlerini değiştirir (chmod). Hiçbir dosya silinmez, taşınmaz ya da yeniden yazılmaz."))
                 }
             }
         case .unparsableLines(let first, let count):
@@ -86,6 +94,33 @@ struct BannerStack: View {
                 EmptyView()
             }
         }
+    }
+}
+
+/// What the permission banner refers to: one line per item, with the mode a fix sets.
+private struct PermissionDetails: View {
+    let model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "SSH.permissions.title", defaultValue: "İzin Denetimi")).font(.headline)
+            ForEach(model.permissionIssues) { issue in
+                Label {
+                    Text(verbatim: Messages.text(for: issue, displayPath: model.settings.displayPath(for: issue.url)))
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: issue.isFixable ? "lock.open" : "person.crop.circle.badge.exclamationmark")
+                        .foregroundStyle(.orange)
+                }
+                .font(.callout.monospacedDigit())
+            }
+            Text(String(localized: "SSH.permissions.note", defaultValue: "ssh, başkalarının okuyabildiği anahtarları ve başkalarının yazabildiği config dosyasını reddeder. Sembolik bağlara dokunulmaz."))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(width: 380, alignment: .leading)
     }
 }
 

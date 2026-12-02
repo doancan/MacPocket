@@ -32,20 +32,37 @@ public struct SSHImportPlan: Equatable, Sendable {
     public var hosts: [ImportHost] = []
     public var skippedHosts: [String] = []
     public var keys: [ImportKey] = []
-    /// Things the user should know: unreadable files, iCloud files that are not downloaded yet, Match blocks.
+    /// Things the user should know: unreadable files, Match blocks, settings a merge leaves out.
     public var warnings: [ImportWarning] = []
+    /// The source config's whole text, when it becomes the configuration as is: the destination has no
+    /// configuration yet (a restore onto a new Mac), the source has no Include and no key was renamed. Global
+    /// settings, `Host *` and Match blocks then come along; otherwise only `hosts` are added.
+    public var configReplacement: String?
+    /// Files the replaced config `Include`s from inside the source folder, as paths relative to it (for example
+    /// `conf.d/work`); copied to the same place under `~/.ssh` so the Include lines keep working.
+    public var includeFiles: [String] = []
+    /// known_hosts lines of the source that the destination's known_hosts lacks (appended, never replacing).
+    public var knownHostsToAdd: [String] = []
+    /// Source known_hosts lines whose host has a different key of the same type in the destination; added only
+    /// when the user chooses to.
+    public var knownHostsConflicts: [KnownHostsConflict] = []
     public let sourceConfig: URL?
     public let sourceDirectory: URL
 
-    public var isEmpty: Bool { hosts.isEmpty && keys.allSatisfy { $0.disposition == .alreadyPresent } }
+    public var isEmpty: Bool {
+        hosts.isEmpty && configReplacement == nil && knownHostsToAdd.isEmpty && knownHostsConflicts.isEmpty
+            && keys.allSatisfy { $0.disposition == .alreadyPresent }
+    }
 }
 
 public enum ImportWarning: Equatable, Sendable {
     case noConfigFound
     case unreadable(String)
-    case notDownloaded(String)
     case notUTF8(String)
     case matchBlocksSkipped(Int)
+    /// Global settings and wildcard `Host` blocks of the source that a merge does not bring (count of lines and
+    /// blocks).
+    case settingsSkipped(Int)
     case missingKey(host: String, path: String)
 }
 
@@ -54,20 +71,23 @@ public struct ImportResult: Equatable, Sendable {
     public var addedHosts: [String] = []
 }
 
-/// Brings hosts and keys from another Mac's `~/.ssh` (or any folder or config file, for example one kept in
-/// iCloud Drive) into this one. Planning only reads; applying copies keys with the permissions ssh requires,
+/// Brings hosts, keys and known_hosts entries from another Mac's `~/.ssh` (or a backup of it, or any config
+/// file) into this one. Planning only reads; applying copies keys with the permissions ssh requires,
 /// never overwrites an existing file, and leaves the host edits to the caller so they go through the normal
 /// diff, validation and backup of a save.
 public struct SSHImporter: Sendable {
     private let home: URL
     private let destination: URL
+    private let knownHostsFile: URL
 
     /// - Parameters:
     ///   - home: the user's home; `~` in imported IdentityFile values resolves here.
     ///   - destination: the directory keys are copied into (`~/.ssh`).
-    public init(home: URL, destination: URL) {
+    ///   - knownHostsFile: the known_hosts file entries are added to; `destination/known_hosts` when nil.
+    public init(home: URL, destination: URL, knownHostsFile: URL? = nil) {
         self.home = home
         self.destination = destination
+        self.knownHostsFile = knownHostsFile ?? destination.appending(path: "known_hosts")
     }
 
     // MARK: Planning
@@ -81,12 +101,11 @@ public struct SSHImporter: Sendable {
         var isDirectory: ObjCBool = false
         fm.fileExists(atPath: source.path, isDirectory: &isDirectory)
         let directory = isDirectory.boolValue ? source : source.deletingLastPathComponent()
-        let configFile: URL? = isDirectory.boolValue ? Self.configFile(in: directory) : source
+        // A single known_hosts file (for example a backup of it) is recognized by its content, whatever its name.
+        let sourceIsKnownHosts = !isDirectory.boolValue && Self.looksLikeKnownHosts(source)
+        let configFile: URL? = isDirectory.boolValue ? Self.configFile(in: directory) : (sourceIsKnownHosts ? nil : source)
         var plan = SSHImportPlan(sourceConfig: configFile, sourceDirectory: directory)
         var warnings: [ImportWarning] = []
-
-        let cloudPlaceholders = Self.cloudPlaceholders(in: directory)
-        warnings += cloudPlaceholders.map { .notDownloaded($0) }
 
         // Keys first: hosts are rewritten against what the key plan decided.
         plan.keys = discoverKeys(in: directory, warnings: &warnings)
@@ -103,6 +122,15 @@ public struct SSHImporter: Sendable {
                     entries.append(SourceHost(entry: included.entry, group: nil, origin: included.file))
                 }
                 warnings.append(contentsOf: Self.matchWarning(root))
+                let destinationIsEmpty = document.render().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                let renamed = plan.keys.contains { if case .renamed = $0.disposition { true } else { false } }
+                if destinationIsEmpty && !renamed, let files = restorableIncludeFiles(of: root, in: directory) {
+                    plan.configReplacement = text
+                    plan.includeFiles = files
+                } else {
+                    let skipped = root.globalDirectives.count + root.hosts.filter(\.isPattern).count
+                    if skipped > 0 { warnings.append(.settingsSkipped(skipped)) }
+                }
                 for source in entries where !source.entry.isPattern {
                     let (entry, group, origin) = (source.entry, source.group, source.origin)
                     let alias = entry.patterns.joined(separator: " ")
@@ -118,11 +146,19 @@ public struct SSHImporter: Sendable {
             case .failure(.notUTF8):
                 warnings.append(.notUTF8(configFile.path))
             }
-        } else if plan.keys.isEmpty {
+        } else if plan.keys.isEmpty && !sourceIsKnownHosts {
             warnings.append(.noConfigFound)
         }
+        let knownHostsSource = sourceIsKnownHosts ? source : directory.appending(path: "known_hosts")
+        (plan.knownHostsToAdd, plan.knownHostsConflicts) = knownHostsMerge(from: knownHostsSource, warnings: &warnings)
         plan.warnings = warnings
         return plan
+    }
+
+    /// known_hosts lines and no Host blocks.
+    static func looksLikeKnownHosts(_ url: URL) -> Bool {
+        guard case .success(let text) = readText(url) else { return false }
+        return !KnownHostsDocument(parsing: text).entries.isEmpty && ConfigDocument(parsing: text).hosts.isEmpty
     }
 
     static func configFile(in directory: URL) -> URL? {
@@ -153,14 +189,57 @@ public struct SSHImporter: Sendable {
         document.matches.isEmpty ? [] : [.matchBlocksSkipped(document.matches.count)]
     }
 
-    /// `~/Library/Mobile Documents` files not yet downloaded appear as hidden `.name.icloud` stubs.
-    static func cloudPlaceholders(in directory: URL) -> [String] {
-        guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return [] }
-        let stubs = names.filter { $0.hasPrefix(".") && $0.hasSuffix(".icloud") }
-            .map { String($0.dropFirst().dropLast(".icloud".count)) }
-        // Newer macOS keeps the name and marks the file dataless: reading it downloads it, so say so up front.
-        let dataless = names.filter { !$0.hasPrefix(".") && CloudFiles.isDataless(directory.appending(path: $0)) }
-        return (stubs + dataless).sorted()
+    /// The files the Includes of `root` name inside `directory`, relative to it, when every one of them can be put
+    /// at the same place under the destination: Include paths are relative or `~/.ssh/…`, and no destination
+    /// file with that name differs (nothing is ever overwritten). nil otherwise: the hosts are merged instead.
+    private func restorableIncludeFiles(of root: ConfigDocument, in directory: URL) -> [String]? {
+        let resolver = IncludeResolver(homeDirectory: home, relativeBase: directory)
+        let base = directory.standardizedFileURL.path + "/"
+        var files: [String] = []
+        for include in root.includes {
+            for pattern in include.paths {
+                let relative: String
+                if pattern.hasPrefix("~/.ssh/") { relative = String(pattern.dropFirst("~/.ssh/".count)) }
+                else if pattern.hasPrefix("/") || pattern.hasPrefix("~") { return nil }
+                else { relative = pattern }
+                for file in resolver.resolvedFiles(for: relative) {
+                    let path = file.standardizedFileURL.path
+                    guard path.hasPrefix(base) else { return nil }
+                    let name = String(path.dropFirst(base.count))
+                    let target = destination.appending(path: name)
+                    if FileManager.default.fileExists(atPath: target.path) {
+                        guard let ours = try? RegularFile.read(target, limit: nil), let theirs = try? RegularFile.read(file, limit: nil),
+                              ours == theirs else { return nil }
+                        continue
+                    }
+                    if !files.contains(name) { files.append(name) }
+                }
+            }
+        }
+        return files
+    }
+
+    /// Lines of the source's known_hosts the destination lacks, split into additions and conflicts; none when
+    /// the source has no known_hosts.
+    private func knownHostsMerge(from source: URL, warnings: inout [ImportWarning]) -> ([String], [KnownHostsConflict]) {
+        guard FileManager.default.fileExists(atPath: source.path) else { return ([], []) }
+        let theirs: String
+        switch Self.readText(source) {
+        case .success(let text): theirs = text
+        case .failure(.unreadable): warnings.append(.unreadable(source.path)); return ([], [])
+        case .failure(.notUTF8): warnings.append(.notUTF8(source.path)); return ([], [])
+        }
+        let ours: String
+        if FileManager.default.fileExists(atPath: knownHostsFile.path) {
+            guard case .success(let text) = Self.readText(knownHostsFile) else {
+                warnings.append(.unreadable(knownHostsFile.path))
+                return ([], [])
+            }
+            ours = text
+        } else {
+            ours = ""
+        }
+        return KnownHostsMerge.plan(from: theirs, into: ours)
     }
 
     private func discoverKeys(in directory: URL, warnings: inout [ImportWarning]) -> [ImportKey] {
@@ -256,6 +335,22 @@ public struct SSHImporter: Sendable {
                 let publicTarget = destination.appending(path: name + ".pub")
                 if !fm.fileExists(atPath: publicTarget.path) { try write(source: pub, to: publicTarget, mode: 0o644) }
             }
+            copied.append(name)
+        }
+        return copied
+    }
+
+    /// Copies the Include files of a replaced config (`includeFiles`) to the same relative place under the
+    /// destination: folders 0700, files 0600, never replacing anything. Returns the paths copied.
+    public func copyIncludeFiles(of plan: SSHImportPlan) throws -> [String] {
+        let fm = FileManager.default
+        var copied: [String] = []
+        for name in plan.includeFiles {
+            let target = destination.appending(path: name)
+            if fm.fileExists(atPath: target.path) { continue }
+            try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                   attributes: [.posixPermissions: 0o700])
+            try write(source: plan.sourceDirectory.appending(path: name), to: target, mode: 0o600)
             copied.append(name)
         }
         return copied

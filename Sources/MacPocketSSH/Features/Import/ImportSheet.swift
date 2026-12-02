@@ -7,86 +7,154 @@ struct ImportSheet: View {
     @Bindable var model: AppModel
     let plan: SSHImportPlan
     @State private var working = false
+    @State private var includeConflicts = false
 
     var body: some View {
         VStack(spacing: 0) {
-            Form {
-                Section {
-                    LabeledContent(String(localized: "SSH.import.source", defaultValue: "Kaynak")) {
-                        Text(verbatim: plan.sourceDirectory.path).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                    }
-                    if let config = plan.sourceConfig {
-                        LabeledContent(String(localized: "SSH.import.config", defaultValue: "Config")) {
-                            Text(verbatim: config.lastPathComponent)
-                        }
+            if let report = model.restoreReport {
+                RestoreReportView(model: model, report: report)
+            } else {
+                review
+            }
+            Divider()
+            footer
+        }
+        .frame(minWidth: 540, idealWidth: 580, minHeight: 440, idealHeight: 560)
+    }
+
+    // MARK: Review
+
+    private var review: some View {
+        Form {
+            Section {
+                LabeledContent(String(localized: "SSH.import.source", defaultValue: "Kaynak")) {
+                    Text(verbatim: plan.sourceDirectory.path).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                }
+                if let config = plan.sourceConfig {
+                    LabeledContent(String(localized: "SSH.import.config", defaultValue: "Config")) {
+                        Text(verbatim: config.lastPathComponent)
                     }
                 }
-                if !plan.warnings.isEmpty {
-                    Section(String(localized: "SSH.import.warnings", defaultValue: "Dikkat")) {
-                        ForEach(Array(plan.warnings.enumerated()), id: \.offset) { _, warning in
-                            Label(Self.text(for: warning), systemImage: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.orange)
-                                .font(.callout)
-                        }
+            }
+            if !plan.warnings.isEmpty {
+                Section(String(localized: "SSH.import.warnings", defaultValue: "Dikkat")) {
+                    ForEach(Array(plan.warnings.enumerated()), id: \.offset) { _, warning in
+                        Label(Self.text(for: warning), systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .font(.callout)
                     }
                 }
-                Section(hostsTitle) {
-                    if plan.hosts.isEmpty {
-                        Text(String(localized: "SSH.import.hosts.none", defaultValue: "Eklenecek yeni host yok."))
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(plan.hosts) { host in
-                        LabeledContent {
-                            Text(verbatim: Self.detail(of: host)).foregroundStyle(.secondary).lineLimit(1)
-                        } label: {
-                            Label(host.id, systemImage: "server.rack")
-                        }
-                    }
-                    if !plan.skippedHosts.isEmpty {
-                        let names = plan.skippedHosts.joined(separator: ", ")
-                        Text(String(localized: "SSH.import.hosts.skipped %@", defaultValue: "Zaten tanımlı olduğu için atlanan: \(names)"))
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-                Section(keysTitle) {
-                    if plan.keys.isEmpty {
-                        Text(String(localized: "SSH.import.keys.none", defaultValue: "Kaynakta özel anahtar bulunamadı."))
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(plan.keys) { key in
-                        LabeledContent {
-                            Text(verbatim: Self.status(of: key)).foregroundStyle(.secondary)
-                        } label: {
-                            Label(key.name, systemImage: "key")
-                        }
-                    }
-                    if !plan.keys.isEmpty {
-                        Text(String(localized: "SSH.import.keys.note", defaultValue: "Anahtarlar hemen ~/.ssh içine kopyalanır (yalnızca sahibi okuyabilir). Mevcut hiçbir dosyanın üzerine yazılmaz."))
+            }
+            if plan.configReplacement != nil {
+                Section(String(localized: "SSH.import.restoreConfig", defaultValue: "Config")) {
+                    Label(String(localized: "SSH.import.restoreConfig.note", defaultValue: "Bu Mac’te henüz config yok: yedekteki dosya olduğu gibi alınır (genel ayarlar, Host * ve Match blokları dahil)."),
+                          systemImage: "doc.on.doc")
+                    if !plan.includeFiles.isEmpty {
+                        let files = plan.includeFiles.joined(separator: ", ")
+                        Text(String(localized: "SSH.import.restoreConfig.includes %@", defaultValue: "Include dosyaları da ~/.ssh içine kopyalanır: \(files)"))
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
             }
-            .formStyle(.grouped)
-            Divider()
-            HStack {
-                if !plan.hosts.isEmpty {
+            Section(hostsTitle) {
+                if plan.hosts.isEmpty {
+                    Text(String(localized: "SSH.import.hosts.none", defaultValue: "Eklenecek yeni host yok."))
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(plan.hosts) { host in
+                    LabeledContent {
+                        Text(verbatim: Self.detail(of: host)).foregroundStyle(.secondary).lineLimit(1)
+                    } label: {
+                        Label(host.id, systemImage: "server.rack")
+                    }
+                }
+                if !plan.skippedHosts.isEmpty {
+                    let names = plan.skippedHosts.joined(separator: ", ")
+                    Text(String(localized: "SSH.import.hosts.skipped %@", defaultValue: "Zaten tanımlı olduğu için atlanan: \(names)"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Section(keysTitle) {
+                if plan.keys.isEmpty {
+                    Text(String(localized: "SSH.import.keys.none", defaultValue: "Kaynakta özel anahtar bulunamadı."))
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(plan.keys) { key in
+                    LabeledContent {
+                        Text(verbatim: Self.status(of: key)).foregroundStyle(.secondary)
+                    } label: {
+                        Label(key.name, systemImage: "key")
+                    }
+                }
+                if !plan.keys.isEmpty {
+                    Text(String(localized: "SSH.import.keys.note", defaultValue: "Anahtarlar hemen ~/.ssh içine kopyalanır (yalnızca sahibi okuyabilir). Mevcut hiçbir dosyanın üzerine yazılmaz."))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            knownHostsSection
+        }
+        .formStyle(.grouped)
+    }
+
+    @ViewBuilder private var knownHostsSection: some View {
+        Section(String(localized: "SSH.import.knownHosts", defaultValue: "Bilinen Sunucular (known_hosts)")) {
+            let added = String(plan.knownHostsToAdd.count)
+            let conflicts = String(plan.knownHostsConflicts.count)
+            if plan.knownHostsToAdd.isEmpty && plan.knownHostsConflicts.isEmpty {
+                Text(String(localized: "SSH.import.knownHosts.none", defaultValue: "Eklenecek known_hosts kaydı yok."))
+                    .foregroundStyle(.secondary)
+            } else {
+                Label(String(localized: "SSH.import.knownHosts.summary %@ %@", defaultValue: "\(added) kayıt eklenecek · \(conflicts) çakışma"),
+                      systemImage: "checkmark.shield")
+            }
+            if !plan.knownHostsConflicts.isEmpty {
+                ForEach(plan.knownHostsConflicts) { conflict in
+                    Label {
+                        Text(verbatim: "\(conflict.host) · \(conflict.keyType)").lineLimit(1).truncationMode(.middle)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                }
+                Toggle(String(localized: "SSH.import.knownHosts.includeConflicts", defaultValue: "Çakışan anahtarları da ekle"), isOn: $includeConflicts)
+                Text(String(localized: "SSH.import.knownHosts.conflictNote", defaultValue: "Bu sunucular için bu Mac’te farklı bir anahtar kayıtlı. Sunucu anahtarı değişmiş olabilir; emin değilseniz eklemeyin. Mevcut kayıtlar hiçbir durumda silinmez."))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if !plan.knownHostsToAdd.isEmpty || !plan.knownHostsConflicts.isEmpty {
+                Text(String(localized: "SSH.import.knownHosts.note", defaultValue: "Kayıtlar mevcut dosyanın sonuna eklenir; önce yedeği alınır."))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: Footer
+
+    @ViewBuilder private var footer: some View {
+        HStack {
+            if model.restoreReport != nil {
+                Text(String(localized: "SSH.import.hosts.draftNote", defaultValue: "Hostlar değişiklik olarak eklenir; Kaydet’e basana kadar dosyaya yazılmaz."))
+                    .font(.footnote).foregroundStyle(.secondary)
+                Spacer()
+                Button(String(localized: "SSH.action.done", defaultValue: "Bitti")) { model.finishImport() }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+            } else {
+                if !plan.hosts.isEmpty || plan.configReplacement != nil {
                     Text(String(localized: "SSH.import.hosts.draftNote", defaultValue: "Hostlar değişiklik olarak eklenir; Kaydet’e basana kadar dosyaya yazılmaz."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(String(localized: "SSH.action.cancel", defaultValue: "Vazgeç"), role: .cancel) { model.importPlan = nil }
+                Button(String(localized: "SSH.action.cancel", defaultValue: "Vazgeç"), role: .cancel) { model.finishImport() }
                     .keyboardShortcut(.cancelAction)
                 Button(String(localized: "SSH.import.confirm", defaultValue: "İçe Aktar")) {
                     working = true
-                    Task { await model.confirmImport(); working = false }
+                    Task { await model.confirmImport(includingConflicts: includeConflicts); working = false }
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
                 .disabled(plan.isEmpty || working)
             }
-            .padding(12)
         }
-        .frame(minWidth: 520, idealWidth: 560, minHeight: 420, idealHeight: 520)
+        .padding(12)
     }
 
     private var hostsTitle: String {
@@ -118,7 +186,7 @@ struct ImportSheet: View {
         switch warning {
         case .noConfigFound: String(localized: "SSH.import.warn.noConfig", defaultValue: "Bu klasörde config dosyası ya da anahtar bulunamadı.")
         case .unreadable(let path): String(localized: "SSH.import.warn.unreadable %@", defaultValue: "Okunamadı: \(path)")
-        case .notDownloaded(let name): String(localized: "SSH.import.warn.cloud %@", defaultValue: "“\(name)” iCloud’dan henüz indirilmemiş. Finder’da indirip yeniden deneyin.")
+        case .settingsSkipped(let count): String(localized: "SSH.import.warn.settings %lld", defaultValue: "Mevcut config korunduğu için kaynaktaki \(count) genel ayar ya da joker (Host *) bloğu aktarılmaz; gerekirse elle ekleyin.")
         case .notUTF8(let path): String(localized: "SSH.import.warn.notUTF8 %@", defaultValue: "UTF-8 olmayan dosya, içe aktarılamadı: \(path)")
         case .matchBlocksSkipped(let count): String(localized: "SSH.import.warn.match %lld", defaultValue: "\(count) Match bloğu aktarılmaz; gerekirse elle ekleyin.")
         case .missingKey(let host, let path): String(localized: "SSH.import.warn.missingKey %@ %@", defaultValue: "“\(host)” için anahtar bulunamadı: \(path)")
@@ -193,7 +261,7 @@ struct SystemLinkSheet: View {
             .formStyle(.grouped)
             Divider()
             HStack {
-                Text(String(localized: "SSH.systemLink.backup", defaultValue: "Değişen dosyaların yedeği önce alınır; Yedekler sekmesinden geri yükleyebilirsiniz."))
+                Text(String(localized: "SSH.systemLink.backup", defaultValue: "Değişen dosyaların yedeği önce alınır; Kayıt Geçmişi sekmesinden geri yükleyebilirsiniz."))
                     .font(.footnote).foregroundStyle(.secondary)
                 Spacer()
                 Button(String(localized: "SSH.action.cancel", defaultValue: "Vazgeç"), role: .cancel) { model.systemLinkPlan = nil }

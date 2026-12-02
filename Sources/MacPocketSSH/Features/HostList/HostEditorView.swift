@@ -20,7 +20,15 @@ struct HostEditorView: View {
                 }
             }
             Section(String(localized: "SSH.editor.section.connection", defaultValue: "Bağlantı")) {
-                TextField(String(localized: "SSH.editor.alias", defaultValue: "Alias"), text: $editor.aliasText)
+                if isPattern {
+                    // `Host *` and other patterns are not a name to connect to: say what the block does.
+                    TextField(String(localized: "SSH.editor.pattern", defaultValue: "Desen"), text: $editor.aliasText)
+                    Text(String(localized: "SSH.editor.pattern.note", defaultValue: "Bu blok, desene uyan her host için varsayılan ayarları tanımlar; doğrudan bağlanılamaz. “*” tüm hostlar demektir."))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else {
+                    TextField(String(localized: "SSH.editor.alias", defaultValue: "Alias"), text: $editor.aliasText)
+                }
                 field("HostName", help: String(localized: "SSH.help.HostName", defaultValue: "Bağlanılacak gerçek sunucu adı veya IP adresi."))
                 field("User", help: String(localized: "SSH.help.User", defaultValue: "Sunucudaki kullanıcı adı."))
                 field("Port", help: String(localized: "SSH.help.Port", defaultValue: "SSH portu (varsayılan 22)."))
@@ -116,6 +124,11 @@ struct HostEditorView: View {
                 editor.identityFiles.append(path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path)
             }
         }
+    }
+
+    /// Wildcards or negation in any pattern (ssh's own rule, as `HostEntry.isPattern`).
+    private var isPattern: Bool {
+        editor.aliasText.contains { $0 == "*" || $0 == "?" || $0 == "!" }
     }
 
     private func field(_ key: String, help: String) -> some View {

@@ -70,7 +70,6 @@ enum Messages {
     static func knownHostsLoadText(for state: ConfigLoadState) -> String? {
         switch state {
         case .loaded: nil
-        case .notDownloaded: String(localized: "SSH.knownHosts.notDownloaded", defaultValue: "known_hosts dosyası iCloud’da; bu Mac’e henüz indirilmedi.")
         case .missing: String(localized: "SSH.knownHosts.missing", defaultValue: "Henüz known_hosts dosyası yok. ssh ilk bağlantıda oluşturur.")
         case .notUTF8: String(localized: "SSH.knownHosts.notUTF8", defaultValue: "known_hosts dosyası geçerli UTF-8 değil. Kayıtları gösterilemez ve dosya hiçbir zaman yeniden yazılmaz.")
         case .unreadable(let detail): String(localized: "SSH.knownHosts.unreadable %@", defaultValue: "known_hosts dosyası okunamadı: \(detail)")
@@ -81,7 +80,6 @@ enum Messages {
         switch state {
         case .loaded: nil
         case .missing: String(localized: "SSH.load.missing", defaultValue: "Config dosyası henüz yok.")
-        case .notDownloaded: String(localized: "SSH.load.notDownloaded", defaultValue: "Config dosyası iCloud’da; bu Mac’e indiriliyor. Birkaç saniye sonra yeniden deneyin.")
         case .notUTF8: String(localized: "SSH.load.notUTF8", defaultValue: "Dosya geçerli UTF-8 değil. Salt okunur gösteriliyor ve asla yeniden yazılmayacak.")
         case .unreadable(let detail): String(localized: "SSH.load.unreadable %@", defaultValue: "Dosya okunamadı: \(detail)")
         }
@@ -118,12 +116,40 @@ enum Messages {
         }
     }
 
+    /// One line per permission problem: which item, what is wrong, and what a fix sets.
+    static func text(for issue: PermissionIssue, displayPath: String) -> String {
+        switch issue.problem {
+        case .tooOpen(let mode, let fixed):
+            let current = String(mode, radix: 8)
+            let target = String(fixed, radix: 8)
+            return String(localized: "SSH.permissions.tooOpen %@ %@ %@", defaultValue: "\(displayPath): \(current) → \(target)")
+        case .wrongOwner:
+            return String(localized: "SSH.permissions.wrongOwner %@", defaultValue: "\(displayPath) başka bir kullanıcıya ait; ssh kullanmayabilir. Yönetici olarak chown ile düzeltin.")
+        }
+    }
+
+    static func text(for status: KeyPairStatus) -> String {
+        switch status {
+        case .matches: String(localized: "SSH.restore.key.matches", defaultValue: "Özel ve açık anahtar eşleşiyor")
+        case .mismatch: String(localized: "SSH.restore.key.mismatch", defaultValue: ".pub dosyası bu anahtara ait değil")
+        case .needsPassphrase: String(localized: "SSH.restore.key.needsPassphrase", defaultValue: "Parolalı; agent’a eklerken parola sorulur")
+        case .noPublicKey: String(localized: "SSH.restore.key.noPublic", defaultValue: ".pub dosyası yok")
+        case .failed(let detail): String(localized: "SSH.restore.key.failed %@", defaultValue: "Denetlenemedi: \(detail)")
+        }
+    }
+
     static func text(for error: any Error) -> String {
         if let error = error as? ConfigStoreError { return text(for: error) }
         if let error = error as? ConfigEditError { return text(for: error) }
         if let error = error as? KnownHostsStoreError { return text(for: error) }
         if let error = error as? HostResolverError { return text(for: error) }
         if let error = error as? KeyManagerError { return text(for: error) }
+        if let error = error as? SSHExportError {
+            switch error {
+            case .sourceMissing(let path): return String(localized: "SSH.export.error.missing %@", defaultValue: "Yedeklenecek klasör yok: \(path)")
+            case .destinationInsideSource: return String(localized: "SSH.export.error.inside", defaultValue: "Yedek, ~/.ssh klasörünün içine kaydedilemez. Başka bir konum seçin.")
+            }
+        }
         if let error = error as? KeyAssignmentError {
             switch error {
             case .hostNotFound(let alias): return String(localized: "SSH.keys.error.hostNotFound %@", defaultValue: "“\(alias)” host'u dosyada bulunamadı.")
