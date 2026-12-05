@@ -2903,7 +2903,11 @@
 "1–9 ile seç, ⌘W ile kapat" = "Choose with 1–9, close with ⌘W";
 "1–9 seç · ⌘W kapat · M küçült · Esc kapat" = "1–9 choose · ⌘W close · M minimize · Esc dismiss";
 "Ada göre (A–Z)" = "By name (A–Z)";
-"Açılış sırası, macOS’un pencerelere verdiği numaralara göre belirlenir." = "Opening order follows the numbers macOS gives windows as they open.";
+"dockPreview.size.small" = "Small";
+"dockPreview.size.medium" = "Medium";
+"dockPreview.size.large" = "Large";
+"Bu uygulamanın ⌘N ile açılan bir Yeni menü öğesi yok." = "This app has no New menu item that opens with ⌘N.";
+"Uygulama yeni pencere isteğine yanıt vermedi." = "The app didn’t respond to the new window request.";
 "Açılış sırasına göre" = "By opening order";
 "Bütün pencereler küçültülmüş" = "All windows are minimized";
 "Dock simgelerini okumak ve pencere işlemleri için gerekli." = "Needed to read Dock icons and act on windows.";

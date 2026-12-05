@@ -52,6 +52,10 @@ final class DockPreviewService: ObservableObject {
     private var previews = WindowPreviewProvider()
     private var applicationCommander: any DockApplicationCommanding
     private var hoverPolicy = DockHoverPolicy()
+    /// Opening order needs observed creation events; the shared lifecycle observation runs only while previews are
+    /// on with that order chosen.
+    private let lifecycleObservation = WindowLifecycleObservation()
+    private var lifecycleLeased = false
     /// The last catalog read, kept so order and filter changes re-project without another read.
     private var catalogWindows: [SwitchableWindow] = []
     private var candidate: DockHoverItem?
@@ -126,6 +130,7 @@ final class DockPreviewService: ObservableObject {
         if settings.thumbnails != old.thumbnails || settings.live != old.live || settings.previewSize != old.previewSize {
             restartThumbnails()
         }
+        if settings.windowOrder != old.windowOrder { reconcileLifecycleLease() }
         if settings.windowOrder != old.windowOrder || settings.showMinimized != old.showMinimized
             || settings.currentSpaceOnly != old.currentSpaceOnly || settings.previewSize != old.previewSize {
             reproject()
@@ -191,6 +196,14 @@ final class DockPreviewService: ObservableObject {
         }
         monitorFailed = globalMonitor == nil || localMonitor == nil
         if monitorFailed { removeMonitors() }
+        reconcileLifecycleLease()
+    }
+
+    private func reconcileLifecycleLease() {
+        let wanted = globalMonitor != nil && settings.windowOrder == .creation
+        guard wanted != lifecycleLeased else { return }
+        lifecycleLeased = wanted
+        if wanted { lifecycleObservation.start() } else { lifecycleObservation.stop() }
     }
 
     private func removeMonitors() {
@@ -201,6 +214,7 @@ final class DockPreviewService: ObservableObject {
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         globalMonitor = nil
         localMonitor = nil
+        reconcileLifecycleLease()
     }
 
     private func handlePointer(_ event: NSEvent) {
@@ -605,7 +619,7 @@ final class DockPreviewService: ObservableObject {
          "observers": workspaceObservers.count + (appObserver == nil ? 0 : 1) + (defaultsObserver == nil ? 0 : 1),
          "pointer": pointerTask == nil ? 0 : 1, "hover": hoverTask == nil ? 0 : 1, "hide": hideTask == nil ? 0 : 1,
          "catalog": catalogTask == nil ? 0 : 1, "thumbnails": thumbnailTask == nil ? 0 : 1, "action": actionTask == nil ? 0 : 1,
-         "images": thumbnails.count, "visiblePanel": panel.isVisible ? 1 : 0]
+         "images": thumbnails.count, "visiblePanel": panel.isVisible ? 1 : 0, "lifecycleLease": lifecycleLeased ? 1 : 0]
         result.merge(panel.diagnosticResources, uniquingKeysWith: { _, new in new })
         return result
     }

@@ -8,6 +8,19 @@ public enum DockApplicationCommand: String, CaseIterable, Sendable {
     case newWindow, hide, quit
 }
 
+public enum DockApplicationCommandError: Error, LocalizedError, Equatable {
+    /// The application has no enabled ⌘N menu item.
+    case noNewWindowItem
+    /// The application refused the menu press.
+    case newWindowFailed
+    public var errorDescription: String? {
+        switch self {
+        case .noNewWindowItem: String(localized: "Bu uygulamanın ⌘N ile açılan bir Yeni menü öğesi yok.")
+        case .newWindowFailed: String(localized: "Uygulama yeni pencere isteğine yanıt vermedi.")
+        }
+    }
+}
+
 public protocol DockApplicationCommanding: Sendable {
     func perform(_ command: DockApplicationCommand, application: URL, processIDs: Set<Int32>) async throws
 }
@@ -52,17 +65,19 @@ public struct DockApplicationCommander: DockApplicationCommanding {
     private static func pressNewWindowItem(pid: Int32) throws {
         let application = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(application, messagingTimeout)
-        guard let menuBar = element(application, kAXMenuBarAttribute) else { throw WindowCatalogError.unsupported }
+        guard let menuBar = element(application, kAXMenuBarAttribute) else { throw DockApplicationCommandError.noNewWindowItem }
         // The menu bar's top-level menus, then each menu's items: two levels covers File › New Window.
         for topLevel in children(menuBar) {
             for menu in children(topLevel) {
                 for item in children(menu) where isNewWindowItem(item) {
-                    guard AXUIElementPerformAction(item, kAXPressAction as CFString) == .success else { throw WindowCatalogError.focusFailed }
+                    // A menu item that opens a modal panel can outlast the messaging timeout while it still worked.
+                    let result = AXUIElementPerformAction(item, kAXPressAction as CFString)
+                    guard result == .success || result == .cannotComplete else { throw DockApplicationCommandError.newWindowFailed }
                     return
                 }
             }
         }
-        throw WindowCatalogError.unsupported
+        throw DockApplicationCommandError.noNewWindowItem
     }
 
     private static func isNewWindowItem(_ item: AXUIElement) -> Bool {

@@ -33,12 +33,20 @@ final class DockPreviewInteractionTests: XCTestCase {
         XCTAssertEqual(first.first, "3", "An empty title sorts first, never dropped")
     }
 
-    func testOpeningOrderFollowsWindowServerAllocation() {
+    /// Window numbers are not creation evidence (WindowLifecycle); opening order uses observed creation events, the
+    /// same rule as the Window Switcher, and windows without one follow in recent-use order.
+    func testOpeningOrderUsesObservedCreationNotWindowNumbers() {
         var settings = DockPreviewSettings()
         settings.windowOrder = .creation
-        let rows = [window("newest", windowID: 900, zOrder: 0, frontmost: true), window("oldest", windowID: 12, zOrder: 2),
-                    window("middle", windowID: 300, zOrder: 1)]
-        XCTAssertEqual(DockPreviewProjection(rows, settings: settings).windows.map(\.id), ["oldest", "middle", "newest"])
+        let session = UUID()
+        func observed(_ sequence: UInt64) -> WindowCreationObservation { .init(sessionID: session, sequence: sequence, observedAt: .now) }
+        var newest = window("newest", windowID: 12, zOrder: 1)
+        newest.creationObservation = observed(9)
+        var oldest = window("oldest", windowID: 900, zOrder: 2)
+        oldest.creationObservation = observed(3)
+        let preexisting = window("preexisting", windowID: 5, zOrder: 0, frontmost: true)
+        XCTAssertEqual(DockPreviewProjection([newest, preexisting, oldest], settings: settings).windows.map(\.id),
+                       ["oldest", "newest", "preexisting"])
     }
 
     func testHidingMinimizedWindowsReportsHowManyWereLeftOut() {

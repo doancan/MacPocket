@@ -73,7 +73,7 @@ struct DockPreviewSettingsView: View {
             if !service.settings.showMinimized {
                 Text("Küçültülmüş pencereler listede yer almaz; Dock’taki küçük resimlerinden açılabilir.")
             } else if service.settings.windowOrder == .creation {
-                Text("Açılış sırası, macOS’un pencerelere verdiği numaralara göre belirlenir.")
+                Text("Gözlem açıkken oluşturulan pencereler eskiden yeniye sıralanır. Önceden açık olanlar ve tarihi alınamayanlar sonda son kullanım sırasıyla gösterilir.")
             }
         }
     }
@@ -196,9 +196,10 @@ private struct DockPermissionRow: View {
 extension DockPreviewSize {
     var title: String {
         switch self {
-        case .small: String(localized: "Küçük")
-        case .medium: String(localized: "Orta")
-        case .large: String(localized: "Büyük")
+        // Structured keys: "Orta" alone is already the Wi-Fi and battery quality word ("Fair").
+        case .small: String(localized: "dockPreview.size.small", defaultValue: "Küçük")
+        case .medium: String(localized: "dockPreview.size.medium", defaultValue: "Orta")
+        case .large: String(localized: "dockPreview.size.large", defaultValue: "Büyük")
         }
     }
 }

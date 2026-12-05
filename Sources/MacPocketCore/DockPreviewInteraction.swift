@@ -7,24 +7,22 @@ public struct DockPreviewProjection: Equatable, Sendable {
     public let hiddenMinimized: Int
 
     public init(_ catalog: [SwitchableWindow], settings: DockPreviewSettings) {
-        let all = WindowFiltering.apply(catalog, includeWindowless: false, order: settings.windowOrder == .title ? .title : .recent,
-                                        currentSpaceOnly: settings.currentSpaceOnly)
-        let ordered = settings.windowOrder == .creation ? Self.byOpening(all) : all
+        let ordered = WindowFiltering.apply(catalog, includeWindowless: false, order: settings.windowOrder.catalogOrder,
+                                            currentSpaceOnly: settings.currentSpaceOnly)
         windows = settings.showMinimized ? ordered : ordered.filter { !$0.minimized }
         hiddenMinimized = ordered.count - windows.count
     }
+}
 
-    /// WindowServer hands out window numbers in increasing order, so a lower number was opened earlier. Windows
-    /// without a number keep their place after the numbered ones.
-    private static func byOpening(_ windows: [SwitchableWindow]) -> [SwitchableWindow] {
-        windows.enumerated().sorted { a, b in
-            switch (a.element.windowID, b.element.windowID) {
-            case let (left?, right?) where left != right: left < right
-            case (.some, nil): true
-            case (nil, .some): false
-            default: a.offset < b.offset
-            }
-        }.map(\.element)
+extension DockPreviewWindowOrder {
+    /// The catalog's own orders, so the Dock preview and the Window Switcher sort the same windows alike. Opening
+    /// order relies on observed creation events: window numbers are not creation evidence (see WindowLifecycle).
+    var catalogOrder: WindowSortOrder {
+        switch self {
+        case .recent: .recent
+        case .title: .title
+        case .creation: .creation
+        }
     }
 }
 
