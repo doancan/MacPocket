@@ -4056,7 +4056,6 @@
 
 /* Menu bar: keep awake, focus and Bluetooth battery modules */
 "%lld / %lld dk · %@" = "%lld / %lld min · %@";
-", %lld aygıt" = ", devices: %lld";
 "Bitiş %@" = "Ends at %@";
 "Bluetooth Pilleri modülü kapalı" = "Bluetooth Batteries module is off";
 "Bluetooth Pilleri modülü kapalı. Ayarlar › Modüller’den açabilirsin." = "The Bluetooth Batteries module is off. You can turn it on in Settings › Modules.";
@@ -4068,7 +4067,6 @@
 "En düşük Bluetooth pili: %@ %@" = "Lowest Bluetooth battery: %1$@ %2$@";
 "Bluetooth pili: %@ %@" = "Bluetooth battery: %1$@ %2$@";
 "Bütün Bluetooth aygıtları gizli" = "All Bluetooth devices are hidden";
-", şarj oluyor" = ", charging";
 "%@: pil bilgisi alınamıyor" = "%@: battery level unavailable";
 "Sol %@" = "Left %@";
 "Sağ %@" = "Right %@";
@@ -4076,6 +4074,11 @@
 "şarj oluyor" = "charging";
 "düşük" = "low";
 "gizli" = "hidden";
+"%@: pil bilgisi alınamıyor, şarj oluyor" = "%@: battery level unavailable, charging";
+"Bluetooth pili: %@ %@, şarj oluyor" = "Bluetooth battery: %1$@ %2$@, charging";
+"En düşük Bluetooth pili: %@ %@, şarj oluyor" = "Lowest Bluetooth battery: %1$@ %2$@, charging";
+"Pili okunan aygıt: %lld" = "Devices with a battery reading: %lld";
+"Her aygıt için bir kez bildirilir; eşiğin %lld puan üstüne şarj edilince yeniden kurulur. Şarj olan ve gizlenen aygıtlar bildirilmez." = "You’re notified once per device; the alert re-arms after it’s charged %lld points above the threshold. Charging and hidden devices aren’t reported.";
 "Ayarlar…" = "Settings…";
 "Gizli aygıt: %lld" = "Hidden devices: %lld";
 "Ayarların korunuyor." = "Your settings are kept.";
@@ -4092,7 +4095,6 @@
 "Bağlantıda değil" = "Not connected";
 "%@: menü çubuğunda göster" = "%@: Show in menu bar";
 "Pil uyarısı" = "Low-battery alert";
-"Her aygıt için bir kez bildirilir; eşiğin 10 puan üstüne şarj edilince yeniden kurulur. Şarj olan ve gizlenen aygıtlar bildirilmez." = "You’re notified once per device; the alert re-arms after it’s charged 10 points above the threshold. Charging and hidden devices aren’t reported.";
 "Eşik ve altı kırmızı, %lld puan üstüne kadarı turuncu; menü çubuğu rengi de bunu izler." = "At or below the threshold is red, up to %lld points above it orange; the menu bar color follows it too.";
 "Renk eşiği Pil uyarısı bölümündeki eşiği izler." = "The color threshold follows the one in the Low-battery alert section.";
 "En düşük pil (%)" = "Lowest battery (%)";

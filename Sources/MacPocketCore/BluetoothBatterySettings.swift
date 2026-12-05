@@ -78,7 +78,8 @@ public struct BluetoothBatterySettings: Codable, Equatable, Sendable {
     static func validHidden(_ devices: [BluetoothDeviceReference]) -> [BluetoothDeviceReference] {
         var seen: Set<String> = []
         let unique = devices.filter { !$0.id.isEmpty && seen.insert($0.id).inserted }
-        return Array(unique.prefix(maximumHiddenDevices))
+        // The newest entries win, so hiding one more device past the limit still takes effect.
+        return Array(unique.suffix(maximumHiddenDevices))
     }
 
     private enum CodingKeys: String, CodingKey { case lowBatteryAlerts, threshold, hiddenDevices }
@@ -129,7 +130,21 @@ public enum BluetoothRefreshSchedule {
     /// The registry levels and the menu bar item.
     public static let interval: TimeInterval = 60
     public static let profilerMaxAge: TimeInterval = 600
+    /// While an accessory only the profiler reports (AirPods, a Logitech device) is listed.
+    public static let unregisteredMaxAge: TimeInterval = 180
+    /// When someone opens the list (the panel or the Stats Bar).
+    public static let onDemandMaxAge: TimeInterval = 60
     public static let logitechMaxAge: TimeInterval = 300
+
+    /// The registry gives Magic accessories live, but nothing else: AirPods coming and going or a Logitech device
+    /// being named show up only in the slower profiler, which is read sooner while such a device is listed and
+    /// when someone looks.
+    public static func profilerDue(lastProfile: Date?, now: Date, addressesChanged: Bool, forced: Bool,
+                                   hasUnregisteredDevices: Bool, onDemand: Bool) -> Bool {
+        guard !forced, !addressesChanged, let lastProfile else { return true }
+        let maxAge = onDemand ? onDemandMaxAge : hasUnregisteredDevices ? unregisteredMaxAge : profilerMaxAge
+        return now.timeIntervalSince(lastProfile) > maxAge
+    }
 
     /// HID++ talks to the device itself, so a reading is kept five minutes. While Input Monitoring is missing the
     /// reader stops before opening anything, so it asks every time and picks up a newly granted permission.

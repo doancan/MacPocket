@@ -5,6 +5,20 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Features
+- **Stats Bar:** The Bluetooth module can show a chosen accessory instead of the one with the lowest battery (it falls back to the lowest while that accessory is away), hide accessories (left out of the menu bar value, the lowest pick and the notifications, but still listed so they can be shown again), and draws a bolt next to the value while the shown accessory charges.
+
+### Changed
+- **Stats Bar:** Bluetooth batteries live entirely in Stats Bar › Bluetooth: every accessory with its levels (AirPods left, right and case), the low-battery alert and its threshold, and the Logitech Input Monitoring prompt. The panel's "Bluetooth Batteries…" button became "Settings…", which opens that module.
+
+### Fixed
+- **Stats Bar:** Changing the Bluetooth threshold or hiding an accessory no longer sends the same low-battery notification again, and a charging accessory is not reported.
+- **Stats Bar:** After Input Monitoring is granted, Logitech battery levels appear within a minute instead of after five; AirPods and Logitech accessories coming and going show up sooner, and at once when the list is opened.
+- **Stats Bar:** Bluetooth battery levels no longer show a meaningless decimal place, and VoiceOver reads each accessory's levels with charging, low and hidden state.
+
+### Removed
+- **Tools:** The Bluetooth Batteries page; its old link opens Stats Bar › Bluetooth.
+
 ## 1.2.2 — December 2, 2026
 
 ### Features

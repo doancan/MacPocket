@@ -974,6 +974,7 @@ private struct BluetoothMenuDetail: View {
                 }
             }
         }
+        .task { await service.refresh(onDemand: true) }
     }
 
     @ViewBuilder private var devices: some View {

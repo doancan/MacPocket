@@ -2,8 +2,9 @@ import MacPocketAIUsage
 import MacPocketCore
 import SwiftUI
 
-/// Modules whose colors follow the alert setting of their own page, so the menu bar item, its panel, the page
-/// and the Stats Bar editor all agree. The page's setting is the only stored value; the Stats Bar edits it.
+/// Modules whose colors follow their own alert setting (AI Quotas' page, the Bluetooth module's alert), so the
+/// menu bar item, its panel and the Stats Bar editor all agree. That setting is the only stored value; the Stats
+/// Bar edits it.
 @MainActor
 enum MenuBarSharedThresholds {
     /// How far above the Bluetooth alert threshold a level still reads as a warning (the lists color it orange

@@ -113,6 +113,39 @@ final class BluetoothBatteryTests: XCTestCase {
         XCTAssertEqual(alerts.evaluate([hidden, unplugged], settings: settings).map(\.address), ["C"], "reported once it runs on battery")
     }
 
+    /// Hidden, charged, shown again, drained: the device must be reported again.
+    func testAHiddenDeviceStillReArmsWhenCharged() {
+        var alerts = LowBatteryAlerts()
+        var settings = BluetoothBatterySettings()
+        func trackpad(_ level: Int) -> BluetoothBatteryDevice {
+            BluetoothBatteryDevice(address: "T", name: "Trackpad", kind: .trackpad, levels: .init(main: level))
+        }
+        XCTAssertEqual(alerts.evaluate([trackpad(10)], settings: settings).count, 1)
+        settings.setHidden(true, BluetoothDeviceReference(trackpad(10)))
+        XCTAssertTrue(alerts.evaluate([trackpad(90)], settings: settings).isEmpty)
+        settings.setHidden(false, BluetoothDeviceReference(trackpad(90)))
+        XCTAssertEqual(alerts.evaluate([trackpad(15)], settings: settings).count, 1)
+    }
+
+    /// The registry only covers Apple's Magic accessories; AirPods and Logitech devices come from the profiler,
+    /// so it is read more often while one is listed, and on demand when someone looks at the list.
+    func testProfilerIsReadSoonerForAccessoriesTheRegistryMisses() {
+        let now = Date()
+        func due(age: TimeInterval?, unregistered: Bool = false, onDemand: Bool = false, changed: Bool = false) -> Bool {
+            BluetoothRefreshSchedule.profilerDue(lastProfile: age.map { now.addingTimeInterval(-$0) }, now: now,
+                                                 addressesChanged: changed, forced: false,
+                                                 hasUnregisteredDevices: unregistered, onDemand: onDemand)
+        }
+        XCTAssertTrue(due(age: nil))
+        XCTAssertTrue(due(age: 30, changed: true))
+        XCTAssertFalse(due(age: 300))
+        XCTAssertTrue(due(age: 601))
+        XCTAssertFalse(due(age: 100, unregistered: true))
+        XCTAssertTrue(due(age: 181, unregistered: true))
+        XCTAssertFalse(due(age: 30, onDemand: true))
+        XCTAssertTrue(due(age: 61, onDemand: true))
+    }
+
     func testSameNameDevicesAreTrackedApart() {
         var alerts = LowBatteryAlerts()
         let settings = BluetoothBatterySettings()
@@ -121,6 +154,20 @@ final class BluetoothBatteryTests: XCTestCase {
         XCTAssertEqual(alerts.evaluate([first, second], settings: settings).map(\.address), ["1", "2"])
         XCTAssertTrue(alerts.evaluate([second], settings: settings).isEmpty, "a device that left keeps its state")
         XCTAssertTrue(alerts.evaluate([first, second], settings: settings).isEmpty)
+    }
+
+    /// A Logitech device the Bluetooth list doesn't show yet gets a "logitech:" ID until the list catches up;
+    /// the service re-reads the list as soon as such a name appears, so the ID settles in one pass.
+    func testUnmatchedLogitechNamesAreTheOnesTheProfilerMissed() {
+        let profiled = [BluetoothBatteryDevice(address: "AA", name: "MX Master 3S", kind: .mouse, levels: .init())]
+        let reading = HIDPPBattery.Reading(percent: 50, charging: false)
+        let unmatched = BluetoothBatteryParser.unmatchedLogitechNames(in: profiled, logitech: [
+            (name: "MX Master", kind: .mouse, reading: reading),
+            (name: "MX Keys", kind: .keyboard, reading: reading),
+        ])
+        XCTAssertEqual(unmatched, ["MX Keys"])
+        let merged = BluetoothBatteryParser.merge(profiled, logitech: [(name: "MX Master", kind: .mouse, reading: reading)])
+        XCTAssertEqual(merged.map(\.id), ["AA"], "the same rule decides the merge")
     }
 
     func testProfilerLevelsAreClampedToAPercent() {

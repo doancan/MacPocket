@@ -129,6 +129,18 @@ final class BluetoothBatterySelectionTests: XCTestCase {
         XCTAssertNil(MenuBarFormatter.bluetoothReading([keyboard]).badge, "not charging")
     }
 
+    /// Whole sentences per variant, so a translation can order the words; never ", şarj oluyor" glued on.
+    func testSpokenReadingIsOneSentencePerVariant() {
+        let percent40 = MenuBarFormatter.percent(40, decimals: false)
+        XCTAssertEqual(MenuBarFormatter.bluetoothReading([mouse]).accessibility,
+                       String(localized: "En düşük Bluetooth pili: \(mouse.name) \(percent40), şarj oluyor"))
+        XCTAssertEqual(MenuBarFormatter.bluetoothReading([mouse, keyboard], pinnedID: "M").accessibility,
+                       String(localized: "Bluetooth pili: \(mouse.name) \(percent40), şarj oluyor"))
+        let lowest = MenuBarFormatter.bluetoothReading([keyboard, pods])
+        XCTAssertEqual(lowest.accessibility, String(localized: "En düşük Bluetooth pili: \(pods.name) \(MenuBarFormatter.percent(18, decimals: false))")
+                       + " " + String(localized: "Pili okunan aygıt: \(2)"))
+    }
+
     func testBatteryLevelsNeverShowDecimals() {
         // Levels are whole percents: a decimal place would only add a false ",0".
         XCTAssertEqual(MenuBarFormatter.bluetoothReading([keyboard]).lines, [MenuBarFormatter.percent(64, decimals: false)])

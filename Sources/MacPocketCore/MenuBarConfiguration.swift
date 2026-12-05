@@ -1486,20 +1486,25 @@ extension MenuBarFormatter {
             return MenuBarReading(lines: ["—"], reserve: [reserve], fraction: nil, magnitude: nil, accessibility: spoken,
                                   symbol: "dot.radiowaves.left.and.right")
         }
-        let charging = device.charging ? String(localized: ", şarj oluyor") : ""
         let badge = showCharging && device.charging ? "bolt.fill" : nil
         guard let level = device.levels.lowest else {
-            return MenuBarReading(lines: ["—"], reserve: [reserve], fraction: nil, magnitude: nil,
-                                  accessibility: String(localized: "\(device.name): pil bilgisi alınamıyor") + charging,
+            let spoken = device.charging ? String(localized: "\(device.name): pil bilgisi alınamıyor, şarj oluyor")
+                                         : String(localized: "\(device.name): pil bilgisi alınamıyor")
+            return MenuBarReading(lines: ["—"], reserve: [reserve], fraction: nil, magnitude: nil, accessibility: spoken,
                                   symbol: device.kind.symbol, badge: badge)
         }
         let text = percent(Double(level), decimals: false)
+        let spoken = switch (pinned, device.charging) {
+        case (true, true): String(localized: "Bluetooth pili: \(device.name) \(text), şarj oluyor")
+        case (true, false): String(localized: "Bluetooth pili: \(device.name) \(text)")
+        case (false, true): String(localized: "En düşük Bluetooth pili: \(device.name) \(text), şarj oluyor")
+        case (false, false): String(localized: "En düşük Bluetooth pili: \(device.name) \(text)")
+        }
+        // The lowest of several: a second sentence says how many were compared.
         let known = BluetoothBatterySelection.visible(devices, settings: settings).filter { $0.levels.lowest != nil }.count
-        let others = !pinned && known > 1 ? String(localized: ", \(known) aygıt") : ""
-        let spoken = pinned ? String(localized: "Bluetooth pili: \(device.name) \(text)")
-                            : String(localized: "En düşük Bluetooth pili: \(device.name) \(text)")
+        let others = !pinned && known > 1 ? " " + String(localized: "Pili okunan aygıt: \(known)") : ""
         return MenuBarReading(lines: [text], reserve: [reserve], fraction: Double(level) / 100, magnitude: Double(level),
-                              accessibility: spoken + charging + others, thresholdValue: Double(level),
+                              accessibility: spoken + others, thresholdValue: Double(level),
                               symbol: device.kind.symbol, badge: badge)
     }
 }

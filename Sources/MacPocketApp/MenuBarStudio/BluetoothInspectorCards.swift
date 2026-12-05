@@ -120,7 +120,7 @@ struct BluetoothDevicesCard: View {
                 .disabled(service.loading)
             }
         }
-        .task { await service.refresh() }
+        .task { await service.refresh(onDemand: true) }
     }
 }
 
@@ -203,7 +203,7 @@ struct BluetoothAlertCard: View {
     var body: some View {
         StudioCard(title: "Pil uyarısı", icon: "bell.badge") {
             StudioToggle(title: "Pil azalınca bildir",
-                         detail: "Her aygıt için bir kez bildirilir; eşiğin 10 puan üstüne şarj edilince yeniden kurulur. Şarj olan ve gizlenen aygıtlar bildirilmez.",
+                         detail: "Her aygıt için bir kez bildirilir; eşiğin \(BluetoothBatterySettings.rearmMargin) puan üstüne şarj edilince yeniden kurulur. Şarj olan ve gizlenen aygıtlar bildirilmez.",
                          isOn: $service.settings.lowBatteryAlerts)
             if service.settings.lowBatteryAlerts, notificationsDenied {
                 HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.m) {
@@ -218,20 +218,30 @@ struct BluetoothAlertCard: View {
             Divider()
             BluetoothThresholdPicker()
         }
+        // With the alert on, ask for permission here if it was never asked (the alert is on by default, so the
+        // switch may never have been flipped); macOS shows the prompt only while the status is undetermined.
         .task(id: service.settings.lowBatteryAlerts) {
             guard service.settings.lowBatteryAlerts else { return }
-            notificationsDenied = await PocketAlertNotifier.authorizationDenied()
+            let allowed = await PocketAlertNotifier.requestAuthorization()
+            notificationsDenied = PocketAlertNotifier.isAvailable && !allowed
         }
     }
 }
 
-/// The Bluetooth threshold: the alert level, and the red and orange of the item and the lists.
+/// The Bluetooth threshold: the alert level, and the red and orange of the item and the lists. Laid out like a
+/// `StudioRow`, but its elements stay separate so VoiceOver can move between the segments.
 struct BluetoothThresholdPicker: View {
     @ObservedObject private var service = BluetoothBatteryService.shared
 
     var body: some View {
-        StudioRow(title: "Eşik",
-                  detail: "Eşik ve altı kırmızı, \(BluetoothBatterySettings.warningMargin) puan üstüne kadarı turuncu; menü çubuğu rengi de bunu izler.") {
+        HStack(alignment: .center, spacing: PocketSpacing.l) {
+            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                Text("Eşik")
+                Text("Eşik ve altı kırmızı, \(BluetoothBatterySettings.warningMargin) puan üstüne kadarı turuncu; menü çubuğu rengi de bunu izler.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: PocketSpacing.m)
             Picker("Düşük pil eşiği", selection: $service.settings.threshold) {
                 ForEach(BluetoothBatterySettings.thresholdChoices, id: \.self) { value in
                     Text(verbatim: MenuBarFormatter.percent(Double(value), decimals: false)).tag(value)

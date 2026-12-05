@@ -90,9 +90,7 @@ public enum BluetoothBatteryParser {
         -> [BluetoothBatteryDevice] {
         var result = devices
         for entry in logitech {
-            let wanted = entry.name.lowercased()
-            if let index = result.firstIndex(where: { $0.name.lowercased() == wanted })
-                ?? result.firstIndex(where: { $0.name.lowercased().contains(wanted) || wanted.contains($0.name.lowercased()) }) {
+            if let index = matchIndex(of: entry.name, in: result) {
                 result[index].levels.main = entry.reading.percent
                 result[index].charging = entry.reading.charging
             } else {
@@ -101,6 +99,20 @@ public enum BluetoothBatteryParser {
             }
         }
         return result
+    }
+
+    /// The device a HID++ product name belongs to: the same name, else one name containing the other.
+    static func matchIndex(of name: String, in devices: [BluetoothBatteryDevice]) -> Int? {
+        let wanted = name.lowercased()
+        return devices.firstIndex { $0.name.lowercased() == wanted }
+            ?? devices.firstIndex { $0.name.lowercased().contains(wanted) || wanted.contains($0.name.lowercased()) }
+    }
+
+    /// HID++ names no profiled device matches; until the profiler lists them they get a "logitech:" ID.
+    public static func unmatchedLogitechNames(in devices: [BluetoothBatteryDevice],
+                                              logitech: [(name: String, kind: BluetoothBatteryDevice.Kind, reading: HIDPPBattery.Reading)])
+        -> Set<String> {
+        Set(logitech.map(\.name).filter { matchIndex(of: $0, in: devices) == nil })
     }
 
     /// The profiler's devices with the registry's levels filled in (the registry wins for the main level: it
@@ -158,11 +170,12 @@ public struct LowBatteryAlerts: Equatable, Sendable {
     /// The devices to notify about now.
     public mutating func evaluate(_ devices: [BluetoothBatteryDevice], settings: BluetoothBatterySettings) -> [BluetoothBatteryDevice] {
         var due: [BluetoothBatteryDevice] = []
-        for device in BluetoothBatterySelection.visible(devices, settings: settings) {
+        for device in devices {
             guard let level = device.levels.lowest else { continue }
+            // Re-arming counts hidden devices too, so one charged while hidden is reported again once shown.
             if level >= settings.rearmLevel {
                 notified.remove(device.id)
-            } else if level <= settings.threshold, !device.charging, !notified.contains(device.id) {
+            } else if level <= settings.threshold, !device.charging, !settings.isHidden(device.id), !notified.contains(device.id) {
                 notified.insert(device.id)
                 due.append(device)
             }
