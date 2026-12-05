@@ -31,6 +31,7 @@ struct DockPreviewSettingsView: View {
     private var behavior: some View {
         Section {
             Toggle("Dock pencere önizlemelerini aç", isOn: $service.settings.enabled)
+                .accessibilityLabel("Dock pencere önizlemelerini aç")
                 .accessibilityIdentifier("dock-preview.enabled")
             LabeledContent("Açılma gecikmesi") {
                 Stepper("\(service.settings.hoverDelayMilliseconds) ms", value: $service.settings.hoverDelayMilliseconds,

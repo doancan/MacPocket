@@ -122,9 +122,7 @@ public struct DockHoverPolicy: Equatable, Sendable {
         case ignore
         /// The open preview already shows this application.
         case keep
-        /// Another application's preview is open: replace it without the open delay.
-        case switchNow
-        /// Nothing is open: open after the hover delay.
+        /// Open this application's preview after the hover delay (replacing another one if open).
         case schedule
     }
 
@@ -137,8 +135,7 @@ public struct DockHoverPolicy: Equatable, Sendable {
         guard let hovered else { suppressed = nil; return .ignore }
         if hovered == suppressed { return .ignore }
         suppressed = nil
-        guard let shown else { return .schedule }
-        return shown == hovered ? .keep : .switchNow
+        return shown == hovered ? .keep : .schedule
     }
 
     public mutating func dismissed(_ application: URL?) { suppressed = application }

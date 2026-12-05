@@ -162,11 +162,11 @@ final class DockPreviewInteractionTests: XCTestCase {
     private let appA = URL(fileURLWithPath: "/Applications/A.app")
     private let appB = URL(fileURLWithPath: "/Applications/B.app")
 
-    func testMovingToAnotherIconWhileAPreviewIsOpenSwitchesAtOnce() {
+    func testHoverKeepsTheOpenPreviewAndSchedulesAnyOtherIcon() {
         var policy = DockHoverPolicy()
         XCTAssertEqual(policy.decide(hovered: appA, shown: nil), .schedule)
         XCTAssertEqual(policy.decide(hovered: appA, shown: appA), .keep)
-        XCTAssertEqual(policy.decide(hovered: appB, shown: appA), .switchNow)
+        XCTAssertEqual(policy.decide(hovered: appB, shown: appA), .schedule)
     }
 
     func testDismissedIconStaysClosedUntilThePointerLeavesIt() {

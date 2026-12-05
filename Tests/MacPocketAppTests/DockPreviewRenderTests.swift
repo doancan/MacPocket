@@ -24,7 +24,12 @@ final class DockPreviewServiceTests: XCTestCase {
     func testChangingAnOptionIsStoredOnce() {
         let service = DockPreviewService.shared
         let saved = service.settings
-        defer { service.settings = saved }
+        let stored = UserDefaults.standard.object(forKey: DockPreviewSettings.storageKey)
+        defer {
+            service.settings = saved
+            if let stored { UserDefaults.standard.set(stored, forKey: DockPreviewSettings.storageKey) }
+            else { UserDefaults.standard.removeObject(forKey: DockPreviewSettings.storageKey) }
+        }
         var changes = 0
         let subscription = service.objectWillChange.sink { changes += 1 }
         defer { subscription.cancel() }

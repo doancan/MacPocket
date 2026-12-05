@@ -125,6 +125,7 @@ final class DockPreviewService: ObservableObject {
         if settings.enabled != old.enabled || settings.excludedPaths != old.excludedPaths {
             close()
             reconcileMonitoring()
+            reconcileLifecycleLease()
             return
         }
         if settings.thumbnails != old.thumbnails || settings.live != old.live || settings.previewSize != old.previewSize {
@@ -272,9 +273,6 @@ final class DockPreviewService: ObservableObject {
             hideTask?.cancel()
             hideTask = nil
             target = item
-            return
-        case .switchNow:
-            show(item, focus: false)
             return
         case .schedule:
             hideTask?.cancel()

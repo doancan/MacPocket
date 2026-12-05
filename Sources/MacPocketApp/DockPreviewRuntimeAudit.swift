@@ -141,12 +141,20 @@ enum DockPreviewRuntimeAudit {
         try? await Task.sleep(for: .milliseconds(150))
         checks["dockSizeChangeKeepsSamePanel"] = service.diagnosticWindow === panel && panel?.isVisible == true
         checks["dockSizeChangeRelayouts"] = service.layout.size == .large && service.layout.cardSize.width >= mediumWidth
+            && panel?.frame.size == service.layout.frame.size
             && (NSScreen.main?.visibleFrame.contains(panel?.frame ?? .zero) ?? false)
         service.settings.previewSize = .medium
         service.settings.windowOrder = .title
         let titles = service.windows.map(\.title)
         checks["dockOrderChangeReprojects"] = titles == titles.sorted { $0.localizedStandardCompare($1) == .orderedAscending } && panel?.isVisible == true
+        // Opening order holds the lifecycle observation only while monitoring runs (needs Accessibility).
+        let monitoring = service.moduleDiagnosticResources["globalMonitor"] == 1
+        let leaseBefore = service.moduleDiagnosticResources["lifecycleLease"]
+        service.settings.windowOrder = .creation
+        let leaseDuring = service.moduleDiagnosticResources["lifecycleLease"]
         service.settings.windowOrder = .recent
+        checks["dockCreationOrderLeasesLifecycle"] = leaseBefore == 0 && leaseDuring == (monitoring ? 1 : 0)
+            && service.moduleDiagnosticResources["lifecycleLease"] == 0
         service.settings.showMinimized = false
         checks["dockMinimizedToggleHidesMinimized"] = !service.windows.contains(where: \.minimized) && service.hiddenMinimized > 0 && panel?.isVisible == true
         service.settings.showMinimized = true

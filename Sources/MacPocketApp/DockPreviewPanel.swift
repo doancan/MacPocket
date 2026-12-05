@@ -183,7 +183,7 @@ struct DockPreviewPanelView: View {
                 Divider()
                 Button("Uygulamadan Çık") { service.perform(.quit) }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Label("Uygulama eylemleri", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -194,7 +194,8 @@ struct DockPreviewPanelView: View {
             .help("Uygulama eylemleri")
             .accessibilityLabel("Uygulama eylemleri")
             Button { service.dismiss() } label: {
-                Image(systemName: "xmark").frame(width: 28, height: 28).contentShape(Rectangle())
+                Label("Önizlemeyi kapat", systemImage: "xmark").labelStyle(.iconOnly)
+                    .frame(width: 28, height: 28).contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .help("Önizlemeyi kapat")
