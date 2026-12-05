@@ -50,7 +50,7 @@ struct MousePointerView: View {
             }
             .buttonStyle(.borderless)
             .disabled(service.settings.speed == nil && !service.settings.accelerationOff)
-            Text("Değişiklikler hemen uygulanır. Bu sekmeyi ya da modülü kapatınca Sistem Ayarları’ndaki değer geri gelir. En yüksek hız Sistem Ayarları’ndakiyle aynıdır; macOS daha hızlı bir eğri sunmuyor.")
+            Text("Değişiklikler hemen uygulanır. İmleç ayarlarını ya da modülü kapatınca ve MacPocket’ten çıkınca Sistem Ayarları’ndaki değer geri gelir. En yüksek hız Sistem Ayarları’ndakiyle aynıdır; macOS daha hızlı bir eğri sunmuyor.")
                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

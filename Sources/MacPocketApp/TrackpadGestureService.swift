@@ -107,7 +107,7 @@ final class TrackpadTapRelay: @unchecked Sendable {
 
     private func refreshConflicts() {
         let preferences = TrackpadSystemGestures.preferenceDomains.map { domain -> [String: Any] in
-            let key = "TrackpadThreeFingerTapGesture"
+            let key = TrackpadSystemGestures.threeFingerTapKey
             return CFPreferencesCopyAppValue(key as CFString, domain as CFString).map { [key: $0] } ?? [:]
         }
         conflicts = TrackpadSystemGestures.conflicts(with: settings, preferences: preferences)

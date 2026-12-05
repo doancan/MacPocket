@@ -5620,7 +5620,7 @@
 "Bağlı fare yok. Ayarların kaydedilir ve bir fare bağlanınca uygulanır." = "No mouse is connected. Your settings are saved and apply when a mouse connects.";
 "Bu Mac’te dokunma algılama kullanılamıyor; trackpad dokunuşları okunamadı." = "Tap detection isn’t available on this Mac; trackpad touches could not be read.";
 "Dahili trackpad" = "Built-in trackpad";
-"Değişiklikler hemen uygulanır. Bu sekmeyi ya da modülü kapatınca Sistem Ayarları’ndaki değer geri gelir. En yüksek hız Sistem Ayarları’ndakiyle aynıdır; macOS daha hızlı bir eğri sunmuyor." = "Changes apply right away. Turning off this tab or the module brings back the value from System Settings. The top speed is the same as in System Settings; macOS offers no faster curve.";
+"Değişiklikler hemen uygulanır. İmleç ayarlarını ya da modülü kapatınca ve MacPocket’ten çıkınca Sistem Ayarları’ndaki değer geri gelir. En yüksek hız Sistem Ayarları’ndakiyle aynıdır; macOS daha hızlı bir eğri sunmuyor." = "Changes apply right away. Turning off the pointer settings or the module, or quitting MacPocket, brings back the value from System Settings. The top speed is the same as in System Settings; macOS offers no faster curve.";
 "Değiştirici tuşlar" = "Modifier keys";
 "Dikey hız" = "Vertical speed";
 "Dokunma eylemlerini kullan" = "Use tap actions";

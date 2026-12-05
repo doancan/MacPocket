@@ -79,6 +79,11 @@ public struct PointerService: Equatable, Sendable {
         var key: String
         var original: Int?
         var applied: Int
+        /// The value written before `applied`, until `applied` reads back: a change that fails or is cut short by
+        /// a crash leaves that earlier value on the device, and it is still ours to restore.
+        var previous: Int?
+
+        func isOurs(_ current: Int?) -> Bool { current == applied || (previous != nil && current == previous) }
     }
 
     private let access: any PointerPropertyAccess
@@ -114,8 +119,7 @@ public struct PointerService: Equatable, Sendable {
 
     /// Puts back every value this controller changed.
     public func restore() {
-        for entry in entries { restore(entry) }
-        entries = []
+        entries.removeAll { restore($0) }
         save()
     }
 
@@ -126,8 +130,9 @@ public struct PointerService: Equatable, Sendable {
 
     private func restoreRecovered() {
         let present = Set(access.pointerServices().map(\.id))
-        for entry in entries where present.contains(entry.service) { restore(entry) }
-        entries = []
+        // A device that is not connected took its values with it; one that refuses the restore is tried again next
+        // launch.
+        entries.removeAll { !present.contains($0.service) || restore($0) }
         save()
     }
 
@@ -141,13 +146,17 @@ public struct PointerService: Equatable, Sendable {
     /// False when a value was refused or did not read back; the service is then left as it was.
     private func apply(_ settings: PointerSettings, to service: PointerService) -> Bool {
         let targets = targets(settings, for: service)
-        for entry in entries where entry.service == service.id && targets[entry.key] == nil { restore(entry) }
-        entries.removeAll { $0.service == service.id && targets[$0.key] == nil }
+        entries.removeAll { $0.service == service.id && targets[$0.key] == nil && restore($0) }
         for (key, target) in targets.sorted(by: { $0.key < $1.key }) {
             let current = access.value(forKey: key, service: service.id)
             if let index = entries.firstIndex(where: { $0.service == service.id && $0.key == key }) {
-                // Someone else changed the value since we wrote it: theirs is what to restore later.
-                if current != entries[index].applied { entries[index].original = current }
+                if entries[index].isOurs(current) {
+                    if target != entries[index].applied { entries[index].previous = current }
+                } else {
+                    // Someone else changed the value since we wrote it: theirs is what to restore later.
+                    entries[index].original = current
+                    entries[index].previous = nil
+                }
                 entries[index].applied = target
             } else {
                 entries.append(Entry(service: service.id, key: key, original: current, applied: target))
@@ -157,19 +166,22 @@ public struct PointerService: Equatable, Sendable {
         for (key, target) in targets.sorted(by: { $0.key < $1.key }) {
             guard access.setValue(target, forKey: key, service: service.id),
                   access.value(forKey: key, service: service.id) == target else {
-                for entry in entries where entry.service == service.id { restore(entry) }
-                entries.removeAll { $0.service == service.id }
+                entries.removeAll { $0.service == service.id && restore($0) }
                 return false
             }
         }
+        for index in entries.indices where entries[index].service == service.id { entries[index].previous = nil }
         return true
     }
 
-    private func restore(_ entry: Entry) {
-        guard access.value(forKey: entry.key, service: entry.service) == entry.applied else { return }
+    /// True when the entry is settled: the value is no longer ours (someone changed it) or the original is back.
+    /// False keeps the record so a later restore or the next launch tries again.
+    private func restore(_ entry: Entry) -> Bool {
+        guard entry.isOurs(access.value(forKey: entry.key, service: entry.service)) else { return true }
         let fallback = entry.key == Self.linearScalingKey ? 0 : nil
-        guard let value = entry.original ?? access.systemValue(forKey: entry.key) ?? fallback else { return }
-        _ = access.setValue(value, forKey: entry.key, service: entry.service)
+        guard let value = entry.original ?? access.systemValue(forKey: entry.key) ?? fallback else { return true }
+        return access.setValue(value, forKey: entry.key, service: entry.service)
+            && access.value(forKey: entry.key, service: entry.service) == value
     }
 
     private func save() {

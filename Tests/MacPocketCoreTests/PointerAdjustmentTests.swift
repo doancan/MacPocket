@@ -156,6 +156,41 @@ final class PointerAdjustmentTests: XCTestCase {
         XCTAssertNil(defaults.data(forKey: markerKey))
     }
 
+    func testAFailedChangeOfAnAppliedSpeedStillRestoresTheOriginal() {
+        let access = fake(), defaults = temporaryDefaults()
+        let controller = PointerController(access: access, defaults: defaults, markerKey: markerKey)
+        _ = controller.apply(settings(speed: 2))
+        access.ignoresWrites = [acceleration]
+        XCTAssertEqual(controller.apply(settings(speed: 2.5)), .failed(devices: ["MX Master"]))
+        XCTAssertEqual(access.values[7]?[acceleration], 131_072, "the fake still holds our earlier value")
+        access.ignoresWrites = []
+        controller.restore()
+        XCTAssertEqual(access.values[7]?[acceleration], 98_304, "our earlier value is still recognized as ours")
+    }
+
+    func testACrashBetweenTheMarkerAndTheWriteOfAChangedSpeedRecovers() {
+        let access = fake(), defaults = temporaryDefaults()
+        let crashed = PointerController(access: access, defaults: defaults, markerKey: markerKey)
+        _ = crashed.apply(settings(speed: 2))
+        access.ignoresWrites = [acceleration]
+        _ = crashed.apply(settings(speed: 2.5))
+        access.ignoresWrites = []
+        PointerController.recover(access: access, defaults: defaults, markerKey: markerKey)
+        XCTAssertEqual(access.values[7]?[acceleration], 98_304)
+    }
+
+    func testARefusedRestoreKeepsTheRecordForTheNextAttempt() {
+        let access = fake(), defaults = temporaryDefaults()
+        let controller = PointerController(access: access, defaults: defaults, markerKey: markerKey)
+        _ = controller.apply(settings(speed: 2))
+        access.refused = [acceleration]
+        controller.restore()
+        XCTAssertNotNil(defaults.data(forKey: markerKey), "a value that could not be put back stays recorded")
+        access.refused = []
+        PointerController.recover(access: access, defaults: defaults, markerKey: markerKey)
+        XCTAssertEqual(access.values[7]?[acceleration], 98_304)
+    }
+
     func testRecoveryIgnoresACorruptMarker() {
         let access = fake(), defaults = temporaryDefaults()
         defaults.set(Data("garbage".utf8), forKey: markerKey)

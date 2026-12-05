@@ -111,7 +111,7 @@ public struct TrackpadGestureSettings: Codable, Equatable, Sendable {
 public enum TrackpadSystemGestures {
     public static let preferenceDomains = ["com.apple.AppleMultitouchTrackpad", "com.apple.driver.AppleBluetoothMultitouch.trackpad"]
     /// Non-zero when "Look up & data detectors: tap with three fingers" is on.
-    static let threeFingerTapKey = "TrackpadThreeFingerTapGesture"
+    public static let threeFingerTapKey = "TrackpadThreeFingerTapGesture"
 
     /// The gestures that also trigger a system action. A warning, not an error: both happen.
     public static func conflicts(with settings: TrackpadGestureSettings, preferences: [[String: Any]]) -> Set<TrackpadTapGesture> {

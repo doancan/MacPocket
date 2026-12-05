@@ -30,14 +30,15 @@ final class MousePointerLiveTests: XCTestCase {
             let linear = access.value(forKey: PointerController.linearScalingKey, service: mouse.id)
             print("\(mouse.name): \(mouse.accelerationKey) \(originals[index].map(String.init) ?? "nil") → \(speed.map(String.init) ?? "nil"), "
                   + "linear \(linearOriginals[index].map(String.init) ?? "nil") → \(linear.map(String.init) ?? "nil"), outcome \(outcome)")
-            if case .applied = outcome {
-                XCTAssertEqual(speed, PointerSettings.fixed(1.5), "\(mouse.name) speed reads back")
-                XCTAssertEqual(linear, 1, "\(mouse.name) linear scaling reads back")
-            }
+            XCTAssertEqual(speed, PointerSettings.fixed(1.5), "\(mouse.name) speed reads back")
+            XCTAssertEqual(linear, 1, "\(mouse.name) linear scaling reads back")
         }
+        XCTAssertEqual(outcome, .applied(devices: mice.count))
         controller.restore()
         for (index, mouse) in mice.enumerated() {
             XCTAssertEqual(access.value(forKey: mouse.accelerationKey, service: mouse.id), originals[index], "\(mouse.name) speed restored")
+            XCTAssertEqual(access.value(forKey: PointerController.linearScalingKey, service: mouse.id) ?? 0, linearOriginals[index] ?? 0,
+                           "\(mouse.name) linear scaling restored")
         }
         XCTAssertNil(defaults.data(forKey: "live.pointer"), "nothing is left to restore")
     }
