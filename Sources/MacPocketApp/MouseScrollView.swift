@@ -195,9 +195,9 @@ struct MouseScrollView: View {
                     .disabled(!service.settings.linear)
                     HStack {
                         Text("Hız")
-                        Slider(value: $service.settings.speed, in: MouseScrollSettings.speedRange, step: 0.25) { Text("Hız") }
+                        Slider(value: $service.settings.verticalSpeed, in: MouseScrollSettings.speedRange, step: 0.25) { Text("Hız") }
                             .labelsHidden().frame(maxWidth: 240)
-                        Text(verbatim: "×" + service.settings.speed.formatted(.number.precision(.fractionLength(0...2)).locale(pocketLocale)))
+                        Text(verbatim: "×" + service.settings.verticalSpeed.formatted(.number.precision(.fractionLength(0...2)).locale(pocketLocale)))
                             .monospacedDigit().foregroundStyle(.secondary)
                     }
                     Toggle("Yumuşak kaydırma", isOn: $service.settings.smooth)

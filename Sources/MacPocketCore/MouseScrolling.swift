@@ -12,31 +12,93 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable {
     /// Spread each notch over a short glide instead of a jump.
     public var smooth = false
     public var smoothDurationMilliseconds = 180
-    /// Multiplies the distance of each notch.
-    public var speed = 1.0
+    /// Multiply the distance of each notch, per axis.
+    public var verticalSpeed = 1.0
+    public var horizontalSpeed = 1.0
+    /// While ⌥ is held every notch goes this many times further; 1 turns it off.
+    public var optionMultiplier = 1
+    /// While ⇧ is held a vertical notch scrolls sideways.
+    public var shiftScrollsHorizontally = false
     public var excludedBundleIDs: [String] = []
 
     public static let linesRange = 1...10
     public static let speedRange = 0.5...3.0
     public static let durationRange = 80...400
+    public static let optionMultipliers = [1, 2, 3, 5]
     /// Points per line, as the system scrolls a line of text.
     public static let pointsPerLine = 10.0
     public static let storageKey = "MacPocket.mouseScroll.settings"
 
     public init() {}
 
+    private enum CodingKeys: String, CodingKey {
+        case enabled, reverseVertical, reverseHorizontal, linear, linesPerNotch, smooth, smoothDurationMilliseconds
+        case verticalSpeed, horizontalSpeed, optionMultiplier, shiftScrollsHorizontally, excludedBundleIDs
+        /// One speed for both axes, saved before each axis had its own.
+        case speed
+    }
+
+    /// Every field is optional so settings saved by an older version keep what they had.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = Self()
+        enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? defaults.enabled
+        reverseVertical = try container.decodeIfPresent(Bool.self, forKey: .reverseVertical) ?? defaults.reverseVertical
+        reverseHorizontal = try container.decodeIfPresent(Bool.self, forKey: .reverseHorizontal) ?? defaults.reverseHorizontal
+        linear = try container.decodeIfPresent(Bool.self, forKey: .linear) ?? defaults.linear
+        linesPerNotch = try container.decodeIfPresent(Int.self, forKey: .linesPerNotch) ?? defaults.linesPerNotch
+        smooth = try container.decodeIfPresent(Bool.self, forKey: .smooth) ?? defaults.smooth
+        smoothDurationMilliseconds = try container.decodeIfPresent(Int.self, forKey: .smoothDurationMilliseconds) ?? defaults.smoothDurationMilliseconds
+        let legacySpeed = try container.decodeIfPresent(Double.self, forKey: .speed)
+        verticalSpeed = try container.decodeIfPresent(Double.self, forKey: .verticalSpeed) ?? legacySpeed ?? defaults.verticalSpeed
+        horizontalSpeed = try container.decodeIfPresent(Double.self, forKey: .horizontalSpeed) ?? legacySpeed ?? defaults.horizontalSpeed
+        optionMultiplier = try container.decodeIfPresent(Int.self, forKey: .optionMultiplier) ?? defaults.optionMultiplier
+        shiftScrollsHorizontally = try container.decodeIfPresent(Bool.self, forKey: .shiftScrollsHorizontally) ?? defaults.shiftScrollsHorizontally
+        excludedBundleIDs = try container.decodeIfPresent([String].self, forKey: .excludedBundleIDs) ?? defaults.excludedBundleIDs
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(enabled, forKey: .enabled)
+        try container.encode(reverseVertical, forKey: .reverseVertical)
+        try container.encode(reverseHorizontal, forKey: .reverseHorizontal)
+        try container.encode(linear, forKey: .linear)
+        try container.encode(linesPerNotch, forKey: .linesPerNotch)
+        try container.encode(smooth, forKey: .smooth)
+        try container.encode(smoothDurationMilliseconds, forKey: .smoothDurationMilliseconds)
+        try container.encode(verticalSpeed, forKey: .verticalSpeed)
+        try container.encode(horizontalSpeed, forKey: .horizontalSpeed)
+        try container.encode(optionMultiplier, forKey: .optionMultiplier)
+        try container.encode(shiftScrollsHorizontally, forKey: .shiftScrollsHorizontally)
+        try container.encode(excludedBundleIDs, forKey: .excludedBundleIDs)
+    }
+
     public static func load(from defaults: UserDefaults) -> MouseScrollSettings {
         guard let data = defaults.data(forKey: storageKey),
               var settings = try? JSONDecoder().decode(MouseScrollSettings.self, from: data) else { return MouseScrollSettings() }
         settings.linesPerNotch = min(max(settings.linesPerNotch, linesRange.lowerBound), linesRange.upperBound)
-        settings.speed = min(max(settings.speed, speedRange.lowerBound), speedRange.upperBound)
+        settings.verticalSpeed = clampedSpeed(settings.verticalSpeed)
+        settings.horizontalSpeed = clampedSpeed(settings.horizontalSpeed)
         settings.smoothDurationMilliseconds = min(max(settings.smoothDurationMilliseconds, durationRange.lowerBound), durationRange.upperBound)
+        if !optionMultipliers.contains(settings.optionMultiplier) { settings.optionMultiplier = 1 }
         return settings
     }
 
     public func save(to defaults: UserDefaults) {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.storageKey) }
     }
+
+    static func clampedSpeed(_ speed: Double) -> Double {
+        speed.isFinite ? min(max(speed, speedRange.lowerBound), speedRange.upperBound) : 1
+    }
+}
+
+/// The modifier keys that change a notch while held.
+public struct MouseScrollModifiers: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let option = Self(rawValue: 1)
+    public static let shift = Self(rawValue: 2)
 }
 
 public enum MouseScrollTransform {
@@ -49,19 +111,27 @@ public enum MouseScrollTransform {
         case glide(vertical: Double, horizontal: Double)
     }
 
+    /// Upper bound of any distance in lines, also for malformed HID packets.
+    static let maximumLines = 10_000.0
+
     /// `vertical` and `horizontal` are the event's line deltas (positive: up / left as the system reports
     /// them).
-    public static func plan(vertical: Int32, horizontal: Int32, isContinuous: Bool, settings: MouseScrollSettings) -> Plan {
+    public static func plan(vertical: Int32, horizontal: Int32, isContinuous: Bool, settings: MouseScrollSettings,
+                            modifiers: MouseScrollModifiers = []) -> Plan {
         guard settings.enabled, !isContinuous, vertical != 0 || horizontal != 0 else { return .pass }
-        func adjust(_ delta: Int32, reversed: Bool) -> Double {
+        // ⇧ only moves a purely vertical notch: an event the system already made horizontal stays as it is.
+        let sideways = modifiers.contains(.shift) && settings.shiftScrollsHorizontally && vertical != 0 && horizontal == 0
+        let (rawVertical, rawHorizontal) = sideways ? (Int32(0), vertical) : (vertical, horizontal)
+        let boost = modifiers.contains(.option) && MouseScrollSettings.optionMultipliers.contains(settings.optionMultiplier)
+            ? Double(settings.optionMultiplier) : 1
+        func adjust(_ delta: Int32, reversed: Bool, speed: Double) -> Double {
             guard delta != 0 else { return 0 }
             let sign: Double = (delta > 0) != reversed ? 1 : -1
             let magnitude = settings.linear ? Double(min(10, max(1, settings.linesPerNotch))) : abs(Double(delta))
-            let speed = settings.speed.isFinite ? min(3, max(0.5, settings.speed)) : 1
-            // Bound every downstream line→point conversion, including malformed HID packets.
-            return sign * min(10_000, magnitude * speed)
+            return sign * min(maximumLines, magnitude * MouseScrollSettings.clampedSpeed(speed) * boost)
         }
-        let lines = (adjust(vertical, reversed: settings.reverseVertical), adjust(horizontal, reversed: settings.reverseHorizontal))
+        let lines = (adjust(rawVertical, reversed: settings.reverseVertical, speed: settings.verticalSpeed),
+                     adjust(rawHorizontal, reversed: settings.reverseHorizontal, speed: settings.horizontalSpeed))
         if settings.smooth {
             return .glide(vertical: lines.0 * MouseScrollSettings.pointsPerLine, horizontal: lines.1 * MouseScrollSettings.pointsPerLine)
         }

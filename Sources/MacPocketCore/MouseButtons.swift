@@ -31,8 +31,18 @@ public struct MouseButtonInput: RawRepresentable, Hashable, Identifiable, Sendab
     }
 }
 
+/// Raw values are persisted: never rename or renumber a case. An unknown stored value decodes as `.native`.
 public enum MouseButtonAction: String, Codable, CaseIterable, Identifiable, Sendable {
     case native, back, forward, copy, paste, shortcut, commandBar, clipboard, shelf
+    case missionControl, appExpose, showDesktop, applications, spaceLeft, spaceRight
+    case closeTab, newTab, reopenTab
+    case playPause, volumeUp, volumeDown, mute
+    case middleClick
+
+    public init(from decoder: Decoder) throws {
+        self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .native
+    }
+
     public var id: String { rawValue }
     public var localizedTitle: String {
         switch self {
@@ -45,8 +55,66 @@ public enum MouseButtonAction: String, Codable, CaseIterable, Identifiable, Send
         case .commandBar: String(localized: "Komut Çubuğu")
         case .clipboard: String(localized: "Pano Geçmişi")
         case .shelf: String(localized: "Dosya Rafı")
+        case .missionControl: String(localized: "Mission Control")
+        case .appExpose: String(localized: "Uygulama Exposé")
+        case .showDesktop: String(localized: "Masaüstünü göster")
+        case .applications: String(localized: "Uygulamalar")
+        case .spaceLeft: String(localized: "Sol masaüstü")
+        case .spaceRight: String(localized: "Sağ masaüstü")
+        case .closeTab: String(localized: "Sekmeyi kapat ⌘W")
+        case .newTab: String(localized: "Yeni sekme ⌘T")
+        case .reopenTab: String(localized: "Kapatılan sekmeyi aç ⇧⌘T")
+        case .playPause: String(localized: "Oynat/Duraklat")
+        case .volumeUp: String(localized: "Sesi yükselt")
+        case .volumeDown: String(localized: "Sesi alçalt")
+        case .mute: String(localized: "Sesi kapat")
+        case .middleClick: String(localized: "Orta tıklama")
         }
     }
+
+    /// The action picker's groups, in menu order. "Uygulamalar" is listed only where the system has it.
+    public struct MenuSection: Identifiable, Sendable {
+        public let title: String?
+        public let actions: [MouseButtonAction]
+        public var id: String { actions.first?.rawValue ?? "" }
+    }
+
+    public static func menuSections(applicationsAvailable: Bool) -> [MenuSection] {
+        [MenuSection(title: nil, actions: [.native]),
+         MenuSection(title: String(localized: "Gezinme"), actions: [.back, .forward]),
+         MenuSection(title: String(localized: "Masaüstü"), actions: [.missionControl, .appExpose, .showDesktop]
+                        + (applicationsAvailable ? [.applications] : []) + [.spaceLeft, .spaceRight]),
+         MenuSection(title: String(localized: "Sekmeler"), actions: [.closeTab, .newTab, .reopenTab]),
+         MenuSection(title: String(localized: "Ortam"), actions: [.playPause, .volumeUp, .volumeDown, .mute]),
+         MenuSection(title: String(localized: "Düzenleme"), actions: [.copy, .paste]),
+         MenuSection(title: String(localized: "Tıklama"), actions: [.middleClick]),
+         MenuSection(title: String(localized: "MacPocket"), actions: [.commandBar, .clipboard, .shelf]),
+         MenuSection(title: nil, actions: [.shortcut])]
+    }
+}
+
+/// NX_KEYTYPE_* codes of the media keys (IOKit `ev_keymap.h`), posted as system-defined events.
+public enum MediaKey: Int32, Sendable {
+    case volumeUp = 0, volumeDown = 1, mute = 7, playPause = 16
+}
+
+/// Dock features reached through the Dock's own notifications rather than keyboard shortcuts, which the person may
+/// have changed or turned off.
+public enum DockFeature: String, Sendable {
+    case missionControl = "com.apple.expose.awake"
+    case appExpose = "com.apple.expose.front.awake"
+    case showDesktop = "com.apple.showdesktop.awake"
+}
+
+/// What performing an action does, independent of how the system is driven.
+public enum InputActionEffect: Equatable, Sendable {
+    case none
+    case keys(KeyCombo)
+    case media(MediaKey)
+    case dock(DockFeature)
+    case applications
+    case middleClick
+    case commandBar, clipboard, shelf
 }
 
 public struct MouseButtonBinding: Codable, Equatable, Sendable {
@@ -59,17 +127,42 @@ public struct MouseButtonBinding: Codable, Equatable, Sendable {
         case .forward: .init(keyCode: 30, modifiers: .command)
         case .copy: .init(keyCode: 8, modifiers: .command)
         case .paste: .init(keyCode: 9, modifiers: .command)
+        case .closeTab: .init(keyCode: 13, modifiers: .command)
+        case .newTab: .init(keyCode: 17, modifiers: .command)
+        case .reopenTab: .init(keyCode: 17, modifiers: [.command, .shift])
+        case .spaceLeft: .init(keyCode: 123, modifiers: .control)
+        case .spaceRight: .init(keyCode: 124, modifiers: .control)
         case .shortcut: shortcut
         default: nil
         }
     }
-    public var isExecutable: Bool {
-        guard action != .native else { return false }
-        if [.back, .forward, .copy, .paste, .shortcut].contains(action) {
-            guard let combo = keyCombo else { return false }
-            return SwitcherKeys.isSupported(combo.keyCode) && combo.modifiers.rawValue & ~15 == 0
+
+    public var effect: InputActionEffect {
+        if let combo = keyCombo {
+            return SwitcherKeys.isSupported(combo.keyCode) && combo.modifiers.rawValue & ~15 == 0 ? .keys(combo) : .none
         }
-        return true
+        switch action {
+        case .native, .shortcut, .back, .forward, .copy, .paste, .closeTab, .newTab, .reopenTab, .spaceLeft, .spaceRight: return .none
+        case .commandBar: return .commandBar
+        case .clipboard: return .clipboard
+        case .shelf: return .shelf
+        case .missionControl: return .dock(.missionControl)
+        case .appExpose: return .dock(.appExpose)
+        case .showDesktop: return .dock(.showDesktop)
+        case .applications: return .applications
+        case .playPause: return .media(.playPause)
+        case .volumeUp: return .media(.volumeUp)
+        case .volumeDown: return .media(.volumeDown)
+        case .mute: return .media(.mute)
+        case .middleClick: return .middleClick
+        }
+    }
+
+    public var isExecutable: Bool { effect != .none }
+
+    /// A middle click assigned to the middle button itself would only replace the button with a copy of itself.
+    public func isExecutable(on input: MouseButtonInput) -> Bool {
+        isExecutable && !(action == .middleClick && input.rawValue == 2)
     }
 }
 
@@ -126,7 +219,7 @@ public struct MouseButtonRouter: Sendable {
         case .drag: return pressed.contains(number) ? .consume : .pass
         case .down:
             if pressed.contains(number) { return .consume }
-            guard let proposed, proposed.isExecutable else { return .pass }
+            guard let proposed, proposed.isExecutable(on: input) else { return .pass }
             pressed.insert(number)
             return .perform(proposed)
         }
