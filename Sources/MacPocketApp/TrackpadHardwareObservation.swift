@@ -14,6 +14,10 @@ import IOKit
     private var sleeping = false
     private var receive: (@MainActor (Bool) -> Void)?
     private var willSleep: (@MainActor () -> Void)?
+    /// I/O Registry classes whose appearance or removal counts as a hardware change.
+    private let classes: [String]
+
+    init(matching classes: [String] = ["AppleMultitouchDevice"]) { self.classes = classes }
 
     @discardableResult func start(willSleep: @escaping @MainActor () -> Void = {},receive: @escaping @MainActor (Bool) -> Void) -> Bool {
         stop()
@@ -27,9 +31,9 @@ import IOKit
         self.receive = receive
         self.willSleep = willSleep
         CFRunLoopAddSource(CFRunLoopGetMain(),source,.commonModes)
-        for notification in [kIOFirstMatchNotification,kIOTerminatedNotification] {
+        for className in classes { for notification in [kIOFirstMatchNotification,kIOTerminatedNotification] {
             var iterator: io_iterator_t = 0
-            let status = IOServiceAddMatchingNotification(port,notification,IOServiceMatching("AppleMultitouchDevice"),
+            let status = IOServiceAddMatchingNotification(port,notification,IOServiceMatching(className),
                 { context,iterator in
                     MainActor.assumeIsolated {
                         TrackpadHardwareObservation.drain(iterator)
@@ -40,7 +44,7 @@ import IOKit
             guard status == KERN_SUCCESS else { stop();return false }
             iterators.append(iterator)
             Self.drain(iterator)
-        }
+        } }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification,object: nil,queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.sleeping = false;self?.schedule(force: true) }
         }
