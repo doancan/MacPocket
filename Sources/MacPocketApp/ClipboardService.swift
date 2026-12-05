@@ -385,8 +385,8 @@ final class ClipboardService: ObservableObject {
 
     /// With the history on, the cleared content stays in it; with the history off it is gone for good, so the
     /// person is asked first (unless they chose not to be asked again).
-    static func clearNeedsConfirmation(historyEnabled: Bool) -> Bool {
-        !historyEnabled && !PocketConfirmation.clearClipboard.isSkipped
+    static func clearNeedsConfirmation(historyEnabled: Bool, defaults: UserDefaults = .standard) -> Bool {
+        !historyEnabled && !PocketConfirmation.clearClipboard.isSkipped(in: defaults)
     }
 
     /// Empties the system clipboard; the history keeps its copy.
