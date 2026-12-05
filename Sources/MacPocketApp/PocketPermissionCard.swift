@@ -42,6 +42,7 @@ struct PocketPermissionCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pocketCard(padding: PocketSpacing.m)
-        .accessibilityElement(children: .combine)
+        // .contain, not .combine: VoiceOver must reach the "İzin Ver" menu as its own control.
+        .accessibilityElement(children: .contain)
     }
 }

@@ -1099,7 +1099,6 @@
 "Öğe taramadan sonra değişti. Yeniden tarayıp seçmelisin." = "The item changed after the scan. Scan again and reselect it.";
 "Üretici" = "Developer";
 "Üretici uygulaması kurulu" = "Developer app installed";
-"Üretkenlik" = "Productivity";
 "Üst klasör" = "Parent folder";
 "Üst klasöre dön (⌘↑)" = "Back to parent folder (⌘↑)";
 "Üst süreç" = "Parent process";
@@ -1642,7 +1641,6 @@
 "Dikey kaydırmayı ters çevir" = "Reverse vertical scrolling";
 "Dokunulmayacak uygulamalar" = "Apps left alone";
 "Doğrusal kaydırma (hızlı çevirince hızlanmasın)" = "Linear scrolling (no speed-up when spinning fast)";
-"Fare tekerleğinin yönünü, hızını ve yumuşaklığını trackpad’den bağımsız ayarla." = "Set the mouse wheel’s direction, speed and smoothness independently of the trackpad.";
 "Hız" = "Speed";
 "Kayma süresi" = "Glide duration";
 "Trackpad’de doğal kaydırmayı açık bırakıp farede klasik yönü kullanabilirsin." = "Keep natural scrolling on the trackpad and use the classic direction on the mouse.";
@@ -2973,7 +2971,6 @@
 "Yan teker sola" = "Side wheel left";
 "Yan tuş 1" = "Side button 1";
 "Yan tuş 2" = "Side button 2";
-"Yan tuşlara ve yan tekere kısayol ata; uygulamaya özel profiller oluştur." = "Assign shortcuts to extra buttons and the side wheel; create app profiles.";
 "Özel kısayol" = "Custom shortcut";
 "İleri git" = "Go forward";
 

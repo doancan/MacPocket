@@ -83,6 +83,9 @@ import MacPocketCore
         return events
     }
 
+    /// ←, →, ↓, ↑.
+    static let arrowKeyCodes: Set<UInt16> = [123, 124, 125, 126]
+
     static func keyEvents(for combo: KeyCombo) -> [CGEvent] {
         guard SwitcherKeys.isSupported(combo.keyCode), combo.modifiers.rawValue & ~15 == 0,
               let source = CGEventSource(stateID: .privateState),
@@ -93,6 +96,9 @@ import MacPocketCore
         if combo.modifiers.contains(.control) { flags.insert(.maskControl) }
         if combo.modifiers.contains(.option) { flags.insert(.maskAlternate) }
         if combo.modifiers.contains(.shift) { flags.insert(.maskShift) }
+        // A real arrow key carries Fn and numeric-pad flags; the system's "Move left/right a space" shortcut
+        // (stored with Fn in com.apple.symbolichotkeys) matches only an arrow event that has them.
+        if Self.arrowKeyCodes.contains(combo.keyCode) { flags.formUnion([.maskSecondaryFn, .maskNumericPad]) }
         for event in [down, up] { event.flags = flags; event.setIntegerValueField(.eventSourceUserData, value: marker) }
         return [down, up]
     }

@@ -67,12 +67,16 @@ final class TrackpadTapRelay: @unchecked Sendable {
     private let stream: TrackpadContactStream
     private let executor: any InputActionPerforming
     private let usesHardware: Bool
+    /// Seconds since the last physical left click (pressing the trackpad down).
+    private let secondsSinceLeftClick: () -> Double
     private let relay = TrackpadTapRelay()
     private var activationObserver: NSObjectProtocol?
 
     init(defaults: UserDefaults = .standard, stream: TrackpadContactStream = .shared, executor: (any InputActionPerforming)? = nil,
-         usesHardware: Bool = true) {
+         usesHardware: Bool = true,
+         secondsSinceLeftClick: @escaping () -> Double = { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .leftMouseDown) }) {
         self.defaults = defaults
+        self.secondsSinceLeftClick = secondsSinceLeftClick
         self.stream = stream
         self.executor = executor ?? SystemInputActions.shared
         self.usesHardware = usesHardware
@@ -105,6 +109,9 @@ final class TrackpadTapRelay: @unchecked Sendable {
 
     func actionAvailable(_ action: MouseButtonAction) -> Bool { executor.isAvailable(action) }
 
+    /// How long after the fingers lift a tap is delivered, at most (the stream hops to the main actor).
+    static let clickLatency = 0.15
+
     private func refreshConflicts() {
         let preferences = TrackpadSystemGestures.preferenceDomains.map { domain -> [String: Any] in
             let key = TrackpadSystemGestures.threeFingerTapKey
@@ -131,6 +138,9 @@ final class TrackpadTapRelay: @unchecked Sendable {
     /// Posting a click or keys needs Accessibility; without it the tap does nothing rather than half-working.
     func handle(_ tap: TrackpadTapGesture) {
         guard moduleRunning, settings.enabled, !usesHardware || (AXIsProcessTrusted() && !IsSecureEventInputEnabled()) else { return }
+        // Pressing the trackpad down with three fingers is a click, not a tap: it already clicked, so a second
+        // (synthetic) action would act twice, e.g. open a link in this tab and in a new one.
+        guard secondsSinceLeftClick() > TrackpadTapRecognizer.maximumDuration + Self.clickLatency else { return }
         let binding = settings.binding(for: tap)
         guard binding.isExecutable, executor.isAvailable(binding.action) else { return }
         executor.perform(binding)

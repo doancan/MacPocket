@@ -139,7 +139,8 @@ final class TrackpadContactStreamTests: XCTestCase {
         let stream = TrackpadContactStream(driver: driver, hub: hub)
         let defaults = temporaryDefaults()
         let recorder = RecordingInputActions(defaults: defaults)
-        let service = TrackpadGestureService(defaults: defaults, stream: stream, executor: recorder, usesHardware: false)
+        let service = TrackpadGestureService(defaults: defaults, stream: stream, executor: recorder, usesHardware: false,
+                                             secondsSinceLeftClick: { .infinity })
         service.start()
         service.handle(.threeFingerTap)
         XCTAssertTrue(recorder.performed.isEmpty, "off by default")
@@ -155,5 +156,23 @@ final class TrackpadContactStreamTests: XCTestCase {
         service.stopForModule()
         service.handle(.threeFingerTap)
         XCTAssertEqual(recorder.performed.count, 1, "a stopped module does nothing")
+    }
+
+    func testATapThatWasAlsoAPhysicalClickDoesNothing() {
+        let driver = FakeMultitouchDriver(), hub = TrackpadContactHub()
+        let stream = TrackpadContactStream(driver: driver, hub: hub)
+        let defaults = temporaryDefaults()
+        let recorder = RecordingInputActions(defaults: defaults)
+        var sinceClick = 0.1
+        let service = TrackpadGestureService(defaults: defaults, stream: stream, executor: recorder, usesHardware: false,
+                                             secondsSinceLeftClick: { sinceClick })
+        service.start()
+        service.settings.enabled = true
+        service.handle(.threeFingerTap)
+        XCTAssertTrue(recorder.performed.isEmpty, "three fingers pressed the trackpad down: the click already happened")
+        sinceClick = 5
+        service.handle(.threeFingerTap)
+        XCTAssertEqual(recorder.performed.map(\.action), [.middleClick], "a light tap without a click runs its action")
+        service.stopForModule()
     }
 }

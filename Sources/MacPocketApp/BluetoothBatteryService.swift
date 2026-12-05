@@ -136,7 +136,14 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
 
     /// Reads `system_profiler`; false when the module stopped or a newer refresh began meanwhile.
     private func readProfiler(addresses: Set<String>, generation: UUID) async -> Bool {
-        guard let data = await Self.systemProfiler() else { return moduleRunning && generation == refreshGeneration }
+        guard let data = await Self.systemProfiler() else {
+            guard moduleRunning, generation == refreshGeneration else { return false }
+            // Count a failed run as an attempt, so a profiler that keeps failing is retried on the normal schedule
+            // instead of on every one-minute refresh; the last good reading stays.
+            profiledAt = Date()
+            knownAddresses = addresses
+            return true
+        }
         guard moduleRunning, generation == refreshGeneration else { return false }
         profiled = BluetoothBatteryParser.connectedDevices(fromSystemProfiler: data)
         profiledAt = Date()
