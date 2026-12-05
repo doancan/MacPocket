@@ -5,6 +5,8 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.3.0 — December 6, 2026
+
 ### Features
 - **Menu Bar Organizer:** Each app's icons go to one of three groups: visible, hidden (shown while expanded) or always hidden. The hidden-icons control is optional and its symbol can be chosen; without it, a global shortcut, "Show All Temporarily" and the menu bar panel's list reveal icons. Revealed icons hide again after a delay you choose, and the collapsed choice survives a relaunch.
 - **Menu Bar Organizer:** Icons can be reordered from MacPocket's list (drag, move buttons or VoiceOver actions); MacPocket moves the real icon on the menu bar and checks the result.
