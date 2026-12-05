@@ -5599,3 +5599,9 @@
 "SSH.toolbar.save.help" = "Reviews and saves the changes (⌘S).";
 "SSH.toolbar.unsaved.help" = "The changes are not written to the file yet. Click to see the difference; use the arrow to discard them.";
 "SSH.toolbar.unsaved.review" = "Review and Save…";
+"Fare" = "Mouse";
+"Masaüstü ve Verimlilik" = "Desktop and Productivity";
+"Ekran ve Ses" = "Display and Sound";
+"Giriş ve Aygıtlar" = "Input and Devices";
+"Yan tuşlara ve tekerleğe eylem ata, kaydırmanın yönünü ve hızını ayarla, imleç hızını ve ivmesini değiştir." = "Assign actions to side buttons and the wheel, set scrolling direction and speed, change pointer speed and acceleration.";
+"Üç ve dört parmakla dokunmaya eylem ata, orta tıklama kazan; imleç hızını sistem sınırının ötesine taşı, ivmeyi kapat." = "Assign actions to three- and four-finger taps, get a middle click; push pointer speed past the system limit, turn acceleration off.";

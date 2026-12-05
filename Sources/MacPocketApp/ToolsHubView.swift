@@ -109,9 +109,10 @@ struct ToolsHubView: View {
 
     // MARK: - Data
 
-    /// Stored favorites, minus tools that were removed from the catalog.
+    /// Stored favorites, minus tools that were removed from the catalog; ids of merged tools count as the tool
+    /// they became.
     private var favoriteIDs: Set<String> {
-        Set(favorites.split(separator: ",").map(String.init)).intersection(HubTool.catalog.map(\.id))
+        Set(favorites.split(separator: ",").map { HubTool.canonicalID(String($0)) }).intersection(HubTool.catalog.map(\.id))
     }
 
     private var visibleTools: [HubTool] {
@@ -210,12 +211,14 @@ private struct HubTileButtonStyle: ButtonStyle {
 // MARK: - Catalog
 
 enum HubCategory: String, CaseIterable, Identifiable {
-    case all = "Tümü", productivity = "Üretkenlik", system = "Sistem ve Bakım"
+    case all, desktop, media, input, system
     var id: String { rawValue }
     var title: String {
         switch self {
         case .all: String(localized: "Tümü")
-        case .productivity: String(localized: "Üretkenlik")
+        case .desktop: String(localized: "Masaüstü ve Verimlilik")
+        case .media: String(localized: "Ekran ve Ses")
+        case .input: String(localized: "Giriş ve Aygıtlar")
         case .system: String(localized: "Sistem ve Bakım")
         }
     }
@@ -223,15 +226,18 @@ enum HubCategory: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .all: "square.grid.2x2"
-        case .productivity: "macwindow.on.rectangle"
+        case .desktop: "macwindow.on.rectangle"
+        case .media: "play.rectangle.on.rectangle"
+        case .input: "keyboard"
         case .system: "wrench.and.screwdriver"
         }
     }
     /// Category color shared by its section header and tool icons.
     var tint: Color {
         switch self {
-        case .all: PocketTheme.brand
-        case .productivity: PocketTheme.brand
+        case .all, .desktop: PocketTheme.brand
+        case .media: Color(hex: 0xD9467A)
+        case .input: Color(hex: 0x7A5AF8)
         case .system: Color(hex: 0x00A6C8)
         }
     }
@@ -258,35 +264,45 @@ struct HubTool: Identifiable {
     }
 
     static let catalog: [HubTool] = [
-        .init(id: "practical-tools", title: "Pratik Araçlar", description: "JSON, Base64, URL, JWT, hash, UUID, parola, Unix zamanı, metin karşılaştırma ve QR; çevrimdışı çalışır.", icon: "curlybraces", category: .productivity),
-        .init(id: "cable-impact", title: "Kablo Etki Haritası", description: "Kabloyu çekmeden önce bağlı diskleri, ağ oturumlarını ve diğer kaynakları birlikte gör.", icon: "cable.connector", category: .system),
-        .init(id: "menu-bar-organizer", title: "Menü Çubuğu Düzenleyici", description: "Diğer uygulamaların menü çubuğu simgelerini sırala, gizle ve yeniden aç.", icon: "menubar.rectangle", category: .productivity),
-        .init(id: "dock-preview", title: "Dock Önizlemeleri", description: "Dock simgesinde bekle; uygulamanın pencerelerini gör, seç ve yerleştir.", icon: "dock.rectangle", category: .productivity),
-        .init(id: "shelf", title: "Dosya Rafı", description: "Dosya, metin ve bağlantıları topla; başka uygulamalara birlikte taşı.", icon: "tray.2", category: .productivity),
-        .init(id: "command-bar", title: "Komut Çubuğu", description: "Araçlar, uygulamalar, pencereler ve pano tek aramada; kısayolla her yerden aç.", icon: "command", category: .productivity),
+        .init(id: "practical-tools", title: "Pratik Araçlar", description: "JSON, Base64, URL, JWT, hash, UUID, parola, Unix zamanı, metin karşılaştırma ve QR; çevrimdışı çalışır.", icon: "curlybraces", category: .desktop),
+        .init(id: "cable-impact", title: "Kablo Etki Haritası", description: "Kabloyu çekmeden önce bağlı diskleri, ağ oturumlarını ve diğer kaynakları birlikte gör.", icon: "cable.connector", category: .input),
+        .init(id: "menu-bar-organizer", title: "Menü Çubuğu Düzenleyici", description: "Diğer uygulamaların menü çubuğu simgelerini sırala, gizle ve yeniden aç.", icon: "menubar.rectangle", category: .desktop),
+        .init(id: "dock-preview", title: "Dock Önizlemeleri", description: "Dock simgesinde bekle; uygulamanın pencerelerini gör, seç ve yerleştir.", icon: "dock.rectangle", category: .desktop),
+        .init(id: "shelf", title: "Dosya Rafı", description: "Dosya, metin ve bağlantıları topla; başka uygulamalara birlikte taşı.", icon: "tray.2", category: .desktop),
+        .init(id: "command-bar", title: "Komut Çubuğu", description: "Araçlar, uygulamalar, pencereler ve pano tek aramada; kısayolla her yerden aç.", icon: "command", category: .desktop),
         .init(id: "maintenance", title: "Bakım", description: "Önbellekleri sıfırla, başlangıç diskini doğrula, DNS’i temizle; yönetici gerektirenler tek parolayla çalışır.", icon: "wrench.and.screwdriver", category: .system),
         .init(id: "startup-items", title: "Başlangıç Öğeleri", description: "Oturum açılışında ve Mac başlarken kendiliğinden çalışan öğeleri, sahipleriyle ve durumlarıyla gör.", icon: "power", category: .system),
         .init(id: "power-schedule", title: "Güç Zamanlaması", description: "Mac’in belirli saatlerde uyanmasını, açılmasını, uyumasını veya kapanmasını planla.", icon: "calendar.badge.clock", category: .system),
-        .init(id: "peripherals", title: "USB ve Thunderbolt", description: "Takılı aygıtları, bağlantı hızlarını ve çektikleri gücü gör; yavaş kablo veya portu fark et.", icon: "cable.connector", category: .system),
+        .init(id: "peripherals", title: "USB ve Thunderbolt", description: "Takılı aygıtları, bağlantı hızlarını ve çektikleri gücü gör; yavaş kablo veya portu fark et.", icon: "cable.connector", category: .input),
         .init(id: "hidden-settings", title: "Gizli Ayarlar", description: "Sistem Ayarları’nda olmayan Dock, Finder, ekran görüntüsü ve klavye ayarlarını Terminal’e girmeden değiştir.", icon: "terminal", category: .system),
         .init(id: "system-reports", title: "Sistem Raporları", description: "Bellek, ağ, açık dosyalar ve güç için salt okunur tanılar.", icon: "terminal", category: .system),
         .init(id: "freezer", title: "Uygulama Dondurucu", description: "Arka planda bekleyen uygulamaları dondurup işlemci ve pili koru; öne geldiklerinde anında çözülsünler.", icon: "snowflake", category: .system),
-        .init(id: "displays", title: "Ekran Ayarları", description: "Çözünürlük, yenileme hızı, ana ekran ve yansıtma; gizli keskin HiDPI modları dahil, 15 sn onaylı.", icon: "display.2", category: .system),
-        .init(id: "bluetooth-battery", title: "Bluetooth Pilleri", description: "Klavye, trackpad, fare (Logitech dahil) ve AirPods pillerini gör; azalınca bildirim al.", icon: "battery.75percent", category: .productivity),
-        .init(id: "screenshot", title: "Ekran Görüntüsü", description: "Alan, pencere ya da tam ekran çek; önizlemeden kopyala, kaydet, sürükle; ok, vurgulayıcı, pikselleştirme ve metinle işaretle.", icon: "camera.viewfinder", category: .productivity),
-        .init(id: "recorder", title: "Ekran Kaydı", description: "Ekranı sistem sesi ve mikrofonla birlikte kaydet; kısayolla başlat, glass göstergeyle durdur.", icon: "record.circle", category: .productivity),
-        .init(id: "screen-grab", title: "Ekrandan Al", description: "Ekrandaki metni oku, QR kodunu çöz, rengi HEX/RGB/HSL/SwiftUI olarak al; hepsi bu Mac’te, kısayolla.", icon: "text.viewfinder", category: .productivity),
-        .init(id: "mixer", title: "Ses Mikseri", description: "Her uygulamanın sesini ayrı ayarla, sustur ya da %150’ye kadar yükselt; sürücü gerekmez.", icon: "slider.vertical.3", category: .productivity),
-        .init(id: "audio", title: "Ses Çıkışı", description: "Hoparlör, kulaklık ve monitör arasında kısayolla geç; kulaklık ayrılınca ses kendiliğinden kısılsın.", icon: "hifispeaker.2", category: .productivity),
-        .init(id: "mouse-buttons", title: "Fare Tuşları", description: "Yan tuşlara ve yan tekere kısayol ata; uygulamaya özel profiller oluştur.", icon: "computermouse", category: .productivity),
-        .init(id: "mouse-scroll", title: "Fare Kaydırma", description: "Fare tekerleğinin yönünü, hızını ve yumuşaklığını trackpad’den bağımsız ayarla.", icon: "computermouse", category: .productivity),
-        .init(id: "brightness", title: "Ekran Parlaklığı", description: "Harici monitörleri klavyenin parlaklık tuşlarıyla ayarla: DDC ile gerçek arka ışık, desteklemeyen ekranlarda yazılımsal karartma.", icon: "sun.max.fill", category: .system),
-        .init(id: "quit-guard", title: "Kapatma Koruması", description: "⌘Q ve ⌘W yanlışlıkla basılınca uygulama kapanmasın: basılı tutma veya çift basış iste, uygulama bazında ayarla.", icon: "hand.raised.fill", category: .productivity),
-        .init(id: "clipboard", title: "Pano Geçmişi", description: "Kopyaladıklarını ara, sabitle, düz metin olarak yapıştır; bağlantılardaki izleme parametrelerini temizle.", icon: "doc.on.clipboard", category: .productivity),
-        .init(id: "window-layout", title: "Pencere Yerleşimi", description: "Pencereleri kısayollarla yarıya, çeyreğe, üçte bire veya başka ekrana yerleştir; aralığı ve kısayolları özelleştir.", icon: "rectangle.split.2x1", category: .productivity),
-        .init(id: "window-switcher", title: "Pencere Geçişi", description: "Açık pencereler arasında klavyeyle geçiş yap.", icon: "macwindow.on.rectangle", category: .productivity),
-        .init(id: "screen-cleaning", title: "Ekran Temizleme Modu", description: "Ekranları kısa süre karart; MacPocket içindeki yanlış girişleri önle. Escape veya iki saniye basılı tutarak çık.", icon: "display", category: .productivity),
+        .init(id: "displays", title: "Ekran Ayarları", description: "Çözünürlük, yenileme hızı, ana ekran ve yansıtma; gizli keskin HiDPI modları dahil, 15 sn onaylı.", icon: "display.2", category: .media),
+        .init(id: "screenshot", title: "Ekran Görüntüsü", description: "Alan, pencere ya da tam ekran çek; önizlemeden kopyala, kaydet, sürükle; ok, vurgulayıcı, pikselleştirme ve metinle işaretle.", icon: "camera.viewfinder", category: .media),
+        .init(id: "recorder", title: "Ekran Kaydı", description: "Ekranı sistem sesi ve mikrofonla birlikte kaydet; kısayolla başlat, glass göstergeyle durdur.", icon: "record.circle", category: .media),
+        .init(id: "screen-grab", title: "Ekrandan Al", description: "Ekrandaki metni oku, QR kodunu çöz, rengi HEX/RGB/HSL/SwiftUI olarak al; hepsi bu Mac’te, kısayolla.", icon: "text.viewfinder", category: .media),
+        .init(id: "mixer", title: "Ses Mikseri", description: "Her uygulamanın sesini ayrı ayarla, sustur ya da %150’ye kadar yükselt; sürücü gerekmez.", icon: "slider.vertical.3", category: .media),
+        .init(id: "audio", title: "Ses Çıkışı", description: "Hoparlör, kulaklık ve monitör arasında kısayolla geç; kulaklık ayrılınca ses kendiliğinden kısılsın.", icon: "hifispeaker.2", category: .media),
+        .init(id: "mouse", title: "Fare", description: "Yan tuşlara ve tekerleğe eylem ata, kaydırmanın yönünü ve hızını ayarla, imleç hızını ve ivmesini değiştir.", icon: "computermouse", category: .input),
+        .init(id: "trackpad", title: "Trackpad", description: "Üç ve dört parmakla dokunmaya eylem ata, orta tıklama kazan; imleç hızını sistem sınırının ötesine taşı, ivmeyi kapat.", icon: "rectangle.and.hand.point.up.left", category: .input),
+        .init(id: "brightness", title: "Ekran Parlaklığı", description: "Harici monitörleri klavyenin parlaklık tuşlarıyla ayarla: DDC ile gerçek arka ışık, desteklemeyen ekranlarda yazılımsal karartma.", icon: "sun.max.fill", category: .media),
+        .init(id: "quit-guard", title: "Kapatma Koruması", description: "⌘Q ve ⌘W yanlışlıkla basılınca uygulama kapanmasın: basılı tutma veya çift basış iste, uygulama bazında ayarla.", icon: "hand.raised.fill", category: .input),
+        .init(id: "clipboard", title: "Pano Geçmişi", description: "Kopyaladıklarını ara, sabitle, düz metin olarak yapıştır; bağlantılardaki izleme parametrelerini temizle.", icon: "doc.on.clipboard", category: .desktop),
+        .init(id: "window-layout", title: "Pencere Yerleşimi", description: "Pencereleri kısayollarla yarıya, çeyreğe, üçte bire veya başka ekrana yerleştir; aralığı ve kısayolları özelleştir.", icon: "rectangle.split.2x1", category: .desktop),
+        .init(id: "window-switcher", title: "Pencere Geçişi", description: "Açık pencereler arasında klavyeyle geçiş yap.", icon: "macwindow.on.rectangle", category: .desktop),
+        .init(id: "screen-cleaning", title: "Ekran Temizleme Modu", description: "Ekranları kısa süre karart; MacPocket içindeki yanlış girişleri önle. Escape veya iki saniye basılı tutarak çık.", icon: "display", category: .media),
     ]
+}
+
+extension HubTool {
+    /// The id a tool is known by now: ids of tools merged into another one map to it, so stored favorites,
+    /// recents and links keep working.
+    static func canonicalID(_ id: String) -> String {
+        switch id {
+        case "mouse-buttons", "mouse-scroll": "mouse"
+        default: id
+        }
+    }
 }
 
 extension LocalizedStringResource {

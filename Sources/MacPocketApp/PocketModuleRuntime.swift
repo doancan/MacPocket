@@ -115,9 +115,7 @@ extension PocketTool {
         case .freezer: .freezer
         case .screenGrab: .screenGrab
         case .screenshot: .screenshot
-        case .bluetoothBattery: .bluetoothBattery
-        case .mouseScroll: .mouseScroll
-        case .mouseButtons: .mouseButtons
+        // Fare spans two modules (buttons and scrolling); each tab shows its own module state.
         case .audio: .audioOutput
         case .mixer: .mixer
         case .recorder: .recorder
