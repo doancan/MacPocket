@@ -152,6 +152,16 @@ extension BluetoothBatteryDevice.Levels {
 }
 
 extension BluetoothBatteryDevice.Levels.Part {
+    /// The short title a list puts before the level; empty for the single main level.
+    public var title: String {
+        switch self {
+        case .main: ""
+        case .left: String(localized: "Sol")
+        case .right: String(localized: "Sağ")
+        case .batteryCase: String(localized: "Kutu")
+        }
+    }
+
     /// "Sol %80"; the single main level is just "%80".
     public func spoken(_ percent: String) -> String {
         switch self {

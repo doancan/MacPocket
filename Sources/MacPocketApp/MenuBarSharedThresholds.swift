@@ -6,9 +6,9 @@ import SwiftUI
 /// and the Stats Bar editor all agree. The page's setting is the only stored value; the Stats Bar edits it.
 @MainActor
 enum MenuBarSharedThresholds {
-    /// How far above the Bluetooth alert threshold a level still reads as a warning (the page and the panel
-    /// color it orange there).
-    static let bluetoothWarningMargin = 15
+    /// How far above the Bluetooth alert threshold a level still reads as a warning (the lists color it orange
+    /// there too).
+    static let bluetoothWarningMargin = BluetoothBatterySettings.warningMargin
 
     /// Replaces the stored thresholds of `module` with its page's, when it has one.
     static func apply(_ module: MenuBarModule, to settings: inout MenuBarModuleSettings,
@@ -48,23 +48,5 @@ enum MenuBarSharedThresholds {
             rest.criticalThreshold = nil
             stored.wrappedValue = rest
         })
-    }
-}
-
-/// The Bluetooth alert threshold, edited from the Stats Bar: the same value and choices as the Bluetooth
-/// Batteries page.
-struct BluetoothThresholdPicker: View {
-    @ObservedObject private var service = BluetoothBatteryService.shared
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            Picker("Düşük pil eşiği", selection: $service.settings.threshold) {
-                ForEach([10, 15, 20, 30], id: \.self) { value in Text("%\(value)").tag(value) }
-            }
-            .pickerStyle(.segmented)
-            .fixedSize()
-            Text("Eşik ve altı kırmızı, \(MenuBarSharedThresholds.bluetoothWarningMargin) puan üstüne kadarı turuncu. Bluetooth Pilleri sayfasındaki uyarı eşiğiyle aynı ayardır.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
     }
 }

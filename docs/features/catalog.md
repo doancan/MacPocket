@@ -11,7 +11,7 @@ source of truth for behavior is the code and its tests; this page is the map.
 | System monitor | Tabs: Overview (memory and swap with cache cleaning, disk, thermal state, sensors), Compute (CPU and GPU history, load per core, GPU and Metal counters), Task Manager (moved here from Tools; groups processes by application, shows memory growth). Network, uptime | – |
 | Sensors and fans | Hottest-sensor trend; fan profiles with automatic hand-back to macOS | Helper (root, one-time install) |
 | Power center | Power source, battery health and details, power schedule | – |
-| Menu bar | Combined or separate CPU, GPU, RAM, disk, network (ping, Wi-Fi, VPN), power and sensor items; drag-and-drop editor, per-module thresholds; icons-only mode (items and panel tabs), a custom grouped symbol, and panel options (tab style, height, opening tab, visible tabs). Modules whose page has its own alert level (AI quotas, Bluetooth batteries) take their colors from it | – |
+| Menu bar | Combined or separate CPU, GPU, RAM, disk, network (ping, Wi-Fi, VPN), power and sensor items; drag-and-drop editor, per-module thresholds; icons-only mode (items and panel tabs), a custom grouped symbol, and panel options (tab style, height, opening tab, visible tabs). Modules whose page has its own alert level (AI quotas, Bluetooth batteries) take their colors from it. Bluetooth batteries live entirely in the Stats Bar: battery levels of connected accessories (including Logitech HID++ devices and AirPods left, right and case), the lowest or a chosen accessory in the menu bar with a charging bolt, per-accessory hiding, and the low-battery alert and its threshold | Input Monitoring (Bluetooth: Logitech only) |
 | Menu bar organizer | Collapse other apps' icons into a hidden group | Accessibility |
 | Weather | Temperature and forecast panel in the menu bar | – |
 | Keep awake | Prevent sleep manually or conditionally (power source, apps, schedule). The Power page and the menu bar share one control: the same durations, and a display choice that applies to the running session, "until a time of day", battery protection, and a menu bar item with a choice of symbol and right-click toggle | – |
@@ -64,7 +64,6 @@ All network tools live on one page with tabs.
 | Grab from screen | Read on-screen text, decode QR codes, pick colors as HEX, RGB, HSL or SwiftUI | Screen Recording |
 | Audio output and mixer | Output selection; per-app volume | Audio capture |
 | Mouse | Button remapping and scroll tuning | Accessibility |
-| Bluetooth batteries | Battery levels, including Logitech HID++ devices | Input Monitoring (Logitech only) |
 | Night mode | Sunrise/sunset schedule | Location |
 
 ## Utilities

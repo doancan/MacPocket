@@ -8,6 +8,7 @@ struct MenuBarModuleInspector: View {
     let provider: MenuBarImageProvider
     let surface: MenuBarSurface
     @ObservedObject var store: MenuBarSettingsStore
+    @ObservedObject private var modules = PocketModuleRuntime.shared
     @State private var confirmsReset = false
 
     private var settings: Binding<MenuBarModuleSettings> { store.settings(module) }
@@ -20,25 +21,37 @@ struct MenuBarModuleInspector: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
             header
-            if store.preferences.layout == .grouped { placementCard }
-            if module == .aiUsage {
-                StudioCard(title: "Hesaplar", icon: "person.2.fill") { AIUsageSettingsView(embedded: true) }
+            if module == .bluetooth && !modules.available.contains(.bluetoothBattery) {
+                BluetoothModuleOffCard(model: model)
+            } else {
+                options
             }
-            if hasDataOptions { dataCard }
-            if module == .awake { awakeCard }
-            if store.preferences.iconsOnly {
-                PocketMessage("“Yalnız simgeler” açık: bu öğe şu an yalnız simgesini gösteriyor. Aşağıdaki görünüm, o ayar kapanınca geri gelir.",
-                              tone: .neutral)
-            }
-            appearanceCard
-            if current.style == .graph { graphCard }
-            if current.style != .icon { contentCard }
-            colorCard
-            resetRow
         }
         .confirmationDialog("Bu modülün görünümü varsayılana dönsün mü?", isPresented: $confirmsReset, titleVisibility: .visible) {
             Button("Varsayılana Dön", role: .destructive) { store.resetModule(module) }
         } message: { Text("Değer, görünüm, renk ve eşikler ilk haline döner. Modül açık ya da kapalı kalır.") }
+    }
+
+    @ViewBuilder private var options: some View {
+        if store.preferences.layout == .grouped { placementCard }
+        if module == .aiUsage {
+            StudioCard(title: "Hesaplar", icon: "person.2.fill") { AIUsageSettingsView(embedded: true) }
+        }
+        if hasDataOptions { dataCard }
+        if module == .bluetooth {
+            BluetoothDevicesCard()
+            BluetoothAlertCard()
+        }
+        if module == .awake { awakeCard }
+        if store.preferences.iconsOnly {
+            PocketMessage("“Yalnız simgeler” açık: bu öğe şu an yalnız simgesini gösteriyor. Aşağıdaki görünüm, o ayar kapanınca geri gelir.",
+                          tone: .neutral)
+        }
+        appearanceCard
+        if current.style == .graph { graphCard }
+        if current.style != .icon { contentCard }
+        colorCard
+        resetRow
     }
 
     // MARK: Header
@@ -148,9 +161,7 @@ struct MenuBarModuleInspector: View {
                     note("Gecikme her 10 saniyede 1.1.1.1’e tek bir ping paketiyle ölçülür; bu değer seçili değilken hiç paket gönderilmez.")
                 }
             }
-            if module == .bluetooth {
-                note("Bağlı aygıtlardan pili en önce bitecek olanı gösterir; tıklayınca tüm aygıtlar listelenir. Pil azalınca bildirim ayarları Araçlar › Bluetooth Pilleri’ndedir.")
-            }
+            if module == .bluetooth { BluetoothDataOptions(settings: settings) }
         }
     }
 
@@ -247,7 +258,8 @@ struct MenuBarModuleInspector: View {
                 StudioToggle(title: "Etiket", isOn: settings.showLabel)
                 StudioToggle(title: "Simge", isOn: settings.showIcon)
                 if current.style.drawsLevel { StudioToggle(title: "Değer", isOn: settings.showValue) }
-                if module != .clock { StudioToggle(title: "Ondalık", isOn: settings.decimals) }
+                // Clock text has no decimals; battery levels are whole percents.
+                if module != .clock && module != .bluetooth { StudioToggle(title: "Ondalık", isOn: settings.decimals) }
             }
             Divider()
             if current.showLabel {
@@ -278,7 +290,7 @@ struct MenuBarModuleInspector: View {
             if current.value.thresholdUnit != nil, current.colorMode == .thresholds {
                 Divider()
                 switch module {
-                case .bluetooth: BluetoothThresholdPicker()
+                case .bluetooth: note("Renk eşiği Pil uyarısı bölümündeki eşiği izler.")
                 case .aiUsage: ThresholdEditor(settings: MenuBarSharedThresholds.aiUsageBinding(settings), currentValue: provider.thresholdValue(module))
                 default: ThresholdEditor(settings: settings, currentValue: provider.thresholdValue(module))
                 }

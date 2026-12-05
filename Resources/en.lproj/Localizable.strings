@@ -1976,18 +1976,13 @@
 "%@ pili azaldı" = "%@ battery is low";
 "Pil %%%lld seviyesinde. Şarj etmeyi unutma." = "Battery is at %lld%%. Remember to charge it.";
 "Bluetooth Pilleri" = "Bluetooth Batteries";
-"Klavye, trackpad, fare ve kulaklıkların pil durumu; azalınca bildirim." = "Battery levels of keyboards, trackpads, mice and headphones; get notified when low.";
-"Logitech aygıtlarının pilini okumak için Giriş İzleme izni gerekir. MacPocket yalnız pil sorusu gönderir; tuş ya da hareket kaydetmez." = "Reading Logitech devices’ battery requires Input Monitoring permission. MacPocket only asks for the battery level; it records no keys or movement.";
 "Bağlı Bluetooth aygıtı yok" = "No Bluetooth devices connected";
-"Bir klavye, fare ya da kulaklık bağlanınca burada görünür." = "Keyboards, mice and headphones appear here once connected.";
 "Son okuma %@ · her dakika yenilenir" = "Last read %@ · refreshed every minute";
 "Pil azalınca bildir" = "Notify when battery is low";
-"Her aygıt için bir kez bildirilir; eşiğin 10 puan üstüne şarj edilince yeniden kurulur." = "Each device notifies once; it re-arms after charging 10 points above the threshold.";
 "Pil bilgisi alınamıyor" = "Battery level unavailable";
 "Sol" = "Left";
 "Sağ" = "Right";
 "Kutu" = "Case";
-"Klavye, trackpad, fare (Logitech dahil) ve AirPods pillerini gör; azalınca bildirim al." = "See keyboard, trackpad, mouse (Logitech too) and AirPods batteries; get notified when low.";
 
 /* Display settings */
 "Ekranlar yansıtılıyor" = "Displays mirrored";
@@ -2017,7 +2012,6 @@
 "Çözünürlük, yenileme hızı, ana ekran ve yansıtma; gizli keskin HiDPI modları dahil, 15 sn onaylı." = "Resolution, refresh rate, main display and mirroring; hidden sharp HiDPI modes included, confirmed within 15 s.";
 
 /* Bluetooth battery menu bar item */
-"Bluetooth Pilleri…" = "Bluetooth Batteries…";
 "Bluetooth aygıtı" = "Bluetooth device";
 "Menü Çubuğu" = "Menu Bar";
 
@@ -4063,13 +4057,11 @@
 /* Menu bar: keep awake, focus and Bluetooth battery modules */
 "%lld / %lld dk · %@" = "%lld / %lld min · %@";
 ", %lld aygıt" = ", devices: %lld";
-"Bağlı aygıtlardan pili en önce bitecek olanı gösterir; tıklayınca tüm aygıtlar listelenir. Pil azalınca bildirim ayarları Araçlar › Bluetooth Pilleri’ndedir." = "Shows the connected accessory whose battery will run out first; click to list every accessory. Low-battery notifications are set in Tools › Bluetooth Batteries.";
 "Bitiş %@" = "Ends at %@";
 "Bluetooth Pilleri modülü kapalı" = "Bluetooth Batteries module is off";
 "Bluetooth Pilleri modülü kapalı. Ayarlar › Modüller’den açabilirsin." = "The Bluetooth Batteries module is off. You can turn it on in Settings › Modules.";
 "Bluetooth pil bilgisi alınamıyor" = "Bluetooth battery levels unavailable";
 "Bluetooth pilleri" = "Bluetooth batteries";
-"Bluetooth pilleri modülü menü çubuğunda en düşük pili gösteriyor." = "The Bluetooth batteries module shows the lowest battery in the menu bar.";
 "Bu modül her düzende kendi menü çubuğu öğesinde gösterilir." = "This module has its own menu bar item in every layout.";
 "Durdurana kadar" = "Until stopped";
 "Ekran da açık" = "Display stays on too";
@@ -4084,6 +4076,25 @@
 "şarj oluyor" = "charging";
 "düşük" = "low";
 "gizli" = "hidden";
+"Ayarlar…" = "Settings…";
+"Gizli aygıt: %lld" = "Hidden devices: %lld";
+"Ayarların korunuyor." = "Your settings are kept.";
+"Logitech aygıtlarının pilini okumak için Giriş İzleme izni gerekir. MacPocket yalnız pil sorusu gönderir." = "Reading the battery of Logitech devices needs Input Monitoring permission. MacPocket only sends a battery query.";
+"Gösterilen aygıt" = "Device shown";
+"Pili en düşük olan" = "Lowest battery";
+"Şarj olurken şimşek göster" = "Show a bolt while charging";
+"Tıklayınca bütün aygıtlar listelenir." = "Click the item to list every device.";
+"%@ (gizli)" = "%@ (hidden)";
+"Aygıtlar" = "Devices";
+"Gizlenen aygıt menü çubuğunda gösterilmez; en düşük pil ve bildirimler onu saymaz. Listede kalır." = "A hidden device isn’t shown in the menu bar and doesn’t count for the lowest battery or notifications. It stays in this list.";
+"Aygıtlar okunuyor…" = "Reading devices…";
+"Bağlı Bluetooth aygıtı yok. Klavye, fare ya da kulaklık bağlanınca burada görünür." = "No Bluetooth devices connected. A keyboard, mouse or headphones appear here once connected.";
+"Bağlantıda değil" = "Not connected";
+"%@: menü çubuğunda göster" = "%@: Show in menu bar";
+"Pil uyarısı" = "Low-battery alert";
+"Her aygıt için bir kez bildirilir; eşiğin 10 puan üstüne şarj edilince yeniden kurulur. Şarj olan ve gizlenen aygıtlar bildirilmez." = "You’re notified once per device; the alert re-arms after it’s charged 10 points above the threshold. Charging and hidden devices aren’t reported.";
+"Eşik ve altı kırmızı, %lld puan üstüne kadarı turuncu; menü çubuğu rengi de bunu izler." = "At or below the threshold is red, up to %lld points above it orange; the menu bar color follows it too.";
+"Renk eşiği Pil uyarısı bölümündeki eşiği izler." = "The color threshold follows the one in the Low-battery alert section.";
 "En düşük pil (%)" = "Lowest battery (%)";
 "Kapalıyken yalnız sistem uyumaz; ekran kararabilir." = "When off, only the system stays awake; the display may turn off.";
 "Logitech pilleri için Giriş İzleme izni gerekir." = "Logitech batteries need Input Monitoring permission.";
@@ -4149,7 +4160,6 @@
 "Gruplu yerleşim" = "Grouped layout";
 "İstatistik Çubuğu" = "Stats Bar";
 "İstatistik Çubuğunu Aç…" = "Open Stats Bar…";
-"İstatistik Çubuğu…" = "Stats Bar…";
 "Gösterilen değer" = "Shown value";
 "Halka" = "Ring";
 "Hepsini Sıfırla" = "Reset Everything";
@@ -4160,7 +4170,6 @@
 "Menü Çubuğundan Kaldır" = "Remove from Menu Bar";
 "Menü çubuğu ayarları sıfırlansın mı?" = "Reset the menu bar settings?";
 "Menü çubuğu öğeleri" = "Menu bar items";
-"Menü çubuğunda göstermek için İstatistik Çubuğu sayfasında Bluetooth pilleri modülünü aç." = "To show it in the menu bar, turn on the Bluetooth batteries module on the Stats Bar page.";
 "Menü çubuğundaki öğeleri seç, sırala ve her birini istediğin gibi özelleştir; değişiklikler anında uygulanır." = "Choose, arrange and customize every item in the menu bar; changes apply instantly.";
 "Menü çubuğunun rengini izler." = "Follows the color of the menu bar.";
 "Metin ve simge" = "Text and icon";
@@ -5363,7 +5372,6 @@
 "8 sa" = "8 hr";
 "Çalışan oturuma hemen uygulanır." = "Applies to the running session right away.";
 "Düşük pil eşiği" = "Low battery threshold";
-"Eşik ve altı kırmızı, %lld puan üstüne kadarı turuncu. Bluetooth Pilleri sayfasındaki uyarı eşiğiyle aynı ayardır." = "At or below the threshold is red, up to %lld points above it orange. It is the same setting as the alert threshold on the Bluetooth Batteries page.";
 "Kopyalamak için tıkla" = "Click to copy";
 "Şu saate kadar" = "Until";
 "Pil koruması" = "Battery protection";

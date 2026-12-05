@@ -194,5 +194,12 @@ extension Notification.Name {
 #if DEBUG
 extension BluetoothBatteryService {
     var moduleDiagnosticResources: [String: Int] { ["timer": timer?.isValid == true ? 1 : 0] }
+
+    /// Render tests: shows made-up accessories without reading this Mac.
+    func showForRendering(_ devices: [BluetoothBatteryDevice], logitechNeedsPermission: Bool, updatedAt: Date?) {
+        self.devices = devices
+        self.logitechNeedsPermission = logitechNeedsPermission
+        self.updatedAt = updatedAt
+    }
 }
 #endif
