@@ -18,6 +18,8 @@ final class PocketModuleRuntime: ObservableObject {
         AppFreezerService.recoverAfterCrash()
         RemovedFeatureRecovery.run()
         NightModeService.recoverAfterCrashIfDisabled()
+        // Before any module applies pointer settings: put back what a crashed or killed run left changed.
+        MousePointerService.recoverAfterCrash()
         // Closures defer all singleton access until the module is started.
         lifecycle = ModuleLifecycle(bindings: [
             .windowSwitcher: .init(start: { WindowSwitcherHotkeyController.shared.start() }, stop: { WindowSwitcherHotkeyController.shared.stopForModule() }),
@@ -38,7 +40,14 @@ final class PocketModuleRuntime: ObservableObject {
             .screenshot: .init(start: { ScreenshotService.shared.start() }, stop: { ScreenshotService.shared.stopForModule() }, canStop: { ScreenshotService.shared.canSuspendModule }),
             .bluetoothBattery: .init(start: { BluetoothBatteryService.shared.start() }, stop: { BluetoothBatteryService.shared.stopForModule() }),
             .mouseButtons: .init(start: { MouseButtonService.shared.start() }, stop: { MouseButtonService.shared.stopForModule() }),
-            .mouseScroll: .init(start: { MouseScrollService.shared.start() }, stop: { MouseScrollService.shared.stopForModule() }),
+            .mouseScroll: .init(start: {
+                MouseScrollService.shared.start()
+                MousePointerService.shared.start()
+            }, stop: {
+                MousePointerService.shared.stopForModule()
+                MouseScrollService.shared.stopForModule()
+            }),
+            .trackpad: .init(start: { TrackpadGestureService.shared.start() }, stop: { TrackpadGestureService.shared.stopForModule() }),
             .audioOutput: .init(start: {
                 AudioOutputService.shared.start()
                 MonitorVolumeService.shared.start()
@@ -115,7 +124,8 @@ extension PocketTool {
         case .freezer: .freezer
         case .screenGrab: .screenGrab
         case .screenshot: .screenshot
-        // Fare spans two modules (buttons and scrolling); each tab shows its own module state.
+        // Fare spans two modules (buttons; scrolling and pointer); each tab shows its own module state.
+        case .trackpad: .trackpad
         case .audio: .audioOutput
         case .mixer: .mixer
         case .recorder: .recorder

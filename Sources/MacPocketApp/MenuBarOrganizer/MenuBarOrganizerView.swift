@@ -43,9 +43,7 @@ struct MenuBarOrganizerView: View {
 
     @ViewBuilder private var summary: some View {
         if !service.permissionGranted {
-            PocketPermissionCard(title: "Erişilebilirlik", granted: false, detail: "Simgeleri listelemek, açmak ve sıralamak için.",
-                                 request: { WindowCatalog.requestAccessibilityPermission() },
-                                 settingsURL: PocketPermissionCard.accessibilitySettingsURL)
+            PocketPermissionCard.accessibility(granted: false, detail: "Simgeleri listelemek, açmak ve sıralamak için.")
         }
         if !service.isAvailable {
             PocketMessage("Bu macOS sürümünde menü çubuğu görünürlüğü yönetilemiyor. Simgeleri yine de sıralayabilirsin.", tone: .warning)

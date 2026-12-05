@@ -1,15 +1,23 @@
 import AppKit
+import MacPocketCore
 import SwiftUI
 
-/// A permission the page needs: lock or seal, a "Verildi/Gerekli" badge and an "İzin Ver" menu that asks or opens
-/// System Settings. The same card the window switcher shows.
+/// One privacy permission a page needs: a lock or seal, a "Verildi / Gerekli" badge, what it is for, and an
+/// "İzin Ver" menu while it is missing.
 struct PocketPermissionCard: View {
     let title: LocalizedStringKey
-    let granted: Bool
     let detail: LocalizedStringKey
+    let granted: Bool
     let request: () -> Void
-    /// `x-apple.systempreferences:` URL of the matching Privacy & Security pane.
     let settingsURL: String
+
+    static let accessibilitySettingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+
+    /// The Accessibility permission, the one every input tool needs.
+    static func accessibility(granted: Bool, detail: LocalizedStringKey) -> Self {
+        Self(title: "Erişilebilirlik", detail: detail, granted: granted,
+             request: { WindowCatalog.requestAccessibilityPermission() }, settingsURL: accessibilitySettingsURL)
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: PocketSpacing.m) {
@@ -26,7 +34,7 @@ struct PocketPermissionCard: View {
             Spacer(minLength: PocketSpacing.s)
             if !granted {
                 Menu("İzin Ver") {
-                    Button("İzin İste", action: request)
+                    Button("İzin İste") { request() }
                     Button("Sistem Ayarlarını Aç") { if let url = URL(string: settingsURL) { NSWorkspace.shared.open(url) } }
                 }
                 .fixedSize()
@@ -36,8 +44,4 @@ struct PocketPermissionCard: View {
         .pocketCard(padding: PocketSpacing.m)
         .accessibilityElement(children: .combine)
     }
-}
-
-extension PocketPermissionCard {
-    static let accessibilitySettingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
 }

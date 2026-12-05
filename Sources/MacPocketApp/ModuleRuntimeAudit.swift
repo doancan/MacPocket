@@ -69,7 +69,7 @@ enum ModuleRuntimeAudit {
             checks["cycle\(cycle)ReleasedResources"] = resources.values.allSatisfy { $0.values.allSatisfy { $0 == 0 } }
             rows.append(["cycle": cycle, "resourcesAfterStop": resources])
         }
-        checks["allServicesExercised"] = ModuleServiceProbe.created.count == 21
+        checks["allServicesExercised"] = ModuleServiceProbe.created.count == 22
         checks.merge(await ShelfRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
         checks.merge(await DockPreviewRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
         checks.merge(await MixerRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
@@ -149,6 +149,7 @@ enum ModuleRuntimeAudit {
         // Run additional key-window fixtures after the palette keyboard checks; closing a titled window
         // can enqueue activation changes which dismiss a nonactivating palette on resignKey.
         checks.merge(await MouseButtonRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
+        checks.merge(await TrackpadRuntimeAudit.run(), uniquingKeysWith: { _, new in new })
         checks.merge(await ScreenshotRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
         checks.merge(await ApplicationUpdateRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
         checks.merge(await AwakeAutomationRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
@@ -273,6 +274,10 @@ enum ModuleRuntimeAudit {
             "bluetooth": BluetoothBatteryService.shared.moduleDiagnosticResources,
             "mouseButtons": MouseButtonService.shared.moduleDiagnosticResources,
             "mouse": MouseScrollService.shared.moduleDiagnosticResources,
+            "mousePointer": MousePointerService.shared.moduleDiagnosticResources,
+            "trackpad": TrackpadGestureService.shared.moduleDiagnosticResources,
+            "trackpadStream": TrackpadContactStream.shared.diagnosticResources,
+            "pointerDevices": PointerDeviceMonitor.shared.diagnosticResources,
             "audioOutput": AudioOutputService.shared.moduleDiagnosticResources,
             "mixer": VolumeMixerService.shared.moduleDiagnosticResources,
             "recorder": ScreenRecorderService.shared.moduleDiagnosticResources
