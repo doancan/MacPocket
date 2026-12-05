@@ -12,8 +12,7 @@ final class DockPreviewService: ObservableObject {
         didSet {
             guard settings != oldValue else { return }
             settings.save()
-            close()
-            reconcileMonitoring()
+            applySettingsChange(from: oldValue)
         }
     }
     @Published private(set) var trusted = AXIsProcessTrusted()
@@ -29,6 +28,13 @@ final class DockPreviewService: ObservableObject {
     @Published private(set) var message: String?
     @Published private(set) var actionBusyID: String?
     @Published private(set) var monitorFailed = false
+    @Published private(set) var layout = DockPreviewLayout.compute(count: 1, icon: .zero, visibleFrame: CGRect(x: 0, y: 0, width: 1000, height: 800),
+                                                                   edge: .bottom)
+    /// Keyboard hints only make sense once the panel has key focus (after a click); a hover-opened panel has none.
+    @Published private(set) var panelIsKey = false
+    @Published private(set) var hiddenMinimized = 0
+    /// "Küçültülmüşleri Göster" in an empty panel reveals them for this panel only; the setting stays as chosen.
+    @Published private(set) var revealMinimized = false
     private(set) var moduleRunning = false
     private var globalMonitor: Any?
     private var localMonitor: Any?
@@ -44,6 +50,10 @@ final class DockPreviewService: ObservableObject {
     private var resolver = DockItemResolver()
     private var catalog = WindowCatalog()
     private var previews = WindowPreviewProvider()
+    private var applicationCommander: any DockApplicationCommanding
+    private var hoverPolicy = DockHoverPolicy()
+    /// The last catalog read, kept so order and filter changes re-project without another read.
+    private var catalogWindows: [SwitchableWindow] = []
     private var candidate: DockHoverItem?
     private var session = UUID()
     private var monitorSession = UUID()
@@ -57,7 +67,9 @@ final class DockPreviewService: ObservableObject {
     private(set) var diagnosticIgnoredEvents: [String] = []
     #endif
     private lazy var panel = DockPreviewPanelController(service: self)
-    private init() {}
+    private init(applicationCommander: any DockApplicationCommanding = DockApplicationCommander()) {
+        self.applicationCommander = applicationCommander
+    }
 
     var edge: DockEdge {
         DockEdge(rawValue: UserDefaults.standard.persistentDomain(forName: "com.apple.dock")?["orientation"] as? String ?? "bottom") ?? .bottom
@@ -105,6 +117,21 @@ final class DockPreviewService: ObservableObject {
         updatePermissions()
     }
 
+    private func applySettingsChange(from old: DockPreviewSettings) {
+        if settings.enabled != old.enabled || settings.excludedPaths != old.excludedPaths {
+            close()
+            reconcileMonitoring()
+            return
+        }
+        if settings.thumbnails != old.thumbnails || settings.live != old.live || settings.previewSize != old.previewSize {
+            restartThumbnails()
+        }
+        if settings.windowOrder != old.windowOrder || settings.showMinimized != old.showMinimized
+            || settings.currentSpaceOnly != old.currentSpaceOnly || settings.previewSize != old.previewSize {
+            reproject()
+        }
+    }
+
     func handleWorkspaceChange(_ name: Notification.Name, processID: Int32?, bundleID: String?) {
         if name == NSWorkspace.didActivateApplicationNotification, processID == getpid() { return }
         if (name == NSWorkspace.didActivateApplicationNotification || name == NSWorkspace.activeSpaceDidChangeNotification), actionBusyID != nil { return }
@@ -127,6 +154,7 @@ final class DockPreviewService: ObservableObject {
             NSWorkspace.shared.notificationCenter.removeObserver(observer)
         }
         workspaceObservers = []
+        hoverPolicy = DockHoverPolicy()
         resolver = DockItemResolver()
         catalog = WindowCatalog()
         previews = WindowPreviewProvider()
@@ -139,9 +167,9 @@ final class DockPreviewService: ObservableObject {
         if !captureAllowed {
             thumbnailTask?.cancel()
             thumbnailTask = nil
-            thumbnails = [:]
+            if !thumbnails.isEmpty { thumbnails = [:] }
             attemptedIDs = []
-            unavailableImages = []
+            if !unavailableImages.isEmpty { unavailableImages = [] }
         } else { scheduleThumbnails() }
         reconcileMonitoring()
     }
@@ -180,7 +208,8 @@ final class DockPreviewService: ObservableObject {
         pointer = NSEvent.mouseLocation
         let inside = panel.frame?.contains(pointer) == true && panel.isVisible
         if event.type == .leftMouseDown || event.type == .rightMouseDown || event.type == .scrollWheel {
-            if !inside { close() }
+            // Idle clicks and scrolls happen all the time; only a preview or a pending one has anything to dismiss.
+            if !inside, panel.isVisible || candidate != nil { dismiss() }
             return
         }
         if inside { hideTask?.cancel(); hideTask = nil; return }
@@ -188,9 +217,8 @@ final class DockPreviewService: ObservableObject {
         if bridge { hideTask?.cancel(); hideTask = nil } else { scheduleHide() }
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }),
               DockPreviewGeometry.nearDock(pointer, screen: screen.frame, edge: edge) else {
-            candidate = nil
-            hoverTask?.cancel()
-            hoverTask = nil
+            _ = hoverPolicy.decide(hovered: nil, shown: nil)
+            cancelPendingHover()
             return
         }
         requestPointerProbe()
@@ -210,17 +238,33 @@ final class DockPreviewService: ObservableObject {
             guard !Task.isCancelled, monitorSession == generation, moduleRunning else { return }
             pointerTask = nil
             guard hypot(pointer.x - point.x, pointer.y - point.y) < 24 else { requestPointerProbe(); return }
-            if let item, !settings.excludedPaths.contains(item.applicationURL.path) { receiveHover(item) }
-            else { candidate = nil; hoverTask?.cancel(); hoverTask = nil }
+            if let item, !settings.isExcluded(item.applicationURL) { receiveHover(item) }
+            else { _ = hoverPolicy.decide(hovered: nil, shown: nil); cancelPendingHover() }
         }
     }
 
+    private func cancelPendingHover() {
+        if candidate != nil { candidate = nil }
+        hoverTask?.cancel()
+        hoverTask = nil
+    }
+
     private func receiveHover(_ item: DockHoverItem) {
-        hideTask?.cancel()
-        hideTask = nil
-        if target?.applicationURL == item.applicationURL, panel.isVisible {
+        switch hoverPolicy.decide(hovered: item.applicationURL, shown: panel.isVisible ? target?.applicationURL : nil) {
+        case .ignore:
+            cancelPendingHover()
+            return
+        case .keep:
+            hideTask?.cancel()
+            hideTask = nil
             target = item
             return
+        case .switchNow:
+            show(item, focus: false)
+            return
+        case .schedule:
+            hideTask?.cancel()
+            hideTask = nil
         }
         if candidate?.applicationURL == item.applicationURL, hoverTask != nil { candidate = item; return }
         hoverTask?.cancel()
@@ -256,7 +300,8 @@ final class DockPreviewService: ObservableObject {
         target = item
         loading = true
         captureAllowed = WindowPreviewProvider.permitted
-        panel.show(anchor: item.iconFrame, edge: edge, focus: focus)
+        updateLayout(anchor: item.iconFrame)
+        panel.show(focus: focus)
         let generation = session
         catalogTask = Task { [weak self] in
             guard let self else { return }
@@ -264,24 +309,53 @@ final class DockPreviewService: ObservableObject {
                 let report = await catalog.snapshot(processIDs: target?.processIDs ?? item.processIDs, includingCurrentApplication: true, matchingApplicationURL: item.applicationURL)
                 guard !Task.isCancelled, generation == session, moduleRunning else { return }
                 apply(report)
-                panel.resize(anchor: target?.iconFrame ?? item.iconFrame, edge: edge)
                 do { try await Task.sleep(for: .milliseconds(2500)) } catch { return }
             } while generation == session
         }
     }
 
     private func apply(_ report: WindowCatalogReport) {
-        let old = selectedID
-        windows = WindowFiltering.apply(report.windows, includeWindowless: false, currentSpaceOnly: settings.currentSpaceOnly)
-        selectedID = windows.contains { $0.id == old } ? old : windows.first?.id
-        loading = false
-        partial = report.partial
-        otherSpacesVisible = report.otherSpacesVisible
+        catalogWindows = report.windows
+        if loading { loading = false }
+        if partial != report.partial { partial = report.partial }
+        if otherSpacesVisible != report.otherSpacesVisible { otherSpacesVisible = report.otherSpacesVisible }
+        reproject()
+    }
+
+    /// Re-applies order, minimized and Space filters to the last catalog read, so a settings change shows at once.
+    private func reproject() {
+        guard target != nil else { return }
+        var options = settings
+        if revealMinimized { options.showMinimized = true }
+        let projection = DockPreviewProjection(catalogWindows, settings: options)
+        let previous = windows.map(\.id)
+        if windows != projection.windows { windows = projection.windows }
+        if hiddenMinimized != projection.hiddenMinimized { hiddenMinimized = projection.hiddenMinimized }
+        let next = DockPreviewSelection.retained(selectedID, previous: previous, current: windows.map(\.id))
+        if selectedID != next { selectedID = next }
         let live = Set(windows.map(\.id))
         visibleIDs.formIntersection(live)
-        thumbnails = thumbnails.filter { live.contains($0.key) }
-        unavailableImages.formIntersection(live)
+        if thumbnails.keys.contains(where: { !live.contains($0) }) { thumbnails = thumbnails.filter { live.contains($0.key) } }
+        if !unavailableImages.isSubset(of: live) { unavailableImages.formIntersection(live) }
+        if let target { updateLayout(anchor: target.iconFrame) }
         scheduleThumbnails()
+    }
+
+    func showMinimizedInThisPanel() {
+        guard !revealMinimized else { return }
+        revealMinimized = true
+        reproject()
+    }
+
+    /// The panel's frame and card grid for the current window count and size; the panel view reads it.
+    private func updateLayout(anchor: CGRect) {
+        guard !menuIsOpen else { return }
+        let midpoint = CGPoint(x: anchor.midX, y: anchor.midY)
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(midpoint) }) ?? NSScreen.main else { return }
+        let computed = DockPreviewLayout.compute(count: windows.count, icon: anchor, visibleFrame: screen.visibleFrame, edge: edge,
+                                                 size: settings.previewSize)
+        if layout != computed { layout = computed }
+        panel.place(computed.frame)
     }
 
     func setVisible(_ id: String, _ visible: Bool) {
@@ -308,12 +382,13 @@ final class DockPreviewService: ObservableObject {
                     thumbnailTask = nil
                     return
                 }
+                let capture = settings.previewSize.metrics.capturePixels
                 let targets = windows.filter { visibleIDs.contains($0.id) && !$0.minimized && $0.windowID != nil && (settings.live || !attemptedIDs.contains($0.id)) }.prefix(16)
                 await withTaskGroup(of: (String, WindowImage?).self) { group in
                     var iterator = targets.makeIterator()
                     for _ in 0..<3 {
                         guard let window = iterator.next() else { break }
-                        group.addTask { [previews] in (window.id, try? await previews.image(for: window, maxPixels: CGSize(width: 480, height: 280))) }
+                        group.addTask { [previews] in (window.id, try? await previews.image(for: window, maxPixels: capture)) }
                     }
                     for await (id, image) in group {
                         guard !Task.isCancelled, generation == session else { group.cancelAll(); return }
@@ -323,7 +398,7 @@ final class DockPreviewService: ObservableObject {
                             else { thumbnails[id] = nil; unavailableImages.insert(id) }
                         }
                         if let window = iterator.next() {
-                            group.addTask { [previews] in (window.id, try? await previews.image(for: window, maxPixels: CGSize(width: 480, height: 280))) }
+                            group.addTask { [previews] in (window.id, try? await previews.image(for: window, maxPixels: capture)) }
                         }
                     }
                 }
@@ -333,6 +408,24 @@ final class DockPreviewService: ObservableObject {
             } while generation == session
             if generation == session { thumbnailTask = nil }
         }
+    }
+
+    private func restartThumbnails() {
+        thumbnailTask?.cancel()
+        thumbnailTask = nil
+        attemptedIDs = []
+        if !settings.thumbnails || !captureAllowed {
+            if !thumbnails.isEmpty { thumbnails = [:] }
+            if !unavailableImages.isEmpty { unavailableImages = [] }
+        }
+        scheduleThumbnails()
+    }
+
+    /// A dismissal the person chose (a click outside, Escape, the close button, a chosen window): the icon under
+    /// the pointer does not reopen until the pointer leaves it.
+    func dismiss() {
+        hoverPolicy.dismissed(target?.applicationURL ?? candidate?.applicationURL)
+        close()
     }
 
     func close() {
@@ -353,18 +446,24 @@ final class DockPreviewService: ObservableObject {
         thumbnailTask = nil
         actionTask?.cancel()
         actionTask = nil
-        candidate = nil
-        target = nil
-        windows = []
-        thumbnails = [:]
-        selectedID = nil
+        // Only changed values are assigned: every @Published assignment re-renders observers, and close() runs on
+        // every dismissal path, often with nothing open.
+        if candidate != nil { candidate = nil }
+        if target != nil { target = nil }
+        if !windows.isEmpty { windows = [] }
+        catalogWindows = []
+        if !thumbnails.isEmpty { thumbnails = [:] }
+        if selectedID != nil { selectedID = nil }
         visibleIDs = []
         attemptedIDs = []
-        unavailableImages = []
+        if !unavailableImages.isEmpty { unavailableImages = [] }
         keyboardPointer = nil
-        message = nil
-        loading = false
-        actionBusyID = nil
+        if message != nil { message = nil }
+        if loading { loading = false }
+        if actionBusyID != nil { actionBusyID = nil }
+        if hiddenMinimized != 0 { hiddenMinimized = 0 }
+        if revealMinimized { revealMinimized = false }
+        if panelIsKey { panelIsKey = false }
         menuDepth = 0
         panel.close()
         catalog = WindowCatalog()
@@ -384,7 +483,8 @@ final class DockPreviewService: ObservableObject {
         #endif
         if let point = keyboardPointer, hypot(point.x - NSEvent.mouseLocation.x, point.y - NSEvent.mouseLocation.y) < 3 { return }
         keyboardPointer = nil
-        selectedID = id
+        // Hover reports every pointer move; reassigning the same value would re-render the whole panel each time.
+        if selectedID != id { selectedID = id }
     }
 
     enum Action { case focus, window(WindowAction), layout(WindowLayoutAction) }
@@ -402,13 +502,12 @@ final class DockPreviewService: ObservableObject {
                 case .layout(let layout): try await catalog.layout(layout, on: window.id, gap: WindowLayoutSettings.load(from: .standard).gap)
                 }
                 guard !Task.isCancelled, generation == session else { return }
-                if case .focus = action { close(); return }
+                if case .focus = action { dismiss(); return }
                 try await Task.sleep(for: .milliseconds(180))
                 if let target {
                     let report = await catalog.snapshot(processIDs: target.processIDs, includingCurrentApplication: true, matchingApplicationURL: target.applicationURL)
                     guard !Task.isCancelled, generation == session else { return }
                     apply(report)
-                    panel.resize(anchor: target.iconFrame, edge: edge)
                 }
             } catch {
                 if generation == session, !(error is CancellationError) { message = error.localizedDescription }
@@ -417,9 +516,51 @@ final class DockPreviewService: ObservableObject {
         }
     }
 
+    /// Application actions from the header menu. They need no window, so they also work in the empty state.
+    func perform(_ command: DockApplicationCommand) {
+        guard moduleRunning, actionTask == nil, let target else { return }
+        let generation = session
+        let commander = applicationCommander
+        actionBusyID = target.applicationURL.path
+        actionTask = Task { [weak self] in
+            do {
+                try await commander.perform(command, application: target.applicationURL, processIDs: target.processIDs)
+                guard let self, !Task.isCancelled, generation == session else { return }
+                dismiss()
+            } catch {
+                guard let self, generation == session else { return }
+                if !(error is CancellationError) { message = error.localizedDescription }
+                actionTask = nil
+                actionBusyID = nil
+            }
+        }
+    }
+
+    func middleClicked(_ id: String) {
+        guard settings.middleClickCloses, let window = windows.first(where: { $0.id == id }), window.canClose else { return }
+        perform(.window(.close), on: window)
+    }
+
+    /// Keyboard commands from the panel; it receives keys only while it has key focus.
+    func handle(_ command: DockPreviewCommand) {
+        switch command {
+        case .dismiss: dismiss()
+        case .move(let step): moveSelection(step)
+        case .activateSelected: if let selected { perform(.focus, on: selected) }
+        case .activate(let index): if windows.indices.contains(index) { perform(.focus, on: windows[index]) }
+        case .closeSelected: if let selected, selected.canClose { perform(.window(.close), on: selected) }
+        case .toggleMinimizeSelected:
+            if let selected, selected.canMinimize { perform(.window(selected.minimized ? .restore : .minimize), on: selected) }
+        }
+    }
+
+    func panelKeyChanged(_ isKey: Bool) {
+        if panelIsKey != isKey { panelIsKey = isKey }
+    }
+
     func excludeTarget() {
         guard let url = target?.applicationURL else { return }
-        settings.excludedPaths.append(url.path)
+        settings = settings.excluding(url)
     }
 
     #if DEBUG
@@ -428,12 +569,35 @@ final class DockPreviewService: ObservableObject {
         diagnosticMode = true
         diagnosticIgnoredEvents = []
         target = item
-        self.windows = windows
+        catalogWindows = windows
+        reproject()
         thumbnails = images
-        selectedID = windows.first?.id
-        panel.show(anchor: item.iconFrame, edge: edge, focus: true)
-        panel.resize(anchor: item.iconFrame, edge: edge)
+        panel.show(focus: true)
     }
+
+    /// Seeds panel state for off-screen rendering without ordering a window onto the screen.
+    func diagnosticSeed(_ item: DockHoverItem, windows: [SwitchableWindow], images: [String: NSImage] = [:], visibleFrame: CGRect,
+                        isKey: Bool, message: String? = nil, loading: Bool = false) {
+        close()
+        diagnosticMode = true
+        target = item
+        catalogWindows = windows
+        var options = settings
+        if revealMinimized { options.showMinimized = true }
+        let projection = DockPreviewProjection(windows, settings: options)
+        self.windows = projection.windows
+        hiddenMinimized = projection.hiddenMinimized
+        thumbnails = images
+        selectedID = self.windows.first?.id
+        panelIsKey = isKey
+        self.message = message
+        self.loading = loading
+        layout = DockPreviewLayout.compute(count: self.windows.count, icon: item.iconFrame, visibleFrame: visibleFrame, edge: .bottom,
+                                           size: settings.previewSize)
+    }
+
+    /// Lets the audit record application commands instead of hiding or quitting a real app.
+    func diagnosticReplaceCommander(_ commander: any DockApplicationCommanding) { applicationCommander = commander }
     var diagnosticWindow: NSWindow? { panel.window }
     var diagnosticKeyboardState: [String: Bool] { panel.diagnosticKeyboardState }
     var moduleDiagnosticResources: [String: Int] {
