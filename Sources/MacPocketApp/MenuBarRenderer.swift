@@ -372,6 +372,12 @@ enum MenuBarRenderer {
         module == .network && settings.showVPN && snapshot?.connectivity?.vpnActive == true
     }
 
+    /// The small symbol before the value: the VPN lock, or the reading's own badge (a charging accessory's bolt).
+    static func leadingBadge(_ module: MenuBarModule, settings: MenuBarModuleSettings, reading: MenuBarReading,
+                             snapshot: SystemSnapshot?) -> String? {
+        showsVPN(module, settings: settings, snapshot: snapshot) ? "lock.fill" : reading.badge
+    }
+
     private static func frame(_ rect: NSRect) {
         fill(NSBezierPath(roundedRect: snapped(rect), xRadius: 3, yRadius: 3), alpha: Alpha.frame)
     }
@@ -557,7 +563,7 @@ enum MenuBarRenderer {
             break
         }
         return Key(parts: [module.rawValue, reading.symbol ?? symbol(for: module, value: settings.value, snapshot: snapshot),
-                           showsVPN(module, settings: settings, snapshot: snapshot) ? "vpn" : "",
+                           leadingBadge(module, settings: settings, reading: reading, snapshot: snapshot) ?? "",
                            "\(MenuBarThresholds.level(reading, settings: settings).rawValue)"]
                    + reading.lines + reading.reserve, levels: levels, settings: settings)
     }
@@ -609,8 +615,8 @@ enum MenuBarRenderer {
             x += width + gap
         }
 
-        if showsVPN(module, settings: settings, snapshot: snapshot) {
-            add(width: 9, gap: 2) { start in drawSymbol("lock.fill", in: NSRect(x: start, y: (height - 11) / 2, width: 9, height: 11), pointSize: 9, weight: .medium) }
+        if let badge = leadingBadge(module, settings: settings, reading: reading, snapshot: snapshot) {
+            add(width: 9, gap: 2) { start in drawSymbol(badge, in: NSRect(x: start, y: (height - 11) / 2, width: 9, height: 11), pointSize: 9, weight: .medium) }
         }
         // Offline: the slashed Wi-Fi glyph says it even when the user hid the icon.
         if settings.showIcon || (module == .network && snapshot?.connectivity?.online == false) {

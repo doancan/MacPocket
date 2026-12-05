@@ -3,25 +3,25 @@ import MacPocketAIUsage
 @testable import MacPocketApp
 @testable import MacPocketCore
 
-/// The menu bar item colors a module the way its own page does.
+/// The menu bar item colors a module the way its own alert setting does.
 @MainActor final class MenuBarSharedThresholdsTests: XCTestCase {
     private func level(_ module: MenuBarModule, value: Double, settings: MenuBarModuleSettings) -> MenuBarLevel {
         let reading = MenuBarReading(lines: ["x"], reserve: ["x"], fraction: nil, magnitude: value, accessibility: "", thresholdValue: value)
         return MenuBarThresholds.level(reading, settings: settings)
     }
 
-    func testBluetoothItemUsesThePagesAlertThreshold() {
+    func testBluetoothItemUsesTheAlertThreshold() {
         var settings = MenuBarModuleSettings.defaults(for: .bluetooth)
         settings.colorMode = .thresholds
         MenuBarSharedThresholds.apply(.bluetooth, to: &settings, bluetoothThreshold: 20)
-        // The page and the panel: at or below 20 red, up to 35 orange, above that normal.
+        // The lists and the panel: at or below 20 red, up to 35 orange, above that normal.
         XCTAssertEqual(level(.bluetooth, value: 15, settings: settings), .critical)
         XCTAssertEqual(level(.bluetooth, value: 20, settings: settings), .critical)
         XCTAssertEqual(level(.bluetooth, value: 30, settings: settings), .warning)
         XCTAssertEqual(level(.bluetooth, value: 36, settings: settings), .normal)
 
         MenuBarSharedThresholds.apply(.bluetooth, to: &settings, bluetoothThreshold: 10)
-        XCTAssertEqual(level(.bluetooth, value: 15, settings: settings), .warning, "changing the page's threshold moves the item's colors")
+        XCTAssertEqual(level(.bluetooth, value: 15, settings: settings), .warning, "changing the alert threshold moves the item's colors")
     }
 
     func testAIUsageItemUsesTheQuotaAlertsAndOffersResetOnlyAfterAChange() {

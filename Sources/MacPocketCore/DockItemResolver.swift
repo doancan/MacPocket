@@ -25,6 +25,9 @@ public actor DockItemResolver {
     private var appsReadAt = Date.distantPast
     public init() {}
 
+    /// The one spelling of an application path used for matching: standardized, symlinks resolved.
+    public static func canonical(_ url: URL) -> URL { url.standardizedFileURL.resolvingSymlinksInPath() }
+
     public func item(at point: CGPoint, primaryHeight: CGFloat) async -> DockHoverItem? {
         guard AXIsProcessTrusted(), !Task.isCancelled else { return nil }
         if dock == nil {
@@ -53,14 +56,14 @@ public actor DockItemResolver {
                 let rawURL = attribute(item, kAXURLAttribute)
                 let url = (rawURL as? URL) ?? (rawURL as? String).flatMap { $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : URL(string: $0) }
                 guard let url, url.isFileURL, url.pathExtension.lowercased() == "app" else { return nil }
-                let canonical = url.standardizedFileURL.resolvingSymlinksInPath()
+                let canonical = Self.canonical(url)
                 if cachedURL != canonical || Date().timeIntervalSince(appsReadAt) > 0.8 {
                     let running = await MainActor.run {
                         NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }.map {
                             (pid: $0.processIdentifier, url: $0.bundleURL, name: $0.localizedName)
                         }
                     }
-                    let apps = running.filter { $0.url?.standardizedFileURL.resolvingSymlinksInPath() == canonical }
+                    let apps = running.filter { $0.url.map(Self.canonical) == canonical }
                     cachedApps = (apps.first?.name ?? canonical.deletingPathExtension().lastPathComponent, Set(apps.map { $0.pid }))
                     cachedURL = canonical
                     appsReadAt = Date()

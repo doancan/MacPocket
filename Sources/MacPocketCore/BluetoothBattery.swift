@@ -58,8 +58,8 @@ public enum BluetoothBatteryParser {
 
     /// "85%" or "85" → 85.
     static func percent(_ value: Any?) -> Int? {
-        guard let text = value as? String else { return (value as? NSNumber)?.intValue }
-        return Int(text.trimmingCharacters(in: CharacterSet(charactersIn: "% ")))
+        let number = (value as? String).map { Int($0.trimmingCharacters(in: CharacterSet(charactersIn: "% "))) } ?? (value as? NSNumber)?.intValue
+        return number.map { min(100, max(0, $0)) }
     }
 
     /// Connected devices from `system_profiler -json SPBluetoothDataType`, with any battery levels it
@@ -90,9 +90,7 @@ public enum BluetoothBatteryParser {
         -> [BluetoothBatteryDevice] {
         var result = devices
         for entry in logitech {
-            let wanted = entry.name.lowercased()
-            if let index = result.firstIndex(where: { $0.name.lowercased() == wanted })
-                ?? result.firstIndex(where: { $0.name.lowercased().contains(wanted) || wanted.contains($0.name.lowercased()) }) {
+            if let index = matchIndex(of: entry.name, in: result) {
                 result[index].levels.main = entry.reading.percent
                 result[index].charging = entry.reading.charging
             } else {
@@ -101,6 +99,20 @@ public enum BluetoothBatteryParser {
             }
         }
         return result
+    }
+
+    /// The device a HID++ product name belongs to: the same name, else one name containing the other.
+    static func matchIndex(of name: String, in devices: [BluetoothBatteryDevice]) -> Int? {
+        let wanted = name.lowercased()
+        return devices.firstIndex { $0.name.lowercased() == wanted }
+            ?? devices.firstIndex { $0.name.lowercased().contains(wanted) || wanted.contains($0.name.lowercased()) }
+    }
+
+    /// HID++ names no profiled device matches; until the profiler lists them they get a "logitech:" ID.
+    public static func unmatchedLogitechNames(in devices: [BluetoothBatteryDevice],
+                                              logitech: [(name: String, kind: BluetoothBatteryDevice.Kind, reading: HIDPPBattery.Reading)])
+        -> Set<String> {
+        Set(logitech.map(\.name).filter { matchIndex(of: $0, in: devices) == nil })
     }
 
     /// The profiler's devices with the registry's levels filled in (the registry wins for the main level: it
@@ -147,28 +159,25 @@ public enum AppleAccessory {
     }
 }
 
-/// Low-battery notifications: once when a device drops to `threshold`, again only after it was charged above
-/// `rearm`.
+/// Low-battery notifications: once when a visible device that runs on its battery drops to the threshold, again
+/// only after it was charged to the re-arm level. The threshold is read on every evaluation, so changing it keeps
+/// what was already reported.
 public struct LowBatteryAlerts: Equatable, Sendable {
-    public var threshold: Int
-    public var rearm: Int
     private var notified: Set<String> = []
 
-    public init(threshold: Int = 20, rearm: Int = 30) {
-        self.threshold = threshold
-        self.rearm = max(rearm, threshold + 1)
-    }
+    public init() {}
 
     /// The devices to notify about now.
-    public mutating func evaluate(_ devices: [BluetoothBatteryDevice]) -> [BluetoothBatteryDevice] {
+    public mutating func evaluate(_ devices: [BluetoothBatteryDevice], settings: BluetoothBatterySettings) -> [BluetoothBatteryDevice] {
         var due: [BluetoothBatteryDevice] = []
         for device in devices {
             guard let level = device.levels.lowest else { continue }
-            if level <= threshold, !notified.contains(device.address) {
-                notified.insert(device.address)
+            // Re-arming counts hidden devices too, so one charged while hidden is reported again once shown.
+            if level >= settings.rearmLevel {
+                notified.remove(device.id)
+            } else if level <= settings.threshold, !device.charging, !settings.isHidden(device.id), !notified.contains(device.id) {
+                notified.insert(device.id)
                 due.append(device)
-            } else if level >= rearm {
-                notified.remove(device.address)
             }
         }
         return due

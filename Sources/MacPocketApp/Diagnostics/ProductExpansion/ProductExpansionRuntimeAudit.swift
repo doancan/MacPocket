@@ -129,7 +129,7 @@ import ScreenCaptureKit
             service.start()
             service.setEnabled(true)
             checks["nativeVisibilityInterfaceAvailable"] = service.isAvailable
-            service.setHidden(true, for: app.bundleIdentifier!)
+            service.setGroup(.hidden, for: app.bundleIdentifier!)
             service.setCollapsed(true)
             checks["restrictionAcknowledged"] = await wait { !service.changingVisibility && service.collapsed }
             var hidden = try await markerPixels()

@@ -7,15 +7,17 @@ import SwiftUI
 @MainActor enum MouseButtonRuntimeAudit {
     static func run(destination: URL) async -> [String: Bool] {
         guard ModuleRuntimeAudit.requested else { return [:] }
-        var checks: [String: Bool] = [:], actions: [MouseButtonBinding] = []
+        var checks: [String: Bool] = [:]
         guard let store = try? AuditDefaults(), let defaults = store.make() else { return ["mouseDefaults": false] }
-        let service = MouseButtonService(defaults: defaults, usesHardware: false, dispatchAction: { actions.append($0) })
+        let recorder = RecordingInputActions(defaults: defaults)
+        var actions: [MouseButtonBinding] { recorder.performed }
+        let service = MouseButtonService(defaults: defaults, usesHardware: false, executor: recorder)
         defer { service.stopForModule(); store.remove() }
         NSApp.activate(ignoringOtherApps: true)
         let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 960, height: 760), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.contentView = nil; window.close() }
-        window.contentView = NSHostingView(rootView: MouseButtonsView(service: service))
+        window.contentView = NSHostingView(rootView: auditPage(MouseButtonsView(service: service)))
         window.makeKeyAndOrderFront(nil)
         service.start()
         try? await Task.sleep(for: .milliseconds(200))
@@ -76,30 +78,51 @@ import SwiftUI
         synthetic.setIntegerValueField(.eventSourceUserData, value: MouseScrollService.marker)
         checks["mouseSyntheticGlideIgnored"] = service.handle(.scrollWheel, synthetic) && !MouseInputClaims.claims(synthetic)
 
-        let events = MouseButtonService.keyEvents(for: .init(keyCode: 8, modifiers: [.command, .shift]))
+        let events = SystemInputActions.keyEvents(for: .init(keyCode: 8, modifiers: [.command, .shift]))
         checks["mouseGeneratedKeyPairBalanced"] = events.count == 2 && events.map(\.type) == [.keyDown, .keyUp]
         checks["mouseGeneratedKeyFlagsAndMarker"] = events.count == 2 && events.allSatisfy {
             $0.flags.contains([.maskCommand, .maskShift]) && !$0.flags.contains(.maskAlternate)
                 && $0.getIntegerValueField(.keyboardEventKeycode) == 8 && $0.getIntegerValueField(.eventSourceUserData) == MouseButtonService.marker
         }
         checks["mouseBuiltinCommandCharactersMatchCurrentLayout"] = [(MouseButtonAction.back, "["), (.forward, "]"), (.copy, "c"), (.paste, "v")].allSatisfy { action, expected in
-            let keys = MouseButtonService.keyEvents(for: MouseButtonBinding(action))
+            let keys = SystemInputActions.keyEvents(for: MouseButtonBinding(action))
             // AppKit re-translates keyUp characters from the layout; commands execute on keyDown.
             return keys.count == 2 && NSEvent(cgEvent: keys[0])?.charactersIgnoringModifiers == expected
                 && keys[0].type == .keyDown && keys[1].type == .keyUp
                 && keys[0].getIntegerValueField(.keyboardEventKeycode) == keys[1].getIntegerValueField(.keyboardEventKeycode)
         }
         let physical = KeyCombo(keyCode: 33, modifiers: .command)
-        let recorded = MouseButtonService.keyEvents(for: MouseButtonBinding(.shortcut, shortcut: physical))
-        let unchanged = MouseButtonService.keyEvents(for: physical)
+        let recorded = SystemInputActions.keyEvents(for: MouseButtonBinding(.shortcut, shortcut: physical))
+        let unchanged = SystemInputActions.keyEvents(for: physical)
         checks["mouseRecordedShortcutKeepsPhysicalLayout"] = recorded.count == 2 && unchanged.count == 2
             && NSEvent(cgEvent: recorded[0])?.charactersIgnoringModifiers == NSEvent(cgEvent: unchanged[0])?.charactersIgnoringModifiers
         checks["mouseShortcutLabelUsesCurrentKeyboardLayout"] = unchanged.first.flatMap { NSEvent(cgEvent: $0)?.charactersIgnoringModifiers }.map {
             KeyComboPresentation.displayName(physical) == "⌘" + $0.uppercased()
         } == true
 
+        let clicks = SystemInputActions.middleClickEvents()
+        checks["mouseMiddleClickIsAMarkedPair"] = clicks.map(\.type) == [.otherMouseDown, .otherMouseUp] && clicks.allSatisfy {
+            $0.getIntegerValueField(.mouseEventButtonNumber) == 2 && $0.getIntegerValueField(.eventSourceUserData) == MouseButtonService.marker
+        }
+        checks["mouseOwnMiddleClickPassesThroughTap"] = clicks.allSatisfy { service.handle($0.type, $0) }
+        let media = SystemInputActions.mediaKeyEvents(.playPause)
+        checks["mouseMediaKeyIsAMarkedPair"] = media.count == 2 && media.allSatisfy { $0.getIntegerValueField(.eventSourceUserData) == MouseButtonService.marker }
+        let newActions: [MouseButtonAction] = [.closeTab, .newTab, .reopenTab, .spaceLeft, .spaceRight, .playPause, .volumeUp, .volumeDown, .mute, .middleClick]
+        let beforeNew = actions.count
+        for action in newActions {
+            service.settings.bindings["3"] = .init(action)
+            _ = service.handle(.otherMouseDown, button(3))
+            _ = service.handle(.otherMouseUp, button(3))
+            await settle()
+        }
+        checks["mouseNewActionsDispatchOnceEach"] = actions.dropFirst(beforeNew).map(\.action) == newActions
+        service.settings.bindings["2"] = .init(.middleClick)
+        checks["mouseMiddleClickOnMiddleButtonPassesThrough"] = service.handle(.otherMouseDown, button(2))
+        service.settings.bindings["2"] = nil
+        service.settings.bindings["3"] = .init(.copy)
+
         let nodes = snapshot(window, to: destination.appendingPathExtension("mouse-buttons.png"))
-        checks["mouseEnableSwitchAccessible"] = nodes.contains { $0["name"] == String(localized: "Fare tuşu atamalarını aç") }
+        checks["mouseEnableSwitchAccessible"] = nodes.contains { $0["name"] == String(localized: "Tuş atamalarını kullan") }
         checks["mouseActionPickersAccessible"] = [3, 4].compactMap(MouseButtonInput.init(rawValue:)).allSatisfy { input in
             nodes.contains { $0["role"] == "AXPopUpButton" && $0["name"]?.contains(input.localizedTitle) == true }
         }
@@ -118,7 +141,7 @@ import SwiftUI
         let profileApp = Bundle.main.bundleIdentifier ?? "com.doancan.MacPocket.ModuleAudit"
         service.settings.profiles[profileApp] = ["3": .init(.shortcut, shortcut: .init(keyCode: 8, modifiers: .command)), "7": .init(.native)]
         service.settings.excludedBundleIDs = [profileApp]
-        window.contentView = NSHostingView(rootView: MouseButtonsView(service: service, initialApplication: profileApp))
+        window.contentView = NSHostingView(rootView: auditPage(MouseButtonsView(service: service, initialApplication: profileApp)))
         window.setContentSize(NSSize(width: 760, height: 760))
         await settle()
         _ = snapshot(window, to: destination.appendingPathExtension("mouse-profile.png"))
@@ -169,6 +192,11 @@ import SwiftUI
         return event
     }
     private static func settle() async { try? await Task.sleep(for: .milliseconds(120)) }
+    /// The tab content inside the frame the Fare page gives it.
+    private static func auditPage(_ content: MouseButtonsView) -> some View {
+        ScrollView { content.frame(maxWidth: .infinity, alignment: .topLeading) }
+            .pocketPage().background(Color(nsColor: .windowBackgroundColor))
+    }
     private static func snapshot(_ window: NSWindow, to destination: URL) -> [[String: String]] {
         let nodes = ToolUIAudit.accessibilityNodes(window)
         if let data = try? JSONSerialization.data(withJSONObject: nodes, options: [.prettyPrinted, .sortedKeys]) {

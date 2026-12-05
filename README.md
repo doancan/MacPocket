@@ -73,7 +73,7 @@ New versions install from inside the app (Sparkle).
 | 💽 | **Disk and files** | Disk health · USB eject manager · Disk analysis · Large and old files · Duplicate files · Similar images · App leftovers |
 | 🪟 | **Display** | Display settings (hidden HiDPI modes, refresh rate, mirroring) · Brightness · Screenshot · Screen recording · Grab from screen (text, QR, color) · Screen cleaning |
 | ⚡ | **Productivity** | Window switcher · Window layout · Clipboard history · Quick actions · Close protection · App freezer · Keep awake |
-| 🎧 | **Audio and devices** | Audio output · Audio mixer · Mouse scrolling · Bluetooth batteries (including Logitech HID++) |
+| 🎧 | **Audio and devices** | Audio output · Audio mixer · Mouse · Trackpad · Bluetooth batteries in the Stats Bar (including Logitech HID++) |
 | 🧰 | **Utilities** | Case converter (14 formats) · JSON · Base64 and URL encoding · JWT inspector · SHA-256/512 · UUID v4 · Password and token generator · Unix time · Line diff · QR and Wi-Fi QR |
 
 <p align="center">

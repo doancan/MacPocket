@@ -946,6 +946,7 @@ private struct BluetoothMenuDetail: View {
     var model: PocketModel
     @ObservedObject private var service = BluetoothBatteryService.shared
     @ObservedObject private var modules = PocketModuleRuntime.shared
+    @State private var showsHidden = false
     private let module = MenuBarModule.bluetooth
 
     var body: some View {
@@ -954,84 +955,79 @@ private struct BluetoothMenuDetail: View {
                 MenuBarModuleOff(module: module, explanation: "Bluetooth Pilleri modülü kapalı. Ayarlar › Modüller’den açabilirsin.", model: model)
             } else {
                 if service.logitechNeedsPermission {
-                    HStack(spacing: PocketSpacing.s) {
-                        Text("Logitech pilleri için Giriş İzleme izni gerekir.").font(.caption).foregroundStyle(.orange)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: PocketSpacing.s)
-                        Button("İzin ver…") { service.requestLogitechAccess() }.controlSize(.small)
+                    VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                        PocketMessage("Logitech pilleri için Giriş İzleme izni gerekir.", tone: .warning)
+                        Button("İzin Ver…") { service.requestLogitechAccess() }.controlSize(.small)
                     }
                 }
                 devices
                 HStack(spacing: PocketSpacing.s) {
                     if let updated = service.updatedAt {
                         Text("Son okuma \(updated.formatted(date: .omitted, time: .shortened))").font(.caption).foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
                     Spacer(minLength: PocketSpacing.s)
                     Button { Task { await service.refresh(forceProfile: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
-                        .controlSize(.small).disabled(service.loading)
-                    Button("Bluetooth Pilleri…") { MenuBarNavigation.openTool("bluetooth-battery", model: model) }.controlSize(.small)
+                        .controlSize(.small).disabled(service.loading).fixedSize()
+                    Button("Ayarlar…") { MenuBarNavigation.openBarStudio(module, model: model) }
+                        .buttonStyle(.borderless).controlSize(.small).fixedSize()
                 }
             }
         }
+        .task { await service.refresh(onDemand: true) }
     }
 
     @ViewBuilder private var devices: some View {
-        if service.devices.isEmpty {
-            HStack(spacing: PocketSpacing.s + 2) {
-                PocketIconTile(symbol: "dot.radiowaves.left.and.right", tint: module.tint, size: PocketIconSize.item)
-                Text(service.loading ? "Bluetooth aygıtları okunuyor…" : "Bağlı Bluetooth aygıtı yok")
-                    .font(.callout).foregroundStyle(.secondary)
+        let hiddenCount = service.devices.count { service.settings.isHidden($0.id) }
+        let listed = showsHidden ? service.devices : BluetoothBatterySelection.visible(service.devices, settings: service.settings)
+        VStack(alignment: .leading, spacing: PocketSpacing.s + 2) {
+            if listed.isEmpty {
+                HStack(spacing: PocketSpacing.s + 2) {
+                    PocketIconTile(symbol: "dot.radiowaves.left.and.right", tint: module.tint, size: PocketIconSize.item)
+                    Text(emptyText(hiddenCount: hiddenCount)).font(.callout).foregroundStyle(.secondary)
+                }
             }
-            .menuBarSection()
-        } else {
-            VStack(alignment: .leading, spacing: PocketSpacing.s + 2) {
-                ForEach(service.devices) { device in BluetoothMenuRow(device: device, threshold: service.settings.threshold) }
+            ForEach(listed) { device in BluetoothMenuRow(device: device, settings: service.settings) }
+            if hiddenCount > 0 {
+                HStack(spacing: PocketSpacing.s) {
+                    Text("Gizli aygıt: \(hiddenCount)").font(.caption).foregroundStyle(.secondary)
+                    Spacer(minLength: PocketSpacing.s)
+                    Button(showsHidden ? "Gizle" : "Göster") { showsHidden.toggle() }
+                        .buttonStyle(.borderless).controlSize(.small)
+                }
             }
-            .menuBarSection()
         }
+        .menuBarSection()
+    }
+
+    private func emptyText(hiddenCount: Int) -> LocalizedStringKey {
+        if service.loading && service.devices.isEmpty { return "Bluetooth aygıtları okunuyor…" }
+        return hiddenCount > 0 ? "Bütün Bluetooth aygıtları gizli" : "Bağlı Bluetooth aygıtı yok"
     }
 }
 
 private struct BluetoothMenuRow: View {
     let device: BluetoothBatteryDevice
-    let threshold: Int
-
-    private func color(_ level: Int) -> Color { level <= threshold ? .red : level <= threshold + MenuBarSharedThresholds.bluetoothWarningMargin ? .orange : .green }
+    let settings: BluetoothBatterySettings
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.xs) {
             HStack(spacing: PocketSpacing.xs + 2) {
                 Image(systemName: device.kind.symbol).frame(width: 18).foregroundStyle(.secondary)
-                Text(verbatim: device.name).lineLimit(1)
+                Text(verbatim: device.name).lineLimit(1).truncationMode(.middle)
+                if settings.isHidden(device.id) { PocketStatusBadge(text: "Gizli", systemImage: "eye.slash").fixedSize() }
                 Spacer(minLength: PocketSpacing.s)
-                if device.charging { Image(systemName: "bolt.fill").font(.caption).foregroundStyle(.green).help("Şarj oluyor") }
-                if device.levelUnavailable {
-                    Text("Bilinmiyor").foregroundStyle(.secondary)
-                } else if device.levels.left != nil || device.levels.right != nil {
-                    HStack(spacing: PocketSpacing.xs + 2) {
-                        part("Sol", device.levels.left)
-                        part("Sağ", device.levels.right)
-                        part("Kutu", device.levels.batteryCase)
-                    }
-                } else if let level = device.levels.lowest {
-                    Text(percentText(Double(level))).monospacedDigit().foregroundStyle(color(level))
-                }
+                // The levels keep their width; a long name gives way.
+                BluetoothLevelsText(device: device, settings: settings).fixedSize()
             }
             .font(.callout)
-            if let level = device.levels.lowest { CapacityBar(fraction: Double(level) / 100, tint: color(level), height: 4) }
+            if let level = device.levels.lowest {
+                CapacityBar(fraction: Double(level) / 100, tint: PocketTone(status: settings.level(for: level)).color, height: 4)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: device.name))
-        .accessibilityValue(device.levels.lowest.map { Text(percentText(Double($0))) } ?? Text("Pil bilgisi alınamıyor"))
-    }
-
-    @ViewBuilder private func part(_ title: LocalizedStringKey, _ level: Int?) -> some View {
-        if let level {
-            HStack(spacing: 2) {
-                Text(title).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                Text(percentText(Double(level))).monospacedDigit().foregroundStyle(color(level))
-            }
-        }
+        .accessibilityValue(Text(verbatim: device.spokenValue(settings: settings)))
     }
 }
 

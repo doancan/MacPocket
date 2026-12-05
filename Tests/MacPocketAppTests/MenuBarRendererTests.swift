@@ -214,6 +214,24 @@ import XCTest
         }
     }
 
+    /// A charging accessory gets a bolt before its value: wider item, new cache key; the icon-only style has no room.
+    func testChargingBoltWidensTheBluetoothItemAndChangesItsKey() {
+        let (history, snapshot) = history()
+        let mouse = BluetoothBatteryDevice(address: "M", name: "MX Master", kind: .mouse, levels: .init(main: 40), charging: true)
+        func item(showCharging: Bool, style: MenuBarDisplayStyle = .value) -> (width: CGFloat, key: MenuBarRenderer.Key) {
+            var settings = MenuBarModuleSettings.defaults(for: .bluetooth)
+            settings.style = style
+            settings.showCharging = showCharging
+            let reading = MenuBarFormatter.bluetoothReading([mouse], showCharging: settings.showCharging)
+            let image = MenuBarRenderer.module(.bluetooth, settings: settings, reading: reading, snapshot: snapshot, history: history)
+            return (image.size.width, MenuBarRenderer.moduleKey(.bluetooth, settings: settings, reading: reading, snapshot: snapshot, history: history))
+        }
+        let bolt = item(showCharging: true), plain = item(showCharging: false)
+        XCTAssertGreaterThan(bolt.width, plain.width)
+        XCTAssertNotEqual(bolt.key, plain.key)
+        XCTAssertEqual(item(showCharging: true, style: .icon).width, item(showCharging: false, style: .icon).width)
+    }
+
     func testRenderKeyChangesWithEveryAppearanceOption() {
         let (history, snapshot) = history()
         func key(_ change: (inout MenuBarModuleSettings) -> Void) -> MenuBarRenderer.Key {

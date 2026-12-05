@@ -19,6 +19,12 @@ final class PermissionUsageTests: XCTestCase {
         XCTAssertTrue(PermissionUsageMap.usage(.accessibility, availableModules: [.menuBarOrganizer]).isRelevant)
         XCTAssertFalse(PermissionUsageMap.usage(.screenRecording, availableModules: [.menuBarOrganizer]).isRelevant)
     }
+    func testTrackpadTapsNeedOnlyAccessibility() {
+        XCTAssertEqual(PermissionUsageMap.usage(.accessibility, availableModules: [.trackpad]).activeModules, [.trackpad])
+        for permission in OnboardingPermission.allCases where permission != .accessibility {
+            XCTAssertFalse(PermissionUsageMap.usage(permission, availableModules: [.trackpad]).activeModules.contains(.trackpad))
+        }
+    }
     func testModuleChangesPartitionDependenciesWithoutDuplicates() {
         for permission in OnboardingPermission.allCases {
             let all = PermissionUsageMap.usage(permission, availableModules: Set(PocketModule.allCases))

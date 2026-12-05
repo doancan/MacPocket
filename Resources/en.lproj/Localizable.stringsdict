@@ -1629,5 +1629,37 @@
 			<string>%lld apps</string>
 		</dict>
 	</dict>
+	<key>%lld simge</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld icon</string>
+			<key>other</key>
+			<string>%lld icons</string>
+		</dict>
+	</dict>
+	<key>%lld gizli simge · Göstermek için tıkla · Sağ tık: tüm simgeler</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@ · Click to show · Right-click: all icons</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld hidden icon</string>
+			<key>other</key>
+			<string>%lld hidden icons</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

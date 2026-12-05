@@ -116,9 +116,9 @@ enum PocketTool: String, Identifiable {
     case quitGuard = "Kapatma Koruması", brightness = "Ekran Parlaklığı"
     case freezer = "Uygulama Dondurucu"
     case screenGrab = "Ekrandan Al"
-    case mouseButtons = "Fare Tuşları"
-    case mouseScroll = "Fare Kaydırma", audio = "Ses Çıkışı", mixer = "Ses Mikseri"
-    case recorder = "Ekran Kaydı", screenshot = "Ekran Görüntüsü", bluetoothBattery = "Bluetooth Pilleri", displays = "Ekran Ayarları"
+    case mouse = "Fare", trackpad = "Trackpad"
+    case audio = "Ses Çıkışı", mixer = "Ses Mikseri"
+    case recorder = "Ekran Kaydı", screenshot = "Ekran Görüntüsü", displays = "Ekran Ayarları"
     case peripherals = "USB ve Thunderbolt"
     case powerSchedule = "Güç Zamanlaması"
     case startupItems = "Başlangıç Öğeleri", maintenance = "Bakım"
@@ -128,6 +128,30 @@ enum PocketTool: String, Identifiable {
     case cableImpact = "Kablo Etki Haritası"
     case dockPreview = "Dock Önizlemeleri"
     var id: String { rawValue }
+
+    /// A stored tool name, including the names of tools merged into another one ("Fare Tuşları" and "Fare
+    /// Kaydırma" became Fare). Removed tools ("Bluetooth Pilleri", now in the Stats Bar) give nil.
+    static func stored(_ value: String) -> PocketTool? {
+        switch value {
+        case "Fare Tuşları", "Fare Kaydırma": .mouse
+        default: PocketTool(rawValue: value)
+        }
+    }
+}
+
+/// The tabs of the Fare tool. Raw values are stable identifiers.
+enum MouseTab: String, CaseIterable, Identifiable, Sendable {
+    case buttons, scrolling, pointer
+    var id: String { rawValue }
+
+    /// The tab a stored tool name or catalog id stands for (the former separate tools).
+    static func replacing(tool value: String) -> MouseTab? {
+        switch value {
+        case "Fare Kaydırma", "mouse-scroll": .scrolling
+        case "Fare Tuşları", "mouse-buttons": .buttons
+        default: nil
+        }
+    }
 }
 
 /// Navigation changes are independent of the live monitoring publisher.
@@ -145,6 +169,8 @@ final class PocketNavigation: ObservableObject {
     @Published var diskTab: DiskManagerTab { didSet { rememberIfChanged(oldValue != diskTab) } }
     /// The tab Sistem İzleme shows; kept while the person visits other pages.
     @Published var performanceTab: PerformanceTab { didSet { rememberIfChanged(oldValue != performanceTab) } }
+    /// The tab the Fare tool shows; kept while the person visits other pages.
+    @Published var mouseTab: MouseTab = .buttons
 
     init(launch: LaunchDestination = .atLaunch()) {
         page = launch.page
@@ -152,6 +178,7 @@ final class PocketNavigation: ObservableObject {
         networkTab = launch.networkTab ?? .diagnosis
         diskTab = launch.diskTab ?? .overview
         performanceTab = launch.performanceTab ?? .overview
+        mouseTab = launch.mouseTab ?? .buttons
     }
 
     private func rememberIfChanged(_ changed: Bool) {
@@ -176,6 +203,10 @@ final class PocketNavigation: ObservableObject {
     func open(_ tool: PocketTool) {
         page = .tools
         self.tool = tool
+    }
+    func open(_ tab: MouseTab) {
+        mouseTab = tab
+        open(.mouse)
     }
     func open(_ tab: PerformanceTab) {
         performanceTab = tab
@@ -202,6 +233,8 @@ struct LaunchDestination: Equatable {
     var networkTab: NetworkTab?
     var diskTab: DiskManagerTab?
     var performanceTab: PerformanceTab?
+    /// Set when the remembered tool was one of the former mouse tools, so Fare opens on its tab.
+    var mouseTab: MouseTab?
 
     /// Stored in the launch page setting instead of a page name.
     static let lastVisitedSetting = "lastVisited"
@@ -234,10 +267,11 @@ struct LaunchDestination: Equatable {
             return LaunchDestination(page: .performance, performanceTab: tab)
         }
         return LaunchDestination(page: stored.page,
-                                 tool: toolName.flatMap(PocketTool.init(rawValue:)),
+                                 tool: toolName.flatMap(PocketTool.stored),
                                  networkTab: defaults.string(forKey: lastNetworkTabKey).flatMap(NetworkTab.init(rawValue:)),
                                  diskTab: stored.diskTab ?? rememberedDiskTab,
-                                 performanceTab: rememberedPerformanceTab)
+                                 performanceTab: rememberedPerformanceTab,
+                                 mouseTab: toolName.flatMap(MouseTab.replacing(tool:)))
     }
 
     func remember(in defaults: UserDefaults = .standard) {

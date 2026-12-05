@@ -81,43 +81,14 @@ struct WindowSwitcherView: View {
     }
 
     private var accessibilityCard: some View {
-        permissionCard(title: "Erişilebilirlik", granted: accessibility,
-                       detail: "Pencere başlıkları, öne getirme, kapatma ve küçültme için.",
-                       request: { WindowCatalog.requestAccessibilityPermission() },
-                       settings: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        PocketPermissionCard.accessibility(granted: accessibility, detail: "Pencere başlıkları, öne getirme, kapatma ve küçültme için.")
     }
 
     private var screenRecordingCard: some View {
-        permissionCard(title: "Ekran Kaydı", granted: screenRecording,
-                       detail: "Canlı küçük resimler, tam boy önizleme ve diğer masaüstlerindeki bazı pencereler için.",
-                       request: { WindowPreviewProvider.requestPermission() },
-                       settings: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
-    }
-
-    private func permissionCard(title: LocalizedStringKey, granted: Bool, detail: LocalizedStringKey, request: @escaping () -> Void, settings: String) -> some View {
-        HStack(alignment: .top, spacing: PocketSpacing.m) {
-            Image(systemName: granted ? "checkmark.seal.fill" : "lock.fill")
-                .font(.title3).foregroundStyle(granted ? PocketTheme.disk : .orange)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                HStack {
-                    Text(title).font(.headline)
-                    PocketStatusBadge(text: granted ? "Verildi" : "Gerekli", tone: granted ? .success : .warning)
-                }
-                Text(detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: PocketSpacing.s)
-            if !granted {
-                Menu("İzin Ver") {
-                    Button("İzin İste") { request() }
-                    Button("Sistem Ayarlarını Aç") { if let url = URL(string: settings) { NSWorkspace.shared.open(url) } }
-                }
-                .fixedSize()
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pocketCard(padding: PocketSpacing.m)
-        .accessibilityElement(children: .combine)
+        PocketPermissionCard(title: "Ekran Kaydı",
+                             detail: "Canlı küçük resimler, tam boy önizleme ve diğer masaüstlerindeki bazı pencereler için.",
+                             granted: screenRecording, request: { WindowPreviewProvider.requestPermission() },
+                             settingsURL: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
     }
 }
 

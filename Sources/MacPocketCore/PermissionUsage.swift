@@ -26,7 +26,7 @@ public enum PermissionUsageMap {
         let core: [CorePermissionFeature]
         switch permission {
         case .accessibility:
-            modules = [.windowSwitcher, .windowLayout, .dockPreview, .clipboard, .mouseScroll, .mouseButtons, .commandBar, .menuBarOrganizer]
+            modules = [.windowSwitcher, .windowLayout, .dockPreview, .clipboard, .mouseScroll, .mouseButtons, .trackpad, .commandBar, .menuBarOrganizer]
             core = []
         case .screenRecording:
             // The process-tap audio permission is checked by the mixer itself, not

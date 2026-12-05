@@ -5,6 +5,28 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Features
+- **Menu Bar Organizer:** Each app's icons go to one of three groups: visible, hidden (shown while expanded) or always hidden. The hidden-icons control is optional and its symbol can be chosen; without it, a global shortcut, "Show All Temporarily" and the menu bar panel's list reveal icons. Revealed icons hide again after a delay you choose, and the collapsed choice survives a relaunch.
+- **Menu Bar Organizer:** Icons can be reordered from MacPocket's list (drag, move buttons or VoiceOver actions); MacPocket moves the real icon on the menu bar and checks the result.
+- **Mouse:** One Mouse tool with Buttons, Scrolling and Pointer tabs. Buttons can now open Mission Control, App Exposé, the desktop and Apps, switch Spaces, close, open and reopen tabs, control media and volume, and send a middle click. Scrolling has separate vertical and horizontal speeds, ⌥ to scroll faster and ⇧ to scroll sideways. Pointer sets the mouse speed and can turn acceleration off; the original settings come back when it is turned off.
+- **Trackpad:** A new Trackpad tool assigns actions to three- and four-finger taps (a middle click by default) and warns when macOS uses the same gesture.
+- **Dock Previews:** Small, medium or large previews, window order (recently used, by name, by opening order), a choice to show minimized windows, 1–9 to switch to a window, ⌘W and M to close and minimize, middle click to close, and a menu with New Window, Hide All and Quit.
+- **Stats Bar:** The Bluetooth module can show a chosen accessory instead of the one with the lowest battery (it falls back to the lowest while that accessory is away), hide accessories (left out of the menu bar value, the lowest pick and the notifications, but still listed so they can be shown again), and draws a bolt next to the value while the shown accessory charges.
+
+### Changed
+- **Tools:** Tools are grouped into four categories: Desktop and Productivity, Display and Sound, Input and Devices, and System and Maintenance. Mouse Buttons and Mouse Scrolling became the Mouse tool; their links and favorites open its tabs.
+- **Stats Bar:** Bluetooth batteries live entirely in Stats Bar › Bluetooth: every accessory with its levels (AirPods left, right and case), the low-battery alert and its threshold, and the Logitech Input Monitoring prompt. The panel's "Bluetooth Batteries…" button became "Settings…", which opens that module.
+
+### Fixed
+- **Menu Bar Organizer:** Hidden icons no longer reappear after MacPocket relaunches, and an icon opened from the list hides again afterwards.
+- **Dock Previews:** Older settings are kept after an update instead of being reset, and clicking a Dock icon no longer reopens its preview at once.
+- **Stats Bar:** Changing the Bluetooth threshold or hiding an accessory no longer sends the same low-battery notification again, and a charging accessory is not reported.
+- **Stats Bar:** After Input Monitoring is granted, Logitech battery levels appear within a minute instead of after five; AirPods and Logitech accessories coming and going show up sooner, and at once when the list is opened.
+- **Stats Bar:** Bluetooth battery levels no longer show a meaningless decimal place, and VoiceOver reads each accessory's levels with charging, low and hidden state.
+
+### Removed
+- **Tools:** The Bluetooth Batteries page; its old link opens Stats Bar › Bluetooth.
+
 ## 1.2.2 — December 2, 2026
 
 ### Features
