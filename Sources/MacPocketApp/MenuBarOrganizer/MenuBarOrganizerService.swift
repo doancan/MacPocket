@@ -172,6 +172,7 @@ struct MenuBarRunningApplication: Sendable {
         requestedAllowed = nil
         restricting = false
         changingVisibility = false
+        error = nil
         if let control { NSStatusBar.system.removeStatusItem(control) }
         control = nil
         hotKey.unregister()
@@ -328,6 +329,8 @@ struct MenuBarRunningApplication: Sendable {
             requestedAllowed = nil
             restricting = false
             changingVisibility = false
+            // Nothing is restricted any more, so an earlier refusal no longer describes the bar.
+            error = nil
             updateControl()
             return
         }
@@ -494,7 +497,8 @@ struct MenuBarRunningApplication: Sendable {
     /// reveal, a drag) never read frames from before their change.
     func refresh() async {
         permissionGranted = environment.accessibilityTrusted()
-        guard permissionGranted, enabled else { return }
+        // Where visibility can't be managed the module stays off, but its items can still be listed and ordered.
+        guard permissionGranted, enabled || !isAvailable else { return }
         let requestedAfter = scansStarted
         let token = generation
         while !Task.isCancelled, generation == token {
@@ -563,7 +567,8 @@ struct MenuBarRunningApplication: Sendable {
         popover?.close()
         itemError = nil
         let hiddenNow = isHiddenNow(item)
-        if hiddenNow { revealApplication(item.bundleID) }
+        // Opening an app that is only shown for an earlier open restarts its delay, so it can't hide under the menu.
+        if hiddenNow || temporaryApplications.contains(item.bundleID) { revealApplication(item.bundleID) }
         openTask?.cancel()
         let token = generation
         openTask = Task { [weak self] in

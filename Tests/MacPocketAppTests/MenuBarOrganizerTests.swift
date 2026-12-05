@@ -424,6 +424,31 @@ final class FakeMenuBarScan: @unchecked Sendable {
         organizer.stopForModule()
     }
 
+    func testReleasingTheRestrictionClearsAnEarlierRefusal() {
+        visibility.failure = "MenuBarAgent refused"
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        organizer.setCollapsed(true)
+        XCTAssertEqual(organizer.error, "MenuBarAgent refused")
+        visibility.failure = nil
+        organizer.revealAllTemporarily()
+        XCTAssertNil(visibility.allowed, "nothing is hidden, so the restriction is released")
+        XCTAssertNil(organizer.error, "a stale refusal would block every move")
+        organizer.stopForModule()
+    }
+
+    func testItemsAreListedWhereVisibilityCannotBeManaged() async {
+        trusted = true
+        visibility.isAvailable = false
+        scanned = [item("org.example.Visible")]
+        let organizer = service(temporaryDefaults())
+        organizer.start()
+        await organizer.refresh()
+        XCTAssertFalse(organizer.enabled)
+        XCTAssertTrue(organizer.items.contains { $0.id == item("org.example.Visible").id }, "ordering still needs the list")
+        organizer.stopForModule()
+    }
+
     func testGrantingPermissionStartsAScan() async {
         scanned = [item("org.example.Visible")]
         let organizer = service(enabledDefaults())
@@ -442,7 +467,8 @@ final class FakeMenuBarScan: @unchecked Sendable {
         organizer.setCollapsed(true)
         organizer.open(item(hiddenApp))
         organizer.open(item(hiddenApp))
-        XCTAssertEqual(scheduler.pending.count, 1)
+        XCTAssertEqual(scheduler.scheduled.count, 2, "the second open starts a fresh delay, so the app can't hide under its menu")
+        XCTAssertEqual(scheduler.pending.count, 1, "and cancels the first")
         organizer.setCollapsed(true)
         XCTAssertTrue(scheduler.pending.isEmpty, "a manual choice cancels the timer")
         organizer.stopForModule()
