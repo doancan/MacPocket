@@ -40,7 +40,7 @@ final class MouseButtonService: ObservableObject {
     private(set) var moduleRunning = false
     private let defaults: UserDefaults
     private let usesHardware: Bool
-    private let dispatchAction: ((MouseButtonBinding) -> Void)?
+    private let executor: any InputActionPerforming
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var observers: [NSObjectProtocol] = []
@@ -52,12 +52,12 @@ final class MouseButtonService: ObservableObject {
     private var sessionActive = true
     private var sleeping = false
     private var creationFailed = false
-    nonisolated static let marker: Int64 = 0x4D50_4D42
+    nonisolated static let marker = SystemInputActions.marker
 
-    init(defaults: UserDefaults = .standard, usesHardware: Bool = true, dispatchAction: ((MouseButtonBinding) -> Void)? = nil) {
+    init(defaults: UserDefaults = .standard, usesHardware: Bool = true, executor: (any InputActionPerforming)? = nil) {
         self.defaults = defaults
         self.usesHardware = usesHardware
-        self.dispatchAction = dispatchAction
+        self.executor = executor ?? SystemInputActions.shared
         settings = MouseButtonSettings.load(from: defaults)
     }
     func start() {
@@ -164,22 +164,15 @@ final class MouseButtonService: ObservableObject {
         return .wheel(vertical: delta.0, horizontal: delta.1, continuous: event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0)
     }
     private var acceptsInput: Bool {
-        moduleRunning && settings.enabled && sessionActive && !sleeping && !recordingShortcut && !capturing && (dispatchAction != nil || (trusted && !IsSecureEventInputEnabled()))
+        moduleRunning && settings.enabled && sessionActive && !sleeping && !recordingShortcut && !capturing && (!usesHardware || (trusted && !IsSecureEventInputEnabled()))
     }
     private func resolved(_ input: MouseButtonInput) -> MouseButtonBinding? {
         guard acceptsInput else { return nil }
         let binding = settings.binding(for: input, application: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
-        guard binding.isExecutable, actionAvailable(binding.action) else { return nil }
+        guard binding.isExecutable(on: input), actionAvailable(binding.action) else { return nil }
         return binding
     }
-    func actionAvailable(_ action: MouseButtonAction) -> Bool {
-        switch action {
-        case .commandBar: PocketModule.commandBar.isAvailable(in: defaults)
-        case .clipboard: PocketModule.clipboard.isAvailable(in: defaults) && ClipboardSettings.load(from: defaults).enabled
-        case .shelf: PocketModule.shelf.isAvailable(in: defaults)
-        default: true
-        }
-    }
+    func actionAvailable(_ action: MouseButtonAction) -> Bool { executor.isAvailable(action) }
     private func claimedWheel(_ event: CGEvent) -> Bool {
         !isSynthetic(event) && Self.wheelInput(event).flatMap(resolved) != nil
     }
@@ -216,61 +209,11 @@ final class MouseButtonService: ObservableObject {
             DispatchQueue.main.async { [weak self] in
                 guard let self, expectedGeneration == self.generation, self.acceptsInput, self.actionAvailable(binding.action),
                       let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier == pid, front.launchDate == launch else { return }
-                self.perform(binding)
+                self.executor.perform(binding)
             }
             return false
         }
     }
-    private func perform(_ binding: MouseButtonBinding) {
-        if let dispatchAction { dispatchAction(binding); return }
-        if binding.keyCombo != nil {
-            for event in Self.keyEvents(for: binding) { event.post(tap: .cgSessionEventTap) }
-        } else {
-            switch binding.action {
-            case .commandBar: CommandBarService.shared.show()
-            case .clipboard: ClipboardService.shared.togglePanel()
-            case .shelf: ShelfService.shared.show()
-            default: break
-            }
-        }
-    }
-    /// Built-in command characters must not turn into ğ/ü on a Turkish layout. Recorded shortcuts retain
-    /// their physical key codes and current layout interpretation; only built-in menu commands override text.
-    static func keyEvents(for binding: MouseButtonBinding) -> [CGEvent] {
-        guard binding.isExecutable, let combo = binding.keyCombo else { return [] }
-        let events = keyEvents(for: combo)
-        let character: String?
-        switch binding.action {
-        case .back: character = "["
-        case .forward: character = "]"
-        case .copy: character = "c"
-        case .paste: character = "v"
-        default: character = nil
-        }
-        if let character {
-            let units = Array(character.utf16)
-            units.withUnsafeBufferPointer { pointer in
-                for event in events where event.type == .keyDown {
-                    event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: pointer.baseAddress)
-                }
-            }
-        }
-        return events
-    }
-    static func keyEvents(for combo: KeyCombo) -> [CGEvent] {
-        guard SwitcherKeys.isSupported(combo.keyCode), combo.modifiers.rawValue & ~15 == 0,
-              let source = CGEventSource(stateID: .privateState),
-              let down = CGEvent(keyboardEventSource: source, virtualKey: combo.keyCode, keyDown: true),
-              let up = CGEvent(keyboardEventSource: source, virtualKey: combo.keyCode, keyDown: false) else { return [] }
-        var flags: CGEventFlags = []
-        if combo.modifiers.contains(.command) { flags.insert(.maskCommand) }
-        if combo.modifiers.contains(.control) { flags.insert(.maskControl) }
-        if combo.modifiers.contains(.option) { flags.insert(.maskAlternate) }
-        if combo.modifiers.contains(.shift) { flags.insert(.maskShift) }
-        for event in [down, up] { event.flags = flags; event.setIntegerValueField(.eventSourceUserData, value: Self.marker) }
-        return [down, up]
-    }
-
     func beginCapture() {
         stopCapture()
         guard moduleRunning else { return }

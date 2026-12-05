@@ -9,10 +9,168 @@ import MacPocketCore
     func stop()
 }
 
-/// Optional raw multi-touch input. Private framework symbols are loaded at runtime and checked;
-/// absence disables this adapter. It observes contacts, without suppressing macOS Space gestures.
+/// The window switcher's subscription to the shared trackpad contact stream. Stopping drops only this
+/// subscription: other subscribers (trackpad taps) keep receiving frames.
 @MainActor final class TrackpadSwipeMonitor: SwitcherGestureMonitoring {
     static let shared = TrackpadSwipeMonitor()
+    private let stream: TrackpadContactStream
+    private let relay: TrackpadGestureRelay
+    private var options: SwitcherGestureOptions?
+    private var receiver: (@MainActor (SwitcherGestureEvent) -> Void)?
+    private var subscribed = false
+
+    init(stream: TrackpadContactStream = .shared,relay: TrackpadGestureRelay = .shared) {
+        self.stream = stream
+        self.relay = relay
+    }
+
+    var isAvailable: Bool { stream.isAvailable }
+    var isRunning: Bool { subscribed && stream.isRunning }
+
+    func configure(options: SwitcherGestureOptions,receive: @escaping @MainActor (SwitcherGestureEvent) -> Void) {
+        stop()
+        guard options.enabled,stream.isAvailable else { return }
+        self.options = options
+        receiver = receive
+        subscribed = true
+        stream.subscribe(self,sink: { [relay] device,contacts,_ in relay.process(device: device,contacts: contacts) },
+                         devicesChanged: { [weak self] devices in self?.devicesChanged(devices) },
+                         willSleep: { [relay] in
+                             relay.cancelForHardwareChange()
+                             relay.stop()
+                         })
+    }
+
+    func stop() {
+        // Invalidate queued main-thread deliveries before unsubscribing. A late callback cannot reopen UI.
+        stream.unsubscribe(self)
+        subscribed = false
+        options = nil
+        receiver = nil
+        relay.stop()
+    }
+
+    private func devicesChanged(_ devices: Set<UInt64>) {
+        guard let options,let receiver else { return }
+        // Losing hardware cancels an owned HUD; it must never look like an intentional finger lift.
+        relay.cancelForHardwareChange()
+        relay.configure(options: options,devices: devices,receive: receiver)
+    }
+}
+
+/// Fans frames from the multitouch callback thread out to every subscriber. Sinks run on that thread, so they
+/// only copy values and hop to the main actor themselves.
+final class TrackpadContactHub: @unchecked Sendable {
+    typealias Sink = @Sendable (_ device: UInt64,_ contacts: [SwitcherGestureContact]?,_ timestamp: Double) -> Void
+    static let shared = TrackpadContactHub()
+    // `sinks` is only read and written under `lock`; delivery iterates a copy taken under the lock.
+    private let lock = NSLock()
+    private var sinks: [ObjectIdentifier: Sink] = [:]
+
+    func set(_ sink: Sink?,for owner: ObjectIdentifier) {
+        lock.lock()
+        sinks[owner] = sink
+        lock.unlock()
+    }
+
+    func deliver(device: UInt64,contacts: [SwitcherGestureContact]?,timestamp: Double) {
+        lock.lock()
+        let current = Array(sinks.values)
+        lock.unlock()
+        for sink in current { sink(device,contacts,timestamp) }
+    }
+
+    var count: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return sinks.count
+    }
+}
+
+/// Starts and stops the multitouch devices for the stream. The real driver loads the private framework at
+/// runtime; tests use a fake.
+@MainActor protocol MultitouchDeviceDriving: AnyObject {
+    var isAvailable: Bool { get }
+    /// The devices present now, without starting them.
+    func deviceKeys() -> Set<UInt64>
+    /// Registers the frame callback on every present device and starts it; returns their keys.
+    func startDevices() -> Set<UInt64>
+    func stopDevices()
+    func observeHardware(willSleep: @escaping @MainActor () -> Void,changed: @escaping @MainActor (_ force: Bool) -> Void)
+    func stopObservingHardware()
+}
+
+/// One stream of trackpad contact frames shared by every feature that reads the trackpad: the devices run
+/// while at least one subscriber is present and stop with the last one. A subscriber joining a running stream
+/// does not restart it, so the others never see a hardware-change cancel.
+@MainActor final class TrackpadContactStream {
+    static let shared = TrackpadContactStream(driver: MultitouchSupportDriver(),hub: .shared)
+    private struct Subscriber {
+        let devicesChanged: @MainActor (Set<UInt64>) -> Void
+        let willSleep: @MainActor () -> Void
+    }
+    private let driver: any MultitouchDeviceDriving
+    private let hub: TrackpadContactHub
+    private var subscribers: [ObjectIdentifier: Subscriber] = [:]
+    private var devices: Set<UInt64> = []
+
+    init(driver: any MultitouchDeviceDriving,hub: TrackpadContactHub) {
+        self.driver = driver
+        self.hub = hub
+    }
+
+    var isAvailable: Bool { driver.isAvailable }
+    var isRunning: Bool { !devices.isEmpty }
+    var subscriberCount: Int { subscribers.count }
+
+    func subscribe(_ owner: AnyObject,sink: @escaping TrackpadContactHub.Sink,devicesChanged: @escaping @MainActor (Set<UInt64>) -> Void,
+                   willSleep: @escaping @MainActor () -> Void) {
+        guard driver.isAvailable else { return }
+        let key = ObjectIdentifier(owner)
+        let first = subscribers.isEmpty
+        subscribers[key] = Subscriber(devicesChanged: devicesChanged,willSleep: willSleep)
+        hub.set(sink,for: key)
+        if first {
+            driver.observeHardware(willSleep: { [weak self] in self?.sleep() },changed: { [weak self] force in self?.refresh(force: force) })
+            refresh(force: true)
+        } else {
+            devicesChanged(devices)
+        }
+    }
+
+    func unsubscribe(_ owner: AnyObject) {
+        let key = ObjectIdentifier(owner)
+        hub.set(nil,for: key)
+        guard subscribers.removeValue(forKey: key) != nil,subscribers.isEmpty else { return }
+        driver.stopObservingHardware()
+        driver.stopDevices()
+        devices = []
+    }
+
+    private func sleep() {
+        for subscriber in subscribers.values { subscriber.willSleep() }
+        driver.stopDevices()
+        devices = []
+    }
+
+    private func refresh(force: Bool) {
+        guard !subscribers.isEmpty else { return }
+        guard force || driver.deviceKeys() != devices else { return }
+        driver.stopDevices()
+        devices = driver.startDevices()
+        for subscriber in subscribers.values { subscriber.devicesChanged(devices) }
+    }
+
+#if DEBUG
+    var diagnosticResources: [String: Int] {
+        ["subscribers": subscribers.count,"devices": devices.count,"sinks": hub.count]
+    }
+#endif
+}
+
+/// Optional raw multi-touch input. Private framework symbols are loaded at runtime and checked;
+/// absence disables the stream. It observes contacts, without suppressing macOS gestures.
+@MainActor final class MultitouchSupportDriver: MultitouchDeviceDriving {
     private typealias ContactCallback = @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?, UInt, Double, UInt) -> Void
     private typealias CreateList = @convention(c) () -> Unmanaged<CFArray>?
     private typealias Register = @convention(c) (UnsafeMutableRawPointer, ContactCallback) -> Void
@@ -38,56 +196,45 @@ import MacPocketCore
     private var deviceList: CFArray?
     private var devices: [UnsafeMutableRawPointer] = []
     private let hardwareObservation = TrackpadHardwareObservation()
-    private var options: SwitcherGestureOptions?
-    private var receiver: (@MainActor (SwitcherGestureEvent) -> Void)?
+
     var isAvailable: Bool { symbols != nil }
-    var isRunning: Bool { !devices.isEmpty }
-    func configure(options: SwitcherGestureOptions,receive: @escaping @MainActor (SwitcherGestureEvent) -> Void) {
-        stop()
-        guard options.enabled,symbols != nil else { return }
-        self.options = options
-        receiver = receive
-        hardwareObservation.start(willSleep: { [weak self] in
-            TrackpadGestureRelay.shared.cancelForHardwareChange()
-            TrackpadGestureRelay.shared.stop()
-            self?.stopDevices()
-        }) { [weak self] force in self?.refreshDevices(force: force) }
-        refreshDevices(force: true)
+
+    func deviceKeys() -> Set<UInt64> { Set(Self.pointers(symbols?.createList()?.takeRetainedValue()).map(Self.key)) }
+
+    func startDevices() -> Set<UInt64> {
+        guard let symbols else { return [] }
+        let list = symbols.createList()?.takeRetainedValue()
+        deviceList = list
+        devices = Self.pointers(list)
+        for device in devices { symbols.register(device,contactCallback);symbols.start(device,0) }
+        return Set(devices.map(Self.key))
     }
-    func stop() {
-        // Invalidate queued main-thread deliveries before unregistering. A late callback cannot reopen UI.
-        hardwareObservation.stop()
-        options = nil
-        receiver = nil
-        TrackpadGestureRelay.shared.stop()
-        stopDevices()
-    }
-    private func stopDevices() {
-        if let symbols { for device in devices { symbols.unregister(device,swipeCallback);symbols.stop(device) } }
+
+    func stopDevices() {
+        if let symbols { for device in devices { symbols.unregister(device,contactCallback);symbols.stop(device) } }
         devices = []
         deviceList = nil
     }
-    private func refreshDevices(force: Bool) {
-        guard let symbols,let options,let receiver else { return }
-        let list = symbols.createList()?.takeRetainedValue()
-        let next = list.map { list in
+
+    func observeHardware(willSleep: @escaping @MainActor () -> Void,changed: @escaping @MainActor (Bool) -> Void) {
+        hardwareObservation.start(willSleep: willSleep,receive: changed)
+    }
+
+    func stopObservingHardware() { hardwareObservation.stop() }
+
+    private static func pointers(_ list: CFArray?) -> [UnsafeMutableRawPointer] {
+        list.map { list in
             (0..<CFArrayGetCount(list)).compactMap { CFArrayGetValueAtIndex(list,$0).map { UnsafeMutableRawPointer(mutating: $0) } }
         } ?? []
-        let keys = Set(next.map { UInt64(UInt(bitPattern: $0)) })
-        guard force || keys != Set(devices.map { UInt64(UInt(bitPattern: $0)) }) else { return }
-        // Losing hardware cancels an owned HUD; it must never look like an intentional finger lift.
-        TrackpadGestureRelay.shared.cancelForHardwareChange()
-        stopDevices()
-        deviceList = list
-        devices = next
-        TrackpadGestureRelay.shared.configure(options: options,devices: keys,receive: receiver)
-        for device in devices { symbols.register(device,swipeCallback);symbols.start(device,0) }
     }
+
+    private static func key(_ device: UnsafeMutableRawPointer) -> UInt64 { UInt64(UInt(bitPattern: device)) }
 }
 
-private let swipeCallback: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?, UInt, Double, UInt) -> Void = { device,touches,count,_,_ in
+private let contactCallback: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?, UInt, Double, UInt) -> Void = { device,touches,count,timestamp,_ in
     guard let device else { return }
-    TrackpadGestureRelay.shared.process(device: UInt64(UInt(bitPattern: device)),contacts: TrackpadContactDecoder.decode(touches: touches,count: Int(clamping: count)))
+    TrackpadContactHub.shared.deliver(device: UInt64(UInt(bitPattern: device)),
+                                      contacts: TrackpadContactDecoder.decode(touches: touches,count: Int(clamping: count)),timestamp: timestamp)
 }
 
 /// Private MTTouch ABI: 96-byte records, path identity at 16, state at 20, normalized XY at 32/36.

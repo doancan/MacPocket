@@ -112,7 +112,7 @@ final class MouseButtonTests: XCTestCase {
         var settings = MouseScrollSettings()
         settings.enabled = true
         settings.linear = false
-        settings.speed = .infinity
+        settings.verticalSpeed = .infinity; settings.horizontalSpeed = .infinity
         XCTAssertEqual(MouseScrollTransform.plan(vertical: .min, horizontal: .max, isContinuous: false, settings: settings), .lines(vertical: -10_000, horizontal: 10_000))
         settings.smooth = true
         XCTAssertEqual(MouseScrollTransform.plan(vertical: .min, horizontal: .max, isContinuous: false, settings: settings), .glide(vertical: -100_000, horizontal: 100_000))
@@ -126,5 +126,67 @@ final class MouseButtonTests: XCTestCase {
         while !scroller.isIdle { let step = scroller.nextFrame(); XCTAssertTrue(step.vertical.isFinite); total += step.vertical; count += 1 }
         XCTAssertEqual(count, 240)
         XCTAssertEqual(total, 1_000_000, accuracy: 0.001)
+    }
+
+    // MARK: - Actions
+
+    func testActionRawValuesAreStablePersistedIdentifiers() {
+        XCTAssertEqual(MouseButtonAction.allCases.map(\.rawValue), [
+            "native", "back", "forward", "copy", "paste", "shortcut", "commandBar", "clipboard", "shelf",
+            "missionControl", "appExpose", "showDesktop", "applications", "spaceLeft", "spaceRight",
+            "closeTab", "newTab", "reopenTab", "playPause", "volumeUp", "volumeDown", "mute", "middleClick"])
+        for action in MouseButtonAction.allCases { XCTAssertFalse(action.localizedTitle.isEmpty, action.rawValue) }
+    }
+    func testUnknownStoredActionDecodesAsNativeWithoutLosingOtherBindings() throws {
+        let json = #"{"enabled":true,"bindings":{"3":{"action":"teleport"},"4":{"action":"forward"}},"profiles":{},"excludedBundleIDs":[]}"#
+        let defaults = temporaryDefaults()
+        defaults.set(Data(json.utf8), forKey: MouseButtonSettings.storageKey)
+        let loaded = MouseButtonSettings.load(from: defaults)
+        XCTAssertTrue(loaded.enabled)
+        XCTAssertEqual(loaded.bindings["3"]?.action, .native)
+        XCTAssertEqual(loaded.bindings["4"]?.action, .forward)
+    }
+    func testEveryActionHasExactlyOneEffect() {
+        XCTAssertEqual(MouseButtonBinding(.closeTab).effect, .keys(.init(keyCode: 13, modifiers: .command)))
+        XCTAssertEqual(MouseButtonBinding(.newTab).effect, .keys(.init(keyCode: 17, modifiers: .command)))
+        XCTAssertEqual(MouseButtonBinding(.reopenTab).effect, .keys(.init(keyCode: 17, modifiers: [.command, .shift])))
+        XCTAssertEqual(MouseButtonBinding(.spaceLeft).effect, .keys(.init(keyCode: 123, modifiers: .control)))
+        XCTAssertEqual(MouseButtonBinding(.spaceRight).effect, .keys(.init(keyCode: 124, modifiers: .control)))
+        XCTAssertEqual(MouseButtonBinding(.playPause).effect, .media(.playPause))
+        XCTAssertEqual(MouseButtonBinding(.volumeUp).effect, .media(.volumeUp))
+        XCTAssertEqual(MouseButtonBinding(.volumeDown).effect, .media(.volumeDown))
+        XCTAssertEqual(MouseButtonBinding(.mute).effect, .media(.mute))
+        XCTAssertEqual(MouseButtonBinding(.missionControl).effect, .dock(.missionControl))
+        XCTAssertEqual(MouseButtonBinding(.appExpose).effect, .dock(.appExpose))
+        XCTAssertEqual(MouseButtonBinding(.showDesktop).effect, .dock(.showDesktop))
+        XCTAssertEqual(MouseButtonBinding(.applications).effect, .applications)
+        XCTAssertEqual(MouseButtonBinding(.middleClick).effect, .middleClick)
+        XCTAssertEqual(MouseButtonBinding(.native).effect, .none)
+        XCTAssertEqual(MouseButtonBinding(.shortcut).effect, .none, "an unrecorded shortcut does nothing")
+        for action in MouseButtonAction.allCases where ![.native, .shortcut].contains(action) {
+            XCTAssertTrue(MouseButtonBinding(action).isExecutable, action.rawValue)
+        }
+    }
+    func testNXMediaKeyCodesMatchTheSystemConstants() {
+        // NX_KEYTYPE_SOUND_UP 0, NX_KEYTYPE_SOUND_DOWN 1, NX_KEYTYPE_MUTE 7, NX_KEYTYPE_PLAY 16 (ev_keymap.h).
+        XCTAssertEqual(MediaKey.volumeUp.rawValue, 0)
+        XCTAssertEqual(MediaKey.volumeDown.rawValue, 1)
+        XCTAssertEqual(MediaKey.mute.rawValue, 7)
+        XCTAssertEqual(MediaKey.playPause.rawValue, 16)
+    }
+    func testMiddleClickOnTheMiddleButtonItselfPassesThrough() {
+        XCTAssertFalse(MouseButtonBinding(.middleClick).isExecutable(on: input(2)))
+        XCTAssertTrue(MouseButtonBinding(.middleClick).isExecutable(on: input(3)))
+        XCTAssertTrue(MouseButtonBinding(.copy).isExecutable(on: input(2)))
+    }
+    func testMenuSectionsListEveryActionOnceAndHideApplicationsWhenMissing() {
+        let all = MouseButtonAction.menuSections(applicationsAvailable: true).flatMap(\.actions)
+        XCTAssertEqual(all.count, MouseButtonAction.allCases.count)
+        XCTAssertEqual(Set(all), Set(MouseButtonAction.allCases))
+        XCTAssertEqual(all.first, .native)
+        XCTAssertEqual(all.last, .shortcut)
+        let withoutApps = MouseButtonAction.menuSections(applicationsAvailable: false).flatMap(\.actions)
+        XCTAssertFalse(withoutApps.contains(.applications))
+        XCTAssertEqual(withoutApps.count, MouseButtonAction.allCases.count - 1)
     }
 }

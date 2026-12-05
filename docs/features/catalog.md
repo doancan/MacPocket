@@ -11,8 +11,8 @@ source of truth for behavior is the code and its tests; this page is the map.
 | System monitor | Tabs: Overview (memory and swap with cache cleaning, disk, thermal state, sensors), Compute (CPU and GPU history, load per core, GPU and Metal counters), Task Manager (moved here from Tools; groups processes by application, shows memory growth). Network, uptime | – |
 | Sensors and fans | Hottest-sensor trend; fan profiles with automatic hand-back to macOS | Helper (root, one-time install) |
 | Power center | Power source, battery health and details, power schedule | – |
-| Menu bar | Combined or separate CPU, GPU, RAM, disk, network (ping, Wi-Fi, VPN), power and sensor items; drag-and-drop editor, per-module thresholds; icons-only mode (items and panel tabs), a custom grouped symbol, and panel options (tab style, height, opening tab, visible tabs). Modules whose page has its own alert level (AI quotas, Bluetooth batteries) take their colors from it | – |
-| Menu bar organizer | Collapse other apps' icons into a hidden group | Accessibility |
+| Menu bar | Combined or separate CPU, GPU, RAM, disk, network (ping, Wi-Fi, VPN), power and sensor items; drag-and-drop editor, per-module thresholds; icons-only mode (items and panel tabs), a custom grouped symbol, and panel options (tab style, height, opening tab, visible tabs). Modules whose page has its own alert level (AI quotas, Bluetooth batteries) take their colors from it. Bluetooth batteries live entirely in the Stats Bar: battery levels of connected accessories (including Logitech HID++ devices and AirPods left, right and case), the lowest or a chosen accessory in the menu bar with a charging bolt, per-accessory hiding, and the low-battery alert and its threshold | Input Monitoring (Bluetooth: Logitech only) |
+| Menu bar organizer | Three groups per app: visible, hidden (shown while expanded) and always hidden (only opened from MacPocket's list). An optional control item (eye, ellipsis, chevron or dot symbol, hidden-icon count) toggles on click and lists every item on right click; a global shortcut, "Show All Temporarily" and the menu bar panel's list work without it. Revealed icons hide again after 5 s to 1 min (or never), the collapsed choice survives relaunch, and opening a hidden item reveals it only for that delay. Items are reordered on the real menu bar (drag, move buttons, VoiceOver actions) by a synthetic ⌘-drag that restores the pointer and checks the result. Limits: hiding is per app; Apple items and MacPocket can't be hidden; while any app is hidden macOS also hides some system indicators (Focus, Live Activities) | Accessibility |
 | Weather | Temperature and forecast panel in the menu bar | – |
 | Keep awake | Prevent sleep manually or conditionally (power source, apps, schedule). The Power page and the menu bar share one control: the same durations, and a display choice that applies to the running session, "until a time of day", battery protection, and a menu bar item with a choice of symbol and right-click toggle | – |
 | Benchmark | CPU (CoreMark, LZFSE, SHA-256; single and all cores), GPU (FP32/FP16 TFLOPS, bandwidth, SGEMM), memory (STREAM, latency) and disk (CrystalDiskMark profiles on the internal and any external drives) in standard units, with a MacPocket Score, history and comparison. Each drive's connection (Thunderbolt/USB, enclosure, negotiated vs supported PCIe link, theoretical ceiling) and bottleneck is shown. Also `macpocket-probe benchmark` and `disk-connection` | Removable Volumes (asked the first time an external drive is tested); the disk test writes a temporary file of up to 4 GiB to each chosen volume |
@@ -53,7 +53,7 @@ All network tools live on one page with tabs.
 | Quick actions | Common Finder and system actions in one place | Automation |
 | Close protection | Require a hold or a double press before ⌘Q or ⌘W reaches the app | Accessibility |
 | App freezer | Suspend and resume processes | – |
-| Dock previews, file shelf | Window previews on the Dock; drag-and-drop shelf | Accessibility, Screen Recording |
+| Dock previews, file shelf | Window previews on the Dock in three sizes, sorted by recent use, name or opening order, with keyboard (1–9, ⌘W, M) and middle-click actions and app actions (new window, hide, quit, exclude); drag-and-drop shelf | Accessibility, Screen Recording |
 
 ## Display, audio and devices
 
@@ -63,8 +63,8 @@ All network tools live on one page with tabs.
 | Screenshot and recording | Region, window and scrolling capture; screen recording with optional microphone | Screen Recording, Microphone |
 | Grab from screen | Read on-screen text, decode QR codes, pick colors as HEX, RGB, HSL or SwiftUI | Screen Recording |
 | Audio output and mixer | Output selection; per-app volume | Audio capture |
-| Mouse | Button remapping and scroll tuning | Accessibility |
-| Bluetooth batteries | Battery levels, including Logitech HID++ devices | Input Monitoring (Logitech only) |
+| Mouse | Button remapping (Mission Control, tabs, media keys, middle click), per-axis scroll speed with ⌥ and ⇧ modifiers, pointer speed and acceleration off | Accessibility (buttons and scrolling) |
+| Trackpad | Actions for three- and four-finger taps (middle click by default) | Accessibility |
 | Night mode | Sunrise/sunset schedule | Location |
 
 ## Utilities

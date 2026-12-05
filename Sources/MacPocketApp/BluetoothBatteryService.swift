@@ -14,39 +14,43 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
     #endif
     private(set) var moduleRunning = false
 
-    struct Settings: Codable, Equatable {
-        var lowBatteryAlerts = true
-        var threshold = 20
-        static let storageKey = "MacPocket.bluetoothBattery.settings"
-    }
+    typealias Settings = BluetoothBatterySettings
 
     @Published private(set) var devices: [BluetoothBatteryDevice] = []
     @Published private(set) var loading = false
     @Published private(set) var updatedAt: Date?
     /// A Logitech device is connected but its battery needs Input Monitoring.
     @Published private(set) var logitechNeedsPermission = false
+    /// The only stored copy of the alert, its threshold and the hidden accessories; the Stats Bar edits it.
     @Published var settings: Settings {
         didSet {
             guard settings != oldValue else { return }
             if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Settings.storageKey) }
-            alerts = LowBatteryAlerts(threshold: settings.threshold, rearm: settings.threshold + 10)
-            if settings.lowBatteryAlerts && !oldValue.lowBatteryAlerts { Task { _ = await PocketAlertNotifier.requestAuthorization() } }
+            // Turning the alert on starts afresh: a device reported earlier may have been charged while it was off.
+            // Other changes (threshold, hiding) keep what was already reported.
+            if settings.lowBatteryAlerts && !oldValue.lowBatteryAlerts {
+                alerts = LowBatteryAlerts()
+                Task { _ = await PocketAlertNotifier.requestAuthorization() }
+            }
         }
     }
 
     private var profiled: [BluetoothBatteryDevice] = []
     private var profiledAt: Date?
     private var knownAddresses: Set<String> = []
-    private var alerts: LowBatteryAlerts
+    private var alerts = LowBatteryAlerts()
+    /// A forced refresh asked for while another one was running; it runs right after.
+    private var forcedRefreshPending = false
     private var logitech: [(name: String, kind: BluetoothBatteryDevice.Kind, reading: HIDPPBattery.Reading)] = []
     private var logitechAt: Date?
+    /// HID++ names the profiler didn't list at the last check.
+    private var unmatchedLogitechNames: Set<String> = []
     private var refreshGeneration = UUID()
     private var timer: Timer?
 
     private override init() {
         let loaded = UserDefaults.standard.data(forKey: Settings.storageKey).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
         settings = loaded
-        alerts = LowBatteryAlerts(threshold: loaded.threshold, rearm: loaded.threshold + 10)
         super.init()
     }
 
@@ -62,54 +66,101 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
         moduleRunning = true
         guard timer == nil else { return }
         Task { await refresh() }
-        let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in Task { @MainActor in await self?.refresh() } }
+        let timer = Timer(timeInterval: BluetoothRefreshSchedule.interval, repeats: true) { [weak self] _ in Task { @MainActor in await self?.refresh() } }
         timer.tolerance = 15
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
 
-    func refresh(forceProfile: Bool = false) async {
-        guard moduleRunning, !loading else { return }
+    /// `onDemand`: someone opened the list, so the profiler's accessories (AirPods, Logitech) are re-read when
+    /// older than a minute.
+    func refresh(forceProfile: Bool = false, onDemand: Bool = false) async {
+        guard moduleRunning else { return }
+        guard !loading else {
+            if forceProfile { forcedRefreshPending = true }
+            return
+        }
+        await read(forceProfile: forceProfile, onDemand: onDemand)
+        if forcedRefreshPending {
+            forcedRefreshPending = false
+            await read(forceProfile: true, onDemand: false)
+        }
+    }
+
+    private func read(forceProfile: Bool, onDemand: Bool) async {
+        guard moduleRunning else { return }
         let generation = refreshGeneration
         loading = true
         defer { loading = false }
         let registry = await Task.detached { Self.registryLevels() }.value
         guard moduleRunning, generation == refreshGeneration else { return }
         let addresses = Set(registry.keys)
-        let stale = profiledAt.map { Date().timeIntervalSince($0) > 600 } ?? true
         // Re-read the (slow) profiler when the set of accessories changes, not every minute a cabled one is
-        // missing from it.
-        if forceProfile || stale || addresses != knownAddresses {
-            if let data = await Self.systemProfiler() {
-                guard moduleRunning, generation == refreshGeneration else { return }
-                profiled = BluetoothBatteryParser.connectedDevices(fromSystemProfiler: data)
-                profiledAt = Date()
-                knownAddresses = addresses
-            }
+        // missing from it; sooner while it lists accessories the registry can't see.
+        let unregistered = profiled.contains { registry[$0.address] == nil }
+        var profiledNow = false
+        if BluetoothRefreshSchedule.profilerDue(lastProfile: profiledAt, now: Date(), addressesChanged: addresses != knownAddresses,
+                                                forced: forceProfile, hasUnregisteredDevices: unregistered, onDemand: onDemand) {
+            guard await readProfiler(addresses: addresses, generation: generation) else { return }
+            profiledNow = true
         }
-        // HID++ talks to the device itself: every five minutes is plenty for a battery.
-        if forceProfile || logitechAt.map({ Date().timeIntervalSince($0) > 300 }) ?? true {
+        if BluetoothRefreshSchedule.logitechDue(lastRead: logitechAt, needsPermission: logitechNeedsPermission, forced: forceProfile, now: Date()) {
             let result = await LogitechBatteryReader.read()
             guard moduleRunning, generation == refreshGeneration else { return }
             switch result {
-            case .readings(let readings): logitech = readings
-            logitechNeedsPermission = false
-            case .notPermitted: logitech = []
-            logitechNeedsPermission = true
-            case .none: logitech = []
-            logitechNeedsPermission = false
+            case .readings(let readings):
+                logitech = readings
+                logitechNeedsPermission = false
+            case .notPermitted:
+                logitech = []
+                logitechNeedsPermission = true
+            case .none:
+                logitech = []
+                logitechNeedsPermission = false
             }
             logitechAt = Date()
         }
+        // A Logitech device that connected since the last profile would get a "logitech:" ID until the profiler
+        // lists it, and then its address: hiding, pinning and alerts would split between the two. Re-read the
+        // profiler once for each new such name (one it never lists is not asked about again).
+        let unmatched = BluetoothBatteryParser.unmatchedLogitechNames(in: profiled, logitech: logitech)
+        if !profiledNow, !unmatched.subtracting(unmatchedLogitechNames).isEmpty {
+            guard await readProfiler(addresses: addresses, generation: generation) else { return }
+        }
+        unmatchedLogitechNames = BluetoothBatteryParser.unmatchedLogitechNames(in: profiled, logitech: logitech)
         guard moduleRunning, generation == refreshGeneration else { return }
         devices = BluetoothBatteryParser.merge(BluetoothBatteryParser.merge(profiled, registry: registry), logitech: logitech)
         updatedAt = Date()
-        if settings.lowBatteryAlerts { notify(alerts.evaluate(devices)) }
+        if settings.lowBatteryAlerts { notify(alerts.evaluate(devices, settings: settings)) }
     }
 
+    /// Reads `system_profiler`; false when the module stopped or a newer refresh began meanwhile.
+    private func readProfiler(addresses: Set<String>, generation: UUID) async -> Bool {
+        guard let data = await Self.systemProfiler() else {
+            guard moduleRunning, generation == refreshGeneration else { return false }
+            // Count a failed run as an attempt, so a profiler that keeps failing is retried on the normal schedule
+            // instead of on every one-minute refresh; the last good reading stays.
+            profiledAt = Date()
+            knownAddresses = addresses
+            return true
+        }
+        guard moduleRunning, generation == refreshGeneration else { return false }
+        profiled = BluetoothBatteryParser.connectedDevices(fromSystemProfiler: data)
+        profiledAt = Date()
+        knownAddresses = addresses
+        return true
+    }
+
+    /// Shows macOS's prompt. While the permission is missing every refresh asks again
+    /// (`BluetoothRefreshSchedule.logitechDue`), so a grant in System Settings shows up within a minute.
     func requestLogitechAccess() {
         LogitechBatteryReader.requestAccess()
         Task { await refresh(forceProfile: true) }
+    }
+
+    /// Hides or shows an accessory in the menu bar value, the lowest-battery pick and the notifications.
+    func setHidden(_ hidden: Bool, _ device: BluetoothDeviceReference) {
+        settings.setHidden(hidden, device)
     }
 
     // MARK: Menu bar
@@ -170,5 +221,12 @@ extension Notification.Name {
 #if DEBUG
 extension BluetoothBatteryService {
     var moduleDiagnosticResources: [String: Int] { ["timer": timer?.isValid == true ? 1 : 0] }
+
+    /// Render tests: shows made-up accessories without reading this Mac.
+    func showForRendering(_ devices: [BluetoothBatteryDevice], logitechNeedsPermission: Bool, updatedAt: Date?) {
+        self.devices = devices
+        self.logitechNeedsPermission = logitechNeedsPermission
+        self.updatedAt = updatedAt
+    }
 }
 #endif

@@ -18,35 +18,26 @@ struct MouseButtonsView: View {
         return Array(Set(MouseButtonInput.common + keys.compactMap { Int($0).flatMap(MouseButtonInput.init(rawValue:)) }
                          + (service.detected.map { [$0] } ?? []))).sorted { $0.rawValue < $1.rawValue }
     }
+    /// Tab content of Fare → Tuşlar; the page supplies the heading, the scroll view and the module, permission and
+    /// device states.
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            PocketPageHeading(title: "Fare Tuşları", subtitle: "Yan tuşlara ve yan tekere kısayol ata; her uygulama için ayrı seçim yap.", icon: "computermouse") {
-                Toggle("Fare tuşu atamalarını aç", isOn: $service.settings.enabled).pocketSwitch()
-                    .accessibilityLabel("Fare tuşu atamalarını aç").accessibilityIdentifier("mouse-buttons.enabled")
-            }
-            ScrollView {
-                VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                    if service.settings.enabled && !service.trusted {
-                        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                            PocketMessage("Fare tuşlarını değiştirmek için Erişilebilirlik izni gerekir.", tone: .warning)
-                            HStack {
-                                Button("İzin ver…") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!) }
-                                Button("İzin Durumunu Yenile") { service.refreshPermission() }
-                            }
-                        }
-                    }
-                    if let failure = service.failure {
-                        PocketMessage(failure, tone: .warning)
-                        Button("Yeniden Dene") { service.refreshPermission() }
-                    }
-                    assignments
-                    exclusions
-                    Text("Sol ve sağ tıklama değişmez. Geri/ileri, bu kısayolları destekleyen Finder ve tarayıcılarda çalışır. Trackpad ve Magic Mouse kaydırma hareketleri atama tetiklemez. Yan teker, hareket serisi başına bir kez tetikler.")
-                        .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            PocketFeatureSwitchCard(title: "Tuş atamalarını kullan",
+                                    detail: "Yan tuşlara ve yan tekere eylem ata; her uygulama için ayrı seçim yap. Sol ve sağ tıklama değişmez.",
+                                    isOn: $service.settings.enabled)
+                .accessibilityIdentifier("mouse-buttons.enabled")
+            if let failure = service.failure {
+                VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                    PocketMessage(failure, tone: .warning)
+                    Button("Yeniden Dene") { service.refreshPermission() }
                 }
             }
+            Group {
+                assignments
+                exclusions
+            }
+            .disabled(!service.settings.enabled)
         }
-        .pocketPage().background(Color(nsColor: .windowBackgroundColor))
         .onDisappear { service.stopCapture(); service.recordingShortcut = false }
     }
 
@@ -54,8 +45,8 @@ struct MouseButtonsView: View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Tuş atamaları", icon: "cursorarrow.click")
             ViewThatFits(in: .horizontal) {
-                HStack { profilePicker; profileButtons }
-                VStack(alignment: .leading) { profilePicker; profileButtons }
+                HStack { rowLabel("Profil"); profilePicker; Spacer(minLength: 4); profileButtons }
+                VStack(alignment: .leading) { Text("Profil"); profilePicker; profileButtons }
             }
             if let application, service.settings.excludedBundleIDs.contains(application) {
                 Label("Bu uygulama hariç tutuluyor; kayıtlı atamalar uygulanmaz.", systemImage: "info.circle").font(.subheadline).foregroundStyle(.secondary)
@@ -65,43 +56,49 @@ struct MouseButtonsView: View {
                 if input != inputs.last { Divider() }
             }
             HStack {
+                rowLabel("Ek tuş")
                 Picker("Ek tuş", selection: $extra) {
                     ForEach(MouseButtonInput.allCases.filter { !MouseButtonInput.common.contains($0) }) { input in
                         Text(input.localizedTitle).tag(input)
                     }
-                }.frame(maxWidth: 260, alignment: .leading)
+                }.labelsHidden().frame(maxWidth: 280, alignment: .leading)
                     .pocketMenuPicker()
-                Button("Satır ekle") { service.settings.set(.init(.native), for: extra, application: application) }
+                Button("Satır Ekle") { service.settings.set(.init(.native), for: extra, application: application) }
                     .disabled(inputs.contains(extra))
+                Spacer(minLength: 0)
             }
             HStack {
-                Button(service.capturing ? "Algılamayı iptal et" : "Tuşu algıla…") {
+                Button(service.capturing ? "Algılamayı İptal Et" : "Tuşu Algıla…") {
                     service.capturing ? service.stopCapture() : service.beginCapture()
                 }
                 if service.capturing { Text("10 saniye içinde bu pencerenin üzerinde bir yan tuşa bas veya yan tekeri çevir.").font(.caption).foregroundStyle(.secondary) }
                 else if let detected = service.detected { Text(detected.localizedTitle).font(.caption).foregroundStyle(.secondary) }
             }
-            Text("Uygulama profilleri, değiştirmediğin tuşlarda genel atamaları kullanır. Kapalı MacPocket modüllerinin eylemleri uygulanmaz; o tuşun normal davranışı korunur.")
+            Text("Uygulama profilleri, değiştirmediğin tuşlarda genel atamaları kullanır. Kapalı MacPocket modüllerinin eylemleri uygulanmaz; o tuşun normal davranışı korunur. Geri ve ileri, bu kısayolları destekleyen Finder ve tarayıcılarda çalışır. Yan teker, hareket serisi başına bir kez tetikler.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading).pocketCard()
+    }
+    /// The label column every row of the card shares, so pickers line up under each other.
+    private func rowLabel(_ title: LocalizedStringKey) -> some View {
+        Text(title).frame(width: 130, alignment: .leading)
     }
     private var profilePicker: some View {
         Picker("Profil", selection: $application) {
             Text("Tüm uygulamalar").tag(nil as String?)
             ForEach(service.settings.profiles.keys.sorted(), id: \.self) { id in Text(verbatim: appName(id)).tag(Optional(id)) }
-        }.frame(maxWidth: 350, alignment: .leading)
+        }.labelsHidden().frame(maxWidth: 280, alignment: .leading)
             .pocketMenuPicker()
     }
     private var profileButtons: some View {
         HStack {
-            Button("Uygulama profili ekle…") {
+            Button("Uygulama Profili Ekle…") {
                 guard let id = chooseApps(multiple: false).first else { return }
                 if service.settings.profiles[id] == nil { service.settings.profiles[id] = [:] }
                 application = id
             }
             if let application {
-                Button("Profili kaldır") { service.settings.profiles[application] = nil; self.application = nil }
+                Button("Profili Kaldır") { service.settings.profiles[application] = nil; self.application = nil }
             }
         }
     }
@@ -130,17 +127,12 @@ struct MouseButtonsView: View {
         }
     }
     private func actionPicker(_ input: MouseButtonInput, _ binding: MouseButtonBinding?) -> some View {
-        Picker("Eylem", selection: Binding<MouseButtonAction?>(get: { binding?.action ?? (application == nil ? .native : nil) }, set: { kind in
+        InputActionPicker(label: Text("\(input.localizedTitle) eylemi"), selection: Binding(get: { binding?.action ?? (application == nil ? .native : nil) }, set: { kind in
             let shortcut = service.settings.explicitBinding(for: input, application: application)?.shortcut
             service.settings.set(kind.map { .init($0, shortcut: shortcut) }, for: input, application: application)
-        })) {
-            if application != nil { Text("Genel atamayı kullan").tag(nil as MouseButtonAction?) }
-            ForEach(MouseButtonAction.allCases) { action in Text(action.localizedTitle).tag(Optional(action)) }
-        }
-        .labelsHidden().frame(maxWidth: 280)
+        }), inheritTitle: application == nil ? nil : "Genel atamayı kullan")
         .accessibilityLabel(Text("\(input.localizedTitle) eylemi"))
         .accessibilityIdentifier("mouse-buttons.action." + input.key)
-            .pocketMenuPicker()
     }
     @ViewBuilder private func removeRow(_ input: MouseButtonInput) -> some View {
         if !MouseButtonInput.common.contains(input), service.settings.explicitBinding(for: input, application: application) != nil || service.detected == input {
@@ -162,7 +154,7 @@ struct MouseButtonsView: View {
                         .buttonStyle(.borderless).accessibilityLabel(Text("\(appName(id)) hariç tutmasını kaldır"))
                 }
             }
-            Button("Uygulama ekle…") {
+            Button("Uygulama Ekle…") {
                 for id in chooseApps(multiple: true) where !service.settings.excludedBundleIDs.contains(id) { service.settings.excludedBundleIDs.append(id) }
             }
         }.frame(maxWidth: .infinity, alignment: .leading).pocketCard()

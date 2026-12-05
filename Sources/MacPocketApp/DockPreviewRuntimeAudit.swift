@@ -14,6 +14,11 @@ enum DockPreviewRuntimeAudit {
         runtime.setAvailable(.dockPreview, true)
         let service = DockPreviewService.shared
         var checks: [String: Bool] = [:]
+        // The fixture checks assume the default grid (three columns) and order; the person's choices come back at the end.
+        let savedSettings = service.settings
+        var auditSettings = DockPreviewSettings()
+        auditSettings.excludedPaths = savedSettings.excludedPaths
+        service.settings = auditSettings
         service.settings.enabled = false
         checks["dockDisabledHasNoMouseMonitors"] = service.moduleDiagnosticResources["globalMonitor"] == 0 && service.moduleDiagnosticResources["localMonitor"] == 0
         service.settings.enabled = true
@@ -93,11 +98,13 @@ enum DockPreviewRuntimeAudit {
         service.diagnosticShow(item, windows: rows)
         service.handleWorkspaceChange(NSWorkspace.didTerminateApplicationNotification, processID: getpid(), bundleID: Bundle.main.bundleIdentifier)
         checks["dockTargetExitClosesPanel"] = service.diagnosticWindow?.isVisible == false
+        let allRows = rows
         rows = Array(rows.prefix(1))
         service.diagnosticShow(item, windows: rows, images: images)
         service.excludeTarget()
-        checks["dockExclusionClosesPanel"] = service.settings.excludedPaths.contains(item.applicationURL.path) && service.diagnosticWindow?.isVisible == false
-        service.settings.excludedPaths = []
+        checks["dockExclusionClosesPanel"] = service.settings.isExcluded(item.applicationURL) && service.diagnosticWindow?.isVisible == false
+        service.settings.excludedPaths = savedSettings.excludedPaths
+        checks.merge(await settingsAndCommandChecks(service: service, item: item, rows: allRows), uniquingKeysWith: { _, new in new })
         let settingsWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 700),
                                       styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         settingsWindow.isReleasedWhenClosed = false
@@ -118,6 +125,48 @@ enum DockPreviewRuntimeAudit {
         service.diagnosticShow(item, windows: rows)
         runtime.setAvailable(.dockPreview, false)
         checks["dockModuleStopsEveryResource"] = service.moduleDiagnosticResources.values.allSatisfy { $0 == 0 }
+        service.settings = savedSettings
+        return checks
+    }
+
+    /// Size, order and minimized changes re-lay out the open panel in place; header commands reach the commander
+    /// (a recorder here, so no real application is hidden or quit) and dismiss the panel.
+    private static func settingsAndCommandChecks(service: DockPreviewService, item: DockHoverItem, rows: [SwitchableWindow]) async -> [String: Bool] {
+        var checks: [String: Bool] = [:]
+        service.diagnosticShow(item, windows: rows)
+        let panel = service.diagnosticWindow
+        try? await Task.sleep(for: .milliseconds(150))
+        let mediumWidth = service.layout.cardSize.width
+        service.settings.previewSize = .large
+        try? await Task.sleep(for: .milliseconds(150))
+        checks["dockSizeChangeKeepsSamePanel"] = service.diagnosticWindow === panel && panel?.isVisible == true
+        checks["dockSizeChangeRelayouts"] = service.layout.size == .large && service.layout.cardSize.width >= mediumWidth
+            && panel?.frame.size == service.layout.frame.size
+            && (NSScreen.main?.visibleFrame.contains(panel?.frame ?? .zero) ?? false)
+        service.settings.previewSize = .medium
+        service.settings.windowOrder = .title
+        let titles = service.windows.map(\.title)
+        checks["dockOrderChangeReprojects"] = titles == titles.sorted { $0.localizedStandardCompare($1) == .orderedAscending } && panel?.isVisible == true
+        // Opening order holds the lifecycle observation only while monitoring runs (needs Accessibility).
+        let monitoring = service.moduleDiagnosticResources["globalMonitor"] == 1
+        let leaseBefore = service.moduleDiagnosticResources["lifecycleLease"]
+        service.settings.windowOrder = .creation
+        let leaseDuring = service.moduleDiagnosticResources["lifecycleLease"]
+        service.settings.windowOrder = .recent
+        checks["dockCreationOrderLeasesLifecycle"] = leaseBefore == 0 && leaseDuring == (monitoring ? 1 : 0)
+            && service.moduleDiagnosticResources["lifecycleLease"] == 0
+        service.settings.showMinimized = false
+        checks["dockMinimizedToggleHidesMinimized"] = !service.windows.contains(where: \.minimized) && service.hiddenMinimized > 0 && panel?.isVisible == true
+        service.settings.showMinimized = true
+        checks["dockKeyHintsFollowKeyFocus"] = service.panelIsKey == (panel?.isKeyWindow == true)
+        let recorder = RecordingApplicationCommander()
+        service.diagnosticReplaceCommander(recorder)
+        service.perform(.hide)
+        let deadline = Date().addingTimeInterval(2)
+        while panel?.isVisible == true, Date() < deadline { try? await Task.sleep(for: .milliseconds(50)) }
+        checks["dockHeaderCommandReachesCommander"] = await recorder.commands == [.hide]
+        checks["dockHeaderCommandDismissesPanel"] = panel?.isVisible == false
+        service.diagnosticReplaceCommander(DockApplicationCommander())
         return checks
     }
 
@@ -186,5 +235,9 @@ enum DockPreviewRuntimeAudit {
         view.cacheDisplay(in: view.bounds, to: bitmap)
         if let data = bitmap.representation(using: .png, properties: [:]) { try? data.write(to: url) }
     }
+}
+private actor RecordingApplicationCommander: DockApplicationCommanding {
+    private(set) var commands: [DockApplicationCommand] = []
+    func perform(_ command: DockApplicationCommand, application: URL, processIDs: Set<Int32>) async throws { commands.append(command) }
 }
 #endif

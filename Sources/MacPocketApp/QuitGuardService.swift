@@ -86,6 +86,12 @@ final class QuitGuardService: ObservableObject {
     }
 
     /// Returns false to drop the event.
+    /// Its own re-sent shortcut, and keystrokes MacPocket posts on purpose (Command Bar, mouse button and trackpad
+    /// actions such as Sekmeyi kapat ⌘W), pass untouched.
+    static func passesUntouched(source: Int64) -> Bool {
+        [marker, PocketSyntheticKey.marker, SystemInputActions.marker].contains(source)
+    }
+
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
@@ -93,8 +99,7 @@ final class QuitGuardService: ObservableObject {
             return true
         case .keyDown:
             let source = event.getIntegerValueField(.eventSourceUserData)
-            // Its own re-sent shortcut, and keystrokes MacPocket posts on purpose, pass untouched.
-            guard source != Self.marker, source != PocketSyntheticKey.marker,
+            guard !Self.passesUntouched(source: source),
                   let shortcut = Self.shortcut(of: event),
                   settings.protects(NSWorkspace.shared.frontmostApplication?.bundleIdentifier) else { return true }
             let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0

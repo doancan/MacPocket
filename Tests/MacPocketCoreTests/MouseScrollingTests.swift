@@ -37,15 +37,68 @@ final class MouseScrollTransformTests: XCTestCase {
     func testSpeedAndAtLeastOneLine() {
         var slow = settings
         slow.linesPerNotch = 1
-        slow.speed = 0.5
+        slow.verticalSpeed = 0.5
         XCTAssertEqual(MouseScrollTransform.plan(vertical: -1, horizontal: 0, isContinuous: false, settings: slow), .lines(vertical: -1, horizontal: 0))
     }
 
     func testSmoothGlidesInPoints() {
         var smooth = settings
         smooth.smooth = true
-        smooth.speed = 2
+        smooth.verticalSpeed = 2
         XCTAssertEqual(MouseScrollTransform.plan(vertical: 1, horizontal: 0, isContinuous: false, settings: smooth), .glide(vertical: 60, horizontal: 0))
+    }
+}
+
+final class MouseScrollModifierTests: XCTestCase {
+    private var settings: MouseScrollSettings {
+        var settings = MouseScrollSettings()
+        settings.enabled = true
+        return settings
+    }
+
+    func testEachAxisHasItsOwnSpeed() {
+        var tuned = settings
+        tuned.linesPerNotch = 2
+        tuned.verticalSpeed = 2
+        tuned.horizontalSpeed = 0.5
+        XCTAssertEqual(MouseScrollTransform.plan(vertical: 1, horizontal: 1, isContinuous: false, settings: tuned), .lines(vertical: 4, horizontal: 1))
+    }
+
+    func testOptionMultipliesOnlyWhileHeldAndOnlyWhenChosen() {
+        var fast = settings
+        fast.optionMultiplier = 3
+        XCTAssertEqual(MouseScrollTransform.plan(vertical: 1, horizontal: 0, isContinuous: false, settings: fast, modifiers: .option), .lines(vertical: 9, horizontal: 0))
+        XCTAssertEqual(MouseScrollTransform.plan(vertical: 1, horizontal: 0, isContinuous: false, settings: fast, modifiers: []), .lines(vertical: 3, horizontal: 0))
+        XCTAssertEqual(MouseScrollTransform.plan(vertical: 1, horizontal: 0, isContinuous: false, settings: settings, modifiers: .option), .lines(vertical: 3, horizontal: 0))
+    }
+
+    func testShiftTurnsAVerticalNotchIntoAHorizontalOne() {
+        var shifted = settings
+        shifted.shiftScrollsHorizontally = true
+        shifted.horizontalSpeed = 2
+        XCTAssertEqual(MouseScrollTransform.plan(vertical: 1, horizontal: 0, isContinuous: false, settings: shifted, modifiers: .shift), .lines(vertical: 0, horizontal: 6),
+                       "the horizontal axis' speed applies once the notch is horizontal")
+        XCTAssertEqual(MouseScrollTransform.plan(vertical: 0, horizontal: 1, isContinuous: false, settings: shifted, modifiers: .shift), .lines(vertical: 0, horizontal: 6),
+                       "an event the system already made horizontal is not swapped back")
+        XCTAssertEqual(MouseScrollTransform.plan(vertical: 1, horizontal: 0, isContinuous: false, settings: settings, modifiers: .shift), .lines(vertical: 3, horizontal: 0),
+                       "off by default")
+    }
+
+    func testModifiersNeverTouchContinuousScrolling() {
+        var all = settings
+        all.optionMultiplier = 5
+        all.shiftScrollsHorizontally = true
+        XCTAssertEqual(MouseScrollTransform.plan(vertical: 1, horizontal: 0, isContinuous: true, settings: all, modifiers: [.option, .shift]), .pass)
+    }
+
+    func testOptionMultiplierAppliesToGlidesAndStaysBounded() {
+        var smooth = settings
+        smooth.smooth = true
+        smooth.optionMultiplier = 5
+        XCTAssertEqual(MouseScrollTransform.plan(vertical: 1, horizontal: 0, isContinuous: false, settings: smooth, modifiers: .option), .glide(vertical: 150, horizontal: 0))
+        smooth.linear = false
+        smooth.verticalSpeed = 3
+        XCTAssertEqual(MouseScrollTransform.plan(vertical: .max, horizontal: 0, isContinuous: false, settings: smooth, modifiers: .option), .glide(vertical: 100_000, horizontal: 0))
     }
 }
 
@@ -77,10 +130,30 @@ final class SmoothScrollerTests: XCTestCase {
         let defaults = temporaryDefaults()
         var settings = MouseScrollSettings()
         settings.linesPerNotch = 50
-        settings.speed = 9
+        settings.verticalSpeed = 9
+        settings.horizontalSpeed = -2
+        settings.optionMultiplier = 99
         settings.save(to: defaults)
         let loaded = MouseScrollSettings.load(from: defaults)
         XCTAssertEqual(loaded.linesPerNotch, 10)
-        XCTAssertEqual(loaded.speed, 3)
+        XCTAssertEqual(loaded.verticalSpeed, 3)
+        XCTAssertEqual(loaded.horizontalSpeed, 0.5)
+        XCTAssertEqual(loaded.optionMultiplier, 1, "an unknown multiplier falls back to off")
+    }
+
+    func testSettingsSavedBeforePerAxisSpeedKeepTheirSpeedOnBothAxes() {
+        let defaults = temporaryDefaults()
+        let legacy = #"{"enabled":true,"reverseVertical":true,"reverseHorizontal":false,"linear":true,"linesPerNotch":4,"smooth":false,"smoothDurationMilliseconds":200,"speed":2,"excludedBundleIDs":["com.example.game"]}"#
+        defaults.set(Data(legacy.utf8), forKey: MouseScrollSettings.storageKey)
+        let loaded = MouseScrollSettings.load(from: defaults)
+        XCTAssertTrue(loaded.enabled)
+        XCTAssertTrue(loaded.reverseVertical)
+        XCTAssertEqual(loaded.linesPerNotch, 4)
+        XCTAssertEqual(loaded.smoothDurationMilliseconds, 200)
+        XCTAssertEqual(loaded.verticalSpeed, 2)
+        XCTAssertEqual(loaded.horizontalSpeed, 2)
+        XCTAssertEqual(loaded.optionMultiplier, 1)
+        XCTAssertFalse(loaded.shiftScrollsHorizontally)
+        XCTAssertEqual(loaded.excludedBundleIDs, ["com.example.game"])
     }
 }
