@@ -128,32 +128,22 @@ struct ConnectionTestsModelTests {
         #expect(!style.title.isEmpty && !style.title.hasPrefix("status."))
     }
 
-    /// First call for "a" answers fast, later ones slowly; "slow" takes a middle amount.
-    private final class StagedRunner: ProcessRunning, @unchecked Sendable {
-        private let lock = NSLock()
-        private var calls = 0
-        let result: ProcessResult
-        init(result: ProcessResult) { self.result = result }
-
-        func run(_ executable: URL, arguments: [String], environment: [String: String], timeout: Duration) async throws -> ProcessResult {
-            let isSlow = arguments.contains("slow")
-            let call = lock.withLock { calls += 1; return calls }
-            let delay: Duration = isSlow ? .milliseconds(300) : (call == 1 ? .milliseconds(10) : .milliseconds(900))
-            try await Task.sleep(for: delay)
-            return result
-        }
-    }
-
-    @Test func aSingleTestStartedAfterItsAliasWasRecordedKeepsItsSpinnerWhenTestAllEnds() async {
-        let model = ConnectionTestsModel(runner: StagedRunner(result: refused))
+    @Test(.timeLimit(.minutes(1))) func aSingleTestStartedAfterItsAliasWasRecordedKeepsItsSpinnerWhenTestAllEnds() async {
+        let runner = AliasGatedRunner(result: refused)
+        let model = ConnectionTestsModel(runner: runner)
         model.testAll(["a", "slow"], using: builder)
-        while model.results["a"] == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        await runner.waitForEntry(of: "a")
+        await runner.waitForEntry(of: "slow")
+        runner.release(alias: "a")
+        while model.results["a"] == nil { await Task.yield() }
         let single = Task { await model.test("a", using: builder) }
-        try? await Task.sleep(for: .milliseconds(50))
+        while runner.runs < 3 { await Task.yield() }   // the single test's run has started
         #expect(model.running.contains("a"))
+        runner.release(alias: "slow")
         await model.waitUntilIdle()
         #expect(!model.isTestingAll)
         #expect(model.running == ["a"])
+        runner.openAll()
         await single.value
         #expect(model.running.isEmpty)
     }
