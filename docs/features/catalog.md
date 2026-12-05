@@ -63,7 +63,8 @@ All network tools live on one page with tabs.
 | Screenshot and recording | Region, window and scrolling capture; screen recording with optional microphone | Screen Recording, Microphone |
 | Grab from screen | Read on-screen text, decode QR codes, pick colors as HEX, RGB, HSL or SwiftUI | Screen Recording |
 | Audio output and mixer | Output selection; per-app volume | Audio capture |
-| Mouse | Button remapping and scroll tuning | Accessibility |
+| Mouse | Button remapping (Mission Control, tabs, media keys, middle click), per-axis scroll speed with ⌥ and ⇧ modifiers, pointer speed and acceleration off | Accessibility (buttons and scrolling) |
+| Trackpad | Actions for three- and four-finger taps (middle click by default) | Accessibility |
 | Bluetooth batteries | Battery levels, including Logitech HID++ devices | Input Monitoring (Logitech only) |
 | Night mode | Sunrise/sunset schedule | Location |
 
