@@ -158,6 +158,7 @@ struct PocketMenuBarView: View {
                     .accessibilityLabel("İzleme duraklatıldı")
             }
             Spacer(minLength: PocketSpacing.s)
+            MenuBarOrganizerFooterEntry()
             footerButton("SSH Hızlı Bağlan", symbol: "terminal") { showsSSH.toggle() }
                 .popover(isPresented: $showsSSH) {
                     SSHQuickConnectView { showsSSH = false }
@@ -181,6 +182,34 @@ struct PocketMenuBarView: View {
         .buttonStyle(MenuBarFooterButtonStyle())
         .help(title)
         .accessibilityLabel(title)
+    }
+}
+
+/// "Menü Çubuğu Simgeleri": the hidden items' list, reachable here even when the organizer's own control is off.
+/// Observes the organizer on its own so the rest of the panel doesn't redraw with it.
+private struct MenuBarOrganizerFooterEntry: View {
+    @ObservedObject private var service = MenuBarOrganizerService.shared
+    @State private var showsList = false
+
+    var body: some View {
+        if service.enabled, service.hiddenIconCount > 0 {
+            Button { showsList.toggle() } label: {
+                Image(systemName: "menubar.rectangle")
+                    .font(.body).imageScale(.large)
+                    .frame(width: 30, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(MenuBarFooterButtonStyle())
+            .help("Menü Çubuğu Simgeleri")
+            .accessibilityLabel("Menü Çubuğu Simgeleri")
+            .popover(isPresented: $showsList) {
+                MenuBarOrganizerPopover(service: service) {
+                    showsList = false
+                    service.openOrganizerPage()
+                }
+                .task { await service.refresh() }
+            }
+        }
     }
 }
 
