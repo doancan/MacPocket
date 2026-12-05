@@ -40,12 +40,13 @@
   <main id="main" class="wrap changelog">
     <div class="intro">
       <h1>Changelog</h1>
-      <p>What changed in each release. The latest version is 1.2.2; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
-      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.2.2</a></p>
+      <p>What changed in each release. The latest version is 1.3.0; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.3.0</a></p>
     </div>
     <nav class="versions" aria-label="Versions">
       <h2>Versions</h2>
       <ol>
+        <li><a href="#v1-3-0">1.3.0</a></li>
         <li><a href="#v1-2-2">1.2.2</a></li>
         <li><a href="#v1-2-1">1.2.1</a></li>
         <li><a href="#v1-2-0">1.2.0</a></li>
@@ -66,8 +67,37 @@
       </ol>
     </nav>
     <div class="releases">
+      <section class="release" id="v1-3-0">
+        <h2>1.3.0 <span class="badge-latest">Latest</span> <time datetime="2026-12-06">December 6, 2026</time></h2>
+        <h3 class="kind-features">Features</h3>
+        <ul>
+          <li><strong>Menu Bar Organizer:</strong> Each app's icons go to one of three groups: visible, hidden (shown while expanded) or always hidden. The hidden-icons control is optional and its symbol can be chosen; without it, a global shortcut, "Show All Temporarily" and the menu bar panel's list reveal icons. Revealed icons hide again after a delay you choose, and the collapsed choice survives a relaunch.</li>
+          <li><strong>Menu Bar Organizer:</strong> Icons can be reordered from MacPocket's list (drag, move buttons or VoiceOver actions); MacPocket moves the real icon on the menu bar and checks the result.</li>
+          <li><strong>Mouse:</strong> One Mouse tool with Buttons, Scrolling and Pointer tabs. Buttons can now open Mission Control, App Exposé, the desktop and Apps, switch Spaces, close, open and reopen tabs, control media and volume, and send a middle click. Scrolling has separate vertical and horizontal speeds, ⌥ to scroll faster and ⇧ to scroll sideways. Pointer sets the mouse speed and can turn acceleration off; the original settings come back when it is turned off.</li>
+          <li><strong>Trackpad:</strong> A new Trackpad tool assigns actions to three- and four-finger taps (a middle click by default) and warns when macOS uses the same gesture.</li>
+          <li><strong>Dock Previews:</strong> Small, medium or large previews, window order (recently used, by name, by opening order), a choice to show minimized windows, 1–9 to switch to a window, ⌘W and M to close and minimize, middle click to close, and a menu with New Window, Hide All and Quit.</li>
+          <li><strong>Stats Bar:</strong> The Bluetooth module can show a chosen accessory instead of the one with the lowest battery (it falls back to the lowest while that accessory is away), hide accessories (left out of the menu bar value, the lowest pick and the notifications, but still listed so they can be shown again), and draws a bolt next to the value while the shown accessory charges.</li>
+        </ul>
+        <h3 class="kind-changed">Changed</h3>
+        <ul>
+          <li><strong>Tools:</strong> Tools are grouped into four categories: Desktop and Productivity, Display and Sound, Input and Devices, and System and Maintenance. Mouse Buttons and Mouse Scrolling became the Mouse tool; their links and favorites open its tabs.</li>
+          <li><strong>Stats Bar:</strong> Bluetooth batteries live entirely in Stats Bar › Bluetooth: every accessory with its levels (AirPods left, right and case), the low-battery alert and its threshold, and the Logitech Input Monitoring prompt. The panel's "Bluetooth Batteries…" button became "Settings…", which opens that module.</li>
+        </ul>
+        <h3 class="kind-fixed">Fixed</h3>
+        <ul>
+          <li><strong>Menu Bar Organizer:</strong> Hidden icons no longer reappear after MacPocket relaunches, and an icon opened from the list hides again afterwards.</li>
+          <li><strong>Dock Previews:</strong> Older settings are kept after an update instead of being reset, and clicking a Dock icon no longer reopens its preview at once.</li>
+          <li><strong>Stats Bar:</strong> Changing the Bluetooth threshold or hiding an accessory no longer sends the same low-battery notification again, and a charging accessory is not reported.</li>
+          <li><strong>Stats Bar:</strong> After Input Monitoring is granted, Logitech battery levels appear within a minute instead of after five; AirPods and Logitech accessories coming and going show up sooner, and at once when the list is opened.</li>
+          <li><strong>Stats Bar:</strong> Bluetooth battery levels no longer show a meaningless decimal place, and VoiceOver reads each accessory's levels with charging, low and hidden state.</li>
+        </ul>
+        <h3 class="kind-removed">Removed</h3>
+        <ul>
+          <li><strong>Tools:</strong> The Bluetooth Batteries page; its old link opens Stats Bar › Bluetooth.</li>
+        </ul>
+      </section>
       <section class="release" id="v1-2-2">
-        <h2>1.2.2 <span class="badge-latest">Latest</span> <time datetime="2026-12-02">December 2, 2026</time></h2>
+        <h2>1.2.2 <time datetime="2026-12-02">December 2, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
           <li><strong>Benchmark:</strong> "How is it calculated?" next to the MacPocket Score explains the score with a worked example taken from the result on screen: each test against the reference Mac, the group's geometric mean, then the overall score, and why disk is scored apart.</li>
@@ -637,7 +667,7 @@
     <div class="wrap">
       <div class="foot-brand">
         <a class="brand" href="/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>Version 1.2.2 · MIT License · © 2026 MacPocket contributors</p>
+        <p>Version 1.3.0 · MIT License · © 2026 MacPocket contributors</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
         <ul>
