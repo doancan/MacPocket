@@ -1,21 +1,19 @@
+import MacPocketTestSupport
 import XCTest
 @testable import MacPocketApp
 
+/// Each test has its own preferences store: `swift test --parallel` runs tests in separate processes that share
+/// `UserDefaults.standard`, so one test's reset could undo another's "Don't ask again" mid-test.
 final class PocketConfirmationTests: XCTestCase {
-    override func tearDown() {
-        PocketConfirmation.resetAll()
-        super.tearDown()
-    }
-
     func testSkippingIsRememberedPerConfirmationAndResetShowsThemAgain() {
-        PocketConfirmation.resetAll()
-        XCTAssertFalse(PocketConfirmation.anySkipped)
-        UserDefaults.standard.set(true, forKey: PocketConfirmation.deleteInstallers.storageKey)
-        XCTAssertTrue(PocketConfirmation.deleteInstallers.isSkipped)
-        XCTAssertFalse(PocketConfirmation.removeApplications.isSkipped, "skipping one confirmation never skips another")
-        XCTAssertTrue(PocketConfirmation.anySkipped)
-        PocketConfirmation.resetAll()
-        XCTAssertFalse(PocketConfirmation.deleteInstallers.isSkipped)
+        let defaults = temporaryDefaults()
+        XCTAssertFalse(PocketConfirmation.anySkipped(in: defaults))
+        PocketConfirmation.deleteInstallers.skip(in: defaults)
+        XCTAssertTrue(PocketConfirmation.deleteInstallers.isSkipped(in: defaults))
+        XCTAssertFalse(PocketConfirmation.removeApplications.isSkipped(in: defaults), "skipping one confirmation never skips another")
+        XCTAssertTrue(PocketConfirmation.anySkipped(in: defaults))
+        PocketConfirmation.resetAll(in: defaults)
+        XCTAssertFalse(PocketConfirmation.deleteInstallers.isSkipped(in: defaults))
     }
 
     func testEveryConfirmationHasItsOwnKey() {
@@ -27,10 +25,10 @@ final class PocketConfirmationTests: XCTestCase {
     /// stays there, so no question is asked.
     @MainActor
     func testClearingTheClipboardAsksOnlyWhenTheContentWouldBeLost() {
-        PocketConfirmation.resetAll()
-        XCTAssertTrue(ClipboardService.clearNeedsConfirmation(historyEnabled: false))
-        XCTAssertFalse(ClipboardService.clearNeedsConfirmation(historyEnabled: true))
-        UserDefaults.standard.set(true, forKey: PocketConfirmation.clearClipboard.storageKey)
-        XCTAssertFalse(ClipboardService.clearNeedsConfirmation(historyEnabled: false), "“Don't ask again” is honoured")
+        let defaults = temporaryDefaults()
+        XCTAssertTrue(ClipboardService.clearNeedsConfirmation(historyEnabled: false, defaults: defaults))
+        XCTAssertFalse(ClipboardService.clearNeedsConfirmation(historyEnabled: true, defaults: defaults))
+        PocketConfirmation.clearClipboard.skip(in: defaults)
+        XCTAssertFalse(ClipboardService.clearNeedsConfirmation(historyEnabled: false, defaults: defaults), "“Don't ask again” is honoured")
     }
 }

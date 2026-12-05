@@ -9,12 +9,18 @@ enum PocketConfirmation: String, CaseIterable {
 
     var storageKey: String { "MacPocket.confirmation.skip." + rawValue }
 
-    var isSkipped: Bool { UserDefaults.standard.bool(forKey: storageKey) }
+    var isSkipped: Bool { isSkipped(in: .standard) }
 
-    static var anySkipped: Bool { allCases.contains(where: \.isSkipped) }
+    func isSkipped(in defaults: UserDefaults) -> Bool { defaults.bool(forKey: storageKey) }
 
-    static func resetAll() {
-        for confirmation in allCases { UserDefaults.standard.removeObject(forKey: confirmation.storageKey) }
+    func skip(in defaults: UserDefaults) { defaults.set(true, forKey: storageKey) }
+
+    static var anySkipped: Bool { anySkipped(in: .standard) }
+
+    static func anySkipped(in defaults: UserDefaults) -> Bool { allCases.contains { $0.isSkipped(in: defaults) } }
+
+    static func resetAll(in defaults: UserDefaults = .standard) {
+        for confirmation in allCases { defaults.removeObject(forKey: confirmation.storageKey) }
     }
 }
 
