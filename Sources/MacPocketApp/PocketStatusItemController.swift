@@ -92,8 +92,9 @@ final class PocketStatusItemController: NSObject {
         BluetoothBatteryService.shared.$devices.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }.store(in: &subscriptions)
-        // The item's colors follow the Bluetooth page's alert threshold (`MenuBarSharedThresholds`).
-        BluetoothBatteryService.shared.$settings.map(\.threshold).dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
+        // The item's colors follow the Bluetooth alert threshold (`MenuBarSharedThresholds`); hiding an accessory
+        // changes which one it shows.
+        BluetoothBatteryService.shared.$settings.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
@@ -402,7 +403,9 @@ final class PocketStatusItemController: NSObject {
                 return MenuBarReading(lines: ["—"], reserve: ["—"], fraction: nil, magnitude: nil,
                                       accessibility: String(localized: "Bluetooth Pilleri modülü kapalı"), symbol: "dot.radiowaves.left.and.right")
             }
-            return MenuBarFormatter.bluetoothReading(BluetoothBatteryService.shared.devices, decimals: settings.decimals)
+            let service = BluetoothBatteryService.shared
+            return MenuBarFormatter.bluetoothReading(service.devices, settings: service.settings, pinnedID: settings.deviceID,
+                                                     showCharging: settings.showCharging)
         case .clock:
             return MenuBarFormatter.clockReading(value: settings.value, zoneID: settings.timeZoneID, now: now)
         case .overview, .health:

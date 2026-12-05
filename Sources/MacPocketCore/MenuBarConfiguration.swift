@@ -546,6 +546,12 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
     public var sensorName: String
     /// Network module: mark the item with a lock while a VPN is connected.
     public var showVPN: Bool
+    /// Bluetooth module: the accessory to show by its stable ID, and its name for while it is away; empty means
+    /// the one that runs out first.
+    public var deviceID: String
+    public var deviceName: String
+    /// Bluetooth module: a bolt before the value while the shown accessory charges.
+    public var showCharging: Bool
     public var colorMode: MenuBarColorMode
     /// User thresholds in the value's unit; nil keeps the value's defaults.
     public var warningThreshold: Double?
@@ -584,7 +590,8 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
 
     public init(style: MenuBarDisplayStyle = .value, showLabel: Bool = true, showIcon: Bool = false,
                 showValue: Bool = true, decimals: Bool = false, value: MenuBarValue, volumePath: String = "",
-                sensorName: String = "", showVPN: Bool = true, colorMode: MenuBarColorMode = .monochrome,
+                sensorName: String = "", showVPN: Bool = true, deviceID: String = "", deviceName: String = "",
+                showCharging: Bool = true, colorMode: MenuBarColorMode = .monochrome,
                 warningThreshold: Double? = nil, criticalThreshold: Double? = nil,
                 graphKind: MenuBarGraphKind = .bars, graphWidth: MenuBarGraphWidth = .standard,
                 textSize: MenuBarTextSize = .regular, labelPosition: MenuBarLabelPosition = .automatic,
@@ -607,6 +614,9 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
         self.volumePath = volumePath
         self.sensorName = sensorName
         self.showVPN = showVPN
+        self.deviceID = deviceID
+        self.deviceName = deviceName
+        self.showCharging = showCharging
         self.colorMode = colorMode
         self.warningThreshold = warningThreshold
         self.criticalThreshold = criticalThreshold
@@ -631,7 +641,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case style, showLabel, showIcon, showValue, decimals, value, volumePath, sensorName, showVPN, colorMode, warningThreshold, criticalThreshold, graphKind, graphWidth, textSize, labelPosition, accent, textAlignment, timeZoneID, worldClocks }
+    private enum CodingKeys: String, CodingKey { case style, showLabel, showIcon, showValue, decimals, value, volumePath, sensorName, showVPN, deviceID, deviceName, showCharging, colorMode, warningThreshold, criticalThreshold, graphKind, graphWidth, textSize, labelPosition, accent, textAlignment, timeZoneID, worldClocks }
 
     /// Missing or unknown fields fall back to defaults, so stored settings survive future additions.
     public init(from decoder: Decoder) throws {
@@ -646,6 +656,9 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
                   volumePath: (try? container.decodeIfPresent(String.self, forKey: .volumePath)) ?? "",
                   sensorName: (try? container.decodeIfPresent(String.self, forKey: .sensorName)) ?? "",
                   showVPN: (try? container.decodeIfPresent(Bool.self, forKey: .showVPN)) ?? true,
+                  deviceID: (try? container.decodeIfPresent(String.self, forKey: .deviceID)) ?? "",
+                  deviceName: (try? container.decodeIfPresent(String.self, forKey: .deviceName)) ?? "",
+                  showCharging: (try? container.decodeIfPresent(Bool.self, forKey: .showCharging)) ?? true,
                   colorMode: (try? container.decodeIfPresent(MenuBarColorMode.self, forKey: .colorMode)) ?? .monochrome,
                   warningThreshold: try? container.decodeIfPresent(Double.self, forKey: .warningThreshold),
                   criticalThreshold: try? container.decodeIfPresent(Double.self, forKey: .criticalThreshold),
@@ -1029,9 +1042,12 @@ public struct MenuBarReading: Equatable, Sendable {
     public var thresholdValue: Double? = nil
     /// Replaces the module's symbol for this state (a filled cup while awake, the weakest accessory's kind).
     public var symbol: String? = nil
+    /// A small symbol drawn before the value where the style has room (the bolt of a charging accessory).
+    public var badge: String? = nil
 
     public init(lines: [String], reserve: [String], fraction: Double?, magnitude: Double?, accessibility: String,
-                thresholdValue: Double? = nil, symbol: String? = nil) {
+                thresholdValue: Double? = nil, symbol: String? = nil, badge: String? = nil) {
+        self.badge = badge
         self.lines = lines
         self.reserve = reserve
         self.fraction = fraction
@@ -1458,20 +1474,33 @@ extension MenuBarFormatter {
                               symbol: symbol.on)
     }
 
-    /// The accessory that runs out first, with its kind's symbol.
-    public static func bluetoothReading(_ devices: [BluetoothBatteryDevice], decimals: Bool = false) -> MenuBarReading {
-        let reserve = percent(100, decimals: decimals)
-        let known = devices.compactMap { device in device.levels.lowest.map { (device, $0) } }
-        guard let (device, level) = known.min(by: { $0.1 < $1.1 }) else {
-            let spoken = devices.isEmpty ? String(localized: "Bağlı Bluetooth aygıtı yok") : String(localized: "Bluetooth pil bilgisi alınamıyor")
+    /// The pinned accessory (while connected and visible) or the visible one that runs out first, with its kind's
+    /// symbol and, while it charges, a bolt. Battery levels are whole percents, so there are no decimals.
+    public static func bluetoothReading(_ devices: [BluetoothBatteryDevice], settings: BluetoothBatterySettings = .init(),
+                                        pinnedID: String = "", showCharging: Bool = true) -> MenuBarReading {
+        let reserve = percent(100, decimals: false)
+        guard let (device, pinned) = BluetoothBatterySelection.shown(devices, settings: settings, pinnedID: pinnedID) else {
+            let spoken = if devices.isEmpty { String(localized: "Bağlı Bluetooth aygıtı yok") }
+                else if BluetoothBatterySelection.visible(devices, settings: settings).isEmpty { String(localized: "Bütün Bluetooth aygıtları gizli") }
+                else { String(localized: "Bluetooth pil bilgisi alınamıyor") }
             return MenuBarReading(lines: ["—"], reserve: [reserve], fraction: nil, magnitude: nil, accessibility: spoken,
                                   symbol: "dot.radiowaves.left.and.right")
         }
-        let text = percent(Double(level), decimals: decimals)
-        let others = known.count > 1 ? String(localized: ", \(known.count) aygıt") : ""
+        let charging = device.charging ? String(localized: ", şarj oluyor") : ""
+        let badge = showCharging && device.charging ? "bolt.fill" : nil
+        guard let level = device.levels.lowest else {
+            return MenuBarReading(lines: ["—"], reserve: [reserve], fraction: nil, magnitude: nil,
+                                  accessibility: String(localized: "\(device.name): pil bilgisi alınamıyor") + charging,
+                                  symbol: device.kind.symbol, badge: badge)
+        }
+        let text = percent(Double(level), decimals: false)
+        let known = BluetoothBatterySelection.visible(devices, settings: settings).filter { $0.levels.lowest != nil }.count
+        let others = !pinned && known > 1 ? String(localized: ", \(known) aygıt") : ""
+        let spoken = pinned ? String(localized: "Bluetooth pili: \(device.name) \(text)")
+                            : String(localized: "En düşük Bluetooth pili: \(device.name) \(text)")
         return MenuBarReading(lines: [text], reserve: [reserve], fraction: Double(level) / 100, magnitude: Double(level),
-                              accessibility: String(localized: "En düşük Bluetooth pili: \(device.name) \(text)") + others,
-                              thresholdValue: Double(level), symbol: device.kind.symbol)
+                              accessibility: spoken + charging + others, thresholdValue: Double(level),
+                              symbol: device.kind.symbol, badge: badge)
     }
 }
 

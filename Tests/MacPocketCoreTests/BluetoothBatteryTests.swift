@@ -66,17 +66,80 @@ final class BluetoothBatteryTests: XCTestCase {
     }
 
     func testLowBatteryNotifiesOnceUntilCharged() {
-        var alerts = LowBatteryAlerts(threshold: 20, rearm: 30)
+        var alerts = LowBatteryAlerts()
+        let settings = BluetoothBatterySettings() // threshold 20, re-armed at 30
         func device(_ level: Int) -> BluetoothBatteryDevice {
             BluetoothBatteryDevice(address: "A", name: "Trackpad", kind: .trackpad, levels: .init(main: level))
         }
-        XCTAssertTrue(alerts.evaluate([device(50)]).isEmpty)
-        XCTAssertEqual(alerts.evaluate([device(19)]).map(\.name), ["Trackpad"])
-        XCTAssertTrue(alerts.evaluate([device(10)]).isEmpty, "Already told")
-        XCTAssertTrue(alerts.evaluate([device(25)]).isEmpty, "Not charged enough to re-arm")
-        XCTAssertTrue(alerts.evaluate([device(18)]).isEmpty)
-        XCTAssertTrue(alerts.evaluate([device(35)]).isEmpty)
-        XCTAssertEqual(alerts.evaluate([device(20)]).count, 1, "Charged, then low again")
+        XCTAssertTrue(alerts.evaluate([device(50)], settings: settings).isEmpty)
+        XCTAssertEqual(alerts.evaluate([device(19)], settings: settings).map(\.name), ["Trackpad"])
+        XCTAssertTrue(alerts.evaluate([device(10)], settings: settings).isEmpty, "Already told")
+        XCTAssertTrue(alerts.evaluate([device(25)], settings: settings).isEmpty, "Not charged enough to re-arm")
+        XCTAssertTrue(alerts.evaluate([device(18)], settings: settings).isEmpty)
+        XCTAssertTrue(alerts.evaluate([device(35)], settings: settings).isEmpty)
+        XCTAssertEqual(alerts.evaluate([device(20)], settings: settings).count, 1, "Charged, then low again")
+    }
+
+    /// Changing the threshold used to rebuild the alert state, so a device already reported was reported again.
+    func testChangingTheThresholdDoesNotRepeatAnAlert() {
+        var alerts = LowBatteryAlerts()
+        var settings = BluetoothBatterySettings()
+        let trackpad = BluetoothBatteryDevice(address: "A", name: "Trackpad", kind: .trackpad, levels: .init(main: 12))
+        XCTAssertEqual(alerts.evaluate([trackpad], settings: settings).count, 1)
+        settings.threshold = 15
+        XCTAssertTrue(alerts.evaluate([trackpad], settings: settings).isEmpty)
+        settings.threshold = 30
+        XCTAssertTrue(alerts.evaluate([trackpad], settings: settings).isEmpty)
+    }
+
+    func testRaisingTheThresholdReportsADeviceNowUnderIt() {
+        var alerts = LowBatteryAlerts()
+        var settings = BluetoothBatterySettings()
+        let keyboard = BluetoothBatteryDevice(address: "K", name: "Keyboard", kind: .keyboard, levels: .init(main: 25))
+        XCTAssertTrue(alerts.evaluate([keyboard], settings: settings).isEmpty)
+        settings.threshold = 30
+        XCTAssertEqual(alerts.evaluate([keyboard], settings: settings).count, 1)
+    }
+
+    func testHiddenAndChargingDevicesAreNotReported() {
+        var alerts = LowBatteryAlerts()
+        var settings = BluetoothBatterySettings()
+        let hidden = BluetoothBatteryDevice(address: "H", name: "Old Mouse", kind: .mouse, levels: .init(main: 5))
+        let charging = BluetoothBatteryDevice(address: "C", name: "Trackpad", kind: .trackpad, levels: .init(main: 8), charging: true)
+        settings.setHidden(true, BluetoothDeviceReference(hidden))
+        XCTAssertTrue(alerts.evaluate([hidden, charging], settings: settings).isEmpty)
+        var unplugged = charging
+        unplugged.charging = false
+        XCTAssertEqual(alerts.evaluate([hidden, unplugged], settings: settings).map(\.address), ["C"], "reported once it runs on battery")
+    }
+
+    func testSameNameDevicesAreTrackedApart() {
+        var alerts = LowBatteryAlerts()
+        let settings = BluetoothBatterySettings()
+        let first = BluetoothBatteryDevice(address: "1", name: "Doğan’ın Klavyesi", kind: .keyboard, levels: .init(main: 10))
+        let second = BluetoothBatteryDevice(address: "2", name: "Doğan’ın Klavyesi", kind: .keyboard, levels: .init(main: 15))
+        XCTAssertEqual(alerts.evaluate([first, second], settings: settings).map(\.address), ["1", "2"])
+        XCTAssertTrue(alerts.evaluate([second], settings: settings).isEmpty, "a device that left keeps its state")
+        XCTAssertTrue(alerts.evaluate([first, second], settings: settings).isEmpty)
+    }
+
+    func testProfilerLevelsAreClampedToAPercent() {
+        let json = #"{"SPBluetoothDataType":[{"device_connected":[{"Pods":{"device_address":"aa-bb","device_batteryLevelLeft":"150%","device_batteryLevelRight":"-3%","device_minorType":"Headphones"}}]}]}"#
+        let levels = BluetoothBatteryParser.connectedDevices(fromSystemProfiler: Data(json.utf8)).first?.levels
+        XCTAssertEqual(levels?.left, 100)
+        XCTAssertEqual(levels?.right, 0)
+    }
+
+    /// Without Input Monitoring the reader stops before opening any device, so it is asked again every refresh:
+    /// a permission granted in System Settings shows up within a minute, not after the five-minute cache.
+    func testLogitechIsAskedAgainWhilePermissionIsMissing() {
+        let now = Date()
+        let justRead = now.addingTimeInterval(-60)
+        XCTAssertFalse(BluetoothRefreshSchedule.logitechDue(lastRead: justRead, needsPermission: false, forced: false, now: now))
+        XCTAssertTrue(BluetoothRefreshSchedule.logitechDue(lastRead: justRead, needsPermission: true, forced: false, now: now))
+        XCTAssertTrue(BluetoothRefreshSchedule.logitechDue(lastRead: now.addingTimeInterval(-301), needsPermission: false, forced: false, now: now))
+        XCTAssertTrue(BluetoothRefreshSchedule.logitechDue(lastRead: nil, needsPermission: false, forced: false, now: now))
+        XCTAssertTrue(BluetoothRefreshSchedule.logitechDue(lastRead: justRead, needsPermission: false, forced: true, now: now))
     }
 }
 

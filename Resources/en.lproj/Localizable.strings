@@ -4074,6 +4074,16 @@
 "Durdurana kadar" = "Until stopped";
 "Ekran da açık" = "Display stays on too";
 "En düşük Bluetooth pili: %@ %@" = "Lowest Bluetooth battery: %1$@ %2$@";
+"Bluetooth pili: %@ %@" = "Bluetooth battery: %1$@ %2$@";
+"Bütün Bluetooth aygıtları gizli" = "All Bluetooth devices are hidden";
+", şarj oluyor" = ", charging";
+"%@: pil bilgisi alınamıyor" = "%@: battery level unavailable";
+"Sol %@" = "Left %@";
+"Sağ %@" = "Right %@";
+"Kutu %@" = "Case %@";
+"şarj oluyor" = "charging";
+"düşük" = "low";
+"gizli" = "hidden";
 "En düşük pil (%)" = "Lowest battery (%)";
 "Kapalıyken yalnız sistem uyumaz; ekran kararabilir." = "When off, only the system stays awake; the display may turn off.";
 "Logitech pilleri için Giriş İzleme izni gerekir." = "Logitech batteries need Input Monitoring permission.";
