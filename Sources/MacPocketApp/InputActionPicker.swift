@@ -20,7 +20,7 @@ struct InputActionPicker: View {
             }
         } label: { label }
         .labelsHidden()
-        .frame(maxWidth: 280)
+        .frame(maxWidth: 280, alignment: .leading)
         .pocketMenuPicker()
     }
 

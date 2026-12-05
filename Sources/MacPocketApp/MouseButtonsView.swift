@@ -45,8 +45,8 @@ struct MouseButtonsView: View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Tuş atamaları", icon: "cursorarrow.click")
             ViewThatFits(in: .horizontal) {
-                HStack { profilePicker; profileButtons }
-                VStack(alignment: .leading) { profilePicker; profileButtons }
+                HStack { rowLabel("Profil"); profilePicker; Spacer(minLength: 4); profileButtons }
+                VStack(alignment: .leading) { Text("Profil"); profilePicker; profileButtons }
             }
             if let application, service.settings.excludedBundleIDs.contains(application) {
                 Label("Bu uygulama hariç tutuluyor; kayıtlı atamalar uygulanmaz.", systemImage: "info.circle").font(.subheadline).foregroundStyle(.secondary)
@@ -56,14 +56,16 @@ struct MouseButtonsView: View {
                 if input != inputs.last { Divider() }
             }
             HStack {
+                rowLabel("Ek tuş")
                 Picker("Ek tuş", selection: $extra) {
                     ForEach(MouseButtonInput.allCases.filter { !MouseButtonInput.common.contains($0) }) { input in
                         Text(input.localizedTitle).tag(input)
                     }
-                }.frame(maxWidth: 260, alignment: .leading)
+                }.labelsHidden().frame(maxWidth: 280, alignment: .leading)
                     .pocketMenuPicker()
                 Button("Satır Ekle") { service.settings.set(.init(.native), for: extra, application: application) }
                     .disabled(inputs.contains(extra))
+                Spacer(minLength: 0)
             }
             HStack {
                 Button(service.capturing ? "Algılamayı İptal Et" : "Tuşu Algıla…") {
@@ -77,11 +79,15 @@ struct MouseButtonsView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading).pocketCard()
     }
+    /// The label column every row of the card shares, so pickers line up under each other.
+    private func rowLabel(_ title: LocalizedStringKey) -> some View {
+        Text(title).frame(width: 130, alignment: .leading)
+    }
     private var profilePicker: some View {
         Picker("Profil", selection: $application) {
             Text("Tüm uygulamalar").tag(nil as String?)
             ForEach(service.settings.profiles.keys.sorted(), id: \.self) { id in Text(verbatim: appName(id)).tag(Optional(id)) }
-        }.frame(maxWidth: 350, alignment: .leading)
+        }.labelsHidden().frame(maxWidth: 280, alignment: .leading)
             .pocketMenuPicker()
     }
     private var profileButtons: some View {
