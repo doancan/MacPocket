@@ -12,164 +12,688 @@ struct ManagedMenuBarItem: Identifiable, @unchecked Sendable {
     let launchedAt: Date?
     let title: String
     let applicationURL: URL?
-    let element: AXUIElement
+    /// nil for a stand-in row: the app is running but hidden, so its items are off the bar and out of AX.
+    let element: AXUIElement?
+    /// `.null` for a stand-in row.
     let frame: CGRect
-    let hidden: Bool
+
+    var isPlaceholder: Bool { element == nil }
 }
 
-/// MenuBarAgent owns visibility; AppKit owns Command-drag ordering, including other apps' items.
+struct MenuBarRunningApplication: Sendable {
+    let pid: Int32
+    let name: String
+    let url: URL?
+    let launchedAt: Date?
+    let bundleID: String
+}
+
+/// MenuBarAgent owns visibility (an allowlist assertion); AppKit owns ⌘-drag ordering, which MacPocket replays
+/// with synthetic events to move other apps' items.
 @MainActor final class MenuBarOrganizerService: NSObject, ObservableObject {
     static let shared = MenuBarOrganizerService()
     static let enabledKey = "MacPocket.menuBarOrganizer.enabled"
+    static let controlTipShownKey = "MacPocket.menuBarOrganizer.controlTipShown"
+
     @Published private(set) var enabled = false
-    @Published private(set) var collapsed = false
-    @Published private(set) var hiddenApplications = Set<String>()
+    @Published private(set) var settings: MenuBarOrganizerSettings
+    /// What the restriction should let through right now.
+    @Published private(set) var mode = MenuBarVisibilityMode.expanded
     @Published private(set) var changingVisibility = false
     @Published private(set) var items: [ManagedMenuBarItem] = []
     @Published private(set) var error: String?
     @Published private(set) var scanning = false
-    private var control: NSStatusItem?
-    private let visibility = MenuBarVisibilityController()
-    private var runningObservation: NSKeyValueObservation?
-    private var refreshVisibilityTask: Task<Void, Never>?
-    private var collapseRequested = false
-    private var observer: NSObjectProtocol?
-    private var popover: NSPopover?
-    private var generation = UUID()
-    private var scanTask: Task<[ManagedMenuBarItem], Never>?
-    private struct Application: Sendable { let pid: Int32; let name: String; let url: URL?; let launchedAt: Date?; let bundleID: String }
+    /// false until the first scan finishes, so the list can show placeholders instead of "no icons".
+    @Published private(set) var scanned = false
+    @Published private(set) var permissionGranted: Bool
+    @Published private(set) var movingItemID: String?
+    @Published private(set) var moveFailure: String?
+    @Published private(set) var shortcutFailed = false
+    var recordingShortcut = false { didSet { updateHotKey() } }
+
     private let defaults: UserDefaults
     private let autosavePrefix: String
-    init(defaults: UserDefaults = .standard, autosavePrefix: String = "MacPocket.Organizer") {
+    private let environment: MenuBarOrganizerEnvironment
+    private var control: NSStatusItem?
+    private var popover: NSPopover?
+    private var tipPopover: NSPopover?
+    private var defaultsObserver: NSObjectProtocol?
+    private var runningObservation: NSKeyValueObservation?
+    private var runningChangeTask: Task<Void, Never>?
+    private var scanTask: Task<[ManagedMenuBarItem], Never>?
+    private var openTask: Task<Void, Never>?
+    private var moveTask: Task<Void, Never>?
+    private var rehideWork: (any MenuBarScheduledWork)?
+    private var temporaryMode: MenuBarVisibilityMode?
+    private var movingReveal = false
+    private var lastAllowed: Set<String>?
+    private var requestedAllowed: Set<String>?
+    private var restricting = false
+    private var shortcutRegistered = false
+    private var lastMove: (item: ManagedMenuBarItem, placement: MenuBarDragPlacement, anchor: ManagedMenuBarItem)?
+    private var generation = UUID()
+    private lazy var hotKey = environment.makeHotKey { [weak self] in self?.toggle() }
+
+    init(defaults: UserDefaults = .standard, autosavePrefix: String = "MacPocket.Organizer", environment: MenuBarOrganizerEnvironment = .live()) {
         self.defaults = defaults
         self.autosavePrefix = autosavePrefix
-        hiddenApplications = Set(defaults.stringArray(forKey: "MacPocket.menuBarOrganizer.hiddenApplications") ?? [])
+        self.environment = environment
+        settings = MenuBarOrganizerSettings.load(from: defaults, ownBundleID: environment.ownBundleID)
+        permissionGranted = environment.accessibilityTrusted()
         super.init()
     }
 
+    var isAvailable: Bool { environment.visibility.isAvailable }
+    var collapsed: Bool { mode == .collapsed }
+    /// A timed reveal ("Tümünü Geçici Göster", the control, opening a hidden item) is running.
+    var isTemporarilyRevealed: Bool { temporaryMode != nil }
+    var ownBundleID: String? { environment.ownBundleID }
+
+    // MARK: Lifecycle
+
     func start() {
-        guard observer == nil else { return }
-        observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+        guard defaultsObserver == nil else { return }
+        defaultsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reconcile() }
         }
-        runningObservation = NSWorkspace.shared.observe(\.runningApplications, options: [.new]) { [weak self] _,_ in
-            Task { @MainActor in
-                guard let self, self.collapseRequested else { return }
-                self.refreshVisibilityTask?.cancel()
-                self.refreshVisibilityTask = Task { [weak self] in
-                    try? await Task.sleep(for: .milliseconds(150))
-                    guard !Task.isCancelled else { return }
-                    self?.setCollapsed(true)
-                }
-            }
+        // The restriction is an allowlist: an app launched later is hidden until it is re-applied.
+        runningObservation = NSWorkspace.shared.observe(\.runningApplications, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor in self?.runningApplicationsChanged() }
         }
         reconcile()
     }
-    var isAvailable: Bool { visibility.isAvailable }
-    func setHidden(_ value: Bool, for bundleID: String) {
-        guard !bundleID.isEmpty, bundleID != Bundle.main.bundleIdentifier, !bundleID.hasPrefix("com.apple.") else { return }
-        if value { hiddenApplications.insert(bundleID) } else { hiddenApplications.remove(bundleID) }
-        defaults.set(hiddenApplications.sorted(), forKey: "MacPocket.menuBarOrganizer.hiddenApplications")
-        items = items.map { item in
-            .init(id: item.id, application: item.application, bundleID: item.bundleID, processID: item.processID, launchedAt: item.launchedAt,
-                title: item.title, applicationURL: item.applicationURL, element: item.element, frame: item.frame, hidden: hiddenApplications.contains(item.bundleID))
-        }
-        if collapseRequested { setCollapsed(true) }
+
+    func stopForModule() {
+        if let defaultsObserver { NotificationCenter.default.removeObserver(defaultsObserver) }
+        defaultsObserver = nil
+        runningObservation = nil
+        runningChangeTask?.cancel()
+        runningChangeTask = nil
+        tearDown()
     }
+
     func setEnabled(_ value: Bool) {
         defaults.set(value, forKey: Self.enabledKey)
         reconcile()
     }
+
     private func reconcile() {
-        let hidden = Set(defaults.stringArray(forKey: "MacPocket.menuBarOrganizer.hiddenApplications") ?? [])
-        if hidden != hiddenApplications {
-            hiddenApplications = hidden
-            if collapseRequested { setCollapsed(true) }
+        let stored = MenuBarOrganizerSettings.load(from: defaults, ownBundleID: environment.ownBundleID)
+        if stored != settings {
+            settings = stored
+            applySettings()
         }
         let wanted = defaults.bool(forKey: Self.enabledKey)
         guard wanted != enabled else { return }
-        enabled = wanted
-        if wanted { createItems() } else { removeItems() }
+        if wanted { setUp() } else { tearDown() }
     }
-    private func createItems() {
-        let control = NSStatusBar.system.statusItem(withLength: 26)
-        control.autosaveName = autosavePrefix + ".Control"
-        control.button?.target = self
-        control.button?.action = #selector(clicked)
-        control.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        control.button?.toolTip = String(localized: "Menü çubuğu düzenleyici · sağ tık: simgeler")
-        self.control = control
-        // First enable reveals all items while the user configures the hidden group.
-        setCollapsed(false)
+
+    private func setUp() {
+        enabled = true
+        // Restores the saved choice: a launch never reveals icons the person had hidden.
+        applySettings()
+        if permissionGranted { Task { await refresh() } }
     }
-    @objc private func clicked() {
-        if NSApp.currentEvent?.type == .rightMouseUp { showItems() }
-        else { setCollapsed(!collapsed) }
+
+    private func tearDown() {
+        generation = UUID()
+        scanTask?.cancel()
+        openTask?.cancel()
+        moveTask?.cancel()
+        scanTask = nil
+        openTask = nil
+        moveTask = nil
+        movingItemID = nil
+        cancelRehide()
+        temporaryMode = nil
+        movingReveal = false
+        popover?.close()
+        popover = nil
+        tipPopover?.close()
+        tipPopover = nil
+        environment.visibility.release()
+        lastAllowed = nil
+        requestedAllowed = nil
+        restricting = false
+        changingVisibility = false
+        if let control { NSStatusBar.system.removeStatusItem(control) }
+        control = nil
+        hotKey.unregister()
+        shortcutRegistered = false
+        shortcutFailed = false
+        enabled = false
+        mode = settings.collapsed ? .collapsed : .expanded
+        items = []
+        scanned = false
     }
+
+    // MARK: Settings
+
+    func update(_ change: (inout MenuBarOrganizerSettings) -> Void) {
+        var next = settings
+        change(&next)
+        next = next.sanitized(ownBundleID: environment.ownBundleID)
+        guard next != settings else { return }
+        settings = next
+        next.save(to: defaults)
+        applySettings()
+    }
+
+    func setGroup(_ group: MenuBarItemGroup, for bundleID: String) {
+        update { $0.setGroup(group, for: bundleID, ownBundleID: environment.ownBundleID) }
+    }
+
+    func canHide(_ bundleID: String) -> Bool { MenuBarOrganizerSettings.canHide(bundleID, ownBundleID: environment.ownBundleID) }
+
+    private func applySettings() {
+        guard enabled else { mode = settings.collapsed ? .collapsed : .expanded; return }
+        updateMode()
+        updateControlPresence()
+        updateHotKey()
+        applyVisibility()
+    }
+
+    // MARK: Visibility
+
+    /// Control click, shortcut and the page's button. Hiding is immediate; showing is timed unless the delay is
+    /// "Asla", which keeps the icons out until the next toggle and is remembered across launches.
+    func toggle() {
+        guard enabled else { return }
+        if temporaryMode != nil { endTemporaryReveal(); return }
+        if settings.collapsed {
+            if settings.rehideDelay.seconds != nil { reveal(.expanded) } else { setCollapsed(false) }
+        } else {
+            setCollapsed(true)
+        }
+    }
+
     func setCollapsed(_ value: Bool) {
         guard enabled else { return }
-        collapseRequested = value
-        if !value {
-            visibility.release()
+        cancelRehide()
+        temporaryMode = nil
+        guard settings.collapsed != value else {
+            updateMode()
+            applyVisibility()
+            return
+        }
+        // Saving applies the new mode.
+        update { $0.collapsed = value }
+    }
+
+    /// Lifts the restriction completely until the re-hide delay passes or the person hides the icons again.
+    func revealAllTemporarily() { reveal(.revealAll) }
+
+    func endTemporaryReveal() {
+        cancelRehide()
+        guard temporaryMode != nil else { return }
+        temporaryMode = nil
+        updateMode()
+        applyVisibility()
+    }
+
+    /// Reveals at least `wanted` for the re-hide delay; a second call restarts the delay instead of stacking.
+    private func reveal(_ wanted: MenuBarVisibilityMode) {
+        guard enabled else { return }
+        let base = settings.collapsed ? MenuBarVisibilityMode.collapsed : .expanded
+        let current = temporaryMode ?? base
+        let next = Self.rank(wanted) > Self.rank(current) ? wanted : current
+        guard next != base else { return }
+        temporaryMode = next
+        cancelRehide()
+        if let seconds = settings.rehideDelay.seconds {
+            rehideWork = environment.schedule(seconds) { [weak self] in
+                self?.rehideWork = nil
+                self?.endTemporaryReveal()
+            }
+        }
+        updateMode()
+        applyVisibility()
+    }
+
+    private static func rank(_ mode: MenuBarVisibilityMode) -> Int {
+        switch mode { case .collapsed: 0; case .expanded: 1; case .revealAll: 2 }
+    }
+
+    private func cancelRehide() {
+        rehideWork?.cancel()
+        rehideWork = nil
+    }
+
+    private func updateMode() {
+        mode = movingReveal ? .revealAll : (temporaryMode ?? (settings.collapsed ? .collapsed : .expanded))
+    }
+
+    /// After a refused or timed-out change: try the same restriction again.
+    func retryVisibility() {
+        error = nil
+        lastAllowed = nil
+        requestedAllowed = nil
+        applyVisibility()
+    }
+
+    func runningApplicationsChanged() {
+        guard enabled else { return }
+        runningChangeTask?.cancel()
+        runningChangeTask = Task { [weak self] in
+            try? await self?.environment.sleep(.milliseconds(150))
+            guard !Task.isCancelled else { return }
+            self?.runningChangeTask = nil
+            self?.applyVisibility()
+        }
+    }
+
+    private func applyVisibility() {
+        guard enabled else { return }
+        let allowed = MenuBarAllowlist.allowed(running: environment.runningBundleIDs(), settings: settings, mode: mode,
+                                               ownBundleID: environment.ownBundleID)
+        guard let allowed else {
+            environment.visibility.release()
+            lastAllowed = nil
+            requestedAllowed = nil
+            restricting = false
             changingVisibility = false
-            collapsed = false
             updateControl()
             return
         }
-        let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-        let blocked = hiddenApplications.intersection(running).filter { !$0.hasPrefix("com.apple.") && $0 != Bundle.main.bundleIdentifier }
-        guard !blocked.isEmpty else { visibility.release(); changingVisibility = false; collapsed = false; updateControl(); return }
-        var allowed = running.subtracting(blocked)
-        allowed.formUnion(["com.apple.MenuBarAgent", "com.apple.systemuiserver", "com.apple.controlcenter", "com.apple.TextInputMenuAgent", "com.apple.Siri", "com.apple.Spotlight", "com.apple.wifi.WiFiAgent", "com.apple.UserNotificationCenter", "com.apple.notificationcenterui", "com.apple.loginwindow"])
-        if let own = Bundle.main.bundleIdentifier { allowed.insert(own) }
+        if allowed == lastAllowed, restricting, !changingVisibility { updateControl(); return }
+        if allowed == requestedAllowed, changingVisibility { return }
+        requestedAllowed = allowed
         changingVisibility = true
-        visibility.apply(allowing: allowed) { [weak self] error in
-            guard let self else { return }
+        updateControl()
+        let token = generation
+        environment.visibility.apply(allowing: allowed) { [weak self] error in
+            guard let self, generation == token, enabled, requestedAllowed == allowed else { return }
+            requestedAllowed = nil
             changingVisibility = false
-            if let error { self.error = error } else { collapsed = true; self.error = nil }
+            if let error {
+                self.error = error
+            } else {
+                lastAllowed = allowed
+                restricting = true
+                self.error = nil
+            }
             updateControl()
         }
     }
-    private func updateControl() {
-        let title = collapsed ? String(localized: "Gizlenen simgeleri göster") : String(localized: "Simgeleri gizle")
-        control?.button?.image = NSImage(systemSymbolName: collapsed ? "chevron.left" : "chevron.right", accessibilityDescription: title)
-        control?.button?.setAccessibilityLabel(title)
+
+    /// Icons the collapsed bar hides. Before the first scan it counts apps instead.
+    var hiddenIconCount: Int {
+        let blocked = MenuBarAllowlist.blocked(running: environment.runningBundleIDs(), settings: settings, mode: .collapsed,
+                                               ownBundleID: environment.ownBundleID)
+        let icons = items.filter { blocked.contains($0.bundleID) }.count
+        return icons > 0 ? icons : blocked.count
     }
+
+    /// Whether `item` is off the bar right now.
+    func isHiddenNow(_ item: ManagedMenuBarItem) -> Bool {
+        enabled && MenuBarAllowlist.blocked(running: environment.runningBundleIDs(), settings: settings, mode: mode,
+                                            ownBundleID: environment.ownBundleID).contains(item.bundleID)
+    }
+
+    // MARK: Control status item
+
+    private func updateControlPresence() {
+        let wanted = enabled && settings.showsControl
+        if wanted, control == nil {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            item.autosaveName = autosavePrefix + ".Control"
+            item.button?.target = self
+            item.button?.action = #selector(controlClicked)
+            item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            item.button?.imagePosition = .imageLeading
+            control = item
+            showControlTipIfNeeded()
+        } else if !wanted, let control {
+            tipPopover?.close()
+            tipPopover = nil
+            popover?.close()
+            NSStatusBar.system.removeStatusItem(control)
+            self.control = nil
+        }
+        updateControl()
+    }
+
+    @objc private func controlClicked() {
+        if NSApp.currentEvent?.type == .rightMouseUp { showItems() } else { toggle() }
+    }
+
+    private func updateControl() {
+        guard let button = control?.button else { return }
+        let hiding = mode == .collapsed
+        let count = hiddenIconCount
+        let tooltip: String
+        if changingVisibility {
+            tooltip = String(localized: "Menü çubuğu güncelleniyor…")
+        } else if hiding {
+            tooltip = String(localized: "\(count) gizli simge · Göstermek için tıkla · Sağ tık: tüm simgeler")
+        } else {
+            tooltip = String(localized: "Gizli simgeler gösteriliyor · Gizlemek için tıkla")
+        }
+        button.image = NSImage(systemSymbolName: settings.controlSymbol.symbolName(collapsed: hiding), accessibilityDescription: nil)
+        button.image?.isTemplate = true
+        if settings.controlSymbol == .dot { button.image?.size = NSSize(width: 9, height: 9) }
+        button.title = hiding && settings.showsHiddenCount && count > 0 ? count.formatted() : ""
+        button.toolTip = tooltip
+        button.setAccessibilityLabel(tooltip)
+        button.setAccessibilityValue(hiding ? String(localized: "\(count) gizli") : nil)
+    }
+
+    /// One-time hint the first time the control appears.
+    private func showControlTipIfNeeded() {
+        guard !defaults.bool(forKey: Self.controlTipShownKey) else { return }
+        defaults.set(true, forKey: Self.controlTipShownKey)
+        let token = generation
+        Task { [weak self] in
+            // The status item needs a moment to get its window before a popover can point at it.
+            try? await self?.environment.sleep(.milliseconds(600))
+            guard let self, generation == token, let button = control?.button, button.window != nil else { return }
+            let tip = NSPopover()
+            tip.behavior = .transient
+            tip.animates = !PocketReduceMotion.isEnabled
+            tip.contentViewController = NSHostingController(rootView: MenuBarOrganizerControlTip(
+                dismiss: { [weak self] in self?.tipPopover?.close() },
+                openSettings: { [weak self] in self?.tipPopover?.close(); self?.openOrganizerPage() }))
+            tipPopover = tip
+            tip.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        }
+    }
+
     func showItems() {
         guard let button = control?.button else { return }
+        tipPopover?.close()
         let popover = NSPopover()
         popover.behavior = .transient
-        popover.contentSize = NSSize(width: 340, height: 360)
-        popover.contentViewController = NSHostingController(rootView: MenuBarOrganizerItemList(service: self))
+        popover.animates = !PocketReduceMotion.isEnabled
+        let host = NSHostingController(rootView: MenuBarOrganizerPopover(service: self) { [weak self] in
+            self?.popover?.close()
+            self?.openOrganizerPage()
+        })
+        host.sizingOptions = .preferredContentSize
+        popover.contentViewController = host
         self.popover = popover
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         Task { await refresh() }
     }
+
+    func openOrganizerPage() {
+        let model = PocketApplicationState.shared.model
+        model.navigation.open(.menuBarOrganizer)
+        model.openMainWindow?()
+    }
+
+    // MARK: Shortcut
+
+    private func updateHotKey() {
+        guard enabled, !recordingShortcut, let shortcut = settings.shortcut else {
+            hotKey.unregister()
+            shortcutRegistered = false
+            shortcutFailed = false
+            return
+        }
+        shortcutRegistered = hotKey.register(shortcut)
+        shortcutFailed = !shortcutRegistered
+    }
+
+    // MARK: Items
+
+    func refreshPermission() { permissionGranted = environment.accessibilityTrusted() }
+
     func refresh() async {
-        guard !scanning else { return }
-        guard AXIsProcessTrusted() else {
-            error = String(localized: "Simgeleri listelemek ve açmak için Erişilebilirlik izni ver.")
+        permissionGranted = environment.accessibilityTrusted()
+        guard permissionGranted else { return }
+        guard !scanning else {
+            // Wait for the scan in flight so callers that need fresh frames get them.
+            while scanning, !Task.isCancelled { try? await environment.sleep(.milliseconds(50)) }
             return
         }
         scanning = true
         error = nil
         let token = generation
         defer { scanning = false }
-        let hidden = hiddenApplications
-        let apps = NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }.map {
-            Application(pid: $0.processIdentifier, name: $0.localizedName ?? String(localized: "Uygulama"), url: $0.bundleURL, launchedAt: $0.launchDate, bundleID: $0.bundleIdentifier ?? "")
-        }
-        let worker = Task.detached(priority: .userInitiated) { Self.readItems(apps: apps, hidden: hidden) }
+        let apps = environment.runningApplications()
+        let groupsByID = Dictionary(uniqueKeysWithValues: Set(apps.map(\.bundleID)).map { ($0, settings.group(of: $0)) })
+        let scan = environment.scanItems
+        let worker = Task.detached(priority: .userInitiated) { scan(apps) }
         scanTask = worker
         let result = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
         guard generation == token, !Task.isCancelled else { return }
         scanTask = nil
-        // Restricted items disappear from AX; keep the last known handle until its process exits.
-        let current = Set(result.map(\.id))
-        let remembered = items.filter { hiddenApplications.contains($0.bundleID) && !current.contains($0.id) && NSRunningApplication(processIdentifier: $0.processID)?.launchDate == $0.launchedAt }
-        items = (result + remembered).sorted { $0.frame.minX < $1.frame.minX }
+        items = Self.merge(scanned: result, previous: items, apps: apps, groups: { groupsByID[$0] ?? .visible },
+                           canHide: canHide, stillRunning: environment.stillRunning)
+        scanned = true
+        updateControl()
     }
-    nonisolated private static func readItems(apps: [Application], hidden: Set<String>) -> [ManagedMenuBarItem] {
+
+    /// Restricted items disappear from AX: keep the last handle while its process lives, and add a stand-in
+    /// row for a hidden app with no handle at all (for example after a collapsed launch), so it can still be
+    /// opened or moved back to the visible group.
+    static func merge(scanned: [ManagedMenuBarItem], previous: [ManagedMenuBarItem], apps: [MenuBarRunningApplication],
+                      groups: (String) -> MenuBarItemGroup, canHide: (String) -> Bool,
+                      stillRunning: (ManagedMenuBarItem) -> Bool) -> [ManagedMenuBarItem] {
+        let current = Set(scanned.map(\.id))
+        let scannedProcesses = Set(scanned.map(\.processID))
+        let remembered = previous.filter {
+            !$0.isPlaceholder && groups($0.bundleID) != .visible && !current.contains($0.id) && !scannedProcesses.contains($0.processID) && stillRunning($0)
+        }
+        let covered = scannedProcesses.union(remembered.map(\.processID))
+        let standIns = apps.filter { !covered.contains($0.pid) && canHide($0.bundleID) && groups($0.bundleID) != .visible }.map {
+            ManagedMenuBarItem(id: "\($0.pid)-hidden", application: $0.name, bundleID: $0.bundleID, processID: $0.pid, launchedAt: $0.launchedAt,
+                               title: $0.name, applicationURL: $0.url, element: nil, frame: .null)
+        }
+        return (scanned + remembered).sorted { $0.frame.minX < $1.frame.minX } + standIns.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    /// The same item in the latest scan: same process and title, nearest to where it was.
+    private func current(_ item: ManagedMenuBarItem) -> ManagedMenuBarItem? {
+        let candidates = items.filter { $0.processID == item.processID && !$0.isPlaceholder }
+        let titled = candidates.filter { $0.title == item.title }
+        let pool = titled.isEmpty ? (candidates.count == 1 ? candidates : []) : titled
+        guard !item.frame.isNull else { return pool.first }
+        return pool.min { abs($0.frame.midX - item.frame.midX) < abs($1.frame.midX - item.frame.midX) }
+    }
+
+    /// Opens an item's menu. A hidden item is revealed first and hides again after the re-hide delay.
+    func open(_ item: ManagedMenuBarItem) {
+        popover?.close()
+        let hiddenNow = isHiddenNow(item)
+        if hiddenNow { reveal(settings.group(of: item.bundleID) == .alwaysHidden ? .revealAll : .expanded) }
+        openTask?.cancel()
+        let token = generation
+        openTask = Task { [weak self] in
+            guard let self else { return }
+            if hiddenNow || item.isPlaceholder {
+                await waitForVisibility()
+                try? await environment.sleep(.milliseconds(250))
+                await refresh()
+            } else {
+                try? await environment.sleep(.milliseconds(200))
+            }
+            guard generation == token, !Task.isCancelled else { return }
+            openTask = nil
+            guard let target = item.isPlaceholder || hiddenNow ? current(item) ?? (item.isPlaceholder ? nil : item) : item,
+                  environment.stillRunning(target), environment.press(target) else {
+                error = String(localized: "Bu simge açılamadı. Listeyi yenileyip yeniden dene.")
+                return
+            }
+        }
+    }
+
+    private func waitForVisibility() async {
+        for _ in 0..<120 where changingVisibility {
+            try? await environment.sleep(.milliseconds(50))
+        }
+    }
+
+    // MARK: Ordering
+
+    /// Moves `item` next to `anchor` on the real menu bar with a synthetic ⌘-drag, then checks the result.
+    func move(_ item: ManagedMenuBarItem, _ placement: MenuBarDragPlacement, relativeTo anchor: ManagedMenuBarItem) {
+        guard enabled || !isAvailable, moveTask == nil, item.id != anchor.id else { return }
+        let token = generation
+        lastMove = (item, placement, anchor)
+        movingItemID = item.id
+        moveFailure = nil
+        AccessibilityNotification.Announcement(String(localized: "Simge taşınıyor")).post()
+        moveTask = Task { [weak self] in
+            guard let self else { return }
+            let failure = await performMove(item, placement, anchor)
+            guard generation == token else { return }
+            if movingReveal {
+                movingReveal = false
+                updateMode()
+                applyVisibility()
+            }
+            movingItemID = nil
+            moveTask = nil
+            moveFailure = failure
+            AccessibilityNotification.Announcement(failure ?? String(localized: "Taşındı")).post()
+        }
+    }
+
+    func cancelMove() { moveTask?.cancel() }
+
+    func retryLastMove() {
+        guard let lastMove else { return }
+        move(lastMove.item, lastMove.placement, relativeTo: lastMove.anchor)
+    }
+
+    /// - Returns: a message for the person when the item did not end up where it should.
+    private func performMove(_ item: ManagedMenuBarItem, _ placement: MenuBarDragPlacement, _ anchor: ManagedMenuBarItem) async -> String? {
+        let failed = String(localized: "Simge taşınamadı. Menü çubuğu değişmiş olabilir; listeyi yenileyip yeniden dene.")
+        guard environment.accessibilityTrusted() else { return String(localized: "Simgeleri sıralamak için Erişilebilirlik izni ver.") }
+        // A hidden item is off the bar and can't be grabbed: lift the restriction, then re-read the frames.
+        if [item, anchor].contains(where: { $0.isPlaceholder || isHiddenNow($0) }) {
+            movingReveal = true
+            updateMode()
+            applyVisibility()
+            await waitForVisibility()
+            try? await environment.sleep(.milliseconds(400))
+        }
+        await refresh()
+        guard !Task.isCancelled else { return nil }
+        guard let source = current(item), let target = current(anchor), let pointer = environment.mover.poster.pointerLocation else { return failed }
+        let plan: MenuBarDragPlan
+        do {
+            plan = try MenuBarDragPlanner.plan(source: source.frame, anchor: target.frame, placement: placement,
+                                               displayBounds: environment.mover.poster.displayBounds(containing: CGPoint(x: source.frame.midX, y: source.frame.midY)),
+                                               pointer: pointer)
+        } catch .alreadyInPlace {
+            return nil
+        } catch {
+            return failed
+        }
+        do {
+            try await environment.mover.perform(plan)
+        } catch is CancellationError {
+            return nil
+        } catch {
+            return failed
+        }
+        try? await environment.sleep(.milliseconds(400))
+        await refresh()
+        guard let moved = current(item), let reference = current(anchor),
+              MenuBarDragPlanner.isPlaced(source: moved.frame, anchor: reference.frame, placement: placement) else { return failed }
+        return nil
+    }
+
+#if DEBUG
+    var diagnosticFrames: [String: CGRect] {
+        var frames: [String: CGRect] = [:]
+        frames["control"] = control?.button?.window?.frame
+        return frames
+    }
+#endif
+
+    var moduleDiagnosticResources: [String: Int] {
+        ["assertion": environment.visibility.isActive ? 1 : 0, "rehideTimer": rehideWork == nil ? 0 : 1,
+         "shortcut": shortcutRegistered ? 1 : 0, "control": control == nil ? 0 : 1,
+         "observers": (defaultsObserver == nil ? 0 : 1) + (runningObservation == nil ? 0 : 1),
+         "popover": (popover?.isShown == true ? 1 : 0) + (tipPopover?.isShown == true ? 1 : 0),
+         "tasks": [runningChangeTask == nil, scanTask == nil, openTask == nil, moveTask == nil].filter { !$0 }.count]
+    }
+}
+
+// MARK: - System edges
+
+@MainActor protocol MenuBarVisibilityClient: AnyObject {
+    var isAvailable: Bool { get }
+    /// An assertion is held or being activated.
+    var isActive: Bool { get }
+    func apply(allowing bundleIDs: Set<String>, completion: @escaping (String?) -> Void)
+    func release()
+}
+
+extension MenuBarVisibilityController: MenuBarVisibilityClient {}
+
+@MainActor protocol MenuBarHotKeyRegistering: AnyObject {
+    @discardableResult func register(_ combo: KeyCombo) -> Bool
+    func unregister()
+}
+
+extension PocketGlobalHotKey: MenuBarHotKeyRegistering {}
+
+@MainActor protocol MenuBarScheduledWork: AnyObject { func cancel() }
+
+@MainActor final class MenuBarTimerWork: MenuBarScheduledWork {
+    private var timer: Timer?
+
+    init(after seconds: TimeInterval, action: @escaping @MainActor () -> Void) {
+        let timer = Timer(timeInterval: seconds, repeats: false) { _ in MainActor.assumeIsolated { action() } }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    func cancel() {
+        timer?.invalidate()
+        timer = nil
+    }
+}
+
+/// Everything the organizer touches outside itself, so tests can replace the private visibility interface, the
+/// clock, the hotkey, Accessibility and the event poster.
+@MainActor struct MenuBarOrganizerEnvironment {
+    var visibility: any MenuBarVisibilityClient
+    var ownBundleID: String?
+    var runningApplications: @MainActor () -> [MenuBarRunningApplication]
+    var runningBundleIDs: @MainActor () -> Set<String>
+    var stillRunning: @MainActor (ManagedMenuBarItem) -> Bool
+    var schedule: @MainActor (TimeInterval, @escaping @MainActor () -> Void) -> any MenuBarScheduledWork
+    var sleep: @MainActor (Duration) async throws -> Void
+    var makeHotKey: @MainActor (@escaping @MainActor () -> Void) -> any MenuBarHotKeyRegistering
+    var accessibilityTrusted: @MainActor () -> Bool
+    var scanItems: @Sendable ([MenuBarRunningApplication]) -> [ManagedMenuBarItem]
+    var press: @MainActor (ManagedMenuBarItem) -> Bool
+    var mover: MenuBarItemMover
+
+    static func live() -> Self {
+        let sleep: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        return Self(
+            visibility: MenuBarVisibilityController(),
+            ownBundleID: Bundle.main.bundleIdentifier,
+            runningApplications: {
+                NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }.map {
+                    MenuBarRunningApplication(pid: $0.processIdentifier, name: $0.localizedName ?? String(localized: "Uygulama"), url: $0.bundleURL,
+                                              launchedAt: $0.launchDate, bundleID: $0.bundleIdentifier ?? "")
+                }
+            },
+            runningBundleIDs: { Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)) },
+            stillRunning: { item in
+                guard let app = NSRunningApplication(processIdentifier: item.processID) else { return false }
+                return !app.isTerminated && app.launchDate == item.launchedAt
+            },
+            schedule: { MenuBarTimerWork(after: $0, action: $1) },
+            sleep: sleep,
+            makeHotKey: { PocketGlobalHotKey(action: $0) },
+            accessibilityTrusted: { AXIsProcessTrusted() },
+            scanItems: { MenuBarItemScanner.read(apps: $0) },
+            press: { item in item.element.map { AXUIElementPerformAction($0, kAXPressAction as CFString) == .success } ?? false },
+            mover: MenuBarItemMover(poster: CGMenuBarEventPoster(), sleep: sleep))
+    }
+}
+
+/// Reads every app's menu bar extras through Accessibility, bounded in time and count.
+enum MenuBarItemScanner {
+    nonisolated static func read(apps: [MenuBarRunningApplication]) -> [ManagedMenuBarItem] {
         var found: [ManagedMenuBarItem] = []
         let deadline = ContinuousClock.now + .seconds(5)
         for app in apps {
@@ -201,54 +725,10 @@ struct ManagedMenuBarItem: Identifiable, @unchecked Sendable {
                 let title = (attribute(kAXTitleAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 }
                     ?? (attribute(kAXDescriptionAttribute) as? String).flatMap { $0.isEmpty ? nil : $0 }
                     ?? app.name
-                found.append(.init(id: "\(app.pid)-\(index)", application: app.name, bundleID: app.bundleID, processID: app.pid, launchedAt: app.launchedAt, title: title,
-                    applicationURL: app.url, element: element, frame: CGRect(origin: position, size: size),
-                    hidden: hidden.contains(app.bundleID)))
+                found.append(.init(id: "\(app.pid)-\(index)", application: app.name, bundleID: app.bundleID, processID: app.pid, launchedAt: app.launchedAt,
+                                   title: title, applicationURL: app.url, element: element, frame: CGRect(origin: position, size: size)))
             }
         }
         return found.sorted { $0.frame.minX < $1.frame.minX }
     }
-    func open(_ item: ManagedMenuBarItem) {
-        popover?.close()
-        setCollapsed(false)
-        let token = generation
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(200))
-            guard generation == token, let app = NSRunningApplication(processIdentifier: item.processID),
-                  !app.isTerminated, app.launchDate == item.launchedAt else { return }
-            if AXUIElementPerformAction(item.element, kAXPressAction as CFString) != .success {
-                error = String(localized: "Bu simge açılamadı. Listeyi yenileyip yeniden dene.")
-            }
-        }
-    }
-    private func removeItems() {
-        generation = UUID()
-        scanTask?.cancel()
-        scanTask = nil
-        popover?.close()
-        popover = nil
-        visibility.release()
-        changingVisibility = false
-        if let control { NSStatusBar.system.removeStatusItem(control) }
-        control = nil
-        collapsed = false
-        items = []
-    }
-    func stopForModule() {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
-        runningObservation = nil
-        refreshVisibilityTask?.cancel()
-        refreshVisibilityTask = nil
-        collapseRequested = false
-        observer = nil
-        enabled = false
-        removeItems()
-    }
-#if DEBUG
-    var diagnosticFrames: [String:CGRect] {
-        var frames: [String:CGRect] = [:]
-        frames["control"] = control?.button?.window?.frame
-        return frames
-    }
-#endif
 }

@@ -15,6 +15,7 @@ import Darwin
     private var completion: ((String?) -> Void)?
     private var generation = UUID()
     var isAvailable: Bool { assertionType != nil && configurationType != nil }
+    var isActive: Bool { active != nil || pending != nil }
     init() {
         guard dlopen("/System/Library/PrivateFrameworks/MenuBarClientCore.framework/MenuBarClientCore", RTLD_NOW) != nil,
               let assertion = NSClassFromString("MBAssessmentModeAssertion") as? NSObject.Type,
