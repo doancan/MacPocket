@@ -161,6 +161,24 @@ final class MenuBarOrganizerSettingsTests: XCTestCase {
         XCTAssertNil(MenuBarAllowlist.allowed(running: running, settings: MenuBarOrganizerSettings(), mode: .collapsed, ownBundleID: own))
     }
 
+    func testOneOpenedApplicationCanBeLetThroughAlone() throws {
+        let allowed = try XCTUnwrap(MenuBarAllowlist.allowed(running: running, settings: groups(), mode: .collapsed, ownBundleID: own,
+                                                             alsoShowing: ["org.example.Never"]))
+        XCTAssertTrue(allowed.contains("org.example.Never"))
+        XCTAssertFalse(allowed.contains("org.example.Hidden"), "only the opened app, not its whole group")
+        XCTAssertNil(MenuBarAllowlist.allowed(running: running, settings: groups(), mode: .expanded, ownBundleID: own, alsoShowing: ["org.example.Never"]))
+    }
+
+    func testAFullGroupRefusesInsteadOfDroppingTheApp() {
+        var settings = MenuBarOrganizerSettings()
+        for index in 0..<MenuBarOrganizerSettings.maximumApplications {
+            settings.setGroup(.alwaysHidden, for: "org.example.app\(index)", ownBundleID: own)
+        }
+        settings.setGroup(.hidden, for: "org.example.Extra", ownBundleID: own)
+        XCTAssertFalse(settings.setGroup(.alwaysHidden, for: "org.example.Extra", ownBundleID: own))
+        XCTAssertEqual(settings.group(of: "org.example.Extra"), .hidden, "stays where it was")
+    }
+
     func testBlockedApplicationsNeverIncludeProtectedOnes() {
         XCTAssertEqual(MenuBarAllowlist.blocked(running: running, settings: groups(), mode: .collapsed, ownBundleID: own),
                        ["org.example.Hidden", "org.example.Never"])

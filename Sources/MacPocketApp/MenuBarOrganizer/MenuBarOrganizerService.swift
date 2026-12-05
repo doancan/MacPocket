@@ -42,6 +42,8 @@ struct MenuBarRunningApplication: Sendable {
     @Published private(set) var changingVisibility = false
     @Published private(set) var items: [ManagedMenuBarItem] = []
     @Published private(set) var error: String?
+    /// An item could not be opened; separate from `error`, which is about visibility.
+    @Published private(set) var itemError: String?
     @Published private(set) var scanning = false
     /// false until the first scan finishes, so the list can show placeholders instead of "no icons".
     @Published private(set) var scanned = false
@@ -60,11 +62,19 @@ struct MenuBarRunningApplication: Sendable {
     private var defaultsObserver: NSObjectProtocol?
     private var runningObservation: NSKeyValueObservation?
     private var runningChangeTask: Task<Void, Never>?
-    private var scanTask: Task<[ManagedMenuBarItem], Never>?
+    private var scanInFlight: Task<Void, Never>?
+    /// Counts scans started, so a caller can tell whether a scan began after its own request.
+    private var scansStarted = 0
     private var openTask: Task<Void, Never>?
     private var moveTask: Task<Void, Never>?
+    private var refreshTask: Task<Void, Never>?
     private var rehideWork: (any MenuBarScheduledWork)?
+    private var openRehideWork: (any MenuBarScheduledWork)?
     private var temporaryMode: MenuBarVisibilityMode?
+    /// Apps let through on their own because one of their items was opened from the list.
+    private var temporaryApplications: Set<String> = []
+    /// Items the latest scan actually saw; remembered handles of hidden apps are not among them.
+    private var freshItemIDs: Set<String> = []
     private var movingReveal = false
     private var lastAllowed: Set<String>?
     private var requestedAllowed: Set<String>?
@@ -132,21 +142,27 @@ struct MenuBarRunningApplication: Sendable {
         enabled = true
         // Restores the saved choice: a launch never reveals icons the person had hidden.
         applySettings()
-        if permissionGranted { Task { await refresh() } }
+        if permissionGranted { scheduleRefresh() }
     }
 
     private func tearDown() {
         generation = UUID()
-        scanTask?.cancel()
+        scanInFlight?.cancel()
         openTask?.cancel()
         moveTask?.cancel()
-        scanTask = nil
+        refreshTask?.cancel()
+        scanInFlight = nil
+        scanning = false
+        itemError = nil
         openTask = nil
         moveTask = nil
+        refreshTask = nil
         movingItemID = nil
         cancelRehide()
         temporaryMode = nil
+        temporaryApplications = []
         movingReveal = false
+        freshItemIDs = []
         popover?.close()
         popover = nil
         tipPopover?.close()
@@ -211,6 +227,7 @@ struct MenuBarRunningApplication: Sendable {
         guard enabled else { return }
         cancelRehide()
         temporaryMode = nil
+        temporaryApplications = []
         guard settings.collapsed != value else {
             updateMode()
             applyVisibility()
@@ -225,9 +242,26 @@ struct MenuBarRunningApplication: Sendable {
 
     func endTemporaryReveal() {
         cancelRehide()
-        guard temporaryMode != nil else { return }
+        guard temporaryMode != nil || !temporaryApplications.isEmpty else { return }
         temporaryMode = nil
+        temporaryApplications = []
         updateMode()
+        applyVisibility()
+    }
+
+    /// Lets one app through for an open from MacPocket's list, then hides it again. "Asla" is about the button;
+    /// a one-off open always hides again, after the default delay at the latest.
+    private func revealApplication(_ bundleID: String) {
+        guard enabled else { return }
+        temporaryApplications.insert(bundleID)
+        openRehideWork?.cancel()
+        let seconds = settings.rehideDelay.seconds ?? MenuBarRehideDelay.thirty.seconds ?? 30
+        openRehideWork = environment.schedule(seconds) { [weak self] in
+            guard let self else { return }
+            openRehideWork = nil
+            temporaryApplications = []
+            applyVisibility()
+        }
         applyVisibility()
     }
 
@@ -257,6 +291,8 @@ struct MenuBarRunningApplication: Sendable {
     private func cancelRehide() {
         rehideWork?.cancel()
         rehideWork = nil
+        openRehideWork?.cancel()
+        openRehideWork = nil
     }
 
     private func updateMode() {
@@ -285,7 +321,7 @@ struct MenuBarRunningApplication: Sendable {
     private func applyVisibility() {
         guard enabled else { return }
         let allowed = MenuBarAllowlist.allowed(running: environment.runningBundleIDs(), settings: settings, mode: mode,
-                                               ownBundleID: environment.ownBundleID)
+                                               ownBundleID: environment.ownBundleID, alsoShowing: temporaryApplications)
         guard let allowed else {
             environment.visibility.release()
             lastAllowed = nil
@@ -327,7 +363,7 @@ struct MenuBarRunningApplication: Sendable {
     /// Whether `item` is off the bar right now.
     func isHiddenNow(_ item: ManagedMenuBarItem) -> Bool {
         enabled && MenuBarAllowlist.blocked(running: environment.runningBundleIDs(), settings: settings, mode: mode,
-                                            ownBundleID: environment.ownBundleID).contains(item.bundleID)
+                                            ownBundleID: environment.ownBundleID, alsoShowing: temporaryApplications).contains(item.bundleID)
     }
 
     // MARK: Control status item
@@ -412,7 +448,7 @@ struct MenuBarRunningApplication: Sendable {
         popover.contentViewController = host
         self.popover = popover
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        Task { await refresh() }
+        scheduleRefresh()
     }
 
     func openOrganizerPage() {
@@ -436,32 +472,61 @@ struct MenuBarRunningApplication: Sendable {
 
     // MARK: Items
 
-    func refreshPermission() { permissionGranted = environment.accessibilityTrusted() }
+    /// Called when the page appears or the app becomes active; a newly granted permission starts a scan.
+    func refreshPermission() {
+        let granted = environment.accessibilityTrusted()
+        let gained = granted && !permissionGranted
+        permissionGranted = granted
+        if gained, enabled { scheduleRefresh() }
+    }
 
+    private func scheduleRefresh() {
+        guard refreshTask == nil else { return }
+        let token = generation
+        refreshTask = Task { [weak self] in
+            await self?.refresh()
+            guard let self, generation == token else { return }
+            refreshTask = nil
+        }
+    }
+
+    /// Returns once a scan that started after this call has finished, so callers that changed the bar (a
+    /// reveal, a drag) never read frames from before their change.
     func refresh() async {
         permissionGranted = environment.accessibilityTrusted()
-        guard permissionGranted else { return }
-        guard !scanning else {
-            // Wait for the scan in flight so callers that need fresh frames get them.
-            while scanning, !Task.isCancelled { try? await environment.sleep(.milliseconds(50)) }
-            return
-        }
-        scanning = true
-        error = nil
+        guard permissionGranted, enabled else { return }
+        let requestedAfter = scansStarted
         let token = generation
-        defer { scanning = false }
+        while !Task.isCancelled, generation == token {
+            guard let inFlight = scanInFlight else {
+                startScan()
+                continue
+            }
+            let started = scansStarted
+            await inFlight.value
+            if started > requestedAfter { return }
+        }
+    }
+
+    private func startScan() {
+        scansStarted += 1
+        scanning = true
+        let token = generation
         let apps = environment.runningApplications()
         let groupsByID = Dictionary(uniqueKeysWithValues: Set(apps.map(\.bundleID)).map { ($0, settings.group(of: $0)) })
         let scan = environment.scanItems
-        let worker = Task.detached(priority: .userInitiated) { scan(apps) }
-        scanTask = worker
-        let result = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
-        guard generation == token, !Task.isCancelled else { return }
-        scanTask = nil
-        items = Self.merge(scanned: result, previous: items, apps: apps, groups: { groupsByID[$0] ?? .visible },
-                           canHide: canHide, stillRunning: environment.stillRunning)
-        scanned = true
-        updateControl()
+        scanInFlight = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) { scan(apps) }.value
+            guard let self, generation == token else { return }
+            scanInFlight = nil
+            scanning = false
+            freshItemIDs = Set(result.map(\.id))
+            items = Self.merge(scanned: result, previous: items, apps: apps, groups: { groupsByID[$0] ?? .visible },
+                               canHide: canHide, stillRunning: environment.stillRunning)
+            scanned = true
+            itemError = nil
+            updateControl()
+        }
     }
 
     /// Restricted items disappear from AX: keep the last handle while its process lives, and add a stand-in
@@ -483,20 +548,22 @@ struct MenuBarRunningApplication: Sendable {
         return (scanned + remembered).sorted { $0.frame.minX < $1.frame.minX } + standIns.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
-    /// The same item in the latest scan: same process and title, nearest to where it was.
+    /// The same item in the latest scan: same process and title, nearest to where it was. Remembered handles
+    /// of hidden apps are left out: their frames are stale and must never be pressed or dragged.
     private func current(_ item: ManagedMenuBarItem) -> ManagedMenuBarItem? {
-        let candidates = items.filter { $0.processID == item.processID && !$0.isPlaceholder }
+        let candidates = items.filter { $0.processID == item.processID && !$0.isPlaceholder && freshItemIDs.contains($0.id) }
         let titled = candidates.filter { $0.title == item.title }
         let pool = titled.isEmpty ? (candidates.count == 1 ? candidates : []) : titled
         guard !item.frame.isNull else { return pool.first }
         return pool.min { abs($0.frame.midX - item.frame.midX) < abs($1.frame.midX - item.frame.midX) }
     }
 
-    /// Opens an item's menu. A hidden item is revealed first and hides again after the re-hide delay.
+    /// Opens an item's menu. A hidden item's app is let through on its own and hides again after the delay.
     func open(_ item: ManagedMenuBarItem) {
         popover?.close()
+        itemError = nil
         let hiddenNow = isHiddenNow(item)
-        if hiddenNow { reveal(settings.group(of: item.bundleID) == .alwaysHidden ? .revealAll : .expanded) }
+        if hiddenNow { revealApplication(item.bundleID) }
         openTask?.cancel()
         let token = generation
         openTask = Task { [weak self] in
@@ -510,9 +577,9 @@ struct MenuBarRunningApplication: Sendable {
             }
             guard generation == token, !Task.isCancelled else { return }
             openTask = nil
-            guard let target = item.isPlaceholder || hiddenNow ? current(item) ?? (item.isPlaceholder ? nil : item) : item,
+            guard let target = item.isPlaceholder || hiddenNow ? current(item) : item,
                   environment.stillRunning(target), environment.press(target) else {
-                error = String(localized: "Bu simge açılamadı. Listeyi yenileyip yeniden dene.")
+                itemError = String(localized: "Bu simge açılamadı. Listeyi yenileyip yeniden dene.")
                 return
             }
         }
@@ -526,17 +593,26 @@ struct MenuBarRunningApplication: Sendable {
 
     // MARK: Ordering
 
+    private enum MoveOutcome {
+        case moved, cancelled
+        case failed(String)
+    }
+
     /// Moves `item` next to `anchor` on the real menu bar with a synthetic ⌘-drag, then checks the result.
     func move(_ item: ManagedMenuBarItem, _ placement: MenuBarDragPlacement, relativeTo anchor: ManagedMenuBarItem) {
-        guard enabled || !isAvailable, moveTask == nil, item.id != anchor.id else { return }
-        let token = generation
+        guard enabled || !isAvailable, moveTask == nil, !changingVisibility, item.id != anchor.id else { return }
         lastMove = (item, placement, anchor)
+        guard environment.accessibilityTrusted() else {
+            moveFailure = String(localized: "Simgeleri sıralamak için Erişilebilirlik izni ver.")
+            return
+        }
+        let token = generation
         movingItemID = item.id
         moveFailure = nil
         AccessibilityNotification.Announcement(String(localized: "Simge taşınıyor")).post()
         moveTask = Task { [weak self] in
             guard let self else { return }
-            let failure = await performMove(item, placement, anchor)
+            let outcome = await performMove(item, placement, anchor, token: token)
             guard generation == token else { return }
             if movingReveal {
                 movingReveal = false
@@ -545,8 +621,17 @@ struct MenuBarRunningApplication: Sendable {
             }
             movingItemID = nil
             moveTask = nil
-            moveFailure = failure
-            AccessibilityNotification.Announcement(failure ?? String(localized: "Taşındı")).post()
+            let announcement: String
+            switch outcome {
+            case .moved:
+                announcement = String(localized: "Taşındı")
+            case .cancelled:
+                announcement = String(localized: "Taşıma iptal edildi")
+            case .failed(let message):
+                moveFailure = message
+                announcement = message
+            }
+            AccessibilityNotification.Announcement(announcement).post()
         }
     }
 
@@ -557,20 +642,25 @@ struct MenuBarRunningApplication: Sendable {
         move(lastMove.item, lastMove.placement, relativeTo: lastMove.anchor)
     }
 
-    /// - Returns: a message for the person when the item did not end up where it should.
-    private func performMove(_ item: ManagedMenuBarItem, _ placement: MenuBarDragPlacement, _ anchor: ManagedMenuBarItem) async -> String? {
-        let failed = String(localized: "Simge taşınamadı. Menü çubuğu değişmiş olabilir; listeyi yenileyip yeniden dene.")
-        guard environment.accessibilityTrusted() else { return String(localized: "Simgeleri sıralamak için Erişilebilirlik izni ver.") }
+    private func performMove(_ item: ManagedMenuBarItem, _ placement: MenuBarDragPlacement, _ anchor: ManagedMenuBarItem,
+                             token: UUID) async -> MoveOutcome {
+        let failed = MoveOutcome.failed(String(localized: "Simge taşınamadı. Menü çubuğu değişmiş olabilir; listeyi yenileyip yeniden dene."))
         // A hidden item is off the bar and can't be grabbed: lift the restriction, then re-read the frames.
         if [item, anchor].contains(where: { $0.isPlaceholder || isHiddenNow($0) }) {
+            guard generation == token, !Task.isCancelled else { return .cancelled }
             movingReveal = true
             updateMode()
             applyVisibility()
             await waitForVisibility()
             try? await environment.sleep(.milliseconds(400))
+        } else {
+            await waitForVisibility()
         }
+        guard generation == token, !Task.isCancelled else { return .cancelled }
+        // The bar is not in the state the frames will be read for: a drag now could drop the item anywhere.
+        guard !changingVisibility, error == nil else { return failed }
         await refresh()
-        guard !Task.isCancelled else { return nil }
+        guard generation == token, !Task.isCancelled else { return .cancelled }
         guard let source = current(item), let target = current(anchor), let pointer = environment.mover.poster.pointerLocation else { return failed }
         let plan: MenuBarDragPlan
         do {
@@ -578,14 +668,14 @@ struct MenuBarRunningApplication: Sendable {
                                                displayBounds: environment.mover.poster.displayBounds(containing: CGPoint(x: source.frame.midX, y: source.frame.midY)),
                                                pointer: pointer)
         } catch .alreadyInPlace {
-            return nil
+            return .moved
         } catch {
             return failed
         }
         do {
             try await environment.mover.perform(plan)
         } catch is CancellationError {
-            return nil
+            return .cancelled
         } catch {
             return failed
         }
@@ -593,7 +683,7 @@ struct MenuBarRunningApplication: Sendable {
         await refresh()
         guard let moved = current(item), let reference = current(anchor),
               MenuBarDragPlanner.isPlaced(source: moved.frame, anchor: reference.frame, placement: placement) else { return failed }
-        return nil
+        return .moved
     }
 
 #if DEBUG
@@ -605,11 +695,11 @@ struct MenuBarRunningApplication: Sendable {
 #endif
 
     var moduleDiagnosticResources: [String: Int] {
-        ["assertion": environment.visibility.isActive ? 1 : 0, "rehideTimer": rehideWork == nil ? 0 : 1,
+        ["assertion": environment.visibility.isActive ? 1 : 0, "rehideTimer": (rehideWork == nil ? 0 : 1) + (openRehideWork == nil ? 0 : 1),
          "shortcut": shortcutRegistered ? 1 : 0, "control": control == nil ? 0 : 1,
          "observers": (defaultsObserver == nil ? 0 : 1) + (runningObservation == nil ? 0 : 1),
          "popover": (popover?.isShown == true ? 1 : 0) + (tipPopover?.isShown == true ? 1 : 0),
-         "tasks": [runningChangeTask == nil, scanTask == nil, openTask == nil, moveTask == nil].filter { !$0 }.count]
+         "tasks": [runningChangeTask == nil, scanInFlight == nil, openTask == nil, moveTask == nil, refreshTask == nil].filter { !$0 }.count]
     }
 }
 

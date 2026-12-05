@@ -3884,6 +3884,7 @@
 "Sınırlamalar" = "Limitations";
 "Sıralarken MacPocket simgeyi menü çubuğunda ⌘ ile sürükler: imleç bir an kendiliğinden hareket eder. Bu sırada fareye dokunma." = "To sort, MacPocket ⌘-drags the icon on the menu bar, so the pointer moves by itself for a moment. Don’t touch the mouse meanwhile.";
 "Taşındı" = "Moved";
+"Taşıma iptal edildi" = "Move cancelled";
 "Taşınıyor…" = "Moving…";
 "Tümünü Geçici Göster" = "Show All Temporarily";
 "Tıklayınca gizli simgeleri gösterir ya da gizler; sağ tıklayınca bütün simgeleri listeler. Yerini ⌘ ile sürükleyerek değiştirebilirsin." = "Click to show or hide hidden icons; right-click to list every icon. ⌘-drag it to change its place.";

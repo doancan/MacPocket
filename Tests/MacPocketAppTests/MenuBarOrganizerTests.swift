@@ -10,14 +10,30 @@ import MacPocketTestSupport
     var failure: String?
     private(set) var allowed: Set<String>?
     private(set) var applyCount = 0
-    var isActive: Bool { allowed != nil }
+    /// When true, MenuBarAgent "takes its time": `finish()` answers.
+    var deferred = false
+    private var pending: (Set<String>, (String?) -> Void)?
+    var isActive: Bool { allowed != nil || pending != nil }
     func apply(allowing bundleIDs: Set<String>, completion: @escaping (String?) -> Void) {
         applyCount += 1
+        if deferred { pending = (bundleIDs, completion); return }
         if let failure { completion(failure); return }
         allowed = bundleIDs
         completion(nil)
     }
-    func release() { allowed = nil }
+    func finish() {
+        guard let (ids, completion) = pending else { return }
+        pending = nil
+        allowed = ids
+        completion(nil)
+    }
+    func release() { allowed = nil; pending = nil }
+}
+
+/// Scan results a test can change between scans.
+final class FakeMenuBarScan: @unchecked Sendable {
+    // Written only by the test on the main actor before the scan that reads it.
+    var items: [ManagedMenuBarItem] = []
 }
 
 /// Runs scheduled work only when the test says so.
@@ -83,8 +99,10 @@ import MacPocketTestSupport
     private var trusted = false
     private var scanned: [ManagedMenuBarItem] = []
     private var pressed: [String] = []
+    private var scan = FakeMenuBarScan()
 
     override func setUp() async throws {
+        scan = FakeMenuBarScan()
         visibility = FakeMenuBarVisibility()
         scheduler = FakeMenuBarScheduler()
         hotKey = FakeHotKey()
@@ -108,8 +126,9 @@ import MacPocketTestSupport
         environment.sleep = { _ in await Task.yield() }
         environment.makeHotKey = { [unowned self] action in hotKey.action = action; return hotKey }
         environment.accessibilityTrusted = { [unowned self] in trusted }
-        let items = scanned
-        environment.scanItems = { _ in items }
+        scan.items = scanned
+        let scan = scan
+        environment.scanItems = { _ in scan.items }
         environment.press = { [unowned self] in pressed.append($0.id); return true }
         environment.mover = MenuBarItemMover(poster: poster, sleep: { _ in await Task.yield() })
         return environment
@@ -306,11 +325,13 @@ import MacPocketTestSupport
     }
 
     func testOpeningAHiddenItemCollapsesAgainAfterTheDelay() async {
+        trusted = true
+        scanned = [item(hiddenApp)]
         let organizer = service(enabledDefaults())
         organizer.start()
         organizer.setCollapsed(true)
         organizer.open(item(hiddenApp))
-        XCTAssertFalse(organizer.collapsed, "the item is revealed so it can open")
+        XCTAssertEqual(visibility.allowed?.contains(hiddenApp), true, "the item is revealed so it can open")
         XCTAssertEqual(scheduler.pending.count, 1, "a re-hide is scheduled")
         await settle { !pressed.isEmpty }
         XCTAssertEqual(pressed, [item(hiddenApp).id])
@@ -320,18 +341,98 @@ import MacPocketTestSupport
         organizer.stopForModule()
     }
 
-    func testOpeningAnAlwaysHiddenItemRestoresAManuallyExpandedBar() {
-        let organizer = service(enabledDefaults())
+    func testOpeningAnAlwaysHiddenItemShowsOnlyThatApp() {
+        running.insert("org.example.AlsoNever")
+        let organizer = service(enabledDefaults { $0.setGroup(.alwaysHidden, for: "org.example.AlsoNever", ownBundleID: "app.macpocket.Tests") })
         organizer.start()
         organizer.setCollapsed(false)
         organizer.open(item(hiddenApp))
         XCTAssertTrue(scheduler.pending.isEmpty, "already on the bar: nothing to reveal or re-hide")
         organizer.open(item(neverApp))
-        XCTAssertEqual(organizer.mode, .revealAll)
-        XCTAssertNil(visibility.allowed, "always-hidden needs the restriction lifted")
+        XCTAssertEqual(organizer.mode, .expanded, "the person's choice stays")
+        XCTAssertEqual(visibility.allowed?.contains(neverApp), true)
+        XCTAssertEqual(visibility.allowed?.contains("org.example.AlsoNever"), false, "not the rest of the private group")
         scheduler.fireAll()
-        XCTAssertEqual(organizer.mode, .expanded, "back to the person's choice, not forced collapsed")
         XCTAssertEqual(visibility.allowed?.contains(neverApp), false)
+        organizer.stopForModule()
+    }
+
+    func testAnOpenedItemHidesAgainEvenWithNeverDelay() {
+        let organizer = service(enabledDefaults(delay: .never))
+        organizer.start()
+        organizer.setCollapsed(true)
+        organizer.open(item(neverApp))
+        XCTAssertEqual(scheduler.pending.map(\.delay), [30], "\"Asla\" covers the button, not a one-off open")
+        organizer.stopForModule()
+    }
+
+    func testRescanningKeepsAVisibilityError() async {
+        trusted = true
+        visibility.failure = "MenuBarAgent refused"
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        organizer.setCollapsed(true)
+        await organizer.refresh()
+        XCTAssertEqual(organizer.error, "MenuBarAgent refused")
+        organizer.stopForModule()
+    }
+
+    func testMovingIsRefusedWhileVisibilityChanges() {
+        trusted = true
+        visibility.deferred = true
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        organizer.setCollapsed(true)
+        XCTAssertTrue(organizer.changingVisibility)
+        organizer.move(item("org.example.Visible", x: 600), .before, relativeTo: item("org.example.Other", x: 400))
+        XCTAssertNil(organizer.movingItemID)
+        organizer.stopForModule()
+    }
+
+    func testAMoveNeverStartsFromAFrameTheLatestScanDidNotSee() async {
+        trusted = true
+        let source = item(hiddenApp, x: 1_000, pid: 1_000), anchor = item("org.example.Visible", x: 600, pid: 1_002)
+        scanned = [anchor, source]
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        await organizer.refresh()
+        scan.items = [anchor]
+        organizer.setCollapsed(true)
+        await organizer.refresh()
+        XCTAssertTrue(organizer.items.contains { $0.id == source.id }, "the last handle is kept for the list")
+        organizer.move(source, .before, relativeTo: anchor)
+        await settle { organizer.movingItemID == nil }
+        XCTAssertTrue(poster.posted.isEmpty, "the remembered frame is stale; nothing may be dragged")
+        XCTAssertNotNil(organizer.moveFailure)
+        organizer.stopForModule()
+    }
+
+    func testACancelledMoveIsNotReportedAsAFailure() async {
+        trusted = true
+        let source = item("org.example.Visible", x: 1_000, pid: 1_002), anchor = item(neverApp, x: 600, pid: 1_001)
+        scanned = [anchor, source]
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        await organizer.refresh()
+        organizer.move(source, .before, relativeTo: anchor)
+        organizer.cancelMove()
+        await settle { organizer.movingItemID == nil }
+        XCTAssertNil(organizer.movingItemID)
+        XCTAssertNil(organizer.moveFailure)
+        XCTAssertEqual(poster.posted.filter { $0.kind == .mouseDown }.count, poster.posted.filter { $0.kind == .mouseUp }.count,
+                       "a started drag is always released")
+        organizer.stopForModule()
+    }
+
+    func testGrantingPermissionStartsAScan() async {
+        scanned = [item("org.example.Visible")]
+        let organizer = service(enabledDefaults())
+        organizer.start()
+        XCTAssertFalse(organizer.scanned)
+        trusted = true
+        organizer.refreshPermission()
+        await settle { organizer.scanned }
+        XCTAssertTrue(organizer.items.contains { $0.id == item("org.example.Visible").id })
         organizer.stopForModule()
     }
 

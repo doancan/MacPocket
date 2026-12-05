@@ -80,16 +80,15 @@ public struct MenuBarOrganizerSettings: Equatable, Sendable {
     @discardableResult
     public mutating func setGroup(_ group: MenuBarItemGroup, for bundleID: String, ownBundleID: String?) -> Bool {
         guard Self.canHide(bundleID, ownBundleID: ownBundleID), self.group(of: bundleID) != group else { return false }
+        // A full group refuses rather than silently making the app visible.
+        if group == .hidden, hidden.count >= Self.maximumApplications { return false }
+        if group == .alwaysHidden, alwaysHidden.count >= Self.maximumApplications { return false }
         hidden.removeAll { $0 == bundleID }
         alwaysHidden.removeAll { $0 == bundleID }
         switch group {
         case .visible: break
-        case .hidden:
-            guard hidden.count < Self.maximumApplications else { return true }
-            hidden = (hidden + [bundleID]).sorted()
-        case .alwaysHidden:
-            guard alwaysHidden.count < Self.maximumApplications else { return true }
-            alwaysHidden = (alwaysHidden + [bundleID]).sorted()
+        case .hidden: hidden = (hidden + [bundleID]).sorted()
+        case .alwaysHidden: alwaysHidden = (alwaysHidden + [bundleID]).sorted()
         }
         return true
     }
@@ -155,22 +154,23 @@ public enum MenuBarAllowlist {
         "com.apple.notificationcenterui", "com.apple.loginwindow"
     ]
 
-    /// Running applications whose items the mode hides. Protected identifiers never appear.
+    /// Running applications whose items the mode hides. Protected identifiers never appear. `alsoShowing` lets
+    /// single apps through on top of the mode: an item opened from MacPocket's list shows alone, not its group.
     public static func blocked(running: Set<String>, settings: MenuBarOrganizerSettings, mode: MenuBarVisibilityMode,
-                               ownBundleID: String?) -> Set<String> {
+                               ownBundleID: String?, alsoShowing: Set<String> = []) -> Set<String> {
         let groups: [String]
         switch mode {
         case .collapsed: groups = settings.hidden + settings.alwaysHidden
         case .expanded: groups = settings.alwaysHidden
         case .revealAll: groups = []
         }
-        return Set(groups).intersection(running).filter { MenuBarOrganizerSettings.canHide($0, ownBundleID: ownBundleID) }
+        return Set(groups).intersection(running).subtracting(alsoShowing).filter { MenuBarOrganizerSettings.canHide($0, ownBundleID: ownBundleID) }
     }
 
     /// nil when the mode hides nothing: the caller then releases the restriction instead of applying one.
     public static func allowed(running: Set<String>, settings: MenuBarOrganizerSettings, mode: MenuBarVisibilityMode,
-                               ownBundleID: String?) -> Set<String>? {
-        let blocked = blocked(running: running, settings: settings, mode: mode, ownBundleID: ownBundleID)
+                               ownBundleID: String?, alsoShowing: Set<String> = []) -> Set<String>? {
+        let blocked = blocked(running: running, settings: settings, mode: mode, ownBundleID: ownBundleID, alsoShowing: alsoShowing)
         guard !blocked.isEmpty else { return nil }
         var allowed = running.subtracting(blocked).union(systemBundleIDs)
         if let ownBundleID { allowed.insert(ownBundleID) }

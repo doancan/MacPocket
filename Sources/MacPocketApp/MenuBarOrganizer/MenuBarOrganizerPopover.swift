@@ -33,6 +33,7 @@ struct MenuBarOrganizerPopover: View {
                     PocketSearchField("Simge ara…", text: $search, focus: $searchFocused)
                 }
                 if let error = service.error { PocketMessage(error, tone: .warning) }
+                if let itemError = service.itemError { PocketMessage(itemError, tone: .warning) }
                 list
             }
             Divider()
@@ -110,10 +111,12 @@ struct MenuBarOrganizerPopover: View {
 private struct MenuBarOrganizerCompactRow: View {
     @ObservedObject var service: MenuBarOrganizerService
     let item: ManagedMenuBarItem
+    /// Closes the footer's SwiftUI popover; the control's NSPopover is closed by the service.
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         HStack(spacing: PocketSpacing.s) {
-            Button { service.open(item) } label: {
+            Button { service.open(item); dismiss() } label: {
                 HStack(spacing: PocketSpacing.s) {
                     PocketAppIcon(url: item.applicationURL, size: 18)
                     Text(verbatim: item.title).lineLimit(1).truncationMode(.middle)

@@ -102,6 +102,12 @@ struct MenuBarOrganizerItemsTab: View {
                 Button("Yeniden Dene") { service.retryVisibility() }.fixedSize()
             }
         }
+        if let itemError = service.itemError {
+            HStack(spacing: PocketSpacing.m) {
+                PocketMessage(itemError, tone: .warning)
+                Button("Listeyi Yenile") { Task { await service.refresh() } }.fixedSize().disabled(service.scanning)
+            }
+        }
         if let failure = service.moveFailure {
             HStack(spacing: PocketSpacing.m) {
                 PocketMessage(failure, tone: .warning)
