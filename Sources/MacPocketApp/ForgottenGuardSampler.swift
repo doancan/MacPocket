@@ -11,8 +11,7 @@ final class ForgottenSystemSampler: ForgottenSampling {
     /// it would make both sets of percentages wrong. Two intervals of slack, after which a baseline is stale.
     private let monitor = ProcessMonitor(maximumSampleGap: ForgottenGuardService.sampleInterval * 2.5)
     private let discovery: any SimulatorDiscovering = DarwinSimulatorDiscovery()
-    /// The devices behind the `launchd_sim` processes last seen; read again only when those change.
-    private var simulatorCache: (roots: Set<ProcessIdentity>, devices: [BootedSimulator]) = ([], [])
+    private var simulatorCache = ForgottenSimulatorCache()
 
     static let simulatorBundleID = "com.apple.iphonesimulator"
     static let xcodeBundleID = "com.apple.dt.Xcode"
@@ -37,11 +36,11 @@ final class ForgottenSystemSampler: ForgottenSampling {
         let monitor = monitor
         let clock = ContinuousClock()
         let started = clock.now
-        let read: (ProcessSnapshot, [ProcessLineage])? = await Task.detached(priority: .utility) {
+        let read: (ProcessSnapshot, [ProcessLineage], Set<Int32>)? = await Task.detached(priority: .utility) {
             guard let snapshot = try? await monitor.snapshot() else { return nil }
-            return (snapshot, DarwinProcessLineageReader().lineages())
+            return (snapshot, DarwinProcessLineageReader().lineages(), DarwinProcessTable.interactiveShells(among: snapshot.processes))
         }.value
-        guard let (snapshot, lineages) = read else { return nil }
+        guard let (snapshot, lineages, interactiveShells) = read else { return nil }
         let simulators = await simulators(in: snapshot)
         let ownPID = getpid()
         let appPIDs = Set(apps.map(\.pid))
@@ -58,21 +57,17 @@ final class ForgottenSystemSampler: ForgottenSampling {
             protectedPaths: Self.protectedPaths,
             simulatorAppName: apps.first { $0.bundleID == Self.simulatorBundleID }?.name,
             xcodeName: apps.first { $0.bundleID == Self.xcodeBundleID }?.name,
-            ownPID: ownPID, currentUserID: getuid())
+            ownPID: ownPID, currentUserID: getuid(), interactiveShellPIDs: interactiveShells)
         return ForgottenSample(snapshot: snapshot, simulators: simulators, context: context,
                                costSeconds: Double(cost.components.seconds) + Double(cost.components.attoseconds) / 1e18)
     }
 
-    /// `launchctl list` runs only while a simulator is up and its devices changed since the last read.
+    /// `launchctl list` runs only while a simulator is up and its devices are not all known.
     private func simulators(in snapshot: ProcessSnapshot) async -> [BootedSimulator] {
         let roots = Set(snapshot.processes.filter { $0.command.hasSuffix("/launchd_sim") }.map(\.identity))
-        guard !roots.isEmpty else {
-            simulatorCache = ([], [])
-            return []
-        }
-        if roots == simulatorCache.roots { return simulatorCache.devices }
+        if let known = simulatorCache.devices(for: roots) { return known }
         let devices = await discovery.bootedSimulators()
-        simulatorCache = (roots, devices)
+        simulatorCache.store(devices, for: roots)
         return devices
     }
 
@@ -87,4 +82,24 @@ final class ForgottenSystemSampler: ForgottenSampling {
     }
 
     private nonisolated static let bundleIdentifiers = Mutex<[String: String?]>([:])
+}
+
+/// The devices behind the `launchd_sim` processes last read. A read that left one of them without a device (`launchctl`
+/// timed out, or the device's job was not registered yet) is not trusted: the next pass asks again.
+struct ForgottenSimulatorCache {
+    private var roots: Set<ProcessIdentity> = []
+    private var devices: [BootedSimulator] = []
+
+    /// The known devices, or nil when they must be read.
+    func devices(for roots: Set<ProcessIdentity>) -> [BootedSimulator]? {
+        guard !roots.isEmpty else { return [] }
+        let identified = Set(devices.map(\.launchdPID))
+        guard roots == self.roots, roots.allSatisfy({ identified.contains($0.pid) }) else { return nil }
+        return devices
+    }
+
+    mutating func store(_ devices: [BootedSimulator], for roots: Set<ProcessIdentity>) {
+        self.roots = roots
+        self.devices = devices
+    }
 }
