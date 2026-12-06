@@ -128,6 +128,8 @@ enum PocketTheme {
     static let disk = Color(hex: 0x22A55B)
     static let cleanup = Color(hex: 0xF2545B)
     static let power = Color(hex: 0xFF8A00)
+    /// Keep Awake's coffee-cup color, wherever the feature shows its own icon.
+    static let keepAwake = Color(hex: 0xA0703C)
 }
 
 /// Each module has its own color identity, as in System Settings.

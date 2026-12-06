@@ -82,6 +82,8 @@ final class UpdateService: NSObject, ObservableObject {
         guard case .ready = status.phase, let installNow, PocketActivity.blocker == nil else { return }
         send(.restartRequested)
         Self.restartingFromCue = true
+        // Set on every attempt: Sparkle reports the relaunch only once per update, and a refused quit clears it.
+        WhatsNewModel.markRelaunchedByUpdate()
         installNow()
         restartFallback?.cancel()
         restartFallback = Task { [weak self] in

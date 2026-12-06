@@ -403,7 +403,7 @@ private struct KeepAwakeTile: View {
 
     var body: some View {
         let session = model.awakeSession?.active == true ? model.awakeSession : nil
-        DashboardTile(title: "Uyanık Tut", icon: "cup.and.saucer.fill", tint: Color(hex: 0xA0703C), open: open, destinationName: destinationName) {
+        DashboardTile(title: "Uyanık Tut", icon: "cup.and.saucer.fill", tint: PocketTheme.keepAwake, open: open, destinationName: destinationName) {
             if let session {
                 VStack(alignment: .leading, spacing: 2) {
                     if let end = session.endsAt {

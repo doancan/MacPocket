@@ -76,7 +76,7 @@ enum WhatsNewLink: Equatable {
             if let tool = HubTool.catalog.first(where: { $0.id == id }) { (tool.icon, tool.category.tint) }
             else if let tab = NetworkTab(rawValue: id) { (tab.symbol, PocketPage.network.tint) }
             else if let tab = DiskManagerTab(stored: id) { (tab.symbol, PocketPage.diskManager.tint) }
-            else if id == "keep-awake" { ("cup.and.saucer.fill", Color(hex: 0xA0703C)) }
+            else if id == "keep-awake" { ("cup.and.saucer.fill", PocketTheme.keepAwake) }
             else { ("sparkles", PocketTheme.accent) }
         }
     }
