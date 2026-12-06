@@ -28,7 +28,7 @@ public enum ScreenshotFormat: String, Codable, CaseIterable, Sendable {
     public var supportsTransparency: Bool { self != .jpg }
 }
 
-public struct ScreenshotSettings: Codable, Equatable, Sendable {
+public struct ScreenshotSettings: DefaultedSettings, Equatable, Sendable {
     public var format = ScreenshotFormat.png
     /// 0…1, used for JPEG and HEIC.
     public var quality = 0.9
@@ -54,7 +54,7 @@ public struct ScreenshotSettings: Codable, Equatable, Sendable {
     public init() {}
 
     public static func load(from defaults: UserDefaults) -> ScreenshotSettings {
-        defaults.data(forKey: storageKey).flatMap { try? JSONDecoder().decode(ScreenshotSettings.self, from: $0) } ?? ScreenshotSettings()
+        stored(in: defaults, key: storageKey)
     }
 
     public func save(to defaults: UserDefaults) {

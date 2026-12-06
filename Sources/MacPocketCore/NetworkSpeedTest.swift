@@ -1,7 +1,7 @@
 import Foundation
 
 /// Options for macOS's built-in `networkQuality` measurement (Apple's test servers, no third party).
-public struct SpeedTestOptions: Codable, Equatable, Sendable {
+public struct SpeedTestOptions: DefaultedSettings, Equatable, Sendable {
     public enum Mode: String, Codable, CaseIterable, Sendable {
         /// Upload and download at once: closest to real load, and how Apple reports responsiveness.
         case parallel

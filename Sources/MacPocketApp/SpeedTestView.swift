@@ -17,8 +17,7 @@ final class SpeedTestModel: ObservableObject {
     static let shared = SpeedTestModel()
 
     private init() {
-        options = UserDefaults.standard.data(forKey: Self.optionsKey)
-            .flatMap { try? JSONDecoder().decode(SpeedTestOptions.self, from: $0) } ?? SpeedTestOptions()
+        options = SpeedTestOptions.stored(in: .standard, key: Self.optionsKey)
         history = SpeedTestHistory.load(from: .standard)
     }
 

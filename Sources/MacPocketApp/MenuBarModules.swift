@@ -918,7 +918,7 @@ private struct AwakeAutomationLine: View {
     @AppStorage(AwakeAutomationSettings.key) private var stored = Data()
 
     private var enabled: Bool {
-        (try? JSONDecoder().decode(AwakeAutomationSettings.self, from: stored))?.enabled ?? false
+        AwakeAutomationSettings.decodeKeepingStoredValues(from: stored)?.enabled ?? false
     }
 
     var body: some View {

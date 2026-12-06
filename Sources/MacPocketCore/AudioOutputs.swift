@@ -22,7 +22,7 @@ public struct AudioOutputDevice: Equatable, Hashable, Identifiable, Sendable {
     public var isPersonal: Bool { kind == .headphones || kind == .bluetooth }
 }
 
-public struct AudioOutputSettings: Codable, Equatable, Sendable {
+public struct AudioOutputSettings: DefaultedSettings, Equatable, Sendable {
     /// Devices the shortcut cycles through, by UID; empty cycles through all of them.
     public var cycle: [String] = []
     public var shortcut: KeyCombo? = KeyCombo(keyCode: 0, modifiers: [.control, .option, .shift]) // ⌃⌥⇧A
@@ -33,7 +33,7 @@ public struct AudioOutputSettings: Codable, Equatable, Sendable {
     public init() {}
 
     public static func load(from defaults: UserDefaults) -> AudioOutputSettings {
-        defaults.data(forKey: storageKey).flatMap { try? JSONDecoder().decode(AudioOutputSettings.self, from: $0) } ?? AudioOutputSettings()
+        stored(in: defaults, key: storageKey)
     }
 
     public func save(to defaults: UserDefaults) {
