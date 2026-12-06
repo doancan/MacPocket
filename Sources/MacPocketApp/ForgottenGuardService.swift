@@ -332,7 +332,10 @@ final class ForgottenGuardService {
         if report.summary == .stopped || report.summary == .alreadyGone { findings.removeAll { $0.key == finding.key } }
         notice = Self.message(for: report, title: finding.title)
         if automatic, report.summary == .stopped {
-            notify(finding, kind: .stopped)
+            // It replaces the grace notification and stays: the person it is for was away. Not tracked, so the group
+            // ending (which the stop just did) does not take it back.
+            notified[Self.identifier(for: finding.key)] = nil
+            post(finding, kind: .stopped)
         } else {
             withdraw(finding.key)
         }
@@ -380,9 +383,14 @@ final class ForgottenGuardService {
         "MacPocket.forgotten.\(key.root.pid).\(key.root.startSeconds).\(key.root.startMicroseconds)"
     }
 
+    /// Posts and tracks it, so it is withdrawn when the work ends or is dealt with.
     private func notify(_ finding: ForgottenFinding, kind: ForgottenNotificationContent.Kind) {
+        notified[Self.identifier(for: finding.key)] = finding
+        post(finding, kind: kind)
+    }
+
+    private func post(_ finding: ForgottenFinding, kind: ForgottenNotificationContent.Kind) {
         let identifier = Self.identifier(for: finding.key)
-        notified[identifier] = finding
         notifier.post(ForgottenNotificationContent(identifier: identifier, kind: kind,
                                                    title: ForgottenText.notificationTitle(finding, kind: kind,
                                                                                           graceSeconds: settings.autoGraceSeconds),
