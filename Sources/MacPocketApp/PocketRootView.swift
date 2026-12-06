@@ -441,7 +441,10 @@ enum PocketLinks {
     static var changelog: URL { changelog(language: Bundle.main.preferredLocalizations.first) }
 
     static func changelog(language: String?) -> URL {
-        site.appending(path: language == "tr" ? "tr/changelog/" : "changelog/")
+        switch ReleaseNotes.Language(appLanguage: language) {
+        case .turkish: site.appending(path: "tr/changelog/")
+        case .english: site.appending(path: "changelog/")
+        }
     }
 }
 

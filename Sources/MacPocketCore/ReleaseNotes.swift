@@ -4,6 +4,19 @@ import Foundation
 /// CHANGELOG.tr.md at build time by `scripts/site/build-changelog.py --release-notes`. Newest release first;
 /// the Unreleased section is never included. Text is plain (no markdown).
 public struct ReleaseNotes: Equatable, Sendable {
+    /// The language release notes are shown in. Turkish is the one exception: whoever runs MacPocket in Turkish
+    /// reads Turkish notes, everyone else (English and any language added later) reads English.
+    public enum Language: String, Sendable {
+        case english = "en", turkish = "tr"
+
+        /// `appLanguage` is the app's localization, such as `Bundle.main.preferredLocalizations.first` ("tr",
+        /// "tr-TR", "en", "de"); nil reads English.
+        public init(appLanguage: String?) {
+            let code = appLanguage.flatMap { Locale(identifier: $0).language.languageCode?.identifier }
+            self = code == "tr" ? .turkish : .english
+        }
+    }
+
     /// The one schema this version reads; a different one means the file came from an incompatible build.
     public static let schema = 1
 
