@@ -187,7 +187,6 @@ struct ToolPage: View {
             PracticalToolsView()
             #endif
         case .screenCleaning: ScreenCleaningView()
-        case .diagnostics: SystemToolsView()
         case .windowSwitcher: WindowSwitcherView()
         case .hiddenSettings: HiddenSettingsView()
         case .clipboard: ClipboardHistoryView()
