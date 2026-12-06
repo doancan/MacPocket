@@ -7,6 +7,12 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+### Improved
+- **Güncellemeler:** MacPocket Türkçe çalışırken güncelleme penceresi sürüm notlarını Türkçe gösterir.
+
+### Security
+- **Güncellemeler:** MacPocket yalnızca güncellemenin değil güncelleme listesinin de imzasını denetler ve bir güncellemeyi açmadan önce doğrular; yolda değiştirilmiş bir liste ya da arşiv reddedilir.
+
 ## 1.3.1 — December 6, 2026
 
 ### Features

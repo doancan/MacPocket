@@ -10,8 +10,10 @@
 # CFBundleVersion does not go up from the previous tag.
 # signing exists because the privileged helper falls back to trusting its bundle identifier alone when it has no
 # signing team (Sources/MacPocketHelper/main.swift, ADR 0003); a release must never ship in that state.
-# published fails when a checksum, the appcast version, the download URL or the archive size is wrong, so a broken
-# release is noticed minutes after it ships, not when an update fails on someone's Mac.
+# published fails when a checksum, the appcast version, the download URL, the archive size, the release notes in
+# either language or the feed signature is wrong, so a broken release is noticed minutes after it ships, not when
+# an update fails on someone's Mac. The app sets SURequireSignedFeed: a feed not signed by SUPublicEDKey's key
+# stops every update.
 set -euo pipefail
 
 plist_buddy=/usr/libexec/PlistBuddy
@@ -113,7 +115,15 @@ if not re.search(r'sparkle:edSignature="[^"]+"', text):
 length = int(field(r'length="(\d+)"', "length"))
 if length != os.path.getsize(zip_path):
     sys.exit(f"release-checks: appcast length {length} is not the archive size {os.path.getsize(zip_path)}")
+for lang in ("en", "tr"):
+    if not re.search(rf'<description xml:lang="{lang}"><!\[CDATA\[\s*<h3>', text):
+        sys.exit(f"release-checks: appcast has no {lang} release notes")
 PY
+}
+
+check_feed_signature() { # <appcast> <public key>
+    swift "$scripts_dir/release/verify-feed-signature.swift" "$1" "$2" >/dev/null \
+        || die "the appcast is not signed by the app's key (SUPublicEDKey); the app refuses an unsigned or foreign feed"
 }
 
 published() { # <dir> <version> <build> <tag>
@@ -127,10 +137,11 @@ published() { # <dir> <version> <build> <tag>
     cmp -s "$dmg" "$dir/MacPocket-macOS-arm64.dmg" || die "the version-less dmg (the website's download link) differs from the versioned one"
     check_appcast "$dir/appcast.xml" "$version" "$build" "$tag" "$zip"
     if [[ "$(uname)" == Darwin ]]; then
+        check_feed_signature "$dir/appcast.xml" "$("$plist_buddy" -c 'Print :SUPublicEDKey' Resources/Info.plist)"
         xcrun stapler validate "$dmg" >/dev/null || die "the dmg has no valid notarization ticket"
         spctl --assess --type open --context context:primary-signature "$dmg" 2>/dev/null || die "Gatekeeper rejects the dmg"
     fi
-    echo "release-checks: $tag assets verified (checksums, appcast, notarization)"
+    echo "release-checks: $tag assets verified (checksums, appcast, feed signature, notarization)"
 }
 
 # --- self test ------------------------------------------------------------------------------------------------
@@ -203,8 +214,10 @@ self_test() {
     printf 'dmg-bytes' >MacPocket-1.1.0-macOS-arm64.dmg
     cp MacPocket-1.1.0-macOS-arm64.dmg MacPocket-macOS-arm64.dmg
     shasum -a 256 ./*.zip ./*.dmg | sed 's# \./# #' >SHA256SUMS
-    appcast() { # <build> <version> <length>
-        printf '<rss><channel><item><sparkle:version>%s</sparkle:version><sparkle:shortVersionString>%s</sparkle:shortVersionString><enclosure url="https://github.com/o/r/releases/download/v1.1.0/MacPocket-1.1.0-macOS-arm64.zip" type="application/octet-stream" sparkle:edSignature="abc" length="%s" /></item></channel></rss>\n' "$1" "$2" "$3" >appcast.xml
+    appcast() { # <build> <version> <length> [<release notes languages>]
+        local notes="" lang
+        for lang in ${4-en tr}; do notes+="<description xml:lang=\"$lang\"><![CDATA[<h3>Fixed</h3><ul><li>x</li></ul>]]></description>"; done
+        printf '<rss><channel><item><sparkle:version>%s</sparkle:version><sparkle:shortVersionString>%s</sparkle:shortVersionString>%s<enclosure url="https://github.com/o/r/releases/download/v1.1.0/MacPocket-1.1.0-macOS-arm64.zip" type="application/octet-stream" sparkle:edSignature="abc" length="%s" /></item></channel></rss>\n' "$1" "$2" "$notes" "$3" >appcast.xml
     }
     appcast 5 1.1.0 9
     appcast_check() { bash -c "$(declare -f check_appcast); check_appcast \"\$@\"" _ "$@"; }
@@ -213,6 +226,15 @@ self_test() {
     appcast 5 1.0.9 9; expect fail "appcast version" appcast_check appcast.xml 1.1.0 5 v1.1.0 MacPocket-1.1.0-macOS-arm64.zip
     appcast 5 1.1.0 8; expect fail "appcast length" appcast_check appcast.xml 1.1.0 5 v1.1.0 MacPocket-1.1.0-macOS-arm64.zip
     appcast 5 1.1.0 9; expect fail "appcast tag" appcast_check appcast.xml 1.1.0 5 v1.2.0 MacPocket-1.1.0-macOS-arm64.zip
+    appcast 5 1.1.0 9 en; expect fail "appcast without Turkish notes" appcast_check appcast.xml 1.1.0 5 v1.1.0 MacPocket-1.1.0-macOS-arm64.zip
+    appcast 5 1.1.0 9 tr; expect fail "appcast without English notes" appcast_check appcast.xml 1.1.0 5 v1.1.0 MacPocket-1.1.0-macOS-arm64.zip
+
+    # The feed signature check (CryptoKit, so macOS only); published() runs it on the downloaded appcast.
+    if [[ "$(uname)" == Darwin ]]; then
+        swift "$scripts_dir/release/verify-feed-signature.swift" --self-test >/dev/null || fail "verify-feed-signature self-test"
+        appcast 5 1.1.0 9
+        expect fail "unsigned feed" bash -c "scripts_dir='$scripts_dir'; $(declare -f die check_feed_signature); check_feed_signature appcast.xml MuuM3vPVr12fsO7/rZ9i1YZ5AAGXUu+f2Vmb4YFaApo="
+    fi
 
     [[ $failures -eq 0 ]] && echo "release-checks: self-test passed"
     return $((failures > 0))

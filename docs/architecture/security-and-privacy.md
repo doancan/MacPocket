@@ -7,7 +7,7 @@ is limited to the features listed below.
 
 | Feature | Destination | Data sent |
 | --- | --- | --- |
-| Updates | GitHub Releases (`appcast.xml`) via Sparkle | Standard update check; system profiling is disabled |
+| Updates | GitHub Releases (`appcast.xml`) via Sparkle | Standard update check; system profiling is disabled. The feed and the archive must carry the project's EdDSA signature ([ADR 0009](../decisions/0009-require-a-signed-update-feed.md)) |
 | Connection diagnostics, speed test | Public resolvers and test endpoints | Probe traffic only |
 | Weather (menu bar) | The forecast provider the user picks: Visual Crossing, MET Norway or Open-Meteo without a key, or WeatherAPI.com, Pirate Weather, OpenWeather or Tomorrow.io with the user's own free API key | Coordinates of the selected city; the user's key goes only to that provider |
 | AI usage tracking | Provider usage endpoints (Claude, OpenAI/Codex, xAI/Grok) | The user's own access token, sent to that provider only |

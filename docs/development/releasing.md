@@ -124,12 +124,14 @@ change to the app's contract: raise `schema` and update the app's decoder in the
    component without a team would make the privileged helper trust its bundle identifier alone.
 6. Notarizes and staples the app.
 7. Builds, notarizes and staples the disk image.
-8. Signs the update zip with the Sparkle EdDSA key and generates `appcast.xml`.
+8. Signs the update zip with the Sparkle EdDSA key, generates `appcast.xml` with the release notes in English and
+   Turkish (`<description xml:lang="…">`; Sparkle shows the app's language), signs the feed itself with the same
+   key and checks that signature against `SUPublicEDKey` (`scripts/release/make-appcast.sh`).
 9. Creates the GitHub release with the zip, the dmg, a version-less copy of the dmg (the website's download link), `SHA256SUMS` and `appcast.xml`.
 10. Deletes the temporary keychain and signing material.
 11. A second job (`verify-published`) downloads the published assets and checks the checksums, that the
-    version-less dmg equals the versioned one, the appcast version, build, URL and archive length, the
-    notarization ticket and Gatekeeper's verdict. A failure leaves the release up but turns the run red.
+    version-less dmg equals the versioned one, the appcast version, build, URL and archive length, its release notes
+    in both languages, the feed signature against `SUPublicEDKey`, the notarization ticket and Gatekeeper's verdict. A failure leaves the release up but turns the run red.
 
 The app's `SUFeedURL` points at `releases/latest/download/appcast.xml`, so
 publishing a release is what ships the update to existing installs.
@@ -142,7 +144,7 @@ publishing a release is what ships the update to existing installs.
 | `APPLE_TEAM_ID` | Team for signing and notarization |
 | `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` | Notarization credentials |
 | `MACPOCKET_FILTER_HOST_PROFILE`, `MACPOCKET_FILTER_PROVIDER_PROFILE` | Provisioning profiles for the network filter |
-| `SPARKLE_ED_PRIVATE_KEY` | Signs update archives; the public key is in `Info.plist` |
+| `SPARKLE_ED_PRIVATE_KEY` | Signs update archives and the appcast; the public key is in `Info.plist` |
 
 Never commit signing inputs; `.gitignore` excludes certificates and profiles.
 
@@ -168,9 +170,17 @@ The 1.0.0 certificate expires on **February 1, 2027**. Renew it at least a month
 Keep the team the same: the bundle identifiers, the helper's client requirement and installed copies are tied to it.
 
 The Sparkle private key exists only as the `SPARKLE_ED_PRIVATE_KEY` secret. GitHub never shows a secret again, so
-keep an offline copy; without it no update can be published to installed copies.
+keep an offline copy; without it no update can be published to installed copies. From 1.3.2 the app sets
+`SURequireSignedFeed` and `SUVerifyUpdateBeforeExtraction`: it refuses an appcast that this key did not sign and
+checks an update's signature before unpacking it. Earlier versions (1.0.0 to 1.3.1, all on Sparkle 2.10.1) ignore
+the feed signature, so they accept the signed feed and update to a version that requires it.
 
 ## Rolling back
 
-Delete the GitHub release and tag, or publish a new patch release. Sparkle clients
-follow whichever appcast `latest` serves, so a fixed patch release supersedes a bad one.
+Publish a new patch release. Sparkle clients follow whichever appcast `latest` serves, so a fixed patch release
+supersedes a bad one.
+
+Do not delete the latest release to fall back to an older one. From 1.3.2 the app requires a signed appcast
+([ADR 0009](../decisions/0009-require-a-signed-update-feed.md)); the appcasts of 1.3.1 and earlier are unsigned, so
+if `latest` served one of them again, every install of 1.3.2 or later would refuse it and stop finding updates.
+Deleting a release is only safe while the release before it also has a signed appcast.
