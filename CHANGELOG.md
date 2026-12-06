@@ -8,6 +8,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ### Features
 - **Startup Items:** The page also lists login items and helpers that apps carry inside their bundle, and splits what you can act on from what macOS and apps manage. Your own agents can be turned on or off in place, leftovers whose program was deleted are flagged, and your own leftovers and broken files can be moved to the Trash after a confirmation; for leftovers and broken files installed for all users, the exact Terminal command to remove them is shown to copy.
 
+### Improved
+- **Tools:** Quick Actions has its own tile under System and Maintenance on the Tools page. Before, it could only be opened from the Overview and the Command Bar.
+
 ### Changed
 - **USB & Thunderbolt:** The Cable Impact Map became the page's "What happens if I unplug it?" panel: select a USB device or Thunderbolt port to see, in one line and then in detail, the disks, open files, network sessions and displays that depend on its cable, with ejecting handed to Disk Manager. A Thunderbolt SSD's disk is listed under its cable, the Mac's own network ports are not offered for manual pairing, and disks and open files are checked only after you select something. Links, favorites and the last-opened page of the old tool open USB & Thunderbolt.
 
