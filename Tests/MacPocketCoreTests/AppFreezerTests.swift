@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import MacPocketCore
 import MacPocketTestSupport
@@ -269,15 +270,15 @@ final class DarwinProcessSignalerTests: XCTestCase {
     }
 
     func testRefusesLaunchdAndItself() {
-        var asked: [pid_t] = []
+        let asked = Mutex<[pid_t]>([])
         let signaler = DarwinProcessSignaler { pid in
-            asked.append(pid)
+            asked.withLock { $0.append(pid) }
             return ProcessStamp(pid: pid, startSeconds: 1, startMicroseconds: 1)
         }
         signaler.send(SIGCONT, to: ProcessStamp(pid: 1, startSeconds: 1, startMicroseconds: 1))
         signaler.send(SIGCONT, to: ProcessStamp(pid: 0, startSeconds: 1, startMicroseconds: 1))
         signaler.send(SIGCONT, to: ProcessStamp(pid: getpid(), startSeconds: 1, startMicroseconds: 1))
-        XCTAssertEqual(asked, [], "rejected before the process is even looked up")
+        XCTAssertEqual(asked.withLock { $0 }, [], "rejected before the process is even looked up")
     }
 }
 

@@ -119,8 +119,9 @@ public actor ProcessMonitor {
 
     public init() { self.init(maximumSampleGap: Self.maximumSampleGapSeconds) }
 
-    /// - Parameter maximumSampleGap: seconds after which a CPU baseline is discarded; tests shorten it.
-    init(maximumSampleGap: Double) {
+    /// - Parameter maximumSampleGap: seconds after which a CPU baseline is discarded. A sampler with a longer
+    ///   cadence than the process list (the forgotten-processes guard) needs a longer one; tests shorten it.
+    public init(maximumSampleGap: Double) {
         self.maximumSampleGap = maximumSampleGap
         var ancestors: Set<Int32> = [0, 1, getpid()]
         var next = getppid()

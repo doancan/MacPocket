@@ -5,6 +5,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Features
+- **Forgotten Processes:** MacPocket notices work that keeps a core busy for half an hour with nobody watching, such as a simulator booted days ago (including Xcode Previews devices), a headless browser a test left behind or a dev server whose terminal was closed. Processes that belong together are judged as one, sleep is never counted as busy time, and your apps, macOS itself and anything running in an open terminal or editor are never stopped automatically. Stopping checks each process again first, so a process that took over an old process ID is never touched, and a simulator is shut down properly instead of having its parts killed.
+
 ## 1.3.2 — December 6, 2026
 
 ### Features
