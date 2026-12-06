@@ -69,7 +69,7 @@ final class ScreenGrabService: ObservableObject {
 
     enum Action: String, CaseIterable, Codable { case text, code, color }
 
-    struct Settings: Codable, Equatable {
+    struct Settings: DefaultedSettings, Equatable {
         var shortcuts: [Action: KeyCombo] = [
             .text: KeyCombo(keyCode: 17, modifiers: [.control, .option, .shift]), // T
             .code: KeyCombo(keyCode: 12, modifiers: [.control, .option, .shift]), // Q
@@ -95,8 +95,7 @@ final class ScreenGrabService: ObservableObject {
     private var hotKeys: [Action: PocketGlobalHotKey] = [:]
 
     private init() {
-        settings = UserDefaults.standard.data(forKey: Settings.storageKey)
-            .flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
+        settings = Settings.stored(in: .standard, key: Settings.storageKey)
     }
 
     func stopForModule() {

@@ -21,7 +21,7 @@ public enum AwakeAutomationMatch: String, Codable, CaseIterable, Sendable, Ident
         }
     }
 }
-public struct AwakeAutomationSettings: Codable, Equatable, Sendable {
+public struct AwakeAutomationSettings: DefaultedSettings, Equatable, Sendable {
     public var enabled = false
     public var conditions: Set<AwakeAutomationCondition> = []
     public var match = AwakeAutomationMatch.all
@@ -33,8 +33,7 @@ public struct AwakeAutomationSettings: Codable, Equatable, Sendable {
     public init() {}
     public static let key = "MacPocket.power.awakeAutomation"
     public static func load(from defaults: UserDefaults) -> Self {
-        guard let data = defaults.data(forKey: key), let value = try? JSONDecoder().decode(Self.self, from: data) else { return .init() }
-        return value
+        stored(in: defaults, key: key)
     }
     public func save(to defaults: UserDefaults) { if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) } }
     public var durationSeconds: Double { Double(maximumMinutes > 0 && maximumMinutes <= 10_080 ? maximumMinutes : 120) * 60 }

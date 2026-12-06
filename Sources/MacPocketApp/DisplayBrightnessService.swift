@@ -36,7 +36,7 @@ final class DisplayBrightnessService: ObservableObject {
         case modern, capsule, classic
     }
 
-    struct Settings: Codable, Equatable {
+    struct Settings: DefaultedSettings, Equatable {
         var keysEnabled = false
         var target = Target.underPointer
         var showIndicator = true
@@ -111,8 +111,7 @@ final class DisplayBrightnessService: ObservableObject {
     private static let softwareFloor = 0.12
 
     private init() {
-        settings = UserDefaults.standard.data(forKey: Settings.storageKey)
-            .flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
+        settings = Settings.stored(in: .standard, key: Settings.storageKey)
     }
 
     func stopForModule() {
@@ -345,8 +344,7 @@ final class DisplayBrightnessService: ObservableObject {
     /// is unavailable, without constructing its service or listeners.
     static func restoreInterruptedLevels(_ levels: [UInt32: Double]) {
         guard !levels.isEmpty else { return }
-        var settings = UserDefaults.standard.data(forKey: Settings.storageKey)
-            .flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
+        var settings = Settings.stored(in: .standard, key: Settings.storageKey)
         let displays = onlineExternalDisplays().filter { levels[$0] != nil }
         let matches = DisplayMatcher.match(displays.map { (id: $0, vendor: CGDisplayVendorNumber($0), product: CGDisplayModelNumber($0),
                                                            serial: CGDisplaySerialNumber($0)) }, registry: DisplayRegistry.scan())

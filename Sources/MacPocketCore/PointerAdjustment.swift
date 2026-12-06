@@ -1,7 +1,7 @@
 import Foundation
 
 /// Pointer speed and acceleration of one kind of device. Off by default; a nil speed keeps the system's speed.
-public struct PointerSettings: Codable, Equatable, Sendable {
+public struct PointerSettings: DefaultedSettings, Equatable, Sendable {
     public var enabled = false
     /// The pointing service's acceleration value, on System Settings' 0...3 scale. Values above 3 change nothing:
     /// the system's acceleration curves end at 3 and a higher index uses the last curve.
@@ -15,7 +15,7 @@ public struct PointerSettings: Codable, Equatable, Sendable {
 
     public static func load(from defaults: UserDefaults, key: String) -> Self {
         guard let data = defaults.data(forKey: key), data.count <= 4_096,
-              var settings = try? JSONDecoder().decode(Self.self, from: data) else { return .init() }
+              var settings = decodeKeepingStoredValues(from: data) else { return .init() }
         settings.speed = settings.speed.flatMap { $0.isFinite ? min(max($0, speedRange.lowerBound), speedRange.upperBound) : nil }
         return settings
     }

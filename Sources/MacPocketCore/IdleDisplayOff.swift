@@ -2,7 +2,7 @@ import Foundation
 
 /// "Turn the display off when idle, but keep the Mac awake." Applies only while a MacPocket keep-awake
 /// session (manual or automatic) holds the system and does not also hold the display.
-public struct IdleDisplayOffSettings: Codable, Equatable, Sendable {
+public struct IdleDisplayOffSettings: DefaultedSettings, Equatable, Sendable {
     public static let allowedMinutes = [1, 2, 5, 10, 15, 30]
     public static let defaultMinutes = 5
     public static let key = "MacPocket.power.idleDisplayOff"
@@ -12,8 +12,7 @@ public struct IdleDisplayOffSettings: Codable, Equatable, Sendable {
     public init() {}
 
     public static func load(from defaults: UserDefaults) -> Self {
-        guard let data = defaults.data(forKey: key), let value = try? JSONDecoder().decode(Self.self, from: data) else { return .init() }
-        return value
+        stored(in: defaults, key: key)
     }
     public func save(to defaults: UserDefaults) { if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) } }
 

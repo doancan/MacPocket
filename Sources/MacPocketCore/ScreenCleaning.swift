@@ -9,7 +9,7 @@ public enum CleaningColor: String, Codable, CaseIterable, Identifiable, Sendable
     public var usesDarkText: Bool { !isDark }
 }
 
-public struct ScreenCleaningSettings: Codable, Equatable, Sendable {
+public struct ScreenCleaningSettings: DefaultedSettings, Equatable, Sendable {
     public static let storageKey = "MacPocket.screenCleaning.settings"
 
     public var color = CleaningColor.black
@@ -20,7 +20,7 @@ public struct ScreenCleaningSettings: Codable, Equatable, Sendable {
     public init() {}
 
     public static func load(from defaults: UserDefaults) -> ScreenCleaningSettings {
-        defaults.data(forKey: storageKey).flatMap { try? JSONDecoder().decode(ScreenCleaningSettings.self, from: $0) } ?? ScreenCleaningSettings()
+        stored(in: defaults, key: storageKey)
     }
 
     public func save(to defaults: UserDefaults) {

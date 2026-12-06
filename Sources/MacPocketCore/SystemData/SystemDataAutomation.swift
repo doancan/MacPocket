@@ -2,7 +2,7 @@ import Foundation
 
 /// Everything here is opt-in and off by default. Nothing in this file touches the disk or the network: it
 /// only decides.
-public struct SystemDataAutomationSettings: Codable, Equatable, Sendable {
+public struct SystemDataAutomationSettings: DefaultedSettings, Equatable, Sendable {
     public static let key = "MacPocket.systemData.automation"
     public static let allowedLowSpaceGigabytes = [5, 10, 20, 50]
 
@@ -18,8 +18,7 @@ public struct SystemDataAutomationSettings: Codable, Equatable, Sendable {
     public init() {}
 
     public static func load(from defaults: UserDefaults) -> Self {
-        guard let data = defaults.data(forKey: key), let value = try? JSONDecoder().decode(Self.self, from: data) else { return .init() }
-        return value
+        stored(in: defaults, key: key)
     }
     public func save(to defaults: UserDefaults) { if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) } }
 
@@ -30,7 +29,7 @@ public struct SystemDataAutomationSettings: Codable, Equatable, Sendable {
     }
 }
 
-public struct SystemDataAutomationState: Codable, Equatable, Sendable {
+public struct SystemDataAutomationState: DefaultedSettings, Equatable, Sendable {
     public static let key = "MacPocket.systemData.automationState"
 
     public var lastScan: Date?
@@ -43,8 +42,7 @@ public struct SystemDataAutomationState: Codable, Equatable, Sendable {
     public init() {}
 
     public static func load(from defaults: UserDefaults) -> Self {
-        guard let data = defaults.data(forKey: key), let value = try? JSONDecoder().decode(Self.self, from: data) else { return .init() }
-        return value
+        stored(in: defaults, key: key)
     }
     public func save(to defaults: UserDefaults) { if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) } }
 }

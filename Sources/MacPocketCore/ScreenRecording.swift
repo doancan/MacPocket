@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ScreenRecordingSettings: Codable, Equatable, Sendable {
+public struct ScreenRecordingSettings: DefaultedSettings, Equatable, Sendable {
     public enum Codec: String, Codable, CaseIterable, Sendable { case hevc, h264 }
 
     public var systemAudio = true
@@ -19,7 +19,7 @@ public struct ScreenRecordingSettings: Codable, Equatable, Sendable {
 
     public static func load(from defaults: UserDefaults) -> ScreenRecordingSettings {
         guard let data = defaults.data(forKey: storageKey),
-              var settings = try? JSONDecoder().decode(ScreenRecordingSettings.self, from: data) else { return ScreenRecordingSettings() }
+              var settings = decodeKeepingStoredValues(from: data) else { return ScreenRecordingSettings() }
         if !frameRateChoices.contains(settings.framesPerSecond) { settings.framesPerSecond = 60 }
         return settings
     }
