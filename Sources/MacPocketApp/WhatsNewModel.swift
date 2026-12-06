@@ -108,11 +108,12 @@ final class WhatsNewModel {
         }
     }
 
-    /// `<lang>.lproj/ReleaseNotes.json` for the app's language (Bundle follows the language override), English
-    /// when that language has none.
+    /// `<lang>.lproj/ReleaseNotes.json` in the release notes language for the app's language (Bundle follows the
+    /// language override): Turkish for Turkish, English for every other language.
     private static func bundledNotes(bundle: Bundle = .main) -> ReleaseNotes? {
-        guard let url = bundle.url(forResource: "ReleaseNotes", withExtension: "json")
-                ?? bundle.url(forResource: "ReleaseNotes", withExtension: "json", subdirectory: nil, localization: "en") else {
+        let language = ReleaseNotes.Language(appLanguage: bundle.preferredLocalizations.first)
+        guard let url = bundle.url(forResource: "ReleaseNotes", withExtension: "json", subdirectory: nil,
+                                   localization: language.rawValue) else {
             return nil
         }
         do {
