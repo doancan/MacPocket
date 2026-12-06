@@ -14,6 +14,12 @@ struct MouseScrollView: View {
             PocketFeatureSwitchCard(title: "Kaydırma ayarlarını kullan",
                                     detail: "Farenin tekerleğini trackpad’den bağımsız ayarla. Trackpad ve Magic Mouse etkilenmez.",
                                     isOn: $service.settings.enabled)
+            if let failure = service.failure {
+                VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                    PocketMessage(failure, tone: .warning)
+                    Button("Yeniden Dene") { service.retry() }
+                }
+            }
             Group {
                 direction
                 speed
