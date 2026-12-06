@@ -10,6 +10,9 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ### Improved
 - **Güncellemeler:** MacPocket Türkçe çalışırken güncelleme penceresi sürüm notlarını Türkçe gösterir.
 
+### Changed
+- **Güncellemeler:** Yeni sürümler varsayılan olarak arka planda indirilir ve MacPocket’ten çıktığında kurulur; MacPocket kendi kendine yeniden başlamaz. Arka planda indirmeyi Ayarlar › Genel › Güncellemeler’den kapatabilirsin; orada daha önce yaptığın seçim korunur.
+
 ### Security
 - **Güncellemeler:** MacPocket yalnızca güncellemenin değil güncelleme listesinin de imzasını denetler ve bir güncellemeyi açmadan önce doğrular; yolda değiştirilmiş bir liste ya da arşiv reddedilir.
 
