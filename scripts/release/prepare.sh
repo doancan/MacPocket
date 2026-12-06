@@ -5,13 +5,15 @@
 #   scripts/release/prepare.sh --self-test                          check the script itself
 #
 # It sets CFBundleShortVersionString to <version> and raises CFBundleVersion by one, turns the `## Unreleased`
-# section of CHANGELOG.md into `## <version> — <date>` (leaving a fresh empty Unreleased above it) and regenerates
-# the public changelog page. It stops before anything is committed, pushed or tagged: those stay a person's
+# sections of CHANGELOG.md and CHANGELOG.tr.md into `## <version> — <date>` (leaving a fresh empty Unreleased above
+# each) and regenerates the public changelog pages. Both files are validated, and must mirror each other, before
+# either is changed. It stops before anything is committed, pushed or tagged: those stay a person's
 # decision (docs/development/releasing.md).
 set -euo pipefail
 
 root="${MACPOCKET_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 plist_buddy=/usr/libexec/PlistBuddy
+changelogs=(CHANGELOG.md CHANGELOG.tr.md)
 
 die() { echo "prepare: $*" >&2; exit 1; }
 
@@ -28,6 +30,7 @@ rewrite_changelog() { # <changelog> <version> <date> <write:0|1>
 import pathlib, re, sys
 
 path, version, date, write = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == "1"
+name = pathlib.Path(path).name
 text = pathlib.Path(path).read_text(encoding="utf-8")
 order = ["Features", "Improved", "Changed", "Fixed", "Removed", "Security"]
 
@@ -35,22 +38,22 @@ def fail(message):
     sys.exit("prepare: " + message)
 
 if len(re.findall(r"^## Unreleased[ \t]*$", text, re.M)) != 1:
-    fail('CHANGELOG.md must have exactly one "## Unreleased" section')
+    fail(f'{name} must have exactly one "## Unreleased" section')
 match = re.search(r"^## Unreleased[ \t]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
 body = match.group(1)
 if not re.search(r"^- ", body, re.M):
-    fail("the Unreleased section has no entries; there is nothing to release")
+    fail(f"the Unreleased section of {name} has no entries; there is nothing to release")
 if re.search(r"^## " + re.escape(version) + r" —", text, re.M):
-    fail(f"CHANGELOG.md already has a section for {version}")
+    fail(f"{name} already has a section for {version}")
 headings = re.findall(r"^### (.+?)\s*$", body, re.M)
 unknown = [h for h in headings if h not in order]
 if unknown:
-    fail(f"unknown subheading {unknown[0]!r}; use only {', '.join(order)}")
+    fail(f"{name}: unknown subheading {unknown[0]!r}; use only {', '.join(order)}")
 positions = [order.index(h) for h in headings]
 if positions != sorted(positions) or len(set(positions)) != len(positions):
-    fail(f"subheadings must follow the order {', '.join(order)}, each once")
+    fail(f"{name}: subheadings must follow the order {', '.join(order)}, each once")
 if re.search(r"^- (?!\*\*[^*]+:\*\* )", body, re.M):
-    fail("every entry must read '- **Area:** sentence' (see Changelog format in docs/development/releasing.md)")
+    fail(f"{name}: every entry must read '- **Area:** sentence' (see Changelog format in docs/development/releasing.md)")
 if write:
     updated = text[:match.start()] + "## Unreleased\n\n" + f"## {version} — {date}\n" + body + text[match.end():]
     pathlib.Path(path).write_text(updated, encoding="utf-8")
@@ -77,12 +80,15 @@ prepare() { # <version> <date> <check:0|1>
             die "the working tree has uncommitted changes; commit or stash them first so the release commit holds only the release"
         fi
     fi
-    rewrite_changelog "$root/CHANGELOG.md" "$version" "$date" 0
+    local changelog
+    for changelog in "${changelogs[@]}"; do rewrite_changelog "$root/$changelog" "$version" "$date" 0; done
+    python3 -I "$root/scripts/site/build-changelog.py" --parity "$root/CHANGELOG.md" "$root/CHANGELOG.tr.md" >/dev/null \
+        || die "CHANGELOG.tr.md must mirror CHANGELOG.md before a release (the reason is printed above)"
     if [[ "$check" == 1 ]]; then
         echo "prepare: ok to release $version (build $((build + 1))) dated $date; nothing was changed"
         return 0
     fi
-    rewrite_changelog "$root/CHANGELOG.md" "$version" "$date" 1
+    for changelog in "${changelogs[@]}"; do rewrite_changelog "$root/$changelog" "$version" "$date" 1; done
     "$plist_buddy" -c "Set :CFBundleShortVersionString $version" "$root/Resources/Info.plist"
     "$plist_buddy" -c "Set :CFBundleVersion $((build + 1))" "$root/Resources/Info.plist"
     python3 -I "$root/scripts/site/build-changelog.py"
@@ -102,7 +108,7 @@ self_test() {
     local repo_root
     repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 
-    fixture() { # <dir> <unreleased body>
+    fixture() { # <dir> <unreleased body> [<Turkish unreleased body, default: the same>]
         local dir="$1"
         mkdir -p "$dir/Resources" "$dir/scripts/site" "$dir/site/tr"
         cp "$repo_root/scripts/site/build-changelog.py" "$dir/scripts/site/"
@@ -120,9 +126,11 @@ self_test() {
 <key>LSMinimumSystemVersion</key><string>27.0</string>
 </dict></plist>
 PLIST
-        {
-            printf '# Changelog\n\nintro\n\n## Unreleased\n%s\n## 1.1.0 — November 30, 2026\n\n### Features\n- **Page:** First.\n' "$2"
-        } >"$dir/CHANGELOG.md"
+        local body='# Changelog\n\nintro\n\n## Unreleased\n%s\n## 1.1.0 — November 30, 2026\n\n### Features\n- **Page:** First.\n'
+        # shellcheck disable=SC2059 # the format is the fixture's own text
+        printf "$body" "$2" >"$dir/CHANGELOG.md"
+        # shellcheck disable=SC2059
+        printf "$body" "${3-$2}" >"$dir/CHANGELOG.tr.md"
     }
     run() { MACPOCKET_ROOT="$1" "$0" "${@:2}"; }
     expect() { # <pass|fail> <description> <dir> <args...>
@@ -131,8 +139,9 @@ PLIST
         run "$dir" "$@" >/dev/null 2>&1 || got=fail
         if [[ "$got" != "$want" ]]; then echo "self-test: $label: expected $want, got $got" >&2; failures=$((failures + 1)); fi
     }
-    same() { # <label> <dir> <expected CHANGELOG hash> : files untouched
-        [[ "$(shasum "$2/CHANGELOG.md" | cut -d' ' -f1)" == "$3" ]] || { echo "self-test: $1: CHANGELOG.md changed" >&2; failures=$((failures + 1)); }
+    hashes() { shasum "$1/CHANGELOG.md" "$1/CHANGELOG.tr.md" | cut -d' ' -f1 | tr '\n' ' '; }
+    same() { # <label> <dir> <expected hashes> : both changelogs untouched
+        [[ "$(hashes "$2")" == "$3" ]] || { echo "self-test: $1: a changelog changed" >&2; failures=$((failures + 1)); }
     }
 
     local good=$'\n### Fixed\n- **Disk Cleaner:** A fix.\n'
@@ -141,22 +150,35 @@ PLIST
     dir="$scratch/happy"; fixture "$dir" "$good"
     run "$dir" 1.2.0 --date "June 5, 2027" >/dev/null 2>&1 || { echo "self-test: happy path failed" >&2; failures=$((failures + 1)); }
     [[ "$(read_versions "$dir")" == "1.2.0 19" ]] || { echo "self-test: versions not updated: $(read_versions "$dir")" >&2; failures=$((failures + 1)); }
-    grep -q '^## 1.2.0 — June 5, 2027$' "$dir/CHANGELOG.md" || { echo "self-test: heading not renamed" >&2; failures=$((failures + 1)); }
-    [[ "$(grep -n '^## ' "$dir/CHANGELOG.md" | head -1 | cut -d: -f2)" == "## Unreleased" ]] || { echo "self-test: fresh Unreleased missing" >&2; failures=$((failures + 1)); }
+    local changelog
+    for changelog in CHANGELOG.md CHANGELOG.tr.md; do
+        grep -q '^## 1.2.0 — June 5, 2027$' "$dir/$changelog" || { echo "self-test: $changelog heading not renamed" >&2; failures=$((failures + 1)); }
+        [[ "$(grep -n '^## ' "$dir/$changelog" | head -1 | cut -d: -f2)" == "## Unreleased" ]] || { echo "self-test: fresh Unreleased missing in $changelog" >&2; failures=$((failures + 1)); }
+    done
+    grep -q '1.2.0' "$dir/site/tr/changelog/index.html" || { echo "self-test: Turkish site page not regenerated" >&2; failures=$((failures + 1)); }
     grep -q '1.2.0' "$dir/site/changelog/index.html" || { echo "self-test: site page not regenerated" >&2; failures=$((failures + 1)); }
     grep -q '<!--release:version-->1.2.0<!--/release:version--> <!--release:date-->June 5, 2027' "$dir/site/index.html" || { echo "self-test: landing page version not updated" >&2; failures=$((failures + 1)); }
     grep -q '<!--release:date-->5 Haziran 2027' "$dir/site/tr/index.html" || { echo "self-test: Turkish landing page date not updated" >&2; failures=$((failures + 1)); }
     grep -q '<lastmod>2027-06-05</lastmod>' "$dir/site/sitemap.xml" || { echo "self-test: sitemap lastmod not updated" >&2; failures=$((failures + 1)); }
 
-    dir="$scratch/check"; fixture "$dir" "$good"; hash="$(shasum "$dir/CHANGELOG.md" | cut -d' ' -f1)"
+    dir="$scratch/check"; fixture "$dir" "$good"; hash="$(hashes "$dir")"
     expect pass "check ok" "$dir" 1.2.0 --check
     same "check leaves files" "$dir" "$hash"
     [[ "$(read_versions "$dir")" == "1.1.0 18" ]] || { echo "self-test: --check changed the plist" >&2; failures=$((failures + 1)); }
 
-    dir="$scratch/empty"; fixture "$dir" $'\n'; hash="$(shasum "$dir/CHANGELOG.md" | cut -d' ' -f1)"
+    dir="$scratch/empty"; fixture "$dir" $'\n'; hash="$(hashes "$dir")"
     expect fail "empty Unreleased" "$dir" 1.2.0
     same "empty Unreleased" "$dir" "$hash"
     [[ "$(read_versions "$dir")" == "1.1.0 18" ]] || { echo "self-test: failed run changed the plist" >&2; failures=$((failures + 1)); }
+
+    dir="$scratch/untranslated"; fixture "$dir" "$good" $'\n'; hash="$(hashes "$dir")"
+    expect fail "Turkish Unreleased empty" "$dir" 1.2.0
+    same "Turkish Unreleased empty" "$dir" "$hash"
+    dir="$scratch/drift"; fixture "$dir" "$good" $'\n### Fixed\n- **Disk Temizleyici:** Bir düzeltme.\n- **Disk Temizleyici:** Fazladan.\n'; hash="$(hashes "$dir")"
+    expect fail "Turkish entries differ" "$dir" 1.2.0
+    expect fail "Turkish entries differ (check)" "$dir" 1.2.0 --check
+    same "Turkish entries differ" "$dir" "$hash"
+    [[ "$(read_versions "$dir")" == "1.1.0 18" ]] || { echo "self-test: a refused release changed the plist" >&2; failures=$((failures + 1)); }
 
     dir="$scratch/old"; fixture "$dir" "$good"
     expect fail "same version" "$dir" 1.1.0

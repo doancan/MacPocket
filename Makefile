@@ -27,7 +27,7 @@ verify-localizations:
 	python3 -I scripts/site/build-changelog.py --self-test
 	./scripts/release/release-checks.sh --self-test
 
-# Regenerate the changelog page from CHANGELOG.md (release commits include the result).
+# Regenerate the changelog pages from CHANGELOG.md and CHANGELOG.tr.md (release commits include the result).
 site-changelog:
 	python3 -I scripts/site/build-changelog.py
 
