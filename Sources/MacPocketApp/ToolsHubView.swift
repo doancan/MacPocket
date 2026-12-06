@@ -265,6 +265,7 @@ struct HubTool: Identifiable {
         .init(id: "dock-preview", title: "Dock Önizlemeleri", description: "Dock simgesinde bekle; uygulamanın pencerelerini gör, seç ve yerleştir.", icon: "dock.rectangle", category: .desktop),
         .init(id: "shelf", title: "Dosya Rafı", description: "Dosya, metin ve bağlantıları topla; başka uygulamalara birlikte taşı.", icon: "tray.2", category: .desktop),
         .init(id: "command-bar", title: "Komut Çubuğu", description: "Araçlar, uygulamalar, pencereler ve pano tek aramada; kısayolla her yerden aç.", icon: "command", category: .desktop),
+        .init(id: "quick-actions", title: "Hızlı İşlemler", description: "Ekranı kilitle, Mac’i uyut, görünümü değiştir, diskleri çıkar veya Çöp’ü boşalt; tek tıkla.", icon: "bolt.circle", category: .system),
         .init(id: "maintenance", title: "Bakım", description: "Önbellekleri sıfırla, başlangıç diskini doğrula, DNS’i temizle; yönetici gerektirenler tek parolayla çalışır.", icon: "wrench.and.screwdriver", category: .system),
         .init(id: "startup-items", title: "Başlangıç Öğeleri", description: "Oturum açılışında ve Mac başlarken kendiliğinden çalışan öğeleri, sahipleriyle ve durumlarıyla gör.", icon: "power", category: .system),
         .init(id: "power-schedule", title: "Güç Zamanlaması", description: "Mac’in belirli saatlerde uyanmasını, açılmasını, uyumasını veya kapanmasını planla.", icon: "calendar.badge.clock", category: .system),
