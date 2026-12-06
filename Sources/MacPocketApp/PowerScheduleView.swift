@@ -70,34 +70,38 @@ final class PowerScheduleModel: ObservableObject {
         } else { offEnabled = false }
     }
 
-    func applyRepeating() {
-        guard canSave else { return }
-        run(PowerScheduleCommand.repeating(on: pendingOn, off: pendingOff),
+    @discardableResult
+    func applyRepeating() -> Task<Void, Never>? {
+        guard canSave else { return nil }
+        return run(PowerScheduleCommand.repeating(on: pendingOn, off: pendingOff),
             success: pendingOn == nil && pendingOff == nil ? String(localized: "Tekrarlayan program kaldırıldı.") : String(localized: "Tekrarlayan program kaydedildi."),
             savesRepeating: true)
     }
 
-    func addOneTime() {
+    @discardableResult
+    func addOneTime() -> Task<Void, Never>? {
         guard oneTimeDate > Date().addingTimeInterval(30) else {
             message = (String(localized: "Gelecekte bir zaman seç."), .warning)
-            return
+            return nil
         }
-        run(PowerScheduleCommand.schedule(oneTimeKind, at: oneTimeDate), success: String(localized: "Olay eklendi."), savesRepeating: false)
+        return run(PowerScheduleCommand.schedule(oneTimeKind, at: oneTimeDate), success: String(localized: "Olay eklendi."), savesRepeating: false)
     }
 
-    func cancel(_ event: ScheduledPowerEvent) {
+    @discardableResult
+    func cancel(_ event: ScheduledPowerEvent) -> Task<Void, Never>? {
         run(PowerScheduleCommand.cancel(event), success: String(localized: "Olay iptal edildi."), savesRepeating: false)
     }
 
     /// Runs one command, then rereads the schedule. The repeating editor takes the stored values only when
-    /// this command saved them or nothing was being edited, so a one-time event or a cancelled password prompt
-    /// never throws away unsaved edits.
+    /// this command saved them or nothing was being edited, and nothing was edited while it ran (the editor stays
+    /// usable during the password prompt), so a one-time event or a cancelled prompt never throws away edits.
     @discardableResult
     func run(_ command: String, success: String, savesRepeating: Bool) -> Task<Void, Never>? {
         guard !busy else { return nil }
         busy = true
         message = nil
         let keepsEdits = hasChanges
+        let pendingAtStart = (pendingOn, pendingOff)
         let backend = backend
         return Task {
             var saved = false
@@ -111,7 +115,8 @@ final class PowerScheduleModel: ObservableObject {
                 message = (error.localizedDescription, .warning)
             }
             busy = false
-            reload(adoptRepeating: saved || !keepsEdits)
+            let editedMeanwhile = pendingOn != pendingAtStart.0 || pendingOff != pendingAtStart.1
+            reload(adoptRepeating: !editedMeanwhile && (saved || !keepsEdits))
         }
     }
 }
