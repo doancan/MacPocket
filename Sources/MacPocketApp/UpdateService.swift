@@ -82,6 +82,8 @@ final class UpdateService: NSObject, ObservableObject {
         guard case .ready = status.phase, let installNow, PocketActivity.blocker == nil else { return }
         send(.restartRequested)
         Self.restartingFromCue = true
+        // Set on every attempt: Sparkle reports the relaunch only once per update, and a refused quit clears it.
+        WhatsNewModel.markRelaunchedByUpdate()
         installNow()
         restartFallback?.cancel()
         restartFallback = Task { [weak self] in
@@ -107,6 +109,7 @@ final class UpdateService: NSObject, ObservableObject {
 
     private func terminationWasCancelled() {
         Self.restartingFromCue = false
+        WhatsNewModel.clearRelaunchMarker()
         restartFallback?.cancel()
         restartFallback = nil
         send(.terminationCancelled)
@@ -128,7 +131,10 @@ extension UpdateService: SPUUpdaterDelegate {
         return true
     }
 
+    /// Fires only when the person chose to install now (the cue, the menu or Sparkle's window), never for an
+    /// install on quit, so the relaunched app opens Yenilikler only then.
     func updaterWillRelaunchApplication(_ updater: SPUUpdater) {
+        WhatsNewModel.markRelaunchedByUpdate()
         send(.relaunching)
     }
 

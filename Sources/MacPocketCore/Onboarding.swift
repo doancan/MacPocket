@@ -68,6 +68,11 @@ public enum OnboardingRecord {
         defaults.integer(forKey: completedKey) < currentVersion
     }
 
+    /// The wizard was finished at some point, with any version of it: MacPocket ran here before.
+    public static func wasEverCompleted(_ defaults: UserDefaults = .standard) -> Bool {
+        defaults.integer(forKey: completedKey) > 0
+    }
+
     public static func markCompleted(_ defaults: UserDefaults = .standard) {
         defaults.set(currentVersion, forKey: completedKey)
         defaults.removeObject(forKey: resumeKey)
