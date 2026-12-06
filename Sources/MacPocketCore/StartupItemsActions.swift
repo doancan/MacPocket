@@ -78,26 +78,34 @@ public struct StartupItemActions: Sendable {
         }
     }
 
-    /// Stops the job, then moves its plist to the Trash through the protected-path checks.
+    /// Checks the plist is still the one the page showed, stops the job, then moves the plist to the Trash
+    /// through the protected-path checks.
     public func remove(_ item: StartupItem) async throws(StartupActionError) {
         guard canRemove(item) else { throw .notManageable }
+        let request = try trashRequest(item.plistURL, scannedAs: item.plistIdentity)
         _ = try? await run(["bootout", "gui/\(uid)/\(item.label)"])
-        try await moveToTrash(item.plistURL)
+        try await moveToTrash(request)
     }
 
     public func remove(_ file: UnreadableStartupFile) async throws(StartupActionError) {
         guard canRemove(file) else { throw .notManageable }
-        try await moveToTrash(file.url)
+        try await moveToTrash(try trashRequest(file.url, scannedAs: file.identity))
     }
 
-    private func moveToTrash(_ url: URL) async throws(StartupActionError) {
-        let request: FileTrashRequest
+    /// A request carrying the identity captured when the page was read, so a file replaced or edited since is
+    /// refused (`FileServiceError.changed`) instead of being removed unseen.
+    private func trashRequest(_ url: URL, scannedAs identity: FileIdentity?) throws(StartupActionError) -> FileTrashRequest {
+        guard let identity else { throw .removalFailed(FileServiceError.changed.localizedDescription) }
         do {
-            let canonical = try canonicalFileURL(url)
-            request = FileTrashRequest(url: canonical, identity: try FileIdentity.read(canonical), root: try canonicalFileURL(userAgents))
+            let request = FileTrashRequest(url: try canonicalFileURL(url), identity: identity, root: try canonicalFileURL(userAgents))
+            try request.validate()
+            return request
         } catch {
             throw .removalFailed(error.localizedDescription)
         }
+    }
+
+    private func moveToTrash(_ request: FileTrashRequest) async throws(StartupActionError) {
         guard let result = await trash([request]).first else { throw .removalFailed(FileRemovalError.stillExists.localizedDescription) }
         if let error = result.error { throw .removalFailed(error) }
     }

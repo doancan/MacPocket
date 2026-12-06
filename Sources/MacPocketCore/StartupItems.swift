@@ -67,6 +67,8 @@ public struct StartupItem: Identifiable, Sendable, Equatable {
     /// The program (or the script an interpreter runs) is an absolute path that no longer exists: usually an
     /// uninstalled app left the job behind. launchd keeps trying to start it.
     public let isLeftover: Bool
+    /// The plist as it was when the page was read; a removal is refused if the file has changed since.
+    public internal(set) var plistIdentity: FileIdentity? = nil
 
     /// The name to show: the owning app's, otherwise the launchd label.
     public var displayName: String { owner?.name ?? label }
@@ -96,6 +98,8 @@ public struct UnreadableStartupFile: Identifiable, Sendable, Equatable {
     public let url: URL
     public let scope: StartupScope
     public let problem: StartupFileProblem
+    /// The file as it was when the page was read; a removal is refused if it has changed since.
+    public internal(set) var identity: FileIdentity? = nil
 }
 
 /// `launchctl print-disabled` overrides: label → disabled. A label set to `enabled` overrides the plist's
@@ -146,8 +150,6 @@ public enum StartupItems {
     /// Shells and script runners whose first file argument is the real job.
     static let interpreters: Set<String> = ["sh", "bash", "zsh", "dash", "ksh", "csh", "tcsh", "fish",
                                             "python", "python3", "perl", "ruby", "node", "osascript", "env"]
-    /// Short options, alone or in a cluster (`-lc`), after which the code is inline rather than in a file.
-    static let inlineCodeOptions: Set<Character> = ["c", "e", "m"]
 
     /// What `parse` needs besides the file: launchd's overrides, Login Items' state and the installed apps.
     public struct Context: Sendable {
@@ -172,7 +174,8 @@ public enum StartupItems {
          (URL(fileURLWithPath: "/Library/LaunchDaemons", isDirectory: true), .globalDaemon)]
     }
 
-    public static func parse(_ data: Data, url: URL, scope: StartupScope, context: Context) throws(StartupFileProblem) -> StartupItem {
+    public static func parse(_ data: Data, url: URL, scope: StartupScope, context: Context,
+                             identity: FileIdentity? = nil) throws(StartupFileProblem) -> StartupItem {
         guard let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
             throw .malformed
         }
@@ -187,7 +190,8 @@ public enum StartupItems {
                            runsAtLoad: plist["RunAtLoad"] as? Bool ?? false, keepsAlive: keepsAlive(plist["KeepAlive"]),
                            state: state(label: label, url: url, scope: scope, disabledInPlist: plist["Disabled"] as? Bool ?? false,
                                         context: context),
-                           isLeftover: isMissing(program, context: context) || isMissing(script, context: context))
+                           isLeftover: isMissing(program, context: context) || isMissing(script, context: context),
+                           plistIdentity: identity)
     }
 
     /// A `KeepAlive` dictionary (restart on crash, on a path…) also keeps the job running.
@@ -207,7 +211,8 @@ public enum StartupItems {
 
     /// Home folders macOS guards with a privacy prompt; looking inside them could ask the user for access, so a
     /// program there is never called a leftover.
-    static let privacyProtectedFolders = ["Desktop", "Documents", "Downloads", "Library/Mobile Documents", "Pictures", "Movies", "Music"]
+    static let privacyProtectedFolders = ["Desktop", "Documents", "Downloads", "Library/Mobile Documents", "Pictures", "Movies", "Music",
+                                          "Library/Containers", "Library/Group Containers"]
 
     /// A path is missing only when `lstat` says it does not exist (ENOENT, ENOTDIR). A folder that can't be read,
     /// or a disk that isn't attached, is not proof that an app was removed.
@@ -228,21 +233,16 @@ public enum StartupItems {
         return disabled ? .disabled : .enabled
     }
 
-    /// The first argument that is not an option is the script; `env` first names the interpreter. An option that
-    /// runs inline code (`-c`, `-lc`, `-e`, python's `-m`) means there is no script file.
+    /// The script is the interpreter's first argument; `env` first names the interpreter. Any option before it
+    /// means no script is reported: some run inline code (`-c`, `-lc`, `-e`) and others take a value
+    /// (`perl -I dir x.pl`, `node --require m y.js`) that would pass for the script, and telling them apart
+    /// needs each interpreter's option list. Missing a leftover is better than flagging a working job.
     static func script(program: String?, arguments: [String]) -> String? {
-        guard let program else { return nil }
+        guard let program, let first = arguments.first, !first.hasPrefix("-") else { return nil }
         let name = (program as NSString).lastPathComponent
         guard interpreters.contains(name) else { return nil }
-        for (index, argument) in arguments.enumerated() {
-            if argument.hasPrefix("-") {
-                if !argument.hasPrefix("--"), argument.dropFirst().contains(where: inlineCodeOptions.contains) { return nil }
-                continue
-            }
-            if name == "env" { return script(program: argument, arguments: Array(arguments.dropFirst(index + 1))) }
-            return argument.hasPrefix("/") ? argument : nil
-        }
-        return nil
+        if name == "env" { return script(program: first, arguments: Array(arguments.dropFirst())) }
+        return first.hasPrefix("/") ? first : nil
     }
 
     /// `launchctl print-disabled` lines: `"label" => disabled|enabled` (older systems print `true|false`).
@@ -274,11 +274,12 @@ public enum StartupItems {
             guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { continue }
             for name in names.sorted() where name.hasSuffix(".plist") {
                 let url = directory.appendingPathComponent(name)
+                let identity = try? FileIdentity.read(url)
                 do throws(StartupFileProblem) {
                     guard let data = try? Data(contentsOf: url) else { throw StartupFileProblem.unreadable }
-                    items.append(try parse(data, url: url, scope: scope, context: context))
+                    items.append(try parse(data, url: url, scope: scope, context: context, identity: identity))
                 } catch {
-                    unreadable.append(UnreadableStartupFile(url: url, scope: scope, problem: error))
+                    unreadable.append(UnreadableStartupFile(url: url, scope: scope, problem: error, identity: identity))
                 }
             }
         }

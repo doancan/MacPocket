@@ -95,6 +95,9 @@ final class StartupItemCoverageTests: StorageFixtureCase {
         XCTAssertTrue(try item(["Label": "a.b", "Program": root.appendingPathComponent("gone").path]).isLeftover)
         XCTAssertTrue(try item(["Label": "a.b", "ProgramArguments": ["/bin/zsh", root.appendingPathComponent("gone.sh").path]]).isLeftover,
                       "The script an interpreter runs is gone")
+        XCTAssertFalse(try item(["Label": "a.b", "ProgramArguments": ["/usr/bin/perl", "-I", root.appendingPathComponent("gone-lib").path,
+                                                                      present.path]]).isLeftover,
+                       "An option's value is not taken for a missing script")
         XCTAssertFalse(try item(["Label": "a.b", "ProgramArguments": ["tool", "--flag"]]).isLeftover, "A bare name is searched on PATH")
         XCTAssertFalse(try item(["Label": "a.b"]).isLeftover, "No program at all is not a leftover")
     }
@@ -114,6 +117,10 @@ final class StartupItemCoverageTests: StorageFixtureCase {
         XCTAssertFalse(StartupItems.pathIsMissing(home.appendingPathComponent("Documents/scripts/job.sh").path, home: home),
                        "Privacy-protected folders are not looked into")
         XCTAssertFalse(StartupItems.pathIsMissing("/Volumes/Backup/tool", home: home), "A disk that isn't attached")
+        for folder in ["Library/Containers", "Library/Group Containers"] {
+            XCTAssertFalse(StartupItems.pathIsMissing(home.appendingPathComponent("\(folder)/com.example.app/Data/tool").path, home: home),
+                           "Looking into another app's data could ask for access")
+        }
     }
 
     func testBundledLookupThatTimesOutMakesTheStateUnknown() async throws {
@@ -143,7 +150,7 @@ final class StartupItemCoverageTests: StorageFixtureCase {
             await trashed.append(requests)
             return requests.map { FileTrashResult(source: $0.url, trashURL: URL(fileURLWithPath: "/tmp/t"), error: nil) }
         })
-        let mine = UnreadableStartupFile(url: broken, scope: .userAgent, problem: .missingLabel)
+        let mine = UnreadableStartupFile(url: broken, scope: .userAgent, problem: .missingLabel, identity: try FileIdentity.read(broken))
         let global = UnreadableStartupFile(url: URL(fileURLWithPath: "/Library/LaunchDaemons/x.plist"), scope: .globalDaemon, problem: .unreadable)
         XCTAssertTrue(actions.canRemove(mine))
         XCTAssertFalse(actions.canRemove(global))
@@ -164,7 +171,7 @@ final class StartupItemCoverageTests: StorageFixtureCase {
         let url = agents.appendingPathComponent("\(label).plist")
         try plist(["Label": label, "Program": leftover ? "/nonexistent/\(UUID().uuidString)" : "/usr/bin/true"]).write(to: url)
         let context = StartupItems.Context(overrides: LaunchdOverrides(), status: NoStatus(), owners: StartupOwnerResolver(applications: []))
-        return try StartupItems.parse(try Data(contentsOf: url), url: url, scope: .userAgent, context: context)
+        return try StartupItems.parse(try Data(contentsOf: url), url: url, scope: .userAgent, context: context, identity: try FileIdentity.read(url))
     }
 
     func testTurnsUserAgentsOnAndOffInTheUserDomain() async throws {
@@ -248,6 +255,35 @@ final class StartupItemCoverageTests: StorageFixtureCase {
         let requests = await trashed.requests
         XCTAssertEqual(requests.map(\.url.lastPathComponent), ["com.example.gone.plist"])
         XCTAssertNoThrow(try requests.first?.validate(), "The request passes FileRemoval's protected-path checks")
+    }
+
+    func testRefusesToRemoveAFileThatChangedSinceTheScan() async throws {
+        let home = try fixture()
+        let leftover = try userAgent(home: home, leftover: true)
+        try plist(["Label": "com.example.agent", "Program": "/usr/bin/true", "RunAtLoad": true]).write(to: leftover.plistURL)
+        let calls = CallLog()
+        let actions = StartupItemActions(home: home, uid: 501, execute: { _, arguments, _ in
+            await calls.append(arguments)
+            return .init(status: 0, output: "", errorOutput: "")
+        }, trash: { _ in
+            XCTFail("A changed file must not reach the Trash")
+            return []
+        })
+        do {
+            try await actions.remove(leftover)
+            XCTFail("Expected a refusal")
+        } catch {
+            XCTAssertEqual(error, .removalFailed(FileServiceError.changed.localizedDescription))
+        }
+        let recorded = await calls.entries
+        XCTAssertEqual(recorded, [], "The job is not stopped either")
+        let unscanned = UnreadableStartupFile(url: leftover.plistURL, scope: .userAgent, problem: .malformed)
+        do {
+            try await actions.remove(unscanned)
+            XCTFail("Expected a refusal without a scanned identity")
+        } catch {
+            XCTAssertEqual(error, .removalFailed(FileServiceError.changed.localizedDescription))
+        }
     }
 
     func testRemovalFailureIsReported() async throws {

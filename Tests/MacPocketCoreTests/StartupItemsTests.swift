@@ -146,7 +146,11 @@ final class StartupItemsTests: StorageFixtureCase {
     func testScriptBehindAnInterpreter() throws {
         XCTAssertEqual(try parse(["Label": "a.b", "ProgramArguments": ["/bin/zsh", "/Users/u/wakewatch/wakewatch.sh"]]).script,
                        "/Users/u/wakewatch/wakewatch.sh")
-        XCTAssertEqual(try parse(["Label": "a.b", "ProgramArguments": ["/usr/bin/env", "python3", "-u", "/opt/job.py"]]).script, "/opt/job.py")
+        XCTAssertEqual(try parse(["Label": "a.b", "ProgramArguments": ["/usr/bin/env", "python3", "/opt/job.py"]]).script, "/opt/job.py")
+        XCTAssertNil(try parse(["Label": "a.b", "ProgramArguments": ["/usr/bin/perl", "-I", "/opt/lib", "/opt/x.pl"]]).script,
+                     "An option's value (-I dir) is not the script")
+        XCTAssertNil(try parse(["Label": "a.b", "ProgramArguments": ["/usr/local/bin/node", "--require", "/opt/m.js", "/opt/y.js"]]).script)
+        XCTAssertNil(try parse(["Label": "a.b", "ProgramArguments": ["/usr/bin/env", "python3", "-u", "/opt/job.py"]]).script)
         XCTAssertNil(try parse(["Label": "a.b", "ProgramArguments": ["/bin/sh", "-c", "echo hi"]]).script, "An inline command is no file")
         XCTAssertNil(try parse(["Label": "a.b", "ProgramArguments": ["/usr/local/bin/tool", "/etc/tool.conf"]]).script)
         XCTAssertNil(try parse(["Label": "a.b", "ProgramArguments": ["/bin/zsh", "-lc", "/usr/local/bin/foo --bar"]]).script,

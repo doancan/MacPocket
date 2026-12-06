@@ -6,7 +6,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ## Unreleased
 
 ### Features
-- **Startup Items:** The page also lists login items and helpers that apps carry inside their bundle, and splits what you can act on from what macOS and apps manage. Your own agents can be turned on or off in place, leftovers whose program was deleted are flagged, and your own leftovers and broken files can be moved to the Trash after a confirmation; for items installed for all users, the exact Terminal command to remove them is shown to copy.
+- **Startup Items:** The page also lists login items and helpers that apps carry inside their bundle, and splits what you can act on from what macOS and apps manage. Your own agents can be turned on or off in place, leftovers whose program was deleted are flagged, and your own leftovers and broken files can be moved to the Trash after a confirmation; for leftovers and broken files installed for all users, the exact Terminal command to remove them is shown to copy.
 
 ### Fixed
 - **Startup Items:** Daemons switched off for the whole Mac and items not allowed under Login Items › Allow in the Background no longer show as on. Broken, empty or unreadable files in the startup folders are listed instead of being skipped silently, and items show the name and icon of the app they belong to where it can be found.
