@@ -12,9 +12,41 @@ public enum QuitGuardMode: String, Codable, CaseIterable, Sendable {
 public enum GuardedShortcut: String, Codable, CaseIterable, Sendable {
     case quit, closeWindow
 
-    /// Virtual key code (kVK_ANSI_Q = 12, kVK_ANSI_W = 13), pressed with ⌘ alone.
-    public var keyCode: UInt16 { self == .quit ? 12 : 13 }
+    /// The character the key types, pressed with ⌘ alone.
+    public var character: Character { self == .quit ? "q" : "w" }
     public var symbol: String { self == .quit ? "⌘Q" : "⌘W" }
+}
+
+/// A keyboard layout, asked which physical key types a character while ⌘ is held.
+public protocol KeyboardLayout {
+    func keyCode(typing character: Character) -> UInt16?
+}
+
+/// The virtual key codes that type ⌘Q and ⌘W on the current keyboard layout. Matching the character, not the
+/// physical key, guards ⌘Q on Turkish-F or AZERTY, where Q is not at key 12.
+public struct GuardedShortcutKeys: Equatable, Sendable {
+    /// kVK_ANSI_Q and kVK_ANSI_W: the keys of a layout with no Q or W character (a non-Latin layout).
+    public static let ansi = GuardedShortcutKeys(quit: 12, closeWindow: 13)
+
+    public let quit: UInt16
+    public let closeWindow: UInt16
+
+    public init(quit: UInt16, closeWindow: UInt16) {
+        self.quit = quit
+        self.closeWindow = closeWindow
+    }
+
+    /// Each shortcut falls back to its ANSI key when the layout has no key for its character.
+    public init(layout: some KeyboardLayout) {
+        self.init(quit: layout.keyCode(typing: GuardedShortcut.quit.character) ?? Self.ansi.quit,
+                  closeWindow: layout.keyCode(typing: GuardedShortcut.closeWindow.character) ?? Self.ansi.closeWindow)
+    }
+
+    public func keyCode(for shortcut: GuardedShortcut) -> UInt16 { shortcut == .quit ? quit : closeWindow }
+
+    public func shortcut(forKeyCode keyCode: UInt16) -> GuardedShortcut? {
+        GuardedShortcut.allCases.first { self.keyCode(for: $0) == keyCode }
+    }
 }
 
 public struct QuitGuardSettings: DefaultedSettings, Equatable, Sendable {
