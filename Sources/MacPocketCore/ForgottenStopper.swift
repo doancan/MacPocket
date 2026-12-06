@@ -7,11 +7,14 @@ public struct ProcessTableRow: Equatable, Sendable {
     public let parentPID: Int32
     /// Exited and waiting for its parent to collect it: already gone for every purpose here.
     public let isZombie: Bool
+    /// Has a terminal and leads its process group: a shell like this is one a person types in.
+    public let leadsTerminalJob: Bool
 
-    public init(identity: ProcessIdentity, parentPID: Int32, isZombie: Bool = false) {
+    public init(identity: ProcessIdentity, parentPID: Int32, isZombie: Bool = false, leadsTerminalJob: Bool = false) {
         self.identity = identity
         self.parentPID = parentPID
         self.isZombie = isZombie
+        self.leadsTerminalJob = leadsTerminalJob
     }
 
     public var pid: Int32 { identity.pid }
@@ -42,7 +45,24 @@ public struct DarwinProcessTable: ProcessTableReading {
                                        effectiveUserID: info.pbi_uid, realUserID: info.pbi_ruid,
                                        executablePath: ProcessMonitor.executablePath(pid: pid))
         return ProcessTableRow(identity: identity, parentPID: Int32(bitPattern: info.pbi_ppid),
-                               isZombie: info.pbi_status == UInt32(SZOMB))
+                               isZombie: info.pbi_status == UInt32(SZOMB), leadsTerminalJob: Self.leadsTerminalJob(info))
+    }
+
+    /// The shells among `processes` that a person types in. Only shells are read again, a few per pass; one whose PID
+    /// changed hands since the snapshot is left out.
+    public static func interactiveShells(among processes: [ProcessEntry]) -> Set<Int32> {
+        let shells = processes.filter { ForgottenGrouping.shells.contains(ForgottenGrouping.fileName($0.command)) }
+        return Set(shells.compactMap { entry in
+            guard let info = ProcessMonitor.readBSD(pid: entry.pid), info.pbi_start_tvsec == entry.identity.startSeconds,
+                  info.pbi_start_tvusec == entry.identity.startMicroseconds, leadsTerminalJob(info) else { return nil }
+            return entry.pid
+        })
+    }
+
+    /// A job-control shell puts itself in a process group of its own on its terminal; a `sh -c` a script starts
+    /// stays in its parent's group.
+    private static func leadsTerminalJob(_ info: proc_bsdinfo) -> Bool {
+        info.pbi_flags & UInt32(PROC_FLAG_CONTROLT) != 0 && info.pbi_pgid == info.pbi_pid
     }
 }
 
@@ -220,7 +240,8 @@ public struct ForgottenStopper: Sendable {
         // The root and everything below it now, when the root is still the same process.
         if let root = live[finding.key.root.pid], !root.isZombie, root.identity == finding.key.root {
             consider(root, depth: 0)
-            for (row, depth) in descendants(of: root, in: rows) { consider(row, depth: depth) }
+            let recorded = Set(finding.members)
+            for (row, depth) in descendants(of: root, in: rows, recorded: recorded) { consider(row, depth: depth) }
         }
         // Recorded members that still have their identity, also when they were left behind by a root that exited.
         for member in finding.members where results[member.pid] == nil {
@@ -250,9 +271,11 @@ public struct ForgottenStopper: Sendable {
         return ForgottenStopReport(members: members, simulatorFailure: nil)
     }
 
-    /// Descendants with their depth (1 = child). A child that started before its parent sits under a reused PID: it
+    /// Descendants with their depth (1 = child). A child that started before its parent sits under a reused PID, and a
+    /// place a person works in is theirs, not the work's (an app the finding did not record included): such a child
     /// and everything below it are skipped.
-    private func descendants(of root: ProcessTableRow, in rows: [ProcessTableRow]) -> [(ProcessTableRow, Int)] {
+    private func descendants(of root: ProcessTableRow, in rows: [ProcessTableRow],
+                             recorded: Set<ProcessIdentity>) -> [(ProcessTableRow, Int)] {
         let children = Dictionary(grouping: rows.filter { $0.pid != $0.parentPID && !$0.isZombie }, by: \.parentPID)
         var result: [(ProcessTableRow, Int)] = []
         var queue: [(ProcessTableRow, Int)] = [(root, 0)]
@@ -260,7 +283,8 @@ public struct ForgottenStopper: Sendable {
         while !queue.isEmpty {
             let (parent, depth) = queue.removeFirst()
             for child in children[parent.pid] ?? [] where visited.insert(child.pid).inserted {
-                guard Self.started(child.identity, notBefore: parent.identity) else { continue }
+                guard Self.started(child.identity, notBefore: parent.identity), !Self.isWorkplace(child),
+                      recorded.contains(child.identity) || !Self.isAppBundle(child.identity.executablePath) else { continue }
                 result.append((child, depth + 1))
                 queue.append((child, depth + 1))
             }
@@ -277,7 +301,16 @@ public struct ForgottenStopper: Sendable {
             && !protectedPaths.contains(where: path.hasPrefix)
             && !ProcessMonitor.isSessionCritical(path)
             && !ForgottenGrouping.ownExecutables.contains(ForgottenGrouping.fileName(path))
+            && !Self.isWorkplace(row)
     }
+
+    /// A shell someone types in, or a multiplexer, ssh or test runner: never stopped, whatever the finding recorded.
+    private static func isWorkplace(_ row: ProcessTableRow) -> Bool {
+        let name = ForgottenGrouping.fileName(row.identity.executablePath)
+        return ForgottenGrouping.supervisors.contains(name) || (row.leadsTerminalJob && ForgottenGrouping.shells.contains(name))
+    }
+
+    private static func isAppBundle(_ path: String) -> Bool { path.contains(".app/Contents/MacOS/") }
 
     /// launchd, MacPocket and every ancestor of MacPocket: stopping one would take MacPocket (or the session) down.
     private func shieldedPIDs(_ live: [Int32: ProcessTableRow]) -> Set<Int32> {

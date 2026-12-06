@@ -24,14 +24,20 @@ public struct ForgottenDetector: Sendable {
 
     /// Share of a window's samples that must be at or above the threshold.
     static let busyShare = 0.8
-    /// Automatic stops of the same work within `respawnWindow` after which it is no longer stopped automatically.
+    /// Automatic stops in a row, each soon after the previous one, after which the work is no longer stopped
+    /// automatically. "Soon" scales with the window: a restarted run must stay busy for all of it again, then waits
+    /// the grace, so a fixed half hour would never see three stops at the default 30 minutes.
     static let respawnLimit = 3
-    static let respawnWindow: TimeInterval = 30 * 60
 
     private let bundleIdentifier: @Sendable (String) -> String?
     private var histories: [ForgottenGroupKey: History] = [:]
     private var lastIngest: Date?
-    private var automaticStops: [String: [Date]] = [:]
+    private var automaticStops: [String: StopStreak] = [:]
+
+    private struct StopStreak {
+        var count: Int
+        var last: Date
+    }
 
     private struct History {
         struct Sample { let at: Date; let cpu: Double? }
@@ -60,9 +66,10 @@ public struct ForgottenDetector: Sendable {
         }
         if let last = lastIngest, now <= last || now.timeIntervalSince(last) > 2 * sampleInterval { histories = [:] }
         lastIngest = now
-        automaticStops = automaticStops.compactMapValues { stops in
-            let recent = stops.filter { now.timeIntervalSince($0) < Self.respawnWindow }
-            return recent.isEmpty ? nil : recent
+        // A loop, once noticed, stays known while the app runs; a streak that did not come back in time ends.
+        let comeBack = comeBackLimit
+        automaticStops = automaticStops.filter {
+            $0.value.count >= Self.respawnLimit || now.timeIntervalSince($0.value.last) <= comeBack
         }
 
         let groups = ForgottenGrouping(snapshot: snapshot, simulators: simulators, context: context).groups()
@@ -100,7 +107,21 @@ public struct ForgottenDetector: Sendable {
     /// Counts automatic stops, to notice work that something restarts each time.
     public mutating func recordStop(of finding: ForgottenFinding, automatic: Bool, at now: Date) {
         guard automatic else { return }
-        automaticStops[Self.respawnKey(finding.key, executablePath: finding.executablePath), default: []].append(now)
+        let key = Self.respawnKey(finding.key, executablePath: finding.executablePath)
+        if var streak = automaticStops[key], now.timeIntervalSince(streak.last) <= comeBackLimit {
+            streak.count += 1
+            streak.last = now
+            automaticStops[key] = streak
+        } else {
+            automaticStops[key] = StopStreak(count: 1, last: now)
+        }
+    }
+
+    /// The longest a restarted run takes to be stopped again: the whole window, the grace, and a few intervals of
+    /// timer slack.
+    private var comeBackLimit: TimeInterval {
+        (sustainedDurationOverride ?? settings.sustainedDuration(onBattery: false)) + Double(settings.autoGraceSeconds)
+            + 3 * sampleInterval
     }
 
     private func isSustained(_ history: History, window: TimeInterval, now: Date) -> Bool {
@@ -191,8 +212,8 @@ struct ForgottenGrouping {
                                               "macpocket-probe"]
     static let shells: Set<Substring> = ["sh", "bash", "zsh", "fish", "dash", "tcsh", "csh", "ksh", "nu", "pwsh"]
     /// Places a person works in without a regular app: their descendants are supervised.
-    static let supervisors: Set<Substring> = ["tmux", "screen", "zellij", "sshd", "sshd-session", "mosh-server", "xctest",
-                                           "swiftpm-testing-helper"]
+    static let supervisors: Set<Substring> = ["tmux", "screen", "zellij", "dtach", "abduco", "wezterm-mux-server", "sshd",
+                                           "sshd-session", "mosh-server", "etserver", "xctest", "swiftpm-testing-helper"]
     static let buildTools: Set<Substring> = [
         "swift-frontend", "swift-build", "swift-driver", "swiftc", "xcodebuild", "XCBBuildService", "SWBBuildService",
         "clang", "clang++", "cc1", "cc1plus", "ld", "ld64", "ld-prime", "cargo", "rustc", "make", "gmake", "ninja", "cmake",
@@ -262,8 +283,8 @@ struct ForgottenGrouping {
     }
 
     /// A process that may be part of a group: the person's own, not Apple's, not an app they see, not MacPocket, not a
-    /// place they work in. A shell counts only when the work started it (its parent is a non-shell candidate); an
-    /// interactive shell is where the person types, and is never stopped.
+    /// place they work in. A shell counts only when the work started it (its parent is a non-shell candidate) and it
+    /// does not lead a job on a terminal; an interactive shell is where the person types, and is never stopped.
     private func isCandidate(_ pid: Int32, memo: inout [Int32: Bool]) -> Bool {
         if let known = memo[pid] { return known }
         memo[pid] = false   // a cycle through this PID ends here
@@ -272,7 +293,8 @@ struct ForgottenGrouping {
         var verdict = !Self.supervisors.contains(name)
         if verdict && Self.shells.contains(name) {
             let parentName = byPID[entry.parentPID].map { Self.fileName($0.command) } ?? ""
-            verdict = !Self.shells.contains(parentName) && isCandidate(entry.parentPID, memo: &memo)
+            verdict = !context.interactiveShellPIDs.contains(pid) && !Self.shells.contains(parentName)
+                && isCandidate(entry.parentPID, memo: &memo)
         }
         memo[pid] = verdict
         return verdict

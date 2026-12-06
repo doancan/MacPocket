@@ -331,9 +331,13 @@ public struct ForgottenContext: Sendable {
     public var xcodeName: String?
     public var ownPID: Int32
     public var currentUserID: UInt32
+    /// Shells that lead a job on a terminal: where a person types (`DarwinProcessTable.interactiveShells`). They cut
+    /// a tree whatever hosts them, also a host the guard has no name for.
+    public var interactiveShellPIDs: Set<Int32>
 
     public init(onBattery: Bool, visibleAppPIDs: Set<Int32>, appNames: [Int32: String], protectedPaths: [String],
-                simulatorAppName: String?, xcodeName: String?, ownPID: Int32, currentUserID: UInt32) {
+                simulatorAppName: String?, xcodeName: String?, ownPID: Int32, currentUserID: UInt32,
+                interactiveShellPIDs: Set<Int32> = []) {
         self.onBattery = onBattery
         self.visibleAppPIDs = visibleAppPIDs
         self.appNames = appNames
@@ -342,5 +346,6 @@ public struct ForgottenContext: Sendable {
         self.xcodeName = xcodeName
         self.ownPID = ownPID
         self.currentUserID = currentUserID
+        self.interactiveShellPIDs = interactiveShellPIDs
     }
 }

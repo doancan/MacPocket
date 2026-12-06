@@ -2,6 +2,7 @@ import Darwin
 import Synchronization
 import XCTest
 @testable import MacPocketCore
+import MacPocketTestSupport
 
 /// The stop path with a fake table and signaler: order, refusals and identity checks, without signalling anything.
 final class ForgottenStopperTests: XCTestCase {
@@ -52,9 +53,10 @@ final class ForgottenStopperTests: XCTestCase {
     }
 
     private static func row(_ pid: Int32, parent: Int32, path: String = "/usr/local/bin/worker", uid: UInt32 = user,
-                            start: UInt64 = 1_000) -> ProcessTableRow {
+                            start: UInt64 = 1_000, terminalJob: Bool = false) -> ProcessTableRow {
         ProcessTableRow(identity: ProcessIdentity(pid: pid, startSeconds: start, startMicroseconds: 0, effectiveUserID: uid,
-                                                  realUserID: uid, executablePath: path), parentPID: parent)
+                                                  realUserID: uid, executablePath: path), parentPID: parent,
+                        leadsTerminalJob: terminalJob)
     }
 
     private func finding(root: ProcessTableRow, members: [ProcessTableRow], simulator: BootedSimulator? = nil) -> ForgottenFinding {
@@ -138,6 +140,31 @@ final class ForgottenStopperTests: XCTestCase {
         XCTAssertEqual(report.members.first { $0.identity.pid == 50 }?.outcome, .refused)
     }
 
+    func testPlacesPeopleWorkInAreNeitherSignalledNorWalkedThrough() async {
+        // A host the guard has no name for, with a shell someone types in, a tmux and an app it opened.
+        let root = Self.row(100, parent: 1, path: "/opt/homebrew/bin/term-host")
+        let typing = Self.row(101, parent: 100, path: "/bin/zsh", terminalJob: true)
+        let rows = [root, typing, Self.row(102, parent: 101, path: "/usr/bin/make"),
+                    Self.row(103, parent: 100, path: "/opt/homebrew/bin/tmux"), Self.row(104, parent: 103),
+                    Self.row(105, parent: 100, path: "/Applications/Slack.app/Contents/MacOS/Slack"),
+                    Self.row(106, parent: 100), Self.row(107, parent: 106, path: "/bin/sh")]
+        let world = World(base() + rows)
+        let report = await stopper(world).stop(finding(root: root, members: [root, rows[6]]))
+        XCTAssertEqual(Set(world.sent.map(\.pid)), [100, 106, 107], "a shell the work started still goes")
+        XCTAssertEqual(Set(report.members.map(\.identity.pid)), [100, 106, 107])
+        XCTAssertEqual(report.summary, .stopped)
+    }
+
+    func testARecordedMemberThatIsNowAPlaceSomeoneWorksInIsRefused() async {
+        let root = Self.row(100, parent: 1)
+        let shell = Self.row(101, parent: 100, path: "/bin/bash", terminalJob: true)
+        let recordedApp = Self.row(102, parent: 100, path: "/Applications/Tool.app/Contents/MacOS/Tool")
+        let world = World(base() + [root, shell, recordedApp])
+        let report = await stopper(world).stop(finding(root: root, members: [root, shell, recordedApp]))
+        XCTAssertEqual(Set(world.sent.map(\.pid)), [100, 102], "an app the finding recorded is part of the work")
+        XCTAssertEqual(report.members.first { $0.identity.pid == 101 }?.outcome, .refused)
+    }
+
     func testMembersLeftBehindByAnExitedRootAreStillStoppedIfTheyAreTheSameProcesses() async {
         let root = Self.row(100, parent: 1), orphan = Self.row(101, parent: 100), replaced = Self.row(102, parent: 100)
         let world = World(base() + [Self.row(101, parent: 1), Self.row(102, parent: 1, start: 7_000)])
@@ -218,25 +245,22 @@ final class ForgottenStopperTests: XCTestCase {
 /// The real stop path on processes this test starts itself. Nothing else is ever signalled: each finding is built
 /// from the live table below a child of this test process.
 final class ForgottenStopperProcessTests: XCTestCase {
-    private var children: [Process] = []
+    private var children: [SpawnedChild] = []
 
     override func tearDown() {
-        for child in children where child.isRunning { kill(child.processIdentifier, SIGKILL) }
+        for child in children { child.killIfRunning() }
         children = []
         super.tearDown()
     }
 
-    private func spawn(_ script: String) throws -> Process {
-        let child = Process()
-        child.executableURL = URL(fileURLWithPath: "/bin/sh")
-        child.arguments = ["-c", script]
-        try child.run()
+    private func spawn(_ script: String) throws -> SpawnedChild {
+        let child = try SpawnedChild("/bin/sh", ["-c", script])
         children.append(child)
         return child
     }
 
     /// The finding for the tree below `child`, read from the live table once its expected size is reached.
-    private func finding(for child: Process, expectedMembers: Int) async throws -> ForgottenFinding {
+    private func finding(for child: SpawnedChild, expectedMembers: Int) async throws -> ForgottenFinding {
         let table = DarwinProcessTable()
         var members: [ProcessTableRow] = []
         for _ in 0..<100 {
@@ -272,7 +296,8 @@ final class ForgottenStopperProcessTests: XCTestCase {
         XCTAssertEqual(report.summary, .stopped)
         XCTAssertEqual(report.members.count, 3)
         XCTAssertTrue(report.members.allSatisfy { $0.outcome == .stopped }, "\(report.members)")
-        child.waitUntilExit()
+        let exit = await child.waitForExit()
+        XCTAssertNotNil(exit)
         for member in finding.members { XCTAssertNil(liveRow(member), "PID \(member.pid) still there") }
     }
 
@@ -285,9 +310,8 @@ final class ForgottenStopperProcessTests: XCTestCase {
         let report = await stopper(grace: .milliseconds(600)).stop(finding)
         XCTAssertGreaterThanOrEqual(clock.now - started, .milliseconds(600), "SIGTERM was given its grace first")
         XCTAssertEqual(report.summary, .stopped)
-        child.waitUntilExit()
-        XCTAssertEqual(child.terminationReason, .uncaughtSignal)
-        XCTAssertEqual(child.terminationStatus, SIGKILL)
+        let exit = await child.waitForExit()
+        XCTAssertEqual(exit, SpawnedChild.Exit(reason: .uncaughtSignal, status: SIGKILL))
     }
 
     func testAReusedPIDIsNeverSignalled() async throws {
@@ -304,7 +328,7 @@ final class ForgottenStopperProcessTests: XCTestCase {
                                       members: [stranger], simulator: nil, exemptionTarget: .executablePath(stranger.executablePath))
         let report = await stopper().stop(reused)
         XCTAssertEqual(report.summary, .alreadyGone)
-        XCTAssertTrue(child.isRunning, "left alone")
+        XCTAssertNil(child.exit, "left alone")
     }
 
     func testTheGuardsOwnProcessIsRefused() async throws {
@@ -315,6 +339,34 @@ final class ForgottenStopperProcessTests: XCTestCase {
                                        members: [own.identity], simulator: nil, exemptionTarget: .executablePath(""))
         let report = await stopper().stop(finding)
         XCTAssertEqual(report.members.first?.outcome, .refused)
+    }
+
+    func testAShellOnATerminalIsReadAsOneSomeoneTypesInAndIsLeftAlone() async throws {
+        // `script` gives the shell a terminal of its own, the way a terminal window does.
+        let input = Pipe()
+        let host = try SpawnedChild("/usr/bin/script", ["-q", "/dev/null", "/bin/sh", "-i"], input: input)
+        children.append(host)
+        defer { try? input.fileHandleForWriting.close() }
+        let table = DarwinProcessTable()
+        var shell: ProcessTableRow?
+        for _ in 0..<100 where shell == nil {
+            shell = table.rows().first { $0.parentPID == host.processIdentifier }
+            if shell == nil { try await Task.sleep(for: .milliseconds(20)) }
+        }
+        let interactive = try XCTUnwrap(shell, "script did not start its shell")
+        XCTAssertTrue(interactive.leadsTerminalJob)
+        let plain = try spawn("/bin/sleep 30")
+        let plainRow = try XCTUnwrap(table.row(of: plain.processIdentifier))
+        XCTAssertFalse(plainRow.leadsTerminalJob, "a process without a terminal of its own")
+
+        let root = try XCTUnwrap(table.row(of: host.processIdentifier))
+        let finding = ForgottenFinding(key: ForgottenGroupKey(root: root.identity), category: .other, title: "script",
+                                       executablePath: root.identity.executablePath, memberCount: 1, cpuPercent: 50, runningFor: 1,
+                                       highSince: Date(), supervisor: nil, restartsItself: false, allowedActions: [.stop],
+                                       members: [root.identity], simulator: nil, exemptionTarget: .executablePath(""))
+        let report = await stopper().stop(finding)
+        XCTAssertEqual(report.members.map(\.identity.pid), [host.processIdentifier], "the walk stopped at the shell")
+        XCTAssertEqual(report.summary, .stopped)
     }
 
     private func liveRow(_ identity: ProcessIdentity) -> ProcessTableRow? {

@@ -43,10 +43,10 @@ final class ForgottenDetectorTests: XCTestCase {
     private let minute: TimeInterval = 60
 
     private func context(onBattery: Bool = false, apps: [Int32: String] = [300: "Terminal"], visible: Set<Int32> = [300],
-                         simulatorApp: String? = nil, xcode: String? = nil) -> ForgottenContext {
+                         simulatorApp: String? = nil, xcode: String? = nil, interactiveShells: Set<Int32> = []) -> ForgottenContext {
         ForgottenContext(onBattery: onBattery, visibleAppPIDs: visible, appNames: apps,
                          protectedPaths: ["/Applications/MacPocket.app/"], simulatorAppName: simulatorApp, xcodeName: xcode,
-                         ownPID: 999, currentUserID: FakeTable.user)
+                         ownPID: 999, currentUserID: FakeTable.user, interactiveShellPIDs: interactiveShells)
     }
 
     private func detector(_ configure: (inout ForgottenGuardSettings) -> Void = { _ in },
@@ -216,7 +216,9 @@ final class ForgottenDetectorTests: XCTestCase {
     }
 
     func testTmuxAndSSHSupervise() {
-        for (path, name) in [("/opt/homebrew/bin/tmux", "tmux"), ("/usr/sbin/sshd-session", "sshd-session")] {
+        for (path, name) in [("/opt/homebrew/bin/tmux", "tmux"), ("/usr/sbin/sshd-session", "sshd-session"),
+                             ("/opt/homebrew/bin/dtach", "dtach"), ("/Applications/WezTerm.app/Contents/MacOS/wezterm-mux-server",
+                                                                     "wezterm-mux-server")] {
             var detector = detector()
             var table = FakeTable.base()
             table.add(400, parent: 1, path: path, uid: path.hasPrefix("/usr/sbin") ? 0 : FakeTable.user)
@@ -224,6 +226,22 @@ final class ForgottenDetectorTests: XCTestCase {
             table.add(500, parent: 401, path: "/usr/bin/yes", cpu: 90)
             XCTAssertEqual(run(&detector, table, minutes: 30).last?.first?.supervisor, name, path)
         }
+    }
+
+    func testAShellSomeoneTypesInUnderAnUnknownHostIsNeverPartOfTheWork() throws {
+        // A host the guard has no name for (a mux server reparented to launchd) with a terminal shell and a build in it.
+        var table = FakeTable.base()
+        table.add(400, parent: 1, path: "/opt/homebrew/bin/term-host")
+        table.add(401, parent: 400, path: "/bin/zsh")
+        table.add(500, parent: 401, path: "/usr/bin/yes", cpu: 90)
+        var unaware = detector()
+        XCTAssertEqual(run(&unaware, table, minutes: 30).last?.first?.key.root.pid, 400, "without the terminal fact")
+
+        var detector = detector()
+        let finding = try XCTUnwrap(run(&detector, table, minutes: 30, context: context(interactiveShells: [401])).last?.first)
+        XCTAssertEqual(finding.key.root.pid, 500, "the cut is at the shell someone types in")
+        XCTAssertEqual(finding.members.map(\.pid), [500])
+        XCTAssertFalse(finding.members.contains { $0.pid == 400 || $0.pid == 401 })
     }
 
     func testAnAppThatStartedATreeSupervisesIt() {
@@ -421,6 +439,24 @@ final class ForgottenDetectorTests: XCTestCase {
         XCTAssertTrue(again.restartsItself)
         XCTAssertFalse(again.allowsAutomaticStop(under: autoSettings()))
         XCTAssertTrue(again.allowedActions.contains(.stop), "the person can still stop it")
+    }
+
+    func testALoopIsNoticedAtTheDefaultWindowToo() throws {
+        // Each restart must stay busy for the whole 30 minutes again, then waits the grace: stops are ~31 minutes apart.
+        var detector = detector()
+        var table = orphan(cpu: 90)
+        for run in 0..<3 {
+            table.add(500, parent: 1, path: "/usr/bin/yes", cpu: 90, start: UInt64(1_000 + run))
+            let finding = try XCTUnwrap(self.run(&detector, table, minutes: 31, from: run * 32).last?.first)
+            XCTAssertFalse(finding.restartsItself, "run \(run)")
+            detector.recordStop(of: finding, automatic: true, at: start + Double(run * 32 + 31) * minute)
+        }
+        table.add(500, parent: 1, path: "/usr/bin/yes", cpu: 90, start: 2_000)
+        let again = try XCTUnwrap(run(&detector, table, minutes: 31, from: 96).last?.first)
+        XCTAssertTrue(again.restartsItself)
+        XCTAssertFalse(again.allowsAutomaticStop(under: autoSettings()))
+        let later = try XCTUnwrap(run(&detector, table, minutes: 120, from: 127).last?.first)
+        XCTAssertTrue(later.restartsItself, "a loop stays known while the app runs")
     }
 
     func testStopsSpreadOverMoreThanHalfAnHourDoNotCountAsALoop() throws {

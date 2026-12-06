@@ -31,7 +31,8 @@ MacPocket watches for forgotten work and tells the person; it stops work only wh
 - **Never a finding or a target:** other users' and root's processes, PID 0/1, Apple's code (`/System`,
   `/usr/libexec`, `/usr/sbin`, `/sbin`, `/Library/Apple`) outside a simulator runtime, MacPocket (release and
   development) and its ancestors, regular apps and their helper families (`AppProcessFamily`), the interactive shell
-  a person types in, and anything the person exempted (by executable, app bundle or simulator device).
+  a person types in (a shell that leads a job on a terminal, whatever hosts it), and anything the person exempted (by
+  executable, app bundle or simulator device).
 - **Simulators are found through launchd, not simctl.** Each booted device runs as
   `com.apple.CoreSimulator.SimDevice.<UDID>`; its name and runtime come from the `device.plist` in the standard,
   Previews or testing device set. A simulator is shut down with `simctl --set <set> shutdown <udid>`, never by
@@ -39,12 +40,15 @@ MacPocket watches for forgotten work and tells the person; it stops work only wh
   testing devices; Simulator.app supervises the standard ones.
 - **Stopping re-checks everything at the moment it acts.** The root must still have its recorded start time; the
   group is read again from the live table; a child that claims to have started before its parent is a reused PID and
-  is left alone; foreign, Apple and MacPocket processes are refused. SIGTERM goes to the leaves first and the root
+  is left alone; foreign, Apple and MacPocket processes are refused. The walk down the tree stops at places a person
+  works in (an interactive shell, a multiplexer, ssh, a test runner) and at an app the finding did not record; none
+  of them is signalled. SIGTERM goes to the leaves first and the root
   last; after 5 s SIGKILL goes only to processes that still have their identity. Each member is reported as stopped,
   already gone, refused or still running.
 - **The person stays in control.** The guard can be paused (1 h, 4 h, until tomorrow), one run can be snoozed
-  ("Keep running"; a restart is a new run), and work that is stopped automatically three times within 30 minutes is
-  no longer stopped automatically: the finding says it restarts itself and points to Startup Items.
+  ("Keep running"; a restart is a new run), and work that is stopped automatically three times in a row, each time
+  coming back within one window plus the grace, is no longer stopped automatically while MacPocket runs: the finding
+  says it restarts itself and points to Startup Items.
 - **Nothing private leaves the process table.** Findings carry executable paths, never command lines.
 
 ## Consequences
