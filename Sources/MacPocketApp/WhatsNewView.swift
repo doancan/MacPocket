@@ -65,21 +65,6 @@ enum WhatsNewLink: Equatable {
         }
         model.openMainWindow?()
     }
-
-    /// The symbol and color the destination has in the sidebar or the Tools page.
-    @MainActor
-    var icon: (symbol: String, tint: Color) {
-        switch self {
-        case .page(let page): (page.icon, page.tint)
-        case .taskManager: (PerformanceTab.processes.symbol, PocketPage.performance.tint)
-        case .catalog(let id):
-            if let tool = HubTool.catalog.first(where: { $0.id == id }) { (tool.icon, tool.category.tint) }
-            else if let tab = NetworkTab(rawValue: id) { (tab.symbol, PocketPage.network.tint) }
-            else if let tab = DiskManagerTab(stored: id) { (tab.symbol, PocketPage.diskManager.tint) }
-            else if id == "keep-awake" { ("cup.and.saucer.fill", PocketTheme.keepAwake) }
-            else { ("sparkles", PocketTheme.accent) }
-        }
-    }
 }
 
 /// The Yenilikler window's root; reads the model in a view body so the list follows `prepareWindow(since:)`.
@@ -181,14 +166,13 @@ private struct WhatsNewReleaseBody: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            group("Güvenlik", icon: "lock.shield", items: release.items([.security]), prominent: true)
-            group("Yeni ve iyileştirilen", icon: "sparkles", items: release.items([.features, .improved]), prominent: true)
-            group("Değişen ve kaldırılan", icon: "arrow.triangle.2.circlepath", items: release.items([.changed, .removed]),
-                  prominent: true)
+            group("Güvenlik", icon: "lock.shield", items: release.items([.security]))
+            group("Yeni ve iyileştirilen", icon: "sparkles", items: release.items([.features, .improved]))
+            group("Değişen ve kaldırılan", icon: "arrow.triangle.2.circlepath", items: release.items([.changed, .removed]))
             let fixes = release.items([.fixed])
             if !fixes.isEmpty {
                 DisclosureGroup {
-                    rows(fixes, prominent: false).padding(.top, PocketSpacing.s)
+                    rows(fixes).padding(.top, PocketSpacing.s)
                 } label: {
                     Label(String(localized: "\(fixes.count) düzeltme"), systemImage: "wrench.adjustable")
                         .font(.headline)
@@ -198,54 +182,52 @@ private struct WhatsNewReleaseBody: View {
     }
 
     @ViewBuilder
-    private func group(_ title: LocalizedStringKey, icon: String, items: [ReleaseNotes.Item], prominent: Bool) -> some View {
+    private func group(_ title: LocalizedStringKey, icon: String, items: [ReleaseNotes.Item]) -> some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
                 PocketSectionHeader(title, icon: icon)
-                rows(items, prominent: prominent)
+                rows(items)
             }
         }
     }
 
-    private func rows(_ items: [ReleaseNotes.Item], prominent: Bool) -> some View {
-        VStack(alignment: .leading, spacing: prominent ? PocketSpacing.m : PocketSpacing.s) {
+    private func rows(_ items: [ReleaseNotes.Item]) -> some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                WhatsNewItemRow(item: item, prominent: prominent, open: open)
+                WhatsNewItemRow(item: item, open: open)
             }
         }
     }
 }
 
+/// One change as a dashed list line: "– Area: what changed", with a quiet "Aç" link when the area has a page.
 private struct WhatsNewItemRow: View {
     let item: ReleaseNotes.Item
-    let prominent: Bool
     let open: ((WhatsNewLink) -> Void)?
 
     private var link: WhatsNewLink? { WhatsNewLink.destination(forArea: item.areaKey) }
 
+    /// The area in semibold, then the note; one text so it wraps and selects as a sentence.
+    private var line: AttributedString {
+        var area = AttributedString(item.area)
+        area.inlinePresentationIntent = .stronglyEmphasized
+        return area + AttributedString(": " + item.text)
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: PocketSpacing.m) {
-            if prominent {
-                // An area without a page (a removed tool, Settings) gets a neutral tile and no button.
-                let icon = link?.icon ?? (symbol: "info", tint: Color(hex: 0x8E8E93))
-                PocketIconTile(symbol: icon.symbol, tint: icon.tint, size: 28)
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                Text(verbatim: item.area).font(prominent ? .body.weight(.semibold) : .callout.weight(.semibold))
-                Text(verbatim: item.text).font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-            }
-            .accessibilityElement(children: .combine)
+        HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
+            Text(verbatim: "–").foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(line)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
             Spacer(minLength: 0)
-            if prominent, let link, let open {
+            if let link, let open {
                 Button("Aç") { open(link) }
-                    .buttonStyle(.pocketSecondary)
-                    .controlSize(.small)
+                    .buttonStyle(.link)
                     .accessibilityLabel(String(localized: "\(item.area) aç"))
             }
         }
+        .font(.callout)
     }
 }
 
