@@ -227,10 +227,18 @@ final class PocketNavigation: ObservableObject {
     }
 }
 
+/// Operations MacPocket must not be quit or restarted in the middle of; read by the quit guard and the update cue.
 @MainActor
+@Observable
 final class PocketOperationState {
     static let shared = PocketOperationState()
-    var preventTermination = false
+    private var tracker = BusyActivityTracker()
+
+    var running: Set<BusyActivity> { tracker.running }
+
+    /// Every `begin` needs exactly one `end`, also when the operation fails or is cancelled.
+    func begin(_ activity: BusyActivity) { tracker.begin(activity) }
+    func end(_ activity: BusyActivity) { tracker.end(activity) }
 }
 
 /// Where the main window opens: a fixed page from Settings, or the page, tool and network tab last visited.

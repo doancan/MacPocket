@@ -17,6 +17,7 @@ struct PocketRootView: View {
     @State private var windowOpen = true
     @State private var sidebarSearch = ""
     @State private var sidebarSearchFocused = false
+    @ObservedObject private var updates = UpdateService.shared
 
     private var destinationKey: String { navigation.page.rawValue + "/" + (navigation.tool?.rawValue ?? "") }
 
@@ -53,7 +54,13 @@ struct PocketRootView: View {
                 .listStyle(.sidebar)
                 .navigationTitle(PocketIdentity.displayName)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
-                .safeAreaInset(edge: .bottom) { PocketSidebarSettingsButton().padding(.horizontal, 10).padding(.bottom, 10) }
+                .safeAreaInset(edge: .bottom) {
+                    VStack(spacing: PocketSpacing.s) {
+                        UpdateIndicator(placement: .sidebar)
+                        PocketSidebarSettingsButton()
+                    }
+                    .padding(.horizontal, 10).padding(.bottom, 10)
+                }
             } detail: {
                 Group { if windowOpen { destination } else { Color.clear } }
                     // A short crossfade on page/tool changes only; nothing animates while a page is idle.
@@ -88,6 +95,9 @@ struct PocketRootView: View {
                             if PocketToolbarPolicy.showsSettingsButton(sidebar: columnVisibility) {
                                 ToolbarSpacer(.fixed, placement: .primaryAction)
                             }
+                        }
+                        if PocketToolbarPolicy.showsUpdateButton(sidebar: columnVisibility, phase: updates.phase) {
+                            ToolbarItem(id: "update", placement: .primaryAction) { UpdateToolbarButton() }
                         }
                         if PocketToolbarPolicy.showsSettingsButton(sidebar: columnVisibility) {
                             ToolbarItem(id: "settings", placement: .primaryAction) {
@@ -329,6 +339,7 @@ struct PocketCommands: Commands {
     @ObservedObject private var navigation: PocketNavigation
     @Environment(\.openWindow) private var openWindow
     @AppStorage("MacPocket.showMenuBar") private var showMenuBar = true
+    @ObservedObject private var updates = UpdateService.shared
     init(model: PocketModel) { self.model = model; navigation = model.navigation }
 
     var body: some Commands {
@@ -338,8 +349,13 @@ struct PocketCommands: Commands {
             Button("MacPocket Penceresini Göster") { showPocketWindow(openWindow) }.keyboardShortcut("0", modifiers: .command)
         }
         CommandGroup(after: .appInfo) {
-            Button("Güncellemeleri Denetle…") { UpdateService.shared.checkForUpdates() }
-                .disabled(!UpdateService.shared.isAvailable)
+            if case .ready = updates.phase {
+                Button("Güncellemeyi Kur ve Yeniden Başlat") { updates.restartToInstall() }
+                    .disabled(PocketActivity.blocker != nil)
+            } else {
+                Button("Güncellemeleri Denetle…") { updates.checkForUpdates() }
+                    .disabled(!updates.canCheck)
+            }
         }
         CommandGroup(after: .appSettings) {
             Button("AI Kotaları…") { openWindow(id: "ai-usage"); NSApp.activate(ignoringOtherApps: true) }
@@ -430,4 +446,9 @@ enum PocketToolbarPolicy {
     /// The sidebar ends with Settings; the toolbar shows it only while the sidebar is hidden, so there is always
     /// exactly one visible way in (besides ⌘,).
     static func showsSettingsButton(sidebar: NavigationSplitViewVisibility) -> Bool { sidebar == .detailOnly }
+
+    /// The update cue lives in the sidebar; while the sidebar is hidden the toolbar carries it instead.
+    static func showsUpdateButton(sidebar: NavigationSplitViewVisibility, phase: UpdatePhase) -> Bool {
+        showsSettingsButton(sidebar: sidebar) && phase != .idle
+    }
 }
