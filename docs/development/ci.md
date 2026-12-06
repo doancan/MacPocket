@@ -30,6 +30,12 @@ Compiling the app from scratch is most of the time. The build directory is cache
 Only runs on `main` save a cache; pull requests restore the newest one and compile what changed. A pull request's
 own cache is private to it and never reused, so saving one only crowds out the entries that are.
 
+The release workflow builds the optimized app, which from scratch is most of a release, and a tag run cannot reuse
+a cache saved by another tag. So every push to `main` also runs **Release build cache**: it builds the release
+configuration on top of the newest release cache and saves it. A release tag points at a commit that has passed CI on
+`main`, so the release restores that commit's own build and only packages, signs and notarizes. The job never fails
+the run (`continue-on-error`): without a cache the release only takes longer.
+
 Runs of a pull request are cancelled when a newer commit arrives. Runs on `main` are not, and each commit there has
 its own concurrency group: a group lets only one run wait, so two quick merges into a shared group would cancel the
 first one's queued run. The release workflow looks for a passing run of the tagged commit, and a cancelled one counts
