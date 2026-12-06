@@ -252,7 +252,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
             break
         }
         let defaults = UserDefaults.standard
-        if PocketApplicationState.shared.model.awakeSession?.active == true,
+        if PocketApplicationState.shared.model.awakeSession?.active == true, !UpdateService.restartingFromCue,
            defaults.object(forKey: PocketPreferenceKey.confirmQuitWhileAwake) as? Bool ?? true {
             let alert = NSAlert()
             alert.messageText = String(localized: "Mac’i uyanık tutma etkin")

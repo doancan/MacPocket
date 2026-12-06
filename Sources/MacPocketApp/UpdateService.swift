@@ -24,6 +24,9 @@ final class UpdateService: NSObject, ObservableObject {
     /// refused quit (2.3+).
     private var installNow: (() -> Void)?
     private var restartFallback: Task<Void, Never>?
+    /// The person clicked Restart in the cue, which already said Keep Awake will end; the quit guard skips
+    /// asking about it again for this quit only.
+    private(set) static var restartingFromCue = false
     private var subscriptions = Set<AnyCancellable>()
 
     /// A refused quit normally reports itself (`pocketTerminationCancelled`); this covers a refusal that
@@ -78,10 +81,15 @@ final class UpdateService: NSObject, ObservableObject {
     func restartToInstall() {
         guard case .ready = status.phase, let installNow, PocketActivity.blocker == nil else { return }
         send(.restartRequested)
+        Self.restartingFromCue = true
         installNow()
         restartFallback?.cancel()
         restartFallback = Task { [weak self] in
             try? await Task.sleep(for: Self.restartTimeout)
+            // A quit confirmation still open is the person deciding, not a lost refusal.
+            while !Task.isCancelled, NSApp.modalWindow != nil {
+                try? await Task.sleep(for: .seconds(1))
+            }
             guard !Task.isCancelled else { return }
             self?.terminationWasCancelled()
         }
@@ -98,6 +106,7 @@ final class UpdateService: NSObject, ObservableObject {
     }
 
     private func terminationWasCancelled() {
+        Self.restartingFromCue = false
         restartFallback?.cancel()
         restartFallback = nil
         send(.terminationCancelled)
@@ -106,10 +115,6 @@ final class UpdateService: NSObject, ObservableObject {
     private func send(_ event: UpdateEvent) {
         let next = status.applying(event)
         if next != status { status = next }
-    }
-
-    private func report(_ error: any Error, version: String?) {
-        send(UpdateProblem(error: error, version: version).map(UpdateEvent.failed) ?? .checked)
     }
 }
 
@@ -131,17 +136,17 @@ extension UpdateService: SPUUpdaterDelegate {
         send(.checked)
     }
 
+    /// Pinned with its version: the abort and end-of-cycle callbacks that follow repeat the error without it.
     func updater(_ updater: SPUUpdater, failedToDownloadUpdate item: SUAppcastItem, error: any Error) {
-        report(error, version: item.displayVersionString)
+        send(.failed(.downloadFailed(version: item.displayVersionString)))
     }
 
     func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {
-        report(error, version: status.phase.version)
+        send(.aborted(UpdateProblem(error: error, version: status.phase.version)))
     }
 
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
-        guard let error else { send(.checked); return }
-        report(error, version: status.phase.version)
+        send(.cycleFinished(error.flatMap { UpdateProblem(error: $0, version: status.phase.version) }))
     }
 }
 

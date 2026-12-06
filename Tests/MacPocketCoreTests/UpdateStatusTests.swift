@@ -59,9 +59,23 @@ final class UpdateStatusTests: XCTestCase {
     }
 
     func testASuccessfulCheckClearsTheProblem() {
-        XCTAssertNil(status(.failed(.offline), .checked).problem)
+        XCTAssertNil(status(.aborted(.offline), .cycleFinished(nil), .checked).problem)
         XCTAssertNil(status(.failed(.checkFailed), .found(version: "1.4.0")).problem)
         XCTAssertNil(status(.failed(.checkFailed), .downloaded(version: "1.4.0")).problem)
+    }
+
+    /// Sparkle's order for a background download that fails: failedToDownloadUpdate (with the update), then
+    /// didAbortWithError and didFinishUpdateCycle with the same error, which no longer name the update.
+    func testADownloadFailureKeepsItsVersionThroughTheRestOfTheCycle() {
+        let failed = status(.failed(.downloadFailed(version: "1.4.0")), .aborted(.offline), .cycleFinished(.offline))
+        XCTAssertEqual(failed.problem, .downloadFailed(version: "1.4.0"))
+        XCTAssertNil(status(.cycleFinished(nil), from: failed).problem, "the next cycle starts clean")
+        XCTAssertEqual(status(.cycleFinished(.offline), from: failed).problem, .offline)
+    }
+
+    func testACycleEndingWithoutAnEarlierFailureReportsItsOwnProblem() {
+        XCTAssertEqual(status(.aborted(.checkFailed), .cycleFinished(.checkFailed)).problem, .checkFailed)
+        XCTAssertNil(status(.aborted(nil), .cycleFinished(nil)).problem, "no update found")
     }
 
     // MARK: - Errors
@@ -90,6 +104,7 @@ final class UpdateStatusTests: XCTestCase {
         XCTAssertEqual(UpdateProblem(error: sparkle(2001), version: nil), .checkFailed)
         XCTAssertEqual(UpdateProblem(error: sparkle(3001), version: "1.4.0"), .notVerified)
         XCTAssertEqual(UpdateProblem(error: sparkle(3002), version: "1.4.0"), .notVerified)
+        XCTAssertEqual(UpdateProblem(error: sparkle(3000), version: "1.4.0"), .notVerified, "an archive that won't unpack")
         XCTAssertEqual(UpdateProblem(error: sparkle(4005), version: "1.4.0"), .installFailed)
         XCTAssertEqual(UpdateProblem(error: NSError(domain: "Other", code: 1), version: nil), .checkFailed)
     }

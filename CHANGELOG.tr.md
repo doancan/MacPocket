@@ -7,6 +7,9 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+### Features
+- **Güncellemeler:** Arka planda bulunan yeni sürüm artık kendiliğinden bir pencere açmıyor. Kenar çubuğunun altında (kenar çubuğu gizliyken araç çubuğunda) ve menü çubuğu panelinin alt şeridinin üstünde küçük bir bildirim olarak görünür; indirildiğinde tek tıkla yeni sürümle yeniden başlatırsın, MacPocket menüsü de aynısını sunar. Performans testi, Homebrew işlemi, kaldırma, dosya silme ya da ekran kaydı sürerken yeniden başlatma bekler ve neden beklediğini söyler. Ayarlar › Genel › Güncellemeler, MacPocket’ın güncel olup olmadığını ya da son denetimin neden başarısız olduğunu Tekrar Dene düğmesiyle gösterir. Yeniden başlatmayı iptal edersen güncelleme kurulur ve MacPocket bir sonraki çıkışta yeniden açılır. Ekran kaydı sürerken çıkmak artık önce sorar; dosya silme ya da kaldırma sırasında çıkış uyarısı artık Homebrew’dan söz etmiyor.
+
 ### Improved
 - **Güncellemeler:** MacPocket Türkçe çalışırken güncelleme penceresi sürüm notlarını Türkçe gösterir.
 

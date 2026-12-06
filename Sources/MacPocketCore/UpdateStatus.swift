@@ -44,15 +44,24 @@ public enum UpdateEvent: Equatable, Sendable {
     case terminationCancelled
     /// Sparkle is about to relaunch the updated app.
     case relaunching
-    /// An update cycle ended without an error.
+    /// A check found no update.
     case checked
+    /// A failure that names what failed (Sparkle's failedToDownloadUpdate); it stands for the rest of the cycle.
     case failed(UpdateProblem)
+    /// Sparkle's update driver aborted; nil when that is no problem (no update found).
+    case aborted(UpdateProblem?)
+    /// The update cycle ended; nil when it ended without a problem.
+    case cycleFinished(UpdateProblem?)
 }
 
 /// The phase together with the latest problem; `applying(_:)` is the only way either changes.
 public struct UpdateStatus: Equatable, Sendable {
     public var phase: UpdatePhase
     public var problem: UpdateProblem?
+    /// The specific failure reported earlier in this cycle. Sparkle repeats the error in the abort and
+    /// end-of-cycle callbacks without the update, which must not turn "1.4 couldn't download" into "couldn't
+    /// check".
+    private var failureInCycle: UpdateProblem?
 
     public init(phase: UpdatePhase = .idle, problem: UpdateProblem? = nil) {
         self.phase = phase
@@ -84,14 +93,24 @@ public struct UpdateStatus: Equatable, Sendable {
         case .checked:
             next.problem = nil
         case .failed(let problem):
-            next.problem = problem
-            switch problem {
-            // A connection problem says nothing about an update already downloaded.
-            case .offline, .checkFailed: break
-            case .downloadFailed, .notVerified, .installFailed: next.phase = .idle
-            }
+            next.failureInCycle = problem
+            next.record(problem)
+        case .aborted(let problem):
+            next.record(failureInCycle ?? problem)
+        case .cycleFinished(let problem):
+            next.record(failureInCycle ?? problem)
+            next.failureInCycle = nil
         }
         return next
+    }
+
+    private mutating func record(_ problem: UpdateProblem?) {
+        self.problem = problem
+        switch problem {
+        // A connection problem says nothing about an update already downloaded.
+        case nil, .offline, .checkFailed: break
+        case .downloadFailed, .notVerified, .installFailed: phase = .idle
+        }
     }
 }
 
@@ -105,7 +124,8 @@ public extension UpdateProblem {
         static let installationCanceled = 4007
         static let installationAuthorizeLater = 4008
         static let download = 2001
-        static let verification: Set<Int> = [3001, 3002]
+        /// Unarchiving (3000), signature (3001) and validation (3002): the download isn't a trustworthy update.
+        static let verification: Set<Int> = [3000, 3001, 3002]
         static let installation = 4000..<5000
     }
 
