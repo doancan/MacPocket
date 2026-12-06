@@ -361,6 +361,8 @@ private struct PocketMonitoringSettings: View {
                     .font(.callout).foregroundStyle(.secondary)
             } header: { Text("Uyarılar") }
 
+            ForgottenSettingsSections(service: ForgottenGuardService.shared)
+
             Section {
                 Toggle("Kullanıcı sütununu göster", isOn: $showUser)
                 Toggle("İş parçacığı sütununu göster", isOn: $showThreads)

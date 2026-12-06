@@ -17,6 +17,8 @@ struct OverviewView: View {
     @State private var width: CGFloat = 0
     /// Injectable for images; the app uses the shared model.
     var whatsNew = WhatsNewModel.shared
+    /// Injectable for images; the app uses the shared guard.
+    var forgotten = ForgottenGuardService.shared
     @Environment(\.openWindow) private var openWindow
 
     /// The computer name only changes from System Settings; reading it per render is wasted IPC.
@@ -48,6 +50,7 @@ struct OverviewView: View {
                     WhatsNewOverviewCard(card: card, show: { showWhatsNew(since: card.since, openWindow: openWindow) },
                                          dismiss: { whatsNew.dismissCard() })
                 }
+                ForgottenOverviewCard(service: forgotten, open: { navigation.open(PerformanceTab.processes) })
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PocketSpacing.l, alignment: .top), count: columnCount),
                           spacing: PocketSpacing.l) {
                     CPUTile(model: model, navigation: navigation)

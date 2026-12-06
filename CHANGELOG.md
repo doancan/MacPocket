@@ -7,6 +7,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ### Features
 - **Forgotten Processes:** MacPocket notices work that keeps a core busy for half an hour with nobody watching, such as a simulator booted days ago (including Xcode Previews devices), a headless browser a test left behind or a dev server whose terminal was closed. Processes that belong together are judged as one, sleep is never counted as busy time, and your apps, macOS itself and anything running in an open terminal or editor are never stopped automatically. Stopping checks each process again first, so a process that took over an old process ID is never touched, and a simulator is shut down properly instead of having its parts killed.
+- **Forgotten Processes:** What MacPocket finds appears at the top of System Monitor › Task Manager, on the Overview and in the menu bar panel, with how long it has run, how busy it is and whether a terminal or app still owns it, and a notification offers Stop, Keep Running, Pause for 1 Hour and Always Ignore. Settings › Monitoring sets the threshold and duration, what happens for simulators, headless browsers, dev servers, build tools and other processes (off, notify or stop automatically), the wait before an automatic stop, pausing for an hour, four hours or until tomorrow, the always-ignored list and a history of the last 50 stops.
 
 ## 1.3.2 — December 6, 2026
 

@@ -107,6 +107,7 @@ struct PocketMenuBarView: View {
                 .scrollIndicators(.automatic)
                 .frame(height: groupedContentHeight)
             Divider()
+            forgottenRow
             UpdateIndicator(placement: .panel,
                             insets: EdgeInsets(top: PocketSpacing.s, leading: PocketSpacing.s, bottom: 0, trailing: PocketSpacing.s))
             footer.padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
@@ -114,11 +115,24 @@ struct PocketMenuBarView: View {
         .frame(width: Self.width)
     }
 
+    /// Forgotten work, above the update cue; nothing while there is none.
+    @ViewBuilder private var forgottenRow: some View {
+        if !ForgottenGuardService.shared.findings.isEmpty {
+            ForgottenPanelRow(service: .shared) {
+                close()
+                model.navigation.open(PerformanceTab.processes)
+                model.openMainWindow?()
+            }
+            .padding(EdgeInsets(top: PocketSpacing.s, leading: PocketSpacing.s, bottom: 0, trailing: PocketSpacing.s))
+        }
+    }
+
     /// A separate item's popover: one module at its natural height.
     private var single: some View {
         VStack(spacing: 0) {
             detail
             Divider()
+            forgottenRow
             UpdateIndicator(placement: .panel,
                             insets: EdgeInsets(top: PocketSpacing.s, leading: PocketSpacing.s, bottom: 0, trailing: PocketSpacing.s))
             footer.padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)

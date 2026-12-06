@@ -8,6 +8,7 @@ enum PocketConfirmation: String, CaseIterable {
     case removeApplications, removeApplicationItems, deleteInstallers, deleteLeftovers, clearShelf, clearOutageHistory, clearClipboard
     case changeStartupItems, removeStartupItems
     case sleepMac, ejectDisks
+    case stopForgottenProcess, clearForgottenHistory
 
     var storageKey: String { "MacPocket.confirmation.skip." + rawValue }
 
