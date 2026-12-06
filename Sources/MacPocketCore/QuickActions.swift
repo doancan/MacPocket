@@ -50,14 +50,17 @@ public enum QuickAction: String, CaseIterable, Identifiable, Sendable {
 /// A mounted volume, reduced to what decides whether it may be ejected.
 public struct MountedVolume: Equatable, Sendable {
     public let url: URL
+    /// Tells this disk from another one mounted at the same path later ("NO NAME", "Untitled").
+    public let identity: String
     public let name: String
     public let isEjectable: Bool
     public let isRemovable: Bool
     public let isInternal: Bool
     public let isRoot: Bool
 
-    public init(url: URL, name: String, isEjectable: Bool, isRemovable: Bool, isInternal: Bool, isRoot: Bool) {
+    public init(url: URL, identity: String, name: String, isEjectable: Bool, isRemovable: Bool, isInternal: Bool, isRoot: Bool) {
         self.url = url
+        self.identity = identity
         self.name = name
         self.isEjectable = isEjectable
         self.isRemovable = isRemovable
@@ -113,9 +116,36 @@ public enum VolumeEjection {
     public typealias Eject = @Sendable (URL) async throws -> Void
     public typealias IsMounted = @Sendable (URL) -> Bool
 
+    /// How long one disk may take before it is reported as not ejected; macOS waits for apps that hold a disk, and
+    /// a stuck disk daemon would otherwise block every quick action.
+    public static let defaultTimeout: Duration = .seconds(30)
+
+    struct TimedOut: LocalizedError {
+        var errorDescription: String? { String(localized: "yanıt vermedi") }
+    }
+
+    /// Splits the disks a question listed into those still attached unchanged (taken from `current`, so their
+    /// location is today's) and those to report instead: gone since, or a different disk now at the same path.
+    public static func stillAttached(_ asked: [MountedVolume], current: [MountedVolume])
+        -> (volumes: [MountedVolume], skipped: [VolumeEjectionReport.Failure]) {
+        var volumes: [MountedVolume] = []
+        var skipped: [VolumeEjectionReport.Failure] = []
+        for volume in asked {
+            if let same = current.first(where: { $0.identity == volume.identity }) {
+                volumes.append(same)
+            } else if current.contains(where: { $0.url.standardizedFileURL.path == volume.url.standardizedFileURL.path }) {
+                skipped.append(.init(name: volume.name, reason: String(localized: "yerine başka bir disk takıldı")))
+            } else {
+                skipped.append(.init(name: volume.name, reason: String(localized: "zaten çıkarılmıştı")))
+            }
+        }
+        return (volumes, skipped)
+    }
+
     /// Ejecting one volume can take its sibling partitions with it, so a volume that is already gone counts as
     /// ejected rather than failed, whether it went before its turn or while its own call reported an error.
-    public static func eject(_ volumes: [MountedVolume], eject: Eject, isMounted: IsMounted) async -> VolumeEjectionReport {
+    public static func eject(_ volumes: [MountedVolume], timeout: Duration = defaultTimeout, eject: @escaping Eject,
+                             isMounted: IsMounted) async -> VolumeEjectionReport {
         var ejected: [String] = []
         var failures: [VolumeEjectionReport.Failure] = []
         for volume in volumes {
@@ -124,7 +154,7 @@ public enum VolumeEjection {
                 continue
             }
             do {
-                try await eject(volume.url)
+                try await withTimeLimit(timeout) { try await eject(volume.url) }
                 ejected.append(volume.name)
             } catch {
                 if isMounted(volume.url) {
@@ -135,5 +165,64 @@ public enum VolumeEjection {
             }
         }
         return VolumeEjectionReport(ejected: ejected, failures: failures)
+    }
+
+    /// Runs `operation` and gives up after `limit`. The operation is cancelled but not waited for: a hung system
+    /// call may ignore cancellation, and the caller must not hang with it.
+    static func withTimeLimit(_ limit: Duration, _ operation: @escaping @Sendable () async throws -> Void) async throws {
+        let gate = SingleResult()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                gate.install(continuation)
+                let work = Task {
+                    do { try await operation(); gate.finish(.success(())) } catch { gate.finish(.failure(error)) }
+                }
+                let timer = Task {
+                    do { try await Task.sleep(for: limit) } catch { return }
+                    gate.finish(.failure(TimedOut()))
+                }
+                gate.onFinish { work.cancel(); timer.cancel() }
+            }
+        } onCancel: {
+            gate.finish(.failure(CancellationError()))
+        }
+    }
+
+    /// Delivers the first result to the waiting caller and ignores the rest.
+    private final class SingleResult: @unchecked Sendable {
+        // Guarded by `lock`.
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Void, Error>?
+        private var result: Result<Void, Error>?
+        private var cleanup: (@Sendable () -> Void)?
+
+        func install(_ continuation: CheckedContinuation<Void, Error>) {
+            let ready = lock.withLock { () -> Result<Void, Error>? in
+                if result == nil { self.continuation = continuation }
+                return result
+            }
+            if let ready { continuation.resume(with: ready) }
+        }
+
+        func onFinish(_ cleanup: @escaping @Sendable () -> Void) {
+            let finished = lock.withLock { () -> Bool in
+                if result == nil { self.cleanup = cleanup }
+                return result != nil
+            }
+            if finished { cleanup() }
+        }
+
+        func finish(_ outcome: Result<Void, Error>) {
+            let (waiting, cleanup) = lock.withLock { () -> (CheckedContinuation<Void, Error>?, (@Sendable () -> Void)?) in
+                guard result == nil else { return (nil, nil) }
+                result = outcome
+                let pair = (continuation, self.cleanup)
+                continuation = nil
+                self.cleanup = nil
+                return pair
+            }
+            waiting?.resume(with: outcome)
+            cleanup?()
+        }
     }
 }

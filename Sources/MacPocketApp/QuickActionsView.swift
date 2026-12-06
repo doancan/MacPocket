@@ -21,7 +21,17 @@ final class QuickActionService: ObservableObject {
     @Published private(set) var outcome: Outcome?
     @Published private(set) var pending: PendingConfirmation?
 
-    private init() {}
+    private let defaults: UserDefaults
+    private let listVolumes: @MainActor () -> [MountedVolume]
+    private let ejectVolumes: @Sendable ([MountedVolume]) async -> VolumeEjectionReport
+
+    init(defaults: UserDefaults = .standard,
+         listVolumes: @escaping @MainActor () -> [MountedVolume] = { QuickActionService.ejectableVolumes() },
+         ejectVolumes: @escaping @Sendable ([MountedVolume]) async -> VolumeEjectionReport = { await QuickActionService.ejectOnSystem($0) }) {
+        self.defaults = defaults
+        self.listVolumes = listVolumes
+        self.ejectVolumes = ejectVolumes
+    }
 
     /// Whether `action` should ask before it runs. Emptying the Trash always asks, because it can't be undone; Mac
     /// sleep and ejecting ask until the user ticks "Don't ask again", and ejecting with no disk has nothing to ask.
@@ -51,8 +61,8 @@ final class QuickActionService: ObservableObject {
     /// the caller opens that page. Every entry point (the page, Overview, the Command Bar) comes through here.
     @discardableResult
     func request(_ action: QuickAction, completion: (@MainActor (Outcome?) -> Void)? = nil) -> Bool {
-        let volumes = action == .ejectDisks ? Self.ejectableVolumes() : []
-        guard Self.asksFirst(action, volumes: volumes) else {
+        let volumes = action == .ejectDisks ? listVolumes() : []
+        guard Self.asksFirst(action, volumes: volumes, defaults: defaults) else {
             perform(action, volumes: volumes, completion: completion)
             return false
         }
@@ -60,16 +70,18 @@ final class QuickActionService: ObservableObject {
         return true
     }
 
-    /// The user confirmed `pending`; ejecting takes exactly the disks the question listed. The view passes the
-    /// question it showed, because the dialog may report its dismissal before it runs the button.
-    func confirm(_ pending: PendingConfirmation) {
+    /// The user confirmed `pending`; ejecting takes exactly the disks the question listed, and only while they
+    /// are still the same disks. The view passes the question it showed, because the dialog may report its
+    /// dismissal before it runs the button.
+    func confirm(_ pending: PendingConfirmation, completion: (@MainActor (Outcome?) -> Void)? = nil) {
         self.pending = nil
-        perform(pending.action, volumes: pending.volumes)
+        perform(pending.action, volumes: pending.volumes, recheck: true, completion: completion)
     }
 
     func cancelConfirmation() { pending = nil }
 
-    private func perform(_ action: QuickAction, volumes: [MountedVolume], completion: (@MainActor (Outcome?) -> Void)? = nil) {
+    private func perform(_ action: QuickAction, volumes: [MountedVolume], recheck: Bool = false,
+                         completion: (@MainActor (Outcome?) -> Void)? = nil) {
         guard running == nil else {
             let busy = Outcome(text: String(localized: "Devam eden hızlı işlemin bitmesini bekle."), tone: .warning)
             outcome = busy
@@ -78,8 +90,10 @@ final class QuickActionService: ObservableObject {
         }
         running = action
         outcome = nil
+        let (attached, skipped) = recheck && action == .ejectDisks
+            ? VolumeEjection.stillAttached(volumes, current: listVolumes()) : (volumes, [])
         Task {
-            let result = await Self.run(action, volumes: volumes)
+            let result = action == .ejectDisks ? await eject(attached, skipped: skipped) : await Self.run(action)
             running = nil
             outcome = result
             completion?(result)
@@ -88,7 +102,8 @@ final class QuickActionService: ObservableObject {
 
     func dismiss() { outcome = nil }
 
-    private static func run(_ action: QuickAction, volumes: [MountedVolume]) async -> Outcome? {
+    /// Runs every action except ejecting, which needs the disks it was asked about.
+    private static func run(_ action: QuickAction) async -> Outcome? {
         switch action {
         case .lockScreen:
             if lockScreen() { return nil }
@@ -103,7 +118,7 @@ final class QuickActionService: ObservableObject {
         case .toggleDesktopIcons:
             return await toggleDesktopIcons()
         case .ejectDisks:
-            return await ejectDisks(volumes)
+            return nil
         case .emptyTrash:
             return await appleScript("tell application \"Finder\" to empty trash", success: String(localized: "Çöp boşaltıldı."))
         }
@@ -167,29 +182,43 @@ final class QuickActionService: ObservableObject {
 
     static func ejectableVolumes() -> [MountedVolume] {
         let keys: [URLResourceKey] = [.volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsInternalKey,
-                                      .volumeIsRootFileSystemKey, .volumeLocalizedNameKey]
+                                      .volumeIsRootFileSystemKey, .volumeLocalizedNameKey,
+                                      .volumeUUIDStringKey, .volumeIdentifierKey]
         let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
         return urls.compactMap { url in
             guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
-            return MountedVolume(url: url, name: values.volumeLocalizedName ?? url.lastPathComponent,
+            return MountedVolume(url: url, identity: identity(of: values), name: values.volumeLocalizedName ?? url.lastPathComponent,
                                  isEjectable: values.volumeIsEjectable ?? false, isRemovable: values.volumeIsRemovable ?? false,
                                  isInternal: values.volumeIsInternal ?? true, isRoot: values.volumeIsRootFileSystem ?? false)
         }
         .filter(\.canEject)
     }
 
+    private func eject(_ volumes: [MountedVolume], skipped: [VolumeEjectionReport.Failure]) async -> Outcome {
+        guard !volumes.isEmpty || !skipped.isEmpty else { return Outcome(text: String(localized: "Çıkarılacak disk yok."), tone: .neutral) }
+        let report = volumes.isEmpty ? VolumeEjectionReport(ejected: [], failures: []) : await ejectVolumes(volumes)
+        let combined = VolumeEjectionReport(ejected: report.ejected, failures: skipped + report.failures)
+        return Outcome(text: combined.summary, tone: combined.succeeded ? .success : .warning)
+    }
+
     /// Unmounting waits for apps that hold the disk (Spotlight, Time Machine), so it goes through FileManager's
     /// asynchronous call and never blocks the main thread.
-    private static func ejectDisks(_ volumes: [MountedVolume]) async -> Outcome {
-        guard !volumes.isEmpty else { return Outcome(text: String(localized: "Çıkarılacak disk yok."), tone: .neutral) }
-        let report = await VolumeEjection.eject(volumes, eject: { url in
+    static func ejectOnSystem(_ volumes: [MountedVolume]) async -> VolumeEjectionReport {
+        await VolumeEjection.eject(volumes, eject: { url in
             do {
                 try await FileManager.default.unmountVolume(at: url, options: [.allPartitionsAndEjectDisk, .withoutUI])
             } catch {
-                throw ejectRefusal(error) { NSRunningApplication(processIdentifier: $0)?.localizedName }
+                throw ejectRefusal(error) { NSRunningApplication(processIdentifier: $0)?.localizedName ?? processName($0) }
             }
         }, isMounted: isMounted)
-        return Outcome(text: report.summary, tone: report.succeeded ? .success : .warning)
+    }
+
+    /// The kernel's name for a process, which is all a daemon without an app bundle has.
+    nonisolated static func processName(_ pid: pid_t) -> String? {
+        var buffer = [CChar](repeating: 0, count: 256)
+        guard proc_name(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        let name = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        return name.isEmpty ? nil : name
     }
 
     struct EjectRefusal: LocalizedError, Equatable {
@@ -203,6 +232,13 @@ final class QuickActionService: ObservableObject {
               pid > 0 else { return EjectRefusal(errorDescription: nsError.localizedDescription) }
         if let name = appName(pid) { return EjectRefusal(errorDescription: String(localized: "\(name) kullanıyor")) }
         return EjectRefusal(errorDescription: String(localized: "kullanımda, PID \(pid)"))
+    }
+
+    /// The volume UUID when the file system has one, else the mount's own identifier; both outlive a path being
+    /// reused by another disk.
+    private static func identity(of values: URLResourceValues) -> String {
+        if let uuid = values.volumeUUIDString { return "uuid:\(uuid)" }
+        return "id:\(values.volumeIdentifier.map { String(describing: $0) } ?? "unknown")"
     }
 
     private static let isMounted: VolumeEjection.IsMounted = { url in
@@ -234,6 +270,8 @@ struct QuickActionsView: View {
             }
         }
         .pocketPage()
+        // A question nobody answered must not come back later with a disk list that no longer holds.
+        .onDisappear { service.cancelConfirmation() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in volumes = QuickActionService.ejectableVolumes() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in volumes = QuickActionService.ejectableVolumes() }
         .pocketConfirmation(Text("Mac uyutulsun mu?"), isPresented: asking(.sleepMac), skip: .sleepMac) {

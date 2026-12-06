@@ -4,7 +4,7 @@ import XCTest
 final class QuickActionsTests: XCTestCase {
     private func volume(_ path: String, ejectable: Bool = false, removable: Bool = false, inside: Bool = true,
                         root: Bool = false) -> MountedVolume {
-        MountedVolume(url: URL(fileURLWithPath: path), name: (path as NSString).lastPathComponent, isEjectable: ejectable,
+        MountedVolume(url: URL(fileURLWithPath: path), identity: "id:\(path)", name: (path as NSString).lastPathComponent, isEjectable: ejectable,
                       isRemovable: removable, isInternal: inside, isRoot: root)
     }
 
@@ -102,5 +102,57 @@ final class QuickActionsTests: XCTestCase {
                        "1 disk çıkarıldı. Çıkarılamayan: SD (in use).")
         XCTAssertEqual(VolumeEjectionReport(ejected: [], failures: [.init(name: "SD", reason: "in use")]).summary,
                        "Çıkarılamayan: SD (in use).")
+    }
+
+    // MARK: - Same disk, hung disk
+
+    private func disk(_ path: String, identity: String) -> MountedVolume {
+        MountedVolume(url: URL(fileURLWithPath: path), identity: identity, name: (path as NSString).lastPathComponent,
+                      isEjectable: true, isRemovable: true, isInternal: false, isRoot: false)
+    }
+
+    func testOnlyTheSameDisksAreKeptAndTheOthersAreReported() {
+        let asked = [disk("/Volumes/USB", identity: "uuid:A"), disk("/Volumes/NO NAME", identity: "uuid:B"),
+                     disk("/Volumes/SD", identity: "uuid:C")]
+        let current = [disk("/Volumes/USB", identity: "uuid:A"), disk("/Volumes/NO NAME", identity: "uuid:OTHER")]
+        let result = VolumeEjection.stillAttached(asked, current: current)
+        XCTAssertEqual(result.volumes.map(\.identity), ["uuid:A"])
+        XCTAssertEqual(result.skipped.map(\.name), ["NO NAME", "SD"])
+        XCTAssertEqual(result.skipped[0].reason, "yerine başka bir disk takıldı")
+        XCTAssertEqual(result.skipped[1].reason, "zaten çıkarılmıştı")
+    }
+
+    func testTheSameDiskMountedElsewhereIsEjectedWhereItIsNow() {
+        let asked = [disk("/Volumes/USB", identity: "uuid:A")]
+        let result = VolumeEjection.stillAttached(asked, current: [disk("/Volumes/USB 1", identity: "uuid:A")])
+        XCTAssertEqual(result.volumes.map(\.url.path), ["/Volumes/USB 1"])
+        XCTAssertTrue(result.skipped.isEmpty)
+    }
+
+    func testADiskThatNeverAnswersIsReportedAndTheNextOneStillEjects() async {
+        let disks = FakeDisks(["/Volumes/Hung", "/Volumes/SD"])
+        let result = await VolumeEjection.eject(["/Volumes/Hung", "/Volumes/SD"].map { volume($0, ejectable: true) },
+                                                timeout: .milliseconds(50),
+                                                eject: { url in
+                                                    if url.path == "/Volumes/Hung" { try await Task.sleep(for: .seconds(60)) }
+                                                    try disks.eject(url)
+                                                },
+                                                isMounted: { disks.isMounted($0) })
+        XCTAssertEqual(result.ejected, ["SD"])
+        XCTAssertEqual(result.failures, [.init(name: "Hung", reason: "yanıt vermedi")])
+    }
+
+    func testAHungCallThatIgnoresCancellationDoesNotBlockTheCaller() async {
+        let started = Date()
+        do {
+            try await VolumeEjection.withTimeLimit(.milliseconds(50)) {
+                // Stands in for a system call that cannot be cancelled.
+                usleep(1_000_000)
+            }
+            XCTFail("the limit should have been reached")
+        } catch {
+            XCTAssertTrue(error is VolumeEjection.TimedOut)
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 0.9)
     }
 }

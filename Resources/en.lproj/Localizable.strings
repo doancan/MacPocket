@@ -1504,6 +1504,9 @@
 "Çıkarılamayan: %@." = "Couldn’t eject: %@.";
 "%@ kullanıyor" = "in use by %@";
 "kullanımda, PID %d" = "in use, PID %d";
+"yanıt vermedi" = "did not respond";
+"yerine başka bir disk takıldı" = "a different disk was connected in its place";
+"zaten çıkarılmıştı" = "was already ejected";
 "Diskler çıkarılsın mı?" = "Eject the disks?";
 "Mac uyutulsun mu?" = "Put the Mac to sleep?";
 "İşlem tamamlanamadı (%d)." = "The action couldn’t finish (%d).";
