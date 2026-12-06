@@ -1,0 +1,187 @@
+import AppKit
+import MacPocketCore
+import SwiftUI
+import UserNotifications
+
+/// Settings › İzleme › Unutulan süreçler: the switch, when work counts as forgotten, what to do per kind, pause,
+/// the exemptions and the history.
+struct ForgottenSettingsSections: View {
+    @Bindable var service: ForgottenGuardService
+    @State private var notificationStatus: UNAuthorizationStatus?
+    @State private var confirmClearHistory = false
+
+    static let cpuChoices: [Double] = [10, 25, 50, 100]
+    static let minuteChoices = [10, 15, 30, 60, 120]
+    static let graceChoices = [30, 60, 120, 300]
+
+    var body: some View {
+        Section {
+            Toggle("Unutulan süreçleri izle", isOn: $service.settings.enabled)
+            Text("Kimse bakmazken uzun süre işlemci kullanan işleri fark eder: günlerdir açık bir simülatör, bir testin bıraktığı başsız tarayıcı ya da terminali kapatılmış bir sunucu. Varsayılan olarak yalnızca bildirir.")
+                .font(.callout).foregroundStyle(.secondary)
+            Group {
+                HStack {
+                    Picker("Eşik", selection: $service.settings.cpuPercent) {
+                        ForEach(Self.choices(Self.cpuChoices, including: service.settings.cpuPercent), id: \.self) {
+                            Text(verbatim: pocketPercent($0)).tag($0)
+                        }
+                    }
+                    .pocketMenuPicker()
+                    Picker("Süre", selection: $service.settings.sustainedMinutes) {
+                        ForEach(Self.choices(Self.minuteChoices, including: service.settings.sustainedMinutes), id: \.self) {
+                            Text("\($0) dk").tag($0)
+                        }
+                    }
+                    .pocketMenuPicker()
+                }
+                Text("Eşik bir çekirdeğin yüzdesidir; birbirine ait süreçlerin toplamı sayılır.")
+                    .font(.callout).foregroundStyle(.secondary)
+                Toggle("Pille çalışırken süreyi yarıya indir", isOn: $service.settings.stricterOnBattery)
+                pauseRow
+                notificationRow
+            }
+            .disabled(!service.settings.enabled)
+        } header: { Text("Unutulan süreçler") }
+
+        Section {
+            ForEach(ForgottenCategory.allCases, id: \.self) { category in
+                Picker(selection: policyBinding(category)) {
+                    ForEach(ForgottenPolicy.allCases, id: \.self) { Text(verbatim: ForgottenText.policyTitle($0)).tag($0) }
+                } label: {
+                    Label(ForgottenText.categoryTitle(category), systemImage: ForgottenText.symbol(category))
+                }
+                .pocketMenuPicker()
+            }
+            Picker("Otomatik durdurmadan önce bekle", selection: $service.settings.autoGraceSeconds) {
+                ForEach(Self.choices(Self.graceChoices, including: service.settings.autoGraceSeconds), id: \.self) {
+                    Text("\($0) sn").tag($0)
+                }
+            }
+            .pocketMenuPicker()
+            Text("Otomatik durdurma yalnızca sahipsiz işlere uygulanır: açık bir terminalde, düzenleyicide ya da başka bir uygulamanın altında çalışan hiçbir şey kendiliğinden durdurulmaz. Önce bir bildirim gelir; Çalışmaya devam etsin ile vazgeçebilirsin.")
+                .font(.callout).foregroundStyle(.secondary)
+        } header: { Text("Ne yapılsın") }
+        .disabled(!service.settings.enabled)
+
+        Section {
+            if service.settings.exemptions.isEmpty {
+                Text("Henüz yok. Bir bulguda Yok say › Hep yok say’ı seçtiğinde burada listelenir.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach(service.settings.exemptions) { exemption in
+                HStack {
+                    VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                        Text(verbatim: exemption.label)
+                        Text(verbatim: Self.detail(exemption.target)).font(.caption).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                    Spacer()
+                    Button("Kaldır") { service.removeExemption(exemption) }
+                        .accessibilityLabel(String(localized: "\(exemption.label) muafiyetini kaldır"))
+                }
+            }
+        } header: { Text("Hep yok sayılanlar") }
+
+        Section {
+            if service.history.isEmpty {
+                Text("MacPocket’in durdurduğu ya da yok saydığı işler burada listelenir.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach(service.history) { entry in
+                HStack(alignment: .firstTextBaseline) {
+                    Image(systemName: ForgottenText.symbol(entry.category)).foregroundStyle(.secondary).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                        Text(verbatim: entry.title)
+                        Text(verbatim: [ForgottenText.historyTitle(entry), ForgottenText.historyOutcome(entry.outcome)]
+                            .compactMap { $0 }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(entry.date, format: .dateTime.day().month().hour().minute())
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if !service.history.isEmpty {
+                Button("Geçmişi Temizle…") {
+                    if PocketConfirmation.clearForgottenHistory.isSkipped { service.clearHistory() } else { confirmClearHistory = true }
+                }
+                .pocketConfirmation(Text("Geçmiş temizlensin mi?"), isPresented: $confirmClearHistory, skip: .clearForgottenHistory) {
+                    Button("Temizle", role: .destructive) { service.clearHistory() }
+                    Button("Vazgeç", role: .cancel) {}
+                } message: {
+                    Text("MacPocket’in durdurduğu ve yok saydığı işlerin kaydı silinir.")
+                }
+            }
+        } header: { Text("Geçmiş") }
+        .task { notificationStatus = await Self.authorizationStatus() }
+    }
+
+    @ViewBuilder private var pauseRow: some View {
+        HStack {
+            if let until = service.settings.pausedUntil, until > Date() {
+                Label(String(localized: "\(until.formatted(date: .abbreviated, time: .shortened)) saatine kadar duraklatıldı"),
+                      systemImage: "pause.circle")
+                Spacer()
+                Button("Sürdür") { service.resume() }
+            } else {
+                Text("Uyarıları duraklat")
+                Spacer()
+                ForgottenPauseMenu(service: service)
+            }
+        }
+    }
+
+    @ViewBuilder private var notificationRow: some View {
+        if !PocketAlertNotifier.isAvailable {
+            Text("Bildirimler yalnız paketlenmiş MacPocket uygulamasında çalışır; bulgular Görev Yöneticisi’nde görünür.")
+                .font(.callout).foregroundStyle(.secondary)
+        } else if notificationStatus == .denied {
+            HStack {
+                Label("MacPocket’ın bildirim izni kapalı; bulgular yalnız uygulamada görünür.", systemImage: "bell.slash")
+                    .foregroundStyle(.orange)
+                Spacer()
+                Button("Bildirim Ayarlarını Aç…") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            }
+        } else if notificationStatus == .notDetermined || notificationStatus == .provisional {
+            HStack {
+                Text(notificationStatus == .provisional ? "Bildirimler sessizce Bildirim Merkezi’ne gidiyor." : "Bildirimler henüz istenmedi.")
+                    .font(.callout).foregroundStyle(.secondary)
+                Spacer()
+                Button("Bildirimlere İzin Ver") {
+                    Task {
+                        _ = await PocketAlertNotifier.requestAuthorization()
+                        notificationStatus = await Self.authorizationStatus()
+                    }
+                }
+            }
+        }
+    }
+
+    private func policyBinding(_ category: ForgottenCategory) -> Binding<ForgottenPolicy> {
+        Binding(get: { service.settings.policy(for: category) },
+                set: { service.settings.policies[category] = $0 })
+    }
+
+    /// The fixed choices plus the stored value when it is not one of them (set by an earlier version or by hand).
+    static func choices<Value: Comparable>(_ fixed: [Value], including current: Value) -> [Value] {
+        fixed.contains(current) ? fixed : (fixed + [current]).sorted()
+    }
+
+    private static func detail(_ target: ForgottenExemption.Target) -> String {
+        switch target {
+        case .executablePath(let path): path
+        case .bundleID(let bundleID): bundleID
+        case .simulatorUDID(let udid): String(localized: "Simülatör \(udid)")
+        }
+    }
+
+    private static func authorizationStatus() async -> UNAuthorizationStatus? {
+        guard PocketAlertNotifier.isAvailable else { return nil }
+        return await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+}

@@ -100,6 +100,7 @@ struct ProcessesView: View {
         let selected = state.selectedIdentity.flatMap { identity in visible.first { $0.identity == identity } }
 
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
+            ForgottenFindingsSection(service: .shared)
             controls
             summaryStrip
             HStack(spacing: 0) {

@@ -18,7 +18,7 @@ enum WhatsNewLink: Equatable {
     private static let areas: [String: WhatsNewLink] = [
         "overview": .page(.overview),
         "system monitor": .page(.performance), "system monitoring": .page(.performance),
-        "task manager": .taskManager,
+        "task manager": .taskManager, "forgotten processes": .taskManager,
         "power center": .page(.power), "keep awake": .catalog("keep-awake"),
         "stats bar": .page(.menuBar),
         "disk manager": .page(.diskManager), "disk cleaner": .catalog("system-data"), "space map": .catalog("space-lens"),
