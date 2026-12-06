@@ -41,4 +41,23 @@ final class LaunchDestinationTests: XCTestCase {
         defaults.set(PocketTool.clipboard.rawValue, forKey: LaunchDestination.lastToolKey)
         XCTAssertNil(LaunchDestination.atLaunch(from: defaults).tool)
     }
+
+    /// Kablo Etki Haritası became the inspector of USB ve Thunderbolt: its stored name, catalog id, favorites
+    /// and recents open that page.
+    func testFormerCableImpactToolOpensUSBAndThunderbolt() {
+        XCTAssertEqual(PocketTool.stored("Kablo Etki Haritası"), .peripherals)
+        XCTAssertFalse(PocketTool.allCases.contains { $0.rawValue == "Kablo Etki Haritası" })
+        defaults.set(LaunchDestination.lastVisitedSetting, forKey: PocketPreferenceKey.launchPage)
+        defaults.set(PocketPage.tools.rawValue, forKey: LaunchDestination.lastPageKey)
+        defaults.set("Kablo Etki Haritası", forKey: LaunchDestination.lastToolKey)
+        XCTAssertEqual(LaunchDestination.atLaunch(from: defaults), LaunchDestination(page: .tools, tool: .peripherals))
+
+        XCTAssertEqual(HubTool.canonicalID("cable-impact"), "peripherals")
+        XCTAssertFalse(HubTool.catalog.contains { $0.id == "cable-impact" })
+        let model = PocketModel(startMonitoring: false)
+        model.navigation.select(.overview)
+        model.openCatalogTool("cable-impact")
+        XCTAssertEqual(model.navigation.page, .tools)
+        XCTAssertEqual(model.navigation.tool, .peripherals)
+    }
 }

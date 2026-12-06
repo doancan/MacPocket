@@ -66,7 +66,8 @@ public enum CableRegistryReader {
             if !parents.complete { complete = false }
             nodes.append(.init(id: id, parents: parents.ids, name: name, kind: kind, containerID: text("kUSBContainerID"),
                                builtIn: builtIn, bsdName: bsd, audioUID: uid, displayIdentity: display,
-                               thunderboltEntryID: thunderboltEntryID(of: entry)))
+                               thunderboltEntryID: thunderboltEntryID(of: entry),
+                               thunderboltUID: remoteThunderbolt ? (properties["UID"] as? NSNumber)?.uint64Value : nil))
         }
         if IOIteratorIsValid(iterator) == 0 { complete = false }
         return .init(nodes: nodes, complete: complete)

@@ -60,7 +60,7 @@ import SwiftUI
                 try await CableImpactScanner.scan(connection: connection, inventory: inventory, additionalConnections: extra,
                                                   manualEndpoints: manual, execute: fixtureExecute)
             }, stillPresent: { _ in true })
-            await model.refresh()
+            await model.inspect(.usbDevice(registryID: 1))
             checks["fixtureAnalysisCompleted"] = await wait { model.report != nil }
             checks["allFourResourceKindsMapped"] = Set(model.affected.map { $0.endpoint.kind }) == Set([.storage, .network, .audio, .display])
             checks["unrelatedDisplayNotGuessed"] = !model.affected.contains { $0.id == "unassigned" }
@@ -76,7 +76,9 @@ import SwiftUI
             window = ownedWindow
             ownedWindow.title = "MacPocket — Cable impact audit"
             ownedWindow.appearance = NSAppearance(named: CommandLine.arguments.contains("--audit-dark") ? .darkAqua : .aqua)
-            ownedWindow.contentViewController = NSHostingController(rootView: CableImpactView(model: model, observesHardware: false)
+            let page = PeripheralsModel(readUSB: { [] }, readThunderbolt: { [] }, hardwareChanges: { AsyncStream { $0.finish() } },
+                                        impact: model)
+            ownedWindow.contentViewController = NSHostingController(rootView: PeripheralsView(model: page, observesHardware: false)
                 .buttonStyle(.pocketSecondary).background(Color(nsColor: .windowBackgroundColor)))
             ownedWindow.makeKeyAndOrderFront(nil)
             var layouts: [[String: Any]] = []

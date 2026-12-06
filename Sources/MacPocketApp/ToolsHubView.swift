@@ -261,7 +261,6 @@ struct HubTool: Identifiable {
 
     static let catalog: [HubTool] = [
         .init(id: "practical-tools", title: "Pratik Araçlar", description: "JSON, Base64, URL, JWT, hash, UUID, parola, Unix zamanı, metin karşılaştırma ve QR; çevrimdışı çalışır.", icon: "curlybraces", category: .desktop),
-        .init(id: "cable-impact", title: "Kablo Etki Haritası", description: "Kabloyu çekmeden önce bağlı diskleri, ağ oturumlarını ve diğer kaynakları birlikte gör.", icon: "point.3.connected.trianglepath.dotted", category: .input),
         .init(id: "menu-bar-organizer", title: "Menü Çubuğu Düzenleyici", description: "Diğer uygulamaların menü çubuğu simgelerini sırala, gizle ve yeniden aç.", icon: "menubar.rectangle", category: .desktop),
         .init(id: "dock-preview", title: "Dock Önizlemeleri", description: "Dock simgesinde bekle; uygulamanın pencerelerini gör, seç ve yerleştir.", icon: "dock.rectangle", category: .desktop),
         .init(id: "shelf", title: "Dosya Rafı", description: "Dosya, metin ve bağlantıları topla; başka uygulamalara birlikte taşı.", icon: "tray.2", category: .desktop),
@@ -269,7 +268,7 @@ struct HubTool: Identifiable {
         .init(id: "maintenance", title: "Bakım", description: "Önbellekleri sıfırla, başlangıç diskini doğrula, DNS’i temizle; yönetici gerektirenler tek parolayla çalışır.", icon: "wrench.and.screwdriver", category: .system),
         .init(id: "startup-items", title: "Başlangıç Öğeleri", description: "Oturum açılışında ve Mac başlarken kendiliğinden çalışan öğeleri, sahipleriyle ve durumlarıyla gör.", icon: "power", category: .system),
         .init(id: "power-schedule", title: "Güç Zamanlaması", description: "Mac’in belirli saatlerde uyanmasını, açılmasını, uyumasını veya kapanmasını planla.", icon: "calendar.badge.clock", category: .system),
-        .init(id: "peripherals", title: "USB ve Thunderbolt", description: "Takılı aygıtları, bağlantı hızlarını ve çektikleri gücü gör; yavaş kablo veya portu fark et.", icon: "cable.connector", category: .input),
+        .init(id: "peripherals", title: "USB ve Thunderbolt", description: "Takılı aygıtları, bağlantı hızlarını ve gücü gör; bir kabloyu çekmeden önce neyin etkileneceğini öğren.", icon: "cable.connector", category: .input),
         .init(id: "hidden-settings", title: "Gizli Ayarlar", description: "Sistem Ayarları’nda olmayan Dock, Finder, ekran görüntüsü ve klavye ayarlarını Terminal’e girmeden değiştir.", icon: "terminal", category: .system),
         .init(id: "system-reports", title: "Sistem Raporları", description: "Bellek, ağ, açık dosyalar ve güç için salt okunur tanılar.", icon: "doc.text.magnifyingglass", category: .system),
         .init(id: "freezer", title: "Uygulama Dondurucu", description: "Arka planda bekleyen uygulamaları dondurup işlemci ve pili koru; öne geldiklerinde anında çözülsünler.", icon: "snowflake", category: .system),
@@ -314,6 +313,7 @@ extension HubTool {
     static func canonicalID(_ id: String) -> String {
         switch id {
         case "mouse-buttons", "mouse-scroll": "mouse"
+        case "cable-impact": "peripherals"
         default: id
         }
     }

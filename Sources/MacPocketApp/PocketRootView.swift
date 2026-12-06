@@ -212,7 +212,6 @@ struct ToolPage: View {
         case .shelf: ShelfSettingsView()
         case .dockPreview: DockPreviewSettingsView()
         case .menuBarOrganizer: MenuBarOrganizerView()
-        case .cableImpact: CableImpactView()
         }
     }
 }

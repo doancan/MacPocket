@@ -125,15 +125,16 @@ enum PocketTool: String, CaseIterable, Identifiable {
     case commandBar = "Komut Çubuğu"
     case shelf = "Dosya Rafı"
     case menuBarOrganizer = "Menü Çubuğu Düzenleyici"
-    case cableImpact = "Kablo Etki Haritası"
     case dockPreview = "Dock Önizlemeleri"
     var id: String { rawValue }
 
     /// A stored tool name, including the names of tools merged into another one ("Fare Tuşları" and "Fare
-    /// Kaydırma" became Fare). Removed tools ("Bluetooth Pilleri", now in the Stats Bar) give nil.
+    /// Kaydırma" became Fare; Kablo Etki Haritası became USB ve Thunderbolt's inspector). Removed tools
+    /// ("Bluetooth Pilleri", now in the Stats Bar) give nil.
     static func stored(_ value: String) -> PocketTool? {
         switch value {
         case "Fare Tuşları", "Fare Kaydırma": .mouse
+        case "Kablo Etki Haritası": .peripherals
         default: PocketTool(rawValue: value)
         }
     }
