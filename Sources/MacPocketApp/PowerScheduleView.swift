@@ -1,6 +1,17 @@
 import MacPocketCore
 import SwiftUI
 
+/// Reads the power schedule and applies `pmset` commands; the system edge of the Güç Zamanlaması page.
+protocol PowerScheduleBackend: Sendable {
+    func read() -> PowerScheduleSnapshot
+    func apply(_ command: String) async throws
+}
+
+struct SystemPowerScheduleBackend: PowerScheduleBackend {
+    func read() -> PowerScheduleSnapshot { PowerScheduleReader.read() }
+    func apply(_ command: String) async throws { try await PowerScheduleReader.apply(command) }
+}
+
 /// Tools → Güç Zamanlaması: repeating wake/power-on and sleep/shutdown times, plus one-time events, through
 /// `pmset`.
 @MainActor
@@ -19,7 +30,12 @@ final class PowerScheduleModel: ObservableObject {
     @Published private(set) var busy = false
     @Published private(set) var message: (text: String, tone: PocketTone)?
 
-    init() { reload(adoptRepeating: true) }
+    private let backend: any PowerScheduleBackend
+
+    init(backend: any PowerScheduleBackend = SystemPowerScheduleBackend()) {
+        self.backend = backend
+        reload(adoptRepeating: true)
+    }
 
     static func date(minutes: Int) -> Date {
         Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()
@@ -33,9 +49,12 @@ final class PowerScheduleModel: ObservableObject {
     var pendingOn: RepeatingPowerEvent? { onEnabled ? RepeatingPowerEvent(kind: onKind, minutes: Self.minutes(onTime), days: onDays) : nil }
     var pendingOff: RepeatingPowerEvent? { offEnabled ? RepeatingPowerEvent(kind: offKind, minutes: Self.minutes(offTime), days: offDays) : nil }
     var hasChanges: Bool { pendingOn != snapshot.powerOn || pendingOff != snapshot.powerOff }
+    /// A switched-on event with no day selected: `pmset` would drop it while the page said it was saved.
+    var isMissingDays: Bool { (onEnabled && onDays.isEmpty) || (offEnabled && offDays.isEmpty) }
+    var canSave: Bool { hasChanges && !isMissingDays && !busy }
 
     func reload(adoptRepeating: Bool = false) {
-        snapshot = PowerScheduleReader.read()
+        snapshot = backend.read()
         guard adoptRepeating else { return }
         if let on = snapshot.powerOn {
             onEnabled = true
@@ -52,8 +71,10 @@ final class PowerScheduleModel: ObservableObject {
     }
 
     func applyRepeating() {
+        guard canSave else { return }
         run(PowerScheduleCommand.repeating(on: pendingOn, off: pendingOff),
-            success: pendingOn == nil && pendingOff == nil ? String(localized: "Tekrarlayan program kaldırıldı.") : String(localized: "Tekrarlayan program kaydedildi."))
+            success: pendingOn == nil && pendingOff == nil ? String(localized: "Tekrarlayan program kaldırıldı.") : String(localized: "Tekrarlayan program kaydedildi."),
+            savesRepeating: true)
     }
 
     func addOneTime() {
@@ -61,28 +82,36 @@ final class PowerScheduleModel: ObservableObject {
             message = (String(localized: "Gelecekte bir zaman seç."), .warning)
             return
         }
-        run(PowerScheduleCommand.schedule(oneTimeKind, at: oneTimeDate), success: String(localized: "Olay eklendi."))
+        run(PowerScheduleCommand.schedule(oneTimeKind, at: oneTimeDate), success: String(localized: "Olay eklendi."), savesRepeating: false)
     }
 
     func cancel(_ event: ScheduledPowerEvent) {
-        run(PowerScheduleCommand.cancel(event), success: String(localized: "Olay iptal edildi."))
+        run(PowerScheduleCommand.cancel(event), success: String(localized: "Olay iptal edildi."), savesRepeating: false)
     }
 
-    private func run(_ command: String, success: String) {
-        guard !busy else { return }
+    /// Runs one command, then rereads the schedule. The repeating editor takes the stored values only when
+    /// this command saved them or nothing was being edited, so a one-time event or a cancelled password prompt
+    /// never throws away unsaved edits.
+    @discardableResult
+    func run(_ command: String, success: String, savesRepeating: Bool) -> Task<Void, Never>? {
+        guard !busy else { return nil }
         busy = true
         message = nil
-        Task {
+        let keepsEdits = hasChanges
+        let backend = backend
+        return Task {
+            var saved = false
             do {
-                try await PowerScheduleReader.apply(command)
+                try await backend.apply(command)
                 message = (success, .success)
+                saved = savesRepeating
             } catch AdministratorShell.Failure.cancelled {
                 message = (String(localized: "Yönetici onayı verilmedi; değişiklik yapılmadı."), .neutral)
             } catch {
                 message = (error.localizedDescription, .warning)
             }
             busy = false
-            reload(adoptRepeating: true)
+            reload(adoptRepeating: saved || !keepsEdits)
         }
     }
 }
@@ -127,14 +156,18 @@ struct PowerScheduleView: View {
             eventRow(title: "Kapanış", detail: "Belirlenen saatte uyku veya kapatma.", symbol: "moon.stars.fill", tint: PocketTheme.brandSecondary,
                      enabled: $model.offEnabled, kind: $model.offKind, kinds: PowerEventKind.offKinds, time: $model.offTime, days: $model.offDays)
             HStack {
-                if model.hasChanges {
-                    Label("Kaydedilmemiş değişiklik var", systemImage: "pencil.circle").font(.callout).foregroundStyle(.orange)
+                if model.isMissingDays {
+                    Label("Açık her olay için en az bir gün seç", systemImage: "exclamationmark.circle")
+                        .font(.callout).foregroundStyle(PocketTone.warning.color)
+                } else if model.hasChanges {
+                    Label("Kaydedilmemiş değişiklik var", systemImage: "pencil.circle")
+                        .font(.callout).foregroundStyle(PocketTone.warning.color)
                 }
                 Spacer()
                 if model.busy { ProgressView().controlSize(.small) }
                 Button("Geri Al") { model.reload(adoptRepeating: true) }.disabled(!model.hasChanges || model.busy)
                 Button { model.applyRepeating() } label: { Label("Kaydet", systemImage: "lock") }
-                    .buttonStyle(.pocketPrimary).disabled(!model.hasChanges || model.busy)
+                    .buttonStyle(.pocketPrimary).disabled(!model.canSave)
                     .help("Yönetici parolası istenir")
             }
         }
