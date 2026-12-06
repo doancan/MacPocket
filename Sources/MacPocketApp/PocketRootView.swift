@@ -129,6 +129,10 @@ struct PocketRootView: View {
                 if OnboardingRecord.needsPresentation() {
                     openWindow(id: "onboarding")
                     NSApp.activate(ignoringOtherApps: true)
+                } else if WhatsNewModel.shared.takeLaunchWindow() {
+                    // The person restarted into this update themselves: show what changed, once.
+                    openWindow(id: "whats-new")
+                    NSApp.activate(ignoringOtherApps: true)
                 }
                 // "Show main window at launch" off: SwiftUI always creates the window, so close it right
                 // away. The open action captured above keeps working for the menu bar and the Dock icon.
@@ -356,6 +360,7 @@ struct PocketCommands: Commands {
                 Button("Güncellemeleri Denetle…") { updates.checkForUpdates() }
                     .disabled(!updates.canCheck)
             }
+            Button("Yenilikler…") { showWhatsNew(since: nil, openWindow: openWindow) }
         }
         CommandGroup(after: .appSettings) {
             Button("AI Kotaları…") { openWindow(id: "ai-usage"); NSApp.activate(ignoringOtherApps: true) }
@@ -427,9 +432,17 @@ private struct PocketToolbarChrome: ViewModifier {
 /// Public pages the Help menu opens; the project's README is the user guide.
 enum PocketLinks {
     static let repository = URL(string: "https://github.com/doancan/MacPocket")!
+    static let site = URL(string: "https://macpocket.app/")!
     static let help = repository.appending(path: "blob/main/README.md")
-    static let changelog = repository.appending(path: "blob/main/CHANGELOG.md")
     static let issues = repository.appending(path: "issues/new")
+
+    /// The site's changelog in the app's language: released versions only, unlike CHANGELOG.md on GitHub, which
+    /// also carries the unreleased section.
+    static var changelog: URL { changelog(language: Bundle.main.preferredLocalizations.first) }
+
+    static func changelog(language: String?) -> URL {
+        site.appending(path: language == "tr" ? "tr/changelog/" : "changelog/")
+    }
 }
 
 /// What the main window's toolbar carries, so it only offers what the page in view uses.

@@ -54,6 +54,14 @@ struct MacPocketApplication: App {
         .defaultPosition(.center)
         .restorationBehavior(.disabled)
 
+        Window("Yenilikler", id: "whats-new") {
+            WhatsNewWindow(model: state.model)
+                .pocketAppearanceRoot()
+        }
+        .defaultSize(width: 560, height: 640)
+        .defaultPosition(.center)
+        .restorationBehavior(.disabled)
+
         Window("AI Kotaları", id: "ai-usage") {
             AIUsageSettingsView()
                 .pocketAppearanceRoot()
@@ -84,6 +92,9 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         if SystemDataRuntimeAudit.requested { SystemDataRuntimeAudit.launch(); return }
         #endif
         _ = PocketRelaunch.languageAtLaunch
+        // Decided now, against this launch's state (setup wizard pending, relaunch marker), not whenever a view
+        // first reads it.
+        _ = WhatsNewModel.shared
         RetiredPreferences.remove()
         FocusRelease.install()
         LaunchDestination.migrateMergedPages()

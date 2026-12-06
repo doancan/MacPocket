@@ -15,6 +15,9 @@ struct OverviewView: View {
     /// Replaces the live health report; for images and previews only.
     var healthReport: HealthReport?
     @State private var width: CGFloat = 0
+    /// Injectable for images; the app uses the shared model.
+    var whatsNew = WhatsNewModel.shared
+    @Environment(\.openWindow) private var openWindow
 
     /// The computer name only changes from System Settings; reading it per render is wasted IPC.
     private static let computerName = SCDynamicStoreCopyComputerName(nil, nil) as String? ?? String(localized: "Mac’in")
@@ -40,6 +43,10 @@ struct OverviewView: View {
                     case .paused: PocketMessage("Canlı ölçüm duraklatıldı; değerler güncel değil.", tone: .warning)
                     case .stale: PocketMessage("Ölçümler güncellenmiyor; değerler eski olabilir.", tone: .warning)
                     }
+                }
+                if let card = whatsNew.visibleCard() {
+                    WhatsNewOverviewCard(card: card, show: { showWhatsNew(since: card.since, openWindow: openWindow) },
+                                         dismiss: { whatsNew.dismissCard() })
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PocketSpacing.l, alignment: .top), count: columnCount),
                           spacing: PocketSpacing.l) {
@@ -396,7 +403,7 @@ private struct KeepAwakeTile: View {
 
     var body: some View {
         let session = model.awakeSession?.active == true ? model.awakeSession : nil
-        DashboardTile(title: "Uyanık Tut", icon: "cup.and.saucer.fill", tint: Color(hex: 0xA0703C), open: open, destinationName: destinationName) {
+        DashboardTile(title: "Uyanık Tut", icon: "cup.and.saucer.fill", tint: PocketTheme.keepAwake, open: open, destinationName: destinationName) {
             if let session {
                 VStack(alignment: .leading, spacing: 2) {
                     if let end = session.endsAt {
