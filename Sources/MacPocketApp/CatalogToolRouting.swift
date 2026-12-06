@@ -31,8 +31,8 @@ extension PocketModel {
         case "bluetooth-battery": navigation.openMenuBar(module: .bluetooth)
         case "displays": navigation.open(.displays)
         case "menu-bar-organizer": navigation.open(.menuBarOrganizer)
-        case "cable-impact": navigation.open(.cableImpact)
-        case "peripherals": navigation.open(.peripherals)
+        // The former Kablo Etki Haritası is the inspector of USB ve Thunderbolt.
+        case "peripherals", "cable-impact": navigation.open(.peripherals)
         // Former tools, now part of Disk Yöneticisi; their ids stay valid for links, favorites and recents.
         case "usb-eject", "disk-health": navigation.open(DiskManagerTab.overview)
         case "power-schedule": navigation.open(.powerSchedule)

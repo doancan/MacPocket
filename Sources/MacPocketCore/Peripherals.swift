@@ -208,6 +208,12 @@ public struct ThunderboltDevice: Identifiable, Equatable, Sendable {
     /// The device's upstream link as reported by System Information.
     public let speed: ThunderboltLinkSpeed?
     public let depth: Int
+
+    /// The switch UID behind `id` ("0x036AC47D4D40D800"), which the I/O Registry stores as a number.
+    public var switchUID: UInt64? {
+        guard id.lowercased().hasPrefix("0x") else { return nil }
+        return UInt64(id.dropFirst(2), radix: 16)
+    }
 }
 
 public struct ThunderboltPort: Identifiable, Equatable, Sendable {

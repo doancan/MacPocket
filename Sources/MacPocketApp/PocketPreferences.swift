@@ -190,7 +190,6 @@ extension PocketTool {
         case .shelf: String(localized: "Dosya Rafı")
         case .dockPreview: String(localized: "Dock Önizlemeleri")
         case .menuBarOrganizer: String(localized: "Menü Çubuğu Düzenleyici")
-        case .cableImpact: String(localized: "Kablo Etki Haritası")
         case .powerSchedule: String(localized: "Güç Zamanlaması")
         case .startupItems: String(localized: "Başlangıç Öğeleri")
         case .maintenance: String(localized: "Bakım")

@@ -7,6 +7,8 @@ import MacPocketCore
     typealias Scan = @Sendable (CableConnection, CableInventory, Set<String>, Set<String>) async throws -> CableImpactReport
     typealias Registry = @Sendable () -> CableRegistryReader.Snapshot
     @Published private(set) var inventory: CableInventory?
+    /// What the page asked about; `selectedID` is the connection it resolves to in the current inventory.
+    @Published private(set) var target: CableTarget?
     @Published private(set) var selectedID: String?
     @Published private(set) var report: CableImpactReport?
     @Published private(set) var loading = false
@@ -35,7 +37,18 @@ import MacPocketCore
         self.stillPresent = stillPresent
         self.registry = registry
     }
+    enum UnresolvedTarget: Equatable {
+        /// The registry knows the device, but no removable connection leads to it.
+        case builtIn
+        /// The latest read does not know the device at all.
+        case notFound
+    }
     var selection: CableConnection? { inventory?.connections.first { $0.id == selectedID } }
+    /// Why a target has no connection after a successful read; nil while there is one or nothing to say yet.
+    var unresolvedTarget: UnresolvedTarget? {
+        guard let target, let inventory, selectedID == nil, !loading else { return nil }
+        return CableTopology.entry(for: target, in: inventory) == nil ? .notFound : .builtIn
+    }
     var affected: [CableAffectedEndpoint] {
         if let report, report.connectionID == selectedID { return report.affected }
         guard let inventory, let selection else { return [] }
@@ -47,16 +60,44 @@ import MacPocketCore
         let linked = Set(affected.filter { $0.evidence == .registry }.map(\.id))
         return CableTopology.pairingCandidates(in: inventory, linked: linked, paired: selectedID.flatMap { manualEndpoints[$0] } ?? [])
     }
-    func run(interval: Duration = .seconds(5)) async {
-        await refresh()
-        while !Task.isCancelled {
-            do { try await Task.sleep(for: interval) } catch { return }
-            await refreshIfHardwareChanged()
+    /// Shows what depends on `target`. The inventory is read on first use, so opening the page alone runs no
+    /// disk or process scan; a target the inventory does not know yet (just plugged in) triggers a fresh read.
+    func inspect(_ target: CableTarget?) async {
+        self.target = target
+        guard let target else { clearSelection(); return }
+        // A read in flight owns the generation and resolves the new target when it finishes. Until then the
+        // previous device's answer must not stand under the newly selected row, so the panel shows the read.
+        guard !loading else { selectedID = nil; return }
+        guard let inventory, CableTopology.entry(for: target, in: inventory) != nil else {
+            await refresh()
+            return
         }
+        // A built-in device is known but belongs to no removable connection: nothing to scan.
+        guard let connection = CableTopology.connection(for: target, in: inventory) else { clearSelection(); return }
+        guard connection.id != selectedID else { return }
+        selectedID = connection.id
+        mappingNotice = nil
+        startScan()
     }
-    /// Re-reads when the hardware differs from the inventory. Without an inventory (the last read failed, often
-    /// because a device was plugged in during it) it retries, so one failure does not stop the watching.
+    private func clearSelection() {
+        // A read in flight owns the generation and resolves the selection itself; only a scan is dropped here.
+        if !loading { generation = UUID() }
+        scanTask?.cancel()
+        scanTask = nil
+        scanning = false
+        report = nil
+        selectedID = nil
+    }
+    /// Checks open files and sessions again for the current selection.
+    func rescan() {
+        guard !loading, selection != nil else { return }
+        startScan()
+    }
+    /// Called on every hardware change the page observes. Re-reads when the hardware differs from the
+    /// inventory. Without an inventory (the last read failed, often because a device was plugged in during it)
+    /// it retries, so one failure does not stop the watching. Does nothing until something was inspected.
     func refreshIfHardwareChanged() async {
+        guard loaded else { return }
         let registry = self.registry
         let fresh = await Task.detached(priority: .utility) { registry() }.value
         guard !Task.isCancelled, fresh.complete, !loading else { return }
@@ -100,7 +141,8 @@ import MacPocketCore
             let ids = Set(fresh.connections.map(\.id)), endpointIDs = Set(fresh.endpoints.map(\.id))
             additionalConnections = additionalConnections.filter { ids.contains($0.key) }.mapValues { $0.intersection(ids) }
             manualEndpoints = manualEndpoints.filter { ids.contains($0.key) }.mapValues { $0.intersection(endpointIDs) }
-            if selectedID.map(ids.contains) != true { selectedID = fresh.connections.first?.id }
+            // Registry IDs change on reconnect, so the selection follows the target, not the old connection.
+            selectedID = target.flatMap { CableTopology.connection(for: $0, in: fresh)?.id }
             loading = false
             startScan()
         } catch {
@@ -111,11 +153,6 @@ import MacPocketCore
             loaded = true
             failure = error.localizedDescription
         }
-    }
-    func select(_ id: String?) {
-        guard !loading, selectedID != id else { return }
-        selectedID = id
-        startScan()
     }
     func pairConnection(_ id: String, enabled: Bool) {
         guard !loading, let selectedID, id != selectedID, inventory?.connections.contains(where: { $0.id == id }) == true else { return }
@@ -155,7 +192,7 @@ import MacPocketCore
                     report = nil
                     self.inventory = nil
                     selectedID = nil
-                    failure = String(localized: "Seçilen bağlantı değişti veya çıkarıldı. Etki haritasını yenile.")
+                    failure = String(localized: "Seçilen aygıtın bağlantısı değişti veya aygıt çıkarıldı.")
                     return
                 }
                 report = result

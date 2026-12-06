@@ -78,6 +78,36 @@ import XCTest
         let hub = try XCTUnwrap(inventory.connections.first { $0.roots == [1] })
         XCTAssertTrue(CableTopology.affected(connection: hub, inventory: inventory).isEmpty)
     }
+    func testTargetsResolveToTheirRemovableConnection() {
+        let nodes: [CableRegistryNode] = [
+            .init(id: 1, name: "Dock", kind: .usb), .init(id: 2, parents: [1], name: "Keyboard", kind: .usb),
+            .init(id: 3, name: "Internal hub", kind: .usb, builtIn: true),
+            .init(id: 4, name: "PRO-G40", kind: .thunderbolt, thunderboltUID: 0x036AC47D4D40D800)
+        ]
+        let inventory = CableInventory(nodes: nodes, connections: CableTopology.connections(in: nodes), endpoints: [])
+        XCTAssertEqual(CableTopology.connection(for: .usbDevice(registryID: 2), in: inventory)?.roots, [2])
+        XCTAssertEqual(CableTopology.connection(for: .thunderboltDevice(uid: 0x036AC47D4D40D800), in: inventory)?.roots, [4])
+        XCTAssertNil(CableTopology.connection(for: .usbDevice(registryID: 3), in: inventory), "built in")
+        XCTAssertEqual(CableTopology.entry(for: .usbDevice(registryID: 3), in: inventory), 3)
+        XCTAssertNil(CableTopology.entry(for: .usbDevice(registryID: 9), in: inventory), "not read yet")
+        XCTAssertNil(CableTopology.entry(for: .thunderboltDevice(uid: 1), in: inventory))
+        XCTAssertEqual(ThunderboltDevice(id: "0x036AC47D4D40D800", name: "PRO-G40", vendor: nil, speed: nil, depth: 0).switchUID,
+                       0x036AC47D4D40D800)
+        XCTAssertNil(ThunderboltDevice(id: "0-1", name: "Unnamed", vendor: nil, speed: nil, depth: 0).switchUID)
+    }
+    func testUnplugVerdictPutsMountedDisksFirst() {
+        func item(_ id: String, _ kind: CableEndpoint.Kind, active: Bool = false, isDefault: Bool = false) -> CableAffectedEndpoint {
+            .init(endpoint: .init(id: id, name: id, kind: kind, active: active, isDefault: isDefault), evidence: .registry)
+        }
+        let user = DiskUser(pid: 1, command: "Editor", files: ["/Volumes/P/a.mov", "/Volumes/P/b.mov"])
+        XCTAssertEqual(CableUnplugVerdict(affected: [item("disk", .storage, active: true), item("net", .network, active: true)],
+                                          diskUsers: ["disk": [user]]), .ejectFirst(openFiles: 2))
+        XCTAssertEqual(CableUnplugVerdict(affected: [item("disk", .storage, active: true)], diskUsers: [:]), .ejectFirst(openFiles: 0))
+        XCTAssertEqual(CableUnplugVerdict(affected: [item("disk", .storage), item("screen", .display, isDefault: true)], diskUsers: [:]),
+                       .interrupts, "an unmounted disk needs no eject")
+        XCTAssertEqual(CableUnplugVerdict(affected: [item("net", .network), item("hub", .usb, active: true)], diskUsers: [:]), .idle)
+        XCTAssertEqual(CableUnplugVerdict(affected: [], diskUsers: [:]), .nothingFound)
+    }
     func testManualPairingOffersOnlyExternalActiveInterfaces() {
         let nodes: [CableRegistryNode] = [
             .init(id: 10, name: "en0", kind: .network, builtIn: true, bsdName: "en0"),
