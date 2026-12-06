@@ -32,7 +32,7 @@ final class AppFreezerService: ObservableObject {
     /// The process table being read for a freeze, off the main thread; one at a time.
     private var scan: Task<Void, Never>?
     private var freezeTask: Task<Void, Never>?
-    private var terminationSources: [DispatchSourceSignal] = []
+    private var terminationWatch: TerminationSignalWatch?
     /// Signals that end MacPocket without the normal quit (`kill`, `launchctl`, Ctrl-C or a closed terminal for
     /// a development run). Without a handler the frozen apps would stay stopped until the next launch.
     private static let terminationSignals = [SIGTERM, SIGINT, SIGHUP]
@@ -169,30 +169,18 @@ final class AppFreezerService: ObservableObject {
         if frozen != controller.frozen { frozen = controller.frozen }
     }
 
-    /// Thaws, then ends MacPocket the way the signal would have: the default action is restored and the signal
-    /// sent again, so `kill` still means quit.
+    /// Thaws, then ends MacPocket the way the signal would have, so `kill` still means quit.
     private func installTerminationHandlers() {
-        guard terminationSources.isEmpty else { return }
-        terminationSources = Self.terminationSignals.map { number in
-            // A dispatch source only sees a signal whose default action is off.
-            signal(number, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
-            source.setEventHandler { [weak self] in
-                MainActor.assumeIsolated {
-                    self?.thawAll()
-                    signal(number, SIG_DFL)
-                    kill(getpid(), number)
-                }
-            }
-            source.resume()
-            return source
+        guard terminationWatch == nil else { return }
+        terminationWatch = TerminationSignalWatch(signals: Self.terminationSignals) { [weak self] number in
+            self?.thawAll()
+            TerminationSignalWatch.endProcess(with: number)
         }
     }
 
     private func removeTerminationHandlers() {
-        terminationSources.forEach { $0.cancel() }
-        terminationSources = []
-        for number in Self.terminationSignals { signal(number, SIG_DFL) }
+        terminationWatch?.cancel()
+        terminationWatch = nil
     }
 
     /// After a crash or a forced quit, resumes the apps and helpers the previous run left frozen.
@@ -325,6 +313,6 @@ struct AppFreezerView: View {
 #if DEBUG
 extension AppFreezerService {
     var moduleDiagnosticResources: [String: Int] { ["observers": observers.count, "timer": timer?.isValid == true ? 1 : 0, "frozen": frozen.count,
-                                                          "signalHandlers": terminationSources.count] }
+                                                          "signalHandlers": terminationWatch?.isActive == true ? 1 : 0] }
 }
 #endif
