@@ -10,6 +10,9 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ### Improved
 - **Yenilikler:** Her değişiklik büyük ikonlar olmadan, tireyle başlayan tek bir satırdır.
 
+### Fixed
+- **Fare:** Fare Tuşları sayfası, araç açıkken artık her saniye yeniden çizilmez.
+
 ## 1.3.3 — December 6, 2026
 
 ### Features

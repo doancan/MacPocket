@@ -109,9 +109,14 @@ final class MouseButtonService: ObservableObject {
     }
 
     private func configureTap(resetFailure: Bool = false) {
-        let wasTrusted = trusted
-        trusted = AXIsProcessTrusted()
-        if resetFailure || trusted != wasTrusted { creationFailed = false; failure = nil }
+        // Runs every second while enabled: publish only real changes, or every open view redraws each tick.
+        let nowTrusted = AXIsProcessTrusted()
+        let trustChanged = nowTrusted != trusted
+        if trustChanged { trusted = nowTrusted }
+        if resetFailure || trustChanged {
+            creationFailed = false
+            if failure != nil { failure = nil }
+        }
         let enabled = moduleRunning && settings.enabled && sessionActive && !sleeping
         let wanted = enabled && trusted && !IsSecureEventInputEnabled() && usesHardware
         if wanted, tap == nil, !creationFailed {
@@ -146,7 +151,7 @@ final class MouseButtonService: ObservableObject {
             if removed || !enabled || usesHardware { router.reset() }
             MouseInputClaims.remove(owner: self)
         }
-        tapActive = tap != nil
+        if tapActive != (tap != nil) { tapActive = tap != nil }
         if enabled && permissionTimer == nil {
             let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.configureTap() } }
             timer.tolerance = 0.3
