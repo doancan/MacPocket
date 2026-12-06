@@ -159,22 +159,52 @@ struct WhatsNewView: View {
     }
 }
 
-/// One release's notes: security first, then what is new, what changed, and the fixes folded away.
+/// Each changelog section has its own heading in the Yenilikler window: new, improved, changed and removed are
+/// different things and are never merged. The switches are exhaustive, so a new section needs a heading to build.
+extension ReleaseNotes.SectionKind {
+    /// The headed sections in display order; `.fixed` is the only one left out, folded at the end instead.
+    static let whatsNewHeadings: [Self] = [.security, .features, .improved, .changed, .removed]
+
+    var whatsNewTitle: LocalizedStringKey {
+        switch self {
+        case .security: "Güvenlik"
+        case .features: "Yeni"
+        case .improved: "İyileştirilen"
+        case .changed: "Değişen"
+        case .removed: "Kaldırılan"
+        case .fixed: "Düzeltilen"
+        }
+    }
+
+    var whatsNewIcon: String {
+        switch self {
+        case .security: "lock.shield"
+        case .features: "sparkles"
+        case .improved: "arrow.up.circle"
+        case .changed: "arrow.triangle.2.circlepath"
+        case .removed: "minus.circle"
+        case .fixed: "wrench.adjustable"
+        }
+    }
+}
+
+/// One release's notes in the changelog's sections: security first, then new, improved, changed and removed,
+/// and the fixes folded away.
 private struct WhatsNewReleaseBody: View {
     let release: ReleaseNotes.Release
     let open: ((WhatsNewLink) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            group("Güvenlik", icon: "lock.shield", items: release.items([.security]))
-            group("Yeni ve iyileştirilen", icon: "sparkles", items: release.items([.features, .improved]))
-            group("Değişen ve kaldırılan", icon: "arrow.triangle.2.circlepath", items: release.items([.changed, .removed]))
+            ForEach(ReleaseNotes.SectionKind.whatsNewHeadings, id: \.self) { kind in
+                group(kind.whatsNewTitle, icon: kind.whatsNewIcon, items: release.items([kind]))
+            }
             let fixes = release.items([.fixed])
             if !fixes.isEmpty {
                 DisclosureGroup {
                     rows(fixes).padding(.top, PocketSpacing.s)
                 } label: {
-                    Label(String(localized: "\(fixes.count) düzeltme"), systemImage: "wrench.adjustable")
+                    Label(String(localized: "\(fixes.count) düzeltme"), systemImage: ReleaseNotes.SectionKind.fixed.whatsNewIcon)
                         .font(.headline)
                 }
             }
