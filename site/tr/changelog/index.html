@@ -43,12 +43,13 @@
   <main id="main" class="wrap changelog">
     <div class="intro">
       <h1>Değişiklik günlüğü</h1>
-      <p>Her sürümde neyin değiştiği. En yeni sürüm 1.3.1; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
-      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">1.3.1 sürümünü indir</a></p>
+      <p>Her sürümde neyin değiştiği. En yeni sürüm 1.3.2; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">1.3.2 sürümünü indir</a></p>
     </div>
     <nav class="versions" aria-label="Sürümler">
       <h2>Sürümler</h2>
       <ol>
+        <li><a href="#v1-3-2">1.3.2</a></li>
         <li><a href="#v1-3-1">1.3.1</a></li>
         <li><a href="#v1-3-0">1.3.0</a></li>
         <li><a href="#v1-2-2">1.2.2</a></li>
@@ -71,8 +72,28 @@
       </ol>
     </nav>
     <div class="releases">
+      <section class="release" id="v1-3-2">
+        <h2>1.3.2 <span class="badge-latest">En yeni</span> <time datetime="2026-12-06">6 Aralık 2026</time></h2>
+        <h3 class="kind-features">Yeni özellikler</h3>
+        <ul>
+          <li><strong>Güncellemeler:</strong> Arka planda bulunan yeni sürüm artık kendiliğinden bir pencere açmıyor. Kenar çubuğunun altında (kenar çubuğu gizliyken araç çubuğunda) ve menü çubuğu panelinin alt şeridinin üstünde küçük bir bildirim olarak görünür; indirildiğinde tek tıkla yeni sürümle yeniden başlatırsın, MacPocket menüsü de aynısını sunar. Performans testi, Homebrew işlemi, kaldırma, dosya silme ya da ekran kaydı sürerken yeniden başlatma bekler ve neden beklediğini söyler. Ayarlar › Genel › Güncellemeler, MacPocket’ın güncel olup olmadığını ya da son denetimin neden başarısız olduğunu Tekrar Dene düğmesiyle gösterir. Yeniden başlatmayı iptal edersen güncelleme kurulur ve MacPocket bir sonraki çıkışta yeniden açılır. Ekran kaydı sürerken çıkmak artık önce sorar; dosya silme ya da kaldırma sırasında çıkış uyarısı artık Homebrew’dan söz etmiyor.</li>
+          <li><strong>Yenilikler:</strong> Bir güncellemeyle yeniden başlattığında Yenilikler penceresi, sahip olduğun sürümden bu yana nelerin değiştiğini en yeniden başlayarak Türkçe ya da İngilizce listeler; her yeni özelliğe giden bir Aç düğmesi vardır, düzeltmeler ve önceki sürümler katlanmış durur. Çıkışta kurulan bir güncelleme bunun yerine Genel Bakış’ta bir kart gösterir; yalnızca düzeltme içeren bir sürüm hiçbir şey göstermez. Yenilikler her zaman MacPocket menüsünde ve Ayarlar › Hakkında’dadır; Değişiklik Günlüğü artık macpocket.app’teki değişiklik günlüğünü açar.</li>
+        </ul>
+        <h3 class="kind-improved">İyileştirmeler</h3>
+        <ul>
+          <li><strong>Güncellemeler:</strong> MacPocket Türkçe çalışırken güncelleme penceresi sürüm notlarını Türkçe gösterir.</li>
+        </ul>
+        <h3 class="kind-changed">Değişiklikler</h3>
+        <ul>
+          <li><strong>Güncellemeler:</strong> Yeni sürümler varsayılan olarak arka planda indirilir ve MacPocket’ten çıktığında kurulur; MacPocket kendi kendine yeniden başlamaz. Arka planda indirmeyi Ayarlar › Genel › Güncellemeler’den kapatabilirsin; orada daha önce yaptığın seçim korunur.</li>
+        </ul>
+        <h3 class="kind-security">Güvenlik</h3>
+        <ul>
+          <li><strong>Güncellemeler:</strong> MacPocket yalnızca güncellemenin değil güncelleme listesinin de imzasını denetler ve bir güncellemeyi açmadan önce doğrular; yolda değiştirilmiş bir liste ya da arşiv reddedilir.</li>
+        </ul>
+      </section>
       <section class="release" id="v1-3-1">
-        <h2>1.3.1 <span class="badge-latest">En yeni</span> <time datetime="2026-12-06">6 Aralık 2026</time></h2>
+        <h2>1.3.1 <time datetime="2026-12-06">6 Aralık 2026</time></h2>
         <h3 class="kind-features">Yeni özellikler</h3>
         <ul>
           <li><strong>Başlangıç Öğeleri:</strong> Sayfa, uygulamaların kendi paketlerinde taşıdığı giriş öğelerini ve yardımcıları da listeler; üzerinde işlem yapabileceklerini macOS’un ve uygulamaların yönettiklerinden ayırır. Kendi ajanlarını yerinde açıp kapatabilirsin, programı silinmiş kalıntılar işaretlenir, kendi kalıntıların ve bozuk dosyaların onaydan sonra Çöp Sepeti’ne taşınabilir; tüm kullanıcılar için kurulmuş kalıntılar ve bozuk dosyalar için onları kaldıran Terminal komutu kopyalaman için gösterilir.</li>
@@ -704,7 +725,7 @@
     <div class="wrap">
       <div class="foot-brand">
         <a class="brand" href="/tr/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>Sürüm 1.3.1 · MIT Lisansı · © 2026 MacPocket katkıda bulunanlar</p>
+        <p>Sürüm 1.3.2 · MIT Lisansı · © 2026 MacPocket katkıda bulunanlar</p>
       </div>
       <nav class="foot-links" aria-label="Alt menü">
         <ul>

@@ -43,12 +43,13 @@
   <main id="main" class="wrap changelog">
     <div class="intro">
       <h1>Changelog</h1>
-      <p>What changed in each release. The latest version is 1.3.1; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
-      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.3.1</a></p>
+      <p>What changed in each release. The latest version is 1.3.2; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.3.2</a></p>
     </div>
     <nav class="versions" aria-label="Versions">
       <h2>Versions</h2>
       <ol>
+        <li><a href="#v1-3-2">1.3.2</a></li>
         <li><a href="#v1-3-1">1.3.1</a></li>
         <li><a href="#v1-3-0">1.3.0</a></li>
         <li><a href="#v1-2-2">1.2.2</a></li>
@@ -71,8 +72,28 @@
       </ol>
     </nav>
     <div class="releases">
+      <section class="release" id="v1-3-2">
+        <h2>1.3.2 <span class="badge-latest">Latest</span> <time datetime="2026-12-06">December 6, 2026</time></h2>
+        <h3 class="kind-features">Features</h3>
+        <ul>
+          <li><strong>Updates:</strong> A new version found in the background no longer opens a window by itself. It appears as a small notice at the bottom of the sidebar (in the toolbar while the sidebar is hidden) and above the menu bar panel's footer, and once it is downloaded one click relaunches into it; the MacPocket menu offers the same. The relaunch waits while a benchmark, a Homebrew operation, an uninstall, a file deletion or a screen recording is running, and says which. Settings › General › Updates shows whether MacPocket is up to date or why the last check failed, with Try Again. If you cancel the relaunch, the update installs and MacPocket reopens the next time you quit. Quitting during a screen recording now asks first, and the quit alert during a file deletion or an uninstall no longer mentions Homebrew.</li>
+          <li><strong>What's New:</strong> After you relaunch into an update, a What's New window lists what changed since the version you had, newest first, in English or Turkish, with an Open button that goes to each new feature; fixes and earlier versions are folded away. An update installed on quit shows a card on the Overview instead, and a release with only fixes shows nothing. What's New is always in the MacPocket menu and in Settings › About, and Release Notes now opens the changelog on macpocket.app.</li>
+        </ul>
+        <h3 class="kind-improved">Improved</h3>
+        <ul>
+          <li><strong>Updates:</strong> The update window shows the release notes in Turkish when MacPocket runs in Turkish.</li>
+        </ul>
+        <h3 class="kind-changed">Changed</h3>
+        <ul>
+          <li><strong>Updates:</strong> New versions download in the background by default and install when MacPocket quits; MacPocket never restarts on its own. Settings › General › Updates turns background downloads off, and a choice made there before is kept.</li>
+        </ul>
+        <h3 class="kind-security">Security</h3>
+        <ul>
+          <li><strong>Updates:</strong> MacPocket checks the signature of the update list as well as of the update, and verifies an update before unpacking it, so a list or an archive that was changed on the way is refused.</li>
+        </ul>
+      </section>
       <section class="release" id="v1-3-1">
-        <h2>1.3.1 <span class="badge-latest">Latest</span> <time datetime="2026-12-06">December 6, 2026</time></h2>
+        <h2>1.3.1 <time datetime="2026-12-06">December 6, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
           <li><strong>Startup Items:</strong> The page also lists login items and helpers that apps carry inside their bundle, and splits what you can act on from what macOS and apps manage. Your own agents can be turned on or off in place, leftovers whose program was deleted are flagged, and your own leftovers and broken files can be moved to the Trash after a confirmation; for leftovers and broken files installed for all users, the exact Terminal command to remove them is shown to copy.</li>
@@ -704,7 +725,7 @@
     <div class="wrap">
       <div class="foot-brand">
         <a class="brand" href="/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>Version 1.3.1 · MIT License · © 2026 MacPocket contributors</p>
+        <p>Version 1.3.2 · MIT License · © 2026 MacPocket contributors</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
         <ul>
