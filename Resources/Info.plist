@@ -80,6 +80,8 @@
 	<false/>
 	<key>NSSystemExtensionUsageDescription</key>
 	<string>MacPocket, uygulama kurallarına göre ağ bağlantılarına izin verir veya engeller.</string>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUEnableSystemProfiling</key>
