@@ -15,12 +15,15 @@ Generated:
     between `<!--release:NAME-->` and `<!--/release:NAME-->` markers (NAME: version, date, macos, highlights,
     jsonld), and the `lastmod` elements of the changelogs in site/sitemap.xml (marker: lastmod);
   - with --release-notes, <dir>/en.lproj/ReleaseNotes.json and <dir>/tr.lproj/ReleaseNotes.json, which
-    scripts/build/build-app.sh copies into the app bundle (schema: release_notes below).
+    scripts/build/build-app.sh copies into the app bundle (schema: release_notes below);
+  - with --appcast-notes, one release's notes as HTML in both languages, as JSON {"en": …, "tr": …}, for the
+    Sparkle feed that scripts/release/make-appcast.sh writes.
 
 usage: build-changelog.py                                 write the site files
        build-changelog.py --check                         fail when a site file is out of date
        build-changelog.py --parity [<en.md> <tr.md>]      fail when the Turkish changelog does not mirror the English one
        build-changelog.py --release-notes <dir>           write the app's release notes files
+       build-changelog.py --appcast-notes <version> <repository URL>   print one release's notes for the feed
        build-changelog.py --self-test
 """
 import collections
@@ -202,6 +205,43 @@ def release_notes(english, turkish):
         for lang in documents:
             documents[lang].append({"version": en_release["version"], "date": iso(en_release["date"]), "sections": sections[lang]})
     return {lang: {"schema": RELEASE_NOTES_SCHEMA, "releases": releases} for lang, releases in documents.items()}
+
+
+def appcast_html(release, lang, repository):
+    """One release's notes as the HTML of Sparkle's update window: an <h3> per section, then its entries.
+
+    Links to docs/ point at the release's tag in `repository`; other links that are not https keep their label."""
+    def link(match):
+        label, target = match.groups()
+        if target.startswith("docs/"):
+            target = f"{repository}/blob/v{release['version']}/{target}"
+        return f'<a href="{html.escape(target, quote=True)}">{label}</a>' if target.startswith("https://") else label
+
+    def markup(text):
+        text = html.escape(text, quote=False)
+        text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", link, text)
+        text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+        return re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
+
+    titles = PAGE_TEXT[lang]["sections"]
+    parts = []
+    for title, items in release["sections"]:
+        parts.append(f"<h3>{html.escape(titles.get(title, title))}</h3>")
+        parts.append("<ul>")
+        parts += [f"<li>{markup(item)}</li>" for item in items]
+        parts.append("</ul>")
+    return "\n".join(parts)
+
+
+def appcast_notes(english, turkish, version, repository):
+    """{"en": html, "tr": html} for one released version (ValueError when the changelogs have no such release)."""
+    notes = {}
+    for lang, releases in (("en", released(english)), ("tr", released(turkish))):
+        release = next((r for r in releases if r["version"] == version), None)
+        if release is None or not any(items for _, items in release["sections"]):
+            raise ValueError(f"no release notes for {version}; run scripts/release/prepare.sh")
+        notes[lang] = appcast_html(release, lang, repository)
+    return notes
 
 
 def write_release_notes(english, turkish, directory):
@@ -549,6 +589,18 @@ def self_test_release_notes():
     assert en_item == {"area": "Menu bar", "areaKey": "Menu bar", "text": "Faster refresh, see the guide."}, en_item
     assert tr_item == {"area": "Menü çubuğu", "areaKey": "Menu bar", "text": "Daha hızlı refresh."}, tr_item
     assert plain("**A** `b` [c](https://x)") == "A b c"
+    feed = appcast_notes(english, turkish, "2.0.0", "https://github.com/o/r")
+    assert feed["en"].startswith("<h3>Features</h3>\n<ul>\n<li><strong>Benchmark:</strong>"), feed["en"]
+    assert '<code>refresh</code>, see <a href="https://github.com/o/r/blob/v2.0.0/docs/a.md">the guide</a>' in feed["en"], feed["en"]
+    assert feed["tr"].startswith("<h3>Yeni özellikler</h3>") and "<h3>Düzeltmeler</h3>" in feed["tr"], feed["tr"]
+    assert appcast_html({"version": "1.0.0", "sections": [("Fixed", ["**A:** see [x](http://x) <b>"])]}, "en", "r") == \
+        "<h3>Fixed</h3>\n<ul>\n<li><strong>A:</strong> see x &lt;b&gt;</li>\n</ul>"
+    for missing in ("9.9.9", "Unreleased"):
+        try:
+            appcast_notes(english, turkish, missing, "https://github.com/o/r")
+        except ValueError:
+            continue
+        raise AssertionError(f"appcast notes for {missing}")
     # The real changelogs: in step, and every released entry reaches both documents as plain text.
     english, turkish = load_both()
     notes = release_notes(english, turkish)
@@ -636,6 +688,12 @@ def main():
         english, turkish = load_both(include_unreleased="--release-notes" not in sys.argv)
         if not released(english):
             sys.exit("build-changelog: no released version found in CHANGELOG.md")
+        if "--appcast-notes" in sys.argv:
+            values = arguments_after("--appcast-notes", 2)
+            if len(values) != 2:
+                sys.exit("usage: build-changelog.py --appcast-notes <version> <repository URL>")
+            print(json.dumps(appcast_notes(english, turkish, *values), ensure_ascii=False))
+            return
         if "--release-notes" in sys.argv:
             target = arguments_after("--release-notes", 1)
             if not target:
