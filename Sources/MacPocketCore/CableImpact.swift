@@ -15,9 +15,12 @@ public struct CableRegistryNode: Hashable, Sendable {
     /// A PCIe bridge tunnelled through Thunderbolt names the Thunderbolt port it runs through. The disk behind
     /// it hangs under the PCIe tree, so this counts as a second parent to link the disk to its cable.
     public let thunderboltEntryID: UInt64?
+    /// A Thunderbolt switch's UID, the number System Information shows as `switch_uid_key`.
+    public let thunderboltUID: UInt64?
     public init(id: UInt64, parents: Set<UInt64> = [], name: String, kind: Kind = .service,
                 containerID: String? = nil, builtIn: Bool = false, bsdName: String? = nil,
-                audioUID: String? = nil, displayIdentity: CableDisplayIdentity? = nil, thunderboltEntryID: UInt64? = nil) {
+                audioUID: String? = nil, displayIdentity: CableDisplayIdentity? = nil, thunderboltEntryID: UInt64? = nil,
+                thunderboltUID: UInt64? = nil) {
         self.id = id
         self.parents = parents
         self.name = name
@@ -28,6 +31,7 @@ public struct CableRegistryNode: Hashable, Sendable {
         self.audioUID = audioUID
         self.displayIdentity = displayIdentity
         self.thunderboltEntryID = thunderboltEntryID
+        self.thunderboltUID = thunderboltUID
     }
 }
 
@@ -138,7 +142,30 @@ public struct CableAffectedEndpoint: Identifiable, Equatable, Sendable {
     public let evidence: Evidence
 }
 
+/// What the person picked on the USB ve Thunderbolt page: a USB device by its registry entry, or the Thunderbolt
+/// device on a port by its switch UID (System Information has no registry IDs).
+public enum CableTarget: Hashable, Sendable {
+    case usbDevice(registryID: UInt64)
+    case thunderboltDevice(uid: UInt64)
+}
+
 public enum CableTopology {
+    /// The removable connection the target belongs to, or nil for a built-in device or one that has gone away.
+    public static func connection(for target: CableTarget, in inventory: CableInventory) -> CableConnection? {
+        guard let entry = entry(for: target, in: inventory) else { return nil }
+        return inventory.connections.first { $0.roots.contains(entry) }
+    }
+
+    /// The target's registry entry when the inventory has seen it; nil means the inventory predates it.
+    public static func entry(for target: CableTarget, in inventory: CableInventory) -> UInt64? {
+        switch target {
+        case .usbDevice(let registryID):
+            inventory.nodes.contains { $0.id == registryID } ? registryID : nil
+        case .thunderboltDevice(let uid):
+            inventory.nodes.first { $0.kind == .thunderbolt && $0.thunderboltUID == uid }?.id
+        }
+    }
+
     public static func connections(in nodes: [CableRegistryNode]) -> [CableConnection] {
         let candidates = nodes.filter { !$0.builtIn && ($0.kind == .usb || $0.kind == .thunderbolt) }
         // A device-provided USB ContainerID joins its USB 2 and USB 3 functions. Names and location prefixes
@@ -206,6 +233,30 @@ public enum CableTopology {
                 return order.firstIndex(of: lhs.endpoint.kind)! < order.firstIndex(of: rhs.endpoint.kind)!
             }
             return lhs.endpoint.name.localizedStandardCompare(rhs.endpoint.name) == .orderedAscending
+        }
+    }
+}
+
+/// The one-line answer to "can I unplug this?", strongest consequence first.
+public enum CableUnplugVerdict: Equatable, Sendable {
+    /// A mounted disk depends on the cable; it has to be ejected first. `openFiles` counts files processes hold.
+    case ejectFirst(openFiles: Int)
+    /// A network, display or audio device in use would be cut off.
+    case interrupts
+    /// Resources depend on the cable, but none is in use.
+    case idle
+    /// Nothing could be linked to the cable; the device itself still goes away.
+    case nothingFound
+
+    public init(affected: [CableAffectedEndpoint], diskUsers: [String: [DiskUser]]) {
+        let mountedDisks = affected.filter { $0.endpoint.kind == .storage && $0.endpoint.active }
+        if !mountedDisks.isEmpty {
+            let files = mountedDisks.flatMap { diskUsers[$0.id] ?? [] }.reduce(0) { $0 + $1.files.count }
+            self = .ejectFirst(openFiles: files)
+        } else if affected.contains(where: { $0.endpoint.kind != .usb && ($0.endpoint.active || $0.endpoint.isDefault) }) {
+            self = .interrupts
+        } else {
+            self = affected.isEmpty ? .nothingFound : .idle
         }
     }
 }

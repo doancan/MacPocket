@@ -30,6 +30,18 @@ private actor CableAuditGate {
     func release() { released = true; pending?.resume(); pending = nil }
 }
 
+private actor CableReadGate {
+    private var pending: CheckedContinuation<Void, Never>?
+    private var held = true
+    var waiting: Bool { pending != nil }
+    func read(_ inventory: CableInventory) async -> CableInventory {
+        if held { await withCheckedContinuation { pending = $0 } }
+        return inventory
+    }
+    func hold() { held = true }
+    func release() { held = false; pending?.resume(); pending = nil }
+}
+
 @MainActor final class CableImpactModelTests: XCTestCase {
     private func fixture(replacement: Bool = false, reversed: Bool = false) -> CableInventory {
         let first: UInt64 = replacement ? 100 : 1
@@ -52,10 +64,10 @@ private actor CableAuditGate {
         let inventory = fixture(), gate = CableAuditGate()
         addTeardownBlock { await gate.release() }
         let model = CableImpactModel(read: { inventory }, scan: { try await gate.scan($0, $1, $2, $3) }, stillPresent: { _ in true })
-        await model.refresh()
+        await model.inspect(.usbDevice(registryID: 1))
         let waiting = await eventually { await gate.waiting }
         XCTAssertTrue(waiting)
-        model.select("2")
+        await model.inspect(.usbDevice(registryID: 2))
         let current = await eventually { model.report?.connectionID == "2" }
         XCTAssertTrue(current)
         await gate.release()
@@ -67,7 +79,7 @@ private actor CableAuditGate {
         for cancel in [false, true] {
             let inventory = fixture(), gate = CableAuditGate()
             let model = CableImpactModel(read: { inventory }, scan: { try await gate.scan($0, $1, $2, $3) }, stillPresent: { _ in true })
-            await model.refresh()
+            await model.inspect(.usbDevice(registryID: 1))
             let waiting = await eventually { await gate.waiting }
             XCTAssertTrue(waiting)
             if cancel { model.cancel() } else { model.stop() }
@@ -81,7 +93,7 @@ private actor CableAuditGate {
     func testDisappearingDependencyInvalidatesWholeOldMap() async {
         let inventory = fixture()
         let model = CableImpactModel(read: { inventory }, stillPresent: { ids in !ids.contains(11) })
-        await model.refresh()
+        await model.inspect(.usbDevice(registryID: 1))
         let finished = await eventually { !model.scanning }
         XCTAssertTrue(finished)
         XCTAssertNil(model.inventory)
@@ -93,7 +105,7 @@ private actor CableAuditGate {
     func testFailureOnRefreshDoesNotLeaveLastInventoryLookingCurrent() async {
         let box = CableAuditInventory(fixture())
         let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true })
-        await model.refresh()
+        await model.inspect(.usbDevice(registryID: 1))
         let completed = await eventually { model.report != nil }
         XCTAssertTrue(completed)
         await box.fail()
@@ -109,7 +121,7 @@ private actor CableAuditGate {
         let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true },
                                      registry: { .init(nodes: hardware.withLock { $0 }, complete: true) })
         await box.fail()
-        await model.refresh()
+        await model.inspect(.usbDevice(registryID: 1))
         XCTAssertNil(model.inventory)
         XCTAssertNotNil(model.failure)
 
@@ -125,7 +137,7 @@ private actor CableAuditGate {
         let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true },
                                      registry: { .init(nodes: hardware.withLock { $0 }, complete: true) })
         await box.fail()
-        await model.refresh()
+        await model.inspect(.usbDevice(registryID: 1))
         await model.refreshIfHardwareChanged()
         await model.refreshIfHardwareChanged()
         let afterRetry = await box.reads
@@ -141,7 +153,7 @@ private actor CableAuditGate {
         let nodes = fixture().nodes + [.init(id: 50, name: "IOResources")]
         let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true },
                                      registry: { .init(nodes: nodes, complete: true) })
-        await model.refresh()
+        await model.inspect(.usbDevice(registryID: 1))
         await model.refreshIfHardwareChanged()
         let reads = await box.reads
         XCTAssertEqual(reads, 1, "Plain IOService entries are not a hardware change")
@@ -149,7 +161,8 @@ private actor CableAuditGate {
     func testMappingNoticeClearsOnNextReadOrPairing() async {
         let box = CableAuditInventory(fixture())
         let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true })
-        await model.refresh()
+        // Dock B keeps its registry entry when Dock A is replaced, so it stays selected throughout.
+        await model.inspect(.usbDevice(registryID: 2))
         model.pairEndpoint("display", enabled: true)
         await box.replace(fixture(replacement: true))
         await model.refresh()
@@ -160,14 +173,92 @@ private actor CableAuditGate {
         model.pairEndpoint("display", enabled: true)
         await box.replace(fixture())
         await model.refresh()
+        XCTAssertEqual(model.selectedID, "2")
         XCTAssertNotNil(model.mappingNotice)
         model.pairEndpoint("display", enabled: true)
         XCTAssertNil(model.mappingNotice, "Pairing again dismisses it")
     }
+    func testNothingIsReadUntilSomethingIsInspected() async {
+        let box = CableAuditInventory(fixture())
+        let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true },
+                                     registry: { .init(nodes: [], complete: true) })
+        await model.refreshIfHardwareChanged()
+        let before = await box.reads
+        XCTAssertEqual(before, 0, "Opening the page alone runs no disk or process scan")
+        XCTAssertNil(model.selectedID)
+
+        await model.inspect(.usbDevice(registryID: 1))
+        let after = await box.reads
+        XCTAssertEqual(after, 1)
+        XCTAssertEqual(model.selectedID, "1")
+        let scanned = await eventually { model.report?.connectionID == "1" }
+        XCTAssertTrue(scanned)
+    }
+    func testBuiltInDeviceHasNoConnectionAndIsNotReread() async {
+        let box = CableAuditInventory(fixture())
+        let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true })
+        await model.inspect(.usbDevice(registryID: 1))
+        await model.inspect(.usbDevice(registryID: 11))   // known to the registry, but not a removable connection
+        XCTAssertNil(model.selectedID)
+        XCTAssertNil(model.report)
+        XCTAssertFalse(model.scanning)
+        XCTAssertEqual(model.unresolvedTarget, .builtIn)
+        let reads = await box.reads
+        XCTAssertEqual(reads, 1)
+
+        await model.inspect(.usbDevice(registryID: 77))   // plugged in after the last read
+        let reread = await box.reads
+        XCTAssertEqual(reread, 2)
+        // Still unknown after a fresh read: it must not be described as part of the Mac.
+        XCTAssertEqual(model.unresolvedTarget, .notFound)
+        await model.inspect(nil)
+        XCTAssertNil(model.target)
+        XCTAssertNil(model.selectedID)
+    }
+    /// System Information names a Thunderbolt device by switch UID; the selection must survive a reconnect,
+    /// which gives the switch a new registry entry.
+    func testThunderboltTargetFollowsItsSwitchAcrossReconnects() async {
+        func inventory(switchEntry: UInt64) -> CableInventory {
+            let nodes: [CableRegistryNode] = [
+                .init(id: switchEntry, name: "PRO-G40", kind: .thunderbolt, thunderboltUID: 0x036AC47D4D40D800),
+                .init(id: 2, name: "iPad", kind: .usb)
+            ]
+            return .init(nodes: nodes, connections: CableTopology.connections(in: nodes), endpoints: [])
+        }
+        let box = CableAuditInventory(inventory(switchEntry: 500))
+        let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true })
+        await model.inspect(.thunderboltDevice(uid: 0x036AC47D4D40D800))
+        XCTAssertEqual(model.selection?.name, "PRO-G40")
+        await box.replace(inventory(switchEntry: 900))
+        await model.refresh()
+        XCTAssertEqual(model.selection?.roots, [900])
+    }
+    /// Picking another device while Yenile re-reads must not strand the inspector in its loading state.
+    func testSelectingDuringARereadLetsTheReadFinish() async {
+        let inventory = fixture(), gate = CableReadGate()
+        addTeardownBlock { await gate.release() }
+        let model = CableImpactModel(read: { await gate.read(inventory) }, stillPresent: { _ in true })
+        await gate.release()
+        await model.inspect(.usbDevice(registryID: 1))
+        await gate.hold()
+        let rereading = Task { await model.refresh() }
+        let waiting = await eventually { await gate.waiting }
+        XCTAssertTrue(waiting)
+        await model.inspect(.usbDevice(registryID: 2))
+        // Until the read resolves the new target, the previous device's answer must not stand in for it.
+        XCTAssertNil(model.selection)
+        XCTAssertNil(model.report)
+        await gate.release()
+        await rereading.value
+        XCTAssertFalse(model.loading)
+        XCTAssertEqual(model.selectedID, "2")
+        let scanned = await eventually { model.report?.connectionID == "2" }
+        XCTAssertTrue(scanned)
+    }
     func testManualPairsRemainExplicitAndAreClearedOnHardwareReplacement() async {
         let box = CableAuditInventory(fixture())
         let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true })
-        await model.refresh()
+        await model.inspect(.usbDevice(registryID: 1))
         model.pairEndpoint("display", enabled: true)
         let paired = await eventually { model.report?.affected.contains { $0.id == "display" && $0.evidence == .manual } == true }
         XCTAssertTrue(paired)
@@ -183,8 +274,7 @@ private actor CableAuditGate {
     func testPeerConnectionAndEmptyInventoryNeverInventAnEffect() async {
         let inventory = fixture()
         let model = CableImpactModel(read: { inventory }, stillPresent: { _ in true })
-        await model.refresh()
-        model.select("2")
+        await model.inspect(.usbDevice(registryID: 2))
         model.pairConnection("1", enabled: true)
         XCTAssertEqual(model.affected.first?.evidence, .manual)
         model.pairConnection("1", enabled: false)

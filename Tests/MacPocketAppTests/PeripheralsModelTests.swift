@@ -52,7 +52,7 @@ private actor ThunderboltReportStub {
     func testThunderboltOnlyPlugInRefreshesPorts() async {
         let report = ThunderboltReportStub()
         await report.set([port("1")])
-        let (changes, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        let (changes, continuation) = AsyncStream.makeStream(of: PeripheralsModel.HardwareChange.self, bufferingPolicy: .bufferingNewest(1))
         let model = PeripheralsModel(readUSB: { [] }, readThunderbolt: { await report.read() },
                                      hardwareChanges: { changes }, defaults: isolatedDefaults())
         let task = Task { await model.run() }
@@ -61,12 +61,12 @@ private actor ThunderboltReportStub {
         XCTAssertTrue(first)
 
         await report.set([port("1", devices: ["PRO-G40"])])
-        continuation.yield()
+        continuation.yield(.devices)
         let plugged = await eventually { model.ports.first?.devices.map(\.name) == ["PRO-G40"] }
         XCTAssertTrue(plugged)
 
         await report.set([port("1")])
-        continuation.yield()
+        continuation.yield(.devices)
         let unplugged = await eventually { model.ports.first?.isConnected == false }
         XCTAssertTrue(unplugged)
     }
@@ -76,7 +76,7 @@ private actor ThunderboltReportStub {
         let report = ThunderboltReportStub()
         await report.set([port("1")])
         await report.hold()
-        let (changes, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        let (changes, continuation) = AsyncStream.makeStream(of: PeripheralsModel.HardwareChange.self, bufferingPolicy: .bufferingNewest(1))
         let model = PeripheralsModel(readUSB: { [] }, readThunderbolt: { await report.read() },
                                      hardwareChanges: { changes }, defaults: isolatedDefaults())
         let task = Task { await model.run() }
@@ -85,7 +85,7 @@ private actor ThunderboltReportStub {
         XCTAssertTrue(holding)
 
         await report.set([port("1", devices: ["Dock"])])
-        continuation.yield()
+        continuation.yield(.devices)
         await report.release()
 
         let refreshed = await eventually { model.ports.first?.devices.map(\.name) == ["Dock"] }
@@ -115,6 +115,27 @@ private actor ThunderboltReportStub {
         XCTAssertEqual(reads, 2)
     }
 
+    /// A disk appearing (a mounted image, a drive's media) changes no port; System Information must not rerun.
+    func testDiskOnlyChangeDoesNotRereadThunderbolt() async {
+        let report = ThunderboltReportStub()
+        let (changes, continuation) = AsyncStream.makeStream(of: PeripheralsModel.HardwareChange.self, bufferingPolicy: .bufferingNewest(1))
+        let model = PeripheralsModel(readUSB: { [] }, readThunderbolt: { await report.read() },
+                                     hardwareChanges: { changes }, defaults: isolatedDefaults())
+        let task = Task { await model.run() }
+        defer { task.cancel(); continuation.finish() }
+        let first = await eventually { model.thunderboltLoaded }
+        XCTAssertTrue(first)
+
+        continuation.yield(.disks)
+        continuation.yield(.devices)
+        let reread = await eventually { await report.reads == 2 }
+        XCTAssertTrue(reread)
+        continuation.yield(.disks)
+        try? await Task.sleep(for: .milliseconds(100))
+        let reads = await report.reads
+        XCTAssertEqual(reads, 2)
+    }
+
     /// Yenile and a hardware change can read USB at the same time; the older list must not land last.
     func testOlderUSBReadCannotOverwriteANewerOne() async {
         func usb(_ id: UInt64) -> USBDevice {
@@ -138,6 +159,37 @@ private actor ThunderboltReportStub {
         firstRead.signal()
         await older.value
         XCTAssertEqual(model.devices.map(\.id), [2])
+    }
+
+    func testSelectingADeviceInspectsItsCableAndUnpluggingClearsIt() async {
+        func usb(_ id: UInt64) -> USBDevice {
+            USBDevice(id: id, parentID: nil, name: "SSD", vendor: nil, vendorID: 0, productID: 0, linkSpeed: nil,
+                      powerMilliamps: nil, deviceClass: 0, interfaceClasses: [8])
+        }
+        let nodes: [CableRegistryNode] = [.init(id: 7, name: "SSD", kind: .usb), .init(id: 8, parents: [7], name: "Media", kind: .media)]
+        let inventory = CableInventory(nodes: nodes, connections: CableTopology.connections(in: nodes), endpoints: [
+            .init(id: "disk", name: "Project", kind: .storage, registryIDs: [8], active: true)
+        ])
+        let attached = Mutex([usb(7)])
+        let impact = CableImpactModel(read: { inventory }, scan: { connection, inventory, _, _ in
+            CableImpactReport(connectionID: connection.id, capturedAt: .now,
+                              affected: CableTopology.affected(connection: connection, inventory: inventory),
+                              diskUsers: [:], sessions: [:], issues: [])
+        }, stillPresent: { _ in true }, registry: { .init(nodes: nodes, complete: true) })
+        let model = PeripheralsModel(readUSB: { attached.withLock { $0 } }, readThunderbolt: { [] },
+                                     hardwareChanges: { AsyncStream { $0.finish() } }, impact: impact,
+                                     defaults: isolatedDefaults())
+        await model.reload()
+        await model.select(.usbDevice(registryID: 7))
+        XCTAssertEqual(impact.selectedID, "7")
+        let reported = await eventually { impact.report?.affected.map(\.id) == ["disk"] }
+        XCTAssertTrue(reported)
+
+        attached.withLock { $0 = [] }
+        await model.reload()
+        XCTAssertNil(model.selection)
+        XCTAssertNil(impact.target)
+        XCTAssertNil(impact.report)
     }
 
     func testFailedReadShowsErrorAndRecovers() async {
