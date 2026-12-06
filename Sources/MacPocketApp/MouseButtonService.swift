@@ -190,7 +190,9 @@ final class MouseButtonService: ObservableObject {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             router.reset()
             generation &+= 1
-            if acceptsInput, let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            // Always turn it back on: a tap left off while capturing or recording a shortcut stays off for good,
+            // because the timer only creates a tap when there is none. `acceptsInput` already gates the actions.
+            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return true
         }
         guard !isSynthetic(event) else { return true }

@@ -14,6 +14,9 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ### Fixed
 - **Fare:** Fare Tuşları sayfası, araç açıkken artık her saniye yeniden çizilmez.
 
+### Fixed
+- **Fare:** Bir tuş ya da kısayol kaydederken macOS MacPocket’i duraklatırsa fare tuşları artık çalışmaya devam eder.
+
 ## 1.3.3 — December 6, 2026
 
 ### Features
