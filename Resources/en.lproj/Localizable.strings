@@ -1419,7 +1419,7 @@
 "lsof zaman aşımına uğradı." = "lsof timed out.";
 "Açık işler uyku boyunca bekler." = "Open work waits while the Mac sleeps.";
 "Diskleri çıkar" = "Eject Disks";
-"Ekran paylaşırken veya kayıt alırken masaüstünü temiz gösterir; Finder yeniden başlar." = "Keeps the desktop clean while screen sharing or recording; Finder restarts.";
+"Masaüstünü temiz gösterir; Finder yeniden başlar." = "Shows a clean desktop; Finder restarts.";
 "Ekranlar kapanır; işler çalışmaya devam eder." = "Displays turn off; work keeps running.";
 "Ekranı kilitle" = "Lock Screen";
 "Ekranı uyut" = "Sleep Display";
