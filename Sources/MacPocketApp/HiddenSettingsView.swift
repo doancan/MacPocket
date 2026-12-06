@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MacPocketCore
 import SwiftUI
 import MacPocketShared
@@ -16,7 +17,17 @@ final class HiddenSettingsModel: ObservableObject {
     @Published private(set) var drafts: [String: HiddenSettingChange] = [:]
     @Published private(set) var applying = false
     @Published private(set) var message: Message?
-    private let service = HiddenSettingsService()
+    private let service: HiddenSettingsService
+    private var activation: AnyCancellable?
+
+    /// Reloads the values in effect whenever MacPocket comes to the front: Terminal, Finder (⇧⌘.) or another app
+    /// may have changed one meanwhile. Staged edits are kept; only what is in effect is read again.
+    init(service: HiddenSettingsService = HiddenSettingsService(), notifications: NotificationCenter = .default) {
+        self.service = service
+        activation = notifications.publisher(for: NSApplication.didBecomeActiveNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.reload() }
+    }
 
     func reload() {
         states = Dictionary(uniqueKeysWithValues: HiddenSetting.catalog.map { ($0.id, service.state(of: $0)) })
