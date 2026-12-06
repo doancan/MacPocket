@@ -19,21 +19,26 @@ final class ConnectionWatchService {
     /// A drop must last this long before it is announced, so Wi-Fi roaming never raises a notification.
     static let defaultAnnounceDelay: Duration = .seconds(5)
     typealias Poster = @MainActor (_ title: String, _ body: String, _ id: String) async -> Void
+    typealias Sleeper = @Sendable (Duration) async throws -> Void
 
     private(set) var log: ConnectionOutageLog
     private(set) var online: Bool?
 
     @ObservationIgnored private let monitor = NWPathMonitor()
     @ObservationIgnored private var started = false
-    @ObservationIgnored private var announceTask: Task<Void, Never>?
+    /// The pending "connection lost" announcement; tests await it instead of waiting out the delay.
+    @ObservationIgnored private(set) var announceTask: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let announceDelay: Duration
+    @ObservationIgnored private let sleep: Sleeper
     @ObservationIgnored private let post: Poster
 
     init(defaults: UserDefaults = .standard, announceDelay: Duration = defaultAnnounceDelay,
+         sleep: @escaping Sleeper = { try await Task.sleep(for: $0) },
          post: @escaping Poster = { title, body, id in await ConnectionWatchService.postNotification(title: title, body: body, id: id) }) {
         self.defaults = defaults
         self.announceDelay = announceDelay
+        self.sleep = sleep
         self.post = post
         log = defaults.data(forKey: Self.logKey).flatMap { try? JSONDecoder().decode(ConnectionOutageLog.self, from: $0) }
             ?? ConnectionOutageLog()
@@ -67,9 +72,9 @@ final class ConnectionWatchService {
         switch change {
         case .wentOffline:
             announceTask?.cancel()
-            let delay = announceDelay
+            let delay = announceDelay, sleep = sleep
             announceTask = Task { [weak self] in
-                try? await Task.sleep(for: delay)
+                try? await sleep(delay)
                 guard let self, !Task.isCancelled, self.online == false else { return }
                 await self.post(String(localized: "İnternet bağlantısı koptu"),
                                 String(localized: "MacPocket bağlantı geri geldiğinde haber verecek."), "down")
