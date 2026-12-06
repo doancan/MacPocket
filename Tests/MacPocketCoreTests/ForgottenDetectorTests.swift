@@ -491,8 +491,9 @@ final class ForgottenDetectorTests: XCTestCase {
             }
         }
         XCTAssertEqual(findings.count, 200)
-        // A debug build under a parallel test run; a release pass is several times faster.
-        XCTAssertLessThan(elapsed / 30, .milliseconds(60), "one pass over 2000 processes")
+        // The bound catches work that grows with the square of the table (2000² steps take seconds), not small
+        // differences between machines: a debug build under a parallel run on CI took 74 ms, a laptop under 60 ms.
+        XCTAssertLessThan(elapsed / 30, .milliseconds(500), "one pass over 2000 processes")
     }
 
     private func autoSettings() -> ForgottenGuardSettings {
