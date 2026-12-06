@@ -56,6 +56,9 @@ DOWNLOAD = "https://github.com/doancan/MacPocket/releases/latest/download/MacPoc
 HIGHLIGHT_SECTIONS = ("Features", "Improved")
 HIGHLIGHT_LIMIT = 4
 RELEASE_NOTES_SCHEMA = 1
+# The longest an entry's text (after its area label) may be. Entries are read as one line in What's New, the
+# update dialog and the GitHub release; a longer change is split into several entries with the same area.
+ENTRY_LIMIT = 160
 
 
 def inline(text):
@@ -121,8 +124,9 @@ def parity(english, turkish):
 
     Both lists come from parse(..., include_unreleased=True). Checked: the same versions and dates in the same
     order, the same known subheadings in each release, the same number of bullets in each section and of intro
-    paragraphs, every bullet in `**Area:** text` form in both files, and one Turkish label per English area
-    label across all releases (the English label is the area's key, so it must always mean the same thing)."""
+    paragraphs, every bullet in `**Area:** text` form in both files with at most ENTRY_LIMIT characters of text,
+    and one Turkish label per English area label across all releases (the English label is the area's key, so it
+    must always mean the same thing)."""
     problems = []
     for name, releases in (("CHANGELOG.md", english), ("CHANGELOG.tr.md", turkish)):
         versions = [r["version"] for r in releases]
@@ -162,6 +166,9 @@ def parity(english, turkish):
                 for name, parsed, raw in (("CHANGELOG.md", en_entry, en_item), ("CHANGELOG.tr.md", tr_entry, tr_item)):
                     if parsed is None:
                         problems.append(f"{version} {title} #{number}: {name} entry does not read '- **Area:** text': {raw[:60]!r}")
+                    elif len(plain(parsed[1])) > ENTRY_LIMIT:
+                        problems.append(f"{version} {title} #{number}: {name} entry is {len(plain(parsed[1]))} characters; "
+                                        f"keep it to {ENTRY_LIMIT} or split it into entries with the same area: {raw[:60]!r}")
                 if en_entry and tr_entry:
                     labels[en_entry[0]].add(tr_entry[0])
     for area, translations in sorted(labels.items()):
@@ -554,6 +561,7 @@ def self_test_parity():
         "a missing intro": SAMPLE_TR.replace("İlk sürüm.\n\n### Features", "### Features"),
         "an unknown subheading": SAMPLE_TR.replace("### Fixed\n- **Notlar:**", "### Bugs\n- **Notlar:**"),
         "a duplicated subheading": SAMPLE_TR.replace("### Improved\n", "### Features\n"),
+        "an entry that is too long": SAMPLE_TR.replace("- **Notlar:** Öne çıkan değil.", "- **Notlar:** " + "uzun " * 40),
         "a duplicated version": SAMPLE_TR + "\n## 1.0.0 — January 9, 2026\n\n### Features\n- **İlk:** İlk sürüm.\n",
     }
     for name, markdown in broken.items():

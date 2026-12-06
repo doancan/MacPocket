@@ -77,16 +77,32 @@
         <h2>1.3.3 <span class="badge-latest">Latest</span> <time datetime="2026-12-06">December 6, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>Forgotten Processes:</strong> MacPocket notices work that keeps a core busy for half an hour with nobody watching, such as a simulator booted days ago (including Xcode Previews devices), a headless browser a test left behind or a dev server whose terminal was closed. Processes that belong together are judged as one, sleep is never counted as busy time, and your apps, macOS itself and anything running in an open terminal or editor are never stopped automatically. Stopping checks each process again first, so a process that took over an old process ID is never touched, and a simulator is shut down properly instead of having its parts killed.</li>
-          <li><strong>Forgotten Processes:</strong> What MacPocket finds appears at the top of System Monitor › Task Manager, on the Overview and in the menu bar panel, with how long it has run, how busy it is and whether a terminal or app still owns it, and a notification offers Stop, Keep Running, Pause for 1 Hour and Always Ignore. Settings › Monitoring sets the threshold and duration, what happens for simulators, headless browsers, dev servers, build tools and other processes (off, notify or stop automatically), the wait before an automatic stop, pausing for an hour, four hours or until tomorrow, the always-ignored list and a history of the last 50 stops.</li>
+          <li><strong>Forgotten Processes:</strong> MacPocket notices work that keeps a core busy for half an hour with nobody watching.</li>
+          <li><strong>Forgotten Processes:</strong> Examples are a simulator booted days ago, a headless browser a test left behind or a dev server whose terminal was closed.</li>
+          <li><strong>Forgotten Processes:</strong> Your apps, macOS itself and anything running in an open terminal or editor are never stopped automatically.</li>
+          <li><strong>Forgotten Processes:</strong> Each process is checked again before it is stopped, and a simulator is shut down properly.</li>
+          <li><strong>Forgotten Processes:</strong> What MacPocket finds appears at the top of System Monitor › Task Manager, on the Overview and in the menu bar panel.</li>
+          <li><strong>Forgotten Processes:</strong> A notification offers Stop, Keep Running, Pause for 1 Hour and Always Ignore.</li>
+          <li><strong>Forgotten Processes:</strong> Settings › Monitoring sets the threshold, the duration and what happens for each kind of process: off, notify or stop automatically.</li>
+          <li><strong>Forgotten Processes:</strong> Settings › Monitoring also holds the always-ignored list and a history of the last 50 stops.</li>
         </ul>
       </section>
       <section class="release" id="v1-3-2">
         <h2>1.3.2 <time datetime="2026-12-06">December 6, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>Updates:</strong> A new version found in the background no longer opens a window by itself. It appears as a small notice at the bottom of the sidebar (in the toolbar while the sidebar is hidden) and above the menu bar panel's footer, and once it is downloaded one click relaunches into it; the MacPocket menu offers the same. The relaunch waits while a benchmark, a Homebrew operation, an uninstall, a file deletion or a screen recording is running, and says which. Settings › General › Updates shows whether MacPocket is up to date or why the last check failed, with Try Again. If you cancel the relaunch, the update installs and MacPocket reopens the next time you quit. Quitting during a screen recording now asks first, and the quit alert during a file deletion or an uninstall no longer mentions Homebrew.</li>
-          <li><strong>What's New:</strong> After you relaunch into an update, a What's New window lists what changed since the version you had, newest first, in English or Turkish, with an Open button that goes to each new feature; fixes and earlier versions are folded away. An update installed on quit shows a card on the Overview instead, and a release with only fixes shows nothing. What's New is always in the MacPocket menu and in Settings › About, and Release Notes now opens the changelog on macpocket.app.</li>
+          <li><strong>Updates:</strong> A new version found in the background no longer opens a window by itself.</li>
+          <li><strong>Updates:</strong> It appears as a small notice at the bottom of the sidebar and above the menu bar panel's footer.</li>
+          <li><strong>Updates:</strong> Once it is downloaded, one click relaunches into the new version.</li>
+          <li><strong>Updates:</strong> The relaunch waits while a benchmark, a Homebrew operation, an uninstall, a file deletion or a screen recording is running, and says which.</li>
+          <li><strong>Updates:</strong> Settings › General › Updates shows whether MacPocket is up to date or why the last check failed.</li>
+          <li><strong>Updates:</strong> If you cancel the relaunch, the update installs the next time you quit MacPocket.</li>
+          <li><strong>Updates:</strong> Quitting during a screen recording now asks first.</li>
+          <li><strong>What's New:</strong> After you relaunch into an update, a What's New window lists what changed since the version you had.</li>
+          <li><strong>What's New:</strong> Each new feature has an Open button that goes to it; fixes and earlier versions are folded away.</li>
+          <li><strong>What's New:</strong> An update installed on quit shows a card on the Overview instead.</li>
+          <li><strong>What's New:</strong> What's New is always in the MacPocket menu and in Settings › About.</li>
+          <li><strong>What's New:</strong> Release Notes now opens the changelog on macpocket.app.</li>
         </ul>
         <h3 class="kind-improved">Improved</h3>
         <ul>
@@ -94,19 +110,28 @@
         </ul>
         <h3 class="kind-changed">Changed</h3>
         <ul>
-          <li><strong>Updates:</strong> New versions download in the background by default and install when MacPocket quits; MacPocket never restarts on its own. Settings › General › Updates turns background downloads off, and a choice made there before is kept.</li>
+          <li><strong>Updates:</strong> New versions download in the background by default and install when MacPocket quits; MacPocket never restarts on its own.</li>
+          <li><strong>Updates:</strong> Settings › General › Updates turns background downloads off, and a choice made there before is kept.</li>
         </ul>
         <h3 class="kind-security">Security</h3>
         <ul>
-          <li><strong>Updates:</strong> MacPocket checks the signature of the update list as well as of the update, and verifies an update before unpacking it, so a list or an archive that was changed on the way is refused.</li>
+          <li><strong>Updates:</strong> MacPocket checks the signature of the update list as well as of the update, and refuses anything changed on the way.</li>
         </ul>
       </section>
       <section class="release" id="v1-3-1">
         <h2>1.3.1 <time datetime="2026-12-06">December 6, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>Startup Items:</strong> The page also lists login items and helpers that apps carry inside their bundle, and splits what you can act on from what macOS and apps manage. Your own agents can be turned on or off in place, leftovers whose program was deleted are flagged, and your own leftovers and broken files can be moved to the Trash after a confirmation; for leftovers and broken files installed for all users, the exact Terminal command to remove them is shown to copy.</li>
-          <li><strong>App Freezer:</strong> The page shows how many apps are frozen with a "Resume All" button, and a rule can freeze its app only while the Mac runs on battery. Apps playing or recording sound are never frozen, and apps that can’t be frozen, such as terminals and code editors, are listed with the reason. Two running copies of an app show where each lives and its version.</li>
+          <li><strong>Startup Items:</strong> The page also lists login items and helpers that apps carry inside their bundle.</li>
+          <li><strong>Startup Items:</strong> Items you can act on are shown apart from those that macOS and apps manage.</li>
+          <li><strong>Startup Items:</strong> Your own agents can be turned on or off in place, and leftovers whose program was deleted are flagged.</li>
+          <li><strong>Startup Items:</strong> Your own leftovers and broken files can be moved to the Trash after a confirmation.</li>
+          <li><strong>Startup Items:</strong> For leftovers and broken files installed for all users, the Terminal command to remove them is shown to copy.</li>
+          <li><strong>App Freezer:</strong> The page shows how many apps are frozen, with a "Resume All" button.</li>
+          <li><strong>App Freezer:</strong> A rule can freeze its app only while the Mac runs on battery.</li>
+          <li><strong>App Freezer:</strong> Apps playing or recording sound are never frozen.</li>
+          <li><strong>App Freezer:</strong> Apps that can’t be frozen, such as terminals and code editors, are listed with the reason.</li>
+          <li><strong>App Freezer:</strong> Two running copies of an app show where each lives and its version.</li>
         </ul>
         <h3 class="kind-improved">Improved</h3>
         <ul>
@@ -114,48 +139,78 @@
         </ul>
         <h3 class="kind-changed">Changed</h3>
         <ul>
-          <li><strong>USB &amp; Thunderbolt:</strong> The Cable Impact Map became the page's "What happens if I unplug it?" panel: select a USB device or Thunderbolt port to see, in one line and then in detail, the disks, open files, network sessions and displays that depend on its cable, with ejecting handed to Disk Manager. A Thunderbolt SSD's disk is listed under its cable, the Mac's own network ports are not offered for manual pairing, and disks and open files are checked only after you select something. Links, favorites and the last-opened page of the old tool open USB &amp; Thunderbolt.</li>
+          <li><strong>USB &amp; Thunderbolt:</strong> The Cable Impact Map became the page's "What happens if I unplug it?" panel.</li>
+          <li><strong>USB &amp; Thunderbolt:</strong> Select a USB device or Thunderbolt port to see the disks, open files, network sessions and displays that depend on its cable.</li>
+          <li><strong>USB &amp; Thunderbolt:</strong> Ejecting is handed to Disk Manager, and a Thunderbolt SSD's disk is listed under its cable.</li>
+          <li><strong>USB &amp; Thunderbolt:</strong> Links, favorites and the last-opened page of the old tool open USB &amp; Thunderbolt.</li>
         </ul>
         <h3 class="kind-fixed">Fixed</h3>
         <ul>
-          <li><strong>Startup Items:</strong> Daemons switched off for the whole Mac and items not allowed under Login Items › Allow in the Background no longer show as on. Broken, empty or unreadable files in the startup folders are listed instead of being skipped silently, and items show the name and icon of the app they belong to where it can be found.</li>
-          <li><strong>Hidden Settings:</strong> Moving the window resize speed slider to its fastest position no longer makes every Apply fail; slider values always stay inside the range the setting accepts.</li>
-          <li><strong>Settings:</strong> Tool settings saved by an earlier version are kept when an update adds or changes an option. Before, one missing or renamed option could reset all of a tool's settings, such as Screenshot, Screen Recording, Audio Output, Close Protection, App Freezer, Trackpad, Brightness and Speed Test.</li>
-          <li><strong>Quick Actions:</strong> "Eject Disks" no longer freezes MacPocket while a busy disk is unmounted. It first asks with the list of disks it will eject, never ejects a different disk that took a listed one’s place, and then names each disk that couldn’t be ejected and the app holding it. Sleep and Eject confirmations offer "Don’t ask again", and the Desktop Icons tile no longer cuts off its note.</li>
-          <li><strong>Close Protection:</strong> ⌘Q and ⌘W are guarded on the keys that type Q and W in your keyboard layout; before, layouts such as Turkish-F or AZERTY left them unprotected. Granting or revoking Accessibility while MacPocket runs takes effect without a relaunch, and the page shows the real state, including when the module is switched off.</li>
-          <li><strong>Maintenance:</strong> "Dock, Finder and Menu Bar" restarts Dock and the menu bar even when Finder is not running; before, the task stopped with an error and skipped the remaining restarts.</li>
-          <li><strong>Tools:</strong> Searching the Tools page finds tools by their English names and by Turkish names typed without Turkish letters, the same as the sidebar and the Command Bar. Before, searches such as "clipboard", "mouse" or "gecis" found nothing.</li>
-          <li><strong>Power Schedule:</strong> Adding or cancelling a one-time event, or dismissing the password prompt, no longer discards unsaved changes to the repeating schedule. An event switched on without any day can no longer be saved; before, it was silently removed while the page said it was saved.</li>
-          <li><strong>USB &amp; Thunderbolt:</strong> A Thunderbolt device's link speed is shown again on macOS 27, a connected port shows the speed its link runs at instead of "up to", and plugging in or removing a Thunderbolt-only device such as an SSD updates the page without pressing Refresh.</li>
-          <li><strong>App Freezer:</strong> "Freeze Now" keeps an app frozen until you bring it forward or thaw it; before, it was undone within seconds. Safari, Mail and other apps that show web pages now stop completely, while commands you started in a terminal keep running. Terminals, code editors and MacPocket itself can no longer be frozen. If MacPocket quits unexpectedly, the next launch resumes everything it left frozen, and frozen apps are resumed before logout, restart and shutdown.</li>
+          <li><strong>Startup Items:</strong> Daemons switched off for the whole Mac and items not allowed to run in the background no longer show as on.</li>
+          <li><strong>Startup Items:</strong> Broken, empty or unreadable files in the startup folders are listed instead of being skipped silently.</li>
+          <li><strong>Startup Items:</strong> Items show the name and icon of the app they belong to where it can be found.</li>
+          <li><strong>Hidden Settings:</strong> Moving the window resize speed slider to its fastest position no longer makes every Apply fail.</li>
+          <li><strong>Settings:</strong> Tool settings saved by an earlier version are no longer reset when an update adds or changes an option.</li>
+          <li><strong>Quick Actions:</strong> "Eject Disks" no longer freezes MacPocket while a busy disk is unmounted.</li>
+          <li><strong>Quick Actions:</strong> "Eject Disks" first lists the disks it will eject, then names each disk that couldn’t be ejected and the app holding it.</li>
+          <li><strong>Quick Actions:</strong> Sleep and Eject confirmations offer "Don’t ask again", and the Desktop Icons tile no longer cuts off its note.</li>
+          <li><strong>Close Protection:</strong> ⌘Q and ⌘W are now guarded in keyboard layouts such as Turkish-F or AZERTY.</li>
+          <li><strong>Close Protection:</strong> Granting or revoking Accessibility takes effect without a relaunch, and the page shows the real state.</li>
+          <li><strong>Maintenance:</strong> "Dock, Finder and Menu Bar" restarts Dock and the menu bar even when Finder is not running.</li>
+          <li><strong>Tools:</strong> Searching the Tools page finds tools by their English names and by Turkish names typed without Turkish letters.</li>
+          <li><strong>Power Schedule:</strong> Adding or cancelling a one-time event no longer discards unsaved changes to the repeating schedule.</li>
+          <li><strong>Power Schedule:</strong> An event switched on without any day can no longer be saved.</li>
+          <li><strong>USB &amp; Thunderbolt:</strong> A Thunderbolt device's link speed is shown again on macOS 27, as the speed the link actually runs at.</li>
+          <li><strong>USB &amp; Thunderbolt:</strong> Plugging in or removing a Thunderbolt-only device such as an SSD updates the page without pressing Refresh.</li>
+          <li><strong>App Freezer:</strong> "Freeze Now" keeps an app frozen until you bring it forward or thaw it.</li>
+          <li><strong>App Freezer:</strong> Safari, Mail and other apps that show web pages now stop completely.</li>
+          <li><strong>App Freezer:</strong> Terminals, code editors and MacPocket itself can no longer be frozen.</li>
+          <li><strong>App Freezer:</strong> If MacPocket quits unexpectedly, the next launch resumes everything it left frozen.</li>
+          <li><strong>App Freezer:</strong> Frozen apps are resumed before logout, restart and shutdown.</li>
         </ul>
         <h3 class="kind-removed">Removed</h3>
         <ul>
-          <li><strong>Tools:</strong> System Reports was removed. Its raw command output is shown structured elsewhere: memory pressure and swap in System Monitor › Overview, sleep blockers, power settings and thermal state in Power Center, and disk space in Disk Manager. Old links and a remembered last tool open System Monitor. Per-interface packet and error counters and the open-files list are no longer shown.</li>
+          <li><strong>Tools:</strong> System Reports was removed; its information is shown in System Monitor, Power Center and Disk Manager.</li>
+          <li><strong>Tools:</strong> Old links and a remembered last tool open System Monitor.</li>
+          <li><strong>Tools:</strong> Per-interface packet and error counters and the open-files list are no longer shown.</li>
         </ul>
       </section>
       <section class="release" id="v1-3-0">
         <h2>1.3.0 <time datetime="2026-12-06">December 6, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>Menu Bar Organizer:</strong> Each app's icons go to one of three groups: visible, hidden (shown while expanded) or always hidden. The hidden-icons control is optional and its symbol can be chosen; without it, a global shortcut, "Show All Temporarily" and the menu bar panel's list reveal icons. Revealed icons hide again after a delay you choose, and the collapsed choice survives a relaunch.</li>
-          <li><strong>Menu Bar Organizer:</strong> Icons can be reordered from MacPocket's list (drag, move buttons or VoiceOver actions); MacPocket moves the real icon on the menu bar and checks the result.</li>
-          <li><strong>Mouse:</strong> One Mouse tool with Buttons, Scrolling and Pointer tabs. Buttons can now open Mission Control, App Exposé, the desktop and Apps, switch Spaces, close, open and reopen tabs, control media and volume, and send a middle click. Scrolling has separate vertical and horizontal speeds, ⌥ to scroll faster and ⇧ to scroll sideways. Pointer sets the mouse speed and can turn acceleration off; the original settings come back when it is turned off.</li>
+          <li><strong>Menu Bar Organizer:</strong> Each app's icons go to one of three groups: visible, hidden (shown while expanded) or always hidden.</li>
+          <li><strong>Menu Bar Organizer:</strong> The hidden-icons control is optional and its symbol can be chosen.</li>
+          <li><strong>Menu Bar Organizer:</strong> A global shortcut, "Show All Temporarily" and the menu bar panel's list also reveal icons.</li>
+          <li><strong>Menu Bar Organizer:</strong> Revealed icons hide again after a delay you choose, and the collapsed choice survives a relaunch.</li>
+          <li><strong>Menu Bar Organizer:</strong> Icons can be reordered from MacPocket's list by dragging, move buttons or VoiceOver; MacPocket moves the real menu bar icon and checks the result.</li>
+          <li><strong>Mouse:</strong> One Mouse tool with Buttons, Scrolling and Pointer tabs.</li>
+          <li><strong>Mouse:</strong> Buttons can now open Mission Control, App Exposé, the desktop and Apps, and switch Spaces.</li>
+          <li><strong>Mouse:</strong> Buttons can also close, open and reopen tabs, control media and volume, and send a middle click.</li>
+          <li><strong>Mouse:</strong> Scrolling has separate vertical and horizontal speeds, ⌥ to scroll faster and ⇧ to scroll sideways.</li>
+          <li><strong>Mouse:</strong> Pointer sets the mouse speed and can turn acceleration off; the original settings come back when it is turned off.</li>
           <li><strong>Trackpad:</strong> A new Trackpad tool assigns actions to three- and four-finger taps (a middle click by default) and warns when macOS uses the same gesture.</li>
-          <li><strong>Dock Previews:</strong> Small, medium or large previews, window order (recently used, by name, by opening order), a choice to show minimized windows, 1–9 to switch to a window, ⌘W and M to close and minimize, middle click to close, and a menu with New Window, Hide All and Quit.</li>
-          <li><strong>Stats Bar:</strong> The Bluetooth module can show a chosen accessory instead of the one with the lowest battery (it falls back to the lowest while that accessory is away), hide accessories (left out of the menu bar value, the lowest pick and the notifications, but still listed so they can be shown again), and draws a bolt next to the value while the shown accessory charges.</li>
+          <li><strong>Dock Previews:</strong> Previews come in small, medium or large, and windows can be ordered by recent use, by name or by opening order.</li>
+          <li><strong>Dock Previews:</strong> Minimized windows can be shown, and 1–9 switches to a window.</li>
+          <li><strong>Dock Previews:</strong> ⌘W and M close and minimize, middle click closes, and a menu offers New Window, Hide All and Quit.</li>
+          <li><strong>Stats Bar:</strong> The Bluetooth module can show a chosen accessory instead of the one with the lowest battery.</li>
+          <li><strong>Stats Bar:</strong> Hidden accessories are left out of the menu bar value and the notifications, but stay listed so they can be shown again.</li>
+          <li><strong>Stats Bar:</strong> A bolt appears next to the value while the shown accessory charges.</li>
         </ul>
         <h3 class="kind-changed">Changed</h3>
         <ul>
-          <li><strong>Tools:</strong> Tools are grouped into four categories: Desktop and Productivity, Display and Sound, Input and Devices, and System and Maintenance. Mouse Buttons and Mouse Scrolling became the Mouse tool; their links and favorites open its tabs.</li>
-          <li><strong>Stats Bar:</strong> Bluetooth batteries live entirely in Stats Bar › Bluetooth: every accessory with its levels (AirPods left, right and case), the low-battery alert and its threshold, and the Logitech Input Monitoring prompt. The panel's "Bluetooth Batteries…" button became "Settings…", which opens that module.</li>
+          <li><strong>Tools:</strong> Tools are grouped into four categories: Desktop and Productivity, Display and Sound, Input and Devices, and System and Maintenance.</li>
+          <li><strong>Tools:</strong> Mouse Buttons and Mouse Scrolling became the Mouse tool; their links and favorites open its tabs.</li>
+          <li><strong>Stats Bar:</strong> Bluetooth batteries live entirely in Stats Bar › Bluetooth, with every accessory's levels and the low-battery alert.</li>
+          <li><strong>Stats Bar:</strong> The panel's "Bluetooth Batteries…" button became "Settings…", which opens that module.</li>
         </ul>
         <h3 class="kind-fixed">Fixed</h3>
         <ul>
           <li><strong>Menu Bar Organizer:</strong> Hidden icons no longer reappear after MacPocket relaunches, and an icon opened from the list hides again afterwards.</li>
           <li><strong>Dock Previews:</strong> Older settings are kept after an update instead of being reset, and clicking a Dock icon no longer reopens its preview at once.</li>
-          <li><strong>Stats Bar:</strong> Changing the Bluetooth threshold or hiding an accessory no longer sends the same low-battery notification again, and a charging accessory is not reported.</li>
-          <li><strong>Stats Bar:</strong> After Input Monitoring is granted, Logitech battery levels appear within a minute instead of after five; AirPods and Logitech accessories coming and going show up sooner, and at once when the list is opened.</li>
+          <li><strong>Stats Bar:</strong> Changing the Bluetooth threshold or hiding an accessory no longer sends the same low-battery notification again.</li>
+          <li><strong>Stats Bar:</strong> After Input Monitoring is granted, Logitech battery levels appear within a minute instead of after five.</li>
+          <li><strong>Stats Bar:</strong> AirPods and Logitech accessories coming and going show up sooner, and at once when the list is opened.</li>
           <li><strong>Stats Bar:</strong> Bluetooth battery levels no longer show a meaningless decimal place, and VoiceOver reads each accessory's levels with charging, low and hidden state.</li>
         </ul>
         <h3 class="kind-removed">Removed</h3>
@@ -167,25 +222,35 @@
         <h2>1.2.2 <time datetime="2026-12-02">December 2, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>Benchmark:</strong> "How is it calculated?" next to the MacPocket Score explains the score with a worked example taken from the result on screen: each test against the reference Mac, the group's geometric mean, then the overall score, and why disk is scored apart.</li>
-          <li><strong>Benchmark:</strong> Each result says in one line what the test means for everyday use and how it compares with the reference Mac; a switch shows the change against the compared run instead. Raw output and every disk test stay one click away.</li>
-          <li><strong>Benchmark:</strong> Each drive card shows what the drive can handle for video ("Comfortable", "Borderline", "Not enough") for 4K and 8K ProRes playback and recording, from Apple's published ProRes data rates.</li>
-          <li><strong>SSH Manager:</strong> "Back Up SSH…" copies config, its Include files, keys and known_hosts into one new private folder you choose, and "Restore from Backup…" (in SSH Settings and on the empty start screen) brings it back on a new Mac: on an empty configuration the whole file returns as it was, keys and Include files get owner-only permissions, missing known_hosts entries are appended, and nothing is ever overwritten. A report then checks each key pair, each host with <code>ssh -G</code> and the permissions, and adds keys to the agent and Keychain.</li>
-          <li><strong>SSH Manager:</strong> A permission check finds ~/.ssh, config, private keys, .pub files and known_hosts that ssh would refuse (or another user owns) and fixes them with one click; it only changes modes, never follows a symbolic link and never deletes anything.</li>
+          <li><strong>Benchmark:</strong> "How is it calculated?" next to the MacPocket Score explains the score with an example taken from the result on screen.</li>
+          <li><strong>Benchmark:</strong> It shows each test against the reference Mac, the group's geometric mean, the overall score and why disk is scored apart.</li>
+          <li><strong>Benchmark:</strong> Each result says in one line what the test means for everyday use and how it compares with the reference Mac.</li>
+          <li><strong>Benchmark:</strong> A switch shows the change against the compared run instead; raw output and every disk test stay one click away.</li>
+          <li><strong>Benchmark:</strong> Each drive card rates the drive for 4K and 8K ProRes playback and recording, from Apple's published ProRes data rates.</li>
+          <li><strong>SSH Manager:</strong> "Back Up SSH…" copies config, its Include files, keys and known_hosts into one new private folder you choose.</li>
+          <li><strong>SSH Manager:</strong> "Restore from Backup…" brings the backup back on a new Mac and never overwrites anything.</li>
+          <li><strong>SSH Manager:</strong> Restored keys and Include files get owner-only permissions, and missing known_hosts entries are appended.</li>
+          <li><strong>SSH Manager:</strong> After a restore, a report checks each key pair, each host and the permissions, and adds keys to the agent and Keychain.</li>
+          <li><strong>SSH Manager:</strong> A permission check finds SSH files that ssh would refuse and fixes them with one click.</li>
+          <li><strong>SSH Manager:</strong> The permission fix only changes modes, never follows a symbolic link and never deletes anything.</li>
           <li><strong>SSH Manager:</strong> "Show in Finder" next to the config and known_hosts paths in SSH Settings.</li>
         </ul>
         <h3 class="kind-changed">Changed</h3>
         <ul>
-          <li><strong>SSH Manager:</strong> The unsaved-changes status in the toolbar no longer squeezes against the test results: it opens the save review, offers discarding, and Save becomes the prominent toolbar button while there is something to save.</li>
-          <li><strong>SSH Manager:</strong> Import also brings the source's known_hosts entries; a host whose key differs from the one on this Mac is listed as a conflict and is added only if you choose.</li>
-          <li><strong>SSH Manager:</strong> The per-save backups are called Save History, so they aren't confused with a full SSH backup. A <code>Host *</code> block shows "Pattern" and what it does instead of an alias.</li>
+          <li><strong>SSH Manager:</strong> The unsaved-changes status in the toolbar no longer squeezes against the test results, and it opens the save review.</li>
+          <li><strong>SSH Manager:</strong> Save becomes the prominent toolbar button while there is something to save.</li>
+          <li><strong>SSH Manager:</strong> Import also brings the source's known_hosts entries.</li>
+          <li><strong>SSH Manager:</strong> A host whose key differs from the one on this Mac is listed as a conflict and is added only if you choose.</li>
+          <li><strong>SSH Manager:</strong> The per-save backups are called Save History, so they aren't confused with a full SSH backup.</li>
+          <li><strong>SSH Manager:</strong> A <code>Host *</code> block shows "Pattern" and what it does instead of an alias.</li>
         </ul>
         <h3 class="kind-fixed">Fixed</h3>
         <ul>
-          <li><strong>Overview:</strong> The Quick Settings switch is now called "Hidden files and folders" and says what it does: it shows hidden files and hidden folders such as Library in Finder.</li>
-          <li><strong>SSH Manager:</strong> Importing onto a Mac that has no ~/.ssh/config yet, or adding the first host there, no longer fails: the file is created first, readable only by you.</li>
-          <li><strong>Overview:</strong> Clearing the system clipboard asks first when clipboard history is off, because the content can't be brought back; with history on it stays one click and the content remains in the history.</li>
-          <li><strong>Toolbar:</strong> Refresh, pause and the refresh interval appear only on pages that show live monitoring (Overview, System Monitor, Power and Stats Bar), and the Settings button appears in the toolbar only while the sidebar, which ends with Settings, is hidden.</li>
+          <li><strong>Overview:</strong> The Quick Settings switch is now called "Hidden files and folders"; it shows hidden files and folders such as Library in Finder.</li>
+          <li><strong>SSH Manager:</strong> Importing or adding the first host on a Mac without ~/.ssh/config no longer fails; the file is created readable only by you.</li>
+          <li><strong>Overview:</strong> Clearing the system clipboard asks first when clipboard history is off, because the content can't be brought back.</li>
+          <li><strong>Toolbar:</strong> Refresh, pause and the refresh interval appear only on pages with live monitoring: Overview, System Monitor, Power and Stats Bar.</li>
+          <li><strong>Toolbar:</strong> The Settings button appears in the toolbar only while the sidebar is hidden.</li>
         </ul>
         <h3 class="kind-removed">Removed</h3>
         <ul>
@@ -196,112 +261,208 @@
         <h2>1.2.1 <time datetime="2026-12-01">December 1, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>Stats Bar:</strong> "Icons only" shows every menu bar item, and the CPU, Memory, Disk… tabs of the panel it opens, as just their symbols, in the least room; each keeps its own look for when it is switched off again.</li>
-          <li><strong>Stats Bar:</strong> The General page is now a compact settings list with pop-up menus: Menu bar (show, layout, icons only, refresh, size unit), All items (text size, label, symbol, color rule, accent and decimals for every item at once, "Mixed" while they differ), Grouped icon and Panel. The panel options choose the tab style (icon and name, icon only, name only), its height, the opening tab and which tabs it shows, without turning off their menu bar items. Style rows in each module's settings are pop-up menus too.</li>
+          <li><strong>Stats Bar:</strong> "Icons only" shows every menu bar item and the tabs of the panel it opens as just their symbols, in the least room.</li>
+          <li><strong>Stats Bar:</strong> The General page is now a compact settings list with pop-up menus.</li>
+          <li><strong>Stats Bar:</strong> "All items" sets text size, label, symbol, color rule, accent and decimals for every item at once, showing "Mixed" while they differ.</li>
+          <li><strong>Stats Bar:</strong> Panel options choose the tab style, its height, the opening tab and which tabs it shows, without turning off menu bar items.</li>
+          <li><strong>Stats Bar:</strong> Style rows in each module's settings are pop-up menus too.</li>
           <li><strong>Stats Bar:</strong> The grouped item's fixed-symbol style can use another symbol: pick one from a gallery or type any SF Symbol name.</li>
-          <li><strong>Keep Awake:</strong> The menu bar item can use a cup, eye, moon, lightbulb or bolt (outlined while off, filled while awake), and a right click on it can start or stop keeping awake with the duration you chose last.</li>
-          <li><strong>Keep Awake:</strong> Keep the Mac awake until a time of day ("until 18:30", tomorrow when that time has passed). The Power page and the menu bar choose the duration from one pop-up menu with a Start button, which remembers the last choice.</li>
+          <li><strong>Keep Awake:</strong> The menu bar item can use a cup, eye, moon, lightbulb or bolt, outlined while off and filled while awake.</li>
+          <li><strong>Keep Awake:</strong> A right click on the menu bar item starts or stops keeping awake with the duration you chose last.</li>
+          <li><strong>Keep Awake:</strong> Keep the Mac awake until a time of day, such as "until 18:30" (tomorrow when that time has passed).</li>
+          <li><strong>Keep Awake:</strong> The Power page and the menu bar choose the duration from one pop-up menu with a Start button that remembers the last choice.</li>
           <li><strong>Keep Awake:</strong> Battery protection ends a session on battery power when the charge falls to 10%, 20% or 30%, and says why.</li>
-          <li><strong>Applications:</strong> The page opens on a summary of the apps found, available updates, apps not opened for 90 days, leftovers and installer files in Downloads and on the Desktop, each with a Review button and one main action. "Manage Apps" opens a manager with Uninstaller, Updater and Leftovers sections, filters with counts (all, unused, suspicious, selected, by store and vendor), search, sorting by name, size or last use, and a checklist that removes the ticked apps together.</li>
-          <li><strong>Benchmark:</strong> When a benchmark or stress test ends while MacPocket is in the background, a notification gives the score or the stability (if notifications are allowed).</li>
-          <li><strong>Confirmations:</strong> Confirmation dialogs for removing apps, installer files and leftovers, clearing the shelf and clearing the outage history have a “Don’t ask again” checkbox; once ticked, the button acts at once. Settings › General › Confirmations shows them again.</li>
+          <li><strong>Applications:</strong> The page opens on a summary of apps, updates, apps not opened for 90 days, leftovers and installer files in Downloads and on the Desktop.</li>
+          <li><strong>Applications:</strong> Each part of the summary has a Review button and one main action.</li>
+          <li><strong>Applications:</strong> "Manage Apps" opens a manager with Uninstaller, Updater and Leftovers sections.</li>
+          <li><strong>Applications:</strong> The manager has filters with counts, search, and sorting by name, size or last use.</li>
+          <li><strong>Applications:</strong> A checklist in the manager removes the ticked apps together.</li>
+          <li><strong>Benchmark:</strong> When a benchmark or stress test ends while MacPocket is in the background, a notification gives the score or the stability.</li>
+          <li><strong>Confirmations:</strong> Confirmations for removing apps, installer files and leftovers, clearing the shelf and clearing the outage history have a “Don’t ask again” checkbox.</li>
+          <li><strong>Confirmations:</strong> Settings › General › Confirmations shows the hidden confirmations again.</li>
         </ul>
         <h3 class="kind-changed">Changed</h3>
         <ul>
-          <li><strong>Applications:</strong> Uninstalling, removing several apps at once, app leftovers and installer files always delete permanently, so the space comes back at once; the Trash option is gone from this page. Every confirmation names what goes and says it can’t be undone.</li>
-          <li><strong>Applications:</strong> Sizes, last use and signatures are measured in parallel in the background and remembered until an app changes, so the list appears at once and fills in as it goes.</li>
+          <li><strong>Applications:</strong> Uninstalling apps and removing leftovers and installer files always deletes permanently, so the space comes back at once.</li>
+          <li><strong>Applications:</strong> The Trash option is gone from this page.</li>
+          <li><strong>Applications:</strong> Every confirmation names what goes and says it can’t be undone.</li>
+          <li><strong>Applications:</strong> Sizes, last use and signatures are measured in the background and remembered, so the list appears at once and fills in as it goes.</li>
         </ul>
         <h3 class="kind-fixed">Fixed</h3>
         <ul>
-          <li><strong>Network diagnosis:</strong> A router (or a network) that ignores ping while traffic gets through reads "Ignores ping" without a green check, the verdict no longer says the router answered, and a weak Wi-Fi signal is no longer blamed for it. Without a gateway the result no longer calls the router working. Each step tells VoiceOver whether it is OK or failing.</li>
-          <li><strong>Wi-Fi:</strong> The link rate shows "—" instead of "0 Mb/s" when macOS reports none, a hidden BSSID says it needs Location access, and a placeholder sample (−128 dBm, noise 0) that macOS returns between real ones no longer flashes on the Wi-Fi page, in the menu bar item or in the diagnosis; the last real reading stays.</li>
-          <li><strong>Drives:</strong> A link slower than the drive ("Bottleneck: PCIe 3.0 ×4") is shown as information, not as a warning triangle, and explains itself on hover in Disk Manager. Badge symbols are no longer read aloud by VoiceOver.</li>
+          <li><strong>Network diagnosis:</strong> A router that ignores ping while traffic gets through reads "Ignores ping" without a green check.</li>
+          <li><strong>Network diagnosis:</strong> The verdict no longer says such a router answered, or blames a weak Wi-Fi signal for it.</li>
+          <li><strong>Network diagnosis:</strong> Without a gateway, the result no longer calls the router working.</li>
+          <li><strong>Network diagnosis:</strong> Each step tells VoiceOver whether it is OK or failing.</li>
+          <li><strong>Wi-Fi:</strong> The link rate shows "—" instead of "0 Mb/s" when macOS reports none.</li>
+          <li><strong>Wi-Fi:</strong> A hidden BSSID says it needs Location access.</li>
+          <li><strong>Wi-Fi:</strong> A placeholder reading (−128 dBm) no longer flashes on the Wi-Fi page, in the menu bar or in the diagnosis; the last real reading stays.</li>
+          <li><strong>Drives:</strong> A link slower than the drive ("Bottleneck: PCIe 3.0 ×4") shows as information, not as a warning, and explains itself on hover in Disk Manager.</li>
+          <li><strong>Drives:</strong> VoiceOver no longer reads badge symbols aloud.</li>
           <li><strong>Power:</strong> Scheduled power events whose time has passed are no longer listed as upcoming.</li>
           <li><strong>Sensors:</strong> The DC input power help no longer claims it includes conversion losses; what it measures varies by model.</li>
           <li><strong>Disk:</strong> Space macOS can free on its own is called "purgeable" and is kept apart from what Disk Cleaner can clean.</li>
-          <li><strong>Health:</strong> The disk trend warning says when the disk could fill ("At this rate the disk could fill in about 12 days") instead of "Disk almost full", and its detail explains how the estimate is made.</li>
+          <li><strong>Health:</strong> The disk trend warning says when the disk could fill ("in about 12 days") instead of "Disk almost full".</li>
+          <li><strong>Health:</strong> The disk trend warning's detail explains how the estimate is made.</li>
           <li><strong>Local network:</strong> A router found on the network that ignores ping reads "Ignores ping" instead of "No reply".</li>
-          <li><strong>Benchmark:</strong> "Start" says why it is unavailable (no test, or no drive for the disk test) instead of estimating "0 s"; run notices stay on the Tests tab and "Stopped" can be closed; deleting one result asks first.</li>
-          <li><strong>Benchmark:</strong> The history chart fits its axis to the scores and plots only the current test version; score bars no longer fill up at 2,000 on fast Macs; the compare menu tells runs apart and marks the one in use; an older result says so with a way back to the newest; unscored test file sizes are marked before a run.</li>
+          <li><strong>Benchmark:</strong> "Start" says why it is unavailable (no test, or no drive for the disk test) instead of estimating "0 s".</li>
+          <li><strong>Benchmark:</strong> Run notices stay on the Tests tab, and "Stopped" can be closed.</li>
+          <li><strong>Benchmark:</strong> Deleting one result asks first.</li>
+          <li><strong>Benchmark:</strong> The history chart fits its axis to the scores and plots only the current test version.</li>
+          <li><strong>Benchmark:</strong> Score bars no longer fill up at 2,000 on fast Macs.</li>
+          <li><strong>Benchmark:</strong> The compare menu tells runs apart and marks the one in use.</li>
+          <li><strong>Benchmark:</strong> An older result says so, with a way back to the newest.</li>
+          <li><strong>Benchmark:</strong> Unscored test file sizes are marked before a run.</li>
           <li><strong>Benchmark:</strong> The copied summary names the conditions that may have lowered a result instead of a generic list.</li>
-          <li><strong>Benchmark:</strong> History written by a newer version keeps its extra fields and its order by date; when the first chosen drive fails, the next drive that measures is the scored one; drives whose file system lacks a full flush (some FUSE/NTFS drivers) fall back to fsync instead of failing.</li>
-          <li><strong>Accessibility:</strong> On the Performance page the test file pop-up has a name, score bars and stress tiles read their values, decorative symbols are hidden, disk cells say what they measure, and VoiceOver reads the score before the setup.</li>
-          <li><strong>Status colours:</strong> Every screen now uses one set of limits, so the same reading is never orange on one page and fine on another: disk 90 % full warns and 95 % is critical (Disk Manager used to warn at 80 % and the menu bar panel at 85 %), temperature 80/95 °C, battery 20/10 %, Wi-Fi −70/−80 dBm, swap 2/8 GB. A menu bar item's own limits, once set, still apply to that item.</li>
+          <li><strong>Benchmark:</strong> History written by a newer version keeps its extra fields and its order by date.</li>
+          <li><strong>Benchmark:</strong> When the first chosen drive fails, the next drive that measures is the scored one.</li>
+          <li><strong>Benchmark:</strong> Drives whose file system lacks a full flush (some FUSE/NTFS drivers) fall back to fsync instead of failing.</li>
+          <li><strong>Accessibility:</strong> On the Performance page, the test file pop-up has a name, and score bars, stress tiles and disk cells read their values.</li>
+          <li><strong>Accessibility:</strong> Decorative symbols on the Performance page are hidden, and VoiceOver reads the score before the setup.</li>
+          <li><strong>Status colours:</strong> Every screen uses one set of limits, so the same reading is never orange on one page and fine on another.</li>
+          <li><strong>Status colours:</strong> The shared limits are disk 90/95 % full, temperature 80/95 °C, battery 20/10 %, Wi-Fi −70/−80 dBm and swap 2/8 GB.</li>
+          <li><strong>Status colours:</strong> A menu bar item's own limits, once set, still apply to that item.</li>
           <li><strong>Status colours:</strong> A fully charged Bluetooth device or a fan at top speed is no longer drawn orange or red in the menu bar panels.</li>
-          <li><strong>Memory pressure:</strong> A level macOS doesn't define reads "Unknown" everywhere instead of "Critical" on the memory card and "Unknown" in the menu bar.</li>
+          <li><strong>Memory pressure:</strong> A level macOS doesn't define reads "Unknown" everywhere instead of "Critical" on the memory card.</li>
           <li><strong>Wi-Fi:</strong> "Fair" and "Weak" start at −70 and −80 dBm, the same points where the signal turns orange and red.</li>
           <li><strong>Applications:</strong> A symlinked app in an application folder no longer hides the apps in the folder listed right after it.</li>
-          <li><strong>Disk Manager:</strong> Ejecting an APFS drive (most external SSDs) no longer fails with “in use” while Finder ejects it at once: the APFS container’s volumes are unmounted before the drive is ejected. A drive whose enclosure stays attached after ejecting is marked “Ejected · safe to unplug” instead of offering Eject again.</li>
+          <li><strong>Disk Manager:</strong> Ejecting an APFS drive (most external SSDs) no longer fails with “in use” while Finder can eject it at once.</li>
+          <li><strong>Disk Manager:</strong> A drive whose enclosure stays attached after ejecting is marked “Ejected · safe to unplug” instead of offering Eject again.</li>
           <li><strong>Search fields:</strong> Search fields show the system focus ring while you type in them.</li>
           <li><strong>Text fields:</strong> Clicking an empty part of a window ends editing in a text field, so the caret no longer stays in it.</li>
           <li><strong>Tools:</strong> The text boxes of the practical tools and an AI account's name show the focus ring while you edit them.</li>
-          <li><strong>Shelf and Network:</strong> Clearing the shelf's unpinned items and the internet outage history now ask first and say what is deleted; removing a shelf item or an internet control rule is marked as destructive.</li>
-          <li><strong>Accessibility:</strong> The "…" menu on screenshot history tiles has a name for VoiceOver, and Esc closes the menu bar's add-link popover.</li>
+          <li><strong>Shelf and Network:</strong> Clearing the shelf's unpinned items or the internet outage history now asks first and says what is deleted.</li>
+          <li><strong>Shelf and Network:</strong> Removing a shelf item or an internet control rule is marked as destructive.</li>
+          <li><strong>Accessibility:</strong> The "…" menu on screenshot history tiles has a name for VoiceOver.</li>
+          <li><strong>Accessibility:</strong> Esc closes the menu bar's add-link popover.</li>
           <li><strong>Applications:</strong> The installer files sheet centers its empty and error states, and empty sizes read “0 KB” instead of “Zero kB”.</li>
-          <li><strong>Stats Bar:</strong> The AI Quotas item's warning and critical sliders now change the item's colors: they edit the same alert levels as the AI Quotas window, which the item always used, so moving them no longer did nothing.</li>
-          <li><strong>Stats Bar:</strong> The Bluetooth Batteries item is colored like its panel and page: at or below the low-battery threshold red, up to 15 points above it orange. The Stats Bar edits that same threshold, so changing it on the page recolors the item at once.</li>
-          <li><strong>Stats Bar:</strong> The Power panel colors the battery ring with the item's battery thresholds instead of fixed 10% and 20%, so the ring and the item agree at every charge.</li>
-          <li><strong>Stats Bar:</strong> The grouped item's warning dot now gives the same verdict as Overview and the Health item (one health report), plus a low battery under the alert threshold set in Settings › Notifications. The dot no longer warned about a disk Overview called fine, or stayed off while Overview warned about heat or swap.</li>
-          <li><strong>Network:</strong> Download and upload speeds and transferred data on Overview, the Network Traffic page and the Health hint now use the size unit chosen in the Stats Bar (binary or decimal), like the menu bar. Disk sizes stay decimal, as in Finder.</li>
-          <li><strong>Displays:</strong> The menu bar's night mode offers the same pause as the Displays page: "Bir saatliğine kapat" in the day too, and "Yeniden aç" to end it. The "set by hand" note shows only while a schedule runs, as on the page.</li>
-          <li><strong>Clipboard:</strong> In the menu bar, a click says "copy" when pasting on select is off, images no longer offer "plain text", and the menu adds "Finder’da göster" for files and link cleaning, like the Clipboard History page.</li>
+          <li><strong>Stats Bar:</strong> The AI Quotas item's warning and critical sliders now change the item's colors; before, moving them did nothing.</li>
+          <li><strong>Stats Bar:</strong> The Bluetooth Batteries item is colored like its panel: red at or below the low-battery threshold, orange up to 15 points above it.</li>
+          <li><strong>Stats Bar:</strong> Changing the low-battery threshold on the Bluetooth page recolors the Bluetooth Batteries item at once.</li>
+          <li><strong>Stats Bar:</strong> The Power panel colors the battery ring with the item's battery thresholds, so the ring and the item agree at every charge.</li>
+          <li><strong>Stats Bar:</strong> The grouped item's warning dot now gives the same verdict as Overview and the Health item.</li>
+          <li><strong>Stats Bar:</strong> The grouped item's warning dot also shows a low battery under the alert threshold set in Settings › Notifications.</li>
+          <li><strong>Network:</strong> Network speeds and transferred data on Overview, the Network Traffic page and the Health hint use the size unit chosen in the Stats Bar.</li>
+          <li><strong>Network:</strong> Disk sizes stay decimal, as in Finder.</li>
+          <li><strong>Displays:</strong> The menu bar's night mode offers the same one-hour pause as the Displays page, in the day too, and a way to end it.</li>
+          <li><strong>Displays:</strong> The "set by hand" note in the menu bar shows only while a schedule runs, as on the page.</li>
+          <li><strong>Clipboard:</strong> In the menu bar, a click says "copy" when pasting on select is off.</li>
+          <li><strong>Clipboard:</strong> Images in the menu bar no longer offer "plain text".</li>
+          <li><strong>Clipboard:</strong> The menu bar adds "Show in Finder" for files and link cleaning, like the Clipboard History page.</li>
           <li><strong>Stats Bar:</strong> The Launcher and Events items update when a favorite is added or an event is recorded, also while monitoring is paused.</li>
-          <li><strong>Keep Awake:</strong> Switching "Keep the display on too" now changes the running session at once, in the Power page and in the menu bar alike, instead of waiting for the next session; both show the session's real state. The Power page and the menu bar now offer the same durations (15 min, 30 min, 1, 2, 4 and 8 hours, or until stopped), and an open menu bar panel follows automation being switched on or off in the window.</li>
+          <li><strong>Keep Awake:</strong> Switching "Keep the display on too" now changes the running session at once, on the Power page and in the menu bar alike.</li>
+          <li><strong>Keep Awake:</strong> The Power page and the menu bar offer the same durations: 15 min, 30 min, 1, 2, 4 and 8 hours, or until stopped.</li>
+          <li><strong>Keep Awake:</strong> An open menu bar panel follows automation being switched on or off in the window.</li>
         </ul>
       </section>
       <section class="release" id="v1-2-0">
         <h2>1.2.0 <time datetime="2026-11-30">November 30, 2026</time></h2>
         <h3 class="kind-improved">Improved</h3>
         <ul>
-          <li><strong>System Monitoring:</strong> The Overview has one memory and swap card: a donut of the components (cached files and free memory separated, always adding up to the physical memory), a tank filled to the swap in use that turns orange and then red as it nears full, and the kernel's pressure with the swap total. Its Memory cleaning section clears the file cache with the existing Maintenance <code>purge</code> task (one administrator prompt, confirmed first), reports the cache actually freed from a reading before and after, and advises from the pressure: when it is normal there is nothing to clean, and when it is raised the applications hold the memory, with a shortcut to the Task Manager sorted by memory.</li>
-          <li><strong>System Monitoring:</strong> The Compute tab charts the processor and the GPU together over the last minute as smooth curves, shows the load of every core as slim columns (efficiency cores green, performance cores in the page colour; the kinds are read from the system, so every Apple silicon generation works) with the load averages, the GPU as rings and, next to it, a Metal memory and scene card for graphics developers (memory in use and allocated, parameter buffer, split scenes with their growth over the window).</li>
-          <li><strong>Task Manager:</strong> Processes of one application (a browser and its helpers) fold into one row with their totals, with a switch to turn that off. By default the list shows the 60 busiest rows, with "Show all" for the rest (a search always covers every process), which keeps it responsive. A Growth column shows how much a process's resident memory changed since the list was first shown (it can be reset from the Columns menu), and a strip above the list shows the process and thread counts, the CPU and memory use, and the busiest process by CPU and by memory (one click selects it). Rows are shorter, show application icons and have a bar behind the CPU and memory numbers, and the details panel opens only when a process is selected.</li>
-          <li><strong>Menu bar:</strong> The CPU popover shows efficiency cores in green and performance cores in the usual colour. The kinds are read from the system, so every Apple silicon generation works, and an Intel Mac simply has one colour.</li>
-          <li><strong>Task Manager:</strong> The process list now ends with a "System and other processes" row, the CPU of system processes MacPocket cannot read one by one (such as kernel_task and WindowServer) and of processes that exited meanwhile, so the rows add up to the total in the header. It shows in the whole-Mac scale on the unfiltered list.</li>
-          <li><strong>Overview:</strong> The Keep Awake tile now names the other apps and tools that are keeping the Mac awake, such as caffeinate, instead of saying automatic sleep works normally. Apple's own system services are not listed.</li>
-          <li><strong>Overview:</strong> Tiles now say when something failed (reading the apps, the speed test, a cleanup scan, the clipboard, Keep Awake) instead of showing an endless "…" or an old result, and a banner says when live monitoring is paused or the readings stopped updating. The Applications tile says "All up to date" when no update is found.</li>
-          <li><strong>Overview:</strong> Tiles that only show a reading (CPU, memory, disk, network, power, system) now open their page when you click the reading, the arrow next to every title is always visible, and the tooltip names the page the tile opens (CPU opens System Monitoring, Cleanup opens Disk Manager). Keep Awake lists an app once even when it runs twice.</li>
+          <li><strong>System Monitoring:</strong> The Overview has one memory and swap card with a donut of the memory components that always adds up to the physical memory.</li>
+          <li><strong>System Monitoring:</strong> The swap tank fills with the swap in use and turns orange, then red, as it nears full.</li>
+          <li><strong>System Monitoring:</strong> The memory card shows the kernel's memory pressure and the swap total.</li>
+          <li><strong>System Monitoring:</strong> Memory cleaning clears the file cache after a confirmation and one administrator prompt, and reports the cache actually freed.</li>
+          <li><strong>System Monitoring:</strong> Memory cleaning advises from the pressure and, when apps hold the memory, links to the Task Manager sorted by memory.</li>
+          <li><strong>System Monitoring:</strong> The Compute tab charts the processor and the GPU together over the last minute as smooth curves.</li>
+          <li><strong>System Monitoring:</strong> The load of every core shows as a slim column, efficiency cores in green, with the load averages.</li>
+          <li><strong>System Monitoring:</strong> The GPU shows as rings, next to a Metal memory and scene card for graphics developers.</li>
+          <li><strong>Task Manager:</strong> Processes of one app, such as a browser and its helpers, fold into one row with their totals; a switch turns this off.</li>
+          <li><strong>Task Manager:</strong> The list shows the 60 busiest rows by default, with "Show all" for the rest; a search always covers every process.</li>
+          <li><strong>Task Manager:</strong> A Growth column shows how much a process's memory changed since the list was first shown.</li>
+          <li><strong>Task Manager:</strong> A strip above the list shows process and thread counts, CPU and memory use, and the busiest process by CPU and by memory.</li>
+          <li><strong>Task Manager:</strong> Rows are shorter, show app icons and have a bar behind the CPU and memory numbers.</li>
+          <li><strong>Task Manager:</strong> The details panel opens only when a process is selected.</li>
+          <li><strong>Menu bar:</strong> The CPU popover shows efficiency cores in green and performance cores in the usual colour; an Intel Mac shows one colour.</li>
+          <li><strong>Task Manager:</strong> The process list ends with a "System and other processes" row, so the rows add up to the total in the header.</li>
+          <li><strong>Overview:</strong> The Keep Awake tile names the other apps and tools keeping the Mac awake, such as caffeinate, leaving out Apple's own services.</li>
+          <li><strong>Overview:</strong> Tiles say when something failed instead of showing an endless "…" or an old result.</li>
+          <li><strong>Overview:</strong> A banner says when live monitoring is paused or the readings stopped updating.</li>
+          <li><strong>Overview:</strong> The Applications tile says "All up to date" when no update is found.</li>
+          <li><strong>Overview:</strong> Clicking the reading on a tile that only shows a reading, such as CPU or disk, opens its page.</li>
+          <li><strong>Overview:</strong> The arrow next to every tile title is always visible, and the tooltip names the page the tile opens.</li>
+          <li><strong>Overview:</strong> Keep Awake lists an app once even when it runs twice.</li>
         </ul>
         <h3 class="kind-changed">Changed</h3>
         <ul>
-          <li><strong>System Monitoring:</strong> The "Live · 2 s" badge is gone (only "Paused" is shown) and the System card is removed, because the tiles above it already show those figures.</li>
-          <li><strong>System Monitoring:</strong> The page now has three tabs: Overview, Compute and Task Manager. Task Manager moved out of Tools and is a tab of this page (⇧⌘T still opens it, and a saved "last visited" Task Manager opens there).</li>
-          <li><strong>Settings:</strong> The page opened at launch can be a single System Monitoring tab. A fixed page now always opens its first tab; "Last open page" still restores the tab too.</li>
+          <li><strong>System Monitoring:</strong> The "Live · 2 s" badge and the System card are gone, because the tiles above already show those figures.</li>
+          <li><strong>System Monitoring:</strong> The page now has three tabs: Overview, Compute and Task Manager.</li>
+          <li><strong>System Monitoring:</strong> Task Manager moved here from Tools, and ⇧⌘T still opens it.</li>
+          <li><strong>Settings:</strong> The page opened at launch can be a single System Monitoring tab.</li>
+          <li><strong>Settings:</strong> A fixed launch page always opens its first tab; "Last open page" still restores the tab too.</li>
           <li><strong>Overview:</strong> The CPU and Memory tiles open the matching System Monitoring tab instead of whichever tab was open last.</li>
         </ul>
         <h3 class="kind-fixed">Fixed</h3>
         <ul>
-          <li><strong>Task Manager:</strong> Searching by name no longer depends on the system language (on a Turkish Mac "image" did not find "Image Capture"), sorting by name ignores case, and a right click builds its menu (terminate, force terminate, show in Finder, copy PID) for the row under the pointer instead of the previously selected one.</li>
-          <li><strong>Disk Cleaner:</strong> When Full Disk Access is already on, the note about places that could not be read no longer asks for it again. It now says macOS protects those places from every app, such as the Spotlight index and some system caches.</li>
-          <li><strong>Disk Cleaner:</strong> Resetting simulator device data while a simulator is running now stops with a clear message that says what to shut down, instead of failing with a raw tool error.</li>
+          <li><strong>Task Manager:</strong> Searching by name no longer depends on the system language, and sorting by name ignores case.</li>
+          <li><strong>Task Manager:</strong> A right click builds its menu for the row under the pointer instead of the previously selected one.</li>
+          <li><strong>Disk Cleaner:</strong> With Full Disk Access already on, the note about places that could not be read no longer asks for it again.</li>
+          <li><strong>Disk Cleaner:</strong> The note says macOS protects those places from every app, such as the Spotlight index and some system caches.</li>
+          <li><strong>Disk Cleaner:</strong> Resetting simulator data while a simulator runs stops with a clear message that says what to shut down.</li>
           <li><strong>Disk Cleaner:</strong> A file that disappears while a scan runs is no longer counted as a place that could not be read.</li>
-          <li><strong>Task Manager:</strong> The footer, the CPU column tooltip and the menu bar's top-CPU list now say how process CPU is measured. By default 100% is the whole Mac, so one busy core reads about 6% on a 16-core Mac, and the footer used to claim the opposite (per core).</li>
-          <li><strong>Overview:</strong> The health badge now uses the same report as the menu bar's Health item, so a Mac with memory pressure, a sustained load or little free disk space is no longer "in good shape" on one and a warning on the other. Clicking it opens System Monitoring, and the Disk bar turns orange below 10% free and red below 5%; bars that are not about capacity keep their colour.</li>
-          <li><strong>Task Manager:</strong> Process CPU no longer averages over the time the Task Manager or the menu bar list was closed, and a list from before it was closed is no longer shown next to the current total when it reopens.</li>
-          <li><strong>Overview:</strong> The Hidden files switch in Quick Settings now re-reads Finder's setting when MacPocket comes to the front, so it no longer shows a stale state after Terminal or ⇧⌘. changed it, and it says when the setting could not be saved or Finder could not be restarted instead of silently flipping back.</li>
-          <li><strong>Overview:</strong> Tiles say what they mean before data arrives ("Ölçülüyor…" instead of "0 çekirdek", "Henüz taranmadı" for Cleanup, one dash instead of an arrow pointing at a dash), an empty bar is empty, the Cleanup tile shows how old its scan is, disabled buttons say why, and VoiceOver reads the bars with their values and the Keep Awake buttons as "30 dakika" or "Süresiz" instead of "∞".</li>
+          <li><strong>Task Manager:</strong> The footer, the CPU column tooltip and the menu bar's top-CPU list now say how process CPU is measured.</li>
+          <li><strong>Task Manager:</strong> By default 100% is the whole Mac, so one busy core reads about 6% on a 16-core Mac.</li>
+          <li><strong>Overview:</strong> The health badge uses the same report as the menu bar's Health item, so both give the same verdict.</li>
+          <li><strong>Overview:</strong> Clicking the health badge opens System Monitoring.</li>
+          <li><strong>Overview:</strong> The Disk bar turns orange below 10% free and red below 5%.</li>
+          <li><strong>Task Manager:</strong> Process CPU no longer averages over the time the list was closed, and an old list no longer shows when it reopens.</li>
+          <li><strong>Overview:</strong> The Hidden files switch re-reads Finder's setting when MacPocket comes to the front, so it no longer shows a stale state.</li>
+          <li><strong>Overview:</strong> The Hidden files switch says when the setting could not be saved or Finder could not restart, instead of flipping back.</li>
+          <li><strong>Overview:</strong> Tiles say what they mean before data arrives, such as "Measuring…" instead of "0 cores".</li>
+          <li><strong>Overview:</strong> The Cleanup tile shows how old its scan is, and disabled buttons say why.</li>
+          <li><strong>Overview:</strong> VoiceOver reads the bars with their values and the Keep Awake buttons by their duration instead of "∞".</li>
         </ul>
         <h3 class="kind-security">Security</h3>
         <ul>
-          <li><strong>Privileged helper:</strong> The helper of a release build now refuses to serve any client when its own signature carries no Apple team, instead of trusting the app's bundle identifier alone, which any local process can claim. Development builds are unchanged.</li>
+          <li><strong>Privileged helper:</strong> A release build's helper refuses every client when its own signature carries no Apple team.</li>
+          <li><strong>Privileged helper:</strong> The helper no longer trusts the app's bundle identifier alone, which any local process can claim.</li>
         </ul>
       </section>
       <section class="release" id="v1-1-0">
         <h2>1.1.0 <time datetime="2026-11-30">November 30, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>Benchmark:</strong> A new Benchmark page measures the CPU, GPU, memory and disk in standard units people can compare: EEMBC CoreMark (single and all cores), LZFSE compression and SHA-256; FP32/FP16 TFLOPS, GPU bandwidth and SGEMM through Metal; STREAM bandwidth and random-access latency; and CrystalDiskMark's SEQ1M/RND4K profiles on the internal SSD and any external drives you select in one run. Every result is validated, scored as a MacPocket Score against a reference Mac, saved to history and compared with earlier runs; results copy as text or save as JSON. A run made on battery, in Low Power Mode, while hot or under memory pressure is flagged, because those conditions lower the numbers. Also available as <code>macpocket-probe benchmark</code>.</li>
-          <li><strong>Benchmark:</strong> Each drive shows how it is attached — Apple internal SSD, Thunderbolt 3/4/5 or USB (with link speed), the enclosure's name, the PCIe link the drive negotiated against what the drive and its enclosure support, and the theoretical ceiling — and explains a bottleneck, such as a PCIe 4.0 SSD running at PCIe 3.0 in an older enclosure. Results show how much of the link a drive reached. Also available as <code>macpocket-probe disk-connection</code>.</li>
-          <li><strong>Benchmark:</strong> A stress test loads the CPU, GPU and memory for 1 to 60 minutes with live rates, temperature, fan and power, reports how stable performance stayed, checks the allocated memory for bad reads, and stops by itself on critical heat, memory pressure or low battery. Also available as <code>macpocket-probe stress</code>.</li>
-          <li><strong>Disk Manager:</strong> A new page brings every disk task together in three tabs: Overview, Disk Cleaner and Space Map. It replaces the Cleanup and Disk Analysis pages and the disk tools, and saved launch pages, Shortcuts, menu bar links and command bar entries open the matching tab.</li>
-          <li><strong>Disk Manager:</strong> Overview shows each drive in one card with free space, connection, link bottleneck, SSD health and temperature, mounts unmounted volumes, ejects drives safely and lists the apps keeping a drive busy. The space breakdown reads the APFS container, so system, snapshot and purgeable space are shown separately, and each category opens in the cleaner or the map.</li>
-          <li><strong>Disk Cleaner:</strong> Explains what macOS reports as System Data: caches, logs, simulators, backups, build folders, container images, package manager caches, per-app caches and old downloads are measured one by one, each with a safety level, what removing it costs and the exact commands it runs. One button cleans what is safe to remove now; rows whose app is open or that need a password are skipped and the reason is shown.</li>
-          <li><strong>Disk Cleaner:</strong> The last results are kept between launches, so the tab opens instantly without scanning. Automatic and Shortcuts cleaning only touch known safe items, never ask for a password and never include per-app caches.</li>
-          <li><strong>Space Map:</strong> One scan of a folder or drive feeds a treemap, lists of large, old and duplicate files and a folder view, with one selection across all of them. Click selects a tile, double click opens a folder or previews a file with Quick Look. Duplicates are compared by content and always keep one copy, and files inside developer folders such as <code>.git</code> or <code>node_modules</code> are never offered as duplicates.</li>
+          <li><strong>Benchmark:</strong> A new Benchmark page measures the CPU, GPU, memory and disk in standard units people can compare.</li>
+          <li><strong>Benchmark:</strong> CPU tests are EEMBC CoreMark (single and all cores), LZFSE compression and SHA-256.</li>
+          <li><strong>Benchmark:</strong> GPU tests measure FP32/FP16 TFLOPS, GPU bandwidth and SGEMM through Metal.</li>
+          <li><strong>Benchmark:</strong> Memory tests measure STREAM bandwidth and random-access latency.</li>
+          <li><strong>Benchmark:</strong> Disk tests run CrystalDiskMark's SEQ1M/RND4K profiles on the internal SSD and any external drives you select, in one run.</li>
+          <li><strong>Benchmark:</strong> Every result is validated, scored as a MacPocket Score against a reference Mac, saved to history and compared with earlier runs.</li>
+          <li><strong>Benchmark:</strong> Results copy as text or save as JSON.</li>
+          <li><strong>Benchmark:</strong> A run on battery, in Low Power Mode, while hot or under memory pressure is flagged, because those conditions lower the numbers.</li>
+          <li><strong>Benchmark:</strong> The benchmark is also available as <code>macpocket-probe benchmark</code>.</li>
+          <li><strong>Benchmark:</strong> Each drive shows how it is attached: Apple internal SSD, Thunderbolt 3/4/5 or USB with link speed, and the enclosure's name.</li>
+          <li><strong>Benchmark:</strong> Each drive shows its negotiated PCIe link against what the drive and its enclosure support, and the theoretical ceiling.</li>
+          <li><strong>Benchmark:</strong> A bottleneck is explained, such as a PCIe 4.0 SSD running at PCIe 3.0 in an older enclosure.</li>
+          <li><strong>Benchmark:</strong> Results show how much of the link a drive reached.</li>
+          <li><strong>Benchmark:</strong> The drive connection details are also available as <code>macpocket-probe disk-connection</code>.</li>
+          <li><strong>Benchmark:</strong> A stress test loads the CPU, GPU and memory for 1 to 60 minutes with live rates, temperature, fan and power.</li>
+          <li><strong>Benchmark:</strong> The stress test reports how stable performance stayed and checks the allocated memory for bad reads.</li>
+          <li><strong>Benchmark:</strong> The stress test stops by itself on critical heat, memory pressure or low battery.</li>
+          <li><strong>Benchmark:</strong> The stress test is also available as <code>macpocket-probe stress</code>.</li>
+          <li><strong>Disk Manager:</strong> A new page brings every disk task together in three tabs: Overview, Disk Cleaner and Space Map.</li>
+          <li><strong>Disk Manager:</strong> It replaces the Cleanup and Disk Analysis pages and the disk tools.</li>
+          <li><strong>Disk Manager:</strong> Saved launch pages, Shortcuts, menu bar links and command bar entries open the matching tab.</li>
+          <li><strong>Disk Manager:</strong> Overview shows each drive in one card with free space, connection, link bottleneck, SSD health and temperature.</li>
+          <li><strong>Disk Manager:</strong> Overview mounts unmounted volumes, ejects drives safely and lists the apps keeping a drive busy.</li>
+          <li><strong>Disk Manager:</strong> The space breakdown shows system, snapshot and purgeable space separately, and each category opens in the cleaner or the map.</li>
+          <li><strong>Disk Cleaner:</strong> Explains what macOS reports as System Data by measuring caches, logs, simulators, backups, build folders and more one by one.</li>
+          <li><strong>Disk Cleaner:</strong> Each item shows a safety level, what removing it costs and the exact commands it runs.</li>
+          <li><strong>Disk Cleaner:</strong> One button cleans what is safe to remove now.</li>
+          <li><strong>Disk Cleaner:</strong> Rows whose app is open or that need a password are skipped, and the reason is shown.</li>
+          <li><strong>Disk Cleaner:</strong> The last results are kept between launches, so the tab opens instantly without scanning.</li>
+          <li><strong>Disk Cleaner:</strong> Automatic and Shortcuts cleaning only touch known safe items, never ask for a password and never include per-app caches.</li>
+          <li><strong>Space Map:</strong> One scan of a folder or drive feeds a treemap, lists of large, old and duplicate files, and a folder view.</li>
+          <li><strong>Space Map:</strong> One selection is shared across all of these views.</li>
+          <li><strong>Space Map:</strong> Click selects a tile; double click opens a folder or previews a file with Quick Look.</li>
+          <li><strong>Space Map:</strong> Duplicates are compared by content, and one copy is always kept.</li>
+          <li><strong>Space Map:</strong> Files inside developer folders such as <code>.git</code> or <code>node_modules</code> are never offered as duplicates.</li>
         </ul>
         <h3 class="kind-improved">Improved</h3>
         <ul>
-          <li><strong>Disk Manager:</strong> Every tab shares one scan status row, one empty state and one place for the scan button; ⌘R rescans, Esc stops and the layout fits a 960-point window. The map, lists and badges are readable with VoiceOver and the keyboard, and large maps stay smooth while hovering.</li>
+          <li><strong>Disk Manager:</strong> Every tab shares one scan status row, one empty state and one place for the scan button.</li>
+          <li><strong>Disk Manager:</strong> ⌘R rescans, Esc stops, and the layout fits a 960-point window.</li>
+          <li><strong>Disk Manager:</strong> The map, lists and badges work with VoiceOver and the keyboard, and large maps stay smooth while hovering.</li>
         </ul>
         <h3 class="kind-fixed">Fixed</h3>
         <ul>
@@ -313,30 +474,38 @@
         </ul>
         <h3 class="kind-security">Security</h3>
         <ul>
-          <li><strong>Disk Manager:</strong> Removing from Disk Cleaner or Space Map asks for Touch ID or the password when that setting is on. A removal plan is checked again right before it runs: an item that changed since the scan, such as a newer download with the same name, is left in place, and a plan that empties the Trash says it is permanent even in Move to Trash mode.</li>
+          <li><strong>Disk Manager:</strong> Removing from Disk Cleaner or Space Map asks for Touch ID or the password when that setting is on.</li>
+          <li><strong>Disk Manager:</strong> A removal plan is checked again right before it runs, and an item that changed since the scan is left in place.</li>
+          <li><strong>Disk Manager:</strong> A plan that empties the Trash says it is permanent, even in Move to Trash mode.</li>
         </ul>
       </section>
       <section class="release" id="v1-0-1">
         <h2>1.0.1 <time datetime="2026-11-27">November 27, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>SSH Manager:</strong> Import hosts and keys from another Mac in one step. Choose a copied <code>~/.ssh</code> folder or a config file (local or in iCloud Drive); a review sheet lists new hosts, keys and warnings before anything changes. <code>Include</code>d hosts are merged into the config, keys are copied with owner-only permissions, and an existing file is never overwritten.</li>
-          <li><strong>SSH Manager:</strong> "Enable for System ssh" makes Terminal, VS Code Remote-SSH and git see a config kept elsewhere, such as iCloud Drive. A review sheet shows the exact change to <code>~/.ssh/config</code> (an <code>Include</code> line) and the <code>known_hosts</code> entries to add; changed files are backed up first and a symlinked <code>~/.ssh</code> or config is kept.</li>
+          <li><strong>SSH Manager:</strong> Import hosts and keys from another Mac in one step, from a copied <code>~/.ssh</code> folder or a config file.</li>
+          <li><strong>SSH Manager:</strong> A review sheet lists new hosts, keys and warnings before anything changes.</li>
+          <li><strong>SSH Manager:</strong> Imported keys get owner-only permissions, and an existing file is never overwritten.</li>
+          <li><strong>SSH Manager:</strong> "Enable for System ssh" lets Terminal, VS Code Remote-SSH and git use a config kept elsewhere, such as iCloud Drive.</li>
+          <li><strong>SSH Manager:</strong> A review sheet shows the exact change to <code>~/.ssh/config</code> first, and changed files are backed up.</li>
         </ul>
         <h3 class="kind-improved">Improved</h3>
         <ul>
           <li><strong>SSH Manager:</strong> Lines ssh cannot read, such as a stray character, now show a warning with the line number before saving.</li>
-          <li><strong>SSH Manager:</strong> A config that lives in iCloud Drive and has not been downloaded yet is downloaded and explained instead of being offered as a new empty file.</li>
+          <li><strong>SSH Manager:</strong> A config in iCloud Drive that is not downloaded yet is now downloaded instead of offered as a new empty file.</li>
           <li><strong>SSH Manager:</strong> Banner and toolbar buttons keep their natural width, so labels no longer get squeezed on narrow windows.</li>
         </ul>
         <h3 class="kind-fixed">Fixed</h3>
         <ul>
-          <li><strong>Language:</strong> The first launch follows the macOS language order instead of always opening in Turkish, and a system language that is neither English nor Turkish falls back to English.</li>
-          <li><strong>Installer:</strong> The disk image window shows its whole artwork again on macOS 27, the icon labels no longer collide with the card edges, and the instructions lead in English with Turkish below.</li>
+          <li><strong>Language:</strong> The first launch follows the macOS language order instead of always opening in Turkish.</li>
+          <li><strong>Language:</strong> A system language that is neither English nor Turkish falls back to English.</li>
+          <li><strong>Installer:</strong> The disk image window shows its whole artwork again on macOS 27, and icon labels no longer hit the card edges.</li>
+          <li><strong>Installer:</strong> The disk image instructions lead in English, with Turkish below.</li>
         </ul>
         <h3 class="kind-security">Security</h3>
         <ul>
-          <li><strong>SSH Manager:</strong> Hosts warn when a private key can be read by other users (ssh refuses such keys) and offer a one-click permission fix, and when a private key sits in a cloud-synced folder.</li>
+          <li><strong>SSH Manager:</strong> Hosts warn when a private key can be read by other users and offer a one-click permission fix.</li>
+          <li><strong>SSH Manager:</strong> Hosts warn when a private key sits in a cloud-synced folder.</li>
         </ul>
       </section>
       <section class="release" id="v1-0-0">
@@ -353,15 +522,18 @@
         <h3 class="kind-changed">Changed</h3>
         <ul>
           <li><strong>Main window:</strong> The window opens at a size that shows the Overview in four columns without resizing.</li>
-          <li><strong>Weather:</strong> Forecasts come only from public providers: Visual Crossing, MET Norway and Open-Meteo without a key, and WeatherAPI.com, Pirate Weather, OpenWeather and Tomorrow.io with your own free API key. A saved selection of the removed source falls back to Visual Crossing.</li>
+          <li><strong>Weather:</strong> Visual Crossing, MET Norway and Open-Meteo provide forecasts without a key.</li>
+          <li><strong>Weather:</strong> WeatherAPI.com, Pirate Weather, OpenWeather and Tomorrow.io work with your own free API key.</li>
+          <li><strong>Weather:</strong> A saved selection of the removed source falls back to Visual Crossing.</li>
         </ul>
         <h3 class="kind-fixed">Fixed</h3>
         <ul>
-          <li><strong>Fan control:</strong> If the temperature sensor stays unreadable for five seconds, the fans go back to macOS instead of running unsupervised.</li>
-          <li><strong>Fan control:</strong> A fan release that fails is retried every second instead of being forgotten, and a failed first request no longer leaves the diagnostic unlock set.</li>
+          <li><strong>Fan control:</strong> If the temperature sensor stays unreadable for five seconds, the fans go back to macOS.</li>
+          <li><strong>Fan control:</strong> A failed fan release is retried every second instead of being forgotten.</li>
           <li><strong>Port Manager:</strong> A hanging <code>lsof</code> now times out after 15 seconds instead of blocking the page.</li>
-          <li><strong>Commands:</strong> Many commands timing out at once no longer delay each other, and a command that leaves a background child behind returns its output at once.</li>
-          <li><strong>Cleanup:</strong> When an administrator removal times out or is cancelled, the result lists what was actually removed instead of reporting everything as failed.</li>
+          <li><strong>Commands:</strong> Many commands timing out at once no longer delay each other.</li>
+          <li><strong>Commands:</strong> A command that leaves a background process behind now returns its output at once.</li>
+          <li><strong>Cleanup:</strong> When an administrator removal times out or is cancelled, the result lists what was actually removed.</li>
         </ul>
         <h3 class="kind-removed">Removed</h3>
         <ul>
@@ -369,56 +541,67 @@
         </ul>
         <h3 class="kind-security">Security</h3>
         <ul>
-          <li><strong>AI Usage:</strong> Codex sign-in files that are named pipes or larger than 256 KiB are refused, and a sign-in command that ignores a termination request is killed after two seconds.</li>
+          <li><strong>AI Usage:</strong> Codex sign-in files that are named pipes or larger than 256 KiB are refused.</li>
+          <li><strong>AI Usage:</strong> A sign-in command that ignores a termination request is killed after two seconds.</li>
           <li><strong>Fan helper:</strong> A fault is logged when the helper can identify its client only by name.</li>
-          <li><strong>Cleanup:</strong> Removal with administrator rights refuses system folders, the home folder and its Library on its own, not only behind the earlier checks.</li>
+          <li><strong>Cleanup:</strong> Removal with administrator rights always refuses system folders, the home folder and its Library.</li>
         </ul>
       </section>
       <section class="release" id="v0-5-1">
         <h2>0.5.1 <time datetime="2026-11-23">November 23, 2026</time></h2>
         <h3 class="kind-changed">Changed</h3>
         <ul>
-          <li><strong>Release:</strong> All 0.5.0 changes (the Liquid Glass setting, the Leftovers tab in Apps, consistent page layout, fan and network helper fixes) ship for the first time in this release. See the 0.5.0 changes below.</li>
+          <li><strong>Release:</strong> All 0.5.0 changes ship for the first time in this release; see the 0.5.0 notes below.</li>
         </ul>
         <h3 class="kind-fixed">Fixed</h3>
         <ul>
           <li><strong>Overview:</strong> Row names were shown twice in Overview › Quick Settings.</li>
-          <li><strong>Command Bar:</strong> The Command Bar ignored Return and Esc coming from the Accessibility Keyboard, Switch Control, or scripts. It now runs the selected command and closes the panel.</li>
+          <li><strong>Command Bar:</strong> Return and Esc from the Accessibility Keyboard, Switch Control or scripts now run the command and close the panel.</li>
         </ul>
       </section>
       <section class="release" id="v0-5-0">
         <h2>0.5.0 <time datetime="2026-11-23">November 23, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>Liquid Glass:</strong> A new setting at Settings › Appearance › Material. When on, tabs, search fields, buttons, and floating panels are drawn with Liquid Glass; when off, MacPocket's own controls use opaque, flat surfaces.</li>
+          <li><strong>Liquid Glass:</strong> A new setting at Settings › Appearance › Material draws tabs, search fields, buttons and panels with Liquid Glass.</li>
+          <li><strong>Liquid Glass:</strong> With the setting off, MacPocket's own controls use opaque, flat surfaces.</li>
           <li><strong>SSH Manager:</strong> The SSH Manager follows the Liquid Glass setting too.</li>
-          <li><strong>Connection Diagnostics:</strong> The first tab of Network Management. The modem, the internet (1.1.1.1), and DNS are measured separately, the faulty link along the connection path is flagged, and the recommended action is stated. Ping runs only when the button is pressed. <code>macpocket-probe connection</code>.</li>
-          <li><strong>Internet outages:</strong> While MacPocket is open, disconnections are recorded (drops shorter than 5 seconds are not counted). Optional notifications are available when the connection drops and when it returns.</li>
-          <li><strong>Sidebar search:</strong> Search across all pages, tools, and network tabs that ignores Turkish diacritics, available with ⌥⌘F.</li>
+          <li><strong>Connection Diagnostics:</strong> A new first tab in Network Management measures the modem, the internet and DNS separately.</li>
+          <li><strong>Connection Diagnostics:</strong> The faulty link is flagged with a recommended action, and ping runs only when you press the button.</li>
+          <li><strong>Internet outages:</strong> While MacPocket is open, disconnections of 5 seconds or longer are recorded.</li>
+          <li><strong>Internet outages:</strong> Optional notifications tell you when the connection drops and when it returns.</li>
+          <li><strong>Sidebar search:</strong> Search across all pages, tools and network tabs that ignores Turkish diacritics, available with ⌥⌘F.</li>
           <li><strong>Last open page:</strong> A "Last open page" option under Settings › General › Page to open at launch. The tool and network tab are remembered as well.</li>
           <li><strong>Shortcuts and Spotlight:</strong> "Open MacPocket Page" and "Diagnose Connection" actions.</li>
           <li><strong>Help menu:</strong> MacPocket Help, Changelog, and Report a Problem replace the empty "Help isn't available" item.</li>
-          <li><strong>Network Management:</strong> Network Traffic, Wi-Fi Analysis, Local Network, Network Speed Test, Port Manager, Hosts File, and Internet Control appear in the sidebar as a single page with tabs. Only the selected tab's tool runs.</li>
-          <li><strong>Stats Bar:</strong> In the grouped layout, each module can stay in the group or also get its own menu bar item (Layout in module settings, right-click in the list).</li>
+          <li><strong>Network Management:</strong> The network tools now appear in the sidebar as a single page with tabs.</li>
+          <li><strong>Network Management:</strong> Only the selected tab's tool runs.</li>
+          <li><strong>Stats Bar:</strong> In the grouped layout, each module can also get its own menu bar item.</li>
           <li><strong>Fan control:</strong> When the app updates, the helper restarts itself and manual fan speeds are re-sent.</li>
         </ul>
         <h3 class="kind-improved">Improved</h3>
         <ul>
-          <li><strong>Fan control:</strong> The card distinguishes "reading", "unreadable", and "no fan" states, requests give up after 10 seconds, and "Reinstall Helper" is offered if the registration is corrupted.</li>
-          <li><strong>Accessibility:</strong> Icon-only buttons and menus have VoiceOver names, and rows selected by clicking have keyboard and VoiceOver actions. Hosts row checkboxes are read with the row name. Cleanup category checkboxes and Local Network device rows are now native buttons, focusable with the keyboard and selectable with Space/Return and VoiceOver.</li>
-          <li><strong>Accessibility:</strong> The running app's accessibility tree was scanned across 54 pages, and no unnamed interactive elements owned by the app remain.</li>
-          <li><strong>Connection Diagnostics:</strong> The ping result is evaluated using the median of three replies instead of the average, and DNS is measured twice. A single delayed reply no longer makes a fast connection look "slow".</li>
+          <li><strong>Fan control:</strong> The card tells "reading", "unreadable" and "no fan" apart, and requests give up after 10 seconds.</li>
+          <li><strong>Fan control:</strong> "Reinstall Helper" is offered if the helper registration is corrupted.</li>
+          <li><strong>Accessibility:</strong> Icon-only buttons and menus have VoiceOver names.</li>
+          <li><strong>Accessibility:</strong> Rows you select by clicking also have keyboard and VoiceOver actions.</li>
+          <li><strong>Accessibility:</strong> Cleanup checkboxes and Local Network device rows can be focused with the keyboard and selected with Space or Return.</li>
+          <li><strong>Accessibility:</strong> A scan of 54 pages found no unnamed interactive elements left in the app.</li>
+          <li><strong>Connection Diagnostics:</strong> Ping uses the median of three replies, so one delayed reply no longer makes a fast connection look "slow".</li>
           <li><strong>Menu Bar Editor and SSH:</strong> The plain text fields match the search fields on other pages.</li>
-          <li><strong>Page layout:</strong> Secondary buttons no longer look like primary ones. There is a single switch size, with switches on the trailing edge of settings rows, and icon boxes use one size per role. Settings forms align under the title, and the Internet Control, Cable Impact Map, and Menu Bar Editor cards span the page width.</li>
+          <li><strong>Page layout:</strong> Secondary buttons no longer look like primary ones.</li>
+          <li><strong>Page layout:</strong> Switches have one size and sit on the trailing edge of settings rows.</li>
+          <li><strong>Page layout:</strong> Settings forms align under the title, and wide cards span the full page width.</li>
           <li><strong>Overview:</strong> Tiles use a module-colored highlight instead of a growing hover effect. Quick Actions and Screenshot use the same style.</li>
           <li><strong>SSH Manager:</strong> The SSH Manager uses the same icon box as other pages.</li>
         </ul>
         <h3 class="kind-changed">Changed</h3>
         <ul>
-          <li><strong>Page layout:</strong> Every page now follows the same order: title, summary, full-width section tabs, content (including Disk Analysis, Network, Apps, Tools, and Disk X-Ray).</li>
+          <li><strong>Page layout:</strong> Every page now follows the same order: title, summary, full-width section tabs, then content.</li>
           <li><strong>Appearance:</strong> New installs start with monochrome icons.</li>
           <li><strong>Apps:</strong> App Leftovers is now the third tab of the Apps page (also reachable from search and the Command Bar).</li>
-          <li><strong>Apps:</strong> Apps that ship with macOS and cannot be deleted are no longer listed. Apple apps installed from the App Store or downloaded separately (Xcode, Compressor, and others) can now be uninstalled, and the lock applies only to apps actually protected by System Integrity Protection.</li>
+          <li><strong>Apps:</strong> Apps that ship with macOS and cannot be deleted are no longer listed.</li>
+          <li><strong>Apps:</strong> Apple apps installed from the App Store or downloaded separately, such as Xcode, can now be uninstalled.</li>
           <li><strong>Liquid Glass:</strong> The sidebar, toolbar, and menus are always drawn with glass by macOS.</li>
           <li><strong>Tools:</strong> Practical Tools were removed from the sidebar and open within Tools, with a new icon.</li>
           <li><strong>Translations:</strong> 391 unused English translations left over from removed features were deleted.</li>
@@ -431,15 +614,18 @@
           <li><strong>Display Brightness:</strong> Cards overflowed the page in a narrow window.</li>
           <li><strong>Interface:</strong> "Save" buttons appeared as "Record" in English.</li>
           <li><strong>Interface:</strong> Interface APIs deprecated in macOS 27 were updated.</li>
-          <li><strong>Apps:</strong> When macOS denies removal during app uninstall (App Management, bundles containing root-owned files), the bundles are now permanently deleted with an administrator password. Trash mode explains what to do, and the app waits 15 seconds for heavy apps to quit.</li>
-          <li><strong>Disk X-Ray:</strong> The page started a new full-disk scan each time it was revisited and left the previous one running in the background, which froze the app after a few visits. Results are now preserved and the last scan time is shown.</li>
+          <li><strong>Apps:</strong> When macOS denies an app's removal, it can now be deleted permanently with an administrator password.</li>
+          <li><strong>Apps:</strong> Uninstall waits 15 seconds for heavy apps to quit.</li>
+          <li><strong>Disk X-Ray:</strong> Revisiting the page no longer starts a new full-disk scan, which froze the app after a few visits.</li>
+          <li><strong>Disk X-Ray:</strong> Results are kept between visits, and the last scan time is shown.</li>
         </ul>
         <h3 class="kind-removed">Removed</h3>
         <ul>
-          <li><strong>Tools:</strong> Update Center and Workspaces were removed. Saved layouts and repository links are deleted at launch, and unused translations were cleaned up.</li>
-          <li><strong>Tools:</strong> Screen Time, Macros, Text Shortcuts, Focus Session, macOS Tools, Support Report, and Privacy Check were removed, along with background services and the Focus module in the menu bar. Saved data is left untouched, and changes left behind by a crashed focus session are reverted once.</li>
+          <li><strong>Tools:</strong> Update Center and Workspaces were removed, along with their saved layouts and repository links.</li>
+          <li><strong>Tools:</strong> Screen Time, Macros, Text Shortcuts, Focus Session, macOS Tools, Support Report and Privacy Check were removed.</li>
+          <li><strong>Tools:</strong> The Focus module left the menu bar; saved data from removed tools is left untouched.</li>
           <li><strong>Sidebar:</strong> The logo and tagline were removed from the sidebar.</li>
-          <li><strong>Power Center:</strong> The Energy Settings and Power Reports buttons were removed from the header. They remain in the Settings tab and under Tools › System Reports.</li>
+          <li><strong>Power Center:</strong> The Energy Settings and Power Reports buttons left the header; they remain in the Settings tab and System Reports.</li>
           <li><strong>Stats Bar:</strong> The 1×/1.5×/2× selector in the preview was removed.</li>
         </ul>
       </section>
@@ -450,19 +636,25 @@
           <li><strong>Menu bar icons:</strong> A new "Icon and value" style.</li>
           <li><strong>Menu bar popover:</strong> The Summary tab (health score, CPU/memory/disk/network tiles, recent events) is the default first tab.</li>
           <li><strong>Menu bar popover:</strong> The Clipboard tab, shown when clipboard history is on, supports search, a type filter, click to paste into the frontmost app, and pinning.</li>
-          <li><strong>Menu bar popover:</strong> The Health tab answers "Why is my Mac slow?" with sustained load, memory pressure, swap, heat, and a filling disk, each with a one-click fix.</li>
+          <li><strong>Menu bar popover:</strong> The Health tab answers "Why is my Mac slow?" with load, memory, swap, heat and disk, each with a one-click fix.</li>
           <li><strong>Menu bar popover:</strong> The Events tab lists sleep/wake, network drops, heating, memory pressure, and disk mount/eject.</li>
           <li><strong>Menu bar popover:</strong> The Launcher tab holds favorite apps, folders, files, and links.</li>
-          <li><strong>Menu bar popover:</strong> The Disk tab estimates when the disk will fill based on the last week's trend. Process lists offer Quit, Force Quit, and Show in Finder from the right-click menu.</li>
+          <li><strong>Menu bar popover:</strong> The Disk tab estimates when the disk will fill based on the last week's trend.</li>
+          <li><strong>Menu bar popover:</strong> Process lists offer Quit, Force Quit, and Show in Finder from the right-click menu.</li>
         </ul>
         <h3 class="kind-improved">Improved</h3>
         <ul>
-          <li><strong>Menu bar icons:</strong> Drawings snap to the display's pixel grid (sharp on non-Retina displays as well). Values use the menu bar clock's typeface, and small text is at least 10 pt.</li>
-          <li><strong>Menu bar icons:</strong> Warning and accent colors tint only the value and the graph, while the icon and label keep the menu bar's color. The attention dot does not change the item's width. Grouped icons were redrawn.</li>
-          <li><strong>Menu bar popover:</strong> Content switches instantly. Tabs show a bold icon and name side by side, and the selected tab is highlighted in the accent color. The tab bar scrolls when it does not fit.</li>
-          <li><strong>Menu bar popover:</strong> In light and dark appearance, it uses a clean background and cards like macOS Settings, independent of the window behind it. Text uses only macOS type styles (minimum 10 pt).</li>
-          <li><strong>Performance:</strong> The main window's last page is no longer drawn in the background while the window is closed, and the process list no longer re-reads process paths on every measurement. The running-apps list updates only when an app launches or quits, and temperature sensors are read at most every 5 seconds.</li>
-          <li><strong>Performance:</strong> The menu bar uses 0.5% CPU instead of 2.0% with the window closed, and 1.4% instead of 3.1% with the popover open (development build, median measurement).</li>
+          <li><strong>Menu bar icons:</strong> Drawings snap to the display's pixel grid, so they stay sharp on non-Retina displays too.</li>
+          <li><strong>Menu bar icons:</strong> Values use the menu bar clock's typeface, and small text is at least 10 pt.</li>
+          <li><strong>Menu bar icons:</strong> Warning and accent colors tint only the value and graph; the icon and label keep the menu bar's color.</li>
+          <li><strong>Menu bar icons:</strong> The attention dot no longer changes the item's width, and grouped icons were redrawn.</li>
+          <li><strong>Menu bar popover:</strong> Content switches instantly, and the selected tab is highlighted in the accent color.</li>
+          <li><strong>Menu bar popover:</strong> The tab bar scrolls when it does not fit.</li>
+          <li><strong>Menu bar popover:</strong> It uses a clean background and cards like macOS Settings, in light and dark appearance.</li>
+          <li><strong>Menu bar popover:</strong> Text uses only macOS type styles, at least 10 pt.</li>
+          <li><strong>Performance:</strong> The main window's last page is no longer drawn in the background while the window is closed.</li>
+          <li><strong>Performance:</strong> Process paths, running apps and temperature sensors are read far less often.</li>
+          <li><strong>Performance:</strong> The menu bar uses 0.5% CPU instead of 2.0% with the window closed, and 1.4% instead of 3.1% with the popover open.</li>
         </ul>
         <h3 class="kind-changed">Changed</h3>
         <ul>
@@ -484,37 +676,59 @@
         <h2>0.3.0 <time datetime="2026-11-14">November 14, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>Disk X-Ray:</strong> A new tool that breaks down "System Data" item by item. It measures Xcode, simulator runtimes and devices, package managers, developer toolchains, AI models (including Ollama), logs, temporary files, Docker, virtual machines, iOS backups, the Android SDK, app caches, project build folders, and unexplained large folders (including the owning app). Each item is classified as Safe, Review, or Manual.</li>
-          <li><strong>Disk X-Ray:</strong> Before deleting, the exact operations are shown and can be copied. "Free X GB" makes the least worrying selection. History, trends, growth alerts, and "deleted and came back" items are kept on this Mac.</li>
-          <li><strong>Disk X-Ray:</strong> "Shrink instead of delete" uses transparent APFS compression (verified, atomic swap). Verified archiving and restore are also included.</li>
-          <li><strong>Disk X-Ray:</strong> Small and medium widgets, a menu bar item, Shortcuts actions (get size, clean safe items), optional external-disk projects, closing simulators on quit, and navigating to the page from a notification.</li>
-          <li><strong>Disk X-Ray:</strong> Optional daily scan, low-space alert, weekly summary, and weekly safe automatic cleanup. <code>macpocket-probe system-data [--json | free &lt;GB&gt; | clean [--apply]]</code>.</li>
-          <li><strong>Keep Awake:</strong> A "Turn the display off when idle, keep the Mac awake" setting (1–30 min), and "7 days (longest)" in the duration list for conditional keep-awake.</li>
-          <li><strong>Apps:</strong> A single "Remove Completely" button with a single confirmation permanently deletes the app and all associated files found (including user data). The plan is re-scanned after the app quits, and files written during quit are deleted too. A single administrator password is requested for system files and root-owned items.</li>
-          <li><strong>Apps:</strong> The uninstall plan now also finds Group Containers, Application Scripts, cookies, ByHost preferences, LaunchAgents, helpers/services under /Library, and Application Support folders matching the app name.</li>
+          <li><strong>Disk X-Ray:</strong> A new tool breaks "System Data" down item by item.</li>
+          <li><strong>Disk X-Ray:</strong> It measures Xcode, simulators, package managers, toolchains, AI models, logs, Docker, virtual machines, iOS backups and app caches.</li>
+          <li><strong>Disk X-Ray:</strong> It also finds project build folders and unexplained large folders, along with the app that owns them.</li>
+          <li><strong>Disk X-Ray:</strong> Each item is classified as Safe, Review, or Manual.</li>
+          <li><strong>Disk X-Ray:</strong> The exact operations are shown before deleting and can be copied.</li>
+          <li><strong>Disk X-Ray:</strong> "Free X GB" makes the least worrying selection for the amount.</li>
+          <li><strong>Disk X-Ray:</strong> History, trends, growth alerts and items that came back after deletion are kept on this Mac.</li>
+          <li><strong>Disk X-Ray:</strong> "Shrink instead of delete" uses transparent APFS compression; verified archiving and restore are also included.</li>
+          <li><strong>Disk X-Ray:</strong> Small and medium widgets, a menu bar item, and Shortcuts actions to get the size or clean safe items.</li>
+          <li><strong>Disk X-Ray:</strong> Optional external-disk projects, closing simulators on quit, and opening the page from a notification.</li>
+          <li><strong>Disk X-Ray:</strong> Optional daily scan, low-space alert, weekly summary, and weekly safe automatic cleanup.</li>
+          <li><strong>Disk X-Ray:</strong> The command line gains <code>macpocket-probe system-data [--json | free &lt;GB&gt; | clean [--apply]]</code>.</li>
+          <li><strong>Keep Awake:</strong> A new setting turns the display off when idle while the Mac stays awake (1–30 min).</li>
+          <li><strong>Keep Awake:</strong> Conditional keep-awake adds "7 days (longest)" to the duration list.</li>
+          <li><strong>Apps:</strong> A single "Remove Completely" button permanently deletes the app and all its files, including user data, after one confirmation.</li>
+          <li><strong>Apps:</strong> The plan is scanned again after the app quits, so files written while quitting are deleted too.</li>
+          <li><strong>Apps:</strong> One administrator password covers system files and root-owned items.</li>
+          <li><strong>Apps:</strong> The uninstall plan also finds Group Containers, Application Scripts, cookies, ByHost preferences, and LaunchAgents.</li>
+          <li><strong>Apps:</strong> It also finds helpers and services under /Library and Application Support folders that match the app name.</li>
         </ul>
         <h3 class="kind-improved">Improved</h3>
         <ul>
-          <li><strong>Disk X-Ray:</strong> "Shrink" now works file by file, preserving hard links within the folder and verifying every copy. It needs free space only equal to the largest file, refuses if a build tool (cargo, xcodebuild, and so on) is running in the folder, and estimates the savings beforehand from a real sample. A 188 GB Rust <code>target</code> folder shrank to 63.8 GB.</li>
+          <li><strong>Disk X-Ray:</strong> "Shrink" now works file by file, keeps hard links within the folder, and verifies every copy.</li>
+          <li><strong>Disk X-Ray:</strong> Shrinking needs free space only as large as the biggest file.</li>
+          <li><strong>Disk X-Ray:</strong> Shrinking refuses while a build tool such as cargo or xcodebuild is running in the folder.</li>
+          <li><strong>Disk X-Ray:</strong> The savings are estimated beforehand from a real sample; a 188 GB Rust <code>target</code> folder shrank to 63.8 GB.</li>
         </ul>
         <h3 class="kind-changed">Changed</h3>
         <ul>
-          <li><strong>Deletion:</strong> Cleanup, Space Lens, File Tools, App Leftovers, and Uninstall now permanently delete items by default, and space is freed immediately. A "Deletion mode" menu on each screen lets you choose moving to the Trash instead. The Trash is still emptied with a separate confirmation.</li>
+          <li><strong>Deletion:</strong> Cleanup, Space Lens, File Tools, App Leftovers, and Uninstall now delete permanently by default, freeing space at once.</li>
+          <li><strong>Deletion:</strong> A "Deletion mode" menu on each screen lets you move items to the Trash instead.</li>
+          <li><strong>Deletion:</strong> Emptying the Trash still asks for its own confirmation.</li>
         </ul>
         <h3 class="kind-security">Security</h3>
         <ul>
-          <li><strong>Full Disk Access:</strong> On the Cleanup, Disk Analysis, Uninstall, and Leftovers screens, a warning card appears when the permission is missing. It opens System Settings and a drag-and-drop card, and suggests restarting after the permission is granted. The explanation in the setup wizard describes these uses.</li>
+          <li><strong>Full Disk Access:</strong> Cleanup, Disk Analysis, Uninstall, and Leftovers show a warning card when the permission is missing.</li>
+          <li><strong>Full Disk Access:</strong> The card opens System Settings with a drag-and-drop card and suggests a restart once the permission is granted.</li>
+          <li><strong>Full Disk Access:</strong> The setup wizard explains these uses.</li>
         </ul>
       </section>
       <section class="release" id="v0-2-0">
         <h2>0.2.0 <time datetime="2026-11-11">November 11, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>Stats Bar:</strong> A page with a live preview (light/dark menu bar, 1×–2× zoom), a module list sorted by dragging, and separate options for each module. Options include a style gallery with real drawings, chart type (bar/line/area) and width, font size, label position and alignment, fixed accent color, and an independently ordered threshold editor.</li>
+          <li><strong>Stats Bar:</strong> A new page with a live preview of the menu bar in light and dark, zoomable from 1× to 2×.</li>
+          <li><strong>Stats Bar:</strong> Modules are sorted by dragging, and each module has its own options.</li>
+          <li><strong>Stats Bar:</strong> Options include a style gallery with real drawings, chart type and width, font size, and label position and alignment.</li>
+          <li><strong>Stats Bar:</strong> A fixed accent color and an independently ordered threshold editor are also available.</li>
           <li><strong>Stats Bar:</strong> New styles: horizontal bar and ring, and three bars and a live chart for the grouped icon.</li>
           <li><strong>Clock:</strong> A new module with world clocks (city list in the popover).</li>
           <li><strong>Menu bar values:</strong> CPU load average, swap usage, and power consumption (W).</li>
-          <li><strong>Appearance:</strong> Seventeen color themes selectable from a menu in Settings › Appearance (MacPocket, Midnight, Tokyo, Ocean, Mint, Forest, Nord, Solarized, Gruvbox, Sunset, Cherry, Coffee, Sand, Rose, Purple, Dracula, Graphite: surfaces and accent colors). Each theme's contrast is verified by a test.</li>
+          <li><strong>Appearance:</strong> Seventeen color themes, from MacPocket and Midnight to Nord, Dracula and Graphite, in Settings › Appearance.</li>
+          <li><strong>Appearance:</strong> Each theme's contrast is verified by a test.</li>
         </ul>
         <h3 class="kind-improved">Improved</h3>
         <ul>
@@ -540,52 +754,83 @@
         <h2>0.1.7 <time datetime="2026-11-11">November 11, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>Keep Awake:</strong> A new menu bar module that shows a full cup and remaining time when on. Preset durations, keeping the display on, and automation status are in the panel.</li>
-          <li><strong>Focus:</strong> A new menu bar module that shows remaining time and progress. Duration selection, start/end, today's time and streak are in the panel.</li>
+          <li><strong>Keep Awake:</strong> A new menu bar module shows a full cup and the remaining time while it is on.</li>
+          <li><strong>Keep Awake:</strong> Its panel holds preset durations, keeping the display on, and automation status.</li>
+          <li><strong>Focus:</strong> A new menu bar module shows the remaining time and progress.</li>
+          <li><strong>Focus:</strong> Its panel holds duration selection, start and end, today's time, and the streak.</li>
           <li><strong>Bluetooth batteries:</strong> A new menu bar module that shows the accessory whose battery will run out first, colored by threshold.</li>
-          <li><strong>Brightness and night mode:</strong> A new menu bar module that shows main display brightness, with a slider for each external display, night mode status, sunrise/sunset, and pausing. All four new modules are enabled from Settings › Menu Bar and appear as their own item in every layout.</li>
-          <li><strong>Weather:</strong> The hour card opens a separate details page. When the source provides them, it shows precipitation probability/amount/intensity, feels-like temperature, humidity, wind/gust/direction, pressure, cloud cover, visibility, UV, and dew point. The 1/3/6/12-hour precipitation periods are preserved, and missing fields are not filled with zeros.</li>
-          <li><strong>Weather:</strong> The panel has a large temperature/condition display, a compact humidity-wind-pressure row, a scrollable hourly forecast, and daily temperature bars on a shared scale. Location and source settings moved to a separate view, and the selected source and refresh remain at the bottom. Separate states were added for an empty location, loading, errors, a missing key, and the absence of a detailed forecast.</li>
-          <li><strong>Weather:</strong> From 11 free-access options, the ones you want can be added to the source basket, and the menu bar queries only the selected source. Visual Crossing, MET Norway, and Open-Meteo need no key, and ECMWF IFS/AIFS Single, GFS, and ICON are separate model options.</li>
-          <li><strong>Weather:</strong> WeatherAPI.com, Pirate Weather, OpenWeather's free current-weather/5-day forecast endpoints, and Tomorrow.io work with a personal API key. Provider-specific caching, persistent selection, quota/access errors, and coverage links were added, and existing users' iStat connection is preserved until the first selection change.</li>
-          <li><strong>Uninstall:</strong> The uninstall plan shows the app, caches/logs, and user data in separate groups. Group selection, Show in Finder, and a persistent selection summary were added, and user data is not selected by default.</li>
+          <li><strong>Brightness and night mode:</strong> A new menu bar module shows main display brightness.</li>
+          <li><strong>Brightness and night mode:</strong> Its panel has a slider for each external display, night mode status, sunrise and sunset, and pausing.</li>
+          <li><strong>Brightness and night mode:</strong> All four new modules are enabled in Settings › Menu Bar and appear as their own item in every layout.</li>
+          <li><strong>Weather:</strong> Clicking an hour card opens a separate details page.</li>
+          <li><strong>Weather:</strong> It shows precipitation, feels-like temperature, humidity, wind, pressure, cloud cover, visibility, UV, and dew point when the source has them.</li>
+          <li><strong>Weather:</strong> Missing fields are left empty instead of being filled with zeros.</li>
+          <li><strong>Weather:</strong> The panel shows a large temperature, a humidity, wind and pressure row, a scrollable hourly forecast, and daily temperature bars.</li>
+          <li><strong>Weather:</strong> Location and source settings moved to their own view.</li>
+          <li><strong>Weather:</strong> An empty location, loading, errors, a missing key, and a missing detailed forecast each have their own state.</li>
+          <li><strong>Weather:</strong> Sources can be picked from 11 free options, and the menu bar queries only the selected one.</li>
+          <li><strong>Weather:</strong> Visual Crossing, MET Norway, and Open-Meteo need no key; ECMWF IFS/AIFS Single, GFS, and ICON are separate model options.</li>
+          <li><strong>Weather:</strong> WeatherAPI.com, Pirate Weather, OpenWeather's free endpoints, and Tomorrow.io work with a personal API key.</li>
+          <li><strong>Weather:</strong> Quota and access errors are shown, and each provider has a coverage link.</li>
+          <li><strong>Weather:</strong> Existing users keep their iStat connection until they first change the selection.</li>
+          <li><strong>Uninstall:</strong> The plan shows the app, caches and logs, and user data in separate groups.</li>
+          <li><strong>Uninstall:</strong> Whole groups can be selected, items can be shown in Finder, and a selection summary stays visible.</li>
+          <li><strong>Uninstall:</strong> User data is not selected by default.</li>
         </ul>
         <h3 class="kind-improved">Improved</h3>
         <ul>
-          <li><strong>Alt+Tab panel:</strong> The closing fade was handed off to the window server, and the panel is no longer redrawn while closing. With 24 windows and the close animation on, the panel closes in 5–7 ms instead of 383–443 ms.</li>
-          <li><strong>Alt+Tab panel:</strong> The selection animation slides only a single frame, and card contents change without animation. Cards are recomputed only when their own inputs change.</li>
-          <li><strong>UI updates:</strong> The Power, Cleanup, Apps, Local Network, Weather, Screen Time, and Audio Mixer screens and the main model moved to Observation, so screens refresh only when a value they read changes. Power overview cards are limited to their own data, and when the app language is pinned, localized strings are read from a cache.</li>
-          <li><strong>AI quota view:</strong> Session and weekly percentages are larger and side by side, and model-specific limits are shown at full width. The repeated account percentage was removed, and low/full quota warnings and explicit reset times were added. The menu panel shows more accounts at once, and text and bar contrast was strengthened in the light theme.</li>
-          <li><strong>Clipboard history:</strong> JSON generation and atomic disk writes moved to a serial background queue. Changes arriving during a write are merged into the latest state, and the completion of an older write does not mark newer changes as saved.</li>
-          <li><strong>Clipboard history:</strong> The last save is preserved on quit, and deleting, or turning off on-disk storage, completes after the pending write. A late error response cannot invalidate a successful retry, and the on-disk storage preference is applied even when clipboard capture is off.</li>
-          <li><strong>Clipboard history:</strong> No save is scheduled unless content changes, and the quit/module-stop call does not rewrite the archive. History that has not yet loaded is not saved with an empty in-memory state.</li>
-          <li><strong>Clipboard history:</strong> Real changes are stored with the existing delayed save, and a failed save can be retried. When on-disk storage is turned back on, in-memory history and images are saved, and deleting everything does not recreate an empty archive.</li>
-          <li><strong>Clipboard search:</strong> The tool page and quick panel query a shared in-memory index, prepared as history changes, off the UI thread. A 120 ms debounce while typing and cancellation of the stale request were added, and while a search is pending, the previous result is not pasted with Enter or the shortcut.</li>
-          <li><strong>Clipboard search:</strong> Turkish letter conversion, source app, type filter, and pinned-first ordering are preserved. A new entry prepares only the changed search document, and an empty search shows the list without waiting.</li>
-          <li><strong>Screen Time:</strong> Cards and charts share the same day/hour summary. The same app durations are no longer summed repeatedly for day totals, active day count, average, and scale, and the comparison with the previous day uses the same live record snapshot.</li>
-          <li><strong>Clipboard list:</strong> To build the title for long text, the code advances to the first non-empty line instead of splitting the entire text into lines. Leading blank lines, Unicode line endings, whitespace trimming, and the 200-character preview are preserved, and the invisible remainder of long log text is not re-split while the title is prepared.</li>
-          <li><strong>App Leftovers:</strong> Matching looks up the candidate's full name and the app identifiers at dot/hyphen boundaries in a set, instead of walking all installed apps for each candidate. Case, helper-app boundaries, and the same-vendor warning are preserved, and different apps with the same prefix are not hidden.</li>
-          <li><strong>USB Eject:</strong> The page refreshes through Disk Arbitration change notifications instead of running <code>diskutil</code> every three seconds. Attach/detach, partition, and mount point/name changes are coalesced with a short delay.</li>
-          <li><strong>USB Eject:</strong> Listeners are removed when the page closes, and if a notification session cannot be created, the previous scan serves as a fallback. A change arriving during a refresh is not lost, and the old selection of a re-attached disk is not preserved.</li>
-          <li><strong>Fan panel:</strong> On the app side, temperature is read only for temperature-dependent profiles and off the UI thread. Unnecessary sensor scanning was removed for the automatic/fixed profile.</li>
-          <li><strong>Fan panel:</strong> When the hidden panel returns to the automatic profile, the fans are released to the system and the loop stops, while the manual profile's heartbeat continues. A pending temperature or target response does not reapply the old profile.</li>
-          <li><strong>GPU measurement:</strong> Only the performance statistics, model, and core count are read, instead of copying the entire driver property table on each read. The GPU list and values are re-queried on every measurement, and the busiest-GPU selection is preserved.</li>
-          <li><strong>Menu bar history:</strong> When the system and menu bar history fill up, append/trim is published as a single update. Each measurement produces one publish instead of two, and the buffer limit is not shown to subscribers as exceeded.</li>
-          <li><strong>Weather:</strong> Instead of a per-second UI poll, a single wait is scheduled for the time the button becomes usable again. A source/time change or the view closing cancels the old wait, and manual retry and API quota limits are preserved.</li>
-          <li><strong>Process scanning:</strong> Automatic process reads stop when Task Manager is hidden, minimized, or fully covered, and the list refreshes immediately when the window returns. Unnecessary process scanning was removed at main window launch and on pages that do not use process data. The open menu bar process panel and explicitly requested report/port reads continue to work.</li>
-          <li><strong>Live charts:</strong> Small charts are drawn on a single Canvas instead of creating a separate chart element per sample. Smooth curves, colored fill, the negative Wi-Fi scale, and the automatic upper bound are preserved. Invalid values are excluded from drawing, and sensor and menu bar refresh intervals are unchanged.</li>
-          <li><strong>Menu bar panel:</strong> Native animations are preserved for the first open/close and for size changes. Clicking another MacPocket icon switches the open panel's content and the icon it is attached to, rather than closing and reopening the panel. The Reduce Motion preference is respected, and closing with an outside click and Escape is preserved.</li>
-          <li><strong>Weather:</strong> Working previous/next buttons replaced the visual arrows in the hourly forecast. Clicking an hour card shows the date/time and Celsius temperature provided by the source, and the details can be dismissed. At scroll limits the buttons are disabled, and the Reduce Motion preference is preserved.</li>
-          <li><strong>Uninstall:</strong> After the uninstall confirmation, a normal quit is requested first. Files are not moved until the app and the helper processes inside the bundle have quit. Processes that do not quit require a separate force-quit confirmation, and on error the plan stays open. Scope and verification are documented separately.</li>
+          <li><strong>Alt+Tab panel:</strong> With 24 windows, the panel closes in 5–7 ms instead of 383–443 ms.</li>
+          <li><strong>Alt+Tab panel:</strong> The selection animation slides a single frame, and card contents change without animation.</li>
+          <li><strong>UI updates:</strong> The Power, Cleanup, Apps, Local Network, Weather, Screen Time, and Audio Mixer screens refresh only when a value they show changes.</li>
+          <li><strong>AI quota view:</strong> Session and weekly percentages are larger and side by side, with model-specific limits at full width.</li>
+          <li><strong>AI quota view:</strong> The repeated account percentage was removed.</li>
+          <li><strong>AI quota view:</strong> Low and full quota warnings and explicit reset times were added.</li>
+          <li><strong>AI quota view:</strong> The menu panel shows more accounts at once, with stronger text and bar contrast in the light theme.</li>
+          <li><strong>Clipboard history:</strong> Saving to disk moved to a background queue, and changes made during a save are not lost.</li>
+          <li><strong>Clipboard history:</strong> The last save is kept on quit, and a failed save can be retried.</li>
+          <li><strong>Clipboard history:</strong> The on-disk storage preference applies even when clipboard capture is off.</li>
+          <li><strong>Clipboard history:</strong> History that has not loaded yet is never saved over with an empty list.</li>
+          <li><strong>Clipboard history:</strong> Turning on-disk storage back on saves the history and images held in memory.</li>
+          <li><strong>Clipboard history:</strong> Deleting everything does not recreate an empty archive.</li>
+          <li><strong>Clipboard search:</strong> The tool page and quick panel search a shared index prepared in the background as history changes.</li>
+          <li><strong>Clipboard search:</strong> Typing waits 120 ms before searching, and Enter does not paste a stale result while a search is pending.</li>
+          <li><strong>Clipboard search:</strong> Turkish letter matching, source app, type filter, and pinned-first ordering are preserved.</li>
+          <li><strong>Clipboard search:</strong> An empty search shows the list without waiting.</li>
+          <li><strong>Screen Time:</strong> Cards and charts share one day and hour summary instead of adding up the same app durations again.</li>
+          <li><strong>Clipboard list:</strong> Titles for long text come from the first non-empty line without splitting the whole text, keeping the 200-character preview.</li>
+          <li><strong>App Leftovers:</strong> Matching uses the full name and app identifiers instead of walking all installed apps for each candidate.</li>
+          <li><strong>App Leftovers:</strong> The same-vendor warning is kept, and different apps sharing a prefix are not hidden.</li>
+          <li><strong>USB Eject:</strong> The page refreshes from disk change notifications instead of running <code>diskutil</code> every three seconds.</li>
+          <li><strong>USB Eject:</strong> If notifications are unavailable, the previous scan serves as a fallback, and a re-attached disk loses its old selection.</li>
+          <li><strong>Fan panel:</strong> Temperature is read only for temperature-dependent profiles, off the UI thread.</li>
+          <li><strong>Fan panel:</strong> Returning to the automatic profile releases the fans to the system and stops the loop.</li>
+          <li><strong>GPU measurement:</strong> Each reading fetches only performance statistics, model, and core count instead of the whole driver table.</li>
+          <li><strong>Menu bar history:</strong> Each measurement now publishes one update instead of two.</li>
+          <li><strong>Weather:</strong> The retry button waits with a single timer instead of a per-second check.</li>
+          <li><strong>Process scanning:</strong> Automatic process reads stop while Task Manager is hidden, minimized, or fully covered.</li>
+          <li><strong>Process scanning:</strong> The list refreshes as soon as the window returns, and pages that do not use process data no longer scan.</li>
+          <li><strong>Process scanning:</strong> The open menu bar process panel and requested report or port reads keep working.</li>
+          <li><strong>Live charts:</strong> Small charts are drawn on a single Canvas instead of one chart element per sample.</li>
+          <li><strong>Live charts:</strong> Smooth curves, colored fill, the negative Wi-Fi scale, and the automatic upper bound are kept; invalid values are skipped.</li>
+          <li><strong>Menu bar panel:</strong> Clicking another MacPocket icon switches the open panel's content instead of closing and reopening it.</li>
+          <li><strong>Menu bar panel:</strong> Native open, close, and resize animations remain, and the Reduce Motion preference is respected.</li>
+          <li><strong>Weather:</strong> The hourly forecast has working previous and next buttons instead of decorative arrows.</li>
+          <li><strong>Weather:</strong> Clicking an hour card shows its date, time, and Celsius temperature, and the details can be dismissed.</li>
+          <li><strong>Weather:</strong> The buttons are disabled at the scroll limits, and the Reduce Motion preference is respected.</li>
+          <li><strong>Uninstall:</strong> After the uninstall confirmation, the app is asked to quit normally first.</li>
+          <li><strong>Uninstall:</strong> No files are moved until the app and the helper processes inside it have quit.</li>
+          <li><strong>Uninstall:</strong> Processes that do not quit need a separate force-quit confirmation, and the plan stays open on error.</li>
         </ul>
         <h3 class="kind-changed">Changed</h3>
         <ul>
-          <li><strong>Menu bar settings:</strong> Keep Awake buttons moved from the Power and Fan panel, and night mode items from the right-click menu, into the new modules, giving a single place for these settings.</li>
-          <li><strong>Distribution:</strong> Because the repository is private, downloading requires GitHub access. Since the anonymous Sparkle update URL is not reachable, this release must be downloaded from the Release page and installed manually.</li>
+          <li><strong>Menu bar settings:</strong> Keep Awake buttons from the Power and Fan panel and night mode items from the right-click menu moved to the new modules.</li>
+          <li><strong>Distribution:</strong> Because the repository is private, downloading requires GitHub access.</li>
+          <li><strong>Distribution:</strong> The anonymous Sparkle update URL is not reachable, so this release must be downloaded from the Release page and installed manually.</li>
         </ul>
         <h3 class="kind-fixed">Fixed</h3>
         <ul>
-          <li><strong>Menu bar panel:</strong> The open request was lost when clicking between the weather, AI, and other icons. A selection arriving during a real close is retained, on rapid switching the last target opens, and clicking the same icon again closes the panel.</li>
+          <li><strong>Menu bar panel:</strong> The open request was lost when clicking between the weather, AI, and other icons.</li>
+          <li><strong>Menu bar panel:</strong> On rapid switching the last target opens, and clicking the same icon again closes the panel.</li>
         </ul>
         <h3 class="kind-removed">Removed</h3>
         <ul>
@@ -601,24 +846,36 @@
         <h3 class="kind-features">Features</h3>
         <ul>
           <li><strong>Alt+Tab window switching:</strong> Animated preview cards, selection with Tab/Shift+Tab while Alt is held, and bringing the window to the front when Alt is released.</li>
-          <li><strong>Alt+Tab window switching:</strong> Independent filter/view/release settings for nine shortcuts and customizable window actions were developed. Acceptance coverage for physical keyboard/trackpad and all Space/full-screen combinations is tracked separately, and full AltTab parity is not claimed.</li>
-          <li><strong>Cable Impact Map:</strong> For the selected USB/Thunderbolt device, it shows connected disks, open files, TCP/SSH sessions matching the local address, and display/audio effects together. Hardware evidence and user matches are kept separate, and the tool is read-only. Scope and acceptance limits are documented separately.</li>
-          <li><strong>Menu Bar Editor:</strong> Apps can be collected into a hidden group and hidden or shown with an arrow button. It includes a searchable list and opening an icon. The macOS 27 private visibility interface is checked at runtime, and the compatibility limit with system panels is explained in the tool.</li>
-          <li><strong>Update center:</strong> An independent update center with Sparkle for apps outside Homebrew, optional App Store, and public GitHub release sources linked to the app. Checks are started manually, and installation continues in the publisher's flow.</li>
-          <li><strong>Internet Control (experimental):</strong> Allow/block rules by signed app identity, a connection list, and a Network Extension. The filter is off at launch, and using it requires macOS extension/network filter approval. Rules apply to new connections, and acceptance of actual blocking is not yet complete. Scope and verification are documented separately.</li>
+          <li><strong>Alt+Tab window switching:</strong> Nine shortcuts get their own filter, view, and release settings, and window actions can be customized.</li>
+          <li><strong>Cable Impact Map:</strong> For the selected USB/Thunderbolt device, it shows connected disks, open files, matching TCP/SSH sessions, and display and audio effects.</li>
+          <li><strong>Cable Impact Map:</strong> Hardware evidence and user matches are kept separate, and the tool is read-only.</li>
+          <li><strong>Menu Bar Editor:</strong> Apps can be collected into a hidden group and hidden or shown with an arrow button.</li>
+          <li><strong>Menu Bar Editor:</strong> It includes a searchable list and can open an icon.</li>
+          <li><strong>Menu Bar Editor:</strong> The compatibility limit with system panels on macOS 27 is explained in the tool.</li>
+          <li><strong>Update center:</strong> A separate update center covers Sparkle apps outside Homebrew, optional App Store, and public GitHub release sources.</li>
+          <li><strong>Update center:</strong> Checks are started manually, and installation continues in the publisher's flow.</li>
+          <li><strong>Internet Control (experimental):</strong> Allow and block rules by signed app identity, a connection list, and a Network Extension.</li>
+          <li><strong>Internet Control (experimental):</strong> The filter is off at launch, and using it requires macOS extension and network filter approval.</li>
+          <li><strong>Internet Control (experimental):</strong> Rules apply to new connections, and actual blocking is not yet fully verified.</li>
         </ul>
         <h3 class="kind-changed">Changed</h3>
         <ul>
-          <li><strong>Distribution:</strong> Because the repository is private, downloading requires GitHub access. Since the anonymous Sparkle update URL is not reachable, this release must be downloaded from the Release page and installed manually.</li>
+          <li><strong>Distribution:</strong> Because the repository is private, downloading requires GitHub access.</li>
+          <li><strong>Distribution:</strong> The anonymous Sparkle update URL is not reachable, so this release must be downloaded from the Release page and installed manually.</li>
         </ul>
       </section>
       <section class="release" id="v0-1-5">
         <h2>0.1.5 <time datetime="2026-11-06">November 6, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>DMG installer:</strong> The installer window has MacPocket's own icon, drag-and-drop installation into the Applications folder, a Retina background, and Turkish/English instructions. The existing ZIP and Sparkle flow is preserved for automatic updates.</li>
-          <li><strong>SSH Manager:</strong> A single workspace for SSH config editing, connection and ProxyJump tests, connecting with Terminal/iTerm2/Ghostty, key and known_hosts management, backups, and quick connect with a global shortcut. A Turkish/English interface and preference/backup import from existing SSH managers were added.</li>
-          <li><strong>AI usage tracking:</strong> Quotas of Claude, Codex/ChatGPT, and Grok accounts can be monitored separately from the menu bar, the usage screen, and a small floating panel. For Claude there are separate profiles, profile folder discovery, sign-in through an explicit user action, account management, quota alerts, and a per-account refresh cooldown policy.</li>
+          <li><strong>DMG installer:</strong> The installer window has MacPocket's own icon, drag-to-Applications install, a Retina background, and Turkish/English instructions.</li>
+          <li><strong>DMG installer:</strong> Automatic updates keep using the existing ZIP and Sparkle flow.</li>
+          <li><strong>SSH Manager:</strong> One workspace to edit SSH config, test connections and ProxyJump, and connect with Terminal, iTerm2, or Ghostty.</li>
+          <li><strong>SSH Manager:</strong> It also manages keys, known_hosts, and backups, with quick connect from a global shortcut.</li>
+          <li><strong>SSH Manager:</strong> The interface is in Turkish and English, and preferences and backups can be imported from existing SSH managers.</li>
+          <li><strong>AI usage tracking:</strong> Claude, Codex/ChatGPT, and Grok quotas can be watched from the menu bar, the usage screen, and a small floating panel.</li>
+          <li><strong>AI usage tracking:</strong> Claude gets separate profiles, profile folder discovery, sign-in through an explicit action, and account management.</li>
+          <li><strong>AI usage tracking:</strong> Quota alerts and a per-account refresh cooldown were added.</li>
           <li><strong>Command Bar, File Shelf, and Dock Previews:</strong> Quick access to tools and content, collecting and transferring files/text/images, and window previews from the Dock.</li>
           <li><strong>Screenshot and mouse tools:</strong> Scrolling screenshots, captures pinned to the screen, and per-app mouse button assignments.</li>
         </ul>
@@ -627,7 +884,8 @@
           <li><strong>Modules:</strong> Enabling and disabling modules individually and releasing the resources of disabled modules were improved.</li>
           <li><strong>Audio and updates:</strong> Per-app audio routing, channel-based update sources, and conditional keep-awake were improved.</li>
           <li><strong>Tools:</strong> Card alignment in tabs was tidied.</li>
-          <li><strong>Alt+Tab:</strong> The panel opens without taking app focus. Quick selection, delayed panel display, and switching to the selected window on Alt release were improved.</li>
+          <li><strong>Alt+Tab:</strong> The panel opens without taking app focus.</li>
+          <li><strong>Alt+Tab:</strong> Quick selection, delayed panel display, and switching to the selected window on Alt release were improved.</li>
         </ul>
         <h3 class="kind-removed">Removed</h3>
         <ul>
@@ -643,29 +901,46 @@
         <h2>0.1.4 <time datetime="2026-11-05">November 5, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
-          <li><strong>Case Converter:</strong> 14 text/code formats, Turkish/English İ/ı rules, live preview with a 300 ms debounce, line-by-line batch conversion, acronym/number splitting, and Latin letter simplification. All formats can be compared, copied individually or in bulk, and the selected result can be used as input. Text statistics are shown. Processing is local, there is a 64 KiB input limit, and cancelled or stale results are guarded against.</li>
-          <li><strong>Practical Tools:</strong> A separate offline workspace in the left menu with JSON editing/minification, standard/URL-safe Base64, URL parameter encoding, JWT content and time inspection, SHA-256/SHA-512, bulk UUID v4, secure passwords/tokens, Unix seconds/milliseconds conversion, line diff, and text/Wi-Fi QR generation.</li>
-          <li><strong>Practical Tools:</strong> Includes search, persistent favorites, examples, temporary tool drafts, error/progress states, copying, and text/PNG export. JSON preserves large numbers and key order, and JWT signatures are not verified.</li>
-          <li><strong>Weather:</strong> The menu bar shows temperature and a condition icon, with a feels-like temperature option and hourly and five-day forecast panels. Users can search for a city/district and select their location, and the selection is preserved when the app is reopened. The location can be changed from the panel or from Menu Bar settings.</li>
-          <li><strong>Weather:</strong> Includes hourly automatic refresh and keeping the last successful data on connection errors.</li>
-          <li><strong>USB Eject Manager:</strong> Lists external physical disks and their partitions, with safe single/bulk eject, processes and open files using the disk, and switching to Finder and to the app. Internal/startup disks are protected, and a re-attached disk does not inherit the old selection.</li>
-          <li><strong>Local Network:</strong> Lists devices by name, vendor (built-in MACLookup and IEEE registries), type, IP/MAC, and latency. Multiple networks can be scanned together (Wi-Fi, Ethernet, manually added VLAN ranges). The detail panel offers a network map, live ping, port scan, risk warnings, Wake-on-LAN, and new device notification.</li>
-          <li><strong>Local Network:</strong> A normal network scan automatically completes MAC lookup on all selected subnets through the installed helper service, with no separate button or per-scan password. Direct lookup is limited to 32 concurrent pings and also adds devices not visible in a normal scan.</li>
+          <li><strong>Case Converter:</strong> 14 text and code formats with Turkish/English İ/ı rules and a live preview.</li>
+          <li><strong>Case Converter:</strong> Line-by-line batch conversion, acronym and number splitting, and Latin letter simplification.</li>
+          <li><strong>Case Converter:</strong> All formats can be compared and copied one by one or together, and a result can become the new input.</li>
+          <li><strong>Case Converter:</strong> Text statistics are shown, processing stays local, and input is limited to 64 KiB.</li>
+          <li><strong>Practical Tools:</strong> A separate offline workspace in the left menu for JSON, Base64, URL encoding, JWT, SHA-256/SHA-512, and UUIDs.</li>
+          <li><strong>Practical Tools:</strong> It also generates passwords and tokens, converts Unix time, compares lines, and makes text or Wi-Fi QR codes.</li>
+          <li><strong>Practical Tools:</strong> Includes search, persistent favorites, examples, temporary drafts, copying, and text/PNG export.</li>
+          <li><strong>Practical Tools:</strong> JSON preserves large numbers and key order, and JWT signatures are not verified.</li>
+          <li><strong>Weather:</strong> The menu bar shows temperature and a condition icon, with an optional feels-like temperature.</li>
+          <li><strong>Weather:</strong> Panels show the hourly and five-day forecasts.</li>
+          <li><strong>Weather:</strong> A city or district can be searched to set the location, and the choice is kept when the app is reopened.</li>
+          <li><strong>Weather:</strong> The location can be changed from the panel or from Menu Bar settings.</li>
+          <li><strong>Weather:</strong> Data refreshes every hour, and the last successful data is kept on connection errors.</li>
+          <li><strong>USB Eject Manager:</strong> Lists external physical disks and their partitions, with safe single or bulk eject.</li>
+          <li><strong>USB Eject Manager:</strong> Shows the processes and open files using a disk, and can switch to Finder or to the app.</li>
+          <li><strong>USB Eject Manager:</strong> Internal and startup disks are protected, and a re-attached disk does not inherit the old selection.</li>
+          <li><strong>Local Network:</strong> Lists devices by name, vendor, type, IP/MAC, and latency.</li>
+          <li><strong>Local Network:</strong> Several networks can be scanned together, including Wi-Fi, Ethernet, and manually added VLAN ranges.</li>
+          <li><strong>Local Network:</strong> The detail panel offers a network map, live ping, port scan, risk warnings, Wake-on-LAN, and new device notification.</li>
+          <li><strong>Local Network:</strong> A normal scan finds MAC addresses on all selected subnets through the helper, with no extra button or password.</li>
+          <li><strong>Local Network:</strong> Direct lookup also adds devices that a normal scan does not see.</li>
           <li><strong>Power Scheduling:</strong> Recurring wake/power-on and sleep/shutdown times, and one-time events.</li>
         </ul>
         <h3 class="kind-improved">Improved</h3>
         <ul>
-          <li><strong>Tool interfaces:</strong> An inventory of screens and routing was made for 57 catalog entries. In a narrow window, header actions move to the next line, and short settings screens are scrollable.</li>
-          <li><strong>Tool interfaces:</strong> Loading, refreshing, empty, and error states were separated in USB/Thunderbolt, disk health, Bluetooth, network traffic, and startup items. Screen recording shows preparing/saving stages, and success is reported when the file is complete.</li>
-          <li><strong>Tool performance:</strong> Totals for Network Traffic groups are computed in a single pass. Reset no longer launches an extra <code>nettop</code>, and pending stale results do not leak into the new session.</li>
-          <li><strong>Tool performance:</strong> When no external disk is present, the USB eject list makes one <code>diskutil</code> query instead of three. Weather waits directly for the hourly refresh time instead of a per-minute check loop, and the timer does not start if no location is selected.</li>
-          <li><strong>Local Network:</strong> MAC information on other subnets uses SNMP target IP–interface matching, with an explanation for interface MACs that cannot be matched and a priority for direct ARP results and the interface/address filter.</li>
+          <li><strong>Tool interfaces:</strong> In a narrow window, header actions move to the next line, and short settings screens are scrollable.</li>
+          <li><strong>Tool interfaces:</strong> USB/Thunderbolt, disk health, Bluetooth, network traffic, and startup items show separate loading, empty, and error states.</li>
+          <li><strong>Tool interfaces:</strong> Screen recording shows preparing and saving stages and reports success when the file is complete.</li>
+          <li><strong>Tool performance:</strong> Network Traffic reset no longer launches an extra <code>nettop</code>, and stale results do not leak into the new session.</li>
+          <li><strong>Tool performance:</strong> With no external disk, the USB eject list makes one <code>diskutil</code> query instead of three.</li>
+          <li><strong>Tool performance:</strong> Weather waits for the hourly refresh instead of checking every minute, and no timer runs without a location.</li>
+          <li><strong>Local Network:</strong> MAC addresses on other subnets are matched over SNMP, with an explanation for interface MACs that cannot be matched.</li>
         </ul>
         <h3 class="kind-fixed">Fixed</h3>
         <ul>
-          <li><strong>Tool interfaces:</strong> Search focus and keyboard access to the network map were fixed. Audio output errors are now visible.</li>
-          <li><strong>Local Network:</strong> During MAC lookup, results are not written for a network that was removed. The temporary route is cleaned up only if it was added successfully, and devices found only through Bonjour are also listed.</li>
-          <li><strong>Local Network:</strong> The helper's service identifier, file path, and XPC name in the wizard are preserved, and a normal scan does not trigger reinstallation/approval.</li>
+          <li><strong>Tool interfaces:</strong> Search focus and keyboard access to the network map were fixed.</li>
+          <li><strong>Tool interfaces:</strong> Audio output errors are now visible.</li>
+          <li><strong>Local Network:</strong> MAC lookup no longer writes results for a network that was removed.</li>
+          <li><strong>Local Network:</strong> Devices found only through Bonjour are listed too.</li>
+          <li><strong>Local Network:</strong> A normal scan no longer triggers reinstallation or approval of the helper.</li>
         </ul>
       </section>
       <section class="release" id="v0-1-3">
