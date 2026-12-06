@@ -1,17 +1,21 @@
+import Synchronization
 import XCTest
-import MacPocketCore
+@testable import MacPocketCore
 @testable import MacPocketApp
 
 private actor CableAuditInventory {
     var inventory: CableInventory
     var failing = false
+    private(set) var reads = 0
     init(_ inventory: CableInventory) { self.inventory = inventory }
     func read() throws -> CableInventory {
+        reads += 1
         if failing { throw NSError(domain: "Fixture", code: 1) }
         return inventory
     }
     func replace(_ value: CableInventory) { inventory = value }
     func fail() { failing = true }
+    func recover() { failing = false }
 }
 
 private actor CableAuditGate {
@@ -97,6 +101,68 @@ private actor CableAuditGate {
         XCTAssertNil(model.inventory)
         XCTAssertNil(model.report)
         XCTAssertNotNil(model.failure)
+    }
+    /// A read that fails because hardware changed during it must not end the watching.
+    func testWatchingRecoversAfterFailedRead() async {
+        let box = CableAuditInventory(fixture())
+        let hardware = Mutex(fixture().nodes)
+        let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true },
+                                     registry: { .init(nodes: hardware.withLock { $0 }, complete: true) })
+        await box.fail()
+        await model.refresh()
+        XCTAssertNil(model.inventory)
+        XCTAssertNotNil(model.failure)
+
+        await box.recover()
+        await model.refreshIfHardwareChanged()
+        XCTAssertNotNil(model.inventory)
+        XCTAssertNil(model.failure)
+        XCTAssertEqual(model.selectedID, "1")
+    }
+    func testFailedReadIsRetriedOnceThenOnlyAfterHardwareChanges() async {
+        let box = CableAuditInventory(fixture())
+        let hardware = Mutex(fixture().nodes)
+        let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true },
+                                     registry: { .init(nodes: hardware.withLock { $0 }, complete: true) })
+        await box.fail()
+        await model.refresh()
+        await model.refreshIfHardwareChanged()
+        await model.refreshIfHardwareChanged()
+        let afterRetry = await box.reads
+        XCTAssertEqual(afterRetry, 2, "One retry, then no reads while nothing changes")
+
+        hardware.withLock { $0 = fixture(replacement: true).nodes }
+        await model.refreshIfHardwareChanged()
+        let afterChange = await box.reads
+        XCTAssertEqual(afterChange, 3)
+    }
+    func testUnchangedHardwareDoesNotReread() async {
+        let box = CableAuditInventory(fixture())
+        let nodes = fixture().nodes + [.init(id: 50, name: "IOResources")]
+        let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true },
+                                     registry: { .init(nodes: nodes, complete: true) })
+        await model.refresh()
+        await model.refreshIfHardwareChanged()
+        let reads = await box.reads
+        XCTAssertEqual(reads, 1, "Plain IOService entries are not a hardware change")
+    }
+    func testMappingNoticeClearsOnNextReadOrPairing() async {
+        let box = CableAuditInventory(fixture())
+        let model = CableImpactModel(read: { try await box.read() }, stillPresent: { _ in true })
+        await model.refresh()
+        model.pairEndpoint("display", enabled: true)
+        await box.replace(fixture(replacement: true))
+        await model.refresh()
+        XCTAssertNotNil(model.mappingNotice)
+        await model.refresh()
+        XCTAssertNil(model.mappingNotice, "A read that resets nothing clears the notice")
+
+        model.pairEndpoint("display", enabled: true)
+        await box.replace(fixture())
+        await model.refresh()
+        XCTAssertNotNil(model.mappingNotice)
+        model.pairEndpoint("display", enabled: true)
+        XCTAssertNil(model.mappingNotice, "Pairing again dismisses it")
     }
     func testManualPairsRemainExplicitAndAreClearedOnHardwareReplacement() async {
         let box = CableAuditInventory(fixture())
