@@ -109,6 +109,28 @@ public struct QuitGuardSettings: DefaultedSettings, Equatable, Sendable {
     }
 }
 
+/// What the Close Protection page reports, from facts the service can observe.
+public enum QuitGuardStatus: Equatable, Sendable {
+    /// The module is switched off in MacPocket.
+    case moduleOff
+    /// No shortcut has a mode, so there is nothing to intercept.
+    case off
+    /// A mode is chosen but Accessibility access is missing (never granted, or revoked).
+    case needsPermission
+    /// Access is granted but macOS refused to create the event tap.
+    case tapFailed
+    case active
+
+    /// Trust decides before the tap does: a tap object that outlives a revoked permission is not protection.
+    public init(moduleRunning: Bool, isActive: Bool, trusted: Bool, tapInstalled: Bool) {
+        if !moduleRunning { self = .moduleOff }
+        else if !isActive { self = .off }
+        else if !trusted { self = .needsPermission }
+        else if tapInstalled { self = .active }
+        else { self = .tapFailed }
+    }
+}
+
 /// Decides what happens to each press of a guarded shortcut. Pure: the event tap feeds it key events and
 /// timer ticks and carries out the returned effects.
 public struct QuitGuard: Sendable {
