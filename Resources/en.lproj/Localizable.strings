@@ -7,7 +7,6 @@
 "%@ Finder’da göster" = "Show %@ in Finder";
 "%@ Homebrew ile güncelleniyor…" = "Updating %@ with Homebrew…";
 "%@ Homebrew ile kaldırılıyor…" = "Removing %@ with Homebrew…";
-"%@ bayt" = "%@ bytes";
 "%@ başarısız (%d)." = "%@ failed (%d).";
 "%@ birden fazla kez tanımlı." = "%@ is assigned more than once.";
 "%@ boş" = "%@ free";
@@ -117,14 +116,12 @@
 "Adaptöre bağlı, şarj edilmiyor" = "Connected to the adapter, not charging";
 "Akım" = "Current";
 "Alma" = "Download";
-"Alınamadı" = "Unavailable";
 "Ana pencereyi açılışta göster" = "Show main window at launch";
 "Ani hareket sensörü" = "Sudden motion sensor";
 "Anlık bildirim görevi" = "Push notification task";
 "Appearance.light" = "Light";
 "Arama: %@" = "Search: %@";
 "Aramayı veya kategori seçimini değiştir." = "Try a different search or category.";
-"Arayüz sayaçları ve hatalar" = "Interface counters and errors";
 "Araç ara" = "Search tools";
 "Araç ara…" = "Search Tools…";
 "Araç bulunamadı" = "No Tools Found";
@@ -167,7 +164,6 @@
 "Açılışta açılacak sayfa" = "Page at launch";
 "Ağ" = "Network";
 "Ağ arayüzleri" = "Network Interfaces";
-"Ağ arayüzlerinin aktarım, paket ve hata sayaçlarını listeler; yeni ağ bağlantısı başlatmaz." = "Lists traffic, packet and error counters for network interfaces; it doesn’t open new connections.";
 "Ağ erişimiyle uyandır" = "Wake for network access";
 "Ağ istemcisi etkin" = "Network client active";
 "Ağ: alma %@, gönderme %@" = "Network: download %@, upload %@";
@@ -182,7 +178,6 @@
 "Bağlanınca otomatik başlat" = "Start automatically when connected";
 "Bağlı" = "Connected";
 "Bağlı disk bulunamadı." = "No connected disks found.";
-"Bağlı dosya sistemleri için kapasite ve kullanılabilir alan raporu alır. APFS volume alanları paylaşılabilir." = "Reports capacity and available space for mounted file systems. APFS volumes may share space.";
 "Başka kullanıcıya ait süreç sonlandırılamaz (PID %d)." = "A process owned by another user can’t be quit (PID %d).";
 "Başlangıç" = "Started";
 "Başlangıç diski" = "Startup Disk";
@@ -215,10 +210,8 @@
 "Bellek tükenmek üzere. Kullanmadığın uygulamaları kapatmak Mac’i rahatlatır." = "Your Mac is running out of memory. Quitting apps you aren’t using will help.";
 "Bellek · RSS" = "Memory · RSS";
 "Bellek örneği bekleniyor…" = "Waiting for a memory sample…";
-"Bellek, ağ, açık dosyalar ve güç için salt okunur tanılar." = "Read-only diagnostics for memory, network, open files and power.";
 "Bellek: %@ kullanılabilir" = "Memory: %@ available";
 "Bellek: %@ kullanılıyor" = "Memory: %@ in use";
-"Belleğin güncel baskı durumu" = "Current memory pressure";
 "Bildirim Ayarlarını Aç…" = "Open Notification Settings…";
 "Bildirimler yalnız paketlenmiş MacPocket uygulamasında çalışır." = "Notifications work only in the packaged MacPocket app.";
 "Bileşen" = "Component";
@@ -232,7 +225,6 @@
 "Boş alan" = "Free space";
 "Boş alan (%)" = "Free space (%)";
 "Boş alan eşiği" = "Free space threshold";
-"Boş bırak: kendi kullanıcının süreçleri" = "Leave empty for your own processes";
 "Boş disk alanı azaldığında" = "When free disk space is low";
 "Boşta ekran uykusunu engelle" = "Prevent idle display sleep";
 "Boşta kalınca ekranın kapanması" = "Display turning off when idle";
@@ -242,7 +234,6 @@
 "Boşta uyku geçici olarak engellenir; süre dolunca veya MacPocket kapanınca sona erer. Kalıcı ayar değişmez." = "Idle sleep is blocked temporarily and resumes when the time is up or MacPocket quits. No permanent setting changes.";
 "Boşta uykuyu engelle" = "Prevent idle sleep";
 "Bu Mac" = "This Mac";
-"Bu Mac'in mevcut güç kaynağına ait güç ve uyku ayarlarını okur." = "Reads this Mac’s power and sleep settings for the current power source.";
 "Bu Mac’te dahili pil yok" = "This Mac has no internal battery";
 "Bu Mac’te dahili pil yok. Anlık güç tüketimi ve uyku yönetimi aşağıda." = "This Mac has no internal battery. Live power use and sleep management are below.";
 "Bu Uygulamayı Hariç Tut" = "Exclude This App";
@@ -305,7 +296,6 @@
 "Disk görüntüsü" = "Disk image";
 "Disk ve dosya sistemleri" = "Disks and File Systems";
 "Disk · Boş" = "Disk · Free";
-"Disk üzerindeki sanal bellek" = "Virtual memory on disk";
 "Diskleri uyut" = "Put disks to sleep";
 "Diskte kapladığı gerçek alan (ayrılmış boyut)" = "Actual space on disk (allocated size)";
 "Dizüstü kapağı açıldığında Mac uyanır." = "The Mac wakes when the laptop lid is opened.";
@@ -381,14 +371,12 @@
 "Etkin" = "Active";
 "Etkin (şarj bekletiliyor)" = "Active (charging paused)";
 "Etkin SSH/terminal oturumları varken sistem uyumaz." = "The system stays awake while SSH or terminal sessions are active.";
-"Etkin güç ve uyku tercihleri" = "Active power and sleep settings";
 "Etkin: %@" = "In use: %@";
 "Etkinleşmesi için macOS Giriş Öğeleri bölümünde onay gerekiyor." = "Needs your approval in macOS Login Items to take effect.";
 "Etkinlik" = "Activity";
 "Ev klasöründeki diğer klasörler: projeler, gizli klasörler ve araç verileri (~/Library hariç)." = "Other folders in your home folder: projects, hidden folders and tool data (excluding ~/Library).";
 "Eğilim birkaç ölçümden sonra görünür." = "The trend appears after a few samples.";
 "Eşleşen pencere yok" = "No matching windows";
-"Eşleşen satır yok." = "No matching lines.";
 "Eşleşme yok" = "No match";
 "Fareyle üzerine gelince seç" = "Select on hover";
 "Farklı bir kapsam seç." = "Choose a different scope.";
@@ -435,8 +423,6 @@
 "Görünüm, menü çubuğu, izleme ve pencere geçişi ayarları JSON dosyasına yazılır. İçe aktarma mevcut ayarların yerini alır." = "Appearance, menu bar, monitoring and window switcher settings are saved as a JSON file. Importing replaces your current settings.";
 "Görünüm, menü çubuğu, izleme ve pencere geçişi ayarları varsayılanlara döner. Dil seçimi ve güç geçmişi korunur." = "Appearance, menu bar, monitoring and window switcher settings return to their defaults. Your language choice and power history are kept.";
 "Göster" = "Show";
-"Güncel rapor henüz alınmadı" = "No Current Report Yet";
-"Güncel sistem raporu alınıyor…" = "Collecting a current system report…";
 "Güncellemeler" = "Updates";
 "Güncellemeler kontrol ediliyor…" = "Checking for updates…";
 "Güncellemeleri Kontrol Et" = "Check for Updates";
@@ -530,7 +516,6 @@
 "Kayıt tarihi: %@ – %@" = "Recorded: %1$@ – %2$@";
 "Kayıtlı olay yok" = "No Recorded Events";
 "Kenar çubuğu simgeleri" = "Sidebar icons";
-"Kendi kullanıcım" = "My user";
 "Kesintisiz güç kaynakları" = "Uninterruptible power supplies";
 "Kitaplığın önceden işlenmiş efekt ve geçiş görüntüleri; medya ve projeler korunur. Sonraki oynatmada yeniden işlenir, uzun projelerde bu zaman alır." = "The library’s pre-rendered effect and transition footage; media and projects are kept. It renders again on the next playback, which takes time on long projects.";
 "Klasör" = "Folder";
@@ -542,8 +527,6 @@
 "Klavye" = "Keyboard";
 "Kod ve veri" = "Code and data";
 "Komut satırı" = "Command Line";
-"Komut sıfır dışında bir çıkış kodu döndürdü. Ayrıntılar ham çıktıda bulunur." = "The command returned a nonzero exit code. See the raw output for details.";
-"Komut tamamlanamadı" = "Command didn’t complete";
 "Konum" = "Location";
 "Kopyala" = "Copy";
 "Korunan süreç" = "Protected process";
@@ -583,8 +566,6 @@
 "Kısayol kaydediliyor…" = "Recording shortcut…";
 "Kısayollar" = "Shortcuts";
 "Kısayolu sil" = "Delete shortcut";
-"Kısmi rapor · boyut sınırı" = "Partial report · size limit";
-"Kısmi rapor · süre sınırı" = "Partial report · time limit";
 "Kısmi sonuç" = "Partial result";
 "Logic Pro ve GarageBand ses kitaplığı" = "Logic Pro and GarageBand sound library";
 "Logic Pro veya GarageBand’de Ses Kitaplığı menüsünden Ses Kitaplığı Yöneticisi’ni aç ve gerekmeyen paketleri kaldır." = "In Logic Pro or GarageBand, open Sound Library Manager from the Sound Library menu and remove the packs you do not need.";
@@ -609,7 +590,6 @@
 "Mac uyanık tutulurken çıkmadan önce sor" = "Ask before quitting while keeping the Mac awake";
 "Mac uyanık tutuluyor" = "Keeping your Mac awake";
 "Mac çok ısındı" = "Your Mac is running hot";
-"Mac'in otomatik uyumasını engelleyen mevcut assertion ve kaynak süreçleri listeler." = "Lists the current assertions preventing your Mac from sleeping, and the processes holding them.";
 "MacPocket" = "MacPocket";
 "MacPocket Ayarları" = "MacPocket Settings";
 "MacPocket Penceresini Göster" = "Show MacPocket Window";
@@ -618,7 +598,6 @@
 "MacPocket pencere geçişi" = "MacPocket window switcher";
 "MacPocket tüm ölçümleri bu Mac’te tutar; veri göndermez." = "MacPocket keeps all measurements on this Mac and never sends data anywhere.";
 "MacPocket · Pencere Geçişi" = "MacPocket · Window Switcher";
-"MacPocket — %@\nTarih: %@\nKapsam: %@\nDurum: %@\nÇıkış kodu: %@" = "MacPocket — %@\nDate: %@\nScope: %@\nStatus: %@\nExit code: %@";
 "MacPocket, %@" = "MacPocket, %@";
 "MacPocket’tan çık" = "Quit MacPocket";
 "MacPocket’tan çıkarsan uyanık tutma sona erer ve Mac yeniden normal şekilde uyuyabilir." = "If you quit MacPocket, keep-awake ends and your Mac can sleep normally again.";
@@ -650,7 +629,6 @@
 "Model" = "Model";
 "Modem çağrısıyla uyan" = "Wake on modem ring";
 "Modüller" = "Modules";
-"Mount ve alan kullanımı" = "Mounts and space usage";
 "Müzik ve Filmler" = "Music and Movies";
 "Müzik ve Filmler klasörleri, Müzik ve TV arşivleri." = "Music and Movies folders, Music and TV libraries.";
 "Nasıl çalışır" = "How It Works";
@@ -733,23 +711,11 @@
 "Power.manufacturer" = "Manufacturer";
 "PowerEvent.powerOn" = "Power on";
 "PowerEvent.shutDown" = "Shut down";
-"Pozitif bir PID gir." = "Enter a positive PID.";
 "Priz" = "Power Adapter";
 "Prizden çalışıyor" = "Running on AC power";
 "Rahat" = "Comfortable";
-"Rapor alındı" = "Report collected";
-"Rapor işlemi tamamlanamadı" = "The report couldn’t be completed";
-"Rapor çıktısında ara" = "Search report output";
-"Raporlar" = "Reports";
-"Raporlar yalnızca okur; sistemde ayar değiştirmez veya bellek boşaltmaz." = "Reports only read; they never change settings or purge memory.";
-"Raporu Oluştur" = "Create Report";
-"Raporu Oluştur ile mevcut sistem durumunu oku." = "Use Create Report to read the current state of your system.";
-"Raporu Yenile" = "Refresh Report";
-"Raporu metin dosyası olarak kaydet" = "Save the report as a text file";
-"Raporu panoya kopyala" = "Copy the report to the clipboard";
 "Renkli kareler" = "Colorful tiles";
 "Resimler klasörü ve Fotoğraflar arşivi (tek paket olarak)." = "Pictures folder and the Photos library (as a single package).";
-"Salt okunur" = "Read-only";
 "Sanal makineler ve uzak masaüstü uygulamaları için kısayolları kapatmak, ⌥⇥’ın o uygulamaya iletilmesini sağlar." = "Turning shortcuts off for virtual machines and remote desktop apps lets ⌥⇥ pass through to them.";
 "Sayfa geçişlerini ve pencere geçişi animasyonlarını sadeleştirir." = "Simplifies page transitions and window switcher animations.";
 "Sekmeyi göster" = "Shows the tab";
@@ -762,7 +728,6 @@
 "Settings.motionSection" = "Motion";
 "Settings.startupSection" = "Startup";
 "Seç" = "Select";
-"Seçilen PID'nin veya kendi kullanıcınızın süreçlerinin açık dosya ve bağlantılarını listeler. Erişim ve çıktı sınırları sonucu etkileyebilir." = "Lists open files and connections for the chosen PID or for your own processes. Access and output limits may affect the result.";
 "Seçilen öğeler Çöp’e taşınsın mı?" = "Move the selected items to the Trash?";
 "Seçili Pencereyi Önizle" = "Preview Selected Window";
 "Seçili pencereyi yerinde tam boy göster" = "Show the selected window full size in place";
@@ -776,16 +741,13 @@
 "Sistem Ayarları › Enerji" = "System Settings › Energy";
 "Sistem Ayarları › Pil" = "System Settings › Battery";
 "Sistem Ayarlarını Aç" = "Open System Settings";
-"Sistem Raporları" = "System Reports";
 "Sistem durumu" = "System status";
-"Sistem durumunu incelemek için %lld salt okunur rapor." = "%lld read-only reports for inspecting the state of your system.";
 "Sistem etkin" = "System active";
 "Sistem girişi" = "System input";
 "Sistem gücü" = "System power";
 "Sistem güç günlüğü (pmset -g log) okunuyor; bu birkaç saniye sürebilir…" = "Reading the system power log (pmset -g log). This may take a few seconds…";
 "Sistem güç günlüğünü yeniden oku" = "Reload the system power log";
 "Sistem kısayolları kullanılabilir; başka uygulamaya geçmek bu modu kapatır." = "System shortcuts still work; switching to another app ends this mode.";
-"Sistem raporunu dışa aktar" = "Export System Report";
 "Sistem uykusu" = "System sleep";
 "Sistem uykusu tamamen engellenmiş. Yalnızca görüntülenir." = "System sleep is fully disabled. View only.";
 "Sistem uykusunu engelle" = "Prevent system sleep";
@@ -797,8 +759,6 @@
 "Sistem örneği bekleniyor…" = "Waiting for a system sample…";
 "Sistem İzleme" = "System Monitor";
 "Sistem, macOS dil sırasını izler. Türkçe ve İngilizce desteklenir." = "System follows your macOS language order. Turkish and English are supported.";
-"Sistemin bildirdiği bellek baskısını sorgular. Bellek boşaltma işlemi yapmaz." = "Queries the memory pressure reported by the system. It doesn’t purge memory.";
-"Sistemin bildirdiği termal koşullar" = "Thermal conditions reported by the system";
 "Sistemle aynı" = "Match System";
 "Sistemle bütünleşik gezinme ve kontroller" = "Navigation and controls that blend in with the system";
 "Son %lld ölçüm:" = "Last %lld samples:";
@@ -819,7 +779,6 @@
 "Süren işlemi durdur" = "Stop the current operation";
 "Süresiz" = "Indefinitely";
 "Süreç" = "Process";
-"Süreç PID" = "Process PID";
 "Süreç ara" = "Search processes";
 "Süreç artık çalışmıyor (PID %d)." = "The process is no longer running (PID %d).";
 "Süreç bu izleyicide seçilmeden sonlandırılamaz (PID %d)." = "A process must be selected in this monitor before it can be quit (PID %d).";
@@ -839,7 +798,6 @@
 "Süreçleri görmek için canlı ölçümü sürdür." = "Resume live monitoring to see processes.";
 "Süreçleri türüne göre filtrele" = "Filter processes by type";
 "Süreçleri ve kaynak kullanımını incele, seçtiğin uygulamayı sonlandır." = "Inspect processes and resource use, and quit the app you choose.";
-"Süreçlerin açık kaynakları" = "Resources held open by processes";
 "Sürücülerin tuttuğu onaylar (USB, ağ ile uyandırma). Genellikle uykuyu engellemez, uyanma kaynağı olabilir." = "Assertions held by drivers (USB, wake on network). They usually don’t prevent sleep but can be a wake source.";
 "Sürüm" = "Version";
 "Sürüm %@" = "Version %@";
@@ -859,10 +817,7 @@
 "Tam dolu" = "Fully charged";
 "Tam ekran" = "Full screen";
 "Tam şarj / tasarım" = "Full charge / design";
-"Tamam" = "OK";
 "Tamamen kapatmak için MacPocket > MacPocket’tan Çık’ı kullan." = "To quit completely, choose MacPocket > Quit MacPocket.";
-"Tanılama süre sınırına ulaştı. Gösterilen kayıt kısmi olabilir." = "The diagnostic hit the time limit. The record shown may be partial.";
-"Tanılama süreci durduruluyor…" = "Stopping the diagnostic process…";
 "Tanılama süresi doldu. Kısmi çıktı:\n%@" = "The diagnostic timed out. Partial output:\n%@";
 "Tanılama çıktısı boyut sınırına ulaştı. Kısmi çıktı:\n%@" = "The diagnostic output hit the size limit. Partial output:\n%@";
 "Tara" = "Scan";
@@ -967,7 +922,6 @@
 "Uykudayken Mail, iCloud ve yedekleme gibi işler zaman zaman güncellenir." = "Mail, iCloud, backups and similar tasks update periodically during sleep.";
 "Uykudayken ağ bağlantıları canlı tutulur; Find My ve paylaşım hizmetleri çalışır." = "Network connections stay alive during sleep so Find My and sharing services keep working.";
 "Uykuyu engelleyen süreç yok" = "No Processes Preventing Sleep";
-"Uykuyu engelleyen süreçler" = "Processes preventing sleep";
 "Uyu" = "Sleep";
 "Uzak oturumlar uyanık tutar" = "Remote sessions keep awake";
 "Uzun uykudan sonra Mac tamamen kapalı duruma geçer (Intel)." = "After a long sleep the Mac powers off completely (Intel).";
@@ -1030,7 +984,6 @@
 "Zayıf" = "Poor";
 "Zombi" = "Zombie";
 "Zorla Sonlandır" = "Force Quit";
-"alınamadı" = "unavailable";
 "brew unpin ile sabitlemeyi kaldırmadan güncellenemez" = "Can’t be updated until you unpin it with brew unpin";
 "bu ekran" = "this display";
 "geliştirme" = "development";
@@ -1042,8 +995,6 @@
 "macOS kaydı etkin. Sonraki oturum açılışında başlatılır." = "Registered with macOS. MacPocket opens the next time you log in.";
 "macOS kısayol dinleyicisini başlatamadı." = "macOS couldn’t start the shortcut listener.";
 "macOS oturumu için kritik, sisteme veya başka bir kullanıcıya ait süreçler MacPocket'ten sonlandırılamaz." = "Processes critical to your macOS session, or owned by the system or another user, can’t be quit from MacPocket.";
-"macOS'un disk üzerindeki swap alanı kullanımını gösterir." = "Shows how much of macOS’s swap space on disk is in use.";
-"macOS'un sunduğu termal uyarı ve performans sınırı bilgisini okur; sensör sıcaklığı ölçmez." = "Reads the thermal warning and performance limit information macOS provides; it doesn’t measure sensor temperatures.";
 "macOS, sanal bellek, APFS anlık görüntüleri ve ölçülmeyen diğer veriler." = "macOS, virtual memory, APFS snapshots and other unmeasured data.";
 "macOS’un bildirdiği ek güç ayarı." = "Additional power setting reported by macOS.";
 "pmset -g assertions okunuyor…" = "Reading pmset -g assertions…";
@@ -1070,12 +1021,7 @@
 "Çöp’e Taşı…" = "Move to Trash…";
 "Çöp’e taşınıyor…" = "Moving to Trash…";
 "Çık" = "Quit";
-"Çıktı" = "Output";
-"Çıktı boyut sınırına ulaştı. Gösterilen kayıt kısmi ve kesilmiştir." = "The output hit the size limit. The record shown is partial and truncated.";
-"Çıktı yok." = "No output.";
-"Çıktıda ara…" = "Search Output…";
 "Çıkış" = "Quitting";
-"Çıkış kodu" = "Exit code";
 "Ölçüm aralığında enerji kullanan süreç yok." = "No processes used energy during the sampling interval.";
 "Ölçüm duraklatıldı" = "Monitoring Paused";
 "Ölçüm sınıra ulaştı; boyut eksik olabilir." = "Measurement hit a limit; the size may be incomplete.";
@@ -1112,7 +1058,6 @@
 "İndirilenler" = "Downloads";
 "İndirilenler klasörü." = "Downloads folder.";
 "İptal Et" = "Cancel";
-"İptal ediliyor…" = "Cancelling…";
 "İstisnalar" = "Exceptions";
 "İzin Ver" = "Allow";
 "İzin İste" = "Request Permission";

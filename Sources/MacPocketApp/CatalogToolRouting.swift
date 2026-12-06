@@ -39,7 +39,8 @@ extension PocketModel {
         case "startup-items": navigation.open(.startupItems)
         case "maintenance": navigation.open(.maintenance)
         case "task-manager": navigation.open(PerformanceTab.processes)
-        case "system-reports": navigation.open(.diagnostics)
+        // The former Sistem Raporları tool: Sistem İzleme shows the same data structured.
+        case "system-reports": navigation.open(PerformanceTab.overview)
         case "window-switcher": navigation.open(.windowSwitcher)
         case "hidden-settings": navigation.open(.hiddenSettings)
         case "clipboard": navigation.open(.clipboard)

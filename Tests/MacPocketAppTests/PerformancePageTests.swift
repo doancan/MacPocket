@@ -24,6 +24,38 @@ final class PerformancePageTests: XCTestCase {
         XCTAssertNil(destination.tool)
     }
 
+    /// Sistem Raporları showed raw dumps of what Sistem İzleme shows structured; its old names open the overview.
+    func testTheRemovedSystemReportsToolOpensTheOverviewTab() {
+        defaults.set(LaunchDestination.lastVisitedSetting, forKey: PocketPreferenceKey.launchPage)
+        defaults.set(PocketPage.tools.rawValue, forKey: LaunchDestination.lastPageKey)
+        defaults.set("Sistem Raporları", forKey: LaunchDestination.lastToolKey)
+        defaults.set(PerformanceTab.cpu.rawValue, forKey: LaunchDestination.lastPerformanceTabKey)
+        let destination = LaunchDestination.atLaunch(from: defaults)
+        XCTAssertEqual(destination.page, .performance)
+        XCTAssertEqual(destination.performanceTab, .overview)
+        XCTAssertNil(destination.tool)
+        XCTAssertNil(PocketTool.stored("Sistem Raporları"), "no tool page is left behind")
+    }
+
+    func testTheSystemReportsIDOpensTheOverviewTab() {
+        let model = PocketModel(startMonitoring: false)
+        model.navigation.open(PerformanceTab.cpu)
+        model.navigation.select(.tools)
+        model.openCatalogTool("system-reports")
+        XCTAssertEqual(model.navigation.page, .performance)
+        XCTAssertEqual(model.navigation.performanceTab, .overview)
+        XCTAssertNil(model.navigation.tool)
+        XCTAssertFalse(HubTool.catalog.contains { $0.id == "system-reports" })
+    }
+
+    /// Sistem İzleme is a page, not a tile, so a starred Sistem Raporları has no tile to become: the hub drops it,
+    /// as it drops the former Görev Yöneticisi.
+    func testAStarredSystemReportsToolLeavesNoFavoriteBehind() {
+        let canonical = HubTool.canonicalID("system-reports")
+        XCTAssertFalse(HubTool.catalog.contains { $0.id == canonical })
+        XCTAssertFalse(SidebarSearchIndex.shared.items.contains { $0.destination == .tool("system-reports") })
+    }
+
     func testTheLastPerformanceTabIsRestored() {
         defaults.set(LaunchDestination.lastVisitedSetting, forKey: PocketPreferenceKey.launchPage)
         LaunchDestination(page: .performance, performanceTab: .cpu).remember(in: defaults)

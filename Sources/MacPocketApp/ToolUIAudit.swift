@@ -165,7 +165,7 @@ enum ToolUIAudit {
         let originalFrame = window.frame
         var rows: [[String: Any]] = []
         let changed = ["startup-items", "network-traffic", "peripherals", "usb-eject", "disk-health",
-                       "audio", "recorder", "system-reports", "local-network", "screen-cleaning"]
+                       "audio", "recorder", "local-network", "screen-cleaning"]
         let tools = CommandLine.arguments.contains("--audit-tools-changed") ? changed : ToolsHubView.diagnosticCatalogIDs
         func save() {
             let report: [String: Any] = ["rows": rows, "scope": "read-only navigation and in-process accessibility tree",
