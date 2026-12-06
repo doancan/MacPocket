@@ -104,6 +104,17 @@ final class WhatsNewLinkTests: XCTestCase {
         XCTAssertNil(WhatsNewLink.destination(forArea: "Settings"))
     }
 
+    /// New, improved, changed and removed are different things: each section gets its own heading, once, and only
+    /// the fixes are left out of the headings (they are folded at the end).
+    func testEverySectionHasItsOwnHeading() {
+        let headed = ReleaseNotes.SectionKind.whatsNewHeadings
+        XCTAssertEqual(headed.count, Set(headed).count, "a section is headed twice")
+        XCTAssertEqual(Set(headed).union([.fixed]), Set(ReleaseNotes.SectionKind.allCases))
+        XCTAssertFalse(headed.contains(.fixed))
+        let titles = ReleaseNotes.SectionKind.allCases.map { "\($0.whatsNewTitle)" }
+        XCTAssertEqual(titles.count, Set(titles).count, "two sections share a heading")
+    }
+
     /// Every catalog id the map uses must still route somewhere, or "Aç" would silently do nothing.
     @MainActor
     func testEveryCatalogLinkStillExists() {
@@ -125,6 +136,8 @@ final class WhatsNewLinkTests: XCTestCase {
         XCTAssertEqual(PocketLinks.changelog(language: "tr").absoluteString, "https://macpocket.app/tr/changelog/")
         XCTAssertEqual(PocketLinks.changelog(language: "en").absoluteString, "https://macpocket.app/changelog/")
         XCTAssertEqual(PocketLinks.changelog(language: nil).absoluteString, "https://macpocket.app/changelog/")
+        XCTAssertEqual(PocketLinks.changelog(language: "de").absoluteString, "https://macpocket.app/changelog/",
+                       "a language added later reads the English changelog")
     }
 }
 

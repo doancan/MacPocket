@@ -2397,8 +2397,10 @@
 "Önceki sürümler" = "Earlier versions";
 "Tüm değişiklik geçmişi" = "Full change history";
 "Tamam" = "OK";
-"Yeni ve iyileştirilen" = "New and improved";
-"Değişen ve kaldırılan" = "Changed and removed";
+"İyileştirilen" = "Improved";
+"Değişen" = "Changed";
+"Kaldırılan" = "Removed";
+"Düzeltilen" = "Fixed";
 "%@ aç" = "Open %@";
 "Arka planda indir; çıkışta veya tek tıkla kur" = "Download in the background; install on quit or with one click";
 "MacPocket %@ hazır" = "MacPocket %@ is ready";

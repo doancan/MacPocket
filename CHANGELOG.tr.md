@@ -9,6 +9,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ### Improved
 - **Yenilikler:** Her değişiklik büyük ikonlar olmadan, tireyle başlayan tek bir satırdır.
+- **Yenilikler:** Yeni, iyileştirilen, değişen ve kaldırılan maddeler ayrı başlıklar altında.
 
 ## 1.3.3 — December 6, 2026
 
