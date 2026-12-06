@@ -188,6 +188,8 @@ jobs:
           if not match or not match.group(1).strip(): raise SystemExit('Release notes are missing')
           body=match.group(1).strip()
           body=re.sub(r'\]\((docs/[^)]+)\)',lambda m: ']('+f'https://github.com/{repository}/blob/{tag}/'+m.group(1)+')',body)
+          # GitHub cannot tell who reads the page, so the notes are English and point Turkish readers to theirs.
+          body+=f"\n\nTürkçe sürüm notları: https://macpocket.app/tr/changelog/#v{version.replace('.','-')}"
           pathlib.Path(destination).write_text(body+'\n')
           PY
           gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.dmg dist/SHA256SUMS dist/appcast.xml \
