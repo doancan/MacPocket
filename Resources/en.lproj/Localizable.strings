@@ -2156,7 +2156,7 @@
 "Kaydedildi; DNS önbelleği temizlendi." = "Saved; the DNS cache was flushed.";
 "Kaydedilmemiş değişiklikler var. Kaydederken macOS yönetici parolasını sorar; önceki dosya yedeklenir." = "You have unsaved changes. macOS asks for an administrator password when saving; the previous file is backed up.";
 "Konum ayarlarını aç" = "Open Location settings";
-"Liste %lld saniyede bir yenilenir. Güç, macOS’un aygıta ayırdığı akımdır; anlık tüketim değildir." = "The list refreshes every %lld seconds. Power is the current macOS allotted to the device, not its live draw.";
+"Güç, macOS’un aygıta ayırdığı akımdır; anlık tüketim değildir." = "Power is the current macOS allotted to the device, not its live draw.";
 "MacPocket’in son kaydetmeden önce aldığı yedeği geri yükle" = "Restore the backup MacPocket made before the last save";
 "Mükemmel" = "Excellent";
 "NVMe disk" = "NVMe drive";
