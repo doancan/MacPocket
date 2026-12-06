@@ -8,6 +8,10 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ### Improved
 - **What's New:** Each change is one line starting with a dash, without the large icons.
 
+### Fixed
+- **Mouse:** Scrolling settings follow Accessibility being granted or revoked without bringing MacPocket to the front.
+- **Mouse:** When macOS refuses scroll events, the Scrolling tab says so and offers Try Again.
+
 ## 1.3.3 — December 6, 2026
 
 ### Features

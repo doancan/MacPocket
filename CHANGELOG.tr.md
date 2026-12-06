@@ -10,6 +10,10 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ### Improved
 - **Yenilikler:** Her değişiklik büyük ikonlar olmadan, tireyle başlayan tek bir satırdır.
 
+### Fixed
+- **Fare:** Kaydırma ayarları, Erişilebilirlik izni verildiğinde ya da geri alındığında MacPocket’i öne getirmeden uyum sağlar.
+- **Fare:** macOS kaydırma olaylarını vermezse Kaydırma sekmesi bunu söyler ve Yeniden Dene sunar.
+
 ## 1.3.3 — December 6, 2026
 
 ### Features

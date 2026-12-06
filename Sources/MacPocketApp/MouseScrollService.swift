@@ -12,30 +12,48 @@ final class MouseScrollService: ObservableObject {
     #endif
     private(set) var moduleRunning = false
 
-    @Published var settings = MouseScrollSettings.load(from: .standard) {
+    @Published var settings: MouseScrollSettings {
         didSet {
             guard settings != oldValue else { return }
-            settings.save(to: .standard)
-            configureTap()
+            settings.save(to: defaults)
+            configureTap(resetFailure: true)
         }
     }
     @Published private(set) var tapActive = false
+    /// Set when macOS refused the event tap; cleared by a retry, a settings change or a permission change.
+    @Published private(set) var failure: String?
 
     private var activationObserver: NSObjectProtocol?
     private var workspaceObserver: NSObjectProtocol?
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
+    /// Follows Accessibility being granted or revoked while MacPocket is in the background.
+    private var permissionTimer: Timer?
+    private var trusted: Bool
+    private let defaults: UserDefaults
+    private let isTrusted: () -> Bool
+    /// Installs the event tap; false when macOS refused it. Replaced in tests, which never touch real input.
+    private let tapInstaller: ((MouseScrollService) -> Bool)?
+    private var creationFailed = false
     private var scroller = SmoothScroller()
     private var frameTimer: Timer?
     nonisolated static let marker: Int64 = 0x4D50_5343
     private var glideTarget: pid_t?
     private static let frameRate = 60.0
 
-    private init() {}
+    init(defaults: UserDefaults = .standard, isTrusted: @escaping () -> Bool = { AXIsProcessTrusted() },
+         tapInstaller: ((MouseScrollService) -> Bool)? = nil) {
+        self.defaults = defaults
+        self.isTrusted = isTrusted
+        self.tapInstaller = tapInstaller
+        trusted = isTrusted()
+        settings = MouseScrollSettings.load(from: defaults)
+    }
 
     func stopForModule() {
         moduleRunning = false
         configureTap()
+        if failure != nil { failure = nil }
         frameTimer?.invalidate()
         frameTimer = nil
         scroller = SmoothScroller()
@@ -47,34 +65,33 @@ final class MouseScrollService: ObservableObject {
     }
 
     func start() {
-        guard !moduleRunning, PocketModule.mouseScroll.isAvailable() else { return }
+        guard !moduleRunning, PocketModule.mouseScroll.isAvailable(in: defaults) else { return }
         moduleRunning = true
-        configureTap()
+        configureTap(resetFailure: true)
         activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.configureTap() }
+            MainActor.assumeIsolated { self?.configureTap(resetFailure: true) }
         }
         workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.stopGlide() }
         }
     }
 
-    func configureTap() {
-        let wanted = moduleRunning && settings.enabled && AXIsProcessTrusted()
-        if wanted && tap == nil {
-            let callback: CGEventTapCallBack = { _, type, event, context in
-                guard let context else { return Unmanaged.passUnretained(event) }
-                let service = Unmanaged<MouseScrollService>.fromOpaque(context).takeUnretainedValue()
-                let keep: Bool = MainActor.assumeIsolated { service.handle(type, event) }
-                return keep ? Unmanaged.passUnretained(event) : nil
-            }
-            if let created = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-                                               eventsOfInterest: CGEventMask(1 << CGEventType.scrollWheel.rawValue), callback: callback,
-                                               userInfo: Unmanaged.passUnretained(self).toOpaque()) {
-                let runLoopSource = CFMachPortCreateRunLoopSource(nil, created, 0)
-                CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
-                CGEvent.tapEnable(tap: created, enable: true)
-                tap = created
-                source = runLoopSource
+    /// Tries again after a refused event tap (the page's Yeniden Dene).
+    func retry() { configureTap(resetFailure: true) }
+
+    func configureTap(resetFailure: Bool = false) {
+        let nowTrusted = isTrusted()
+        if resetFailure || nowTrusted != trusted {
+            creationFailed = false
+            if failure != nil { failure = nil }
+        }
+        trusted = nowTrusted
+        let enabled = moduleRunning && settings.enabled
+        let wanted = enabled && nowTrusted
+        if wanted && tap == nil && !creationFailed {
+            if !(tapInstaller ?? { $0.installTap() })(self) {
+                creationFailed = true
+                failure = String(localized: "Fare olayları alınamadı. Erişilebilirlik iznini kontrol edip yeniden dene.")
             }
         } else if !wanted, let tap {
             CGEvent.tapEnable(tap: tap, enable: false)
@@ -84,7 +101,41 @@ final class MouseScrollService: ObservableObject {
             source = nil
         }
         if !wanted { frameTimer?.invalidate(); frameTimer = nil; scroller = SmoothScroller() }
-        tapActive = tap != nil
+        if tapActive != (tap != nil) { tapActive = tap != nil }
+        schedulePermissionCheck(enabled)
+    }
+
+    /// Creates the session event tap for wheel events; false when macOS refuses it.
+    private func installTap() -> Bool {
+        let callback: CGEventTapCallBack = { _, type, event, context in
+            guard let context else { return Unmanaged.passUnretained(event) }
+            let service = Unmanaged<MouseScrollService>.fromOpaque(context).takeUnretainedValue()
+            let keep: Bool = MainActor.assumeIsolated { service.handle(type, event) }
+            return keep ? Unmanaged.passUnretained(event) : nil
+        }
+        guard let created = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                              eventsOfInterest: CGEventMask(1 << CGEventType.scrollWheel.rawValue), callback: callback,
+                                              userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return false }
+        let runLoopSource = CFMachPortCreateRunLoopSource(nil, created, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
+        CGEvent.tapEnable(tap: created, enable: true)
+        tap = created
+        source = runLoopSource
+        return true
+    }
+
+    /// While the tool is on, checks Accessibility every second, so granting or revoking it in System Settings takes
+    /// effect without bringing MacPocket to the front. Publishes nothing unless something changed.
+    private func schedulePermissionCheck(_ enabled: Bool) {
+        if enabled, permissionTimer == nil {
+            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.configureTap() } }
+            timer.tolerance = 0.3
+            RunLoop.main.add(timer, forMode: .common)
+            permissionTimer = timer
+        } else if !enabled {
+            permissionTimer?.invalidate()
+            permissionTimer = nil
+        }
     }
 
     /// Returns false to drop the event (replaced by a glide).
