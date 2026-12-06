@@ -35,10 +35,19 @@ public enum MaintenanceSupport: Equatable, Sendable {
 public struct MaintenanceStep: Equatable, Sendable {
     public let executable: String
     public let arguments: [String]
+    /// Exit codes that mean the step did its job.
+    public let successStatuses: Set<Int32>
 
-    public init(_ executable: String, _ arguments: [String]) {
+    public init(_ executable: String, _ arguments: [String], successStatuses: Set<Int32> = [0]) {
         self.executable = executable
         self.arguments = arguments
+        self.successStatuses = successStatuses
+    }
+
+    /// Restarts a process by name. `killall` exits 1 when no such process runs (Finder can be quit, for
+    /// example), and then there is nothing to restart: launchd brings it back on demand.
+    public static func restart(_ process: String) -> MaintenanceStep {
+        MaintenanceStep("/usr/bin/killall", [process], successStatuses: [0, 1])
     }
 
     public var commandLine: String { ([executable] + arguments).joined(separator: " ") }
@@ -117,7 +126,7 @@ public enum MaintenanceCatalog {
             make(.restartInterface, .interface, String(localized: "Dock, Finder ve Menü Çubuğu"),
                  String(localized: "Takılan ya da yanlış çizilen Dock, Finder pencereleri ve menü çubuğu simgelerini yeniden başlatır."),
                  "arrow.triangle.2.circlepath",
-                 [.init("/usr/bin/killall", ["Dock"]), .init("/usr/bin/killall", ["Finder"]), .init("/usr/bin/killall", ["SystemUIServer"])],
+                 [.restart("Dock"), .restart("Finder"), .restart("SystemUIServer")],
                  recommended: false, caution: String(localized: "Finder pencereleri bir an kapanıp yeniden açılır.")),
             make(.spotlight, .system, String(localized: "Spotlight Dizinini Yeniden Oluştur"),
                  String(localized: "Arama sonuçları eksik ya da yanlışsa başlangıç diskinin arama dizinini sıfırdan oluşturur."),
@@ -212,7 +221,7 @@ public enum MaintenanceRunner {
             do {
                 let result = try await execute(step.executable, step.arguments, task.timeout)
                 lastOutput = result.output
-                guard result.status == 0 else {
+                guard step.successStatuses.contains(result.status) else {
                     let lines = { (text: String) in
                         text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                     }
@@ -244,7 +253,10 @@ public enum MaintenanceRunner {
                 for word in [step.executable] + step.arguments where word.range(of: safe, options: .regularExpression) == nil {
                     throw MaintenanceAdministratorError.failed(word)
                 }
-                return step.commandLine
+                guard step.successStatuses != [0] else { return step.commandLine }
+                // The same exit codes count as success as in the user-level runner.
+                let accepted = step.successStatuses.sorted().map { "[ $s -eq \($0) ]" }.joined(separator: " || ")
+                return "{ \(step.commandLine); s=$?; \(accepted); }"
             }
             return "( \(steps.joined(separator: " && ")) ) >/dev/null 2>&1; echo \(statusMarker):\(task.id.rawValue):$?"
         }.joined(separator: "; ")
