@@ -49,6 +49,37 @@ public struct DarwinProcessSignaler: ProcessSignaling {
     }
 }
 
+/// What the loop needs to know about the Mac right now.
+public struct FreezeConditions: Equatable, Sendable {
+    public let onBattery: Bool
+    /// Processes playing or recording sound. Nil when they could not be read; then nothing new is frozen, since
+    /// freezing an app mid-call or mid-song is worse than leaving it running.
+    public let audioClientPIDs: Set<pid_t>?
+
+    public init(onBattery: Bool, audioClientPIDs: Set<pid_t>?) {
+        self.onBattery = onBattery
+        self.audioClientPIDs = audioClientPIDs
+    }
+}
+
+/// The outcome of “Şimdi dondur”.
+public enum FreezeNowResult: Equatable, Sendable {
+    case frozen
+    /// In front, protected, already frozen or no longer running.
+    case notFreezable
+    case playingAudio
+    /// The audio state could not be read, so the app was left running.
+    case audioUnknown
+}
+
+/// Why an app that is due to freeze is still running.
+public enum FreezeHold: Equatable, Sendable {
+    /// It (or one of its helpers) has sound input or output running.
+    case audioInUse
+    /// The audio state could not be read.
+    case audioUnknown
+}
+
 /// A frozen app and the helper processes stopped with it.
 public struct FrozenApp: Equatable, Sendable {
     public let bundleID: String
@@ -80,6 +111,15 @@ public final class AppFreezerController {
     /// When each app was last seen leaving the front, or first seen in the background. Counting starts from
     /// MacPocket's own observation: an app's launch date says nothing about how long it has been in the back.
     private var backgroundSince: [pid_t: Date] = [:]
+    /// Due apps left running because of sound, and when to look again. An app can hold its output open for days
+    /// (a simulator, a muted game), so checking it every 15 s would read the process table and the audio state
+    /// forever; the wait doubles from one minute up to `maximumHoldDelay` and restarts when the app stops being due.
+    private var holdStates: [pid_t: (hold: FreezeHold, retryAt: Date, attempts: Int)] = [:]
+    nonisolated static let firstHoldDelay: TimeInterval = 60
+    nonisolated static let maximumHoldDelay: TimeInterval = 15 * 60
+
+    /// Why each due app is still running, for the page.
+    public var holds: [pid_t: FreezeHold] { holdStates.mapValues(\.hold) }
 
     private let apps: any RunningAppsReading
     private let signals: any ProcessSignaling
@@ -105,7 +145,7 @@ public final class AppFreezerController {
 
     /// Thaws what must thaw and freezes ruled apps past their delay. `processes` is the process table read just
     /// before; nil when it was not read, and then nothing new is frozen: the app's helpers are not known.
-    public func evaluate(now: Date, processes: [ProcessLineage]?) {
+    public func evaluate(now: Date, conditions: FreezeConditions, processes: [ProcessLineage]?) {
         // Nothing to freeze and nothing frozen: skip scanning every running app.
         guard settings.hasWork || !frozen.isEmpty else { return }
         let running = apps.runningApps().filter { $0.pid > 1 && $0.pid != ownPID }
@@ -113,41 +153,59 @@ public final class AppFreezerController {
         // An exit MacPocket did not hear about.
         for pid in frozen.keys where !runningPIDs.contains(pid) { appTerminated(pid) }
         backgroundSince = backgroundSince.filter { runningPIDs.contains($0.key) }
+        holdStates = holdStates.filter { runningPIDs.contains($0.key) }
         for app in running {
             if app.isFrontmost { backgroundSince[app.pid] = now }
             let since = backgroundSince[app.pid] ?? now
             backgroundSince[app.pid] = since
-            switch decision(for: app, since: since, now: now) {
+            switch decision(for: app, since: since, now: now, onBattery: conditions.onBattery) {
             case .freeze?:
-                if let processes { freeze(app, origin: .automatic, processes: processes, running: runningPIDs) }
+                // Without the table nothing is decided: the helpers, which may be the ones playing, are unknown.
+                guard let processes, !isHeld(app.pid, now: now) else { continue }
+                guard let audio = conditions.audioClientPIDs else {
+                    hold(app.pid, .audioUnknown, now: now)
+                    continue
+                }
+                guard !isPlayingAudio(app, audio: audio, processes: processes, running: runningPIDs) else {
+                    hold(app.pid, .audioInUse, now: now)
+                    continue
+                }
+                holdStates[app.pid] = nil
+                freeze(app, origin: .automatic, processes: processes, running: runningPIDs)
             case .thaw?:
+                holdStates[app.pid] = nil
                 thaw(app.pid, now: now)
             case nil:
-                break
+                // Not due any more (in front, rule removed, plugged in): the next time it is due starts afresh.
+                if frozen[app.pid] == nil { holdStates[app.pid] = nil }
             }
         }
     }
 
-    /// True when `evaluate` would freeze an app now, so the caller knows to read the process table first instead
-    /// of scanning every process on every check. Changes nothing.
-    public func hasFreezeDue(now: Date) -> Bool {
+    /// True when `evaluate` would freeze an app now, so the caller knows to read the process table and the audio
+    /// state first instead of on every check. Changes nothing. An app held back by sound is not due again until
+    /// its wait is over.
+    public func hasFreezeDue(now: Date, onBattery: Bool) -> Bool {
         guard settings.hasWork else { return false }
         return apps.runningApps().contains { app in
-            guard app.pid > 1, app.pid != ownPID, let since = backgroundSince[app.pid] else { return false }
-            return decision(for: app, since: since, now: now) == .freeze
+            guard app.pid > 1, app.pid != ownPID, !isHeld(app.pid, now: now), let since = backgroundSince[app.pid] else { return false }
+            return decision(for: app, since: since, now: now, onBattery: onBattery) == .freeze
         }
     }
 
     /// Freezes a background app at the person's request. It stays frozen, rule or not, until they bring it
-    /// forward, thaw it or turn the feature off. Returns false when the app can't be frozen.
+    /// forward, thaw it or turn the feature off.
     @discardableResult
-    public func freezeNow(_ pid: pid_t, now: Date, processes: [ProcessLineage]) -> Bool {
-        guard pid > 1, pid != ownPID, frozen[pid] == nil else { return false }
+    public func freezeNow(_ pid: pid_t, now: Date, audioClientPIDs: Set<pid_t>?, processes: [ProcessLineage]) -> FreezeNowResult {
+        guard pid > 1, pid != ownPID, frozen[pid] == nil else { return .notFreezable }
         let running = apps.runningApps()
         guard let app = running.first(where: { $0.pid == pid }), !app.isFrontmost, AppFreezer.canFreeze(app.bundleID) else {
-            return false
+            return .notFreezable
         }
-        return freeze(app, origin: .manual, processes: processes, running: Set(running.map(\.pid)))
+        let runningPIDs = Set(running.map(\.pid))
+        guard let audio = audioClientPIDs else { return .audioUnknown }
+        guard !isPlayingAudio(app, audio: audio, processes: processes, running: runningPIDs) else { return .playingAudio }
+        return freeze(app, origin: .manual, processes: processes, running: runningPIDs) ? .frozen : .notFreezable
     }
 
     public func thaw(_ pid: pid_t, now: Date) {
@@ -177,6 +235,7 @@ public final class AppFreezerController {
     /// it would stay stopped with nothing left to resume them, so the helpers recorded at freeze time are resumed.
     public func appTerminated(_ pid: pid_t) {
         backgroundSince[pid] = nil
+        holdStates[pid] = nil
         guard let app = frozen.removeValue(forKey: pid) else { return }
         for helper in app.helpers { signals.send(SIGCONT, to: helper) }
         persist()
@@ -185,12 +244,32 @@ public final class AppFreezerController {
     /// Forgets the background times (the module stopped; it starts counting afresh when it starts again).
     public func forgetObservations() {
         backgroundSince = [:]
+        holdStates = [:]
     }
 
-    private func decision(for app: FreezerRunningApp, since: Date, now: Date) -> AppFreezer.Decision? {
+    private func decision(for app: FreezerRunningApp, since: Date, now: Date, onBattery: Bool) -> AppFreezer.Decision? {
         let state = AppFreezer.AppState(bundleID: app.bundleID, isFrontmost: app.isFrontmost, backgroundSince: since,
                                         frozen: frozen[app.pid]?.origin)
-        return AppFreezer.decide(state, settings: settings, now: now)
+        return AppFreezer.decide(state, settings: settings, now: now, onBattery: onBattery)
+    }
+
+    private func isHeld(_ pid: pid_t, now: Date) -> Bool {
+        holdStates[pid].map { now < $0.retryAt } ?? false
+    }
+
+    private func hold(_ pid: pid_t, _ hold: FreezeHold, now: Date) {
+        let attempts = (holdStates[pid]?.attempts ?? 0) + 1
+        let delay = min(Self.firstHoldDelay * pow(2, Double(min(attempts - 1, 10))), Self.maximumHoldDelay)
+        holdStates[pid] = (hold, now + delay, attempts)
+    }
+
+    /// Sound often comes from a helper (a web page plays in Safari's WebContent process), so the whole family counts.
+    private func isPlayingAudio(_ app: FreezerRunningApp, audio: Set<pid_t>, processes: [ProcessLineage],
+                                running: Set<pid_t>) -> Bool {
+        guard !audio.isEmpty else { return false }
+        return audio.contains(app.pid) || AppProcessFamily.helpers(
+            of: app.pid, appBundlePath: app.bundlePath, in: processes, ownPID: ownPID, otherApps: running.subtracting([app.pid])
+        ).contains { audio.contains($0.pid) }
     }
 
     /// Stops the app, then its helpers. Each step is recorded before its signal, so a crash at any point leaves a

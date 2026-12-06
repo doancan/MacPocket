@@ -861,6 +861,22 @@
 			<string>%lld apps</string>
 		</dict>
 	</dict>
+	<key>%lld uygulama dondurulmuş</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld app frozen</string>
+			<key>other</key>
+			<string>%lld apps frozen</string>
+		</dict>
+	</dict>
 	<key>%lld uyku engeli</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

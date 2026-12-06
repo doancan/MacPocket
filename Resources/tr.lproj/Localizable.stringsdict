@@ -267,6 +267,11 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld uygulama</string>
 	</dict>
+	<key>%lld uygulama dondurulmuş</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld uygulama dondurulmuş</string>
+	</dict>
 	<key>%lld uyku engeli</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

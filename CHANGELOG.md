@@ -7,6 +7,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ### Features
 - **Startup Items:** The page also lists login items and helpers that apps carry inside their bundle, and splits what you can act on from what macOS and apps manage. Your own agents can be turned on or off in place, leftovers whose program was deleted are flagged, and your own leftovers and broken files can be moved to the Trash after a confirmation; for leftovers and broken files installed for all users, the exact Terminal command to remove them is shown to copy.
+- **App Freezer:** The page shows how many apps are frozen with a "Resume All" button, and a rule can freeze its app only while the Mac runs on battery. Apps playing or recording sound are never frozen, and their row says so while the rule waits for the sound to stop. Apps that can’t be frozen, such as terminals and code editors, are listed with the reason. Two running copies of an app show where each lives and its version, and "Freeze Now" explains why it is unavailable for the app in front.
 
 ### Improved
 - **Tools:** Quick Actions has its own tile under System and Maintenance on the Tools page. Before, it could only be opened from the Overview and the Command Bar.

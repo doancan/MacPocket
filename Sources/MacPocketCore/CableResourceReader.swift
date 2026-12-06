@@ -148,7 +148,7 @@ public enum CableResourceReader {
         return (items, true)
     }
 
-    private static func audioArray(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
+    static func audioArray(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
                                    scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> [UInt32]? {
         var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain), size: UInt32 = 0
         guard AudioObjectGetPropertyDataSize(object, &address, 0, nil, &size) == noErr, size <= 65536, size % 4 == 0 else { return nil }
@@ -157,7 +157,7 @@ public enum CableResourceReader {
         guard AudioObjectGetPropertyData(object, &address, 0, nil, &size, &values) == noErr else { return nil }
         return values
     }
-    private static func audioValue(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> UInt32? {
+    static func audioValue(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> UInt32? {
         var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var size: UInt32 = 4, value: UInt32 = 0
         return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr ? value : nil
