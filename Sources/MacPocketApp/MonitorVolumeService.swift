@@ -13,7 +13,7 @@ final class MonitorVolumeService: ObservableObject {
     private let moduleProbe = ModuleServiceProbe("MonitorVolumeService")
     #endif
 
-    struct Settings: Codable, Equatable {
+    struct Settings: DefaultedSettings, Equatable {
         var keysEnabled = false
         static let storageKey = "MacPocket.monitorVolume.settings"
     }
@@ -59,8 +59,7 @@ final class MonitorVolumeService: ObservableObject {
     private var refreshAgain = false
 
     private init() {
-        settings = UserDefaults.standard.data(forKey: Settings.storageKey)
-            .flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
+        settings = Settings.stored(in: .standard, key: Settings.storageKey)
     }
 
     func start() {
@@ -194,8 +193,8 @@ final class MonitorVolumeService: ObservableObject {
         route = .monitor(monitor)
         write(monitor, muteChanged: wasMuted != monitor.state.muted)
         guard showIndicator else { return }
-        let brightness = UserDefaults.standard.data(forKey: DisplayBrightnessService.Settings.storageKey)
-            .flatMap { try? JSONDecoder().decode(DisplayBrightnessService.Settings.self, from: $0) } ?? DisplayBrightnessService.Settings()
+        let brightness = DisplayBrightnessService.Settings.stored(in: .standard,
+                                                                                       key: DisplayBrightnessService.Settings.storageKey)
         guard brightness.showIndicator else { return }
         BrightnessIndicator.show(level: monitor.state.effectiveLevel, on: Self.displayUnderPointer() ?? monitor.display,
                                  position: brightness.indicatorPosition ?? .topRight, style: brightness.indicatorStyle ?? .modern,

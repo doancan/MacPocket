@@ -12,14 +12,13 @@ public enum ApplicationUpdateSource: String, Codable, CaseIterable, Sendable, Id
     }
 }
 
-public struct ApplicationUpdateSettings: Codable, Equatable, Sendable {
+public struct ApplicationUpdateSettings: DefaultedSettings, Equatable, Sendable {
     public var sources: Set<ApplicationUpdateSource> = [.homebrew]
     public var includePrereleases = false
     public var country = Locale.current.region?.identifier ?? "TR"
     public init() {}
     public static func load(from defaults: UserDefaults) -> Self {
-        guard let data = defaults.data(forKey: "MacPocket.applicationUpdateSources"), let value = try? JSONDecoder().decode(Self.self, from: data) else { return .init() }
-        return value
+        stored(in: defaults, key: "MacPocket.applicationUpdateSources")
     }
     public func save(to defaults: UserDefaults) { if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: "MacPocket.applicationUpdateSources") } }
 }

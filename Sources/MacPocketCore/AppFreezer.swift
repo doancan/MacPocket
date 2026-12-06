@@ -16,7 +16,7 @@ public struct AppFreezeRule: Codable, Hashable, Identifiable, Sendable {
     public static let delayChoices = [1, 5, 15, 30, 60]
 }
 
-public struct AppFreezerSettings: Codable, Equatable, Sendable {
+public struct AppFreezerSettings: DefaultedSettings, Equatable, Sendable {
     public var enabled = false
     public var rules: [AppFreezeRule] = []
     public static let storageKey = "MacPocket.freezer.settings"
@@ -28,7 +28,7 @@ public struct AppFreezerSettings: Codable, Equatable, Sendable {
 
     public static func load(from defaults: UserDefaults) -> AppFreezerSettings {
         guard let data = defaults.data(forKey: storageKey),
-              var settings = try? JSONDecoder().decode(AppFreezerSettings.self, from: data) else { return AppFreezerSettings() }
+              var settings = decodeKeepingStoredValues(from: data) else { return AppFreezerSettings() }
         // Rules for apps that must never be paused are dropped even if a file says otherwise.
         settings.rules.removeAll { !AppFreezer.canFreeze($0.bundleID) }
         return settings

@@ -17,7 +17,7 @@ public enum GuardedShortcut: String, Codable, CaseIterable, Sendable {
     public var symbol: String { self == .quit ? "⌘Q" : "⌘W" }
 }
 
-public struct QuitGuardSettings: Codable, Equatable, Sendable {
+public struct QuitGuardSettings: DefaultedSettings, Equatable, Sendable {
     public enum Scope: String, Codable, CaseIterable, Sendable {
         /// Every app except `apps`.
         case allExcept
@@ -50,7 +50,7 @@ public struct QuitGuardSettings: Codable, Equatable, Sendable {
 
     public static func load(from defaults: UserDefaults) -> QuitGuardSettings {
         guard let data = defaults.data(forKey: storageKey),
-              var settings = try? JSONDecoder().decode(QuitGuardSettings.self, from: data) else { return QuitGuardSettings() }
+              var settings = decodeKeepingStoredValues(from: data) else { return QuitGuardSettings() }
         settings.holdDuration = min(max(settings.holdDuration, holdRange.lowerBound), holdRange.upperBound)
         settings.doublePressInterval = min(max(settings.doublePressInterval, doublePressRange.lowerBound), doublePressRange.upperBound)
         return settings

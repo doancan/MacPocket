@@ -84,7 +84,7 @@ public struct TrackpadTapRecognizer: Sendable {
 }
 
 /// What each trackpad tap does. Off by default; a three-finger tap is a middle click once turned on.
-public struct TrackpadGestureSettings: Codable, Equatable, Sendable {
+public struct TrackpadGestureSettings: DefaultedSettings, Equatable, Sendable {
     public var enabled = false
     public var bindings: [String: MouseButtonBinding] = [TrackpadTapGesture.threeFingerTap.rawValue: .init(.middleClick)]
     public static let storageKey = "MacPocket.trackpadGestures.settings"
@@ -96,7 +96,7 @@ public struct TrackpadGestureSettings: Codable, Equatable, Sendable {
 
     public static func load(from defaults: UserDefaults) -> Self {
         guard let data = defaults.data(forKey: storageKey), data.count <= 65_536,
-              var settings = try? JSONDecoder().decode(Self.self, from: data) else { return .init() }
+              var settings = decodeKeepingStoredValues(from: data) else { return .init() }
         settings.bindings = settings.bindings.filter { TrackpadTapGesture(rawValue: $0.key) != nil }
         return settings
     }
