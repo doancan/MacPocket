@@ -63,8 +63,9 @@ Below it, use only these subheadings, in this order, and omit the empty ones:
 | `### Removed` | A feature or option that was taken out |
 | `### Security` | Permissions, credentials, data protection or hardening |
 
-Bullets read `- **Area:** One or two plain sentences.` where *Area* is the feature or
-page name. Write in the third person, state what changed and what users notice, and
+Bullets read `- **Area:** One short sentence.` where *Area* is the feature or
+page name. One fact per bullet, at most 160 characters after the label (the parity check
+enforces it); a bigger change becomes several bullets with the same area. Write in the third person, state what changed and what users notice, and
 leave out internal task names, commit or issue links and emoji. Items in the
 changelog that are visible to users become the GitHub release notes, the Sparkle
 update dialog and the app's What's New window, so write them for users, not for maintainers.
