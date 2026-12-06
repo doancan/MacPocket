@@ -43,12 +43,13 @@
   <main id="main" class="wrap changelog">
     <div class="intro">
       <h1>Değişiklik günlüğü</h1>
-      <p>Her sürümde neyin değiştiği. En yeni sürüm 1.3.2; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
-      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">1.3.2 sürümünü indir</a></p>
+      <p>Her sürümde neyin değiştiği. En yeni sürüm 1.3.3; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">1.3.3 sürümünü indir</a></p>
     </div>
     <nav class="versions" aria-label="Sürümler">
       <h2>Sürümler</h2>
       <ol>
+        <li><a href="#v1-3-3">1.3.3</a></li>
         <li><a href="#v1-3-2">1.3.2</a></li>
         <li><a href="#v1-3-1">1.3.1</a></li>
         <li><a href="#v1-3-0">1.3.0</a></li>
@@ -72,8 +73,16 @@
       </ol>
     </nav>
     <div class="releases">
+      <section class="release" id="v1-3-3">
+        <h2>1.3.3 <span class="badge-latest">En yeni</span> <time datetime="2026-12-06">6 Aralık 2026</time></h2>
+        <h3 class="kind-features">Yeni özellikler</h3>
+        <ul>
+          <li><strong>Unutulan Süreçler:</strong> MacPocket, kimse bakmazken yarım saat boyunca bir çekirdeği meşgul eden işleri fark eder: günler önce açılmış bir simülatör (Xcode Previews aygıtları dahil), bir testin geride bıraktığı başsız tarayıcı ya da terminali kapatılmış bir geliştirme sunucusu gibi. Birbirine ait süreçler tek iş olarak değerlendirilir, uyku süresi hiçbir zaman meşgul süre sayılmaz; uygulamaların, macOS’un kendisi ve açık bir terminalde ya da düzenleyicide çalışan hiçbir şey otomatik olarak durdurulmaz. Durdurmadan önce her süreç yeniden denetlenir; böylece eski bir süreç kimliğini devralmış bir sürece asla dokunulmaz, bir simülatör de parçaları öldürülmek yerine düzgünce kapatılır.</li>
+          <li><strong>Unutulan Süreçler:</strong> MacPocket’in bulduğu işler Sistem İzleme › Görev Yöneticisi’nin en üstünde, Genel Bakış’ta ve menü çubuğu panelinde görünür; ne kadar süredir çalıştığı, ne kadar meşgul olduğu ve bir terminalin ya da uygulamanın hâlâ sahibi olup olmadığı yazar. Bir bildirim Durdur, Çalışmaya devam etsin, 1 saat duraklat ve Hep yok say seçeneklerini sunar. Ayarlar › İzleme’de eşik ve süre, simülatörler, başsız tarayıcılar, geliştirme sunucuları, derleme araçları ve diğer süreçler için ne yapılacağı (kapalı, bildir ya da otomatik durdur), otomatik durdurmadan önceki bekleme, bir saat, dört saat ya da yarına kadar duraklatma, hep yok sayılanlar listesi ve son 50 durdurmanın geçmişi yer alır.</li>
+        </ul>
+      </section>
       <section class="release" id="v1-3-2">
-        <h2>1.3.2 <span class="badge-latest">En yeni</span> <time datetime="2026-12-06">6 Aralık 2026</time></h2>
+        <h2>1.3.2 <time datetime="2026-12-06">6 Aralık 2026</time></h2>
         <h3 class="kind-features">Yeni özellikler</h3>
         <ul>
           <li><strong>Güncellemeler:</strong> Arka planda bulunan yeni sürüm artık kendiliğinden bir pencere açmıyor. Kenar çubuğunun altında (kenar çubuğu gizliyken araç çubuğunda) ve menü çubuğu panelinin alt şeridinin üstünde küçük bir bildirim olarak görünür; indirildiğinde tek tıkla yeni sürümle yeniden başlatırsın, MacPocket menüsü de aynısını sunar. Performans testi, Homebrew işlemi, kaldırma, dosya silme ya da ekran kaydı sürerken yeniden başlatma bekler ve neden beklediğini söyler. Ayarlar › Genel › Güncellemeler, MacPocket’ın güncel olup olmadığını ya da son denetimin neden başarısız olduğunu Tekrar Dene düğmesiyle gösterir. Yeniden başlatmayı iptal edersen güncelleme kurulur ve MacPocket bir sonraki çıkışta yeniden açılır. Ekran kaydı sürerken çıkmak artık önce sorar; dosya silme ya da kaldırma sırasında çıkış uyarısı artık Homebrew’dan söz etmiyor.</li>
@@ -725,7 +734,7 @@
     <div class="wrap">
       <div class="foot-brand">
         <a class="brand" href="/tr/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>Sürüm 1.3.2 · MIT Lisansı · © 2026 MacPocket katkıda bulunanlar</p>
+        <p>Sürüm 1.3.3 · MIT Lisansı · © 2026 MacPocket katkıda bulunanlar</p>
       </div>
       <nav class="foot-links" aria-label="Alt menü">
         <ul>

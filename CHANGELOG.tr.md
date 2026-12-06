@@ -7,6 +7,8 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.3.3 — December 6, 2026
+
 ### Features
 - **Unutulan Süreçler:** MacPocket, kimse bakmazken yarım saat boyunca bir çekirdeği meşgul eden işleri fark eder: günler önce açılmış bir simülatör (Xcode Previews aygıtları dahil), bir testin geride bıraktığı başsız tarayıcı ya da terminali kapatılmış bir geliştirme sunucusu gibi. Birbirine ait süreçler tek iş olarak değerlendirilir, uyku süresi hiçbir zaman meşgul süre sayılmaz; uygulamaların, macOS’un kendisi ve açık bir terminalde ya da düzenleyicide çalışan hiçbir şey otomatik olarak durdurulmaz. Durdurmadan önce her süreç yeniden denetlenir; böylece eski bir süreç kimliğini devralmış bir sürece asla dokunulmaz, bir simülatör de parçaları öldürülmek yerine düzgünce kapatılır.
 - **Unutulan Süreçler:** MacPocket’in bulduğu işler Sistem İzleme › Görev Yöneticisi’nin en üstünde, Genel Bakış’ta ve menü çubuğu panelinde görünür; ne kadar süredir çalıştığı, ne kadar meşgul olduğu ve bir terminalin ya da uygulamanın hâlâ sahibi olup olmadığı yazar. Bir bildirim Durdur, Çalışmaya devam etsin, 1 saat duraklat ve Hep yok say seçeneklerini sunar. Ayarlar › İzleme’de eşik ve süre, simülatörler, başsız tarayıcılar, geliştirme sunucuları, derleme araçları ve diğer süreçler için ne yapılacağı (kapalı, bildir ya da otomatik durdur), otomatik durdurmadan önceki bekleme, bir saat, dört saat ya da yarına kadar duraklatma, hep yok sayılanlar listesi ve son 50 durdurmanın geçmişi yer alır.
