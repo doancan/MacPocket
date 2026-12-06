@@ -7,12 +7,13 @@ Releases are produced by `.github/workflows/release.yml` when a `v*` tag is push
 
 1. On a clean checkout of `main`, run `scripts/release/prepare.sh <version>` (add `--check` first to validate
    without changing anything). It raises `CFBundleShortVersionString` to the version and `CFBundleVersion` by
-   one, turns the `## Unreleased` section of `CHANGELOG.md` into `## <version> — <Month D, YYYY>` (leaving a fresh
-   empty `Unreleased` above it) and regenerates what the public site shows of the release: the changelog page, and the version, date and highlights
-   on the landing pages. It stops if there is nothing to
-   release, if a subheading or entry does not follow the [Changelog format](#changelog-format), if the version
-   is not newer than the current one, if the tag exists, or if the working tree is dirty. It never commits,
-   pushes or tags.
+   one, turns the `## Unreleased` sections of `CHANGELOG.md` and `CHANGELOG.tr.md` into
+   `## <version> — <Month D, YYYY>` (leaving a fresh empty `Unreleased` above each) and regenerates what the public
+   site shows of the release: both changelog pages, and the version, date and highlights on the landing pages. It
+   stops, before changing anything, if there is nothing to release, if a subheading or entry does not follow the
+   [Changelog format](#changelog-format), if `CHANGELOG.tr.md` does not [mirror](#turkish-release-notes)
+   `CHANGELOG.md`, if the version is not newer than the current one, if the tag exists, or if the working tree is
+   dirty. It never commits, pushes or tags.
 2. On a `chore/release-<version>` branch run `make verify`, commit as `chore(release): <version>`, open a pull
    request and merge it once CI is green.
 3. Pull `main` and wait for the **CI** check on the merge commit to pass.
@@ -24,17 +25,19 @@ If you tagged before CI finished, wait for it and re-run the workflow.
 
 ## Changelog in pull requests
 
-A change users can notice adds its line to the `## Unreleased` section at the top of `CHANGELOG.md` in the
-same pull request, so release day only renames that heading to the version. Use the subheadings below.
+A change users can notice adds its line to the `## Unreleased` section at the top of `CHANGELOG.md`, and the
+same line in Turkish to `CHANGELOG.tr.md`, in the same pull request, so release day only renames those headings to
+the version. Use the subheadings below.
 
 The **PR rules** check (`.github/workflows/pr-rules.yml`, rules in `scripts/check/pr-rules.sh`) enforces it:
 
 - the PR title is a Conventional Commit (`type(scope): summary`), because squash merging makes it the commit message;
 - the title does not use project-management words (task, sprint, story, epic, ticket, issue);
-- a `feat`, `fix` or `perf` PR touches `CHANGELOG.md`. A change users cannot notice (a CI fix, an internal
-  correction) carries the `no-changelog` label instead.
+- a `feat`, `fix` or `perf` PR touches both `CHANGELOG.md` and `CHANGELOG.tr.md`. A change users cannot notice
+  (a CI fix, an internal correction) carries the `no-changelog` label instead.
 
-`make verify` runs the script's self-test.
+`make verify` runs the script's self-test, and its site check (`build-changelog.py --check`) fails when the two
+changelogs do not mirror each other, so a line added to one file only is caught on the pull request.
 
 ## Protection of `main`
 
@@ -63,15 +66,57 @@ Below it, use only these subheadings, in this order, and omit the empty ones:
 Bullets read `- **Area:** One or two plain sentences.` where *Area* is the feature or
 page name. Write in the third person, state what changed and what users notice, and
 leave out internal task names, commit or issue links and emoji. Items in the
-changelog that are visible to users become the GitHub release notes and the Sparkle
-update dialog, so write them for users, not for maintainers.
+changelog that are visible to users become the GitHub release notes, the Sparkle
+update dialog and the app's What's New window, so write them for users, not for maintainers.
+
+### Turkish release notes
+
+`CHANGELOG.tr.md` is the Turkish twin of `CHANGELOG.md`, for every release. The app shows it to Turkish users
+(What's New) and the site publishes it at `/tr/changelog/`. It mirrors the English file exactly in structure:
+
+- the same `## <version> — <Month D, YYYY>` headings, in English: they are machine keys, and the generators write
+  the date in Turkish (`6 Aralık 2026`);
+- the same `###` subheadings, in English, in the same order;
+- the same number of bullets in each section, in the same order, each translating its English twin;
+- the area label translated, with the app's Turkish name for the tool or page (`- **Başlangıç Öğeleri:** …`).
+  The English label is the entry's key (`areaKey` in the app's release notes), so one English label always gets
+  the same Turkish label.
+
+Write in a calm tone, address the reader as *sen*, keep product names (Finder, Liquid Glass, Thunderbolt) and
+symbols (⌘, ⇧) as they are, quote buttons with the app's Turkish text, and use no exclamation marks.
+
+`scripts/site/build-changelog.py --parity` checks the structure; the site check, `prepare.sh` and the release
+preflight run it, so neither a pull request nor a release can leave the files out of step.
+
+### What is generated from the changelogs
+
+`scripts/site/build-changelog.py` is the one parser of both files:
+
+| Output | Command | Where it goes |
+| --- | --- | --- |
+| `site/changelog/`, `site/tr/changelog/`, landing page version, date and highlights, sitemap dates | `make site-changelog` | committed; `scripts/check/site.sh` fails when stale |
+| `en.lproj/ReleaseNotes.json`, `tr.lproj/ReleaseNotes.json` | `--release-notes <dir>` | built into the app by `scripts/build/build-app.sh` |
+
+The release notes files hold every released version (never `Unreleased`), newest first, as plain text:
+
+```json
+{ "schema": 1,
+  "releases": [
+    { "version": "1.3.1", "date": "2026-12-06",
+      "sections": [ { "kind": "features",
+                      "items": [ { "area": "Startup Items", "areaKey": "Startup Items", "text": "…" } ] } ] } ] }
+```
+
+`kind` is the subheading in lower case; `area` is the label in the file's language and `areaKey` the English
+label in both files. Inline markup is removed and intro paragraphs are left out. A change to this shape is a
+change to the app's contract: raise `schema` and update the app's decoder in the same pull request.
 
 ## What the pipeline does
 
 1. Checks the tag against `Info.plist`.
-2. Preflight (`scripts/release/release-checks.sh preflight`): the tagged commit is on `main`, `CHANGELOG.md` has
-   entries for the version, and `CFBundleVersion` is higher than the previous tag's. These fail in seconds
-   instead of after the build.
+2. Preflight (`scripts/release/release-checks.sh preflight`): the tagged commit is on `main`, `CHANGELOG.md` and
+   `CHANGELOG.tr.md` have entries for the version and mirror each other, and `CFBundleVersion` is higher than the
+   previous tag's. These fail in seconds instead of after the build.
 3. Checks that CI (`make verify`: tests, package tests, localizations) passed for the tagged commit.
 4. Imports the Developer ID certificate into a temporary keychain.
 5. Builds the signed Apple Silicon app (including the helper, widget and network

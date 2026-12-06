@@ -21,6 +21,7 @@ INDEXABLE = {
     "index.html": ("en", f"{ORIGIN}/", True),
     "tr/index.html": ("tr", f"{ORIGIN}/tr/", True),
     "changelog/index.html": ("en", f"{ORIGIN}/changelog/", False),
+    "tr/changelog/index.html": ("tr", f"{ORIGIN}/tr/changelog/", False),
 }
 TITLE_RANGE = (10, 65)
 DESCRIPTION_RANGE = (70, 165)

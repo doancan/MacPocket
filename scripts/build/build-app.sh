@@ -87,6 +87,16 @@ for macpocket_lproj in Resources/*.lproj; do
         chmod 644 "$macpocket_lproj_dest/$(basename "$macpocket_table")"
     done
 done
+# Release notes for What's New, generated from CHANGELOG.md and CHANGELOG.tr.md (which must mirror each other) into
+# each language's folder. They are JSON, so they stay out of the table loop above, which converts plists.
+macpocket_notes_work="$(mktemp -d)"
+trap 'rm -rf "$macpocket_notes_work"' EXIT
+python3 -I scripts/site/build-changelog.py --release-notes "$macpocket_notes_work" >&2
+for macpocket_notes in "$macpocket_notes_work"/*.lproj/ReleaseNotes.json; do
+    macpocket_notes_lproj="$(basename "$(dirname "$macpocket_notes")")"
+    mkdir -p "$macpocket_app_dir/Contents/Resources/$macpocket_notes_lproj"
+    install -m 644 "$macpocket_notes" "$macpocket_app_dir/Contents/Resources/$macpocket_notes_lproj/ReleaseNotes.json"
+done
 plutil -lint "$macpocket_app_dir/Contents/Info.plist" >/dev/null
 # App Intents (Shortcuts actions): SwiftPM does not run Xcode's metadata step, so run the processor on the constant
 # values the build already produced. Without them the app still works; it just offers no Shortcuts actions.
