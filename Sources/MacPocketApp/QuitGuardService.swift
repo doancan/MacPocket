@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon.HIToolbox
 import MacPocketCore
 import SwiftUI
 import MacPocketShared
@@ -26,6 +27,9 @@ final class QuitGuardService: ObservableObject {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var machine = QuitGuard()
+    /// Key codes of ⌘Q and ⌘W on the current layout; read on the main thread by the tap.
+    private var keys = GuardedShortcutKeys.ansi
+    private var layoutObserver: NSObjectProtocol?
     private var ticker: Timer?
     private let hud = QuitGuardHUD()
     /// Marks the shortcut MacPocket sends after the guard is satisfied, so the tap lets it pass.
@@ -37,6 +41,7 @@ final class QuitGuardService: ObservableObject {
 
     func stopForModule() {
         moduleRunning = false
+        stopObservingLayout()
         remove()
         tapActive = false
     }
@@ -44,7 +49,23 @@ final class QuitGuardService: ObservableObject {
     func start() {
         guard !moduleRunning, PocketModule.quitGuard.isAvailable() else { return }
         moduleRunning = true
+        keys = SystemKeyboardLayout.guardedShortcutKeys()
+        observeLayout()
         configure()
+    }
+
+    private func observeLayout() {
+        guard layoutObserver == nil else { return }
+        layoutObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.keys = SystemKeyboardLayout.guardedShortcutKeys() }
+        }
+    }
+
+    private func stopObservingLayout() {
+        if let layoutObserver { DistributedNotificationCenter.default().removeObserver(layoutObserver) }
+        layoutObserver = nil
     }
 
     /// Installs or removes the tap to match the settings and permission. Called again when the app activates,
@@ -100,14 +121,14 @@ final class QuitGuardService: ObservableObject {
         case .keyDown:
             let source = event.getIntegerValueField(.eventSourceUserData)
             guard !Self.passesUntouched(source: source),
-                  let shortcut = Self.shortcut(of: event),
+                  let shortcut = shortcut(of: event),
                   settings.protects(NSWorkspace.shared.frontmostApplication?.bundleIdentifier) else { return true }
             let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
             return apply(machine.handle(.keyDown(shortcut, isRepeat: isRepeat, at: ProcessInfo.processInfo.systemUptime),
                                         mode: settings.mode(for:), holdDuration: settings.holdDuration,
                                         doublePressInterval: settings.doublePressInterval))
         case .keyUp:
-            if machine.isHolding, Self.shortcut(ofKeyCode: event) != nil { release() }
+            if machine.isHolding, shortcut(ofKeyCode: event) != nil { release() }
             return true
         case .flagsChanged:
             if machine.isHolding, !event.flags.contains(.maskCommand) { release() }
@@ -133,7 +154,7 @@ final class QuitGuardService: ObservableObject {
             startTicker()
             case let .hint(shortcut, mode, progress): hud.show(shortcut, mode: mode, progress: progress)
             case .hideHint: hud.hide()
-            case let .fire(shortcut): Self.send(shortcut)
+            case let .fire(shortcut): send(shortcut)
             }
         }
         return keep
@@ -160,23 +181,23 @@ final class QuitGuardService: ObservableObject {
     }
 
     /// ⌘ alone plus Q or W.
-    private static func shortcut(of event: CGEvent) -> GuardedShortcut? {
+    private func shortcut(of event: CGEvent) -> GuardedShortcut? {
         let modifiers = event.flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl])
         guard modifiers == .maskCommand else { return nil }
         return shortcut(ofKeyCode: event)
     }
 
-    private static func shortcut(ofKeyCode event: CGEvent) -> GuardedShortcut? {
+    private func shortcut(ofKeyCode event: CGEvent) -> GuardedShortcut? {
         let code = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-        return GuardedShortcut.allCases.first { $0.keyCode == code }
+        return keys.shortcut(forKeyCode: code)
     }
 
-    private static func send(_ shortcut: GuardedShortcut) {
+    private func send(_ shortcut: GuardedShortcut) {
         let source = CGEventSource(stateID: .combinedSessionState)
         for keyDown in [true, false] {
-            guard let event = CGEvent(keyboardEventSource: source, virtualKey: shortcut.keyCode, keyDown: keyDown) else { continue }
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: keys.keyCode(for: shortcut), keyDown: keyDown) else { continue }
             event.flags = .maskCommand
-            event.setIntegerValueField(.eventSourceUserData, value: marker)
+            event.setIntegerValueField(.eventSourceUserData, value: Self.marker)
             event.post(tap: .cgSessionEventTap)
         }
     }
@@ -271,6 +292,8 @@ private struct QuitGuardHUDSurface: ViewModifier {
 
 #if DEBUG
 extension QuitGuardService {
-    var moduleDiagnosticResources: [String: Int] { ["tap": tap == nil ? 0 : 1, "timer": ticker?.isValid == true ? 1 : 0] }
+    var moduleDiagnosticResources: [String: Int] {
+        ["tap": tap == nil ? 0 : 1, "timer": ticker?.isValid == true ? 1 : 0, "layoutObserver": layoutObserver == nil ? 0 : 1]
+    }
 }
 #endif
