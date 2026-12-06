@@ -94,10 +94,29 @@ final class MaintenanceTasksTests: XCTestCase {
         let recorder = Recorder()
         let results = await MaintenanceRunner.run(catalog(only: [.restartInterface]), execute: { path, arguments, _ in
             recorder.add(Call(path: path, arguments: arguments))
-            return BoundedProcess.Result(status: arguments == ["Finder"] ? 1 : 0, output: "", errorOutput: "")
+            return BoundedProcess.Result(status: arguments == ["Finder"] ? 2 : 0, output: "", errorOutput: "")
         })
         XCTAssertEqual(recorder.calls.map(\.arguments), [["Dock"], ["Finder"]])
-        XCTAssertEqual(outcome(results, .restartInterface), .failed("Çıkış kodu 1."))
+        XCTAssertEqual(outcome(results, .restartInterface), .failed("Çıkış kodu 2."))
+    }
+
+    func testAdministratorCommandAcceptsTheSameExitCodesAsTheUserRunner() throws {
+        let task = try XCTUnwrap(catalog(only: [.restartInterface]).first)
+        let command = try MaintenanceRunner.administratorCommand(for: [task])
+        XCTAssertTrue(command.contains("{ /usr/bin/killall Finder; s=$?; [ $s -eq 0 ] || [ $s -eq 1 ]; }"), command)
+    }
+
+    /// Finder can be quit (Hidden Settings offers it); `killall` then exits 1, and there is nothing to restart.
+    func testRestartingAProcessThatIsNotRunningIsNotAFailure() async {
+        let recorder = Recorder()
+        let results = await MaintenanceRunner.run(catalog(only: [.restartInterface]), execute: { _, arguments, _ in
+            recorder.add(Call(path: "", arguments: arguments))
+            return arguments == ["Finder"]
+                ? BoundedProcess.Result(status: 1, output: "", errorOutput: "No matching processes belonging to you were found")
+                : BoundedProcess.Result(status: 0, output: "", errorOutput: "")
+        })
+        XCTAssertEqual(recorder.calls.map(\.arguments), [["Dock"], ["Finder"], ["SystemUIServer"]])
+        guard case .ran? = outcome(results, .restartInterface) else { return XCTFail("the other restarts still run") }
     }
 
     func testProgressIsReportedPerTask() async {
