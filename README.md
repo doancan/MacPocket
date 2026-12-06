@@ -69,7 +69,7 @@ New versions install from inside the app (Sparkle).
 | | Group | Tools |
 | :-: | --- | --- |
 | 🌐 | **Network** | Connection diagnosis · Network traffic · Wi-Fi analysis · Local network · Speed test · Port manager · Hosts file · Internet control |
-| 🖥️ | **System** | USB and Thunderbolt · System reports · Hidden settings · Maintenance · Quick actions · Login items |
+| 🖥️ | **System** | USB and Thunderbolt · Hidden settings · Maintenance · Quick actions · Login items |
 | 💽 | **Disk and files** | Disk health · USB eject manager · Disk analysis · Large and old files · Duplicate files · Similar images · App leftovers |
 | 🪟 | **Display** | Display settings (hidden HiDPI modes, refresh rate, mirroring) · Brightness · Screenshot · Screen recording · Grab from screen (text, QR, color) · Screen cleaning |
 | ⚡ | **Productivity** | Window switcher · Window layout · Clipboard history · Close protection · App freezer · Keep awake |

@@ -100,9 +100,14 @@ enum PerformanceTab: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// The tool that became the Süreçler tab: a stored or linked tool name opens it instead.
+    /// Tools that became part of Sistem İzleme: a stored or linked tool name opens the tab instead. Görev
+    /// Yöneticisi became the Süreçler tab; the raw dumps of Sistem Raporları are shown structured on the overview.
     static func replacing(tool value: String) -> PerformanceTab? {
-        value == "Görev Yöneticisi" ? .processes : nil
+        switch value {
+        case "Görev Yöneticisi": .processes
+        case "Sistem Raporları": .overview
+        default: nil
+        }
     }
 }
 
@@ -110,7 +115,7 @@ enum PerformanceTab: String, CaseIterable, Identifiable, Hashable {
 enum PocketTool: String, CaseIterable, Identifiable {
     case screenCleaning = "Ekran Temizleme"
     case practical = "Pratik Araçlar"
-    case diagnostics = "Sistem Raporları", windowSwitcher = "Pencere Geçişi"
+    case windowSwitcher = "Pencere Geçişi"
     case hiddenSettings = "Gizli Ayarlar", clipboard = "Pano Geçmişi", windowLayout = "Pencere Yerleşimi"
     case quickActions = "Hızlı İşlemler"
     case quitGuard = "Kapatma Koruması", brightness = "Ekran Parlaklığı"
@@ -130,7 +135,8 @@ enum PocketTool: String, CaseIterable, Identifiable {
 
     /// A stored tool name, including the names of tools merged into another one ("Fare Tuşları" and "Fare
     /// Kaydırma" became Fare; Kablo Etki Haritası became USB ve Thunderbolt's inspector). Removed tools
-    /// ("Bluetooth Pilleri", now in the Stats Bar) give nil.
+    /// ("Bluetooth Pilleri", now in the Stats Bar) and tools that became a page tab ("Görev Yöneticisi",
+    /// "Sistem Raporları"; see `PerformanceTab.replacing(tool:)`) give nil.
     static func stored(_ value: String) -> PocketTool? {
         switch value {
         case "Fare Tuşları", "Fare Kaydırma": .mouse

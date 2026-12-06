@@ -30,6 +30,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **App Freezer:** "Freeze Now" keeps an app frozen until you bring it forward or thaw it, even without a rule or with automatic freezing off; before, it was undone within seconds. Safari, Mail and other apps that show web pages now stop completely, including the processes that render their pages. After MacPocket restarts, an app's waiting time starts again instead of freezing every ruled app at once, and frozen apps are resumed before logout, restart and shutdown.
 - **App Freezer:** "Freeze Now" keeps an app frozen until you bring it forward or thaw it, even without a rule or with automatic freezing off; before, it was undone within seconds. Safari, Mail and other apps that show web pages now stop completely, including the processes that render their pages, while anything you started from an app, such as commands in a terminal, keeps running. Terminals, code editors such as Xcode and Visual Studio Code, and MacPocket itself can no longer be frozen, and existing rules for them are removed. If MacPocket quits unexpectedly, the next launch resumes everything it left frozen, including an app's page processes after the app was closed. After MacPocket restarts, an app's waiting time starts again instead of freezing every ruled app at once, and frozen apps are resumed before logout, restart and shutdown.
 
+### Removed
+- **Tools:** System Reports was removed. Its raw command output is shown structured elsewhere: memory pressure and swap in System Monitor › Overview, sleep blockers, power settings and thermal state in Power Center, and disk space in Disk Manager. Old links and a remembered last tool open System Monitor. Per-interface packet and error counters and the open-files list are no longer shown.
+
 ## 1.3.0 — December 6, 2026
 
 ### Features
