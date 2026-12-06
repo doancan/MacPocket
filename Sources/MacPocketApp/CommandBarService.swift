@@ -190,7 +190,7 @@ final class CommandBarService: ObservableObject {
         }
         rows += QuickAction.allCases.map { action in
             Entry(search: .init(id: "action:\(action.id)", title: action.title,
-                                subtitle: action.needsConfirmation ? String(localized: "Onaylamak için Hızlı İşlemler’i aç") : action.detail,
+                                subtitle: QuickActionService.asksFirst(action) ? String(localized: "Onaylamak için Hızlı İşlemler’i aç") : action.detail,
                                 kind: .action), symbol: action.symbol, target: .quick(action))
         }
         if Self.includes("clipboard"), PocketModule.clipboard.isAvailable() {
@@ -275,12 +275,10 @@ final class CommandBarService: ObservableObject {
             model?.navigation.open(.practical)
             model?.openMainWindow?()
         case .quick(let action):
-            if action.needsConfirmation { openTool("quick-actions") }
-            else {
-                QuickActionService.shared.perform(action) { outcome in
-                    if let outcome { PocketToast.show(outcome.text, symbol: "info.circle") }
-                }
+            let asks = QuickActionService.shared.request(action) { outcome in
+                if let outcome { PocketToast.show(outcome.text, symbol: "info.circle") }
             }
+            if asks { openTool("quick-actions") }
         case .application(let url):
             NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
                 if let error { Task { @MainActor in PocketToast.show(error.localizedDescription, symbol: "exclamationmark.triangle") } }
