@@ -3,32 +3,49 @@ import Darwin
 import MacPocketCore
 import SwiftUI
 
+/// Connects the freeze loop (`AppFreezerController`) to NSWorkspace: activation, deactivation and exit
+/// notifications, a 15 s check, and thawing everything before logout, shutdown, quit and a termination signal.
 @MainActor
 final class AppFreezerService: ObservableObject {
     static let shared = AppFreezerService()
     #if DEBUG
     private let moduleProbe = ModuleServiceProbe("AppFreezerService")
     #endif
-    private(set) var moduleRunning = false
+    @Published private(set) var moduleRunning = false
 
     @Published var settings: AppFreezerSettings {
         didSet {
             guard settings != oldValue else { return }
             settings.save(to: .standard)
+            controller.apply(settings, now: Date())
             evaluate()
         }
     }
     /// Frozen apps by process ID.
-    @Published private(set) var frozen: [pid_t: String] = [:]
+    @Published private(set) var frozen: [pid_t: FrozenApp] = [:]
+    /// The app “Şimdi dondur” is preparing (the process table is read first), so it can't be pressed twice.
+    @Published private(set) var pendingFreeze: pid_t?
 
-    private var backgroundSince: [pid_t: Date] = [:]
+    private let controller: AppFreezerController
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
-    /// Frozen PIDs survive a crash in UserDefaults so the next launch can resume them.
-    private static let frozenKey = "MacPocket.freezer.frozen"
+    /// The process table being read for a freeze, off the main thread; one at a time.
+    private var scan: Task<Void, Never>?
+    private var freezeTask: Task<Void, Never>?
+    private var terminationWatch: TerminationSignalWatch?
+    /// Signals that end MacPocket without the normal quit (`kill`, `launchctl`, Ctrl-C or a closed terminal for
+    /// a development run). Without a handler the frozen apps would stay stopped until the next launch.
+    private static let terminationSignals = [SIGTERM, SIGINT, SIGHUP]
+    /// Set when logout, restart or shutdown begins: nothing is frozen until then, so every app can answer
+    /// loginwindow's quit request. macOS says nothing when the person cancels, hence a time limit.
+    private var sessionEndingUntil: Date?
+    private static let sessionEndGrace: TimeInterval = 10 * 60
 
     private init() {
-        settings = AppFreezerSettings.load(from: .standard)
+        let settings = AppFreezerSettings.load(from: .standard)
+        self.settings = settings
+        controller = AppFreezerController(settings: settings, apps: WorkspaceRunningApps(), signals: DarwinProcessSignaler(),
+                                          store: .standard)
     }
 
     func stopForModule() {
@@ -37,32 +54,45 @@ final class AppFreezerService: ObservableObject {
         timer = nil
         observers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
         observers = []
-        backgroundSince = [:]
+        cancelPendingFreezes()
         thawAll()
+        removeTerminationHandlers()
+        // After the thaw, which restarts each app's delay: the module is off, so those times would go stale.
+        controller.forgetObservations()
     }
 
     func start() {
         guard !moduleRunning, PocketModule.freezer.isAvailable() else { return }
         moduleRunning = true
+        installTerminationHandlers()
         let center = NSWorkspace.shared.notificationCenter
         observers.append(center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
-            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
             MainActor.assumeIsolated {
                 // Resume before the app tries to draw, so it never shows a spinning cursor.
-                if let app, self?.frozen[app.processIdentifier] != nil { self?.thaw(app.processIdentifier) }
+                if let pid { self?.thaw(pid) }
                 self?.evaluate()
             }
         })
         observers.append(center.addObserver(forName: NSWorkspace.didDeactivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
-            MainActor.assumeIsolated { if let pid { self?.backgroundSince[pid] = Date() } }
+            MainActor.assumeIsolated { if let pid { self?.controller.appDeactivated(pid, now: Date()) } }
         })
         observers.append(center.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
             MainActor.assumeIsolated {
                 guard let self, let pid else { return }
-                self.backgroundSince[pid] = nil
-                if self.frozen.removeValue(forKey: pid) != nil { self.persist() }
+                self.controller.appTerminated(pid)
+                self.publish()
+            }
+        })
+        // A stopped app cannot answer loginwindow's quit request, which would hold up logout, restart and
+        // shutdown, and MacPocket's own termination may come too late.
+        observers.append(center.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.sessionEndingUntil = Date().addingTimeInterval(Self.sessionEndGrace)
+                self?.cancelPendingFreezes()
+                self?.thawAll()
             }
         })
         let timer = Timer(timeInterval: 15, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.evaluate() } }
@@ -72,86 +102,104 @@ final class AppFreezerService: ObservableObject {
         evaluate()
     }
 
-    /// Resumes everything (quit, or the feature turned off).
+    /// Resumes everything (quit, logout, or the feature turned off).
     func thawAll() {
-        for pid in frozen.keys { Self.signal(pid, SIGCONT) }
-        frozen = [:]
-        persist()
+        controller.thawAll(now: Date())
+        publish()
     }
 
+    /// Runs the loop. Thawing needs nothing more; freezing needs the process table (to find the app's helpers),
+    /// which is read off the main thread and only when an app is due.
     func evaluate() {
-        guard moduleRunning else { return }
-        // Nothing to freeze and nothing frozen: skip scanning every running app.
-        guard settings.hasWork || !frozen.isEmpty else { return }
-        let now = Date()
-        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular && !app.isTerminated {
-            guard let bundleID = app.bundleIdentifier, app.processIdentifier > 1, app.processIdentifier != getpid() else { continue }
-            let pid = app.processIdentifier
-            let since = backgroundSince[pid] ?? app.launchDate ?? now
-            backgroundSince[pid] = since
-            let state = AppFreezer.AppState(bundleID: bundleID, isFrontmost: pid == front, backgroundSince: since,
-                                            isFrozen: frozen[pid] != nil)
-            switch AppFreezer.decide(state, settings: settings, now: now) {
-            case .freeze?: freeze(pid, bundleID: bundleID)
-            case .thaw?: thaw(pid)
-            case nil: break
-            }
+        guard mayFreeze else { return }
+        controller.evaluate(now: Date(), processes: nil)
+        publish()
+        guard scan == nil, controller.hasFreezeDue(now: Date()) else { return }
+        scan = Task { [weak self] in
+            let table = await Self.readProcessTable()
+            guard let self else { return }
+            self.scan = nil
+            // Logout may have begun or the module stopped while the table was read.
+            guard !Task.isCancelled, self.mayFreeze else { return }
+            self.controller.evaluate(now: Date(), processes: table)
+            self.publish()
         }
     }
 
+    /// Freezes a background app until the person brings it forward or thaws it. Needs the module running: its
+    /// observers are what thaw the app when it comes forward.
     func freezeNow(_ app: NSRunningApplication) {
-        guard !app.isTerminated, let bundleID = app.bundleIdentifier, AppFreezer.canFreeze(bundleID), app.processIdentifier != getpid(),
-              app.processIdentifier != NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
-        freeze(app.processIdentifier, bundleID: bundleID)
+        guard mayFreeze, pendingFreeze == nil else { return }
+        let pid = app.processIdentifier
+        pendingFreeze = pid
+        freezeTask = Task { [weak self] in
+            let table = await Self.readProcessTable()
+            guard let self else { return }
+            self.pendingFreeze = nil
+            self.freezeTask = nil
+            guard !Task.isCancelled, self.mayFreeze else { return }
+            self.controller.freezeNow(pid, now: Date(), processes: table)
+            self.publish()
+        }
     }
 
     func thaw(_ pid: pid_t) {
-        Self.signal(pid, SIGCONT)
-        frozen[pid] = nil
-        backgroundSince[pid] = Date()
-        persist()
+        controller.thaw(pid, now: Date())
+        publish()
     }
 
-    private func freeze(_ pid: pid_t, bundleID: String) {
-        guard frozen[pid] == nil else { return }
-        Self.signal(pid, SIGSTOP)
-        frozen[pid] = bundleID
-        persist()
+    private var isSessionEnding: Bool { sessionEndingUntil.map { Date() < $0 } ?? false }
+    /// Checked again after every wait: logout or the module's stop can arrive while the table is read.
+    private var mayFreeze: Bool { moduleRunning && !isSessionEnding }
+
+    private func cancelPendingFreezes() {
+        scan?.cancel()
+        scan = nil
+        freezeTask?.cancel()
+        freezeTask = nil
+        pendingFreeze = nil
     }
 
-    /// Sends `sig` to the app and its helper processes (renderers, plug-ins), which would otherwise keep
-    /// running.
-    private static func signal(_ pid: pid_t, _ sig: Int32) {
-        // A terminated app reports pid -1: kill(-1, …) would reach every process of the user, kill(0, …) our
-        // group.
-        guard pid > 1, pid != getpid() else { return }
-        for child in Self.children(of: pid) where child > 1 && child != getpid() { kill(child, sig) }
-        kill(pid, sig)
+    /// A scan of every process (hundreds of `proc_pidinfo` calls); kept off the main thread.
+    private static func readProcessTable() async -> [ProcessLineage] {
+        await Task.detached(priority: .userInitiated) { DarwinProcessLineageReader().lineages() }.value
     }
 
-    private static func children(of pid: pid_t) -> [pid_t] {
-        let count = proc_listchildpids(pid, nil, 0)
-        guard count > 0 else { return [] }
-        var buffer = [pid_t](repeating: 0, count: Int(count) * 2)
-        let found = proc_listchildpids(pid, &buffer, Int32(buffer.count * MemoryLayout<pid_t>.size))
-        return Array(buffer.prefix(Int(max(0, found)))).filter { $0 > 1 }
+    private func publish() {
+        if frozen != controller.frozen { frozen = controller.frozen }
     }
 
-    private func persist() {
-        UserDefaults.standard.set(frozen.map { "\($0.key):\($0.value)" }, forKey: Self.frozenKey)
-    }
-
-    /// After a crash, resumes apps the previous run froze, if each PID still belongs to the same app.
-    static func recoverAfterCrash() {
-        let stored = UserDefaults.standard.stringArray(forKey: Self.frozenKey) ?? []
-        for entry in stored {
-            let parts = entry.split(separator: ":", maxSplits: 1).map(String.init)
-            guard parts.count == 2, let pid = pid_t(parts[0]),
-                  NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == parts[1] else { continue }
-            Self.signal(pid, SIGCONT)
+    /// Thaws, then ends MacPocket the way the signal would have, so `kill` still means quit.
+    private func installTerminationHandlers() {
+        guard terminationWatch == nil else { return }
+        terminationWatch = TerminationSignalWatch(signals: Self.terminationSignals) { [weak self] number in
+            self?.thawAll()
+            TerminationSignalWatch.endProcess(with: number)
         }
-        UserDefaults.standard.removeObject(forKey: Self.frozenKey)
+    }
+
+    private func removeTerminationHandlers() {
+        terminationWatch?.cancel()
+        terminationWatch = nil
+    }
+
+    /// After a crash or a forced quit, resumes the apps and helpers the previous run left frozen.
+    static func recoverAfterCrash() {
+        AppFreezerController.recoverAfterCrash(store: .standard, apps: WorkspaceRunningApps(), signals: DarwinProcessSignaler())
+    }
+}
+
+/// The regular apps NSWorkspace reports, as the freeze loop sees them.
+@MainActor
+private final class WorkspaceRunningApps: RunningAppsReading {
+    func runningApps() -> [FreezerRunningApp] {
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        return NSWorkspace.shared.runningApplications.compactMap { app in
+            guard app.activationPolicy == .regular, !app.isTerminated, let bundleID = app.bundleIdentifier else { return nil }
+            // Process paths are resolved (/Applications/Safari.app may be a link into a cryptex), so the bundle is too.
+            return FreezerRunningApp(pid: app.processIdentifier, bundleID: bundleID, isFrontmost: app.processIdentifier == front,
+                                     bundlePath: app.bundleURL?.resolvingSymlinksInPath().path)
+        }
     }
 }
 
@@ -165,11 +213,8 @@ struct AppFreezerView: View {
             PocketPageHeading(title: "Uygulama Dondurucu",
                               subtitle: "Seçtiğin uygulamalar arka planda bir süre kalınca dondurulur ve işlemci kullanmaz; öne geldiklerinde anında çözülür.",
                               icon: "snowflake") {
-                Toggle("Uygulama dondurucu", isOn: Binding(get: { service.settings.enabled }, set: { isOn in
-                    service.settings.enabled = isOn
-                    if !isOn { service.thawAll() }
-                }))
-                .pocketSwitch().labelsHidden()
+                Toggle("Uygulama dondurucu", isOn: $service.settings.enabled)
+                    .pocketSwitch().labelsHidden()
             }
             PocketMessage("Arka planda müzik çalan, dosya indiren veya senkronize eden uygulamaları ekleme: dondurulduklarında bu işler de durur.", tone: .neutral)
             ScrollView {
@@ -239,7 +284,7 @@ struct AppFreezerView: View {
                         Button("Çöz") { service.thaw(pid) }.controlSize(.small)
                     } else {
                         Button("Şimdi dondur") { service.freezeNow(app) }.controlSize(.small)
-                            .disabled(app.isActive)
+                            .disabled(app.isActive || !service.moduleRunning || service.pendingFreeze != nil)
                     }
                 }
             }
@@ -267,6 +312,7 @@ struct AppFreezerView: View {
 
 #if DEBUG
 extension AppFreezerService {
-    var moduleDiagnosticResources: [String: Int] { ["observers": observers.count, "timer": timer?.isValid == true ? 1 : 0, "frozen": frozen.count] }
+    var moduleDiagnosticResources: [String: Int] { ["observers": observers.count, "timer": timer?.isValid == true ? 1 : 0, "frozen": frozen.count,
+                                                          "signalHandlers": terminationWatch?.isActive == true ? 1 : 0] }
 }
 #endif
