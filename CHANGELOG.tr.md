@@ -10,6 +10,9 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ### Improved
 - **Yenilikler:** Her değişiklik büyük ikonlar olmadan, tireyle başlayan tek bir satırdır.
 
+### Fixed
+- **Fare:** Bir tuş ya da kısayol kaydederken macOS MacPocket’i duraklatırsa fare tuşları artık çalışmaya devam eder.
+
 ## 1.3.3 — December 6, 2026
 
 ### Features
