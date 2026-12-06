@@ -13,7 +13,7 @@ final class QuitGuardService: ObservableObject {
     #if DEBUG
     private let moduleProbe = ModuleServiceProbe("QuitGuardService")
     #endif
-    private(set) var moduleRunning = false
+    @Published private(set) var moduleRunning = false
 
     @Published var settings: QuitGuardSettings {
         didSet {
@@ -23,6 +23,11 @@ final class QuitGuardService: ObservableObject {
         }
     }
     @Published private(set) var tapActive = false
+    @Published private(set) var trusted = AXIsProcessTrusted()
+
+    var status: QuitGuardStatus {
+        QuitGuardStatus(moduleRunning: moduleRunning, isActive: settings.isActive, trusted: trusted, tapInstalled: tapActive)
+    }
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -30,6 +35,10 @@ final class QuitGuardService: ObservableObject {
     /// Key codes of ⌘Q and ⌘W on the current layout; read on the main thread by the tap.
     private var keys = GuardedShortcutKeys.ansi
     private var layoutObserver: NSObjectProtocol?
+    private var activationObserver: NSObjectProtocol?
+    private var permissionTimer: Timer?
+    /// Set when macOS refuses to create the tap; cleared when permission changes or the person retries.
+    private var creationFailed = false
     private var ticker: Timer?
     private let hud = QuitGuardHUD()
     /// Marks the shortcut MacPocket sends after the guard is satisfied, so the tap lets it pass.
@@ -42,6 +51,7 @@ final class QuitGuardService: ObservableObject {
     func stopForModule() {
         moduleRunning = false
         stopObservingLayout()
+        stopObservingPermission()
         remove()
         tapActive = false
     }
@@ -51,7 +61,41 @@ final class QuitGuardService: ObservableObject {
         moduleRunning = true
         keys = SystemKeyboardLayout.guardedShortcutKeys()
         observeLayout()
-        configure()
+        observePermission()
+        // A restart is a fresh attempt: a tap that failed before the module was switched off is tried again.
+        configure(retryFailedTap: true)
+    }
+
+    /// Accessibility is granted and revoked in System Settings while MacPocket is in the background, so the
+    /// service rechecks on activation and, while a guard is wanted, once a second (as the mouse tool does).
+    private func observePermission() {
+        guard activationObserver == nil else { return }
+        activationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.configure(retryFailedTap: true) }
+        }
+    }
+
+    private func stopObservingPermission() {
+        if let activationObserver { NotificationCenter.default.removeObserver(activationObserver) }
+        activationObserver = nil
+        permissionTimer?.invalidate()
+        permissionTimer = nil
+    }
+
+    private func updatePermissionTimer(watching: Bool) {
+        if watching, permissionTimer == nil {
+            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.configure() }
+            }
+            timer.tolerance = 0.3
+            RunLoop.main.add(timer, forMode: .common)
+            permissionTimer = timer
+        } else if !watching {
+            permissionTimer?.invalidate()
+            permissionTimer = nil
+        }
     }
 
     private func observeLayout() {
@@ -68,13 +112,19 @@ final class QuitGuardService: ObservableObject {
         layoutObserver = nil
     }
 
-    /// Installs or removes the tap to match the settings and permission. Called again when the app activates,
-    /// so granting Accessibility later takes effect without a relaunch.
-    func configure() {
-        let wanted = moduleRunning && settings.isActive && AXIsProcessTrusted()
-        if wanted && tap == nil { install() }
+    /// Installs or removes the tap to match the settings and permission, and rechecks permission so granting or
+    /// revoking Accessibility takes effect without a relaunch. `retryFailedTap` forgets an earlier creation failure.
+    func configure(retryFailedTap: Bool = false) {
+        let wasTrusted = trusted
+        let nowTrusted = AXIsProcessTrusted()
+        // Assigned only on change: this runs every second, and each @Published write redraws the page.
+        if trusted != nowTrusted { trusted = nowTrusted }
+        if retryFailedTap || trusted != wasTrusted { creationFailed = false }
+        let wanted = moduleRunning && settings.isActive && trusted
+        if wanted && tap == nil && !creationFailed { install() }
         if !wanted && tap != nil { remove() }
-        tapActive = tap != nil
+        if tapActive != (tap != nil) { tapActive = tap != nil }
+        updatePermissionTimer(watching: moduleRunning && settings.isActive)
     }
 
     private func install() {
@@ -88,7 +138,10 @@ final class QuitGuardService: ObservableObject {
         }
         guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                           eventsOfInterest: CGEventMask(mask), callback: callback,
-                                          userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return }
+                                          userInfo: Unmanaged.passUnretained(self).toOpaque()) else {
+            creationFailed = true
+            return
+        }
         let source = CFMachPortCreateRunLoopSource(nil, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)

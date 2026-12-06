@@ -6,43 +6,56 @@ import SwiftUI
 /// Tools → Kapatma Koruması: guard ⌘Q and ⌘W against accidental presses.
 struct QuitGuardView: View {
     @ObservedObject private var service = QuitGuardService.shared
-    @State private var trusted = AXIsProcessTrusted()
+    @ObservedObject private var runtime = PocketModuleRuntime.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
             PocketPageHeading(title: "Kapatma Koruması",
                               subtitle: "⌘Q ve ⌘W’ye yanlışlıkla basınca uygulama ya da pencere kapanmasın; basılı tut veya iki kez bas.",
                               icon: "hand.raised.fill") {
-                if service.tapActive {
-                    PocketStatusBadge(text: "Etkin", systemImage: "checkmark.circle.fill", tone: .success)
-                } else if service.settings.isActive {
-                    PocketStatusBadge(text: "İzin bekliyor", systemImage: "lock", tone: .warning)
-                } else {
-                    PocketStatusBadge(text: "Kapalı", systemImage: "circle", tone: .neutral)
+                statusBadge
+            } summary: {
+                if service.status == .needsPermission {
+                    PocketPermissionCard.accessibility(granted: false, detail: "Kısayolları yakalamak için.")
                 }
-            }
-            if !trusted && service.settings.isActive {
-                HStack(spacing: PocketSpacing.m) {
-                    PocketMessage("Kısayolları yakalamak için Erişilebilirlik izni gerekir. İzin verdikten sonra MacPocket’e dönmen yeterli.", tone: .warning)
-                    Button("İzin ver…") {
-                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                if service.status == .tapFailed {
+                    HStack(spacing: PocketSpacing.m) {
+                        PocketMessage("Kısayollar yakalanamadı. Erişilebilirlik iznini kontrol edip yeniden dene.", tone: .critical)
+                        Button("Yeniden Dene") { service.configure(retryFailedTap: true) }
                     }
                 }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                    shortcutCard(.quit, title: "Uygulamadan çık", mode: $service.settings.quitMode)
-                    shortcutCard(.closeWindow, title: "Pencereyi kapat", mode: $service.settings.closeMode)
-                    timing
-                    scope
+                    // The module switch, as on the other input pages; the service's own flag lags behind it
+                    // while the runtime starts the module.
+                    if !runtime.available.contains(.quitGuard) {
+                        PocketModuleOffCard(module: .quitGuard)
+                    } else {
+                        shortcutCard(.quit, title: "Uygulamadan çık", mode: $service.settings.quitMode)
+                        shortcutCard(.closeWindow, title: "Pencereyi kapat", mode: $service.settings.closeMode)
+                        timing
+                        scope
+                    }
                 }
                 .padding(.bottom, PocketSpacing.l)
             }
         }
         .pocketPage()
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            trusted = AXIsProcessTrusted()
-            service.configure()
+        .onAppear { service.configure() }
+    }
+
+    @ViewBuilder
+    private var statusBadge: some View {
+        switch service.status {
+        case .active:
+            PocketStatusBadge(text: "Etkin", systemImage: "checkmark.circle.fill", tone: .success)
+        case .needsPermission:
+            PocketStatusBadge(text: "İzin bekliyor", systemImage: "lock", tone: .warning)
+        case .tapFailed:
+            PocketStatusBadge(text: "Başlatılamadı", systemImage: "exclamationmark.triangle.fill", tone: .critical)
+        case .off, .moduleOff:
+            PocketStatusBadge(text: "Kapalı", systemImage: "circle", tone: .neutral)
         }
     }
 
