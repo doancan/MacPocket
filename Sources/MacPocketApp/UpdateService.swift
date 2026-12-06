@@ -107,6 +107,7 @@ final class UpdateService: NSObject, ObservableObject {
 
     private func terminationWasCancelled() {
         Self.restartingFromCue = false
+        WhatsNewModel.clearRelaunchMarker()
         restartFallback?.cancel()
         restartFallback = nil
         send(.terminationCancelled)
@@ -128,7 +129,10 @@ extension UpdateService: SPUUpdaterDelegate {
         return true
     }
 
+    /// Fires only when the person chose to install now (the cue, the menu or Sparkle's window), never for an
+    /// install on quit, so the relaunched app opens Yenilikler only then.
     func updaterWillRelaunchApplication(_ updater: SPUUpdater) {
+        WhatsNewModel.markRelaunchedByUpdate()
         send(.relaunching)
     }
 

@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "releases": [
+    {
+      "version": "1.4.0",
+      "date": "2027-01-12",
+      "sections": [
+        { "kind": "security", "items": [
+          { "area": "Güncellemeler", "areaKey": "Updates", "text": "Güncelleme listesi artık imzalı; imzası doğrulanamayan bir liste yok sayılır." } ] },
+        { "kind": "features", "items": [
+          { "area": "Başlangıç Öğeleri", "areaKey": "Startup Items", "text": "Sayfa, uygulamaların kendi paketlerinde taşıdığı oturum öğelerini ve yardımcıları da listeler; ne yapabileceğini macOS ile uygulamaların yönettiklerinden ayırır. Kendi ajanlarını yerinde açıp kapatabilir, programı silinmiş artıkları görebilir ve onay verdikten sonra kendi artıklarını Çöp Sepeti’ne taşıyabilirsin." },
+          { "area": "Uygulama Dondurucu", "areaKey": "App Freezer", "text": "Sayfa kaç uygulamanın dondurulduğunu gösterir ve “Tümünü Sürdür” düğmesi sunar; bir kural uygulamasını yalnız Mac pille çalışırken dondurabilir." },
+          { "area": "Hava Durumu", "areaKey": "Weather", "text": "Kaldırılmış bir aracın eski notu; bağlantısı olmamalı." } ] },
+        { "kind": "improved", "items": [
+          { "area": "Araçlar", "areaKey": "Tools", "text": "Hızlı İşlemler, Araçlar sayfasında Sistem ve Bakım altında kendi kutucuğuna sahip." } ] },
+        { "kind": "changed", "items": [
+          { "area": "USB ve Thunderbolt", "areaKey": "USB & Thunderbolt", "text": "Kablo Etki Haritası, sayfanın “Çıkarırsam ne olur?” paneline dönüştü." } ] },
+        { "kind": "fixed", "items": [
+          { "area": "Gizli Ayarlar", "areaKey": "Hidden Settings", "text": "Pencere boyutlandırma hızını en hızlıya almak artık her Uygula’yı başarısız kılmıyor." },
+          { "area": "Bakım", "areaKey": "Maintenance", "text": "“Dock, Finder ve Menü Çubuğu” görevi Finder çalışmıyorken de Dock’u ve menü çubuğunu yeniden başlatıyor." },
+          { "area": "Güç Zamanlaması", "areaKey": "Power Schedule", "text": "Tek seferlik bir olay eklemek ya da iptal etmek, yinelenen planın kaydedilmemiş değişikliklerini artık silmiyor." } ] },
+        { "kind": "removed", "items": [
+          { "area": "Araçlar", "areaKey": "Tools", "text": "Sistem Raporları kaldırıldı; ham komut çıktısı başka yerlerde düzenli olarak gösteriliyor." } ] }
+      ]
+    },
+    {
+      "version": "1.3.2",
+      "date": "2026-12-20",
+      "sections": [
+        { "kind": "fixed", "items": [
+          { "area": "Hızlı İşlemler", "areaKey": "Quick Actions", "text": "“Diskleri Çıkar”, meşgul bir disk ayrılırken MacPocket’ı artık dondurmuyor." } ] }
+      ]
+    },
+    {
+      "version": "1.3.1",
+      "date": "2026-12-06",
+      "sections": [
+        { "kind": "features", "items": [
+          { "area": "Fare", "areaKey": "Mouse", "text": "Düğmeler, Kaydırma ve İşaretçi sekmeleriyle tek bir Fare aracı." } ] },
+        { "kind": "mystery", "items": [
+          { "area": "Gelecek", "areaKey": "Future", "text": "Bu sürümün tanımadığı bir bölüm türü; atlanmalı." } ] }
+      ]
+    }
+  ]
+}

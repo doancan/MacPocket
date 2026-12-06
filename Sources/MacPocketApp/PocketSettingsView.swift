@@ -150,7 +150,13 @@ private struct PocketGeneralSettings: View {
                 LabeledContent("İzinler ve kurulum") {
                     Button("Kurulum Sihirbazını Aç…") { openWindow(id: "onboarding"); NSApp.activate(ignoringOtherApps: true) }
                 }
-                LabeledContent("Sürüm") { Text(verbatim: Self.versionDescription) }
+                LabeledContent("Sürüm") {
+                    HStack(spacing: PocketSpacing.s) {
+                        Text(verbatim: Self.versionDescription).foregroundStyle(.secondary).textSelection(.enabled)
+                        Button("Yenilikler…") { showWhatsNew(since: nil, openWindow: openWindow) }
+                        Link("Değişiklik Günlüğü", destination: PocketLinks.changelog)
+                    }
+                }
                 Text("MacPocket tüm ölçümleri bu Mac’te tutar; veri göndermez.").font(.callout).foregroundStyle(.secondary)
             } header: { Text("Hakkında") }
         }

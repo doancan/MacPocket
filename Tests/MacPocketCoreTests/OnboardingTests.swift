@@ -20,11 +20,13 @@ final class OnboardingTests: XCTestCase {
     func testRecordPresentsOnceAndResumesAnInterruptedRun() {
         let store = defaults()
         XCTAssertTrue(OnboardingRecord.needsPresentation(store))
+        XCTAssertFalse(OnboardingRecord.wasEverCompleted(store), "a fresh install")
         XCTAssertEqual(OnboardingRecord.resumeStep(store), .welcome)
         OnboardingRecord.saveResumeStep(.permissions, store)
         XCTAssertEqual(OnboardingRecord.resumeStep(store), .permissions, "A relaunch for a permission comes back to the list")
         OnboardingRecord.markCompleted(store)
         XCTAssertFalse(OnboardingRecord.needsPresentation(store))
+        XCTAssertTrue(OnboardingRecord.wasEverCompleted(store))
         XCTAssertEqual(OnboardingRecord.resumeStep(store), .welcome)
     }
 
