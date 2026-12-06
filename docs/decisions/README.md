@@ -18,6 +18,7 @@ old one and update the old record's status.
 | [0007](0007-release-helper-requires-a-signing-team.md) | The release helper refuses to serve without a signing team | Accepted |
 | [0008](0008-uninstall-deletes-permanently.md) | Uninstalling deletes permanently | Accepted |
 | [0009](0009-require-a-signed-update-feed.md) | Require a signed update feed | Accepted |
+| [0010](0010-forgotten-processes.md) | A guard for forgotten processes | Accepted |
 
 ## Template
 
