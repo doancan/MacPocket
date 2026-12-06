@@ -62,7 +62,8 @@ final class QuitGuardService: ObservableObject {
         keys = SystemKeyboardLayout.guardedShortcutKeys()
         observeLayout()
         observePermission()
-        configure()
+        // A restart is a fresh attempt: a tap that failed before the module was switched off is tried again.
+        configure(retryFailedTap: true)
     }
 
     /// Accessibility is granted and revoked in System Settings while MacPocket is in the background, so the
@@ -115,12 +116,14 @@ final class QuitGuardService: ObservableObject {
     /// revoking Accessibility takes effect without a relaunch. `retryFailedTap` forgets an earlier creation failure.
     func configure(retryFailedTap: Bool = false) {
         let wasTrusted = trusted
-        trusted = AXIsProcessTrusted()
+        let nowTrusted = AXIsProcessTrusted()
+        // Assigned only on change: this runs every second, and each @Published write redraws the page.
+        if trusted != nowTrusted { trusted = nowTrusted }
         if retryFailedTap || trusted != wasTrusted { creationFailed = false }
         let wanted = moduleRunning && settings.isActive && trusted
         if wanted && tap == nil && !creationFailed { install() }
         if !wanted && tap != nil { remove() }
-        tapActive = tap != nil
+        if tapActive != (tap != nil) { tapActive = tap != nil }
         updatePermissionTimer(watching: moduleRunning && settings.isActive)
     }
 
