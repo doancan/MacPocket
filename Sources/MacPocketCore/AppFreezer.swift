@@ -39,6 +39,14 @@ public struct AppFreezerSettings: DefaultedSettings, Equatable, Sendable {
     }
 }
 
+/// Why an app is frozen.
+public enum FreezeOrigin: Equatable, Sendable {
+    /// A rule froze it after its delay in the background.
+    case automatic
+    /// The person chose “Şimdi dondur”.
+    case manual
+}
+
 public enum AppFreezer {
     /// Apps whose pause would stall the session, the Dock, the desktop or MacPocket itself.
     static let neverFreeze: Set<String> = [
@@ -55,26 +63,33 @@ public enum AppFreezer {
     public struct AppState: Equatable, Sendable {
         public let bundleID: String
         public let isFrontmost: Bool
-        /// When the app last left the front; nil if never seen in front since launch (counts from launch).
+        /// When MacPocket last saw the app leave the front, or first saw it in the background.
         public let backgroundSince: Date
-        public let isFrozen: Bool
+        /// How the app was frozen; nil while it runs.
+        public let frozen: FreezeOrigin?
 
-        public init(bundleID: String, isFrontmost: Bool, backgroundSince: Date, isFrozen: Bool) {
+        public init(bundleID: String, isFrontmost: Bool, backgroundSince: Date, frozen: FreezeOrigin?) {
             self.bundleID = bundleID
             self.isFrontmost = isFrontmost
             self.backgroundSince = backgroundSince
-            self.isFrozen = isFrozen
+            self.frozen = frozen
         }
     }
 
     public enum Decision: Equatable, Sendable { case freeze, thaw }
 
-    /// What to do with one app now. Frozen apps that came to the front, lost their rule or the feature turned
-    /// off are thawed; ruled background apps past their delay are frozen.
+    /// What to do with one app now. Every frozen app thaws when it comes to the front. One frozen by a rule also
+    /// thaws when the rule goes or the feature is turned off; one the person froze stays until they bring it
+    /// forward or thaw it. Ruled background apps past their delay are frozen.
     public static func decide(_ app: AppState, settings: AppFreezerSettings, now: Date) -> Decision? {
         let rule = settings.rules.first { $0.bundleID == app.bundleID }
-        if app.isFrozen {
+        switch app.frozen {
+        case .manual?:
+            return app.isFrontmost || !canFreeze(app.bundleID) ? .thaw : nil
+        case .automatic?:
             return app.isFrontmost || !settings.enabled || rule == nil || !canFreeze(app.bundleID) ? .thaw : nil
+        case nil:
+            break
         }
         guard settings.enabled, let rule, canFreeze(app.bundleID), !app.isFrontmost else { return nil }
         return now.timeIntervalSince(app.backgroundSince) >= Double(rule.delayMinutes) * 60 ? .freeze : nil

@@ -52,7 +52,7 @@ All network tools live on one page with tabs.
 | Command bar | Global search over pages and tools | – |
 | Quick actions | Common Finder and system actions in one place | Automation |
 | Close protection | Require a hold or a double press before ⌘Q or ⌘W reaches the app | Accessibility |
-| App freezer | Suspend and resume processes | – |
+| App freezer | Pause chosen background apps, helper processes included, until they come forward or are thawed | – |
 | Dock previews, file shelf | Window previews on the Dock in three sizes, sorted by recent use, name or opening order, with keyboard (1–9, ⌘W, M) and middle-click actions and app actions (new window, hide, quit, exclude); drag-and-drop shelf | Accessibility, Screen Recording |
 
 ## Display, audio and devices

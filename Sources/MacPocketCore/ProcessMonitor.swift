@@ -312,7 +312,7 @@ public actor ProcessMonitor {
         return value.isFinite ? value : nil
     }
 
-    private static func listPIDs() throws -> [Int32] {
+    static func listPIDs() throws -> [Int32] {
         let estimated = proc_listallpids(nil, 0)
         guard estimated > 0 else { throw ProcessMonitorError.enumerationFailed(errno) }
         var capacity = max(1024, Int(estimated) + 256)
@@ -330,7 +330,7 @@ public actor ProcessMonitor {
         throw ProcessMonitorError.enumerationFailed(EOVERFLOW)
     }
 
-    private static func readBSD(pid: Int32) -> proc_bsdinfo? {
+    static func readBSD(pid: Int32) -> proc_bsdinfo? {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
         return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size ? info : nil
