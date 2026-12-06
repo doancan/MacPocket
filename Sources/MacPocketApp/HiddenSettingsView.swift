@@ -221,7 +221,9 @@ private struct HiddenSettingRow: View {
         case let .seconds(range, step, _):
             HStack(spacing: PocketSpacing.s) {
                 Slider(value: Binding(get: { if case let .number(number) = model.value(setting) { number } else { range.lowerBound } },
-                                      set: { model.stage(setting, .number(($0 / step).rounded() * step)) }),
+                                      set: { position in
+                                          if let seconds = setting.snappedSeconds(position) { model.stage(setting, .number(seconds)) }
+                                      }),
                        in: range, step: step) {
                     Text(setting.title)
                 }
