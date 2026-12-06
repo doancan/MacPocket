@@ -214,6 +214,13 @@ public struct PowerOverview: Equatable, Sendable {
 // MARK: - Live readers
 
 public enum PowerInspector {
+    /// True while the Mac runs on its battery. Reads only the providing source, without the battery registry
+    /// `overview()` also reads, so it is cheap enough for a check every few seconds.
+    public static func isOnBatteryPower() -> Bool {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else { return false }
+        return IOPSGetProvidingPowerSourceType(info)?.takeUnretainedValue() as String? == kIOPSBatteryPowerValue
+    }
+
     public static func overview() -> PowerOverview {
         var providing = "unknown"
         var sources: [PowerSourceInfo] = []

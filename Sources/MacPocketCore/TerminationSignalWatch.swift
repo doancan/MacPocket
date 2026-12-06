@@ -7,6 +7,7 @@ import Dispatch
 /// The signal gets a do-nothing handler rather than `SIG_IGN`: an ignored signal stays ignored in every process
 /// started afterwards (exec keeps it), so tools MacPocket runs would no longer stop on SIGTERM, which is how
 /// `BoundedProcess` ends them. A caught signal goes back to its default action in the new program.
+/// The handler runs on the main queue, so while the main thread hangs a signal does nothing and only SIGKILL ends MacPocket.
 @MainActor
 public final class TerminationSignalWatch {
     private let signals: [Int32]
