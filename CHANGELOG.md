@@ -10,6 +10,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Settings:** Tool settings saved by an earlier version are kept when an update adds or changes an option. Before, one missing or renamed option could reset all of a tool's settings, such as Screenshot, Screen Recording, Audio Output, Close Protection, App Freezer, Trackpad, Brightness and Speed Test.
 - **Close Protection:** ⌘Q and ⌘W are guarded on the keys that type Q and W in your keyboard layout. Before, layouts such as Turkish-F or AZERTY guarded other shortcuts (⌘F and ⌘G, or ⌘A and ⌘Z) and left the real ⌘Q and ⌘W unprotected.
 - **Maintenance:** "Dock, Finder and Menu Bar" restarts Dock and the menu bar even when Finder is not running; before, the task stopped with an error and skipped the remaining restarts.
+- **Close Protection:** The tool notices Accessibility being granted or revoked while MacPocket runs: granting starts the protection without a relaunch, revoking no longer leaves it shown as active, and the page shows the standard permission card. With the module switched off the page says so instead of waiting for permission.
 
 ## 1.3.0 — December 6, 2026
 

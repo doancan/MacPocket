@@ -1508,7 +1508,9 @@
 "Kapatmak için ⌘W’ye tekrar bas" = "Press ⌘W again to close";
 "Kapatmak için ⌘W’yi basılı tut" = "Hold ⌘W to close";
 "Koruma kapsamı" = "Protection scope";
-"Kısayolları yakalamak için Erişilebilirlik izni gerekir. İzin verdikten sonra MacPocket’e dönmen yeterli." = "Catching the shortcuts needs Accessibility access. After allowing it, just switch back to MacPocket.";
+"Kısayolları yakalamak için." = "To catch the shortcuts.";
+"Kısayollar yakalanamadı. Erişilebilirlik iznini kontrol edip yeniden dene." = "The shortcuts could not be caught. Check Accessibility permission and try again.";
+"Başlatılamadı" = "Could not start";
 "Tüm uygulamalar, listedekiler hariç" = "All apps except those listed";
 "Uygulamadan çık" = "Quit app";
 "Yalnız listedeki uygulamalar" = "Only the apps listed";
