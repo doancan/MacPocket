@@ -957,6 +957,38 @@
 			<string>%lld cores</string>
 		</dict>
 	</dict>
+	<key>%lld kalıntı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld leftover</string>
+			<key>other</key>
+			<string>%lld leftovers</string>
+		</dict>
+	</dict>
+	<key>%lld okunamayan dosya</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld unreadable file</string>
+			<key>other</key>
+			<string>%lld unreadable files</string>
+		</dict>
+	</dict>
 	<key>%lld öğe</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

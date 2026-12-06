@@ -6,6 +6,7 @@ import SwiftUI
 /// Stored in `UserDefaults` (one Boolean per confirmation), so the choice survives relaunches.
 enum PocketConfirmation: String, CaseIterable {
     case removeApplications, removeApplicationItems, deleteInstallers, deleteLeftovers, clearShelf, clearOutageHistory, clearClipboard
+    case changeStartupItems, removeStartupItems
 
     var storageKey: String { "MacPocket.confirmation.skip." + rawValue }
 
