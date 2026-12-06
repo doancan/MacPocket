@@ -88,7 +88,11 @@
 	<string>https://github.com/doancan/MacPocket/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>MuuM3vPVr12fsO7/rZ9i1YZ5AAGXUu+f2Vmb4YFaApo=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
 	<key>SUScheduledCheckInterval</key>
 	<integer>86400</integer>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

@@ -5,6 +5,12 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Improved
+- **Updates:** The update window shows the release notes in Turkish when MacPocket runs in Turkish.
+
+### Security
+- **Updates:** MacPocket checks the signature of the update list as well as of the update, and verifies an update before unpacking it, so a list or an archive that was changed on the way is refused.
+
 ## 1.3.1 — December 6, 2026
 
 ### Features
