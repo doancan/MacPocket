@@ -11,9 +11,12 @@ final class ForgottenStopperTests: XCTestCase {
     /// A table that processes leave when the signals they do not ignore arrive.
     private final class World: ProcessTableReading, ProcessSignaling, @unchecked Sendable {
         private let state: Mutex<(rows: [Int32: ProcessTableRow], ignoresTerm: Set<Int32>, sent: [(Int32, Int32)])>
+        /// A process that exits on SIGTERM and whose PID is taken by the given newcomer at that very moment.
+        private let reusedOnTerm: [Int32: ProcessTableRow]
 
-        init(_ rows: [ProcessTableRow], ignoresTerm: Set<Int32> = []) {
+        init(_ rows: [ProcessTableRow], ignoresTerm: Set<Int32> = [], reusedOnTerm: [ProcessTableRow] = []) {
             state = Mutex((Dictionary(uniqueKeysWithValues: rows.map { ($0.pid, $0) }), ignoresTerm, []))
+            self.reusedOnTerm = Dictionary(uniqueKeysWithValues: reusedOnTerm.map { ($0.pid, $0) })
         }
 
         func rows() -> [ProcessTableRow] { state.withLock { Array($0.rows.values) } }
@@ -28,6 +31,7 @@ final class ForgottenStopperTests: XCTestCase {
                       row.identity.startMicroseconds == process.startMicroseconds else { return }
                 state.sent.append((signal, process.pid))
                 if signal == SIGKILL || !state.ignoresTerm.contains(process.pid) { state.rows[process.pid] = nil }
+                if signal == SIGTERM, let newcomer = reusedOnTerm[process.pid] { state.rows[process.pid] = newcomer }
             }
         }
     }
@@ -176,16 +180,12 @@ final class ForgottenStopperTests: XCTestCase {
 
     func testIdentityThatChangesBeforeSIGKILLIsNotKilled() async {
         let root = Self.row(100, parent: 1)
-        let world = World(base() + [root], ignoresTerm: [100])
+        // The recorded process exits on SIGTERM and its PID comes round again before the grace period ends.
+        let world = World(base() + [root], reusedOnTerm: [Self.row(100, parent: 1, start: 5_000)])
         let stopper = ForgottenStopper(table: world, signals: world, simulators: FakeSimulators(world: world, failure: nil),
                                        ownPID: 50, userID: Self.user, protectedPaths: [], terminationGrace: .milliseconds(30),
                                        pollInterval: .milliseconds(5))
-        let swap = Task {
-            try await Task.sleep(for: .milliseconds(10))
-            world.replace(Self.row(100, parent: 1, start: 5_000))   // exited and the PID came round again
-        }
         let report = await stopper.stop(finding(root: root, members: [root]))
-        _ = try? await swap.value
         XCTAssertEqual(world.sent.map(\.signal), [SIGTERM], "no SIGKILL for the newcomer")
         XCTAssertEqual(report.summary, .stopped, "the recorded process is gone")
     }
