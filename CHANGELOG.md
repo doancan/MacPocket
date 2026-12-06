@@ -6,7 +6,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ## Unreleased
 
 ### Fixed
-- **Settings:** Tool settings saved by an earlier version are kept when an update adds or changes an option. Before, one missing or renamed option reset all of a tool's settings (Screenshot, Screen Recording, Audio Output, Close Protection, App Freezer, Trackpad, Mouse pointer, Screen Cleaning, Grab from Screen, Brightness and others).
+- **Settings:** Tool settings saved by an earlier version are kept when an update adds or changes an option. Before, one missing or renamed option could reset all of a tool's settings, such as Screenshot, Screen Recording, Audio Output, Close Protection, App Freezer, Trackpad, Brightness and Speed Test.
 
 ## 1.3.0 — December 6, 2026
 

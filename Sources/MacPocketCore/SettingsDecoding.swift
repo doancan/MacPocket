@@ -16,6 +16,8 @@ public extension DefaultedSettings {
     /// Keys the decoder accepts are never filled in from the defaults: an optional the person cleared is stored
     /// as an absent key, and filling it would bring back, say, a shortcut they removed. Repairs replace a whole
     /// top-level value, never merge into it, because a nested dictionary is a person's own map (apps, shortcuts).
+    /// That also means a list of synthesized elements (rules, bindings) falls back as a whole when its element
+    /// type gains a required field: such an element type needs its own tolerant `init(from:)` in that change.
     static func decodeKeepingStoredValues(from data: Data) -> Self? {
         guard var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let encodedDefaults = try? JSONEncoder().encode(Self()),

@@ -65,6 +65,18 @@ final class SettingsDecodingTests: XCTestCase {
         XCTAssertEqual(settings.codec, ScreenRecordingSettings().codec)
     }
 
+    func testAListWhoseElementsNoLongerDecodeFallsBackWithoutTouchingTheRest() throws {
+        var stored = try storedObject(AppFreezerSettings())
+        stored["rules"] = [["unexpected": true]]
+        stored["enabled"] = !AppFreezerSettings().enabled
+        defaults.set(try JSONSerialization.data(withJSONObject: stored), forKey: AppFreezerSettings.storageKey)
+
+        let settings = AppFreezerSettings.load(from: defaults)
+
+        XCTAssertEqual(settings.rules, AppFreezerSettings().rules)
+        XCTAssertEqual(settings.enabled, !AppFreezerSettings().enabled)
+    }
+
     func testUnknownKeysFromANewerVersionAreIgnored() throws {
         var stored = try storedObject(QuitGuardSettings())
         stored["quitMode"] = "hold"
@@ -94,20 +106,30 @@ final class SettingsDecodingTests: XCTestCase {
         try assertToleratesMissingKeys(AwakeAutomationSettings.self)
         try assertToleratesMissingKeys(ApplicationUpdateSettings.self)
         try assertToleratesMissingKeys(SystemDataAutomationSettings.self)
+        try assertToleratesMissingKeys(SystemDataAutomationState.self)
+        try assertToleratesMissingKeys(SpeedTestOptions.self)
     }
 
     private func assertToleratesMissingKeys<Value: DefaultedSettings & Equatable>(_ type: Value.Type,
                                                                                    file: StaticString = #filePath,
                                                                                    line: UInt = #line) throws {
-        let full = try storedObject(Value())
+        // Every switch is flipped, so a repair that reset the other keys to their defaults would show.
+        let full = try storedObject(Value()).mapValues { value -> Any in
+            guard let flag = value as? NSNumber, CFGetTypeID(flag) == CFBooleanGetTypeID() else { return value }
+            return !flag.boolValue
+        }
         for key in full.keys {
             var partial = full
             partial.removeValue(forKey: key)
             let data = try JSONSerialization.data(withJSONObject: partial)
-            // An absent optional reads as nil (that is how a cleared value is stored); any other key takes its default.
-            let expected = (try? JSONDecoder().decode(Value.self, from: data)) ?? Value()
-            XCTAssertEqual(Value.decodeKeepingStoredValues(from: data), expected,
-                           "\(Value.self) without \(key)", file: file, line: line)
+            let decoded = try XCTUnwrap(Value.decodeKeepingStoredValues(from: data), "\(Value.self) without \(key)",
+                                        file: file, line: line)
+            let kept = try storedObject(decoded)
+            for (otherKey, stored) in partial {
+                guard let flag = stored as? NSNumber, CFGetTypeID(flag) == CFBooleanGetTypeID() else { continue }
+                XCTAssertEqual((kept[otherKey] as? NSNumber)?.boolValue, flag.boolValue,
+                               "\(Value.self) without \(key) lost \(otherKey)", file: file, line: line)
+            }
         }
     }
 
