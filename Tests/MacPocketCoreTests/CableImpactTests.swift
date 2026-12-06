@@ -51,6 +51,54 @@ import XCTest
         XCTAssertFalse(connections.contains { $0.roots.contains(3) })
         XCTAssertNotEqual(CableConnection(name: "USB2", roots: [1]).id, CableConnection(name: "USB2", roots: [100]).id)
     }
+    /// A Thunderbolt SSD's disk hangs under the PCIe tree, not under its Thunderbolt switch; the tunnelled PCIe
+    /// bridge names the switch port it runs through ("Thunderbolt Entry ID"). Shape taken from a Mac Studio
+    /// with a SanDisk PRO-G40; the host's own root bridge carries the key too, pointing at a host port.
+    func testThunderboltTunnelLinksPCIeStorageToItsSwitch() throws {
+        let nodes: [CableRegistryNode] = [
+            .init(id: 0x7e3, name: "IOThunderboltSwitchType5", builtIn: true),
+            .init(id: 0x800, parents: [0x7e3], name: "IOThunderboltPort@3"),
+            .init(id: 0x801, parents: [0x7e3], name: "IOThunderboltPort@1"),
+            .init(id: 0x1000783cf, parents: [0x801], name: "PRO-G40", kind: .thunderbolt),
+            .init(id: 0x1000783d3, parents: [0x1000783cf], name: "IOThunderboltPort@8"),
+            .init(id: 0x80c, name: "pcic2-bridge", thunderboltEntryID: 0x800),
+            .init(id: 0x832, parents: [0x80c], name: "IOPP"),
+            .init(id: 0x1000783eb, parents: [0x832], name: "pci-bridge", thunderboltEntryID: 0x1000783d3),
+            .init(id: 0x100078405, parents: [0x1000783eb], name: "IONVMeController"),
+            .init(id: 0x10007840e, parents: [0x100078405], name: "WD_BLACK SN850XE 2000GB Media", kind: .media, bsdName: "disk6"),
+            .init(id: 1, name: "USB hub", kind: .usb)
+        ]
+        let inventory = CableInventory(nodes: nodes, connections: CableTopology.connections(in: nodes), endpoints: [
+            .init(id: "disk:wd", name: "Macintosh EXT", kind: .storage, registryIDs: [0x10007840e], active: true)
+        ])
+        let ssd = try XCTUnwrap(inventory.connections.first { $0.isThunderbolt })
+        XCTAssertTrue(CableTopology.descendants(of: ssd.roots, in: nodes).contains(0x10007840e))
+        XCTAssertEqual(CableTopology.affected(connection: ssd, inventory: inventory).map(\.id), ["disk:wd"])
+        XCTAssertEqual(CableTopology.affected(connection: ssd, inventory: inventory).first?.evidence, .registry)
+        let hub = try XCTUnwrap(inventory.connections.first { $0.roots == [1] })
+        XCTAssertTrue(CableTopology.affected(connection: hub, inventory: inventory).isEmpty)
+    }
+    func testManualPairingOffersOnlyExternalActiveInterfaces() {
+        let nodes: [CableRegistryNode] = [
+            .init(id: 10, name: "en0", kind: .network, builtIn: true, bsdName: "en0"),
+            .init(id: 11, name: "en2", kind: .network, builtIn: true, bsdName: "en2"),
+            .init(id: 12, name: "en6", kind: .network, bsdName: "en6"),
+            .init(id: 13, name: "en7", kind: .network, bsdName: "en7")
+        ]
+        let endpoints: [CableEndpoint] = [
+            .init(id: "en0", name: "Ethernet", kind: .network, registryIDs: [10], active: true, isDefault: true),
+            .init(id: "en2", name: "Thunderbolt 1", kind: .network, registryIDs: [11]),
+            .init(id: "en6", name: "Ethernet Adapter (en6)", kind: .network, registryIDs: [12]),
+            .init(id: "en7", name: "USB Ethernet", kind: .network, registryIDs: [13], active: true),
+            .init(id: "screen", name: "LG", kind: .display),
+            .init(id: "device:5", name: "Dock", kind: .usb, registryIDs: [5]),
+            .init(id: "disk", name: "SSD", kind: .storage, registryIDs: [20])
+        ]
+        let inventory = CableInventory(nodes: nodes, connections: [], endpoints: endpoints)
+        XCTAssertEqual(CableTopology.pairingCandidates(in: inventory, linked: ["disk"]).map(\.id), ["en7", "screen"])
+        XCTAssertEqual(CableTopology.pairingCandidates(in: inventory, linked: [], paired: ["en6"]).map(\.id),
+                       ["en6", "en7", "screen", "disk"], "A pairing already made stays visible so it can be undone")
+    }
     func testCyclicAndMultiParentRegistryCannotLoopOrLoseDependencies() {
         let nodes: [CableRegistryNode] = [.init(id: 1, parents: [3], name: "one"), .init(id: 2, parents: [1, 99], name: "two"), .init(id: 3, parents: [2], name: "three")]
         XCTAssertEqual(CableTopology.descendants(of: [1], in: nodes), [1, 2, 3])
