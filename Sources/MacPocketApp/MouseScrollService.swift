@@ -216,6 +216,6 @@ final class MouseScrollService: ObservableObject {
 
 #if DEBUG
 extension MouseScrollService {
-    var moduleDiagnosticResources: [String: Int] { ["observer": (activationObserver == nil ? 0 : 1) + (workspaceObserver == nil ? 0 : 1), "tap": tapActive ? 1 : 0, "timer": frameTimer?.isValid == true ? 1 : 0] }
+    var moduleDiagnosticResources: [String: Int] { ["observer": (activationObserver == nil ? 0 : 1) + (workspaceObserver == nil ? 0 : 1), "tap": tapActive ? 1 : 0, "timer": frameTimer?.isValid == true ? 1 : 0, "permissionTimer": permissionTimer?.isValid == true ? 1 : 0] }
 }
 #endif
