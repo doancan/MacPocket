@@ -1500,6 +1500,16 @@
 "Çöp’ü boşalt" = "Empty Trash";
 "Çıkarılacak disk yok." = "No disks to eject.";
 "Çıkarılacak: %@" = "To eject: %@";
+"Çıkarılacak: %@. Bu disklerdeki açık dosyaları önce kaydet." = "To eject: %@. Save open files on these disks first.";
+"Çıkarılamayan: %@." = "Couldn’t eject: %@.";
+"%@ kullanıyor" = "in use by %@";
+"kullanımda, PID %d" = "in use, PID %d";
+"yanıt vermedi" = "did not respond";
+"yerine başka bir disk takıldı" = "a different disk was connected in its place";
+"zaten çıkarılmıştı" = "was already ejected";
+"aynı disk olduğu doğrulanamadı" = "couldn’t confirm it is the same disk";
+"Diskler çıkarılsın mı?" = "Eject the disks?";
+"Mac uyutulsun mu?" = "Put the Mac to sleep?";
 "İşlem tamamlanamadı (%d)." = "The action couldn’t finish (%d).";
 "İşlem tamamlanamadı." = "The action couldn’t finish.";
 "Basılı tut" = "Hold";

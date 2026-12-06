@@ -605,8 +605,16 @@ private struct QuickSettingsTile: View {
             }
         } bottom: {
             Menu {
-                ForEach(QuickAction.allCases.filter { !$0.needsConfirmation }) { action in
-                    Button { quickActions.perform(action) } label: { Label(action.title, systemImage: action.symbol) }
+                // Actions that ask first open Hızlı İşlemler, which shows the question and the result.
+                ForEach(QuickAction.allCases) { action in
+                    Button {
+                        let asks = quickActions.request(action) { outcome in
+                            if let outcome { PocketToast.show(outcome.text, symbol: "info.circle") }
+                        }
+                        if asks { open() }
+                    } label: {
+                        Label(QuickActionService.asksFirst(action) ? action.title + "…" : action.title, systemImage: action.symbol)
+                    }
                 }
                 Divider()
                 Button("Tüm hızlı işlemler…", action: open)

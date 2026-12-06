@@ -11,20 +11,89 @@ final class QuickActionService: ObservableObject {
         let tone: PocketTone
     }
 
+    /// An action waiting for the user's answer on the Hızlı İşlemler page, with the disks it would eject.
+    struct PendingConfirmation: Equatable {
+        let action: QuickAction
+        let volumes: [MountedVolume]
+    }
+
     @Published private(set) var running: QuickAction?
     @Published private(set) var outcome: Outcome?
+    @Published private(set) var pending: PendingConfirmation?
 
-    private init() {}
+    private let defaults: UserDefaults
+    private let listVolumes: @MainActor () -> [MountedVolume]
+    private let ejectVolumes: @Sendable ([MountedVolume]) async -> VolumeEjectionReport
 
-    func perform(_ action: QuickAction, completion: (@MainActor (Outcome?) -> Void)? = nil) {
+    init(defaults: UserDefaults = .standard,
+         listVolumes: @escaping @MainActor () -> [MountedVolume] = { QuickActionService.ejectableVolumes() },
+         ejectVolumes: @escaping @Sendable ([MountedVolume]) async -> VolumeEjectionReport = { await QuickActionService.ejectOnSystem($0) }) {
+        self.defaults = defaults
+        self.listVolumes = listVolumes
+        self.ejectVolumes = ejectVolumes
+    }
+
+    /// Whether `action` should ask before it runs. Emptying the Trash always asks, because it can't be undone; Mac
+    /// sleep and ejecting ask until the user ticks "Don't ask again", and ejecting with no disk has nothing to ask.
+    static func asksFirst(_ action: QuickAction, volumes: [MountedVolume], defaults: UserDefaults = .standard) -> Bool {
+        if action == .ejectDisks && volumes.isEmpty { return false }
+        return asksFirst(action, defaults: defaults)
+    }
+
+    /// Whether `action` asks before it runs, before knowing which disks are attached; menus use it to promise a
+    /// question ("…") only when one comes.
+    static func asksFirst(_ action: QuickAction, defaults: UserDefaults = .standard) -> Bool {
+        guard action.needsConfirmation else { return false }
+        guard let confirmation = confirmation(for: action) else { return true }
+        return !confirmation.isSkipped(in: defaults)
+    }
+
+    /// The "Don't ask again" setting of a confirm-first action; nil for one that always asks.
+    static func confirmation(for action: QuickAction) -> PocketConfirmation? {
+        switch action {
+        case .sleepMac: .sleepMac
+        case .ejectDisks: .ejectDisks
+        default: nil
+        }
+    }
+
+    /// Runs `action`, or, when it asks first, keeps the question for the Hızlı İşlemler page and returns true so
+    /// the caller opens that page. Every entry point (the page, Overview, the Command Bar) comes through here.
+    @discardableResult
+    func request(_ action: QuickAction, completion: (@MainActor (Outcome?) -> Void)? = nil) -> Bool {
+        let volumes = action == .ejectDisks ? listVolumes() : []
+        guard Self.asksFirst(action, volumes: volumes, defaults: defaults) else {
+            perform(action, volumes: volumes, completion: completion)
+            return false
+        }
+        pending = PendingConfirmation(action: action, volumes: volumes)
+        return true
+    }
+
+    /// The user confirmed `pending`; ejecting takes exactly the disks the question listed, and only while they
+    /// are still the same disks. The view passes the question it showed, because the dialog may report its
+    /// dismissal before it runs the button.
+    func confirm(_ pending: PendingConfirmation, completion: (@MainActor (Outcome?) -> Void)? = nil) {
+        self.pending = nil
+        perform(pending.action, volumes: pending.volumes, recheck: true, completion: completion)
+    }
+
+    func cancelConfirmation() { pending = nil }
+
+    private func perform(_ action: QuickAction, volumes: [MountedVolume], recheck: Bool = false,
+                         completion: (@MainActor (Outcome?) -> Void)? = nil) {
         guard running == nil else {
-            completion?(Outcome(text: String(localized: "Devam eden hızlı işlemin bitmesini bekle."), tone: .warning))
+            let busy = Outcome(text: String(localized: "Devam eden hızlı işlemin bitmesini bekle."), tone: .warning)
+            outcome = busy
+            completion?(busy)
             return
         }
         running = action
         outcome = nil
+        let (attached, skipped) = recheck && action == .ejectDisks
+            ? VolumeEjection.stillAttached(volumes, current: listVolumes()) : (volumes, [])
         Task {
-            let result = await Self.run(action)
+            let result = action == .ejectDisks ? await eject(attached, skipped: skipped) : await Self.run(action)
             running = nil
             outcome = result
             completion?(result)
@@ -33,22 +102,23 @@ final class QuickActionService: ObservableObject {
 
     func dismiss() { outcome = nil }
 
+    /// Runs every action except ejecting, which needs the disks it was asked about.
     private static func run(_ action: QuickAction) async -> Outcome? {
         switch action {
         case .lockScreen:
             if lockScreen() { return nil }
-            return run("/usr/bin/pmset", ["displaysleepnow"])
+            return await pmset("displaysleepnow")
         case .sleepDisplay:
-            return run("/usr/bin/pmset", ["displaysleepnow"])
+            return await pmset("displaysleepnow")
         case .sleepMac:
-            return run("/usr/bin/pmset", ["sleepnow"])
+            return await pmset("sleepnow")
         case .toggleDarkMode:
             return await appleScript("tell application \"System Events\" to tell appearance preferences to set dark mode to not dark mode",
                                      success: nil)
         case .toggleDesktopIcons:
             return await toggleDesktopIcons()
         case .ejectDisks:
-            return ejectDisks()
+            return nil
         case .emptyTrash:
             return await appleScript("tell application \"Finder\" to empty trash", success: String(localized: "Çöp boşaltıldı."))
         }
@@ -62,15 +132,12 @@ final class QuickActionService: ObservableObject {
         return unsafeBitCast(symbol, to: Lock.self)() == 0
     }
 
-    private static func run(_ path: String, _ arguments: [String]) -> Outcome? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = arguments
+    /// pmset returns at once; the limit only guards against a stuck power daemon.
+    private static func pmset(_ command: String) async -> Outcome? {
         do {
-            try process.run()
-            process.waitUntilExit()
-            return process.terminationStatus == 0 ? nil
-                : Outcome(text: String(localized: "İşlem tamamlanamadı (\(process.terminationStatus))."), tone: .warning)
+            let result = try await BoundedProcess.run("/usr/bin/pmset", [command], timeout: 10)
+            return result.status == 0 ? nil
+                : Outcome(text: String(localized: "İşlem tamamlanamadı (\(result.status))."), tone: .warning)
         } catch {
             return Outcome(text: error.localizedDescription, tone: .warning)
         }
@@ -115,35 +182,74 @@ final class QuickActionService: ObservableObject {
 
     static func ejectableVolumes() -> [MountedVolume] {
         let keys: [URLResourceKey] = [.volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsInternalKey,
-                                      .volumeIsRootFileSystemKey, .volumeLocalizedNameKey]
+                                      .volumeIsRootFileSystemKey, .volumeLocalizedNameKey,
+                                      .volumeUUIDStringKey, .volumeIdentifierKey]
         let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
         return urls.compactMap { url in
             guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
-            return MountedVolume(url: url, name: values.volumeLocalizedName ?? url.lastPathComponent,
+            return MountedVolume(url: url, identity: identity(of: values), name: values.volumeLocalizedName ?? url.lastPathComponent,
                                  isEjectable: values.volumeIsEjectable ?? false, isRemovable: values.volumeIsRemovable ?? false,
                                  isInternal: values.volumeIsInternal ?? true, isRoot: values.volumeIsRootFileSystem ?? false)
         }
         .filter(\.canEject)
     }
 
-    private static func ejectDisks() -> Outcome {
-        let volumes = ejectableVolumes()
-        guard !volumes.isEmpty else { return Outcome(text: String(localized: "Çıkarılacak disk yok."), tone: .neutral) }
-        var busy: [String] = []
-        for volume in volumes {
-            do { try NSWorkspace.shared.unmountAndEjectDevice(at: volume.url) } catch { busy.append(volume.name) }
-        }
-        let ejected = volumes.count - busy.count
-        if busy.isEmpty { return Outcome(text: String(localized: "\(ejected) disk çıkarıldı."), tone: .success) }
-        return Outcome(text: String(localized: "\(ejected) disk çıkarıldı; kullanımda olduğu için çıkarılamayan: \(busy.joined(separator: ", "))."),
-                       tone: .warning)
+    private func eject(_ volumes: [MountedVolume], skipped: [VolumeEjectionReport.Failure]) async -> Outcome {
+        guard !volumes.isEmpty || !skipped.isEmpty else { return Outcome(text: String(localized: "Çıkarılacak disk yok."), tone: .neutral) }
+        let report = volumes.isEmpty ? VolumeEjectionReport(ejected: [], failures: []) : await ejectVolumes(volumes)
+        let combined = VolumeEjectionReport(ejected: report.ejected, failures: skipped + report.failures)
+        return Outcome(text: combined.summary, tone: combined.succeeded ? .success : .warning)
+    }
+
+    /// Unmounting waits for apps that hold the disk (Spotlight, Time Machine), so it goes through FileManager's
+    /// asynchronous call and never blocks the main thread.
+    static func ejectOnSystem(_ volumes: [MountedVolume]) async -> VolumeEjectionReport {
+        await VolumeEjection.eject(volumes, eject: { url in
+            do {
+                try await FileManager.default.unmountVolume(at: url, options: [.allPartitionsAndEjectDisk, .withoutUI])
+            } catch {
+                throw ejectRefusal(error) { NSRunningApplication(processIdentifier: $0)?.localizedName ?? processName($0) }
+            }
+        }, isMounted: isMounted)
+    }
+
+    /// The kernel's name for a process, which is all a daemon without an app bundle has.
+    nonisolated static func processName(_ pid: pid_t) -> String? {
+        var buffer = [CChar](repeating: 0, count: 256)
+        guard proc_name(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        let name = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        return name.isEmpty ? nil : name
+    }
+
+    struct EjectRefusal: LocalizedError, Equatable {
+        let errorDescription: String?
+    }
+
+    /// macOS only says the disk "could not be ejected"; the process that refused (its dissenter) says why.
+    nonisolated static func ejectRefusal(_ error: Error, appName: (pid_t) -> String?) -> EjectRefusal {
+        let nsError = error as NSError
+        guard let pid = (nsError.userInfo[NSFileManagerUnmountDissentingProcessIdentifierErrorKey] as? NSNumber)?.int32Value,
+              pid > 0 else { return EjectRefusal(errorDescription: nsError.localizedDescription) }
+        if let name = appName(pid) { return EjectRefusal(errorDescription: String(localized: "\(name) kullanıyor")) }
+        return EjectRefusal(errorDescription: String(localized: "kullanımda, PID \(pid)"))
+    }
+
+    /// The volume UUID when the file system has one, else the mount's own identifier; both outlive a path being
+    /// reused by another disk. Nil when macOS gives neither.
+    private static func identity(of values: URLResourceValues) -> String? {
+        if let uuid = values.volumeUUIDString { return "uuid:\(uuid)" }
+        return values.volumeIdentifier.map { "id:\(String(describing: $0))" }
+    }
+
+    private static let isMounted: VolumeEjection.IsMounted = { url in
+        let mounted = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: []) ?? []
+        return mounted.contains { $0.standardizedFileURL.path == url.standardizedFileURL.path }
     }
 }
 
 /// Tools → Hızlı İşlemler: one-click system actions in a grid of equal tiles.
 struct QuickActionsView: View {
     @ObservedObject private var service = QuickActionService.shared
-    @State private var confirming: QuickAction?
     @State private var volumes = QuickActionService.ejectableVolumes()
 
     var body: some View {
@@ -155,7 +261,7 @@ struct QuickActionsView: View {
                     ForEach(QuickAction.allCases) { action in
                         QuickActionTile(action: action, running: service.running == action,
                                         detail: action == .ejectDisks ? ejectDetail : action.detail) {
-                            action.needsConfirmation ? (confirming = action) : service.perform(action)
+                            service.request(action)
                         }
                         .disabled(service.running != nil || (action == .ejectDisks && volumes.isEmpty))
                     }
@@ -164,15 +270,46 @@ struct QuickActionsView: View {
             }
         }
         .pocketPage()
+        // A question nobody answered must not come back later with a disk list that no longer holds.
+        .onDisappear { service.cancelConfirmation() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in volumes = QuickActionService.ejectableVolumes() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in volumes = QuickActionService.ejectableVolumes() }
-        .confirmationDialog(confirming?.title ?? "", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } })) {
-            if let action = confirming {
-                Button(action.title, role: action == .emptyTrash ? .destructive : nil) { service.perform(action) }
-            }
+        .pocketConfirmation(Text("Mac uyutulsun mu?"), isPresented: asking(.sleepMac), skip: .sleepMac) {
+            confirmButton("Uyut")
+            Button("Vazgeç", role: .cancel) { service.cancelConfirmation() }
         } message: {
-            Text(confirming == .emptyTrash ? "Çöp’teki öğeler kalıcı olarak silinir; geri alınamaz." : "Açık işler uyku boyunca bekler.")
+            Text("Açık işler uyku boyunca bekler.")
         }
+        .pocketConfirmation(Text("Diskler çıkarılsın mı?"), isPresented: asking(.ejectDisks), skip: .ejectDisks) {
+            confirmButton("Çıkar")
+            Button("Vazgeç", role: .cancel) { service.cancelConfirmation() }
+        } message: {
+            Text("Çıkarılacak: \(pendingVolumeNames). Bu disklerdeki açık dosyaları önce kaydet.")
+        }
+        // Emptying the Trash can't be undone, so it keeps a plain dialog without "Don't ask again".
+        .confirmationDialog("Çöp’ü boşalt", isPresented: asking(.emptyTrash)) {
+            confirmButton("Çöp’ü boşalt", role: .destructive)
+            Button("Vazgeç", role: .cancel) { service.cancelConfirmation() }
+        } message: {
+            Text("Çöp’teki öğeler kalıcı olarak silinir; geri alınamaz.")
+        }
+    }
+
+    /// Presents the question the service holds for `action`; closing it any other way cancels the action.
+    private func asking(_ action: QuickAction) -> Binding<Bool> {
+        Binding(get: { service.pending?.action == action },
+                set: { presented in if !presented, service.pending?.action == action { service.cancelConfirmation() } })
+    }
+
+    /// Captures the question on screen, so confirming runs what the user saw even if the dialog reports its
+    /// dismissal first.
+    private func confirmButton(_ title: LocalizedStringKey, role: ButtonRole? = nil) -> some View {
+        let shown = service.pending
+        return Button(title, role: role) { if let shown { service.confirm(shown) } }
+    }
+
+    private var pendingVolumeNames: String {
+        (service.pending?.volumes ?? []).map(\.name).joined(separator: ", ")
     }
 
     private var ejectDetail: String {

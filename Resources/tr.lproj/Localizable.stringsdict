@@ -87,11 +87,6 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld disk çıkarıldı.</string>
 	</dict>
-	<key>%lld disk çıkarıldı; kullanımda olduğu için çıkarılamayan: %@.</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld disk çıkarıldı; kullanımda olduğu için çıkarılamayan: %@.</string>
-	</dict>
 	<key>%lld dosya</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
