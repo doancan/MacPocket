@@ -8,6 +8,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ### Improved
 - **Updates:** The update window shows the release notes in Turkish when MacPocket runs in Turkish.
 
+### Changed
+- **Updates:** New versions download in the background by default and install when MacPocket quits; MacPocket never restarts on its own. Settings › General › Updates turns background downloads off, and a choice made there before is kept.
+
 ### Security
 - **Updates:** MacPocket checks the signature of the update list as well as of the update, and verifies an update before unpacking it, so a list or an archive that was changed on the way is refused.
 
