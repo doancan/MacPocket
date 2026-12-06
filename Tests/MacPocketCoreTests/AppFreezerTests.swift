@@ -53,10 +53,26 @@ final class AppFreezerTests: XCTestCase {
         XCTAssertEqual(AppFreezer.decide(app("com.apple.finder", idle: 99, frozen: true), settings: risky, now: now), .thaw)
     }
 
+    func testTerminalsIDEsAndBothMacPocketBuildsAreProtectedWithAReason() {
+        for terminal in ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.Warp-Stable",
+                         "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92", "com.apple.dt.Xcode",
+                         "com.jetbrains.intellij", "com.jetbrains.pycharm.ce", "com.google.android.studio"] {
+            XCTAssertEqual(AppFreezer.protection(for: terminal), .developerTool, terminal)
+            XCTAssertFalse(AppFreezer.canFreeze(terminal), terminal)
+        }
+        XCTAssertEqual(AppFreezer.protection(for: "com.doancan.MacPocket"), .macPocket)
+        XCTAssertEqual(AppFreezer.protection(for: "com.doancan.MacPocket.dev"), .macPocket, "the development build too")
+        XCTAssertEqual(AppFreezer.protection(for: "com.apple.finder"), .system)
+        XCTAssertNil(AppFreezer.protection(for: "com.google.Chrome"))
+        XCTAssertNil(AppFreezer.protection(for: "com.jetbrainsfake.app"), "a prefix match needs the vendor's dot")
+        XCTAssertFalse(AppFreezer.canFreeze(""))
+    }
+
     func testLoadingDropsRulesForProtectedApps() {
         let defaults = temporaryDefaults()
         var stored = settings
         stored.rules.append(AppFreezeRule(bundleID: "com.apple.dock", delayMinutes: 1))
+        stored.rules.append(AppFreezeRule(bundleID: "com.googlecode.iterm2", delayMinutes: 1))
         stored.save(to: defaults)
         XCTAssertEqual(AppFreezerSettings.load(from: defaults).rules.map(\.bundleID), ["com.google.Chrome"])
     }
@@ -73,68 +89,161 @@ final class AppFreezerTests: XCTestCase {
     }
 }
 
+/// Process rows shaped like the real table: paths as `proc_pidpath` reports them.
+enum ProcessRows {
+    static let safariBundle = "/Applications/Safari.app"
+    static let webContent = "/System/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/"
+        + "com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent"
+    static let webKitGPU = "/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/"
+        + "com.apple.WebKit.GPU.xpc/Contents/MacOS/com.apple.WebKit.GPU"
+    static let terminalBundle = "/System/Applications/Utilities/Terminal.app"
+    static let electronBundle = "/Users/me/project/node_modules/electron/dist/Electron.app"
+
+    static func row(_ pid: pid_t, parent: pid_t, responsible: pid_t? = nil, path: String) -> ProcessLineage {
+        ProcessLineage(stamp: stamp(pid), parentPID: parent, responsiblePID: responsible ?? pid, executablePath: path)
+    }
+
+    static func stamp(_ pid: pid_t) -> ProcessStamp {
+        ProcessStamp(pid: pid, startSeconds: 1_700_000_000 + UInt64(pid), startMicroseconds: 7)
+    }
+}
+
 final class AppProcessFamilyTests: XCTestCase {
-    private func row(_ pid: pid_t, parent: pid_t, responsible: pid_t? = nil) -> ProcessLineage {
-        ProcessLineage(pid: pid, parentPID: parent, responsiblePID: responsible ?? pid)
+    private typealias R = ProcessRows
+
+    private func helpers(of app: pid_t, bundle: String?, _ table: [ProcessLineage], ownPID: pid_t = 999,
+                         otherApps: Set<pid_t> = []) -> [pid_t] {
+        AppProcessFamily.helpers(of: app, appBundlePath: bundle, in: table, ownPID: ownPID, otherApps: otherApps).map(\.pid)
     }
 
-    func testIncludesLaunchdStartedHelpersTheAppIsResponsibleFor() {
-        // Safari (100) with two WebKit XPC services that launchd started for it.
-        let table = [row(100, parent: 1), row(201, parent: 1, responsible: 100), row(202, parent: 1, responsible: 100),
-                     row(300, parent: 1)]
-        XCTAssertEqual(AppProcessFamily.helpers(of: 100, in: table, ownPID: 999, otherApps: []), [201, 202])
+    func testIncludesTheWebKitProcessesLaunchdStartedForSafari() {
+        let table = [R.row(200, parent: 1, path: R.safariBundle + "/Contents/MacOS/Safari"),
+                     R.row(201, parent: 1, responsible: 200, path: R.webContent),
+                     R.row(202, parent: 1, responsible: 200, path: R.webKitGPU),
+                     R.row(300, parent: 1, path: R.webContent)]
+        XCTAssertEqual(helpers(of: 200, bundle: R.safariBundle, table), [201, 202], "300 renders pages for another app")
     }
 
-    func testIncludesTheWholeDescendantTreeWhenResponsibilityIsUnknown() {
-        let table = [ProcessLineage(pid: 100, parentPID: 1, responsiblePID: nil),
-                     ProcessLineage(pid: 110, parentPID: 100, responsiblePID: nil),
-                     ProcessLineage(pid: 111, parentPID: 110, responsiblePID: nil),
-                     ProcessLineage(pid: 200, parentPID: 1, responsiblePID: nil)]
-        XCTAssertEqual(AppProcessFamily.helpers(of: 100, in: table, ownPID: 999, otherApps: []), [110, 111])
+    func testIncludesHelperAppsInsideTheBundleAndTheirChildren() {
+        let chrome = "/Applications/Google Chrome.app"
+        let helper = chrome + "/Contents/Frameworks/Google Chrome Framework.framework/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/x"
+        let table = [R.row(100, parent: 1, path: chrome + "/Contents/MacOS/Google Chrome"),
+                     R.row(110, parent: 100, responsible: 100, path: helper),
+                     R.row(111, parent: 110, responsible: 100, path: helper)]
+        XCTAssertEqual(helpers(of: 100, bundle: chrome, table), [110, 111])
     }
 
-    func testNeverIncludesMacPocketOrWhatItRunsEvenWhenStartedFromTheApp() {
-        // A terminal (100) is responsible for MacPocket (500) started in it, and for MacPocket's own child (501).
-        let table = [row(100, parent: 1), row(150, parent: 100, responsible: 100), row(500, parent: 150, responsible: 100),
-                     row(501, parent: 500, responsible: 100)]
-        XCTAssertEqual(AppProcessFamily.helpers(of: 100, in: table, ownPID: 500, otherApps: []), [150])
+    func testNothingStartedInATerminalIsAHelperEvenThoughTheTerminalIsResponsible() {
+        // Everything run in a terminal reports the terminal as responsible and descends from it.
+        let table = [R.row(100, parent: 1, path: R.terminalBundle + "/Contents/MacOS/Terminal"),
+                     R.row(110, parent: 100, responsible: 100, path: "/usr/bin/login"),
+                     R.row(111, parent: 110, responsible: 100, path: "/bin/zsh"),
+                     R.row(112, parent: 111, responsible: 100, path: "/opt/homebrew/bin/python3.13"),
+                     R.row(113, parent: 111, responsible: 100, path: "/usr/bin/ssh"),
+                     // A server left running after its shell closed: launchd adopted it, responsibility stayed.
+                     R.row(114, parent: 1, responsible: 100, path: "/Users/me/.nvm/versions/node/v22/bin/node"),
+                     // A tool from inside the terminal's own bundle, run by hand from the shell.
+                     R.row(115, parent: 111, responsible: 100, path: R.terminalBundle + "/Contents/MacOS/Terminal")]
+        XCTAssertEqual(helpers(of: 100, bundle: R.terminalBundle, table), [])
     }
 
-    func testLeavesOtherAppsToTheirOwnFreezeState() {
-        // An app (300) launched from another (100) is listed on its own and is frozen or resumed on its own.
-        let table = [row(100, parent: 1), row(300, parent: 100, responsible: 100), row(301, parent: 300, responsible: 300)]
-        XCTAssertEqual(AppProcessFamily.helpers(of: 100, in: table, ownPID: 999, otherApps: [300]), [])
+    func testAnAppStartedFromATerminalKeepsItsHelpersOutOfTheTerminalsFamily() {
+        // `npm start` in a terminal: Electron (300) and its helpers report the terminal (100) as responsible.
+        let electronHelper = R.electronBundle + "/Contents/Frameworks/Electron Helper (Renderer).app/Contents/MacOS/Electron Helper (Renderer)"
+        let table = [R.row(100, parent: 1, path: R.terminalBundle + "/Contents/MacOS/Terminal"),
+                     R.row(111, parent: 100, responsible: 100, path: "/bin/zsh"),
+                     R.row(300, parent: 111, responsible: 100, path: R.electronBundle + "/Contents/MacOS/Electron"),
+                     R.row(301, parent: 300, responsible: 100, path: electronHelper),
+                     R.row(302, parent: 300, responsible: 100, path: electronHelper)]
+        XCTAssertEqual(helpers(of: 100, bundle: R.terminalBundle, table, otherApps: [300]), [])
+        XCTAssertEqual(helpers(of: 300, bundle: R.electronBundle, table, otherApps: [100]), [301, 302],
+                       "the Electron app itself still stops with its own helpers")
     }
 
-    func testTheLiveTableKnowsThisProcessItsParentAndWhoIsResponsible() throws {
+    func testNeverIncludesMacPocketOrWhatItRuns() {
+        // MacPocket (500) started from inside an app's bundle tools, with a child of its own.
+        let bundle = "/Applications/Some.app"
+        let table = [R.row(100, parent: 1, path: bundle + "/Contents/MacOS/Some"),
+                     R.row(150, parent: 100, responsible: 100, path: bundle + "/Contents/MacOS/Helper"),
+                     R.row(500, parent: 150, responsible: 100, path: bundle + "/Contents/MacOS/Helper"),
+                     R.row(501, parent: 500, responsible: 100, path: bundle + "/Contents/MacOS/Helper")]
+        XCTAssertEqual(helpers(of: 100, bundle: bundle, table, ownPID: 500), [150])
+    }
+
+    func testAnUnreadablePathOrUnknownBundleNeverMakesAHelper() {
+        let bundle = "/Applications/Some.app"
+        let table = [R.row(100, parent: 1, path: bundle + "/Contents/MacOS/Some"),
+                     R.row(110, parent: 100, responsible: 100, path: ""),
+                     R.row(111, parent: 100, responsible: 100, path: bundle + "/Contents/MacOS/Helper"),
+                     R.row(201, parent: 1, responsible: 100, path: R.webContent)]
+        XCTAssertEqual(helpers(of: 100, bundle: bundle, table), [111, 201])
+        XCTAssertEqual(helpers(of: 100, bundle: nil, table), [201], "without the bundle only XPC services count")
+        XCTAssertEqual(helpers(of: 100, bundle: "/Applications/Some", table), [201], "a name prefix is not the bundle")
+    }
+
+    func testTheLiveTableKnowsThisProcessItsParentPathAndWhoIsResponsible() throws {
         let own = try XCTUnwrap(DarwinProcessLineageReader().lineages().first { $0.pid == getpid() })
         XCTAssertEqual(own.parentPID, getppid())
         XCTAssertNotNil(own.responsiblePID, "the responsibility lookup resolved on this macOS")
+        XCTAssertFalse(own.executablePath.isEmpty)
+        XCTAssertEqual(DarwinProcessLineageReader.stamp(of: getpid()), own.stamp)
     }
 
     func testIgnoresLaunchdKernelAndPIDCycles() {
-        let table = [row(0, parent: 0), row(1, parent: 0), row(100, parent: 1), row(110, parent: 120, responsible: 100),
-                     row(120, parent: 110, responsible: 100)]
-        XCTAssertEqual(AppProcessFamily.helpers(of: 100, in: table, ownPID: 999, otherApps: []), [110, 120])
-        XCTAssertEqual(AppProcessFamily.helpers(of: 1, in: table, ownPID: 999, otherApps: []), [], "never launchd's tree")
+        let bundle = "/Applications/Some.app"
+        let table = [R.row(0, parent: 0, path: bundle), R.row(1, parent: 0, path: bundle),
+                     R.row(100, parent: 1, path: bundle + "/Contents/MacOS/Some"),
+                     R.row(110, parent: 120, responsible: 100, path: bundle + "/Contents/MacOS/A"),
+                     R.row(120, parent: 110, responsible: 100, path: bundle + "/Contents/MacOS/B")]
+        XCTAssertEqual(helpers(of: 100, bundle: bundle, table), [], "a cycle never reaches the app")
+        XCTAssertEqual(helpers(of: 1, bundle: bundle, table), [], "never launchd's tree")
+    }
+}
+
+final class DarwinProcessSignalerTests: XCTestCase {
+    func testNeverSignalsAPIDThatNowBelongsToAnotherProcess() throws {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        child.arguments = ["30"]
+        try child.run()
+        defer { if child.isRunning { child.terminate() } }
+        let live = try XCTUnwrap(DarwinProcessLineageReader.stamp(of: child.processIdentifier))
+        let reused = ProcessStamp(pid: live.pid, startSeconds: live.startSeconds - 60, startMicroseconds: live.startMicroseconds)
+
+        DarwinProcessSignaler().send(SIGTERM, to: reused)
+        Thread.sleep(forTimeInterval: 0.2)
+        XCTAssertTrue(child.isRunning, "the recorded process is gone; the one with its PID is left alone")
+
+        DarwinProcessSignaler().send(SIGTERM, to: live)
+        child.waitUntilExit()
+        XCTAssertEqual(child.terminationReason, .uncaughtSignal)
+    }
+
+    func testRefusesLaunchdAndItself() {
+        var asked: [pid_t] = []
+        let signaler = DarwinProcessSignaler { pid in
+            asked.append(pid)
+            return ProcessStamp(pid: pid, startSeconds: 1, startMicroseconds: 1)
+        }
+        signaler.send(SIGCONT, to: ProcessStamp(pid: 1, startSeconds: 1, startMicroseconds: 1))
+        signaler.send(SIGCONT, to: ProcessStamp(pid: 0, startSeconds: 1, startMicroseconds: 1))
+        signaler.send(SIGCONT, to: ProcessStamp(pid: getpid(), startSeconds: 1, startMicroseconds: 1))
+        XCTAssertEqual(asked, [], "rejected before the process is even looked up")
     }
 }
 
 @MainActor
 final class AppFreezerControllerTests: XCTestCase {
+    private typealias R = ProcessRows
+
     private final class Apps: RunningAppsReading {
         var list: [FreezerRunningApp] = []
         func runningApps() -> [FreezerRunningApp] { list }
     }
 
-    private final class Lineage: ProcessLineageReading {
-        var table: [ProcessLineage] = []
-        func lineages() -> [ProcessLineage] { table }
-    }
-
     private final class Signals: ProcessSignaling {
         private(set) var sent: [(signal: Int32, pid: pid_t)] = []
-        func send(_ signal: Int32, to pid: pid_t) { sent.append((signal, pid)) }
+        func send(_ signal: Int32, to process: ProcessStamp) { sent.append((signal, process.pid)) }
         func pids(_ signal: Int32) -> [pid_t] { sent.filter { $0.signal == signal }.map(\.pid) }
         func clear() { sent = [] }
     }
@@ -144,14 +253,14 @@ final class AppFreezerControllerTests: XCTestCase {
     private let chrome: pid_t = 100
     private let safari: pid_t = 200
     private let apps = Apps()
-    private let lineage = Lineage()
     private let signals = Signals()
     private var store = UserDefaults()
 
     override func setUp() async throws {
         store = temporaryDefaults()
-        apps.list = [FreezerRunningApp(pid: chrome, bundleID: "com.google.Chrome", isFrontmost: false),
-                     FreezerRunningApp(pid: safari, bundleID: "com.apple.Safari", isFrontmost: false),
+        apps.list = [FreezerRunningApp(pid: chrome, bundleID: "com.google.Chrome", isFrontmost: false,
+                                       bundlePath: "/Applications/Google Chrome.app"),
+                     FreezerRunningApp(pid: safari, bundleID: "com.apple.Safari", isFrontmost: false, bundlePath: R.safariBundle),
                      FreezerRunningApp(pid: 300, bundleID: "com.apple.finder", isFrontmost: true)]
     }
 
@@ -164,147 +273,197 @@ final class AppFreezerControllerTests: XCTestCase {
     }
 
     private func controller(_ settings: AppFreezerSettings, signals: (any ProcessSignaling)? = nil) -> AppFreezerController {
-        AppFreezerController(settings: settings, apps: apps, processes: lineage, signals: signals ?? self.signals,
-                             store: store, ownPID: ownPID)
+        AppFreezerController(settings: settings, apps: apps, signals: signals ?? self.signals, store: store, ownPID: ownPID)
     }
 
     private func bringForward(_ pid: pid_t) {
-        apps.list = apps.list.map { FreezerRunningApp(pid: $0.pid, bundleID: $0.bundleID, isFrontmost: $0.pid == pid) }
+        apps.list = apps.list.map {
+            FreezerRunningApp(pid: $0.pid, bundleID: $0.bundleID, isFrontmost: $0.pid == pid, bundlePath: $0.bundlePath)
+        }
     }
 
-    private var record: Set<String> { Set(store.stringArray(forKey: AppFreezerController.recordKey) ?? []) }
+    private struct StoredEntry: Decodable, Equatable {
+        let bundleID: String
+        let app: ProcessStamp
+        let helpers: [ProcessStamp]
+    }
 
-    private let safariWithWebKit = [ProcessLineage(pid: 200, parentPID: 1, responsiblePID: 200),
-                                    ProcessLineage(pid: 201, parentPID: 1, responsiblePID: 200),
-                                    ProcessLineage(pid: 202, parentPID: 1, responsiblePID: 200),
-                                    ProcessLineage(pid: 100, parentPID: 1, responsiblePID: 100)]
+    private var record: [StoredEntry] {
+        store.data(forKey: AppFreezerController.recordKey).flatMap { try? JSONDecoder().decode([StoredEntry].self, from: $0) } ?? []
+    }
+
+    /// Safari with two WebKit processes launchd started for it, and Chrome.
+    private let table = [R.row(200, parent: 1, path: R.safariBundle + "/Contents/MacOS/Safari"),
+                         R.row(201, parent: 1, responsible: 200, path: R.webContent),
+                         R.row(202, parent: 1, responsible: 200, path: R.webKitGPU),
+                         R.row(100, parent: 1, path: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")]
 
     func testManualFreezeStaysWithoutARuleOrWithTheFeatureOff() {
         let freezer = controller(settings(enabled: false, rules: []))
-        XCTAssertTrue(freezer.freezeNow(safari, now: start))
-        XCTAssertEqual(signals.pids(SIGSTOP), [safari])
-        freezer.evaluate(now: start + 15)
-        freezer.evaluate(now: start + 3600)
+        XCTAssertTrue(freezer.freezeNow(safari, now: start, processes: table))
+        XCTAssertEqual(signals.pids(SIGSTOP), [safari, 201, 202])
+        freezer.evaluate(now: start + 15, processes: table)
+        freezer.evaluate(now: start + 3600, processes: table)
         XCTAssertEqual(freezer.frozen[safari]?.origin, .manual)
         XCTAssertTrue(signals.pids(SIGCONT).isEmpty, "nothing resumes a manual freeze but the person")
     }
 
     func testManualFreezeThawsWhenTheAppComesForward() {
         let freezer = controller(settings())
-        XCTAssertTrue(freezer.freezeNow(safari, now: start))
+        XCTAssertTrue(freezer.freezeNow(safari, now: start, processes: table))
         bringForward(safari)
-        freezer.evaluate(now: start + 15)
+        freezer.evaluate(now: start + 15, processes: nil)
         XCTAssertNil(freezer.frozen[safari])
-        XCTAssertEqual(signals.pids(SIGCONT), [safari])
+        XCTAssertEqual(signals.pids(SIGCONT), [201, 202, safari])
     }
 
     func testManualFreezeRefusesTheFrontmostAppProtectedAppsAndMacPocket() {
         apps.list.append(FreezerRunningApp(pid: ownPID, bundleID: "com.example.Other", isFrontmost: false))
+        apps.list.append(FreezerRunningApp(pid: 400, bundleID: "com.googlecode.iterm2", isFrontmost: false))
         let freezer = controller(settings())
-        XCTAssertFalse(freezer.freezeNow(300, now: start), "Finder is protected and in front")
+        XCTAssertFalse(freezer.freezeNow(300, now: start, processes: table), "Finder is protected and in front")
+        XCTAssertFalse(freezer.freezeNow(400, now: start, processes: table), "a terminal")
         bringForward(safari)
-        XCTAssertFalse(freezer.freezeNow(safari, now: start), "the app in front")
-        XCTAssertFalse(freezer.freezeNow(ownPID, now: start), "MacPocket itself")
-        XCTAssertFalse(freezer.freezeNow(4242, now: start), "an app that is no longer running")
+        XCTAssertFalse(freezer.freezeNow(safari, now: start, processes: table), "the app in front")
+        XCTAssertFalse(freezer.freezeNow(ownPID, now: start, processes: table), "MacPocket itself")
+        XCTAssertFalse(freezer.freezeNow(4242, now: start, processes: table), "an app that is no longer running")
         XCTAssertTrue(signals.sent.isEmpty)
+    }
+
+    func testAnAppMissingFromTheTableIsNotFrozenYet() {
+        // It started after the table was read: its PID has no start time to record.
+        let freezer = controller(settings())
+        XCTAssertFalse(freezer.freezeNow(safari, now: start, processes: []))
+        XCTAssertTrue(signals.sent.isEmpty)
+        XCTAssertTrue(record.isEmpty)
     }
 
     func testDelayCountsFromFirstObservationNotFromTheAppsLaunch() {
         // MacPocket was just (re)started: Chrome has run for hours, but nobody knows since when it is in back.
         let freezer = controller(settings())
-        freezer.evaluate(now: start)
-        freezer.evaluate(now: start + 4 * 60)
+        freezer.evaluate(now: start, processes: table)
+        freezer.evaluate(now: start + 4 * 60, processes: table)
         XCTAssertTrue(signals.sent.isEmpty, "no freeze before the delay has passed under observation")
-        freezer.evaluate(now: start + 5 * 60)
+        freezer.evaluate(now: start + 5 * 60, processes: table)
         XCTAssertEqual(freezer.frozen[chrome]?.origin, .automatic)
         XCTAssertEqual(signals.pids(SIGSTOP), [chrome])
     }
 
+    func testAFreezeWaitsForTheProcessTableAndSaysWhenItIsDue() {
+        let freezer = controller(settings())
+        XCTAssertFalse(freezer.hasFreezeDue(now: start), "nothing observed yet")
+        freezer.evaluate(now: start, processes: nil)
+        XCTAssertFalse(freezer.hasFreezeDue(now: start + 4 * 60))
+        XCTAssertTrue(freezer.hasFreezeDue(now: start + 5 * 60))
+        freezer.evaluate(now: start + 5 * 60, processes: nil)
+        XCTAssertTrue(signals.sent.isEmpty, "without the table the helpers are unknown: nothing is stopped")
+        freezer.evaluate(now: start + 5 * 60, processes: table)
+        XCTAssertNotNil(freezer.frozen[chrome])
+        XCTAssertFalse(freezer.hasFreezeDue(now: start + 6 * 60), "already frozen")
+    }
+
     func testDelayRestartsWhenTheAppWasInFront() {
         let freezer = controller(settings())
-        freezer.evaluate(now: start)
+        freezer.evaluate(now: start, processes: table)
         bringForward(chrome)
-        freezer.evaluate(now: start + 4 * 60)
+        freezer.evaluate(now: start + 4 * 60, processes: table)
         bringForward(300)
         freezer.appDeactivated(chrome, now: start + 4 * 60)
-        freezer.evaluate(now: start + 6 * 60)
+        freezer.evaluate(now: start + 6 * 60, processes: table)
         XCTAssertNil(freezer.frozen[chrome])
-        freezer.evaluate(now: start + 9 * 60)
+        freezer.evaluate(now: start + 9 * 60, processes: table)
         XCTAssertNotNil(freezer.frozen[chrome])
     }
 
     func testAutomaticFreezeThawsWhenTheRuleIsRemoved() {
         let freezer = controller(settings())
-        freezer.evaluate(now: start)
-        freezer.evaluate(now: start + 300)
+        freezer.evaluate(now: start, processes: table)
+        freezer.evaluate(now: start + 300, processes: table)
         XCTAssertNotNil(freezer.frozen[chrome])
         freezer.apply(settings(rules: []), now: start + 310)
-        freezer.evaluate(now: start + 310)
+        freezer.evaluate(now: start + 310, processes: nil)
         XCTAssertNil(freezer.frozen[chrome])
         XCTAssertEqual(signals.pids(SIGCONT), [chrome])
     }
 
     func testTurningTheFeatureOffReleasesManualFreezesToo() {
         let freezer = controller(settings())
-        XCTAssertTrue(freezer.freezeNow(safari, now: start))
+        XCTAssertTrue(freezer.freezeNow(safari, now: start, processes: table))
         freezer.apply(settings(enabled: false), now: start + 1)
         XCTAssertTrue(freezer.frozen.isEmpty)
-        XCTAssertEqual(signals.pids(SIGCONT), [safari])
+        XCTAssertEqual(signals.pids(SIGCONT), [201, 202, safari])
     }
 
-    func testFreezeStopsTheAppFirstThenItsLaunchdStartedHelpers() {
-        lineage.table = safariWithWebKit
+    func testFreezeStopsTheAppFirstAndResumesItLast() {
         let freezer = controller(settings())
-        XCTAssertTrue(freezer.freezeNow(safari, now: start))
+        XCTAssertTrue(freezer.freezeNow(safari, now: start, processes: table))
         XCTAssertEqual(signals.pids(SIGSTOP), [safari, 201, 202], "the app first, so it can't start helpers meanwhile")
-        XCTAssertEqual(freezer.frozen[safari]?.helpers, [201, 202])
+        XCTAssertEqual(freezer.frozen[safari]?.helpers, [R.stamp(201), R.stamp(202)])
+        XCTAssertEqual(freezer.frozen[safari]?.app, R.stamp(200))
         signals.clear()
         freezer.thaw(safari, now: start + 60)
-        XCTAssertEqual(Set(signals.pids(SIGCONT)), [safari, 201, 202])
+        XCTAssertEqual(signals.pids(SIGCONT), [201, 202, safari], "helpers first, so the app finds them answering")
         XCTAssertTrue(signals.pids(SIGSTOP).isEmpty)
     }
 
-    func testThawResumesHelpersStoppedAtFreezeTimeEvenIfTheyNoLongerShowUp() {
-        lineage.table = safariWithWebKit
+    func testThawResumesTheHelpersStoppedAtFreezeTimeWithoutReadingTheTable() {
         let freezer = controller(settings())
-        XCTAssertTrue(freezer.freezeNow(safari, now: start))
+        XCTAssertTrue(freezer.freezeNow(safari, now: start, processes: table))
         signals.clear()
-        lineage.table = []
         freezer.thawAll(now: start + 400)
-        XCTAssertEqual(Set(signals.pids(SIGCONT)), [safari, 201, 202])
+        XCTAssertEqual(signals.pids(SIGCONT), [201, 202, safari])
     }
 
     func testThawAllResumesEverythingAndClearsTheRecord() {
         let freezer = controller(settings())
-        freezer.evaluate(now: start)
-        freezer.evaluate(now: start + 300)
-        XCTAssertTrue(freezer.freezeNow(safari, now: start + 300))
-        XCTAssertEqual(record, ["100:com.google.Chrome", "200:com.apple.Safari"])
+        freezer.evaluate(now: start, processes: table)
+        freezer.evaluate(now: start + 300, processes: table)
+        XCTAssertTrue(freezer.freezeNow(safari, now: start + 300, processes: table))
+        XCTAssertEqual(record, [StoredEntry(bundleID: "com.google.Chrome", app: R.stamp(100), helpers: []),
+                                StoredEntry(bundleID: "com.apple.Safari", app: R.stamp(200), helpers: [R.stamp(201), R.stamp(202)])])
         freezer.thawAll(now: start + 400)
-        XCTAssertEqual(Set(signals.pids(SIGCONT)), [chrome, safari])
+        XCTAssertEqual(Set(signals.pids(SIGCONT)), [chrome, safari, 201, 202])
         XCTAssertTrue(freezer.frozen.isEmpty)
         XCTAssertEqual(record, [])
     }
 
-    func testTheRecordIsWrittenBeforeTheAppIsStopped() {
-        final class RecordingSignals: ProcessSignaling {
-            let store: UserDefaults
-            var recordAtStop: [String]?
-            init(store: UserDefaults) { self.store = store }
-            func send(_ signal: Int32, to pid: pid_t) {
-                if signal == SIGSTOP, recordAtStop == nil { recordAtStop = store.stringArray(forKey: AppFreezerController.recordKey) }
-            }
+    /// Captures the record at every signal, to check what a crash at that moment would leave behind.
+    private final class RecordingSignals: ProcessSignaling {
+        let store: UserDefaults
+        var recordAt: [(signal: Int32, pid: pid_t, recorded: [StoredEntry])] = []
+        init(store: UserDefaults) { self.store = store }
+        func send(_ signal: Int32, to process: ProcessStamp) {
+            let entries = store.data(forKey: AppFreezerController.recordKey)
+                .flatMap { try? JSONDecoder().decode([StoredEntry].self, from: $0) } ?? []
+            recordAt.append((signal, process.pid, entries))
         }
+    }
+
+    func testEveryProcessIsRecordedBeforeItIsStopped() {
         let recording = RecordingSignals(store: store)
         let freezer = controller(settings(), signals: recording)
-        XCTAssertTrue(freezer.freezeNow(safari, now: start))
-        XCTAssertEqual(recording.recordAtStop, ["200:com.apple.Safari"], "a crash right after SIGSTOP must still be recoverable")
+        XCTAssertTrue(freezer.freezeNow(safari, now: start, processes: table))
+        for stop in recording.recordAt where stop.signal == SIGSTOP {
+            let recorded = stop.recorded.flatMap { [$0.app.pid] + $0.helpers.map(\.pid) }
+            XCTAssertTrue(recorded.contains(stop.pid), "a crash right after stopping \(stop.pid) must still be recoverable")
+        }
+        XCTAssertEqual(recording.recordAt.count, 3)
+    }
+
+    func testTheRecordIsClearedOnlyAfterEverythingIsResumed() {
+        let recording = RecordingSignals(store: store)
+        let freezer = controller(settings(), signals: recording)
+        XCTAssertTrue(freezer.freezeNow(safari, now: start, processes: table))
+        recording.recordAt = []
+        freezer.thaw(safari, now: start + 60)
+        XCTAssertEqual(recording.recordAt.map(\.pid), [201, 202, safari])
+        XCTAssertTrue(recording.recordAt.allSatisfy { !$0.recorded.isEmpty }, "a crash mid-thaw must leave the record")
+        XCTAssertEqual(record, [])
     }
 
     func testTerminatedAppsAreForgottenAndTheirHelpersResumed() {
-        lineage.table = safariWithWebKit
         let freezer = controller(settings())
-        XCTAssertTrue(freezer.freezeNow(safari, now: start))
+        XCTAssertTrue(freezer.freezeNow(safari, now: start, processes: table))
         signals.clear()
         // A stopped app only exits when it is killed; launchd-started helpers would stay stopped with no owner.
         apps.list.removeAll { $0.pid == safari }
@@ -315,12 +474,11 @@ final class AppFreezerControllerTests: XCTestCase {
     }
 
     func testAnExitMissedByTheNotificationsStillResumesTheHelpers() {
-        lineage.table = safariWithWebKit
         let freezer = controller(settings())
-        XCTAssertTrue(freezer.freezeNow(safari, now: start))
+        XCTAssertTrue(freezer.freezeNow(safari, now: start, processes: table))
         signals.clear()
         apps.list.removeAll { $0.pid == safari }
-        freezer.evaluate(now: start + 15)
+        freezer.evaluate(now: start + 15, processes: nil)
         XCTAssertTrue(freezer.frozen.isEmpty)
         XCTAssertEqual(signals.pids(SIGCONT), [201, 202])
     }
@@ -328,41 +486,46 @@ final class AppFreezerControllerTests: XCTestCase {
     func testAfterTheModuleStopsAndStartsTheDelayCountsAfresh() {
         // stopForModule: thaw everything, then forget the times, which the module can't keep current while off.
         let freezer = controller(settings())
-        freezer.evaluate(now: start)
-        freezer.evaluate(now: start + 300)
+        freezer.evaluate(now: start, processes: table)
+        freezer.evaluate(now: start + 300, processes: table)
         freezer.thawAll(now: start + 310)
         freezer.forgetObservations()
-        freezer.evaluate(now: start + 3600)
+        freezer.evaluate(now: start + 3600, processes: table)
         XCTAssertNil(freezer.frozen[chrome], "an hour later the module starts again: not frozen at once")
-        freezer.evaluate(now: start + 3600 + 300)
+        freezer.evaluate(now: start + 3600 + 300, processes: table)
         XCTAssertNotNil(freezer.frozen[chrome])
     }
 
     func testThawAllRestartsTheDelaySoAppsAreNotFrozenAgainAtOnce() {
         // Before logout every app is resumed; one frozen again seconds later could not answer the quit request.
         let freezer = controller(settings())
-        freezer.evaluate(now: start)
-        freezer.evaluate(now: start + 300)
+        freezer.evaluate(now: start, processes: table)
+        freezer.evaluate(now: start + 300, processes: table)
         XCTAssertNotNil(freezer.frozen[chrome])
         freezer.thawAll(now: start + 310)
-        freezer.evaluate(now: start + 325)
+        freezer.evaluate(now: start + 325, processes: table)
         XCTAssertNil(freezer.frozen[chrome])
-        freezer.evaluate(now: start + 610)
+        freezer.evaluate(now: start + 610, processes: table)
         XCTAssertNotNil(freezer.frozen[chrome])
     }
 
-    func testRecoveryResumesAppsAndTheirHelpersLeftStoppedByAPreviousRun() {
-        store.set(["200:com.apple.Safari", "100:com.example.Gone", "garbage"], forKey: AppFreezerController.recordKey)
-        lineage.table = safariWithWebKit
-        AppFreezerController.recoverAfterCrash(store: store, apps: apps, processes: lineage, signals: signals, ownPID: ownPID)
-        XCTAssertEqual(Set(signals.pids(SIGCONT)), [safari, 201, 202], "PID 100 now belongs to another app and is left alone")
-        XCTAssertNil(store.stringArray(forKey: AppFreezerController.recordKey))
+    func testRecoveryResumesHelpersOfAnAppThatIsGoneAndClearsTheRecordAfterwards() {
+        // MacPocket crashed with Safari frozen, then Safari was force-quit: its WebContent is still stopped.
+        let freezer = controller(settings())
+        XCTAssertTrue(freezer.freezeNow(safari, now: start, processes: table))
+        apps.list.removeAll { $0.pid == safari }
+        let recovery = RecordingSignals(store: store)
+        AppFreezerController.recoverAfterCrash(store: store, apps: apps, signals: recovery, ownPID: ownPID) { _ in nil }
+        XCTAssertEqual(recovery.recordAt.map(\.pid), [201, 202, safari], "helpers first; a gone PID is refused by the signaler")
+        XCTAssertTrue(recovery.recordAt.allSatisfy { !$0.recorded.isEmpty }, "the record stays until everything is resumed")
+        XCTAssertNil(store.data(forKey: AppFreezerController.recordKey))
     }
 
     func testRecoveryReadsTheRecordOfTheReleasedVersion() {
-        // 1.3.0 wrote the same "pid:bundleID" lines.
-        store.set(["100:com.google.Chrome"], forKey: AppFreezerController.recordKey)
-        AppFreezerController.recoverAfterCrash(store: store, apps: apps, processes: lineage, signals: signals, ownPID: ownPID)
-        XCTAssertEqual(signals.pids(SIGCONT), [chrome])
+        // 1.3.0 wrote "pid:bundleID" lines and stopped only the app.
+        store.set(["100:com.google.Chrome", "200:com.example.Gone", "garbage"], forKey: AppFreezerController.legacyRecordKey)
+        AppFreezerController.recoverAfterCrash(store: store, apps: apps, signals: signals, ownPID: ownPID) { R.stamp($0) }
+        XCTAssertEqual(signals.pids(SIGCONT), [chrome], "PID 200 now belongs to another app and is left alone")
+        XCTAssertNil(store.stringArray(forKey: AppFreezerController.legacyRecordKey))
     }
 }

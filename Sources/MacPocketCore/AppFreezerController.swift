@@ -6,11 +6,14 @@ public struct FreezerRunningApp: Equatable, Sendable {
     public let pid: pid_t
     public let bundleID: String
     public let isFrontmost: Bool
+    /// The app's bundle folder with symlinks resolved, as process paths report it; nil when unknown.
+    public let bundlePath: String?
 
-    public init(pid: pid_t, bundleID: String, isFrontmost: Bool) {
+    public init(pid: pid_t, bundleID: String, isFrontmost: Bool, bundlePath: String? = nil) {
         self.pid = pid
         self.bundleID = bundleID
         self.isFrontmost = isFrontmost
+        self.bundlePath = bundlePath
     }
 }
 
@@ -20,18 +23,29 @@ public protocol RunningAppsReading: AnyObject {
     func runningApps() -> [FreezerRunningApp]
 }
 
-/// Delivers a signal to one process.
+/// Delivers a signal to one process, only while its PID still belongs to the process that was recorded.
 public protocol ProcessSignaling {
-    func send(_ signal: Int32, to pid: pid_t)
+    func send(_ signal: Int32, to process: ProcessStamp)
 }
 
 public struct DarwinProcessSignaler: ProcessSignaling {
-    public init() {}
+    private let currentStamp: (pid_t) -> ProcessStamp?
 
-    public func send(_ signal: Int32, to pid: pid_t) {
+    public init() {
+        self.init(currentStamp: DarwinProcessLineageReader.stamp(of:))
+    }
+
+    init(currentStamp: @escaping (pid_t) -> ProcessStamp?) {
+        self.currentStamp = currentStamp
+    }
+
+    public func send(_ signal: Int32, to process: ProcessStamp) {
         // kill(-1, …) would reach every process of the user and kill(0, …) our own group.
-        guard pid > 1, pid != getpid() else { return }
-        kill(pid, signal)
+        guard process.pid > 1, process.pid != getpid() else { return }
+        // A process that exited may have handed its PID to a new one: that one is not ours to stop or resume.
+        // The check and the signal are microseconds apart, far less than a PID takes to come round again.
+        guard currentStamp(process.pid) == process else { return }
+        kill(process.pid, signal)
     }
 }
 
@@ -39,17 +53,27 @@ public struct DarwinProcessSignaler: ProcessSignaling {
 public struct FrozenApp: Equatable, Sendable {
     public let bundleID: String
     public let origin: FreezeOrigin
+    public let app: ProcessStamp
     /// Helpers stopped at freeze time; they are resumed even if they no longer report the app as responsible.
-    public fileprivate(set) var helpers: [pid_t]
+    public fileprivate(set) var helpers: [ProcessStamp]
 }
 
 /// The freeze loop: when to stop and resume which processes, and the record that lets the next launch resume what
-/// a crashed run left stopped. NSWorkspace, the process table and `kill` are injected, so the loop is testable
-/// without stopping anything.
+/// a crashed run left stopped. NSWorkspace and `kill` are injected and the process table is passed in (the caller
+/// reads it off the main thread), so the loop is testable without stopping anything.
 @MainActor
 public final class AppFreezerController {
-    /// Frozen apps by process ID, stored as "pid:bundleID" lines (the format 1.3.0 wrote, so its record recovers).
-    nonisolated public static let recordKey = "MacPocket.freezer.frozen"
+    /// Frozen apps as "pid:bundleID" lines, the record 1.3.0 wrote (it stopped only the app). Read at recovery.
+    nonisolated public static let legacyRecordKey = "MacPocket.freezer.frozen"
+    /// Frozen apps with their helpers, each with its start time, so recovery can resume the helpers of an app that
+    /// is gone and never signals a PID that now belongs to another process.
+    nonisolated public static let recordKey = "MacPocket.freezer.frozenProcesses"
+
+    private struct RecordEntry: Codable {
+        let bundleID: String
+        let app: ProcessStamp
+        let helpers: [ProcessStamp]
+    }
 
     public private(set) var settings: AppFreezerSettings
     public private(set) var frozen: [pid_t: FrozenApp] = [:]
@@ -58,16 +82,14 @@ public final class AppFreezerController {
     private var backgroundSince: [pid_t: Date] = [:]
 
     private let apps: any RunningAppsReading
-    private let processes: any ProcessLineageReading
     private let signals: any ProcessSignaling
     private let store: UserDefaults
     private let ownPID: pid_t
 
-    public init(settings: AppFreezerSettings, apps: any RunningAppsReading, processes: any ProcessLineageReading,
-                signals: any ProcessSignaling, store: UserDefaults, ownPID: pid_t = getpid()) {
+    public init(settings: AppFreezerSettings, apps: any RunningAppsReading, signals: any ProcessSignaling,
+                store: UserDefaults, ownPID: pid_t = getpid()) {
         self.settings = settings
         self.apps = apps
-        self.processes = processes
         self.signals = signals
         self.store = store
         self.ownPID = ownPID
@@ -81,7 +103,9 @@ public final class AppFreezerController {
         if turnedOff { thawAll(now: now) }
     }
 
-    public func evaluate(now: Date) {
+    /// Thaws what must thaw and freezes ruled apps past their delay. `processes` is the process table read just
+    /// before; nil when it was not read, and then nothing new is frozen: the app's helpers are not known.
+    public func evaluate(now: Date, processes: [ProcessLineage]?) {
         // Nothing to freeze and nothing frozen: skip scanning every running app.
         guard settings.hasWork || !frozen.isEmpty else { return }
         let running = apps.runningApps().filter { $0.pid > 1 && $0.pid != ownPID }
@@ -93,31 +117,43 @@ public final class AppFreezerController {
             if app.isFrontmost { backgroundSince[app.pid] = now }
             let since = backgroundSince[app.pid] ?? now
             backgroundSince[app.pid] = since
-            let state = AppFreezer.AppState(bundleID: app.bundleID, isFrontmost: app.isFrontmost, backgroundSince: since,
-                                            frozen: frozen[app.pid]?.origin)
-            switch AppFreezer.decide(state, settings: settings, now: now) {
-            case .freeze?: freeze(app, origin: .automatic)
-            case .thaw?: thaw(app.pid, now: now)
-            case nil: break
+            switch decision(for: app, since: since, now: now) {
+            case .freeze?:
+                if let processes { freeze(app, origin: .automatic, processes: processes, running: runningPIDs) }
+            case .thaw?:
+                thaw(app.pid, now: now)
+            case nil:
+                break
             }
+        }
+    }
+
+    /// True when `evaluate` would freeze an app now, so the caller knows to read the process table first instead
+    /// of scanning every process on every check. Changes nothing.
+    public func hasFreezeDue(now: Date) -> Bool {
+        guard settings.hasWork else { return false }
+        return apps.runningApps().contains { app in
+            guard app.pid > 1, app.pid != ownPID, let since = backgroundSince[app.pid] else { return false }
+            return decision(for: app, since: since, now: now) == .freeze
         }
     }
 
     /// Freezes a background app at the person's request. It stays frozen, rule or not, until they bring it
     /// forward, thaw it or turn the feature off. Returns false when the app can't be frozen.
     @discardableResult
-    public func freezeNow(_ pid: pid_t, now: Date) -> Bool {
-        guard pid > 1, pid != ownPID, frozen[pid] == nil,
-              let app = apps.runningApps().first(where: { $0.pid == pid }),
-              !app.isFrontmost, AppFreezer.canFreeze(app.bundleID) else { return false }
-        freeze(app, origin: .manual)
-        return true
+    public func freezeNow(_ pid: pid_t, now: Date, processes: [ProcessLineage]) -> Bool {
+        guard pid > 1, pid != ownPID, frozen[pid] == nil else { return false }
+        let running = apps.runningApps()
+        guard let app = running.first(where: { $0.pid == pid }), !app.isFrontmost, AppFreezer.canFreeze(app.bundleID) else {
+            return false
+        }
+        return freeze(app, origin: .manual, processes: processes, running: Set(running.map(\.pid)))
     }
 
     public func thaw(_ pid: pid_t, now: Date) {
         guard let app = frozen.removeValue(forKey: pid) else { return }
+        resume(app)
         persist()
-        resume(pid, helpers: app.helpers)
         backgroundSince[pid] = now
     }
 
@@ -126,11 +162,11 @@ public final class AppFreezerController {
     public func thawAll(now: Date) {
         let all = frozen
         frozen = [:]
-        persist()
         for (pid, app) in all {
-            resume(pid, helpers: app.helpers)
+            resume(app)
             backgroundSince[pid] = now
         }
+        persist()
     }
 
     public func appDeactivated(_ pid: pid_t, now: Date) {
@@ -139,12 +175,11 @@ public final class AppFreezerController {
 
     /// Forgets an app that exited. A stopped app only exits when it is killed, and the helpers launchd started for
     /// it would stay stopped with nothing left to resume them, so the helpers recorded at freeze time are resumed.
-    /// The app's own PID is not signalled: it may already belong to another process.
     public func appTerminated(_ pid: pid_t) {
         backgroundSince[pid] = nil
         guard let app = frozen.removeValue(forKey: pid) else { return }
+        for helper in app.helpers { signals.send(SIGCONT, to: helper) }
         persist()
-        for helper in app.helpers where helper > 1 && helper != ownPID { signals.send(SIGCONT, to: helper) }
     }
 
     /// Forgets the background times (the module stopped; it starts counting afresh when it starts again).
@@ -152,56 +187,79 @@ public final class AppFreezerController {
         backgroundSince = [:]
     }
 
-    private func freeze(_ app: FreezerRunningApp, origin: FreezeOrigin) {
-        guard frozen[app.pid] == nil else { return }
-        // Record first: a crash right after the signal must still leave something the next launch can resume.
-        frozen[app.pid] = FrozenApp(bundleID: app.bundleID, origin: origin, helpers: [])
-        persist()
-        // The app stops before its helpers are listed, so it cannot start a new one in between.
-        signals.send(SIGSTOP, to: app.pid)
-        let helpers = Self.helpers(of: app.pid, processes: processes, apps: apps, ownPID: ownPID)
-        for helper in helpers { signals.send(SIGSTOP, to: helper) }
-        frozen[app.pid]?.helpers = helpers
+    private func decision(for app: FreezerRunningApp, since: Date, now: Date) -> AppFreezer.Decision? {
+        let state = AppFreezer.AppState(bundleID: app.bundleID, isFrontmost: app.isFrontmost, backgroundSince: since,
+                                        frozen: frozen[app.pid]?.origin)
+        return AppFreezer.decide(state, settings: settings, now: now)
     }
 
-    private func resume(_ pid: pid_t, helpers stopped: [pid_t]) {
-        Self.resume(pid, helpers: stopped, processes: processes, apps: apps, signals: signals, ownPID: ownPID)
+    /// Stops the app, then its helpers. Each step is recorded before its signal, so a crash at any point leaves a
+    /// record from which the next launch resumes everything that was stopped. The helpers come from the table read
+    /// just before: one the app starts in the milliseconds since is not stopped and simply keeps running.
+    @discardableResult
+    private func freeze(_ app: FreezerRunningApp, origin: FreezeOrigin, processes: [ProcessLineage],
+                        running: Set<pid_t>) -> Bool {
+        // No row means the app started after the table was read; the next check freezes it.
+        guard frozen[app.pid] == nil, let stamp = processes.first(where: { $0.pid == app.pid })?.stamp else { return false }
+        frozen[app.pid] = FrozenApp(bundleID: app.bundleID, origin: origin, app: stamp, helpers: [])
+        persist()
+        signals.send(SIGSTOP, to: stamp)
+        let helpers = AppProcessFamily.helpers(of: app.pid, appBundlePath: app.bundlePath, in: processes, ownPID: ownPID,
+                                               otherApps: running.subtracting([app.pid]))
+        frozen[app.pid]?.helpers = helpers
+        persist()
+        for helper in helpers { signals.send(SIGSTOP, to: helper) }
+        return true
+    }
+
+    private func resume(_ app: FrozenApp) {
+        Self.resume(app: app.app, helpers: app.helpers, signals: signals)
     }
 
     private func persist() {
-        store.set(frozen.map { "\($0.key):\($0.value.bundleID)" }.sorted(), forKey: Self.recordKey)
+        let entries = frozen.values.sorted { $0.app.pid < $1.app.pid }
+            .map { RecordEntry(bundleID: $0.bundleID, app: $0.app, helpers: $0.helpers) }
+        guard !entries.isEmpty else {
+            store.removeObject(forKey: Self.recordKey)
+            return
+        }
+        do {
+            store.set(try JSONEncoder().encode(entries), forKey: Self.recordKey)
+        } catch {
+            // Plain integers and strings always encode; the previous record stays, which only resumes more.
+            assertionFailure("Freezer record not encodable: \(error)")
+        }
     }
 
-    /// Resumes the apps a previous run left frozen (it crashed or was killed), if each PID still belongs to the
-    /// same app, together with every helper the app is responsible for now. The record keeps the 1.3.0 format and
-    /// names only apps, so helpers of an app that was killed between the crash and this launch are not found.
-    public static func recoverAfterCrash(store: UserDefaults, apps: any RunningAppsReading,
-                                         processes: any ProcessLineageReading, signals: any ProcessSignaling,
-                                         ownPID: pid_t = getpid()) {
-        let record = store.stringArray(forKey: recordKey) ?? []
-        store.removeObject(forKey: recordKey)
-        guard !record.isEmpty else { return }
-        let running = apps.runningApps()
-        for line in record {
+    /// Resumes what a previous run left stopped (it crashed or was killed): every recorded helper and app whose
+    /// PID still has the recorded start time, also when the app itself has exited since. A 1.3.0 record names only
+    /// apps (that version stopped nothing else); each is resumed if its PID still belongs to the same app.
+    public static func recoverAfterCrash(store: UserDefaults, apps: any RunningAppsReading, signals: any ProcessSignaling,
+                                         ownPID: pid_t = getpid(),
+                                         currentStamp: (pid_t) -> ProcessStamp? = DarwinProcessLineageReader.stamp(of:)) {
+        let entries = store.data(forKey: recordKey).flatMap { try? JSONDecoder().decode([RecordEntry].self, from: $0) } ?? []
+        for entry in entries {
+            resume(app: entry.app, helpers: entry.helpers, signals: signals, skipping: ownPID)
+        }
+        let legacy = store.stringArray(forKey: legacyRecordKey) ?? []
+        let running = legacy.isEmpty ? [] : apps.runningApps()
+        for line in legacy {
             let parts = line.split(separator: ":", maxSplits: 1).map(String.init)
             guard parts.count == 2, let pid = pid_t(parts[0]), pid > 1, pid != ownPID,
-                  running.contains(where: { $0.pid == pid && $0.bundleID == parts[1] }) else { continue }
-            resume(pid, helpers: [], processes: processes, apps: apps, signals: signals, ownPID: ownPID)
+                  running.contains(where: { $0.pid == pid && $0.bundleID == parts[1] }),
+                  let stamp = currentStamp(pid) else { continue }
+            signals.send(SIGCONT, to: stamp)
         }
+        // Only after resuming: a crash during recovery leaves the record for the launch after.
+        store.removeObject(forKey: recordKey)
+        store.removeObject(forKey: legacyRecordKey)
     }
 
-    private static func resume(_ pid: pid_t, helpers stopped: [pid_t], processes: any ProcessLineageReading,
-                               apps: any RunningAppsReading, signals: any ProcessSignaling, ownPID: pid_t) {
-        signals.send(SIGCONT, to: pid)
-        let current = helpers(of: pid, processes: processes, apps: apps, ownPID: ownPID)
-        for helper in Set(stopped).union(current).sorted() where helper > 1 && helper != ownPID {
-            signals.send(SIGCONT, to: helper)
-        }
-    }
-
-    private static func helpers(of pid: pid_t, processes: any ProcessLineageReading, apps: any RunningAppsReading,
-                                ownPID: pid_t) -> [pid_t] {
-        let otherApps = Set(apps.runningApps().map(\.pid)).subtracting([pid])
-        return AppProcessFamily.helpers(of: pid, in: processes.lineages(), ownPID: ownPID, otherApps: otherApps)
+    /// Helpers first: an app that wakes up before its helpers can take a still-stopped WebContent process for a
+    /// hung one and reload or close the page.
+    private static func resume(app: ProcessStamp, helpers: [ProcessStamp], signals: any ProcessSignaling,
+                               skipping ownPID: pid_t? = nil) {
+        for helper in helpers where helper.pid != ownPID { signals.send(SIGCONT, to: helper) }
+        if app.pid != ownPID { signals.send(SIGCONT, to: app) }
     }
 }
