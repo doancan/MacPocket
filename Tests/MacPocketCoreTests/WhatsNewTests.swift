@@ -68,6 +68,18 @@ final class ReleaseNotesTests: XCTestCase {
         XCTAssertEqual(ReleaseVersion.compare("1.10.0", "1.9.9"), .orderedDescending)
         XCTAssertEqual(ReleaseVersion.compare("1.3.1", "1.3.1"), .orderedSame)
     }
+
+    /// Turkish is the one exception; every other language, including ones added later, reads English.
+    func testNotesAreTurkishOnlyForTurkishAndEnglishForEveryoneElse() {
+        XCTAssertEqual(ReleaseNotes.Language(appLanguage: "tr"), .turkish)
+        XCTAssertEqual(ReleaseNotes.Language(appLanguage: "tr-TR"), .turkish)
+        XCTAssertEqual(ReleaseNotes.Language(appLanguage: "en"), .english)
+        XCTAssertEqual(ReleaseNotes.Language(appLanguage: "en-GB"), .english)
+        XCTAssertEqual(ReleaseNotes.Language(appLanguage: "de"), .english)
+        XCTAssertEqual(ReleaseNotes.Language(appLanguage: "az"), .english, "a related language is not Turkish")
+        XCTAssertEqual(ReleaseNotes.Language(appLanguage: nil), .english)
+        XCTAssertEqual(ReleaseNotes.Language(appLanguage: ""), .english)
+    }
 }
 
 final class WhatsNewDecisionTests: XCTestCase {
