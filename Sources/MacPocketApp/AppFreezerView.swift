@@ -193,6 +193,13 @@ struct AppFreezerView: View {
                         PocketStatusBadge(text: "Önde", tone: .neutral)
                     }
                 }
+                // Shown as text, not only as help: a disabled button may not show its tooltip.
+                if let protection = app.protection {
+                    Text(Self.protectionReason(protection))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let detail = row.detail {
                     Text(detail)
                         .font(.caption)
@@ -284,10 +291,14 @@ struct AppFreezerView: View {
         let ids = chosen.map(\.bundleID)
             .filter { AppFreezer.canFreeze($0) && !service.settings.rules.map(\.bundleID).contains($0) }
         service.settings.rules.append(contentsOf: ids.map { AppFreezeRule(bundleID: $0) })
-        if let first = refused.first, let protection = AppFreezer.protection(for: first.bundleID) {
-            let names = refused.map { FileManager.default.displayName(atPath: $0.url.path).replacingOccurrences(of: ".app", with: "") }
+        // One sentence per reason, so a terminal and Finder chosen together each get their own explanation.
+        let byReason = Dictionary(grouping: refused) { AppFreezer.protection(for: $0.bundleID) }
+        let sentences = [AppFreezer.Protection.developerTool, .system, .macPocket].compactMap { protection -> String? in
+            guard let apps = byReason[protection], !apps.isEmpty else { return nil }
+            let names = apps.map { FileManager.default.displayName(atPath: $0.url.path).replacingOccurrences(of: ".app", with: "") }
                 .formatted(.list(type: .and))
-            service.show(notice: String(localized: "\(names) kurala eklenmedi. \(Self.protectionReason(protection))"))
+            return String(localized: "\(names) kurala eklenmedi. \(Self.protectionReason(protection))")
         }
+        if !sentences.isEmpty { service.show(notice: sentences.joined(separator: " ")) }
     }
 }
