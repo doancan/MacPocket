@@ -1,0 +1,503 @@
+import XCTest
+@testable import MacPocketCore
+
+/// A process table built by hand: every test drives the detector with a fake clock, one snapshot a minute.
+private struct FakeTable {
+    static let user: UInt32 = 501
+    var rows: [Int32: ProcessEntry] = [:]
+
+    mutating func add(_ pid: Int32, parent: Int32, path: String, cpu: Double? = 0, uid: UInt32 = user, start: UInt64 = 1_000,
+                      name: String? = nil) {
+        let identity = ProcessIdentity(pid: pid, startSeconds: start, startMicroseconds: 0, effectiveUserID: uid,
+                                       realUserID: uid, executablePath: path)
+        rows[pid] = ProcessEntry(pid: pid, name: name ?? URL(fileURLWithPath: path).lastPathComponent, user: "\(uid)",
+                                 state: "running", cpuPercent: cpu ?? 0, cpuSampleAvailable: cpu != nil, residentBytes: 0,
+                                 memorySampleAvailable: true, threadCount: 1, parentPID: parent, command: path,
+                                 identity: identity, canTerminate: true)
+    }
+
+    mutating func setCPU(_ pid: Int32, _ cpu: Double?) {
+        guard let row = rows[pid] else { return }
+        add(pid, parent: row.parentPID, path: row.command, cpu: cpu, uid: row.identity.effectiveUserID,
+            start: row.identity.startSeconds, name: row.name)
+    }
+
+    func snapshot(at date: Date) -> ProcessSnapshot {
+        ProcessSnapshot(capturedAt: date, processes: rows.values.sorted { $0.pid < $1.pid }, listedProcessCount: rows.count,
+                        unreadableProcessCount: 0)
+    }
+
+    /// launchd, a Terminal window with a login shell, as on a real Mac.
+    static func base() -> FakeTable {
+        var table = FakeTable()
+        table.add(1, parent: 0, path: "/sbin/launchd", uid: 0)
+        table.add(300, parent: 1, path: "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal")
+        table.add(301, parent: 300, path: "/usr/bin/login", uid: 0)
+        table.add(302, parent: 301, path: "/bin/zsh")
+        return table
+    }
+}
+
+final class ForgottenDetectorTests: XCTestCase {
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+    private let minute: TimeInterval = 60
+
+    private func context(onBattery: Bool = false, apps: [Int32: String] = [300: "Terminal"], visible: Set<Int32> = [300],
+                         simulatorApp: String? = nil, xcode: String? = nil, interactiveShells: Set<Int32> = []) -> ForgottenContext {
+        ForgottenContext(onBattery: onBattery, visibleAppPIDs: visible, appNames: apps,
+                         protectedPaths: ["/Applications/MacPocket.app/"], simulatorAppName: simulatorApp, xcodeName: xcode,
+                         ownPID: 999, currentUserID: FakeTable.user, interactiveShellPIDs: interactiveShells)
+    }
+
+    private func detector(_ configure: (inout ForgottenGuardSettings) -> Void = { _ in },
+                          bundleIDs: [String: String] = [:]) -> ForgottenDetector {
+        var settings = ForgottenGuardSettings()
+        configure(&settings)
+        return ForgottenDetector(settings: settings, sampleInterval: 60, bundleIdentifier: { bundleIDs[$0] })
+    }
+
+    /// Feeds `minutes` one-minute samples starting at `from` and returns the findings after each.
+    @discardableResult
+    private func run(_ detector: inout ForgottenDetector, _ table: FakeTable, minutes: Int, from: Int = 0,
+                     simulators: [BootedSimulator] = [], context: ForgottenContext? = nil) -> [[ForgottenFinding]] {
+        (0..<minutes).map { step in
+            detector.ingest(table.snapshot(at: start + Double(from + step) * minute), simulators: simulators,
+                            context: context ?? self.context(), at: start + Double(from + step) * minute)
+        }
+    }
+
+    private func orphan(cpu: Double?, path: String = "/usr/bin/yes") -> FakeTable {
+        var table = FakeTable.base()
+        table.add(500, parent: 1, path: path, cpu: cpu)
+        return table
+    }
+
+    // MARK: Sustained, not bursts
+
+    func testABurstIsNotAFindingButSustainedWorkIsAfterTheFullWindow() {
+        var detector = detector()
+        let busy = orphan(cpu: 90)
+        let results = run(&detector, busy, minutes: 31)
+        XCTAssertTrue(results.prefix(29).allSatisfy(\.isEmpty), "not before the window is covered")
+        let finding = try? XCTUnwrap(results[29].first)
+        XCTAssertEqual(finding?.title, "yes")
+        XCTAssertEqual(finding?.category, .other)
+        XCTAssertEqual(finding?.isOrphan, true)
+        XCTAssertEqual(finding?.cpuPercent ?? 0, 90, accuracy: 0.01)
+        XCTAssertEqual(finding?.highSince, start + 29 * minute - 30 * minute)
+
+        var burst = self.detector()
+        run(&burst, busy, minutes: 10)
+        let quiet = run(&burst, orphan(cpu: 1), minutes: 40, from: 10)
+        XCTAssertTrue(quiet.allSatisfy(\.isEmpty), "ten busy minutes are a burst")
+    }
+
+    func testSubThresholdMembersAddUpOverTheLimit() {
+        var detector = detector()
+        var table = FakeTable.base()
+        table.add(500, parent: 1, path: "/opt/homebrew/bin/node", cpu: 10)
+        table.add(501, parent: 500, path: "/opt/homebrew/bin/node", cpu: 9)
+        table.add(502, parent: 500, path: "/bin/sh", cpu: 0)
+        table.add(503, parent: 502, path: "/opt/homebrew/bin/esbuild", cpu: 8)
+        let finding = run(&detector, table, minutes: 30).last?.first
+        XCTAssertEqual(finding?.memberCount, 4, "a shell started by the tree belongs to it")
+        XCTAssertEqual(finding?.cpuPercent ?? 0, 27, accuracy: 0.01)
+        XCTAssertEqual(finding?.category, .devServer)
+        XCTAssertEqual(finding?.members.first?.pid, 500, "root first")
+    }
+
+    func testShortDipsAreToleratedButLongOnesAreNot() {
+        var detector = detector()
+        for step in 0..<30 {
+            let cpu: Double = step % 10 == 3 ? 2 : 80   // three dips in thirty minutes
+            _ = detector.ingest(orphan(cpu: cpu).snapshot(at: start + Double(step) * minute), simulators: [], context: context(),
+                                at: start + Double(step) * minute)
+        }
+        XCTAssertEqual(detector.ingest(orphan(cpu: 80).snapshot(at: start + 30 * minute), simulators: [], context: context(),
+                                       at: start + 30 * minute).count, 1)
+
+        var dippy = self.detector()
+        var last: [ForgottenFinding] = []
+        for step in 0..<40 {
+            let cpu: Double = step % 3 == 0 ? 2 : 80   // a third of the time idle
+            last = dippy.ingest(orphan(cpu: cpu).snapshot(at: start + Double(step) * minute), simulators: [], context: context(),
+                                at: start + Double(step) * minute)
+            XCTAssertTrue(last.isEmpty, "minute \(step)")
+        }
+    }
+
+    func testAMissingCPUSampleCountsAsNotBusy() {
+        var detector = detector()
+        let results = run(&detector, orphan(cpu: nil), minutes: 40)
+        XCTAssertTrue(results.allSatisfy(\.isEmpty), "no baseline is not a measurement")
+    }
+
+    // MARK: Gaps, pause, snooze
+
+    func testASleepGapRestartsTheWindowAndIsNeverCountedAsCPU() {
+        var detector = detector()
+        run(&detector, orphan(cpu: 90), minutes: 20)
+        // The Mac slept for ten minutes: the next sample is 11 minutes after the last.
+        let after = run(&detector, orphan(cpu: 90), minutes: 29, from: 30)
+        XCTAssertTrue(after.allSatisfy(\.isEmpty), "the window starts again after the gap")
+        XCTAssertEqual(run(&detector, orphan(cpu: 90), minutes: 1, from: 59).last?.count, 1)
+    }
+
+    func testAClockThatGoesBackRestartsTheWindow() {
+        var detector = detector()
+        run(&detector, orphan(cpu: 90), minutes: 25, from: 100)
+        XCTAssertTrue(run(&detector, orphan(cpu: 90), minutes: 25).allSatisfy(\.isEmpty))
+    }
+
+    func testTrackedKeysListLiveGroupsAndTheOverrideShortensTheWindow() {
+        var detector = detector()
+        detector.sustainedDurationOverride = 3 * minute
+        let results = run(&detector, orphan(cpu: 90), minutes: 3)
+        XCTAssertEqual(results.map(\.count), [0, 0, 1])
+        XCTAssertEqual(detector.trackedKeys.map(\.root.pid), [500])
+        run(&detector, FakeTable.base(), minutes: 1, from: 3)
+        XCTAssertTrue(detector.trackedKeys.isEmpty, "the group ended")
+    }
+
+    func testPauseHidesFindingsUntilItExpires() {
+        var detector = detector { $0.pausedUntil = self.start + 40 * self.minute }
+        let results = run(&detector, orphan(cpu: 90), minutes: 41)
+        XCTAssertTrue(results.prefix(40).allSatisfy(\.isEmpty), "paused")
+        XCTAssertEqual(results[40].count, 1, "the work was tracked while paused and shows the moment it ends")
+    }
+
+    func testSnoozeHidesOneRunAndARestartIsANewRun() {
+        var detector = detector()
+        var table = orphan(cpu: 90)
+        guard let finding = run(&detector, table, minutes: 30).last?.first else { return XCTFail("no finding") }
+        detector.snooze(finding.key)
+        XCTAssertTrue(run(&detector, table, minutes: 30, from: 30).allSatisfy(\.isEmpty))
+
+        // Same PID, later start: a new run that may alert again once it is busy long enough.
+        table.add(500, parent: 1, path: "/usr/bin/yes", cpu: 90, start: 9_000)
+        let restarted = run(&detector, table, minutes: 30, from: 60)
+        XCTAssertEqual(restarted.last?.count, 1)
+        XCTAssertFalse(detector.snoozed.contains(finding.key), "a snooze ends with its run")
+    }
+
+    // MARK: Identity
+
+    func testAReusedPIDStartsAFreshWindow() {
+        var detector = detector()
+        var table = orphan(cpu: 90)
+        run(&detector, table, minutes: 20)
+        table.add(500, parent: 1, path: "/usr/bin/yes", cpu: 90, start: 5_000)
+        XCTAssertTrue(run(&detector, table, minutes: 20, from: 20).allSatisfy(\.isEmpty), "another process took the PID")
+    }
+
+    func testAMemberThatExitsMidWindowStopsCounting() {
+        var detector = detector()
+        var table = FakeTable.base()
+        table.add(500, parent: 1, path: "/usr/local/bin/worker", cpu: 15)
+        table.add(501, parent: 500, path: "/usr/local/bin/worker", cpu: 15)
+        run(&detector, table, minutes: 20)
+        table.rows[501] = nil
+        XCTAssertTrue(run(&detector, table, minutes: 20, from: 20).allSatisfy(\.isEmpty), "15 % alone is below the limit")
+        table.rows[500] = nil
+        XCTAssertTrue(run(&detector, table, minutes: 1, from: 40).allSatisfy(\.isEmpty))
+    }
+
+    // MARK: Supervisors
+
+    func testWorkInALiveTerminalNamesItsSupervisorAndLeavesTheShellOut() {
+        var detector = detector()
+        var table = FakeTable.base()
+        table.add(500, parent: 302, path: "/usr/bin/yes", cpu: 90)
+        let finding = run(&detector, table, minutes: 30).last?.first
+        XCTAssertEqual(finding?.supervisor, "Terminal")
+        XCTAssertEqual(finding?.isOrphan, false)
+        XCTAssertEqual(finding?.members.map(\.pid), [500], "the interactive shell is not part of the job")
+        XCTAssertEqual(finding?.allowsAutomaticStop(under: autoSettings()), false, "never stopped automatically")
+    }
+
+    func testTmuxAndSSHSupervise() {
+        for (path, name) in [("/opt/homebrew/bin/tmux", "tmux"), ("/usr/sbin/sshd-session", "sshd-session"),
+                             ("/opt/homebrew/bin/dtach", "dtach"), ("/Applications/WezTerm.app/Contents/MacOS/wezterm-mux-server",
+                                                                     "wezterm-mux-server")] {
+            var detector = detector()
+            var table = FakeTable.base()
+            table.add(400, parent: 1, path: path, uid: path.hasPrefix("/usr/sbin") ? 0 : FakeTable.user)
+            table.add(401, parent: 400, path: "/bin/bash")
+            table.add(500, parent: 401, path: "/usr/bin/yes", cpu: 90)
+            XCTAssertEqual(run(&detector, table, minutes: 30).last?.first?.supervisor, name, path)
+        }
+    }
+
+    func testAShellSomeoneTypesInUnderAnUnknownHostIsNeverPartOfTheWork() throws {
+        // A host the guard has no name for (a mux server reparented to launchd) with a terminal shell and a build in it.
+        var table = FakeTable.base()
+        table.add(400, parent: 1, path: "/opt/homebrew/bin/term-host")
+        table.add(401, parent: 400, path: "/bin/zsh")
+        table.add(500, parent: 401, path: "/usr/bin/yes", cpu: 90)
+        var unaware = detector()
+        XCTAssertEqual(run(&unaware, table, minutes: 30).last?.first?.key.root.pid, 400, "without the terminal fact")
+
+        var detector = detector()
+        let finding = try XCTUnwrap(run(&detector, table, minutes: 30, context: context(interactiveShells: [401])).last?.first)
+        XCTAssertEqual(finding.key.root.pid, 500, "the cut is at the shell someone types in")
+        XCTAssertEqual(finding.members.map(\.pid), [500])
+        XCTAssertFalse(finding.members.contains { $0.pid == 400 || $0.pid == 401 })
+    }
+
+    func testAnAppThatStartedATreeSupervisesIt() {
+        var detector = detector()
+        var table = FakeTable.base()
+        table.add(600, parent: 1, path: "/Applications/Claude.app/Contents/MacOS/Claude")
+        table.add(601, parent: 600, path: "/Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper")
+        table.add(602, parent: 601, path: "/opt/homebrew/bin/node", cpu: 50)
+        let context = context(apps: [300: "Terminal", 600: "Claude"], visible: [300, 600, 601])
+        XCTAssertEqual(run(&detector, table, minutes: 30, context: context).last?.first?.supervisor, "Claude",
+                       "the walk passes the helper and finds the app")
+    }
+
+    func testAnOrphanUnderLaunchdMayBeStoppedAutomaticallyOnlyWhenOptedIn() throws {
+        var detector = detector()
+        let finding = try XCTUnwrap(run(&detector, orphan(cpu: 90), minutes: 30).last?.first)
+        XCTAssertTrue(finding.isOrphan)
+        XCTAssertTrue(finding.allowedActions.isSuperset(of: [.stop, .exempt, .snooze, .openProcesses]))
+        XCTAssertFalse(finding.allowsAutomaticStop(under: ForgottenGuardSettings()), "notify is the default")
+        XCTAssertTrue(finding.allowsAutomaticStop(under: autoSettings()))
+    }
+
+    // MARK: What is never a finding
+
+    func testSystemOtherUsersAppsAndMacPocketAreNeverFindings() {
+        var table = FakeTable.base()
+        table.add(510, parent: 1, path: "/usr/bin/yes", cpu: 90, uid: 502)                     // another user
+        table.add(511, parent: 1, path: "/usr/local/bin/rootd", cpu: 90, uid: 0)               // root
+        table.add(512, parent: 1, path: "/System/Library/CoreServices/Spotlight.app/Contents/MacOS/Spotlight", cpu: 90)
+        table.add(513, parent: 1, path: "/usr/libexec/trustd", cpu: 90)
+        table.add(514, parent: 1, path: "/usr/sbin/cfprefsd", cpu: 90)
+        table.add(515, parent: 1, path: "/Applications/MacPocket.app/Contents/MacOS/MacPocket", cpu: 90)
+        table.add(999, parent: 1, path: "/Users/me/MacPocket/.build/debug/MacPocket", cpu: 90)  // ourselves
+        table.add(516, parent: 1, path: "/Applications/Safari.app/Contents/MacOS/Safari", cpu: 90)
+        table.add(517, parent: 1, path: "/System/Library/Frameworks/WebKit.framework/XPCServices/WebContent.xpc/WebContent", cpu: 90)
+        table.add(518, parent: 1, path: "/Applications/Bad.app/Contents/MacOS/Bad", cpu: 90)
+        table.add(519, parent: 1, path: "", cpu: 90)                                             // unreadable path
+        table.add(520, parent: 1, path: "/Library/Apple/System/Library/CoreServices/XProtect.app/Contents/MacOS/XProtect", cpu: 90)
+        var detector = detector()
+        let context = context(apps: [300: "Terminal", 516: "Safari", 518: "Bad"], visible: [300, 516, 517, 518])
+        XCTAssertTrue(run(&detector, table, minutes: 40, context: context).allSatisfy(\.isEmpty))
+    }
+
+    func testExemptionsByPathBundleAndSimulator() {
+        let app = "/Applications/Render.app/Contents/MacOS/Render"
+        var table = FakeTable.base()
+        table.add(500, parent: 1, path: "/usr/bin/yes", cpu: 90)
+        table.add(600, parent: 1, path: app, cpu: 90)
+        var detector = detector({
+            $0.exemptions = [ForgottenExemption(target: .executablePath("/usr/bin/yes"), label: "yes", addedAt: self.start),
+                             ForgottenExemption(target: .bundleID("com.example.render"), label: "Render", addedAt: self.start)]
+        }, bundleIDs: ["/Applications/Render.app": "com.example.render"])
+        XCTAssertTrue(run(&detector, table, minutes: 40).allSatisfy(\.isEmpty))
+
+        var simulator = self.detector { $0.exemptions = [ForgottenExemption(target: .simulatorUDID(Self.udid), label: "", addedAt: self.start)] }
+        XCTAssertTrue(run(&simulator, simulatorTable(), minutes: 40, simulators: [booted()]).allSatisfy(\.isEmpty))
+    }
+
+    func testAnAppBundleRootIsExemptedByBundleIDAndNamedAfterTheApp() throws {
+        var table = FakeTable.base()
+        table.add(600, parent: 1, path: "/Applications/Render Farm.app/Contents/MacOS/render", cpu: 90)
+        var detector = detector(bundleIDs: ["/Applications/Render Farm.app": "com.example.render"])
+        let finding = try XCTUnwrap(run(&detector, table, minutes: 30).last?.first)
+        XCTAssertEqual(finding.title, "Render Farm")
+        XCTAssertEqual(finding.exemptionTarget, .bundleID("com.example.render"))
+    }
+
+    func testOffPolicyHidesACategory() {
+        var detector = detector { $0.policies[.other] = .off }
+        XCTAssertTrue(run(&detector, orphan(cpu: 90), minutes: 40).allSatisfy(\.isEmpty))
+    }
+
+    func testTurningTheGuardOffForgetsEverything() {
+        var detector = detector()
+        run(&detector, orphan(cpu: 90), minutes: 29)
+        detector.settings.enabled = false
+        XCTAssertTrue(run(&detector, orphan(cpu: 90), minutes: 1, from: 29).allSatisfy(\.isEmpty))
+        detector.settings.enabled = true
+        XCTAssertTrue(run(&detector, orphan(cpu: 90), minutes: 29, from: 30).allSatisfy(\.isEmpty), "counting starts over")
+    }
+
+    func testOnBatteryHalfTheTimeIsEnoughWhenAsked() {
+        var detector = detector()
+        XCTAssertEqual(run(&detector, orphan(cpu: 90), minutes: 15, context: context(onBattery: true)).last?.count, 1)
+        var relaxed = self.detector { $0.stricterOnBattery = false }
+        XCTAssertEqual(run(&relaxed, orphan(cpu: 90), minutes: 15, context: context(onBattery: true)).last?.count, 0)
+    }
+
+    // MARK: Categories
+
+    func testCategoriesFromTheExecutables() {
+        let cases: [(String, ForgottenCategory)] = [
+            ("/Users/me/Library/Caches/ms-playwright/chromium_headless_shell-1200/chrome-mac/headless_shell", .headlessBrowser),
+            ("/Users/me/.cache/puppeteer/chrome/mac_arm-131/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing", .headlessBrowser),
+            ("/opt/tools/chrome-headless-shell", .headlessBrowser),
+            ("/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend", .buildTool),
+            ("/Users/me/.cargo/bin/cargo", .buildTool),
+            ("/opt/homebrew/bin/bun", .devServer),
+            ("/opt/homebrew/Cellar/python@3.13/3.13.1/Frameworks/Python.framework/Versions/3.13/bin/python3.13", .devServer),
+            ("/usr/local/bin/ffmpeg", .other),
+        ]
+        for (path, category) in cases {
+            var detector = detector()
+            XCTAssertEqual(run(&detector, orphan(cpu: 90, path: path), minutes: 30).last?.first?.category, category, path)
+        }
+    }
+
+    func testAHeadlessBrowserUnderATestRunnerMakesTheGroupAHeadlessBrowser() {
+        var detector = detector()
+        var table = FakeTable.base()
+        table.add(500, parent: 302, path: "/opt/homebrew/bin/node", cpu: 5)
+        table.add(501, parent: 500, path: "/Users/me/Library/Caches/ms-playwright/chromium_headless_shell-1200/chrome-mac/chrome-headless-shell", cpu: 60)
+        table.add(502, parent: 501, path: "/Users/me/Library/Caches/ms-playwright/chromium_headless_shell-1200/chrome-mac/chrome-headless-shell", cpu: 30)
+        let finding = run(&detector, table, minutes: 30).last?.first
+        XCTAssertEqual(finding?.category, .headlessBrowser)
+        XCTAssertEqual(finding?.title, "node")
+        XCTAssertEqual(finding?.memberCount, 3)
+    }
+
+    func testUnicodeNamesSurviveIntoTheTitle() {
+        var detector = detector()
+        let finding = run(&detector, orphan(cpu: 90, path: "/Users/ayşe/Projeler/Çalışan Sunucu/bin/İşçi-ğüşöç 🚀"), minutes: 30).last?.first
+        XCTAssertEqual(finding?.title, "İşçi-ğüşöç 🚀")
+        XCTAssertEqual(finding?.executablePath, "/Users/ayşe/Projeler/Çalışan Sunucu/bin/İşçi-ğüşöç 🚀")
+    }
+
+    // MARK: Simulators
+
+    static let udid = "442416DC-A5AE-4A27-BE44-CB76E4A72A48"
+    private static let runtime = "/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot"
+
+    private func simulatorTable(launchd: Int32 = 700) -> FakeTable {
+        var table = FakeTable.base()
+        table.add(launchd, parent: 1, path: Self.runtime + "/sbin/launchd_sim", cpu: 0.5)
+        table.add(launchd + 1, parent: launchd, path: Self.runtime + "/usr/libexec/locationd", cpu: 12)
+        table.add(launchd + 2, parent: launchd, path: Self.runtime + "/usr/libexec/diagnosticd", cpu: 9)
+        table.add(launchd + 3, parent: launchd, path: Self.runtime + "/System/Library/PrivateFrameworks/PairedSync.framework/pairedsyncd", cpu: 8)
+        return table
+    }
+
+    private func booted(set: BootedSimulator.DeviceSet = .previews, launchd: Int32 = 700) -> BootedSimulator {
+        BootedSimulator(udid: Self.udid, name: "iPhone 18 Pro", runtimeIdentifier: "com.apple.CoreSimulator.SimRuntime.iOS-27-2",
+                        launchdPID: launchd, deviceSet: set, deviceSetPath: "/Users/me/Library/Developer/Xcode/UserData/Previews/Simulator Devices")
+    }
+
+    func testASimulatorsRuntimeDaemonsAreOneGroupWithItsDeviceName() throws {
+        var detector = detector()
+        let finding = try XCTUnwrap(run(&detector, simulatorTable(), minutes: 30, simulators: [booted()]).last?.first)
+        XCTAssertEqual(finding.category, .simulator)
+        XCTAssertEqual(finding.memberCount, 4)
+        XCTAssertEqual(finding.cpuPercent, 29.5, accuracy: 0.01, "daemons below the limit each add up")
+        XCTAssertTrue(finding.title.contains("iPhone 18 Pro"))
+        XCTAssertTrue(finding.title.contains("iOS 27.2"))
+        XCTAssertEqual(finding.key.simulatorUDID, Self.udid)
+        XCTAssertEqual(finding.stopAction, .shutdownSimulator(udid: Self.udid))
+        XCTAssertFalse(finding.allowedActions.contains(.stop), "runtime daemons are never signalled one by one")
+        XCTAssertEqual(finding.exemptionTarget, .simulatorUDID(Self.udid))
+        XCTAssertTrue(finding.isOrphan, "no Xcode, no Simulator.app")
+    }
+
+    func testXcodeSupervisesPreviewDevicesAndSimulatorAppTheStandardOnes() {
+        var previews = detector()
+        XCTAssertEqual(run(&previews, simulatorTable(), minutes: 30, simulators: [booted()],
+                           context: context(simulatorApp: "Simulator", xcode: "Xcode")).last?.first?.supervisor, "Xcode")
+        var standard = detector()
+        XCTAssertEqual(run(&standard, simulatorTable(), minutes: 30, simulators: [booted(set: .standard)],
+                           context: context(simulatorApp: "Simulator", xcode: "Xcode")).last?.first?.supervisor, "Simulator")
+        var unattended = detector()
+        XCTAssertNil(run(&unattended, simulatorTable(), minutes: 30, simulators: [booted(set: .standard)],
+                         context: context(xcode: "Xcode")).last?.first?.supervisor, "Xcode alone does not show standard devices")
+    }
+
+    func testASimulatorThatCannotBeIdentifiedIsShownButNeverStopped() throws {
+        var detector = detector()
+        let finding = try XCTUnwrap(run(&detector, simulatorTable(), minutes: 30, simulators: []).last?.first)
+        XCTAssertEqual(finding.category, .simulator)
+        XCTAssertNil(finding.stopAction)
+        XCTAssertNil(finding.key.simulatorUDID)
+        XCTAssertFalse(finding.allowsAutomaticStop(under: autoSettings()))
+    }
+
+    // MARK: Respawn
+
+    func testSomethingThatComesBackAfterThreeAutomaticStopsIsNoLongerStoppedAutomatically() throws {
+        var detector = detector { $0.sustainedMinutes = 5 }
+        var table = orphan(cpu: 90)
+        for run in 0..<3 {
+            table.add(500, parent: 1, path: "/usr/bin/yes", cpu: 90, start: UInt64(1_000 + run))
+            let finding = try XCTUnwrap(self.run(&detector, table, minutes: 5, from: run * 5).last?.first)
+            XCTAssertFalse(finding.restartsItself, "run \(run)")
+            detector.recordStop(of: finding, automatic: true, at: start + Double(run * 5 + 4) * minute)
+        }
+        table.add(500, parent: 1, path: "/usr/bin/yes", cpu: 90, start: 2_000)
+        let again = try XCTUnwrap(run(&detector, table, minutes: 5, from: 15).last?.first)
+        XCTAssertTrue(again.restartsItself)
+        XCTAssertFalse(again.allowsAutomaticStop(under: autoSettings()))
+        XCTAssertTrue(again.allowedActions.contains(.stop), "the person can still stop it")
+    }
+
+    func testALoopIsNoticedAtTheDefaultWindowToo() throws {
+        // Each restart must stay busy for the whole 30 minutes again, then waits the grace: stops are ~31 minutes apart.
+        var detector = detector()
+        var table = orphan(cpu: 90)
+        for run in 0..<3 {
+            table.add(500, parent: 1, path: "/usr/bin/yes", cpu: 90, start: UInt64(1_000 + run))
+            let finding = try XCTUnwrap(self.run(&detector, table, minutes: 31, from: run * 32).last?.first)
+            XCTAssertFalse(finding.restartsItself, "run \(run)")
+            detector.recordStop(of: finding, automatic: true, at: start + Double(run * 32 + 31) * minute)
+        }
+        table.add(500, parent: 1, path: "/usr/bin/yes", cpu: 90, start: 2_000)
+        let again = try XCTUnwrap(run(&detector, table, minutes: 31, from: 96).last?.first)
+        XCTAssertTrue(again.restartsItself)
+        XCTAssertFalse(again.allowsAutomaticStop(under: autoSettings()))
+        let later = try XCTUnwrap(run(&detector, table, minutes: 120, from: 127).last?.first)
+        XCTAssertTrue(later.restartsItself, "a loop stays known while the app runs")
+    }
+
+    func testStopsSpreadOverMoreThanHalfAnHourDoNotCountAsALoop() throws {
+        var detector = detector { $0.sustainedMinutes = 5 }
+        var table = orphan(cpu: 90)
+        for run in 0..<4 {
+            table.add(500, parent: 1, path: "/usr/bin/yes", cpu: 90, start: UInt64(1_000 + run))
+            let finding = try XCTUnwrap(self.run(&detector, table, minutes: 5, from: run * 20).last?.first)
+            XCTAssertFalse(finding.restartsItself, "run \(run)")
+            detector.recordStop(of: finding, automatic: run.isMultiple(of: 2), at: start + Double(run * 20 + 4) * minute)
+        }
+    }
+
+    // MARK: Scale
+
+    func testTwoThousandProcessesAreCheap() {
+        var table = FakeTable.base()
+        for index in 0..<2_000 {
+            let pid = Int32(1_000 + index)
+            // Chains of ten under launchd, every tenth one busy.
+            let parent: Int32 = index % 10 == 0 ? 1 : pid - 1
+            table.add(pid, parent: parent, path: "/usr/local/bin/tool\(index % 7)", cpu: index % 10 == 0 ? 30 : 0.1)
+        }
+        var detector = detector()
+        let clock = ContinuousClock()
+        var findings: [ForgottenFinding] = []
+        let snapshots = (0..<30).map { table.snapshot(at: start + Double($0) * minute) }
+        let context = context()
+        let elapsed = clock.measure {
+            for (step, snapshot) in snapshots.enumerated() {
+                findings = detector.ingest(snapshot, simulators: [], context: context, at: start + Double(step) * minute)
+            }
+        }
+        XCTAssertEqual(findings.count, 200)
+        // A debug build under a parallel test run; a release pass is several times faster.
+        XCTAssertLessThan(elapsed / 30, .milliseconds(60), "one pass over 2000 processes")
+    }
+
+    private func autoSettings() -> ForgottenGuardSettings {
+        var settings = ForgottenGuardSettings()
+        for category in ForgottenCategory.allCases { settings.policies[category] = .auto }
+        return settings
+    }
+}

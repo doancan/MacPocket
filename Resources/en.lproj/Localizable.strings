@@ -4561,6 +4561,9 @@
 "Sildiklerin" = "What you deleted";
 "Silinen %@ → şimdi %@" = "Deleted %1$@ → now %2$@";
 "Silinip geri gelenler" = "Deleted and came back";
+"Simülatör" = "Simulator";
+"Simülatör — %@" = "Simulator — %@";
+"%@ Simülatörü — %@" = "%@ Simulator — %@";
 "Simülatör aygıt verileri" = "Simulator device data";
 "Simülatör çalışma zamanı: %@" = "Simulator runtime: %@";
 "Simülatör önbellekleri" = "Simulator caches";

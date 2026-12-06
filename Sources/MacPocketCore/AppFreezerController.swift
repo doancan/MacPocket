@@ -28,14 +28,14 @@ public protocol ProcessSignaling {
     func send(_ signal: Int32, to process: ProcessStamp)
 }
 
-public struct DarwinProcessSignaler: ProcessSignaling {
-    private let currentStamp: (pid_t) -> ProcessStamp?
+public struct DarwinProcessSignaler: ProcessSignaling, Sendable {
+    private let currentStamp: @Sendable (pid_t) -> ProcessStamp?
 
     public init() {
         self.init(currentStamp: DarwinProcessLineageReader.stamp(of:))
     }
 
-    init(currentStamp: @escaping (pid_t) -> ProcessStamp?) {
+    init(currentStamp: @escaping @Sendable (pid_t) -> ProcessStamp?) {
         self.currentStamp = currentStamp
     }
 
