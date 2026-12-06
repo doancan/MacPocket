@@ -19,6 +19,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Tools:** Searching the Tools page finds tools by their English names and by Turkish names typed without Turkish letters, the same as the sidebar and the Command Bar. Before, searches such as “clipboard”, “mouse” or “gecis” found nothing.
 - **Power Schedule:** Adding or cancelling a one-time event, or dismissing the password prompt, no longer discards unsaved changes to the repeating schedule. An event switched on without any day can no longer be saved; before, it was silently removed while the page said it was saved.
 - **USB & Thunderbolt:** A Thunderbolt device's link speed is shown again on macOS 27, a connected port shows the speed its link runs at instead of "up to", and plugging in or removing a Thunderbolt-only device such as an SSD updates the page without pressing Refresh.
+- **Cable Impact Map:** A Thunderbolt SSD's disk is now listed under its cable. Plugging something in while the map reads no longer stops it from following hardware changes, the "mappings were reset" notice goes away after the next read, "no resources found" no longer appears while the check is still running, the Mac's own network ports are no longer offered for manual pairing, and the eject button opens Disk Manager under its current name.
 
 ## 1.3.0 — December 6, 2026
 

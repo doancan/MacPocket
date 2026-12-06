@@ -80,7 +80,7 @@ struct CableImpactView: View {
                     return count > 0 ? String(localized: "\(kind.localizedTitle): \(count)") : nil
                 }.joined(separator: " · ")).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
             }
-            if model.affected.isEmpty {
+            if model.affected.isEmpty && !model.scanning {
                 Text("Bu aygıtın altında eşleştirilebilen kaynak bulunamadı. Bu, kabloyu çekmenin etkisiz olduğu anlamına gelmez.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -93,7 +93,9 @@ struct CableImpactView: View {
                 }
             }
             if model.affected.contains(where: { $0.endpoint.kind == .storage }) {
-                Button("USB Çıkarma Yöneticisini Aç") { NotificationCenter.default.post(name: .pocketOpenTool, object: "usb-eject") }
+                Button("Disk Yöneticisi’nde çıkar…") {
+                    NotificationCenter.default.post(name: .pocketOpenTool, object: DiskManagerTab.overview.rawValue)
+                }
             }
         }.frame(maxWidth: .infinity, alignment: .leading).pocketCard()
     }

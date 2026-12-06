@@ -12,9 +12,12 @@ public struct CableRegistryNode: Hashable, Sendable {
     public let bsdName: String?
     public let audioUID: String?
     public let displayIdentity: CableDisplayIdentity?
+    /// A PCIe bridge tunnelled through Thunderbolt names the Thunderbolt port it runs through. The disk behind
+    /// it hangs under the PCIe tree, so this counts as a second parent to link the disk to its cable.
+    public let thunderboltEntryID: UInt64?
     public init(id: UInt64, parents: Set<UInt64> = [], name: String, kind: Kind = .service,
                 containerID: String? = nil, builtIn: Bool = false, bsdName: String? = nil,
-                audioUID: String? = nil, displayIdentity: CableDisplayIdentity? = nil) {
+                audioUID: String? = nil, displayIdentity: CableDisplayIdentity? = nil, thunderboltEntryID: UInt64? = nil) {
         self.id = id
         self.parents = parents
         self.name = name
@@ -24,6 +27,7 @@ public struct CableRegistryNode: Hashable, Sendable {
         self.bsdName = bsdName
         self.audioUID = audioUID
         self.displayIdentity = displayIdentity
+        self.thunderboltEntryID = thunderboltEntryID
     }
 }
 
@@ -155,7 +159,10 @@ public enum CableTopology {
 
     public static func descendants(of roots: Set<UInt64>, in nodes: [CableRegistryNode]) -> Set<UInt64> {
         var children: [UInt64: [UInt64]] = [:]
-        for node in nodes { for parent in node.parents { children[parent, default: []].append(node.id) } }
+        for node in nodes {
+            for parent in node.parents { children[parent, default: []].append(node.id) }
+            if let tunnel = node.thunderboltEntryID { children[tunnel, default: []].append(node.id) }
+        }
         var seen = roots, queue = Array(roots), index = 0
         while index < queue.count {
             let parent = queue[index]
@@ -163,6 +170,20 @@ public enum CableTopology {
             for child in children[parent] ?? [] where seen.insert(child).inserted { queue.append(child) }
         }
         return seen
+    }
+
+    /// Resources the user may pair by hand: not already linked through the registry, and not the Mac's own
+    /// network interfaces (built-in Ethernet, Thunderbolt Bridge members) or interfaces with no link and address.
+    /// A pairing already made stays listed so it can be undone.
+    public static func pairingCandidates(in inventory: CableInventory, linked: Set<String>,
+                                         paired: Set<String> = []) -> [CableEndpoint] {
+        let builtIn = Set(inventory.nodes.filter(\.builtIn).map(\.id))
+        return inventory.endpoints.filter { endpoint in
+            guard endpoint.kind != .usb, !linked.contains(endpoint.id) else { return false }
+            guard endpoint.kind == .network, !paired.contains(endpoint.id) else { return true }
+            let ownPort = !endpoint.registryIDs.isEmpty && endpoint.registryIDs.isSubset(of: builtIn)
+            return endpoint.active && !ownPort
+        }
     }
 
     public static func affected(connection: CableConnection, inventory: CableInventory,

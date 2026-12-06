@@ -55,7 +55,9 @@ public enum CableRegistryReader {
             else if IOObjectConformsTo(entry, "IOMedia") != 0 { kind = .media }
             else if IOObjectConformsTo(entry, "IONetworkInterface") != 0 { kind = .network }
             else { kind = .service }
+            // Network interfaces mark the Mac's own ports (Ethernet, Thunderbolt Bridge members) with IOBuiltin.
             let builtIn = (properties["Built-In"] as? Bool) == true || (properties["built-in"] as? Bool) == true ||
+                (properties["IOBuiltin"] as? Bool) == true ||
                 (properties["built-in"] as? Data)?.contains(where: { $0 != 0 }) == true ||
                 (usb && (properties["USBPortType"] as? NSNumber)?.intValue == 2)
             let name = usb ? text("USB Product Name", "kUSBProductString") ?? registryName :
@@ -63,7 +65,8 @@ public enum CableRegistryReader {
             let parents = parents(of: entry)
             if !parents.complete { complete = false }
             nodes.append(.init(id: id, parents: parents.ids, name: name, kind: kind, containerID: text("kUSBContainerID"),
-                               builtIn: builtIn, bsdName: bsd, audioUID: uid, displayIdentity: display))
+                               builtIn: builtIn, bsdName: bsd, audioUID: uid, displayIdentity: display,
+                               thunderboltEntryID: thunderboltEntryID(of: entry)))
         }
         if IOIteratorIsValid(iterator) == 0 { complete = false }
         return .init(nodes: nodes, complete: complete)
@@ -90,6 +93,13 @@ public enum CableRegistryReader {
             if let id = entryID(parent) { ids.insert(id) }
         }
         return (ids, true)
+    }
+    /// Only PCIe bridges carry the key; reading one property keeps the walk cheap on every other entry.
+    private static func thunderboltEntryID(of entry: io_registry_entry_t) -> UInt64? {
+        guard IOObjectConformsTo(entry, "IOPCIDevice") != 0 else { return nil }
+        let value = IORegistryEntryCreateCFProperty(entry, "Thunderbolt Entry ID" as CFString, kCFAllocatorDefault, 0)?
+            .takeRetainedValue() as? NSNumber
+        return value?.uint64Value
     }
     private static func entryID(_ entry: io_registry_entry_t) -> UInt64? {
         var id: UInt64 = 0

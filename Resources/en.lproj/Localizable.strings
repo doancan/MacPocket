@@ -3999,7 +3999,7 @@
 "Seçilen bağlantı değişti veya çıkarıldı. Etki haritasını yenile." = "The selected connection changed or was removed. Refresh the impact map.";
 "TCP oturumları yerel IP adresine göre eşleştirilir; gerçek paket güzergâhı ölçülmez." = "TCP sessions are attributed by local IP address; actual packet routes are not measured.";
 "USB / Thunderbolt" = "USB / Thunderbolt";
-"USB Çıkarma Yöneticisini Aç" = "Open USB Eject Manager";
+"Disk Yöneticisi’nde çıkar…" = "Eject in Disk Manager…";
 "Varsayılan ağ yolu burada. Başka bir ağa geçiş garanti değildir." = "The default network path uses this interface. Switching to another network is not guaranteed.";
 "Varsayılan mikrofon" = "Default microphone";
 "Varsayılan ses çıkışı" = "Default audio output";
