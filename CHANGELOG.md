@@ -5,6 +5,8 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.3.4 — December 7, 2026
+
 ### Improved
 - **What's New:** Each change is one line starting with a dash, without the large icons.
 - **What's New:** New, improved, changed and removed items each have their own heading.

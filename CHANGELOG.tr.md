@@ -7,6 +7,8 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.3.4 — December 7, 2026
+
 ### Improved
 - **Yenilikler:** Her değişiklik büyük ikonlar olmadan, tireyle başlayan tek bir satırdır.
 - **Yenilikler:** Yeni, iyileştirilen, değişen ve kaldırılan maddeler ayrı başlıklar altında.
