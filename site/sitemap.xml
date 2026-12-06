@@ -12,6 +12,14 @@
   </url>
   <url>
     <loc>https://macpocket.app/changelog/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/changelog/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/changelog/"/>
+    <!--release:lastmod--><lastmod>2026-12-06</lastmod><!--/release:lastmod-->
+  </url>
+  <url>
+    <loc>https://macpocket.app/tr/changelog/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/changelog/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/changelog/"/>
     <!--release:lastmod--><lastmod>2026-12-06</lastmod><!--/release:lastmod-->
   </url>
 </urlset>

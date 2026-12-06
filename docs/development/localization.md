@@ -33,6 +33,14 @@ supported, the app falls back to English (`CFBundleDevelopmentRegion` in `Resour
 Useful options: `--clean` re-extracts from scratch (drops keys of deleted files);
 `--stub FILE` writes the missing keys as an English stub to translate.
 
+## Release notes
+
+The changelog is translated too: every entry in `CHANGELOG.md` has its Turkish twin in `CHANGELOG.tr.md`, added in
+the same pull request. The app's What's New window reads the language's `ReleaseNotes.json`, generated from the two
+files at build time. The build compares only the released versions: `## Unreleased` is not in the JSON, so a local
+build works while the two files' `Unreleased` sections are out of step; the pull request check, `scripts/check/site.sh`
+and the release preflight still require them to mirror each other. See [Turkish release notes](releasing.md#turkish-release-notes) for the format and the checks.
+
 ## Rules
 
 - Never concatenate translated fragments; use format strings so word order can change.

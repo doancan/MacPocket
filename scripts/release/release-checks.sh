@@ -5,8 +5,9 @@
 #   release-checks.sh published <dir> <version> <build> <tag>   after publishing: checksums and appcast of the assets
 #   release-checks.sh --self-test
 #
-# preflight fails when the tagged commit is not on origin/main, when CHANGELOG.md has no entries for the version,
-# or when CFBundleVersion does not go up from the previous tag.
+# preflight fails when the tagged commit is not on origin/main, when CHANGELOG.md or CHANGELOG.tr.md has no entries
+# for the version, when the two do not mirror each other (the app ships both as its release notes), or when
+# CFBundleVersion does not go up from the previous tag.
 # signing exists because the privileged helper falls back to trusting its bundle identifier alone when it has no
 # signing team (Sources/MacPocketHelper/main.swift, ADR 0003); a release must never ship in that state.
 # published fails when a checksum, the appcast version, the download URL or the archive size is wrong, so a broken
@@ -14,6 +15,7 @@
 set -euo pipefail
 
 plist_buddy=/usr/libexec/PlistBuddy
+scripts_dir="$(cd "$(dirname "$0")/.." && pwd)"
 die() { echo "release-checks: $*" >&2; exit 1; }
 
 # --- preflight ------------------------------------------------------------------------------------------------
@@ -40,8 +42,13 @@ preflight() { # <version> <tag>
     git merge-base --is-ancestor HEAD refs/remotes/origin/main \
         || die "the tagged commit is not on main; release from a commit that went through a pull request and CI"
 
-    [[ "$(changelog_entries CHANGELOG.md "$version")" -gt 0 ]] \
-        || die "CHANGELOG.md has no section with entries for $version (run scripts/release/prepare.sh)"
+    local changelog
+    for changelog in CHANGELOG.md CHANGELOG.tr.md; do
+        [[ -f "$changelog" && "$(changelog_entries "$changelog" "$version")" -gt 0 ]] \
+            || die "$changelog has no section with entries for $version (run scripts/release/prepare.sh)"
+    done
+    python3 -I "$scripts_dir/site/build-changelog.py" --parity CHANGELOG.md CHANGELOG.tr.md >/dev/null \
+        || die "CHANGELOG.tr.md does not mirror CHANGELOG.md (the reason is printed above)"
 
     local current previous tmp
     current="$(build_number Resources/Info.plist)"
@@ -155,13 +162,23 @@ self_test() {
     write_plist() { printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>%s</string><key>CFBundleVersion</key><string>%s</string></dict></plist>\n' "$1" "$2" >Resources/Info.plist; }
     write_plist 1.0.0 1
     printf '# Changelog\n\n## 1.0.0 — January 1, 2026\n\n### Features\n- **A:** first.\n' >CHANGELOG.md
+    cp CHANGELOG.md CHANGELOG.tr.md
     git add -A && git commit -q -m one && git tag -a v1.0.0 -m 1.0.0
     git update-ref refs/remotes/origin/main HEAD
 
     write_plist 1.1.0 2
     printf '# Changelog\n\n## 1.1.0 — February 1, 2026\n\n### Fixed\n- **A:** fixed.\n\n## 1.0.0 — January 1, 2026\n\n### Features\n- **A:** first.\n' >CHANGELOG.md
+    printf '# Changelog\n\n## 1.1.0 — February 1, 2026\n\n### Fixed\n- **A:** düzeltildi.\n\n## 1.0.0 — January 1, 2026\n\n### Features\n- **A:** ilk.\n' >CHANGELOG.tr.md
     git add -A && git commit -q -m two && git update-ref refs/remotes/origin/main HEAD
     expect pass "preflight ok" "$script" preflight 1.1.0 v1.1.0
+    mv CHANGELOG.tr.md tr.saved
+    expect fail "no Turkish changelog" "$script" preflight 1.1.0 v1.1.0
+    printf '# Changelog\n\n## 1.1.0 — February 1, 2026\n\n## 1.0.0 — January 1, 2026\n\n### Features\n- **A:** ilk.\n' >CHANGELOG.tr.md
+    expect fail "no Turkish entries for the version" "$script" preflight 1.1.0 v1.1.0
+    printf '# Changelog\n\n## 1.1.0 — February 1, 2026\n\n### Fixed\n- **A:** düzeltildi.\n- **A:** fazladan.\n\n## 1.0.0 — January 1, 2026\n\n### Features\n- **A:** ilk.\n' >CHANGELOG.tr.md
+    expect fail "Turkish entries differ" "$script" preflight 1.1.0 v1.1.0
+    mv tr.saved CHANGELOG.tr.md
+    expect pass "Turkish changelog restored" "$script" preflight 1.1.0 v1.1.0
     expect fail "tag does not match version" "$script" preflight 1.1.0 v1.2.0
     expect fail "bad version" "$script" preflight 1.1 v1.1
     expect fail "no section for the version" "$script" preflight 1.2.0 v1.2.0
