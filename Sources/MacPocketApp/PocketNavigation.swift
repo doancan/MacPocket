@@ -107,7 +107,7 @@ enum PerformanceTab: String, CaseIterable, Identifiable, Hashable {
 }
 
 /// Raw values are stable identifiers; show `localizedTitle` instead.
-enum PocketTool: String, Identifiable {
+enum PocketTool: String, CaseIterable, Identifiable {
     case screenCleaning = "Ekran Temizleme"
     case practical = "Pratik Araçlar"
     case diagnostics = "Sistem Raporları", windowSwitcher = "Pencere Geçişi"
