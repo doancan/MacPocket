@@ -13,70 +13,125 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ## 1.3.3 — December 6, 2026
 
 ### Features
-- **Unutulan Süreçler:** MacPocket, kimse bakmazken yarım saat boyunca bir çekirdeği meşgul eden işleri fark eder: günler önce açılmış bir simülatör (Xcode Previews aygıtları dahil), bir testin geride bıraktığı başsız tarayıcı ya da terminali kapatılmış bir geliştirme sunucusu gibi. Birbirine ait süreçler tek iş olarak değerlendirilir, uyku süresi hiçbir zaman meşgul süre sayılmaz; uygulamaların, macOS’un kendisi ve açık bir terminalde ya da düzenleyicide çalışan hiçbir şey otomatik olarak durdurulmaz. Durdurmadan önce her süreç yeniden denetlenir; böylece eski bir süreç kimliğini devralmış bir sürece asla dokunulmaz, bir simülatör de parçaları öldürülmek yerine düzgünce kapatılır.
-- **Unutulan Süreçler:** MacPocket’in bulduğu işler Sistem İzleme › Görev Yöneticisi’nin en üstünde, Genel Bakış’ta ve menü çubuğu panelinde görünür; ne kadar süredir çalıştığı, ne kadar meşgul olduğu ve bir terminalin ya da uygulamanın hâlâ sahibi olup olmadığı yazar. Bir bildirim Durdur, Çalışmaya devam etsin, 1 saat duraklat ve Hep yok say seçeneklerini sunar. Ayarlar › İzleme’de eşik ve süre, simülatörler, başsız tarayıcılar, geliştirme sunucuları, derleme araçları ve diğer süreçler için ne yapılacağı (kapalı, bildir ya da otomatik durdur), otomatik durdurmadan önceki bekleme, bir saat, dört saat ya da yarına kadar duraklatma, hep yok sayılanlar listesi ve son 50 durdurmanın geçmişi yer alır.
+- **Unutulan Süreçler:** MacPocket, kimse bakmazken yarım saat boyunca bir çekirdeği meşgul eden işleri fark eder.
+- **Unutulan Süreçler:** Günler önce açılmış bir simülatör, bir testin geride bıraktığı başsız tarayıcı ya da terminali kapatılmış bir geliştirme sunucusu bunlara örnektir.
+- **Unutulan Süreçler:** Uygulamaların, macOS’un kendisi ve açık bir terminalde ya da düzenleyicide çalışan hiçbir şey otomatik olarak durdurulmaz.
+- **Unutulan Süreçler:** Her süreç durdurulmadan önce yeniden denetlenir; bir simülatör de düzgünce kapatılır.
+- **Unutulan Süreçler:** MacPocket’in bulduğu işler Sistem İzleme › Görev Yöneticisi’nin en üstünde, Genel Bakış’ta ve menü çubuğu panelinde görünür.
+- **Unutulan Süreçler:** Bir bildirim Durdur, Çalışmaya devam etsin, 1 saat duraklat ve Hep yok say seçeneklerini sunar.
+- **Unutulan Süreçler:** Ayarlar › İzleme’de eşiği, süreyi ve her süreç türü için ne olacağını seçersin: kapalı, bildir ya da otomatik durdur.
+- **Unutulan Süreçler:** Ayarlar › İzleme’de hep yok sayılanlar listesi ve son 50 durdurmanın geçmişi de yer alır.
 
 ## 1.3.2 — December 6, 2026
 
 ### Features
-- **Güncellemeler:** Arka planda bulunan yeni sürüm artık kendiliğinden bir pencere açmıyor. Kenar çubuğunun altında (kenar çubuğu gizliyken araç çubuğunda) ve menü çubuğu panelinin alt şeridinin üstünde küçük bir bildirim olarak görünür; indirildiğinde tek tıkla yeni sürümle yeniden başlatırsın, MacPocket menüsü de aynısını sunar. Performans testi, Homebrew işlemi, kaldırma, dosya silme ya da ekran kaydı sürerken yeniden başlatma bekler ve neden beklediğini söyler. Ayarlar › Genel › Güncellemeler, MacPocket’ın güncel olup olmadığını ya da son denetimin neden başarısız olduğunu Tekrar Dene düğmesiyle gösterir. Yeniden başlatmayı iptal edersen güncelleme kurulur ve MacPocket bir sonraki çıkışta yeniden açılır. Ekran kaydı sürerken çıkmak artık önce sorar; dosya silme ya da kaldırma sırasında çıkış uyarısı artık Homebrew’dan söz etmiyor.
-- **Yenilikler:** Bir güncellemeyle yeniden başlattığında Yenilikler penceresi, sahip olduğun sürümden bu yana nelerin değiştiğini en yeniden başlayarak Türkçe ya da İngilizce listeler; her yeni özelliğe giden bir Aç düğmesi vardır, düzeltmeler ve önceki sürümler katlanmış durur. Çıkışta kurulan bir güncelleme bunun yerine Genel Bakış’ta bir kart gösterir; yalnızca düzeltme içeren bir sürüm hiçbir şey göstermez. Yenilikler her zaman MacPocket menüsünde ve Ayarlar › Hakkında’dadır; Değişiklik Günlüğü artık macpocket.app’teki değişiklik günlüğünü açar.
+- **Güncellemeler:** Arka planda bulunan yeni sürüm artık kendiliğinden bir pencere açmıyor.
+- **Güncellemeler:** Kenar çubuğunun altında ve menü çubuğu panelinin alt şeridinin üstünde küçük bir bildirim olarak görünür.
+- **Güncellemeler:** İndirildiğinde tek tıkla yeni sürümle yeniden başlatırsın.
+- **Güncellemeler:** Performans testi, Homebrew işlemi, kaldırma, dosya silme ya da ekran kaydı sürerken yeniden başlatma bekler ve nedenini söyler.
+- **Güncellemeler:** Ayarlar › Genel › Güncellemeler, MacPocket’in güncel olup olmadığını ya da son denetimin neden başarısız olduğunu gösterir.
+- **Güncellemeler:** Yeniden başlatmayı iptal edersen güncelleme, MacPocket’ten bir sonraki çıkışında kurulur.
+- **Güncellemeler:** Ekran kaydı sürerken çıkmak artık önce sorar.
+- **Yenilikler:** Bir güncellemeyle yeniden başlattığında Yenilikler penceresi, sahip olduğun sürümden bu yana nelerin değiştiğini listeler.
+- **Yenilikler:** Her yeni özelliğin ona giden bir Aç düğmesi vardır; düzeltmeler ve önceki sürümler katlanmış durur.
+- **Yenilikler:** Çıkışta kurulan bir güncelleme bunun yerine Genel Bakış’ta bir kart gösterir.
+- **Yenilikler:** Yenilikler her zaman MacPocket menüsünde ve Ayarlar › Hakkında’dadır.
+- **Yenilikler:** Değişiklik Günlüğü artık macpocket.app’teki değişiklik günlüğünü açar.
 
 ### Improved
 - **Güncellemeler:** MacPocket Türkçe çalışırken güncelleme penceresi sürüm notlarını Türkçe gösterir.
 
 ### Changed
-- **Güncellemeler:** Yeni sürümler varsayılan olarak arka planda indirilir ve MacPocket’ten çıktığında kurulur; MacPocket kendi kendine yeniden başlamaz. Arka planda indirmeyi Ayarlar › Genel › Güncellemeler’den kapatabilirsin; orada daha önce yaptığın seçim korunur.
+- **Güncellemeler:** Yeni sürümler varsayılan olarak arka planda indirilir ve MacPocket’ten çıktığında kurulur; MacPocket kendi kendine yeniden başlamaz.
+- **Güncellemeler:** Arka planda indirmeyi Ayarlar › Genel › Güncellemeler’den kapatabilirsin; orada daha önce yaptığın seçim korunur.
 
 ### Security
-- **Güncellemeler:** MacPocket yalnızca güncellemenin değil güncelleme listesinin de imzasını denetler ve bir güncellemeyi açmadan önce doğrular; yolda değiştirilmiş bir liste ya da arşiv reddedilir.
+- **Güncellemeler:** MacPocket güncellemenin yanında güncelleme listesinin imzasını da denetler ve yolda değiştirilmiş her şeyi reddeder.
 
 ## 1.3.1 — December 6, 2026
 
 ### Features
-- **Başlangıç Öğeleri:** Sayfa, uygulamaların kendi paketlerinde taşıdığı giriş öğelerini ve yardımcıları da listeler; üzerinde işlem yapabileceklerini macOS’un ve uygulamaların yönettiklerinden ayırır. Kendi ajanlarını yerinde açıp kapatabilirsin, programı silinmiş kalıntılar işaretlenir, kendi kalıntıların ve bozuk dosyaların onaydan sonra Çöp Sepeti’ne taşınabilir; tüm kullanıcılar için kurulmuş kalıntılar ve bozuk dosyalar için onları kaldıran Terminal komutu kopyalaman için gösterilir.
-- **Uygulama Dondurucu:** Sayfa kaç uygulamanın dondurulduğunu “Tümünü çöz” düğmesiyle birlikte gösterir; bir kural, uygulamasını yalnızca Mac pille çalışırken dondurabilir. Ses çalan ya da kaydeden uygulamalar hiçbir zaman dondurulmaz; terminaller ve kod düzenleyiciler gibi dondurulamayan uygulamalar nedeniyle listelenir. Bir uygulamanın çalışan iki kopyası varsa her birinin konumu ve sürümü gösterilir.
+- **Başlangıç Öğeleri:** Sayfa, uygulamaların kendi paketlerinde taşıdığı giriş öğelerini ve yardımcıları da listeler.
+- **Başlangıç Öğeleri:** Üzerinde işlem yapabileceğin öğeler, macOS’un ve uygulamaların yönettiklerinden ayrı gösterilir.
+- **Başlangıç Öğeleri:** Kendi ajanlarını yerinde açıp kapatabilirsin; programı silinmiş kalıntılar işaretlenir.
+- **Başlangıç Öğeleri:** Kendi kalıntıların ve bozuk dosyaların onaydan sonra Çöp Sepeti’ne taşınabilir.
+- **Başlangıç Öğeleri:** Tüm kullanıcılar için kurulmuş kalıntılar ve bozuk dosyalar için onları kaldıran Terminal komutu kopyalaman için gösterilir.
+- **Uygulama Dondurucu:** Sayfa kaç uygulamanın dondurulduğunu “Tümünü çöz” düğmesiyle birlikte gösterir.
+- **Uygulama Dondurucu:** Bir kural, uygulamasını yalnızca Mac pille çalışırken dondurabilir.
+- **Uygulama Dondurucu:** Ses çalan ya da kaydeden uygulamalar hiçbir zaman dondurulmaz.
+- **Uygulama Dondurucu:** Terminaller ve kod düzenleyiciler gibi dondurulamayan uygulamalar nedeniyle listelenir.
+- **Uygulama Dondurucu:** Bir uygulamanın çalışan iki kopyası varsa her birinin konumu ve sürümü gösterilir.
 
 ### Improved
 - **Araçlar:** Hızlı İşlemler’in Araçlar sayfasında, Sistem ve Bakım altında kendi kutucuğu var. Önceden yalnızca Genel Bakış’tan ve Komut Çubuğu’ndan açılabiliyordu.
 
 ### Changed
-- **USB ve Thunderbolt:** Kablo Etki Haritası, sayfanın “Çıkarırsam ne olur?” paneline dönüştü: bir USB aygıtı ya da Thunderbolt bağlantı noktası seçtiğinde, kablosuna bağlı diskleri, açık dosyaları, ağ oturumlarını ve ekranları önce tek satırda, sonra ayrıntılı görürsün; çıkarma işi Disk Yöneticisi’ne bırakılır. Thunderbolt SSD’nin diski kendi kablosunun altında listelenir, Mac’in kendi ağ bağlantı noktaları elle eşleştirme için önerilmez, diskler ve açık dosyalar yalnızca bir şey seçtikten sonra denetlenir. Eski aracın bağlantıları, sık kullanılanları ve son açılan sayfası USB ve Thunderbolt’u açar.
+- **USB ve Thunderbolt:** Kablo Etki Haritası, sayfanın “Çıkarırsam ne olur?” paneline dönüştü.
+- **USB ve Thunderbolt:** Bir USB aygıtı ya da Thunderbolt bağlantı noktası seçtiğinde, kablosuna bağlı diskleri, açık dosyaları, ağ oturumlarını ve ekranları görürsün.
+- **USB ve Thunderbolt:** Çıkarma işi Disk Yöneticisi’ne bırakılır; Thunderbolt SSD’nin diski kendi kablosunun altında listelenir.
+- **USB ve Thunderbolt:** Eski aracın bağlantıları, sık kullanılanları ve son açılan sayfası USB ve Thunderbolt’u açar.
 
 ### Fixed
-- **Başlangıç Öğeleri:** Tüm Mac için kapatılmış daemon’lar ve Giriş Öğeleri › Arka Planda İzin Ver altında izin verilmemiş öğeler artık açık görünmüyor. Başlangıç klasörlerindeki bozuk, boş ya da okunamayan dosyalar sessizce atlanmak yerine listelenir; öğeler, bulunabildiğinde ait oldukları uygulamanın adı ve simgesiyle gösterilir.
-- **Gizli Ayarlar:** Pencere yeniden boyutlandırma hızı kaydırıcısını en hızlı konuma getirmek artık her Uygula işlemini başarısız kılmıyor; kaydırıcı değerleri her zaman ayarın kabul ettiği aralıkta kalır.
-- **Ayarlar:** Bir güncelleme bir seçenek eklediğinde ya da değiştirdiğinde, önceki sürümün kaydettiği araç ayarları korunur. Önceden eksik ya da adı değişmiş tek bir seçenek, Ekran Görüntüsü, Ekran Kaydı, Ses Çıkışı, Kapatma Koruması, Uygulama Dondurucu, Trackpad, Parlaklık ve Hız Testi gibi bir aracın tüm ayarlarını sıfırlayabiliyordu.
-- **Hızlı İşlemler:** “Diskleri çıkar”, meşgul bir diskin bağlantısı kesilirken artık MacPocket’i dondurmuyor. Önce çıkaracağı disklerin listesiyle sorar, listelenen bir diskin yerine geçen başka bir diski asla çıkarmaz, ardından çıkarılamayan her diski ve onu tutan uygulamayı adıyla söyler. Uyutma ve Çıkarma onaylarında “Bir daha sorma” seçeneği var; Masaüstü Simgeleri kutucuğu da notunu artık kesmiyor.
-- **Kapatma Koruması:** ⌘Q ve ⌘W, klavye düzeninde Q ve W yazan tuşlarda korunur; önceden Türkçe-F ya da AZERTY gibi düzenlerde korumasız kalıyordu. MacPocket çalışırken Erişilebilirlik iznini vermek ya da geri almak yeniden başlatmadan etkili olur; sayfa, modül kapalıyken de gerçek durumu gösterir.
-- **Bakım:** “Dock, Finder ve Menü Çubuğu”, Finder çalışmıyorken de Dock’u ve menü çubuğunu yeniden başlatır; önceden görev bir hatayla durup kalan yeniden başlatmaları atlıyordu.
-- **Araçlar:** Araçlar sayfasında arama, araçları İngilizce adlarıyla ve Türkçe harfler olmadan yazılan Türkçe adlarıyla da bulur; kenar çubuğu ve Komut Çubuğu ile aynı şekilde. Önceden “clipboard”, “mouse” ya da “gecis” gibi aramalar hiçbir şey bulmuyordu.
-- **Güç Zamanlaması:** Tek seferlik bir olay eklemek ya da iptal etmek veya parola istemini kapatmak, yinelenen zamanlamadaki kaydedilmemiş değişiklikleri artık silmiyor. Hiçbir gün seçilmeden açılan bir olay artık kaydedilemiyor; önceden sayfa kaydedildi derken olay sessizce kaldırılıyordu.
-- **USB ve Thunderbolt:** Thunderbolt aygıtının bağlantı hızı macOS 27’de yeniden gösteriliyor; bağlı bir bağlantı noktası “en fazla” yerine bağlantısının çalıştığı hızı gösterir; SSD gibi yalnızca Thunderbolt olan bir aygıtı takmak ya da çıkarmak, Yenile’ye basmadan sayfayı günceller.
-- **Uygulama Dondurucu:** “Şimdi dondur”, bir uygulamayı sen öne getirene ya da çözene kadar dondurulmuş tutar; önceden birkaç saniye içinde geri alınıyordu. Safari, Mail ve web sayfası gösteren diğer uygulamalar artık tamamen durur; terminalde başlattığın komutlar ise çalışmaya devam eder. Terminaller, kod düzenleyiciler ve MacPocket’in kendisi artık dondurulamıyor. MacPocket beklenmedik biçimde kapanırsa bir sonraki açılış dondurulmuş bıraktığı her şeyi çözer; dondurulmuş uygulamalar oturum kapatma, yeniden başlatma ve kapatmadan önce çözülür.
+- **Başlangıç Öğeleri:** Tüm Mac için kapatılmış daemon’lar ve arka planda çalışmasına izin verilmemiş öğeler artık açık görünmüyor.
+- **Başlangıç Öğeleri:** Başlangıç klasörlerindeki bozuk, boş ya da okunamayan dosyalar sessizce atlanmak yerine listelenir.
+- **Başlangıç Öğeleri:** Öğeler, bulunabildiğinde ait oldukları uygulamanın adı ve simgesiyle gösterilir.
+- **Gizli Ayarlar:** Pencere yeniden boyutlandırma hızı kaydırıcısını en hızlı konuma getirmek artık her Uygula işlemini başarısız kılmıyor.
+- **Ayarlar:** Bir güncelleme bir seçenek eklediğinde ya da değiştirdiğinde, önceki sürümün kaydettiği araç ayarları artık sıfırlanmıyor.
+- **Hızlı İşlemler:** “Diskleri çıkar”, meşgul bir diskin bağlantısı kesilirken artık MacPocket’i dondurmuyor.
+- **Hızlı İşlemler:** “Diskleri çıkar” önce çıkaracağı diskleri listeler, sonra çıkarılamayan her diski ve onu tutan uygulamayı adıyla söyler.
+- **Hızlı İşlemler:** Uyutma ve Çıkarma onaylarında “Bir daha sorma” seçeneği var; Masaüstü Simgeleri kutucuğu da notunu artık kesmiyor.
+- **Kapatma Koruması:** ⌘Q ve ⌘W artık Türkçe-F ya da AZERTY gibi klavye düzenlerinde de korunuyor.
+- **Kapatma Koruması:** Erişilebilirlik iznini vermek ya da geri almak yeniden başlatmadan etkili olur; sayfa gerçek durumu gösterir.
+- **Bakım:** “Dock, Finder ve Menü Çubuğu”, Finder çalışmıyorken de Dock’u ve menü çubuğunu yeniden başlatır.
+- **Araçlar:** Araçlar sayfasında arama, araçları İngilizce adlarıyla ve Türkçe harfler olmadan yazılan Türkçe adlarıyla da bulur.
+- **Güç Zamanlaması:** Tek seferlik bir olay eklemek ya da iptal etmek, yinelenen zamanlamadaki kaydedilmemiş değişiklikleri artık silmiyor.
+- **Güç Zamanlaması:** Hiçbir gün seçilmeden açılan bir olay artık kaydedilemiyor.
+- **USB ve Thunderbolt:** Thunderbolt aygıtının bağlantı hızı macOS 27’de yeniden, bağlantının gerçekten çalıştığı hız olarak gösteriliyor.
+- **USB ve Thunderbolt:** SSD gibi yalnızca Thunderbolt olan bir aygıtı takmak ya da çıkarmak, Yenile’ye basmadan sayfayı günceller.
+- **Uygulama Dondurucu:** “Şimdi dondur”, bir uygulamayı sen öne getirene ya da çözene kadar dondurulmuş tutar.
+- **Uygulama Dondurucu:** Safari, Mail ve web sayfası gösteren diğer uygulamalar artık tamamen durur.
+- **Uygulama Dondurucu:** Terminaller, kod düzenleyiciler ve MacPocket’in kendisi artık dondurulamıyor.
+- **Uygulama Dondurucu:** MacPocket beklenmedik biçimde kapanırsa bir sonraki açılış dondurulmuş bıraktığı her şeyi çözer.
+- **Uygulama Dondurucu:** Dondurulmuş uygulamalar oturum kapatma, yeniden başlatma ve kapatmadan önce çözülür.
 
 ### Removed
-- **Araçlar:** Sistem Raporları kaldırıldı. Ham komut çıktısı başka yerlerde düzenli biçimde gösteriliyor: bellek baskısı ve takas Sistem İzleme › Genel’de; uykuyu engelleyenler, güç ayarları ve ısıl durum Güç Merkezi’nde; disk alanı Disk Yöneticisi’nde. Eski bağlantılar ve hatırlanan son araç Sistem İzleme’yi açar. Arayüz başına paket ve hata sayaçları ile açık dosyalar listesi artık gösterilmiyor.
+- **Araçlar:** Sistem Raporları kaldırıldı; bilgileri Sistem İzleme’de, Güç Merkezi’nde ve Disk Yöneticisi’nde gösteriliyor.
+- **Araçlar:** Eski bağlantılar ve hatırlanan son araç Sistem İzleme’yi açar.
+- **Araçlar:** Arayüz başına paket ve hata sayaçları ile açık dosyalar listesi artık gösterilmiyor.
 
 ## 1.3.0 — December 6, 2026
 
 ### Features
-- **Menü Çubuğu Düzenleyici:** Her uygulamanın simgeleri üç gruptan birine girer: görünür, gizli (genişletildiğinde gösterilir) ya da her zaman gizli. Gizli simgeler denetimi isteğe bağlıdır ve simgesi seçilebilir; o olmadan simgeleri genel bir kısayol, “Tümünü Geçici Göster” ve menü çubuğu panelindeki liste gösterir. Gösterilen simgeler seçtiğin süreden sonra yeniden gizlenir; daraltılmış seçim yeniden başlatmadan sonra korunur.
-- **Menü Çubuğu Düzenleyici:** Simgeler MacPocket’in listesinden yeniden sıralanabilir (sürükleyerek, taşıma düğmeleriyle ya da VoiceOver eylemleriyle); MacPocket gerçek simgeyi menü çubuğunda taşır ve sonucu denetler.
-- **Fare:** Tuşlar, Kaydırma ve İmleç sekmeleri olan tek bir Fare aracı. Tuşlar artık Mission Control’ü, Uygulama Exposé’yi, masaüstünü ve Uygulamalar’ı açabilir, Spaces arasında geçebilir, sekme kapatıp açabilir ve yeniden açabilir, medyayı ve ses düzeyini denetleyebilir, orta tık gönderebilir. Kaydırma’da dikey ve yatay hız ayrıdır; ⌥ daha hızlı, ⇧ yana kaydırır. İmleç fare hızını ayarlar ve hızlanmayı kapatabilir; kapatıldığında özgün ayarlar geri gelir.
+- **Menü Çubuğu Düzenleyici:** Her uygulamanın simgeleri üç gruptan birine girer: görünür, gizli (genişletildiğinde gösterilir) ya da her zaman gizli.
+- **Menü Çubuğu Düzenleyici:** Gizli simgeler denetimi isteğe bağlıdır ve simgesi seçilebilir.
+- **Menü Çubuğu Düzenleyici:** Genel bir kısayol, “Tümünü Geçici Göster” ve menü çubuğu panelindeki liste de simgeleri gösterir.
+- **Menü Çubuğu Düzenleyici:** Gösterilen simgeler seçtiğin süreden sonra yeniden gizlenir; daraltılmış seçim yeniden başlatmadan sonra korunur.
+- **Menü Çubuğu Düzenleyici:** Simgeleri MacPocket’in listesinden sürükleyerek, taşıma düğmeleriyle ya da VoiceOver ile sıralarsın; MacPocket gerçek simgeyi taşır ve denetler.
+- **Fare:** Tuşlar, Kaydırma ve İmleç sekmeleri olan tek bir Fare aracı.
+- **Fare:** Tuşlar artık Mission Control’ü, Uygulama Exposé’yi, masaüstünü ve Uygulamalar’ı açabilir, Spaces arasında geçebilir.
+- **Fare:** Tuşlar ayrıca sekme kapatıp açabilir ve yeniden açabilir, medyayı ve ses düzeyini denetleyebilir, orta tık gönderebilir.
+- **Fare:** Kaydırma’da dikey ve yatay hız ayrıdır; ⌥ daha hızlı, ⇧ yana kaydırır.
+- **Fare:** İmleç fare hızını ayarlar ve hızlanmayı kapatabilir; kapatıldığında özgün ayarlar geri gelir.
 - **Trackpad:** Yeni Trackpad aracı üç ve dört parmakla dokunmaya eylem atar (varsayılan olarak orta tık) ve macOS aynı hareketi kullandığında uyarır.
-- **Dock Önizlemeleri:** Küçük, orta ya da büyük önizlemeler; pencere sırası (son kullanılan, ada göre, açılış sırasına göre); küçültülmüş pencereleri gösterme seçeneği; bir pencereye geçmek için 1–9; kapatmak ve küçültmek için ⌘W ve M; kapatmak için orta tık; Yeni Pencere, Tümünü Gizle ve Çık içeren bir menü.
-- **İstatistik Çubuğu:** Bluetooth modülü, pili en düşük olan yerine seçtiğin bir aksesuarı gösterebilir (o aksesuar uzaktayken en düşüğe döner), aksesuarları gizleyebilir (menü çubuğu değerine, en düşük seçimine ve bildirimlere girmezler ama yeniden gösterilebilsinler diye listede kalırlar) ve gösterilen aksesuar şarj olurken değerin yanına bir şimşek çizer.
+- **Dock Önizlemeleri:** Önizlemeler küçük, orta ya da büyük olabilir; pencereler son kullanıma, ada ya da açılış sırasına göre sıralanabilir.
+- **Dock Önizlemeleri:** Küçültülmüş pencereler gösterilebilir; 1–9 bir pencereye geçer.
+- **Dock Önizlemeleri:** ⌘W ve M kapatır ve küçültür, orta tık kapatır; bir menü Yeni Pencere, Tümünü Gizle ve Çık seçeneklerini sunar.
+- **İstatistik Çubuğu:** Bluetooth modülü, pili en düşük olan yerine seçtiğin bir aksesuarı gösterebilir.
+- **İstatistik Çubuğu:** Gizlenen aksesuarlar menü çubuğu değerine ve bildirimlere girmez, ama yeniden gösterilebilsinler diye listede kalır.
+- **İstatistik Çubuğu:** Gösterilen aksesuar şarj olurken değerin yanında bir şimşek görünür.
 
 ### Changed
-- **Araçlar:** Araçlar dört kategoride toplandı: Masaüstü ve Verimlilik, Ekran ve Ses, Giriş ve Aygıtlar, Sistem ve Bakım. Fare Tuşları ve Fare Kaydırma, Fare aracı oldu; bağlantıları ve sık kullanılanları onun sekmelerini açar.
-- **İstatistik Çubuğu:** Bluetooth pilleri tümüyle İstatistik Çubuğu › Bluetooth’ta: her aksesuar düzeyleriyle (AirPods sol, sağ ve kutu), düşük pil uyarısı ve eşiği, Logitech için Giriş İzleme istemi. Paneldeki “Bluetooth Pilleri…” düğmesi o modülü açan “Ayarlar…” oldu.
+- **Araçlar:** Araçlar dört kategoride toplandı: Masaüstü ve Verimlilik, Ekran ve Ses, Giriş ve Aygıtlar, Sistem ve Bakım.
+- **Araçlar:** Fare Tuşları ve Fare Kaydırma, Fare aracı oldu; bağlantıları ve sık kullanılanları onun sekmelerini açar.
+- **İstatistik Çubuğu:** Bluetooth pilleri tümüyle İstatistik Çubuğu › Bluetooth’ta: her aksesuarın düzeyleri ve düşük pil uyarısı burada.
+- **İstatistik Çubuğu:** Paneldeki “Bluetooth Pilleri…” düğmesi o modülü açan “Ayarlar…” oldu.
 
 ### Fixed
 - **Menü Çubuğu Düzenleyici:** Gizli simgeler MacPocket yeniden başladıktan sonra artık yeniden görünmüyor; listeden açılan bir simge sonrasında yeniden gizlenir.
 - **Dock Önizlemeleri:** Eski ayarlar bir güncellemeden sonra sıfırlanmak yerine korunur; Dock simgesine tıklamak önizlemesini artık hemen yeniden açmıyor.
-- **İstatistik Çubuğu:** Bluetooth eşiğini değiştirmek ya da bir aksesuarı gizlemek aynı düşük pil bildirimini artık yeniden göndermiyor; şarj olan bir aksesuar bildirilmez.
-- **İstatistik Çubuğu:** Giriş İzleme izni verildikten sonra Logitech pil düzeyleri beş dakika yerine bir dakika içinde görünür; gelip giden AirPods ve Logitech aksesuarları daha çabuk, liste açıldığında ise hemen gösterilir.
+- **İstatistik Çubuğu:** Bluetooth eşiğini değiştirmek ya da bir aksesuarı gizlemek aynı düşük pil bildirimini artık yeniden göndermiyor.
+- **İstatistik Çubuğu:** Giriş İzleme izni verildikten sonra Logitech pil düzeyleri beş dakika yerine bir dakika içinde görünür.
+- **İstatistik Çubuğu:** Gelip giden AirPods ve Logitech aksesuarları daha çabuk, liste açıldığında ise hemen gösterilir.
 - **İstatistik Çubuğu:** Bluetooth pil düzeyleri artık anlamsız bir ondalık basamak göstermiyor; VoiceOver her aksesuarın düzeylerini şarj, düşük ve gizli durumuyla okur.
 
 ### Removed
@@ -85,23 +140,33 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ## 1.2.2 — December 2, 2026
 
 ### Features
-- **Performans:** MacPocket Puanı’nın yanındaki “Nasıl hesaplanır?”, puanı ekrandaki sonuçtan alınmış bir örnekle açıklar: her testin referans Mac’le karşılaştırması, grubun geometrik ortalaması, ardından genel puan ve diskin neden ayrı puanlandığı.
-- **Performans:** Her sonuç, testin günlük kullanım için ne anlama geldiğini ve referans Mac’le nasıl karşılaştırıldığını tek satırda söyler; bir anahtar bunun yerine karşılaştırılan çalıştırmaya göre değişimi gösterir. Ham çıktı ve tüm disk testleri bir tık uzakta kalır.
-- **Performans:** Her sürücü kartı, Apple’ın yayımladığı ProRes veri hızlarına göre sürücünün 4K ve 8K ProRes oynatma ve kayıt için ne kadar yeterli olduğunu gösterir (“Rahat”, “Sınırda”, “Yetmez”).
-- **SSH Yöneticisi:** “SSH Yedeği Al…”, config’i, Include dosyalarını, anahtarları ve known_hosts’u seçtiğin yeni ve yalnızca sana açık bir klasöre kopyalar; “Yedekten Geri Yükle…” (SSH Ayarları’nda ve boş başlangıç ekranında) bunları yeni bir Mac’e geri getirir: boş bir yapılandırmada dosyanın tamamı olduğu gibi döner, anahtarlar ve Include dosyaları yalnızca sahibine açık izinler alır, eksik known_hosts girdileri eklenir ve hiçbir şeyin üzerine yazılmaz. Ardından bir rapor her anahtar çiftini, her hostu `ssh -G` ile ve izinleri denetler, anahtarları ajana ve Anahtar Zinciri’ne ekler.
-- **SSH Yöneticisi:** İzin denetimi, ssh’in reddedeceği (ya da başka bir kullanıcıya ait) ~/.ssh, config, özel anahtar, .pub ve known_hosts dosyalarını bulur ve tek tıkla düzeltir; yalnızca izin kiplerini değiştirir, sembolik bağlantıları asla izlemez ve hiçbir şeyi silmez.
+- **Performans:** MacPocket Puanı’nın yanındaki “Nasıl hesaplanır?”, puanı ekrandaki sonuçtan alınmış bir örnekle açıklar.
+- **Performans:** Her testin referans Mac’le karşılaştırmasını, grubun geometrik ortalamasını, genel puanı ve diskin neden ayrı puanlandığını gösterir.
+- **Performans:** Her sonuç, testin günlük kullanım için ne anlama geldiğini ve referans Mac’le nasıl karşılaştırıldığını tek satırda söyler.
+- **Performans:** Bir anahtar bunun yerine karşılaştırılan çalıştırmaya göre değişimi gösterir; ham çıktı ve tüm disk testleri bir tık uzakta kalır.
+- **Performans:** Her sürücü kartı, Apple’ın yayımladığı ProRes veri hızlarına göre sürücünün 4K ve 8K ProRes oynatma ve kayıt için yeterliliğini gösterir.
+- **SSH Yöneticisi:** “SSH Yedeği Al…”, config’i, Include dosyalarını, anahtarları ve known_hosts’u seçtiğin yeni ve yalnızca sana açık bir klasöre kopyalar.
+- **SSH Yöneticisi:** “Yedekten Geri Yükle…” yedeği yeni bir Mac’e geri getirir ve hiçbir şeyin üzerine yazmaz.
+- **SSH Yöneticisi:** Geri yüklenen anahtarlar ve Include dosyaları yalnızca sahibine açık izinler alır; eksik known_hosts girdileri eklenir.
+- **SSH Yöneticisi:** Geri yüklemeden sonra bir rapor her anahtar çiftini, her hostu ve izinleri denetler, anahtarları ajana ve Anahtar Zinciri’ne ekler.
+- **SSH Yöneticisi:** İzin denetimi, ssh’in reddedeceği SSH dosyalarını bulur ve tek tıkla düzeltir.
+- **SSH Yöneticisi:** İzin düzeltmesi yalnızca izin kiplerini değiştirir, sembolik bağlantıları asla izlemez ve hiçbir şeyi silmez.
 - **SSH Yöneticisi:** SSH Ayarları’nda config ve known_hosts yollarının yanında “Finder’da Göster”.
 
 ### Changed
-- **SSH Yöneticisi:** Araç çubuğundaki kaydedilmemiş değişiklik durumu artık test sonuçlarına sıkışmıyor: kaydetme incelemesini açar, vazgeçmeyi önerir; kaydedilecek bir şey varken Kaydet, araç çubuğunun öne çıkan düğmesi olur.
-- **SSH Yöneticisi:** İçe aktarma, kaynağın known_hosts girdilerini de getirir; anahtarı bu Mac’tekinden farklı olan bir host çakışma olarak listelenir ve yalnızca sen seçersen eklenir.
-- **SSH Yöneticisi:** Her kayıtta alınan yedeklerin adı Kayıt Geçmişi oldu; böylece tam bir SSH yedeğiyle karıştırılmıyorlar. `Host *` bloğu takma ad yerine “Desen” ve ne işe yaradığını gösterir.
+- **SSH Yöneticisi:** Araç çubuğundaki kaydedilmemiş değişiklik durumu artık test sonuçlarına sıkışmıyor ve kaydetme incelemesini açar.
+- **SSH Yöneticisi:** Kaydedilecek bir şey varken Kaydet, araç çubuğunun öne çıkan düğmesi olur.
+- **SSH Yöneticisi:** İçe aktarma, kaynağın known_hosts girdilerini de getirir.
+- **SSH Yöneticisi:** Anahtarı bu Mac’tekinden farklı olan bir host çakışma olarak listelenir ve yalnızca sen seçersen eklenir.
+- **SSH Yöneticisi:** Her kayıtta alınan yedeklerin adı Kayıt Geçmişi oldu; böylece tam bir SSH yedeğiyle karıştırılmıyorlar.
+- **SSH Yöneticisi:** `Host *` bloğu takma ad yerine “Desen” ve ne işe yaradığını gösterir.
 
 ### Fixed
-- **Genel Bakış:** Hızlı Ayarlar’daki anahtarın adı artık “Gizli dosya ve klasörler” ve ne yaptığını söylüyor: Finder’da gizli dosyaları ve Library gibi gizli klasörleri gösterir.
-- **SSH Yöneticisi:** Henüz ~/.ssh/config dosyası olmayan bir Mac’e içe aktarmak ya da oraya ilk hostu eklemek artık başarısız olmuyor: dosya önce, yalnızca senin okuyabileceğin biçimde oluşturulur.
-- **Genel Bakış:** Pano geçmişi kapalıyken sistem panosunu temizlemek önce sorar, çünkü içerik geri getirilemez; geçmiş açıkken tek tık olarak kalır ve içerik geçmişte durur.
-- **Araç çubuğu:** Yenile, duraklat ve yenileme aralığı yalnızca canlı izleme gösteren sayfalarda (Genel Bakış, Sistem İzleme, Güç ve İstatistik Çubuğu) görünür; Ayarlar düğmesi ise araç çubuğunda yalnızca Ayarlar ile biten kenar çubuğu gizliyken görünür.
+- **Genel Bakış:** Hızlı Ayarlar’daki anahtarın adı artık “Gizli dosya ve klasörler”; Finder’da gizli dosyaları ve Library gibi gizli klasörleri gösterir.
+- **SSH Yöneticisi:** ~/.ssh/config olmayan bir Mac’e içe aktarmak ya da ilk hostu eklemek artık başarısız olmuyor; dosya yalnızca sana açık oluşturulur.
+- **Genel Bakış:** Pano geçmişi kapalıyken sistem panosunu temizlemek önce sorar, çünkü içerik geri getirilemez.
+- **Araç çubuğu:** Yenile, duraklat ve yenileme aralığı yalnızca canlı izleme gösteren sayfalarda görünür: Genel Bakış, Sistem İzleme, Güç ve İstatistik Çubuğu.
+- **Araç çubuğu:** Ayarlar düğmesi araç çubuğunda yalnızca kenar çubuğu gizliyken görünür.
 
 ### Removed
 - **SSH Yöneticisi:** config, known_hosts ve içe aktarma klasörü için iCloud indirme desteği.
@@ -109,102 +174,198 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ## 1.2.1 — December 1, 2026
 
 ### Features
-- **İstatistik Çubuğu:** “Yalnız simgeler”, her menü çubuğu öğesini ve açtığı panelin CPU, Bellek, Disk… sekmelerini en az yer kaplayacak biçimde yalnızca simgeleriyle gösterir; her biri yeniden kapatıldığında dönmek üzere kendi görünümünü korur.
-- **İstatistik Çubuğu:** Genel sayfası artık açılır menülerle sıkı bir ayar listesi: Menü çubuğu (göster, yerleşim, yalnız simgeler, yenileme, boyut birimi), Tüm öğeler (metin boyutu, etiket, simge, renk kuralı, vurgu rengi ve ondalıklar her öğe için tek seferde; farklı olduklarında “Karışık”), Gruplu simge ve Panel. Panel seçenekleri sekme stilini (simge ve ad, yalnız simge, yalnız ad), yüksekliğini, açılış sekmesini ve hangi sekmeleri gösterdiğini, menü çubuğu öğelerini kapatmadan seçer. Her modülün ayarlarındaki stil satırları da açılır menü oldu.
+- **İstatistik Çubuğu:** “Yalnız simgeler”, her menü çubuğu öğesini ve açtığı panelin sekmelerini en az yer kaplayacak biçimde yalnızca simgeleriyle gösterir.
+- **İstatistik Çubuğu:** Genel sayfası artık açılır menülerle sıkı bir ayar listesi.
+- **İstatistik Çubuğu:** “Tüm öğeler” metin boyutu, etiket, simge, renk kuralı, vurgu rengi ve ondalıkları her öğe için tek seferde ayarlar; farklı olduklarında “Karışık” görünür.
+- **İstatistik Çubuğu:** Panel seçenekleri sekme stilini, yüksekliğini, açılış sekmesini ve hangi sekmelerin görüneceğini menü çubuğu öğelerini kapatmadan seçer.
+- **İstatistik Çubuğu:** Her modülün ayarlarındaki stil satırları da açılır menü oldu.
 - **İstatistik Çubuğu:** Gruplu öğenin sabit simge stili başka bir simge kullanabilir: galeriden birini seç ya da herhangi bir SF Symbol adını yaz.
-- **Uyanık Tut:** Menü çubuğu öğesi fincan, göz, ay, ampul ya da şimşek kullanabilir (kapalıyken çizgili, uyanıkken dolu); üzerine sağ tıklamak, en son seçtiğin süreyle uyanık tutmayı başlatabilir ya da durdurabilir.
-- **Uyanık Tut:** Mac’i günün belirli bir saatine kadar uyanık tut (“18:30’a kadar”; o saat geçtiyse ertesi gün). Güç sayfası ve menü çubuğu süreyi Başlat düğmesi olan tek bir açılır menüden seçer; menü son seçimi hatırlar.
+- **Uyanık Tut:** Menü çubuğu öğesi fincan, göz, ay, ampul ya da şimşek kullanabilir; kapalıyken çizgili, uyanıkken dolu görünür.
+- **Uyanık Tut:** Menü çubuğu öğesine sağ tıklamak, en son seçtiğin süreyle uyanık tutmayı başlatır ya da durdurur.
+- **Uyanık Tut:** Mac’i günün belirli bir saatine kadar uyanık tut, örneğin “18:30’a kadar” (o saat geçtiyse ertesi gün).
+- **Uyanık Tut:** Güç sayfası ve menü çubuğu süreyi Başlat düğmesi olan tek bir açılır menüden seçer; menü son seçimi hatırlar.
 - **Uyanık Tut:** Pil koruması, pille çalışırken şarj %10, %20 ya da %30’a düştüğünde oturumu bitirir ve nedenini söyler.
-- **Uygulamalar:** Sayfa; bulunan uygulamaların, mevcut güncellemelerin, 90 gündür açılmamış uygulamaların, kalıntıların ve İndirilenler ile Masaüstü’ndeki yükleyici dosyalarının özetiyle açılır; her birinde bir İncele düğmesi ve tek bir ana eylem var. “Uygulamaları Yönet”; Kaldırıcı, Güncelleyici ve Artıklar bölümleri, sayılarıyla süzgeçler (tümü, kullanılmayan, şüpheli, seçili, mağazaya ve geliştiriciye göre), arama, ada, boyuta ya da son kullanıma göre sıralama ve işaretlenen uygulamaları birlikte kaldıran bir kontrol listesi olan bir yönetici açar.
-- **Performans:** MacPocket arka plandayken bir performans ya da stres testi bittiğinde, bir bildirim puanı ya da kararlılığı bildirir (bildirimlere izin verildiyse).
-- **Onaylar:** Uygulama, yükleyici dosyası ve kalıntı kaldırma, rafı temizleme ve kesinti geçmişini temizleme onaylarında “Bir daha sorma” kutusu var; işaretlendiğinde düğme hemen işlem yapar. Ayarlar › Genel › Onaylar onları yeniden gösterir.
+- **Uygulamalar:** Sayfa; uygulamaların, güncellemelerin, 90 gündür açılmamış uygulamaların, kalıntıların ve İndirilenler ile Masaüstü’ndeki yükleyicilerin özetiyle açılır.
+- **Uygulamalar:** Özetin her bölümünde bir İncele düğmesi ve tek bir ana eylem var.
+- **Uygulamalar:** “Uygulamaları Yönet”, Kaldırıcı, Güncelleyici ve Artıklar bölümleri olan bir yönetici açar.
+- **Uygulamalar:** Yöneticide sayılarıyla süzgeçler, arama ve ada, boyuta ya da son kullanıma göre sıralama var.
+- **Uygulamalar:** Yöneticideki kontrol listesi işaretlenen uygulamaları birlikte kaldırır.
+- **Performans:** MacPocket arka plandayken bir performans ya da stres testi bittiğinde, bir bildirim puanı ya da kararlılığı bildirir.
+- **Onaylar:** Uygulama, yükleyici dosyası ve kalıntı kaldırma, rafı temizleme ve kesinti geçmişini temizleme onaylarında “Bir daha sorma” kutusu var.
+- **Onaylar:** Ayarlar › Genel › Onaylar, gizlenen onayları yeniden gösterir.
 
 ### Changed
-- **Uygulamalar:** Kaldırma, birden çok uygulamayı birlikte kaldırma, uygulama kalıntıları ve yükleyici dosyaları her zaman kalıcı olarak siler, böylece yer hemen geri gelir; Çöp Sepeti seçeneği bu sayfadan kalktı. Her onay neyin gideceğini adıyla söyler ve geri alınamayacağını belirtir.
-- **Uygulamalar:** Boyutlar, son kullanım ve imzalar arka planda paralel ölçülür ve uygulama değişene kadar hatırlanır; böylece liste hemen görünür ve ilerledikçe dolar.
+- **Uygulamalar:** Uygulama kaldırma, kalıntı ve yükleyici dosyası silme her zaman kalıcıdır; böylece yer hemen geri gelir.
+- **Uygulamalar:** Çöp Sepeti seçeneği bu sayfadan kalktı.
+- **Uygulamalar:** Her onay neyin gideceğini adıyla söyler ve geri alınamayacağını belirtir.
+- **Uygulamalar:** Boyutlar, son kullanım ve imzalar arka planda ölçülür ve hatırlanır; böylece liste hemen görünür ve ilerledikçe dolar.
 
 ### Fixed
-- **Ağ tanılama:** Trafik geçerken ping’i yanıtlamayan bir modem (ya da ağ) yeşil onay olmadan “Ping’e kapalı” olarak görünür; sonuç artık modemin yanıt verdiğini söylemiyor ve suç zayıf Wi-Fi sinyaline yüklenmiyor. Ağ geçidi yokken sonuç artık modemin çalıştığını söylemiyor. Her adım VoiceOver’a sorunsuz mu yoksa hatalı mı olduğunu söyler.
-- **Wi-Fi:** macOS bağlantı hızı bildirmediğinde “0 Mb/s” yerine “—” gösterilir, gizli BSSID için Konum izni gerektiği söylenir; macOS’un gerçek ölçümler arasında döndürdüğü yer tutucu örnek (−128 dBm, gürültü 0) artık Wi-Fi sayfasında, menü çubuğu öğesinde ya da tanılamada yanıp sönmüyor; son gerçek ölçüm kalır.
-- **Sürücüler:** Sürücüden yavaş bir bağlantı (“Darboğaz: PCIe 3.0 ×4”) uyarı üçgeni olarak değil bilgi olarak gösterilir ve Disk Yöneticisi’nde üzerine gelindiğinde kendini açıklar. Rozet simgeleri artık VoiceOver tarafından sesli okunmuyor.
+- **Ağ tanılama:** Trafik geçerken ping’i yanıtlamayan bir modem, yeşil onay olmadan “Ping’e kapalı” olarak görünür.
+- **Ağ tanılama:** Sonuç artık böyle bir modemin yanıt verdiğini söylemiyor ve suçu zayıf Wi-Fi sinyaline yüklemiyor.
+- **Ağ tanılama:** Ağ geçidi yokken sonuç artık modemin çalıştığını söylemiyor.
+- **Ağ tanılama:** Her adım VoiceOver’a sorunsuz mu yoksa hatalı mı olduğunu söyler.
+- **Wi-Fi:** macOS bağlantı hızı bildirmediğinde “0 Mb/s” yerine “—” gösterilir.
+- **Wi-Fi:** Gizli bir BSSID için Konum izni gerektiği söylenir.
+- **Wi-Fi:** Yer tutucu bir ölçüm (−128 dBm) artık Wi-Fi sayfasında, menü çubuğunda ya da tanılamada yanıp sönmüyor; son gerçek ölçüm kalır.
+- **Sürücüler:** Sürücüden yavaş bir bağlantı (“Darboğaz: PCIe 3.0 ×4”) uyarı olarak değil bilgi olarak gösterilir ve Disk Yöneticisi’nde üzerine gelince kendini açıklar.
+- **Sürücüler:** VoiceOver rozet simgelerini artık sesli okumuyor.
 - **Güç:** Zamanı geçmiş zamanlanmış güç olayları artık yaklaşan olarak listelenmiyor.
 - **Sensörler:** DC giriş gücü yardımı artık dönüşüm kayıplarını içerdiğini iddia etmiyor; neyi ölçtüğü modele göre değişir.
 - **Disk:** macOS’un kendiliğinden boşaltabileceği alanın adı “temizlenebilir” oldu ve Disk Temizleyici’nin temizleyebildiklerinden ayrı tutulur.
-- **Sağlık:** Disk eğilimi uyarısı “Disk neredeyse dolu” yerine diskin ne zaman dolabileceğini söyler (“Bu hızla disk yaklaşık 12 günde dolabilir”); ayrıntısı tahminin nasıl yapıldığını açıklar.
+- **Sağlık:** Disk eğilimi uyarısı “Disk neredeyse dolu” yerine diskin ne zaman dolabileceğini söyler (“yaklaşık 12 günde”).
+- **Sağlık:** Disk eğilimi uyarısının ayrıntısı tahminin nasıl yapıldığını açıklar.
 - **Yerel ağ:** Ağda bulunan ve ping’i yanıtlamayan bir modem “Yanıt yok” yerine “Ping’e kapalı” olarak görünür.
-- **Performans:** “Başlat”, “0 sn” tahmin etmek yerine neden kullanılamadığını söyler (test yok ya da disk testi için sürücü yok); çalıştırma uyarıları Testler sekmesinde kalır ve “Durduruldu” kapatılabilir; tek bir sonucu silmek önce sorar.
-- **Performans:** Geçmiş grafiği eksenini puanlara uydurur ve yalnızca geçerli test sürümünü çizer; puan çubukları hızlı Mac’lerde artık 2.000’de dolmuyor; karşılaştırma menüsü çalıştırmaları birbirinden ayırır ve kullanılanı işaretler; eski bir sonuç bunu söyler ve en yeniye dönüş yolu sunar; puanlanmayan test dosyası boyutları çalıştırmadan önce işaretlenir.
+- **Performans:** “Başlat”, “0 sn” tahmin etmek yerine neden kullanılamadığını söyler (test yok ya da disk testi için sürücü yok).
+- **Performans:** Çalıştırma uyarıları Testler sekmesinde kalır ve “Durduruldu” kapatılabilir.
+- **Performans:** Tek bir sonucu silmek önce sorar.
+- **Performans:** Geçmiş grafiği eksenini puanlara uydurur ve yalnızca geçerli test sürümünü çizer.
+- **Performans:** Puan çubukları hızlı Mac’lerde artık 2.000’de dolmuyor.
+- **Performans:** Karşılaştırma menüsü çalıştırmaları birbirinden ayırır ve kullanılanı işaretler.
+- **Performans:** Eski bir sonuç bunu söyler ve en yeniye dönüş yolu sunar.
+- **Performans:** Puanlanmayan test dosyası boyutları çalıştırmadan önce işaretlenir.
 - **Performans:** Kopyalanan özet, genel bir liste yerine sonucu düşürmüş olabilecek koşulları adıyla söyler.
-- **Performans:** Daha yeni bir sürümün yazdığı geçmiş, ek alanlarını ve tarihe göre sırasını korur; ilk seçilen sürücü başarısız olduğunda ölçüm yapabilen sonraki sürücü puanlanır; dosya sistemi tam boşaltmayı desteklemeyen sürücüler (bazı FUSE/NTFS sürücüleri) başarısız olmak yerine fsync’e döner.
-- **Erişilebilirlik:** Performans sayfasında test dosyası açılır menüsünün bir adı var, puan çubukları ve stres kutucukları değerlerini okur, süs simgeleri gizlenir, disk hücreleri neyi ölçtüklerini söyler ve VoiceOver puanı kurulumdan önce okur.
-- **Durum renkleri:** Artık her ekran tek bir sınır kümesi kullanıyor; böylece aynı ölçüm bir sayfada turuncu, ötekinde normal görünmüyor: disk %90 dolulukta uyarır, %95’te kritiktir (Disk Yöneticisi önceden %80’de, menü çubuğu paneli %85’te uyarıyordu); sıcaklık 80/95 °C, pil %20/%10, Wi-Fi −70/−80 dBm, takas 2/8 GB. Bir menü çubuğu öğesinin kendi sınırları, ayarlandıysa o öğe için geçerli olmaya devam eder.
+- **Performans:** Daha yeni bir sürümün yazdığı geçmiş, ek alanlarını ve tarihe göre sırasını korur.
+- **Performans:** İlk seçilen sürücü başarısız olduğunda ölçüm yapabilen sonraki sürücü puanlanır.
+- **Performans:** Dosya sistemi tam boşaltmayı desteklemeyen sürücüler (bazı FUSE/NTFS sürücüleri) başarısız olmak yerine fsync’e döner.
+- **Erişilebilirlik:** Performans sayfasında test dosyası açılır menüsünün bir adı var; puan çubukları, stres kutucukları ve disk hücreleri değerlerini okur.
+- **Erişilebilirlik:** Performans sayfasındaki süs simgeleri gizlenir ve VoiceOver puanı kurulumdan önce okur.
+- **Durum renkleri:** Her ekran artık tek bir sınır kümesi kullanıyor; böylece aynı ölçüm bir sayfada turuncu, ötekinde normal görünmüyor.
+- **Durum renkleri:** Ortak sınırlar: disk %90/%95 doluluk, sıcaklık 80/95 °C, pil %20/%10, Wi-Fi −70/−80 dBm ve takas 2/8 GB.
+- **Durum renkleri:** Bir menü çubuğu öğesinin kendi sınırları, ayarlandıysa o öğe için geçerli olmaya devam eder.
 - **Durum renkleri:** Tam şarjlı bir Bluetooth aygıtı ya da en yüksek hızdaki bir fan, menü çubuğu panellerinde artık turuncu ya da kırmızı çizilmiyor.
-- **Bellek baskısı:** macOS’un tanımlamadığı bir düzey, bellek kartında “Kritik”, menü çubuğunda “Bilinmiyor” yerine her yerde “Bilinmiyor” olarak görünür.
+- **Bellek baskısı:** macOS’un tanımlamadığı bir düzey, bellek kartında “Kritik” yerine her yerde “Bilinmiyor” olarak görünür.
 - **Wi-Fi:** “Orta” ve “Zayıf”, sinyalin turuncuya ve kırmızıya döndüğü noktalarda, −70 ve −80 dBm’de başlar.
 - **Uygulamalar:** Bir uygulama klasöründeki sembolik bağlantılı bir uygulama, hemen ardından listelenen klasördeki uygulamaları artık gizlemiyor.
-- **Disk Yöneticisi:** Finder bir APFS sürücüsünü (çoğu harici SSD) hemen çıkarabilirken, MacPocket’te çıkarma artık “kullanımda” hatasıyla başarısız olmuyor: sürücü çıkarılmadan önce APFS kapsayıcısının bölümlerinin bağlantısı kesilir. Çıkarıldıktan sonra kasası bağlı kalan bir sürücü, yeniden Çıkar önermek yerine “Çıkarıldı · kabloyu çekebilirsin” olarak işaretlenir.
+- **Disk Yöneticisi:** Finder’ın hemen çıkarabildiği bir APFS sürücüsünü (çoğu harici SSD) çıkarmak artık “kullanımda” hatasıyla başarısız olmuyor.
+- **Disk Yöneticisi:** Çıkarıldıktan sonra kasası bağlı kalan bir sürücü, yeniden Çıkar önermek yerine “Çıkarıldı · kabloyu çekebilirsin” olarak işaretlenir.
 - **Arama alanları:** Arama alanları, sen yazarken sistemin odak halkasını gösterir.
 - **Metin alanları:** Bir pencerenin boş bir yerine tıklamak metin alanındaki düzenlemeyi bitirir; böylece imleç artık orada kalmıyor.
 - **Araçlar:** Pratik araçların metin kutuları ve bir AI hesabının adı, düzenlerken odak halkasını gösterir.
-- **Raf ve Ağ:** Rafın sabitlenmemiş öğelerini ve internet kesinti geçmişini temizlemek artık önce sorar ve neyin silineceğini söyler; bir raf öğesini ya da bir internet kontrol kuralını kaldırmak yıkıcı işlem olarak işaretlenir.
-- **Erişilebilirlik:** Ekran görüntüsü geçmişi kutucuklarındaki “…” menüsünün VoiceOver için bir adı var; Esc, menü çubuğunun bağlantı ekleme panelini kapatır.
+- **Raf ve Ağ:** Rafın sabitlenmemiş öğelerini ya da internet kesinti geçmişini temizlemek artık önce sorar ve neyin silineceğini söyler.
+- **Raf ve Ağ:** Bir raf öğesini ya da bir internet kontrol kuralını kaldırmak yıkıcı işlem olarak işaretlenir.
+- **Erişilebilirlik:** Ekran görüntüsü geçmişi kutucuklarındaki “…” menüsünün VoiceOver için bir adı var.
+- **Erişilebilirlik:** Esc, menü çubuğunun bağlantı ekleme panelini kapatır.
 - **Uygulamalar:** Yükleyici dosyaları sayfası boş ve hata durumlarını ortalar; boş boyutlar “Zero kB” yerine “0 KB” olarak görünür.
-- **İstatistik Çubuğu:** AI Kotaları öğesinin uyarı ve kritik kaydırıcıları artık öğenin renklerini değiştiriyor: öğenin her zaman kullandığı, AI Kotaları penceresindeki uyarı düzeylerini düzenliyorlar; önceden onları oynatmak hiçbir şey yapmıyordu.
-- **İstatistik Çubuğu:** Bluetooth Pilleri öğesi, paneli ve sayfasıyla aynı renklendirilir: düşük pil eşiğinde ya da altında kırmızı, eşiğin 15 puan üstüne kadar turuncu. İstatistik Çubuğu aynı eşiği düzenler; sayfada değiştirmek öğeyi hemen yeniden renklendirir.
-- **İstatistik Çubuğu:** Güç paneli pil halkasını sabit %10 ve %20 yerine öğenin pil eşikleriyle renklendirir; böylece halka ve öğe her şarj düzeyinde aynı şeyi söyler.
-- **İstatistik Çubuğu:** Gruplu öğenin uyarı noktası artık Genel Bakış ve Sağlık öğesiyle aynı kararı verir (tek bir sağlık raporu); buna ek olarak Ayarlar › Bildirimler’de belirlenen uyarı eşiğinin altındaki düşük pili de gösterir. Nokta artık Genel Bakış’ın sorunsuz dediği bir disk için uyarmıyor ya da Genel Bakış ısı veya takas için uyarırken kapalı kalmıyor.
-- **Ağ:** Genel Bakış’taki, Ağ Trafiği sayfasındaki ve Sağlık ipucundaki indirme ve yükleme hızları ile aktarılan veri artık menü çubuğundaki gibi İstatistik Çubuğu’nda seçilen boyut birimini (ikili ya da ondalık) kullanıyor. Disk boyutları Finder’daki gibi ondalık kalır.
-- **Ekranlar:** Menü çubuğundaki gece modu, Ekranlar sayfasıyla aynı duraklatmayı sunar: gündüz de “Bir saatliğine kapat”, bitirmek için “Yeniden aç”. “Elle ayarlandı” notu, sayfadaki gibi yalnızca bir zamanlama çalışırken görünür.
-- **Pano:** Menü çubuğunda, seçince yapıştırma kapalıyken tıklama “kopyala” der, görüntüler artık “düz metin” önermiyor; menü, Pano Geçmişi sayfasındaki gibi dosyalar için “Finder’da göster” ve bağlantı temizlemeyi ekler.
+- **İstatistik Çubuğu:** AI Kotaları öğesinin uyarı ve kritik kaydırıcıları artık öğenin renklerini değiştiriyor; önceden onları oynatmak hiçbir şey yapmıyordu.
+- **İstatistik Çubuğu:** Bluetooth Pilleri öğesi paneliyle aynı renklenir: düşük pil eşiğinde ya da altında kırmızı, eşiğin 15 puan üstüne kadar turuncu.
+- **İstatistik Çubuğu:** Bluetooth sayfasında düşük pil eşiğini değiştirmek Bluetooth Pilleri öğesini hemen yeniden renklendirir.
+- **İstatistik Çubuğu:** Güç paneli pil halkasını öğenin pil eşikleriyle renklendirir; böylece halka ve öğe her şarj düzeyinde aynı şeyi söyler.
+- **İstatistik Çubuğu:** Gruplu öğenin uyarı noktası artık Genel Bakış ve Sağlık öğesiyle aynı kararı verir.
+- **İstatistik Çubuğu:** Gruplu öğenin uyarı noktası, Ayarlar › Bildirimler’de belirlenen uyarı eşiğinin altındaki düşük pili de gösterir.
+- **Ağ:** Genel Bakış’taki, Ağ Trafiği sayfasındaki ve Sağlık ipucundaki ağ hızları ve aktarılan veri, İstatistik Çubuğu’nda seçilen boyut birimini kullanır.
+- **Ağ:** Disk boyutları Finder’daki gibi ondalık kalır.
+- **Ekranlar:** Menü çubuğundaki gece modu, Ekranlar sayfasıyla aynı bir saatlik duraklatmayı gündüz de sunar ve bitirmenin bir yolunu verir.
+- **Ekranlar:** Menü çubuğundaki “Elle ayarlandı” notu, sayfadaki gibi yalnızca bir zamanlama çalışırken görünür.
+- **Pano:** Menü çubuğunda, seçince yapıştırma kapalıyken tıklama “kopyala” der.
+- **Pano:** Menü çubuğundaki görüntüler artık “düz metin” önermiyor.
+- **Pano:** Menü çubuğu, Pano Geçmişi sayfasındaki gibi dosyalar için “Finder’da göster” ve bağlantı temizlemeyi ekler.
 - **İstatistik Çubuğu:** Başlatıcı ve Olaylar öğeleri, izleme duraklatılmışken de bir sık kullanılan eklendiğinde ya da bir olay kaydedildiğinde güncellenir.
-- **Uyanık Tut:** “Ekranı da açık tut”u değiştirmek artık bir sonraki oturumu beklemeden, hem Güç sayfasında hem menü çubuğunda süren oturumu hemen değiştiriyor; ikisi de oturumun gerçek durumunu gösterir. Güç sayfası ve menü çubuğu artık aynı süreleri sunuyor (15 dk, 30 dk, 1, 2, 4 ve 8 saat ya da durdurulana kadar); açık bir menü çubuğu paneli, pencerede otomasyonun açılıp kapatılmasını izler.
+- **Uyanık Tut:** “Ekranı da açık tut”u değiştirmek artık süren oturumu hemen değiştiriyor; Güç sayfasında da menü çubuğunda da.
+- **Uyanık Tut:** Güç sayfası ve menü çubuğu aynı süreleri sunuyor: 15 dk, 30 dk, 1, 2, 4 ve 8 saat ya da durdurulana kadar.
+- **Uyanık Tut:** Açık bir menü çubuğu paneli, pencerede otomasyonun açılıp kapatılmasını izler.
 
 ## 1.2.0 — November 30, 2026
 
 ### Improved
-- **Sistem İzleme:** Genel Bakış’ta tek bir bellek ve takas kartı var: bileşenlerin halka grafiği (önbellekteki dosyalar ve boş bellek ayrı, toplamı her zaman fiziksel belleğe eşit), kullanılan takas kadar dolan ve dolmaya yaklaştıkça önce turuncuya sonra kırmızıya dönen bir depo ve takas toplamıyla birlikte çekirdeğin bildirdiği baskı. Bellek temizleme bölümü, dosya önbelleğini Bakım’daki mevcut `purge` göreviyle temizler (tek bir yönetici istemi, önce onay alınır), gerçekten boşaltılan önbelleği öncesi ve sonrası ölçümünden bildirir ve baskıya göre önerir: baskı normalken temizlenecek bir şey yoktur, yükseldiğinde belleği uygulamalar tutuyordur ve belleğe göre sıralanmış Görev Yöneticisi’ne bir kısayol sunulur.
-- **Sistem İzleme:** İşlem Gücü sekmesi işlemciyi ve GPU’yu son bir dakika boyunca yumuşak eğriler olarak birlikte çizer; her çekirdeğin yükünü ince sütunlarla (verimlilik çekirdekleri yeşil, performans çekirdekleri sayfa renginde; türler sistemden okunur, böylece her Apple çip kuşağında çalışır) yük ortalamalarıyla birlikte, GPU’yu halkalarla ve yanında grafik geliştiricileri için bir Metal bellek ve sahne kartıyla (kullanılan ve ayrılan bellek, parametre arabelleği, bölünmüş sahneler ve pencere boyunca artışları) gösterir.
-- **Görev Yöneticisi:** Bir uygulamanın süreçleri (bir tarayıcı ve yardımcıları) toplamlarıyla tek satırda toplanır; bunu kapatan bir anahtar var. Liste varsayılan olarak en yoğun 60 satırı, geri kalanı için de “Tümünü göster”i gösterir (arama her zaman tüm süreçleri kapsar); bu da listeyi akıcı tutar. Büyüme sütunu, bir sürecin yerleşik belleğinin liste ilk gösterildiğinden bu yana ne kadar değiştiğini gösterir (Sütunlar menüsünden sıfırlanabilir); listenin üstündeki şerit süreç ve iş parçacığı sayılarını, CPU ve bellek kullanımını, CPU’ya ve belleğe göre en yoğun süreci gösterir (tek tıkla seçilir). Satırlar daha kısa, uygulama simgeleri gösteriyor ve CPU ile bellek sayılarının arkasında bir çubuk var; ayrıntı paneli yalnızca bir süreç seçildiğinde açılır.
-- **Menü çubuğu:** CPU paneli verimlilik çekirdeklerini yeşil, performans çekirdeklerini her zamanki renkte gösterir. Türler sistemden okunur, böylece her Apple çip kuşağında çalışır; Intel Mac’te tek renk görünür.
-- **Görev Yöneticisi:** Süreç listesi artık “Sistem ve diğer süreçler” satırıyla bitiyor: MacPocket’in tek tek okuyamadığı sistem süreçlerinin (kernel_task ve WindowServer gibi) ve bu arada çıkmış süreçlerin CPU’su; böylece satırların toplamı başlıktaki toplama eşit olur. Süzülmemiş listede, tüm Mac ölçeğinde gösterilir.
-- **Genel Bakış:** Uyanık Tut kutucuğu artık otomatik uykunun normal çalıştığını söylemek yerine Mac’i uyanık tutan diğer uygulamaları ve caffeinate gibi araçları adıyla söylüyor. Apple’ın kendi sistem servisleri listelenmez.
-- **Genel Bakış:** Kutucuklar, bitmeyen bir “…” ya da eski bir sonuç göstermek yerine bir şey başarısız olduğunda (uygulamaları okuma, hız testi, temizlik taraması, pano, Uyanık Tut) bunu söylüyor; canlı izleme duraklatıldığında ya da ölçümler güncellenmeyi bıraktığında bir şerit bunu belirtir. Uygulamalar kutucuğu güncelleme bulunmadığında “Hepsi güncel” der.
-- **Genel Bakış:** Yalnızca bir ölçüm gösteren kutucuklar (CPU, bellek, disk, ağ, güç, sistem) artık ölçüme tıkladığında kendi sayfalarını açıyor, her başlığın yanındaki ok her zaman görünür ve ipucu kutucuğun açtığı sayfanın adını söyler (CPU Sistem İzleme’yi, Temizlik Disk Yöneticisi’ni açar). Uyanık Tut, iki kez çalışan bir uygulamayı tek kez listeler.
+- **Sistem İzleme:** Genel Bakış’ta tek bir bellek ve takas kartı var; bellek bileşenlerinin halka grafiğinin toplamı her zaman fiziksel belleğe eşittir.
+- **Sistem İzleme:** Takas deposu kullanılan takas kadar dolar ve dolmaya yaklaştıkça önce turuncuya sonra kırmızıya döner.
+- **Sistem İzleme:** Bellek kartı çekirdeğin bildirdiği bellek baskısını ve takas toplamını gösterir.
+- **Sistem İzleme:** Bellek temizleme, onay ve tek bir yönetici isteminden sonra dosya önbelleğini temizler ve gerçekten boşaltılan önbelleği bildirir.
+- **Sistem İzleme:** Bellek temizleme baskıya göre önerir; belleği uygulamalar tutuyorsa belleğe göre sıralanmış Görev Yöneticisi’ne yönlendirir.
+- **Sistem İzleme:** İşlem Gücü sekmesi işlemciyi ve GPU’yu son bir dakika boyunca yumuşak eğriler olarak birlikte çizer.
+- **Sistem İzleme:** Her çekirdeğin yükü, yük ortalamalarıyla birlikte ince bir sütun olarak görünür; verimlilik çekirdekleri yeşildir.
+- **Sistem İzleme:** GPU halkalarla, yanında grafik geliştiricileri için bir Metal bellek ve sahne kartıyla gösterilir.
+- **Görev Yöneticisi:** Bir uygulamanın süreçleri (bir tarayıcı ve yardımcıları gibi) toplamlarıyla tek satırda toplanır; bunu bir anahtar kapatır.
+- **Görev Yöneticisi:** Liste varsayılan olarak en yoğun 60 satırı, gerisi için “Tümünü göster”i gösterir; arama her zaman tüm süreçleri kapsar.
+- **Görev Yöneticisi:** Büyüme sütunu, bir sürecin belleğinin liste ilk gösterildiğinden bu yana ne kadar değiştiğini gösterir.
+- **Görev Yöneticisi:** Listenin üstündeki şerit süreç ve iş parçacığı sayılarını, CPU ve bellek kullanımını, CPU’ya ve belleğe göre en yoğun süreci gösterir.
+- **Görev Yöneticisi:** Satırlar daha kısa, uygulama simgelerini gösteriyor ve CPU ile bellek sayılarının arkasında bir çubuk var.
+- **Görev Yöneticisi:** Ayrıntı paneli yalnızca bir süreç seçildiğinde açılır.
+- **Menü çubuğu:** CPU paneli verimlilik çekirdeklerini yeşil, performans çekirdeklerini her zamanki renkte gösterir; Intel Mac’te tek renk görünür.
+- **Görev Yöneticisi:** Süreç listesi artık “Sistem ve diğer süreçler” satırıyla bitiyor; böylece satırların toplamı başlıktaki toplama eşit olur.
+- **Genel Bakış:** Uyanık Tut kutucuğu, Mac’i uyanık tutan diğer uygulamaları ve caffeinate gibi araçları adıyla söyler; Apple’ın kendi servisleri listelenmez.
+- **Genel Bakış:** Kutucuklar, bitmeyen bir “…” ya da eski bir sonuç göstermek yerine bir şey başarısız olduğunda bunu söylüyor.
+- **Genel Bakış:** Canlı izleme duraklatıldığında ya da ölçümler güncellenmeyi bıraktığında bir şerit bunu belirtir.
+- **Genel Bakış:** Uygulamalar kutucuğu güncelleme bulunmadığında “Hepsi güncel” der.
+- **Genel Bakış:** CPU ya da disk gibi yalnızca ölçüm gösteren bir kutucukta ölçüme tıklamak kendi sayfasını açar.
+- **Genel Bakış:** Her kutucuk başlığının yanındaki ok her zaman görünür ve ipucu kutucuğun açtığı sayfanın adını söyler.
+- **Genel Bakış:** Uyanık Tut, iki kez çalışan bir uygulamayı tek kez listeler.
 
 ### Changed
-- **Sistem İzleme:** “Canlı · 2 sn” rozeti kalktı (yalnızca “Duraklatıldı” gösterilir) ve Sistem kartı kaldırıldı, çünkü üstündeki kutucuklar bu değerleri zaten gösteriyor.
-- **Sistem İzleme:** Sayfanın artık üç sekmesi var: Genel, İşlem Gücü ve Görev Yöneticisi. Görev Yöneticisi Araçlar’dan çıkıp bu sayfanın bir sekmesi oldu (⇧⌘T onu hâlâ açar; “son ziyaret edilen” olarak kaydedilmiş Görev Yöneticisi de orada açılır).
-- **Ayarlar:** Açılışta açılan sayfa tek bir Sistem İzleme sekmesi olabilir. Sabit bir sayfa artık her zaman ilk sekmesini açar; “Son açık sayfa” sekmeyi de geri getirmeye devam eder.
+- **Sistem İzleme:** “Canlı · 2 sn” rozeti ve Sistem kartı kalktı, çünkü üstteki kutucuklar bu değerleri zaten gösteriyor.
+- **Sistem İzleme:** Sayfanın artık üç sekmesi var: Genel, İşlem Gücü ve Görev Yöneticisi.
+- **Sistem İzleme:** Görev Yöneticisi Araçlar’dan buraya taşındı; ⇧⌘T onu hâlâ açar.
+- **Ayarlar:** Açılışta açılan sayfa tek bir Sistem İzleme sekmesi olabilir.
+- **Ayarlar:** Sabit bir açılış sayfası her zaman ilk sekmesini açar; “Son açık sayfa” sekmeyi de geri getirmeye devam eder.
 - **Genel Bakış:** CPU ve Bellek kutucukları, en son hangi sekme açıksa onu değil, eşleşen Sistem İzleme sekmesini açar.
 
 ### Fixed
-- **Görev Yöneticisi:** Ada göre arama artık sistem diline bağlı değil (Türkçe bir Mac’te “image”, “Image Capture”ı bulmuyordu), ada göre sıralama büyük/küçük harfi yok sayar ve sağ tık, menüsünü (sonlandır, zorla sonlandır, Finder’da göster, PID’yi kopyala) önceden seçili satır için değil imlecin altındaki satır için kurar.
-- **Disk Temizleyici:** Tam Disk Erişimi zaten açıkken, okunamayan yerlerle ilgili not artık onu yeniden istemiyor. Artık macOS’un bu yerleri Spotlight dizini ve bazı sistem önbellekleri gibi her uygulamadan koruduğunu söylüyor.
-- **Disk Temizleyici:** Bir simülatör çalışırken simülatör aygıt verilerini sıfırlamak artık ham bir araç hatasıyla başarısız olmak yerine neyin kapatılması gerektiğini söyleyen açık bir mesajla durur.
+- **Görev Yöneticisi:** Ada göre arama artık sistem diline bağlı değil ve ada göre sıralama büyük/küçük harfi yok sayar.
+- **Görev Yöneticisi:** Sağ tık, menüsünü önceden seçili satır için değil imlecin altındaki satır için kurar.
+- **Disk Temizleyici:** Tam Disk Erişimi zaten açıkken, okunamayan yerlerle ilgili not artık onu yeniden istemiyor.
+- **Disk Temizleyici:** Not, macOS’un bu yerleri Spotlight dizini ve bazı sistem önbellekleri gibi her uygulamadan koruduğunu söylüyor.
+- **Disk Temizleyici:** Bir simülatör çalışırken simülatör verilerini sıfırlamak, neyin kapatılması gerektiğini söyleyen açık bir mesajla durur.
 - **Disk Temizleyici:** Tarama sürerken kaybolan bir dosya artık okunamayan bir yer olarak sayılmıyor.
-- **Görev Yöneticisi:** Alt bilgi, CPU sütunu ipucu ve menü çubuğundaki en yoğun CPU listesi artık süreç CPU’sunun nasıl ölçüldüğünü söylüyor. Varsayılan olarak %100 tüm Mac’tir; yani 16 çekirdekli bir Mac’te tek bir yoğun çekirdek yaklaşık %6 görünür; alt bilgi önceden bunun tersini (çekirdek başına) iddia ediyordu.
-- **Genel Bakış:** Sağlık rozeti artık menü çubuğundaki Sağlık öğesiyle aynı raporu kullanıyor; böylece bellek baskısı, süren bir yük ya da az boş disk alanı olan bir Mac birinde “iyi durumda”, ötekinde uyarı olarak görünmüyor. Rozete tıklamak Sistem İzleme’yi açar; Disk çubuğu %10’un altında boş alanda turuncuya, %5’in altında kırmızıya döner; kapasiteyle ilgili olmayan çubuklar renklerini korur.
-- **Görev Yöneticisi:** Süreç CPU’su artık Görev Yöneticisi’nin ya da menü çubuğu listesinin kapalı kaldığı süreyi ortalamaya katmıyor; kapanmadan önceki liste de yeniden açıldığında geçerli toplamın yanında artık gösterilmiyor.
-- **Genel Bakış:** Hızlı Ayarlar’daki Gizli dosyalar anahtarı artık MacPocket öne geldiğinde Finder’ın ayarını yeniden okuyor; böylece Terminal ya da ⇧⌘. değiştirdikten sonra eski bir durum göstermiyor; ayar kaydedilemediğinde ya da Finder yeniden başlatılamadığında da sessizce eski hâline dönmek yerine bunu söylüyor.
-- **Genel Bakış:** Kutucuklar veri gelmeden önce ne demek istediklerini söylüyor (“0 çekirdek” yerine “Ölçülüyor…”, Temizlik için “Henüz taranmadı”, bir tireyi gösteren ok yerine tek bir tire); boş bir çubuk boştur, Temizlik kutucuğu taramasının ne kadar eski olduğunu gösterir, devre dışı düğmeler nedenini söyler; VoiceOver çubukları değerleriyle, Uyanık Tut düğmelerini de “∞” yerine “30 dakika” ya da “Süresiz” diye okur.
+- **Görev Yöneticisi:** Alt bilgi, CPU sütunu ipucu ve menü çubuğundaki en yoğun CPU listesi artık süreç CPU’sunun nasıl ölçüldüğünü söylüyor.
+- **Görev Yöneticisi:** Varsayılan olarak %100 tüm Mac’tir; yani 16 çekirdekli bir Mac’te tek bir yoğun çekirdek yaklaşık %6 görünür.
+- **Genel Bakış:** Sağlık rozeti menü çubuğundaki Sağlık öğesiyle aynı raporu kullanır; böylece ikisi aynı kararı verir.
+- **Genel Bakış:** Sağlık rozetine tıklamak Sistem İzleme’yi açar.
+- **Genel Bakış:** Disk çubuğu %10’un altında boş alanda turuncuya, %5’in altında kırmızıya döner.
+- **Görev Yöneticisi:** Süreç CPU’su artık listenin kapalı kaldığı süreyi ortalamaya katmıyor ve yeniden açıldığında eski liste görünmüyor.
+- **Genel Bakış:** Gizli dosyalar anahtarı MacPocket öne geldiğinde Finder’ın ayarını yeniden okur; böylece eski bir durum göstermiyor.
+- **Genel Bakış:** Gizli dosyalar anahtarı, ayar kaydedilemediğinde ya da Finder yeniden başlatılamadığında sessizce geri dönmek yerine bunu söyler.
+- **Genel Bakış:** Kutucuklar veri gelmeden önce ne demek istediklerini söyler, örneğin “0 çekirdek” yerine “Ölçülüyor…”.
+- **Genel Bakış:** Temizlik kutucuğu taramasının ne kadar eski olduğunu gösterir, devre dışı düğmeler nedenini söyler.
+- **Genel Bakış:** VoiceOver çubukları değerleriyle, Uyanık Tut düğmelerini de “∞” yerine süreleriyle okur.
 
 ### Security
-- **Ayrıcalıklı yardımcı:** Bir sürüm derlemesinin yardımcısı, kendi imzası bir Apple ekibi taşımadığında, herhangi bir yerel sürecin sahiplenebileceği uygulama paket kimliğine tek başına güvenmek yerine artık hiçbir istemciye hizmet vermiyor. Geliştirme derlemeleri değişmedi.
+- **Ayrıcalıklı yardımcı:** Bir sürüm derlemesinin yardımcısı, kendi imzası bir Apple ekibi taşımadığında hiçbir istemciye hizmet vermiyor.
+- **Ayrıcalıklı yardımcı:** Yardımcı artık herhangi bir yerel sürecin sahiplenebileceği uygulama paket kimliğine tek başına güvenmiyor.
 
 ## 1.1.0 — November 30, 2026
 
 ### Features
-- **Performans:** Yeni Performans sayfası CPU’yu, GPU’yu, belleği ve diski insanların karşılaştırabileceği standart birimlerle ölçer: EEMBC CoreMark (tek çekirdek ve tüm çekirdekler), LZFSE sıkıştırma ve SHA-256; Metal üzerinden FP32/FP16 TFLOPS, GPU bant genişliği ve SGEMM; STREAM bant genişliği ve rastgele erişim gecikmesi; tek çalıştırmada dahili SSD’de ve seçtiğin harici sürücülerde CrystalDiskMark’ın SEQ1M/RND4K profilleri. Her sonuç doğrulanır, referans bir Mac’e göre MacPocket Puanı olarak puanlanır, geçmişe kaydedilir ve önceki çalıştırmalarla karşılaştırılır; sonuçlar metin olarak kopyalanabilir ya da JSON olarak kaydedilebilir. Pille, Düşük Güç Modu’nda, ısınmışken ya da bellek baskısı altında yapılan çalıştırmalar işaretlenir, çünkü bu koşullar sayıları düşürür. `macpocket-probe benchmark` olarak da kullanılabilir.
-- **Performans:** Her sürücü nasıl bağlandığını gösterir: Apple dahili SSD, Thunderbolt 3/4/5 ya da USB (bağlantı hızıyla), kasanın adı, sürücünün anlaştığı PCIe bağlantısı ile sürücünün ve kasasının desteklediği bağlantı ve kuramsal üst sınır; eski bir kasada PCIe 3.0’da çalışan bir PCIe 4.0 SSD gibi bir darboğazı da açıklar. Sonuçlar, bir sürücünün bağlantının ne kadarına ulaştığını gösterir. `macpocket-probe disk-connection` olarak da kullanılabilir.
-- **Performans:** Stres testi CPU’yu, GPU’yu ve belleği 1 ile 60 dakika arasında canlı hızlar, sıcaklık, fan ve güçle birlikte yükler; performansın ne kadar kararlı kaldığını bildirir, ayrılan belleği hatalı okumalara karşı denetler ve kritik ısıda, bellek baskısında ya da düşük pilde kendiliğinden durur. `macpocket-probe stress` olarak da kullanılabilir.
-- **Disk Yöneticisi:** Yeni sayfa her disk işini üç sekmede bir araya getirir: Genel Bakış, Disk Temizleyici ve Alan Haritası. Temizlik ve Disk Analizi sayfalarının ve disk araçlarının yerini alır; kaydedilmiş açılış sayfaları, Kısayollar, menü çubuğu bağlantıları ve komut çubuğu girdileri eşleşen sekmeyi açar.
-- **Disk Yöneticisi:** Genel Bakış her sürücüyü boş alan, bağlantı, bağlantı darboğazı, SSD sağlığı ve sıcaklıkla tek bir kartta gösterir; bağlı olmayan bölümleri bağlar, sürücüleri güvenle çıkarır ve bir sürücüyü meşgul tutan uygulamaları listeler. Alan dökümü APFS kapsayıcısını okur; böylece sistem, anlık görüntü ve temizlenebilir alan ayrı gösterilir ve her kategori temizleyicide ya da haritada açılır.
-- **Disk Temizleyici:** macOS’un Sistem Verisi olarak bildirdiği alanı açıklar: önbellekler, günlükler, simülatörler, yedekler, derleme klasörleri, kapsayıcı görüntüleri, paket yöneticisi önbellekleri, uygulama başına önbellekler ve eski indirmeler tek tek ölçülür; her birinin bir güvenlik düzeyi, kaldırmanın neye mal olduğu ve çalıştırdığı komutların tam hâli vardır. Tek bir düğme şu anda kaldırılması güvenli olanı temizler; uygulaması açık olan ya da parola gerektiren satırlar atlanır ve nedeni gösterilir.
-- **Disk Temizleyici:** Son sonuçlar açılışlar arasında saklanır; böylece sekme taramadan anında açılır. Otomatik temizlik ve Kısayollar ile temizlik yalnızca bilinen güvenli öğelere dokunur, asla parola istemez ve uygulama başına önbellekleri asla kapsamaz.
-- **Alan Haritası:** Bir klasörün ya da sürücünün tek taraması bir ağaç haritasını, büyük, eski ve kopya dosya listelerini ve bir klasör görünümünü besler; seçim hepsinde ortaktır. Tıklamak bir kutucuğu seçer, çift tıklamak bir klasörü açar ya da bir dosyayı Hızlı Bakış ile önizler. Kopyalar içeriğe göre karşılaştırılır ve her zaman bir kopya korunur; `.git` ya da `node_modules` gibi geliştirici klasörlerindeki dosyalar asla kopya olarak önerilmez.
+- **Performans:** Yeni Performans sayfası CPU’yu, GPU’yu, belleği ve diski insanların karşılaştırabileceği standart birimlerle ölçer.
+- **Performans:** CPU testleri EEMBC CoreMark (tek çekirdek ve tüm çekirdekler), LZFSE sıkıştırma ve SHA-256’dır.
+- **Performans:** GPU testleri Metal üzerinden FP32/FP16 TFLOPS, GPU bant genişliği ve SGEMM ölçer.
+- **Performans:** Bellek testleri STREAM bant genişliğini ve rastgele erişim gecikmesini ölçer.
+- **Performans:** Disk testleri tek çalıştırmada dahili SSD’de ve seçtiğin harici sürücülerde CrystalDiskMark’ın SEQ1M/RND4K profillerini çalıştırır.
+- **Performans:** Her sonuç doğrulanır, referans bir Mac’e göre MacPocket Puanı alır, geçmişe kaydedilir ve önceki çalıştırmalarla karşılaştırılır.
+- **Performans:** Sonuçlar metin olarak kopyalanabilir ya da JSON olarak kaydedilebilir.
+- **Performans:** Pille, Düşük Güç Modu’nda, ısınmışken ya da bellek baskısı altında yapılan çalıştırmalar işaretlenir, çünkü bu koşullar sayıları düşürür.
+- **Performans:** Performans testi `macpocket-probe benchmark` olarak da kullanılabilir.
+- **Performans:** Her sürücü nasıl bağlandığını gösterir: Apple dahili SSD, Thunderbolt 3/4/5 ya da USB (bağlantı hızıyla) ve kasanın adı.
+- **Performans:** Her sürücü anlaştığı PCIe bağlantısını, sürücünün ve kasasının desteklediği bağlantıyla ve kuramsal üst sınırla birlikte gösterir.
+- **Performans:** Eski bir kasada PCIe 3.0’da çalışan bir PCIe 4.0 SSD gibi bir darboğaz açıklanır.
+- **Performans:** Sonuçlar, bir sürücünün bağlantının ne kadarına ulaştığını gösterir.
+- **Performans:** Sürücü bağlantı ayrıntıları `macpocket-probe disk-connection` olarak da kullanılabilir.
+- **Performans:** Stres testi CPU’yu, GPU’yu ve belleği 1 ile 60 dakika arasında canlı hızlar, sıcaklık, fan ve güçle birlikte yükler.
+- **Performans:** Stres testi performansın ne kadar kararlı kaldığını bildirir ve ayrılan belleği hatalı okumalara karşı denetler.
+- **Performans:** Stres testi kritik ısıda, bellek baskısında ya da düşük pilde kendiliğinden durur.
+- **Performans:** Stres testi `macpocket-probe stress` olarak da kullanılabilir.
+- **Disk Yöneticisi:** Yeni sayfa her disk işini üç sekmede bir araya getirir: Genel Bakış, Disk Temizleyici ve Alan Haritası.
+- **Disk Yöneticisi:** Temizlik ve Disk Analizi sayfalarının ve disk araçlarının yerini alır.
+- **Disk Yöneticisi:** Kaydedilmiş açılış sayfaları, Kısayollar, menü çubuğu bağlantıları ve komut çubuğu girdileri eşleşen sekmeyi açar.
+- **Disk Yöneticisi:** Genel Bakış her sürücüyü boş alan, bağlantı, bağlantı darboğazı, SSD sağlığı ve sıcaklıkla tek bir kartta gösterir.
+- **Disk Yöneticisi:** Genel Bakış bağlı olmayan bölümleri bağlar, sürücüleri güvenle çıkarır ve bir sürücüyü meşgul tutan uygulamaları listeler.
+- **Disk Yöneticisi:** Alan dökümü sistem, anlık görüntü ve temizlenebilir alanı ayrı gösterir; her kategori temizleyicide ya da haritada açılır.
+- **Disk Temizleyici:** Önbellekleri, günlükleri, simülatörleri, yedekleri, derleme klasörlerini ve dahasını tek tek ölçerek macOS’un Sistem Verisi’ni açıklar.
+- **Disk Temizleyici:** Her öğenin bir güvenlik düzeyi, kaldırmanın neye mal olduğu ve çalıştırdığı komutların tam hâli görünür.
+- **Disk Temizleyici:** Tek bir düğme şu anda kaldırılması güvenli olanı temizler.
+- **Disk Temizleyici:** Uygulaması açık olan ya da parola gerektiren satırlar atlanır ve nedeni gösterilir.
+- **Disk Temizleyici:** Son sonuçlar açılışlar arasında saklanır; böylece sekme taramadan anında açılır.
+- **Disk Temizleyici:** Otomatik temizlik ve Kısayollar yalnızca bilinen güvenli öğelere dokunur, asla parola istemez ve uygulama başına önbellekleri kapsamaz.
+- **Alan Haritası:** Bir klasörün ya da sürücünün tek taraması bir ağaç haritasını, büyük, eski ve kopya dosya listelerini ve bir klasör görünümünü besler.
+- **Alan Haritası:** Seçim bu görünümlerin hepsinde ortaktır.
+- **Alan Haritası:** Tıklamak bir kutucuğu seçer; çift tıklamak bir klasörü açar ya da bir dosyayı Hızlı Bakış ile önizler.
+- **Alan Haritası:** Kopyalar içeriğe göre karşılaştırılır ve her zaman bir kopya korunur.
+- **Alan Haritası:** `.git` ya da `node_modules` gibi geliştirici klasörlerindeki dosyalar asla kopya olarak önerilmez.
 
 ### Improved
-- **Disk Yöneticisi:** Her sekme tek bir tarama durumu satırını, tek bir boş durumu ve tarama düğmesi için tek bir yeri paylaşır; ⌘R yeniden tarar, Esc durdurur ve yerleşim 960 noktalık bir pencereye sığar. Harita, listeler ve rozetler VoiceOver ile ve klavyeyle okunabilir; büyük haritalar üzerinde gezinirken akıcı kalır.
+- **Disk Yöneticisi:** Her sekme tek bir tarama durumu satırını, tek bir boş durumu ve tarama düğmesi için tek bir yeri paylaşır.
+- **Disk Yöneticisi:** ⌘R yeniden tarar, Esc durdurur ve yerleşim 960 noktalık bir pencereye sığar.
+- **Disk Yöneticisi:** Harita, listeler ve rozetler VoiceOver ve klavyeyle kullanılabilir; büyük haritalar üzerinde gezinirken akıcı kalır.
 
 ### Fixed
 - **Disk Yöneticisi:** SSD sağlığı ilk ölçümden sonra görünür kalır.
@@ -213,25 +374,33 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Araçlar:** Artık Alan Haritası’nın kapsadığı Benzer Görseller ve Dosyalar kategorisi.
 
 ### Security
-- **Disk Yöneticisi:** O ayar açıksa Disk Temizleyici’den ya da Alan Haritası’ndan silmek Touch ID ya da parola ister. Bir silme planı çalışmadan hemen önce yeniden denetlenir: aynı adlı daha yeni bir indirme gibi taramadan bu yana değişen bir öğe yerinde bırakılır; Çöp Sepeti’ni boşaltan bir plan, Çöp Sepeti’ne Taşı kipinde bile kalıcı olduğunu söyler.
+- **Disk Yöneticisi:** O ayar açıksa Disk Temizleyici’den ya da Alan Haritası’ndan silmek Touch ID ya da parola ister.
+- **Disk Yöneticisi:** Bir silme planı çalışmadan hemen önce yeniden denetlenir; taramadan bu yana değişen bir öğe yerinde bırakılır.
+- **Disk Yöneticisi:** Çöp Sepeti’ni boşaltan bir plan, Çöp Sepeti’ne Taşı kipinde bile kalıcı olduğunu söyler.
 
 ## 1.0.1 — November 27, 2026
 
 ### Features
-- **SSH Yöneticisi:** Hostları ve anahtarları başka bir Mac’ten tek adımda içe aktar. Kopyalanmış bir `~/.ssh` klasörünü ya da bir config dosyasını (yerel ya da iCloud Drive’da) seç; bir şey değişmeden önce bir inceleme sayfası yeni hostları, anahtarları ve uyarıları listeler. `Include` ile eklenen hostlar config’e birleştirilir, anahtarlar yalnızca sahibine açık izinlerle kopyalanır ve var olan bir dosyanın üzerine asla yazılmaz.
-- **SSH Yöneticisi:** “Sistem ssh’ında Etkinleştir”, iCloud Drive gibi başka bir yerde tutulan bir config’i Terminal’in, VS Code Remote-SSH’in ve git’in görmesini sağlar. Bir inceleme sayfası `~/.ssh/config` dosyasındaki değişikliğin tam hâlini (bir `Include` satırı) ve eklenecek `known_hosts` girdilerini gösterir; değişen dosyalar önce yedeklenir, sembolik bağlantılı bir `~/.ssh` ya da config korunur.
+- **SSH Yöneticisi:** Hostları ve anahtarları başka bir Mac’ten tek adımda, kopyalanmış bir `~/.ssh` klasöründen ya da bir config dosyasından içe aktar.
+- **SSH Yöneticisi:** Bir şey değişmeden önce bir inceleme sayfası yeni hostları, anahtarları ve uyarıları listeler.
+- **SSH Yöneticisi:** İçe aktarılan anahtarlar yalnızca sahibine açık izinler alır; var olan bir dosyanın üzerine asla yazılmaz.
+- **SSH Yöneticisi:** “Sistem ssh’ında Etkinleştir”, iCloud Drive gibi başka yerde tutulan bir config’i Terminal, VS Code Remote-SSH ve git için kullanılır kılar.
+- **SSH Yöneticisi:** Bir inceleme sayfası önce `~/.ssh/config` dosyasındaki değişikliğin tam hâlini gösterir; değişen dosyalar yedeklenir.
 
 ### Improved
 - **SSH Yöneticisi:** Başıboş bir karakter gibi ssh’in okuyamadığı satırlar, kaydetmeden önce satır numarasıyla bir uyarı gösteriyor.
-- **SSH Yöneticisi:** iCloud Drive’da duran ve henüz indirilmemiş bir config, yeni boş bir dosya olarak önerilmek yerine indirilir ve açıklanır.
+- **SSH Yöneticisi:** iCloud Drive’da duran ve henüz indirilmemiş bir config, yeni boş bir dosya olarak önerilmek yerine artık indiriliyor.
 - **SSH Yöneticisi:** Şerit ve araç çubuğu düğmeleri doğal genişliklerini korur; böylece etiketler dar pencerelerde artık sıkışmıyor.
 
 ### Fixed
-- **Dil:** İlk açılış, her zaman Türkçe açılmak yerine macOS dil sırasını izler; ne İngilizce ne Türkçe olan bir sistem dili İngilizceye döner.
-- **Yükleyici:** Disk görüntüsü penceresi macOS 27’de görselinin tamamını yeniden gösteriyor, simge etiketleri artık kart kenarlarına çarpmıyor ve yönergeler önce İngilizce, altında Türkçe yer alıyor.
+- **Dil:** İlk açılış, her zaman Türkçe açılmak yerine macOS dil sırasını izler.
+- **Dil:** Ne İngilizce ne Türkçe olan bir sistem dili İngilizceye döner.
+- **Yükleyici:** Disk görüntüsü penceresi macOS 27’de görselinin tamamını yeniden gösteriyor; simge etiketleri artık kart kenarlarına çarpmıyor.
+- **Yükleyici:** Disk görüntüsündeki yönergeler önce İngilizce, altında Türkçe yer alıyor.
 
 ### Security
-- **SSH Yöneticisi:** Bir özel anahtar başka kullanıcılar tarafından okunabildiğinde (ssh böyle anahtarları reddeder) hostlar uyarır ve tek tıkla izin düzeltmesi önerir; bir özel anahtar bulutla eşzamanlanan bir klasörde durduğunda da uyarır.
+- **SSH Yöneticisi:** Bir özel anahtar başka kullanıcılar tarafından okunabildiğinde hostlar uyarır ve tek tıkla izin düzeltmesi önerir.
+- **SSH Yöneticisi:** Bir özel anahtar bulutla eşzamanlanan bir klasörde durduğunda hostlar uyarır.
 
 ## 1.0.0 — November 27, 2026
 
@@ -245,62 +414,76 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ### Changed
 - **Ana pencere:** Pencere, Genel Bakış’ı yeniden boyutlandırmadan dört sütunda gösteren bir boyutta açılır.
-- **Hava Durumu:** Tahminler yalnızca herkese açık sağlayıcılardan gelir: anahtarsız Visual Crossing, MET Norway ve Open-Meteo; kendi ücretsiz API anahtarınla WeatherAPI.com, Pirate Weather, OpenWeather ve Tomorrow.io. Kaldırılan kaynağın kaydedilmiş seçimi Visual Crossing’e döner.
+- **Hava Durumu:** Visual Crossing, MET Norway ve Open-Meteo anahtar gerektirmeden tahmin sunar.
+- **Hava Durumu:** WeatherAPI.com, Pirate Weather, OpenWeather ve Tomorrow.io kendi ücretsiz API anahtarınla çalışır.
+- **Hava Durumu:** Kaldırılan kaynağın kaydedilmiş seçimi Visual Crossing’e döner.
 
 ### Fixed
-- **Fan kontrolü:** Sıcaklık sensörü beş saniye boyunca okunamazsa fanlar denetimsiz çalışmak yerine macOS’a geri bırakılır.
-- **Fan kontrolü:** Başarısız olan bir fan bırakma işlemi unutulmak yerine her saniye yeniden denenir; başarısız ilk istek de tanılama kilidini artık açık bırakmıyor.
+- **Fan kontrolü:** Sıcaklık sensörü beş saniye boyunca okunamazsa fanlar macOS’a geri bırakılır.
+- **Fan kontrolü:** Başarısız olan bir fan bırakma işlemi unutulmak yerine her saniye yeniden denenir.
 - **Port Yöneticisi:** Takılan bir `lsof` artık sayfayı kilitlemek yerine 15 saniye sonra zaman aşımına uğruyor.
-- **Komutlar:** Aynı anda zaman aşımına uğrayan çok sayıda komut artık birbirini geciktirmiyor; arka planda bir alt süreç bırakan bir komut çıktısını hemen döndürür.
-- **Temizlik:** Yönetici yetkisiyle silme zaman aşımına uğradığında ya da iptal edildiğinde, sonuç her şeyi başarısız saymak yerine gerçekten silineni listeler.
+- **Komutlar:** Aynı anda zaman aşımına uğrayan çok sayıda komut artık birbirini geciktirmiyor.
+- **Komutlar:** Arka planda bir süreç bırakan bir komut artık çıktısını hemen döndürüyor.
+- **Temizlik:** Yönetici yetkisiyle silme zaman aşımına uğradığında ya da iptal edildiğinde, sonuç gerçekten silineni listeler.
 
 ### Removed
 - **Hava Durumu:** Önceki üçüncü taraf hava durumu bağlantısı.
 
 ### Security
-- **AI Kullanımı:** Adlandırılmış kanal olan ya da 256 KiB’den büyük Codex oturum açma dosyaları reddedilir; sonlandırma isteğini yok sayan bir oturum açma komutu iki saniye sonra zorla kapatılır.
+- **AI Kullanımı:** Adlandırılmış kanal olan ya da 256 KiB’den büyük Codex oturum açma dosyaları reddedilir.
+- **AI Kullanımı:** Sonlandırma isteğini yok sayan bir oturum açma komutu iki saniye sonra zorla kapatılır.
 - **Fan yardımcısı:** Yardımcı, istemcisini yalnızca adıyla tanımlayabildiğinde bir hata kaydı yazılır.
-- **Temizlik:** Yönetici yetkisiyle silme; sistem klasörlerini, ana klasörü ve onun Library klasörünü yalnızca önceki denetimlerin ardında değil, kendi başına da reddeder.
+- **Temizlik:** Yönetici yetkisiyle silme; sistem klasörlerini, ana klasörü ve onun Library klasörünü her zaman reddeder.
 
 ## 0.5.1 — November 23, 2026
 
 ### Changed
-- **Sürüm:** 0.5.0’daki tüm değişiklikler (Liquid Glass ayarı, Uygulamalar’daki Kalıntılar sekmesi, tutarlı sayfa yerleşimi, fan ve ağ yardımcısı düzeltmeleri) ilk kez bu sürümle geliyor. Aşağıdaki 0.5.0 değişikliklerine bak.
+- **Sürüm:** 0.5.0’daki tüm değişiklikler ilk kez bu sürümle geliyor; aşağıdaki 0.5.0 notlarına bak.
 
 ### Fixed
 - **Genel Bakış:** Genel Bakış › Hızlı Ayarlar’da satır adları iki kez gösteriliyordu.
-- **Komut Çubuğu:** Komut Çubuğu, Erişilebilirlik Klavyesi’nden, Anahtar Denetimi’nden ya da betiklerden gelen Return ve Esc’yi yok sayıyordu. Artık seçili komutu çalıştırıp paneli kapatıyor.
+- **Komut Çubuğu:** Erişilebilirlik Klavyesi’nden, Anahtar Denetimi’nden ya da betiklerden gelen Return ve Esc artık komutu çalıştırıp paneli kapatıyor.
 
 ## 0.5.0 — November 23, 2026
 
 ### Features
-- **Liquid Glass:** Ayarlar › Görünüm › Malzeme altında yeni bir ayar. Açıkken sekmeler, arama alanları, düğmeler ve yüzen paneller Liquid Glass ile çizilir; kapalıyken MacPocket’in kendi denetimleri opak, düz yüzeyler kullanır.
+- **Liquid Glass:** Ayarlar › Görünüm › Malzeme altındaki yeni ayar sekmeleri, arama alanlarını, düğmeleri ve panelleri Liquid Glass ile çizer.
+- **Liquid Glass:** Ayar kapalıyken MacPocket’in kendi denetimleri opak, düz yüzeyler kullanır.
 - **SSH Yöneticisi:** SSH Yöneticisi de Liquid Glass ayarını izler.
-- **Bağlantı Tanılama:** Ağ Yönetimi’nin ilk sekmesi. Modem, internet (1.1.1.1) ve DNS ayrı ayrı ölçülür, bağlantı yolundaki hatalı halka işaretlenir ve önerilen eylem belirtilir. Ping yalnızca düğmeye basıldığında çalışır. `macpocket-probe connection`.
-- **İnternet kesintileri:** MacPocket açıkken bağlantı kopmaları kaydedilir (5 saniyeden kısa kopmalar sayılmaz). Bağlantı koptuğunda ve geri geldiğinde isteğe bağlı bildirimler alınabilir.
+- **Bağlantı Tanılama:** Ağ Yönetimi’nin yeni ilk sekmesi modemi, interneti ve DNS’i ayrı ayrı ölçer.
+- **Bağlantı Tanılama:** Hatalı halka önerilen eylemle işaretlenir; ping yalnızca düğmeye bastığında çalışır.
+- **İnternet kesintileri:** MacPocket açıkken 5 saniye ya da daha uzun bağlantı kopmaları kaydedilir.
+- **İnternet kesintileri:** İsteğe bağlı bildirimler bağlantı koptuğunda ve geri geldiğinde haber verir.
 - **Kenar çubuğu araması:** Tüm sayfalarda, araçlarda ve ağ sekmelerinde Türkçe karakterleri yok sayan arama; ⌥⌘F ile kullanılabilir.
 - **Son açık sayfa:** Ayarlar › Genel › Açılışta açılacak sayfa altında “Son açık sayfa” seçeneği. Araç ve ağ sekmesi de hatırlanır.
 - **Kısayollar ve Spotlight:** “MacPocket Sayfası Aç” ve “Bağlantıyı Tanıla” eylemleri.
 - **Yardım menüsü:** Boş “Yardım kullanılamıyor” öğesinin yerini MacPocket Yardımı, Değişiklik Günlüğü ve Sorun Bildir aldı.
-- **Ağ Yönetimi:** Ağ Trafiği, Wi-Fi Analizi, Yerel Ağ, Ağ Hız Testi, Port Yöneticisi, Hosts Dosyası ve İnternet Kontrolü kenar çubuğunda sekmeli tek bir sayfa olarak görünür. Yalnızca seçili sekmenin aracı çalışır.
-- **İstatistik Çubuğu:** Gruplu yerleşimde her modül grupta kalabilir ya da ayrıca kendi menü çubuğu öğesini alabilir (modül ayarlarında Yerleşim, listede sağ tık).
+- **Ağ Yönetimi:** Ağ araçları artık kenar çubuğunda sekmeli tek bir sayfa olarak görünür.
+- **Ağ Yönetimi:** Yalnızca seçili sekmenin aracı çalışır.
+- **İstatistik Çubuğu:** Gruplu yerleşimde her modül ayrıca kendi menü çubuğu öğesini de alabilir.
 - **Fan kontrolü:** Uygulama güncellendiğinde yardımcı kendini yeniden başlatır ve elle ayarlanan fan hızları yeniden gönderilir.
 
 ### Improved
-- **Fan kontrolü:** Kart “okunuyor”, “okunamadı” ve “fan yok” durumlarını ayırır, istekler 10 saniye sonra vazgeçer ve kayıt bozulduysa “Yardımcıyı Yeniden Kur” önerilir.
-- **Erişilebilirlik:** Yalnızca simgeden oluşan düğmelerin ve menülerin VoiceOver adları var; tıklanarak seçilen satırların klavye ve VoiceOver eylemleri var. Hosts satırı onay kutuları satır adıyla okunur. Temizlik kategorisi onay kutuları ve Yerel Ağ aygıt satırları artık yerel düğmeler: klavyeyle odaklanabilir, Boşluk/Return ve VoiceOver ile seçilebilir.
-- **Erişilebilirlik:** Çalışan uygulamanın erişilebilirlik ağacı 54 sayfada tarandı; uygulamaya ait adsız etkileşimli öğe kalmadı.
-- **Bağlantı Tanılama:** Ping sonucu, ortalama yerine üç yanıtın ortancasıyla değerlendirilir ve DNS iki kez ölçülür. Tek bir geciken yanıt artık hızlı bir bağlantıyı “yavaş” göstermiyor.
+- **Fan kontrolü:** Kart “okunuyor”, “okunamadı” ve “fan yok” durumlarını ayırır; istekler 10 saniye sonra vazgeçer.
+- **Fan kontrolü:** Yardımcının kaydı bozulduysa “Yardımcıyı Yeniden Kur” önerilir.
+- **Erişilebilirlik:** Yalnızca simgeden oluşan düğmelerin ve menülerin VoiceOver adları var.
+- **Erişilebilirlik:** Tıklanarak seçilen satırların klavye ve VoiceOver eylemleri de var.
+- **Erişilebilirlik:** Temizlik onay kutuları ve Yerel Ağ aygıt satırları klavyeyle odaklanabilir, Boşluk ya da Return ile seçilebilir.
+- **Erişilebilirlik:** 54 sayfalık bir taramada uygulamada adsız etkileşimli öğe kalmadığı görüldü.
+- **Bağlantı Tanılama:** Ping üç yanıtın ortancasını kullanır; tek bir geciken yanıt artık hızlı bir bağlantıyı “yavaş” göstermiyor.
 - **Menü Çubuğu Düzenleyici ve SSH:** Düz metin alanları diğer sayfalardaki arama alanlarıyla uyumlu.
-- **Sayfa düzeni:** İkincil düğmeler artık birincil gibi görünmüyor. Tek bir anahtar boyutu var, anahtarlar ayar satırlarının sonunda duruyor ve simge kutuları her rol için tek boyut kullanıyor. Ayar formları başlığın altında hizalanıyor; İnternet Kontrolü, Kablo Etki Haritası ve Menü Çubuğu Düzenleyici kartları sayfa genişliğini kaplıyor.
+- **Sayfa düzeni:** İkincil düğmeler artık birincil gibi görünmüyor.
+- **Sayfa düzeni:** Anahtarların tek bir boyutu var ve ayar satırlarının sonunda duruyorlar.
+- **Sayfa düzeni:** Ayar formları başlığın altında hizalanıyor; geniş kartlar sayfa genişliğini kaplıyor.
 - **Genel Bakış:** Kutucuklar büyüyen bir üzerine gelme efekti yerine modül renginde bir vurgu kullanır. Hızlı İşlemler ve Ekran Görüntüsü de aynı stili kullanır.
 - **SSH Yöneticisi:** SSH Yöneticisi diğer sayfalarla aynı simge kutusunu kullanır.
 
 ### Changed
-- **Sayfa düzeni:** Her sayfa artık aynı sırayı izliyor: başlık, özet, tam genişlikte bölüm sekmeleri, içerik (Disk Analizi, Ağ, Uygulamalar, Araçlar ve Disk Röntgeni dahil).
+- **Sayfa düzeni:** Her sayfa artık aynı sırayı izliyor: başlık, özet, tam genişlikte bölüm sekmeleri, ardından içerik.
 - **Görünüm:** Yeni kurulumlar tek renkli simgelerle başlar.
 - **Uygulamalar:** Uygulama Kalıntıları artık Uygulamalar sayfasının üçüncü sekmesi (aramadan ve Komut Çubuğu’ndan da ulaşılabilir).
-- **Uygulamalar:** macOS ile gelen ve silinemeyen uygulamalar artık listelenmiyor. App Store’dan kurulan ya da ayrıca indirilen Apple uygulamaları (Xcode, Compressor ve diğerleri) artık kaldırılabiliyor; kilit yalnızca Sistem Bütünlüğü Koruması’nın gerçekten koruduğu uygulamalara uygulanır.
+- **Uygulamalar:** macOS ile gelen ve silinemeyen uygulamalar artık listelenmiyor.
+- **Uygulamalar:** App Store’dan kurulan ya da ayrıca indirilen Xcode gibi Apple uygulamaları artık kaldırılabiliyor.
 - **Liquid Glass:** Kenar çubuğu, araç çubuğu ve menüler her zaman macOS tarafından camla çizilir.
 - **Araçlar:** Pratik Araçlar kenar çubuğundan kaldırıldı ve yeni bir simgeyle Araçlar içinde açılıyor.
 - **Çeviriler:** Kaldırılan özelliklerden kalan, kullanılmayan 391 İngilizce çeviri silindi.
@@ -312,14 +495,17 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Ekran Parlaklığı:** Dar bir pencerede kartlar sayfadan taşıyordu.
 - **Arayüz:** İngilizcede “Save” düğmeleri “Record” olarak görünüyordu.
 - **Arayüz:** macOS 27’de kullanımdan kaldırılan arayüz API’leri güncellendi.
-- **Uygulamalar:** Uygulama kaldırılırken macOS silmeyi reddettiğinde (Uygulama Yönetimi, root’a ait dosyalar içeren paketler), paketler artık yönetici parolasıyla kalıcı olarak siliniyor. Çöp Sepeti kipi ne yapılacağını açıklar; uygulama, ağır uygulamaların kapanması için 15 saniye bekler.
-- **Disk Röntgeni:** Sayfa her ziyarette yeni bir tam disk taraması başlatıyor ve öncekini arka planda çalışır bırakıyordu; bu da birkaç ziyaretten sonra uygulamayı donduruyordu. Sonuçlar artık korunuyor ve son tarama zamanı gösteriliyor.
+- **Uygulamalar:** macOS bir uygulamanın silinmesini reddettiğinde, uygulama artık yönetici parolasıyla kalıcı olarak silinebiliyor.
+- **Uygulamalar:** Kaldırma, ağır uygulamaların kapanması için 15 saniye bekler.
+- **Disk Röntgeni:** Sayfaya dönmek artık birkaç ziyaretten sonra uygulamayı donduran yeni bir tam disk taraması başlatmıyor.
+- **Disk Röntgeni:** Sonuçlar ziyaretler arasında korunuyor ve son tarama zamanı gösteriliyor.
 
 ### Removed
-- **Araçlar:** Güncelleme Merkezi ve Çalışma Alanları kaldırıldı. Kaydedilmiş yerleşimler ve depo bağlantıları açılışta silinir; kullanılmayan çeviriler temizlendi.
-- **Araçlar:** Ekran Süresi, Makrolar, Metin Kısayolları, Odak Oturumu, macOS Araçları, Destek Raporu ve Gizlilik Denetimi; arka plan servisleri ve menü çubuğundaki Odak modülüyle birlikte kaldırıldı. Kaydedilmiş verilere dokunulmaz; çöken bir odak oturumunun geride bıraktığı değişiklikler bir kez geri alınır.
+- **Araçlar:** Güncelleme Merkezi ve Çalışma Alanları, kaydedilmiş yerleşimleri ve depo bağlantılarıyla birlikte kaldırıldı.
+- **Araçlar:** Ekran Süresi, Makrolar, Metin Kısayolları, Odak Oturumu, macOS Araçları, Destek Raporu ve Gizlilik Denetimi kaldırıldı.
+- **Araçlar:** Odak modülü menü çubuğundan kalktı; kaldırılan araçların kaydedilmiş verilerine dokunulmaz.
 - **Kenar çubuğu:** Logo ve slogan kenar çubuğundan kaldırıldı.
-- **Güç Merkezi:** Enerji Ayarları ve Güç Raporları düğmeleri başlıktan kaldırıldı. Ayarlar sekmesinde ve Araçlar › Sistem Raporları altında duruyorlar.
+- **Güç Merkezi:** Enerji Ayarları ve Güç Raporları düğmeleri başlıktan kalktı; Ayarlar sekmesinde ve Sistem Raporları’nda duruyorlar.
 - **İstatistik Çubuğu:** Önizlemedeki 1×/1.5×/2× seçicisi kaldırıldı.
 
 ## 0.4.0 — November 19, 2026
@@ -328,18 +514,24 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Menü çubuğu simgeleri:** Yeni “Simge ve değer” stili.
 - **Menü çubuğu açılır paneli:** Özet sekmesi (sağlık puanı, CPU/bellek/disk/ağ kutucukları, son olaylar) varsayılan ilk sekme.
 - **Menü çubuğu açılır paneli:** Pano geçmişi açıkken görünen Pano sekmesi arama, tür süzgeci, öndeki uygulamaya tıklayarak yapıştırma ve sabitleme sunar.
-- **Menü çubuğu açılır paneli:** Sağlık sekmesi “Mac’im neden yavaş?” sorusunu süren yük, bellek baskısı, takas, ısı ve dolmakta olan disk üzerinden, her biri için tek tıklık bir çözümle yanıtlar.
+- **Menü çubuğu açılır paneli:** Sağlık sekmesi “Mac’im neden yavaş?” sorusunu yük, bellek, takas, ısı ve disk üzerinden, her biri için tek tıklık çözümle yanıtlar.
 - **Menü çubuğu açılır paneli:** Olaylar sekmesi uyku/uyanma, ağ kopmaları, ısınma, bellek baskısı ve disk bağlama/çıkarma olaylarını listeler.
 - **Menü çubuğu açılır paneli:** Başlatıcı sekmesi sık kullanılan uygulamaları, klasörleri, dosyaları ve bağlantıları tutar.
-- **Menü çubuğu açılır paneli:** Disk sekmesi, diskin ne zaman dolacağını son haftanın eğilimine göre tahmin eder. Süreç listeleri sağ tık menüsünden Çık, Zorla Çık ve Finder’da Göster sunar.
+- **Menü çubuğu açılır paneli:** Disk sekmesi, diskin ne zaman dolacağını son haftanın eğilimine göre tahmin eder.
+- **Menü çubuğu açılır paneli:** Süreç listeleri sağ tık menüsünden Çık, Zorla Çık ve Finder’da Göster sunar.
 
 ### Improved
-- **Menü çubuğu simgeleri:** Çizimler ekranın piksel ızgarasına oturur (Retina olmayan ekranlarda da keskin). Değerler menü çubuğu saatinin yazı tipini kullanır; küçük metinler en az 10 pt.
-- **Menü çubuğu simgeleri:** Uyarı ve vurgu renkleri yalnızca değeri ve grafiği boyar; simge ve etiket menü çubuğunun rengini korur. Dikkat noktası öğenin genişliğini değiştirmez. Gruplu simgeler yeniden çizildi.
-- **Menü çubuğu açılır paneli:** İçerik anında değişir. Sekmeler kalın bir simgeyi ve adı yan yana gösterir; seçili sekme vurgu rengiyle öne çıkar. Sekme çubuğu sığmadığında kaydırılır.
-- **Menü çubuğu açılır paneli:** Açık ve koyu görünümde, arkasındaki pencereden bağımsız olarak macOS Ayarları’ndaki gibi temiz bir arka plan ve kartlar kullanır. Metinler yalnızca macOS yazı stillerini kullanır (en az 10 pt).
-- **Performans:** Ana pencere kapalıyken son sayfası artık arka planda çizilmiyor; süreç listesi de her ölçümde süreç yollarını yeniden okumuyor. Çalışan uygulamalar listesi yalnızca bir uygulama açıldığında ya da kapandığında güncellenir; sıcaklık sensörleri en fazla 5 saniyede bir okunur.
-- **Performans:** Menü çubuğu, pencere kapalıyken %2,0 yerine %0,5, açılır panel açıkken %3,1 yerine %1,4 CPU kullanıyor (geliştirme derlemesi, ortanca ölçüm).
+- **Menü çubuğu simgeleri:** Çizimler ekranın piksel ızgarasına oturur; böylece Retina olmayan ekranlarda da keskin kalır.
+- **Menü çubuğu simgeleri:** Değerler menü çubuğu saatinin yazı tipini kullanır; küçük metinler en az 10 pt.
+- **Menü çubuğu simgeleri:** Uyarı ve vurgu renkleri yalnızca değeri ve grafiği boyar; simge ve etiket menü çubuğunun rengini korur.
+- **Menü çubuğu simgeleri:** Dikkat noktası artık öğenin genişliğini değiştirmiyor; gruplu simgeler yeniden çizildi.
+- **Menü çubuğu açılır paneli:** İçerik anında değişir; seçili sekme vurgu rengiyle öne çıkar.
+- **Menü çubuğu açılır paneli:** Sekme çubuğu sığmadığında kaydırılır.
+- **Menü çubuğu açılır paneli:** Açık ve koyu görünümde macOS Ayarları’ndaki gibi temiz bir arka plan ve kartlar kullanır.
+- **Menü çubuğu açılır paneli:** Metinler yalnızca macOS yazı stillerini kullanır, en az 10 pt.
+- **Performans:** Ana pencere kapalıyken son sayfası artık arka planda çizilmiyor.
+- **Performans:** Süreç yolları, çalışan uygulamalar ve sıcaklık sensörleri çok daha seyrek okunuyor.
+- **Performans:** Menü çubuğu, pencere kapalıyken %2,0 yerine %0,5, açılır panel açıkken %3,1 yerine %1,4 CPU kullanıyor.
 
 ### Changed
 - **Menü çubuğu açılır paneli:** Açılır panel, sekmeler değiştiğinde zıplamayan sabit boyutlu bir pencere.
@@ -356,32 +548,54 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ## 0.3.0 — November 14, 2026
 
 ### Features
-- **Disk Röntgeni:** “Sistem Verisi”ni öğe öğe ayrıştıran yeni bir araç. Xcode’u, simülatör çalışma ortamlarını ve aygıtlarını, paket yöneticilerini, geliştirici araç zincirlerini, AI modellerini (Ollama dahil), günlükleri, geçici dosyaları, Docker’ı, sanal makineleri, iOS yedeklerini, Android SDK’yı, uygulama önbelleklerini, proje derleme klasörlerini ve açıklanamayan büyük klasörleri (sahibi olan uygulamayla birlikte) ölçer. Her öğe Güvenli, İncele ya da Elle olarak sınıflandırılır.
-- **Disk Röntgeni:** Silmeden önce yapılacak işlemlerin tam hâli gösterilir ve kopyalanabilir. “X GB boşalt” en az endişe verici seçimi yapar. Geçmiş, eğilimler, büyüme uyarıları ve “silindi ve geri geldi” öğeleri bu Mac’te tutulur.
-- **Disk Röntgeni:** “Silmek yerine küçült”, şeffaf APFS sıkıştırmasını kullanır (doğrulanmış, atomik değiş tokuş). Doğrulanmış arşivleme ve geri yükleme de var.
-- **Disk Röntgeni:** Küçük ve orta boy widget’lar, bir menü çubuğu öğesi, Kısayollar eylemleri (boyutu al, güvenli öğeleri temizle), isteğe bağlı harici disk projeleri, çıkışta simülatörleri kapatma ve bir bildirimden sayfaya gitme.
-- **Disk Röntgeni:** İsteğe bağlı günlük tarama, az alan uyarısı, haftalık özet ve haftalık güvenli otomatik temizlik. `macpocket-probe system-data [--json | free <GB> | clean [--apply]]`.
-- **Uyanık Tut:** “Boşta kalınca ekranı kapat, Mac uyanık kalsın” ayarı (1–30 dk) ve koşullu uyanık tutma için süre listesinde “7 gün (en uzun)”.
-- **Uygulamalar:** Tek onaylı tek bir “Tamamen Kaldır” düğmesi, uygulamayı ve bulunan tüm ilişkili dosyaları (kullanıcı verileri dahil) kalıcı olarak siler. Uygulama kapandıktan sonra plan yeniden taranır; kapanırken yazılan dosyalar da silinir. Sistem dosyaları ve root’a ait öğeler için tek bir yönetici parolası istenir.
-- **Uygulamalar:** Kaldırma planı artık Group Containers, Application Scripts, çerezler, ByHost tercihleri, LaunchAgents, /Library altındaki yardımcılar/servisler ve uygulama adıyla eşleşen Application Support klasörlerini de buluyor.
+- **Disk Röntgeni:** Yeni bir araç “Sistem Verisi”ni öğe öğe ayrıştırır.
+- **Disk Röntgeni:** Xcode’u, simülatörleri, paket yöneticilerini, araç zincirlerini, AI modellerini, günlükleri, Docker’ı, sanal makineleri, iOS yedeklerini ve önbellekleri ölçer.
+- **Disk Röntgeni:** Proje derleme klasörlerini ve açıklanamayan büyük klasörleri, sahibi olan uygulamayla birlikte bulur.
+- **Disk Röntgeni:** Her öğe Güvenli, İncele ya da Elle olarak sınıflandırılır.
+- **Disk Röntgeni:** Silmeden önce yapılacak işlemlerin tam hâli gösterilir ve kopyalanabilir.
+- **Disk Röntgeni:** “X GB boşalt” bu miktar için en az endişe verici seçimi yapar.
+- **Disk Röntgeni:** Geçmiş, eğilimler, büyüme uyarıları ve silindikten sonra geri gelen öğeler bu Mac’te tutulur.
+- **Disk Röntgeni:** “Silmek yerine küçült” şeffaf APFS sıkıştırmasını kullanır; doğrulanmış arşivleme ve geri yükleme de var.
+- **Disk Röntgeni:** Küçük ve orta boy widget’lar, bir menü çubuğu öğesi ve boyutu alan ya da güvenli öğeleri temizleyen Kısayollar eylemleri.
+- **Disk Röntgeni:** İsteğe bağlı harici disk projeleri, çıkışta simülatörleri kapatma ve bir bildirimden sayfayı açma.
+- **Disk Röntgeni:** İsteğe bağlı günlük tarama, az alan uyarısı, haftalık özet ve haftalık güvenli otomatik temizlik.
+- **Disk Röntgeni:** Komut satırına `macpocket-probe system-data [--json | free <GB> | clean [--apply]]` eklendi.
+- **Uyanık Tut:** Yeni bir ayar, Mac uyanık kalırken boşta ekranı kapatır (1–30 dk).
+- **Uyanık Tut:** Koşullu uyanık tutmanın süre listesine “7 gün (en uzun)” eklendi.
+- **Uygulamalar:** Tek bir “Tamamen Kaldır” düğmesi, tek onayla uygulamayı ve kullanıcı verileri dahil tüm dosyalarını kalıcı olarak siler.
+- **Uygulamalar:** Uygulama kapandıktan sonra plan yeniden taranır; kapanırken yazılan dosyalar da silinir.
+- **Uygulamalar:** Sistem dosyaları ve root’a ait öğeler için tek bir yönetici parolası yeter.
+- **Uygulamalar:** Kaldırma planı Group Containers, Application Scripts, çerezler, ByHost tercihleri ve LaunchAgents’ı da bulur.
+- **Uygulamalar:** /Library altındaki yardımcıları ve servisleri, uygulama adıyla eşleşen Application Support klasörlerini de bulur.
 
 ### Improved
-- **Disk Röntgeni:** “Küçült” artık dosya dosya çalışıyor; klasör içindeki sabit bağlantıları korur ve her kopyayı doğrular. Yalnızca en büyük dosya kadar boş alana ihtiyaç duyar, klasörde bir derleme aracı (cargo, xcodebuild vb.) çalışıyorsa reddeder ve tasarrufu önceden gerçek bir örnekten tahmin eder. 188 GB’lık bir Rust `target` klasörü 63,8 GB’a küçüldü.
+- **Disk Röntgeni:** “Küçült” artık dosya dosya çalışıyor, klasör içindeki sabit bağlantıları korur ve her kopyayı doğrular.
+- **Disk Röntgeni:** Küçültme yalnızca en büyük dosya kadar boş alan ister.
+- **Disk Röntgeni:** Klasörde cargo ya da xcodebuild gibi bir derleme aracı çalışırken küçültme reddedilir.
+- **Disk Röntgeni:** Tasarruf önceden gerçek bir örnekten tahmin edilir; 188 GB’lık bir Rust `target` klasörü 63,8 GB’a küçüldü.
 
 ### Changed
-- **Silme:** Temizlik, Space Lens, Dosya Araçları, Uygulama Kalıntıları ve Kaldırma artık öğeleri varsayılan olarak kalıcı siliyor ve alan hemen boşalıyor. Her ekrandaki “Silme kipi” menüsünden bunun yerine Çöp Sepeti’ne taşımayı seçebilirsin. Çöp Sepeti yine ayrı bir onayla boşaltılır.
+- **Silme:** Temizlik, Space Lens, Dosya Araçları, Uygulama Kalıntıları ve Kaldırma artık varsayılan olarak kalıcı siliyor; alan hemen boşalıyor.
+- **Silme:** Her ekrandaki “Silme kipi” menüsünden bunun yerine Çöp Sepeti’ne taşımayı seçebilirsin.
+- **Silme:** Çöp Sepeti yine ayrı bir onayla boşaltılır.
 
 ### Security
-- **Tam Disk Erişimi:** Temizlik, Disk Analizi, Kaldırma ve Kalıntılar ekranlarında izin eksikken bir uyarı kartı görünür. Kart Sistem Ayarları’nı ve sürükle-bırak kartını açar, izin verildikten sonra yeniden başlatmayı önerir. Kurulum sihirbazındaki açıklama bu kullanımları anlatır.
+- **Tam Disk Erişimi:** Temizlik, Disk Analizi, Kaldırma ve Kalıntılar ekranları izin eksikken bir uyarı kartı gösterir.
+- **Tam Disk Erişimi:** Kart Sistem Ayarları’nı ve sürükle-bırak kartını açar, izin verildikten sonra yeniden başlatmayı önerir.
+- **Tam Disk Erişimi:** Kurulum sihirbazı bu kullanımları açıklar.
 
 ## 0.2.0 — November 11, 2026
 
 ### Features
-- **İstatistik Çubuğu:** Canlı önizlemeli (açık/koyu menü çubuğu, 1×–2× yakınlaştırma), sürükleyerek sıralanan modül listeli ve her modül için ayrı seçenekleri olan bir sayfa. Seçenekler arasında gerçek çizimlerle bir stil galerisi, grafik türü (çubuk/çizgi/alan) ve genişliği, yazı boyutu, etiket konumu ve hizası, sabit vurgu rengi ve bağımsız sıralanan bir eşik düzenleyici var.
+- **İstatistik Çubuğu:** Menü çubuğunun açık ve koyu canlı önizlemesini sunan, 1×–2× yakınlaştırılabilen yeni bir sayfa.
+- **İstatistik Çubuğu:** Modüller sürükleyerek sıralanır; her modülün kendi seçenekleri vardır.
+- **İstatistik Çubuğu:** Seçenekler arasında gerçek çizimli bir stil galerisi, grafik türü ve genişliği, yazı boyutu, etiket konumu ve hizası var.
+- **İstatistik Çubuğu:** Sabit bir vurgu rengi ve bağımsız sıralanan bir eşik düzenleyici de var.
 - **İstatistik Çubuğu:** Yeni stiller: yatay çubuk ve halka; gruplu simge için üç çubuk ve canlı grafik.
 - **Saat:** Dünya saatleri olan yeni bir modül (açılır panelde şehir listesi).
 - **Menü çubuğu değerleri:** CPU yük ortalaması, takas kullanımı ve güç tüketimi (W).
-- **Görünüm:** Ayarlar › Görünüm’deki bir menüden seçilebilen on yedi renk teması (MacPocket, Midnight, Tokyo, Ocean, Mint, Forest, Nord, Solarized, Gruvbox, Sunset, Cherry, Coffee, Sand, Rose, Purple, Dracula, Graphite: yüzey ve vurgu renkleri). Her temanın kontrastı bir testle doğrulanır.
+- **Görünüm:** Ayarlar › Görünüm’de MacPocket ve Midnight’tan Nord, Dracula ve Graphite’a kadar on yedi renk teması.
+- **Görünüm:** Her temanın kontrastı bir testle doğrulanır.
 
 ### Improved
 - **İstatistik Çubuğu:** Açılır panel artık opak, tema renklerini alıyor ve sistemin açık/koyu görünümünü izliyor.
@@ -402,49 +616,80 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ## 0.1.7 — November 11, 2026
 
 ### Features
-- **Uyanık Tut:** Açıkken dolu bir fincan ve kalan süreyi gösteren yeni bir menü çubuğu modülü. Hazır süreler, ekranı açık tutma ve otomasyon durumu paneldedir.
-- **Odak:** Kalan süreyi ve ilerlemeyi gösteren yeni bir menü çubuğu modülü. Süre seçimi, başlatma/bitirme, bugünün süresi ve seri paneldedir.
+- **Uyanık Tut:** Yeni bir menü çubuğu modülü, açıkken dolu bir fincan ve kalan süreyi gösterir.
+- **Uyanık Tut:** Panelinde hazır süreler, ekranı açık tutma ve otomasyon durumu var.
+- **Odak:** Yeni bir menü çubuğu modülü kalan süreyi ve ilerlemeyi gösterir.
+- **Odak:** Panelinde süre seçimi, başlatma/bitirme, bugünün süresi ve seri var.
 - **Bluetooth pilleri:** Pili ilk bitecek aksesuarı eşiğe göre renklendirerek gösteren yeni bir menü çubuğu modülü.
-- **Parlaklık ve gece modu:** Ana ekran parlaklığını gösteren yeni bir menü çubuğu modülü; her harici ekran için bir kaydırıcı, gece modu durumu, gün doğumu/gün batımı ve duraklatma sunar. Dört yeni modülün hepsi Ayarlar › Menü Çubuğu’ndan etkinleştirilir ve her yerleşimde kendi öğesi olarak görünür.
-- **Hava Durumu:** Saat kartı ayrı bir ayrıntı sayfası açar. Kaynak sağladığında yağış olasılığını/miktarını/şiddetini, hissedilen sıcaklığı, nemi, rüzgârı/hamleyi/yönü, basıncı, bulutluluğu, görüş mesafesini, UV’yi ve çiğ noktasını gösterir. 1/3/6/12 saatlik yağış dönemleri korunur; eksik alanlar sıfırla doldurulmaz.
-- **Hava Durumu:** Panelde büyük bir sıcaklık/durum gösterimi, sıkı bir nem-rüzgâr-basınç satırı, kaydırılabilir saatlik tahmin ve ortak ölçekte günlük sıcaklık çubukları var. Konum ve kaynak ayarları ayrı bir görünüme taşındı; seçili kaynak ve yenileme altta kalır. Boş konum, yükleniyor, hatalar, eksik anahtar ve ayrıntılı tahmin olmaması için ayrı durumlar eklendi.
-- **Hava Durumu:** Ücretsiz erişimli 11 seçenekten istediklerin kaynak sepetine eklenebilir; menü çubuğu yalnızca seçili kaynağı sorgular. Visual Crossing, MET Norway ve Open-Meteo anahtar gerektirmez; ECMWF IFS/AIFS Single, GFS ve ICON ayrı model seçenekleridir.
-- **Hava Durumu:** WeatherAPI.com, Pirate Weather, OpenWeather’ın ücretsiz anlık hava/5 günlük tahmin uç noktaları ve Tomorrow.io kişisel bir API anahtarıyla çalışır. Sağlayıcıya özgü önbellek, kalıcı seçim, kota/erişim hataları ve kapsam bağlantıları eklendi; mevcut kullanıcıların iStat bağlantısı ilk seçim değişikliğine kadar korunur.
-- **Kaldırma:** Kaldırma planı uygulamayı, önbellekleri/günlükleri ve kullanıcı verilerini ayrı gruplarda gösterir. Grup seçimi, Finder’da Göster ve kalıcı bir seçim özeti eklendi; kullanıcı verileri varsayılan olarak seçili değildir.
+- **Parlaklık ve gece modu:** Yeni bir menü çubuğu modülü ana ekran parlaklığını gösterir.
+- **Parlaklık ve gece modu:** Panelinde her harici ekran için bir kaydırıcı, gece modu durumu, gün doğumu/gün batımı ve duraklatma var.
+- **Parlaklık ve gece modu:** Dört yeni modülün hepsi Ayarlar › Menü Çubuğu’ndan etkinleştirilir ve her yerleşimde kendi öğesi olarak görünür.
+- **Hava Durumu:** Bir saat kartına tıklamak ayrı bir ayrıntı sayfası açar.
+- **Hava Durumu:** Kaynak sağladığında yağışı, hissedilen sıcaklığı, nemi, rüzgârı, basıncı, bulutluluğu, görüş mesafesini, UV’yi ve çiğ noktasını gösterir.
+- **Hava Durumu:** Eksik alanlar sıfırla doldurulmaz, boş bırakılır.
+- **Hava Durumu:** Panelde büyük bir sıcaklık, nem-rüzgâr-basınç satırı, kaydırılabilir saatlik tahmin ve günlük sıcaklık çubukları var.
+- **Hava Durumu:** Konum ve kaynak ayarları ayrı bir görünüme taşındı.
+- **Hava Durumu:** Boş konum, yükleniyor, hatalar, eksik anahtar ve ayrıntılı tahminin olmaması için ayrı durumlar var.
+- **Hava Durumu:** Kaynaklar ücretsiz 11 seçenek arasından seçilebilir; menü çubuğu yalnızca seçili kaynağı sorgular.
+- **Hava Durumu:** Visual Crossing, MET Norway ve Open-Meteo anahtar gerektirmez; ECMWF IFS/AIFS Single, GFS ve ICON ayrı model seçenekleridir.
+- **Hava Durumu:** WeatherAPI.com, Pirate Weather, OpenWeather’ın ücretsiz uç noktaları ve Tomorrow.io kişisel bir API anahtarıyla çalışır.
+- **Hava Durumu:** Kota ve erişim hataları gösterilir; her sağlayıcı için bir kapsam bağlantısı var.
+- **Hava Durumu:** Mevcut kullanıcıların iStat bağlantısı ilk seçim değişikliğine kadar korunur.
+- **Kaldırma:** Plan uygulamayı, önbellekleri/günlükleri ve kullanıcı verilerini ayrı gruplarda gösterir.
+- **Kaldırma:** Gruplar topluca seçilebilir, öğeler Finder’da gösterilebilir ve bir seçim özeti görünür kalır.
+- **Kaldırma:** Kullanıcı verileri varsayılan olarak seçili değildir.
 
 ### Improved
-- **Alt+Tab paneli:** Kapanış solması pencere sunucusuna devredildi ve panel kapanırken artık yeniden çizilmiyor. 24 pencere ve kapanış animasyonu açıkken panel 383–443 ms yerine 5–7 ms’de kapanır.
-- **Alt+Tab paneli:** Seçim animasyonu yalnızca tek bir çerçeveyi kaydırır; kart içerikleri animasyonsuz değişir. Kartlar yalnızca kendi girdileri değiştiğinde yeniden hesaplanır.
-- **Arayüz güncellemeleri:** Güç, Temizlik, Uygulamalar, Yerel Ağ, Hava Durumu, Ekran Süresi ve Ses Mikseri ekranları ile ana model Observation’a geçti; böylece ekranlar yalnızca okudukları bir değer değiştiğinde yenilenir. Güç genel bakış kartları yalnızca kendi verileriyle sınırlı; uygulama dili sabitlendiğinde yerelleştirilmiş metinler bir önbellekten okunur.
-- **AI kota görünümü:** Oturum ve haftalık yüzdeler daha büyük ve yan yana; modele özgü sınırlar tam genişlikte gösterilir. Yinelenen hesap yüzdesi kaldırıldı; düşük/dolu kota uyarıları ve açık sıfırlanma saatleri eklendi. Menü paneli aynı anda daha çok hesap gösterir; açık temada metin ve çubuk kontrastı güçlendirildi.
-- **Pano geçmişi:** JSON üretimi ve atomik disk yazımları sıralı bir arka plan kuyruğuna taşındı. Yazma sırasında gelen değişiklikler en son duruma birleştirilir; daha eski bir yazmanın tamamlanması daha yeni değişiklikleri kaydedilmiş olarak işaretlemez.
-- **Pano geçmişi:** Son kayıt çıkışta korunur; silme ya da diskte saklamayı kapatma bekleyen yazmadan sonra tamamlanır. Geç gelen bir hata yanıtı başarılı bir yeniden denemeyi geçersiz kılamaz; diskte saklama tercihi pano yakalama kapalıyken de uygulanır.
-- **Pano geçmişi:** İçerik değişmedikçe kayıt zamanlanmaz; çıkış/modül durdurma çağrısı arşivi yeniden yazmaz. Henüz yüklenmemiş geçmiş, boş bellek içi durumla kaydedilmez.
-- **Pano geçmişi:** Gerçek değişiklikler mevcut gecikmeli kayıtla saklanır; başarısız bir kayıt yeniden denenebilir. Diskte saklama yeniden açıldığında bellekteki geçmiş ve görüntüler kaydedilir; her şeyi silmek boş bir arşivi yeniden oluşturmaz.
-- **Pano araması:** Araç sayfası ve hızlı panel, geçmiş değiştikçe arayüz iş parçacığı dışında hazırlanan ortak bir bellek içi dizini sorgular. Yazarken 120 ms gecikme ve eskiyen isteğin iptali eklendi; bir arama beklerken önceki sonuç Enter ya da kısayolla yapıştırılmaz.
-- **Pano araması:** Türkçe harf dönüşümü, kaynak uygulama, tür süzgeci ve önce sabitlenenler sıralaması korunur. Yeni bir girdi yalnızca değişen arama belgesini hazırlar; boş bir arama listeyi beklemeden gösterir.
-- **Ekran Süresi:** Kartlar ve grafikler aynı gün/saat özetini paylaşır. Aynı uygulama süreleri artık gün toplamları, etkin gün sayısı, ortalama ve ölçek için tekrar tekrar toplanmıyor; önceki günle karşılaştırma aynı canlı kayıt anlık görüntüsünü kullanır.
-- **Pano listesi:** Uzun metnin başlığını oluşturmak için kod, tüm metni satırlara bölmek yerine ilk boş olmayan satıra ilerler. Baştaki boş satırlar, Unicode satır sonları, boşluk kırpma ve 200 karakterlik önizleme korunur; başlık hazırlanırken uzun günlük metninin görünmeyen kalanı yeniden bölünmez.
-- **Uygulama Kalıntıları:** Eşleştirme, her aday için kurulu tüm uygulamaları dolaşmak yerine adayın tam adını ve uygulama kimliklerini nokta/tire sınırlarında bir kümede arar. Büyük/küçük harf, yardımcı uygulama sınırları ve aynı geliştirici uyarısı korunur; aynı önekli farklı uygulamalar gizlenmez.
-- **USB Çıkarma:** Sayfa, her üç saniyede bir `diskutil` çalıştırmak yerine Disk Arbitration değişiklik bildirimleriyle yenilenir. Takma/çıkarma, bölüm ve bağlama noktası/ad değişiklikleri kısa bir gecikmeyle birleştirilir.
-- **USB Çıkarma:** Sayfa kapandığında dinleyiciler kaldırılır; bir bildirim oturumu oluşturulamazsa önceki tarama yedek olarak kullanılır. Yenileme sırasında gelen bir değişiklik kaybolmaz; yeniden takılan bir diskin eski seçimi korunmaz.
-- **Fan paneli:** Uygulama tarafında sıcaklık yalnızca sıcaklığa bağlı profiller için ve arayüz iş parçacığı dışında okunur. Otomatik/sabit profil için gereksiz sensör taraması kaldırıldı.
-- **Fan paneli:** Gizli panel otomatik profile döndüğünde fanlar sisteme bırakılır ve döngü durur; elle profilin kalp atışı ise sürer. Bekleyen bir sıcaklık ya da hedef yanıtı eski profili yeniden uygulamaz.
-- **GPU ölçümü:** Her okumada sürücünün tüm özellik tablosunu kopyalamak yerine yalnızca performans istatistikleri, model ve çekirdek sayısı okunur. GPU listesi ve değerleri her ölçümde yeniden sorgulanır; en yoğun GPU seçimi korunur.
-- **Menü çubuğu geçmişi:** Sistem ve menü çubuğu geçmişi dolduğunda ekleme/kırpma tek bir güncelleme olarak yayımlanır. Her ölçüm iki yerine tek bir yayın üretir; arabellek sınırı abonelere aşılmış olarak gösterilmez.
-- **Hava Durumu:** Saniyede bir arayüz yoklaması yerine düğmenin yeniden kullanılabileceği zamana tek bir bekleme zamanlanır. Kaynak/saat değişikliği ya da görünümün kapanması eski beklemeyi iptal eder; elle yeniden deneme ve API kota sınırları korunur.
-- **Süreç taraması:** Görev Yöneticisi gizlendiğinde, küçültüldüğünde ya da tamamen örtüldüğünde otomatik süreç okumaları durur; pencere geri geldiğinde liste hemen yenilenir. Ana pencere açılışında ve süreç verisi kullanmayan sayfalarda gereksiz süreç taraması kaldırıldı. Açık menü çubuğu süreç paneli ile açıkça istenen rapor/port okumaları çalışmaya devam eder.
-- **Canlı grafikler:** Küçük grafikler, her örnek için ayrı bir grafik öğesi oluşturmak yerine tek bir Canvas üzerinde çizilir. Yumuşak eğriler, renkli dolgu, negatif Wi-Fi ölçeği ve otomatik üst sınır korunur. Geçersiz değerler çizime katılmaz; sensör ve menü çubuğu yenileme aralıkları değişmedi.
-- **Menü çubuğu paneli:** İlk açılış/kapanış ve boyut değişiklikleri için yerel animasyonlar korunur. Başka bir MacPocket simgesine tıklamak paneli kapatıp yeniden açmak yerine açık panelin içeriğini ve bağlı olduğu simgeyi değiştirir. Hareketi Azalt tercihine uyulur; dışarı tıklayarak ve Escape ile kapatma korunur.
-- **Hava Durumu:** Saatlik tahmindeki görsel okların yerini çalışan önceki/sonraki düğmeleri aldı. Bir saat kartına tıklamak, kaynağın sağladığı tarih/saati ve Celsius sıcaklığı gösterir; ayrıntılar kapatılabilir. Kaydırma sınırlarında düğmeler devre dışı kalır; Hareketi Azalt tercihi korunur.
-- **Kaldırma:** Kaldırma onayından sonra önce normal bir çıkış istenir. Uygulama ve paketin içindeki yardımcı süreçler kapanana kadar dosyalar taşınmaz. Kapanmayan süreçler ayrı bir zorla çıkma onayı gerektirir; hata durumunda plan açık kalır. Kapsam ve doğrulama ayrıca belgelenmiştir.
+- **Alt+Tab paneli:** 24 pencereyle panel 383–443 ms yerine 5–7 ms’de kapanır.
+- **Alt+Tab paneli:** Seçim animasyonu yalnızca tek bir çerçeveyi kaydırır; kart içerikleri animasyonsuz değişir.
+- **Arayüz güncellemeleri:** Güç, Temizlik, Uygulamalar, Yerel Ağ, Hava Durumu, Ekran Süresi ve Ses Mikseri ekranları yalnızca gösterdikleri bir değer değişince yenilenir.
+- **AI kota görünümü:** Oturum ve haftalık yüzdeler daha büyük ve yan yana; modele özgü sınırlar tam genişlikte gösterilir.
+- **AI kota görünümü:** Yinelenen hesap yüzdesi kaldırıldı.
+- **AI kota görünümü:** Düşük/dolu kota uyarıları ve açık sıfırlanma saatleri eklendi.
+- **AI kota görünümü:** Menü paneli aynı anda daha çok hesap gösterir; açık temada metin ve çubuk kontrastı güçlendirildi.
+- **Pano geçmişi:** Diske kayıt bir arka plan kuyruğuna taşındı; kayıt sırasında yapılan değişiklikler kaybolmaz.
+- **Pano geçmişi:** Son kayıt çıkışta korunur; başarısız bir kayıt yeniden denenebilir.
+- **Pano geçmişi:** Diskte saklama tercihi pano yakalama kapalıyken de uygulanır.
+- **Pano geçmişi:** Henüz yüklenmemiş geçmiş hiçbir zaman boş bir listeyle üzerine yazılmaz.
+- **Pano geçmişi:** Diskte saklama yeniden açıldığında bellekteki geçmiş ve görüntüler kaydedilir.
+- **Pano geçmişi:** Her şeyi silmek boş bir arşivi yeniden oluşturmaz.
+- **Pano araması:** Araç sayfası ve hızlı panel, geçmiş değiştikçe arka planda hazırlanan ortak bir dizinde arar.
+- **Pano araması:** Yazarken arama 120 ms bekler; bir arama beklerken Enter eski sonucu yapıştırmaz.
+- **Pano araması:** Türkçe harf eşleştirmesi, kaynak uygulama, tür süzgeci ve önce sabitlenenler sıralaması korunur.
+- **Pano araması:** Boş bir arama listeyi beklemeden gösterir.
+- **Ekran Süresi:** Kartlar ve grafikler, aynı uygulama sürelerini yeniden toplamak yerine tek bir gün/saat özetini paylaşır.
+- **Pano listesi:** Uzun metnin başlığı, tüm metni bölmeden ilk boş olmayan satırdan alınır; 200 karakterlik önizleme korunur.
+- **Uygulama Kalıntıları:** Eşleştirme, her aday için kurulu tüm uygulamaları dolaşmak yerine tam adı ve uygulama kimliklerini kullanır.
+- **Uygulama Kalıntıları:** Aynı geliştirici uyarısı korunur; aynı önekli farklı uygulamalar gizlenmez.
+- **USB Çıkarma:** Sayfa, her üç saniyede bir `diskutil` çalıştırmak yerine disk değişikliği bildirimleriyle yenilenir.
+- **USB Çıkarma:** Bildirimler kullanılamazsa önceki tarama yedek olarak kullanılır; yeniden takılan bir diskin eski seçimi korunmaz.
+- **Fan paneli:** Sıcaklık yalnızca sıcaklığa bağlı profiller için ve arayüz iş parçacığı dışında okunur.
+- **Fan paneli:** Otomatik profile dönünce fanlar sisteme bırakılır ve döngü durur.
+- **GPU ölçümü:** Her okuma, sürücünün tüm tablosu yerine yalnızca performans istatistiklerini, modeli ve çekirdek sayısını alır.
+- **Menü çubuğu geçmişi:** Her ölçüm artık iki yerine tek bir güncelleme yayımlar.
+- **Hava Durumu:** Yeniden deneme düğmesi saniyede bir denetim yerine tek bir zamanlayıcıyla bekler.
+- **Süreç taraması:** Görev Yöneticisi gizliyken, küçültülmüşken ya da tamamen örtülüyken otomatik süreç okumaları durur.
+- **Süreç taraması:** Pencere geri gelince liste hemen yenilenir; süreç verisi kullanmayan sayfalar artık tarama yapmaz.
+- **Süreç taraması:** Açık menü çubuğu süreç paneli ile istenen rapor ve port okumaları çalışmaya devam eder.
+- **Canlı grafikler:** Küçük grafikler, her örnek için ayrı bir öğe yerine tek bir Canvas üzerinde çizilir.
+- **Canlı grafikler:** Yumuşak eğriler, renkli dolgu, negatif Wi-Fi ölçeği ve otomatik üst sınır korunur; geçersiz değerler atlanır.
+- **Menü çubuğu paneli:** Başka bir MacPocket simgesine tıklamak, paneli kapatıp açmak yerine açık panelin içeriğini değiştirir.
+- **Menü çubuğu paneli:** Yerel açılış, kapanış ve boyut animasyonları korunur; Hareketi Azalt tercihine uyulur.
+- **Hava Durumu:** Saatlik tahminde süs oklarının yerini çalışan önceki/sonraki düğmeleri aldı.
+- **Hava Durumu:** Bir saat kartına tıklamak tarihini, saatini ve Celsius sıcaklığını gösterir; ayrıntılar kapatılabilir.
+- **Hava Durumu:** Kaydırma sınırlarında düğmeler devre dışı kalır; Hareketi Azalt tercihine uyulur.
+- **Kaldırma:** Kaldırma onayından sonra uygulamadan önce normal bir çıkış istenir.
+- **Kaldırma:** Uygulama ve içindeki yardımcı süreçler kapanana kadar hiçbir dosya taşınmaz.
+- **Kaldırma:** Kapanmayan süreçler ayrı bir zorla çıkma onayı ister; hata durumunda plan açık kalır.
 
 ### Changed
-- **Menü çubuğu ayarları:** Uyanık Tut düğmeleri Güç ve Fan panelinden, gece modu öğeleri de sağ tık menüsünden yeni modüllere taşındı; bu ayarlar için tek bir yer oldu.
-- **Dağıtım:** Depo özel olduğundan indirmek GitHub erişimi gerektiriyor. Anonim Sparkle güncelleme adresine ulaşılamadığından bu sürüm Sürüm sayfasından indirilip elle kurulmalı.
+- **Menü çubuğu ayarları:** Uyanık Tut düğmeleri Güç ve Fan panelinden, gece modu öğeleri de sağ tık menüsünden yeni modüllere taşındı.
+- **Dağıtım:** Depo özel olduğundan indirmek GitHub erişimi gerektiriyor.
+- **Dağıtım:** Anonim Sparkle güncelleme adresine ulaşılamadığından bu sürüm Sürüm sayfasından indirilip elle kurulmalı.
 
 ### Fixed
-- **Menü çubuğu paneli:** Hava durumu, AI ve diğer simgeler arasında tıklarken açma isteği kayboluyordu. Gerçek bir kapanış sırasında gelen seçim korunur, hızlı geçişte son hedef açılır ve aynı simgeye yeniden tıklamak paneli kapatır.
+- **Menü çubuğu paneli:** Hava durumu, AI ve diğer simgeler arasında tıklarken açma isteği kayboluyordu.
+- **Menü çubuğu paneli:** Hızlı geçişte son hedef açılır; aynı simgeye yeniden tıklamak paneli kapatır.
 
 ### Removed
 - **Bluetooth pilleri:** Ayrı menü çubuğu simgesi kaldırıldı. Önceden açıksa yeni modül bir kez kendiliğinden etkinleştirilir.
@@ -456,21 +701,33 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ### Features
 - **Alt+Tab pencere geçişi:** Animasyonlu önizleme kartları, Alt basılıyken Tab/Shift+Tab ile seçim ve Alt bırakıldığında pencereyi öne getirme.
-- **Alt+Tab pencere geçişi:** Dokuz kısayol için bağımsız süzgeç/görünüm/bırakma ayarları ve özelleştirilebilir pencere eylemleri geliştirildi. Fiziksel klavye/trackpad ve tüm Space/tam ekran birleşimleri için kabul kapsamı ayrıca izleniyor; AltTab ile tam eşdeğerlik iddia edilmiyor.
-- **Kablo Etki Haritası:** Seçili USB/Thunderbolt aygıtı için bağlı diskleri, açık dosyaları, yerel adresle eşleşen TCP/SSH oturumlarını ve ekran/ses etkilerini birlikte gösterir. Donanım kanıtı ile kullanıcı eşleşmeleri ayrı tutulur; araç salt okunurdur. Kapsam ve kabul sınırları ayrıca belgelenmiştir.
-- **Menü Çubuğu Düzenleyici:** Uygulamalar gizli bir grupta toplanabilir ve bir ok düğmesiyle gizlenip gösterilebilir. Aranabilir bir liste ve bir simgeyi açma içerir. macOS 27’nin özel görünürlük arayüzü çalışma anında denetlenir; sistem panelleriyle uyumluluk sınırı araçta açıklanır.
-- **Güncelleme merkezi:** Homebrew dışındaki uygulamalar için Sparkle, isteğe bağlı App Store ve uygulamaya bağlı herkese açık GitHub sürüm kaynaklarıyla bağımsız bir güncelleme merkezi. Denetimler elle başlatılır; kurulum yayıncının kendi akışında sürer.
-- **İnternet Kontrolü (deneysel):** İmzalı uygulama kimliğine göre izin/engelleme kuralları, bir bağlantı listesi ve bir Network Extension. Süzgeç açılışta kapalıdır; kullanmak macOS uzantı/ağ süzgeci onayı gerektirir. Kurallar yeni bağlantılara uygulanır; gerçek engellemenin kabulü henüz tamamlanmadı. Kapsam ve doğrulama ayrıca belgelenmiştir.
+- **Alt+Tab pencere geçişi:** Dokuz kısayolun kendi süzgeç, görünüm ve bırakma ayarları var; pencere eylemleri özelleştirilebilir.
+- **Kablo Etki Haritası:** Seçili USB/Thunderbolt aygıtı için bağlı diskleri, açık dosyaları, eşleşen TCP/SSH oturumlarını ve ekran/ses etkilerini gösterir.
+- **Kablo Etki Haritası:** Donanım kanıtı ile kullanıcı eşleşmeleri ayrı tutulur; araç salt okunurdur.
+- **Menü Çubuğu Düzenleyici:** Uygulamalar gizli bir grupta toplanabilir ve bir ok düğmesiyle gizlenip gösterilebilir.
+- **Menü Çubuğu Düzenleyici:** Aranabilir bir liste içerir ve bir simgeyi açabilir.
+- **Menü Çubuğu Düzenleyici:** macOS 27’de sistem panelleriyle uyumluluk sınırı araçta açıklanır.
+- **Güncelleme merkezi:** Ayrı bir güncelleme merkezi, Homebrew dışındaki Sparkle uygulamalarını, isteğe bağlı App Store’u ve herkese açık GitHub sürümlerini kapsar.
+- **Güncelleme merkezi:** Denetimler elle başlatılır; kurulum yayıncının kendi akışında sürer.
+- **İnternet Kontrolü (deneysel):** İmzalı uygulama kimliğine göre izin/engelleme kuralları, bir bağlantı listesi ve bir Network Extension.
+- **İnternet Kontrolü (deneysel):** Süzgeç açılışta kapalıdır; kullanmak macOS uzantı/ağ süzgeci onayı gerektirir.
+- **İnternet Kontrolü (deneysel):** Kurallar yeni bağlantılara uygulanır; gerçek engelleme henüz tam doğrulanmadı.
 
 ### Changed
-- **Dağıtım:** Depo özel olduğundan indirmek GitHub erişimi gerektiriyor. Anonim Sparkle güncelleme adresine ulaşılamadığından bu sürüm Sürüm sayfasından indirilip elle kurulmalı.
+- **Dağıtım:** Depo özel olduğundan indirmek GitHub erişimi gerektiriyor.
+- **Dağıtım:** Anonim Sparkle güncelleme adresine ulaşılamadığından bu sürüm Sürüm sayfasından indirilip elle kurulmalı.
 
 ## 0.1.5 — November 6, 2026
 
 ### Features
-- **DMG yükleyici:** Yükleyici penceresinde MacPocket’in kendi simgesi, Uygulamalar klasörüne sürükle-bırak kurulum, Retina arka planı ve Türkçe/İngilizce yönergeler var. Otomatik güncellemeler için mevcut ZIP ve Sparkle akışı korunur.
-- **SSH Yöneticisi:** SSH config düzenleme, bağlantı ve ProxyJump testleri, Terminal/iTerm2/Ghostty ile bağlanma, anahtar ve known_hosts yönetimi, yedekler ve genel bir kısayolla hızlı bağlanma için tek bir çalışma alanı. Türkçe/İngilizce arayüz ve mevcut SSH yöneticilerinden tercih/yedek içe aktarma eklendi.
-- **AI kullanım takibi:** Claude, Codex/ChatGPT ve Grok hesaplarının kotaları menü çubuğundan, kullanım ekranından ve küçük yüzen bir panelden ayrı ayrı izlenebilir. Claude için ayrı profiller, profil klasörü keşfi, açık bir kullanıcı eylemiyle oturum açma, hesap yönetimi, kota uyarıları ve hesap başına yenileme bekleme süresi politikası var.
+- **DMG yükleyici:** Yükleyici penceresinde MacPocket’in kendi simgesi, Uygulamalar’a sürükle-bırak kurulum, Retina arka planı ve Türkçe/İngilizce yönergeler var.
+- **DMG yükleyici:** Otomatik güncellemeler mevcut ZIP ve Sparkle akışını kullanmaya devam eder.
+- **SSH Yöneticisi:** SSH config düzenleme, bağlantı ve ProxyJump testi, Terminal, iTerm2 ya da Ghostty ile bağlanma için tek bir çalışma alanı.
+- **SSH Yöneticisi:** Anahtarları, known_hosts’u ve yedekleri de yönetir; genel bir kısayolla hızlı bağlanma sunar.
+- **SSH Yöneticisi:** Arayüz Türkçe ve İngilizce; tercihler ve yedekler mevcut SSH yöneticilerinden içe aktarılabilir.
+- **AI kullanım takibi:** Claude, Codex/ChatGPT ve Grok kotaları menü çubuğundan, kullanım ekranından ve küçük yüzen bir panelden izlenebilir.
+- **AI kullanım takibi:** Claude için ayrı profiller, profil klasörü keşfi, açık bir eylemle oturum açma ve hesap yönetimi var.
+- **AI kullanım takibi:** Kota uyarıları ve hesap başına yenileme bekleme süresi eklendi.
 - **Komut Çubuğu, Dosya Rafı ve Dock Önizlemeleri:** Araçlara ve içeriğe hızlı erişim, dosya/metin/görüntü toplama ve aktarma, Dock’tan pencere önizlemeleri.
 - **Ekran görüntüsü ve fare araçları:** Kaydırmalı ekran görüntüleri, ekrana sabitlenen yakalamalar ve uygulama başına fare tuşu atamaları.
 
@@ -478,7 +735,8 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Modüller:** Modülleri tek tek açıp kapatma ve kapalı modüllerin kaynaklarını serbest bırakma iyileştirildi.
 - **Ses ve güncellemeler:** Uygulama başına ses yönlendirme, kanal tabanlı güncelleme kaynakları ve koşullu uyanık tutma iyileştirildi.
 - **Araçlar:** Sekmelerdeki kart hizalaması düzenlendi.
-- **Alt+Tab:** Panel uygulama odağını almadan açılır. Hızlı seçim, gecikmeli panel gösterimi ve Alt bırakıldığında seçili pencereye geçiş iyileştirildi.
+- **Alt+Tab:** Panel uygulama odağını almadan açılır.
+- **Alt+Tab:** Hızlı seçim, gecikmeli panel gösterimi ve Alt bırakıldığında seçili pencereye geçiş iyileştirildi.
 
 ### Removed
 - **Araçlar:** Kenar çubuğunda ya da sistem ayarlarında bulunan işlevler için yinelenen araç kartları kaldırıldı.
@@ -490,27 +748,44 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ## 0.1.4 — November 5, 2026
 
 ### Features
-- **Harf Biçimleri:** 14 metin/kod biçimi, Türkçe/İngilizce İ/ı kuralları, 300 ms gecikmeli canlı önizleme, satır satır toplu dönüştürme, kısaltma/sayı bölme ve Latin harf sadeleştirme. Tüm biçimler karşılaştırılabilir, tek tek ya da toplu kopyalanabilir; seçili sonuç girdi olarak kullanılabilir. Metin istatistikleri gösterilir. İşlem yereldir, 64 KiB girdi sınırı vardır; iptal edilen ya da eskiyen sonuçlara karşı koruma vardır.
-- **Pratik Araçlar:** Sol menüde ayrı, çevrimdışı bir çalışma alanı: JSON düzenleme/küçültme, standart/URL güvenli Base64, URL parametre kodlama, JWT içerik ve zaman incelemesi, SHA-256/SHA-512, toplu UUID v4, güvenli parola/belirteç, Unix saniye/milisaniye dönüştürme, satır farkı ve metin/Wi-Fi QR üretimi.
-- **Pratik Araçlar:** Arama, kalıcı sık kullanılanlar, örnekler, geçici araç taslakları, hata/ilerleme durumları, kopyalama ve metin/PNG dışa aktarma içerir. JSON büyük sayıları ve anahtar sırasını korur; JWT imzaları doğrulanmaz.
-- **Hava Durumu:** Menü çubuğu sıcaklığı ve bir durum simgesini gösterir; hissedilen sıcaklık seçeneği ile saatlik ve beş günlük tahmin panelleri vardır. Bir il/ilçe arayıp konumunu seçebilirsin; seçim uygulama yeniden açıldığında korunur. Konum panelden ya da Menü Çubuğu ayarlarından değiştirilebilir.
-- **Hava Durumu:** Saatlik otomatik yenileme ve bağlantı hatalarında son başarılı veriyi tutma içerir.
-- **USB Çıkarma Yöneticisi:** Harici fiziksel diskleri ve bölümlerini listeler; güvenli tekli/toplu çıkarma, diski kullanan süreçler ve açık dosyalar, Finder’a ve uygulamaya geçiş sunar. Dahili/başlangıç diskleri korunur; yeniden takılan bir disk eski seçimi devralmaz.
-- **Yerel Ağ:** Aygıtları ad, üretici (yerleşik MACLookup ve IEEE kayıtları), tür, IP/MAC ve gecikmeye göre listeler. Birden çok ağ birlikte taranabilir (Wi-Fi, Ethernet, elle eklenen VLAN aralıkları). Ayrıntı paneli ağ haritası, canlı ping, port taraması, risk uyarıları, Wake-on-LAN ve yeni aygıt bildirimi sunar.
-- **Yerel Ağ:** Normal bir ağ taraması, kurulu yardımcı servis aracılığıyla seçili tüm alt ağlarda MAC aramasını ayrı bir düğme ya da tarama başına parola olmadan kendiliğinden tamamlar. Doğrudan arama aynı anda 32 ping ile sınırlıdır ve normal taramada görünmeyen aygıtları da ekler.
+- **Harf Biçimleri:** Türkçe/İngilizce İ/ı kurallarıyla 14 metin ve kod biçimi, canlı önizlemeyle.
+- **Harf Biçimleri:** Satır satır toplu dönüştürme, kısaltma ve sayı bölme, Latin harf sadeleştirme.
+- **Harf Biçimleri:** Tüm biçimler karşılaştırılabilir, tek tek ya da toplu kopyalanabilir; bir sonuç yeni girdi olarak kullanılabilir.
+- **Harf Biçimleri:** Metin istatistikleri gösterilir, işlem yerelde kalır ve girdi 64 KiB ile sınırlıdır.
+- **Pratik Araçlar:** Sol menüde JSON, Base64, URL kodlama, JWT, SHA-256/SHA-512 ve UUID için ayrı, çevrimdışı bir çalışma alanı.
+- **Pratik Araçlar:** Parola ve belirteç üretir, Unix zamanını dönüştürür, satırları karşılaştırır, metin ya da Wi-Fi QR kodu oluşturur.
+- **Pratik Araçlar:** Arama, kalıcı sık kullanılanlar, örnekler, geçici taslaklar, kopyalama ve metin/PNG dışa aktarma içerir.
+- **Pratik Araçlar:** JSON büyük sayıları ve anahtar sırasını korur; JWT imzaları doğrulanmaz.
+- **Hava Durumu:** Menü çubuğu sıcaklığı ve bir durum simgesini gösterir; hissedilen sıcaklık isteğe bağlıdır.
+- **Hava Durumu:** Paneller saatlik ve beş günlük tahmini gösterir.
+- **Hava Durumu:** Bir il ya da ilçe arayıp konumunu seçebilirsin; seçim uygulama yeniden açıldığında korunur.
+- **Hava Durumu:** Konum panelden ya da Menü Çubuğu ayarlarından değiştirilebilir.
+- **Hava Durumu:** Veriler saatte bir yenilenir; bağlantı hatalarında son başarılı veri tutulur.
+- **USB Çıkarma Yöneticisi:** Harici fiziksel diskleri ve bölümlerini listeler; güvenli tekli ya da toplu çıkarma sunar.
+- **USB Çıkarma Yöneticisi:** Diski kullanan süreçleri ve açık dosyaları gösterir; Finder’a ya da uygulamaya geçebilir.
+- **USB Çıkarma Yöneticisi:** Dahili ve başlangıç diskleri korunur; yeniden takılan bir disk eski seçimi devralmaz.
+- **Yerel Ağ:** Aygıtları ad, üretici, tür, IP/MAC ve gecikmeye göre listeler.
+- **Yerel Ağ:** Wi-Fi, Ethernet ve elle eklenen VLAN aralıkları dahil birden çok ağ birlikte taranabilir.
+- **Yerel Ağ:** Ayrıntı paneli ağ haritası, canlı ping, port taraması, risk uyarıları, Wake-on-LAN ve yeni aygıt bildirimi sunar.
+- **Yerel Ağ:** Normal bir tarama, yardımcı servis aracılığıyla seçili tüm alt ağlarda MAC adreslerini ek düğme ya da parola olmadan bulur.
+- **Yerel Ağ:** Doğrudan arama, normal taramada görünmeyen aygıtları da ekler.
 - **Güç Zamanlaması:** Yinelenen uyanma/açılma ve uyku/kapanma saatleri ile tek seferlik olaylar.
 
 ### Improved
-- **Araç arayüzleri:** 57 katalog girdisi için ekranların ve yönlendirmenin envanteri çıkarıldı. Dar bir pencerede başlık eylemleri alt satıra geçer; kısa ayar ekranları kaydırılabilir.
-- **Araç arayüzleri:** USB/Thunderbolt, disk sağlığı, Bluetooth, ağ trafiği ve başlangıç öğelerinde yükleniyor, yenileniyor, boş ve hata durumları ayrıldı. Ekran kaydı hazırlanıyor/kaydediliyor aşamalarını gösterir; dosya tamamlandığında başarı bildirilir.
-- **Araç performansı:** Ağ Trafiği gruplarının toplamları tek geçişte hesaplanır. Sıfırla artık fazladan bir `nettop` başlatmıyor; bekleyen eski sonuçlar yeni oturuma sızmaz.
-- **Araç performansı:** Harici disk yokken USB çıkarma listesi üç yerine tek bir `diskutil` sorgusu yapar. Hava Durumu, dakikada bir denetim döngüsü yerine doğrudan saatlik yenileme zamanını bekler; konum seçili değilse zamanlayıcı başlamaz.
-- **Yerel Ağ:** Diğer alt ağlardaki MAC bilgisi SNMP hedef IP–arayüz eşleştirmesini kullanır; eşleştirilemeyen arayüz MAC’leri için bir açıklama, doğrudan ARP sonuçlarına ve arayüz/adres süzgecine öncelik verilir.
+- **Araç arayüzleri:** Dar bir pencerede başlık eylemleri alt satıra geçer; kısa ayar ekranları kaydırılabilir.
+- **Araç arayüzleri:** USB/Thunderbolt, disk sağlığı, Bluetooth, ağ trafiği ve başlangıç öğeleri ayrı yükleniyor, boş ve hata durumları gösterir.
+- **Araç arayüzleri:** Ekran kaydı hazırlanıyor ve kaydediliyor aşamalarını gösterir; dosya tamamlandığında başarı bildirilir.
+- **Araç performansı:** Ağ Trafiği’nde Sıfırla artık fazladan bir `nettop` başlatmıyor; eski sonuçlar yeni oturuma sızmaz.
+- **Araç performansı:** Harici disk yokken USB çıkarma listesi üç yerine tek bir `diskutil` sorgusu yapar.
+- **Araç performansı:** Hava Durumu dakikada bir denetim yerine saatlik yenilemeyi bekler; konum seçili değilse zamanlayıcı çalışmaz.
+- **Yerel Ağ:** Diğer alt ağlardaki MAC adresleri SNMP ile eşleştirilir; eşleştirilemeyen arayüz MAC’leri için bir açıklama gösterilir.
 
 ### Fixed
-- **Araç arayüzleri:** Arama odağı ve ağ haritasına klavyeyle erişim düzeltildi. Ses çıkışı hataları artık görünüyor.
-- **Yerel Ağ:** MAC araması sırasında kaldırılmış bir ağ için sonuç yazılmaz. Geçici yol yalnızca başarıyla eklendiyse temizlenir; yalnızca Bonjour ile bulunan aygıtlar da listelenir.
-- **Yerel Ağ:** Sihirbazdaki yardımcının servis kimliği, dosya yolu ve XPC adı korunur; normal bir tarama yeniden kurulum/onay tetiklemez.
+- **Araç arayüzleri:** Arama odağı ve ağ haritasına klavyeyle erişim düzeltildi.
+- **Araç arayüzleri:** Ses çıkışı hataları artık görünüyor.
+- **Yerel Ağ:** MAC araması artık kaldırılmış bir ağ için sonuç yazmıyor.
+- **Yerel Ağ:** Yalnızca Bonjour ile bulunan aygıtlar da listelenir.
+- **Yerel Ağ:** Normal bir tarama artık yardımcının yeniden kurulumunu ya da onayını tetiklemiyor.
 
 ## 0.1.3 — November 4, 2026
 
