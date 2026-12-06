@@ -99,6 +99,8 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         FocusRelease.install()
         LaunchDestination.migrateMergedPages()
         ConnectionWatchService.shared.start()
+        PocketNotificationCenter.shared.install()
+        ForgottenGuardService.shared.start()
         PocketDock.apply()
         let commandService = SwitcherCommandService(controller: .shared)
         switcherCommandListener = try? SwitcherCLIListener(portName: SwitcherCLITransport.portName(bundleIdentifier: Bundle.main.bundleIdentifier ?? "com.doancan.MacPocket")) { request in
