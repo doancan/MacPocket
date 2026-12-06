@@ -123,6 +123,45 @@ jobs:
   # One stable check name for branch protection. `always()` matters: without it a failed job would leave this
   # one skipped, and a skipped required check counts as passing. The three jobs may be skipped only when
   # `changes` succeeded and said nothing needs building; any other combination fails.
+  # The release workflow builds the optimized app; from scratch that is most of a release. Tag runs cannot reuse a
+  # cache saved by another tag, so main keeps a release-configuration build warm for them. The tagged commit has
+  # already passed CI on main, so its own release build is in the cache by the time the tag is pushed. A failure
+  # here only costs the next release time, so it never fails the run the release gate checks.
+  release-cache:
+    name: Release build cache
+    if: github.event_name == 'push'
+    continue-on-error: true
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Name the build cache
+        id: image
+        env:
+          DEPENDENCIES: ${{ hashFiles('Package.swift', 'Package.resolved', 'Packages/*/Package.swift') }}
+        run: |
+          compiler="$(swift --version 2>&1 | shasum | cut -c1-12)"
+          echo "compiler=build-release-v1-${compiler}" >> "$GITHUB_OUTPUT"
+          echo "prefix=build-release-v1-${compiler}-${DEPENDENCIES}" >> "$GITHUB_OUTPUT"
+      - name: Restore build cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
+          restore-keys: |
+            ${{ steps.image.outputs.prefix }}-
+            ${{ steps.image.outputs.compiler }}-
+      - name: Keep unchanged files unchanged for the build system
+        run: scripts/ci/restore-source-times.py .build/ci-source-hashes.json
+      # The same products, in the same configuration, as scripts/build/build-app.sh release.
+      - run: swift build -c release --product MacPocket && swift build -c release --product MacPocketHelper
+      - name: Save build cache
+        if: success() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
   verify:
     name: verify
     needs: [changes, app, packages, localizations]

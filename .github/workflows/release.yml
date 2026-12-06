@@ -65,6 +65,26 @@ jobs:
           [[ -n "$identity" ]]
           echo "SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
           rm "$RUNNER_TEMP/certificate.p12"
+      # CI on main keeps the release-configuration build of this commit warm (job "Release build cache"); restoring
+      # it leaves only what changed to compile. Without a cache the build simply starts from scratch.
+      - name: Name the build cache
+        id: image
+        env:
+          DEPENDENCIES: ${{ hashFiles('Package.swift', 'Package.resolved', 'Packages/*/Package.swift') }}
+        run: |
+          compiler="$(swift --version 2>&1 | shasum | cut -c1-12)"
+          echo "compiler=build-release-v1-${compiler}" >> "$GITHUB_OUTPUT"
+          echo "prefix=build-release-v1-${compiler}-${DEPENDENCIES}" >> "$GITHUB_OUTPUT"
+      - name: Restore build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
+          restore-keys: |
+            ${{ steps.image.outputs.prefix }}-
+            ${{ steps.image.outputs.compiler }}-
+      - name: Keep unchanged files unchanged for the build system
+        run: scripts/ci/restore-source-times.py .build/ci-source-hashes.json
       - name: Build signed Apple Silicon app
         env:
           FILTER_HOST_PROFILE: ${{ secrets.MACPOCKET_FILTER_HOST_PROFILE }}
