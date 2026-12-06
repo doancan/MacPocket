@@ -17,6 +17,9 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ### Fixed
 - **Fare:** Bir tuş ya da kısayol kaydederken macOS MacPocket’i duraklatırsa fare tuşları artık çalışmaya devam eder.
 
+### Fixed
+- **Gizli Ayarlar:** Finder’da ya da Terminal’de yapılan bir değişiklik, MacPocket’e döndüğünde sayfada hemen görünür.
+
 ## 1.3.3 — December 6, 2026
 
 ### Features

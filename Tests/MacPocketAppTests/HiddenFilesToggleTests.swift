@@ -106,3 +106,32 @@ private actor FakeRestarter: HiddenSettingsRestarting {
         XCTAssertEqual(restarted, [.finder], "Finder restarted once, not twice")
     }
 }
+
+/// The Gizli Ayarlar page read the values in effect only when it appeared, so a change made meanwhile in Terminal or
+/// Finder (⇧⌘.) kept showing the old state. It now reads them again whenever MacPocket comes to the front.
+@MainActor final class HiddenSettingsModelTests: XCTestCase {
+    func testComingToTheFrontReadsAChangeMadeElsewhereAndKeepsStagedEdits() throws {
+        let setting = try XCTUnwrap(HiddenSetting.setting(id: "finder.AppleShowAllFiles"))
+        let other = try XCTUnwrap(HiddenSetting.catalog.first { candidate in
+            guard candidate.id != setting.id, case .toggle = candidate.kind else { return false }
+            return true
+        })
+        let store = FakeStore(), center = NotificationCenter()
+        let model = HiddenSettingsModel(service: HiddenSettingsService(store: store, restarter: FakeRestarter()), notifications: center)
+        model.reload()
+        XCTAssertEqual(model.value(setting), .bool(false))
+        model.stage(other, .bool(model.value(other) != .bool(true)))
+        let staged = Set(model.drafts.keys)
+
+        store.external(true, key: setting.key)
+        let reloaded = expectation(description: "reloaded")
+        let watch = model.$states.dropFirst().sink { _ in reloaded.fulfill() }
+        center.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        wait(for: [reloaded], timeout: 2)
+        watch.cancel()
+
+        XCTAssertEqual(model.value(setting), .bool(true))
+        XCTAssertEqual(Set(model.drafts.keys), staged, "staged edits survive the reload")
+        XCTAssertFalse(staged.isEmpty)
+    }
+}
