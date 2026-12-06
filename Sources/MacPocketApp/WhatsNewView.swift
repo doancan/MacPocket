@@ -193,14 +193,17 @@ private struct WhatsNewReleaseBody: View {
 
     private func rows(_ items: [ReleaseNotes.Item]) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                WhatsNewItemRow(item: item, open: open)
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                // One change can take several lines with the same area; the link goes on the first only.
+                let startsArea = index == 0 || items[index - 1].areaKey != item.areaKey
+                WhatsNewItemRow(item: item, open: startsArea ? open : nil)
             }
         }
     }
 }
 
-/// One change as a dashed list line: "– Area: what changed", with a quiet "Aç" link when the area has a page.
+/// One change as a dashed list line: "– Area: what changed", with a quiet "Aç" link when the area has a page
+/// and `open` is given.
 private struct WhatsNewItemRow: View {
     let item: ReleaseNotes.Item
     let open: ((WhatsNewLink) -> Void)?
