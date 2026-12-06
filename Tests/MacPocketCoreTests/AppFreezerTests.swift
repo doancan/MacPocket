@@ -18,39 +18,39 @@ final class AppFreezerTests: XCTestCase {
     }
 
     func testFreezesOnlyAfterTheDelayInTheBackground() {
-        XCTAssertNil(AppFreezer.decide(app(idle: 4.9), settings: settings, now: now))
-        XCTAssertEqual(AppFreezer.decide(app(idle: 5), settings: settings, now: now), .freeze)
-        XCTAssertNil(AppFreezer.decide(app(front: true, idle: 60), settings: settings, now: now), "never the app in front")
-        XCTAssertNil(AppFreezer.decide(app("com.apple.Safari", idle: 60), settings: settings, now: now), "no rule, no freeze")
+        XCTAssertNil(AppFreezer.decide(app(idle: 4.9), settings: settings, now: now, onBattery: false))
+        XCTAssertEqual(AppFreezer.decide(app(idle: 5), settings: settings, now: now, onBattery: false), .freeze)
+        XCTAssertNil(AppFreezer.decide(app(front: true, idle: 60), settings: settings, now: now, onBattery: false), "never the app in front")
+        XCTAssertNil(AppFreezer.decide(app("com.apple.Safari", idle: 60), settings: settings, now: now, onBattery: false), "no rule, no freeze")
     }
 
     func testThawsWhenBroughtForwardRuleRemovedOrFeatureOff() {
-        XCTAssertEqual(AppFreezer.decide(app(front: true, idle: 0, frozen: true), settings: settings, now: now), .thaw)
-        XCTAssertNil(AppFreezer.decide(app(idle: 10, frozen: true), settings: settings, now: now), "stays frozen")
+        XCTAssertEqual(AppFreezer.decide(app(front: true, idle: 0, frozen: true), settings: settings, now: now, onBattery: false), .thaw)
+        XCTAssertNil(AppFreezer.decide(app(idle: 10, frozen: true), settings: settings, now: now, onBattery: false), "stays frozen")
         var off = settings
         off.enabled = false
-        XCTAssertEqual(AppFreezer.decide(app(idle: 10, frozen: true), settings: off, now: now), .thaw)
+        XCTAssertEqual(AppFreezer.decide(app(idle: 10, frozen: true), settings: off, now: now, onBattery: false), .thaw)
         var noRule = settings
         noRule.rules = []
-        XCTAssertEqual(AppFreezer.decide(app(idle: 10, frozen: true), settings: noRule, now: now), .thaw)
+        XCTAssertEqual(AppFreezer.decide(app(idle: 10, frozen: true), settings: noRule, now: now, onBattery: false), .thaw)
     }
 
     func testManualFreezeIgnoresRulesAndTheSwitchAndThawsOnlyInFront() {
         var off = settings
         off.enabled = false
         off.rules = []
-        XCTAssertNil(AppFreezer.decide(app("com.apple.Safari", idle: 0, manual: true), settings: off, now: now))
-        XCTAssertNil(AppFreezer.decide(app("com.apple.Safari", idle: 0, manual: true), settings: settings, now: now))
-        XCTAssertEqual(AppFreezer.decide(app("com.apple.Safari", front: true, idle: 0, manual: true), settings: off, now: now), .thaw)
-        XCTAssertEqual(AppFreezer.decide(app("com.apple.finder", idle: 0, manual: true), settings: off, now: now), .thaw)
+        XCTAssertNil(AppFreezer.decide(app("com.apple.Safari", idle: 0, manual: true), settings: off, now: now, onBattery: false))
+        XCTAssertNil(AppFreezer.decide(app("com.apple.Safari", idle: 0, manual: true), settings: settings, now: now, onBattery: false))
+        XCTAssertEqual(AppFreezer.decide(app("com.apple.Safari", front: true, idle: 0, manual: true), settings: off, now: now, onBattery: false), .thaw)
+        XCTAssertEqual(AppFreezer.decide(app("com.apple.finder", idle: 0, manual: true), settings: off, now: now, onBattery: false), .thaw)
     }
 
     func testSystemAppsAndMacPocketAreNeverFrozenEvenWithARule() {
         var risky = settings
         risky.rules = [AppFreezeRule(bundleID: "com.apple.finder", delayMinutes: 1), AppFreezeRule(bundleID: "com.doancan.MacPocket", delayMinutes: 1)]
-        XCTAssertNil(AppFreezer.decide(app("com.apple.finder", idle: 99), settings: risky, now: now))
-        XCTAssertNil(AppFreezer.decide(app("com.doancan.MacPocket", idle: 99), settings: risky, now: now))
-        XCTAssertEqual(AppFreezer.decide(app("com.apple.finder", idle: 99, frozen: true), settings: risky, now: now), .thaw)
+        XCTAssertNil(AppFreezer.decide(app("com.apple.finder", idle: 99), settings: risky, now: now, onBattery: false))
+        XCTAssertNil(AppFreezer.decide(app("com.doancan.MacPocket", idle: 99), settings: risky, now: now, onBattery: false))
+        XCTAssertEqual(AppFreezer.decide(app("com.apple.finder", idle: 99, frozen: true), settings: risky, now: now, onBattery: false), .thaw)
     }
 
     func testTerminalsIDEsAndBothMacPocketBuildsAreProtectedWithAReason() {
@@ -86,6 +86,54 @@ final class AppFreezerTests: XCTestCase {
         var disabled = settings
         disabled.enabled = false
         XCTAssertFalse(disabled.hasWork)
+    }
+
+    func testBatteryOnlyRuleFreezesOnBatteryAndThawsWhenPluggedIn() {
+        var batteryOnly = settings
+        batteryOnly.rules = [AppFreezeRule(bundleID: "com.google.Chrome", delayMinutes: 5, onlyOnBattery: true)]
+        XCTAssertNil(AppFreezer.decide(app(idle: 60), settings: batteryOnly, now: now, onBattery: false))
+        XCTAssertEqual(AppFreezer.decide(app(idle: 60), settings: batteryOnly, now: now, onBattery: true), .freeze)
+        XCTAssertEqual(AppFreezer.decide(app(idle: 60, frozen: true), settings: batteryOnly, now: now, onBattery: false), .thaw)
+        XCTAssertNil(AppFreezer.decide(app(idle: 60, frozen: true), settings: batteryOnly, now: now, onBattery: true))
+        XCTAssertNil(AppFreezer.decide(app("com.apple.Safari", idle: 0, manual: true), settings: batteryOnly, now: now, onBattery: false),
+                     "a manual freeze does not follow the power source")
+    }
+
+    func testRulesSavedBeforeTheBatteryOptionKeepTheirDelay() throws {
+        // What 1.3.0 stored: rules without `onlyOnBattery`.
+        let defaults = temporaryDefaults()
+        let json = #"{"enabled":true,"rules":[{"bundleID":"com.google.Chrome","delayMinutes":15},{"bundleID":"com.tinyspeck.slackmacgap","delayMinutes":1}]}"#
+        defaults.set(Data(json.utf8), forKey: AppFreezerSettings.storageKey)
+        let loaded = AppFreezerSettings.load(from: defaults)
+        XCTAssertTrue(loaded.enabled)
+        XCTAssertEqual(loaded.rules, [AppFreezeRule(bundleID: "com.google.Chrome", delayMinutes: 15),
+                                      AppFreezeRule(bundleID: "com.tinyspeck.slackmacgap", delayMinutes: 1)])
+        XCTAssertFalse(loaded.rules.contains(where: \.onlyOnBattery))
+    }
+
+    func testBatteryOptionSurvivesSaving() {
+        let defaults = temporaryDefaults()
+        var stored = settings
+        stored.rules = [AppFreezeRule(bundleID: "com.google.Chrome", delayMinutes: 30, onlyOnBattery: true)]
+        stored.save(to: defaults)
+        XCTAssertEqual(AppFreezerSettings.load(from: defaults), stored)
+    }
+
+    func testAudioClientsAreTheProcessesCoreAudioHoldsAssertionsFor() {
+        let report = PMAssertionParser.parse("""
+        Listed by owning process:
+           pid 533(coreaudiod): [0x0008d82300018896] 00:05:57 PreventUserIdleSystemSleep named: "com.apple.audio.context8.preventuseridlesleep"
+        \tCreated for PID: 4120.
+        \tResources: audio-out BuiltInSpeakerDevice
+           pid 533(coreaudiod): [0x0008d82300018897] 00:01:00 PreventUserIdleSystemSleep named: "com.apple.audio.context9.preventuseridlesleep"
+        \tCreated for PID: 4300.
+        \tResources: audio-in BuiltInMicrophoneDevice
+           pid 17193(caffeinate): [0x001192ea0001968c] 00:00:53 PreventUserIdleSystemSleep named: "caffeinate command-line tool"
+        \tDetails: caffeinate asserting for 300 secs
+           pid 65261(Claude): [0x000fe1dc00019172] 30:48:36 NoIdleSleepAssertion named: "Electron"
+        """)
+        XCTAssertEqual(report.assertions.first?.createdForPID, 4120)
+        XCTAssertEqual(report.audioClientPIDs, [4120, 4300])
     }
 }
 
@@ -528,4 +576,76 @@ final class AppFreezerControllerTests: XCTestCase {
         XCTAssertEqual(signals.pids(SIGCONT), [chrome], "PID 200 now belongs to another app and is left alone")
         XCTAssertNil(store.stringArray(forKey: AppFreezerController.legacyRecordKey))
     }
+
+    // MARK: Power source and audio
+
+    private func quiet(onBattery: Bool = false) -> FreezeConditions { FreezeConditions(onBattery: onBattery, audioClientPIDs: []) }
+
+    func testAnAppPlayingAudioThroughAHelperIsNotFrozen() {
+        let freezer = controller(settings(rules: [AppFreezeRule(bundleID: "com.apple.Safari", delayMinutes: 1)]))
+        freezer.evaluate(now: start, processes: table)
+        // Safari's page (WebContent 202) is playing a video.
+        freezer.evaluate(now: start + 120, conditions: FreezeConditions(onBattery: false, audioClientPIDs: [202]), processes: table)
+        XCTAssertNil(freezer.frozen[safari])
+        XCTAssertTrue(signals.sent.isEmpty)
+        freezer.evaluate(now: start + 135, conditions: quiet(), processes: table)
+        XCTAssertNotNil(freezer.frozen[safari], "frozen once the audio stops")
+    }
+
+    func testNothingNewIsFrozenWhileAudioActivityIsUnknown() {
+        let freezer = controller(settings())
+        freezer.evaluate(now: start, processes: table)
+        freezer.evaluate(now: start + 600, conditions: FreezeConditions(onBattery: false, audioClientPIDs: nil), processes: table)
+        XCTAssertTrue(freezer.frozen.isEmpty)
+        XCTAssertEqual(freezer.freezeNow(safari, now: start + 600, audioClientPIDs: nil, processes: table), .audioUnknown)
+        XCTAssertTrue(signals.sent.isEmpty)
+    }
+
+    func testFreezeNowRefusesAnAppPlayingAudio() {
+        XCTAssertEqual(controller(settings()).freezeNow(safari, now: start, audioClientPIDs: [safari], processes: table), .playingAudio)
+        XCTAssertTrue(signals.sent.isEmpty)
+    }
+
+    func testFreezeNowExplainsWhyAnAppCannotBeFrozen() {
+        let freezer = controller(settings())
+        XCTAssertEqual(freezer.freezeNow(300, now: start, audioClientPIDs: [], processes: table), .notFreezable)
+        XCTAssertEqual(freezer.freezeNow(safari, now: start, audioClientPIDs: [], processes: table), .frozen)
+        XCTAssertEqual(freezer.freezeNow(safari, now: start, audioClientPIDs: [], processes: table), .notFreezable, "already frozen")
+    }
+
+    func testBatteryOnlyRuleFollowsThePowerSource() {
+        let freezer = controller(settings(rules: [AppFreezeRule(bundleID: "com.google.Chrome", delayMinutes: 5, onlyOnBattery: true)]))
+        freezer.evaluate(now: start, conditions: quiet(), processes: table)
+        freezer.evaluate(now: start + 600, conditions: quiet(onBattery: false), processes: table)
+        XCTAssertNil(freezer.frozen[chrome], "plugged in")
+        freezer.evaluate(now: start + 615, conditions: quiet(onBattery: true), processes: table)
+        XCTAssertNotNil(freezer.frozen[chrome])
+        freezer.evaluate(now: start + 630, conditions: quiet(onBattery: false), processes: nil)
+        XCTAssertNil(freezer.frozen[chrome], "plugging in resumes it")
+        XCTAssertEqual(signals.pids(SIGCONT), [chrome])
+    }
+
+    func testFreezeDueTellsWhetherAudioNeedsReading() {
+        let freezer = controller(settings())
+        XCTAssertFalse(freezer.hasFreezeDue(now: start, onBattery: false), "not observed yet")
+        freezer.evaluate(now: start, conditions: quiet(), processes: nil)
+        XCTAssertFalse(freezer.hasFreezeDue(now: start + 299, onBattery: false))
+        XCTAssertTrue(freezer.hasFreezeDue(now: start + 300, onBattery: false))
+        XCTAssertTrue(signals.sent.isEmpty, "asking changes nothing")
+        freezer.evaluate(now: start + 300, conditions: quiet(), processes: table)
+        XCTAssertFalse(freezer.hasFreezeDue(now: start + 400, onBattery: false), "already frozen")
+    }
+}
+
+private extension AppFreezerController {
+    /// The loop with nothing restricting it: on power adapter, no audio playing.
+    func evaluate(now: Date, processes: [ProcessLineage]?) {
+        evaluate(now: now, conditions: FreezeConditions(onBattery: false, audioClientPIDs: []), processes: processes)
+    }
+
+    func freezeNow(_ pid: pid_t, now: Date, processes: [ProcessLineage]) -> Bool {
+        freezeNow(pid, now: now, audioClientPIDs: [], processes: processes) == .frozen
+    }
+
+    func hasFreezeDue(now: Date) -> Bool { hasFreezeDue(now: now, onBattery: false) }
 }

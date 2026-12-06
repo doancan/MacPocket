@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import MacPocketCore
+import os
 import SwiftUI
 
 /// Connects the freeze loop (`AppFreezerController`) to NSWorkspace: activation, deactivation and exit
@@ -23,8 +24,12 @@ final class AppFreezerService: ObservableObject {
     }
     /// Frozen apps by process ID.
     @Published private(set) var frozen: [pid_t: FrozenApp] = [:]
-    /// The app “Şimdi dondur” is preparing (the process table is read first), so it can't be pressed twice.
+    /// The app “Şimdi dondur” is checking (the process table and audio are read first), so it can't be pressed twice.
     @Published private(set) var pendingFreeze: pid_t?
+    /// Why the last “Şimdi dondur” left the app running.
+    @Published private(set) var notice: String?
+
+    private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "AppFreezer")
 
     private let controller: AppFreezerController
     private var timer: Timer?
@@ -108,38 +113,66 @@ final class AppFreezerService: ObservableObject {
         publish()
     }
 
-    /// Runs the loop. Thawing needs nothing more; freezing needs the process table (to find the app's helpers),
-    /// which is read off the main thread and only when an app is due.
+    /// Runs the loop. Thawing needs nothing more; freezing needs the process table (to find the app's helpers)
+    /// and the audio state (from `pmset`), which are read off the main thread and only when an app is due.
     func evaluate() {
         guard mayFreeze else { return }
-        controller.evaluate(now: Date(), processes: nil)
+        let onBattery = Self.onBattery()
+        controller.evaluate(now: Date(), conditions: FreezeConditions(onBattery: onBattery, audioClientPIDs: nil), processes: nil)
         publish()
-        guard scan == nil, controller.hasFreezeDue(now: Date()) else { return }
+        guard scan == nil, controller.hasFreezeDue(now: Date(), onBattery: onBattery) else { return }
         scan = Task { [weak self] in
+            let audio = await Self.audioClientPIDs()
             let table = await Self.readProcessTable()
             guard let self else { return }
             self.scan = nil
             // Logout may have begun or the module stopped while the table was read.
             guard !Task.isCancelled, self.mayFreeze else { return }
-            self.controller.evaluate(now: Date(), processes: table)
+            self.controller.evaluate(now: Date(), conditions: FreezeConditions(onBattery: Self.onBattery(), audioClientPIDs: audio),
+                                     processes: table)
             self.publish()
         }
     }
 
-    /// Freezes a background app until the person brings it forward or thaws it. Needs the module running: its
-    /// observers are what thaw the app when it comes forward.
-    func freezeNow(_ app: NSRunningApplication) {
+    /// Freezes a background app until the person brings it forward or thaws it, unless it is playing or recording
+    /// sound. Needs the module running: its observers are what thaw the app when it comes forward.
+    func freezeNow(_ pid: pid_t, name: String) {
         guard mayFreeze, pendingFreeze == nil else { return }
-        let pid = app.processIdentifier
         pendingFreeze = pid
+        notice = nil
         freezeTask = Task { [weak self] in
+            let audio = await Self.audioClientPIDs()
             let table = await Self.readProcessTable()
             guard let self else { return }
             self.pendingFreeze = nil
             self.freezeTask = nil
             guard !Task.isCancelled, self.mayFreeze else { return }
-            self.controller.freezeNow(pid, now: Date(), processes: table)
+            switch self.controller.freezeNow(pid, now: Date(), audioClientPIDs: audio, processes: table) {
+            case .frozen, .notFreezable:
+                break
+            case .playingAudio:
+                self.notice = String(localized: "\(name) ses çaldığı ya da kaydettiği için dondurulmadı.")
+            case .audioUnknown:
+                self.notice = String(localized: "\(name) dondurulmadı: ses çalıp çalmadığı okunamadı.")
+            }
             self.publish()
+        }
+    }
+
+    func dismissNotice() { notice = nil }
+
+    private static func onBattery() -> Bool { PowerInspector.isOnBatteryPower() }
+
+    /// Processes playing or recording sound, from the power assertions coreaudiod holds for them (the reader the
+    /// Power center uses); nil when `pmset` could not be read.
+    private static func audioClientPIDs() async -> Set<pid_t>? {
+        do {
+            return try await PowerCommandReader.assertions().audioClientPIDs
+        } catch is CancellationError {
+            return nil
+        } catch {
+            logger.error("Audio activity unreadable: \(error.localizedDescription, privacy: .public)")
+            return nil
         }
     }
 
@@ -200,113 +233,6 @@ private final class WorkspaceRunningApps: RunningAppsReading {
             return FreezerRunningApp(pid: app.processIdentifier, bundleID: bundleID, isFrontmost: app.processIdentifier == front,
                                      bundlePath: app.bundleURL?.resolvingSymlinksInPath().path)
         }
-    }
-}
-
-/// Tools → Uygulama Dondurucu.
-struct AppFreezerView: View {
-    @ObservedObject private var service = AppFreezerService.shared
-    @State private var running: [NSRunningApplication] = []
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            PocketPageHeading(title: "Uygulama Dondurucu",
-                              subtitle: "Seçtiğin uygulamalar arka planda bir süre kalınca dondurulur ve işlemci kullanmaz; öne geldiklerinde anında çözülür.",
-                              icon: "snowflake") {
-                Toggle("Uygulama dondurucu", isOn: $service.settings.enabled)
-                    .pocketSwitch().labelsHidden()
-            }
-            PocketMessage("Arka planda müzik çalan, dosya indiren veya senkronize eden uygulamaları ekleme: dondurulduklarında bu işler de durur.", tone: .neutral)
-            ScrollView {
-                VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                    rules
-                    current
-                }
-                .padding(.bottom, PocketSpacing.l)
-            }
-        }
-        .pocketPage()
-        .onAppear(perform: reload)
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in reload() }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in reload() }
-    }
-
-    private func reload() {
-        running = NSWorkspace.shared.runningApplications
-            .filter { $0.activationPolicy == .regular && AppFreezer.canFreeze($0.bundleIdentifier ?? "") && $0.processIdentifier != getpid() }
-            .sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
-    }
-
-    private var rules: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Kurallar", icon: "list.bullet")
-            if service.settings.rules.isEmpty {
-                Text("Henüz kural yok. Aşağıdan çalışan bir uygulamayı ekleyebilir ya da Uygulamalar klasöründen seçebilirsin.")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach($service.settings.rules) { $rule in
-                HStack(spacing: PocketSpacing.m) {
-                    PocketAppIcon(url: NSWorkspace.shared.urlForApplication(withBundleIdentifier: rule.bundleID), size: 24)
-                    Text(Self.name(rule.bundleID))
-                    Spacer()
-                    Picker("Bekleme", selection: $rule.delayMinutes) {
-                        ForEach(AppFreezeRule.delayChoices, id: \.self) { Text("\($0) dk sonra").tag($0) }
-                    }
-                    .labelsHidden().fixedSize()
-                        .pocketMenuPicker()
-                    Button { service.settings.rules.removeAll { $0.bundleID == rule.bundleID } } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("\(Self.name(rule.bundleID)) kuralını kaldır")
-                }
-            }
-            Button { chooseApplications() } label: { Label("Uygulama ekle…", systemImage: "plus") }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pocketCard()
-    }
-
-    private var current: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Çalışan uygulamalar", icon: "app.badge")
-            ForEach(running, id: \.processIdentifier) { app in
-                let pid = app.processIdentifier
-                let isFrozen = service.frozen[pid] != nil
-                let ruled = service.settings.rules.contains { $0.bundleID == app.bundleIdentifier }
-                HStack(spacing: PocketSpacing.m) {
-                    if let icon = app.icon { Image(nsImage: icon).resizable().frame(width: 22, height: 22) }
-                    Text(app.localizedName ?? app.bundleIdentifier ?? "?")
-                    if isFrozen { PocketStatusBadge(text: "Donduruldu", systemImage: "snowflake", tone: .accent) }
-                    Spacer()
-                    if !ruled, let bundleID = app.bundleIdentifier {
-                        Button("Kural ekle") { service.settings.rules.append(AppFreezeRule(bundleID: bundleID)) }.controlSize(.small)
-                    }
-                    if isFrozen {
-                        Button("Çöz") { service.thaw(pid) }.controlSize(.small)
-                    } else {
-                        Button("Şimdi dondur") { service.freezeNow(app) }.controlSize(.small)
-                            .disabled(app.isActive || !service.moduleRunning || service.pendingFreeze != nil)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pocketCard()
-    }
-
-    private static func name(_ bundleID: String) -> String {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
-            .map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? bundleID
-    }
-
-    private func chooseApplications() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.application]
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.allowsMultipleSelection = true
-        guard panel.runModal() == .OK else { return }
-        let ids = panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }
-            .filter { AppFreezer.canFreeze($0) && !service.settings.rules.map(\.bundleID).contains($0) }
-        service.settings.rules.append(contentsOf: ids.map { AppFreezeRule(bundleID: $0) })
     }
 }
 

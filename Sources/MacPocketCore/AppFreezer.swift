@@ -8,13 +8,28 @@ public struct AppFreezeRule: Codable, Hashable, Identifiable, Sendable {
     public let bundleID: String
     /// Minutes in the background before freezing.
     public var delayMinutes: Int
+    /// Freeze only while the Mac runs on battery; plugging in resumes the app.
+    public var onlyOnBattery: Bool
 
-    public init(bundleID: String, delayMinutes: Int = 5) {
+    public init(bundleID: String, delayMinutes: Int = Self.defaultDelayMinutes, onlyOnBattery: Bool = false) {
         self.bundleID = bundleID
         self.delayMinutes = delayMinutes
+        self.onlyOnBattery = onlyOnBattery
     }
 
     public static let delayChoices = [1, 5, 15, 30, 60]
+    public static let defaultDelayMinutes = 5
+
+    private enum CodingKeys: String, CodingKey { case bundleID, delayMinutes, onlyOnBattery }
+
+    /// Rules live inside the `rules` array, which settings repair replaces as a whole; an option missing from a
+    /// rule saved by an earlier version therefore takes its default here instead of failing the whole list.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        bundleID = try container.decode(String.self, forKey: .bundleID)
+        delayMinutes = try container.decodeIfPresent(Int.self, forKey: .delayMinutes) ?? Self.defaultDelayMinutes
+        onlyOnBattery = try container.decodeIfPresent(Bool.self, forKey: .onlyOnBattery) ?? false
+    }
 }
 
 public struct AppFreezerSettings: DefaultedSettings, Equatable, Sendable {
@@ -109,10 +124,11 @@ public enum AppFreezer {
     public enum Decision: Equatable, Sendable { case freeze, thaw }
 
     /// What to do with one app now. Every frozen app thaws when it comes to the front. One frozen by a rule also
-    /// thaws when the rule goes or the feature is turned off; one the person froze stays until they bring it
-    /// forward or thaw it. Ruled background apps past their delay are frozen.
-    public static func decide(_ app: AppState, settings: AppFreezerSettings, now: Date) -> Decision? {
-        let rule = settings.rules.first { $0.bundleID == app.bundleID }
+    /// thaws when the rule goes, the feature is turned off, or the rule is for battery only and the Mac is
+    /// plugged in; one the person froze stays until they bring it forward or thaw it. Ruled background apps past
+    /// their delay are frozen.
+    public static func decide(_ app: AppState, settings: AppFreezerSettings, now: Date, onBattery: Bool) -> Decision? {
+        let rule = settings.rules.first { $0.bundleID == app.bundleID }.flatMap { !$0.onlyOnBattery || onBattery ? $0 : nil }
         switch app.frozen {
         case .manual?:
             return app.isFrontmost || !canFreeze(app.bundleID) ? .thaw : nil
@@ -121,6 +137,7 @@ public enum AppFreezer {
         case nil:
             break
         }
+        // `rule` is nil here also for a battery-only rule while plugged in.
         guard settings.enabled, let rule, canFreeze(app.bundleID), !app.isFrontmost else { return nil }
         return now.timeIntervalSince(app.backgroundSince) >= Double(rule.delayMinutes) * 60 ? .freeze : nil
     }
