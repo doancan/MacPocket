@@ -155,4 +155,30 @@ final class QuickActionsTests: XCTestCase {
         }
         XCTAssertLessThan(Date().timeIntervalSince(started), 0.9)
     }
+
+    func testADiskWithoutAnIdentityIsNeverTreatedAsTheSameDisk() {
+        let unknown = MountedVolume(url: URL(fileURLWithPath: "/Volumes/NO NAME"), identity: nil, name: "NO NAME",
+                                    isEjectable: true, isRemovable: true, isInternal: false, isRoot: false)
+        let result = VolumeEjection.stillAttached([unknown], current: [unknown])
+        XCTAssertTrue(result.volumes.isEmpty)
+        XCTAssertEqual(result.skipped, [.init(name: "NO NAME", reason: "aynı disk olduğu doğrulanamadı")])
+    }
+
+    func testACancelledRunStopsInsteadOfReportingTheRestAsFailed() async {
+        let disks = FakeDisks(["/Volumes/A", "/Volumes/B", "/Volumes/C"])
+        let queue = ["/Volumes/A", "/Volumes/B", "/Volumes/C"].map { volume($0, ejectable: true) }
+        let task = Task {
+            await VolumeEjection.eject(queue,
+                                       eject: { url in
+                                           if url.path == "/Volumes/A" { try await Task.sleep(for: .seconds(60)) }
+                                           try disks.eject(url)
+                                       },
+                                       isMounted: { disks.isMounted($0) })
+        }
+        try? await Task.sleep(for: .milliseconds(50))
+        task.cancel()
+        let result = await task.value
+        XCTAssertTrue(disks.ejectCalls.isEmpty, "no disk is started after the cancellation")
+        XCTAssertEqual(result, VolumeEjectionReport(ejected: [], failures: []))
+    }
 }

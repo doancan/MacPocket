@@ -50,15 +50,16 @@ public enum QuickAction: String, CaseIterable, Identifiable, Sendable {
 /// A mounted volume, reduced to what decides whether it may be ejected.
 public struct MountedVolume: Equatable, Sendable {
     public let url: URL
-    /// Tells this disk from another one mounted at the same path later ("NO NAME", "Untitled").
-    public let identity: String
+    /// Tells this disk from another one mounted at the same path later ("NO NAME", "Untitled"); nil when macOS
+    /// gives none, and such a disk can never be confirmed to be the same one.
+    public let identity: String?
     public let name: String
     public let isEjectable: Bool
     public let isRemovable: Bool
     public let isInternal: Bool
     public let isRoot: Bool
 
-    public init(url: URL, identity: String, name: String, isEjectable: Bool, isRemovable: Bool, isInternal: Bool, isRoot: Bool) {
+    public init(url: URL, identity: String?, name: String, isEjectable: Bool, isRemovable: Bool, isInternal: Bool, isRoot: Bool) {
         self.url = url
         self.identity = identity
         self.name = name
@@ -125,13 +126,18 @@ public enum VolumeEjection {
     }
 
     /// Splits the disks a question listed into those still attached unchanged (taken from `current`, so their
-    /// location is today's) and those to report instead: gone since, or a different disk now at the same path.
+    /// location is today's) and those to report instead: gone since, a different disk now at the same path, or a
+    /// disk without an identity, which cannot be told from another.
     public static func stillAttached(_ asked: [MountedVolume], current: [MountedVolume])
         -> (volumes: [MountedVolume], skipped: [VolumeEjectionReport.Failure]) {
         var volumes: [MountedVolume] = []
         var skipped: [VolumeEjectionReport.Failure] = []
         for volume in asked {
-            if let same = current.first(where: { $0.identity == volume.identity }) {
+            guard let identity = volume.identity else {
+                skipped.append(.init(name: volume.name, reason: String(localized: "aynı disk olduğu doğrulanamadı")))
+                continue
+            }
+            if let same = current.first(where: { $0.identity == identity }) {
                 volumes.append(same)
             } else if current.contains(where: { $0.url.standardizedFileURL.path == volume.url.standardizedFileURL.path }) {
                 skipped.append(.init(name: volume.name, reason: String(localized: "yerine başka bir disk takıldı")))
@@ -149,6 +155,7 @@ public enum VolumeEjection {
         var ejected: [String] = []
         var failures: [VolumeEjectionReport.Failure] = []
         for volume in volumes {
+            if Task.isCancelled { break }
             guard isMounted(volume.url) else {
                 ejected.append(volume.name)
                 continue
@@ -157,6 +164,7 @@ public enum VolumeEjection {
                 try await withTimeLimit(timeout) { try await eject(volume.url) }
                 ejected.append(volume.name)
             } catch {
+                if Task.isCancelled { break }
                 if isMounted(volume.url) {
                     failures.append(.init(name: volume.name, reason: error.localizedDescription))
                 } else {

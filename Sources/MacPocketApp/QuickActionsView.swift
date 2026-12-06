@@ -235,10 +235,10 @@ final class QuickActionService: ObservableObject {
     }
 
     /// The volume UUID when the file system has one, else the mount's own identifier; both outlive a path being
-    /// reused by another disk.
-    private static func identity(of values: URLResourceValues) -> String {
+    /// reused by another disk. Nil when macOS gives neither.
+    private static func identity(of values: URLResourceValues) -> String? {
         if let uuid = values.volumeUUIDString { return "uuid:\(uuid)" }
-        return "id:\(values.volumeIdentifier.map { String(describing: $0) } ?? "unknown")"
+        return values.volumeIdentifier.map { "id:\(String(describing: $0))" }
     }
 
     private static let isMounted: VolumeEjection.IsMounted = { url in
