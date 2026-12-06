@@ -56,7 +56,7 @@ final class AppFreezerTests: XCTestCase {
     func testTerminalsIDEsAndBothMacPocketBuildsAreProtectedWithAReason() {
         for terminal in ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.Warp-Stable",
                          "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92", "com.apple.dt.Xcode",
-                         "com.jetbrains.intellij", "com.jetbrains.pycharm.ce", "com.google.android.studio"] {
+                         "com.jetbrains.intellij", "com.jetbrains.pycharm.ce", "com.google.android.studio", "com.google.antigravity"] {
             XCTAssertEqual(AppFreezer.protection(for: terminal), .developerTool, terminal)
             XCTAssertFalse(AppFreezer.canFreeze(terminal), terminal)
         }

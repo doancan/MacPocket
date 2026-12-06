@@ -71,7 +71,7 @@ public enum AppFreezer {
         "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty",
         "com.github.wez.wezterm", "co.zeit.hyper", "com.apple.dt.Xcode", "com.microsoft.VSCode", "com.microsoft.VSCodeInsiders",
         "com.vscodium", "com.todesktop.230313mzl4w4u92", "com.exafunction.windsurf", "com.sublimetext.4", "com.panic.Nova",
-        "com.google.android.studio",
+        "com.google.android.studio", "com.google.antigravity",
     ]
     /// Vendors that ship several editions under one prefix (IntelliJ, PyCharm, Fleet…; Warp and Zed channels).
     static let developerToolPrefixes = ["com.jetbrains.", "dev.warp.Warp", "dev.zed.Zed"]
