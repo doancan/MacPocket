@@ -222,23 +222,34 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if BenchmarkModel.shared.isBusy {
+        switch PocketActivity.blocker {
+        case .benchmark:
             let alert = NSAlert()
-            alert.messageText = String(localized: "Performans testi sürüyor")
-            alert.informativeText = String(localized: "Çıkarsan test durdurulur ve sonucu kaydedilmez. Disk testi geçici dosyasını silerek kapanır.")
+            alert.messageText = BusyActivity.benchmark.quitAlert.title
+            alert.informativeText = BusyActivity.benchmark.quitAlert.message
             alert.addButton(withTitle: String(localized: "Durdur ve Çık"))
             alert.addButton(withTitle: String(localized: "Vazgeç"))
-            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+            guard alert.runModal() == .alertFirstButtonReturn else { return cancelTermination() }
             BenchmarkModel.shared.stopAllForTermination()
             return .terminateLater
-        }
-        if PocketOperationState.shared.preventTermination {
+        case .screenRecording:
+            // Quitting (or logging out) must stay possible while recording; it just shouldn't happen by surprise.
             let alert = NSAlert()
-            alert.messageText = String(localized: "Uygulama işlemi sürüyor")
-            alert.informativeText = String(localized: "Homebrew işleminin tamamlanmasını beklemelisin. Sonucu Uygulamalar bölümünde görebilirsin.")
+            alert.messageText = BusyActivity.screenRecording.quitAlert.title
+            alert.informativeText = BusyActivity.screenRecording.quitAlert.message
+            alert.addButton(withTitle: String(localized: "Vazgeç"))
+            alert.addButton(withTitle: String(localized: "Yine de Çık"))
+            NSApp.activate(ignoringOtherApps: true)
+            guard alert.runModal() == .alertSecondButtonReturn else { return cancelTermination() }
+        case let blocker?:
+            let alert = NSAlert()
+            alert.messageText = blocker.quitAlert.title
+            alert.informativeText = blocker.quitAlert.message
             alert.addButton(withTitle: String(localized: "Bekle"))
             alert.runModal()
-            return .terminateCancel
+            return cancelTermination()
+        case nil:
+            break
         }
         let defaults = UserDefaults.standard
         if PocketApplicationState.shared.model.awakeSession?.active == true,
@@ -253,12 +264,19 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
             NSApp.activate(ignoringOtherApps: true)
             let response = alert.runModal()
             if alert.suppressionButton?.state == .on { defaults.set(false, forKey: PocketPreferenceKey.confirmQuitWhileAwake) }
-            if response != .alertFirstButtonReturn { return .terminateCancel }
+            if response != .alertFirstButtonReturn { return cancelTermination() }
         }
         let sshReply = SSHRuntime.shared.prepareToTerminate(sender) { PocketLaunch.terminating = true }
+        if sshReply == .terminateCancel { return cancelTermination() }
         guard sshReply == .terminateNow else { return sshReply }
         PocketLaunch.terminating = true
         return .terminateNow
+    }
+
+    /// Every refusal goes through here, so an update restart waiting on this quit is offered again.
+    private func cancelTermination() -> NSApplication.TerminateReply {
+        NotificationCenter.default.post(name: .pocketTerminationCancelled, object: nil)
+        return .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) {

@@ -23,8 +23,10 @@ final class ScreenRecorderService: NSObject, ObservableObject {
         }
     }
     @Published private(set) var transitioning = false
-    @Published private(set) var isSaving = false
-    @Published private(set) var startedAt: Date?
+    @Published private(set) var isSaving = false { didSet { reportBusy() } }
+    @Published private(set) var startedAt: Date? { didSet { reportBusy() } }
+    /// Whether this recording is registered with the quit guard and the update cue (`PocketOperationState`).
+    private var reportedBusy = false
     @Published private(set) var lastFile: URL?
     @Published private(set) var message: String?
     var recordingShortcut = false { didSet { registerShortcut() } }
@@ -36,6 +38,13 @@ final class ScreenRecorderService: NSObject, ObservableObject {
     private let hud = RecordingHUD()
 
     var isRecording: Bool { startedAt != nil }
+
+    private func reportBusy() {
+        let busy = isRecording || isSaving
+        guard busy != reportedBusy else { return }
+        reportedBusy = busy
+        if busy { PocketOperationState.shared.begin(.screenRecording) } else { PocketOperationState.shared.end(.screenRecording) }
+    }
 
     func stopForModule() {
         moduleRunning = false

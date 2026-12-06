@@ -658,7 +658,7 @@ final class AreaMapModel {
             var hashing = false
             if case .running = duplicateStatus { hashing = true }
             cancelDuplicates()
-            PocketOperationState.shared.preventTermination = true
+            PocketOperationState.shared.begin(.diskCleanup)
             let results = await trashService.remove(requests, mode: removalMode)
             let moved = Set(results.filter(\.succeeded).map(\.id))
             let freed = entries.filter { moved.contains($0.path) }.reduce(Int64(0)) { $0 + $1.allocatedBytes }
@@ -667,7 +667,7 @@ final class AreaMapModel {
             let errors = results.compactMap(\.error)
             failure = errors.isEmpty ? nil : errors.prefix(3).joined(separator: "\n")
             working = false
-            PocketOperationState.shared.preventTermination = false
+            PocketOperationState.shared.end(.diskCleanup)
             if hashing { findDuplicates() }
         }
     }
