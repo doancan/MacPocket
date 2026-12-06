@@ -107,6 +107,8 @@ struct PocketMenuBarView: View {
                 .scrollIndicators(.automatic)
                 .frame(height: groupedContentHeight)
             Divider()
+            UpdateIndicator(placement: .panel,
+                            insets: EdgeInsets(top: PocketSpacing.s, leading: PocketSpacing.s, bottom: 0, trailing: PocketSpacing.s))
             footer.padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
         }
         .frame(width: Self.width)
@@ -117,6 +119,8 @@ struct PocketMenuBarView: View {
         VStack(spacing: 0) {
             detail
             Divider()
+            UpdateIndicator(placement: .panel,
+                            insets: EdgeInsets(top: PocketSpacing.s, leading: PocketSpacing.s, bottom: 0, trailing: PocketSpacing.s))
             footer.padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
         }
         .frame(width: Self.width)

@@ -1,6 +1,7 @@
 import SwiftUI
 import XCTest
 @testable import MacPocketApp
+import MacPocketCore
 
 /// The toolbar carries only what the page in view uses, and Settings has exactly one visible entry.
 @MainActor
@@ -20,5 +21,12 @@ final class PocketToolbarPolicyTests: XCTestCase {
         XCTAssertFalse(PocketToolbarPolicy.showsSettingsButton(sidebar: .all), "the sidebar already has Settings")
         XCTAssertFalse(PocketToolbarPolicy.showsSettingsButton(sidebar: .doubleColumn))
         XCTAssertTrue(PocketToolbarPolicy.showsSettingsButton(sidebar: .detailOnly))
+    }
+
+    func testTheUpdateCueMovesToTheToolbarOnlyWhileTheSidebarIsHidden() {
+        XCTAssertFalse(PocketToolbarPolicy.showsUpdateButton(sidebar: .all, phase: .ready(version: "1.4.0")), "the sidebar shows it")
+        XCTAssertTrue(PocketToolbarPolicy.showsUpdateButton(sidebar: .detailOnly, phase: .ready(version: "1.4.0")))
+        XCTAssertTrue(PocketToolbarPolicy.showsUpdateButton(sidebar: .detailOnly, phase: .available(version: "1.4.0")))
+        XCTAssertFalse(PocketToolbarPolicy.showsUpdateButton(sidebar: .detailOnly, phase: .idle))
     }
 }

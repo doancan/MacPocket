@@ -5,6 +5,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Features
+- **Updates:** A new version found in the background no longer opens a window by itself. It appears as a small notice at the bottom of the sidebar (in the toolbar while the sidebar is hidden) and above the menu bar panel's footer, and once it is downloaded one click relaunches into it; the MacPocket menu offers the same. The relaunch waits while a benchmark, a Homebrew operation, an uninstall, a file deletion or a screen recording is running, and says which. Settings › General › Updates shows whether MacPocket is up to date or why the last check failed, with Try Again. If you cancel the relaunch, the update installs and MacPocket reopens the next time you quit. Quitting during a screen recording now asks first, and the quit alert during a file deletion or an uninstall no longer mentions Homebrew.
+
 ### Improved
 - **Updates:** The update window shows the release notes in Turkish when MacPocket runs in Turkish.
 

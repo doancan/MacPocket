@@ -238,7 +238,16 @@ final class ApplicationWorkspaceModel {
         busy = true
         failure = nil
         resultMessage = nil
-        defer { busy = false; updatingToken = nil; PocketOperationState.shared.preventTermination = false }
+        var guarded: [BusyActivity] = []
+        func guardTermination(_ activity: BusyActivity) {
+            PocketOperationState.shared.begin(activity)
+            guarded.append(activity)
+        }
+        defer {
+            busy = false
+            updatingToken = nil
+            guarded.forEach(PocketOperationState.shared.end)
+        }
         var results: [FileTrashResult] = [], packageResult = "", operationFailure: String?
         var failures: [String] = []
         let prompt = String(localized: "\(plan.application.name) ile ilişkili sistem dosyalarını silmek için yönetici izni gerekiyor.")
@@ -266,12 +275,12 @@ final class ApplicationWorkspaceModel {
                 try await requireStopped(plan.application, validateBundle: true)
                 updatingToken = cask.token
                 packageAction = String(localized: "kaldırılıyor")
-                PocketOperationState.shared.preventTermination = true
+                guardTermination(.homebrew)
                 packageResult = try await homebrew.uninstall(cask.token)
                 removedByHomebrew = true
                 casks = (try? await homebrew.installed()) ?? []
             }
-            PocketOperationState.shared.preventTermination = true
+            guardTermination(.uninstall)
             let userLevel = chosen.filter { !$0.isSystemLevel && !$0.request.applicationBundle }
             let systemLevel = chosen.filter(\.isSystemLevel)
             let bundle = removedByHomebrew ? [] : chosen.filter(\.request.applicationBundle)
@@ -361,8 +370,8 @@ final class ApplicationWorkspaceModel {
         updatingToken = cask.token
         packageAction = String(localized: "güncelleniyor")
         failure = nil
-        PocketOperationState.shared.preventTermination = true
-        defer { updatingToken = nil; PocketOperationState.shared.preventTermination = false }
+        PocketOperationState.shared.begin(.homebrew)
+        defer { updatingToken = nil; PocketOperationState.shared.end(.homebrew) }
         do {
             resultMessage = try await homebrew.upgrade(cask.token)
             updates = try await homebrew.updates()
