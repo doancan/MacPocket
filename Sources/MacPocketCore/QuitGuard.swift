@@ -22,6 +22,22 @@ public protocol KeyboardLayout {
     func keyCode(typing character: Character) -> UInt16?
 }
 
+/// A layout that looks a character up in `fallback` when `primary` cannot type it. macOS matches shortcuts the
+/// same way: while a non-Latin layout (Russian, Greek) is selected, ⌘Q comes from the last ASCII-capable layout.
+public struct LayeredKeyboardLayout<Primary: KeyboardLayout, Fallback: KeyboardLayout>: KeyboardLayout {
+    public let primary: Primary
+    public let fallback: Fallback
+
+    public init(primary: Primary, fallback: Fallback) {
+        self.primary = primary
+        self.fallback = fallback
+    }
+
+    public func keyCode(typing character: Character) -> UInt16? {
+        primary.keyCode(typing: character) ?? fallback.keyCode(typing: character)
+    }
+}
+
 /// The virtual key codes that type ⌘Q and ⌘W on the current keyboard layout. Matching the character, not the
 /// physical key, guards ⌘Q on Turkish-F or AZERTY, where Q is not at key 12.
 public struct GuardedShortcutKeys: Equatable, Sendable {

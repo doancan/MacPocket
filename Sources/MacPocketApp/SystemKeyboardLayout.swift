@@ -7,17 +7,10 @@ struct SystemKeyboardLayout: KeyboardLayout {
     private let layoutData: CFData
     private static let keyCodeCount: UInt16 = 128
 
-    /// The active layout, or the last ASCII-capable one while an input method without key data (Japanese kana,
-    /// an emoji picker) is selected. Nil when neither has key data.
-    init?() {
-        let sources = [TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
-                       TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue()]
-        let data = sources.lazy.compactMap { $0 }.compactMap { source -> CFData? in
-            guard let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
-            return Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue()
-        }.first
-        guard let data else { return nil }
-        layoutData = data
+    /// The key layout of an input source, or nil for one without key data (Japanese kana, an emoji picker).
+    private init?(source: TISInputSource?) {
+        guard let source, let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+        layoutData = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue()
     }
 
     func keyCode(typing character: Character) -> UInt16? {
@@ -37,7 +30,15 @@ struct SystemKeyboardLayout: KeyboardLayout {
         return nil
     }
 
+    /// The keys of the selected layout; a character it cannot type (a non-Latin layout) comes from the last
+    /// ASCII-capable layout, as macOS does when it matches a shortcut, and only then from the ANSI keys.
     static func guardedShortcutKeys() -> GuardedShortcutKeys {
-        SystemKeyboardLayout().map { GuardedShortcutKeys(layout: $0) } ?? .ansi
+        let current = SystemKeyboardLayout(source: TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue())
+        let asciiCapable = SystemKeyboardLayout(source: TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue())
+        switch (current, asciiCapable) {
+        case let (current?, asciiCapable?): return GuardedShortcutKeys(layout: LayeredKeyboardLayout(primary: current, fallback: asciiCapable))
+        case let (layout?, nil), let (nil, layout?): return GuardedShortcutKeys(layout: layout)
+        case (nil, nil): return .ansi
+        }
     }
 }

@@ -38,4 +38,20 @@ final class GuardedShortcutKeysTests: XCTestCase {
         XCTAssertEqual(onlyQ.quit, 0)
         XCTAssertEqual(onlyQ.closeWindow, 13)
     }
+
+    func testANonLatinLayoutTakesQAndWFromTheAsciiCapableLayout() {
+        // Russian selected (key data, but no q or w) with AZERTY as the ASCII-capable layout: macOS resolves ⌘Q on
+        // AZERTY's Q key (0), so that is the key to guard, not ANSI 12 (⌘A on AZERTY).
+        let russian = MapLayout(codes: ["й": 12, "ц": 13])
+        let azerty = MapLayout(codes: ["a": 12, "z": 13, "q": 0, "w": 6])
+        let keys = GuardedShortcutKeys(layout: LayeredKeyboardLayout(primary: russian, fallback: azerty))
+        XCTAssertEqual(keys, GuardedShortcutKeys(quit: 0, closeWindow: 6))
+    }
+
+    func testTheSelectedLayoutWinsOverTheAsciiCapableOne() {
+        let turkishF = MapLayout(codes: ["q": 15, "w": 46])
+        let qwerty = MapLayout(codes: ["q": 12, "w": 13])
+        XCTAssertEqual(GuardedShortcutKeys(layout: LayeredKeyboardLayout(primary: turkishF, fallback: qwerty)),
+                       GuardedShortcutKeys(quit: 15, closeWindow: 46))
+    }
 }

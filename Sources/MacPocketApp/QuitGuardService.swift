@@ -292,6 +292,8 @@ private struct QuitGuardHUDSurface: ViewModifier {
 
 #if DEBUG
 extension QuitGuardService {
-    var moduleDiagnosticResources: [String: Int] { ["tap": tap == nil ? 0 : 1, "timer": ticker?.isValid == true ? 1 : 0] }
+    var moduleDiagnosticResources: [String: Int] {
+        ["tap": tap == nil ? 0 : 1, "timer": ticker?.isValid == true ? 1 : 0, "layoutObserver": layoutObserver == nil ? 0 : 1]
+    }
 }
 #endif
