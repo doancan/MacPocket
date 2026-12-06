@@ -88,8 +88,9 @@ struct MacPocketProbe {
                 try await systemData(Array(arguments.dropFirst()))
             case "startup":
                 let snapshot = await StartupItems.load()
-                try output(snapshot.items.map { ["label": $0.label, "class": $0.kind.rawValue, "enabled": String($0.isEnabled),
-                                                 "app": $0.appName ?? "", "stateKnown": String(snapshot.stateKnown)] })
+                try output(snapshot.items.map { ["label": $0.label, "class": $0.kind.rawValue, "state": String(describing: $0.state),
+                                                 "app": $0.owner?.name ?? "", "stateKnown": String(snapshot.stateKnown)] }
+                           + snapshot.unreadable.map { ["file": $0.url.path, "problem": String(describing: $0.problem)] })
             case "lan", "lan-macs":
                 // `lan` scans the primary network; `lan 192.168.2.0/24` scans a routed range.
                 var result: LANScanResult

@@ -8,12 +8,18 @@ struct InstalledBundleIndex {
     }
 
     func containsApplicationOrHelper(_ candidate: String) -> Bool {
-        guard !identifiers.isEmpty else { return false }
+        matchingIdentifier(candidate) != nil
+    }
+
+    /// The installed ID (lowercased) that `candidate` is, or is a helper of; the longest match wins.
+    func matchingIdentifier(_ candidate: String) -> String? {
+        guard !identifiers.isEmpty else { return nil }
         let candidate = candidate.lowercased()
-        if identifiers.contains(candidate) { return true }
-        for index in candidate.indices where candidate[index] == "." || candidate[index] == "-" {
-            if identifiers.contains(String(candidate[..<index])) { return true }
+        if identifiers.contains(candidate) { return candidate }
+        for index in candidate.indices.reversed() where candidate[index] == "." || candidate[index] == "-" {
+            let prefix = String(candidate[..<index])
+            if identifiers.contains(prefix) { return prefix }
         }
-        return false
+        return nil
     }
 }
