@@ -10,6 +10,9 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ### Improved
 - **Yenilikler:** Her değişiklik büyük ikonlar olmadan, tireyle başlayan tek bir satırdır.
 
+### Fixed
+- **Gizli Ayarlar:** Finder’da ya da Terminal’de yapılan bir değişiklik, MacPocket’e döndüğünde sayfada hemen görünür.
+
 ## 1.3.3 — December 6, 2026
 
 ### Features

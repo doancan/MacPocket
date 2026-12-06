@@ -8,6 +8,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ### Improved
 - **What's New:** Each change is one line starting with a dash, without the large icons.
 
+### Fixed
+- **Hidden Settings:** The page shows a change made in Finder or Terminal as soon as you come back to MacPocket.
+
 ## 1.3.3 — December 6, 2026
 
 ### Features
