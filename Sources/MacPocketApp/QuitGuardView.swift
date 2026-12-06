@@ -6,6 +6,7 @@ import SwiftUI
 /// Tools → Kapatma Koruması: guard ⌘Q and ⌘W against accidental presses.
 struct QuitGuardView: View {
     @ObservedObject private var service = QuitGuardService.shared
+    @ObservedObject private var runtime = PocketModuleRuntime.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
@@ -26,7 +27,9 @@ struct QuitGuardView: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                    if service.status == .moduleOff {
+                    // The module switch, as on the other input pages; the service's own flag lags behind it
+                    // while the runtime starts the module.
+                    if !runtime.available.contains(.quitGuard) {
                         PocketModuleOffCard(module: .quitGuard)
                     } else {
                         shortcutCard(.quit, title: "Uygulamadan çık", mode: $service.settings.quitMode)
