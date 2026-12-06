@@ -79,19 +79,6 @@ public struct PMAssertion: Identifiable, Equatable, Sendable {
         }
         return nil
     }
-    /// The process a daemon took the assertion for ("Created for PID: 4120."): coreaudiod holds the assertions
-    /// of every app that plays or records sound.
-    public var createdForPID: Int32? {
-        for line in details where line.hasPrefix("Created for PID:") {
-            let digits = line.dropFirst("Created for PID:".count).trimmingCharacters(in: .whitespaces).prefix { $0.isNumber }
-            return Int32(digits)
-        }
-        return nil
-    }
-    /// True when the assertion keeps an audio device running ("Resources: audio-out BuiltInSpeakerDevice").
-    public var usesAudioDevice: Bool {
-        details.contains { $0.hasPrefix("Resources:") && ($0.contains("audio-out") || $0.contains("audio-in")) }
-    }
 }
 
 public struct PMKernelAssertion: Identifiable, Equatable, Sendable {
@@ -112,10 +99,6 @@ public struct PMAssertionReport: Equatable, Sendable {
         (systemWide["PreventUserIdleSystemSleep"] ?? 0) > 0 || (systemWide["PreventSystemSleep"] ?? 0) > 0
     }
     public var preventsIdleDisplaySleep: Bool { (systemWide["PreventUserIdleDisplaySleep"] ?? 0) > 0 }
-    /// Processes playing or recording sound: those an audio assertion was created for, or that hold one themselves.
-    public var audioClientPIDs: Set<Int32> {
-        Set(assertions.filter(\.usesAudioDevice).map { $0.createdForPID ?? $0.pid })
-    }
 }
 
 public enum PMAssertionParser {

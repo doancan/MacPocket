@@ -11,6 +11,8 @@ struct FreezerAppRow: Identifiable, Equatable {
         let bundleURL: URL?
         let version: String?
         let isActive: Bool
+        /// Why the app can never be frozen; such apps are listed so the person sees why, not left out silently.
+        var protection: AppFreezer.Protection? = nil
     }
 
     let source: Source
@@ -133,7 +135,8 @@ struct AppFreezerView: View {
                     PocketAppIcon(url: NSWorkspace.shared.urlForApplication(withBundleIdentifier: rule.bundleID), size: 24)
                     Text(name)
                     Spacer()
-                    if hasBattery {
+                    // A battery-only rule carried over from another Mac stays visible, so it can be turned off.
+                    if hasBattery || rule.onlyOnBattery {
                         Toggle("Yalnız pilde", isOn: $rule.onlyOnBattery)
                             .toggleStyle(.checkbox)
                             .controlSize(.small)
@@ -182,6 +185,10 @@ struct AppFreezerView: View {
                     Text(app.name)
                     if isFrozen {
                         PocketStatusBadge(text: "Donduruldu", systemImage: "snowflake", tone: .accent)
+                    } else if app.protection != nil {
+                        PocketStatusBadge(text: "Korunuyor", systemImage: "lock", tone: .neutral)
+                    } else if let hold = service.holds[app.pid] {
+                        holdBadge(hold)
                     } else if app.isActive {
                         PocketStatusBadge(text: "Önde", tone: .neutral)
                     }
@@ -196,7 +203,7 @@ struct AppFreezerView: View {
                 }
             }
             Spacer()
-            if !ruled {
+            if !ruled, app.protection == nil {
                 Button("Kural ekle") { service.settings.rules.append(AppFreezeRule(bundleID: app.bundleID)) }
                     .controlSize(.small)
                     .accessibilityLabel("\(app.name) için kural ekle")
@@ -211,13 +218,39 @@ struct AppFreezerView: View {
                     .disabled(freezeUnavailableReason(app) != nil || service.pendingFreeze != nil)
                     .help(freezeUnavailableReason(app) ?? String(localized: "Uygulama, öne getirene ya da çözene kadar donar."))
                     .accessibilityLabel("\(app.name) uygulamasını şimdi dondur")
-                    .accessibilityHint(freezeUnavailableReason(app) ?? "")
+                    .accessibilityHint(freezeUnavailableReason(app) ?? String(localized: "Uygulama, öne getirene ya da çözene kadar donar."))
             }
+        }
+    }
+
+    /// A due app left running because of sound: the rule is working, it is waiting for the sound to stop.
+    private func holdBadge(_ hold: FreezeHold) -> some View {
+        Group {
+            switch hold {
+            case .audioInUse:
+                PocketStatusBadge(text: "Ses kullanıyor, dondurulmadı", systemImage: "speaker.wave.2", tone: .warning)
+                    .help("Ses çalan ya da kaydeden uygulamalar dondurulmaz. Ses durunca dondurulur; bu arada birkaç dakikada bir yeniden bakılır.")
+            case .audioUnknown:
+                PocketStatusBadge(text: "Ses durumu okunamadı, dondurulmadı", systemImage: "speaker.slash", tone: .warning)
+                    .help("Uygulamanın ses çalıp çalmadığı okunamadı; görüşme ya da müzik yarıda kesilmesin diye dondurulmadı.")
+            }
+        }
+    }
+
+    static func protectionReason(_ protection: AppFreezer.Protection) -> String {
+        switch protection {
+        case .developerTool:
+            String(localized: "Terminaller ve kod düzenleyiciler dondurulmaz: içlerinde çalışan derlemeler, sunucular ve oturumlar da dururdu.")
+        case .system:
+            String(localized: "Sistem uygulamaları dondurulmaz: Mac yanıt vermez hale gelebilir.")
+        case .macPocket:
+            String(localized: "MacPocket dondurulmaz.")
         }
     }
 
     /// Why "Şimdi dondur" is off for this app, shown as its help text; nil when it can be pressed.
     private func freezeUnavailableReason(_ app: FreezerAppRow.Source) -> String? {
+        if let protection = app.protection { return Self.protectionReason(protection) }
         if !service.moduleRunning { return String(localized: "Uygulama Dondurucu modülü kapalı. Ayarlar › Modüller’den açabilirsin.") }
         if app.isActive { return String(localized: "Öndeki uygulama dondurulamaz. Başka bir uygulamaya geçince dondurabilirsin.") }
         return nil
@@ -226,10 +259,11 @@ struct AppFreezerView: View {
     private func reload() {
         let sources = NSWorkspace.shared.runningApplications.compactMap { app -> FreezerAppRow.Source? in
             guard app.activationPolicy == .regular, !app.isTerminated, app.processIdentifier != getpid(),
-                  let bundleID = app.bundleIdentifier, AppFreezer.canFreeze(bundleID) else { return nil }
+                  let bundleID = app.bundleIdentifier, !bundleID.isEmpty else { return nil }
             let version = app.bundleURL.flatMap { Bundle(url: $0)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String }
             return FreezerAppRow.Source(pid: app.processIdentifier, bundleID: bundleID, name: app.localizedName ?? bundleID,
-                                        bundleURL: app.bundleURL, version: version, isActive: app.isActive)
+                                        bundleURL: app.bundleURL, version: version, isActive: app.isActive,
+                                        protection: AppFreezer.protection(for: bundleID))
         }
         rows = FreezerAppRow.rows(from: sources)
     }
@@ -245,8 +279,15 @@ struct AppFreezerView: View {
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.allowsMultipleSelection = true
         guard panel.runModal() == .OK else { return }
-        let ids = panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }
+        let chosen = panel.urls.compactMap { url in Bundle(url: url)?.bundleIdentifier.map { (url: url, bundleID: $0) } }
+        let refused = chosen.filter { !AppFreezer.canFreeze($0.bundleID) }
+        let ids = chosen.map(\.bundleID)
             .filter { AppFreezer.canFreeze($0) && !service.settings.rules.map(\.bundleID).contains($0) }
         service.settings.rules.append(contentsOf: ids.map { AppFreezeRule(bundleID: $0) })
+        if let first = refused.first, let protection = AppFreezer.protection(for: first.bundleID) {
+            let names = refused.map { FileManager.default.displayName(atPath: $0.url.path).replacingOccurrences(of: ".app", with: "") }
+                .formatted(.list(type: .and))
+            service.show(notice: String(localized: "\(names) kurala eklenmedi. \(Self.protectionReason(protection))"))
+        }
     }
 }

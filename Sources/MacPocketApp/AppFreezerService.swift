@@ -1,7 +1,6 @@
 import AppKit
 import Darwin
 import MacPocketCore
-import os
 import SwiftUI
 
 /// Connects the freeze loop (`AppFreezerController`) to NSWorkspace: activation, deactivation and exit
@@ -26,10 +25,10 @@ final class AppFreezerService: ObservableObject {
     @Published private(set) var frozen: [pid_t: FrozenApp] = [:]
     /// The app “Şimdi dondur” is checking (the process table and audio are read first), so it can't be pressed twice.
     @Published private(set) var pendingFreeze: pid_t?
-    /// Why the last “Şimdi dondur” left the app running.
+    /// Why the last “Şimdi dondur” or rule change did not do what was asked.
     @Published private(set) var notice: String?
-
-    private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "AppFreezer")
+    /// Apps due to freeze that are still running because of sound.
+    @Published private(set) var holds: [pid_t: FreezeHold] = [:]
 
     private let controller: AppFreezerController
     private var timer: Timer?
@@ -114,7 +113,7 @@ final class AppFreezerService: ObservableObject {
     }
 
     /// Runs the loop. Thawing needs nothing more; freezing needs the process table (to find the app's helpers)
-    /// and the audio state (from `pmset`), which are read off the main thread and only when an app is due.
+    /// and the audio state (from CoreAudio), which are read off the main thread and only when an app is due.
     func evaluate() {
         guard mayFreeze else { return }
         let onBattery = Self.onBattery()
@@ -122,14 +121,13 @@ final class AppFreezerService: ObservableObject {
         publish()
         guard scan == nil, controller.hasFreezeDue(now: Date(), onBattery: onBattery) else { return }
         scan = Task { [weak self] in
-            let audio = await Self.audioClientPIDs()
-            let table = await Self.readProcessTable()
-            guard let self else { return }
+            let snapshot = await Self.readSnapshot()
+            guard let self, !Task.isCancelled else { return }
             self.scan = nil
-            // Logout may have begun or the module stopped while the table was read.
-            guard !Task.isCancelled, self.mayFreeze else { return }
-            self.controller.evaluate(now: Date(), conditions: FreezeConditions(onBattery: Self.onBattery(), audioClientPIDs: audio),
-                                     processes: table)
+            // Logout may have begun or the module stopped while the snapshot was read.
+            guard self.mayFreeze else { return }
+            self.controller.evaluate(now: Date(), conditions: FreezeConditions(onBattery: Self.onBattery(), audioClientPIDs: snapshot.audio),
+                                     processes: snapshot.table)
             self.publish()
         }
     }
@@ -141,15 +139,18 @@ final class AppFreezerService: ObservableObject {
         pendingFreeze = pid
         notice = nil
         freezeTask = Task { [weak self] in
-            let audio = await Self.audioClientPIDs()
-            let table = await Self.readProcessTable()
-            guard let self else { return }
+            let snapshot = await Self.readSnapshot()
+            // A cancelled task was already cleared by `cancelPendingFreezes`; a newer freeze may own these fields.
+            guard let self, !Task.isCancelled else { return }
             self.pendingFreeze = nil
             self.freezeTask = nil
-            guard !Task.isCancelled, self.mayFreeze else { return }
-            switch self.controller.freezeNow(pid, now: Date(), audioClientPIDs: audio, processes: table) {
-            case .frozen, .notFreezable:
+            guard self.mayFreeze else { return }
+            switch self.controller.freezeNow(pid, now: Date(), audioClientPIDs: snapshot.audio, processes: snapshot.table) {
+            case .frozen:
                 break
+            case .notFreezable:
+                // The button is off for the app in front and protected apps, so it came forward or quit meanwhile.
+                self.notice = String(localized: "\(name) dondurulamadı: bu arada öne geçti ya da kapandı.")
             case .playingAudio:
                 self.notice = String(localized: "\(name) ses çaldığı ya da kaydettiği için dondurulmadı.")
             case .audioUnknown:
@@ -159,22 +160,11 @@ final class AppFreezerService: ObservableObject {
         }
     }
 
+    func show(notice: String) { self.notice = notice }
+
     func dismissNotice() { notice = nil }
 
     private static func onBattery() -> Bool { PowerInspector.isOnBatteryPower() }
-
-    /// Processes playing or recording sound, from the power assertions coreaudiod holds for them (the reader the
-    /// Power center uses); nil when `pmset` could not be read.
-    private static func audioClientPIDs() async -> Set<pid_t>? {
-        do {
-            return try await PowerCommandReader.assertions().audioClientPIDs
-        } catch is CancellationError {
-            return nil
-        } catch {
-            logger.error("Audio activity unreadable: \(error.localizedDescription, privacy: .public)")
-            return nil
-        }
-    }
 
     func thaw(_ pid: pid_t) {
         controller.thaw(pid, now: Date())
@@ -193,13 +183,18 @@ final class AppFreezerService: ObservableObject {
         pendingFreeze = nil
     }
 
-    /// A scan of every process (hundreds of `proc_pidinfo` calls); kept off the main thread.
-    private static func readProcessTable() async -> [ProcessLineage] {
-        await Task.detached(priority: .userInitiated) { DarwinProcessLineageReader().lineages() }.value
+    /// The process table (hundreds of `proc_pidinfo` calls) and which processes have sound running (nil when
+    /// unreadable), read together off the main thread.
+    private static func readSnapshot() async -> (table: [ProcessLineage], audio: Set<pid_t>?) {
+        await Task.detached(priority: .userInitiated) {
+            (DarwinProcessLineageReader().lineages(), AudioActivity.activeClientPIDs())
+        }.value
     }
 
     private func publish() {
         if frozen != controller.frozen { frozen = controller.frozen }
+        let currentHolds = controller.holds
+        if holds != currentHolds { holds = currentHolds }
     }
 
     /// Thaws, then ends MacPocket the way the signal would have, so `kill` still means quit.

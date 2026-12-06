@@ -72,6 +72,14 @@ public enum FreezeNowResult: Equatable, Sendable {
     case audioUnknown
 }
 
+/// Why an app that is due to freeze is still running.
+public enum FreezeHold: Equatable, Sendable {
+    /// It (or one of its helpers) has sound input or output running.
+    case audioInUse
+    /// The audio state could not be read.
+    case audioUnknown
+}
+
 /// A frozen app and the helper processes stopped with it.
 public struct FrozenApp: Equatable, Sendable {
     public let bundleID: String
@@ -103,6 +111,15 @@ public final class AppFreezerController {
     /// When each app was last seen leaving the front, or first seen in the background. Counting starts from
     /// MacPocket's own observation: an app's launch date says nothing about how long it has been in the back.
     private var backgroundSince: [pid_t: Date] = [:]
+    /// Due apps left running because of sound, and when to look again. An app can hold its output open for days
+    /// (a simulator, a muted game), so checking it every 15 s would read the process table and the audio state
+    /// forever; the wait doubles from one minute up to `maximumHoldDelay` and restarts when the app stops being due.
+    private var holdStates: [pid_t: (hold: FreezeHold, retryAt: Date, attempts: Int)] = [:]
+    nonisolated static let firstHoldDelay: TimeInterval = 60
+    nonisolated static let maximumHoldDelay: TimeInterval = 15 * 60
+
+    /// Why each due app is still running, for the page.
+    public var holds: [pid_t: FreezeHold] { holdStates.mapValues(\.hold) }
 
     private let apps: any RunningAppsReading
     private let signals: any ProcessSignaling
@@ -136,30 +153,42 @@ public final class AppFreezerController {
         // An exit MacPocket did not hear about.
         for pid in frozen.keys where !runningPIDs.contains(pid) { appTerminated(pid) }
         backgroundSince = backgroundSince.filter { runningPIDs.contains($0.key) }
+        holdStates = holdStates.filter { runningPIDs.contains($0.key) }
         for app in running {
             if app.isFrontmost { backgroundSince[app.pid] = now }
             let since = backgroundSince[app.pid] ?? now
             backgroundSince[app.pid] = since
             switch decision(for: app, since: since, now: now, onBattery: conditions.onBattery) {
             case .freeze?:
-                guard let processes, let audio = conditions.audioClientPIDs,
-                      !isPlayingAudio(app, audio: audio, processes: processes, running: runningPIDs) else { continue }
+                // Without the table nothing is decided: the helpers, which may be the ones playing, are unknown.
+                guard let processes, !isHeld(app.pid, now: now) else { continue }
+                guard let audio = conditions.audioClientPIDs else {
+                    hold(app.pid, .audioUnknown, now: now)
+                    continue
+                }
+                guard !isPlayingAudio(app, audio: audio, processes: processes, running: runningPIDs) else {
+                    hold(app.pid, .audioInUse, now: now)
+                    continue
+                }
+                holdStates[app.pid] = nil
                 freeze(app, origin: .automatic, processes: processes, running: runningPIDs)
             case .thaw?:
+                holdStates[app.pid] = nil
                 thaw(app.pid, now: now)
             case nil:
-                break
+                // Not due any more (in front, rule removed, plugged in): the next time it is due starts afresh.
+                if frozen[app.pid] == nil { holdStates[app.pid] = nil }
             }
         }
     }
 
     /// True when `evaluate` would freeze an app now, so the caller knows to read the process table and the audio
-    /// state first instead of on every check. Changes nothing. While a due app keeps playing sound this stays
-    /// true, so they are read once per check (every 15 s) until the sound stops.
+    /// state first instead of on every check. Changes nothing. An app held back by sound is not due again until
+    /// its wait is over.
     public func hasFreezeDue(now: Date, onBattery: Bool) -> Bool {
         guard settings.hasWork else { return false }
         return apps.runningApps().contains { app in
-            guard app.pid > 1, app.pid != ownPID, let since = backgroundSince[app.pid] else { return false }
+            guard app.pid > 1, app.pid != ownPID, !isHeld(app.pid, now: now), let since = backgroundSince[app.pid] else { return false }
             return decision(for: app, since: since, now: now, onBattery: onBattery) == .freeze
         }
     }
@@ -206,6 +235,7 @@ public final class AppFreezerController {
     /// it would stay stopped with nothing left to resume them, so the helpers recorded at freeze time are resumed.
     public func appTerminated(_ pid: pid_t) {
         backgroundSince[pid] = nil
+        holdStates[pid] = nil
         guard let app = frozen.removeValue(forKey: pid) else { return }
         for helper in app.helpers { signals.send(SIGCONT, to: helper) }
         persist()
@@ -214,12 +244,23 @@ public final class AppFreezerController {
     /// Forgets the background times (the module stopped; it starts counting afresh when it starts again).
     public func forgetObservations() {
         backgroundSince = [:]
+        holdStates = [:]
     }
 
     private func decision(for app: FreezerRunningApp, since: Date, now: Date, onBattery: Bool) -> AppFreezer.Decision? {
         let state = AppFreezer.AppState(bundleID: app.bundleID, isFrontmost: app.isFrontmost, backgroundSince: since,
                                         frozen: frozen[app.pid]?.origin)
         return AppFreezer.decide(state, settings: settings, now: now, onBattery: onBattery)
+    }
+
+    private func isHeld(_ pid: pid_t, now: Date) -> Bool {
+        holdStates[pid].map { now < $0.retryAt } ?? false
+    }
+
+    private func hold(_ pid: pid_t, _ hold: FreezeHold, now: Date) {
+        let attempts = (holdStates[pid]?.attempts ?? 0) + 1
+        let delay = min(Self.firstHoldDelay * pow(2, Double(min(attempts - 1, 10))), Self.maximumHoldDelay)
+        holdStates[pid] = (hold, now + delay, attempts)
     }
 
     /// Sound often comes from a helper (a web page plays in Safari's WebContent process), so the whole family counts.

@@ -118,22 +118,23 @@ final class AppFreezerTests: XCTestCase {
         stored.save(to: defaults)
         XCTAssertEqual(AppFreezerSettings.load(from: defaults), stored)
     }
+}
 
-    func testAudioClientsAreTheProcessesCoreAudioHoldsAssertionsFor() {
-        let report = PMAssertionParser.parse("""
-        Listed by owning process:
-           pid 533(coreaudiod): [0x0008d82300018896] 00:05:57 PreventUserIdleSystemSleep named: "com.apple.audio.context8.preventuseridlesleep"
-        \tCreated for PID: 4120.
-        \tResources: audio-out BuiltInSpeakerDevice
-           pid 533(coreaudiod): [0x0008d82300018897] 00:01:00 PreventUserIdleSystemSleep named: "com.apple.audio.context9.preventuseridlesleep"
-        \tCreated for PID: 4300.
-        \tResources: audio-in BuiltInMicrophoneDevice
-           pid 17193(caffeinate): [0x001192ea0001968c] 00:00:53 PreventUserIdleSystemSleep named: "caffeinate command-line tool"
-        \tDetails: caffeinate asserting for 300 secs
-           pid 65261(Claude): [0x000fe1dc00019172] 30:48:36 NoIdleSleepAssertion named: "Electron"
-        """)
-        XCTAssertEqual(report.assertions.first?.createdForPID, 4120)
-        XCTAssertEqual(report.audioClientPIDs, [4120, 4300])
+final class AudioActivityTests: XCTestCase {
+    private typealias State = AudioActivity.ProcessState
+
+    func testOnlyProcessesWithSoundRunningCount() {
+        let states = [State(pid: 10, runningInput: false, runningOutput: true), State(pid: 11, runningInput: true, runningOutput: false),
+                      State(pid: 12, runningInput: false, runningOutput: false)]
+        XCTAssertEqual(AudioActivity.clients(states), [10, 11])
+    }
+
+    func testAnUnreadableStateIsUnknownNotSilent() {
+        XCTAssertNil(AudioActivity.clients(nil), "no process list")
+        XCTAssertNil(AudioActivity.clients([State(pid: 10, runningInput: false, runningOutput: nil)]),
+                     "one process whose state can't be read may be the one playing")
+        XCTAssertEqual(AudioActivity.clients([State(pid: nil, runningInput: nil, runningOutput: nil)]), [],
+                       "an object without a PID belongs to a process that has exited")
     }
 }
 
@@ -587,9 +588,55 @@ final class AppFreezerControllerTests: XCTestCase {
         // Safari's page (WebContent 202) is playing a video.
         freezer.evaluate(now: start + 120, conditions: FreezeConditions(onBattery: false, audioClientPIDs: [202]), processes: table)
         XCTAssertNil(freezer.frozen[safari])
+        XCTAssertEqual(freezer.holds, [safari: .audioInUse])
         XCTAssertTrue(signals.sent.isEmpty)
         freezer.evaluate(now: start + 135, conditions: quiet(), processes: table)
+        XCTAssertNil(freezer.frozen[safari], "the next look is a minute later")
+        freezer.evaluate(now: start + 180, conditions: quiet(), processes: table)
         XCTAssertNotNil(freezer.frozen[safari], "frozen once the audio stops")
+        XCTAssertEqual(freezer.holds, [:])
+    }
+
+    func testAnAppHoldingItsOutputOpenIsCheckedLessAndLessOften() {
+        // A simulator keeps its audio output running for days; the table and audio must not be read every 15 s.
+        let freezer = controller(settings())
+        let playing = FreezeConditions(onBattery: false, audioClientPIDs: [chrome])
+        freezer.evaluate(now: start, conditions: playing, processes: table)
+        var now = start + 300
+        var waits: [TimeInterval] = []
+        for _ in 0..<6 {
+            XCTAssertTrue(freezer.hasFreezeDue(now: now, onBattery: false))
+            freezer.evaluate(now: now, conditions: playing, processes: table)
+            var next = now + 15
+            while !freezer.hasFreezeDue(now: next, onBattery: false) { next += 15 }
+            waits.append(next.timeIntervalSince(now))
+            now = next
+        }
+        XCTAssertEqual(waits, [60, 120, 240, 480, 900, 900])
+        XCTAssertNil(freezer.frozen[chrome])
+    }
+
+    func testTheWaitStartsAgainOnceTheAppIsNoLongerDue() {
+        let freezer = controller(settings())
+        let playing = FreezeConditions(onBattery: false, audioClientPIDs: [chrome])
+        freezer.evaluate(now: start, conditions: playing, processes: table)
+        freezer.evaluate(now: start + 300, conditions: playing, processes: table)
+        freezer.evaluate(now: start + 360, conditions: playing, processes: table)
+        XCTAssertEqual(freezer.holds[chrome], .audioInUse)
+        bringForward(chrome)
+        freezer.evaluate(now: start + 400, conditions: playing, processes: nil)
+        XCTAssertEqual(freezer.holds, [:], "in front: not due, so no reason to show")
+        bringForward(300)
+        freezer.appDeactivated(chrome, now: start + 400)
+        freezer.evaluate(now: start + 700, conditions: quiet(), processes: table)
+        XCTAssertNotNil(freezer.frozen[chrome], "a fresh delay, and no leftover wait")
+    }
+
+    func testWithoutTheProcessTableNoReasonIsRecorded() {
+        let freezer = controller(settings())
+        freezer.evaluate(now: start, conditions: quiet(), processes: nil)
+        freezer.evaluate(now: start + 300, conditions: FreezeConditions(onBattery: false, audioClientPIDs: nil), processes: nil)
+        XCTAssertEqual(freezer.holds, [:], "the 15 s pass that only thaws decides nothing about freezing")
     }
 
     func testNothingNewIsFrozenWhileAudioActivityIsUnknown() {
@@ -597,6 +644,8 @@ final class AppFreezerControllerTests: XCTestCase {
         freezer.evaluate(now: start, processes: table)
         freezer.evaluate(now: start + 600, conditions: FreezeConditions(onBattery: false, audioClientPIDs: nil), processes: table)
         XCTAssertTrue(freezer.frozen.isEmpty)
+        XCTAssertEqual(freezer.holds, [chrome: .audioUnknown], "the page says why")
+        XCTAssertFalse(freezer.hasFreezeDue(now: start + 615, onBattery: false), "and does not ask again every check")
         XCTAssertEqual(freezer.freezeNow(safari, now: start + 600, audioClientPIDs: nil, processes: table), .audioUnknown)
         XCTAssertTrue(signals.sent.isEmpty)
     }
