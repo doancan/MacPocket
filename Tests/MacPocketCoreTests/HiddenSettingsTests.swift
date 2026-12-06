@@ -69,6 +69,22 @@ final class HiddenSettingValueTests: XCTestCase {
     private let format = HiddenSetting.setting(id: "screencapture.type")!
     private let hiddenFiles = HiddenSetting.setting(id: "finder.AppleShowAllFiles")!
 
+    /// Every value a slider can produce must be one the setting accepts: the window resize slider starts at 0.001,
+    /// and rounding to its 0.01 step used to give 0, which made every later Apply fail.
+    func testSnappedSliderValuesAreAlwaysAccepted() throws {
+        for setting in HiddenSetting.catalog {
+            guard case let .seconds(range, step, _) = setting.kind else { continue }
+            for raw in stride(from: range.lowerBound, through: range.upperBound, by: step / 3) + [range.lowerBound, range.upperBound] {
+                let snapped = try XCTUnwrap(setting.snappedSeconds(raw))
+                XCTAssertTrue(setting.accepts(.number(snapped)), "\(setting.id): \(raw) snapped to \(snapped)")
+            }
+        }
+        let resize = try XCTUnwrap(HiddenSetting.catalog.first { $0.key == "NSWindowResizeTime" })
+        XCTAssertEqual(try XCTUnwrap(resize.snappedSeconds(0.001)), 0.001, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(resize.snappedSeconds(0.204)), 0.2, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(resize.snappedSeconds(5)), 1, accuracy: 1e-9)
+    }
+
     func testValidationFollowsKind() {
         XCTAssertTrue(delay.accepts(.number(0)))
         XCTAssertTrue(delay.accepts(.number(2)))

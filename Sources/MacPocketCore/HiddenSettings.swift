@@ -117,6 +117,14 @@ public struct HiddenSetting: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// A slider position rounded to the setting's step and kept inside its range, or nil for a setting that is not
+    /// in seconds. Rounding alone can leave the range (0.001 rounds to 0 on a 0.01 step), and an out-of-range value
+    /// is refused at Apply.
+    public func snappedSeconds(_ value: Double) -> Double? {
+        guard case let .seconds(range, step, _) = kind, value.isFinite else { return nil }
+        return min(max((value / step).rounded() * step, range.lowerBound), range.upperBound)
+    }
+
     public func accepts(_ value: HiddenSettingValue) -> Bool {
         switch (kind, value) {
         case (.toggle, .bool): true

@@ -6,6 +6,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ## Unreleased
 
 ### Fixed
+- **Hidden Settings:** Moving the window resize speed slider to its fastest position no longer makes every Apply fail; slider values always stay inside the range the setting accepts.
 - **Settings:** Tool settings saved by an earlier version are kept when an update adds or changes an option. Before, one missing or renamed option could reset all of a tool's settings, such as Screenshot, Screen Recording, Audio Output, Close Protection, App Freezer, Trackpad, Brightness and Speed Test.
 - **Close Protection:** ⌘Q and ⌘W are guarded on the keys that type Q and W in your keyboard layout. Before, layouts such as Turkish-F or AZERTY guarded other shortcuts (⌘F and ⌘G, or ⌘A and ⌘Z) and left the real ⌘Q and ⌘W unprotected.
 
