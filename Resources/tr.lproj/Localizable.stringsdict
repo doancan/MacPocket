@@ -297,6 +297,16 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld çekirdek</string>
 	</dict>
+	<key>%lld kalıntı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kalıntı</string>
+	</dict>
+	<key>%lld okunamayan dosya</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld okunamayan dosya</string>
+	</dict>
 	<key>%lld öğe</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
