@@ -42,9 +42,7 @@ struct SidebarSearchIndex {
                  symbol: tab.symbol, destination: .tool(tab.id))
         }
         items += HubTool.catalog.map { tool in
-            Item(entry: .init(id: "tool:" + tool.id, title: tool.title, subtitle: tool.category.title,
-                              keywords: tool.searchKeywords + " " + tool.description, kind: .tool),
-                 symbol: tool.icon, destination: .tool(tool.id))
+            Item(entry: tool.searchEntry, symbol: tool.icon, destination: .tool(tool.id))
         }
         self.items = items
     }
