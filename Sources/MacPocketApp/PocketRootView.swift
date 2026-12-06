@@ -5,7 +5,6 @@ import MacPocketShared
 
 struct PocketRootView: View {
     let model: PocketModel
-    @ObservedObject private var modules = PocketModuleRuntime.shared
     @ObservedObject private var navigation: PocketNavigation
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @Environment(\.openWindow) private var openWindow
@@ -152,51 +151,70 @@ struct PocketRootView: View {
         case .network: NetworkManagementView(model: model)
         case .benchmark: BenchmarkView(model: model)
         case .tools:
-            if let module = navigation.tool?.module, !modules.available.contains(module) {
-                DisabledModuleView(module: module)
+            if let tool = navigation.tool {
+                ToolPage(tool: tool, navigation: navigation)
             } else {
-                switch navigation.tool {
-                case .practical:
-                    #if DEBUG
-                    PracticalToolsView(workspace: ToolUIAudit.practicalWorkspace ?? .shared)
-                    #else
-                    PracticalToolsView()
-                    #endif
-                case .screenCleaning: ScreenCleaningView()
-                case .diagnostics: SystemToolsView()
-                case .windowSwitcher: WindowSwitcherView()
-                case .hiddenSettings: HiddenSettingsView()
-                case .clipboard: ClipboardHistoryView()
-                case .windowLayout: WindowLayoutView()
-                case .quickActions: QuickActionsView()
-                case .quitGuard: QuitGuardView()
-                case .brightness: DisplayBrightnessView()
-                case .freezer: AppFreezerView()
-                case .screenGrab: ScreenGrabView()
-                case .mouse: MouseView(tab: $navigation.mouseTab)
-                case .trackpad: TrackpadView()
-                case .audio: AudioOutputView()
-                case .mixer: VolumeMixerView()
-                case .recorder: ScreenRecorderView()
-                case .screenshot: ScreenshotView()
-                case .displays: DisplaySettingsView()
-                case .peripherals: PeripheralsView()
-                case .powerSchedule: PowerScheduleView()
-                case .startupItems: StartupItemsView()
-                case .maintenance: MaintenanceView()
-                case .commandBar: CommandBarSettingsView()
-                case .shelf: ShelfSettingsView()
-                case .dockPreview: DockPreviewSettingsView()
-                case .menuBarOrganizer: MenuBarOrganizerView()
-                case .cableImpact: CableImpactView()
-                case .none: ToolsHubView(model: model, openTool: openCatalogTool)
-                }
+                ToolsHubView(model: model, openTool: openCatalogTool)
             }
         }
     }
 
     private func openCatalogTool(_ id: String) { model.openCatalogTool(id) }
 
+}
+
+/// The page of one tool, or the notice that its module is turned off. The window and the tool page images
+/// (`ToolPageRenderTests`) draw from this one switch.
+struct ToolPage: View {
+    let tool: PocketTool
+    @ObservedObject var navigation: PocketNavigation
+    @ObservedObject private var modules = PocketModuleRuntime.shared
+
+    var body: some View {
+        if let module = tool.module, !modules.available.contains(module) {
+            DisabledModuleView(module: module)
+        } else {
+            page
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+        switch tool {
+        case .practical:
+            #if DEBUG
+            PracticalToolsView(workspace: ToolUIAudit.practicalWorkspace ?? .shared)
+            #else
+            PracticalToolsView()
+            #endif
+        case .screenCleaning: ScreenCleaningView()
+        case .diagnostics: SystemToolsView()
+        case .windowSwitcher: WindowSwitcherView()
+        case .hiddenSettings: HiddenSettingsView()
+        case .clipboard: ClipboardHistoryView()
+        case .windowLayout: WindowLayoutView()
+        case .quickActions: QuickActionsView()
+        case .quitGuard: QuitGuardView()
+        case .brightness: DisplayBrightnessView()
+        case .freezer: AppFreezerView()
+        case .screenGrab: ScreenGrabView()
+        case .mouse: MouseView(tab: $navigation.mouseTab)
+        case .trackpad: TrackpadView()
+        case .audio: AudioOutputView()
+        case .mixer: VolumeMixerView()
+        case .recorder: ScreenRecorderView()
+        case .screenshot: ScreenshotView()
+        case .displays: DisplaySettingsView()
+        case .peripherals: PeripheralsView()
+        case .powerSchedule: PowerScheduleView()
+        case .startupItems: StartupItemsView()
+        case .maintenance: MaintenanceView()
+        case .commandBar: CommandBarSettingsView()
+        case .shelf: ShelfSettingsView()
+        case .dockPreview: DockPreviewSettingsView()
+        case .menuBarOrganizer: MenuBarOrganizerView()
+        case .cableImpact: CableImpactView()
+        }
+    }
 }
 
 /// The sidebar's sections and the pages in each, in order. The window and the images of the public site
