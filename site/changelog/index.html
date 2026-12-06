@@ -40,12 +40,13 @@
   <main id="main" class="wrap changelog">
     <div class="intro">
       <h1>Changelog</h1>
-      <p>What changed in each release. The latest version is 1.3.0; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
-      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.3.0</a></p>
+      <p>What changed in each release. The latest version is 1.3.1; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.3.1</a></p>
     </div>
     <nav class="versions" aria-label="Versions">
       <h2>Versions</h2>
       <ol>
+        <li><a href="#v1-3-1">1.3.1</a></li>
         <li><a href="#v1-3-0">1.3.0</a></li>
         <li><a href="#v1-2-2">1.2.2</a></li>
         <li><a href="#v1-2-1">1.2.1</a></li>
@@ -67,8 +68,41 @@
       </ol>
     </nav>
     <div class="releases">
+      <section class="release" id="v1-3-1">
+        <h2>1.3.1 <span class="badge-latest">Latest</span> <time datetime="2026-12-06">December 6, 2026</time></h2>
+        <h3 class="kind-features">Features</h3>
+        <ul>
+          <li><strong>Startup Items:</strong> The page also lists login items and helpers that apps carry inside their bundle, and splits what you can act on from what macOS and apps manage. Your own agents can be turned on or off in place, leftovers whose program was deleted are flagged, and your own leftovers and broken files can be moved to the Trash after a confirmation; for leftovers and broken files installed for all users, the exact Terminal command to remove them is shown to copy.</li>
+          <li><strong>App Freezer:</strong> The page shows how many apps are frozen with a "Resume All" button, and a rule can freeze its app only while the Mac runs on battery. Apps playing or recording sound are never frozen, and apps that can’t be frozen, such as terminals and code editors, are listed with the reason. Two running copies of an app show where each lives and its version.</li>
+        </ul>
+        <h3 class="kind-improved">Improved</h3>
+        <ul>
+          <li><strong>Tools:</strong> Quick Actions has its own tile under System &amp; Maintenance on the Tools page. Before, it could only be opened from the Overview and the Command Bar.</li>
+        </ul>
+        <h3 class="kind-changed">Changed</h3>
+        <ul>
+          <li><strong>USB &amp; Thunderbolt:</strong> The Cable Impact Map became the page's "What happens if I unplug it?" panel: select a USB device or Thunderbolt port to see, in one line and then in detail, the disks, open files, network sessions and displays that depend on its cable, with ejecting handed to Disk Manager. A Thunderbolt SSD's disk is listed under its cable, the Mac's own network ports are not offered for manual pairing, and disks and open files are checked only after you select something. Links, favorites and the last-opened page of the old tool open USB &amp; Thunderbolt.</li>
+        </ul>
+        <h3 class="kind-fixed">Fixed</h3>
+        <ul>
+          <li><strong>Startup Items:</strong> Daemons switched off for the whole Mac and items not allowed under Login Items › Allow in the Background no longer show as on. Broken, empty or unreadable files in the startup folders are listed instead of being skipped silently, and items show the name and icon of the app they belong to where it can be found.</li>
+          <li><strong>Hidden Settings:</strong> Moving the window resize speed slider to its fastest position no longer makes every Apply fail; slider values always stay inside the range the setting accepts.</li>
+          <li><strong>Settings:</strong> Tool settings saved by an earlier version are kept when an update adds or changes an option. Before, one missing or renamed option could reset all of a tool's settings, such as Screenshot, Screen Recording, Audio Output, Close Protection, App Freezer, Trackpad, Brightness and Speed Test.</li>
+          <li><strong>Quick Actions:</strong> "Eject Disks" no longer freezes MacPocket while a busy disk is unmounted. It first asks with the list of disks it will eject, never ejects a different disk that took a listed one’s place, and then names each disk that couldn’t be ejected and the app holding it. Sleep and Eject confirmations offer "Don’t ask again", and the Desktop Icons tile no longer cuts off its note.</li>
+          <li><strong>Close Protection:</strong> ⌘Q and ⌘W are guarded on the keys that type Q and W in your keyboard layout; before, layouts such as Turkish-F or AZERTY left them unprotected. Granting or revoking Accessibility while MacPocket runs takes effect without a relaunch, and the page shows the real state, including when the module is switched off.</li>
+          <li><strong>Maintenance:</strong> "Dock, Finder and Menu Bar" restarts Dock and the menu bar even when Finder is not running; before, the task stopped with an error and skipped the remaining restarts.</li>
+          <li><strong>Tools:</strong> Searching the Tools page finds tools by their English names and by Turkish names typed without Turkish letters, the same as the sidebar and the Command Bar. Before, searches such as "clipboard", "mouse" or "gecis" found nothing.</li>
+          <li><strong>Power Schedule:</strong> Adding or cancelling a one-time event, or dismissing the password prompt, no longer discards unsaved changes to the repeating schedule. An event switched on without any day can no longer be saved; before, it was silently removed while the page said it was saved.</li>
+          <li><strong>USB &amp; Thunderbolt:</strong> A Thunderbolt device's link speed is shown again on macOS 27, a connected port shows the speed its link runs at instead of "up to", and plugging in or removing a Thunderbolt-only device such as an SSD updates the page without pressing Refresh.</li>
+          <li><strong>App Freezer:</strong> "Freeze Now" keeps an app frozen until you bring it forward or thaw it; before, it was undone within seconds. Safari, Mail and other apps that show web pages now stop completely, while commands you started in a terminal keep running. Terminals, code editors and MacPocket itself can no longer be frozen. If MacPocket quits unexpectedly, the next launch resumes everything it left frozen, and frozen apps are resumed before logout, restart and shutdown.</li>
+        </ul>
+        <h3 class="kind-removed">Removed</h3>
+        <ul>
+          <li><strong>Tools:</strong> System Reports was removed. Its raw command output is shown structured elsewhere: memory pressure and swap in System Monitor › Overview, sleep blockers, power settings and thermal state in Power Center, and disk space in Disk Manager. Old links and a remembered last tool open System Monitor. Per-interface packet and error counters and the open-files list are no longer shown.</li>
+        </ul>
+      </section>
       <section class="release" id="v1-3-0">
-        <h2>1.3.0 <span class="badge-latest">Latest</span> <time datetime="2026-12-06">December 6, 2026</time></h2>
+        <h2>1.3.0 <time datetime="2026-12-06">December 6, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
           <li><strong>Menu Bar Organizer:</strong> Each app's icons go to one of three groups: visible, hidden (shown while expanded) or always hidden. The hidden-icons control is optional and its symbol can be chosen; without it, a global shortcut, "Show All Temporarily" and the menu bar panel's list reveal icons. Revealed icons hide again after a delay you choose, and the collapsed choice survives a relaunch.</li>
@@ -667,7 +701,7 @@
     <div class="wrap">
       <div class="foot-brand">
         <a class="brand" href="/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>Version 1.3.0 · MIT License · © 2026 MacPocket contributors</p>
+        <p>Version 1.3.1 · MIT License · © 2026 MacPocket contributors</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
         <ul>
