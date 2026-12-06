@@ -12,6 +12,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ### Fixed
 - **Mouse:** The Mouse Buttons page no longer redraws every second while the tool is on.
 
+### Fixed
+- **Mouse:** Mouse buttons keep working after macOS pauses MacPocket while you record a button or a shortcut.
+
 ## 1.3.3 — December 6, 2026
 
 ### Features
