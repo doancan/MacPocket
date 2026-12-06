@@ -7,20 +7,16 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.3.4 — December 7, 2026
+
 ### Improved
 - **Yenilikler:** Her değişiklik büyük ikonlar olmadan, tireyle başlayan tek bir satırdır.
 - **Yenilikler:** Yeni, iyileştirilen, değişen ve kaldırılan maddeler ayrı başlıklar altında.
 
 ### Fixed
 - **Fare:** Fare Tuşları sayfası, araç açıkken artık her saniye yeniden çizilmez.
-
-### Fixed
 - **Fare:** Bir tuş ya da kısayol kaydederken macOS MacPocket’i duraklatırsa fare tuşları artık çalışmaya devam eder.
-
-### Fixed
 - **Gizli Ayarlar:** Finder’da ya da Terminal’de yapılan bir değişiklik, MacPocket’e döndüğünde sayfada hemen görünür.
-
-### Fixed
 - **Fare:** Kaydırma ayarları, Erişilebilirlik izni verildiğinde ya da geri alındığında MacPocket’i öne getirmeden uyum sağlar.
 - **Fare:** macOS kaydırma olaylarını vermezse Kaydırma sekmesi bunu söyler ve Yeniden Dene sunar.
 

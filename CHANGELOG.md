@@ -5,20 +5,16 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.3.4 — December 7, 2026
+
 ### Improved
 - **What's New:** Each change is one line starting with a dash, without the large icons.
 - **What's New:** New, improved, changed and removed items each have their own heading.
 
 ### Fixed
 - **Mouse:** The Mouse Buttons page no longer redraws every second while the tool is on.
-
-### Fixed
 - **Mouse:** Mouse buttons keep working after macOS pauses MacPocket while you record a button or a shortcut.
-
-### Fixed
 - **Hidden Settings:** The page shows a change made in Finder or Terminal as soon as you come back to MacPocket.
-
-### Fixed
 - **Mouse:** Scrolling settings follow Accessibility being granted or revoked without bringing MacPocket to the front.
 - **Mouse:** When macOS refuses scroll events, the Scrolling tab says so and offers Try Again.
 
