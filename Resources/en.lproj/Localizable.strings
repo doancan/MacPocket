@@ -2405,6 +2405,7 @@
 "Kapanış" = "Stop";
 "Kapatma sırasında kaydedilmemiş belgeler varsa macOS uyarı gösterir ve uygulamalar kapanmayı erteleyebilir." = "If documents are unsaved at shutdown, macOS warns and apps can delay it.";
 "Kaydedilmemiş değişiklik var" = "Unsaved changes";
+"Açık her olay için en az bir gün seç" = "Choose at least one day for each event that is on";
 "MAC Adresini Kopyala" = "Copy MAC Address";
 "Mac uyuyorsa uyanır, kapalıysa açılır." = "Wakes the Mac if asleep, powers it on if off.";
 "Mac’in belirli saatlerde uyanmasını, açılmasını, uyumasını veya kapanmasını planla." = "Plan when your Mac wakes, powers on, sleeps or shuts down.";
