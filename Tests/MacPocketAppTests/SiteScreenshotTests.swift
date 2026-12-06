@@ -130,7 +130,7 @@ private struct SiteWindow<Page: View>: View {
 /// Makes the app's text come out in the chosen language inside the test process. The test runner's own bundle
 /// carries no translations, so `Bundle.main` is replaced by a throwaway bundle holding the app's table for that
 /// language (`Resources/<language>.lproj`); both SwiftUI and `String(localized:)` then read it.
-private enum SiteLanguage {
+enum SiteLanguage {
     private nonisolated(unsafe) static var original: IMP?
 
     @MainActor static func use(_ language: String, in test: XCTestCase) throws {

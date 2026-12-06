@@ -116,13 +116,7 @@ struct ToolsHubView: View {
     }
 
     private var visibleTools: [HubTool] {
-        let favoriteIDs = favoriteIDs
-        return HubTool.catalog.filter { tool in
-            (category == .all || tool.category == category)
-                && (!favoritesOnly || favoriteIDs.contains(tool.id))
-                && (search.isEmpty || "\(tool.title) \(tool.description) \(tool.category.title)"
-                    .localizedCaseInsensitiveContains(search))
-        }
+        HubTool.filtered(category: category, favoritesOnly: favoritesOnly, favorites: favoriteIDs, query: search)
     }
 
     private func open(_ tool: HubTool) { openTool(tool.id) }
@@ -245,8 +239,8 @@ enum HubCategory: String, CaseIterable, Identifiable {
     }
 }
 
-/// Every catalog entry opens a working tool; ids are routed by `PocketModel.openCatalogTool`,
-
+/// A tool on the Tools hub. Every catalog entry opens a working tool; its id is routed by
+/// `PocketModel.openCatalogTool`.
 struct HubTool: Identifiable {
     let id: String
     private let titleResource: LocalizedStringResource
@@ -297,6 +291,24 @@ struct HubTool: Identifiable {
 }
 
 extension HubTool {
+    /// The search entry the sidebar and the hub share, so both find a tool by the same Turkish, English and
+    /// ASCII spellings.
+    var searchEntry: CommandSearchEntry {
+        .init(id: "tool:" + id, title: title, subtitle: category.title, keywords: searchKeywords + " " + description, kind: .tool)
+    }
+
+    /// The tools the hub shows for its filters, in catalog order. The query goes through the same matcher as the
+    /// sidebar and the command bar; a blank query matches every tool.
+    static func filtered(_ tools: [HubTool] = catalog, category: HubCategory, favoritesOnly: Bool,
+                         favorites: Set<String>, query: String) -> [HubTool] {
+        let candidates = tools.filter { tool in
+            (category == .all || tool.category == category) && (!favoritesOnly || favorites.contains(tool.id))
+        }
+        let entries = candidates.map(\.searchEntry)
+        let matches = Set(CommandSearch.results(entries, query: query, limit: entries.count).map(\.id))
+        return zip(candidates, entries).filter { matches.contains($0.1.id) }.map(\.0)
+    }
+
     /// The id a tool is known by now: ids of tools merged into another one map to it, so stored favorites,
     /// recents and links keep working.
     static func canonicalID(_ id: String) -> String {
