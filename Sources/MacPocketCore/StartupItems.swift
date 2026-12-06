@@ -8,26 +8,31 @@ public enum StartupScope: String, Sendable {
     /// /Library/LaunchAgents and /Library/LaunchDaemons: installed for every user, changing them needs an
     /// administrator.
     case globalAgent, globalDaemon
+    /// Inside an app bundle and registered by the app through `SMAppService`: a login item app
+    /// (`Contents/Library/LoginItems`), an agent or a daemon (`Contents/Library/LaunchAgents|LaunchDaemons`).
+    case appLoginItem, appAgent, appDaemon
 
     /// Daemons load into the `system` domain; agents, global ones included, into each user's `gui/<uid>`.
-    var loadsIntoSystemDomain: Bool { self == .globalDaemon }
+    var loadsIntoSystemDomain: Bool { self == .globalDaemon || self == .appDaemon }
 }
 
 public enum StartupClass: String, Sendable, CaseIterable, Identifiable {
-    case direct, systemManaged, readOnly
+    case direct, appManaged, systemManaged, readOnly
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
         case .direct: String(localized: "Senin hesabın")
-        case .systemManaged: String(localized: "Yönetici gerektirir")
+        case .appManaged: String(localized: "Uygulamaların içindekiler")
+        case .systemManaged: String(localized: "Tüm kullanıcılar için")
         case .readOnly: String(localized: "Apple’a ait")
         }
     }
 
     public var detail: String {
         switch self {
-        case .direct: String(localized: "Kendi kullanıcı klasöründeki öğeler; Giriş Öğeleri ayarlarından açıp kapatabilirsin.")
+        case .direct: String(localized: "Kendi kullanıcı klasöründeki öğeler; buradan açıp kapatabilirsin.")
+        case .appManaged: String(localized: "Uygulamaların kendi paketinde taşıdığı öğeler; uygulamanın kendisinden ya da Giriş Öğeleri ayarlarından yönetilir.")
         case .systemManaged: String(localized: "Tüm kullanıcılar için kurulmuş; değiştirmek yönetici onayı ister.")
         case .readOnly: String(localized: "macOS bileşenleri; değiştirilmez.")
         }
@@ -41,6 +46,8 @@ public enum StartupState: Sendable, Equatable {
     case disabled
     /// Switched off under System Settings › Login Items › Allow in the Background.
     case notAllowed
+    /// A bundled item launchd does not know: the app has not registered it, or it was switched off in Login Items.
+    case notLoaded
 }
 
 public struct StartupItem: Identifiable, Sendable, Equatable {
@@ -57,6 +64,9 @@ public struct StartupItem: Identifiable, Sendable, Equatable {
     public let runsAtLoad: Bool
     public let keepsAlive: Bool
     public let state: StartupState
+    /// The program (or the script an interpreter runs) is an absolute path that no longer exists: usually an
+    /// uninstalled app left the job behind. launchd keeps trying to start it.
+    public let isLeftover: Bool
 
     /// The name to show: the owning app's, otherwise the launchd label.
     public var displayName: String { owner?.name ?? label }
@@ -136,17 +146,23 @@ public enum StartupItems {
     /// Shells and script runners whose first file argument is the real job.
     static let interpreters: Set<String> = ["sh", "bash", "zsh", "dash", "ksh", "csh", "tcsh", "fish",
                                             "python", "python3", "perl", "ruby", "node", "osascript", "env"]
+    /// Short options, alone or in a cluster (`-lc`), after which the code is inline rather than in a file.
+    static let inlineCodeOptions: Set<Character> = ["c", "e", "m"]
 
     /// What `parse` needs besides the file: launchd's overrides, Login Items' state and the installed apps.
     public struct Context: Sendable {
         public let overrides: LaunchdOverrides
         public let status: any LegacyPlistStatusReading
         public let owners: StartupOwnerResolver
+        /// True only when the path is known not to exist; see `StartupItems.pathIsMissing`.
+        public let pathIsMissing: @Sendable (String) -> Bool
 
-        public init(overrides: LaunchdOverrides, status: any LegacyPlistStatusReading, owners: StartupOwnerResolver) {
+        public init(overrides: LaunchdOverrides, status: any LegacyPlistStatusReading, owners: StartupOwnerResolver,
+                    pathIsMissing: @escaping @Sendable (String) -> Bool = { StartupItems.pathIsMissing($0) }) {
             self.overrides = overrides
             self.status = status
             self.owners = owners
+            self.pathIsMissing = pathIsMissing
         }
     }
 
@@ -163,19 +179,44 @@ public enum StartupItems {
         guard let label = plist["Label"] as? String, !label.isEmpty else { throw .missingLabel }
         let arguments = plist["ProgramArguments"] as? [String] ?? []
         let program = (plist["Program"] as? String) ?? arguments.first
-        let keepsAlive: Bool = switch plist["KeepAlive"] {
+        let kind: StartupClass = label.hasPrefix("com.apple.") ? .readOnly : (scope == .userAgent ? .direct : .systemManaged)
+        let associated = plist["AssociatedBundleIdentifiers"] as? [String] ?? (plist["AssociatedBundleIdentifiers"] as? String).map { [$0] } ?? []
+        let script = script(program: program, arguments: Array(arguments.dropFirst()))
+        return StartupItem(label: label, plistURL: url, scope: scope, kind: kind, program: program, script: script,
+                           owner: context.owners.owner(label: label, associatedBundleIDs: associated, program: program),
+                           runsAtLoad: plist["RunAtLoad"] as? Bool ?? false, keepsAlive: keepsAlive(plist["KeepAlive"]),
+                           state: state(label: label, url: url, scope: scope, disabledInPlist: plist["Disabled"] as? Bool ?? false,
+                                        context: context),
+                           isLeftover: isMissing(program, context: context) || isMissing(script, context: context))
+    }
+
+    /// A `KeepAlive` dictionary (restart on crash, on a path…) also keeps the job running.
+    static func keepsAlive(_ value: Any?) -> Bool {
+        switch value {
         case let flag as Bool: flag
         case is [String: Any]: true
         default: false
         }
-        let kind: StartupClass = label.hasPrefix("com.apple.") ? .readOnly : (scope == .userAgent ? .direct : .systemManaged)
-        let associated = plist["AssociatedBundleIdentifiers"] as? [String] ?? (plist["AssociatedBundleIdentifiers"] as? String).map { [$0] } ?? []
-        return StartupItem(label: label, plistURL: url, scope: scope, kind: kind, program: program,
-                           script: script(program: program, arguments: Array(arguments.dropFirst())),
-                           owner: context.owners.owner(label: label, associatedBundleIDs: associated, program: program),
-                           runsAtLoad: plist["RunAtLoad"] as? Bool ?? false, keepsAlive: keepsAlive,
-                           state: state(label: label, url: url, scope: scope, disabledInPlist: plist["Disabled"] as? Bool ?? false,
-                                        context: context))
+    }
+
+    /// Only absolute paths are checked; a bare name is looked up on launchd's PATH.
+    static func isMissing(_ path: String?, context: Context) -> Bool {
+        guard let path, path.hasPrefix("/") else { return false }
+        return context.pathIsMissing(path)
+    }
+
+    /// Home folders macOS guards with a privacy prompt; looking inside them could ask the user for access, so a
+    /// program there is never called a leftover.
+    static let privacyProtectedFolders = ["Desktop", "Documents", "Downloads", "Library/Mobile Documents", "Pictures", "Movies", "Music"]
+
+    /// A path is missing only when `lstat` says it does not exist (ENOENT, ENOTDIR). A folder that can't be read,
+    /// or a disk that isn't attached, is not proof that an app was removed.
+    public static func pathIsMissing(_ path: String, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
+        if privacyProtectedFolders.contains(where: { path.hasPrefix(home.appendingPathComponent($0).path + "/") }) { return false }
+        if path.hasPrefix("/Volumes/") { return false }
+        var info = stat()
+        guard lstat(path, &info) != 0 else { return false }
+        return errno == ENOENT || errno == ENOTDIR
     }
 
     /// Login Items' "not allowed" stops the job whatever launchd says; otherwise launchctl's override wins over
@@ -187,12 +228,19 @@ public enum StartupItems {
         return disabled ? .disabled : .enabled
     }
 
+    /// The first argument that is not an option is the script; `env` first names the interpreter. An option that
+    /// runs inline code (`-c`, `-lc`, `-e`, python's `-m`) means there is no script file.
     static func script(program: String?, arguments: [String]) -> String? {
-        guard let program, interpreters.contains((program as NSString).lastPathComponent) else { return nil }
-        for argument in arguments {
-            if argument == "-c" || argument == "-e" { return nil }
-            if argument.hasPrefix("-") { continue }
-            if argument.contains("/") { return argument }
+        guard let program else { return nil }
+        let name = (program as NSString).lastPathComponent
+        guard interpreters.contains(name) else { return nil }
+        for (index, argument) in arguments.enumerated() {
+            if argument.hasPrefix("-") {
+                if !argument.hasPrefix("--"), argument.dropFirst().contains(where: inlineCodeOptions.contains) { return nil }
+                continue
+            }
+            if name == "env" { return script(program: argument, arguments: Array(arguments.dropFirst(index + 1))) }
+            return argument.hasPrefix("/") ? argument : nil
         }
         return nil
     }
@@ -234,12 +282,16 @@ public enum StartupItems {
                 }
             }
         }
+        return ScanResult(items: sorted(items), unreadable: unreadable)
+    }
+
+    /// By class (yours first), then by the name shown.
+    static func sorted(_ items: [StartupItem]) -> [StartupItem] {
         let order = Dictionary(uniqueKeysWithValues: StartupClass.allCases.enumerated().map { ($1, $0) })
-        let sorted = items.sorted { lhs, rhs in
+        return items.sorted { lhs, rhs in
             let (l, r) = (order[lhs.kind, default: 0], order[rhs.kind, default: 0])
             return l == r ? lhs.displayName.localizedStandardCompare(rhs.displayName) == .orderedAscending : l < r
         }
-        return ScanResult(items: sorted, unreadable: unreadable)
     }
 
     public struct Snapshot: Sendable {
@@ -257,17 +309,20 @@ public enum StartupItems {
     }
 
     public static func load(home: URL = FileManager.default.homeDirectoryForCurrentUser, uid: uid_t = getuid(),
-                            directories: [(URL, StartupScope)]? = nil, execute: Execute = systemExecute,
+                            directories: [(URL, StartupScope)]? = nil, execute: @escaping Execute = systemExecute,
                             status: any LegacyPlistStatusReading = ServiceManagementLegacyPlistStatus(),
                             applications: @Sendable () async -> [InstalledApplication] = installedApplications) async -> Snapshot {
         async let user = overrides(domain: "gui/\(uid)", execute: execute)
         async let system = overrides(domain: "system", execute: execute)
         let (userOverrides, systemOverrides) = await (user, system)
-        let context = Context(overrides: LaunchdOverrides(user: userOverrides ?? [:], system: systemOverrides ?? [:]),
-                              status: status, owners: StartupOwnerResolver(applications: await applications()))
+        let installed = await applications()
+        let overrides = LaunchdOverrides(user: userOverrides ?? [:], system: systemOverrides ?? [:])
+        let context = Context(overrides: overrides, status: status, owners: StartupOwnerResolver(applications: installed))
         let folders = directories ?? Self.directories(home: home)
-        let result = await Task.detached { scan(directories: folders, context: context) }.value
-        return Snapshot(items: result.items, unreadable: result.unreadable, stateKnown: userOverrides != nil && systemOverrides != nil)
+        let (result, bundled) = await Task.detached { (scan(directories: folders, context: context), bundledCandidates(in: installed)) }.value
+        let registered = await registeredStates(bundled.candidates, uid: uid, overrides: overrides, execute: execute, context: context)
+        return Snapshot(items: sorted(result.items + registered.items), unreadable: result.unreadable + bundled.unreadable,
+                        stateKnown: userOverrides != nil && systemOverrides != nil && registered.answered)
     }
 
     /// The overrides of one launchd domain, or nil when launchctl could not be read.

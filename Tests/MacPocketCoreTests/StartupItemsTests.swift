@@ -149,6 +149,12 @@ final class StartupItemsTests: StorageFixtureCase {
         XCTAssertEqual(try parse(["Label": "a.b", "ProgramArguments": ["/usr/bin/env", "python3", "-u", "/opt/job.py"]]).script, "/opt/job.py")
         XCTAssertNil(try parse(["Label": "a.b", "ProgramArguments": ["/bin/sh", "-c", "echo hi"]]).script, "An inline command is no file")
         XCTAssertNil(try parse(["Label": "a.b", "ProgramArguments": ["/usr/local/bin/tool", "/etc/tool.conf"]]).script)
+        XCTAssertNil(try parse(["Label": "a.b", "ProgramArguments": ["/bin/zsh", "-lc", "/usr/local/bin/foo --bar"]]).script,
+                     "A login shell running an inline command (-lc) has no script file")
+        XCTAssertNil(try parse(["Label": "a.b", "ProgramArguments": ["/usr/bin/python3", "-m", "http.server"]]).script)
+        XCTAssertEqual(try parse(["Label": "a.b", "ProgramArguments": ["/usr/bin/python3", "/opt/job.py", "--out", "/Users/u/new.log"]]).script,
+                       "/opt/job.py", "Arguments after the script are the script's own")
+        XCTAssertNil(try parse(["Label": "a.b", "ProgramArguments": ["/bin/sh", "job.sh"]]).script, "A relative script is not checked")
     }
 
     // MARK: Scanning

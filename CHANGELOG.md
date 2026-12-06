@@ -5,8 +5,11 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Features
+- **Startup Items:** The page also lists login items and helpers that apps carry inside their bundle, and splits what you can act on from what macOS and apps manage. Your own agents can be turned on or off in place, leftovers whose program was deleted are flagged, and your own leftovers and broken files can be moved to the Trash after a confirmation; for items installed for all users, the exact Terminal command to remove them is shown to copy.
+
 ### Fixed
-- **Startup Items:** Daemons switched off for the whole Mac and items not allowed under Login Items › Allow in the Background no longer show as on. Broken, empty or unreadable files in the startup folders are listed instead of being skipped silently, items show the name and icon of the app they belong to where it can be found, and the section for your own items no longer claims they can be managed here.
+- **Startup Items:** Daemons switched off for the whole Mac and items not allowed under Login Items › Allow in the Background no longer show as on. Broken, empty or unreadable files in the startup folders are listed instead of being skipped silently, and items show the name and icon of the app they belong to where it can be found.
 - **Hidden Settings:** Moving the window resize speed slider to its fastest position no longer makes every Apply fail; slider values always stay inside the range the setting accepts.
 - **Settings:** Tool settings saved by an earlier version are kept when an update adds or changes an option. Before, one missing or renamed option could reset all of a tool's settings, such as Screenshot, Screen Recording, Audio Output, Close Protection, App Freezer, Trackpad, Brightness and Speed Test.
 - **Close Protection:** ⌘Q and ⌘W are guarded on the keys that type Q and W in your keyboard layout. Before, layouts such as Turkish-F or AZERTY guarded other shortcuts (⌘F and ⌘G, or ⌘A and ⌘Z) and left the real ⌘Q and ⌘W unprotected.
