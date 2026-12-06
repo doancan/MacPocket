@@ -13,6 +13,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Close Protection:** The tool notices Accessibility being granted or revoked while MacPocket runs: granting starts the protection without a relaunch, revoking no longer leaves it shown as active, and the page shows the standard permission card. With the module switched off the page says so instead of waiting for permission.
 - **Tools:** Searching the Tools page finds tools by their English names and by Turkish names typed without Turkish letters, the same as the sidebar and the Command Bar. Before, searches such as “clipboard”, “mouse” or “gecis” found nothing.
 - **Power Schedule:** Adding or cancelling a one-time event, or dismissing the password prompt, no longer discards unsaved changes to the repeating schedule. An event switched on without any day can no longer be saved; before, it was silently removed while the page said it was saved.
+- **USB & Thunderbolt:** A Thunderbolt device's link speed is shown again on macOS 27, a connected port shows the speed its link runs at instead of "up to", and plugging in or removing a Thunderbolt-only device such as an SSD updates the page without pressing Refresh.
 
 ## 1.3.0 — December 6, 2026
 

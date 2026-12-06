@@ -66,12 +66,45 @@ final class ThunderboltReportTests: XCTestCase {
         """
         let ports = ThunderboltReport.parse(Data(json.utf8))
         XCTAssertEqual(ports.map(\.receptacle), ["1", "2"])
-        XCTAssertEqual(ports[0].speedGbps, 40)
+        XCTAssertEqual(ports[0].speed, ThunderboltLinkSpeed(gigabitsPerSecond: 40, isMaximum: true))
         XCTAssertEqual(ports[0].devices.map(\.name), ["Dock", "Display"])
         XCTAssertEqual(ports[0].devices.map(\.depth), [0, 1])
-        XCTAssertEqual(ports[0].devices[0].speedGbps, 40)
+        XCTAssertEqual(ports[0].devices[0].speed, ThunderboltLinkSpeed(gigabitsPerSecond: 40, isMaximum: false))
+        XCTAssertNil(ports[0].devices[1].speed)
         XCTAssertFalse(ports[1].isConnected)
         XCTAssertTrue(ThunderboltReport.parse(Data("nope".utf8)).isEmpty)
+    }
+
+    /// macOS 27 reports a device's upstream link under `receptacle_upstream_ambiguous_tag`, and a connected bus
+    /// gives its negotiated speed without the "Up to" prefix (captured from a Mac Studio with a Thunderbolt SSD).
+    func testReadsCurrentSystemProfilerKeysAndNegotiatedPortSpeed() {
+        let json = """
+        {"SPThunderboltDataType":[
+          {"_name":"thunderboltusb4_bus_3","switch_uid_key":"0x05AC02FF60F8E043",
+           "receptacle_1_tag":{"current_speed_key":"Up to 40 Gb/s","receptacle_id_key":"4",
+                               "receptacle_status_key":"receptacle_no_devices_connected"}},
+          {"_name":"thunderboltusb4_bus_2","switch_uid_key":"0x05AC02FF60F8E042",
+           "receptacle_1_tag":{"current_speed_key":"40 Gb/s","receptacle_id_key":"3",
+                               "receptacle_status_key":"receptacle_connected"},
+           "_items":[{"_name":"PRO-G40","device_name_key":"PRO-G40","vendor_name_key":"SanDisk Professional",
+                      "switch_uid_key":"0x036AC47D4D40D800",
+                      "receptacle_upstream_ambiguous_tag":{"current_speed_key":"40 Gb/s",
+                                                           "receptacle_status_key":"receptacle_connected"}}]}
+        ]}
+        """
+        let ports = ThunderboltReport.parse(Data(json.utf8))
+        XCTAssertEqual(ports.map(\.receptacle), ["3", "4"])
+        XCTAssertEqual(ports[0].speed, ThunderboltLinkSpeed(gigabitsPerSecond: 40, isMaximum: false))
+        XCTAssertEqual(ports[0].devices.map(\.name), ["PRO-G40"])
+        XCTAssertEqual(ports[0].devices[0].speed, ThunderboltLinkSpeed(gigabitsPerSecond: 40, isMaximum: false))
+        XCTAssertEqual(ports[1].speed, ThunderboltLinkSpeed(gigabitsPerSecond: 40, isMaximum: true))
+        XCTAssertFalse(ports[1].isConnected)
+    }
+
+    func testLinkSpeedText() {
+        XCTAssertEqual(ThunderboltLinkSpeed("Up to 120 Gb/s"), ThunderboltLinkSpeed(gigabitsPerSecond: 120, isMaximum: true))
+        XCTAssertEqual(ThunderboltLinkSpeed("20 Gb/s x2"), ThunderboltLinkSpeed(gigabitsPerSecond: 20, isMaximum: false))
+        XCTAssertNil(ThunderboltLinkSpeed("Unknown"))
     }
 }
 

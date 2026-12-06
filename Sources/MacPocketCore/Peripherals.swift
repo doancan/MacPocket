@@ -181,12 +181,32 @@ public enum USBDeviceReader {
 
 // MARK: - Thunderbolt / USB4
 
+/// A link speed from System Information: either negotiated with a connected device or the most an empty port
+/// can do ("Up to 40 Gb/s").
+public struct ThunderboltLinkSpeed: Equatable, Sendable {
+    public let gigabitsPerSecond: Double
+    /// True for a port's capability, false for the speed a connected link actually runs at.
+    public let isMaximum: Bool
+
+    public init(gigabitsPerSecond: Double, isMaximum: Bool) {
+        self.gigabitsPerSecond = gigabitsPerSecond
+        self.isMaximum = isMaximum
+    }
+
+    /// "Up to 40 Gb/s" / "40 Gb/s x2" → 40. The text is English regardless of the system language.
+    public init?(_ text: String) {
+        guard let range = text.range(of: #"[0-9]+(\.[0-9]+)?(?=\s*Gb/s)"#, options: .regularExpression),
+              let value = Double(text[range]) else { return nil }
+        self.init(gigabitsPerSecond: value, isMaximum: text.range(of: "up to", options: [.caseInsensitive, .anchored]) != nil)
+    }
+}
+
 public struct ThunderboltDevice: Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
     public let vendor: String?
-    /// Link speed in Gb/s as reported by System Information.
-    public let speedGbps: Double?
+    /// The device's upstream link as reported by System Information.
+    public let speed: ThunderboltLinkSpeed?
     public let depth: Int
 }
 
@@ -194,7 +214,7 @@ public struct ThunderboltPort: Identifiable, Equatable, Sendable {
     public let id: String
     /// Port number as macOS counts receptacles.
     public let receptacle: String?
-    public let speedGbps: Double?
+    public let speed: ThunderboltLinkSpeed?
     public let devices: [ThunderboltDevice]
     public var isConnected: Bool { !devices.isEmpty }
 }
@@ -213,26 +233,31 @@ public enum ThunderboltReport {
             var devices: [ThunderboltDevice] = []
             func collect(_ items: [[String: Any]], depth: Int) {
                 for item in items {
-                    let tag = item["receptacle_upstream_tag"] as? [String: Any] ?? item["receptacle_1_tag"] as? [String: Any]
                     let name = (item["device_name_key"] as? String) ?? (item["_name"] as? String) ?? String(localized: "Thunderbolt aygıtı")
                     devices.append(ThunderboltDevice(id: (item["switch_uid_key"] as? String) ?? "\(index)-\(devices.count)",
                                                      name: name, vendor: item["vendor_name_key"] as? String,
-                                                     speedGbps: (tag?["current_speed_key"] as? String).flatMap(gigabits), depth: depth))
+                                                     speed: speed(in: upstreamTag(of: item)), depth: depth))
                     collect(item["_items"] as? [[String: Any]] ?? [], depth: depth + 1)
                 }
             }
             collect(bus["_items"] as? [[String: Any]] ?? [], depth: 0)
             return ThunderboltPort(id: (bus["switch_uid_key"] as? String) ?? (bus["_name"] as? String) ?? "\(index)",
                                    receptacle: receptacle?["receptacle_id_key"] as? String,
-                                   speedGbps: (receptacle?["current_speed_key"] as? String).flatMap(gigabits),
-                                   devices: devices)
+                                   speed: speed(in: receptacle), devices: devices)
         }
         .sorted { ($0.receptacle ?? $0.id).localizedStandardCompare($1.receptacle ?? $1.id) == .orderedAscending }
     }
 
-    /// "Up to 40 Gb/s" / "40 Gb/s x2" → 40. The text is English regardless of the system language.
-    static func gigabits(_ text: String) -> Double? {
-        guard let range = text.range(of: #"[0-9]+(\.[0-9]+)?(?=\s*Gb/s)"#, options: .regularExpression) else { return nil }
-        return Double(text[range])
+    /// The receptacle a device is attached through. Its key changes between releases (`receptacle_upstream_tag`,
+    /// `receptacle_upstream_ambiguous_tag` on macOS 27), so any upstream receptacle counts; older reports only
+    /// carry `receptacle_1_tag`.
+    private static func upstreamTag(of item: [String: Any]) -> [String: Any]? {
+        let receptacles = item.keys.filter { $0.hasPrefix("receptacle_") && $0.hasSuffix("_tag") }.sorted()
+        let key = receptacles.first { $0.contains("upstream") } ?? receptacles.first { $0 == "receptacle_1_tag" }
+        return key.flatMap { item[$0] as? [String: Any] }
+    }
+
+    private static func speed(in tag: [String: Any]?) -> ThunderboltLinkSpeed? {
+        (tag?["current_speed_key"] as? String).flatMap(ThunderboltLinkSpeed.init)
     }
 }
