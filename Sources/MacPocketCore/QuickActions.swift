@@ -24,7 +24,7 @@ public enum QuickAction: String, CaseIterable, Identifiable, Sendable {
         case .sleepDisplay: String(localized: "Ekranlar kapanır; işler çalışmaya devam eder.")
         case .sleepMac: String(localized: "Mac uyku moduna geçer.")
         case .toggleDarkMode: String(localized: "Sistem görünümünü karanlık ile açık arasında değiştirir.")
-        case .toggleDesktopIcons: String(localized: "Ekran paylaşırken veya kayıt alırken masaüstünü temiz gösterir; Finder yeniden başlar.")
+        case .toggleDesktopIcons: String(localized: "Masaüstünü temiz gösterir; Finder yeniden başlar.")
         case .ejectDisks: String(localized: "Takılı harici diskleri ve disk görüntülerini güvenle çıkarır.")
         case .emptyTrash: String(localized: "Finder ile tüm Çöp kutularını kalıcı olarak boşaltır.")
         }
