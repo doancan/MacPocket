@@ -6068,3 +6068,7 @@
 "Kapatılanı aç, yoksa yeni sekme" = "Reopen closed, or new tab";
 "Özel profil" = "Own profile";
 "Dokunulmayan" = "Left alone";
+"Erişilebilirlik izni verilince gösterilir" = "Shown once Accessibility is allowed";
+"Erişilebilirlik izni olmadan hiçbir hareket çalışmaz ve uygulama komutları gösterilemez." = "Without Accessibility permission no gesture runs and app commands cannot be shown.";
+"Erişilebilirlik Ayarlarını Aç…" = "Open Accessibility Settings…";
+"Sistem Ayarları › Gizlilik ve Güvenlik › Erişilebilirlik’i açar." = "Opens System Settings › Privacy & Security › Accessibility.";

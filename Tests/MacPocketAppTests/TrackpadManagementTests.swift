@@ -372,6 +372,7 @@ final class TrackpadCommandPreviewTests: XCTestCase {
         XCTAssertEqual(resolver.preview(.rightSidebar, on: target), .unreadable)
         XCTAssertEqual(resolver.preview(.nextTab, on: target), .unreadable)
         XCTAssertNil(TrackpadCommandPreviewState.resolved(.unreadable).localizedText, "nothing is said rather than a guess")
+        XCTAssertNotNil(TrackpadCommandPreviewState.needsAccessibility.localizedText, "a missing permission is said, not left blank")
         XCTAssertEqual(resolver.preview(.leftSidebar, on: .init(processID: 1, bundleID: nil)), .unreadable, "no menu bar answered")
     }
 
