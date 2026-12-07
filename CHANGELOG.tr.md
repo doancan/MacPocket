@@ -7,6 +7,8 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.3.5 — December 8, 2026
+
 ### Features
 - **Fare:** Tuşlar önceki ya da sonraki sekmeye geçebilir, sol ya da sağ kenar çubuğunu açıp kapatabilir veya ⌥ ile tıklayabilir.
 - **Fare:** Sekme ve kenar çubuğu eylemleri uygulamanın kendi menü komutunu çalıştırır, uygulamanın kısayollarına uyar.
