@@ -189,7 +189,8 @@ final class TrackpadGestureSettingsTests: XCTestCase {
         XCTAssertEqual(TrackpadTapGesture.allCases.map(\.rawValue), ["threeFingerTap", "fourFingerTap"])
         XCTAssertEqual(TrackpadGesture.allCases.map(\.rawValue),
                        ["threeFingerTap", "fourFingerTap", "rotateClockwise", "rotateCounterClockwise", "pinchClose", "pinchOpen",
-                        "swipeLeft", "swipeRight", "fourFingerTapLeftHalf", "fourFingerTapRightHalf"], "persisted keys")
+                        "swipeLeft", "swipeRight", "fourFingerTapLeftHalf", "fourFingerTapRightHalf", "threeFingerClick"], "persisted keys")
+        XCTAssertFalse(settings.convertsClicks(systemThreeFingerDrag: false), "the click starts off")
     }
 
     func testTurningTheSwitchOnStartsOnlyTheThreeFingerTap() throws {

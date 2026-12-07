@@ -195,6 +195,8 @@ final class MouseButtonService: ObservableObject {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return true
         }
+        // Marked events are MacPocket's own: posted actions, and the Trackpad's three-finger click rewritten to the
+        // middle button (`TrackpadClickHandler`). Acting on them would run a mapped middle button for a trackpad click.
         guard !isSynthetic(event) else { return true }
         let decision: MouseButtonRouter.Decision
         if type == .scrollWheel {
