@@ -5788,10 +5788,10 @@
 
 /* Trackpad page: trial panel */
 "Dene" = "Try It";
-"Parmaklarını ve tanınan hareketi canlı gör; deneme modunda hiçbir eylem çalışmaz." = "See your fingers and the recognized gesture live; in trial mode no action runs.";
+"Parmaklarını ve tanınan hareketi canlı gör; deneme modunda hareketlerin eylemleri çalışmaz." = "See your fingers and the recognized gesture live; in trial mode gestures don’t run their actions.";
 "Parmaklarını ve tanınan hareketi canlı gösterir." = "Shows your fingers and the recognized gesture live.";
 "Deneme modu" = "Trial mode";
-"Hareketler yalnız burada gösterilir, eylemleri çalışmaz. Bu kart kapanınca kendiliğinden kapanır." = "Gestures are only shown here; their actions don’t run. Turns itself off when this card closes.";
+"Hareketler yalnız burada gösterilir, eylemleri çalışmaz. Kartı daraltınca, sayfadan çıkınca veya pencereyi kapatınca kapanır." = "Gestures are only shown here; their actions don’t run. Turns off when you collapse the card, leave the page or close the window.";
 "Dokunuşlar okunamıyor" = "Touches can’t be read";
 "Parmaklarını trackpad’e koy" = "Put your fingers on the trackpad";
 "Trackpad önizlemesi" = "Trackpad preview";
@@ -5801,6 +5801,7 @@
 "Yalnız eylem atadığın hareketler tanınır; aşağıdan bir harekete eylem seç." = "Only gestures with an action are recognized; choose an action for a gesture below.";
 "%@ (eylem şu anda kapalı)" = "%@ (action is off right now)";
 "%@ (deneme modunda çalışmadı)" = "%@ (not run in trial mode)";
+"%@ (izin olmadığı için çalışmadı)" = "%@ (not run: no permission)";
 "Bir şey yapmaz" = "Does nothing";
 "Hariç tutulan uygulama; bir şey yapmaz" = "Excluded app; does nothing";
 "Trackpad hareketleri kapalı" = "Trackpad gestures are off";

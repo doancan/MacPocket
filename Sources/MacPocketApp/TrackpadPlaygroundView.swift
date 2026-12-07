@@ -4,8 +4,9 @@ import SwiftUI
 
 /// The Trackpad page's "Dene" card: the fingers on the trackpad live, the last gesture recognized and what it
 /// does in the frontmost app, and a trial mode that runs nothing. Collapsed by default and remembered. The contact
-/// stream and the gesture observer are used only while the card is expanded on a visible page; trial mode ends
-/// when the card stops being shown.
+/// stream is read only while the card is expanded on a visible page. Gestures are shown and trial mode lasts while
+/// the card is expanded on an open page, also behind other windows, where the person tries gestures in other apps;
+/// collapsing the card, leaving the page or closing the window ends it.
 struct TrackpadPlaygroundView: View {
     static let expandedKey = "MacPocket.trackpad.playgroundExpanded"
 
@@ -15,6 +16,7 @@ struct TrackpadPlaygroundView: View {
     @AppStorage private var expanded: Bool
     @State private var appeared = false
     @State private var windowVisible = false
+    @State private var windowOpen = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `contacts` and `last` seed the drawing for page images; the app passes neither.
@@ -26,8 +28,10 @@ struct TrackpadPlaygroundView: View {
         _expanded = AppStorage(wrappedValue: false, Self.expandedKey, store: defaults)
     }
 
-    /// Shown and wanted: the only state in which the panel reads anything.
-    private var live: Bool { expanded && appeared && windowVisible }
+    /// Expanded on an open page: gestures are shown and trial mode may stay on.
+    private var engaged: Bool { expanded && appeared && windowOpen }
+    /// Engaged and visible: the only state in which the contacts are read.
+    private var live: Bool { engaged && windowVisible }
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
@@ -38,19 +42,20 @@ struct TrackpadPlaygroundView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pocketCard()
-        .background { MainWindowVisibility(changed: { windowVisible = $0 }) }
+        .background { MainWindowVisibility(changed: { windowVisible = $0 }, opened: { windowOpen = $0 }) }
         .onAppear { appeared = true }
         .onDisappear {
             appeared = false
-            apply(live: false)
+            contacts.setActive(false)
+            engage(false)
         }
-        .onChange(of: live) { _, now in apply(live: now) }
+        .onChange(of: live) { _, now in contacts.setActive(now) }
+        .onChange(of: engaged) { _, now in engage(now) }
     }
 
-    private func apply(live: Bool) {
-        contacts.setActive(live)
-        log.setActive(live)
-        if !live, service.trialMode { service.trialMode = false }
+    private func engage(_ engaged: Bool) {
+        log.setActive(engaged)
+        if !engaged, service.trialMode { service.trialMode = false }
     }
 
     // MARK: - Header
@@ -62,7 +67,7 @@ struct TrackpadPlaygroundView: View {
             HStack(spacing: PocketSpacing.m) {
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     PocketSectionHeader("Dene", icon: "hand.point.up.left")
-                    Text("Parmaklarını ve tanınan hareketi canlı gör; deneme modunda hiçbir eylem çalışmaz.")
+                    Text("Parmaklarını ve tanınan hareketi canlı gör; deneme modunda hareketlerin eylemleri çalışmaz.")
                         .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: PocketSpacing.m)
@@ -107,14 +112,14 @@ struct TrackpadPlaygroundView: View {
             Toggle(isOn: $service.trialMode) {
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     Text("Deneme modu")
-                    Text("Hareketler yalnız burada gösterilir, eylemleri çalışmaz. Bu kart kapanınca kendiliğinden kapanır.")
+                    Text("Hareketler yalnız burada gösterilir, eylemleri çalışmaz. Kartı daraltınca, sayfadan çıkınca veya pencereyi kapatınca kapanır.")
                         .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .pocketSwitchRow()
             .disabled(!service.settings.enabled)
             .accessibilityLabel(Text("Deneme modu"))
-            .accessibilityHint(Text("Hareketler yalnız burada gösterilir, eylemleri çalışmaz. Bu kart kapanınca kendiliğinden kapanır."))
+            .accessibilityHint(Text("Hareketler yalnız burada gösterilir, eylemleri çalışmaz. Kartı daraltınca, sayfadan çıkınca veya pencereyi kapatınca kapanır."))
             .accessibilityIdentifier("trackpad.trialMode")
         }
     }
@@ -191,7 +196,10 @@ private struct TrackpadLastGestureView: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .onChange(of: log.last?.sequence) { _, _ in announce() }
+        .onChange(of: log.last?.sequence) { _, _ in
+            // One announcement per gesture: further steps of a turn only update the count on screen.
+            if log.last?.continuesTurn == false { announce() }
+        }
     }
 
     /// Why no gesture can be recognized now; nil while the recognizer runs.
@@ -219,23 +227,23 @@ private struct TrackpadLastGestureView: View {
                 Text(verbatim: name).fontWeight(.medium)
                 Text(verbatim: "·").foregroundStyle(.secondary)
             }
-            Text(verbatim: outcomeText(entry.recognized.preview.outcome)).foregroundStyle(outcomeRuns(entry) ? .primary : .secondary)
+            Text(verbatim: outcomeText(entry.recognized)).foregroundStyle(entry.recognized.run == .ran ? .primary : .secondary)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func outcomeRuns(_ entry: TrackpadGestureLog.Entry) -> Bool {
-        if case .runs = entry.recognized.preview.outcome { return true }
-        return false
-    }
-
-    private func outcomeText(_ outcome: TrackpadGesturePreview.Outcome) -> String {
-        switch outcome {
+    /// What happened to the gesture when it was recognized; later changes (trial mode, permissions) do not alter it.
+    private func outcomeText(_ recognized: TrackpadRecognizedGesture) -> String {
+        switch recognized.preview.outcome {
         case .runs(let binding):
             let title = binding.action == .shortcut ? binding.shortcut.map(KeyComboPresentation.displayName) ?? binding.action.localizedTitle
                 : binding.action.localizedTitle
-            if !service.actionAvailable(binding.action) { return String(localized: "\(title) (eylem şu anda kapalı)") }
-            return service.trialMode ? String(localized: "\(title) (deneme modunda çalışmadı)") : title
+            switch recognized.run {
+            case .ran, .nothing: return title
+            case .heldForTrial: return String(localized: "\(title) (deneme modunda çalışmadı)")
+            case .actionOff: return String(localized: "\(title) (eylem şu anda kapalı)")
+            case .notPermitted: return String(localized: "\(title) (izin olmadığı için çalışmadı)")
+            }
         case .nothing: return String(localized: "Bir şey yapmaz")
         case .excludedApp: return String(localized: "Hariç tutulan uygulama; bir şey yapmaz")
         case .switchedOff: return String(localized: "Trackpad hareketleri kapalı")
@@ -246,7 +254,7 @@ private struct TrackpadLastGestureView: View {
         guard let entry = log.last else { return }
         var spoken = entry.recognized.preview.localizedTitle
         if let name = entry.applicationName { spoken += ", \(name)" }
-        spoken += ": " + outcomeText(entry.recognized.preview.outcome)
+        spoken += ": " + outcomeText(entry.recognized)
         AccessibilityNotification.Announcement(spoken).post()
     }
 }

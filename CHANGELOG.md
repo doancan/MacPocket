@@ -23,7 +23,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Trackpad:** Pressing down with three fingers can middle-click, ⌥-click or run an action, unless three-finger drag is on.
 - **Trackpad:** Optionally stop macOS zoom or Spaces swipes in apps where both pinch or swipe directions have an action; hold ⌘ for macOS’s.
 - **Trackpad:** A Try It card shows your fingers live, the last gesture and what it would do in the frontmost app.
-- **Trackpad:** Trial mode shows gestures without running their actions, and turns itself off when you leave the card.
+- **Trackpad:** Trial mode shows gestures without running them; it turns off when you collapse the card or leave the page.
 - **Trackpad:** Each gesture row has a small drawing of the motion; gestures without an action are greyed out.
 
 ## 1.3.4 — December 7, 2026

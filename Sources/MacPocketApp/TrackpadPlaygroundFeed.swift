@@ -1,10 +1,22 @@
 import AppKit
 import MacPocketCore
 
-/// A gesture the recognizer reported, with what it does in the app that was frontmost then.
+/// A gesture the recognizer reported, with what it does in the app that was frontmost then and what happened to it.
 struct TrackpadRecognizedGesture: Equatable, Sendable {
+    enum Run: Equatable, Sendable {
+        /// Nothing executable is assigned there.
+        case nothing
+        case ran
+        case heldForTrial
+        /// No Accessibility access, or secure input (a password field) is on.
+        case notPermitted
+        /// The action's tool or module is off.
+        case actionOff
+    }
+
     let preview: TrackpadGesturePreview
     let application: String?
+    let run: Run
 }
 
 /// Thins contact frames on the contact stream's callback thread, before anything crosses to the main actor: a
@@ -70,8 +82,6 @@ final class TrackpadContactPreviewRelay: @unchecked Sendable {
         self.contacts = contacts
     }
 
-    var isAvailable: Bool { stream.isAvailable }
-
     func setActive(_ active: Bool) {
         guard active != isActive else { return }
         isActive = active
@@ -107,8 +117,10 @@ final class TrackpadContactPreviewRelay: @unchecked Sendable {
         let recognized: TrackpadRecognizedGesture
         let applicationName: String?
         let applicationURL: URL?
-        /// Counts every report, so a repeated identical gesture is still a change (and announced).
+        /// Counts every report, so a repeated identical gesture is still a change.
         let sequence: Int
+        /// A further step of the turn already shown: VoiceOver announced the turn when it began.
+        let continuesTurn: Bool
     }
 
     @Published private(set) var last: Entry?
@@ -130,14 +142,16 @@ final class TrackpadContactPreviewRelay: @unchecked Sendable {
     }
 
     private func record(_ gesture: TrackpadRecognizedGesture, at arrival: ContinuousClock.Instant) {
-        var preview = gesture.preview
+        var preview = gesture.preview, continuesTurn = false
         if let previous = last?.recognized, previous.application == gesture.application, let lastArrival {
             preview = previous.preview.accumulating(preview, after: (arrival - lastArrival) / .seconds(1))
+            continuesTurn = preview.repeats != gesture.preview.repeats
         }
         lastArrival = arrival
         sequence += 1
         let app = gesture.application.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first }
-        last = Entry(recognized: .init(preview: preview, application: gesture.application),
-                     applicationName: app?.localizedName ?? gesture.application, applicationURL: app?.bundleURL, sequence: sequence)
+        last = Entry(recognized: .init(preview: preview, application: gesture.application, run: gesture.run),
+                     applicationName: app?.localizedName ?? gesture.application, applicationURL: app?.bundleURL, sequence: sequence,
+                     continuesTurn: continuesTurn)
     }
 }

@@ -99,7 +99,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     @Published private(set) var systemThreeFingerDrag = false
     private(set) var moduleRunning = false
     /// The Trackpad page's trial panel: recognized gestures are shown there and nothing runs, neither a gesture's
-    /// action nor the three-finger click, and macOS's own motions pass. Memory only; off when the module stops.
+    /// action nor the three-finger click, and macOS's own motions pass. Memory only; off when the module stops and
+    /// when the panel is collapsed or its page or window closes.
     @Published var trialMode = false {
         didSet { if trialMode != oldValue { publishSnapshots() } }
     }
@@ -356,10 +357,14 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         let window = TrackpadGestureArbiter.maximumTapDuration + Self.clickLatency
         if case .tap = event, secondsSinceLeftClick() <= window || clickHandler.secondsSinceConversion <= window { return }
         let application = frontmostApplication()
-        gestureObserver?(TrackpadRecognizedGesture(preview: settings.preview(for: event, application: application), application: application))
-        guard !trialMode, !usesHardware || (AXIsProcessTrusted() && !IsSecureEventInputEnabled()) else { return }
-        guard let command = settings.command(for: event, application: application),
-              executor.isAvailable(command.binding.action) else { return }
+        let command = settings.command(for: event, application: application)
+        let permitted = !usesHardware || (AXIsProcessTrusted() && !IsSecureEventInputEnabled())
+        let available = command.map { executor.isAvailable($0.binding.action) } ?? false
+        // Decided here, so the trial panel shows what happened to this gesture, not what would happen now.
+        let run: TrackpadRecognizedGesture.Run = command == nil ? .nothing : trialMode ? .heldForTrial : !permitted ? .notPermitted
+            : !available ? .actionOff : .ran
+        gestureObserver?(TrackpadRecognizedGesture(preview: settings.preview(for: event, application: application), application: application, run: run))
+        guard run == .ran, let command else { return }
         // Rotation steps arrive as one event; the performer counts identical waiting requests into one.
         for _ in 0..<command.repeats { executor.perform(command.binding) }
     }

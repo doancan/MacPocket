@@ -23,8 +23,10 @@ final class TrackpadGesturePreviewTests: XCTestCase {
         XCTAssertEqual(settings.preview(for: .pinch(.close, fingers: 2), application: nil).outcome, .nothing, "unassigned")
         settings.excludedBundleIDs = ["com.example.editor"]
         XCTAssertEqual(settings.preview(for: turn, application: "com.example.editor").outcome, .excludedApp)
+        XCTAssertNil(settings.command(for: turn, application: "com.example.editor"), "the service runs nothing there either")
         settings.enabled = false
         XCTAssertEqual(settings.preview(for: turn, application: "com.example.browser").outcome, .switchedOff)
+        XCTAssertNil(settings.command(for: turn, application: "com.example.browser"))
     }
 
     func testThePreviewAgreesWithTheCommandTheServiceRuns() {

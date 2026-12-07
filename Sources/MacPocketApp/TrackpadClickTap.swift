@@ -56,7 +56,7 @@ final class TrackpadClickHandler: TrackpadTapHandling, @unchecked Sendable {
         var application: String?
         /// Actions of the click slot that can run now.
         var availableActions: Set<MouseButtonAction> = []
-        /// Module running and Accessibility trusted.
+        /// Module running, Accessibility trusted and the page's trial mode off.
         var accepting = false
     }
 

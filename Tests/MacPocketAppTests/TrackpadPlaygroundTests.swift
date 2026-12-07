@@ -120,16 +120,19 @@ final class TrackpadPlaygroundTests: XCTestCase {
         service.handle(.rotation(clockwise: true, steps: 2))
         XCTAssertTrue(recorder.performed.isEmpty, "trial mode runs nothing")
         XCTAssertEqual(seen.last, .init(preview: .init(event: .rotation(clockwise: true, steps: 2), gesture: .rotateClockwise, repeats: 2,
-                                                       outcome: .runs(.init(.nextTab))), application: "com.example.browser"))
+                                                       outcome: .runs(.init(.nextTab))), application: "com.example.browser", run: .heldForTrial))
         frontmost = "com.example.maps"
         service.handle(.rotation(clockwise: true, steps: 1))
         XCTAssertEqual(seen.last?.preview.outcome, .excludedApp, "the observer sees what the frontmost app gets")
+        XCTAssertEqual(seen.last?.run, .nothing)
 
         service.trialMode = false
         frontmost = "com.example.browser"
         service.handle(.rotation(clockwise: true, steps: 1))
         XCTAssertEqual(recorder.performed.map(\.action), [.nextTab], "off again, the gesture runs and is still shown")
         XCTAssertEqual(seen.count, 3)
+        XCTAssertEqual(seen.last?.run, .ran, "what happened is recorded when the gesture fires")
+        XCTAssertEqual(seen.first?.run, .heldForTrial, "and turning trial mode off later does not rewrite it")
 
         service.trialMode = true
         service.stopForModule()
@@ -170,11 +173,13 @@ final class TrackpadPlaygroundTests: XCTestCase {
         let log = TrackpadGestureLog(service: service)
         log.setActive(true)
         let step = TrackpadRecognizedGesture(preview: .init(event: .rotation(clockwise: true, steps: 1), gesture: .rotateClockwise, repeats: 1,
-                                                            outcome: .nothing), application: nil)
+                                                            outcome: .nothing), application: nil, run: .nothing)
         service.gestureObserver?(step)
+        XCTAssertEqual(log.last?.continuesTurn, false, "a new turn is announced")
         service.gestureObserver?(step)
         XCTAssertEqual(log.last?.recognized.preview.repeats, 2)
         XCTAssertEqual(log.last?.sequence, 2)
+        XCTAssertEqual(log.last?.continuesTurn, true, "its further steps only update the count")
         log.setActive(false)
         XCTAssertNil(service.gestureObserver)
     }
@@ -200,7 +205,7 @@ final class TrackpadPlaygroundTests: XCTestCase {
         service.settings = settings
         let fingers = [SwitcherGestureContact(id: 1, x: 0.38, y: 0.62), SwitcherGestureContact(id: 2, x: 0.6, y: 0.4)]
         let last = TrackpadRecognizedGesture(preview: settings.preview(for: .rotation(clockwise: true, steps: 2), application: "com.apple.finder"),
-                                             application: "com.apple.finder")
+                                             application: "com.apple.finder", run: .ran)
         let variants = [PageRenderHarness.Variant(name: "narrow", width: 720, height: 1_500, dark: false),
                         PageRenderHarness.Variant(name: "light", width: 1_000, height: 1_500, dark: false),
                         PageRenderHarness.Variant(name: "dark", width: 1_000, height: 1_500, dark: true),

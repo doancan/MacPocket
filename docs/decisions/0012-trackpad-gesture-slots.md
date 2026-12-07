@@ -81,8 +81,10 @@ recognized there either.
   it has no subscription and no per-frame work.
 - **Trial mode** ("Deneme modu") runs nothing: gestures are shown but not performed, the click tap and the motion
   tap read the snapshot as not accepting (the press stays a left click, macOS's zoom and Spaces swipe pass). It lives
-  in memory only and ends when the card is collapsed, the page goes away or the window stops being visible, and
-  when the module stops.
+  in memory only and ends when the card is collapsed, the page goes away, the window closes or the module stops. A
+  window merely covered keeps it: the person tries gestures in another app, which is what the panel describes.
+- **What happened** is decided in the service when the gesture fires (ran, held for trial, no permission, action
+  off) and shown as such; changing trial mode or a permission later does not rewrite the last gesture.
 
 ## Consequences
 

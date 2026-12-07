@@ -25,7 +25,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Trackpad:** Üç parmakla bastırmak orta tıklama, ⌥ ile tıklama ya da bir eylem olabilir; üç parmakla sürükleme açıkken çalışmaz.
 - **Trackpad:** İstersen iki yöne de eylem atadığın uygulamalarda macOS’in yakınlaştırması ve masaüstü geçişi durur; ⌘ basılıyken macOS’inki çalışır.
 - **Trackpad:** Dene kartı parmaklarını canlı, son hareketi ve öndeki uygulamada ne yapacağını gösterir.
-- **Trackpad:** Deneme modu hareketleri eylemlerini çalıştırmadan gösterir; karttan ayrılınca kendiliğinden kapanır.
+- **Trackpad:** Deneme modu hareketleri çalıştırmadan gösterir; kartı daraltınca veya sayfadan çıkınca kapanır.
 - **Trackpad:** Her hareket satırında hareketin küçük bir çizimi var; eylemi olmayan hareketler soluk görünür.
 
 ## 1.3.4 — December 7, 2026
