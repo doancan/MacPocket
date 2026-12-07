@@ -43,12 +43,13 @@
   <main id="main" class="wrap changelog">
     <div class="intro">
       <h1>Changelog</h1>
-      <p>What changed in each release. The latest version is 1.3.4; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
-      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.3.4</a></p>
+      <p>What changed in each release. The latest version is 1.3.5; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.3.5</a></p>
     </div>
     <nav class="versions" aria-label="Versions">
       <h2>Versions</h2>
       <ol>
+        <li><a href="#v1-3-5">1.3.5</a></li>
         <li><a href="#v1-3-4">1.3.4</a></li>
         <li><a href="#v1-3-3">1.3.3</a></li>
         <li><a href="#v1-3-2">1.3.2</a></li>
@@ -74,8 +75,61 @@
       </ol>
     </nav>
     <div class="releases">
+      <section class="release" id="v1-3-5">
+        <h2>1.3.5 <span class="badge-latest">Latest</span> <time datetime="2026-12-08">December 8, 2026</time></h2>
+        <h3 class="kind-features">Features</h3>
+        <ul>
+          <li><strong>Mouse:</strong> Buttons can switch to the previous or next tab, toggle the left or right sidebar, or ⌥-click.</li>
+          <li><strong>Mouse:</strong> Tab and sidebar actions run the app's own menu command, so they follow the app's shortcuts.</li>
+          <li><strong>Trackpad:</strong> Turning two fingers can switch to the next or previous tab, one tab per step.</li>
+          <li><strong>Trackpad:</strong> Rotation sensitivity has three steps, and continuous stepping while you keep turning can be turned off.</li>
+          <li><strong>Trackpad:</strong> Pinching in can close a tab and spreading out can reopen the last closed one.</li>
+          <li><strong>Trackpad:</strong> Pinch gestures use two or three fingers.</li>
+          <li><strong>Trackpad:</strong> A four-finger swipe left or right can toggle a sidebar.</li>
+          <li><strong>Trackpad:</strong> Swiping right brings in the left sidebar, as content follows your fingers; the direction can be reversed.</li>
+          <li><strong>Trackpad:</strong> If four-finger swipes already move between Spaces, tap the left or right half with four fingers instead.</li>
+          <li><strong>Trackpad:</strong> Every gesture can do something different in each app.</li>
+          <li><strong>Trackpad:</strong> Apps you choose are left untouched by trackpad gestures.</li>
+          <li><strong>Trackpad:</strong> Each gesture has its own action; Leave unchanged keeps it off.</li>
+          <li><strong>Trackpad:</strong> Gestures added in this version stay off until you turn them on.</li>
+          <li><strong>Trackpad:</strong> The page warns when a system gesture or the Window Switcher uses the same motion.</li>
+          <li><strong>Trackpad:</strong> Pressing down with three fingers can middle-click, ⌥-click or run an action, unless three-finger drag is on.</li>
+          <li><strong>Trackpad:</strong> Optionally stop macOS zoom or Spaces swipes in apps where both pinch or swipe directions have an action; hold ⌘ for macOS’s.</li>
+          <li><strong>Trackpad:</strong> A Try It card shows your fingers live, the last gesture and what it would do in the frontmost app.</li>
+          <li><strong>Trackpad:</strong> Trial mode shows gestures without running them; it turns off when you collapse the card or leave the page.</li>
+          <li><strong>Trackpad:</strong> Each gesture row has a small drawing of the motion; gestures without an action are greyed out.</li>
+          <li><strong>Trackpad:</strong> Pause every gesture for 15 minutes, an hour or until you turn them back on; a pause survives a restart.</li>
+          <li><strong>Trackpad:</strong> A Shortcuts action pauses or resumes trackpad gestures.</li>
+          <li><strong>Trackpad:</strong> An optional light haptic confirms each rotation, pinch or swipe that runs its action.</li>
+          <li><strong>Trackpad:</strong> Pinch and four-finger swipe distances can be short, normal or long.</li>
+          <li><strong>Trackpad:</strong> Recommended Settings assigns a useful set of actions in one click; Reset to Defaults starts over. Both can be undone.</li>
+          <li><strong>Trackpad:</strong> Profiles are listed with each app and how many gestures it changes, and a profile can be copied to another app.</li>
+          <li><strong>Trackpad:</strong> In a profile for an open app, tab and sidebar actions show the menu command or shortcut they will run there.</li>
+          <li><strong>Trackpad:</strong> Trackpad gesture settings can be exported to a file and imported again.</li>
+          <li><strong>Trackpad:</strong> Sidebar actions, on mouse buttons too, now work in Codeyard, Gemini and ChatGPT, and open Claude’s side panel.</li>
+          <li><strong>Trackpad:</strong> Tab actions in the ChatGPT app run its own tab menu commands.</li>
+          <li><strong>Trackpad:</strong> Search the app list and filter it to all apps, apps with a profile or apps left alone.</li>
+          <li><strong>Trackpad:</strong> Each app in the list has a switch; turning it off stops gestures there and keeps its profile for later.</li>
+          <li><strong>Trackpad:</strong> The Tools hub shows whether gestures are active, paused, waiting for Accessibility or have no trackpad.</li>
+          <li><strong>Trackpad:</strong> The menu bar panel shows when gestures are paused or waiting for Accessibility, with a way to fix it.</li>
+          <li><strong>Trackpad:</strong> In a full-screen app, a short tip says to hold ⌘ to switch desktops while swipes are held back; at most 3 times.</li>
+          <li><strong>Trackpad:</strong> New action Reopen closed, or new tab: reopens the last closed tab, or opens a new tab when there is none.</li>
+          <li><strong>Trackpad:</strong> Recommended Settings now has spreading reopen the last closed tab, or open a new tab when nothing is closed.</li>
+        </ul>
+        <h3 class="kind-improved">Improved</h3>
+        <ul>
+          <li><strong>Trackpad:</strong> Recognizing gestures takes about a third of the work per touch update, so fingers on the trackpad cost less CPU.</li>
+          <li><strong>Settings:</strong> The export and reset notes now say that mouse and trackpad settings are included.</li>
+          <li><strong>What's New:</strong> Every section, fixes and earlier versions included, is shown in full instead of folded away.</li>
+        </ul>
+        <h3 class="kind-fixed">Fixed</h3>
+        <ul>
+          <li><strong>Clipboard:</strong> A history file that can't be read is kept as history.unreadable.json instead of being replaced by the next copy.</li>
+          <li><strong>Weather:</strong> Temperatures just below zero show 0°C instead of -0°C.</li>
+        </ul>
+      </section>
       <section class="release" id="v1-3-4">
-        <h2>1.3.4 <span class="badge-latest">Latest</span> <time datetime="2026-12-07">December 7, 2026</time></h2>
+        <h2>1.3.4 <time datetime="2026-12-07">December 7, 2026</time></h2>
         <h3 class="kind-improved">Improved</h3>
         <ul>
           <li><strong>What's New:</strong> Each change is one line starting with a dash, without the large icons.</li>
@@ -1026,7 +1080,7 @@
     <div class="wrap">
       <div class="foot-brand">
         <a class="brand" href="/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>Version 1.3.4 · MIT License · © 2026 MacPocket contributors</p>
+        <p>Version 1.3.5 · MIT License · © 2026 MacPocket contributors</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
         <ul>
