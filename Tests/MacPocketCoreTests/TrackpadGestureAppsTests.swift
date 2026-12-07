@@ -153,6 +153,16 @@ final class TrackpadGestureAppsTests: XCTestCase {
         XCTAssertEqual(TrackpadGesturePause.remainingMinutes(until: now.addingTimeInterval(-5), now: now), 1)
     }
 
+    func testRemainingTimeShowsWholeHoursAsHours() {
+        let now = Date(timeIntervalSince1970: 0)
+        let text = { (seconds: TimeInterval) in TrackpadGesturePause.remainingText(until: now.addingTimeInterval(seconds), now: now) }
+        XCTAssertEqual(text(59 * 60), String(localized: "\(59) dk"))
+        XCTAssertEqual(text(60 * 60), String(localized: "\(1) sa"), "a fresh one-hour pause is 1 hour, not 60 minutes")
+        XCTAssertEqual(text(59 * 60 + 1), String(localized: "\(1) sa"), "rounded up like the minutes")
+        XCTAssertEqual(text(65 * 60), String(localized: "\(1) sa \(5) dk"))
+        XCTAssertNotEqual(text(60 * 60), text(59 * 60))
+    }
+
     // MARK: - Full-screen tip
 
     func testTheTipIsCountedAndStopsAtThree() {

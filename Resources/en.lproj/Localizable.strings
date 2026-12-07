@@ -6006,7 +6006,7 @@
 "Dört parmağın ne kadar kayınca kaydırma sayılacağı." = "How far four fingers must move before it counts as a swipe.";
 "Genel atamalar" = "Global assignments";
 "Henüz değişiklik yok" = "No changes yet";
-"Kalan süre: %lld dk · Bitiş: %@" = "%lld min left · Ends at %@";
+"Kalan süre: %@ · Bitiş: %@" = "%@ left · Ends at %@";
 "Kaydırma mesafesi" = "Swipe distance";
 "Kıstırma mesafesi" = "Pinch distance";
 "MacPocket Trackpad Ayarları" = "MacPocket Trackpad Settings";
@@ -6055,14 +6055,14 @@
 "En fazla 256 uygulamada hareketler kapatılabilir." = "Gestures can be switched off in at most 256 apps.";
 "Kapalı Uygulama Ekle…" = "Add Switched-Off App…";
 "Seçtiğin uygulamalarda hiçbir hareket çalışmaz; örneğin kendi hareketlerini kullanan çizim ve harita uygulamaları." = "No gesture works in the apps you choose; for example drawing and map apps with gestures of their own.";
-"Duraklatıldı · %lld dk kaldı" = "Paused · %lld min left";
+"Duraklatıldı · %@ kaldı" = "Paused · %@ left";
 "Erişilebilirlik izni bekleniyor" = "Waiting for Accessibility";
 "Trackpad bulunamadı" = "No trackpad found";
 "Trackpad hareketleri: %@" = "Trackpad gestures: %@";
 "Trackpad hareketleri izin bekliyor" = "Trackpad gestures need permission";
 "Sistem Ayarları’nda Erişilebilirlik bölümünü açar." = "Opens Accessibility in System Settings.";
 "Trackpad sayfasını açar." = "Opens the Trackpad page.";
-"%lld dk kaldı · Bitiş: %@" = "%lld min left · Ends at %@";
+"%@ kaldı · Bitiş: %@" = "%@ left · Ends at %@";
 "Sen sürdürene dek" = "Until you resume";
 "Erişilebilirlik izni verilince çalışır." = "They work once Accessibility is allowed.";
 "Kapatılanı aç, yoksa yeni sekme" = "Reopen closed, or new tab";
