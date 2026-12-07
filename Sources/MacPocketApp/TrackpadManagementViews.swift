@@ -128,8 +128,9 @@ struct TrackpadGeneralCard: View {
         Button("Önerilen Ayarlar") {
             var settings = service.settings
             settings.applyRecommended(systemSpacesSwipe: service.systemSpacesSwipeIsOn)
-            SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "Önerilen Ayarlar"), undoManager: undoManager)
-            showUndoable(String(localized: "Önerilen ayarlar uygulandı."), symbol: "checkmark.circle", actionName: String(localized: "Önerilen Ayarlar"))
+            let changed = SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "Önerilen Ayarlar"), undoManager: undoManager)
+            showUndoable(String(localized: "Önerilen ayarlar uygulandı."), symbol: "checkmark.circle", actionName: String(localized: "Önerilen Ayarlar"),
+                         changed: changed, over: NSApp.keyWindow)
         }
         .fixedSize()
         .accessibilityIdentifier("trackpad.recommended")
@@ -148,15 +149,20 @@ struct TrackpadGeneralCard: View {
         .accessibilityIdentifier("trackpad.manage")
     }
 
-    /// Over the settings window, with an Undo that takes back only this step: after any other change the history
-    /// has ended or holds something else, and the button does nothing.
-    private func showUndoable(_ text: String, symbol: String, actionName: String) {
+    /// Over the settings window, with an Undo that takes back only this step; none when the step changed nothing
+    /// and added no step. After any other change the history has ended or holds something else, and the button
+    /// does nothing.
+    private func showUndoable(_ text: String, symbol: String, actionName: String, changed: Bool, over window: NSWindow?) {
+        guard changed else {
+            PocketToast.show(text, symbol: symbol, over: window)
+            return
+        }
         let undoManager = undoManager
         let undo = PocketToast.Action(title: String(localized: "Toast.undo", defaultValue: "Geri Al")) {
             guard let undoManager, undoManager.canUndo, undoManager.undoActionName == actionName else { return }
             undoManager.undo()
         }
-        PocketToast.show(text, symbol: symbol, over: NSApp.keyWindow, action: undo)
+        PocketToast.show(text, symbol: symbol, over: window, action: undo)
     }
 
     private func reset() {
@@ -167,11 +173,14 @@ struct TrackpadGeneralCard: View {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = String(localized: "MacPocket Trackpad Ayarları") + "." + TrackpadGestureSettingsDocument.fileExtension
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try TrackpadGestureSettingsDocument.encode(service.settings).write(to: url, options: .atomic)
-        } catch {
-            exportError = error.localizedDescription
+        let window = NSApp.keyWindow
+        Task {
+            guard await panel.present(attachedTo: window) == .OK, let url = panel.url else { return }
+            do {
+                try TrackpadGestureSettingsDocument.encode(service.settings).write(to: url, options: .atomic)
+            } catch {
+                exportError = error.localizedDescription
+            }
         }
     }
 
@@ -179,11 +188,20 @@ struct TrackpadGeneralCard: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let window = NSApp.keyWindow
+        Task {
+            guard await panel.present(attachedTo: window) == .OK, let url = panel.url else { return }
+            importFile(at: url, window: window)
+        }
+    }
+
+    /// `window` is the one the panel was attached to: once the sheet closes, the key window may still be the panel.
+    private func importFile(at url: URL, window: NSWindow?) {
         do {
             let settings = try TrackpadSettingsFile.read(url)
-            SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "İçe Aktar"), undoManager: undoManager)
-            showUndoable(String(localized: "Trackpad ayarları içe aktarıldı."), symbol: "square.and.arrow.down", actionName: String(localized: "İçe Aktar"))
+            let changed = SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "İçe Aktar"), undoManager: undoManager)
+            showUndoable(String(localized: "Trackpad ayarları içe aktarıldı."), symbol: "square.and.arrow.down", actionName: String(localized: "İçe Aktar"),
+                         changed: changed, over: window)
         } catch {
             importError = error
         }
@@ -255,7 +273,7 @@ struct TrackpadProfilesCard: View {
             Text("Bu uygulamaya özel atamalar silinir; uygulama genel atamaları kullanır. Atamaları saklayıp yalnızca durdurmak için uygulamanın anahtarını kapat.")
         }
         .alert(Text(verbatim: replaceTitle), isPresented: Binding(get: { copyTarget != nil }, set: { if !$0 { copyTarget = nil } })) {
-            Button("Değiştir", role: .destructive) { if let copyTarget { copy(to: copyTarget) } }
+            Button("Değiştir", role: .destructive) { if let copyTarget { copy(to: copyTarget, window: NSApp.keyWindow) } }
             Button("Vazgeç", role: .cancel) {}
         } message: {
             Text("O uygulamanın kendi atamaları, kopyalanan profille değiştirilir.")
@@ -389,14 +407,17 @@ struct TrackpadProfilesCard: View {
     private var buttons: some View {
         PocketFlowLayout(spacing: PocketSpacing.s) {
             Button("Uygulama Profili Ekle…") {
-                guard let id = InstalledApp.choose(multiple: false).first else { return }
-                addProfile(id)
+                let window = NSApp.keyWindow
+                Task {
+                    guard let id = await InstalledApp.choose(multiple: false, attachedTo: window).first else { return }
+                    addProfile(id)
+                }
             }
             TrackpadRunningAppsMenu(listed: Set(service.settings.profiles.keys), choose: addProfile)
-            Button("Kapalı Uygulama Ekle…") { addSwitchedOff() }
+            Button("Kapalı Uygulama Ekle…") { Task { await addSwitchedOff() } }
                 .help(Text("Seçtiğin uygulamalarda hiçbir hareket çalışmaz; örneğin kendi hareketlerini kullanan çizim ve harita uygulamaları."))
             if let application, service.settings.profiles[application] != nil {
-                Button("Profili Kopyala…") { chooseCopyTarget() }
+                Button("Profili Kopyala…") { Task { await chooseCopyTarget() } }
                     .help(Text("Bu profili başka bir uygulamaya kopyalar."))
                 Button("Profili Kaldır…") { removing = application }
             }
@@ -408,26 +429,32 @@ struct TrackpadProfilesCard: View {
         application = id
     }
 
-    private func addSwitchedOff() {
+    private func addSwitchedOff() async {
+        // Captured before the panel: once the sheet closes, the key window may still be the panel.
+        let window = NSApp.keyWindow
+        let chosen = await InstalledApp.choose(multiple: true, attachedTo: window)
+        // Read after the panel: the settings may have changed while it was open.
         var settings = service.settings
-        let chosen = InstalledApp.choose(multiple: true)
         let refused = chosen.filter { !settings.setGesturesEnabled(false, in: $0) }
         service.settings = settings
         if !refused.isEmpty {
-            PocketToast.show(String(localized: "En fazla 256 uygulamada hareketler kapatılabilir."), symbol: "exclamationmark.triangle", over: NSApp.keyWindow)
+            PocketToast.show(String(localized: "En fazla 256 uygulamada hareketler kapatılabilir."), symbol: "exclamationmark.triangle", over: window)
         }
     }
 
-    private func chooseCopyTarget() {
-        guard let source = application, let target = InstalledApp.choose(multiple: false).first, target != source else { return }
-        if service.settings.profiles[target] != nil { copyTarget = target } else { copy(to: target) }
+    private func chooseCopyTarget() async {
+        let window = NSApp.keyWindow
+        guard let source = application,
+              let target = await InstalledApp.choose(multiple: false, attachedTo: window).first,
+              target != source, application == source else { return }
+        if service.settings.profiles[target] != nil { copyTarget = target } else { copy(to: target, window: window) }
     }
 
-    private func copy(to target: String) {
+    private func copy(to target: String, window: NSWindow?) {
         guard let source = application else { return }
         var settings = service.settings
         guard settings.copyProfile(from: source, to: target) else {
-            PocketToast.show(String(localized: "Profil kopyalanamadı; en fazla 128 uygulama profili olabilir."), symbol: "exclamationmark.triangle", over: NSApp.keyWindow)
+            PocketToast.show(String(localized: "Profil kopyalanamadı; en fazla 128 uygulama profili olabilir."), symbol: "exclamationmark.triangle", over: window)
             return
         }
         SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "Profili Kopyala"), undoManager: undoManager)
