@@ -6,6 +6,8 @@ enum TrackpadCommandPreviewState: Equatable, Sendable {
     case resolved(AppCommandPreview)
     /// The app is not running: its menus cannot be read.
     case notRunning
+    /// MacPocket has no Accessibility permission: no app's menus can be read.
+    case needsAccessibility
 
     /// The row's secondary line; nil when there is nothing worth saying (the menus could not be read).
     var localizedText: String? {
@@ -15,6 +17,7 @@ enum TrackpadCommandPreviewState: Equatable, Sendable {
         case .resolved(.notFound): String(localized: "Bu uygulamada bulunamadı")
         case .resolved(.unreadable): nil
         case .notRunning: String(localized: "Uygulama açıkken gösterilir")
+        case .needsAccessibility: String(localized: "Erişilebilirlik izni verilince gösterilir")
         }
     }
 }

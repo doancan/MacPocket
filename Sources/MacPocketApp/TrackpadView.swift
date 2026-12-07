@@ -88,6 +88,7 @@ struct TrackpadView: View {
                                 detail: "Yalnızca eylem seçtiğin hareketler çalışır. Kaydırma, sıradan tıklamalar ve Pencere Geçişi hareketleri etkilenmez.",
                                 isOn: $service.settings.enabled)
             .accessibilityIdentifier("trackpad.enabled")
+        if service.settings.enabled, !service.trusted { accessibilityWarning }
         if !service.isAvailable {
             PocketMessage("Bu Mac’te dokunma algılama kullanılamıyor; trackpad dokunuşları okunamadı.", tone: .warning)
         }
@@ -99,6 +100,19 @@ struct TrackpadView: View {
             ForEach(TrackpadGestureGroup.allCases) { group in groupCard(group) }
         }
         .disabled(!service.settings.enabled)
+    }
+
+    /// The switch is on but nothing can run: said next to the switch, not only in the heading's permission card.
+    private var accessibilityWarning: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            PocketMessage("Erişilebilirlik izni olmadan hiçbir hareket çalışmaz ve uygulama komutları gösterilemez.", tone: .warning)
+            Button("Erişilebilirlik Ayarlarını Aç…") {
+                if let url = URL(string: PocketPermissionCard.accessibilitySettingsURL) { NSWorkspace.shared.open(url) }
+            }
+            .help(Text("Sistem Ayarları › Gizlilik ve Güvenlik › Erişilebilirlik’i açar."))
+            .accessibilityIdentifier("trackpad.openAccessibility")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Gesture groups
@@ -280,8 +294,8 @@ struct TrackpadView: View {
                     .contentShape(Rectangle())
                     // Indented under the text, past the icon.
                     .padding(.leading, 22)
+                    // The message is read just before; no hint repeats it.
                     .accessibilityLabel(Text("Trackpad ayarlarını aç"))
-                    .accessibilityHint(Text(conflict.localizedMessage))
             }
         }
     }
@@ -364,8 +378,8 @@ struct TrackpadView: View {
             if explicit?.action == .shortcut {
                 KeyComboRecorder(combo: Binding(get: { service.settings.explicitBinding(for: row.gesture, application: application)?.shortcut }, set: {
                     service.settings.set(.init(.shortcut, shortcut: $0), for: row.gesture, application: application)
-                }), allowsClearing: true, requiresModifier: false)
-                .accessibilityLabel(Text("\(row.title) kısayolu"))
+                }), allowsClearing: true, requiresModifier: false, placeholder: "Kısayol kaydet",
+                   accessibilityTitle: Text("\(row.title) kısayolu"))
                 if explicit?.isExecutable != true {
                     notice("Kısayol kaydedilene kadar bu hareket bir şey yapmaz.")
                 }
@@ -433,14 +447,21 @@ struct TrackpadView: View {
     /// In a profile: what a tab or sidebar command runs in that app.
     @ViewBuilder private func commandPreviewLine(for binding: MouseButtonBinding) -> some View {
         // Answers belong to the app they were read for: another profile's never show while this one's load.
-        if let application, case .appCommand(let command) = binding.effect, let loaded = commandPreviews,
-           loaded.request.application == application, let text = loaded.previews[command]?.localizedText {
+        if let application, case .appCommand(let command) = binding.effect,
+           let text = commandPreview(command, in: application)?.localizedText {
             Label { Text(verbatim: text) } icon: { Image(systemName: "arrow.turn.down.right") }
                 .labelStyle(.titleAndIcon)
                 .font(.subheadline).foregroundStyle(.secondary)
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(Text("Bu uygulamada: \(text)"))
         }
+    }
+
+    /// Without Accessibility no menu can be read, so the row says why instead of staying empty.
+    private func commandPreview(_ command: AppCommand, in application: String) -> TrackpadCommandPreviewState? {
+        guard service.trusted else { return .needsAccessibility }
+        guard let loaded = commandPreviews, loaded.request.application == application else { return nil }
+        return loaded.previews[command]
     }
 
     // MARK: - Pointer

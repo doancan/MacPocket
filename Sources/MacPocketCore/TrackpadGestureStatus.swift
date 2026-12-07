@@ -40,6 +40,16 @@ public extension TrackpadGesturePause {
     static func remainingMinutes(until end: Date, now: Date) -> Int {
         max(1, Int((end.timeIntervalSince(now) / 60).rounded(.up)))
     }
+
+    /// The time left as the page, the hub and the menu bar say it: "45 dk", then whole hours as hours ("1 sa",
+    /// not "60 dk"), "1 sa 5 dk" past them.
+    static func remainingText(until end: Date, now: Date) -> String {
+        let minutes = remainingMinutes(until: end, now: now)
+        let hours = minutes / 60, rest = minutes % 60
+        if hours == 0 { return String(localized: "\(minutes) dk") }
+        if rest == 0 { return String(localized: "\(hours) sa") }
+        return String(localized: "\(hours) sa \(rest) dk")
+    }
 }
 
 // MARK: - Full-screen tip
