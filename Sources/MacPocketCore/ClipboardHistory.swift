@@ -429,6 +429,8 @@ public struct LinkCleaner: Sendable {
 public struct ClipboardArchive: Sendable {
     public let directory: URL
     public var historyFile: URL { directory.appendingPathComponent("history.json") }
+    /// Where a history file that no longer decodes is moved, so the next save cannot overwrite it.
+    public var unreadableHistoryFile: URL { directory.appendingPathComponent("history.unreadable.json") }
     public var imagesDirectory: URL { directory.appendingPathComponent("Images", isDirectory: true) }
 
     public init(directory: URL) { self.directory = directory }
@@ -441,7 +443,16 @@ public struct ClipboardArchive: Sendable {
         guard FileManager.default.fileExists(atPath: historyFile.path) else { return ClipboardHistory() }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(ClipboardHistory.self, from: Data(contentsOf: historyFile))
+        let data = try Data(contentsOf: historyFile)
+        do {
+            return try decoder.decode(ClipboardHistory.self, from: data)
+        } catch {
+            // The caller starts with an empty history and its next save would replace this file. Keeping the
+            // unreadable copy (pinned items included) leaves it recoverable.
+            try? FileManager.default.removeItem(at: unreadableHistoryFile)
+            try FileManager.default.moveItem(at: historyFile, to: unreadableHistoryFile)
+            throw error
+        }
     }
 
     public func save(_ history: ClipboardHistory) throws {

@@ -47,6 +47,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Trackpad:** Recognizing gestures takes about a third of the work per touch update, so fingers on the trackpad cost less CPU.
 - **Settings:** The export and reset notes now say that mouse and trackpad settings are included.
 
+### Fixed
+- **Clipboard:** A history file that can't be read is kept as history.unreadable.json instead of being replaced by the next copy.
+
 ## 1.3.4 — December 7, 2026
 
 ### Improved
