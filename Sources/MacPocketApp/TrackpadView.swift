@@ -71,6 +71,7 @@ struct TrackpadView: View {
         if !service.isAvailable {
             PocketMessage("Bu Mac’te dokunma algılama kullanılamıyor; trackpad dokunuşları okunamadı.", tone: .warning)
         }
+        TrackpadPlaygroundView(service: service)
         Group {
             profileCard
             ForEach(TrackpadGestureGroup.allCases) { group in groupCard(group) }
@@ -362,6 +363,7 @@ struct TrackpadView: View {
                 Text(verbatim: detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
+        .leadingGestureGlyph(row.gesture, settings: service.settings, application: application)
         // The picker carries the title and motion for VoiceOver, so the row is read once.
         .accessibilityHidden(true)
     }

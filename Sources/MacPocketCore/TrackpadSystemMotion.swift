@@ -146,7 +146,7 @@ public enum TrackpadSystemMotionPolicy {
         public var application: String?
         /// Actions of the pinch and swipe slots that can run now.
         public var availableActions: Set<MouseButtonAction>
-        /// Module running and Accessibility trusted.
+        /// Module running, Accessibility trusted and the page's trial mode off.
         public var accepting: Bool
 
         public init(settings: TrackpadGestureSettings = .init(), application: String? = nil,

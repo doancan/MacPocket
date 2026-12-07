@@ -2,6 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>%lld adım</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld adım</string>
+	</dict>
+	<key>%lld parmak</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld parmak</string>
+	</dict>
 	<key>%@ içinde %lld günden eski öğeleri sil</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

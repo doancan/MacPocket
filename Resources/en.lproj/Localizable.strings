@@ -5786,6 +5786,36 @@
 "Üç parmakla dokun" = "Three-finger tap";
 "Dört parmakla dokun" = "Four-finger tap";
 
+/* Trackpad page: trial panel */
+"Dene" = "Try It";
+"Parmaklarını ve tanınan hareketi canlı gör; deneme modunda hareketlerin eylemleri çalışmaz." = "See your fingers and the recognized gesture live; in trial mode gestures don’t run their actions.";
+"Parmaklarını ve tanınan hareketi canlı gösterir." = "Shows your fingers and the recognized gesture live.";
+"Deneme modu" = "Trial mode";
+"Hareketler yalnız burada gösterilir, eylemleri çalışmaz. Kartı daraltınca, sayfadan çıkınca veya pencereyi kapatınca kapanır." = "Gestures are only shown here; their actions don’t run. Turns off when you collapse the card, leave the page or close the window.";
+"Dokunuşlar okunamıyor" = "Touches can’t be read";
+"Parmaklarını trackpad’e koy" = "Put your fingers on the trackpad";
+"Trackpad önizlemesi" = "Trackpad preview";
+"Son hareket" = "Last gesture";
+"Henüz hareket yok" = "No gesture yet";
+"Tanınması için Trackpad hareketlerini kullan’ı aç." = "Turn on Use trackpad gestures to have gestures recognized.";
+"Yalnız eylem atadığın hareketler tanınır; aşağıdan bir harekete eylem seç." = "Only gestures with an action are recognized; choose an action for a gesture below.";
+"%@ (eylem şu anda kapalı)" = "%@ (action is off right now)";
+"%@ (deneme modunda çalışmadı)" = "%@ (not run in trial mode)";
+"%@ (izin olmadığı için çalışmadı)" = "%@ (not run: no permission)";
+"Bir şey yapmaz" = "Does nothing";
+"Hariç tutulan uygulama; bir şey yapmaz" = "Excluded app; does nothing";
+"Trackpad hareketleri kapalı" = "Trackpad gestures are off";
+"Üç parmakla dokunma" = "Three-finger tap";
+"Dört parmakla dokunma" = "Four-finger tap";
+"Sol yarıya dokunma" = "Tap on the left half";
+"Sağ yarıya dokunma" = "Tap on the right half";
+"Saat yönünde döndürme" = "Clockwise rotation";
+"Saatin tersine döndürme" = "Counterclockwise rotation";
+"Parmakları birleştirme" = "Pinch in";
+"Parmakları ayırma" = "Spread out";
+"Sola kaydırma" = "Swipe left";
+"Sağa kaydırma" = "Swipe right";
+
 /* Mouse and Trackpad pages */
 "%@ kat" = "%@ times";
 "%@ modülü kapalı. Ayarların korunuyor." = "The %@ module is off. Your settings are kept.";
