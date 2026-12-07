@@ -98,6 +98,15 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     /// The system's three-finger drag is on: the three-finger click has no effect (no tap at all).
     @Published private(set) var systemThreeFingerDrag = false
     private(set) var moduleRunning = false
+    /// The Trackpad page's trial panel: recognized gestures are shown there and nothing runs, neither a gesture's
+    /// action nor the three-finger click, and macOS's own motions pass. Memory only; off when the module stops and
+    /// when the panel is collapsed or its page or window closes.
+    @Published var trialMode = false {
+        didSet { if trialMode != oldValue { publishSnapshots() } }
+    }
+    /// Sees every gesture the recognizer reports while the module runs with the switch on, with what it does in the
+    /// frontmost app, whether or not it runs. Set by the trial panel while it shows.
+    var gestureObserver: (@MainActor (TrackpadRecognizedGesture) -> Void)?
     /// The recognizer the relay runs now; nil while not listening.
     private(set) var activeConfiguration: TrackpadGestureArbiter.Configuration?
     private let defaults: UserDefaults
@@ -179,6 +188,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
 
     func stopForModule() {
         moduleRunning = false
+        trialMode = false
         if let activationObserver { NotificationCenter.default.removeObserver(activationObserver) }
         activationObserver = nil
         reconfigure()
@@ -305,7 +315,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     }
 
     private func publishSnapshots() {
-        let application = frontmostApplication(), accepting = moduleRunning && (trusted || !usesHardware)
+        let application = frontmostApplication(), accepting = moduleRunning && (trusted || !usesHardware) && !trialMode
         clickHandler.publish(.init(settings: settings, systemThreeFingerDrag: systemThreeFingerDrag, application: application,
                                    availableActions: availableActions(for: [.threeFingerClick]), accepting: accepting))
         motionHandler.publish(.init(settings: settings, application: application,
@@ -330,7 +340,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
 
     /// A converted press runs its action here, on the main actor, if the click is still wanted.
     fileprivate func performClick(_ binding: MouseButtonBinding) {
-        guard moduleRunning, settings.enabled, executor.isAvailable(binding.action) else { return }
+        guard moduleRunning, settings.enabled, !trialMode, executor.isAvailable(binding.action) else { return }
         executor.perform(binding)
     }
 
@@ -340,14 +350,21 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     /// Posting a click or keys needs Accessibility; without it the gesture does nothing rather than half-working.
     /// The frontmost app is read here, when the gesture fires, so its profile or exclusion applies.
     func handle(_ event: TrackpadGestureEvent) {
-        guard moduleRunning, settings.enabled, !usesHardware || (AXIsProcessTrusted() && !IsSecureEventInputEnabled()) else { return }
+        guard moduleRunning, settings.enabled else { return }
         // Pressing the trackpad down with three fingers is a click, not a tap: it already clicked, so a second
         // (synthetic) action would act twice, e.g. open a link in this tab and in a new one.
         // The click tap's own record covers a press it converted or swallowed, whatever the system state reports.
         let window = TrackpadGestureArbiter.maximumTapDuration + Self.clickLatency
         if case .tap = event, secondsSinceLeftClick() <= window || clickHandler.secondsSinceConversion <= window { return }
-        guard let command = settings.command(for: event, application: frontmostApplication()),
-              executor.isAvailable(command.binding.action) else { return }
+        let application = frontmostApplication()
+        let command = settings.command(for: event, application: application)
+        let permitted = !usesHardware || (AXIsProcessTrusted() && !IsSecureEventInputEnabled())
+        let available = command.map { executor.isAvailable($0.binding.action) } ?? false
+        // Decided here, so the trial panel shows what happened to this gesture, not what would happen now.
+        let run: TrackpadRecognizedGesture.Run = command == nil ? .nothing : trialMode ? .heldForTrial : !permitted ? .notPermitted
+            : !available ? .actionOff : .ran
+        gestureObserver?(TrackpadRecognizedGesture(preview: settings.preview(for: event, application: application), application: application, run: run))
+        guard run == .ran, let command else { return }
         // Rotation steps arrive as one event; the performer counts identical waiting requests into one.
         for _ in 0..<command.repeats { executor.perform(command.binding) }
     }
