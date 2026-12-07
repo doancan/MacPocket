@@ -21,7 +21,17 @@ turned the tool on in 1.3.4 for a middle click must not find their tabs closing 
   "Değiştirme" opts out, an excluded app gets nothing. The frontmost app is read on the main actor when a gesture
   fires.
 - **Only assigned gestures are recognized.** The arbiter configuration is derived from the slots that hold an
-  executable action globally or in any profile; with none the contact stream is not subscribed.
+  executable action globally or in the profile of an app that is not switched off; with none the contact stream is
+  not subscribed. A switched-off app's profile acts nowhere, so it neither starts a recognizer nor a system hold-back
+  nor a conflict warning.
+- **One app list, one switch.** Profiles and excluded apps are shown as one list ("Uygulamalar"), searchable by name
+  or identifier with the command bar's folding (case, diacritics, dotless ı) and filtered to all, "Özel profil" or
+  "Dokunulmayan". An app's switch is its place on the excluded list: off means nothing acts there, not even the
+  global assignments, and its profile stays stored, so switching it back on brings the same assignments back. There
+  is no third state and no new stored key: a 1.3.4 or current blob loads unchanged, an app excluded before reads as
+  switched off, and an older MacPocket reads a switched-off app as excluded. Removing a profile keeps no restorable
+  copy: the removal is confirmed and can be undone, and the switch is the way to stop a profile without losing it,
+  so a hidden copy would be a second, invisible way to do the same thing.
 - **Direction.** Slots are named by physical direction. Content follows the fingers, as with natural scrolling and
   the system's Spaces swipe, so the intended mapping is a swipe to the right for the left sidebar. "Yönü ters çevir" maps a physical
   swipe to the other slot, in every profile at once.
@@ -40,6 +50,23 @@ turned the tool on in 1.3.4 for a middle click must not find their tabs closing 
   A timed pause ends with one timer at its end while the module runs, checked again on wake and when MacPocket
   becomes active; a stored end more than an hour ahead (a clock set back) is not believed. A Shortcuts action pauses
   and resumes it, also while the module is off.
+- **"Kapatılanı aç, yoksa yeni sekme"** (`reopenOrNewTab`) sends ⇧⌘T while the frontmost app has an enabled reopen
+  item and ⌘T when it has none or it is disabled. The item is found by the app command resolver's menu walk (ADR
+  0011's limits, the Apple menu and ⌥ alternates skipped) against `AppCommandCatalog.reopenClosedTitles`, read from
+  the installed apps' resources (Chrome's `locale.pak`, Safari's `MainMenu` strings): one item retitles itself after
+  what was closed last (tab, window, group), and ⇧⌘T reopens each, so every variant counts. The item is never
+  pressed: only its enabled state is read, again at every use from the item remembered per process; "no item" is
+  believed for ten seconds as for commands. Menus that cannot be read to the end, or MacPocket in front, keep ⇧⌘T:
+  nothing showed there is nothing to reopen, and ⇧⌘T then does nothing where ⌘T would open a tab nobody asked for.
+  The key goes only to the app that was in front when the gesture fired. It is the recommended set's spread. Not
+  checked against a live browser: whether Chrome disables its item when nothing is closed is not known here; if it
+  stays enabled, the action always sends ⇧⌘T there.
+- **Status outside the page.** `TrackpadGestureStatus` is one state, in this order: off (module or switch off),
+  paused, waiting for Accessibility, no trackpad, active. The Tools hub's Trackpad tile shows it on its title's free
+  second line and opens the page; the menu bar panel shows a row only for a pause or the missing permission, with
+  "Göster" (the page) or "İzin Ver" (the Accessibility pane). Everything is derived from published state (the
+  service's settings, pause and trust, the module runtime, the device monitor, which the tile holds only while
+  shown); trust is read once when the tile appears or the panel opens, and a timed pause's minutes redraw once a minute.
 - **Export** writes only these settings as `{"format": "MacPocket.trackpadGestures", "version": 1, "settings": …}`,
   the settings in their stored format. Import is strict: the format and a whole-number version this build reads,
   every value present decodable and in range, at most 1 MiB; a missing key (an older file) takes its default, and

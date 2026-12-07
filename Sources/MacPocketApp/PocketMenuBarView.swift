@@ -80,6 +80,8 @@ struct PocketMenuBarView: View {
         .onAppear {
             keepSelectionOnAVisibleTab()
             updateProcessSampling()
+            // Opening the panel does not make MacPocket active, so the trackpad row would show a stale permission.
+            TrackpadGestureService.shared.refreshTrust()
         }
         .onChange(of: tabModules) { keepSelectionOnAVisibleTab() }
         .onChange(of: selection) { _, value in
@@ -108,6 +110,7 @@ struct PocketMenuBarView: View {
                 .frame(height: groupedContentHeight)
             Divider()
             forgottenRow
+            trackpadRow
             UpdateIndicator(placement: .panel,
                             insets: EdgeInsets(top: PocketSpacing.s, leading: PocketSpacing.s, bottom: 0, trailing: PocketSpacing.s))
             footer.padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
@@ -127,12 +130,22 @@ struct PocketMenuBarView: View {
         }
     }
 
+    /// Trackpad gestures paused or waiting for Accessibility; nothing otherwise.
+    private var trackpadRow: some View {
+        TrackpadPanelStatusRow(insets: EdgeInsets(top: PocketSpacing.s, leading: PocketSpacing.s, bottom: 0, trailing: PocketSpacing.s)) {
+            close()
+            model.navigation.open(.trackpad)
+            model.openMainWindow?()
+        }
+    }
+
     /// A separate item's popover: one module at its natural height.
     private var single: some View {
         VStack(spacing: 0) {
             detail
             Divider()
             forgottenRow
+            trackpadRow
             UpdateIndicator(placement: .panel,
                             insets: EdgeInsets(top: PocketSpacing.s, leading: PocketSpacing.s, bottom: 0, trailing: PocketSpacing.s))
             footer.padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)

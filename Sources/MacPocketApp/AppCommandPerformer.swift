@@ -64,6 +64,11 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
     private let now: () -> TimeInterval
     private var cache: [CacheKey: Access.Element] = [:]
     private var misses: [CacheKey: TimeInterval] = [:]
+    /// The reopen item per process, enabled or not: its enabled state is the answer, read again at every use.
+    private var reopenItems: [pid_t: Access.Element] = [:]
+    /// Processes whose menus had no reopen item at all, and when that was seen.
+    private var reopenMisses: [pid_t: TimeInterval] = [:]
+    private static var reopenTitles: Set<String> { AppCommandCatalog.normalizedTitles(AppCommandCatalog.reopenClosedTitles) }
 
     init(access: Access, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.access = access
@@ -77,6 +82,34 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
     mutating func forget(processID: pid_t) {
         cache = cache.filter { $0.key.processID != processID }
         misses = misses.filter { $0.key.processID != processID }
+        reopenItems[processID] = nil
+        reopenMisses[processID] = nil
+    }
+
+    /// Whether the target's reopen item (`AppCommandCatalog.reopenClosedTitles`) is enabled now: false when the
+    /// menus have no such item, nil when they could not be read to the end or are MacPocket's own. The item is
+    /// remembered per process, whatever its state, so later uses cost one read; "no item" is believed for
+    /// `missLifetime`, as for commands.
+    mutating func reopenClosedItemEnabled(on target: Target) -> Bool? {
+        guard target.readsMenus, let processID = target.processID else { return nil }
+        let titles = Self.reopenTitles
+        if let cached = reopenItems[processID], let node = access.node(cached), !node.isAlternate, node.children.isEmpty,
+           AppCommandCatalog.matches(node.title, anyOfNormalized: titles) {
+            return node.enabled
+        }
+        reopenItems[processID] = nil
+        if let missed = reopenMisses[processID], now() - missed < Self.missLifetime { return false }
+        switch findItem(titles: titles, processID: processID, acceptsDisabled: true) {
+        case .found(let item, _, let enabled):
+            reopenMisses[processID] = nil
+            reopenItems[processID] = item
+            return enabled
+        case .notFound:
+            reopenMisses[processID] = now()
+            return false
+        case .incomplete:
+            return nil
+        }
     }
 
     var cachedCount: Int { cache.count }
@@ -92,7 +125,7 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
             cache[key] = nil
             if let missed = misses[key], now() - missed < Self.missLifetime { return nil }
             switch findItem(titles: titles, processID: key.processID) {
-            case .found(let item, _):
+            case .found(let item, _, _):
                 misses[key] = nil
                 return item
             case .notFound:
@@ -135,7 +168,7 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
         let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID) { titles -> [String]? in
             guard target.readsMenus, let processID = target.processID else { return nil }
             switch findItem(titles: AppCommandCatalog.normalizedTitles(titles), processID: processID) {
-            case .found(_, let path): return path
+            case .found(_, let path, _): return path
             case .notFound: return nil
             case .incomplete:
                 incomplete = true
@@ -149,15 +182,17 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
         }
     }
 
-    private enum WalkResult { case found(Access.Element, path: [String]), notFound, incomplete }
+    private enum WalkResult { case found(Access.Element, path: [String], enabled: Bool), notFound, incomplete }
 
     /// Breadth-first over the menus, skipping the Apple menu, for the first enabled, primary leaf item with a known
     /// title. `notFound` only when every element read answered. The path names the item and the titled menus above
-    /// it (a menu's own container has no title).
-    private func findItem(titles: Set<String>, processID: pid_t) -> WalkResult {
+    /// it (a menu's own container has no title). With `acceptsDisabled`, a disabled item is the answer when no enabled
+    /// one follows.
+    private func findItem(titles: Set<String>, processID: pid_t, acceptsDisabled: Bool = false) -> WalkResult {
         guard let bar = access.menuBar(processID: processID), let barNode = access.node(bar) else { return .incomplete }
         var frontier = barNode.children.dropFirst().prefix(Self.maximumChildren).map { ($0, 1, [String]()) }
         var index = 0, failures = 0
+        var disabled: WalkResult?
         while index < frontier.count, index < Self.maximumVisited {
             let (element, depth, path) = frontier[index]
             index += 1
@@ -167,15 +202,17 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
                 continue
             }
             if node.children.isEmpty {
-                if node.enabled, !node.isAlternate, AppCommandCatalog.matches(node.title, anyOfNormalized: titles) {
-                    return .found(element, path: path + [node.title])
+                if !node.isAlternate, AppCommandCatalog.matches(node.title, anyOfNormalized: titles) {
+                    if node.enabled { return .found(element, path: path + [node.title], enabled: true) }
+                    if acceptsDisabled, disabled == nil { disabled = .found(element, path: path + [node.title], enabled: false) }
                 }
             } else if depth < Self.maximumDepth {
                 let childPath = node.title.isEmpty ? path : path + [node.title]
                 frontier += node.children.prefix(Self.maximumChildren).map { ($0, depth + 1, childPath) }
             }
         }
-        return failures == 0 ? .notFound : .incomplete
+        if failures > 0 { return .incomplete }
+        return disabled ?? .notFound
     }
 }
 
@@ -257,6 +294,8 @@ enum AppCommandPreview: Equatable, Sendable {
 /// One unit of work for the performer's queue.
 enum AppCommandRequest: Equatable, Sendable {
     case command(AppCommand, AppCommandTarget)
+    /// ⇧⌘T, or ⌘T when the target has no enabled reopen item.
+    case reopenOrNewTab(AppCommandTarget)
     /// A key posted unless it would type into a text input.
     case keys(KeyPost)
 }
@@ -294,6 +333,10 @@ final class AppCommandExecutor<Access: AppMenuAccess>: AppCommandExecuting {
             // would act on the wrong app.
             guard environment.frontmostProcessID() == target.processID else { return }
             postUnlessTyping(KeyPost(combo: combo))
+        case .reopenOrNewTab(let target):
+            let action = AppCommandCatalog.reopenOrNewTabAction(reopenAvailable: resolver.reopenClosedItemEnabled(on: target))
+            guard let combo = MouseButtonBinding(action).keyCombo, environment.frontmostProcessID() == target.processID else { return }
+            postUnlessTyping(KeyPost(combo: combo, character: SystemInputActions.commandCharacter(for: action)))
         }
     }
 
@@ -373,11 +416,16 @@ final class AppCommandPerformer: @unchecked Sendable {
     }
 
     /// Resolves the command for the app that was frontmost when the action fired.
-    @MainActor func perform(_ command: AppCommand) {
+    @MainActor func perform(_ command: AppCommand) { submit(.command(command, Self.frontmostTarget())) }
+
+    /// Reopens what the frontmost app closed last, or opens a new tab when it has nothing to reopen.
+    @MainActor func reopenOrNewTab() { submit(.reopenOrNewTab(Self.frontmostTarget())) }
+
+    @MainActor private static func frontmostTarget() -> AppCommandTarget {
         let application = NSWorkspace.shared.frontmostApplication
         let processID = application?.processIdentifier
-        submit(.command(command, AppCommandTarget(processID: processID, bundleID: application?.bundleIdentifier,
-                                                  readsMenus: processID != ProcessInfo.processInfo.processIdentifier)))
+        return AppCommandTarget(processID: processID, bundleID: application?.bundleIdentifier,
+                                readsMenus: processID != ProcessInfo.processInfo.processIdentifier)
     }
 
     func postKeys(_ post: KeyPost) { submit(.keys(post)) }

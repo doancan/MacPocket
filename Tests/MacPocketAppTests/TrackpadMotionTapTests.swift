@@ -393,3 +393,90 @@ final class TrackpadMotionHandlerTests: XCTestCase {
         XCTAssertTrue(service.moduleDiagnosticResources.values.allSatisfy { $0 == 0 })
     }
 }
+
+/// The full-screen ⌘ tip: offered from the tap's thread only for a dropped Spaces swipe, shown on the main actor
+/// only in a full-screen app, at most three times.
+@MainActor final class TrackpadFullScreenTipServiceTests: XCTestCase {
+    private final class Offers: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored = 0
+        func add() { lock.lock(); stored += 1; lock.unlock() }
+        var count: Int { lock.lock(); defer { lock.unlock() }; return stored }
+    }
+
+    func testTheHandlerOffersOnlyADroppedBeganWhileArmedOncePerBurst() {
+        let clock = Clock()
+        let fingers = TrackpadFingerMonitor(now: { [clock] in clock.value })
+        let offers = Offers()
+        let handler = TrackpadMotionHandler(fingers: fingers, now: { [clock] in clock.value }, secureInput: { false }, commandDown: { false },
+                                            silence: { _, _ in }, offerTip: { [offers] in offers.add() })
+        var settings = TrackpadGestureSettings()
+        settings.enabled = true
+        settings.blockSystemSpacesSwipe = true
+        settings.set(.init(.leftSidebar), for: .swipeRight, application: nil)
+        settings.set(.init(.rightSidebar), for: .swipeLeft, application: nil)
+        handler.publish(.init(settings: settings, application: "com.example.video", availableActions: [.leftSidebar, .rightSidebar], accepting: true))
+        func swipe() -> Bool {
+            fingers.record(device: 1, contacts: contacts(4), claim: .pending)
+            let mayBegin = handler.handle(dockType, dockSwipe(128)) == nil
+            let began = handler.handle(dockType, dockSwipe(1)) == nil
+            _ = handler.handle(dockType, dockSwipe(4))
+            return mayBegin && began
+        }
+        XCTAssertTrue(swipe())
+        XCTAssertEqual(offers.count, 0, "not armed")
+        handler.armTip(true)
+        clock.value += 1
+        XCTAssertTrue(swipe())
+        XCTAssertEqual(offers.count, 1, "the began, not the may-begin")
+        clock.value += 1
+        XCTAssertTrue(swipe())
+        XCTAssertEqual(offers.count, 1, "one hop per burst")
+        clock.value += TrackpadFullScreenTipTrigger.minimumInterval
+        fingers.record(device: 1, contacts: contacts(3), claim: .pending)
+        XCTAssertNotNil(handler.handle(dockType, dockSwipe(1)), "three fingers: not MacPocket's swipe")
+        _ = handler.handle(dockType, dockSwipe(4))
+        XCTAssertEqual(offers.count, 1, "a swipe that went to macOS offers nothing")
+    }
+
+    func testTheServiceShowsTheTipOnlyInFullScreenAndAtMostThreeTimes() async {
+        let defaults = temporaryDefaults()
+        let hub = TrackpadContactHub()
+        @MainActor final class Window { var fullScreen: Bool? = false; var shown: [String] = []; var reads = 0 }
+        let window = Window()
+        let service = TrackpadGestureService(defaults: defaults, stream: TrackpadContactStream(driver: StreamDriver(), hub: hub),
+                                             executor: RecordingInputActions(defaults: defaults), usesHardware: false,
+                                             frontmostApplication: { "com.example.video" }, systemPreferences: { [] }, secureInput: { false },
+                                             startMotionTap: { _ in FakeTap() }, frontmostIsFullScreen: { window.reads += 1; return window.fullScreen },
+                                             showTip: { window.shown.append($0) })
+        service.start()
+        service.settings.enabled = true
+        service.settings.blockSystemSpacesSwipe = true
+        service.settings.set(.init(.leftSidebar), for: .swipeRight, application: nil)
+        service.settings.set(.init(.rightSidebar), for: .swipeLeft, application: nil)
+        var time = 1.0
+        func swipe() async {
+            // The finger monitor's clock is the system's; the throttle reads the same clock, so wait past it.
+            hub.deliver(device: 1, contacts: [], timestamp: time)
+            hub.deliver(device: 1, contacts: contacts(4), timestamp: time + 0.01)
+            XCTAssertNil(service.diagnosticMotion(dockType, dockSwipe(1)), "held back")
+            _ = service.diagnosticMotion(dockType, dockSwipe(4))
+            hub.deliver(device: 1, contacts: [], timestamp: time + 0.2)
+            time += 1
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+        await swipe()
+        XCTAssertEqual(window.reads, 1, "the dropped swipe reached the main actor, which read the window once")
+        XCTAssertEqual(window.shown, [], "not full screen")
+        XCTAssertEqual(TrackpadFullScreenTip.shownCount(in: defaults), 0)
+        window.fullScreen = true
+        for _ in 0..<5 {
+            service.diagnosticOfferFullScreenTip()
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertEqual(window.shown.count, 3, "at most three, in all")
+        XCTAssertEqual(Set(window.shown).count, 1)
+        XCTAssertEqual(TrackpadFullScreenTip.shownCount(in: defaults), 3)
+        service.stopForModule()
+    }
+}

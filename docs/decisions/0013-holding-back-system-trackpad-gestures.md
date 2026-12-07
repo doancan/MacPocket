@@ -56,6 +56,15 @@ decoding of constructed (never posted) events.
   before macOS started its sequence cannot be taken back; a pinch needs a quarter of spread and a swipe 1.2 cm at the
   normal distance (15 % and 0.8 cm at the short one, ADR 0012), past where macOS begins. That the short steps stay past
   it has not been observed on a live Mac.
+- **The full-screen tip.** A held-back Spaces swipe is how people leave a full-screen app, so when one is dropped
+  there a short tip says "Masaüstünü değiştirmek için ⌘ basılı tutarak kaydır", at most three times in all (counted
+  when shown, stored under its own key like the pause). The tap thread only checks, under the lock it already holds,
+  that the tip is armed and that the dropped event is a horizontal Spaces swipe's began (a may-begin can lead
+  nowhere), at most once per ten seconds; then it hops to the main actor. There the frontmost app's focused window is
+  read once through Accessibility with a short timeout (`SwitcherForegroundWindowReader`); only a full-screen window
+  shows the tip, as a `PocketToast`. The main actor disarms the trigger once the third tip was shown or while the
+  option is off, so after that the tap does nothing more. Not observed live: it needs the Spaces half to hold a swipe
+  back on a real Mac (see Consequences).
 - **The warnings.** The zoom warning goes while zoom is held back. The Spaces warning stays: holding back the Dock's
   swipe could not be observed on a live Mac here (see Consequences).
 

@@ -172,7 +172,7 @@ final class TrackpadGestureManagementTests: XCTestCase {
         XCTAssertTrue(settings.enabled)
         XCTAssertEqual(settings.sideGesture, .swipe)
         let expected: [TrackpadGesture: MouseButtonAction] = [.threeFingerTap: .middleClick, .rotateClockwise: .nextTab, .rotateCounterClockwise: .previousTab,
-                                                              .pinchClose: .closeTab, .pinchOpen: .reopenTab, .swipeRight: .leftSidebar, .swipeLeft: .rightSidebar]
+                                                              .pinchClose: .closeTab, .pinchOpen: .reopenOrNewTab, .swipeRight: .leftSidebar, .swipeLeft: .rightSidebar]
         for (gesture, action) in expected { XCTAssertEqual(settings.bindings[gesture.rawValue], .init(action), "\(gesture)") }
         XCTAssertEqual(settings.profiles["com.example.editor"], ["pinchOpen": .init(.copy)], "profiles stay")
         XCTAssertEqual(settings.excludedBundleIDs, ["com.example.game"])
