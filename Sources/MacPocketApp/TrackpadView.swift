@@ -65,7 +65,7 @@ struct TrackpadView: View {
 
     @ViewBuilder private var gestures: some View {
         PocketFeatureSwitchCard(title: "Trackpad hareketlerini kullan",
-                                detail: "Yalnızca eylem seçtiğin hareketler çalışır. Kaydırma, tıklama ve Pencere Geçişi hareketleri etkilenmez.",
+                                detail: "Yalnızca eylem seçtiğin hareketler çalışır. Kaydırma, sıradan tıklamalar ve Pencere Geçişi hareketleri etkilenmez.",
                                 isOn: $service.settings.enabled)
             .accessibilityIdentifier("trackpad.enabled")
         if !service.isAvailable {
@@ -285,7 +285,9 @@ struct TrackpadView: View {
         let twoFingers = settings.pinchFingers == 2
         switch group {
         case .tap:
-            return [GestureRow(gesture: .threeFingerTap, title: String(localized: "Üç parmakla dokun"), detail: nil)]
+            return [GestureRow(gesture: .threeFingerTap, title: String(localized: "Üç parmakla dokun"), detail: nil),
+                    GestureRow(gesture: .threeFingerClick, title: String(localized: "Üç parmakla tıkla"),
+                               detail: String(localized: "Üç parmakla trackpad’e bastır."))]
                 + (settings.isActive(.fourFingerTap) ? [GestureRow(gesture: .fourFingerTap, title: String(localized: "Dört parmakla dokun"), detail: nil)] : [])
         case .rotation:
             return [GestureRow(gesture: .rotateClockwise, title: String(localized: "Saat yönünde döndür"),
@@ -357,6 +359,9 @@ struct TrackpadView: View {
             }
             if effective.isExecutable, !service.actionAvailable(effective.action) {
                 notice("Bu eylem şu anda kapalı. İlgili aracı veya modülü etkinleştir.")
+            }
+            if row.gesture == .threeFingerClick, service.clickTapFailed {
+                notice("Trackpad tıklamaları alınamadı. Erişilebilirlik iznini kontrol edip yeniden dene.")
             }
             ForEach(service.conflicts.filter { $0.gesture == row.gesture }.sorted { $0.rawValue < $1.rawValue }) { conflict in
                 conflictNote(conflict)

@@ -5809,6 +5809,10 @@
 "Sistem Değerine Dön" = "Use System Value";
 "Sistem değeri" = "System value";
 "Sistemin üç parmakla dokunma ayarı da açık; ikisi birlikte tetiklenir." = "The system’s three-finger tap setting is also on; both will trigger together.";
+"Sistemde üç parmakla sürükleme açık; sürüklerken de tetiklenebilir." = "The system’s three-finger drag is on; dragging may trigger this too.";
+"Üç parmakla tıkla" = "Click with three fingers";
+"Üç parmakla trackpad’e bastır." = "Press the trackpad down with three fingers.";
+"Trackpad tıklamaları alınamadı. Erişilebilirlik iznini kontrol edip yeniden dene." = "Couldn’t receive trackpad clicks. Check Accessibility access and try again.";
 "Trackpad bulunamadı. Ayarların kaydedilir ve bir trackpad bağlanınca uygulanır." = "No trackpad found. Your settings are saved and apply when a trackpad connects.";
 "Trackpad’in imleç hızı ve ivmesi yalnız Sistem Ayarları’ndan değişir; macOS bu ayarları başka uygulamalara açmıyor." = "The trackpad’s pointer speed and acceleration can only be changed in System Settings; macOS doesn’t open these settings to other apps.";
 "Tuş atamalarını kullan" = "Use button bindings";
@@ -5821,7 +5825,7 @@
 "Yatay hız" = "Horizontal speed";
 "Dokunma, döndürme, kıstırma ve kaydırmaya eylem ata: sekmeler, kenar çubukları, orta tıklama ya da kendi kısayolun." = "Assign actions to taps, rotation, pinch and swipes: tabs, sidebars, middle click or your own shortcut.";
 "Trackpad hareketlerini kullan" = "Use trackpad gestures";
-"Yalnızca eylem seçtiğin hareketler çalışır. Kaydırma, tıklama ve Pencere Geçişi hareketleri etkilenmez." = "Only gestures you give an action do anything. Scrolling, clicking and Window Switcher gestures aren’t affected.";
+"Yalnızca eylem seçtiğin hareketler çalışır. Kaydırma, sıradan tıklamalar ve Pencere Geçişi hareketleri etkilenmez." = "Only gestures you give an action do anything. Scrolling, ordinary clicks and Window Switcher gestures aren’t affected.";
 "Hareketleri eyleme çevirmek için." = "To turn gestures into actions.";
 "Dokunma, döndürme, kıstırma ve kaydırmaya eylem ata; her uygulama için ayrı seç." = "Assign actions to taps, rotation, pinch and swipes; choose separately for each app.";
 "Değiştirmediğin hareketler genel atamayı kullanır. Hassasiyet, parmak sayısı ve hareket türü tüm uygulamalarda aynıdır." = "Gestures you don’t change use the global assignment. Sensitivity, finger count and gesture type are the same in every app.";

@@ -50,6 +50,11 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
 /// Trackpad gestures for the Trackpad module. Listens to the shared contact stream only while the module runs, the
 /// switch is on and some gesture has an action; the window switcher's swipes keep their own subscription.
 ///
+/// The three-finger click is not a contact gesture: a left-button event tap (`TrackpadClickEventTap`) converts the
+/// press, reading the live finger count the contact stream publishes. The tap exists only while the click slot has
+/// an action, the module runs, the switch is on and Accessibility is trusted, and it outlives those conditions
+/// only until a press it converted is released.
+///
 /// The arbiter assumes the default trackpad aspect (`TrackpadGestureArbiter.Configuration.defaultAspect`): the
 /// multitouch driver reports no surface size without one more private call per device, and a few percent of
 /// aspect only shifts where rotation and pinch are told apart.
@@ -69,6 +74,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     }
     @Published private(set) var trusted = AXIsProcessTrusted()
     @Published private(set) var listening = false
+    /// The system refused the click tap; retried when settings change or MacPocket becomes active.
+    @Published private(set) var clickTapFailed = false
     @Published private(set) var conflicts: Set<TrackpadGestureConflict> = []
     private(set) var moduleRunning = false
     /// The recognizer the relay runs now; nil while not listening.
@@ -85,13 +92,33 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     private let systemPreferences: () -> [[String: Any]]
     private let relay = TrackpadGestureEventRelay()
     private var activationObserver: NSObjectProtocol?
+    private let fingers: TrackpadFingerMonitor
+    private let clickHandler: TrackpadClickHandler
+    private var clickTap: (any TrackpadClickTapping)?
+    /// Starts the click tap; nil means no tap can exist (tests without a stand-in).
+    private let startClickTap: ((TrackpadClickHandler) -> (any TrackpadClickTapping)?)?
+    private var frontmostObserver: NSObjectProtocol?
+    /// Follows Accessibility while the click is wanted: the tap must go when trust is revoked.
+    private var permissionTimer: Timer?
 
     init(defaults: UserDefaults = .standard, stream: TrackpadContactStream = .shared, executor: (any InputActionPerforming)? = nil,
          usesHardware: Bool = true,
          secondsSinceLeftClick: @escaping () -> Double = { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .leftMouseDown) },
          frontmostApplication: @escaping () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier },
-         systemPreferences: @escaping () -> [[String: Any]] = TrackpadGestureService.readSystemPreferences) {
+         systemPreferences: @escaping () -> [[String: Any]] = TrackpadGestureService.readSystemPreferences,
+         fingers: TrackpadFingerMonitor = TrackpadFingerMonitor(),
+         secureInput: @escaping @Sendable () -> Bool = { IsSecureEventInputEnabled() },
+         startClickTap: ((TrackpadClickHandler) -> (any TrackpadClickTapping)?)? = nil) {
         self.systemPreferences = systemPreferences
+        self.fingers = fingers
+        let performer = ClickActionForwarder()
+        // Without hardware nothing is read from or posted to the system.
+        clickHandler = usesHardware
+            ? TrackpadClickHandler(fingers: fingers, secureInput: secureInput, perform: { binding in performer.forward(binding) },
+                                   becameIdle: { performer.becameIdle() })
+            : TrackpadClickHandler(fingers: fingers, secureInput: secureInput, perform: { binding in performer.forward(binding) },
+                                   becameIdle: { performer.becameIdle() }, leftButtonIsDown: { true }, releaseMiddleButton: { _ in })
+        self.startClickTap = startClickTap ?? (usesHardware ? { TrackpadClickEventTap.start(handler: $0) } : nil)
         self.defaults = defaults
         self.secondsSinceLeftClick = secondsSinceLeftClick
         self.frontmostApplication = frontmostApplication
@@ -99,6 +126,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         self.executor = executor ?? SystemInputActions.shared
         self.usesHardware = usesHardware
         settings = TrackpadGestureSettings.load(from: defaults)
+        performer.service = self
     }
 
     var isAvailable: Bool { stream.isAvailable }
@@ -107,7 +135,10 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         guard !moduleRunning else { return }
         moduleRunning = true
         activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshEnvironment() }
+            MainActor.assumeIsolated {
+                self?.clickTapFailed = false
+                self?.refreshEnvironment()
+            }
         }
         refreshEnvironment()
         reconfigure()
@@ -121,8 +152,10 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     }
 
     func refreshEnvironment() {
-        trusted = AXIsProcessTrusted()
+        let nowTrusted = AXIsProcessTrusted()
+        if nowTrusted != trusted { trusted = nowTrusted }
         refreshConflicts()
+        configureClickTap()
     }
 
     func actionAvailable(_ action: MouseButtonAction) -> Bool { executor.isAvailable(action) }
@@ -142,29 +175,108 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         }
     }
 
-    /// Subscribes, unsubscribes or swaps the recognizer so that it always matches the settings.
+    /// Subscribes, unsubscribes or swaps the recognizer so that it always matches the settings. The click needs
+    /// the stream too, for its finger counts, even when no contact gesture has an action.
     private func reconfigure() {
-        let wanted = moduleRunning && stream.isAvailable ? settings.arbiterConfiguration() : nil
-        guard wanted != activeConfiguration else { return }
-        activeConfiguration = wanted
-        guard let wanted else {
-            stream.unsubscribe(self)
-            relay.stop()
-            listening = false
-            return
+        let available = moduleRunning && stream.isAvailable
+        let wanted = available ? settings.arbiterConfiguration() : nil
+        if wanted != activeConfiguration {
+            activeConfiguration = wanted
+            if let wanted { relay.configure(wanted) { [weak self] event in self?.handle(event) } } else { relay.stop() }
         }
-        relay.configure(wanted) { [weak self] event in self?.handle(event) }
-        guard !listening else { return }
-        stream.subscribe(self, sink: { [relay] device, contacts, timestamp in relay.process(device: device, contacts: contacts, timestamp: timestamp) },
-                         devicesChanged: { [weak self] _ in self?.restartRecognizer() },
-                         willSleep: { [relay] in relay.stop() })
-        listening = true
+        let needsStream = wanted != nil || (available && settings.convertsClicks)
+        if needsStream, !listening {
+            stream.subscribe(self, sink: { [relay, fingers] device, contacts, timestamp in
+                                 fingers.record(device: device, contacts: contacts)
+                                 relay.process(device: device, contacts: contacts, timestamp: timestamp)
+                             },
+                             devicesChanged: { [weak self] _ in self?.restartRecognizer() },
+                             willSleep: { [relay, fingers] in
+                                 relay.stop()
+                                 fingers.reset()
+                             })
+            listening = true
+        } else if !needsStream, listening {
+            stream.unsubscribe(self)
+            fingers.reset()
+            listening = false
+        }
+        configureClickTap()
     }
 
     private func restartRecognizer() {
+        fingers.reset()
         guard let activeConfiguration else { return }
         relay.configure(activeConfiguration) { [weak self] event in self?.handle(event) }
     }
+
+    // MARK: - Three-finger click
+
+    /// Creates or removes the click tap and publishes what it reads. A tap holding a converted press stays until
+    /// that press is released (`clickReleased`), so a middle-button down never goes without its up.
+    private func configureClickTap() {
+        let wanted = moduleRunning && settings.convertsClicks && startClickTap != nil && stream.isAvailable
+        if wanted, permissionTimer == nil {
+            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshTrust() } }
+            timer.tolerance = 0.3
+            RunLoop.main.add(timer, forMode: .common)
+            permissionTimer = timer
+        } else if !wanted {
+            permissionTimer?.invalidate()
+            permissionTimer = nil
+        }
+        publishClickSnapshot()
+        let active = wanted && (trusted || !usesHardware)
+        if active, clickTap == nil, !clickTapFailed, let startClickTap {
+            if let created = startClickTap(clickHandler) {
+                clickTap = created
+                observeFrontmost(true)
+            } else {
+                clickTapFailed = true
+            }
+        } else if !active, let clickTap, clickHandler.isIdle {
+            clickTap.stop()
+            clickHandler.attach(nil)
+            self.clickTap = nil
+            observeFrontmost(false)
+        }
+        if !wanted, clickTapFailed { clickTapFailed = false }
+    }
+
+    private func refreshTrust() {
+        let nowTrusted = AXIsProcessTrusted()
+        guard nowTrusted != trusted else { return }
+        trusted = nowTrusted
+        clickTapFailed = false
+        configureClickTap()
+    }
+
+    private func publishClickSnapshot() {
+        let slots = [settings.bindings[TrackpadGesture.threeFingerClick.rawValue]]
+            + settings.profiles.values.map { $0[TrackpadGesture.threeFingerClick.rawValue] }
+        let actions = Set(slots.compactMap { $0?.action }.filter { $0 != .native })
+        clickHandler.publish(.init(settings: settings, application: frontmostApplication(),
+                                   availableActions: actions.filter { executor.isAvailable($0) },
+                                   accepting: moduleRunning && (trusted || !usesHardware)))
+    }
+
+    private func observeFrontmost(_ observe: Bool) {
+        if let frontmostObserver { NSWorkspace.shared.notificationCenter.removeObserver(frontmostObserver) }
+        frontmostObserver = nil
+        guard observe else { return }
+        frontmostObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.publishClickSnapshot() }
+        }
+    }
+
+    /// A converted press runs its action here, on the main actor, if the click is still wanted.
+    fileprivate func performClick(_ binding: MouseButtonBinding) {
+        guard moduleRunning, settings.enabled, executor.isAvailable(binding.action) else { return }
+        executor.perform(binding)
+    }
+
+    /// The tap released its last converted press: remove it now if it is no longer wanted.
+    fileprivate func clickReleased() { configureClickTap() }
 
     /// Posting a click or keys needs Accessibility; without it the gesture does nothing rather than half-working.
     /// The frontmost app is read here, when the gesture fires, so its profile or exclusion applies.
@@ -172,7 +284,9 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         guard moduleRunning, settings.enabled, !usesHardware || (AXIsProcessTrusted() && !IsSecureEventInputEnabled()) else { return }
         // Pressing the trackpad down with three fingers is a click, not a tap: it already clicked, so a second
         // (synthetic) action would act twice, e.g. open a link in this tab and in a new one.
-        if case .tap = event, secondsSinceLeftClick() <= TrackpadGestureArbiter.maximumTapDuration + Self.clickLatency { return }
+        // The click tap's own record covers a press it converted or swallowed, whatever the system state reports.
+        let window = TrackpadGestureArbiter.maximumTapDuration + Self.clickLatency
+        if case .tap = event, secondsSinceLeftClick() <= window || clickHandler.secondsSinceConversion <= window { return }
         guard let command = settings.command(for: event, application: frontmostApplication()),
               executor.isAvailable(command.binding.action) else { return }
         // Rotation steps arrive as one event; the performer counts identical waiting requests into one.
@@ -183,8 +297,25 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     func diagnosticProcess(device: UInt64, contacts: [SwitcherGestureContact]?, timestamp: Double) {
         relay.process(device: device, contacts: contacts, timestamp: timestamp)
     }
+    /// Feeds a constructed (never posted) event through the click tap's handler, as the tap thread would.
+    func diagnosticClick(_ type: CGEventType, _ event: CGEvent) -> CGEvent? { clickHandler.handle(type, event) }
     var moduleDiagnosticResources: [String: Int] {
-        ["observer": activationObserver == nil ? 0 : 1, "listening": listening ? 1 : 0, "recognizer": activeConfiguration == nil ? 0 : 1]
+        ["observer": activationObserver == nil ? 0 : 1, "listening": listening ? 1 : 0, "recognizer": activeConfiguration == nil ? 0 : 1,
+         "clickTap": clickTap == nil ? 0 : 1, "clickHeld": clickHandler.isIdle ? 0 : 1, "clickTimer": permissionTimer?.isValid == true ? 1 : 0,
+         "frontmostObserver": frontmostObserver == nil ? 0 : 1]
     }
     #endif
+}
+
+/// Carries the tap thread's calls to the service on the main actor. Set once, before the tap can exist.
+private final class ClickActionForwarder: @unchecked Sendable {
+    @MainActor weak var service: TrackpadGestureService?
+
+    func forward(_ binding: MouseButtonBinding) {
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.service?.performClick(binding) } }
+    }
+
+    func becameIdle() {
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.service?.clickReleased() } }
+    }
 }

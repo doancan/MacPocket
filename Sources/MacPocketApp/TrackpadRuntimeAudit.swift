@@ -3,7 +3,8 @@ import AppKit
 import MacPocketCore
 
 /// Synthetic contact frames through a fake multitouch driver: no private framework, no real trackpad, no posted
-/// input (taps reach a recording executor).
+/// input (taps reach a recording executor). The three-finger click is driven through its handler with constructed
+/// events; no event tap is created without hardware.
 @MainActor enum TrackpadRuntimeAudit {
     static func run() async -> [String: Bool] {
         guard ModuleRuntimeAudit.requested else { return [:] }
@@ -20,7 +21,8 @@ import MacPocketCore
         let recorder = RecordingInputActions(defaults: defaults)
         var frontmost: String? = "com.example.editor"
         let service = TrackpadGestureService(defaults: defaults, stream: stream, executor: recorder, usesHardware: false,
-                                             secondsSinceLeftClick: { .infinity }, frontmostApplication: { frontmost })
+                                             secondsSinceLeftClick: { .infinity }, frontmostApplication: { frontmost },
+                                             secureInput: { false })
         let relay = TrackpadGestureRelay()
         let switcher = TrackpadSwipeMonitor(stream: stream, relay: relay)
         var swipes: [SwitcherGestureEvent] = []
@@ -68,6 +70,22 @@ import MacPocketCore
         checks["trackpadExcludedAppDoesNothing"] = recorder.performed.count == beforeRotation + 2
         service.settings.excludedBundleIDs = []
         frontmost = "com.example.editor"
+
+        service.settings.set(.init(.middleClick), for: .threeFingerClick, application: nil)
+        checks["trackpadClickNeverTapsWithoutHardware"] = service.moduleDiagnosticResources["clickTap"] == 0
+        let three = (1...3).map { SwitcherGestureContact(id: Int32($0), x: 0.3 + Double($0) * 0.05, y: 0.5) }
+        hub.deliver(device: 1, contacts: three, timestamp: 6.5)
+        let down = click(service, .leftMouseDown)
+        // Turned off mid-click: the release still matches the press.
+        service.settings.set(nil, for: .threeFingerClick, application: nil)
+        let up = click(service, .leftMouseUp)
+        hub.deliver(device: 1, contacts: [], timestamp: 6.6)
+        checks["trackpadClickPairsAMarkedMiddleButton"] = down?.type == .otherMouseDown && up?.type == .otherMouseUp
+            && [down, up].allSatisfy { $0?.getIntegerValueField(.mouseEventButtonNumber) == 2 && $0?.getIntegerValueField(.eventSourceUserData) == SystemInputActions.marker }
+            && service.moduleDiagnosticResources["clickHeld"] == 0
+        let plain = click(service, .leftMouseDown)
+        _ = click(service, .leftMouseUp)
+        checks["trackpadClickOffPassesUntouched"] = plain?.type == CGEventType.leftMouseDown && plain?.getIntegerValueField(.eventSourceUserData) == 0
         let performedBeforeDisable = recorder.performed.count
 
         service.settings.enabled = false
@@ -115,6 +133,11 @@ import MacPocketCore
             hub.deliver(device: 1, contacts: contacts, timestamp: time + Double(step) * 0.02)
         }
         hub.deliver(device: 1, contacts: [], timestamp: time + 0.3)
+    }
+
+    /// A constructed (never posted) left-button event through the click handler; nil when it was swallowed.
+    private static func click(_ service: TrackpadGestureService, _ type: CGEventType) -> CGEvent? {
+        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: .zero, mouseButton: .left).flatMap { service.diagnosticClick(type, $0) }
     }
 
     private static func settle() async { try? await Task.sleep(for: .milliseconds(120)) }

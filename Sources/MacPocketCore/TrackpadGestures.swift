@@ -28,12 +28,14 @@ public enum TrackpadGesture: String, CaseIterable, Codable, Identifiable, Sendab
     /// Named by the physical direction while `invertSwipe` is off.
     case swipeLeft, swipeRight
     case fourFingerTapLeftHalf, fourFingerTapRightHalf
+    /// Pressing the trackpad down with three fingers: a physical click, not a tap.
+    case threeFingerClick
 
     public var id: String { rawValue }
 
     public var group: TrackpadGestureGroup {
         switch self {
-        case .threeFingerTap, .fourFingerTap: .tap
+        case .threeFingerTap, .fourFingerTap, .threeFingerClick: .tap
         case .rotateClockwise, .rotateCounterClockwise: .rotation
         case .pinchClose, .pinchOpen: .pinch
         case .swipeLeft, .swipeRight, .fourFingerTapLeftHalf, .fourFingerTapRightHalf: .side
@@ -185,6 +187,10 @@ public struct TrackpadGestureSettings: DefaultedSettings, Equatable, Sendable {
                      degreesPerStep: rotationSensitivity.degreesPerStep, continuousRotation: continuousRotation, aspect: aspect)
     }
 
+    /// Whether three-finger presses of the trackpad are watched: the click is not recognized by the arbiter but by
+    /// an event tap that needs live finger counts.
+    public var convertsClicks: Bool { enabled && isAssigned(.threeFingerClick) }
+
     public static func load(from defaults: UserDefaults) -> Self {
         guard let data = defaults.data(forKey: storageKey), data.count <= maximumStoredBytes,
               var settings = decodeKeepingStoredValues(from: data) else { return .init() }
@@ -216,6 +222,8 @@ public enum TrackpadGestureConflict: String, CaseIterable, Identifiable, Sendabl
     case systemThreeFingerMotion
     /// System "Swipe between full-screen applications" with four fingers.
     case systemSpacesSwipe
+    /// System three-finger drag, against the three-finger click.
+    case systemThreeFingerDrag
     /// MacPocket's own Window Switcher on a four-finger horizontal swipe; both read the same contacts.
     case windowSwitcherSwipe
 
@@ -223,7 +231,7 @@ public enum TrackpadGestureConflict: String, CaseIterable, Identifiable, Sendabl
 
     public var group: TrackpadGestureGroup {
         switch self {
-        case .systemLookUp: .tap
+        case .systemLookUp, .systemThreeFingerDrag: .tap
         case .systemZoom, .systemThreeFingerMotion: .pinch
         case .systemRotation: .rotation
         case .systemSpacesSwipe, .windowSwitcherSwipe: .side
@@ -231,7 +239,13 @@ public enum TrackpadGestureConflict: String, CaseIterable, Identifiable, Sendabl
     }
 
     /// The one row the conflict concerns, shown under it; nil when it concerns the whole group.
-    public var gesture: TrackpadGesture? { self == .systemLookUp ? .threeFingerTap : nil }
+    public var gesture: TrackpadGesture? {
+        switch self {
+        case .systemLookUp: .threeFingerTap
+        case .systemThreeFingerDrag: .threeFingerClick
+        default: nil
+        }
+    }
 
     /// Fixed in System Settings › Trackpad; the Window Switcher's gesture is a MacPocket setting.
     public var isSystemSetting: Bool { self != .windowSwitcherSwipe }
@@ -243,6 +257,7 @@ public enum TrackpadGestureConflict: String, CaseIterable, Identifiable, Sendabl
         case .systemRotation: String(localized: "Sistemin döndürme hareketi de açık; fotoğraf ve haritalar ayrıca döner.")
         case .systemThreeFingerMotion: String(localized: "Sistemde üç parmakla kaydırma veya sürükleme açık; üç parmakla kıstırma onlarla karışabilir.")
         case .systemSpacesSwipe: String(localized: "Sistem dört parmakla masaüstleri arasında geçiyor. Yarıya dokunmayı seçmen önerilir.")
+        case .systemThreeFingerDrag: String(localized: "Sistemde üç parmakla sürükleme açık; sürüklerken de tetiklenebilir.")
         case .windowSwitcherSwipe: String(localized: "Pencere Geçişi de dört parmakla yatay kaydırmayı kullanıyor; ikisi birlikte çalışır.")
         }
     }
@@ -277,6 +292,7 @@ public enum TrackpadSystemGestures {
         let pinch = settings.isAssigned(.pinch)
         var conflicts = Set<TrackpadGestureConflict>()
         if settings.isAssigned(.threeFingerTap), on(threeFingerTapKey) { conflicts.insert(.systemLookUp) }
+        if settings.isAssigned(.threeFingerClick), on(threeFingerDragKey) { conflicts.insert(.systemThreeFingerDrag) }
         if pinch, settings.pinchFingers == 2, on(pinchKey) { conflicts.insert(.systemZoom) }
         if pinch, settings.pinchFingers == 3,
            on(threeFingerDragKey) || on(threeFingerHorizontalSwipeKey) || on(threeFingerVerticalSwipeKey) {
