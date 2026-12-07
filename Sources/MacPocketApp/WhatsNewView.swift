@@ -77,8 +77,8 @@ struct WhatsNewWindow: View {
     }
 }
 
-/// The Yenilikler window: the running release in full, earlier ones (since the version the person had)
-/// collapsed below. Built from the bundled notes, so it works offline and in both languages.
+/// The Yenilikler window: the running release, then earlier ones (since the version the person had), every
+/// section shown in full; the whole window scrolls. Built from the bundled notes, so it works offline and in both languages.
 struct WhatsNewView: View {
     let releases: [ReleaseNotes.Release]
     /// Opens a note's destination in the main window; nil hides the "Aç" buttons (images for review).
@@ -127,20 +127,18 @@ struct WhatsNewView: View {
     }
 
     private func earlier(_ releases: [ReleaseNotes.Release]) -> some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: PocketSpacing.xl) {
-                ForEach(releases) { release in
-                    VStack(alignment: .leading, spacing: PocketSpacing.m) {
-                        Text(verbatim: release.day().map { "\(release.version) · \($0.formatted(date: .long, time: .omitted))" } ?? release.version)
-                            .font(.headline)
-                            .accessibilityAddTraits(.isHeader)
-                        WhatsNewReleaseBody(release: release, open: open)
-                    }
+        VStack(alignment: .leading, spacing: PocketSpacing.xl) {
+            Label("Önceki sürümler", systemImage: "clock.arrow.circlepath")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(releases) { release in
+                VStack(alignment: .leading, spacing: PocketSpacing.m) {
+                    Text(verbatim: release.day().map { "\(release.version) · \($0.formatted(date: .long, time: .omitted))" } ?? release.version)
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    WhatsNewReleaseBody(release: release, open: open)
                 }
             }
-            .padding(.top, PocketSpacing.m)
-        } label: {
-            Label("Önceki sürümler", systemImage: "clock.arrow.circlepath").font(.headline)
         }
     }
 
@@ -162,8 +160,8 @@ struct WhatsNewView: View {
 /// Each changelog section has its own heading in the Yenilikler window: new, improved, changed and removed are
 /// different things and are never merged. The switches are exhaustive, so a new section needs a heading to build.
 extension ReleaseNotes.SectionKind {
-    /// The headed sections in display order; `.fixed` is the only one left out, folded at the end instead.
-    static let whatsNewHeadings: [Self] = [.security, .features, .improved, .changed, .removed]
+    /// Every section in display order, each under its own heading; fixes come last.
+    static let whatsNewHeadings: [Self] = [.security, .features, .improved, .changed, .removed, .fixed]
 
     var whatsNewTitle: LocalizedStringKey {
         switch self {
@@ -188,8 +186,8 @@ extension ReleaseNotes.SectionKind {
     }
 }
 
-/// One release's notes in the changelog's sections: security first, then new, improved, changed and removed,
-/// and the fixes folded away.
+/// One release's notes in the changelog's sections: security first, then new, improved, changed, removed and
+/// fixed, all shown in full.
 private struct WhatsNewReleaseBody: View {
     let release: ReleaseNotes.Release
     let open: ((WhatsNewLink) -> Void)?
@@ -198,15 +196,6 @@ private struct WhatsNewReleaseBody: View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
             ForEach(ReleaseNotes.SectionKind.whatsNewHeadings, id: \.self) { kind in
                 group(kind.whatsNewTitle, icon: kind.whatsNewIcon, items: release.items([kind]))
-            }
-            let fixes = release.items([.fixed])
-            if !fixes.isEmpty {
-                DisclosureGroup {
-                    rows(fixes).padding(.top, PocketSpacing.s)
-                } label: {
-                    Label(String(localized: "\(fixes.count) düzeltme"), systemImage: ReleaseNotes.SectionKind.fixed.whatsNewIcon)
-                        .font(.headline)
-                }
             }
         }
     }
