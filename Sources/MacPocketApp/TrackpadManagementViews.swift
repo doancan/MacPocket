@@ -33,7 +33,7 @@ struct TrackpadPauseBanner: View {
     @ViewBuilder private func detail(_ pause: TrackpadGesturePause) -> some View {
         if let end = pause.end {
             TimelineView(.everyMinute) { context in
-                let minutes = max(1, Int((end.timeIntervalSince(max(context.date, .now)) / 60).rounded(.up)))
+                let minutes = TrackpadGesturePause.remainingMinutes(until: end, now: max(context.date, .now))
                 Text("Kalan süre: \(minutes) dk · Bitiş: \(end.formatted(date: .omitted, time: .shortened))")
             }
         } else {
@@ -81,7 +81,7 @@ struct TrackpadGeneralCard: View {
                     moreMenu
                 }
             }
-            Text("Önerilen ayarlar: üç parmakla dokunma orta tıklar, döndürme sekme değiştirir, kıstırma sekmeyi kapatıp geri açar, dört parmak kenar çubuklarını açar.")
+            Text("Önerilen ayarlar: üç parmakla dokunma orta tıklar, döndürme sekme değiştirir, parmakları birleştirmek sekmeyi kapatır, ayırmak kapatılanı geri açar ya da yeni sekme açar, dört parmak kenar çubuklarını açar.")
                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,7 +90,7 @@ struct TrackpadGeneralCard: View {
             Button("Varsayılanlara Dön", role: .destructive) { reset() }
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Tüm hareket atamaları, uygulama profilleri ve hariç tutulan uygulamalar silinir. Düzen › Geri Al ile geri alabilirsin.")
+            Text("Tüm hareket atamaları, uygulama profilleri ve kapalı uygulamalar silinir. Düzen › Geri Al ile geri alabilirsin.")
         }
         .alert(Text("Ayarlar içe aktarılamadı"), isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
             Button("Tamam", role: .cancel) {}
@@ -229,35 +229,38 @@ enum TrackpadSettingsFile {
     }
 }
 
-// MARK: - Profiles
+// MARK: - Apps
 
-/// The apps with their own assignments at a glance, and the one being edited. "Tüm uygulamalar" edits the global
-/// assignments.
+/// Every app MacPocket treats differently, in one list: apps with their own assignments and apps where gestures
+/// are switched off. "Tüm uygulamalar" edits the global assignments. An app's switch is its place on the excluded
+/// list; switching it off keeps its profile, so switching it back on brings the same assignments back.
 struct TrackpadProfilesCard: View {
     @ObservedObject var service: TrackpadGestureService
     @Binding var application: String?
     @Environment(\.undoManager) private var undoManager
     @State private var removing: String?
     @State private var copyTarget: String?
+    @State private var query = ""
+    @State private var filter = TrackpadAppFilter.all
+
+    /// Below this many apps the list fits at a glance, so search and filter would only add weight.
+    private static let toolsThreshold = 4
 
     var body: some View {
+        let listed = service.settings.listedApplications
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            PocketSectionHeader("Profiller", icon: "app.badge")
-            if service.settings.profiles.isEmpty {
-                Text("Bir uygulamada hareketlerin başka bir şey yapmasını istersen ona bir profil ekle.")
+            PocketSectionHeader("Uygulamalar", icon: "app.badge")
+            if listed.isEmpty {
+                Text("Bir uygulamada hareketlerin başka bir şey yapmasını istersen ona bir profil ekle; hiç dokunulmamasını istersen kapalı olarak ekle.")
                     .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                VStack(spacing: PocketSpacing.xxs) {
-                    row(nil)
-                    ForEach(service.settings.profiledApplications, id: \.self) { id in row(id) }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(Text("Profiller"))
+                if listed.count >= Self.toolsThreshold { searchAndFilter }
+                list(listed)
             }
             buttons
             if let application {
-                if service.settings.excludedBundleIDs.contains(application) {
-                    Label { Text("Bu uygulama hariç tutuluyor; kayıtlı atamalar uygulanmaz.") } icon: {
+                if !service.settings.gesturesEnabled(in: application) {
+                    Label { Text("Bu uygulamada hareketler kapalı; kayıtlı atamalar saklanır ama uygulanmaz.") } icon: {
                         Image(systemName: "info.circle").foregroundStyle(.secondary)
                     }
                     .font(.subheadline).fixedSize(horizontal: false, vertical: true)
@@ -272,7 +275,7 @@ struct TrackpadProfilesCard: View {
             Button("Profili Kaldır", role: .destructive) { if let removing { remove(removing) } }
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Bu uygulamaya özel atamalar silinir; uygulama genel atamaları kullanır.")
+            Text("Bu uygulamaya özel atamalar silinir; uygulama genel atamaları kullanır. Atamaları saklayıp yalnızca durdurmak için uygulamanın anahtarını kapat.")
         }
         .alert(Text(verbatim: replaceTitle), isPresented: Binding(get: { copyTarget != nil }, set: { if !$0 { copyTarget = nil } })) {
             Button("Değiştir", role: .destructive) { if let copyTarget { copy(to: copyTarget) } }
@@ -280,6 +283,47 @@ struct TrackpadProfilesCard: View {
         } message: {
             Text("O uygulamanın kendi atamaları, kopyalanan profille değiştirilir.")
         }
+    }
+
+    private var searchAndFilter: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: PocketSpacing.m) {
+                PocketSearchField("Uygulama ara", text: $query).frame(maxWidth: 260)
+                filterPicker
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                PocketSearchField("Uygulama ara", text: $query)
+                filterPicker
+            }
+        }
+    }
+
+    private var filterPicker: some View {
+        Picker("Göster", selection: $filter) {
+            ForEach(TrackpadAppFilter.allCases) { Text($0.localizedTitle).tag($0) }
+        }
+        .pickerStyle(.segmented).labelsHidden().fixedSize()
+        .accessibilityLabel(Text("Uygulama filtresi"))
+    }
+
+    /// Searching and filtering apply only once the tools show; "Tüm uygulamalar" stays while nothing narrows the list.
+    @ViewBuilder private func list(_ listed: [String]) -> some View {
+        let narrowed = listed.count >= Self.toolsThreshold && (filter != .all || !query.trimmingCharacters(in: .whitespaces).isEmpty)
+        let shown = listed.count >= Self.toolsThreshold
+            ? service.settings.applications(filter, matching: query) { InstalledApp.named($0).name } : listed
+        VStack(spacing: PocketSpacing.xxs) {
+            if !narrowed { row(nil) }
+            ForEach(shown, id: \.self) { id in row(id) }
+            if shown.isEmpty {
+                Text(query.isEmpty ? "Bu filtrede uygulama yok." : "Aramayla eşleşen uygulama yok.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                    .padding(.horizontal, PocketSpacing.s)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Uygulamalar"))
     }
 
     private var removalTitle: String {
@@ -290,42 +334,77 @@ struct TrackpadProfilesCard: View {
         copyTarget.map { String(localized: "“\(InstalledApp.named($0).name)” için zaten bir profil var. Değiştirilsin mi?") } ?? ""
     }
 
+    /// Selecting and switching are side by side, never one control inside the other.
     private func row(_ id: String?) -> some View {
         let selected = application == id
         let app = id.map(InstalledApp.named)
-        let count = id.map { service.settings.overriddenGestureCount(for: $0) } ?? 0
         let name = app?.name ?? String(localized: "Tüm uygulamalar")
-        return Button { application = id } label: {
-            HStack(spacing: PocketSpacing.s) {
-                if let app {
-                    PocketAppIcon(url: app.url, size: 20)
-                } else {
-                    Image(systemName: "square.grid.2x2").frame(width: 20, height: 20).foregroundStyle(.secondary)
+        let enabled = id.map(service.settings.gesturesEnabled(in:)) ?? true
+        return HStack(spacing: PocketSpacing.s) {
+            Button { application = id } label: {
+                HStack(spacing: PocketSpacing.s) {
+                    if let app {
+                        PocketAppIcon(url: app.url, size: 20).opacity(enabled ? 1 : 0.5)
+                    } else {
+                        Image(systemName: "square.grid.2x2").frame(width: 20, height: 20).foregroundStyle(.secondary)
+                    }
+                    Text(verbatim: name).lineLimit(1).truncationMode(.middle)
+                        .foregroundStyle(enabled ? .primary : .secondary)
+                    Spacer(minLength: PocketSpacing.s)
+                    rowDetail(id, enabled: enabled)
+                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Image(systemName: "checkmark").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor)
+                        .opacity(selected ? 1 : 0).accessibilityHidden(true)
                 }
-                Text(verbatim: name).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: PocketSpacing.s)
-                Group {
-                    if id == nil { Text("Genel atamalar") }
-                    else if count == 0 { Text("Henüz değişiklik yok") }
-                    else { Text("\(count) hareket bu uygulamaya özel") }
-                }
-                .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                Image(systemName: "checkmark").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor)
-                    .opacity(selected ? 1 : 0).accessibilityHidden(true)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, PocketSpacing.s)
-            .frame(minHeight: 32)
-            .contentShape(Rectangle())
-            .background(selected ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("trackpad.profile." + (id ?? "all"))
-        .contextMenu {
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("trackpad.profile." + (id ?? "all"))
             if let id {
+                Toggle(isOn: Binding(get: { service.settings.gesturesEnabled(in: id) }, set: { setEnabled($0, in: id) })) {
+                    Text(verbatim: name)
+                }
+                .labelsHidden()
+                .pocketSwitch()
+                .help(Text(enabled ? "Bu uygulamada hareketleri kapat" : "Bu uygulamada hareketleri aç"))
+                .accessibilityLabel(Text("\(name) için hareketler"))
+                .accessibilityIdentifier("trackpad.appSwitch." + id)
+            } else {
+                // Keeps the global row's checkmark in the column the switches share.
+                Toggle("", isOn: .constant(true)).labelsHidden().pocketSwitch().hidden().accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, PocketSpacing.s)
+        .frame(minHeight: 32)
+        .background(selected ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous))
+        .contextMenu {
+            if let id, service.settings.profiles[id] != nil {
                 Button("Profili Kaldır…") { removing = id }
             }
         }
+    }
+
+    @ViewBuilder private func rowDetail(_ id: String?, enabled: Bool) -> some View {
+        if let id {
+            let count = service.settings.overriddenGestureCount(for: id)
+            if !enabled { Text("Dokunulmuyor") }
+            else if service.settings.profiles[id] == nil { Text("Genel atamalar") }
+            else if count == 0 { Text("Henüz değişiklik yok") }
+            else { Text("\(count) hareket bu uygulamaya özel") }
+        } else {
+            Text("Genel atamalar")
+        }
+    }
+
+    private func setEnabled(_ enabled: Bool, in id: String) {
+        guard service.settings.gesturesEnabled(in: id) != enabled else { return }
+        var settings = service.settings
+        guard settings.setGesturesEnabled(enabled, in: id) else {
+            PocketToast.show(String(localized: "En fazla 256 uygulamada hareketler kapatılabilir."), symbol: "exclamationmark.triangle")
+            return
+        }
+        service.settings = settings
     }
 
     private var buttons: some View {
@@ -335,11 +414,23 @@ struct TrackpadProfilesCard: View {
                 if service.settings.profiles[id] == nil { service.settings.profiles[id] = [:] }
                 application = id
             }
-            if application != nil {
+            Button("Kapalı Uygulama Ekle…") { addSwitchedOff() }
+                .help(Text("Seçtiğin uygulamalarda hiçbir hareket çalışmaz; örneğin kendi hareketlerini kullanan çizim ve harita uygulamaları."))
+            if let application, service.settings.profiles[application] != nil {
                 Button("Profili Kopyala…") { chooseCopyTarget() }
                     .help(Text("Bu profili başka bir uygulamaya kopyalar."))
                 Button("Profili Kaldır…") { removing = application }
             }
+        }
+    }
+
+    private func addSwitchedOff() {
+        var settings = service.settings
+        let chosen = InstalledApp.choose(multiple: true)
+        let refused = chosen.filter { !settings.setGesturesEnabled(false, in: $0) }
+        service.settings = settings
+        if !refused.isEmpty {
+            PocketToast.show(String(localized: "En fazla 256 uygulamada hareketler kapatılabilir."), symbol: "exclamationmark.triangle")
         }
     }
 
@@ -363,6 +454,7 @@ struct TrackpadProfilesCard: View {
         var settings = service.settings
         settings.profiles[id] = nil
         TrackpadSettingsUndo.replace(service, with: settings, actionName: String(localized: "Profili Kaldır"), undoManager: undoManager)
-        if application == id { application = nil }
+        // A switched-off app stays listed, and selected, without its profile.
+        if application == id, settings.gesturesEnabled(in: id) { application = nil }
     }
 }

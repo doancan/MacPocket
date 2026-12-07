@@ -106,8 +106,8 @@ public enum TrackpadGesturePause: Codable, Equatable, Sendable {
 // MARK: - Quick setup and profiles
 
 public extension TrackpadGestureSettings {
-    /// One click to a useful set: three-finger tap middle-clicks, rotation moves between tabs, pinching closes and
-    /// spreading reopens a tab, and the side gestures bring in the sidebars. The sidebars use half taps when the
+    /// One click to a useful set: three-finger tap middle-clicks, rotation moves between tabs, pinching closes a tab and
+    /// spreading reopens one (or opens a new tab when there is nothing to reopen), and the side gestures bring in the sidebars. The sidebars use half taps when the
     /// system's four-finger swipe already moves between Spaces, so the two never fight. Swipes are assigned by
     /// physical direction (content follows the fingers: a swipe to the right brings in the left sidebar), whatever
     /// "Yönü ters çevir" says. Turns the switch on; profiles, exclusions and the other options stay.
@@ -116,7 +116,7 @@ public extension TrackpadGestureSettings {
         let assignments: [(TrackpadGesture, MouseButtonAction)] = [
             (.threeFingerTap, .middleClick),
             (.rotateClockwise, .nextTab), (.rotateCounterClockwise, .previousTab),
-            (.pinchClose, .closeTab), (.pinchOpen, .reopenTab),
+            (.pinchClose, .closeTab), (.pinchOpen, .reopenOrNewTab),
         ]
         for (gesture, action) in assignments { bindings[gesture.rawValue] = .init(action) }
         if systemSpacesSwipe {

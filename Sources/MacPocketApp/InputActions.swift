@@ -56,6 +56,7 @@ import MacPocketCore
         case .middleClick: for event in Self.middleClickEvents() { event.post(tap: .cgSessionEventTap) }
         case .optionClick: for event in Self.optionClickEvents() { event.post(tap: .cgSessionEventTap) }
         case .appCommand(let command): AppCommandPerformer.shared.perform(command)
+        case .reopenOrNewTab: AppCommandPerformer.shared.reopenOrNewTab()
         case .commandBar: CommandBarService.shared.show()
         case .clipboard: ClipboardService.shared.togglePanel()
         case .shelf: ShelfService.shared.show()

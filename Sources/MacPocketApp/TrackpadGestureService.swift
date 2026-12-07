@@ -144,6 +144,12 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     private var pauseTimer: Timer?
     /// A timer does not count time asleep, so a pause that ended during sleep is noticed on wake.
     private var wakeObserver: NSObjectProtocol?
+    /// Whether the frontmost app's focused window is full screen; nil when that cannot be read.
+    private let frontmostIsFullScreen: @MainActor @Sendable () async -> Bool?
+    /// Shows the full-screen tip's text.
+    private let showTip: @MainActor @Sendable (String) -> Void
+    /// A full-screen check for the tip is under way; offers meanwhile are dropped.
+    private var tipCheckRunning = false
 
     init(defaults: UserDefaults = .standard, stream: TrackpadContactStream = .shared, executor: (any InputActionPerforming)? = nil,
          usesHardware: Bool = true,
@@ -156,7 +162,13 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
          startMotionTap: ((TrackpadMotionHandler) -> (any TrackpadEventTapping)?)? = nil,
          now: @escaping () -> Date = Date.init,
          gestureFeedback: (@MainActor @Sendable () -> Void)? = nil,
-         commandPreviewer: (any TrackpadCommandPreviewing)? = nil) {
+         commandPreviewer: (any TrackpadCommandPreviewing)? = nil,
+         frontmostIsFullScreen: (@MainActor @Sendable () async -> Bool?)? = nil,
+         showTip: (@MainActor @Sendable (String) -> Void)? = nil) {
+        let readsWindow: @MainActor @Sendable () async -> Bool? = { await TrackpadGestureService.readFrontmostIsFullScreen() }
+        let unknown: @MainActor @Sendable () async -> Bool? = { nil }
+        self.frontmostIsFullScreen = frontmostIsFullScreen ?? (usesHardware ? readsWindow : unknown)
+        self.showTip = showTip ?? { PocketToast.show($0, symbol: "command", duration: .seconds(4)) }
         self.systemPreferences = systemPreferences
         self.commandPreviewer = commandPreviewer ?? (usesHardware ? AppCommandPreviewer() : InertTrackpadCommandPreviewer())
         self.now = now
@@ -175,8 +187,9 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         let relay = TrackpadGestureEventRelay()
         self.relay = relay
         let silence: @Sendable (UInt64, TrackpadSystemMotion) -> Void = { device, motion in relay.silence(motion.claim, device: device) }
-        motionHandler = usesHardware ? TrackpadMotionHandler(fingers: fingers, secureInput: secureInput, silence: silence)
-            : TrackpadMotionHandler(fingers: fingers, secureInput: secureInput, commandDown: { false }, silence: silence)
+        let offerTip: @Sendable () -> Void = { performer.offerTip() }
+        motionHandler = usesHardware ? TrackpadMotionHandler(fingers: fingers, secureInput: secureInput, silence: silence, offerTip: offerTip)
+            : TrackpadMotionHandler(fingers: fingers, secureInput: secureInput, commandDown: { false }, silence: silence, offerTip: offerTip)
         self.startMotionTap = startMotionTap
             ?? (usesHardware ? { TrackpadEventTap.start(handler: $0, events: TrackpadMotionHandler.events, name: "MacPocket trackpad motion tap") } : nil)
         self.defaults = defaults
@@ -391,7 +404,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         }
     }
 
-    private func refreshTrust() {
+    /// Reads Accessibility once, for a status shown outside the page; no timer.
+    func refreshTrust() {
         let nowTrusted = AXIsProcessTrusted()
         guard nowTrusted != trusted else { return }
         trusted = nowTrusted
@@ -406,6 +420,32 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
                                    availableActions: availableActions(for: [.threeFingerClick]), accepting: accepting))
         motionHandler.publish(.init(settings: settings, application: application,
                                     availableActions: availableActions(for: TrackpadSystemMotion.allCases.flatMap(\.slots)), accepting: accepting))
+        motionHandler.armTip(settings.blockedSystemMotions.contains(.spacesSwipe) && TrackpadFullScreenTip.isAvailable(in: defaults))
+    }
+
+    // MARK: - Full-screen tip
+
+    /// The motion tap dropped a Spaces swipe: in a full-screen app, say once in a while (at most three times in
+    /// all) how to leave it. The window is read only here, after the throttled hop, never on the tap's thread.
+    fileprivate func offerFullScreenTip() {
+        guard !tipCheckRunning, gesturesLive, !trialMode, TrackpadFullScreenTip.isAvailable(in: defaults) else { return }
+        tipCheckRunning = true
+        Task { [weak self] in
+            guard let self else { return }
+            let fullScreen = await self.frontmostIsFullScreen()
+            self.tipCheckRunning = false
+            guard fullScreen == true, self.gesturesLive, TrackpadFullScreenTip.isAvailable(in: self.defaults) else { return }
+            self.showTip(String(localized: "Masaüstünü değiştirmek için ⌘ basılı tutarak kaydır"))
+            TrackpadFullScreenTip.recordShown(in: self.defaults)
+            self.publishSnapshots()
+        }
+    }
+
+    nonisolated private static func readFrontmostIsFullScreen() async -> Bool? {
+        guard let application = await MainActor.run(body: { NSWorkspace.shared.frontmostApplication.map(SwitcherForegroundApplication.init) }) else {
+            return nil
+        }
+        return await SwitcherForegroundWindowReader.shared.isFullscreen(application)
     }
 
     /// The actions assigned to `slots` anywhere that can run now.
@@ -465,6 +505,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     }
     /// Feeds a constructed (never posted) event through the click tap's handler, as the tap thread would.
     func diagnosticClick(_ type: CGEventType, _ event: CGEvent) -> CGEvent? { clickHandler.handle(type, event) }
+    /// What the main actor does when the motion tap offers the full-screen tip, without a real swipe.
+    func diagnosticOfferFullScreenTip() { offerFullScreenTip() }
     /// Feeds a constructed (never posted) gesture event through the motion tap's handler; nil when it was dropped.
     func diagnosticMotion(_ type: CGEventType, _ event: CGEvent) -> CGEvent? { motionHandler.handle(type, event) }
     var moduleDiagnosticResources: [String: Int] {
@@ -486,5 +528,9 @@ private final class ClickActionForwarder: @unchecked Sendable {
 
     func becameIdle() {
         DispatchQueue.main.async { MainActor.assumeIsolated { self.service?.clickReleased() } }
+    }
+
+    func offerTip() {
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.service?.offerFullScreenTip() } }
     }
 }

@@ -39,6 +39,7 @@ public enum MouseButtonAction: String, Codable, CaseIterable, Identifiable, Send
     case playPause, volumeUp, volumeDown, mute
     case middleClick
     case previousTab, nextTab, leftSidebar, rightSidebar, optionClick
+    case reopenOrNewTab
 
     public init(from decoder: Decoder) throws {
         self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .native
@@ -75,6 +76,7 @@ public enum MouseButtonAction: String, Codable, CaseIterable, Identifiable, Send
         case .leftSidebar: String(localized: "Sol kenar çubuğu")
         case .rightSidebar: String(localized: "Sağ kenar çubuğu")
         case .optionClick: String(localized: "⌥ ile tıklama")
+        case .reopenOrNewTab: String(localized: "Kapatılanı aç, yoksa yeni sekme")
         }
     }
 
@@ -90,7 +92,7 @@ public enum MouseButtonAction: String, Codable, CaseIterable, Identifiable, Send
          MenuSection(title: String(localized: "Gezinme"), actions: [.back, .forward]),
          MenuSection(title: String(localized: "Masaüstü"), actions: [.missionControl, .appExpose, .showDesktop]
                         + (applicationsAvailable ? [.applications] : []) + [.spaceLeft, .spaceRight]),
-         MenuSection(title: String(localized: "Sekmeler"), actions: [.previousTab, .nextTab, .closeTab, .newTab, .reopenTab]),
+         MenuSection(title: String(localized: "Sekmeler"), actions: [.previousTab, .nextTab, .closeTab, .newTab, .reopenTab, .reopenOrNewTab]),
          MenuSection(title: String(localized: "Kenar çubukları"), actions: [.leftSidebar, .rightSidebar]),
          MenuSection(title: String(localized: "Ortam"), actions: [.playPause, .volumeUp, .volumeDown, .mute]),
          MenuSection(title: String(localized: "Düzenleme"), actions: [.copy, .paste]),
@@ -125,6 +127,8 @@ public enum InputActionEffect: Equatable, Sendable {
     case optionClick
     /// Resolved against the frontmost app when performed (`AppCommandCatalog`).
     case appCommand(AppCommand)
+    /// ⇧⌘T, or ⌘T when the frontmost app has nothing to reopen (`AppCommandCatalog.reopenOrNewTabAction`).
+    case reopenOrNewTab
     case commandBar, clipboard, shelf
 }
 
@@ -171,6 +175,7 @@ public struct MouseButtonBinding: Codable, Equatable, Sendable {
         case .nextTab: return .appCommand(.nextTab)
         case .leftSidebar: return .appCommand(.leftSidebar)
         case .rightSidebar: return .appCommand(.rightSidebar)
+        case .reopenOrNewTab: return .reopenOrNewTab
         }
     }
 

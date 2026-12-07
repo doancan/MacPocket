@@ -65,9 +65,9 @@ struct TrackpadView: View {
             if application != nil { applicationsChanged += 1 }
         }
         .onChange(of: service.settings) { TrackpadSettingsUndo.settingsChanged(service, undoManager: undoManager) }
-        .onChange(of: service.settings.profiledApplications) { _, profiled in
-            // An undo or an import may remove the profile being edited.
-            if let application, !profiled.contains(application) { self.application = nil }
+        .onChange(of: service.settings.listedApplications) { _, listed in
+            // An undo or an import may remove the app being edited.
+            if let application, !listed.contains(application) { self.application = nil }
         }
     }
 
@@ -94,7 +94,6 @@ struct TrackpadView: View {
         Group {
             TrackpadProfilesCard(service: service, application: $application)
             ForEach(TrackpadGestureGroup.allCases) { group in groupCard(group) }
-            exclusions
         }
         .disabled(!service.settings.enabled)
     }
@@ -439,37 +438,6 @@ struct TrackpadView: View {
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(Text("Bu uygulamada: \(text)"))
         }
-    }
-
-    // MARK: - Exclusions
-
-    /// The same list as Fare › Kaydırma.
-    private var exclusions: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            PocketSectionHeader("Dokunulmayacak uygulamalar", icon: "app.badge")
-            ForEach(service.settings.excludedBundleIDs, id: \.self) { bundleID in
-                let app = InstalledApp.named(bundleID)
-                HStack(spacing: PocketSpacing.s) {
-                    PocketAppIcon(url: app.url, size: 18)
-                    Text(verbatim: app.name)
-                    Spacer()
-                    Button { service.settings.excludedBundleIDs.removeAll { $0 == bundleID } } label: {
-                        Image(systemName: "minus.circle").frame(width: 28, height: 28).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .help(Text("\(app.name) hariç tutmasını kaldır"))
-                    .accessibilityLabel(Text("\(app.name) hariç tutmasını kaldır"))
-                }
-            }
-            Button {
-                let added = InstalledApp.choose(multiple: true).filter { !service.settings.excludedBundleIDs.contains($0) }
-                // Sorted like the stored list, so the order never jumps after a relaunch.
-                service.settings.excludedBundleIDs = (service.settings.excludedBundleIDs + added).sorted()
-            } label: { Label("Uygulama Ekle…", systemImage: "plus") }
-            Text("Örneğin kendi hareketlerini kullanan çizim ve harita uygulamaları.").font(.subheadline).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pocketCard()
     }
 
     // MARK: - Pointer
