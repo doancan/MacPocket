@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+import MacPocketTestSupport
 
 /// Writes images of the Fare tabs and the Trackpad page, with their switches off and on. Opt-in
 /// (`MACPOCKET_RENDER_DIR`). Nothing is started: no event tap, no contact stream, no pointer write.
@@ -33,6 +34,51 @@ final class InputToolsRenderTests: XCTestCase {
             try PageRenderHarness.render(TrackpadView(), name: "trackpad-\(state)", into: directory, variants: variants)
         }
         try renderWithModulesOff(into: directory, variants: variants)
+    }
+
+    /// The whole Trackpad page (tall enough that nothing scrolls away) with every gesture on, reversed, in a profile
+    /// and with half taps, so every row, option and conflict note is seen. The service is not started and reads
+    /// made-up system settings in which every conflicting gesture is on, and the Window Switcher on four fingers.
+    func testTrackpadPageStatesRender() throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        PageRenderHarness.withPlainChrome(self)
+        let defaults = temporaryDefaults()
+        defaults.set(4, forKey: SwitcherGestureOptions.fingersKey)
+        let everythingOn: [[String: Any]] = [[TrackpadSystemGestures.threeFingerTapKey: 1, TrackpadSystemGestures.pinchKey: 1,
+                                              TrackpadSystemGestures.rotateKey: 1, TrackpadSystemGestures.threeFingerDragKey: 1,
+                                              TrackpadSystemGestures.fourFingerHorizontalSwipeKey: 2], [:]]
+        let service = TrackpadGestureService(defaults: defaults, usesHardware: false, systemPreferences: { everythingOn })
+        let variants = [PageRenderHarness.Variant(name: "narrow", width: 720, height: 2_800, dark: false),
+                        PageRenderHarness.Variant(name: "light", width: 1_000, height: 2_800, dark: false),
+                        PageRenderHarness.Variant(name: "dark", width: 1_000, height: 2_800, dark: true),
+                        PageRenderHarness.Variant(name: "wide", width: 1_400, height: 2_800, dark: false)]
+        func render(_ name: String, application: String? = nil) throws {
+            service.refreshEnvironment()
+            try PageRenderHarness.render(TrackpadView(service: service, initialApplication: application), name: name, into: directory, variants: variants)
+        }
+        var settings = TrackpadGestureSettings()
+        settings.enabled = true
+        service.settings = settings
+        try render("trackpad-default-on")
+        let typical: [TrackpadGesture: MouseButtonAction] = [.threeFingerTap: .middleClick, .fourFingerTap: .missionControl, .rotateClockwise: .nextTab, .rotateCounterClockwise: .previousTab,
+                       .pinchClose: .closeTab, .pinchOpen: .reopenTab, .swipeRight: .leftSidebar, .swipeLeft: .rightSidebar,
+                       .fourFingerTapLeftHalf: .leftSidebar, .fourFingerTapRightHalf: .rightSidebar]
+        for (gesture, action) in typical { settings.set(.init(action), for: gesture, application: nil) }
+        settings.set(.init(.shortcut), for: .fourFingerTap, application: nil)
+        let profile = "com.apple.Safari"
+        settings.set(.init(.newTab), for: .pinchOpen, application: profile)
+        settings.set(.init(.native), for: .rotateClockwise, application: profile)
+        service.settings = settings
+        try render("trackpad-all-on")
+        try render("trackpad-profile", application: profile)
+        settings.invertSwipe = true
+        service.settings = settings
+        try render("trackpad-inverted")
+        settings.sideGesture = .halfTaps
+        settings.pinchFingers = 3
+        settings.excludedBundleIDs = ["com.apple.Terminal"]
+        service.settings = settings
+        try render("trackpad-half-taps")
     }
 
     /// The runtime is not started here, so availability is only read back from the preference.
