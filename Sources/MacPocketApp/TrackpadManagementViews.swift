@@ -124,7 +124,7 @@ struct TrackpadGeneralCard: View {
             var settings = service.settings
             settings.applyRecommended(systemSpacesSwipe: service.systemSpacesSwipeIsOn)
             SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "Önerilen Ayarlar"), undoManager: undoManager)
-            PocketToast.show(String(localized: "Önerilen ayarlar uygulandı."), symbol: "checkmark.circle")
+            showUndoable(String(localized: "Önerilen ayarlar uygulandı."), symbol: "checkmark.circle", actionName: String(localized: "Önerilen Ayarlar"))
         }
         .fixedSize()
         .accessibilityIdentifier("trackpad.recommended")
@@ -141,6 +141,17 @@ struct TrackpadGeneralCard: View {
         }
         .fixedSize()
         .accessibilityIdentifier("trackpad.manage")
+    }
+
+    /// Over the settings window, with an Undo that takes back only this step: after any other change the history
+    /// has ended or holds something else, and the button does nothing.
+    private func showUndoable(_ text: String, symbol: String, actionName: String) {
+        let undoManager = undoManager
+        let undo = PocketToast.Action(title: String(localized: "Toast.undo", defaultValue: "Geri Al")) {
+            guard let undoManager, undoManager.canUndo, undoManager.undoActionName == actionName else { return }
+            undoManager.undo()
+        }
+        PocketToast.show(text, symbol: symbol, over: NSApp.keyWindow, action: undo)
     }
 
     private func reset() {
@@ -167,7 +178,7 @@ struct TrackpadGeneralCard: View {
         do {
             let settings = try TrackpadSettingsFile.read(url)
             SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "İçe Aktar"), undoManager: undoManager)
-            PocketToast.show(String(localized: "Trackpad ayarları içe aktarıldı."), symbol: "square.and.arrow.down")
+            showUndoable(String(localized: "Trackpad ayarları içe aktarıldı."), symbol: "square.and.arrow.down", actionName: String(localized: "İçe Aktar"))
         } catch {
             importError = error
         }
@@ -362,7 +373,7 @@ struct TrackpadProfilesCard: View {
         guard service.settings.gesturesEnabled(in: id) != enabled else { return }
         var settings = service.settings
         guard settings.setGesturesEnabled(enabled, in: id) else {
-            PocketToast.show(String(localized: "En fazla 256 uygulamada hareketler kapatılabilir."), symbol: "exclamationmark.triangle")
+            PocketToast.show(String(localized: "En fazla 256 uygulamada hareketler kapatılabilir."), symbol: "exclamationmark.triangle", over: NSApp.keyWindow)
             return
         }
         service.settings = settings
@@ -391,7 +402,7 @@ struct TrackpadProfilesCard: View {
         let refused = chosen.filter { !settings.setGesturesEnabled(false, in: $0) }
         service.settings = settings
         if !refused.isEmpty {
-            PocketToast.show(String(localized: "En fazla 256 uygulamada hareketler kapatılabilir."), symbol: "exclamationmark.triangle")
+            PocketToast.show(String(localized: "En fazla 256 uygulamada hareketler kapatılabilir."), symbol: "exclamationmark.triangle", over: NSApp.keyWindow)
         }
     }
 
@@ -404,7 +415,7 @@ struct TrackpadProfilesCard: View {
         guard let source = application else { return }
         var settings = service.settings
         guard settings.copyProfile(from: source, to: target) else {
-            PocketToast.show(String(localized: "Profil kopyalanamadı; en fazla 128 uygulama profili olabilir."), symbol: "exclamationmark.triangle")
+            PocketToast.show(String(localized: "Profil kopyalanamadı; en fazla 128 uygulama profili olabilir."), symbol: "exclamationmark.triangle", over: NSApp.keyWindow)
             return
         }
         SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "Profili Kopyala"), undoManager: undoManager)
