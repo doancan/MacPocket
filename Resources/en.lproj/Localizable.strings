@@ -6076,3 +6076,4 @@
 "Eklenecek açık uygulama yok" = "No open apps to add";
 "Şu anda açık bir uygulamaya profil ekler." = "Adds a profile for an app that is open now.";
 "Kısayol yok" = "No shortcut";
+"Tüm hareket atamaları, uygulama profilleri ve kapalı uygulamalar silinir; Trackpad hareketleri de kapanır. Düzen › Geri Al ile geri alabilirsin." = "All gesture assignments, app profiles and switched-off apps are deleted, and trackpad gestures are turned off. You can take it back with Edit › Undo.";

@@ -91,7 +91,12 @@ struct TrackpadGeneralCard: View {
             Button("Varsayılanlara Dön", role: .destructive) { reset() }
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Tüm hareket atamaları, uygulama profilleri ve kapalı uygulamalar silinir. Düzen › Geri Al ile geri alabilirsin.")
+            // The defaults have the main switch off, so a reset turns gestures off too; said only when they are on.
+            if service.settings.enabled {
+                Text("Tüm hareket atamaları, uygulama profilleri ve kapalı uygulamalar silinir; Trackpad hareketleri de kapanır. Düzen › Geri Al ile geri alabilirsin.")
+            } else {
+                Text("Tüm hareket atamaları, uygulama profilleri ve kapalı uygulamalar silinir. Düzen › Geri Al ile geri alabilirsin.")
+            }
         }
         .alert(Text("Ayarlar içe aktarılamadı"), isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
             Button("Tamam") {}.keyboardShortcut(.defaultAction)
