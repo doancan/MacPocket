@@ -28,6 +28,10 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Trackpad:** Deneme modu hareketleri çalıştırmadan gösterir; kartı daraltınca veya sayfadan çıkınca kapanır.
 - **Trackpad:** Her hareket satırında hareketin küçük bir çizimi var; eylemi olmayan hareketler soluk görünür.
 
+### Improved
+- **Trackpad:** Hareketleri tanımak her dokunma güncellemesinde eskisinin üçte biri kadar iş gerektiriyor; parmaklar trackpad’deyken daha az işlemci harcanır.
+- **Ayarlar:** Dışa aktarma ve sıfırlama açıklamaları, fare ve trackpad ayarlarının da dahil olduğunu söylüyor.
+
 ## 1.3.4 — December 7, 2026
 
 ### Improved

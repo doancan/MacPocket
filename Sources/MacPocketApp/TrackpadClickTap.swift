@@ -170,8 +170,8 @@ final class TrackpadClickHandler: TrackpadTapHandling, @unchecked Sendable {
 
     /// Runs under `lock`. Cheapest checks first: most clicks stop at the finger count.
     private func decide() -> TrackpadClickConversion? {
-        guard snapshot.accepting, snapshot.settings.convertsClicks(systemThreeFingerDrag: snapshot.systemThreeFingerDrag),
-              let count = fingers.current(), count == TrackpadClickPolicy.fingers else { return nil }
+        guard snapshot.accepting, let count = fingers.current(), count == TrackpadClickPolicy.fingers,
+              snapshot.settings.convertsClicks(systemThreeFingerDrag: snapshot.systemThreeFingerDrag) else { return nil }
         let binding = snapshot.settings.binding(for: .threeFingerClick, application: snapshot.application)
         return TrackpadClickPolicy.conversion(fingers: count, secureInput: secureInput(), binding: binding,
                                               available: snapshot.availableActions.contains(binding.action))

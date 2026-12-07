@@ -362,4 +362,23 @@ final class TrackpadGestureArbiterTests: XCTestCase {
         _ = lift(&arbiter, at: 2.5)
         XCTAssertEqual(netSteps(rotate(&arbiter, from: 3, degrees: 0...95)), 3)
     }
+
+    func testFingersAreFollowedByIdentityWhateverTheirOrder() {
+        var arbiter = armed(.init(rotation: true))
+        let events = drive(&arbiter, from: 1) { progress in
+            let fingers = self.circle(2, radius: 0.25, degrees: 95 * progress)
+            // The driver may list the same fingers in another order from one frame to the next.
+            return Int(progress * 20) % 2 == 0 ? fingers : fingers.reversed()
+        }
+        XCTAssertEqual(netSteps(events), 3, "the same turn as with a stable order")
+    }
+
+    func testARepeatedFingerIdDisarmsUntilALift() {
+        var arbiter = armed(everything)
+        XCTAssertEqual(arbiter.process(device: 1, contacts: circle(2, radius: 0.25, degrees: 0, ids: [4, 4]), timestamp: 1), [])
+        XCTAssertNil(arbiter.claim(device: 1), "an unreadable frame leaves no session")
+        XCTAssertEqual(rotate(&arbiter, from: 1.01, degrees: 0...95), [], "disarmed until every finger lifts")
+        _ = lift(&arbiter, at: 1.5)
+        XCTAssertEqual(netSteps(rotate(&arbiter, from: 2, degrees: 0...95)), 3)
+    }
 }

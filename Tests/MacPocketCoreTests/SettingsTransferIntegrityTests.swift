@@ -106,6 +106,34 @@ final class SettingsTransferIntegrityTests: XCTestCase {
         XCTAssertEqual(d.stringArray(forKey: "AppleLanguages"),["en"])
         XCTAssertNil(d.object(forKey: "OtherApp.bad"))
     }
+    func testMouseAndTrackpadSettingsTravelWithTheExportAndReset() throws {
+        let (source,sourceName) = defaults()
+        var trackpad = TrackpadGestureSettings()
+        trackpad.enabled = true
+        trackpad.set(.init(.closeTab),for: .pinchClose,application: nil)
+        trackpad.set(.init(.native),for: .threeFingerTap,application: "com.example.browser")
+        trackpad.blockSystemZoom = true
+        trackpad.save(to: source)
+        var buttons = MouseButtonSettings()
+        buttons.enabled = true
+        buttons.set(.init(.nextTab),for: try XCTUnwrap(MouseButtonInput(rawValue: 4)),application: "com.example.browser")
+        buttons.save(to: source)
+        var scrolling = MouseScrollSettings()
+        scrolling.excludedBundleIDs = ["com.example.game"]
+        scrolling.save(to: source)
+
+        let data = try SettingsTransfer.exportData(from: SettingsTransfer.currentValues(source,domain: sourceName))
+        let (target,targetName) = defaults()
+        try SettingsTransfer.importAndApply(data,to: target,domain: targetName)
+        XCTAssertEqual(TrackpadGestureSettings.load(from: target),trackpad)
+        XCTAssertEqual(MouseButtonSettings.load(from: target),buttons)
+        XCTAssertEqual(MouseScrollSettings.load(from: target),scrolling)
+
+        SettingsTransfer.reset(source,domain: sourceName)
+        XCTAssertEqual(TrackpadGestureSettings.load(from: source),TrackpadGestureSettings())
+        XCTAssertEqual(MouseButtonSettings.load(from: source),MouseButtonSettings())
+        XCTAssertEqual(MouseScrollSettings.load(from: source),MouseScrollSettings())
+    }
     func testDisabledGlobalShortcutSurvivesMissingOrFalseFirstRunMarker() throws {
         for marker: Bool? in [nil,false] {
             let (d,name) = defaults()

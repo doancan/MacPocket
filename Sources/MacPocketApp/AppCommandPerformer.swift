@@ -84,8 +84,10 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
 
     private mutating func perform(_ command: AppCommand, on target: Target, retryingStale: Bool) -> Outcome {
         let key = target.readsMenus ? target.processID.map { CacheKey(processID: $0, command: command) } : nil
-        let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID) { titles -> Access.Element? in
+        let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID) { catalogTitles -> Access.Element? in
             guard let key else { return nil }
+            // Folded once here rather than for every menu item the walk compares.
+            let titles = AppCommandCatalog.normalizedTitles(catalogTitles)
             if let cached = cache[key], isPressable(cached, titles: titles) { return cached }
             cache[key] = nil
             if let missed = misses[key], now() - missed < Self.missLifetime { return nil }
@@ -120,16 +122,16 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
         }
     }
 
-    private func isPressable(_ element: Access.Element, titles: [String]) -> Bool {
+    private func isPressable(_ element: Access.Element, titles: Set<String>) -> Bool {
         guard let node = access.node(element) else { return false }
-        return node.enabled && !node.isAlternate && node.children.isEmpty && AppCommandCatalog.matches(node.title, anyOf: titles)
+        return node.enabled && !node.isAlternate && node.children.isEmpty && AppCommandCatalog.matches(node.title, anyOfNormalized: titles)
     }
 
     private enum WalkResult { case found(Access.Element), notFound, incomplete }
 
     /// Breadth-first over the menus, skipping the Apple menu, for the first enabled, primary leaf item with a known
     /// title. `notFound` only when every element read answered.
-    private func findItem(titles: [String], processID: pid_t) -> WalkResult {
+    private func findItem(titles: Set<String>, processID: pid_t) -> WalkResult {
         guard let bar = access.menuBar(processID: processID), let barNode = access.node(bar) else { return .incomplete }
         var frontier = barNode.children.dropFirst().prefix(Self.maximumChildren).map { ($0, 1) }
         var index = 0, failures = 0
@@ -142,7 +144,7 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
                 continue
             }
             if node.children.isEmpty {
-                if node.enabled, !node.isAlternate, AppCommandCatalog.matches(node.title, anyOf: titles) { return .found(element) }
+                if node.enabled, !node.isAlternate, AppCommandCatalog.matches(node.title, anyOfNormalized: titles) { return .found(element) }
             } else if depth < Self.maximumDepth {
                 frontier += node.children.prefix(Self.maximumChildren).map { ($0, depth + 1) }
             }

@@ -86,7 +86,7 @@ struct MouseButtonsView: View {
     private var profilePicker: some View {
         Picker("Profil", selection: $application) {
             Text("Tüm uygulamalar").tag(nil as String?)
-            ForEach(service.settings.profiles.keys.sorted(), id: \.self) { id in Text(verbatim: appName(id)).tag(Optional(id)) }
+            ForEach(service.settings.profiles.keys.sorted(), id: \.self) { id in Text(verbatim: InstalledApp.named(id).name).tag(Optional(id)) }
         }.labelsHidden().frame(maxWidth: 280, alignment: .leading)
             .pocketMenuPicker()
     }
@@ -148,10 +148,10 @@ struct MouseButtonsView: View {
             PocketSectionHeader("Dokunulmayacak uygulamalar", icon: "app.badge")
             ForEach(service.settings.excludedBundleIDs, id: \.self) { id in
                 HStack {
-                    Text(verbatim: appName(id))
+                    Text(verbatim: InstalledApp.named(id).name)
                     Spacer()
                     Button { service.settings.excludedBundleIDs.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless).accessibilityLabel(Text("\(appName(id)) hariç tutmasını kaldır"))
+                        .buttonStyle(.borderless).accessibilityLabel(Text("\(InstalledApp.named(id).name) hariç tutmasını kaldır"))
                 }
             }
             Button("Uygulama Ekle…") {
@@ -159,16 +159,8 @@ struct MouseButtonsView: View {
             }
         }.frame(maxWidth: .infinity, alignment: .leading).pocketCard()
     }
-    private func appName(_ id: String) -> String {
-        if id == Bundle.main.bundleIdentifier { return Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "MacPocket" }
-        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? id
-    }
     private func chooseApps(multiple: Bool) -> [String] {
         service.stopCapture()
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.application]
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.allowsMultipleSelection = multiple
-        return panel.runModal() == .OK ? panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier } : []
+        return InstalledApp.choose(multiple: multiple)
     }
 }
