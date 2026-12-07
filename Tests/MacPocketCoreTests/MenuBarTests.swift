@@ -350,6 +350,13 @@ final class MenuBarFormatterTests: XCTestCase {
         return snapshot
     }
 
+    func testNumberRoundingToZeroHasNoMinusSign() {
+        XCTAssertEqual(MenuBarFormatter.number(-0.3, fractionDigits: 0), "0")
+        XCTAssertEqual(MenuBarFormatter.number(-0.04, fractionDigits: 1), "0,0")
+        XCTAssertEqual(MenuBarFormatter.number(-0.6, fractionDigits: 0), "-1")
+        XCTAssertEqual(MenuBarFormatter.number(-2.25, fractionDigits: 1), "-2,2")
+    }
+
     func testNumberFormattingIsTurkish() {
         XCTAssertEqual(MenuBarFormatter.percent(12.46, decimals: false), "%12")
         XCTAssertEqual(MenuBarFormatter.percent(12.46, decimals: true), "%12,5")
