@@ -36,7 +36,7 @@ final class TrackpadSystemMotionGateTests: XCTestCase {
         var gate = TrackpadSystemMotionGate()
         var decisions = 0
         var verdict = true
-        func drop(_ event: TrackpadSystemMotionEvent) -> Bool { gate.shouldDrop(event) { decisions += 1; return verdict } }
+        func drop(_ event: TrackpadSystemMotionEvent) -> Bool { gate.shouldDrop(event, at: 0) { decisions += 1; return verdict } }
         XCTAssertTrue(drop(zoom(.began)))
         verdict = false
         XCTAssertTrue(drop(zoom(.changed)), "whatever changes, the sequence keeps its verdict")
@@ -52,7 +52,7 @@ final class TrackpadSystemMotionGateTests: XCTestCase {
     func testAPassedSequenceIsNeverCutShort() {
         var gate = TrackpadSystemMotionGate()
         var verdict = false
-        func drop(_ event: TrackpadSystemMotionEvent) -> Bool { gate.shouldDrop(event) { verdict } }
+        func drop(_ event: TrackpadSystemMotionEvent) -> Bool { gate.shouldDrop(event, at: 0) { verdict } }
         XCTAssertFalse(drop(zoom(.began)))
         verdict = true
         XCTAssertFalse(drop(zoom(.changed)), "a receiver that saw the start gets the rest")
@@ -62,7 +62,7 @@ final class TrackpadSystemMotionGateTests: XCTestCase {
     func testABeganAfterItsMayBeginKeepsThatVerdict() {
         var gate = TrackpadSystemMotionGate()
         var verdict = false
-        func drop(_ event: TrackpadSystemMotionEvent) -> Bool { gate.shouldDrop(event) { verdict } }
+        func drop(_ event: TrackpadSystemMotionEvent) -> Bool { gate.shouldDrop(event, at: 0) { verdict } }
         XCTAssertFalse(drop(zoom(.mayBegin)))
         verdict = true
         XCTAssertFalse(drop(zoom(.began)), "the may-begin already reached the app; its sequence continues")
@@ -76,7 +76,7 @@ final class TrackpadSystemMotionGateTests: XCTestCase {
     func testASequenceWhoseEndNeverCameEndsAtTheNextStart() {
         var gate = TrackpadSystemMotionGate()
         var verdict = true
-        func drop(_ event: TrackpadSystemMotionEvent) -> Bool { gate.shouldDrop(event) { verdict } }
+        func drop(_ event: TrackpadSystemMotionEvent) -> Bool { gate.shouldDrop(event, at: 0) { verdict } }
         XCTAssertTrue(drop(zoom(.began)))
         XCTAssertTrue(drop(zoom(.changed)))
         verdict = false
@@ -84,15 +84,30 @@ final class TrackpadSystemMotionGateTests: XCTestCase {
         XCTAssertFalse(drop(zoom(.changed)))
     }
 
+    func testAStaleMayBeginLetsTheNextBeganDecideAgain() {
+        var gate = TrackpadSystemMotionGate()
+        var verdict = true
+        func drop(_ event: TrackpadSystemMotionEvent, at time: Double) -> Bool { gate.shouldDrop(event, at: time) { verdict } }
+        XCTAssertTrue(drop(zoom(.mayBegin), at: 10))
+        verdict = false
+        XCTAssertTrue(drop(zoom(.began), at: 10 + TrackpadSystemMotionGate.mayBeginLifetime), "within the limit: the same sequence")
+        XCTAssertTrue(drop(zoom(.ended), at: 10.2))
+        XCTAssertTrue(gate.shouldDrop(zoom(.mayBegin), at: 20) { true })
+        XCTAssertFalse(drop(zoom(.began), at: 20.15), "a may-begin that led nowhere for longer does not decide a new began")
+        XCTAssertFalse(drop(zoom(.changed), at: 20.2))
+        XCTAssertTrue(gate.shouldDrop(zoom(.mayBegin), at: 30) { true })
+        XCTAssertFalse(drop(zoom(.began), at: 29), "a clock running backwards is not trusted either")
+    }
+
     func testMotionsAreDecidedApartAndResetForgetsThem() {
         var gate = TrackpadSystemMotionGate()
-        XCTAssertTrue(gate.shouldDrop(zoom(.began)) { true })
-        XCTAssertFalse(gate.shouldDrop(.init(motion: .spacesSwipe, phase: .began)) { false })
-        XCTAssertTrue(gate.shouldDrop(zoom(.changed)) { false })
-        XCTAssertFalse(gate.shouldDrop(.init(motion: .spacesSwipe, phase: .ended)) { true })
+        XCTAssertTrue(gate.shouldDrop(zoom(.began), at: 0) { true })
+        XCTAssertFalse(gate.shouldDrop(.init(motion: .spacesSwipe, phase: .began), at: 0) { false })
+        XCTAssertTrue(gate.shouldDrop(zoom(.changed), at: 0) { false })
+        XCTAssertFalse(gate.shouldDrop(.init(motion: .spacesSwipe, phase: .ended), at: 0) { true })
         gate.reset()
         XCTAssertTrue(gate.isIdle)
-        XCTAssertFalse(gate.shouldDrop(zoom(.ended)) { true }, "after a reset the rest of a sequence passes")
+        XCTAssertFalse(gate.shouldDrop(zoom(.ended), at: 0) { true }, "after a reset the rest of a sequence passes")
     }
 }
 
@@ -106,8 +121,36 @@ final class TrackpadSystemMotionPolicyTests: XCTestCase {
         settings.blockSystemZoom = zoom
         settings.blockSystemSpacesSwipe = swipe
         settings.set(.init(.closeTab), for: .pinchClose, application: pinchApplication)
+        settings.set(.init(.reopenTab), for: .pinchOpen, application: pinchApplication)
         settings.set(.init(.leftSidebar), for: .swipeRight, application: nil)
-        return .init(settings: settings, application: application, availableActions: [.closeTab, .leftSidebar], accepting: accepting)
+        settings.set(.init(.rightSidebar), for: .swipeLeft, application: nil)
+        return .init(settings: settings, application: application, availableActions: [.closeTab, .reopenTab, .leftSidebar, .rightSidebar],
+                     accepting: accepting)
+    }
+
+    func testOnlyBothDirectionsAssignedHoldTheMotionBack() {
+        var onlyClose = context()
+        onlyClose.settings.set(.init(.native), for: .pinchOpen, application: nil)
+        XCTAssertEqual(TrackpadSystemMotionPolicy.verdict(zoomStart, context: onlyClose, touches: touches(2, .pending)), .pass,
+                       "pinching closed alone must not cost the person zooming in")
+        let commandZoom = TrackpadSystemMotionEvent(motion: .zoom, phase: .began, command: true)
+        XCTAssertEqual(TrackpadSystemMotionPolicy.verdict(commandZoom, context: onlyClose, touches: touches(2, .pending)), .pass,
+                       "and ⌘ silences nothing there")
+        var onlyLeft = context()
+        onlyLeft.settings.set(nil, for: .swipeRight, application: nil)
+        XCTAssertEqual(TrackpadSystemMotionPolicy.verdict(swipeStart, context: onlyLeft, touches: touches(4, .pending)), .pass)
+        onlyLeft.settings.invertSwipe = true
+        XCTAssertEqual(TrackpadSystemMotionPolicy.verdict(swipeStart, context: onlyLeft, touches: touches(4, .pending)), .pass,
+                       "reversing the direction swaps the slots, still one direction")
+        var oneUnavailable = context()
+        oneUnavailable.availableActions.remove(.reopenTab)
+        XCTAssertEqual(TrackpadSystemMotionPolicy.verdict(zoomStart, context: oneUnavailable, touches: touches(2, .pending)), .pass)
+        var mixed = context()
+        mixed.settings.set(nil, for: .swipeLeft, application: nil)
+        mixed.settings.set(.init(.rightSidebar), for: .swipeLeft, application: "com.example.browser")
+        XCTAssertEqual(TrackpadSystemMotionPolicy.verdict(swipeStart, context: mixed, touches: touches(4, .pending)), .holdBack,
+                       "one direction global, the other in the app's profile: both act here")
+        XCTAssertEqual(TrackpadSystemMotionPolicy.verdict(zoomStart, context: context(), touches: touches(2, .pending)), .holdBack)
     }
 
     private func touches(_ fingers: Int, _ claim: TrackpadSessionClaim?) -> [TrackpadTouchReading] { [.init(fingers: fingers, claim: claim)] }
@@ -238,10 +281,14 @@ final class TrackpadSystemMotionSettingsTests: XCTestCase {
         var settings = TrackpadGestureSettings()
         settings.set(.init(.closeTab), for: .pinchClose, application: nil)
         settings.set(.init(.leftSidebar), for: .swipeRight, application: nil)
+        settings.set(.init(.rightSidebar), for: .swipeLeft, application: nil)
         let preferences: [[String: Any]] = [[TrackpadSystemGestures.pinchKey: 1, TrackpadSystemGestures.fourFingerHorizontalSwipeKey: 2]]
         XCTAssertTrue(TrackpadSystemGestures.conflicts(with: settings, preferences: preferences).isSuperset(of: [.systemZoom, .systemSpacesSwipe]))
         settings.blockSystemZoom = true
         settings.blockSystemSpacesSwipe = true
+        XCTAssertTrue(TrackpadSystemGestures.conflicts(with: settings, preferences: preferences).contains(.systemZoom),
+                      "only pinching closed is assigned: zooming in still happens, so the warning stays")
+        settings.set(.init(.reopenTab), for: .pinchOpen, application: nil)
         let conflicts = TrackpadSystemGestures.conflicts(with: settings, preferences: preferences)
         XCTAssertFalse(conflicts.contains(.systemZoom))
         XCTAssertTrue(conflicts.contains(.systemSpacesSwipe), "unverified on a live Mac: the advice stays (ADR 0013)")

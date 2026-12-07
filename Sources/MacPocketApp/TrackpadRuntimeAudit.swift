@@ -87,6 +87,7 @@ import MacPocketCore
         _ = click(service, .leftMouseUp)
         checks["trackpadClickOffPassesUntouched"] = plain?.type == CGEventType.leftMouseDown && plain?.getIntegerValueField(.eventSourceUserData) == 0
         service.settings.set(.init(.closeTab), for: .pinchClose, application: nil)
+        service.settings.set(.init(.reopenTab), for: .pinchOpen, application: nil)
         service.settings.blockSystemZoom = true
         checks["trackpadMotionNeverTapsWithoutHardware"] = service.moduleDiagnosticResources["motionTap"] == 0
         hub.deliver(device: 1, contacts: [], timestamp: 6.7)
@@ -97,6 +98,7 @@ import MacPocketCore
         checks["trackpadMotionHoldsBackAWholeZoomUnlessCommand"] = zoomStart == nil && zoomEnd == nil && commandStart != nil && commandEnd != nil
         service.settings.blockSystemZoom = false
         service.settings.set(nil, for: .pinchClose, application: nil)
+        service.settings.set(nil, for: .pinchOpen, application: nil)
         let performedBeforeDisable = recorder.performed.count
 
         service.settings.enabled = false

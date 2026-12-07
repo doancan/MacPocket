@@ -3,13 +3,17 @@ import XCTest
 import MacPocketTestSupport
 import MacPocketCore
 
-private final class CommandKey: @unchecked Sendable {
+/// A key's state, and how often it was read.
+private final class KeyState: @unchecked Sendable {
     private let lock = NSLock()
     private var stored = false
+    private var count = 0
     var value: Bool {
         get { lock.lock(); defer { lock.unlock() }; return stored }
         set { lock.lock(); stored = newValue; lock.unlock() }
     }
+    func read() -> Bool { lock.lock(); defer { lock.unlock() }; count += 1; return stored }
+    var reads: Int { lock.lock(); defer { lock.unlock() }; return count }
 }
 
 private final class Silenced: @unchecked Sendable {
@@ -71,9 +75,11 @@ private func contacts(_ count: Int) -> [SwitcherGestureContact] {
 final class TrackpadMotionHandlerTests: XCTestCase {
     private let clock = Clock()
     private lazy var fingers = TrackpadFingerMonitor(now: { [clock] in clock.value })
-    private let command = CommandKey()
+    private let command = KeyState()
     private let silenced = Silenced()
-    private lazy var handler = TrackpadMotionHandler(fingers: fingers, commandDown: { [command] in command.value },
+    private let secure = KeyState()
+    private lazy var handler = TrackpadMotionHandler(fingers: fingers, now: { [clock] in clock.value }, secureInput: { [secure] in secure.read() },
+                                                     commandDown: { [command] in command.read() },
                                                      silence: { [silenced] device, motion in silenced.add(device, motion) })
 
     private func context(application: String? = "com.example.browser") -> TrackpadSystemMotionPolicy.Context {
@@ -82,8 +88,11 @@ final class TrackpadMotionHandlerTests: XCTestCase {
         settings.blockSystemZoom = true
         settings.blockSystemSpacesSwipe = true
         settings.set(.init(.closeTab), for: .pinchClose, application: "com.example.browser")
+        settings.set(.init(.reopenTab), for: .pinchOpen, application: "com.example.browser")
         settings.set(.init(.leftSidebar), for: .swipeRight, application: nil)
-        return .init(settings: settings, application: application, availableActions: [.closeTab, .leftSidebar], accepting: true)
+        settings.set(.init(.rightSidebar), for: .swipeLeft, application: nil)
+        return .init(settings: settings, application: application, availableActions: [.closeTab, .reopenTab, .leftSidebar, .rightSidebar],
+                     accepting: true)
     }
 
     private func passes(_ type: CGEventType, _ event: CGEvent) -> Bool { handler.handle(type, event) === event }
@@ -191,6 +200,64 @@ final class TrackpadMotionHandlerTests: XCTestCase {
         XCTAssertEqual(silenced.entries, [], "MacPocket's gesture runs as usual")
     }
 
+    func testSecureInputAtTheStartPassesTheWholeSequence() {
+        handler.publish(context())
+        fingers.record(device: 4, contacts: contacts(2), claim: .pending)
+        secure.value = true
+        XCTAssertTrue(passes(gestureType, magnify(1)), "a password field anywhere: macOS's gesture is left alone")
+        secure.value = false
+        XCTAssertTrue(passes(gestureType, magnify(2)))
+        XCTAssertTrue(passes(gestureType, magnify(4)))
+        secure.value = true
+        XCTAssertTrue(passes(gestureType, magnify(1, command: true)))
+        XCTAssertTrue(passes(gestureType, magnify(4)))
+        XCTAssertEqual(silenced.entries, [], "nor is MacPocket's gesture silenced")
+        secure.value = false
+        XCTAssertFalse(passes(gestureType, magnify(1)))
+        secure.value = true
+        XCTAssertFalse(passes(gestureType, magnify(4)), "turning on mid-gesture does not split a held sequence")
+    }
+
+    func testSystemStateIsReadOnlyWhenTheMotionIsMacPocketsAndOnlyAtTheStart() {
+        handler.publish(context(application: "com.example.maps"))
+        fingers.record(device: 4, contacts: contacts(2), claim: .pending)
+        XCTAssertTrue(passes(gestureType, magnify(1)))
+        XCTAssertTrue(passes(gestureType, magnify(4)))
+        XCTAssertEqual(command.reads + secure.reads, 0, "not MacPocket's motion: no system calls")
+        handler.publish(context())
+        XCTAssertTrue(passes(gestureType, magnify(1, command: true)))
+        XCTAssertEqual(command.reads, 0, "the event's own ⌘ flag already decides")
+        XCTAssertTrue(passes(gestureType, magnify(4)))
+        XCTAssertFalse(passes(gestureType, magnify(1)))
+        XCTAssertFalse(passes(gestureType, magnify(2)))
+        XCTAssertFalse(passes(gestureType, magnify(4)))
+        XCTAssertEqual(command.reads, 1, "read once, for the held-back start")
+    }
+
+    func testAStaleMayBeginDoesNotDecideALaterBegan() {
+        handler.publish(context())
+        fingers.record(device: 4, contacts: contacts(2), claim: .pending)
+        XCTAssertFalse(passes(gestureType, magnify(128)))
+        clock.value += 0.5
+        fingers.record(device: 4, contacts: contacts(2), claim: .rotation)
+        XCTAssertTrue(passes(gestureType, magnify(1)), "decided again: the touch is a rotation now")
+        XCTAssertTrue(passes(gestureType, magnify(4)))
+    }
+
+    /// AppKit itself reads the type and fields the handler relies on (ADR 0013). Constructed only, never posted.
+    func testAppKitDecodesTheConstructedEventAsMagnify() throws {
+        for (raw, phase) in [(Int64(1), NSEvent.Phase.began), (2, .changed), (4, .ended), (8, .cancelled), (128, .mayBegin)] {
+            let event = magnify(raw)
+            let decoded = try XCTUnwrap(NSEvent(cgEvent: event))
+            XCTAssertEqual(decoded.type, .magnify)
+            XCTAssertEqual(decoded.phase, phase)
+            XCTAssertNotNil(TrackpadMotionHandler.motionEvent(gestureType, event))
+        }
+        let withCommand = try XCTUnwrap(NSEvent(cgEvent: magnify(1, command: true)))
+        XCTAssertTrue(withCommand.modifierFlags.contains(.command))
+        XCTAssertEqual(NSEvent(cgEvent: gesture(gestureType, hid: 5, phase: 1))?.type, .rotate, "HID type 5 is rotation, which passes")
+    }
+
     func testANewOrRemovedTapForgetsHeldSequences() {
         handler.publish(context())
         fingers.record(device: 1, contacts: contacts(2), claim: .pending)
@@ -234,10 +301,12 @@ final class TrackpadMotionHandlerTests: XCTestCase {
         service.settings.blockSystemZoom = true
         XCTAssertEqual(starts, 0, "no pinch assigned: no tap")
         service.settings.set(.init(.closeTab), for: .pinchClose, application: nil)
+        XCTAssertEqual(starts, 1, "the tap waits for events once one direction is assigned somewhere")
+        service.settings.set(.init(.reopenTab), for: .pinchOpen, application: nil)
         XCTAssertEqual(starts, 1)
         XCTAssertEqual(service.moduleDiagnosticResources["motionTap"], 1)
         XCTAssertEqual(service.moduleDiagnosticResources["frontmostObserver"], 1)
-        XCTAssertEqual(service.moduleDiagnosticResources["clickTimer"], 1, "trust is followed while a tap is wanted")
+        XCTAssertEqual(service.moduleDiagnosticResources["permissionTimer"], 1, "trust is followed while a tap is wanted")
 
         // The relay's reading of the touch reaches the tap's handler.
         hub.deliver(device: 1, contacts: [], timestamp: 1)
@@ -279,6 +348,7 @@ final class TrackpadMotionHandlerTests: XCTestCase {
         service.start()
         service.settings.enabled = true
         service.settings.set(.init(.reopenTab), for: .pinchOpen, application: nil)
+        service.settings.set(.init(.closeTab), for: .pinchClose, application: nil)
         func spread(_ start: Double, command: Bool) -> (start: CGEvent?, end: CGEvent?) {
             hub.deliver(device: 1, contacts: [], timestamp: start)
             hub.deliver(device: 1, contacts: twoFingers(0.1), timestamp: start + 0.01)

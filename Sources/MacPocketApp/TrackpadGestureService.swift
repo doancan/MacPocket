@@ -147,8 +147,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         let relay = TrackpadGestureEventRelay()
         self.relay = relay
         let silence: @Sendable (UInt64, TrackpadSystemMotion) -> Void = { device, motion in relay.silence(motion.claim, device: device) }
-        motionHandler = usesHardware ? TrackpadMotionHandler(fingers: fingers, silence: silence)
-            : TrackpadMotionHandler(fingers: fingers, commandDown: { false }, silence: silence)
+        motionHandler = usesHardware ? TrackpadMotionHandler(fingers: fingers, secureInput: secureInput, silence: silence)
+            : TrackpadMotionHandler(fingers: fingers, secureInput: secureInput, commandDown: { false }, silence: silence)
         self.startMotionTap = startMotionTap
             ?? (usesHardware ? { TrackpadEventTap.start(handler: $0, events: TrackpadMotionHandler.events, name: "MacPocket trackpad motion tap") } : nil)
         self.defaults = defaults
@@ -362,7 +362,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     func diagnosticMotion(_ type: CGEventType, _ event: CGEvent) -> CGEvent? { motionHandler.handle(type, event) }
     var moduleDiagnosticResources: [String: Int] {
         ["observer": activationObserver == nil ? 0 : 1, "listening": listening ? 1 : 0, "recognizer": activeConfiguration == nil ? 0 : 1,
-         "clickTap": clickTap == nil ? 0 : 1, "clickHeld": clickHandler.isIdle ? 0 : 1, "clickTimer": permissionTimer?.isValid == true ? 1 : 0,
+         "clickTap": clickTap == nil ? 0 : 1, "clickHeld": clickHandler.isIdle ? 0 : 1, "permissionTimer": permissionTimer?.isValid == true ? 1 : 0,
          "frontmostObserver": frontmostObserver == nil ? 0 : 1, "motionTap": motionTap == nil ? 0 : 1]
     }
     #endif

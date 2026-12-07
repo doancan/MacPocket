@@ -91,10 +91,13 @@ public struct TrackpadSystemMotionEvent: Equatable, Sendable {
 /// changes in between (fingers, settings, the frontmost app) the sequence keeps its first verdict. An event that
 /// belongs to no started sequence passes.
 public struct TrackpadSystemMotionGate: Equatable, Sendable {
+    /// A began this soon after a may-begin continues it; later, it is a new sequence and decides again.
+    public static let mayBeginLifetime = TrackpadFingerBoard.maximumAge
+
     private struct Latch: Equatable, Sendable {
         let drop: Bool
-        /// Only a may-begin so far: the began that follows keeps this verdict.
-        var mayBeginOnly: Bool
+        /// Only a may-begin so far, at this time: a began that follows soon keeps this verdict.
+        var mayBeganAt: Double?
     }
     private var latches: [TrackpadSystemMotion: Latch] = [:]
 
@@ -103,23 +106,25 @@ public struct TrackpadSystemMotionGate: Equatable, Sendable {
     /// No sequence is under way.
     public var isIdle: Bool { latches.isEmpty }
 
-    /// Whether to drop the event. `decide` runs only at the start of a sequence.
-    public mutating func shouldDrop(_ event: TrackpadSystemMotionEvent, decide: () -> Bool) -> Bool {
+    /// Whether to drop the event at `time` (seconds on the caller's monotonic clock). `decide` runs only at the
+    /// start of a sequence.
+    public mutating func shouldDrop(_ event: TrackpadSystemMotionEvent, at time: Double, decide: () -> Bool) -> Bool {
         let motion = event.motion
         switch event.phase {
         case .mayBegin:
             let drop = decide()
-            latches[motion] = Latch(drop: drop, mayBeginOnly: true)
+            latches[motion] = Latch(drop: drop, mayBeganAt: time)
             return drop
         case .began:
-            // A began after its may-begin continues that sequence; any other began starts a new one, so a
-            // sequence whose end never arrived cannot outlive the next.
-            if let latch = latches[motion], latch.mayBeginOnly {
-                latches[motion]?.mayBeginOnly = false
+            // A began right after its may-begin continues that sequence; any other began starts a new one, so a
+            // sequence whose end never arrived, or a may-begin that led nowhere, cannot outlive the next.
+            if let latch = latches[motion], let mayBeganAt = latch.mayBeganAt,
+               time >= mayBeganAt, time - mayBeganAt <= Self.mayBeginLifetime {
+                latches[motion]?.mayBeganAt = nil
                 return latch.drop
             }
             let drop = decide()
-            latches[motion] = Latch(drop: drop, mayBeginOnly: false)
+            latches[motion] = Latch(drop: drop, mayBeganAt: nil)
             return drop
         case .changed, .other:
             return latches[motion]?.drop ?? false
@@ -163,13 +168,14 @@ public enum TrackpadSystemMotionPolicy {
         case yield(devices: [UInt64])
     }
 
-    /// MacPocket's motion when everything says so: the option is on, the frontmost app runs an action for the
-    /// motion, and a fresh touch with the motion's fingers is pending or claimed as that gesture. No fresh touch,
+    /// MacPocket's motion when everything says so: the option is on, the frontmost app runs an action for both
+    /// directions of the motion, and a fresh touch with the motion's fingers is pending or claimed as that gesture. No fresh touch,
     /// another reading of it, or a vertical dock swipe passes. ⌘ then decides between holding back and yielding.
     public static func verdict(_ event: TrackpadSystemMotionEvent, context: Context, touches: [TrackpadTouchReading]) -> Verdict {
         let motion = event.motion
         guard context.accepting, event.horizontal, context.settings.blockedSystemMotions.contains(motion) else { return .pass }
-        let assigned = motion.slots.contains { slot in
+        // Both directions, or holding back would cost the person one direction of macOS's motion for nothing.
+        let assigned = motion.slots.allSatisfy { slot in
             let binding = context.settings.binding(for: slot, application: context.application)
             return binding.isExecutable && context.availableActions.contains(binding.action)
         }

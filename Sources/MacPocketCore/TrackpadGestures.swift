@@ -317,7 +317,8 @@ public enum TrackpadSystemGestures {
         var conflicts = Set<TrackpadGestureConflict>()
         if settings.isAssigned(.threeFingerTap), on(threeFingerTapKey) { conflicts.insert(.systemLookUp) }
         if settings.isAssigned(.threeFingerClick), threeFingerDragIsOn(preferences) { conflicts.insert(.systemThreeFingerDrag) }
-        if pinch, settings.pinchFingers == 2, on(pinchKey), !settings.blockSystemZoom { conflicts.insert(.systemZoom) }
+        let zoomHeldBack = settings.blockSystemZoom && TrackpadSystemMotion.zoom.slots.allSatisfy { settings.isAssigned($0) }
+        if pinch, settings.pinchFingers == 2, on(pinchKey), !zoomHeldBack { conflicts.insert(.systemZoom) }
         if pinch, settings.pinchFingers == 3,
            on(threeFingerDragKey) || on(threeFingerHorizontalSwipeKey) || on(threeFingerVerticalSwipeKey) {
             conflicts.insert(.systemThreeFingerMotion)

@@ -270,7 +270,7 @@ final class TrackpadClickServiceTests: XCTestCase {
         XCTAssertEqual(starts, 1)
         XCTAssertEqual(service.moduleDiagnosticResources["clickTap"], 1)
         XCTAssertEqual(service.moduleDiagnosticResources["frontmostObserver"], 1)
-        XCTAssertEqual(service.moduleDiagnosticResources["clickTimer"], 1)
+        XCTAssertEqual(service.moduleDiagnosticResources["permissionTimer"], 1)
         hub.deliver(device: 1, contacts: contacts(3), timestamp: 1)
         XCTAssertEqual(service.diagnosticClick(.leftMouseDown, mouse(.leftMouseDown))?.type, .otherMouseDown)
         service.settings.enabled = false

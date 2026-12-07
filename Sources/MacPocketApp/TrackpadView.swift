@@ -208,7 +208,7 @@ struct TrackpadView: View {
         case .pinch where service.settings.pinchFingers == 2:
             Divider()
             optionSwitch("macOS’in yakınlaştırmasını engelle",
-                         detail: "Kıstırmaya eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan eylem yerine macOS yakınlaştırır.",
+                         detail: "İki yöne de eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan eylem yerine macOS yakınlaştırır.",
                          isOn: $service.settings.blockSystemZoom, enabled: service.settings.isAssigned(.pinch))
             motionTapNotice(.zoom)
         case .side where service.settings.sideGesture == .swipe:
@@ -217,7 +217,7 @@ struct TrackpadView: View {
             optionSwitch("Yönü ters çevir", isOn: $service.settings.invertSwipe, enabled: swipes)
             Divider()
             optionSwitch("macOS’in masaüstü geçişini engelle",
-                         detail: "Kaydırmaya eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan eylem yerine macOS masaüstü değiştirir.",
+                         detail: "İki yöne de eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan eylem yerine macOS masaüstü değiştirir.",
                          isOn: $service.settings.blockSystemSpacesSwipe, enabled: swipes)
             motionTapNotice(.spacesSwipe)
         default:
@@ -232,8 +232,9 @@ struct TrackpadView: View {
         }
     }
 
+    @ViewBuilder
     private func optionSwitch(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, isOn: Binding<Bool>, enabled: Bool) -> some View {
-        Toggle(isOn: isOn) {
+        let toggle = Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 Text(title).foregroundStyle(enabled ? .primary : .secondary)
                 if let detail {
@@ -244,7 +245,7 @@ struct TrackpadView: View {
         .pocketSwitchRow()
         .disabled(!enabled)
         .accessibilityLabel(Text(title))
-        .accessibilityHint(detail.map { Text($0) } ?? Text(verbatim: ""))
+        if let detail { toggle.accessibilityHint(Text(detail)) } else { toggle }
     }
 
     @ViewBuilder private func footnote(for group: TrackpadGestureGroup) -> some View {

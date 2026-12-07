@@ -19,21 +19,27 @@ decoding of constructed (never posted) events.
 - **Two options, off by default**, one per card, because they fail and are trusted separately: "macOS’in
   yakınlaştırmasını engelle" on the pinch card (two-finger pinch only: the system zoom never uses three fingers) and
   "macOS’in masaüstü geçişini engelle" on the four-finger card (swipe mode only). Each is dimmed while its motion has
-  no action anywhere.
+  no action anywhere, and says it acts only in apps where both directions have one.
 - **Only positively identified events are dropped.** A zoom is a gesture event (type 29) whose HID type is zoom (8),
   which AppKit delivers as magnify. A Spaces swipe is a dock-control event (type 30) whose HID type is dock swipe
   (23) and whose motion is horizontal (1). Rotation, navigation swipes, smart magnify, the gesture start and end
   brackets, vertical dock swipes (Mission Control, App Exposé) and anything else pass.
 - **One decision per system sequence.** The first event of a sequence (may-begin or began) decides; the decision
   holds through its ended or cancelled phase, whatever changes in between. The receiver gets the whole sequence or
-  none of it, so it is never left with a start waiting for its end. An event outside a started sequence passes, and
-  a new began always decides again, so a sequence whose end never arrived cannot outlive the next.
+  none of it, so it is never left with a start waiting for its end. An event outside a started sequence passes. A
+  began keeps the verdict of a may-begin only within 0.1 s of it on the same monotonic clock as the finger data;
+  any other began decides again, so neither a sequence whose end never arrived nor a may-begin that led nowhere can
+  decide the next one.
 - **The decision.** Drop only if all hold: the option is on with the main switch, the module runs with Accessibility
-  trusted, ⌘ is held neither in the first event's flags nor in the session's modifier state at that moment, the
-  frontmost app's binding for the motion's slots is executable and
-  can run now (profiles and excluded apps as in ADR 0012), and a trackpad reported within 0.1 s with the motion's
-  fingers (two for zoom, four for Spaces) while the gesture arbiter reads that touch as pending or as this gesture.
-  A touch read as a scroll, a rotation or something else, no fresh finger data, or an unreadable event passes.
+  trusted, the frontmost app's bindings for **both** directions of the motion (pinch closed and open, swipe left and
+  right; reversing the direction only swaps them) are executable and can run now (profiles and excluded apps as in
+  ADR 0012), a trackpad reported within 0.1 s with the motion's fingers (two for zoom, four for Spaces) while the
+  gesture arbiter reads that touch as pending or as this gesture, secure input is off, and ⌘ is held neither in the
+  first event's flags nor in the session's modifier state. With one direction assigned, holding back would cost
+  the person one direction of macOS's motion (zooming in, one Spaces direction) for nothing, so it passes. Secure
+  input (a password field anywhere) leaves every gesture alone, as the three-finger click does. A touch read as a
+  scroll, a rotation or something else, no fresh finger data, or an unreadable event passes. Secure input and the
+  session's ⌘ are system calls, read only at a start and only once the rest says the motion is MacPocket's.
   Freshness is checked only at the start: the end arrives after the fingers lift.
 - **The tap.** A session event tap for types 29 and 30, on its own thread, sharing the click tap's thread and
   re-enable code (`TrackpadEventTap`). It reads a context the main actor publishes (settings, frontmost app, which

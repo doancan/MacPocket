@@ -17,15 +17,21 @@ final class TrackpadMotionHandler: TrackpadTapHandling, @unchecked Sendable {
     private var gate = TrackpadSystemMotionGate()
     private var tap: CFMachPort?
     private let fingers: TrackpadFingerMonitor
+    private let now: @Sendable () -> Double
+    private let secureInput: @Sendable () -> Bool
     private let commandDown: @Sendable () -> Bool
     private let silence: @Sendable (UInt64, TrackpadSystemMotion) -> Void
 
-    /// `commandDown` reads ⌘ from the session's modifier state, in case a gesture event's own flags lack it.
-    /// `silence` keeps MacPocket's gesture in a trackpad's current touch from running, once macOS got the motion.
-    init(fingers: TrackpadFingerMonitor,
+    /// `now` is the finger monitor's clock. `commandDown` reads ⌘ from the session's modifier state, in case a
+    /// gesture event's own flags lack it. `silence` keeps MacPocket's gesture in a trackpad's current touch from
+    /// running, once macOS got the motion.
+    init(fingers: TrackpadFingerMonitor, now: @escaping @Sendable () -> Double = TrackpadFingerMonitor.uptime,
+         secureInput: @escaping @Sendable () -> Bool,
          commandDown: @escaping @Sendable () -> Bool = { CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) },
          silence: @escaping @Sendable (UInt64, TrackpadSystemMotion) -> Void) {
         self.fingers = fingers
+        self.now = now
+        self.secureInput = secureInput
         self.commandDown = commandDown
         self.silence = silence
     }
@@ -59,21 +65,30 @@ final class TrackpadMotionHandler: TrackpadTapHandling, @unchecked Sendable {
         guard let motion = Self.motionEvent(type, event) else { return event }
         lock.lock()
         defer { lock.unlock() }
-        let drop = gate.shouldDrop(motion) {
-            // ⌘ is read only for a start: the session state is a system call, the event's flags are not.
-            let started = motion.command || commandDown() ? TrackpadSystemMotionEvent(motion: motion.motion, phase: motion.phase,
-                                                                                    horizontal: motion.horizontal, command: true) : motion
-            switch TrackpadSystemMotionPolicy.verdict(started, context: context, touches: fingers.touches()) {
-            case .pass:
-                return false
-            case .holdBack:
-                return true
-            case .yield(let devices):
-                for device in devices { silence(device, motion.motion) }
-                return false
-            }
-        }
+        let drop = gate.shouldDrop(motion, at: now()) { decide(motion) }
         return drop ? nil : event
+    }
+
+    /// Runs under `lock`, at the start of a sequence only. The system calls (secure input, the session's ⌘) are
+    /// made only when the motion is MacPocket's.
+    private func decide(_ motion: TrackpadSystemMotionEvent) -> Bool {
+        let touches = fingers.touches()
+        var verdict = TrackpadSystemMotionPolicy.verdict(motion, context: context, touches: touches)
+        // A password field anywhere: leave every gesture as it is, as the click does.
+        if verdict != .pass, secureInput() { return false }
+        if verdict == .holdBack, commandDown() {
+            let withCommand = TrackpadSystemMotionEvent(motion: motion.motion, phase: motion.phase, horizontal: motion.horizontal, command: true)
+            verdict = TrackpadSystemMotionPolicy.verdict(withCommand, context: context, touches: touches)
+        }
+        switch verdict {
+        case .pass:
+            return false
+        case .holdBack:
+            return true
+        case .yield(let devices):
+            for device in devices { silence(device, motion.motion) }
+            return false
+        }
     }
 
     static func motionEvent(_ type: CGEventType, _ event: CGEvent) -> TrackpadSystemMotionEvent? {
