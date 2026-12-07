@@ -19,7 +19,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Trackpad:** Dört parmakla masaüstleri arasında geçiyorsan bunun yerine trackpad’in sol ya da sağ yarısına dört parmakla dokun.
 - **Trackpad:** Her hareket her uygulamada farklı bir şey yapabilir.
 - **Trackpad:** Seçtiğin uygulamalar trackpad hareketlerinden etkilenmez.
-- **Trackpad:** Her hareketin kendi anahtarı var.
+- **Trackpad:** Her hareketin kendi eylemi var; Değiştirme seçiliyken hareket kapalı kalır.
 - **Trackpad:** Bu sürümde eklenen hareketler sen açana kadar kapalı kalır.
 - **Trackpad:** Bir sistem hareketi ya da Pencere Geçişi aynı hareketi kullanıyorsa sayfa uyarır.
 

@@ -17,7 +17,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Trackpad:** If four-finger swipes already move between Spaces, tap the left or right half with four fingers instead.
 - **Trackpad:** Every gesture can do something different in each app.
 - **Trackpad:** Apps you choose are left untouched by trackpad gestures.
-- **Trackpad:** Each gesture has its own switch.
+- **Trackpad:** Each gesture has its own action; Leave unchanged keeps it off.
 - **Trackpad:** Gestures added in this version stay off until you turn them on.
 - **Trackpad:** The page warns when a system gesture or the Window Switcher uses the same motion.
 

@@ -60,7 +60,10 @@ final class InputToolsRenderTests: XCTestCase {
         settings.enabled = true
         service.settings = settings
         try render("trackpad-default-on")
-        for gesture in TrackpadGesture.allCases { settings.set(.init(gesture.suggestedAction), for: gesture, application: nil) }
+        let typical: [TrackpadGesture: MouseButtonAction] = [.threeFingerTap: .middleClick, .fourFingerTap: .missionControl, .rotateClockwise: .nextTab, .rotateCounterClockwise: .previousTab,
+                       .pinchClose: .closeTab, .pinchOpen: .reopenTab, .swipeRight: .leftSidebar, .swipeLeft: .rightSidebar,
+                       .fourFingerTapLeftHalf: .leftSidebar, .fourFingerTapRightHalf: .rightSidebar]
+        for (gesture, action) in typical { settings.set(.init(action), for: gesture, application: nil) }
         settings.set(.init(.shortcut), for: .fourFingerTap, application: nil)
         let profile = "com.apple.Safari"
         settings.set(.init(.newTab), for: .pinchOpen, application: profile)

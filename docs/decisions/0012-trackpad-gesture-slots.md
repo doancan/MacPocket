@@ -12,18 +12,18 @@ turned the tool on in 1.3.4 for a middle click must not find their tabs closing 
 
 ## Decision
 
-- **A gesture is on when its slot holds an action.** Settings keep one map from slot to binding (the 1.3.4 key and
-  format, so a 1.3.4 blob loads as is). New slots start absent and absent means off, so neither the update nor the
-  main switch starts a gesture nobody chose. On the page each gesture has its own switch; turning it on stores a
-  suggested action (rotate → next/previous tab, pinch → close/reopen tab, swipes → sidebars) and shows the picker,
-  turning it off removes the slot again.
+- **A gesture acts only when its slot holds an action.** Settings keep one map from slot to binding (the 1.3.4
+  key and format, so a 1.3.4 blob loads as is). New slots start absent, and absent or "Değiştirme" means off, so
+  neither the update nor the main switch starts a gesture nobody chose. On the page every gesture has an action
+  picker, always visible, as on Fare › Tuşlar: "Değiştirme" is its off state. There is no per-gesture switch and no
+  action filled in for the person.
 - **Profiles and excluded apps work as for mouse buttons**: a missing key inherits the global binding, an explicit
   "Değiştirme" opts out, an excluded app gets nothing. The frontmost app is read on the main actor when a gesture
   fires.
 - **Only assigned gestures are recognized.** The arbiter configuration is derived from the slots that hold an
   executable action globally or in any profile; with none the contact stream is not subscribed.
 - **Direction.** Slots are named by physical direction. Content follows the fingers, as with natural scrolling and
-  the system's Spaces swipe, so a swipe to the right suggests the left sidebar. "Yönü ters çevir" maps a physical
+  the system's Spaces swipe, so the intended mapping is a swipe to the right for the left sidebar. "Yönü ters çevir" maps a physical
   swipe to the other slot, in every profile at once.
 - **Half taps replace, they do not fall back.** Four-finger swipes collide with the system's Spaces swipe, so the
   side gestures can be four-finger taps on the left or right half instead. In that mode the whole-trackpad
@@ -39,7 +39,6 @@ turned the tool on in 1.3.4 for a middle click must not find their tabs closing 
 
 ## Consequences
 
-- Updating never changes what a trackpad does; every new gesture is one switch away.
-- Turning a gesture off forgets its action; turning it on again starts from the suggestion.
+- Updating never changes what a trackpad does; every new gesture is one picker choice away.
 - Settings grew from a few hundred bytes to possibly hundreds of kilobytes with many profiles; the load limit is
   1 MiB, as for mouse buttons.

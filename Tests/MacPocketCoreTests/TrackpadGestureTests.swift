@@ -291,7 +291,10 @@ final class TrackpadGestureSettingsTests: XCTestCase {
     func testEventsMapToTheirSlotsAndRotationStepsRepeat() {
         var settings = TrackpadGestureSettings()
         settings.enabled = true
-        for gesture in TrackpadGesture.allCases { settings.set(.init(gesture.suggestedAction), for: gesture, application: nil) }
+        let typical: [TrackpadGesture: MouseButtonAction] = [.threeFingerTap: .middleClick, .fourFingerTap: .missionControl, .rotateClockwise: .nextTab, .rotateCounterClockwise: .previousTab,
+                       .pinchClose: .closeTab, .pinchOpen: .reopenTab, .swipeRight: .leftSidebar, .swipeLeft: .rightSidebar,
+                       .fourFingerTapLeftHalf: .leftSidebar, .fourFingerTapRightHalf: .rightSidebar]
+        for (gesture, action) in typical { settings.set(.init(action), for: gesture, application: nil) }
         XCTAssertEqual(settings.command(for: .rotation(clockwise: true, steps: 3), application: nil),
                        .init(gesture: .rotateClockwise, binding: .init(.nextTab), repeats: 3))
         XCTAssertEqual(settings.command(for: .rotation(clockwise: false, steps: 1), application: nil)?.binding.action, .previousTab)

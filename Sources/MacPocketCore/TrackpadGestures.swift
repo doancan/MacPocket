@@ -47,21 +47,6 @@ public enum TrackpadGesture: String, CaseIterable, Codable, Identifiable, Sendab
         default: false
         }
     }
-
-    /// What turning the gesture on assigns first. Content follows the fingers, as with natural scrolling and the
-    /// system's swipe between Spaces: swiping right pulls in what is on the left, the left sidebar.
-    public var suggestedAction: MouseButtonAction {
-        switch self {
-        case .threeFingerTap: .middleClick
-        case .fourFingerTap: .missionControl
-        case .rotateClockwise: .nextTab
-        case .rotateCounterClockwise: .previousTab
-        case .pinchClose: .closeTab
-        case .pinchOpen: .reopenTab
-        case .swipeRight, .fourFingerTapLeftHalf: .leftSidebar
-        case .swipeLeft, .fourFingerTapRightHalf: .rightSidebar
-        }
-    }
 }
 
 /// How finely rotation steps: degrees the fingers turn per step.
@@ -104,8 +89,8 @@ public struct TrackpadGestureCommand: Equatable, Sendable {
     public let repeats: Int
 }
 
-/// What each trackpad gesture does. Off by default. A gesture is on when its slot holds an action: new slots start
-/// absent, so turning the switch on (or updating from 1.3.4, which stored only the taps) never starts rotation,
+/// What each trackpad gesture does. Off by default. A gesture acts only when its slot holds an action: new slots
+/// start absent, so turning the switch on (or updating from 1.3.4, which stored only the taps) never starts rotation,
 /// pinch or swipe actions nobody chose. Per-app profiles and excluded apps work as for mouse buttons.
 public struct TrackpadGestureSettings: DefaultedSettings, Equatable, Sendable {
     public var enabled = false
