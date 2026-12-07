@@ -35,7 +35,7 @@ turned the tool on in 1.3.4 for a middle click must not find their tabs closing 
 - **Conflicts are warnings.** System preferences are read from both trackpad domains (Look Up tap, `TrackpadPinch`,
   `TrackpadRotate`, three-finger swipes and drag against a three-finger pinch, `TrackpadFourFingerHorizSwipeGesture`
   = 2 against swipes) together with the Window Switcher's four-finger horizontal swipe. A key missing from every
-  domain counts as off. Suppressing the system gesture is left to a later change.
+  domain counts as off. Holding back the system gesture is ADR 0013.
 
 ## Three-finger click
 

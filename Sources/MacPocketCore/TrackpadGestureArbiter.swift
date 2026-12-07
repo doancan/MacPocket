@@ -16,12 +16,32 @@ public enum TrackpadSwipeDirection: String, Sendable {
     case left, right
 }
 
+/// How the arbiter reads a device's current touch session: what MacPocket's motion is, so far.
+public enum TrackpadSessionClaim: Hashable, Sendable {
+    /// Fingers are down and the motion is not classified yet.
+    case pending
+    /// Classified as one of these gestures; stays so after the gesture fired, until every finger lifts.
+    case rotation, pinch, swipe
+    /// Not a gesture MacPocket recognizes here (a scroll, a system gesture, a changed finger set).
+    case other
+}
+
 public enum TrackpadGestureEvent: Equatable, Sendable {
     case tap(TrackpadTapGesture, half: TrackpadHalf)
     /// `steps` is at least 1: how many `degreesPerStep` turns this frame completed; always 1 without continuous rotation.
     case rotation(clockwise: Bool, steps: Int)
     case pinch(TrackpadPinchDirection, fingers: Int)
     case swipe(TrackpadSwipeDirection)
+
+    /// The session reading the gesture belongs to; nil for taps.
+    var kind: TrackpadSessionClaim? {
+        switch self {
+        case .tap: nil
+        case .rotation: .rotation
+        case .pinch: .pinch
+        case .swipe: .swipe
+        }
+    }
 }
 
 /// Pure per-device gesture recognizer over trackpad contact frames. It tells apart taps, two-finger rotation,
@@ -125,10 +145,22 @@ public struct TrackpadGestureArbiter: Sendable {
         }
         var session = device.session ?? Session(tap: TapTracker(start: timestamp))
         session.tap.track(contacts, at: timestamp)
-        let events = session.motion.track(contacts, configuration: configuration)
+        let events = session.motion.track(contacts, configuration: configuration).filter { event in event.kind.map { !session.silenced.contains($0) } ?? true }
         if session.motion.isClaimed { session.tap.cancelled = true }
         device.session = session
         return events
+    }
+
+    /// The device's current touch session; nil while no fingers are down on it, or before it first reported all
+    /// fingers up.
+    public func claim(device key: UInt64) -> TrackpadSessionClaim? {
+        devices[key]?.session?.motion.claim
+    }
+
+    /// The device's current touch reports no `gesture` (rotation, pinch or swipe) until every finger lifts: the
+    /// person asked macOS for that motion instead. Nothing happens without a touch under way.
+    public mutating func silence(_ gesture: TrackpadSessionClaim, device key: UInt64) {
+        devices[key]?.session?.silenced.insert(gesture)
     }
 
     private static func isValid(_ contacts: [SwitcherGestureContact]) -> Bool {
@@ -145,6 +177,7 @@ public struct TrackpadGestureArbiter: Sendable {
     private struct Session: Sendable {
         var tap: TapTracker
         var motion = MotionTracker()
+        var silenced: Set<TrackpadSessionClaim> = []
     }
 }
 
@@ -213,8 +246,21 @@ private struct MotionTracker: Sendable {
     /// Part of `turn` already reported as rotation steps.
     private var reportedTurn = 0.0
 
+    /// What the session was classified as. A claimed gesture keeps its claim after it fired.
+    private(set) var claim = TrackpadSessionClaim.pending
+
     /// Whether the session was classified as one of our gestures; such a session is never also a tap.
-    private(set) var isClaimed = false
+    var isClaimed: Bool {
+        switch claim {
+        case .rotation, .pinch, .swipe: true
+        case .pending, .other: false
+        }
+    }
+
+    private mutating func finish() {
+        phase = .finished
+        if claim == .pending { claim = .other }
+    }
 
     mutating func track(_ contacts: [SwitcherGestureContact], configuration: TrackpadGestureArbiter.Configuration) -> [TrackpadGestureEvent] {
         guard phase != .finished else { return [] }
@@ -241,7 +287,7 @@ private struct MotionTracker: Sendable {
     private mutating func fingersChanged(to points: [Int32: SurfacePoint]) {
         let lost = !Set(anchors.keys).isSubset(of: Set(points.keys))
         guard phase == .undecided, !lost || anchors.count < 2, points.count <= 4 else {
-            phase = .finished
+            finish()
             return
         }
         anchors = points
@@ -270,13 +316,18 @@ private struct MotionTracker: Sendable {
         } else if spread >= Arbiter.decisionTravel, spread >= Arbiter.shapeDominance * arc {
             claim(.pinch)
         } else if max(translation, abs(motion.arc), abs(motion.spreadChange)) >= Arbiter.undecidedTravelLimit {
-            phase = .finished
+            finish()
         }
     }
 
     private mutating func claim(_ classified: Phase) {
+        switch classified {
+        case .rotation: claim = .rotation
+        case .pinch: claim = .pinch
+        case .swipe: claim = .swipe
+        case .undecided, .finished: claim = .other
+        }
         phase = classified
-        isClaimed = classified != .finished
     }
 
     private mutating func rotationSteps(_ configuration: TrackpadGestureArbiter.Configuration) -> [TrackpadGestureEvent] {

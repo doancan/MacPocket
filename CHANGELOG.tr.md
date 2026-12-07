@@ -23,6 +23,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Trackpad:** Bu sürümde eklenen hareketler sen açana kadar kapalı kalır.
 - **Trackpad:** Bir sistem hareketi ya da Pencere Geçişi aynı hareketi kullanıyorsa sayfa uyarır.
 - **Trackpad:** Üç parmakla bastırmak orta tıklama, ⌥ ile tıklama ya da bir eylem olabilir; üç parmakla sürükleme açıkken çalışmaz.
+- **Trackpad:** İstersen iki yöne de eylem atadığın uygulamalarda macOS’in yakınlaştırması ve masaüstü geçişi durur; ⌘ basılıyken macOS’inki çalışır.
 
 ## 1.3.4 — December 7, 2026
 

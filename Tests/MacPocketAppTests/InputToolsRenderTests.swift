@@ -74,6 +74,10 @@ final class InputToolsRenderTests: XCTestCase {
         settings.invertSwipe = true
         service.settings = settings
         try render("trackpad-inverted")
+        settings.blockSystemZoom = true
+        settings.blockSystemSpacesSwipe = true
+        service.settings = settings
+        try render("trackpad-system-blocked")
         settings.sideGesture = .halfTaps
         settings.pinchFingers = 3
         settings.excludedBundleIDs = ["com.apple.Terminal"]
