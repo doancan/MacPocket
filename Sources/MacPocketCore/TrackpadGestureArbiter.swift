@@ -18,7 +18,7 @@ public enum TrackpadSwipeDirection: String, Sendable {
 
 public enum TrackpadGestureEvent: Equatable, Sendable {
     case tap(TrackpadTapGesture, half: TrackpadHalf)
-    /// `steps` is at least 1: how many `degreesPerStep` turns this frame completed.
+    /// `steps` is at least 1: how many `degreesPerStep` turns this frame completed; always 1 without continuous rotation.
     case rotation(clockwise: Bool, steps: Int)
     case pinch(TrackpadPinchDirection, fingers: Int)
     case swipe(TrackpadSwipeDirection)
@@ -195,7 +195,7 @@ private struct SurfacePoint: Sendable {
 
 private struct MotionTracker: Sendable {
     private enum Phase: Sendable {
-        /// Watching; `anchors` is the finger set's position when it was last re-anchored.
+        /// Watching, not yet classified.
         case undecided
         case rotation
         case pinch
@@ -205,6 +205,7 @@ private struct MotionTracker: Sendable {
     }
 
     private var phase = Phase.undecided
+    /// The finger set's position when it was last re-anchored.
     private var anchors: [Int32: SurfacePoint] = [:]
     private var previous: [Int32: SurfacePoint] = [:]
     /// Signed turn of the fingers around their centroid since the anchors, in radians, counter-clockwise positive.
