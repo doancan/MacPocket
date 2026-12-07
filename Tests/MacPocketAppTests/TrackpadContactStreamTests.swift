@@ -52,13 +52,14 @@ final class TrackpadContactStreamTests: XCTestCase {
     func testUnsubscribingOneKeepsTheOtherAndTheLastStopsEverything() {
         let driver = FakeMultitouchDriver(), hub = TrackpadContactHub()
         let stream = TrackpadContactStream(driver: driver, hub: hub)
-        let a = Owner(), b = Owner(), countB = FrameCounter()
-        stream.subscribe(a, sink: { _, _, _ in }, devicesChanged: { _ in }, willSleep: {})
+        let a = Owner(), b = Owner(), countA = FrameCounter(), countB = FrameCounter()
+        stream.subscribe(a, sink: { _, _, _ in countA.increment() }, devicesChanged: { _ in }, willSleep: {})
         stream.subscribe(b, sink: { _, _, _ in countB.increment() }, devicesChanged: { _ in }, willSleep: {})
         stream.unsubscribe(a)
         XCTAssertTrue(stream.isRunning)
         XCTAssertEqual(driver.stopped, 0)
         hub.deliver(device: 1, contacts: [], timestamp: 0)
+        XCTAssertEqual(countA.count, 0, "an unsubscribed sink gets no more frames")
         XCTAssertEqual(countB.count, 1)
         stream.unsubscribe(b)
         XCTAssertFalse(stream.isRunning)
@@ -156,6 +157,35 @@ final class TrackpadContactStreamTests: XCTestCase {
         service.stopForModule()
         service.handle(.tap(.threeFingerTap, half: .left))
         XCTAssertEqual(recorder.performed.count, 1, "a stopped module does nothing")
+    }
+
+    func testGesturesStopForSleepAndWorkAgainAfterWake() async {
+        let driver = FakeMultitouchDriver(), hub = TrackpadContactHub()
+        let stream = TrackpadContactStream(driver: driver, hub: hub)
+        let defaults = temporaryDefaults()
+        let recorder = RecordingInputActions(defaults: defaults)
+        let service = TrackpadGestureService(defaults: defaults, stream: stream, executor: recorder, usesHardware: false,
+                                             secondsSinceLeftClick: { .infinity }, systemPreferences: { [] })
+        service.start()
+        service.settings.enabled = true
+        let fingers = (1...3).map { SwitcherGestureContact(id: Int32($0), x: 0.3 + Double($0) * 0.05, y: 0.5) }
+        func tap(at time: Double) {
+            hub.deliver(device: 1, contacts: [], timestamp: time)
+            hub.deliver(device: 1, contacts: fingers, timestamp: time + 0.05)
+            hub.deliver(device: 1, contacts: [], timestamp: time + 0.1)
+        }
+        driver.willSleep?()
+        XCTAssertFalse(stream.isRunning)
+        tap(at: 1)
+        driver.changed?(true)
+        XCTAssertTrue(stream.isRunning, "wake starts the devices again")
+        XCTAssertEqual(service.activeConfiguration, .tapsOnly)
+        tap(at: 2)
+        for _ in 0..<50 where recorder.performed.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(recorder.performed.map(\.action), [.middleClick], "only the tap after wake acts")
+        service.stopForModule()
+        XCTAssertEqual(stream.subscriberCount, 0)
     }
 
     func testATapThatWasAlsoAPhysicalClickDoesNothing() {

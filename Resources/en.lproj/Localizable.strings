@@ -420,8 +420,8 @@
 "Görsel" = "Image";
 "Görüntüler yalnız bellekte tutulur; diske kaydedilmez." = "Images are kept in memory only and never saved to disk.";
 "Görünüm" = "Appearance";
-"Görünüm, menü çubuğu, izleme ve pencere geçişi ayarları JSON dosyasına yazılır. İçe aktarma mevcut ayarların yerini alır." = "Appearance, menu bar, monitoring and window switcher settings are saved as a JSON file. Importing replaces your current settings.";
-"Görünüm, menü çubuğu, izleme ve pencere geçişi ayarları varsayılanlara döner. Dil seçimi ve güç geçmişi korunur." = "Appearance, menu bar, monitoring and window switcher settings return to their defaults. Your language choice and power history are kept.";
+"Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) JSON dosyasına yazılır. İçe aktarma mevcut ayarların yerini alır." = "Appearance, menu bar, monitoring, window switcher and tool settings (mouse and trackpad included) are saved as a JSON file. Importing replaces your current settings.";
+"Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) varsayılanlara döner. Dil seçimi ve güç geçmişi korunur." = "Appearance, menu bar, monitoring, window switcher and tool settings (mouse and trackpad included) return to their defaults. Your language choice and power history are kept.";
 "Göster" = "Show";
 "Güncellemeler" = "Updates";
 "Güncellemeler kontrol ediliyor…" = "Checking for updates…";

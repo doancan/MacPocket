@@ -100,12 +100,21 @@ public enum AppCommandCatalog {
         for suffix in ["…", "..."] where text.hasSuffix(suffix) {
             text = String(text.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
         }
-        return text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        return text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: foldingLocale)
     }
 
+    private static let foldingLocale = Locale(identifier: "en_US_POSIX")
+
     public static func matches(_ title: String, anyOf titles: [String]) -> Bool {
+        matches(title, anyOfNormalized: normalizedTitles(titles))
+    }
+
+    /// `titles` folded once, for a walk that compares many menu items against them.
+    public static func normalizedTitles(_ titles: [String]) -> Set<String> { Set(titles.map(normalizedTitle)) }
+
+    public static func matches(_ title: String, anyOfNormalized titles: Set<String>) -> Bool {
         let normalized = normalizedTitle(title)
-        return !normalized.isEmpty && titles.contains { normalizedTitle($0) == normalized }
+        return !normalized.isEmpty && titles.contains(normalized)
     }
 }
 

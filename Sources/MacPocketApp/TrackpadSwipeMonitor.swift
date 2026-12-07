@@ -63,19 +63,22 @@ import MacPocketCore
 final class TrackpadContactHub: @unchecked Sendable {
     typealias Sink = @Sendable (_ device: UInt64,_ contacts: [SwitcherGestureContact]?,_ timestamp: Double) -> Void
     static let shared = TrackpadContactHub()
-    // `sinks` is only read and written under `lock`; delivery iterates a copy taken under the lock.
+    // `sinks` and `delivery` are only read and written under `lock`. `delivery` is rebuilt whenever `sinks` changes,
+    // so a frame takes one reference to it under the lock instead of copying the dictionary's values.
     private let lock = NSLock()
     private var sinks: [ObjectIdentifier: Sink] = [:]
+    private var delivery: [Sink] = []
 
     func set(_ sink: Sink?,for owner: ObjectIdentifier) {
         lock.lock()
         sinks[owner] = sink
+        delivery = Array(sinks.values)
         lock.unlock()
     }
 
     func deliver(device: UInt64,contacts: [SwitcherGestureContact]?,timestamp: Double) {
         lock.lock()
-        let current = Array(sinks.values)
+        let current = delivery
         lock.unlock()
         for sink in current { sink(device,contacts,timestamp) }
     }
@@ -246,6 +249,7 @@ enum TrackpadContactDecoder {
         if count == 0 { return [] }
         guard let touches else { return nil }
         var result: [SwitcherGestureContact] = []
+        result.reserveCapacity(count)
         for index in 0..<count {
             let base = touches + index * 96,state = base.loadUnaligned(fromByteOffset: 20,as: Int32.self)
             guard (0...7).contains(state) else { return nil }
