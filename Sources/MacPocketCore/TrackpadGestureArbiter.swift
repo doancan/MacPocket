@@ -1,0 +1,374 @@
+import Foundation
+
+/// The half of the trackpad a tap landed on, split at the middle of its width.
+public enum TrackpadHalf: String, Sendable {
+    case left, right
+}
+
+public enum TrackpadPinchDirection: String, Sendable {
+    /// Fingers moving together (pinch in).
+    case close
+    /// Fingers moving apart (spread out).
+    case open
+}
+
+public enum TrackpadSwipeDirection: String, Sendable {
+    case left, right
+}
+
+public enum TrackpadGestureEvent: Equatable, Sendable {
+    case tap(TrackpadTapGesture, half: TrackpadHalf)
+    /// `steps` is at least 1: how many `degreesPerStep` turns this frame completed; always 1 without continuous rotation.
+    case rotation(clockwise: Bool, steps: Int)
+    case pinch(TrackpadPinchDirection, fingers: Int)
+    case swipe(TrackpadSwipeDirection)
+}
+
+/// Pure per-device gesture recognizer over trackpad contact frames. It tells apart taps, two-finger rotation,
+/// pinch/spread and four-finger horizontal swipes, and gives up on anything else (scrolling, system gestures).
+///
+/// A touch session runs from the first finger down to the frame where all fingers are up. Its motion is split
+/// into common translation, change of spread and turning around the centroid; once one of them clearly dominates
+/// the session is classified and stays classified until every finger lifts, so a rotation never also pinches,
+/// a scroll never rotates and a swipe never taps. Only gestures enabled in the configuration take part: a
+/// disabled gesture neither fires nor competes with the others. Each device must first report all fingers up,
+/// so a gesture that began before listening started never fires.
+///
+/// Coordinates are the contact stream's: normalized 0...1 per side, y growing upwards. Tap rules use them as
+/// they are; rotation, pinch and swipe stretch x by `Configuration.aspect` so that distances and angles match
+/// the physical surface. Motion distances below are in units of the trackpad's height.
+public struct TrackpadGestureArbiter: Sendable {
+    public struct Configuration: Equatable, Sendable {
+        public static let degreesPerStepRange: ClosedRange<Double> = 15...45
+        public static let defaultDegreesPerStep = 30.0
+        public static let aspectRange: ClosedRange<Double> = 1...2.5
+        /// Width over height of a typical built-in trackpad.
+        public static let defaultAspect = 1.6
+
+        public let taps: Bool
+        public let rotation: Bool
+        public let pinch: Bool
+        public let swipe: Bool
+        /// 2 or 3; anything else falls back to 2.
+        public let pinchFingers: Int
+        public let degreesPerStep: Double
+        /// Keep stepping while the fingers keep turning; otherwise at most one step per touch session.
+        public let continuousRotation: Bool
+        /// Physical width over height of the trackpad, to undo the distortion of normalized coordinates.
+        public let aspect: Double
+
+        public init(taps: Bool = false, rotation: Bool = false, pinch: Bool = false, swipe: Bool = false,
+                    pinchFingers: Int = 2, degreesPerStep: Double = defaultDegreesPerStep,
+                    continuousRotation: Bool = true, aspect: Double = defaultAspect) {
+            self.taps = taps
+            self.rotation = rotation
+            self.pinch = pinch
+            self.swipe = swipe
+            self.pinchFingers = pinchFingers == 3 ? 3 : 2
+            self.degreesPerStep = degreesPerStep.isFinite ? degreesPerStep.clamped(to: Self.degreesPerStepRange) : Self.defaultDegreesPerStep
+            self.continuousRotation = continuousRotation
+            self.aspect = aspect.isFinite ? aspect.clamped(to: Self.aspectRange) : Self.defaultAspect
+        }
+
+        public static let tapsOnly = Configuration(taps: true)
+    }
+
+    /// Longest touch that still counts as a tap, in seconds.
+    public static let maximumTapDuration = 0.25
+    /// Largest distance any finger may travel during a tap, in normalized units (0...1 per side).
+    public static let tapMovementThreshold = 0.04
+    /// Net motion a session needs before it is classified, about 4 mm on a built-in trackpad. Clearly above the
+    /// jitter of resting fingers, small enough that a deliberate gesture is recognized almost at once.
+    public static let decisionTravel = 0.05
+    /// Translation must beat the shape change (spread or turn) by this factor to count as a scroll or swipe.
+    /// Rotating or pinching around one resting finger moves the centroid exactly as far as the shape changes,
+    /// so a factor of 2 keeps those pivot gestures out while two parallel fingers are far beyond it.
+    public static let translationDominance = 2.0
+    /// Rotation and pinch must beat each other by this factor; real hands always mix a little of both.
+    public static let shapeDominance = 1.5
+    /// A session that moved this far without a clear winner is left alone until all fingers lift.
+    public static let undecidedTravelLimit = 0.15
+    /// Spread ratio a pinch must reach: 1.25 apart (open) or 1/1.25 together (close). A quarter is a clear
+    /// intent yet reachable with fingers that start close together.
+    public static let pinchRatio = 1.25
+    /// Horizontal centroid travel that completes a four-finger swipe, about 1.2 cm on a built-in trackpad.
+    public static let swipeTravel = 0.15
+    /// A swipe must be this many times more horizontal than vertical.
+    public static let swipeAxisDominance = 2.0
+    /// Below this mean distance from the centroid the spread ratio is not meaningful.
+    static let minimumSpread = 0.01
+    static let maximumContacts = 10
+
+    public let configuration: Configuration
+    private var devices: [UInt64: Device] = [:]
+
+    public init(configuration: Configuration) { self.configuration = configuration }
+
+    /// `contacts` nil means an undecodable frame, [] a genuine all-fingers-up frame. Returns the gestures this
+    /// frame completed; at most one today.
+    public mutating func process(device key: UInt64, contacts: [SwitcherGestureContact]?, timestamp: Double) -> [TrackpadGestureEvent] {
+        var device = devices[key] ?? Device()
+        defer { devices[key] = device }
+        guard let contacts, Self.isValid(contacts), timestamp.isFinite, timestamp >= device.lastTimestamp else {
+            device = Device()
+            return []
+        }
+        device.lastTimestamp = timestamp
+        guard device.armed else {
+            device.armed = contacts.isEmpty
+            return []
+        }
+        if contacts.isEmpty {
+            defer { device.session = nil }
+            guard configuration.taps, let tap = device.session?.tap.completed(at: timestamp) else { return [] }
+            return [tap]
+        }
+        var session = device.session ?? Session(tap: TapTracker(start: timestamp))
+        session.tap.track(contacts, at: timestamp)
+        let events = session.motion.track(contacts, configuration: configuration)
+        if session.motion.isClaimed { session.tap.cancelled = true }
+        device.session = session
+        return events
+    }
+
+    private static func isValid(_ contacts: [SwitcherGestureContact]) -> Bool {
+        contacts.count <= maximumContacts && Set(contacts.map(\.id)).count == contacts.count
+            && contacts.allSatisfy { $0.x.isFinite && $0.y.isFinite && (0...1).contains($0.x) && (0...1).contains($0.y) }
+    }
+
+    private struct Device: Sendable {
+        var armed = false
+        var lastTimestamp = -Double.infinity
+        var session: Session?
+    }
+
+    private struct Session: Sendable {
+        var tap: TapTracker
+        var motion = MotionTracker()
+    }
+}
+
+// MARK: - Tap
+
+/// A tap is fingers landing and lifting again quickly without moving; the most fingers seen decides the count.
+private struct TapTracker: Sendable {
+    let start: Double
+    var origins: [Int32: (x: Double, y: Double)] = [:]
+    var mostFingers = 0
+    var half = TrackpadHalf.left
+    var cancelled = false
+
+    init(start: Double) { self.start = start }
+
+    mutating func track(_ contacts: [SwitcherGestureContact], at timestamp: Double) {
+        if contacts.count > mostFingers {
+            mostFingers = contacts.count
+            let centroidX = contacts.reduce(0) { $0 + $1.x } / Double(contacts.count)
+            half = centroidX < 0.5 ? .left : .right
+        }
+        for contact in contacts {
+            guard let origin = origins[contact.id] else {
+                origins[contact.id] = (contact.x, contact.y)
+                continue
+            }
+            if hypot(contact.x - origin.x, contact.y - origin.y) > TrackpadGestureArbiter.tapMovementThreshold { cancelled = true }
+        }
+        if mostFingers > 4 || timestamp - start > TrackpadGestureArbiter.maximumTapDuration { cancelled = true }
+    }
+
+    func completed(at timestamp: Double) -> TrackpadGestureEvent? {
+        guard !cancelled, timestamp - start <= TrackpadGestureArbiter.maximumTapDuration,
+              let gesture = TrackpadTapGesture.allCases.first(where: { $0.fingers == mostFingers }) else { return nil }
+        return .tap(gesture, half: half)
+    }
+}
+
+// MARK: - Rotation, pinch, swipe
+
+private struct SurfacePoint: Sendable {
+    var x: Double
+    var y: Double
+    static func - (lhs: SurfacePoint, rhs: SurfacePoint) -> SurfacePoint { SurfacePoint(x: lhs.x - rhs.x, y: lhs.y - rhs.y) }
+    var length: Double { hypot(x, y) }
+    var angle: Double { atan2(y, x) }
+}
+
+private struct MotionTracker: Sendable {
+    private enum Phase: Sendable {
+        /// Watching, not yet classified.
+        case undecided
+        case rotation
+        case pinch
+        case swipe
+        /// Not ours (a scroll, a system gesture, a changed finger set) or already fired: quiet until all lift.
+        case finished
+    }
+
+    private var phase = Phase.undecided
+    /// The finger set's position when it was last re-anchored.
+    private var anchors: [Int32: SurfacePoint] = [:]
+    private var previous: [Int32: SurfacePoint] = [:]
+    /// Signed turn of the fingers around their centroid since the anchors, in radians, counter-clockwise positive.
+    private var turn = 0.0
+    /// Part of `turn` already reported as rotation steps.
+    private var reportedTurn = 0.0
+
+    /// Whether the session was classified as one of our gestures; such a session is never also a tap.
+    private(set) var isClaimed = false
+
+    mutating func track(_ contacts: [SwitcherGestureContact], configuration: TrackpadGestureArbiter.Configuration) -> [TrackpadGestureEvent] {
+        guard phase != .finished else { return [] }
+        let points = Dictionary(uniqueKeysWithValues: contacts.map { ($0.id, SurfacePoint(x: $0.x * configuration.aspect, y: $0.y)) })
+        guard Set(points.keys) == Set(anchors.keys) else {
+            fingersChanged(to: points)
+            return []
+        }
+        turn += Self.turnStep(from: previous, to: points)
+        previous = points
+        let motion = MotionSample(anchors: anchors, points: points, turn: turn)
+        if phase == .undecided { classify(motion, fingers: points.count, configuration: configuration) }
+        switch phase {
+        case .rotation: return rotationSteps(configuration)
+        case .pinch: return pinchEvent(motion, fingers: points.count)
+        case .swipe: return swipeEvent(motion)
+        case .undecided, .finished: return []
+        }
+    }
+
+    /// While undecided, a finger joining re-anchors (staggered landing). A finger leaving or being replaced,
+    /// or any change once classified, ends the session's gestures: the remaining fingers of an uneven lift must
+    /// not read as a rotation or pinch.
+    private mutating func fingersChanged(to points: [Int32: SurfacePoint]) {
+        let lost = !Set(anchors.keys).isSubset(of: Set(points.keys))
+        guard phase == .undecided, !lost || anchors.count < 2, points.count <= 4 else {
+            phase = .finished
+            return
+        }
+        anchors = points
+        previous = points
+        turn = 0
+    }
+
+    private mutating func classify(_ motion: MotionSample, fingers: Int, configuration: TrackpadGestureArbiter.Configuration) {
+        typealias Arbiter = TrackpadGestureArbiter
+        guard fingers >= 2 else { return }
+        let rotationEnabled = configuration.rotation && fingers == 2
+        let pinchEnabled = configuration.pinch && fingers == configuration.pinchFingers
+        let swipeEnabled = configuration.swipe && fingers == 4
+        let translation = motion.translation.length
+        // Any shape change keeps a motion from being a scroll or swipe, whether or not its gesture is enabled.
+        if translation >= Arbiter.decisionTravel,
+           translation >= Arbiter.translationDominance * max(abs(motion.arc), abs(motion.spreadChange)) {
+            claim(swipeEnabled ? .swipe : .finished)
+            return
+        }
+        // Between rotation and pinch only enabled gestures compete, so a disabled one cannot claim the other's motion.
+        let arc = rotationEnabled ? abs(motion.arc) : 0
+        let spread = pinchEnabled ? abs(motion.spreadChange) : 0
+        if arc >= Arbiter.decisionTravel, arc >= Arbiter.shapeDominance * spread {
+            claim(.rotation)
+        } else if spread >= Arbiter.decisionTravel, spread >= Arbiter.shapeDominance * arc {
+            claim(.pinch)
+        } else if max(translation, abs(motion.arc), abs(motion.spreadChange)) >= Arbiter.undecidedTravelLimit {
+            phase = .finished
+        }
+    }
+
+    private mutating func claim(_ classified: Phase) {
+        phase = classified
+        isClaimed = classified != .finished
+    }
+
+    private mutating func rotationSteps(_ configuration: TrackpadGestureArbiter.Configuration) -> [TrackpadGestureEvent] {
+        let stepAngle = configuration.degreesPerStep * .pi / 180
+        let pending = turn - reportedTurn
+        let steps = Int(abs(pending) / stepAngle)
+        guard steps > 0 else { return [] }
+        // Keep the remainder so reversing direction needs a full step back, not a hair.
+        reportedTurn += (pending < 0 ? -1 : 1) * Double(steps) * stepAngle
+        guard configuration.continuousRotation else {
+            phase = .finished
+            return [.rotation(clockwise: pending < 0, steps: 1)]
+        }
+        return [.rotation(clockwise: pending < 0, steps: steps)]
+    }
+
+    private mutating func pinchEvent(_ motion: MotionSample, fingers: Int) -> [TrackpadGestureEvent] {
+        let ratio = motion.spread / max(motion.anchorSpread, TrackpadGestureArbiter.minimumSpread)
+        let direction: TrackpadPinchDirection
+        if ratio >= TrackpadGestureArbiter.pinchRatio {
+            direction = .open
+        } else if ratio <= 1 / TrackpadGestureArbiter.pinchRatio {
+            direction = .close
+        } else {
+            return []
+        }
+        phase = .finished
+        return [.pinch(direction, fingers: fingers)]
+    }
+
+    /// The axis is judged as the hand travels, not at the decision: a swipe may start slightly diagonal, and a
+    /// hand that turns vertical is no swipe, however far it went sideways.
+    private mutating func swipeEvent(_ motion: MotionSample) -> [TrackpadGestureEvent] {
+        typealias Arbiter = TrackpadGestureArbiter
+        let horizontal = abs(motion.translation.x), vertical = abs(motion.translation.y)
+        let horizontalDominates = horizontal >= Arbiter.swipeAxisDominance * vertical
+        if vertical >= Arbiter.decisionTravel, !horizontalDominates {
+            phase = .finished
+            return []
+        }
+        guard horizontal >= Arbiter.swipeTravel, horizontalDominates else { return [] }
+        phase = .finished
+        return [.swipe(motion.translation.x < 0 ? .left : .right)]
+    }
+
+    /// Mean change of each finger's angle around the centroid between two frames, weighted by its distance from
+    /// the centroid so a finger sitting on the centroid (whose angle is noise) does not count.
+    private static func turnStep(from old: [Int32: SurfacePoint], to new: [Int32: SurfacePoint]) -> Double {
+        guard !old.isEmpty else { return 0 }
+        let oldCentroid = centroid(old), newCentroid = centroid(new)
+        var weighted = 0.0, totalWeight = 0.0
+        for (id, point) in new {
+            guard let before = old[id] else { continue }
+            let from = before - oldCentroid, to = point - newCentroid
+            let weight = min(from.length, to.length)
+            guard weight > TrackpadGestureArbiter.minimumSpread else { continue }
+            weighted += weight * remainder(to.angle - from.angle, 2 * .pi)
+            totalWeight += weight
+        }
+        return totalWeight > 0 ? weighted / totalWeight : 0
+    }
+
+    fileprivate static func centroid(_ points: [Int32: SurfacePoint]) -> SurfacePoint {
+        let count = Double(max(points.count, 1))
+        return SurfacePoint(x: points.values.reduce(0) { $0 + $1.x } / count, y: points.values.reduce(0) { $0 + $1.y } / count)
+    }
+}
+
+/// Net motion of a finger set since its anchors, in physical (aspect-corrected) units.
+private struct MotionSample {
+    let translation: SurfacePoint
+    /// Mean distance of the fingers from their centroid, now and at the anchors.
+    let spread: Double
+    let anchorSpread: Double
+    /// Distance each finger travelled along its circle around the centroid, signed like the turn.
+    let arc: Double
+
+    var spreadChange: Double { spread - anchorSpread }
+
+    init(anchors: [Int32: SurfacePoint], points: [Int32: SurfacePoint], turn: Double) {
+        let anchorCentroid = MotionTracker.centroid(anchors), centroid = MotionTracker.centroid(points)
+        translation = centroid - anchorCentroid
+        anchorSpread = Self.meanDistance(anchors, from: anchorCentroid)
+        spread = Self.meanDistance(points, from: centroid)
+        arc = turn * (spread + anchorSpread) / 2
+    }
+
+    private static func meanDistance(_ points: [Int32: SurfacePoint], from center: SurfacePoint) -> Double {
+        points.values.reduce(0) { $0 + ($1 - center).length } / Double(max(points.count, 1))
+    }
+}
+
+private extension Double {
+    func clamped(to range: ClosedRange<Double>) -> Double { Swift.min(Swift.max(self, range.lowerBound), range.upperBound) }
+}

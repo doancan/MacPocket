@@ -4,18 +4,19 @@ import Carbon
 import Combine
 import MacPocketCore
 
-/// Recognizes taps on the contact stream's callback thread. One lock owns the recognizer; only the finished tap
-/// crosses to the main actor, and a generation check drops taps queued before a stop or reconfiguration.
+/// Recognizes taps on the contact stream's callback thread with an arbiter that has only taps enabled. One lock
+/// owns the arbiter; only the finished tap crosses to the main actor, and a generation check drops taps queued
+/// before a stop or reconfiguration.
 final class TrackpadTapRelay: @unchecked Sendable {
     private let lock = NSLock()
-    private var recognizer = TrackpadTapRecognizer()
+    private var arbiter = TrackpadGestureArbiter(configuration: .tapsOnly)
     private var generation = UUID()
     @MainActor private var receiver: (@MainActor (TrackpadTapGesture) -> Void)?
 
     @MainActor func configure(receive: @escaping @MainActor (TrackpadTapGesture) -> Void) {
         lock.lock()
         generation = UUID()
-        recognizer = TrackpadTapRecognizer()
+        arbiter = TrackpadGestureArbiter(configuration: .tapsOnly)
         lock.unlock()
         receiver = receive
     }
@@ -23,16 +24,19 @@ final class TrackpadTapRelay: @unchecked Sendable {
     @MainActor func stop() {
         lock.lock()
         generation = UUID()
-        recognizer = TrackpadTapRecognizer()
+        arbiter = TrackpadGestureArbiter(configuration: .tapsOnly)
         lock.unlock()
         receiver = nil
     }
 
     func process(device: UInt64, contacts: [SwitcherGestureContact]?, timestamp: Double) {
         lock.lock()
-        let tap = recognizer.process(device: device, contacts: contacts, timestamp: timestamp), epoch = generation
+        let events = arbiter.process(device: device, contacts: contacts, timestamp: timestamp), epoch = generation
         lock.unlock()
-        guard let tap else { return }
+        for case .tap(let tap, _) in events { deliver(tap, epoch: epoch) }
+    }
+
+    private func deliver(_ tap: TrackpadTapGesture, epoch: UUID) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.lock.lock()
@@ -140,7 +144,7 @@ final class TrackpadTapRelay: @unchecked Sendable {
         guard moduleRunning, settings.enabled, !usesHardware || (AXIsProcessTrusted() && !IsSecureEventInputEnabled()) else { return }
         // Pressing the trackpad down with three fingers is a click, not a tap: it already clicked, so a second
         // (synthetic) action would act twice, e.g. open a link in this tab and in a new one.
-        guard secondsSinceLeftClick() > TrackpadTapRecognizer.maximumDuration + Self.clickLatency else { return }
+        guard secondsSinceLeftClick() > TrackpadGestureArbiter.maximumTapDuration + Self.clickLatency else { return }
         let binding = settings.binding(for: tap)
         guard binding.isExecutable, executor.isAvailable(binding.action) else { return }
         executor.perform(binding)
