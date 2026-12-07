@@ -175,27 +175,55 @@ final class TrackpadGestureArbiterTapTests: XCTestCase {
 }
 
 final class TrackpadGestureSettingsTests: XCTestCase {
+    private let lookUp: [[String: Any]] = [["TrackpadThreeFingerTapGesture": 2], ["TrackpadThreeFingerTapGesture": 0]]
+
     func testDefaultsAreOffWithThreeFingerTapAsMiddleClick() {
         let settings = TrackpadGestureSettings()
         XCTAssertFalse(settings.enabled)
-        XCTAssertEqual(settings.binding(for: .threeFingerTap).action, .middleClick)
-        XCTAssertEqual(settings.binding(for: .fourFingerTap).action, .native)
+        XCTAssertEqual(settings.explicitBinding(for: .threeFingerTap, application: nil)?.action, .middleClick)
+        for gesture in TrackpadGesture.allCases where gesture != .threeFingerTap {
+            XCTAssertNil(settings.explicitBinding(for: gesture, application: nil), "\(gesture) starts off")
+        }
+        XCTAssertEqual(settings.binding(for: .threeFingerTap, application: nil).action, .native, "nothing acts while the switch is off")
+        XCTAssertNil(settings.arbiterConfiguration())
         XCTAssertEqual(TrackpadTapGesture.allCases.map(\.rawValue), ["threeFingerTap", "fourFingerTap"])
+        XCTAssertEqual(TrackpadGesture.allCases.map(\.rawValue),
+                       ["threeFingerTap", "fourFingerTap", "rotateClockwise", "rotateCounterClockwise", "pinchClose", "pinchOpen",
+                        "swipeLeft", "swipeRight", "fourFingerTapLeftHalf", "fourFingerTapRightHalf"], "persisted keys")
+    }
+
+    func testTurningTheSwitchOnStartsOnlyTheThreeFingerTap() throws {
+        var settings = TrackpadGestureSettings()
+        settings.enabled = true
+        let configuration = try XCTUnwrap(settings.arbiterConfiguration())
+        XCTAssertEqual(configuration, .init(taps: true))
+        XCTAssertNil(settings.command(for: .rotation(clockwise: true, steps: 1), application: nil))
+        XCTAssertNil(settings.command(for: .pinch(.close, fingers: 2), application: nil))
+        XCTAssertNil(settings.command(for: .swipe(.right), application: nil))
     }
 
     func testRoundTripAndCorruptData() {
         let defaults = temporaryDefaults()
         var settings = TrackpadGestureSettings()
         settings.enabled = true
-        settings.set(.init(.missionControl), for: .fourFingerTap)
+        settings.set(.init(.missionControl), for: .fourFingerTap, application: nil)
+        settings.set(.init(.nextTab), for: .rotateClockwise, application: "com.example.editor")
+        settings.excludedBundleIDs = ["com.example.game"]
+        settings.pinchFingers = 3
+        settings.rotationSensitivity = .high
+        settings.continuousRotation = false
+        settings.sideGesture = .halfTaps
+        settings.invertSwipe = true
         settings.save(to: defaults)
         XCTAssertEqual(TrackpadGestureSettings.load(from: defaults), settings)
-        defaults.set(Data(#"{"enabled":true,"bindings":{"fourFingerTap":{"action":"warp"},"sixFingerTap":{"action":"copy"}}}"#.utf8),
+        defaults.set(Data(#"{"enabled":true,"bindings":{"fourFingerTap":{"action":"warp"},"sixFingerTap":{"action":"copy"}},"rotationSensitivity":"wild","pinchFingers":5}"#.utf8),
                      forKey: TrackpadGestureSettings.storageKey)
         let loaded = TrackpadGestureSettings.load(from: defaults)
         XCTAssertTrue(loaded.enabled)
-        XCTAssertEqual(loaded.binding(for: .fourFingerTap).action, .native, "an unknown action does nothing")
+        XCTAssertEqual(loaded.binding(for: .fourFingerTap, application: nil).action, .native, "an unknown action does nothing")
         XCTAssertNil(loaded.bindings["sixFingerTap"])
+        XCTAssertEqual(loaded.rotationSensitivity, .medium, "an unknown sensitivity falls back alone")
+        XCTAssertEqual(loaded.pinchFingers, 2)
         defaults.set(Data("bad".utf8), forKey: TrackpadGestureSettings.storageKey)
         XCTAssertEqual(TrackpadGestureSettings.load(from: defaults), TrackpadGestureSettings())
     }
@@ -207,17 +235,155 @@ final class TrackpadGestureSettingsTests: XCTestCase {
         defaults.set(Data(stored.utf8), forKey: TrackpadGestureSettings.storageKey)
         let loaded = TrackpadGestureSettings.load(from: defaults)
         XCTAssertTrue(loaded.enabled)
-        XCTAssertEqual(loaded.binding(for: .threeFingerTap), .init(.shortcut, shortcut: .init(keyCode: 8, modifiers: [.command, .control])))
-        XCTAssertEqual(loaded.binding(for: .fourFingerTap), .init(.missionControl))
+        XCTAssertEqual(loaded.binding(for: .threeFingerTap, application: nil), .init(.shortcut, shortcut: .init(keyCode: 8, modifiers: [.command, .control])))
+        XCTAssertEqual(loaded.binding(for: .fourFingerTap, application: nil), .init(.missionControl))
+    }
+
+    func testA134BlobWithOnlyTapsNeverStartsTheNewGestures() throws {
+        let defaults = temporaryDefaults()
+        defaults.set(Data(#"{"enabled":true,"bindings":{"threeFingerTap":{"action":"middleClick"}}}"#.utf8), forKey: TrackpadGestureSettings.storageKey)
+        let loaded = TrackpadGestureSettings.load(from: defaults)
+        XCTAssertEqual(try XCTUnwrap(loaded.arbiterConfiguration()), .init(taps: true), "rotation, pinch and swipe stay unrecognized")
+        for gesture in TrackpadGesture.allCases where !gesture.isTap {
+            XCTAssertFalse(loaded.isAssigned(gesture), "\(gesture)")
+        }
+        XCTAssertEqual(loaded.sideGesture, .swipe)
+        XCTAssertEqual(loaded.command(for: .tap(.fourFingerTap, half: .left), application: nil), nil)
+    }
+
+    func testAProfileBiggerThanTheOldLimitStillLoads() {
+        let defaults = temporaryDefaults()
+        var settings = TrackpadGestureSettings()
+        let everything = Dictionary(uniqueKeysWithValues: TrackpadGesture.allCases.map { ($0.rawValue, MouseButtonBinding(.shortcut, shortcut: .init(keyCode: 8, modifiers: .command))) })
+        for index in 0..<120 { settings.profiles["com.example.app\(index)"] = everything }
+        settings.save(to: defaults)
+        XCTAssertGreaterThan(defaults.data(forKey: TrackpadGestureSettings.storageKey)?.count ?? 0, 65_536)
+        XCTAssertEqual(TrackpadGestureSettings.load(from: defaults), settings)
+    }
+
+    func testLoadDropsInvalidProfilesAndExclusions() {
+        let defaults = temporaryDefaults()
+        let stored = #"{"enabled":true,"profiles":{"":{"pinchOpen":{"action":"copy"}},"com.example.a":{"pinchOpen":{"action":"copy"},"tenFingerTap":{"action":"copy"}}},"excludedBundleIDs":["","b","b"]}"#
+        defaults.set(Data(stored.utf8), forKey: TrackpadGestureSettings.storageKey)
+        let loaded = TrackpadGestureSettings.load(from: defaults)
+        XCTAssertEqual(loaded.profiles, ["com.example.a": ["pinchOpen": .init(.copy)]])
+        XCTAssertEqual(loaded.excludedBundleIDs, ["b"])
+    }
+
+    func testProfilesInheritOptOutAndExclusionsWinLikeMouseButtons() {
+        var settings = TrackpadGestureSettings()
+        settings.enabled = true
+        settings.set(.init(.closeTab), for: .pinchClose, application: nil)
+        settings.set(.init(.copy), for: .pinchOpen, application: "com.example.editor")
+        settings.set(.init(.native), for: .pinchClose, application: "com.example.editor")
+        settings.excludedBundleIDs = ["com.example.game"]
+        XCTAssertEqual(settings.binding(for: .pinchClose, application: "com.example.other").action, .closeTab, "a missing profile inherits")
+        XCTAssertEqual(settings.binding(for: .pinchClose, application: "com.example.editor").action, .native, "explicit native opts out")
+        XCTAssertEqual(settings.binding(for: .pinchOpen, application: "com.example.editor").action, .copy)
+        XCTAssertEqual(settings.binding(for: .pinchOpen, application: nil).action, .native)
+        XCTAssertEqual(settings.binding(for: .pinchClose, application: "com.example.game").action, .native, "an excluded app gets nothing")
+        XCTAssertTrue(settings.isAssigned(.pinchOpen), "a gesture assigned only in a profile is still recognized")
+        XCTAssertEqual(settings.arbiterConfiguration()?.pinch, true)
+        settings.enabled = false
+        XCTAssertEqual(settings.binding(for: .pinchClose, application: nil).action, .native)
+    }
+
+    func testEventsMapToTheirSlotsAndRotationStepsRepeat() {
+        var settings = TrackpadGestureSettings()
+        settings.enabled = true
+        for gesture in TrackpadGesture.allCases { settings.set(.init(gesture.suggestedAction), for: gesture, application: nil) }
+        XCTAssertEqual(settings.command(for: .rotation(clockwise: true, steps: 3), application: nil),
+                       .init(gesture: .rotateClockwise, binding: .init(.nextTab), repeats: 3))
+        XCTAssertEqual(settings.command(for: .rotation(clockwise: false, steps: 1), application: nil)?.binding.action, .previousTab)
+        XCTAssertEqual(settings.command(for: .pinch(.close, fingers: 2), application: nil)?.binding.action, .closeTab)
+        XCTAssertEqual(settings.command(for: .pinch(.open, fingers: 2), application: nil)?.binding.action, .reopenTab)
+        XCTAssertEqual(settings.command(for: .tap(.threeFingerTap, half: .right), application: nil)?.binding.action, .middleClick)
+        XCTAssertEqual(settings.command(for: .tap(.fourFingerTap, half: .left), application: nil)?.gesture, .fourFingerTap)
+        // Content follows the fingers: a swipe to the right brings in the left sidebar.
+        XCTAssertEqual(settings.command(for: .swipe(.right), application: nil)?.binding.action, .leftSidebar)
+        XCTAssertEqual(settings.command(for: .swipe(.left), application: nil)?.binding.action, .rightSidebar)
+        settings.invertSwipe = true
+        XCTAssertEqual(settings.command(for: .swipe(.right), application: nil)?.binding.action, .rightSidebar)
+        XCTAssertEqual(settings.command(for: .swipe(.left), application: nil)?.binding.action, .leftSidebar)
+    }
+
+    func testHalfTapsReplaceTheFourFingerTapAndTheSwipes() throws {
+        var settings = TrackpadGestureSettings()
+        settings.enabled = true
+        settings.set(.init(.missionControl), for: .fourFingerTap, application: nil)
+        settings.set(.init(.leftSidebar), for: .swipeRight, application: nil)
+        settings.set(.init(.leftSidebar), for: .fourFingerTapLeftHalf, application: nil)
+        XCTAssertEqual(try XCTUnwrap(settings.arbiterConfiguration()).swipe, true)
+        XCTAssertEqual(settings.command(for: .tap(.fourFingerTap, half: .left), application: nil)?.binding.action, .missionControl,
+                       "half taps are inert while swiping is chosen")
+        settings.sideGesture = .halfTaps
+        let configuration = try XCTUnwrap(settings.arbiterConfiguration())
+        XCTAssertFalse(configuration.swipe, "swipes are not recognized while half taps are chosen")
+        XCTAssertTrue(configuration.taps)
+        XCTAssertEqual(settings.command(for: .tap(.fourFingerTap, half: .left), application: nil)?.binding.action, .leftSidebar)
+        XCTAssertNil(settings.command(for: .tap(.fourFingerTap, half: .right), application: nil),
+                     "an unassigned half does nothing; the whole-trackpad tap never stands in for it")
+        XCTAssertNil(settings.command(for: .swipe(.right), application: nil))
+        settings.set(.init(.native), for: .fourFingerTapLeftHalf, application: "com.example.editor")
+        XCTAssertNil(settings.command(for: .tap(.fourFingerTap, half: .left), application: "com.example.editor"), "a profile opts out")
+    }
+
+    func testTheRecognizerFollowsTheOptions() throws {
+        var settings = TrackpadGestureSettings()
+        settings.enabled = true
+        settings.bindings = [:]
+        XCTAssertNil(settings.arbiterConfiguration(), "nothing assigned: the contact stream is not needed")
+        settings.set(.init(.nextTab), for: .rotateClockwise, application: nil)
+        settings.set(.init(.closeTab), for: .pinchClose, application: nil)
+        settings.pinchFingers = 3
+        settings.rotationSensitivity = .low
+        settings.continuousRotation = false
+        XCTAssertEqual(try XCTUnwrap(settings.arbiterConfiguration()),
+                       .init(taps: false, rotation: true, pinch: true, swipe: false, pinchFingers: 3, degreesPerStep: 45, continuousRotation: false))
+        XCTAssertEqual(TrackpadRotationSensitivity.allCases.map(\.degreesPerStep), [45, 30, 20])
+        settings.set(.init(.shortcut), for: .rotateClockwise, application: nil)
+        XCTAssertEqual(settings.arbiterConfiguration()?.rotation, false, "a shortcut not yet recorded does not count")
     }
 
     func testSystemThreeFingerTapConflictIsAWarningForThatGestureOnly() {
         var settings = TrackpadGestureSettings()
-        let lookUp: [[String: Any]] = [["TrackpadThreeFingerTapGesture": 2], ["TrackpadThreeFingerTapGesture": 0]]
-        XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: lookUp), [.threeFingerTap])
+        XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: lookUp), [.systemLookUp])
         XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: [["TrackpadThreeFingerTapGesture": 0], [:]]), [])
-        settings.set(.init(.native), for: .threeFingerTap)
+        settings.set(.init(.native), for: .threeFingerTap, application: nil)
         XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: lookUp), [], "no conflict when we do nothing")
         XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: [["TrackpadThreeFingerTapGesture": "garbage"]]), [])
+    }
+
+    func testSystemGestureConflictsFollowTheAssignedGestures() {
+        var settings = TrackpadGestureSettings()
+        settings.bindings = [:]
+        let everything: [[String: Any]] = [["TrackpadPinch": 1, "TrackpadRotate": 1, "TrackpadThreeFingerDrag": 1,
+                                            "TrackpadFourFingerHorizSwipeGesture": 2], [:]]
+        XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: everything), [], "nothing assigned, nothing to warn")
+        settings.set(.init(.closeTab), for: .pinchClose, application: nil)
+        settings.set(.init(.nextTab), for: .rotateClockwise, application: nil)
+        settings.set(.init(.leftSidebar), for: .swipeRight, application: nil)
+        XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: everything), [.systemZoom, .systemRotation, .systemSpacesSwipe])
+        settings.pinchFingers = 3
+        XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: everything), [.systemThreeFingerMotion, .systemRotation, .systemSpacesSwipe])
+        XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: [["TrackpadThreeFingerHorizSwipeGesture": 1]]), [.systemThreeFingerMotion])
+        XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: [["TrackpadThreeFingerVertSwipeGesture": 2]]), [.systemThreeFingerMotion])
+        XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: [["TrackpadFourFingerHorizSwipeGesture": 0]]), [],
+                       "Spaces on three fingers leave four free")
+        settings.sideGesture = .halfTaps
+        XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: everything), [.systemThreeFingerMotion, .systemRotation],
+                       "half taps are the way out of the Spaces swipe")
+    }
+
+    func testTheWindowSwitcherOnFourFingerSwipesWarnsSidebarSwipes() {
+        var settings = TrackpadGestureSettings()
+        settings.bindings = [:]
+        settings.set(.init(.rightSidebar), for: .swipeLeft, application: "com.example.editor")
+        let horizontalFour = SwitcherGestureOptions(fingers: 4, axis: .horizontal)
+        XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: [], switcher: horizontalFour), [.windowSwitcherSwipe])
+        XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: [], switcher: .init(fingers: 3, axis: .horizontal)), [])
+        XCTAssertEqual(TrackpadSystemGestures.conflicts(with: settings, preferences: [], switcher: .init(fingers: 4, axis: .vertical)), [])
+        XCTAssertFalse(TrackpadGestureConflict.windowSwitcherSwipe.isSystemSetting)
+        XCTAssertEqual(Set(TrackpadGestureConflict.allCases.map(\.group)), Set(TrackpadGestureGroup.allCases))
     }
 }

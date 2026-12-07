@@ -10,6 +10,13 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ### Features
 - **Fare:** Tuşlar önceki ya da sonraki sekmeye geçebilir, sol ya da sağ kenar çubuğunu açıp kapatabilir veya ⌥ ile tıklayabilir.
 - **Fare:** Sekme ve kenar çubuğu eylemleri uygulamanın kendi menü komutunu çalıştırır, uygulamanın kısayollarına uyar.
+- **Trackpad:** İki parmakla döndürme sekmeler arasında geçebilir; her adım bir sekme, hassasiyet ve sürekli adım ayarlanabilir.
+- **Trackpad:** İki ya da üç parmakla kıstırma sekmeyi kapatabilir, açma son kapatılanı geri getirebilir ya da başka bir eylem çalıştırabilir.
+- **Trackpad:** Dört parmakla sola ya da sağa kaydırma kenar çubuğunu açabilir; sağa kaydırma soldakini getirir, yön ters çevrilebilir.
+- **Trackpad:** Dört parmakla masaüstleri arasında geçiyorsan bunun yerine trackpad’in sol ya da sağ yarısına dört parmakla dokun.
+- **Trackpad:** Her hareket her uygulamada ayrı çalışabilir, seçtiğin uygulamalar hiç etkilenmez.
+- **Trackpad:** Her hareketin kendi anahtarı var; bu sürümde eklenen hareketler sen açana kadar kapalı kalır.
+- **Trackpad:** Bir sistem hareketi ya da Pencere Geçişi aynı hareketi kullanıyorsa sayfa uyarır.
 
 ## 1.3.4 — December 7, 2026
 

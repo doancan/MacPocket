@@ -64,7 +64,7 @@ All network tools live on one page with tabs.
 | Grab from screen | Read on-screen text, decode QR codes, pick colors as HEX, RGB, HSL or SwiftUI | Screen Recording |
 | Audio output and mixer | Output selection; per-app volume | Audio capture |
 | Mouse | Button remapping (Mission Control, tabs, media keys, middle click and ⌥-click; previous/next tab and left/right sidebar, found in the frontmost app's menus, see [ADR 0011](../decisions/0011-app-commands-from-the-menu-bar.md)), per-axis scroll speed with ⌥ and ⇧ modifiers, pointer speed and acceleration off | Accessibility (buttons and scrolling) |
-| Trackpad | Actions for three- and four-finger taps (middle click by default) | Accessibility |
+| Trackpad | Actions for three- and four-finger taps (middle click by default), two-finger rotation steps, two- or three-finger pinch, four-finger left/right swipes or half taps; each gesture off until turned on, per-app profiles and excluded apps, warnings when a system gesture or the Window Switcher uses the same motion, see [ADR 0012](../decisions/0012-trackpad-gesture-slots.md) | Accessibility |
 | Night mode | Sunrise/sunset schedule | Location |
 
 ## Utilities
