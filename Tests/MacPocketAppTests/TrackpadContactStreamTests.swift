@@ -250,4 +250,11 @@ final class TrackpadContactStreamTests: XCTestCase {
         XCTAssertEqual(recorder.performed.map(\.action), [.nextTab, .nextTab])
         service.stopForModule()
     }
+
+    /// The runtime audit's checks, without launching the app.
+    func testTheRuntimeAuditPasses() async {
+        let checks = await TrackpadRuntimeAudit.checks()
+        XCTAssertFalse(checks.isEmpty)
+        XCTAssertEqual(checks.filter { !$0.value }.keys.sorted(), [])
+    }
 }

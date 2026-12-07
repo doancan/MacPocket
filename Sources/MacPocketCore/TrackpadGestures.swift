@@ -245,6 +245,9 @@ public enum TrackpadGestureConflict: String, CaseIterable, Identifiable, Sendabl
         }
     }
 
+    /// The one row the conflict concerns, shown under it; nil when it concerns the whole group.
+    public var gesture: TrackpadGesture? { self == .systemLookUp ? .threeFingerTap : nil }
+
     /// Fixed in System Settings › Trackpad; the Window Switcher's gesture is a MacPocket setting.
     public var isSystemSetting: Bool { self != .windowSwitcherSwipe }
 

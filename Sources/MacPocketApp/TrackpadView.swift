@@ -98,7 +98,7 @@ struct TrackpadView: View {
     private var profileCard: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             ViewThatFits(in: .horizontal) {
-                HStack { Text("Profil").frame(width: 130, alignment: .leading); profilePicker; Spacer(minLength: 4); profileButtons }
+                HStack { Text("Profil").frame(width: 130, alignment: .leading); profilePicker; Spacer(minLength: 4); profileButtons.fixedSize() }
                 VStack(alignment: .leading) { Text("Profil"); profilePicker; profileButtons }
             }
             if let application {
@@ -153,7 +153,7 @@ struct TrackpadView: View {
             }
             if application == nil { secondaryOptions(for: group) }
             footnote(for: group)
-            ForEach(service.conflicts.filter { $0.group == group }.sorted { $0.rawValue < $1.rawValue }) { conflict in
+            ForEach(service.conflicts.filter { $0.group == group && $0.gesture == nil }.sorted { $0.rawValue < $1.rawValue }) { conflict in
                 conflictNote(conflict)
             }
         }
@@ -250,8 +250,9 @@ struct TrackpadView: View {
     }
 
     private func conflictLabel(_ conflict: TrackpadGestureConflict) -> some View {
-        Label(conflict.localizedMessage, systemImage: "info.circle")
-            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        // A warning to act on: full-contrast text (secondary measured 3.95:1 on the light card), calm icon.
+        Label { Text(conflict.localizedMessage) } icon: { Image(systemName: "info.circle").foregroundStyle(.secondary) }
+            .font(.caption).fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private func conflictButton(_ conflict: TrackpadGestureConflict) -> some View {
@@ -337,6 +338,9 @@ struct TrackpadView: View {
             }
             if application != nil && explicit == nil {
                 note("Genel atama: \(inherited.action.localizedTitle)")
+            }
+            ForEach(service.conflicts.filter { $0.gesture == row.gesture }.sorted { $0.rawValue < $1.rawValue }) { conflict in
+                conflictNote(conflict)
             }
             if effective.isExecutable, !service.actionAvailable(effective.action) {
                 Label("Bu eylem şu anda kapalı. İlgili aracı veya modülü etkinleştir.", systemImage: "info.circle")

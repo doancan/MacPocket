@@ -81,13 +81,17 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     private let secondsSinceLeftClick: () -> Double
     /// Bundle identifier of the frontmost app, read when a gesture fires.
     private let frontmostApplication: () -> String?
+    /// The trackpad preference domains' values of `TrackpadSystemGestures.keys`, one dictionary per domain.
+    private let systemPreferences: () -> [[String: Any]]
     private let relay = TrackpadGestureEventRelay()
     private var activationObserver: NSObjectProtocol?
 
     init(defaults: UserDefaults = .standard, stream: TrackpadContactStream = .shared, executor: (any InputActionPerforming)? = nil,
          usesHardware: Bool = true,
          secondsSinceLeftClick: @escaping () -> Double = { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .leftMouseDown) },
-         frontmostApplication: @escaping () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }) {
+         frontmostApplication: @escaping () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier },
+         systemPreferences: @escaping () -> [[String: Any]] = TrackpadGestureService.readSystemPreferences) {
+        self.systemPreferences = systemPreferences
         self.defaults = defaults
         self.secondsSinceLeftClick = secondsSinceLeftClick
         self.frontmostApplication = frontmostApplication
@@ -127,12 +131,15 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     static let clickLatency = 0.15
 
     private func refreshConflicts() {
-        let preferences = TrackpadSystemGestures.preferenceDomains.map { domain -> [String: Any] in
+        conflicts = TrackpadSystemGestures.conflicts(with: settings, preferences: systemPreferences(), switcher: .load(defaults))
+    }
+
+    nonisolated static func readSystemPreferences() -> [[String: Any]] {
+        TrackpadSystemGestures.preferenceDomains.map { domain in
             TrackpadSystemGestures.keys.reduce(into: [:]) { values, key in
                 values[key] = CFPreferencesCopyAppValue(key as CFString, domain as CFString)
             }
         }
-        conflicts = TrackpadSystemGestures.conflicts(with: settings, preferences: preferences, switcher: .load(defaults))
     }
 
     /// Subscribes, unsubscribes or swaps the recognizer so that it always matches the settings.

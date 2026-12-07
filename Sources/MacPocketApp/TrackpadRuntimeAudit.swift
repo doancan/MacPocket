@@ -7,6 +7,11 @@ import MacPocketCore
 @MainActor enum TrackpadRuntimeAudit {
     static func run() async -> [String: Bool] {
         guard ModuleRuntimeAudit.requested else { return [:] }
+        return await checks()
+    }
+
+    /// The audit itself, callable from tests: nothing it drives is real hardware or real input.
+    static func checks() async -> [String: Bool] {
         var checks: [String: Bool] = [:]
         guard let store = try? AuditDefaults(), let defaults = store.make() else { return ["trackpadDefaults": false] }
         defer { store.remove() }
@@ -44,6 +49,8 @@ import MacPocketCore
         checks["trackpadRotationOffUntilAssigned"] = service.activeConfiguration?.rotation == false
         service.settings.set(.init(.nextTab), for: .rotateClockwise, application: nil)
         checks["trackpadAssigningRotationReconfigures"] = service.activeConfiguration?.rotation == true && driver.started == 1
+        // A new recognizer waits for all fingers up before it listens.
+        hub.deliver(device: 1, contacts: [], timestamp: 3.9)
         let beforeRotation = recorder.performed.count
         rotate(hub, degrees: -70, at: 4)
         await settle()
