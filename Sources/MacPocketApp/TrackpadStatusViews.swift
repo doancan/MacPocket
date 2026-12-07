@@ -16,7 +16,7 @@ extension TrackpadGestureStatus {
         switch self {
         case .off: nil
         case .active: String(localized: "Etkin")
-        case .paused(let end?): String(localized: "Duraklatıldı · \(TrackpadGesturePause.remainingMinutes(until: end, now: now)) dk kaldı")
+        case .paused(let end?): String(localized: "Duraklatıldı · \(TrackpadGesturePause.remainingText(until: end, now: now)) kaldı")
         case .paused(nil): String(localized: "Duraklatıldı")
         case .waitingForAccessibility: String(localized: "Erişilebilirlik izni bekleniyor")
         case .noTrackpad: String(localized: "Trackpad bulunamadı")
@@ -167,7 +167,7 @@ struct TrackpadPanelStatusContent: View {
     private func detail(now: Date) -> String {
         switch status {
         case .paused(let end?):
-            String(localized: "\(TrackpadGesturePause.remainingMinutes(until: end, now: now)) dk kaldı · Bitiş: \(end.formatted(date: .omitted, time: .shortened))")
+            String(localized: "\(TrackpadGesturePause.remainingText(until: end, now: now)) kaldı · Bitiş: \(end.formatted(date: .omitted, time: .shortened))")
         case .paused(nil): String(localized: "Sen sürdürene dek")
         default: String(localized: "Erişilebilirlik izni verilince çalışır.")
         }
