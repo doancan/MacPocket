@@ -85,7 +85,7 @@ final class AppCommandPerformerTests: XCTestCase {
         let menus = FakeMenus()
         var resolver = AppMenuCommandResolver(access: menus)
         XCTAssertEqual(resolver.perform(.previousTab, on: target), .keys(.init(keyCode: 48, modifiers: [.control, .shift])))
-        XCTAssertEqual(resolver.perform(.previousTab, on: .init(processID: nil, bundleID: nil)), .keys(.init(keyCode: 48, modifiers: [.control, .shift])))
+        XCTAssertEqual(resolver.perform(.previousTab, on: .init(processID: pid, bundleID: nil, readsMenus: false)), .keys(.init(keyCode: 48, modifiers: [.control, .shift])))
         XCTAssertEqual(menus.barReads, 1, "MacPocket's own menus are never read")
     }
 
@@ -231,6 +231,29 @@ final class AppCommandPerformerTests: XCTestCase {
         XCTAssertEqual(inspector.presses, 0)
     }
 
+    func testAWalkCutShortByFailedReadsIsNotRememberedAsAMiss() {
+        let menus = FakeMenus()
+        let (bar, _) = menuBar(sidebarEnabled: false)
+        let file = bar.children[1]
+        file.valid = false
+        menus.bars[pid] = bar
+        var resolver = AppMenuCommandResolver(access: menus, now: { 0 })
+        // One unreadable menu: the walk finishes, but cannot say the item is absent.
+        XCTAssertEqual(resolver.perform(.rightSidebar, on: target), .nothing)
+        XCTAssertEqual(resolver.missCount, 0)
+        _ = resolver.perform(.rightSidebar, on: target)
+        XCTAssertEqual(menus.barReads, 2, "the next press looks again")
+        // No menu bar answer at all.
+        menus.bars[pid] = nil
+        _ = resolver.perform(.rightSidebar, on: target)
+        XCTAssertEqual(resolver.missCount, 0)
+        // A complete walk that finds nothing is remembered.
+        file.valid = true
+        menus.bars[pid] = bar
+        _ = resolver.perform(.rightSidebar, on: target)
+        XCTAssertEqual(resolver.missCount, 1)
+    }
+
     func testHungAppStopsTheWalkAfterAFewFailedReads() {
         let menus = FakeMenus()
         let hung = (0..<50).map { _ in FakeItem("Menu", [FakeItem("", [FakeItem("Show Sidebar")])]) }
@@ -240,6 +263,7 @@ final class AppCommandPerformerTests: XCTestCase {
         var resolver = AppMenuCommandResolver(access: menus)
         XCTAssertEqual(resolver.perform(.leftSidebar, on: target), .nothing)
         XCTAssertEqual(hung.map(\.reads).reduce(0, +), AppMenuCommandResolver<FakeMenus>.maximumFailedReads)
+        XCTAssertEqual(resolver.missCount, 0, "an abandoned walk is not a miss")
     }
 
     func testWalkIsBoundedInDepthAndCount() {
@@ -272,7 +296,7 @@ final class AppCommandPerformerTests: XCTestCase {
         let target = AppCommandTarget(processID: pid, bundleID: nil)
         let done = expectation(description: "every step ran")
         executor.onExecute = { if $0 == 12 { done.fulfill() } }
-        performer.submit(.keys(.init(keyCode: 36, modifiers: [])))
+        performer.submit(.keys(KeyPost(combo: .init(keyCode: 36, modifiers: []))))
         for _ in 0..<10 { performer.submit(.command(.nextTab, target)) }
         performer.submit(.command(.leftSidebar, target))
         executor.gate.signal()
@@ -280,6 +304,76 @@ final class AppCommandPerformerTests: XCTestCase {
         let executed = executor.lock.withLock { executor.executed }
         XCTAssertEqual(executed.filter { $0 == .command(.nextTab, target) }.count, 10)
         XCTAssertEqual(executed.last, .command(.leftSidebar, target), "order is kept")
+    }
+
+    func testKeysKeepTheOrderTheyWereSubmittedIn() {
+        let executor = GatedExecutor()
+        let performer = AppCommandPerformer(executor: executor)
+        let a = AppCommandRequest.keys(KeyPost(combo: .init(keyCode: 0, modifiers: .command), character: "a"))
+        let b = AppCommandRequest.keys(KeyPost(combo: .init(keyCode: 11, modifiers: .command)))
+        let done = expectation(description: "all keys ran")
+        executor.onExecute = { if $0 == 5 { done.fulfill() } }
+        for request in [a, b, a, a, b] { performer.submit(request) }
+        executor.gate.signal()
+        wait(for: [done], timeout: 5)
+        XCTAssertEqual(executor.lock.withLock { executor.executed }, [a, b, a, a, b])
+    }
+
+    // MARK: - Executor
+
+    private final class Recorder {
+        var posted: [KeyPost] = []
+        var frontmost: pid_t? = 4242
+        var focused: TypingGuard.FocusedElement?
+        var secure = false
+        var focusReads = 0
+    }
+
+    private func executor(_ recorder: Recorder, menus: FakeMenus = FakeMenus()) -> AppCommandExecutor<FakeMenus> {
+        AppCommandExecutor(access: menus, environment: .init(
+            frontmostProcessID: { recorder.frontmost },
+            focusedElement: { recorder.focusReads += 1; return recorder.focused },
+            secureInputEnabled: { recorder.secure },
+            post: { recorder.posted.append($0) }))
+    }
+
+    func testFallbackKeyIsSkippedWhenAnotherAppCameForward() {
+        let recorder = Recorder()
+        let executor = executor(recorder)
+        executor.execute(.command(.nextTab, target))
+        XCTAssertEqual(recorder.posted, [KeyPost(combo: .init(keyCode: 48, modifiers: .control))])
+        recorder.frontmost = 99
+        executor.execute(.command(.nextTab, target))
+        executor.execute(.command(.leftSidebar, .init(processID: pid, bundleID: "com.microsoft.VSCode")))
+        XCTAssertEqual(recorder.posted.count, 1, "neither the fallback nor a preset key reaches the wrong app")
+    }
+
+    func testMenuItemIsPressedEvenIfFocusMovedOn() {
+        let recorder = Recorder()
+        recorder.frontmost = 99
+        let menus = FakeMenus()
+        let (bar, sidebar) = menuBar()
+        menus.bars[pid] = bar
+        executor(recorder, menus: menus).execute(.command(.leftSidebar, target))
+        XCTAssertEqual(sidebar.presses, 1, "the press is aimed at the app the action was meant for")
+        XCTAssertTrue(recorder.posted.isEmpty)
+    }
+
+    func testExecutorAppliesTheTypingGuardOnlyToCharacterKeys() {
+        let recorder = Recorder()
+        let executor = executor(recorder)
+        let letter = KeyPost(combo: .init(keyCode: 0, modifiers: []))
+        let enter = KeyPost(combo: .init(keyCode: 36, modifiers: []))
+        recorder.focused = .init(role: "AXTextField", subrole: nil, isEditable: false)
+        executor.execute(.keys(letter))
+        executor.execute(.keys(enter))
+        XCTAssertEqual(recorder.posted, [enter])
+        XCTAssertEqual(recorder.focusReads, 1, "↩ needs no focus read")
+        recorder.focused = .init(role: "AXButton", subrole: nil, isEditable: false)
+        executor.execute(.keys(letter))
+        recorder.secure = true
+        executor.execute(.keys(letter))
+        XCTAssertEqual(recorder.posted, [enter, letter], "secure input blocks the letter")
     }
 
     @MainActor func testOptionClickIsAMarkedLeftClickPairWithOption() {

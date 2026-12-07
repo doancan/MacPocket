@@ -111,39 +111,62 @@ final class AppCommandTests: XCTestCase {
 
     // MARK: - Typing guard
 
-    func testTypingGuardBlocksOnlyBareKeysInTextInputs() {
-        let bare = KeyCombo(keyCode: 36, modifiers: [])
+    func testOnlyLettersDigitsPunctuationAndSpaceProduceCharacters() {
+        let typing: [(UInt16, String)] = [(0, "A"), (6, "Z"), (46, "M"), (29, "0"), (25, "9"), (27, "-"), (24, "="),
+                                          (33, "["), (30, "]"), (41, ";"), (39, "'"), (42, "\\"), (43, ","), (47, "."),
+                                          (44, "/"), (50, "`"), (49, "Space")]
+        let silent: [(UInt16, String)] = [(36, "↩"), (51, "⌫"), (48, "⇥"), (53, "Esc"), (123, "←"), (124, "→"),
+                                          (125, "↓"), (126, "↑"), (122, "F1"), (111, "F12"), (100, "F8")]
+        for (code, name) in typing { XCTAssertTrue(TypingGuard.producesCharacter(code), name) }
+        for (code, name) in silent { XCTAssertFalse(TypingGuard.producesCharacter(code), name) }
+        let supportedTyping = (0...127).map(UInt16.init).filter { SwitcherKeys.isSupported($0) && TypingGuard.producesCharacter($0) }
+        XCTAssertEqual(supportedTyping.count, 26 + 10 + 11 + 1, "every supported letter, digit, punctuation key and Space")
+    }
+
+    func testTypingGuardBlocksOnlyCharacterKeysInTextInputsOrUnderSecureInput() {
+        let letter = KeyCombo(keyCode: 0, modifiers: [])
         let shifted = KeyCombo(keyCode: 0, modifiers: .shift)
+        let space = KeyCombo(keyCode: 49, modifiers: [])
         func element(_ role: String?, _ subrole: String? = nil, editable: Bool = false) -> TypingGuard.FocusedElement {
             .init(role: role, subrole: subrole, isEditable: editable)
         }
-        let rows: [(KeyCombo, TypingGuard.FocusedElement?, Bool, String)] = [
-            (bare, element("AXTextField"), false, "text field"),
-            (bare, element("AXTextArea"), false, "text area"),
-            (bare, element("AXComboBox"), false, "combo box"),
-            (bare, element("AXTextField", "AXSearchField"), false, "search field subrole"),
-            (bare, element("AXSearchField"), false, "search field role"),
-            (bare, element("AXGroup", editable: true), false, "editable web content"),
-            (shifted, element("AXTextArea"), false, "shift alone is still typing"),
-            (bare, element("AXButton"), true, "button"),
-            (bare, element("AXWebArea"), true, "read-only web page"),
-            (bare, element(nil), true, "unknown role"),
-            (bare, nil, true, "no focus or the read failed"),
-            (.init(keyCode: 48, modifiers: .control), element("AXTextArea"), true, "⌃ is a command"),
-            (.init(keyCode: 11, modifiers: .command), element("AXTextField"), true, "⌘ is a command"),
-            (.init(keyCode: 123, modifiers: .option), element("AXTextArea", editable: true), true, "⌥ is a command"),
+        let textField = element("AXTextField")
+        let rows: [(KeyCombo, TypingGuard.FocusedElement?, Bool, Bool, String)] = [
+            (letter, textField, false, false, "text field"),
+            (letter, element("AXTextArea"), false, false, "text area"),
+            (letter, element("AXComboBox"), false, false, "combo box"),
+            (letter, element("AXTextField", "AXSearchField"), false, false, "search field subrole"),
+            (letter, element("AXSearchField"), false, false, "search field role"),
+            (letter, element("AXGroup", editable: true), false, false, "editable web content"),
+            (shifted, element("AXTextArea"), false, false, "shift alone is still typing"),
+            (space, textField, false, false, "Space types"),
+            (letter, element("AXButton"), false, true, "button"),
+            (letter, element("AXWebArea"), false, true, "read-only web page"),
+            (letter, element(nil), false, true, "unknown role"),
+            (letter, nil, false, true, "no focus or the read failed"),
+            (letter, nil, true, false, "secure input blocks a character key"),
+            (letter, element("AXButton"), true, false, "secure input wins over a harmless focus"),
+            (.init(keyCode: 36, modifiers: []), textField, true, true, "↩ never types text"),
+            (.init(keyCode: 51, modifiers: []), textField, false, true, "⌫"),
+            (.init(keyCode: 48, modifiers: []), textField, false, true, "⇥"),
+            (.init(keyCode: 123, modifiers: .shift), textField, true, true, "⇧←"),
+            (.init(keyCode: 122, modifiers: []), textField, false, true, "F1"),
+            (.init(keyCode: 48, modifiers: .control), element("AXTextArea"), true, true, "⌃ is a command"),
+            (.init(keyCode: 11, modifiers: .command), textField, true, true, "⌘ is a command"),
+            (.init(keyCode: 0, modifiers: .option), element("AXTextArea", editable: true), false, true, "⌥ is a command"),
         ]
-        for (combo, focused, allowed, label) in rows {
-            XCTAssertEqual(TypingGuard.allowsKeys(combo, focused: focused), allowed, label)
+        for (combo, focused, secure, allowed, label) in rows {
+            XCTAssertEqual(TypingGuard.allowsKeys(combo, focused: focused, secureInput: secure), allowed, label)
         }
-        XCTAssertTrue(TypingGuard.needsFocusCheck(bare))
+        XCTAssertTrue(TypingGuard.needsFocusCheck(letter))
+        XCTAssertFalse(TypingGuard.needsFocusCheck(.init(keyCode: 36, modifiers: [])))
         XCTAssertFalse(TypingGuard.needsFocusCheck(.init(keyCode: 48, modifiers: .control)))
     }
 
     // MARK: - Waiting requests
 
     func testRepeatsOfTheLastWaitingRequestAreCountedNotDropped() {
-        var queue = CoalescingRequestQueue<String>(limit: 2)
+        var queue = CoalescingRequestQueue<String>(limit: 2, repeatLimit: 12)
         XCTAssertEqual(queue.submit("next"), .added)
         for _ in 0..<9 { XCTAssertEqual(queue.submit("next"), .coalesced) }
         XCTAssertEqual(queue.waiting, [.init(request: "next", count: 10)])
@@ -156,12 +179,23 @@ final class AppCommandTests: XCTestCase {
         XCTAssertEqual(queue.waiting.map(\.count), [2, 1])
         _ = queue.next(); _ = queue.next()
         XCTAssertNil(queue.next())
-        XCTAssertEqual(CoalescingRequestQueue<String>(limit: 0).limit, 1)
+        XCTAssertEqual(CoalescingRequestQueue<String>(limit: 0, repeatLimit: 0).limit, 1)
+        XCTAssertEqual(CoalescingRequestQueue<String>(limit: 1, repeatLimit: 0).repeatLimit, 1)
     }
 
     func testOnlyConsecutiveRepeatsAreCounted() {
-        var queue = CoalescingRequestQueue<String>(limit: 8)
+        var queue = CoalescingRequestQueue<String>(limit: 8, repeatLimit: 12)
         for request in ["next", "previous", "next"] { XCTAssertEqual(queue.submit(request), .added) }
         XCTAssertEqual(queue.waiting.map(\.count), [1, 1, 1], "order between different steps is kept")
+    }
+
+    func testRepeatsBeyondTheRepeatLimitAreDropped() {
+        var queue = CoalescingRequestQueue<String>(limit: 8, repeatLimit: 12)
+        let admissions = (0..<20).map { _ in queue.submit("next") }
+        XCTAssertEqual(admissions.filter { $0 != .dropped }.count, 12)
+        XCTAssertEqual(admissions.last, .dropped)
+        XCTAssertEqual(queue.waiting, [.init(request: "next", count: 12)])
+        _ = queue.next()
+        XCTAssertEqual(queue.submit("next"), .added, "the next batch starts once the full one is taken")
     }
 }

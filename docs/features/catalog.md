@@ -63,7 +63,7 @@ All network tools live on one page with tabs.
 | Screenshot and recording | Region, window and scrolling capture; screen recording with optional microphone | Screen Recording, Microphone |
 | Grab from screen | Read on-screen text, decode QR codes, pick colors as HEX, RGB, HSL or SwiftUI | Screen Recording |
 | Audio output and mixer | Output selection; per-app volume | Audio capture |
-| Mouse | Button remapping (Mission Control, tabs, media keys, middle click), per-axis scroll speed with ⌥ and ⇧ modifiers, pointer speed and acceleration off | Accessibility (buttons and scrolling) |
+| Mouse | Button remapping (Mission Control, tabs, media keys, middle click and ⌥-click; previous/next tab and left/right sidebar, found in the frontmost app's menus, see [ADR 0011](../decisions/0011-app-commands-from-the-menu-bar.md)), per-axis scroll speed with ⌥ and ⇧ modifiers, pointer speed and acceleration off | Accessibility (buttons and scrolling) |
 | Trackpad | Actions for three- and four-finger taps (middle click by default) | Accessibility |
 | Night mode | Sunrise/sunset schedule | Location |
 

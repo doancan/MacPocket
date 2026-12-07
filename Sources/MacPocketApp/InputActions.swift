@@ -45,9 +45,9 @@ import MacPocketCore
         switch binding.effect {
         case .none: break
         case .keys(let combo):
-            // A bare key could be typed into a text field; the focus check is an Accessibility read, kept off main.
-            if TypingGuard.needsFocusCheck(combo) { AppCommandPerformer.shared.postKeys(combo); return }
-            for event in Self.keyEvents(for: binding) { event.post(tap: .cgSessionEventTap) }
+            // One serial queue for every key, so presses keep their order; the typing guard's Accessibility read
+            // happens there, off main.
+            AppCommandPerformer.shared.postKeys(KeyPost(combo: combo, character: Self.commandCharacter(for: binding.action)))
         case .media(let key): for event in Self.mediaKeyEvents(key) { event.post(tap: .cghidEventTap) }
         case .dock(let feature): sendDockNotification?(feature.rawValue as CFString, nil)
         case .applications:
@@ -66,18 +66,24 @@ import MacPocketCore
     /// their physical key codes and current layout interpretation; only built-in menu commands override text.
     static func keyEvents(for binding: MouseButtonBinding) -> [CGEvent] {
         guard case .keys(let combo) = binding.effect else { return [] }
-        let events = keyEvents(for: combo)
-        let character: String?
-        switch binding.action {
-        case .back: character = "["
-        case .forward: character = "]"
-        case .copy: character = "c"
-        case .paste: character = "v"
-        case .closeTab: character = "w"
-        case .newTab, .reopenTab: character = "t"
-        default: character = nil
+        return keyEvents(for: KeyPost(combo: combo, character: commandCharacter(for: binding.action)))
+    }
+
+    nonisolated static func commandCharacter(for action: MouseButtonAction) -> String? {
+        switch action {
+        case .back: "["
+        case .forward: "]"
+        case .copy: "c"
+        case .paste: "v"
+        case .closeTab: "w"
+        case .newTab, .reopenTab: "t"
+        default: nil
         }
-        if let character {
+    }
+
+    nonisolated static func keyEvents(for post: KeyPost) -> [CGEvent] {
+        let events = keyEvents(for: post.combo)
+        if let character = post.character {
             let units = Array(character.utf16)
             units.withUnsafeBufferPointer { pointer in
                 for event in events where event.type == .keyDown {

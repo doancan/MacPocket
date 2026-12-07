@@ -35,19 +35,26 @@ An app command is resolved against the frontmost app at the moment it fires, in 
 3. **The shared key**: ⌃⇥ / ⌃⇧⇥ for tabs. Sidebars have none.
 4. Otherwise nothing happens.
 
-The item found is remembered per process and command, checked again (still enabled, still a known title) before it
-is pressed, and forgotten when the app quits. Finding nothing is remembered too, for 10 seconds per process and
-command, so repeated presses in an app without the item go straight to the key instead of walking every menu. A press that reports a stale element resolves once more; a press that
-times out is never retried and never followed by a key, because the app may already have acted. All Accessibility
-work runs on one serial background queue, never on the main thread. A request identical to the last waiting one is
-counted into it instead of queued again, so every step of a rotation gesture runs; at most eight distinct requests
-wait, and further ones are dropped, so nothing piles up behind a slow app. MacPocket never reads its own menus this
-way.
+The item found is remembered per process and command, checked again (still enabled, still a primary item with a
+known title) before it is pressed, and forgotten when the app quits. Finding nothing is remembered too, for 10
+seconds per process and command, so repeated presses in an app without the item go straight to the key instead of
+walking every menu; only a walk in which every read answered counts, so a timeout never hides an item. A press that
+reports a stale element resolves once more; a press that times out is never retried and never followed by a key,
+because the app may already have acted. A key chosen for a command (preset or fallback) is posted only if the app
+the action was aimed at is still frontmost; otherwise it would act on another app. MacPocket never reads its own
+menus this way.
 
-**Typing guard.** A synthetic key without ⌘, ⌃ or ⌥ would be typed into a text field. Before such a key is posted,
-the focused element is read (the focused application from the system-wide element, then its focused element with
-the same 0.25 s timeout); in a text field, text area, combo box, search field or editable web content the key is
-not posted. When focus cannot be read the key is posted: the guard only prevents typing.
+All Accessibility work and every synthetic key run on one serial background queue, never on the main thread, so
+keys keep the order they were pressed in. A request identical to the last waiting one is counted into it instead of
+queued again, so the steps of a rotation gesture run; at most 12 repeats per waiting request and eight distinct
+waiting requests are kept, and further ones are dropped, so nothing piles up behind a slow app.
+
+**Typing guard.** Only a key that types a character, a letter, digit, punctuation key or Space (with or without
+⇧), is at risk; with ⌘, ⌃ or ⌥ it is a command, and ↩, ⌫, ⇥, the arrows, the F-keys and Esc always pass. Such a
+key is not posted while secure input is on (a password field anywhere), nor when the focused element (the focused
+application from the system-wide element, then its focused element with the same 0.25 s timeout) is a text field,
+text area, combo box, search field or editable web content. When focus cannot be read the key is posted: the guard
+only prevents typing.
 
 ## Consequences
 

@@ -109,8 +109,9 @@ public enum AppCommandCatalog {
     }
 }
 
-/// Whether a synthetic key may be posted while the given element has keyboard focus. A key with ⌘, ⌃ or ⌥ is a
-/// command everywhere; a bare key (with or without ⇧) would be typed into a text field instead.
+/// Whether a synthetic key may be posted while the given element has keyboard focus. Only a key that types a
+/// character (a letter, digit, punctuation or Space, with or without ⇧) is at risk; with ⌘, ⌃ or ⌥ it is a command
+/// everywhere, and ↩, ⌫, ⇥, the arrows, the F-keys and Esc never insert text.
 public enum TypingGuard {
     public struct FocusedElement: Equatable, Sendable {
         public let role: String?
@@ -124,21 +125,35 @@ public enum TypingGuard {
 
     public static let textRoles: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
 
+    /// ANSI virtual key codes (kVK_ANSI_*) of the letters, digits and punctuation, plus Space (49).
+    private static let characterKeyCodes: Set<UInt16> = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 31, 32, 34, 35, 37, 38, 40, 45, 46,
+        18, 19, 20, 21, 22, 23, 25, 26, 28, 29,
+        24, 27, 30, 33, 39, 41, 42, 43, 44, 47, 50,
+        49,
+    ]
+
+    public static func producesCharacter(_ keyCode: UInt16) -> Bool { characterKeyCodes.contains(keyCode) }
+
     public static func needsFocusCheck(_ combo: KeyCombo) -> Bool {
-        combo.modifiers.intersection([.command, .control, .option]).isEmpty
+        combo.modifiers.intersection([.command, .control, .option]).isEmpty && producesCharacter(combo.keyCode)
     }
 
-    /// Unknown focus (nothing focused, or the read failed) allows the key: the guard only prevents typing.
-    public static func allowsKeys(_ combo: KeyCombo, focused: FocusedElement?) -> Bool {
-        guard needsFocusCheck(combo), let focused else { return true }
+    /// Secure input (a password field anywhere) blocks a character key outright: the focused element cannot be
+    /// trusted to say what would receive it. Otherwise unknown focus (nothing focused, or the read failed) allows the
+    /// key: the guard only prevents typing.
+    public static func allowsKeys(_ combo: KeyCombo, focused: FocusedElement?, secureInput: Bool) -> Bool {
+        guard needsFocusCheck(combo) else { return true }
+        if secureInput { return false }
+        guard let focused else { return true }
         if focused.isEditable { return false }
         return ![focused.role, focused.subrole].contains { $0.map(textRoles.contains) == true }
     }
 }
 
 /// Requests waiting for a serial queue. An identical request right behind the last waiting one is folded into it
-/// as a count, so a rotation gesture's steps all run without queueing one block each; distinct requests beyond
-/// `limit` are dropped instead of piling up behind a slow app.
+/// as a count, so a rotation gesture's steps all run without queueing one block each. Distinct requests beyond
+/// `limit` and repeats beyond `repeatLimit` are dropped instead of piling up behind a slow app.
 public struct CoalescingRequestQueue<Request: Equatable & Sendable>: Sendable {
     public struct Entry: Equatable, Sendable {
         public let request: Request
@@ -152,11 +167,14 @@ public struct CoalescingRequestQueue<Request: Equatable & Sendable>: Sendable {
     }
 
     public let limit: Int
+    /// Most runs one entry may carry; further repeats are dropped, so a slow app is never owed an unbounded backlog.
+    public let repeatLimit: Int
     public private(set) var waiting: [Entry] = []
-    public init(limit: Int) { self.limit = max(1, limit) }
+    public init(limit: Int, repeatLimit: Int) { self.limit = max(1, limit); self.repeatLimit = max(1, repeatLimit) }
 
     public mutating func submit(_ request: Request) -> Admission {
         if let last = waiting.indices.last, waiting[last].request == request {
+            guard waiting[last].count < repeatLimit else { return .dropped }
             waiting[last].count += 1
             return .coalesced
         }
