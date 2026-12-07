@@ -35,6 +35,8 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Trackpad:** Profiller uygulamasıyla ve kaç hareketi değiştirdiğiyle listelenir; bir profil başka bir uygulamaya kopyalanabilir.
 - **Trackpad:** Açık bir uygulamanın profilinde sekme ve kenar çubuğu eylemleri orada çalışacak menü komutunu ya da kısayolu gösterir.
 - **Trackpad:** Trackpad hareket ayarları bir dosyaya dışa aktarılıp yeniden içe aktarılabilir.
+- **Trackpad:** Kenar çubuğu eylemleri, fare tuşlarında da, artık Codeyard, Gemini ve ChatGPT’de çalışır ve Claude’un yan panelini açar.
+- **Trackpad:** ChatGPT uygulamasında sekme eylemleri uygulamanın kendi sekme menü komutlarını çalıştırır.
 
 ### Improved
 - **Trackpad:** Hareketleri tanımak her dokunma güncellemesinde eskisinin üçte biri kadar iş gerektiriyor; parmaklar trackpad’deyken daha az işlemci harcanır.

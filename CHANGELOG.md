@@ -33,6 +33,8 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Trackpad:** Profiles are listed with each app and how many gestures it changes, and a profile can be copied to another app.
 - **Trackpad:** In a profile for an open app, tab and sidebar actions show the menu command or shortcut they will run there.
 - **Trackpad:** Trackpad gesture settings can be exported to a file and imported again.
+- **Trackpad:** Sidebar actions, on mouse buttons too, now work in Codeyard, Gemini and ChatGPT, and open Claude’s side panel.
+- **Trackpad:** Tab actions in the ChatGPT app run its own tab menu commands.
 
 ### Improved
 - **Trackpad:** Recognizing gestures takes about a third of the work per touch update, so fingers on the trackpad cost less CPU.

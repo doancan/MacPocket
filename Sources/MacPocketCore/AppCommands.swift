@@ -35,9 +35,10 @@ public enum AppCommandCatalog {
         case .nextTab:
             ["Show Next Tab", "Select Next Tab", "Sonraki Sekmeyi Göster", "Sonraki Sekmeyi Seç"]
         case .leftSidebar:
-            // NSSplitViewController / SwiftUI sidebar commands, and Xcode's View > Navigators.
+            // NSSplitViewController / SwiftUI sidebar commands, Xcode's View > Navigators, and the one-item toggle of
+            // apps whose title does not change (menu dumps Codeyard 0.13.2, Gemini 1.153.4.1690, ChatGPT 26.1201.41126).
             ["Show Sidebar", "Hide Sidebar", "Kenar Çubuğunu Göster", "Kenar Çubuğunu Gizle",
-             "Show Navigator", "Hide Navigator"]
+             "Show Navigator", "Hide Navigator", "Toggle Sidebar"]
         case .rightSidebar:
             // NSSplitViewController inspector items (iWork and others) and Xcode's View > Inspectors.
             ["Show Inspector", "Hide Inspector", "Show Inspectors", "Hide Inspectors",
@@ -45,13 +46,16 @@ public enum AppCommandCatalog {
         }
     }
 
-    /// Only for apps whose menus carry no title above. Each entry cites the vendor's published default.
+    /// Only for apps whose menus carry no title above. Each entry cites the vendor's published default or the menu
+    /// dump (app and version) it was read from; a dump shows one state, so the other title of a Show/Hide pair is
+    /// marked as inferred.
     public static let presets: [String: [AppCommand: AppCommandPreset]] = {
         // Visual Studio Code documentation (code.visualstudio.com): docs/getstarted/userinterface lists ⌘B (toggle the
         // Primary Side Bar), ⌥⌘← / ⌥⌘→ (go to the left / right editor); docs/configure/custom-layout lists ⌥⌘B
         // (View: Toggle Secondary Side Bar Visibility).
         // Its View > Appearance items are checkmarks named "Primary Side Bar", not show/hide titles, and ⌃⇥ opens
-        // the recently used editor picker instead of moving one tab.
+        // the recently used editor picker instead of moving one tab. Menu dump Code 1.147.0 shows the same keys on
+        // View > Appearance > Primary / Secondary Side Bar and Go > Switch Editor > Previous / Next Editor.
         let visualStudioCode: [AppCommand: AppCommandPreset] = [
             .leftSidebar: .keys(.init(keyCode: bKey, modifiers: .command)),
             .rightSidebar: .keys(.init(keyCode: bKey, modifiers: [.command, .option])),
@@ -59,12 +63,23 @@ public enum AppCommandCatalog {
             .nextTab: .keys(.init(keyCode: rightArrowKey, modifiers: [.command, .option])),
         ]
         // Finder has no inspector item (Get Info's ⌥ alternate is a window, not a panel); its right-hand panel is
-        // View > Show Preview / Hide Preview (Finder Help, "Use the Preview pane in the Finder on Mac").
+        // View > Show Preview / Hide Preview (Finder Help, "Use the Preview pane in the Finder on Mac"; menu dump
+        // Finder 27.2 shows View > Show Preview).
         let finder: [AppCommand: AppCommandPreset] = [
             .rightSidebar: .menu(["Show Preview", "Hide Preview", "Önizlemeyi Göster", "Önizlemeyi Gizle"]),
         ]
+        // Menu dump Claude 18.35363.2: View > Show Side Panel is the one panel item beside its sidebar (View > Hide
+        // Sidebar, a generic title); "Hide Side Panel" is inferred from that Show/Hide pair.
+        let claude: [AppCommand: AppCommandPreset] = [
+            .rightSidebar: .menu(["Show Side Panel", "Hide Side Panel"]),
+        ]
+        // Menu dump ChatGPT 26.1201.41126 (the Codex app): View > Previous Tab / Next Tab.
+        let codex: [AppCommand: AppCommandPreset] = [
+            .previousTab: .menu(["Previous Tab"]),
+            .nextTab: .menu(["Next Tab"]),
+        ]
         return ["com.microsoft.VSCode": visualStudioCode, "com.microsoft.VSCodeInsiders": visualStudioCode,
-                "com.apple.finder": finder]
+                "com.apple.finder": finder, "com.anthropic.claudefordesktop": claude, "com.openai.codex": codex]
     }()
 
     /// The key most apps answer when nothing better is known: ⌃⇥ / ⌃⇧⇥ move between tabs. Sidebars have no

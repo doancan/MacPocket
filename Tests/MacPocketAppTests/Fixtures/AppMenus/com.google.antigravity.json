@@ -1,0 +1,8 @@
+{"bundleID": "com.google.antigravity", "app": "Antigravity", "version": "2.38.0", "items": [
+  {"path": ["View"], "title": "Reload", "enabled": true, "shortcut": {"char": "R", "modifiers": 0}},
+  {"path": ["View"], "title": "Force Reload", "enabled": true, "shortcut": {"char": "R", "modifiers": 1}},
+  {"path": ["View"], "title": "Actual Size", "enabled": true, "shortcut": {"char": "0", "modifiers": 0}},
+  {"path": ["View"], "title": "Zoom In", "enabled": true, "shortcut": {"char": ":", "modifiers": 0}},
+  {"path": ["View"], "title": "Zoom Out", "enabled": true, "shortcut": {"char": "-", "modifiers": 0}},
+  {"path": ["View"], "title": "Toggle Full Screen", "enabled": true, "shortcut": {"char": "F", "modifiers": 24}}
+]}

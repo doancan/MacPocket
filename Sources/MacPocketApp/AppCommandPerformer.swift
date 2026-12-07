@@ -182,6 +182,11 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
 struct AXAppMenuAccess: AppMenuAccess {
     static let timeout: Float = 0.25
 
+    /// `primary` is the item's AXMenuItemPrimaryUIElement value: an alternate points at another item.
+    static func isAlternate(primary: AnyObject, of element: AXUIElement) -> Bool {
+        CFGetTypeID(primary) == AXUIElementGetTypeID() && !CFEqual(primary, element)
+    }
+
     func menuBar(processID: pid_t) -> AXUIElement? {
         guard AXIsProcessTrusted() else { return nil }
         let application = AXUIElementCreateApplication(processID)
@@ -192,14 +197,15 @@ struct AXAppMenuAccess: AppMenuAccess {
     func node(_ element: AXUIElement) -> AppMenuNode<AXUIElement>? {
         AXUIElementSetMessagingTimeout(element, Self.timeout)
         var values: CFArray?
-        // An alternate item names the primary item it stands in for; a primary item has no such attribute.
+        // An alternate item names the primary item it stands in for. macOS 27 also sets the attribute on every
+        // ordinary item, pointing at the item itself, so only a reference to another item marks an alternate.
         let attributes = [kAXTitleAttribute, kAXEnabledAttribute, kAXChildrenAttribute, "AXMenuItemPrimaryUIElement"] as CFArray
         guard AXUIElementCopyMultipleAttributeValues(element, attributes, AXCopyMultipleAttributeOptions(rawValue: 0), &values) == .success,
               let list = values as? [Any], list.count == 4 else { return nil }
         // A missing attribute comes back as an AXValue error, not as the expected type.
         let children = (list[2] as? [AXUIElement]) ?? []
         return AppMenuNode(title: list[0] as? String ?? "", enabled: (list[1] as? NSNumber)?.boolValue == true,
-                           isAlternate: CFGetTypeID(list[3] as AnyObject) == AXUIElementGetTypeID(), children: children)
+                           isAlternate: Self.isAlternate(primary: list[3] as AnyObject, of: element), children: children)
     }
 
     func press(_ element: AXUIElement) -> AppMenuPressResult {
