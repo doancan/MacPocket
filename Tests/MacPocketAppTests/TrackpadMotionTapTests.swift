@@ -12,6 +12,14 @@ private final class CommandKey: @unchecked Sendable {
     }
 }
 
+private final class Silenced: @unchecked Sendable {
+    struct Entry: Equatable { let device: UInt64; let motion: TrackpadSystemMotion }
+    private let lock = NSLock()
+    private var stored: [Entry] = []
+    func add(_ device: UInt64, _ motion: TrackpadSystemMotion) { lock.lock(); stored.append(.init(device: device, motion: motion)); lock.unlock() }
+    var entries: [Entry] { lock.lock(); defer { lock.unlock() }; return stored }
+}
+
 private final class Clock: @unchecked Sendable {
     private let lock = NSLock()
     private var stored = 100.0
@@ -52,6 +60,10 @@ private func gesture(_ type: CGEventType, hid: Int64, phase: Int64, motion: Int6
 private func magnify(_ phase: Int64, command: Bool = false) -> CGEvent { gesture(gestureType, hid: 8, phase: phase, command: command) }
 private func dockSwipe(_ phase: Int64, motion: Int64 = 1) -> CGEvent { gesture(dockType, hid: 23, phase: phase, motion: motion) }
 
+private func twoFingers(_ spread: Double) -> [SwitcherGestureContact] {
+    [.init(id: 1, x: 0.5 - spread, y: 0.5), .init(id: 2, x: 0.5 + spread, y: 0.5)]
+}
+
 private func contacts(_ count: Int) -> [SwitcherGestureContact] {
     (0..<count).map { SwitcherGestureContact(id: Int32($0 + 1), x: 0.3 + Double($0) * 0.1, y: 0.5) }
 }
@@ -60,7 +72,9 @@ final class TrackpadMotionHandlerTests: XCTestCase {
     private let clock = Clock()
     private lazy var fingers = TrackpadFingerMonitor(now: { [clock] in clock.value })
     private let command = CommandKey()
-    private lazy var handler = TrackpadMotionHandler(fingers: fingers, commandDown: { [command] in command.value })
+    private let silenced = Silenced()
+    private lazy var handler = TrackpadMotionHandler(fingers: fingers, commandDown: { [command] in command.value },
+                                                     silence: { [silenced] device, motion in silenced.add(device, motion) })
 
     private func context(application: String? = "com.example.browser") -> TrackpadSystemMotionPolicy.Context {
         var settings = TrackpadGestureSettings()
@@ -147,6 +161,36 @@ final class TrackpadMotionHandlerTests: XCTestCase {
         XCTAssertFalse(passes(gestureType, magnify(4)), "⌘ pressed mid-gesture does not release a held sequence")
     }
 
+    func testCommandYieldsTheMotionAndSilencesMacPocketsGestureInThatTouch() {
+        handler.publish(context())
+        fingers.record(device: 4, contacts: contacts(2), claim: .pending)
+        XCTAssertTrue(passes(gestureType, magnify(1, command: true)))
+        XCTAssertEqual(silenced.entries, [.init(device: 4, motion: .zoom)])
+        XCTAssertTrue(passes(gestureType, magnify(2)))
+        XCTAssertTrue(passes(gestureType, magnify(4)))
+        XCTAssertEqual(silenced.entries.count, 1, "decided once, at the start")
+        fingers.record(device: 4, contacts: contacts(4), claim: .pending)
+        command.value = true
+        XCTAssertTrue(passes(dockType, dockSwipe(1)), "⌘ read from the session works the same")
+        XCTAssertEqual(silenced.entries.last, .init(device: 4, motion: .spacesSwipe))
+    }
+
+    func testCommandSilencesNothingWhereNoOptionCoversTheMotion() {
+        var off = context()
+        off.settings.blockSystemZoom = false
+        handler.publish(off)
+        fingers.record(device: 4, contacts: contacts(2), claim: .pending)
+        XCTAssertTrue(passes(gestureType, magnify(1, command: true)))
+        XCTAssertTrue(passes(gestureType, magnify(4)))
+        handler.publish(context(application: "com.example.maps"))
+        XCTAssertTrue(passes(gestureType, magnify(1, command: true)))
+        XCTAssertTrue(passes(gestureType, magnify(4)))
+        fingers.record(device: 4, contacts: contacts(2), claim: .rotation)
+        handler.publish(context())
+        XCTAssertTrue(passes(gestureType, magnify(1, command: true)))
+        XCTAssertEqual(silenced.entries, [], "MacPocket's gesture runs as usual")
+    }
+
     func testANewOrRemovedTapForgetsHeldSequences() {
         handler.publish(context())
         fingers.record(device: 1, contacts: contacts(2), claim: .pending)
@@ -223,6 +267,46 @@ final class TrackpadMotionHandlerTests: XCTestCase {
         service.stopForModule()
         XCTAssertEqual(tap.stopped, 3)
         XCTAssertTrue(service.moduleDiagnosticResources.values.allSatisfy { $0 == 0 })
+    }
+
+    func testAPinchStartedWithCommandZoomsAndRunsNoActionInThatTouchOnly() async {
+        let defaults = temporaryDefaults()
+        let recorder = RecordingInputActions(defaults: defaults)
+        let hub = TrackpadContactHub()
+        let service = TrackpadGestureService(defaults: defaults, stream: TrackpadContactStream(driver: StreamDriver(), hub: hub),
+                                             executor: recorder, usesHardware: false, frontmostApplication: { "com.example.browser" },
+                                             systemPreferences: { [] }, secureInput: { false }, startMotionTap: { _ in FakeTap() })
+        service.start()
+        service.settings.enabled = true
+        service.settings.set(.init(.reopenTab), for: .pinchOpen, application: nil)
+        func spread(_ start: Double, command: Bool) -> (start: CGEvent?, end: CGEvent?) {
+            hub.deliver(device: 1, contacts: [], timestamp: start)
+            hub.deliver(device: 1, contacts: twoFingers(0.1), timestamp: start + 0.01)
+            let began = service.diagnosticMotion(gestureType, magnify(1, command: command))
+            for step in 1...10 { hub.deliver(device: 1, contacts: twoFingers(0.1 + Double(step) * 0.01), timestamp: start + 0.01 + Double(step) * 0.01) }
+            let ended = service.diagnosticMotion(gestureType, magnify(4))
+            hub.deliver(device: 1, contacts: [], timestamp: start + 0.2)
+            return (began, ended)
+        }
+        func settle() async { try? await Task.sleep(for: .milliseconds(120)) }
+
+        // Option off: ⌘ changes nothing; macOS zooms and the action runs, as before.
+        var result = spread(1, command: true)
+        await settle()
+        XCTAssertTrue(result.start != nil && result.end != nil)
+        XCTAssertEqual(recorder.performed.map(\.action), [.reopenTab])
+
+        service.settings.blockSystemZoom = true
+        result = spread(2, command: true)
+        await settle()
+        XCTAssertTrue(result.start != nil && result.end != nil, "⌘: macOS zooms")
+        XCTAssertEqual(recorder.performed.count, 1, "and MacPocket's pinch stays silent in that touch")
+
+        result = spread(3, command: false)
+        await settle()
+        XCTAssertTrue(result.start == nil && result.end == nil, "without ⌘ the zoom is held back")
+        XCTAssertEqual(recorder.performed.map(\.action), [.reopenTab, .reopenTab], "and the action runs again")
+        service.stopForModule()
     }
 
     func testWithoutHardwareNoRealTapIsEverCreated() {

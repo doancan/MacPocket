@@ -42,8 +42,13 @@ decoding of constructed (never posted) events.
   is removed at once when that ends: a receiver that missed a start waits for nothing. A new or removed tap, and a
   re-enable after the system disabled it, forget every held sequence: the rest of it passes, since its middle may
   already have gone through, and the next start decides afresh.
-- **⌘ only lets macOS's response through.** MacPocket's own action for the motion still runs; whether ⌘ should also
-  skip it is left to the owner.
+- **⌘ hands the motion to macOS.** When ⌘ is held at the start of a sequence the option would otherwise hold back,
+  macOS's response goes through and MacPocket's gesture of the same kind (pinch for zoom, swipe for Spaces) stays
+  silent in the touches that matched, until their fingers lift: the motion does one thing. The verdict is the same
+  start decision, so ⌘ changes nothing where no enabled option covers the motion, and the next touch is decided
+  afresh. The tap thread tells the gesture arbiter under the relay's lock. A gesture the arbiter already reported
+  before macOS started its sequence cannot be taken back; a pinch needs a quarter of spread and a swipe 1.2 cm, well
+  past where macOS begins.
 - **The warnings.** The zoom warning goes while zoom is held back. The Spaces warning stays: holding back the Dock's
   swipe could not be observed on a live Mac here (see Consequences).
 

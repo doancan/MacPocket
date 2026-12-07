@@ -31,7 +31,8 @@ public struct TrackpadFingerBoard: Equatable, Sendable {
 
     /// The touches on trackpads heard from within `maximumAge` before `now`.
     public func touches(at now: Double) -> [TrackpadTouchReading] {
-        fresh(at: now).map { TrackpadTouchReading(fingers: $0.fingers, claim: $0.claim) }
+        readings.filter { now >= $0.value.time && now - $0.value.time <= Self.maximumAge }
+            .map { TrackpadTouchReading(device: $0.key, fingers: $0.value.fingers, claim: $0.value.claim) }
     }
 
     private func fresh(at now: Double) -> [Reading] {
@@ -41,9 +42,11 @@ public struct TrackpadFingerBoard: Equatable, Sendable {
 
 /// One trackpad's touch now: how many fingers, and how the arbiter reads their motion (nil: no arbiter runs).
 public struct TrackpadTouchReading: Equatable, Sendable {
+    public let device: UInt64
     public let fingers: Int
     public let claim: TrackpadSessionClaim?
-    public init(fingers: Int, claim: TrackpadSessionClaim?) {
+    public init(device: UInt64 = 0, fingers: Int, claim: TrackpadSessionClaim?) {
+        self.device = device
         self.fingers = fingers
         self.claim = claim
     }

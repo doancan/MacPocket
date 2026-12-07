@@ -17,7 +17,7 @@ public enum TrackpadSwipeDirection: String, Sendable {
 }
 
 /// How the arbiter reads a device's current touch session: what MacPocket's motion is, so far.
-public enum TrackpadSessionClaim: Equatable, Sendable {
+public enum TrackpadSessionClaim: Hashable, Sendable {
     /// Fingers are down and the motion is not classified yet.
     case pending
     /// Classified as one of these gestures; stays so after the gesture fired, until every finger lifts.
@@ -32,6 +32,16 @@ public enum TrackpadGestureEvent: Equatable, Sendable {
     case rotation(clockwise: Bool, steps: Int)
     case pinch(TrackpadPinchDirection, fingers: Int)
     case swipe(TrackpadSwipeDirection)
+
+    /// The session reading the gesture belongs to; nil for taps.
+    var kind: TrackpadSessionClaim? {
+        switch self {
+        case .tap: nil
+        case .rotation: .rotation
+        case .pinch: .pinch
+        case .swipe: .swipe
+        }
+    }
 }
 
 /// Pure per-device gesture recognizer over trackpad contact frames. It tells apart taps, two-finger rotation,
@@ -135,7 +145,7 @@ public struct TrackpadGestureArbiter: Sendable {
         }
         var session = device.session ?? Session(tap: TapTracker(start: timestamp))
         session.tap.track(contacts, at: timestamp)
-        let events = session.motion.track(contacts, configuration: configuration)
+        let events = session.motion.track(contacts, configuration: configuration).filter { event in event.kind.map { !session.silenced.contains($0) } ?? true }
         if session.motion.isClaimed { session.tap.cancelled = true }
         device.session = session
         return events
@@ -145,6 +155,12 @@ public struct TrackpadGestureArbiter: Sendable {
     /// fingers up.
     public func claim(device key: UInt64) -> TrackpadSessionClaim? {
         devices[key]?.session?.motion.claim
+    }
+
+    /// The device's current touch reports no `gesture` (rotation, pinch or swipe) until every finger lifts: the
+    /// person asked macOS for that motion instead. Nothing happens without a touch under way.
+    public mutating func silence(_ gesture: TrackpadSessionClaim, device key: UInt64) {
+        devices[key]?.session?.silenced.insert(gesture)
     }
 
     private static func isValid(_ contacts: [SwitcherGestureContact]) -> Bool {
@@ -161,6 +177,7 @@ public struct TrackpadGestureArbiter: Sendable {
     private struct Session: Sendable {
         var tap: TapTracker
         var motion = MotionTracker()
+        var silenced: Set<TrackpadSessionClaim> = []
     }
 }
 

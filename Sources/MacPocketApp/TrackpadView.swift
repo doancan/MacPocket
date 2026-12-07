@@ -208,7 +208,7 @@ struct TrackpadView: View {
         case .pinch where service.settings.pinchFingers == 2:
             Divider()
             optionSwitch("macOS’in yakınlaştırmasını engelle",
-                         detail: "Kıstırmaya eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan macOS yakınlaştırır.",
+                         detail: "Kıstırmaya eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan eylem yerine macOS yakınlaştırır.",
                          isOn: $service.settings.blockSystemZoom, enabled: service.settings.isAssigned(.pinch))
             motionTapNotice(.zoom)
         case .side where service.settings.sideGesture == .swipe:
@@ -217,7 +217,7 @@ struct TrackpadView: View {
             optionSwitch("Yönü ters çevir", isOn: $service.settings.invertSwipe, enabled: swipes)
             Divider()
             optionSwitch("macOS’in masaüstü geçişini engelle",
-                         detail: "Kaydırmaya eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan macOS masaüstü değiştirir.",
+                         detail: "Kaydırmaya eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan eylem yerine macOS masaüstü değiştirir.",
                          isOn: $service.settings.blockSystemSpacesSwipe, enabled: swipes)
             motionTapNotice(.spacesSwipe)
         default:

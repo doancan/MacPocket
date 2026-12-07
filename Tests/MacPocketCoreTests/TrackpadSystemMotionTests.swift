@@ -143,6 +143,20 @@ final class TrackpadSystemMotionPolicyTests: XCTestCase {
         XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(commandSwipe, context: context(), touches: touches(4, .pending)))
     }
 
+    func testCommandOnMacPocketsMotionYieldsItAndNamesTheTouchesToSilence() {
+        let commandZoom = TrackpadSystemMotionEvent(motion: .zoom, phase: .began, command: true)
+        let touches = [TrackpadTouchReading(device: 7, fingers: 2, claim: .pending), .init(device: 3, fingers: 2, claim: .pinch),
+                       .init(device: 9, fingers: 2, claim: .rotation), .init(device: 5, fingers: 4, claim: .pending)]
+        XCTAssertEqual(TrackpadSystemMotionPolicy.verdict(commandZoom, context: context(), touches: touches), .yield(devices: [3, 7]))
+        XCTAssertEqual(TrackpadSystemMotionPolicy.verdict(zoomStart, context: context(), touches: touches), .holdBack)
+        // Only a motion an enabled option covers: elsewhere ⌘ changes nothing and MacPocket's gesture runs.
+        XCTAssertEqual(TrackpadSystemMotionPolicy.verdict(commandZoom, context: context(zoom: false), touches: touches), .pass)
+        var maps = context(pinchApplication: browser)
+        maps.application = "com.example.maps"
+        XCTAssertEqual(TrackpadSystemMotionPolicy.verdict(commandZoom, context: maps, touches: touches), .pass, "no pinch assigned in this app")
+        XCTAssertEqual(TrackpadSystemMotionPolicy.verdict(commandZoom, context: context(), touches: [.init(device: 9, fingers: 2, claim: .rotation)]), .pass)
+    }
+
     func testOnlyAppsWithTheGestureAssignedAreAffected() {
         let pinchInBrowserOnly = context(pinchApplication: browser)
         XCTAssertTrue(TrackpadSystemMotionPolicy.blocks(zoomStart, context: pinchInBrowserOnly, touches: touches(2, .pending)))
@@ -254,6 +268,41 @@ final class TrackpadSessionClaimTests: XCTestCase {
         XCTAssertNil(arbiter.claim(device: 1))
     }
 
+    func testASilencedTouchRunsNoGestureOfThatKindAndTheNextTouchDoes() {
+        var arbiter = TrackpadGestureArbiter(configuration: .init(rotation: true, pinch: true))
+        arbiter.silence(.pinch, device: 1)
+        XCTAssertNil(arbiter.claim(device: 1), "no touch yet: nothing to silence")
+        _ = arbiter.process(device: 1, contacts: [], timestamp: 0)
+        func pinch(from start: Double) -> [TrackpadGestureEvent] {
+            var fired: [TrackpadGestureEvent] = []
+            for step in 0...10 { fired += arbiter.process(device: 1, contacts: two(0.1 + Double(step) * 0.01), timestamp: start + Double(step) * 0.01) }
+            return fired
+        }
+        _ = arbiter.process(device: 1, contacts: two(0.1), timestamp: 0.001)
+        arbiter.silence(.pinch, device: 1)
+        XCTAssertEqual(pinch(from: 0.01), [], "the motion went to macOS")
+        XCTAssertEqual(arbiter.claim(device: 1), .pinch, "still read as a pinch, so its system sequence stays decided")
+        _ = arbiter.process(device: 1, contacts: [], timestamp: 0.2)
+        XCTAssertEqual(pinch(from: 0.3), [.pinch(.open, fingers: 2)], "a new touch is not silenced")
+    }
+
+    func testSilencingOneKindLeavesTheOthers() {
+        var arbiter = TrackpadGestureArbiter(configuration: .init(rotation: true, pinch: true))
+        _ = arbiter.process(device: 1, contacts: [], timestamp: 0)
+        let radius = 0.2, aspect = TrackpadGestureArbiter.Configuration.defaultAspect
+        var fired: [TrackpadGestureEvent] = []
+        for step in 0...10 {
+            let angle = -70 * Double(step) / 10 * .pi / 180
+            let contacts = [0.0, .pi].enumerated().map { index, offset in
+                SwitcherGestureContact(id: Int32(index + 1), x: 0.5 + radius * cos(angle + offset) / aspect, y: 0.5 + radius * sin(angle + offset))
+            }
+            fired += arbiter.process(device: 1, contacts: contacts, timestamp: Double(step + 1) * 0.02)
+            if step == 0 { arbiter.silence(.pinch, device: 1) }
+        }
+        XCTAssertFalse(fired.isEmpty)
+        XCTAssertTrue(fired.allSatisfy { if case .rotation = $0 { true } else { false } })
+    }
+
     func testAScrollIsNotOurs() {
         var arbiter = TrackpadGestureArbiter(configuration: .init(pinch: true))
         _ = arbiter.process(device: 1, contacts: [], timestamp: 0)
@@ -268,8 +317,8 @@ final class TrackpadSessionClaimTests: XCTestCase {
         var board = TrackpadFingerBoard()
         board.record(device: 1, fingers: 2, claim: .pinch, at: 1)
         board.record(device: 2, fingers: 4, at: 1.05)
-        XCTAssertEqual(board.touches(at: 1.06).sorted { $0.fingers < $1.fingers }, [.init(fingers: 2, claim: .pinch), .init(fingers: 4, claim: nil)])
-        XCTAssertEqual(board.touches(at: 1.12), [.init(fingers: 4, claim: nil)], "the first touch went stale")
+        XCTAssertEqual(board.touches(at: 1.06).sorted { $0.fingers < $1.fingers }, [.init(device: 1, fingers: 2, claim: .pinch), .init(device: 2, fingers: 4, claim: nil)])
+        XCTAssertEqual(board.touches(at: 1.12), [.init(device: 2, fingers: 4, claim: nil)], "the first touch went stale")
         XCTAssertEqual(board.touches(at: 2), [])
     }
 }

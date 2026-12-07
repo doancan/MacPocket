@@ -18,12 +18,16 @@ final class TrackpadMotionHandler: TrackpadTapHandling, @unchecked Sendable {
     private var tap: CFMachPort?
     private let fingers: TrackpadFingerMonitor
     private let commandDown: @Sendable () -> Bool
+    private let silence: @Sendable (UInt64, TrackpadSystemMotion) -> Void
 
     /// `commandDown` reads ⌘ from the session's modifier state, in case a gesture event's own flags lack it.
+    /// `silence` keeps MacPocket's gesture in a trackpad's current touch from running, once macOS got the motion.
     init(fingers: TrackpadFingerMonitor,
-         commandDown: @escaping @Sendable () -> Bool = { CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) }) {
+         commandDown: @escaping @Sendable () -> Bool = { CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) },
+         silence: @escaping @Sendable (UInt64, TrackpadSystemMotion) -> Void) {
         self.fingers = fingers
         self.commandDown = commandDown
+        self.silence = silence
     }
 
     func publish(_ context: TrackpadSystemMotionPolicy.Context) {
@@ -59,7 +63,15 @@ final class TrackpadMotionHandler: TrackpadTapHandling, @unchecked Sendable {
             // ⌘ is read only for a start: the session state is a system call, the event's flags are not.
             let started = motion.command || commandDown() ? TrackpadSystemMotionEvent(motion: motion.motion, phase: motion.phase,
                                                                                     horizontal: motion.horizontal, command: true) : motion
-            return TrackpadSystemMotionPolicy.blocks(started, context: context, touches: fingers.touches())
+            switch TrackpadSystemMotionPolicy.verdict(started, context: context, touches: fingers.touches()) {
+            case .pass:
+                return false
+            case .holdBack:
+                return true
+            case .yield(let devices):
+                for device in devices { silence(device, motion.motion) }
+                return false
+            }
         }
         return drop ? nil : event
     }

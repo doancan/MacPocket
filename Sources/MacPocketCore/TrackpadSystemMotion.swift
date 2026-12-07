@@ -25,7 +25,7 @@ public enum TrackpadSystemMotion: String, CaseIterable, Sendable {
     }
 
     /// The arbiter's reading of the same touch once it is MacPocket's.
-    var claim: TrackpadSessionClaim {
+    public var claim: TrackpadSessionClaim {
         switch self {
         case .zoom: .pinch
         case .spacesSwipe: .swipe
@@ -153,18 +153,33 @@ public enum TrackpadSystemMotionPolicy {
         }
     }
 
-    /// Held back only when everything says the motion is MacPocket's: the option is on, ⌘ is up, the frontmost app
-    /// runs an action for the motion, and a fresh touch with the motion's fingers is pending or claimed as that
-    /// gesture. No fresh touch, another reading of it, or a vertical dock swipe passes.
-    public static func blocks(_ event: TrackpadSystemMotionEvent, context: Context, touches: [TrackpadTouchReading]) -> Bool {
+    public enum Verdict: Equatable, Sendable {
+        /// Not MacPocket's motion: macOS responds, MacPocket's gesture (if any) runs.
+        case pass
+        /// MacPocket's motion: macOS's response is held back.
+        case holdBack
+        /// MacPocket's motion, but ⌘ was held at the start: macOS responds, and MacPocket's gesture in these
+        /// trackpads' current touches stays silent, so the motion does one thing.
+        case yield(devices: [UInt64])
+    }
+
+    /// MacPocket's motion when everything says so: the option is on, the frontmost app runs an action for the
+    /// motion, and a fresh touch with the motion's fingers is pending or claimed as that gesture. No fresh touch,
+    /// another reading of it, or a vertical dock swipe passes. ⌘ then decides between holding back and yielding.
+    public static func verdict(_ event: TrackpadSystemMotionEvent, context: Context, touches: [TrackpadTouchReading]) -> Verdict {
         let motion = event.motion
-        guard context.accepting, !event.command, event.horizontal,
-              context.settings.blockedSystemMotions.contains(motion) else { return false }
+        guard context.accepting, event.horizontal, context.settings.blockedSystemMotions.contains(motion) else { return .pass }
         let assigned = motion.slots.contains { slot in
             let binding = context.settings.binding(for: slot, application: context.application)
             return binding.isExecutable && context.availableActions.contains(binding.action)
         }
-        guard assigned else { return false }
-        return touches.contains { $0.fingers == motion.fingers && ($0.claim == .pending || $0.claim == motion.claim) }
+        guard assigned else { return .pass }
+        let devices = touches.filter { $0.fingers == motion.fingers && ($0.claim == .pending || $0.claim == motion.claim) }.map(\.device)
+        guard !devices.isEmpty else { return .pass }
+        return event.command ? .yield(devices: devices.sorted()) : .holdBack
+    }
+
+    public static func blocks(_ event: TrackpadSystemMotionEvent, context: Context, touches: [TrackpadTouchReading]) -> Bool {
+        verdict(event, context: context, touches: touches) == .holdBack
     }
 }

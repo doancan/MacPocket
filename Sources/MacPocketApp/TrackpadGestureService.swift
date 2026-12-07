@@ -40,6 +40,13 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         return claim
     }
 
+    /// The device's current touch runs no `gesture`: the motion went to macOS. Called on the motion tap's thread.
+    func silence(_ gesture: TrackpadSessionClaim, device: UInt64) {
+        lock.lock()
+        arbiter?.silence(gesture, device: device)
+        lock.unlock()
+    }
+
     private func deliver(_ event: TrackpadGestureEvent, epoch: UUID) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -103,7 +110,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     private let frontmostApplication: () -> String?
     /// The trackpad preference domains' values of `TrackpadSystemGestures.keys`, one dictionary per domain.
     private let systemPreferences: () -> [[String: Any]]
-    private let relay = TrackpadGestureEventRelay()
+    private let relay: TrackpadGestureEventRelay
     private var activationObserver: NSObjectProtocol?
     private let fingers: TrackpadFingerMonitor
     private let clickHandler: TrackpadClickHandler
@@ -137,7 +144,11 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
             : TrackpadClickHandler(fingers: fingers, secureInput: secureInput, perform: { binding in performer.forward(binding) },
                                    becameIdle: { performer.becameIdle() }, leftButtonIsDown: { true }, releaseMiddleButton: { _ in })
         self.startClickTap = startClickTap ?? (usesHardware ? { TrackpadEventTap.start(handler: $0, events: TrackpadClickHandler.events, name: "MacPocket trackpad click tap") } : nil)
-        motionHandler = usesHardware ? TrackpadMotionHandler(fingers: fingers) : TrackpadMotionHandler(fingers: fingers, commandDown: { false })
+        let relay = TrackpadGestureEventRelay()
+        self.relay = relay
+        let silence: @Sendable (UInt64, TrackpadSystemMotion) -> Void = { device, motion in relay.silence(motion.claim, device: device) }
+        motionHandler = usesHardware ? TrackpadMotionHandler(fingers: fingers, silence: silence)
+            : TrackpadMotionHandler(fingers: fingers, commandDown: { false }, silence: silence)
         self.startMotionTap = startMotionTap
             ?? (usesHardware ? { TrackpadEventTap.start(handler: $0, events: TrackpadMotionHandler.events, name: "MacPocket trackpad motion tap") } : nil)
         self.defaults = defaults
