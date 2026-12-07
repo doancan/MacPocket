@@ -56,7 +56,10 @@ struct TrackpadView: View {
             interest.begin()
             service.refreshEnvironment()
         }
-        .onDisappear { interest.end() }
+        .onDisappear {
+            interest.end()
+            SettingsUndo.trackpad.pageLeft(service, undoManager: undoManager)
+        }
         .task(id: PreviewLoad(request: previewRequest, applicationsChanged: applicationsChanged)) { await loadCommandPreviews(previewRequest) }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in
             if application != nil { applicationsChanged += 1 }
@@ -64,7 +67,7 @@ struct TrackpadView: View {
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
             if application != nil { applicationsChanged += 1 }
         }
-        .onChange(of: service.settings) { TrackpadSettingsUndo.settingsChanged(service, undoManager: undoManager) }
+        .onChange(of: service.settings) { SettingsUndo.trackpad.settingsChanged(service, undoManager: undoManager) }
         .onChange(of: service.settings.listedApplications) { _, listed in
             // An undo or an import may remove the app being edited.
             if let application, !listed.contains(application) { self.application = nil }

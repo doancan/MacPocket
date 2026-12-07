@@ -7,6 +7,7 @@ struct MouseButtonsView: View {
     @ObservedObject private var service: MouseButtonService
     @State private var application: String?
     @State private var extra = MouseButtonInput(rawValue: 5)!
+    @Environment(\.undoManager) private var undoManager
     init(service: MouseButtonService = .shared, initialApplication: String? = nil) {
         self.service = service
         _application = State(initialValue: initialApplication)
@@ -38,7 +39,12 @@ struct MouseButtonsView: View {
             }
             .disabled(!service.settings.enabled)
         }
-        .onDisappear { service.stopCapture(); service.recordingShortcut = false }
+        .onChange(of: service.settings) { SettingsUndo.mouseButtons.settingsChanged(service, undoManager: undoManager) }
+        .onDisappear {
+            service.stopCapture()
+            service.recordingShortcut = false
+            SettingsUndo.mouseButtons.pageLeft(service, undoManager: undoManager)
+        }
     }
 
     private var assignments: some View {
@@ -98,9 +104,16 @@ struct MouseButtonsView: View {
                 application = id
             }
             if let application {
-                Button("Profili Kaldır") { service.settings.profiles[application] = nil; self.application = nil }
+                Button("Profili Kaldır") { removeProfile(application) }
             }
         }
+    }
+    /// Undoable with ⌘Z like the Trackpad page's profile removal; the undo brings the profile back unselected.
+    private func removeProfile(_ application: String) {
+        var settings = service.settings
+        settings.profiles[application] = nil
+        self.application = nil
+        SettingsUndo.mouseButtons.replace(service, with: settings, actionName: String(localized: "Profili Kaldır"), undoManager: undoManager)
     }
     @ViewBuilder private func bindingRow(_ input: MouseButtonInput) -> some View {
         let explicit = service.settings.explicitBinding(for: input, application: application)
