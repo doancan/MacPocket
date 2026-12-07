@@ -44,18 +44,27 @@ public extension TrackpadGestureSettings {
     }
 
     /// The listed apps the filter keeps whose name or identifier holds every word of `query`, folded as the
-    /// command bar folds (case, diacritics, dotless ı), in the order of `listedApplications`.
+    /// command bar folds (case, diacritics, dotless ı), sorted by the name the person sees, then by identifier.
     func applications(_ filter: TrackpadAppFilter, matching query: String, name: (String) -> String) -> [String] {
         let words = CommandSearch.normalize(query).split(separator: " ").map(String.init)
-        return listedApplications.filter { application in
+        let named = listedApplications.map { (id: $0, name: name($0)) }
+        return named.filter { application in
             switch filter {
             case .all: break
-            case .profiled: guard profiles[application] != nil else { return false }
-            case .excluded: guard !gesturesEnabled(in: application) else { return false }
+            case .profiled: guard profiles[application.id] != nil else { return false }
+            case .excluded: guard !gesturesEnabled(in: application.id) else { return false }
             }
             guard !words.isEmpty else { return true }
-            let text = CommandSearch.normalize(name(application) + " " + application)
+            let text = CommandSearch.normalize(application.name + " " + application.id)
             return words.allSatisfy(text.contains)
         }
+        .sorted { lhs, rhs in
+            switch lhs.name.localizedStandardCompare(rhs.name) {
+            case .orderedAscending: true
+            case .orderedDescending: false
+            case .orderedSame: lhs.id < rhs.id
+            }
+        }
+        .map(\.id)
     }
 }

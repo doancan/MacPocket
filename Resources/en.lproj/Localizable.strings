@@ -6072,3 +6072,6 @@
 "Erişilebilirlik izni olmadan hiçbir hareket çalışmaz ve uygulama komutları gösterilemez." = "Without Accessibility permission no gesture runs and app commands cannot be shown.";
 "Erişilebilirlik Ayarlarını Aç…" = "Open Accessibility Settings…";
 "Sistem Ayarları › Gizlilik ve Güvenlik › Erişilebilirlik’i açar." = "Opens System Settings › Privacy & Security › Accessibility.";
+"Açık Uygulamadan Ekle" = "Add Open App";
+"Eklenecek açık uygulama yok" = "No open apps to add";
+"Şu anda açık bir uygulamaya profil ekler." = "Adds a profile for an app that is open now.";

@@ -62,13 +62,15 @@ final class TrackpadGestureAppsTests: XCTestCase {
         XCTAssertEqual(settings.listedApplications, [game, notes, safari].sorted())
         let names = [safari: "Safari", notes: "Notlar", game: "İzmir Oyunu"]
         let name: (String) -> String = { names[$0] ?? $0 }
-        XCTAssertEqual(settings.applications(.all, matching: "", name: name), [game, notes, safari].sorted())
-        XCTAssertEqual(settings.applications(.profiled, matching: "", name: name), [notes, safari].sorted())
+        XCTAssertEqual(settings.applications(.all, matching: "", name: name), [game, notes, safari], "by name, not identifier")
+        XCTAssertEqual(settings.applications(.profiled, matching: "", name: name), [notes, safari])
         XCTAssertEqual(settings.applications(.excluded, matching: "", name: name), [game])
         var both = settings
         both.setGesturesEnabled(false, in: safari)
-        XCTAssertEqual(both.applications(.profiled, matching: "", name: name), [notes, safari].sorted(), "a switched-off profile is still a profile")
-        XCTAssertEqual(both.applications(.excluded, matching: "", name: name), [safari, game].sorted())
+        XCTAssertEqual(both.applications(.profiled, matching: "", name: name), [notes, safari], "a switched-off profile is still a profile")
+        XCTAssertEqual(both.applications(.excluded, matching: "", name: name), [game, safari])
+        let renamed: (String) -> String = { [safari] in $0 == safari ? "Aaa Tarayıcı" : name($0) }
+        XCTAssertEqual(settings.applications(.all, matching: "", name: renamed), [safari, game, notes], "the shown name decides")
     }
 
     func testSearchFoldsCaseDiacriticsAndTurkishI() {
@@ -79,7 +81,7 @@ final class TrackpadGestureAppsTests: XCTestCase {
         XCTAssertEqual(settings.applications(.all, matching: "IZMİR oyu", name: name), [game])
         XCTAssertEqual(settings.applications(.all, matching: "ızmir", name: name), [game], "dotless ı folds to i")
         XCTAssertEqual(settings.applications(.all, matching: "  NOTLAR ", name: name), [notes])
-        XCTAssertEqual(settings.applications(.all, matching: "com.apple", name: name), [notes, safari].sorted(), "the identifier counts too")
+        XCTAssertEqual(settings.applications(.all, matching: "com.apple", name: name), [notes, safari], "the identifier counts too")
         XCTAssertEqual(settings.applications(.excluded, matching: "safari", name: name), [])
         XCTAssertEqual(settings.applications(.all, matching: "safari notlar", name: name), [], "every word must match")
     }

@@ -282,8 +282,8 @@ struct TrackpadProfilesCard: View {
     /// Searching and filtering apply only once the tools show; "Tüm uygulamalar" stays while nothing narrows the list.
     @ViewBuilder private func list(_ listed: [String]) -> some View {
         let narrowed = listed.count >= Self.toolsThreshold && (filter != .all || !query.trimmingCharacters(in: .whitespaces).isEmpty)
-        let shown = listed.count >= Self.toolsThreshold
-            ? service.settings.applications(filter, matching: query) { InstalledApp.named($0).name } : listed
+        let usesTools = listed.count >= Self.toolsThreshold
+        let shown = service.settings.applications(usesTools ? filter : .all, matching: usesTools ? query : "") { InstalledApp.named($0).name }
         VStack(spacing: PocketSpacing.xxs) {
             if !narrowed { row(nil) }
             ForEach(shown, id: \.self) { id in row(id) }
@@ -383,9 +383,9 @@ struct TrackpadProfilesCard: View {
         PocketFlowLayout(spacing: PocketSpacing.s) {
             Button("Uygulama Profili Ekle…") {
                 guard let id = InstalledApp.choose(multiple: false).first else { return }
-                if service.settings.profiles[id] == nil { service.settings.profiles[id] = [:] }
-                application = id
+                addProfile(id)
             }
+            TrackpadRunningAppsMenu(listed: Set(service.settings.profiles.keys), choose: addProfile)
             Button("Kapalı Uygulama Ekle…") { addSwitchedOff() }
                 .help(Text("Seçtiğin uygulamalarda hiçbir hareket çalışmaz; örneğin kendi hareketlerini kullanan çizim ve harita uygulamaları."))
             if let application, service.settings.profiles[application] != nil {
@@ -394,6 +394,11 @@ struct TrackpadProfilesCard: View {
                 Button("Profili Kaldır…") { removing = application }
             }
         }
+    }
+
+    private func addProfile(_ id: String) {
+        if service.settings.profiles[id] == nil { service.settings.profiles[id] = [:] }
+        application = id
     }
 
     private func addSwitchedOff() {
@@ -428,5 +433,47 @@ struct TrackpadProfilesCard: View {
         SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "Profili Kaldır"), undoManager: undoManager)
         // A switched-off app stays listed, and selected, without its profile.
         if application == id, settings.gesturesEnabled(in: id) { application = nil }
+    }
+}
+
+/// The apps open now, for adding a profile without browsing for the app; follows launches and quits while shown.
+private struct TrackpadRunningAppsMenu: View {
+    /// Apps that already have a profile; they are left out.
+    let listed: Set<String>
+    let choose: (String) -> Void
+    @State private var running: [RunningApp] = []
+
+    private struct RunningApp: Identifiable {
+        let id: String
+        let name: String
+    }
+
+    var body: some View {
+        let shown = running.filter { !listed.contains($0.id) }
+        Menu("Açık Uygulamadan Ekle") {
+            if shown.isEmpty {
+                Text("Eklenecek açık uygulama yok")
+            }
+            ForEach(shown) { app in
+                Button { choose(app.id) } label: { Text(verbatim: app.name) }
+            }
+        }
+        .fixedSize()
+        .help(Text("Şu anda açık bir uygulamaya profil ekler."))
+        .accessibilityIdentifier("trackpad.addRunningApp")
+        .onAppear(perform: refresh)
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in refresh() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in refresh() }
+    }
+
+    /// Regular apps only (no agents or helpers), MacPocket left out, one entry per app, by name.
+    private func refresh() {
+        var seen = Set<String>()
+        running = NSWorkspace.shared.runningApplications.compactMap { app -> RunningApp? in
+            guard app.activationPolicy == .regular, let id = app.bundleIdentifier, id != Bundle.main.bundleIdentifier,
+                  seen.insert(id).inserted else { return nil }
+            return RunningApp(id: id, name: app.localizedName ?? InstalledApp.named(id).name)
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }
