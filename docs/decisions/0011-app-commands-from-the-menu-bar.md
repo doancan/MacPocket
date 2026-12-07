@@ -89,10 +89,11 @@ inferred, not seen.
 
 "Toggle Sidebar" joined the generic titles because three apps use it for the same thing. Not confirmed by any dump:
 the Turkish titles (no app was read in Turkish), "Show Inspectors" / "Hide Inspectors" (Xcode 27.2 says "Show
-Inspector"), and the counterparts no dump showed (Hide Navigator, Hide Inspector, Hide Preview, Hide Side Panel). Every item in the dumps carried
-`AXMenuItemPrimaryUIElement` as an element, so the dumps cannot tell alternates apart and the fixtures leave that
-attribute out; whether the live alternate check behaves the same on macOS 27.2 is still to be checked on a real
-menu.
+Inspector"), and the counterparts no dump showed (Hide Navigator, Hide Inspector, Hide Preview, Hide Side Panel). A live read-only check of Safari's View menu
+and Finder's File menu on macOS 27.2 showed every item, ordinary or ⌥ variant, carrying `AXMenuItemPrimaryUIElement`
+that points at the item itself. Only a reference to another item now counts as an alternate, so ordinary items are
+found again; on macOS 27.2 the attribute cannot tell a ⌥ variant apart, and Finder's preset keeps "Show Inspector"
+out.
 
 ## Consequences
 

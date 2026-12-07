@@ -207,3 +207,20 @@ final class AppCommandMenuFixtureTests: XCTestCase {
         XCTAssertEqual(preview(.leftSidebar, in: gemini, dumpedEnabledState: true), .menuItem(["View", "Toggle Sidebar"]))
     }
 }
+
+final class AXAppMenuAccessAlternateTests: XCTestCase {
+    /// macOS 27 points every ordinary menu item's primary attribute at the item itself.
+    func testAnItemPointingAtItselfIsNotAnAlternate() {
+        let item = AXUIElementCreateApplication(getpid())
+        XCTAssertFalse(AXAppMenuAccess.isAlternate(primary: AXUIElementCreateApplication(getpid()), of: item))
+    }
+
+    func testAnItemPointingAtAnotherItemIsAnAlternate() {
+        let item = AXUIElementCreateApplication(getpid()), other = AXUIElementCreateApplication(getpid() + 1)
+        XCTAssertTrue(AXAppMenuAccess.isAlternate(primary: other, of: item))
+    }
+
+    func testAMissingAttributeIsNotAnAlternate() {
+        XCTAssertFalse(AXAppMenuAccess.isAlternate(primary: NSNull(), of: AXUIElementCreateApplication(getpid())))
+    }
+}
