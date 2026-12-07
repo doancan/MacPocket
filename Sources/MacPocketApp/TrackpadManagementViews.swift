@@ -94,12 +94,12 @@ struct TrackpadGeneralCard: View {
             Text("Tüm hareket atamaları, uygulama profilleri ve kapalı uygulamalar silinir. Düzen › Geri Al ile geri alabilirsin.")
         }
         .alert(Text("Ayarlar içe aktarılamadı"), isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
-            Button("Tamam", role: .cancel) {}
+            Button("Tamam") {}.keyboardShortcut(.defaultAction)
         } message: {
             Text(verbatim: importError?.localizedMessage ?? "")
         }
         .alert(Text("Ayarlar dışa aktarılamadı"), isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
-            Button("Tamam", role: .cancel) {}
+            Button("Tamam") {}.keyboardShortcut(.defaultAction)
         } message: {
             Text(verbatim: exportError ?? "")
         }
