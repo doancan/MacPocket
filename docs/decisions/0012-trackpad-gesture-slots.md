@@ -37,6 +37,37 @@ turned the tool on in 1.3.4 for a middle click must not find their tabs closing 
   = 2 against swipes) together with the Window Switcher's four-finger horizontal swipe. A key missing from every
   domain counts as off. Suppressing the system gesture is left to a later change.
 
+## Three-finger click
+
+Pressing the trackpad down with three fingers is its own slot (`threeFingerClick`, in the tap group, absent by
+default). It is not a contact gesture: a session event tap on the left button's down, drag and up converts the press.
+The tap exists only while the slot holds an executable action (globally or in a profile), the module runs, the main
+switch is on, Accessibility is trusted and the system's three-finger drag is off. It runs on its own thread, because every left click on the Mac waits for
+it, and reads only a snapshot the main actor publishes (settings, frontmost app, which actions can run) and the
+latest finger count per trackpad, which the contact stream stamps with a monotonic clock on arrival.
+
+- **At the press**, with exactly three fingers on a trackpad that reported within 0.1 s, the frontmost app's binding
+  decides: a middle click rewrites the event in place to the middle button, a ⌥-click keeps the left button and adds
+  ⌥, any other action swallows the press and runs once. Rewritten events carry MacPocket's marker, so its own taps
+  (mouse buttons) let them through.
+- **The release follows the press.** The decision is remembered and applied to the drags and the release whatever
+  changes in between (fingers, settings, the switch); the tap stays until a converted press is released, and
+  re-enabling after a system timeout keeps the pairing while the button is still down. A release that slipped
+  through while the tap was off is owed: on re-enable (button already up) or at the next press, MacPocket posts the
+  marked middle-button up the system still waits for.
+- **Fail open.** No or stale finger data, an unreadable frame, secure input, an excluded app, an action that cannot
+  run, or the tap being refused all leave the click untouched.
+- A converted press also looks like a three-finger tap to the arbiter; the tap's recent-click guard covers it.
+- **Not with three-finger drag.** With the system's three-finger drag on (`TrackpadThreeFingerDrag` in either
+  trackpad domain, read like the conflicts and again whenever MacPocket becomes active), the drag itself produces
+  left-button events while three fingers are on the trackpad, and nothing reliable tells them apart from a press.
+  Converting them would turn every drag into a middle drag or an action, so the slot has no effect: no tap, no finger
+  counts for it. The row says the gesture does not work while that setting is on and links to System Settings; the
+  picker stays usable, and the saved choice takes effect once the drag is turned off.
+- **Known limit.** Finger counts come from every multitouch device the stream reads, and the tap sees left clicks
+  from every pointing device. A click from a mouse while three fingers rest on the trackpad, or a Magic Mouse click
+  with three fingers on its surface, may convert too; telling devices apart needs another private call per device.
+
 ## Consequences
 
 - Updating never changes what a trackpad does; every new gesture is one picker choice away.

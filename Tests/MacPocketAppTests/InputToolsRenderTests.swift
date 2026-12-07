@@ -60,7 +60,7 @@ final class InputToolsRenderTests: XCTestCase {
         settings.enabled = true
         service.settings = settings
         try render("trackpad-default-on")
-        let typical: [TrackpadGesture: MouseButtonAction] = [.threeFingerTap: .middleClick, .fourFingerTap: .missionControl, .rotateClockwise: .nextTab, .rotateCounterClockwise: .previousTab,
+        let typical: [TrackpadGesture: MouseButtonAction] = [.threeFingerTap: .middleClick, .threeFingerClick: .middleClick, .fourFingerTap: .missionControl, .rotateClockwise: .nextTab, .rotateCounterClockwise: .previousTab,
                        .pinchClose: .closeTab, .pinchOpen: .reopenTab, .swipeRight: .leftSidebar, .swipeLeft: .rightSidebar,
                        .fourFingerTapLeftHalf: .leftSidebar, .fourFingerTapRightHalf: .rightSidebar]
         for (gesture, action) in typical { settings.set(.init(action), for: gesture, application: nil) }
