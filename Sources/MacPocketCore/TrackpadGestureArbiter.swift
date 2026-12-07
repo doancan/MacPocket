@@ -127,28 +127,8 @@ public struct TrackpadGestureArbiter: Sendable {
     /// `contacts` nil means an undecodable frame, [] a genuine all-fingers-up frame. Returns the gestures this
     /// frame completed; at most one today.
     public mutating func process(device key: UInt64, contacts: [SwitcherGestureContact]?, timestamp: Double) -> [TrackpadGestureEvent] {
-        var device = devices[key] ?? Device()
-        defer { devices[key] = device }
-        guard let contacts, Self.isValid(contacts), timestamp.isFinite, timestamp >= device.lastTimestamp else {
-            device = Device()
-            return []
-        }
-        device.lastTimestamp = timestamp
-        guard device.armed else {
-            device.armed = contacts.isEmpty
-            return []
-        }
-        if contacts.isEmpty {
-            defer { device.session = nil }
-            guard configuration.taps, let tap = device.session?.tap.completed(at: timestamp) else { return [] }
-            return [tap]
-        }
-        var session = device.session ?? Session(tap: TapTracker(start: timestamp))
-        session.tap.track(contacts, at: timestamp)
-        let events = session.motion.track(contacts, configuration: configuration).filter { event in event.kind.map { !session.silenced.contains($0) } ?? true }
-        if session.motion.isClaimed { session.tap.cancelled = true }
-        device.session = session
-        return events
+        // Mutated in place: a copy taken out of the dictionary would copy the session's finger buffers every frame.
+        devices[key, default: Device()].process(contacts, at: timestamp, configuration: configuration)
     }
 
     /// The device's current touch session; nil while no fingers are down on it, or before it first reported all
@@ -163,21 +143,54 @@ public struct TrackpadGestureArbiter: Sendable {
         devices[key]?.session?.silenced.insert(gesture)
     }
 
+    /// At most `maximumContacts` distinct fingers, all on the surface. Pairwise, without allocating: there are at
+    /// most ten.
     private static func isValid(_ contacts: [SwitcherGestureContact]) -> Bool {
-        contacts.count <= maximumContacts && Set(contacts.map(\.id)).count == contacts.count
-            && contacts.allSatisfy { $0.x.isFinite && $0.y.isFinite && (0...1).contains($0.x) && (0...1).contains($0.y) }
+        guard contacts.count <= maximumContacts else { return false }
+        for (index, contact) in contacts.enumerated() {
+            guard contact.x.isFinite, contact.y.isFinite, (0...1).contains(contact.x), (0...1).contains(contact.y),
+                  !contacts[..<index].contains(where: { $0.id == contact.id }) else { return false }
+        }
+        return true
     }
 
     private struct Device: Sendable {
         var armed = false
         var lastTimestamp = -Double.infinity
         var session: Session?
+
+        mutating func process(_ contacts: [SwitcherGestureContact]?, at timestamp: Double, configuration: Configuration) -> [TrackpadGestureEvent] {
+            guard let contacts, TrackpadGestureArbiter.isValid(contacts), timestamp.isFinite, timestamp >= lastTimestamp else {
+                self = Device()
+                return []
+            }
+            lastTimestamp = timestamp
+            guard armed else {
+                armed = contacts.isEmpty
+                return []
+            }
+            if contacts.isEmpty {
+                defer { session = nil }
+                guard configuration.taps, let tap = session?.tap.completed(at: timestamp) else { return [] }
+                return [tap]
+            }
+            if session == nil { session = Session(tap: TapTracker(start: timestamp)) }
+            return session?.track(contacts, at: timestamp, configuration: configuration) ?? []
+        }
     }
 
     private struct Session: Sendable {
         var tap: TapTracker
         var motion = MotionTracker()
         var silenced: Set<TrackpadSessionClaim> = []
+
+        mutating func track(_ contacts: [SwitcherGestureContact], at timestamp: Double, configuration: Configuration) -> [TrackpadGestureEvent] {
+            tap.track(contacts, at: timestamp)
+            var events = motion.track(contacts, configuration: configuration)
+            if !silenced.isEmpty { events.removeAll { event in event.kind.map(silenced.contains) ?? false } }
+            if motion.isClaimed { tap.cancelled = true }
+            return events
+        }
     }
 }
 
@@ -185,8 +198,15 @@ public struct TrackpadGestureArbiter: Sendable {
 
 /// A tap is fingers landing and lifting again quickly without moving; the most fingers seen decides the count.
 private struct TapTracker: Sendable {
+    private struct Origin: Sendable {
+        let id: Int32
+        let x: Double
+        let y: Double
+    }
+
     let start: Double
-    var origins: [Int32: (x: Double, y: Double)] = [:]
+    /// Where each finger landed; a handful of entries, searched linearly.
+    private var origins: [Origin] = []
     var mostFingers = 0
     var half = TrackpadHalf.left
     var cancelled = false
@@ -200,8 +220,8 @@ private struct TapTracker: Sendable {
             half = centroidX < 0.5 ? .left : .right
         }
         for contact in contacts {
-            guard let origin = origins[contact.id] else {
-                origins[contact.id] = (contact.x, contact.y)
+            guard let origin = origins.first(where: { $0.id == contact.id }) else {
+                origins.append(Origin(id: contact.id, x: contact.x, y: contact.y))
                 continue
             }
             if hypot(contact.x - origin.x, contact.y - origin.y) > TrackpadGestureArbiter.tapMovementThreshold { cancelled = true }
@@ -226,6 +246,50 @@ private struct SurfacePoint: Sendable {
     var angle: Double { atan2(y, x) }
 }
 
+/// One finger in physical (aspect-corrected) units. A finger set is an array of at most ten with distinct ids,
+/// searched linearly: cheaper than hashing, and its buffer is reused from frame to frame.
+private struct SurfaceFinger: Sendable {
+    let id: Int32
+    let point: SurfacePoint
+}
+
+private extension Array where Element == SurfaceFinger {
+    func point(of id: Int32, near index: Int) -> SurfacePoint? {
+        // Fingers usually keep their place in the driver's list; look there first.
+        if indices.contains(index), self[index].id == id { return self[index].point }
+        return first { $0.id == id }?.point
+    }
+
+    func contains(id: Int32) -> Bool { contains { $0.id == id } }
+
+    /// Same fingers, in any order (ids are distinct within a set).
+    func hasSameFingers(as other: [SurfaceFinger]) -> Bool {
+        count == other.count && allSatisfy { other.contains(id: $0.id) }
+    }
+
+    var centroid: SurfacePoint {
+        var x = 0.0, y = 0.0
+        for finger in self {
+            x += finger.point.x
+            y += finger.point.y
+        }
+        let count = Double(Swift.max(self.count, 1))
+        return SurfacePoint(x: x / count, y: y / count)
+    }
+
+    func meanDistance(from center: SurfacePoint) -> Double {
+        var total = 0.0
+        for finger in self { total += (finger.point - center).length }
+        return total / Double(Swift.max(self.count, 1))
+    }
+
+    /// Replaces the contents, keeping the buffer.
+    mutating func assign(_ other: [SurfaceFinger]) {
+        removeAll(keepingCapacity: true)
+        append(contentsOf: other)
+    }
+}
+
 private struct MotionTracker: Sendable {
     private enum Phase: Sendable {
         /// Watching, not yet classified.
@@ -239,8 +303,10 @@ private struct MotionTracker: Sendable {
 
     private var phase = Phase.undecided
     /// The finger set's position when it was last re-anchored.
-    private var anchors: [Int32: SurfacePoint] = [:]
-    private var previous: [Int32: SurfacePoint] = [:]
+    private var anchors: [SurfaceFinger] = []
+    private var previous: [SurfaceFinger] = []
+    /// This frame's fingers; swapped with `previous` after each frame so neither buffer is reallocated.
+    private var current: [SurfaceFinger] = []
     /// Signed turn of the fingers around their centroid since the anchors, in radians, counter-clockwise positive.
     private var turn = 0.0
     /// Part of `turn` already reported as rotation steps.
@@ -264,18 +330,20 @@ private struct MotionTracker: Sendable {
 
     mutating func track(_ contacts: [SwitcherGestureContact], configuration: TrackpadGestureArbiter.Configuration) -> [TrackpadGestureEvent] {
         guard phase != .finished else { return [] }
-        let points = Dictionary(uniqueKeysWithValues: contacts.map { ($0.id, SurfacePoint(x: $0.x * configuration.aspect, y: $0.y)) })
-        guard Set(points.keys) == Set(anchors.keys) else {
-            fingersChanged(to: points)
+        current.removeAll(keepingCapacity: true)
+        for contact in contacts { current.append(SurfaceFinger(id: contact.id, point: SurfacePoint(x: contact.x * configuration.aspect, y: contact.y))) }
+        guard current.hasSameFingers(as: anchors) else {
+            fingersChanged()
             return []
         }
-        turn += Self.turnStep(from: previous, to: points)
-        previous = points
-        let motion = MotionSample(anchors: anchors, points: points, turn: turn)
-        if phase == .undecided { classify(motion, fingers: points.count, configuration: configuration) }
+        turn += Self.turnStep(from: previous, to: current)
+        swap(&previous, &current)
+        let fingers = previous.count
+        let motion = MotionSample(anchors: anchors, points: previous, turn: turn)
+        if phase == .undecided { classify(motion, fingers: fingers, configuration: configuration) }
         switch phase {
         case .rotation: return rotationSteps(configuration)
-        case .pinch: return pinchEvent(motion, fingers: points.count)
+        case .pinch: return pinchEvent(motion, fingers: fingers)
         case .swipe: return swipeEvent(motion)
         case .undecided, .finished: return []
         }
@@ -283,15 +351,15 @@ private struct MotionTracker: Sendable {
 
     /// While undecided, a finger joining re-anchors (staggered landing). A finger leaving or being replaced,
     /// or any change once classified, ends the session's gestures: the remaining fingers of an uneven lift must
-    /// not read as a rotation or pinch.
-    private mutating func fingersChanged(to points: [Int32: SurfacePoint]) {
-        let lost = !Set(anchors.keys).isSubset(of: Set(points.keys))
-        guard phase == .undecided, !lost || anchors.count < 2, points.count <= 4 else {
+    /// not read as a rotation or pinch. The new finger set is in `current`.
+    private mutating func fingersChanged() {
+        let lost = !anchors.allSatisfy { current.contains(id: $0.id) }
+        guard phase == .undecided, !lost || anchors.count < 2, current.count <= 4 else {
             finish()
             return
         }
-        anchors = points
-        previous = points
+        anchors.assign(current)
+        previous.assign(current)
         turn = 0
     }
 
@@ -375,24 +443,19 @@ private struct MotionTracker: Sendable {
 
     /// Mean change of each finger's angle around the centroid between two frames, weighted by its distance from
     /// the centroid so a finger sitting on the centroid (whose angle is noise) does not count.
-    private static func turnStep(from old: [Int32: SurfacePoint], to new: [Int32: SurfacePoint]) -> Double {
+    private static func turnStep(from old: [SurfaceFinger], to new: [SurfaceFinger]) -> Double {
         guard !old.isEmpty else { return 0 }
-        let oldCentroid = centroid(old), newCentroid = centroid(new)
+        let oldCentroid = old.centroid, newCentroid = new.centroid
         var weighted = 0.0, totalWeight = 0.0
-        for (id, point) in new {
-            guard let before = old[id] else { continue }
-            let from = before - oldCentroid, to = point - newCentroid
+        for (index, finger) in new.enumerated() {
+            guard let before = old.point(of: finger.id, near: index) else { continue }
+            let from = before - oldCentroid, to = finger.point - newCentroid
             let weight = min(from.length, to.length)
             guard weight > TrackpadGestureArbiter.minimumSpread else { continue }
             weighted += weight * remainder(to.angle - from.angle, 2 * .pi)
             totalWeight += weight
         }
         return totalWeight > 0 ? weighted / totalWeight : 0
-    }
-
-    fileprivate static func centroid(_ points: [Int32: SurfacePoint]) -> SurfacePoint {
-        let count = Double(max(points.count, 1))
-        return SurfacePoint(x: points.values.reduce(0) { $0 + $1.x } / count, y: points.values.reduce(0) { $0 + $1.y } / count)
     }
 }
 
@@ -407,16 +470,12 @@ private struct MotionSample {
 
     var spreadChange: Double { spread - anchorSpread }
 
-    init(anchors: [Int32: SurfacePoint], points: [Int32: SurfacePoint], turn: Double) {
-        let anchorCentroid = MotionTracker.centroid(anchors), centroid = MotionTracker.centroid(points)
+    init(anchors: [SurfaceFinger], points: [SurfaceFinger], turn: Double) {
+        let anchorCentroid = anchors.centroid, centroid = points.centroid
         translation = centroid - anchorCentroid
-        anchorSpread = Self.meanDistance(anchors, from: anchorCentroid)
-        spread = Self.meanDistance(points, from: centroid)
+        anchorSpread = anchors.meanDistance(from: anchorCentroid)
+        spread = points.meanDistance(from: centroid)
         arc = turn * (spread + anchorSpread) / 2
-    }
-
-    private static func meanDistance(_ points: [Int32: SurfacePoint], from center: SurfacePoint) -> Double {
-        points.values.reduce(0) { $0 + ($1 - center).length } / Double(max(points.count, 1))
     }
 }
 
