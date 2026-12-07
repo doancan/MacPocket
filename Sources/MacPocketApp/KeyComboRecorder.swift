@@ -27,13 +27,16 @@ struct KeyComboRecorder: View {
     /// false for macro steps, which may press plain keys such as ↩ or ⇥.
     var requiresModifier = true
     var recording: (Bool) -> Void = { _ in }
+    /// What VoiceOver calls the recorder when the button's own text is not enough ("Sola kaydır kısayolu"); the
+    /// recorded shortcut then becomes the value, as the title replaces the text that showed it.
+    var accessibilityTitle: Text?
     @State private var monitor: Any?
     @State private var isRecording = false
     @State private var rejected = false
 
     var body: some View {
         HStack(spacing: PocketSpacing.s) {
-            Button {
+            titled(Button {
                 isRecording ? stop() : start()
             } label: {
                 Group {
@@ -47,7 +50,7 @@ struct KeyComboRecorder: View {
                 }
                 .frame(minWidth: 96)
             }
-            .help(allowsClearing ? "Yeni kısayolu kaydetmek için tıkla; kapatmak için kayıt sırasında ⌫" : "Yeni kısayolu kaydetmek için tıkla")
+            .help(allowsClearing ? "Yeni kısayolu kaydetmek için tıkla; kapatmak için kayıt sırasında ⌫" : "Yeni kısayolu kaydetmek için tıkla"))
             if rejected {
                 Text(requiresModifier ? "⌘, ⌃ veya ⌥ içermeli" : "Bu tuş desteklenmiyor").font(.caption).foregroundStyle(.orange)
             }
@@ -57,6 +60,22 @@ struct KeyComboRecorder: View {
             if notification.object as? UUID != recordingID { stop() }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in stop() }
+    }
+
+    /// What the button's text says, for when the title replaces it: recording, the shortcut, or none yet.
+    private var accessibilityValue: Text {
+        if isRecording { return Text("Kısayola bas…") }
+        return combo.map { Text(verbatim: KeyComboPresentation.displayName($0)) } ?? Text("Kısayol yok")
+    }
+
+    @ViewBuilder private func titled(_ button: some View) -> some View {
+        if let accessibilityTitle {
+            button
+                .accessibilityLabel(accessibilityTitle)
+                .accessibilityValue(accessibilityValue)
+        } else {
+            button
+        }
     }
 
     private func start() {

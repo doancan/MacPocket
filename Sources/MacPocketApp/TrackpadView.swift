@@ -294,8 +294,8 @@ struct TrackpadView: View {
                     .contentShape(Rectangle())
                     // Indented under the text, past the icon.
                     .padding(.leading, 22)
+                    // The message is read just before; no hint repeats it.
                     .accessibilityLabel(Text("Trackpad ayarlarını aç"))
-                    .accessibilityHint(Text(conflict.localizedMessage))
             }
         }
     }
@@ -378,8 +378,7 @@ struct TrackpadView: View {
             if explicit?.action == .shortcut {
                 KeyComboRecorder(combo: Binding(get: { service.settings.explicitBinding(for: row.gesture, application: application)?.shortcut }, set: {
                     service.settings.set(.init(.shortcut, shortcut: $0), for: row.gesture, application: application)
-                }), allowsClearing: true, requiresModifier: false)
-                .accessibilityLabel(Text("\(row.title) kısayolu"))
+                }), allowsClearing: true, requiresModifier: false, accessibilityTitle: Text("\(row.title) kısayolu"))
                 if explicit?.isExecutable != true {
                     notice("Kısayol kaydedilene kadar bu hareket bir şey yapmaz.")
                 }

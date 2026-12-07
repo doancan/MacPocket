@@ -294,8 +294,8 @@ struct TrackpadProfilesCard: View {
                     .padding(.horizontal, PocketSpacing.s)
             }
         }
+        // No label of its own: the section heading above already says "Uygulamalar".
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Uygulamalar"))
     }
 
     private var removalTitle: String {
@@ -332,6 +332,8 @@ struct TrackpadProfilesCard: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])
+            // VoiceOver on macOS does not read the trait on a button; the value says which profile is shown.
+            .accessibilityValue(selected ? Text("Seçili") : Text(verbatim: ""))
             .accessibilityIdentifier("trackpad.profile." + (id ?? "all"))
             if let id {
                 Toggle(isOn: Binding(get: { service.settings.gesturesEnabled(in: id) }, set: { setEnabled($0, in: id) })) {
