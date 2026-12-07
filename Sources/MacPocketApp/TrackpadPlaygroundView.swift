@@ -206,6 +206,7 @@ private struct TrackpadLastGestureView: View {
     /// Why no gesture can be recognized now; nil while the recognizer runs.
     private var idleReason: LocalizedStringKey? {
         if !service.settings.enabled { return "Tanınması için Trackpad hareketlerini kullan’ı aç." }
+        if service.pause != nil { return "Hareketler duraklatıldı; sürdürünce burada görünür." }
         if service.settings.arbiterConfiguration() == nil { return "Yalnız eylem atadığın hareketler tanınır; aşağıdan bir harekete eylem seç." }
         return nil
     }
