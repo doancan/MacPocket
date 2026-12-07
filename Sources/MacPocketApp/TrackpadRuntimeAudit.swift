@@ -3,8 +3,8 @@ import AppKit
 import MacPocketCore
 
 /// Synthetic contact frames through a fake multitouch driver: no private framework, no real trackpad, no posted
-/// input (taps reach a recording executor). The three-finger click is driven through its handler with constructed
-/// events; no event tap is created without hardware.
+/// input (taps reach a recording executor). The three-finger click and the held-back system zoom are driven through
+/// their handlers with constructed events; no event tap is created without hardware.
 @MainActor enum TrackpadRuntimeAudit {
     static func run() async -> [String: Bool] {
         guard ModuleRuntimeAudit.requested else { return [:] }
@@ -86,6 +86,19 @@ import MacPocketCore
         let plain = click(service, .leftMouseDown)
         _ = click(service, .leftMouseUp)
         checks["trackpadClickOffPassesUntouched"] = plain?.type == CGEventType.leftMouseDown && plain?.getIntegerValueField(.eventSourceUserData) == 0
+        service.settings.set(.init(.closeTab), for: .pinchClose, application: nil)
+        service.settings.set(.init(.reopenTab), for: .pinchOpen, application: nil)
+        service.settings.blockSystemZoom = true
+        checks["trackpadMotionNeverTapsWithoutHardware"] = service.moduleDiagnosticResources["motionTap"] == 0
+        hub.deliver(device: 1, contacts: [], timestamp: 6.7)
+        hub.deliver(device: 1, contacts: (1...2).map { .init(id: Int32($0), x: 0.3 + Double($0) * 0.1, y: 0.5) }, timestamp: 6.71)
+        let zoomStart = magnify(service, phase: 1, command: false), zoomEnd = magnify(service, phase: 4, command: false)
+        let commandStart = magnify(service, phase: 1, command: true), commandEnd = magnify(service, phase: 4, command: false)
+        hub.deliver(device: 1, contacts: [], timestamp: 6.8)
+        checks["trackpadMotionHoldsBackAWholeZoomUnlessCommand"] = zoomStart == nil && zoomEnd == nil && commandStart != nil && commandEnd != nil
+        service.settings.blockSystemZoom = false
+        service.settings.set(nil, for: .pinchClose, application: nil)
+        service.settings.set(nil, for: .pinchOpen, application: nil)
         let performedBeforeDisable = recorder.performed.count
 
         service.settings.enabled = false
@@ -138,6 +151,19 @@ import MacPocketCore
     /// A constructed (never posted) left-button event through the click handler; nil when it was swallowed.
     private static func click(_ service: TrackpadGestureService, _ type: CGEventType) -> CGEvent? {
         CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: .zero, mouseButton: .left).flatMap { service.diagnosticClick(type, $0) }
+    }
+
+    /// A constructed (never posted) magnify event through the motion handler; nil when it was held back.
+    private static func magnify(_ service: TrackpadGestureService, phase: Int64, command: Bool) -> CGEvent? {
+        guard let type = CGEventType(rawValue: UInt32(TrackpadSystemMotionEvent.gestureEventType)), let event = CGEvent(source: nil),
+              let typeField = CGEventField(rawValue: 55), let hidType = CGEventField(rawValue: 110),
+              let phaseField = CGEventField(rawValue: 132) else { return nil }
+        // The gesture fields exist only on an event of the gesture type.
+        event.setIntegerValueField(typeField, value: TrackpadSystemMotionEvent.gestureEventType)
+        event.setIntegerValueField(hidType, value: TrackpadSystemMotionEvent.zoomHIDType)
+        event.setIntegerValueField(phaseField, value: phase)
+        if command { event.flags = .maskCommand }
+        return service.diagnosticMotion(type, event)
     }
 
     private static func settle() async { try? await Task.sleep(for: .milliseconds(120)) }

@@ -21,6 +21,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Trackpad:** Gestures added in this version stay off until you turn them on.
 - **Trackpad:** The page warns when a system gesture or the Window Switcher uses the same motion.
 - **Trackpad:** Pressing down with three fingers can middle-click, ⌥-click or run an action, unless three-finger drag is on.
+- **Trackpad:** Optionally stop macOS zoom or Spaces swipes in apps where both pinch or swipe directions have an action; hold ⌘ for macOS’s.
 
 ## 1.3.4 — December 7, 2026
 
