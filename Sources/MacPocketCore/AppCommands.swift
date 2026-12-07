@@ -47,9 +47,9 @@ public enum AppCommandCatalog {
 
     /// Only for apps whose menus carry no title above. Each entry cites the vendor's published default.
     public static let presets: [String: [AppCommand: AppCommandPreset]] = {
-        // Visual Studio Code, "Keyboard shortcuts for macOS" (code.visualstudio.com/shortcuts/keyboard-shortcuts-macos.pdf)
-        // and the default keybindings reference: workbench.action.toggleSidebarVisibility ⌘B,
-        // workbench.action.toggleAuxiliaryBar ⌥⌘B, workbench.action.previousEditor ⌥⌘←, workbench.action.nextEditor ⌥⌘→.
+        // Visual Studio Code documentation (code.visualstudio.com): docs/getstarted/userinterface lists ⌘B (toggle the
+        // Primary Side Bar), ⌥⌘← / ⌥⌘→ (go to the left / right editor); docs/configure/custom-layout lists ⌥⌘B
+        // (View: Toggle Secondary Side Bar Visibility).
         // Its View > Appearance items are checkmarks named "Primary Side Bar", not show/hide titles, and ⌃⇥ opens
         // the recently used editor picker instead of moving one tab.
         let visualStudioCode: [AppCommand: AppCommandPreset] = [
