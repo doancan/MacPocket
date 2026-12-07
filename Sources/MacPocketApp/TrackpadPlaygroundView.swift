@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The Trackpad page's "Dene" card: the fingers on the trackpad live, the last gesture recognized and what it
 /// does in the frontmost app, and a trial mode that runs nothing. Collapsed by default and remembered. The contact
-/// stream is read only while the card is expanded on a visible page. Gestures are shown and trial mode lasts while
+/// stream is read only while the card is expanded on a visible page and gestures are not paused. Gestures are shown and trial mode lasts while
 /// the card is expanded on an open page, also behind other windows, where the person tries gestures in other apps;
 /// collapsing the card, leaving the page or closing the window ends it.
 struct TrackpadPlaygroundView: View {
@@ -28,8 +28,9 @@ struct TrackpadPlaygroundView: View {
         _expanded = AppStorage(wrappedValue: false, Self.expandedKey, store: defaults)
     }
 
-    /// Expanded on an open page: gestures are shown and trial mode may stay on.
-    private var engaged: Bool { expanded && appeared && windowOpen }
+    /// Expanded on an open page and not paused: gestures are shown and trial mode may stay on. A pause reads no
+    /// contacts here either.
+    private var engaged: Bool { expanded && appeared && windowOpen && service.pause == nil }
     /// Engaged and visible: the only state in which the contacts are read.
     private var live: Bool { engaged && windowVisible }
 
@@ -117,7 +118,7 @@ struct TrackpadPlaygroundView: View {
                 }
             }
             .pocketSwitchRow()
-            .disabled(!service.settings.enabled)
+            .disabled(!service.settings.enabled || service.pause != nil)
             .accessibilityLabel(Text("Deneme modu"))
             .accessibilityHint(Text("Hareketler yalnız burada gösterilir, eylemleri çalışmaz. Kartı daraltınca, sayfadan çıkınca veya pencereyi kapatınca kapanır."))
             .accessibilityIdentifier("trackpad.trialMode")

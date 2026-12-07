@@ -12,6 +12,11 @@ struct TrackpadView: View {
     @State private var interest = PointerDeviceInterest()
     /// The profile being edited; nil edits the global assignments.
     @State private var application: String?
+    /// What the shown profile's tab and sidebar commands run in its app; loaded only while a profile is shown.
+    @State private var commandPreviews: (request: PreviewRequest, previews: [AppCommand: TrackpadCommandPreviewState])?
+    /// Counts app launches and quits while the page is shown, so a profile's previews follow its app opening.
+    @State private var applicationsChanged = 0
+    @Environment(\.undoManager) private var undoManager
     private static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.Trackpad-Settings.extension")
     /// The title column every row of a card shares, so pickers and what belongs to them line up.
     private static let titleColumnWidth: CGFloat = 230
@@ -52,6 +57,18 @@ struct TrackpadView: View {
             service.refreshEnvironment()
         }
         .onDisappear { interest.end() }
+        .task(id: PreviewLoad(request: previewRequest, applicationsChanged: applicationsChanged)) { await loadCommandPreviews(previewRequest) }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in
+            if application != nil { applicationsChanged += 1 }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
+            if application != nil { applicationsChanged += 1 }
+        }
+        .onChange(of: service.settings) { TrackpadSettingsUndo.settingsChanged(service, undoManager: undoManager) }
+        .onChange(of: service.settings.profiledApplications) { _, profiled in
+            // An undo or an import may remove the profile being edited.
+            if let application, !profiled.contains(application) { self.application = nil }
+        }
     }
 
     /// The same badge as Fare's heading.
@@ -71,65 +88,15 @@ struct TrackpadView: View {
         if !service.isAvailable {
             PocketMessage("Bu Mac’te dokunma algılama kullanılamıyor; trackpad dokunuşları okunamadı.", tone: .warning)
         }
+        TrackpadPauseBanner(service: service)
+        TrackpadGeneralCard(service: service)
         TrackpadPlaygroundView(service: service)
         Group {
-            profileCard
+            TrackpadProfilesCard(service: service, application: $application)
             ForEach(TrackpadGestureGroup.allCases) { group in groupCard(group) }
             exclusions
         }
         .disabled(!service.settings.enabled)
-    }
-
-    // MARK: - Profile
-
-    private var profileCard: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: PocketSpacing.m) {
-                    Text("Profil").frame(width: Self.titleColumnWidth, alignment: .leading)
-                    profilePicker
-                    Spacer(minLength: 4)
-                    profileButtons.fixedSize()
-                }
-                VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                    HStack(spacing: PocketSpacing.m) {
-                        Text("Profil").frame(width: Self.titleColumnWidth, alignment: .leading)
-                        profilePicker
-                    }
-                    profileButtons.fixedSize().padding(.leading, Self.titleColumnWidth + PocketSpacing.m)
-                }
-                VStack(alignment: .leading) { Text("Profil"); profilePicker; profileButtons }
-            }
-            if let application {
-                if service.settings.excludedBundleIDs.contains(application) {
-                    notice("Bu uygulama hariç tutuluyor; kayıtlı atamalar uygulanmaz.")
-                }
-                note("Değiştirmediğin hareketler genel atamayı kullanır. Hassasiyet, parmak sayısı ve hareket türü tüm uygulamalarda aynıdır.")
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pocketCard()
-    }
-
-    private var profilePicker: some View {
-        Picker("Profil", selection: $application) {
-            Text("Tüm uygulamalar").tag(nil as String?)
-            ForEach(service.settings.profiles.keys.sorted(), id: \.self) { id in Text(verbatim: InstalledApp.named(id).name).tag(Optional(id)) }
-        }.labelsHidden().frame(maxWidth: 280, alignment: .leading)
-            .pocketMenuPicker()
-    }
-
-    private var profileButtons: some View {
-        HStack {
-            Button("Uygulama Profili Ekle…") {
-                guard let id = InstalledApp.choose(multiple: false).first else { return }
-                if service.settings.profiles[id] == nil { service.settings.profiles[id] = [:] }
-                application = id
-            }
-            if let application {
-                Button("Profili Kaldır") { service.settings.profiles[application] = nil; self.application = nil }
-            }
-        }
     }
 
     // MARK: - Gesture groups
@@ -176,6 +143,10 @@ struct TrackpadView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
+            optionRow("Kıstırma mesafesi") {
+                distancePicker("Kıstırma mesafesi", selection: $service.settings.pinchDistance)
+                    .help(Text("Parmakların ne kadar yaklaşıp uzaklaşınca kıstırma sayılacağı."))
+            }
         case .side:
             optionRow("Hareket türü") {
                 Picker("Hareket türü", selection: $service.settings.sideGesture) {
@@ -183,7 +154,21 @@ struct TrackpadView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
+            if service.settings.sideGesture == .swipe {
+                optionRow("Kaydırma mesafesi") {
+                    distancePicker("Kaydırma mesafesi", selection: $service.settings.swipeDistance)
+                        .help(Text("Dört parmağın ne kadar kayınca kaydırma sayılacağı."))
+                }
+            }
         }
+    }
+
+    private func distancePicker(_ title: LocalizedStringKey, selection: Binding<TrackpadGestureDistance>) -> some View {
+        Picker(title, selection: selection) {
+            ForEach(TrackpadGestureDistance.allCases) { Text($0.localizedTitle).tag($0) }
+        }
+        .pickerStyle(.segmented).labelsHidden().fixedSize()
+        .accessibilityLabel(Text(title))
     }
 
     private func optionRow(_ title: LocalizedStringKey, @ViewBuilder control: () -> some View) -> some View {
@@ -386,6 +371,7 @@ struct TrackpadView: View {
             if application != nil && explicit == nil {
                 note("Genel atama: \(inherited.action.localizedTitle)")
             }
+            commandPreviewLine(for: effective)
             if effective.isExecutable, !service.actionAvailable(effective.action) {
                 notice("Bu eylem şu anda kapalı. İlgili aracı veya modülü etkinleştir.")
             }
@@ -407,6 +393,52 @@ struct TrackpadView: View {
         .accessibilityLabel(Text(verbatim: row.title))
         .accessibilityHint(Text(verbatim: row.detail ?? ""))
         .accessibilityIdentifier("trackpad.action." + row.gesture.rawValue)
+    }
+
+    // MARK: - Command preview
+
+    private struct PreviewRequest: Equatable {
+        let application: String
+        let commands: Set<AppCommand>
+    }
+
+    private struct PreviewLoad: Equatable {
+        let request: PreviewRequest?
+        let applicationsChanged: Int
+    }
+
+    /// The shown profile and the app commands its rows run there; nil while the global assignments are shown.
+    private var previewRequest: PreviewRequest? {
+        guard let application else { return nil }
+        let commands = TrackpadGesture.allCases.compactMap { gesture -> AppCommand? in
+            guard service.settings.isActive(gesture),
+                  case .appCommand(let command) = service.settings.assignedBinding(for: gesture, application: application).effect else { return nil }
+            return command
+        }
+        return PreviewRequest(application: application, commands: Set(commands))
+    }
+
+    private func loadCommandPreviews(_ request: PreviewRequest?) async {
+        guard let request else {
+            commandPreviews = nil
+            return
+        }
+        let previews = await service.commandPreviewer.previews(for: request.application, commands: request.commands)
+        guard !Task.isCancelled else { return }
+        commandPreviews = (request, previews)
+    }
+
+    /// In a profile: what a tab or sidebar command runs in that app.
+    @ViewBuilder private func commandPreviewLine(for binding: MouseButtonBinding) -> some View {
+        // Answers belong to the app they were read for: another profile's never show while this one's load.
+        if let application, case .appCommand(let command) = binding.effect, let loaded = commandPreviews,
+           loaded.request.application == application, let text = loaded.previews[command]?.localizedText {
+            Label { Text(verbatim: text) } icon: { Image(systemName: "arrow.turn.down.right") }
+                .labelStyle(.titleAndIcon)
+                .font(.subheadline).foregroundStyle(.secondary)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(Text("Bu uygulamada: \(text)"))
+        }
     }
 
     // MARK: - Exclusions

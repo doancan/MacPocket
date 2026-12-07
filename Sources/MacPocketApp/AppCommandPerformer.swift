@@ -92,7 +92,7 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
             cache[key] = nil
             if let missed = misses[key], now() - missed < Self.missLifetime { return nil }
             switch findItem(titles: titles, processID: key.processID) {
-            case .found(let item):
+            case .found(let item, _):
                 misses[key] = nil
                 return item
             case .notFound:
@@ -127,16 +127,39 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
         return node.enabled && !node.isAlternate && node.children.isEmpty && AppCommandCatalog.matches(node.title, anyOfNormalized: titles)
     }
 
-    private enum WalkResult { case found(Access.Element), notFound, incomplete }
+    /// What the command would run in the target app now, without pressing anything or touching the caches: the
+    /// same preset, menu walk and fallback as `perform`. `unreadable` when the walk could not finish (no
+    /// Accessibility, a timeout), so "not found" is said only after every read answered.
+    func preview(_ command: AppCommand, on target: Target) -> AppCommandPreview {
+        var incomplete = false
+        let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID) { titles -> [String]? in
+            guard target.readsMenus, let processID = target.processID else { return nil }
+            switch findItem(titles: AppCommandCatalog.normalizedTitles(titles), processID: processID) {
+            case .found(_, let path): return path
+            case .notFound: return nil
+            case .incomplete:
+                incomplete = true
+                return nil
+            }
+        }
+        switch resolution {
+        case .menuItem(let path): return .menuItem(path)
+        case .keys(let combo): return incomplete ? .unreadable : .keys(combo)
+        case .nothing: return incomplete ? .unreadable : .notFound
+        }
+    }
+
+    private enum WalkResult { case found(Access.Element, path: [String]), notFound, incomplete }
 
     /// Breadth-first over the menus, skipping the Apple menu, for the first enabled, primary leaf item with a known
-    /// title. `notFound` only when every element read answered.
+    /// title. `notFound` only when every element read answered. The path names the item and the titled menus above
+    /// it (a menu's own container has no title).
     private func findItem(titles: Set<String>, processID: pid_t) -> WalkResult {
         guard let bar = access.menuBar(processID: processID), let barNode = access.node(bar) else { return .incomplete }
-        var frontier = barNode.children.dropFirst().prefix(Self.maximumChildren).map { ($0, 1) }
+        var frontier = barNode.children.dropFirst().prefix(Self.maximumChildren).map { ($0, 1, [String]()) }
         var index = 0, failures = 0
         while index < frontier.count, index < Self.maximumVisited {
-            let (element, depth) = frontier[index]
+            let (element, depth, path) = frontier[index]
             index += 1
             guard let node = access.node(element) else {
                 failures += 1
@@ -144,9 +167,12 @@ struct AppMenuCommandResolver<Access: AppMenuAccess> {
                 continue
             }
             if node.children.isEmpty {
-                if node.enabled, !node.isAlternate, AppCommandCatalog.matches(node.title, anyOfNormalized: titles) { return .found(element) }
+                if node.enabled, !node.isAlternate, AppCommandCatalog.matches(node.title, anyOfNormalized: titles) {
+                    return .found(element, path: path + [node.title])
+                }
             } else if depth < Self.maximumDepth {
-                frontier += node.children.prefix(Self.maximumChildren).map { ($0, depth + 1) }
+                let childPath = node.title.isEmpty ? path : path + [node.title]
+                frontier += node.children.prefix(Self.maximumChildren).map { ($0, depth + 1, childPath) }
             }
         }
         return failures == 0 ? .notFound : .incomplete
@@ -209,6 +235,17 @@ struct AXAppMenuAccess: AppMenuAccess {
               CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return unsafeDowncast(value, to: AXUIElement.self)
     }
+}
+
+/// What a command would run in an app, as the Trackpad page shows it beside a profile's rows.
+enum AppCommandPreview: Equatable, Sendable {
+    /// The menu item's path from the menu bar, such as ["View", "Show Sidebar"].
+    case menuItem([String])
+    case keys(KeyCombo)
+    /// Every menu was read: no item, no preset and no shared key.
+    case notFound
+    /// The menus could not be read to the end (no Accessibility, an app that did not answer).
+    case unreadable
 }
 
 /// One unit of work for the performer's queue.

@@ -25,6 +25,14 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Trackpad:** A Try It card shows your fingers live, the last gesture and what it would do in the frontmost app.
 - **Trackpad:** Trial mode shows gestures without running them; it turns off when you collapse the card or leave the page.
 - **Trackpad:** Each gesture row has a small drawing of the motion; gestures without an action are greyed out.
+- **Trackpad:** Pause every gesture for 15 minutes, an hour or until you turn them back on; a pause survives a restart.
+- **Trackpad:** A Shortcuts action pauses or resumes trackpad gestures.
+- **Trackpad:** An optional light haptic confirms each rotation, pinch or swipe that runs its action.
+- **Trackpad:** Pinch and four-finger swipe distances can be short, normal or long.
+- **Trackpad:** Recommended Settings assigns a useful set of actions in one click; Reset to Defaults starts over. Both can be undone.
+- **Trackpad:** Profiles are listed with each app and how many gestures it changes, and a profile can be copied to another app.
+- **Trackpad:** In a profile for an open app, tab and sidebar actions show the menu command or shortcut they will run there.
+- **Trackpad:** Trackpad gesture settings can be exported to a file and imported again.
 
 ### Improved
 - **Trackpad:** Recognizing gestures takes about a third of the work per touch update, so fingers on the trackpad cost less CPU.

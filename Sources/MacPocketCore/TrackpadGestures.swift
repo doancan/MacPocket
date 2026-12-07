@@ -112,6 +112,12 @@ public struct TrackpadGestureSettings: DefaultedSettings, Equatable, Sendable {
     public var blockSystemZoom = false
     /// Hold back macOS's four-finger swipe between Spaces while a swipe is MacPocket's in the frontmost app.
     public var blockSystemSpacesSwipe = false
+    /// A light haptic when a recognized rotation, pinch or swipe runs its action (taps end with the fingers lifted).
+    public var hapticFeedback = false
+    /// How far the fingers must spread or close before a pinch counts.
+    public var pinchDistance = TrackpadGestureDistance.normal
+    /// How far four fingers must travel sideways before a swipe counts.
+    public var swipeDistance = TrackpadGestureDistance.normal
     public static let storageKey = "MacPocket.trackpadGestures.settings"
     static let maximumStoredBytes = 1_048_576
 
@@ -190,7 +196,8 @@ public struct TrackpadGestureSettings: DefaultedSettings, Equatable, Sendable {
         let swipe = isAssigned(.swipeLeft) || isAssigned(.swipeRight)
         guard taps || rotation || pinch || swipe else { return nil }
         return .init(taps: taps, rotation: rotation, pinch: pinch, swipe: swipe, pinchFingers: pinchFingers,
-                     degreesPerStep: rotationSensitivity.degreesPerStep, continuousRotation: continuousRotation, aspect: aspect)
+                     degreesPerStep: rotationSensitivity.degreesPerStep, continuousRotation: continuousRotation, aspect: aspect,
+                     pinchRatio: pinchDistance.pinchRatio, swipeTravel: swipeDistance.swipeTravel)
     }
 
     /// The system responses to hold back in some app: the option is on, the motion is the one the system answers
@@ -214,17 +221,26 @@ public struct TrackpadGestureSettings: DefaultedSettings, Equatable, Sendable {
 
     public static func load(from defaults: UserDefaults) -> Self {
         guard let data = defaults.data(forKey: storageKey), data.count <= maximumStoredBytes,
-              var settings = decodeKeepingStoredValues(from: data) else { return .init() }
+              let settings = decodeKeepingStoredValues(from: data) else { return .init() }
+        return settings.sanitized()
+    }
+
+    /// Unknown slots, empty or oversized app identifiers and out-of-range values dropped, the lists bounded and
+    /// sorted: what `load` and an import keep of a decoded value.
+    func sanitized() -> Self {
+        var settings = self
         func valid(_ dictionary: [String: MouseButtonBinding]) -> [String: MouseButtonBinding] {
             dictionary.filter { TrackpadGesture(rawValue: $0.key) != nil }
         }
         settings.bindings = valid(settings.bindings)
         settings.profiles = settings.profiles.filter { !$0.key.isEmpty && $0.key.utf8.count <= 512 }
-            .sorted { $0.key < $1.key }.prefix(128).reduce(into: [:]) { $0[$1.key] = valid($1.value) }
+            .sorted { $0.key < $1.key }.prefix(Self.maximumProfiles).reduce(into: [:]) { $0[$1.key] = valid($1.value) }
         settings.excludedBundleIDs = Array(Set(settings.excludedBundleIDs.filter { !$0.isEmpty && $0.utf8.count <= 512 })).sorted().prefix(256).map { $0 }
         if settings.pinchFingers != 3 { settings.pinchFingers = 2 }
         return settings
     }
+
+    static let maximumProfiles = 128
 
     public func save(to defaults: UserDefaults) {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.storageKey) }
