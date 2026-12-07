@@ -9,6 +9,7 @@ final class AppCommandPerformerTests: XCTestCase {
         var enabled: Bool
         var children: [FakeItem]
         var valid = true
+        var alternate = false
         var pressResult: AppMenuPressResult = .pressed
         var presses = 0
         var reads = 0
@@ -23,7 +24,7 @@ final class AppCommandPerformerTests: XCTestCase {
         func menuBar(processID: pid_t) -> FakeItem? { barReads += 1; return bars[processID] }
         func node(_ element: FakeItem) -> AppMenuNode<FakeItem>? {
             element.reads += 1
-            return element.valid ? .init(title: element.title, enabled: element.enabled, children: element.children) : nil
+            return element.valid ? .init(title: element.title, enabled: element.enabled, isAlternate: element.alternate, children: element.children) : nil
         }
         func press(_ element: FakeItem) -> AppMenuPressResult {
             element.presses += 1
@@ -32,7 +33,7 @@ final class AppCommandPerformerTests: XCTestCase {
     }
 
     private let pid: pid_t = 4242
-    private var target: AppMenuCommandResolver<FakeMenus>.Target { .init(processID: pid, bundleID: "com.example.editor") }
+    private var target: AppCommandTarget { .init(processID: pid, bundleID: "com.example.editor") }
 
     /// Bar > [Apple, File, View > (Navigators > Show Navigator, Show Sidebar), Window > Show Next Tab].
     private func menuBar(sidebarEnabled: Bool = true, nextTab: FakeItem = FakeItem("Show Next Tab")) -> (FakeItem, sidebar: FakeItem) {
@@ -166,6 +167,70 @@ final class AppCommandPerformerTests: XCTestCase {
         XCTAssertEqual(resolver.cachedCount, 1)
     }
 
+    func testAMissIsRememberedForItsLifetimeThenWalkedAgain() {
+        let menus = FakeMenus()
+        let disabledTab = FakeItem("Show Next Tab", enabled: false)
+        menus.bars[pid] = menuBar(nextTab: disabledTab).0
+        var clock: TimeInterval = 100
+        var resolver = AppMenuCommandResolver(access: menus, now: { clock })
+        let fallback = AppMenuCommandResolver<FakeMenus>.Outcome.keys(.init(keyCode: 48, modifiers: .control))
+        XCTAssertEqual(resolver.perform(.nextTab, on: target), fallback)
+        XCTAssertEqual(menus.barReads, 1)
+        XCTAssertEqual(resolver.missCount, 1, "a disabled-only match is a miss")
+        clock += AppMenuCommandResolver<FakeMenus>.missLifetime - 0.1
+        XCTAssertEqual(resolver.perform(.nextTab, on: target), fallback)
+        XCTAssertEqual(menus.barReads, 1, "inside the lifetime no menu is walked")
+        XCTAssertEqual(disabledTab.reads, 1)
+
+        clock += 0.2
+        disabledTab.enabled = true
+        XCTAssertEqual(resolver.perform(.nextTab, on: target), .pressed, "after the lifetime the menus are walked again")
+        XCTAssertEqual(menus.barReads, 2)
+        XCTAssertEqual(resolver.missCount, 0)
+    }
+
+    func testMissesAreKeptPerCommandAndForgottenWithTheProcess() {
+        let menus = FakeMenus()
+        menus.bars[pid] = menuBar(nextTab: FakeItem("Show Next Tab", enabled: false)).0
+        var resolver = AppMenuCommandResolver(access: menus, now: { 0 })
+        _ = resolver.perform(.nextTab, on: target)
+        XCTAssertEqual(resolver.perform(.leftSidebar, on: target), .pressed, "another command still walks")
+        XCTAssertEqual(menus.barReads, 2)
+        resolver.forget(processID: pid)
+        XCTAssertEqual(resolver.missCount, 0)
+        XCTAssertEqual(resolver.cachedCount, 0)
+        _ = resolver.perform(.nextTab, on: target)
+        XCTAssertEqual(menus.barReads, 3, "a quit app's misses do not outlive it")
+    }
+
+    func testAlternateItemsNeverMatch() {
+        let menus = FakeMenus()
+        // Finder's File menu: "Get Info" with "Show Inspector" as its ⌥ alternate.
+        let inspector = FakeItem("Show Inspector")
+        inspector.alternate = true
+        menus.bars[pid] = FakeItem("", [FakeItem("Apple"), FakeItem("File", [FakeItem("", [FakeItem("Get Info"), inspector])])])
+        var resolver = AppMenuCommandResolver(access: menus)
+        XCTAssertEqual(resolver.perform(.rightSidebar, on: target), .nothing)
+        XCTAssertEqual(inspector.presses, 0)
+        inspector.alternate = false
+        var fresh = AppMenuCommandResolver(access: menus)
+        XCTAssertEqual(fresh.perform(.rightSidebar, on: target), .pressed, "the same item as a primary one matches")
+        inspector.alternate = true
+        XCTAssertEqual(fresh.perform(.rightSidebar, on: target), .nothing, "a cached item that became an alternate is not pressed")
+        XCTAssertEqual(inspector.presses, 1)
+    }
+
+    func testFinderPresetPressesThePreviewItem() {
+        let menus = FakeMenus()
+        let preview = FakeItem("Show Preview")
+        let inspector = FakeItem("Show Inspector")
+        menus.bars[pid] = FakeItem("", [FakeItem("Apple"), FakeItem("View", [FakeItem("", [inspector, preview])])])
+        var resolver = AppMenuCommandResolver(access: menus)
+        XCTAssertEqual(resolver.perform(.rightSidebar, on: .init(processID: pid, bundleID: "com.apple.finder")), .pressed)
+        XCTAssertEqual(preview.presses, 1)
+        XCTAssertEqual(inspector.presses, 0)
+    }
+
     func testHungAppStopsTheWalkAfterAFewFailedReads() {
         let menus = FakeMenus()
         let hung = (0..<50).map { _ in FakeItem("Menu", [FakeItem("", [FakeItem("Show Sidebar")])]) }
@@ -185,6 +250,36 @@ final class AppCommandPerformerTests: XCTestCase {
         menus.bars[pid] = FakeItem("", [FakeItem("Apple"), deep, wide])
         var resolver = AppMenuCommandResolver(access: menus)
         XCTAssertEqual(resolver.perform(.leftSidebar, on: target), .nothing)
+    }
+
+    /// Executes on the performer's queue; the first request holds the queue until the test releases it.
+    final class GatedExecutor: AppCommandExecuting, @unchecked Sendable {
+        let gate = DispatchSemaphore(value: 0)
+        let lock = NSLock()
+        var executed: [AppCommandRequest] = []
+        var onExecute: (Int) -> Void = { _ in }
+        func execute(_ request: AppCommandRequest) {
+            let count = lock.withLock { executed.append(request); return executed.count }
+            if count == 1 { gate.wait() }
+            onExecute(count)
+        }
+        func forget(processID: pid_t) {}
+    }
+
+    func testRotationStepsQueuedBehindASlowAppAllRun() {
+        let executor = GatedExecutor()
+        let performer = AppCommandPerformer(executor: executor)
+        let target = AppCommandTarget(processID: pid, bundleID: nil)
+        let done = expectation(description: "every step ran")
+        executor.onExecute = { if $0 == 12 { done.fulfill() } }
+        performer.submit(.keys(.init(keyCode: 36, modifiers: [])))
+        for _ in 0..<10 { performer.submit(.command(.nextTab, target)) }
+        performer.submit(.command(.leftSidebar, target))
+        executor.gate.signal()
+        wait(for: [done], timeout: 5)
+        let executed = executor.lock.withLock { executor.executed }
+        XCTAssertEqual(executed.filter { $0 == .command(.nextTab, target) }.count, 10)
+        XCTAssertEqual(executed.last, .command(.leftSidebar, target), "order is kept")
     }
 
     @MainActor func testOptionClickIsAMarkedLeftClickPairWithOption() {

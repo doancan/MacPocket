@@ -65,6 +65,23 @@ final class AppCommandTests: XCTestCase {
         guard case .nothing = resolve(.rightSidebar, "com.apple.Safari", found: nil) else { return XCTFail("sidebars have no fallback") }
     }
 
+    func testFinderRightSidebarUsesItsPreviewPaneTitles() {
+        var asked: [[String]] = []
+        let resolution: AppCommandResolution<String> = AppCommandCatalog.resolve(.rightSidebar, bundleID: "com.apple.finder") { titles in
+            asked.append(titles); return "preview"
+        }
+        guard case .menuItem("preview") = resolution else { return XCTFail("menu preset still presses the item") }
+        XCTAssertEqual(asked, [["Show Preview", "Hide Preview", "Önizlemeyi Göster", "Önizlemeyi Gizle"]])
+        XCTAssertFalse(AppCommandCatalog.matches("Show Inspector", anyOf: asked[0]), "Finder's inspector window is not its sidebar")
+        XCTAssertTrue(AppCommandCatalog.matches("ÖNIZLEMEYI GIZLE", anyOf: asked[0]))
+        guard case .nothing = AppCommandCatalog.resolve(.rightSidebar, bundleID: "com.apple.finder", findMenuItem: { _ in nil as String? }) else {
+            return XCTFail("no preview item and no sidebar key")
+        }
+        var genericAsked: [[String]] = []
+        _ = AppCommandCatalog.resolve(.leftSidebar, bundleID: "com.apple.finder") { titles -> String? in genericAsked.append(titles); return nil }
+        XCTAssertEqual(genericAsked, [AppCommandCatalog.menuTitles(for: .leftSidebar)], "other Finder commands keep the generic titles")
+    }
+
     func testVisualStudioCodePresetsUseItsDocumentedDefaults() {
         let expected: [AppCommand: KeyCombo] = [
             .leftSidebar: .init(keyCode: 11, modifiers: .command),
@@ -123,17 +140,28 @@ final class AppCommandTests: XCTestCase {
         XCTAssertFalse(TypingGuard.needsFocusCheck(.init(keyCode: 48, modifiers: .control)))
     }
 
-    // MARK: - Pending work
+    // MARK: - Waiting requests
 
-    func testPendingWorkLimitDropsBeyondTheCapAndRecovers() {
-        var limit = PendingWorkLimit(limit: 2)
-        XCTAssertTrue(limit.admit())
-        XCTAssertTrue(limit.admit())
-        XCTAssertFalse(limit.admit())
-        limit.finish()
-        XCTAssertTrue(limit.admit())
-        limit.finish(); limit.finish(); limit.finish()
-        XCTAssertEqual(limit.pending, 0, "never negative")
-        XCTAssertEqual(PendingWorkLimit(limit: 0).limit, 1)
+    func testRepeatsOfTheLastWaitingRequestAreCountedNotDropped() {
+        var queue = CoalescingRequestQueue<String>(limit: 2)
+        XCTAssertEqual(queue.submit("next"), .added)
+        for _ in 0..<9 { XCTAssertEqual(queue.submit("next"), .coalesced) }
+        XCTAssertEqual(queue.waiting, [.init(request: "next", count: 10)])
+        XCTAssertEqual(queue.submit("sidebar"), .added)
+        XCTAssertEqual(queue.submit("previous"), .dropped, "distinct requests stay capped")
+        XCTAssertEqual(queue.submit("sidebar"), .coalesced)
+        XCTAssertEqual(queue.next()?.count, 10)
+        XCTAssertEqual(queue.submit("next"), .added, "a taken entry absorbs nothing more")
+        XCTAssertEqual(queue.waiting.map(\.request), ["sidebar", "next"])
+        XCTAssertEqual(queue.waiting.map(\.count), [2, 1])
+        _ = queue.next(); _ = queue.next()
+        XCTAssertNil(queue.next())
+        XCTAssertEqual(CoalescingRequestQueue<String>(limit: 0).limit, 1)
+    }
+
+    func testOnlyConsecutiveRepeatsAreCounted() {
+        var queue = CoalescingRequestQueue<String>(limit: 8)
+        for request in ["next", "previous", "next"] { XCTAssertEqual(queue.submit(request), .added) }
+        XCTAssertEqual(queue.waiting.map(\.count), [1, 1, 1], "order between different steps is kept")
     }
 }

@@ -20,23 +20,28 @@ also knows whether it is enabled and follows whatever key the person assigned to
 An app command is resolved against the frontmost app at the moment it fires, in this order:
 
 1. **A preset**, only for an app whose menus carry no recognisable title. Each preset cites the vendor's published
-   default shortcut. The first table holds only Visual Studio Code (and its Insiders build): ⌘B, ⌥⌘B, ⌥⌘← and ⌥⌘→.
-   Finder and Xcode are not presets: their menus carry the standard titles, and a menu item beats a key the person
-   may have changed.
+   default shortcut or menu. The first table holds Visual Studio Code (and its Insiders build): ⌘B, ⌥⌘B, ⌥⌘← and
+   ⌥⌘→; and Finder's right sidebar as a menu preset, its View > Show Preview / Hide Preview, because Finder has no
+   inspector panel. Finder's other commands and Xcode use the standard titles, and a menu item beats a key the
+   person may have changed.
 2. **An enabled menu item with a known title**, found through Accessibility: menu bar, its menus and up to two
    nested submenus (Xcode's View > Navigators), the Apple menu skipped, at most 2 500 elements and 300 children per
    menu, every read with a 0.25 s timeout, the walk abandoned after three failed reads. Titles match exactly after
    folding case and diacritics with a fixed locale and dropping a trailing "…", so "Show Sidebar Items" never counts
-   as "Show Sidebar". A disabled item does not stop resolution: AppKit adds a disabled "Show Next Tab" to windows
+   as "Show Sidebar". Alternate items (the variant shown while ⌥ is held, which carries
+   `AXMenuItemPrimaryUIElement`) never match: Finder's "Show Inspector" behind "Get Info" is a window, not a
+   sidebar. A disabled item does not stop resolution: AppKit adds a disabled "Show Next Tab" to windows
    without native tabs while the app's own tabs may still answer ⌃⇥.
 3. **The shared key**: ⌃⇥ / ⌃⇧⇥ for tabs. Sidebars have none.
 4. Otherwise nothing happens.
 
 The item found is remembered per process and command, checked again (still enabled, still a known title) before it
-is pressed, and forgotten when the app quits. A press that reports a stale element resolves once more; a press that
+is pressed, and forgotten when the app quits. Finding nothing is remembered too, for 10 seconds per process and
+command, so repeated presses in an app without the item go straight to the key instead of walking every menu. A press that reports a stale element resolves once more; a press that
 times out is never retried and never followed by a key, because the app may already have acted. All Accessibility
-work runs on one serial background queue, never on the main thread; at most four requests wait on it and further
-ones are dropped, so a rotation gesture cannot pile up behind a slow app. MacPocket never reads its own menus this
+work runs on one serial background queue, never on the main thread. A request identical to the last waiting one is
+counted into it instead of queued again, so every step of a rotation gesture runs; at most eight distinct requests
+wait, and further ones are dropped, so nothing piles up behind a slow app. MacPocket never reads its own menus this
 way.
 
 **Typing guard.** A synthetic key without ⌘, ⌃ or ⌥ would be typed into a text field. Before such a key is posted,

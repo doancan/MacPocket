@@ -58,7 +58,13 @@ public enum AppCommandCatalog {
             .previousTab: .keys(.init(keyCode: leftArrowKey, modifiers: [.command, .option])),
             .nextTab: .keys(.init(keyCode: rightArrowKey, modifiers: [.command, .option])),
         ]
-        return ["com.microsoft.VSCode": visualStudioCode, "com.microsoft.VSCodeInsiders": visualStudioCode]
+        // Finder has no inspector item (Get Info's ⌥ alternate is a window, not a panel); its right-hand panel is
+        // View > Show Preview / Hide Preview (Finder Help, "Use the Preview pane in the Finder on Mac").
+        let finder: [AppCommand: AppCommandPreset] = [
+            .rightSidebar: .menu(["Show Preview", "Hide Preview", "Önizlemeyi Göster", "Önizlemeyi Gizle"]),
+        ]
+        return ["com.microsoft.VSCode": visualStudioCode, "com.microsoft.VSCodeInsiders": visualStudioCode,
+                "com.apple.finder": finder]
     }()
 
     /// The key most apps answer when nothing better is known: ⌃⇥ / ⌃⇧⇥ move between tabs. Sidebars have no
@@ -130,16 +136,35 @@ public enum TypingGuard {
     }
 }
 
-/// Caps work waiting on a serial queue: rapid repeats (a rotation gesture's steps) are dropped beyond the limit
-/// instead of piling up behind a slow app.
-public struct PendingWorkLimit: Sendable {
-    public let limit: Int
-    public private(set) var pending = 0
-    public init(limit: Int) { self.limit = max(1, limit) }
-    public mutating func admit() -> Bool {
-        guard pending < limit else { return false }
-        pending += 1
-        return true
+/// Requests waiting for a serial queue. An identical request right behind the last waiting one is folded into it
+/// as a count, so a rotation gesture's steps all run without queueing one block each; distinct requests beyond
+/// `limit` are dropped instead of piling up behind a slow app.
+public struct CoalescingRequestQueue<Request: Equatable & Sendable>: Sendable {
+    public struct Entry: Equatable, Sendable {
+        public let request: Request
+        public internal(set) var count: Int
     }
-    public mutating func finish() { pending = max(0, pending - 1) }
+    public enum Admission: Equatable, Sendable {
+        /// A new entry: the owner schedules one drain for it.
+        case added
+        case coalesced
+        case dropped
+    }
+
+    public let limit: Int
+    public private(set) var waiting: [Entry] = []
+    public init(limit: Int) { self.limit = max(1, limit) }
+
+    public mutating func submit(_ request: Request) -> Admission {
+        if let last = waiting.indices.last, waiting[last].request == request {
+            waiting[last].count += 1
+            return .coalesced
+        }
+        guard waiting.count < limit else { return .dropped }
+        waiting.append(Entry(request: request, count: 1))
+        return .added
+    }
+
+    /// Takes the oldest entry; once taken it no longer absorbs new requests.
+    public mutating func next() -> Entry? { waiting.isEmpty ? nil : waiting.removeFirst() }
 }
