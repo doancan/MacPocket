@@ -49,6 +49,9 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Trackpad:** Hareketleri tanımak her dokunma güncellemesinde eskisinin üçte biri kadar iş gerektiriyor; parmaklar trackpad’deyken daha az işlemci harcanır.
 - **Ayarlar:** Dışa aktarma ve sıfırlama açıklamaları, fare ve trackpad ayarlarının da dahil olduğunu söylüyor.
 
+### Fixed
+- **Pano:** Okunamayan geçmiş dosyası bir sonraki kopyalamada silinmek yerine history.unreadable.json olarak saklanır.
+
 ## 1.3.4 — December 7, 2026
 
 ### Improved
