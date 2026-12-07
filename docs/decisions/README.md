@@ -19,6 +19,7 @@ old one and update the old record's status.
 | [0008](0008-uninstall-deletes-permanently.md) | Uninstalling deletes permanently | Accepted |
 | [0009](0009-require-a-signed-update-feed.md) | Require a signed update feed | Accepted |
 | [0010](0010-forgotten-processes.md) | A guard for forgotten processes | Accepted |
+| [0011](0011-app-commands-from-the-menu-bar.md) | App commands from the menu bar | Accepted |
 
 ## Template
 

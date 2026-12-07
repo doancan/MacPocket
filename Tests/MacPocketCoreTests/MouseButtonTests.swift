@@ -134,7 +134,8 @@ final class MouseButtonTests: XCTestCase {
         XCTAssertEqual(MouseButtonAction.allCases.map(\.rawValue), [
             "native", "back", "forward", "copy", "paste", "shortcut", "commandBar", "clipboard", "shelf",
             "missionControl", "appExpose", "showDesktop", "applications", "spaceLeft", "spaceRight",
-            "closeTab", "newTab", "reopenTab", "playPause", "volumeUp", "volumeDown", "mute", "middleClick"])
+            "closeTab", "newTab", "reopenTab", "playPause", "volumeUp", "volumeDown", "mute", "middleClick",
+            "previousTab", "nextTab", "leftSidebar", "rightSidebar", "optionClick"])
         for action in MouseButtonAction.allCases { XCTAssertFalse(action.localizedTitle.isEmpty, action.rawValue) }
     }
     func testUnknownStoredActionDecodesAsNativeWithoutLosingOtherBindings() throws {
@@ -161,6 +162,11 @@ final class MouseButtonTests: XCTestCase {
         XCTAssertEqual(MouseButtonBinding(.showDesktop).effect, .dock(.showDesktop))
         XCTAssertEqual(MouseButtonBinding(.applications).effect, .applications)
         XCTAssertEqual(MouseButtonBinding(.middleClick).effect, .middleClick)
+        XCTAssertEqual(MouseButtonBinding(.optionClick).effect, .optionClick)
+        XCTAssertEqual(MouseButtonBinding(.previousTab).effect, .appCommand(.previousTab))
+        XCTAssertEqual(MouseButtonBinding(.nextTab).effect, .appCommand(.nextTab))
+        XCTAssertEqual(MouseButtonBinding(.leftSidebar).effect, .appCommand(.leftSidebar))
+        XCTAssertEqual(MouseButtonBinding(.rightSidebar).effect, .appCommand(.rightSidebar))
         XCTAssertEqual(MouseButtonBinding(.native).effect, .none)
         XCTAssertEqual(MouseButtonBinding(.shortcut).effect, .none, "an unrecorded shortcut does nothing")
         for action in MouseButtonAction.allCases where ![.native, .shortcut].contains(action) {
@@ -178,6 +184,8 @@ final class MouseButtonTests: XCTestCase {
         XCTAssertFalse(MouseButtonBinding(.middleClick).isExecutable(on: input(2)))
         XCTAssertTrue(MouseButtonBinding(.middleClick).isExecutable(on: input(3)))
         XCTAssertTrue(MouseButtonBinding(.copy).isExecutable(on: input(2)))
+        XCTAssertTrue(MouseButtonBinding(.optionClick).isExecutable(on: input(2)))
+        XCTAssertTrue(MouseButtonBinding(.nextTab).isExecutable(on: input(2)))
     }
     func testMenuSectionsListEveryActionOnceAndHideApplicationsWhenMissing() {
         let all = MouseButtonAction.menuSections(applicationsAvailable: true).flatMap(\.actions)
@@ -188,5 +196,22 @@ final class MouseButtonTests: XCTestCase {
         let withoutApps = MouseButtonAction.menuSections(applicationsAvailable: false).flatMap(\.actions)
         XCTAssertFalse(withoutApps.contains(.applications))
         XCTAssertEqual(withoutApps.count, MouseButtonAction.allCases.count - 1)
+        let sections = MouseButtonAction.menuSections(applicationsAvailable: true)
+        func section(containing action: MouseButtonAction) -> String? { sections.first { $0.actions.contains(action) }?.title }
+        XCTAssertEqual(section(containing: .previousTab), section(containing: .closeTab))
+        XCTAssertEqual(section(containing: .nextTab), section(containing: .closeTab))
+        XCTAssertEqual(section(containing: .optionClick), section(containing: .middleClick))
+        XCTAssertEqual(sections.first { $0.actions.contains(.leftSidebar) }?.actions, [.leftSidebar, .rightSidebar])
+    }
+    func testNewActionsRoundTripThroughStoredSettings() throws {
+        let defaults = temporaryDefaults()
+        var settings = MouseButtonSettings()
+        let added: [MouseButtonAction] = [.previousTab, .nextTab, .leftSidebar, .rightSidebar, .optionClick]
+        for (offset, action) in added.enumerated() { settings.bindings[String(5 + offset)] = .init(action) }
+        settings.save(to: defaults)
+        let loaded = MouseButtonSettings.load(from: defaults)
+        XCTAssertEqual(added.enumerated().map { loaded.bindings[String(5 + $0.offset)]?.action }, added)
+        let stored = try XCTUnwrap(String(data: XCTUnwrap(defaults.data(forKey: MouseButtonSettings.storageKey)), encoding: .utf8))
+        for action in added { XCTAssertTrue(stored.contains("\"\(action.rawValue)\""), action.rawValue) }
     }
 }
