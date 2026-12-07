@@ -44,13 +44,18 @@ import MacPocketCore
     func perform(_ binding: MouseButtonBinding) {
         switch binding.effect {
         case .none: break
-        case .keys: for event in Self.keyEvents(for: binding) { event.post(tap: .cgSessionEventTap) }
+        case .keys(let combo):
+            // A bare key could be typed into a text field; the focus check is an Accessibility read, kept off main.
+            if TypingGuard.needsFocusCheck(combo) { AppCommandPerformer.shared.postKeys(combo); return }
+            for event in Self.keyEvents(for: binding) { event.post(tap: .cgSessionEventTap) }
         case .media(let key): for event in Self.mediaKeyEvents(key) { event.post(tap: .cghidEventTap) }
         case .dock(let feature): sendDockNotification?(feature.rawValue as CFString, nil)
         case .applications:
             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.applicationsBundleID) else { return }
             NSWorkspace.shared.openApplication(at: url, configuration: .init())
         case .middleClick: for event in Self.middleClickEvents() { event.post(tap: .cgSessionEventTap) }
+        case .optionClick: for event in Self.optionClickEvents() { event.post(tap: .cgSessionEventTap) }
+        case .appCommand(let command): AppCommandPerformer.shared.perform(command)
         case .commandBar: CommandBarService.shared.show()
         case .clipboard: ClipboardService.shared.togglePanel()
         case .shelf: ShelfService.shared.show()
@@ -84,9 +89,9 @@ import MacPocketCore
     }
 
     /// ←, →, ↓, ↑.
-    static let arrowKeyCodes: Set<UInt16> = [123, 124, 125, 126]
+    nonisolated static let arrowKeyCodes: Set<UInt16> = [123, 124, 125, 126]
 
-    static func keyEvents(for combo: KeyCombo) -> [CGEvent] {
+    nonisolated static func keyEvents(for combo: KeyCombo) -> [CGEvent] {
         guard SwitcherKeys.isSupported(combo.keyCode), combo.modifiers.rawValue & ~15 == 0,
               let source = CGEventSource(stateID: .privateState),
               let down = CGEvent(keyboardEventSource: source, virtualKey: combo.keyCode, keyDown: true),
@@ -122,6 +127,19 @@ import MacPocketCore
         return [CGEventType.otherMouseDown, .otherMouseUp].compactMap { type in
             let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: location, mouseButton: .center)
             event?.setIntegerValueField(.mouseEventButtonNumber, value: 2)
+            event?.setIntegerValueField(.eventSourceUserData, value: marker)
+            return event
+        }
+    }
+
+    /// A paired left-button down and up at the pointer with ⌥ held, as a single click.
+    static func optionClickEvents() -> [CGEvent] {
+        guard let source = CGEventSource(stateID: .privateState) else { return [] }
+        let location = CGEvent(source: nil)?.location ?? .zero
+        return [CGEventType.leftMouseDown, .leftMouseUp].compactMap { type in
+            let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: location, mouseButton: .left)
+            event?.flags = .maskAlternate
+            event?.setIntegerValueField(.mouseEventClickState, value: 1)
             event?.setIntegerValueField(.eventSourceUserData, value: marker)
             return event
         }

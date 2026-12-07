@@ -5774,6 +5774,12 @@
 "Sesi yükselt" = "Volume up";
 "Sesi alçalt" = "Volume down";
 "Orta tıklama" = "Middle click";
+"Önceki sekme" = "Previous tab";
+"Sonraki sekme" = "Next tab";
+"Sol kenar çubuğu" = "Left sidebar";
+"Sağ kenar çubuğu" = "Right sidebar";
+"Kenar çubukları" = "Sidebars";
+"⌥ ile tıklama" = "Option-click";
 "Gezinme" = "Navigation";
 "Ortam" = "Media";
 "Düzenleme" = "Editing";

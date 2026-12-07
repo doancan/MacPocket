@@ -38,6 +38,7 @@ public enum MouseButtonAction: String, Codable, CaseIterable, Identifiable, Send
     case closeTab, newTab, reopenTab
     case playPause, volumeUp, volumeDown, mute
     case middleClick
+    case previousTab, nextTab, leftSidebar, rightSidebar, optionClick
 
     public init(from decoder: Decoder) throws {
         self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .native
@@ -69,6 +70,11 @@ public enum MouseButtonAction: String, Codable, CaseIterable, Identifiable, Send
         case .volumeDown: String(localized: "Sesi alçalt")
         case .mute: String(localized: "Sesi kapat")
         case .middleClick: String(localized: "Orta tıklama")
+        case .previousTab: String(localized: "Önceki sekme")
+        case .nextTab: String(localized: "Sonraki sekme")
+        case .leftSidebar: String(localized: "Sol kenar çubuğu")
+        case .rightSidebar: String(localized: "Sağ kenar çubuğu")
+        case .optionClick: String(localized: "⌥ ile tıklama")
         }
     }
 
@@ -84,10 +90,11 @@ public enum MouseButtonAction: String, Codable, CaseIterable, Identifiable, Send
          MenuSection(title: String(localized: "Gezinme"), actions: [.back, .forward]),
          MenuSection(title: String(localized: "Masaüstü"), actions: [.missionControl, .appExpose, .showDesktop]
                         + (applicationsAvailable ? [.applications] : []) + [.spaceLeft, .spaceRight]),
-         MenuSection(title: String(localized: "Sekmeler"), actions: [.closeTab, .newTab, .reopenTab]),
+         MenuSection(title: String(localized: "Sekmeler"), actions: [.previousTab, .nextTab, .closeTab, .newTab, .reopenTab]),
+         MenuSection(title: String(localized: "Kenar çubukları"), actions: [.leftSidebar, .rightSidebar]),
          MenuSection(title: String(localized: "Ortam"), actions: [.playPause, .volumeUp, .volumeDown, .mute]),
          MenuSection(title: String(localized: "Düzenleme"), actions: [.copy, .paste]),
-         MenuSection(title: String(localized: "Tıklama"), actions: [.middleClick]),
+         MenuSection(title: String(localized: "Tıklama"), actions: [.middleClick, .optionClick]),
          MenuSection(title: String(localized: "MacPocket"), actions: [.commandBar, .clipboard, .shelf]),
          MenuSection(title: nil, actions: [.shortcut])]
     }
@@ -114,6 +121,10 @@ public enum InputActionEffect: Equatable, Sendable {
     case dock(DockFeature)
     case applications
     case middleClick
+    /// A left click with ⌥ held, at the pointer.
+    case optionClick
+    /// Resolved against the frontmost app when performed (`AppCommandCatalog`).
+    case appCommand(AppCommand)
     case commandBar, clipboard, shelf
 }
 
@@ -155,6 +166,11 @@ public struct MouseButtonBinding: Codable, Equatable, Sendable {
         case .volumeDown: return .media(.volumeDown)
         case .mute: return .media(.mute)
         case .middleClick: return .middleClick
+        case .optionClick: return .optionClick
+        case .previousTab: return .appCommand(.previousTab)
+        case .nextTab: return .appCommand(.nextTab)
+        case .leftSidebar: return .appCommand(.leftSidebar)
+        case .rightSidebar: return .appCommand(.rightSidebar)
         }
     }
 
