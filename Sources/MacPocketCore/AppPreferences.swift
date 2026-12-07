@@ -364,6 +364,20 @@ public struct ResourceAlertLimiter: Sendable {
     }
 }
 
+// MARK: - Refresh interval
+
+/// How often the system and process samples are taken, in seconds.
+public enum RefreshInterval {
+    public static let key = "MacPocket.refreshSeconds"
+    public static let choices: [Double] = [1, 2, 5, 10]
+    public static let defaultSeconds: Double = 2
+
+    public static func seconds(from defaults: UserDefaults) -> Double {
+        let value = defaults.double(forKey: key)
+        return choices.contains(value) ? value : defaultSeconds
+    }
+}
+
 // MARK: - History length
 
 public enum PowerHistoryRetention {

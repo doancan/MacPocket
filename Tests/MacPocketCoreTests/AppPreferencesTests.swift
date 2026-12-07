@@ -208,6 +208,15 @@ final class AppPreferencesTests: XCTestCase {
         XCTAssertEqual(ResourceAlertSettings.load(from: defaults), ResourceAlertSettings(enabled: [.thermal], diskFreePercent: 15))
     }
 
+    func testRefreshIntervalFallsBackToTheDefaultForUnknownValues() {
+        let (defaults, _) = defaults()
+        XCTAssertEqual(RefreshInterval.seconds(from: defaults), 2)
+        defaults.set(5.0, forKey: RefreshInterval.key)
+        XCTAssertEqual(RefreshInterval.seconds(from: defaults), 5)
+        defaults.set(3.0, forKey: RefreshInterval.key)
+        XCTAssertEqual(RefreshInterval.seconds(from: defaults), 2)
+    }
+
     // MARK: History
 
     func testHistoryRetention() {
