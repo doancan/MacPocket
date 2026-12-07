@@ -414,7 +414,7 @@ private struct PocketAdvancedSettings: View {
                     }
                     .disabled(filePanel != nil)
                 }
-                Text("Görünüm, menü çubuğu, izleme ve pencere geçişi ayarları JSON dosyasına yazılır. İçe aktarma mevcut ayarların yerini alır.")
+                Text("Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) JSON dosyasına yazılır. İçe aktarma mevcut ayarların yerini alır.")
                     .font(.callout).foregroundStyle(.secondary)
                 LabeledContent("Sıfırla") {
                     Button("Tüm Ayarları Sıfırla…", role: .destructive) { confirmReset = true }
@@ -455,7 +455,7 @@ private struct PocketAdvancedSettings: View {
         .confirmationDialog("Tüm ayarlar sıfırlansın mı?", isPresented: $confirmReset) {
             Button("Ayarları Sıfırla", role: .destructive, action: resetSettings)
         } message: {
-            Text("Görünüm, menü çubuğu, izleme ve pencere geçişi ayarları varsayılanlara döner. Dil seçimi ve güç geçmişi korunur.")
+            Text("Görünüm, menü çubuğu, izleme, pencere geçişi ve araç ayarları (fare ve trackpad dahil) varsayılanlara döner. Dil seçimi ve güç geçmişi korunur.")
         }
         .confirmationDialog("Güç geçmişi temizlensin mi?", isPresented: $confirmClearHistory) {
             Button("Geçmişi Temizle", role: .destructive) {

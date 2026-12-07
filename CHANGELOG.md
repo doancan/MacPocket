@@ -26,6 +26,10 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Trackpad:** Trial mode shows gestures without running them; it turns off when you collapse the card or leave the page.
 - **Trackpad:** Each gesture row has a small drawing of the motion; gestures without an action are greyed out.
 
+### Improved
+- **Trackpad:** Recognizing gestures takes about a third of the work per touch update, so fingers on the trackpad cost less CPU.
+- **Settings:** The export and reset notes now say that mouse and trackpad settings are included.
+
 ## 1.3.4 — December 7, 2026
 
 ### Improved
