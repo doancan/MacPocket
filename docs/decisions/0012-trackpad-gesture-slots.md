@@ -68,6 +68,22 @@ latest finger count per trackpad, which the contact stream stamps with a monoton
   from every pointing device. A click from a mouse while three fingers rest on the trackpad, or a Magic Mouse click
   with three fingers on its surface, may convert too; telling devices apart needs another private call per device.
 
+## Trial panel
+
+The page's "Dene" card shows the fingers live and the last recognized gesture with what it does in the frontmost
+app, resolved by `TrackpadGestureSettings.preview(for:application:)` on top of `command(for:application:)`, so the
+panel states no rule of its own. It reads only what the service already recognizes: an unassigned gesture is not
+recognized there either.
+
+- **Cost.** The card subscribes to the contact stream as its own owner only while it is expanded on a visible page
+  (window not closed, minimized, hidden or fully covered). Frames are thinned on the stream's thread to about 30 a
+  second (`TrackpadContactThrottle`), the lift always passing; a dropped frame never reaches the main queue. Closed,
+  it has no subscription and no per-frame work.
+- **Trial mode** ("Deneme modu") runs nothing: gestures are shown but not performed, the click tap and the motion
+  tap read the snapshot as not accepting (the press stays a left click, macOS's zoom and Spaces swipe pass). It lives
+  in memory only and ends when the card is collapsed, the page goes away or the window stops being visible, and
+  when the module stops.
+
 ## Consequences
 
 - Updating never changes what a trackpad does; every new gesture is one picker choice away.
