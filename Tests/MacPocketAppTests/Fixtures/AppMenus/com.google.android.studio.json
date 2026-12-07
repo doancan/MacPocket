@@ -1,0 +1,10 @@
+{"bundleID": "com.google.android.studio", "app": "Android Studio", "version": "2026.2", "items": [
+  {"path": ["Android Studio"], "title": "About Android Studio", "enabled": true},
+  {"path": ["Android Studio"], "title": "Check for Updates...", "enabled": true},
+  {"path": ["Android Studio"], "title": "Settings…", "enabled": true, "shortcut": {"char": "Ö", "modifiers": 0}},
+  {"path": ["Android Studio"], "title": "Hide Android Studio", "enabled": true, "shortcut": {"char": "H", "modifiers": 0}},
+  {"path": ["Android Studio"], "title": "Hide Others", "enabled": true, "shortcut": {"char": "H", "modifiers": 2}},
+  {"path": ["Android Studio"], "title": "Show All", "enabled": true},
+  {"path": ["Android Studio"], "title": "Quit Android Studio", "enabled": true, "shortcut": {"char": "Q", "modifiers": 0}},
+  {"path": ["Android Studio"], "title": "Quit and Keep Windows", "enabled": true, "shortcut": {"char": "Q", "modifiers": 2}}
+]}

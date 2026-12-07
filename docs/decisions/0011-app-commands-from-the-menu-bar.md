@@ -20,10 +20,13 @@ also knows whether it is enabled and follows whatever key the person assigned to
 An app command is resolved against the frontmost app at the moment it fires, in this order:
 
 1. **A preset**, only for an app whose menus carry no recognisable title. Each preset cites the vendor's published
-   default shortcut or menu. The first table holds Visual Studio Code (and its Insiders build): ⌘B, ⌥⌘B, ⌥⌘← and
-   ⌥⌘→; and Finder's right sidebar as a menu preset, its View > Show Preview / Hide Preview, because Finder has no
-   inspector panel. Finder's other commands and Xcode use the standard titles, and a menu item beats a key the
-   person may have changed.
+   default shortcut or menu, or a dump of the app's menu bar (app and version, see "Titles checked against menu
+   dumps" below). The table holds Visual Studio Code (and its Insiders build): ⌘B, ⌥⌘B, ⌥⌘← and ⌥⌘→; Finder's
+   right sidebar as a menu preset, its View > Show Preview / Hide Preview, because Finder has no inspector panel;
+   Claude's right sidebar, View > Show Side Panel; and the ChatGPT app's (Codex) tabs, View > Previous Tab / Next
+   Tab. New entries are menu presets: a dump's shortcut character is the one on the person's keyboard layout, not
+   a key code. Finder's other commands and Xcode use the standard titles, and a menu item beats a key the person
+   may have changed.
 2. **An enabled menu item with a known title**, found through Accessibility: menu bar, its menus and up to two
    nested submenus (Xcode's View > Navigators), the Apple menu skipped, at most 2 500 elements and 300 children per
    menu, every read with a 0.25 s timeout, the walk abandoned after three failed reads. Titles match exactly after
@@ -61,6 +64,36 @@ app while it is open: the menu item's path, the key, or that nothing was found. 
 press, on its own background queue so a slow app never delays a real command, with no access to the performer's
 caches. "Not found" is said only after every read answered. Answers are kept per process for 30 seconds (a title
 changes as a sidebar shows and hides) and asked only while a profile is shown.
+
+### Titles checked against menu dumps
+
+Menu bars read once (titles, enabled state and shortcuts, nothing pressed) on macOS 27.2, every app's menus in
+English; the minimal fixtures in `Tests/MacPocketAppTests/Fixtures/AppMenus` keep only the menus that matter, without
+window lists, open tabs or document names. A dump shows one moment, so the other title of a Show/Hide pair is
+inferred, not seen.
+
+| App (version) | Confirmed | Resolution |
+|---|---|---|
+| Safari 27.2 | View > Show Sidebar; Window > Show Previous Tab / Show Next Tab | generic; no right sidebar |
+| Xcode 27.2 | View > Navigators > Show Navigator; View > Inspectors > Show Inspector (singular); Navigate > Show Previous Tab / Show Next Tab | generic |
+| Finder 27.2 | View > Show Sidebar, View > Show Preview; Window > Show Previous Tab / Show Next Tab; File > Show Inspector (a window, kept out by the preset) | generic, preview preset |
+| Google Chrome 158.0.8127.108 | Tab > Select Previous Tab / Select Next Tab | generic; no side panel or sidebar item |
+| iTerm2 3.7.9 | Window > Tab > Select Tab > Select Previous Tab / Select Next Tab, the deepest level the walk reaches | generic; no sidebar |
+| Code 1.147.0 | View > Appearance > Primary Side Bar ⌘B / Secondary Side Bar ⌥⌘B; Go > Switch Editor > Previous Editor ⌥⌘← / Next Editor ⌥⌘→ | key preset unchanged |
+| Claude 18.35363.2 | View > Hide Sidebar; View > Show Side Panel | generic left, menu preset right ("Hide Side Panel" inferred) |
+| ChatGPT 26.1201.41126 (Codex) | View > Toggle Sidebar; View > Previous Tab / Next Tab | generic "Toggle Sidebar", menu preset for tabs |
+| Codeyard 0.13.2 | View > Toggle Sidebar (View > Toggle Panel is the bottom panel) | generic left; no right sidebar or tab item |
+| Gemini 1.153.4.1690 | View > Toggle Sidebar | generic left; no right sidebar or tab item |
+| Antigravity 2.38.0 | no sidebar, panel or tab item in its menus | ⌃⇥ for tabs only; no preset without a source |
+| Android Studio 2026.2 | only the app menu was readable | ⌃⇥ for tabs only |
+
+"Toggle Sidebar" joined the generic titles because three apps use it for the same thing. Not confirmed by any dump:
+the Turkish titles (no app was read in Turkish), "Show Inspectors" / "Hide Inspectors" (Xcode 27.2 says "Show
+Inspector"), and the counterparts no dump showed (Hide Navigator, Hide Inspector, Hide Preview, Hide Side Panel). A live read-only check of Safari's View menu
+and Finder's File menu on macOS 27.2 showed every item, ordinary or ⌥ variant, carrying `AXMenuItemPrimaryUIElement`
+that points at the item itself. Only a reference to another item now counts as an alternate, so ordinary items are
+found again; on macOS 27.2 the attribute cannot tell a ⌥ variant apart, and Finder's preset keeps "Show Inspector"
+out.
 
 ## Consequences
 
