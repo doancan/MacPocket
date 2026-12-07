@@ -5,6 +5,10 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Features
+- **Mouse:** Buttons can switch to the previous or next tab, toggle the left or right sidebar, or ⌥-click.
+- **Mouse:** Tab and sidebar actions run the app's own menu command, so they follow the app's shortcuts.
+
 ## 1.3.4 — December 7, 2026
 
 ### Improved

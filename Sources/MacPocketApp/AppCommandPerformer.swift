@@ -1,0 +1,347 @@
+@preconcurrency import ApplicationServices
+import AppKit
+import Carbon
+import MacPocketCore
+
+/// One menu element as read in a single round trip.
+struct AppMenuNode<Element> {
+    let title: String
+    let enabled: Bool
+    /// An Option (or other modifier) variant shown in place of its primary item while the key is held, such as
+    /// Finder's "Show Inspector" behind "Get Info". Never a match: the person did not ask for the variant.
+    let isAlternate: Bool
+    let children: [Element]
+}
+
+/// The app an action was aimed at, captured on the main thread when it fired.
+struct AppCommandTarget: Equatable, Sendable {
+    let processID: pid_t?
+    let bundleID: String?
+    /// false for MacPocket itself, whose menus are never read this way.
+    var readsMenus = true
+}
+
+/// A key to post, with the character a built-in command forces on its key-down (see
+/// `SystemInputActions.commandCharacter(for:)`).
+struct KeyPost: Equatable, Sendable {
+    let combo: KeyCombo
+    var character: String?
+}
+
+/// What pressing a menu item reported. A timeout does not mean nothing happened: the app may have acted and
+/// answered late, so it is never retried or followed by a key.
+enum AppMenuPressResult: Equatable { case pressed, stale, unconfirmed }
+
+/// Synchronous Accessibility transport, used only on the performer's queue. Element references never leave it.
+protocol AppMenuAccess {
+    associatedtype Element
+    func menuBar(processID: pid_t) -> Element?
+    /// nil when the element is gone or did not answer in time.
+    func node(_ element: Element) -> AppMenuNode<Element>?
+    func press(_ element: Element) -> AppMenuPressResult
+}
+
+/// Finds and presses the frontmost app's menu item for a command, remembering per process what it found and,
+/// for a while, that it found nothing. Not thread-safe: its owner confines it to one queue.
+struct AppMenuCommandResolver<Access: AppMenuAccess> {
+    enum Outcome: Equatable { case pressed, keys(KeyCombo), unconfirmed, nothing }
+    typealias Target = AppCommandTarget
+    private struct CacheKey: Hashable { let processID: pid_t; let command: AppCommand }
+
+    /// Menu bar > bar item > menu > item > submenu > item > submenu > item: two nested submenus below a menu,
+    /// which covers Xcode's View > Navigators > Show Navigator with one level to spare.
+    static var maximumDepth: Int { 7 }
+    static var maximumVisited: Int { 2_500 }
+    static var maximumChildren: Int { 300 }
+    /// A hung app answers nothing; give up after a few timeouts instead of waiting on every item.
+    static var maximumFailedReads: Int { 3 }
+    /// How long "no enabled item" is believed. Rotation steps and repeated presses in an app without the item go
+    /// straight to the key instead of walking every menu again; a menu that gains the item is seen after this.
+    static var missLifetime: TimeInterval { 10 }
+
+    let access: Access
+    /// Monotonic seconds; injected so the miss lifetime is testable.
+    private let now: () -> TimeInterval
+    private var cache: [CacheKey: Access.Element] = [:]
+    private var misses: [CacheKey: TimeInterval] = [:]
+
+    init(access: Access, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        self.access = access
+        self.now = now
+    }
+
+    mutating func perform(_ command: AppCommand, on target: Target) -> Outcome {
+        perform(command, on: target, retryingStale: true)
+    }
+
+    mutating func forget(processID: pid_t) {
+        cache = cache.filter { $0.key.processID != processID }
+        misses = misses.filter { $0.key.processID != processID }
+    }
+
+    var cachedCount: Int { cache.count }
+    var missCount: Int { misses.count }
+
+    private mutating func perform(_ command: AppCommand, on target: Target, retryingStale: Bool) -> Outcome {
+        let key = target.readsMenus ? target.processID.map { CacheKey(processID: $0, command: command) } : nil
+        let resolution = AppCommandCatalog.resolve(command, bundleID: target.bundleID) { titles -> Access.Element? in
+            guard let key else { return nil }
+            if let cached = cache[key], isPressable(cached, titles: titles) { return cached }
+            cache[key] = nil
+            if let missed = misses[key], now() - missed < Self.missLifetime { return nil }
+            switch findItem(titles: titles, processID: key.processID) {
+            case .found(let item):
+                misses[key] = nil
+                return item
+            case .notFound:
+                misses[key] = now()
+                return nil
+            case .incomplete:
+                // A read failed or timed out: the item may be there, so the next press looks again.
+                return nil
+            }
+        }
+        switch resolution {
+        case .keys(let combo): return .keys(combo)
+        case .nothing: return .nothing
+        case .menuItem(let item):
+            guard let key else { return .nothing }
+            switch access.press(item) {
+            case .pressed:
+                cache[key] = item
+                return .pressed
+            case .unconfirmed:
+                cache[key] = nil
+                return .unconfirmed
+            case .stale:
+                cache[key] = nil
+                return retryingStale ? perform(command, on: target, retryingStale: false) : .nothing
+            }
+        }
+    }
+
+    private func isPressable(_ element: Access.Element, titles: [String]) -> Bool {
+        guard let node = access.node(element) else { return false }
+        return node.enabled && !node.isAlternate && node.children.isEmpty && AppCommandCatalog.matches(node.title, anyOf: titles)
+    }
+
+    private enum WalkResult { case found(Access.Element), notFound, incomplete }
+
+    /// Breadth-first over the menus, skipping the Apple menu, for the first enabled, primary leaf item with a known
+    /// title. `notFound` only when every element read answered.
+    private func findItem(titles: [String], processID: pid_t) -> WalkResult {
+        guard let bar = access.menuBar(processID: processID), let barNode = access.node(bar) else { return .incomplete }
+        var frontier = barNode.children.dropFirst().prefix(Self.maximumChildren).map { ($0, 1) }
+        var index = 0, failures = 0
+        while index < frontier.count, index < Self.maximumVisited {
+            let (element, depth) = frontier[index]
+            index += 1
+            guard let node = access.node(element) else {
+                failures += 1
+                if failures >= Self.maximumFailedReads { return .incomplete }
+                continue
+            }
+            if node.children.isEmpty {
+                if node.enabled, !node.isAlternate, AppCommandCatalog.matches(node.title, anyOf: titles) { return .found(element) }
+            } else if depth < Self.maximumDepth {
+                frontier += node.children.prefix(Self.maximumChildren).map { ($0, depth + 1) }
+            }
+        }
+        return failures == 0 ? .notFound : .incomplete
+    }
+}
+
+struct AXAppMenuAccess: AppMenuAccess {
+    static let timeout: Float = 0.25
+
+    func menuBar(processID: pid_t) -> AXUIElement? {
+        guard AXIsProcessTrusted() else { return nil }
+        let application = AXUIElementCreateApplication(processID)
+        AXUIElementSetMessagingTimeout(application, Self.timeout)
+        return Self.element(application, kAXMenuBarAttribute)
+    }
+
+    func node(_ element: AXUIElement) -> AppMenuNode<AXUIElement>? {
+        AXUIElementSetMessagingTimeout(element, Self.timeout)
+        var values: CFArray?
+        // An alternate item names the primary item it stands in for; a primary item has no such attribute.
+        let attributes = [kAXTitleAttribute, kAXEnabledAttribute, kAXChildrenAttribute, "AXMenuItemPrimaryUIElement"] as CFArray
+        guard AXUIElementCopyMultipleAttributeValues(element, attributes, AXCopyMultipleAttributeOptions(rawValue: 0), &values) == .success,
+              let list = values as? [Any], list.count == 4 else { return nil }
+        // A missing attribute comes back as an AXValue error, not as the expected type.
+        let children = (list[2] as? [AXUIElement]) ?? []
+        return AppMenuNode(title: list[0] as? String ?? "", enabled: (list[1] as? NSNumber)?.boolValue == true,
+                           isAlternate: CFGetTypeID(list[3] as AnyObject) == AXUIElementGetTypeID(), children: children)
+    }
+
+    func press(_ element: AXUIElement) -> AppMenuPressResult {
+        AXUIElementSetMessagingTimeout(element, Self.timeout)
+        switch AXUIElementPerformAction(element, kAXPressAction as CFString) {
+        case .success: return .pressed
+        case .invalidUIElement, .actionUnsupported, .illegalArgument: return .stale
+        default: return .unconfirmed
+        }
+    }
+
+    /// The focused element of the app that has keyboard focus, read with a bounded timeout. The system-wide element
+    /// only names the focused application; the slow question goes to that app's own element, whose timeout does
+    /// not change MacPocket's global one.
+    static func focusedElement() -> TypingGuard.FocusedElement? {
+        guard AXIsProcessTrusted(),
+              let application = element(AXUIElementCreateSystemWide(), kAXFocusedApplicationAttribute) else { return nil }
+        AXUIElementSetMessagingTimeout(application, timeout)
+        guard let focused = element(application, kAXFocusedUIElementAttribute) else { return nil }
+        AXUIElementSetMessagingTimeout(focused, timeout)
+        var values: CFArray?
+        let attributes = [kAXRoleAttribute, kAXSubroleAttribute, "AXEditableAncestor"] as CFArray
+        guard AXUIElementCopyMultipleAttributeValues(focused, attributes, AXCopyMultipleAttributeOptions(rawValue: 0), &values) == .success,
+              let list = values as? [Any], list.count == 3 else { return nil }
+        // A missing attribute comes back as an AXValue error; only an element means editable content.
+        return .init(role: list[0] as? String, subrole: list[1] as? String,
+                     isEditable: CFGetTypeID(list[2] as AnyObject) == AXUIElementGetTypeID())
+    }
+
+    private static func element(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success, let value,
+              CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return unsafeDowncast(value, to: AXUIElement.self)
+    }
+}
+
+/// One unit of work for the performer's queue.
+enum AppCommandRequest: Equatable, Sendable {
+    case command(AppCommand, AppCommandTarget)
+    /// A key posted unless it would type into a text input.
+    case keys(KeyPost)
+}
+
+/// Carries out requests; called only on the performer's queue, one at a time.
+protocol AppCommandExecuting: AnyObject {
+    func execute(_ request: AppCommandRequest)
+    func forget(processID: pid_t)
+}
+
+/// Resolves commands through the menus and posts keys behind the typing guard. The system is reached only through
+/// `access` and `environment`, so tests drive it with fakes.
+final class AppCommandExecutor<Access: AppMenuAccess>: AppCommandExecuting {
+    struct Environment {
+        var frontmostProcessID: () -> pid_t?
+        var focusedElement: () -> TypingGuard.FocusedElement?
+        var secureInputEnabled: () -> Bool
+        var post: (KeyPost) -> Void
+    }
+
+    private var resolver: AppMenuCommandResolver<Access>
+    private let environment: Environment
+
+    init(access: Access, environment: Environment, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        resolver = AppMenuCommandResolver(access: access, now: now)
+        self.environment = environment
+    }
+
+    func execute(_ request: AppCommandRequest) {
+        switch request {
+        case .keys(let post): postUnlessTyping(post)
+        case .command(let command, let target):
+            guard case .keys(let combo) = resolver.perform(command, on: target) else { return }
+            // The key goes to whatever is frontmost now; if another app came forward since the action fired, it
+            // would act on the wrong app.
+            guard environment.frontmostProcessID() == target.processID else { return }
+            postUnlessTyping(KeyPost(combo: combo))
+        }
+    }
+
+    func forget(processID: pid_t) { resolver.forget(processID: processID) }
+
+    private func postUnlessTyping(_ post: KeyPost) {
+        if TypingGuard.needsFocusCheck(post.combo) {
+            let secure = environment.secureInputEnabled()
+            let focused = secure ? nil : environment.focusedElement()
+            guard TypingGuard.allowsKeys(post.combo, focused: focused, secureInput: secure) else { return }
+        }
+        environment.post(post)
+    }
+}
+
+extension AppCommandExecutor where Access == AXAppMenuAccess {
+    static func system(frontmost: FrontmostProcessTracker) -> AppCommandExecutor {
+        AppCommandExecutor(access: AXAppMenuAccess(), environment: .init(
+            frontmostProcessID: { frontmost.processID },
+            focusedElement: AXAppMenuAccess.focusedElement,
+            secureInputEnabled: { IsSecureEventInputEnabled() },
+            post: { post in for event in SystemInputActions.keyEvents(for: post) { event.post(tap: .cgSessionEventTap) } }))
+    }
+}
+
+/// The frontmost app's process, readable from any thread; NSWorkspace's own property belongs to the main thread.
+final class FrontmostProcessTracker: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: pid_t?
+    private var observer: NSObjectProtocol?
+
+    @MainActor init() {
+        current = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        observer = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: nil) { [weak self] notification in
+            let processID = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+            self?.lock.withLock { self?.current = processID }
+        }
+    }
+
+    deinit {
+        if let observer { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
+    }
+
+    var processID: pid_t? { lock.withLock { current } }
+}
+
+/// Runs app commands and every synthetic key on one serial background queue, so a slow or hung app never blocks
+/// the main thread and keys keep the order they were pressed in. `executor` is used only on `queue`; `requests`
+/// is guarded by `lock`.
+final class AppCommandPerformer: @unchecked Sendable {
+    @MainActor static let shared = AppCommandPerformer(executor: AppCommandExecutor.system(frontmost: FrontmostProcessTracker()))
+    /// Distinct requests allowed to wait.
+    static let waitingLimit = 8
+    /// Repeats of the last waiting request that are still run (a rotation's steps); more are dropped.
+    static let repeatLimit = 12
+
+    private let queue = DispatchQueue(label: "MacPocket.appCommands", qos: .userInitiated)
+    private let lock = NSLock()
+    private var requests = CoalescingRequestQueue<AppCommandRequest>(limit: AppCommandPerformer.waitingLimit,
+                                                                      repeatLimit: AppCommandPerformer.repeatLimit)
+    private let executor: any AppCommandExecuting
+    private var terminationObserver: NSObjectProtocol?
+
+    init(executor: any AppCommandExecuting) {
+        self.executor = executor
+        terminationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: nil) { [weak self] notification in
+            guard let processID = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier,
+                  let self else { return }
+            queue.async { self.executor.forget(processID: processID) }
+        }
+    }
+
+    deinit {
+        if let terminationObserver { NSWorkspace.shared.notificationCenter.removeObserver(terminationObserver) }
+    }
+
+    /// Resolves the command for the app that was frontmost when the action fired.
+    @MainActor func perform(_ command: AppCommand) {
+        let application = NSWorkspace.shared.frontmostApplication
+        let processID = application?.processIdentifier
+        submit(.command(command, AppCommandTarget(processID: processID, bundleID: application?.bundleIdentifier,
+                                                  readsMenus: processID != ProcessInfo.processInfo.processIdentifier)))
+    }
+
+    func postKeys(_ post: KeyPost) { submit(.keys(post)) }
+
+    func submit(_ request: AppCommandRequest) {
+        guard lock.withLock({ requests.submit(request) }) == .added else { return }
+        queue.async { [self] in
+            guard let entry = lock.withLock({ requests.next() }) else { return }
+            for _ in 0..<entry.count { executor.execute(entry.request) }
+        }
+    }
+}
