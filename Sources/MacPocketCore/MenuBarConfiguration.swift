@@ -1072,8 +1072,10 @@ public enum MenuBarFormatter {
     }
 
     public static func number(_ value: Double, fractionDigits: Int) -> String {
-        String(format: "%.\(fractionDigits)f", value)
-            .replacingOccurrences(of: ".", with: String(localized: "MenuBar.decimalSeparator", defaultValue: ","))
+        let formatted = String(format: "%.\(fractionDigits)f", value)
+        // A small negative value rounds to "-0" (−0.3 °C); a zero reading carries no sign.
+        let unsigned = formatted.hasPrefix("-") && Double(formatted) == 0 ? String(formatted.dropFirst()) : formatted
+        return unsigned.replacingOccurrences(of: ".", with: String(localized: "MenuBar.decimalSeparator", defaultValue: ","))
     }
 
     /// Compact size, e.g. "512 MB", "1,2 GB", "18 GB". One decimal below 10 of a unit.
