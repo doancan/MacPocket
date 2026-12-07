@@ -48,6 +48,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ### Improved
 - **Trackpad:** Hareketleri tanımak her dokunma güncellemesinde eskisinin üçte biri kadar iş gerektiriyor; parmaklar trackpad’deyken daha az işlemci harcanır.
 - **Ayarlar:** Dışa aktarma ve sıfırlama açıklamaları, fare ve trackpad ayarlarının da dahil olduğunu söylüyor.
+- **Yenilikler:** Düzeltmeler ve önceki sürümler dahil her bölüm katlanmadan tam olarak görünür.
 
 ### Fixed
 - **Pano:** Okunamayan geçmiş dosyası bir sonraki kopyalamada silinmek yerine history.unreadable.json olarak saklanır.

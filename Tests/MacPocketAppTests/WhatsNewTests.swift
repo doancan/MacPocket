@@ -104,13 +104,13 @@ final class WhatsNewLinkTests: XCTestCase {
         XCTAssertNil(WhatsNewLink.destination(forArea: "Settings"))
     }
 
-    /// New, improved, changed and removed are different things: each section gets its own heading, once, and only
-    /// the fixes are left out of the headings (they are folded at the end).
+    /// New, improved, changed, removed and fixed are different things: each section gets its own heading, once,
+    /// and none is folded away.
     func testEverySectionHasItsOwnHeading() {
         let headed = ReleaseNotes.SectionKind.whatsNewHeadings
         XCTAssertEqual(headed.count, Set(headed).count, "a section is headed twice")
-        XCTAssertEqual(Set(headed).union([.fixed]), Set(ReleaseNotes.SectionKind.allCases))
-        XCTAssertFalse(headed.contains(.fixed))
+        XCTAssertEqual(Set(headed), Set(ReleaseNotes.SectionKind.allCases))
+        XCTAssertEqual(headed.last, .fixed, "fixes come last")
         let titles = ReleaseNotes.SectionKind.allCases.map { "\($0.whatsNewTitle)" }
         XCTAssertEqual(titles.count, Set(titles).count, "two sections share a heading")
     }

@@ -46,6 +46,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ### Improved
 - **Trackpad:** Recognizing gestures takes about a third of the work per touch update, so fingers on the trackpad cost less CPU.
 - **Settings:** The export and reset notes now say that mouse and trackpad settings are included.
+- **What's New:** Every section, fixes and earlier versions included, is shown in full instead of folded away.
 
 ### Fixed
 - **Clipboard:** A history file that can't be read is kept as history.unreadable.json instead of being replaced by the next copy.
