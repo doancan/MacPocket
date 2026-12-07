@@ -172,7 +172,9 @@ public struct TrackpadGestureSettings: DefaultedSettings, Equatable, Sendable {
     /// Whether the slot can act in some app: active, with an executable binding globally or in any profile.
     /// Ignores the main switch, so the page can warn about conflicts before it is turned on.
     public func isAssigned(_ gesture: TrackpadGesture) -> Bool {
-        isActive(gesture) && ([bindings] + Array(profiles.values)).contains { $0[gesture.rawValue]?.isExecutable == true }
+        guard isActive(gesture) else { return false }
+        let key = gesture.rawValue
+        return bindings[key]?.isExecutable == true || profiles.values.contains { $0[key]?.isExecutable == true }
     }
 
     public func isAssigned(_ group: TrackpadGestureGroup) -> Bool {
