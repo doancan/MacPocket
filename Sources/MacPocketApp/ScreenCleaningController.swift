@@ -193,7 +193,11 @@ extension ScreenCleaningController {
     }
 
     fileprivate func removeLock() {
-        if let lockTap { CGEvent.tapEnable(tap: lockTap, enable: false) }
+        if let lockTap {
+            CGEvent.tapEnable(tap: lockTap, enable: false)
+            // A disabled tap stays registered with the window server until its port is invalidated.
+            CFMachPortInvalidate(lockTap)
+        }
         if let lockSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), lockSource, .commonModes) }
         lockTap = nil
         lockSource = nil
