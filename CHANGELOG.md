@@ -36,6 +36,13 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Trackpad:** Sidebar actions, on mouse buttons too, now work in Codeyard, Gemini and ChatGPT, and open Claude’s side panel.
 - **Trackpad:** Tab actions in the ChatGPT app run its own tab menu commands.
 
+- **Trackpad:** Search the app list and filter it to all apps, apps with a profile or apps left alone.
+- **Trackpad:** Each app in the list has a switch; turning it off stops gestures there and keeps its profile for later.
+- **Trackpad:** The Tools hub shows whether gestures are active, paused, waiting for Accessibility or have no trackpad.
+- **Trackpad:** The menu bar panel shows when gestures are paused or waiting for Accessibility, with a way to fix it.
+- **Trackpad:** In a full-screen app, a short tip says to hold ⌘ to switch desktops while swipes are held back; at most 3 times.
+- **Trackpad:** New action Reopen closed, or new tab: reopens the last closed tab, or opens a new tab when there is none.
+- **Trackpad:** Recommended Settings now has spreading reopen the last closed tab, or open a new tab when nothing is closed.
 ### Improved
 - **Trackpad:** Recognizing gestures takes about a third of the work per touch update, so fingers on the trackpad cost less CPU.
 - **Settings:** The export and reset notes now say that mouse and trackpad settings are included.

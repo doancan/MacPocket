@@ -21,6 +21,9 @@ final class TrackpadMotionHandler: TrackpadTapHandling, @unchecked Sendable {
     private let secureInput: @Sendable () -> Bool
     private let commandDown: @Sendable () -> Bool
     private let silence: @Sendable (UInt64, TrackpadSystemMotion) -> Void
+    private var tipTrigger = TrackpadFullScreenTipTrigger()
+    /// Called on the tap's thread, outside the lock, when a held-back Spaces swipe may deserve the full-screen tip.
+    private let offerTip: @Sendable () -> Void
 
     /// `now` is the finger monitor's clock. `commandDown` reads ⌘ from the session's modifier state, in case a
     /// gesture event's own flags lack it. `silence` keeps MacPocket's gesture in a trackpad's current touch from
@@ -28,8 +31,10 @@ final class TrackpadMotionHandler: TrackpadTapHandling, @unchecked Sendable {
     init(fingers: TrackpadFingerMonitor, now: @escaping @Sendable () -> Double = TrackpadFingerMonitor.uptime,
          secureInput: @escaping @Sendable () -> Bool,
          commandDown: @escaping @Sendable () -> Bool = { CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) },
-         silence: @escaping @Sendable (UInt64, TrackpadSystemMotion) -> Void) {
+         silence: @escaping @Sendable (UInt64, TrackpadSystemMotion) -> Void,
+         offerTip: @escaping @Sendable () -> Void = {}) {
         self.fingers = fingers
+        self.offerTip = offerTip
         self.now = now
         self.secureInput = secureInput
         self.commandDown = commandDown
@@ -39,6 +44,13 @@ final class TrackpadMotionHandler: TrackpadTapHandling, @unchecked Sendable {
     func publish(_ context: TrackpadSystemMotionPolicy.Context) {
         lock.lock()
         self.context = context
+        lock.unlock()
+    }
+
+    /// Whether a dropped Spaces swipe may still offer the full-screen tip (`TrackpadFullScreenTipTrigger`).
+    func armTip(_ armed: Bool) {
+        lock.lock()
+        tipTrigger.armed = armed
         lock.unlock()
     }
 
@@ -64,8 +76,11 @@ final class TrackpadMotionHandler: TrackpadTapHandling, @unchecked Sendable {
     func handle(_ type: CGEventType, _ event: CGEvent, proxy: CGEventTapProxy? = nil) -> CGEvent? {
         guard let motion = Self.motionEvent(type, event) else { return event }
         lock.lock()
-        defer { lock.unlock() }
-        let drop = gate.shouldDrop(motion, at: now()) { decide(motion) }
+        let time = now()
+        let drop = gate.shouldDrop(motion, at: time) { decide(motion) }
+        let offer = tipTrigger.offer(motion, dropped: drop, at: time)
+        lock.unlock()
+        if offer { offerTip() }
         return drop ? nil : event
     }
 

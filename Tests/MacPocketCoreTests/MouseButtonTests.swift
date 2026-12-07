@@ -135,7 +135,7 @@ final class MouseButtonTests: XCTestCase {
             "native", "back", "forward", "copy", "paste", "shortcut", "commandBar", "clipboard", "shelf",
             "missionControl", "appExpose", "showDesktop", "applications", "spaceLeft", "spaceRight",
             "closeTab", "newTab", "reopenTab", "playPause", "volumeUp", "volumeDown", "mute", "middleClick",
-            "previousTab", "nextTab", "leftSidebar", "rightSidebar", "optionClick"])
+            "previousTab", "nextTab", "leftSidebar", "rightSidebar", "optionClick", "reopenOrNewTab"])
         for action in MouseButtonAction.allCases { XCTAssertFalse(action.localizedTitle.isEmpty, action.rawValue) }
     }
     func testUnknownStoredActionDecodesAsNativeWithoutLosingOtherBindings() throws {
@@ -151,6 +151,7 @@ final class MouseButtonTests: XCTestCase {
         XCTAssertEqual(MouseButtonBinding(.closeTab).effect, .keys(.init(keyCode: 13, modifiers: .command)))
         XCTAssertEqual(MouseButtonBinding(.newTab).effect, .keys(.init(keyCode: 17, modifiers: .command)))
         XCTAssertEqual(MouseButtonBinding(.reopenTab).effect, .keys(.init(keyCode: 17, modifiers: [.command, .shift])))
+        XCTAssertEqual(MouseButtonBinding(.reopenOrNewTab).effect, .reopenOrNewTab)
         XCTAssertEqual(MouseButtonBinding(.spaceLeft).effect, .keys(.init(keyCode: 123, modifiers: .control)))
         XCTAssertEqual(MouseButtonBinding(.spaceRight).effect, .keys(.init(keyCode: 124, modifiers: .control)))
         XCTAssertEqual(MouseButtonBinding(.playPause).effect, .media(.playPause))

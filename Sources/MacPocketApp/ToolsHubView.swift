@@ -147,6 +147,12 @@ private struct HubToolTile: View {
                         .font(.headline)
                         .lineLimit(2, reservesSpace: true)
                         .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .overlay(alignment: .bottomLeading) {
+                            // A one-line title leaves its second line free: the Trackpad tile shows its state there,
+                            // so the tile keeps its siblings' height and its whole description.
+                            if tool.id == HubTool.trackpadID { TrackpadHubStatusLine() }
+                        }
                     Text(tool.description)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -161,6 +167,8 @@ private struct HubToolTile: View {
             .buttonStyle(HubTileButtonStyle(hovering: hovering))
             .accessibilityLabel(tool.title)
             .accessibilityHint(tool.description)
+            // The button's label replaces its children's, so the Trackpad tile's state is read as its value.
+            .modifier(HubToolAccessibilityValue(toolID: tool.id))
 
             Button(action: toggleFavorite) {
                 Image(systemName: isFavorite ? "star.fill" : "star")
@@ -177,6 +185,14 @@ private struct HubToolTile: View {
         }
         .onHover { hovering = $0 }
         .help(tool.description)
+    }
+}
+
+private struct HubToolAccessibilityValue: ViewModifier {
+    let toolID: String
+
+    func body(content: Content) -> some View {
+        if toolID == HubTool.trackpadID { content.modifier(TrackpadStatusAccessibilityValue()) } else { content }
     }
 }
 
@@ -259,6 +275,8 @@ struct HubTool: Identifiable {
         self.category = category
     }
 
+    /// The one tile that shows its tool's state.
+    static let trackpadID = "trackpad"
     static let catalog: [HubTool] = [
         .init(id: "practical-tools", title: "Pratik Araçlar", description: "JSON, Base64, URL, JWT, hash, UUID, parola, Unix zamanı, metin karşılaştırma ve QR; çevrimdışı çalışır.", icon: "curlybraces", category: .desktop),
         .init(id: "menu-bar-organizer", title: "Menü Çubuğu Düzenleyici", description: "Diğer uygulamaların menü çubuğu simgelerini sırala, gizle ve yeniden aç.", icon: "menubar.rectangle", category: .desktop),
@@ -279,7 +297,7 @@ struct HubTool: Identifiable {
         .init(id: "mixer", title: "Ses Mikseri", description: "Her uygulamanın sesini ayrı ayarla, sustur ya da %150’ye kadar yükselt; sürücü gerekmez.", icon: "slider.vertical.3", category: .media),
         .init(id: "audio", title: "Ses Çıkışı", description: "Hoparlör, kulaklık ve monitör arasında kısayolla geç; kulaklık ayrılınca ses kendiliğinden kısılsın.", icon: "hifispeaker.2", category: .media),
         .init(id: "mouse", title: "Fare", description: "Yan tuşlara ve tekerleğe eylem ata, kaydırmanın yönünü ve hızını ayarla, imleç hızını ve ivmesini değiştir.", icon: "computermouse", category: .input),
-        .init(id: "trackpad", title: "Trackpad", description: "Dokunma, döndürme, kıstırma ve kaydırmaya eylem ata: sekmeler, kenar çubukları, orta tıklama ya da kendi kısayolun.", icon: "rectangle.and.hand.point.up.left", category: .input),
+        .init(id: trackpadID, title: "Trackpad", description: "Dokunma, döndürme, kıstırma ve kaydırmaya eylem ata: sekmeler, kenar çubukları, orta tıklama ya da kendi kısayolun.", icon: "rectangle.and.hand.point.up.left", category: .input),
         .init(id: "brightness", title: "Ekran Parlaklığı", description: "Harici monitörleri klavyenin parlaklık tuşlarıyla ayarla: DDC ile gerçek arka ışık, desteklemeyen ekranlarda yazılımsal karartma.", icon: "sun.max.fill", category: .media),
         .init(id: "quit-guard", title: "Kapatma Koruması", description: "⌘Q ve ⌘W yanlışlıkla basılınca uygulama kapanmasın: basılı tutma veya çift basış iste, uygulama bazında ayarla.", icon: "hand.raised.fill", category: .input),
         .init(id: "clipboard", title: "Pano Geçmişi", description: "Kopyaladıklarını ara, sabitle, düz metin olarak yapıştır; bağlantılardaki izleme parametrelerini temizle.", icon: "doc.on.clipboard", category: .desktop),

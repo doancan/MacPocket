@@ -9,7 +9,7 @@ enum PocketToast {
     private static var panel: NSPanel?
     private static var hideTask: Task<Void, Never>?
 
-    static func show(_ text: String, symbol: String) {
+    static func show(_ text: String, symbol: String, duration: Duration = .seconds(1.8)) {
         let panel = self.panel ?? {
             let created = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             created.isOpaque = false
@@ -29,7 +29,7 @@ enum PocketToast {
         panel.orderFrontRegardless()
         hideTask?.cancel()
         hideTask = Task {
-            try? await Task.sleep(for: .seconds(1.8))
+            try? await Task.sleep(for: duration)
             guard !Task.isCancelled else { return }
             panel.orderOut(nil)
         }
