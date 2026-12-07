@@ -122,7 +122,7 @@ struct TrackpadGeneralCard: View {
         Button("Önerilen Ayarlar") {
             var settings = service.settings
             settings.applyRecommended(systemSpacesSwipe: service.systemSpacesSwipeIsOn)
-            TrackpadSettingsUndo.replace(service, with: settings, actionName: String(localized: "Önerilen Ayarlar"), undoManager: undoManager)
+            SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "Önerilen Ayarlar"), undoManager: undoManager)
             PocketToast.show(String(localized: "Önerilen ayarlar uygulandı."), symbol: "checkmark.circle")
         }
         .fixedSize()
@@ -143,7 +143,7 @@ struct TrackpadGeneralCard: View {
     }
 
     private func reset() {
-        TrackpadSettingsUndo.replace(service, with: TrackpadGestureSettings(), actionName: String(localized: "Varsayılanlara Dön"), undoManager: undoManager)
+        SettingsUndo.trackpad.replace(service, with: TrackpadGestureSettings(), actionName: String(localized: "Varsayılanlara Dön"), undoManager: undoManager)
     }
 
     private func exportSettings() {
@@ -165,7 +165,7 @@ struct TrackpadGeneralCard: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let settings = try TrackpadSettingsFile.read(url)
-            TrackpadSettingsUndo.replace(service, with: settings, actionName: String(localized: "İçe Aktar"), undoManager: undoManager)
+            SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "İçe Aktar"), undoManager: undoManager)
             PocketToast.show(String(localized: "Trackpad ayarları içe aktarıldı."), symbol: "square.and.arrow.down")
         } catch {
             importError = error
@@ -186,46 +186,6 @@ enum TrackpadSettingsFile {
             throw .unreadable
         }
         return try TrackpadGestureSettingsDocument.decode(data)
-    }
-}
-
-/// Whole-settings changes the person can take back with Undo: the recommended set, a reset, an import, removing
-/// or copying a profile. Redo is registered by the undo itself. Each step restores a whole snapshot, so any other
-/// change in between (a picker, a switch) ends the history: an undo never silently drops an edit made after it.
-@MainActor enum TrackpadSettingsUndo {
-    /// The settings the last undoable step (or its undo or redo) left; anything else is an edit the history
-    /// does not cover.
-    private static var applied: TrackpadGestureSettings?
-
-    static func replace(_ service: TrackpadGestureService, with settings: TrackpadGestureSettings, actionName: String, undoManager: UndoManager?) {
-        let previous = service.settings
-        guard previous != settings else { return }
-        apply(settings, to: service)
-        register(service, restoring: previous, actionName: actionName, undoManager: undoManager)
-    }
-
-    /// Called whenever the service's settings change: an edit no step made clears the history for them.
-    static func settingsChanged(_ service: TrackpadGestureService, undoManager: UndoManager?) {
-        guard service.settings != applied else { return }
-        applied = nil
-        undoManager?.removeAllActions(withTarget: service)
-    }
-
-    private static func apply(_ settings: TrackpadGestureSettings, to service: TrackpadGestureService) {
-        applied = settings
-        service.settings = settings
-    }
-
-    private static func register(_ service: TrackpadGestureService, restoring settings: TrackpadGestureSettings, actionName: String, undoManager: UndoManager?) {
-        guard let undoManager else { return }
-        undoManager.registerUndo(withTarget: service) { [weak undoManager] service in
-            MainActor.assumeIsolated {
-                let current = service.settings
-                apply(settings, to: service)
-                register(service, restoring: current, actionName: actionName, undoManager: undoManager)
-            }
-        }
-        undoManager.setActionName(actionName)
     }
 }
 
@@ -446,14 +406,14 @@ struct TrackpadProfilesCard: View {
             PocketToast.show(String(localized: "Profil kopyalanamadı; en fazla 128 uygulama profili olabilir."), symbol: "exclamationmark.triangle")
             return
         }
-        TrackpadSettingsUndo.replace(service, with: settings, actionName: String(localized: "Profili Kopyala"), undoManager: undoManager)
+        SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "Profili Kopyala"), undoManager: undoManager)
         application = target
     }
 
     private func remove(_ id: String) {
         var settings = service.settings
         settings.profiles[id] = nil
-        TrackpadSettingsUndo.replace(service, with: settings, actionName: String(localized: "Profili Kaldır"), undoManager: undoManager)
+        SettingsUndo.trackpad.replace(service, with: settings, actionName: String(localized: "Profili Kaldır"), undoManager: undoManager)
         // A switched-off app stays listed, and selected, without its profile.
         if application == id, settings.gesturesEnabled(in: id) { application = nil }
     }

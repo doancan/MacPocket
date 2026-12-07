@@ -223,13 +223,14 @@ final class TrackpadPauseServiceTests: XCTestCase {
     func testWholeSettingsChangesUndoAndRedo() {
         let defaults = temporaryDefaults()
         let (service, _) = makeService(defaults)
+        let history = SettingsSnapshotUndo(\TrackpadGestureService.settings)
         let undo = UndoManager()
         undo.groupsByEvent = false
         let original = service.settings
         var recommended = original
         recommended.applyRecommended(systemSpacesSwipe: true)
         undo.beginUndoGrouping()
-        TrackpadSettingsUndo.replace(service, with: recommended, actionName: "Önerilen Ayarlar", undoManager: undo)
+        history.replace(service, with: recommended, actionName: "Önerilen Ayarlar", undoManager: undo)
         undo.endUndoGrouping()
         XCTAssertEqual(service.settings, recommended)
         XCTAssertEqual(undo.undoActionName, "Önerilen Ayarlar")
@@ -239,26 +240,65 @@ final class TrackpadPauseServiceTests: XCTestCase {
         undo.redo()
         XCTAssertEqual(service.settings, recommended)
         undo.beginUndoGrouping()
-        TrackpadSettingsUndo.replace(service, with: TrackpadGestureSettings(), actionName: "Varsayılanlara Dön", undoManager: undo)
+        history.replace(service, with: TrackpadGestureSettings(), actionName: "Varsayılanlara Dön", undoManager: undo)
         undo.endUndoGrouping()
         XCTAssertEqual(service.settings, TrackpadGestureSettings())
         undo.undo()
         XCTAssertEqual(service.settings, recommended)
-        TrackpadSettingsUndo.replace(service, with: recommended, actionName: "x", undoManager: undo)
+        XCTAssertFalse(history.replace(service, with: recommended, actionName: "x", undoManager: undo))
         XCTAssertFalse(undo.undoActionName == "x", "no change, no undo step")
-        TrackpadSettingsUndo.settingsChanged(service, undoManager: undo)
+        history.settingsChanged(service, undoManager: undo)
         XCTAssertTrue(undo.canRedo, "a change a step made keeps the history")
 
         // Reset, then an ordinary edit: undoing the reset would silently drop the edit, so the history ends.
         undo.beginUndoGrouping()
-        TrackpadSettingsUndo.replace(service, with: TrackpadGestureSettings(), actionName: "Varsayılanlara Dön", undoManager: undo)
+        history.replace(service, with: TrackpadGestureSettings(), actionName: "Varsayılanlara Dön", undoManager: undo)
         undo.endUndoGrouping()
-        TrackpadSettingsUndo.settingsChanged(service, undoManager: undo)
+        history.settingsChanged(service, undoManager: undo)
         XCTAssertTrue(undo.canUndo)
         service.settings.set(.init(.copy), for: .pinchOpen, application: nil)
-        TrackpadSettingsUndo.settingsChanged(service, undoManager: undo)
+        history.settingsChanged(service, undoManager: undo)
         XCTAssertFalse(undo.canUndo)
         XCTAssertEqual(service.settings.bindings[TrackpadGesture.pinchOpen.rawValue], .init(.copy))
+    }
+
+    /// The window has one undo stack: leaving the Trackpad page ends its history, so ⌘Z on the Mouse page undoes
+    /// the Mouse change and never a Trackpad change that is no longer on screen.
+    func testLeavingAPageEndsOnlyItsOwnHistory() {
+        let (trackpad, _) = makeService(temporaryDefaults())
+        let mouse = MouseButtonService(defaults: temporaryDefaults(), usesHardware: false)
+        let trackpadHistory = SettingsSnapshotUndo(\TrackpadGestureService.settings)
+        let mouseHistory = SettingsSnapshotUndo(\MouseButtonService.settings)
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        var withProfile = mouse.settings
+        withProfile.profiles["com.example.editor"] = [:]
+        mouse.settings = withProfile
+
+        var recommended = trackpad.settings
+        recommended.applyRecommended(systemSpacesSwipe: true)
+        undo.beginUndoGrouping()
+        trackpadHistory.replace(trackpad, with: recommended, actionName: "Önerilen Ayarlar", undoManager: undo)
+        undo.endUndoGrouping()
+        trackpadHistory.pageLeft(trackpad, undoManager: undo)
+        XCTAssertFalse(undo.canUndo, "the Trackpad step leaves with its page")
+
+        var removed = withProfile
+        removed.profiles["com.example.editor"] = nil
+        undo.beginUndoGrouping()
+        mouseHistory.replace(mouse, with: removed, actionName: "Profili Kaldır", undoManager: undo)
+        undo.endUndoGrouping()
+        XCTAssertEqual(undo.undoActionName, "Profili Kaldır")
+        undo.undo()
+        XCTAssertEqual(mouse.settings, withProfile, "the profile is back")
+        XCTAssertEqual(trackpad.settings, recommended, "the Trackpad settings are untouched")
+        undo.redo()
+        XCTAssertEqual(mouse.settings, removed)
+
+        trackpadHistory.pageLeft(trackpad, undoManager: undo)
+        XCTAssertTrue(undo.canUndo, "leaving one page keeps the other page's steps")
+        mouseHistory.pageLeft(mouse, undoManager: undo)
+        XCTAssertFalse(undo.canUndo)
     }
 }
 
