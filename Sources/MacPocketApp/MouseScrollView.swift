@@ -111,10 +111,9 @@ struct MouseScrollView: View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             PocketSectionHeader("Dokunulmayacak uygulamalar", icon: "app.badge")
             ForEach(service.settings.excludedBundleIDs, id: \.self) { bundleID in
-                let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
-                let name = url.map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? bundleID
+                let app = InstalledApp.named(bundleID), name = app.name
                 HStack(spacing: PocketSpacing.s) {
-                    PocketAppIcon(url: url, size: 18)
+                    PocketAppIcon(url: app.url, size: 18)
                     Text(verbatim: name)
                     Spacer()
                     Button { service.settings.excludedBundleIDs.removeAll { $0 == bundleID } } label: {
@@ -133,12 +132,7 @@ struct MouseScrollView: View {
     }
 
     private func addExcluded() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.application]
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.allowsMultipleSelection = true
-        guard panel.runModal() == .OK else { return }
-        let ids = panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }.filter { !service.settings.excludedBundleIDs.contains($0) }
+        let ids = InstalledApp.choose(multiple: true).filter { !service.settings.excludedBundleIDs.contains($0) }
         service.settings.excludedBundleIDs.append(contentsOf: ids)
     }
 }

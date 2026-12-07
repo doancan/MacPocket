@@ -122,7 +122,7 @@ struct TrackpadView: View {
     private var profileButtons: some View {
         HStack {
             Button("Uygulama Profili Ekle…") {
-                guard let id = chooseApps(multiple: false).first else { return }
+                guard let id = InstalledApp.choose(multiple: false).first else { return }
                 if service.settings.profiles[id] == nil { service.settings.profiles[id] = [:] }
                 application = id
             }
@@ -430,7 +430,7 @@ struct TrackpadView: View {
                 }
             }
             Button {
-                let added = chooseApps(multiple: true).filter { !service.settings.excludedBundleIDs.contains($0) }
+                let added = InstalledApp.choose(multiple: true).filter { !service.settings.excludedBundleIDs.contains($0) }
                 // Sorted like the stored list, so the order never jumps after a relaunch.
                 service.settings.excludedBundleIDs = (service.settings.excludedBundleIDs + added).sorted()
             } label: { Label("Uygulama Ekle…", systemImage: "plus") }
@@ -438,14 +438,6 @@ struct TrackpadView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pocketCard()
-    }
-
-    private func chooseApps(multiple: Bool) -> [String] {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.application]
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.allowsMultipleSelection = multiple
-        return panel.runModal() == .OK ? panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier } : []
     }
 
     // MARK: - Pointer
@@ -459,26 +451,6 @@ struct TrackpadView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pocketCard()
-    }
-}
-
-/// An app's display name and location, looked up once per bundle identifier: the page redraws often and
-/// Launch Services lookups are not free.
-@MainActor private enum InstalledApp {
-    struct Entry { let name: String; let url: URL? }
-    private static var cache: [String: Entry] = [:]
-
-    static func named(_ bundleID: String) -> Entry {
-        if let entry = cache[bundleID] { return entry }
-        let entry: Entry
-        if bundleID == Bundle.main.bundleIdentifier {
-            entry = Entry(name: Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "MacPocket", url: Bundle.main.bundleURL)
-        } else {
-            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
-            entry = Entry(name: url.map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? bundleID, url: url)
-        }
-        cache[bundleID] = entry
-        return entry
     }
 }
 
