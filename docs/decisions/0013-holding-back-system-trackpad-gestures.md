@@ -53,8 +53,9 @@ decoding of constructed (never posted) events.
   silent in the touches that matched, until their fingers lift: the motion does one thing. The verdict is the same
   start decision, so ⌘ changes nothing where no enabled option covers the motion, and the next touch is decided
   afresh. The tap thread tells the gesture arbiter under the relay's lock. A gesture the arbiter already reported
-  before macOS started its sequence cannot be taken back; a pinch needs a quarter of spread and a swipe 1.2 cm, well
-  past where macOS begins.
+  before macOS started its sequence cannot be taken back; a pinch needs a quarter of spread and a swipe 1.2 cm at the
+  normal distance (15 % and 0.8 cm at the short one, ADR 0012), past where macOS begins. That the short steps stay past
+  it has not been observed on a live Mac.
 - **The warnings.** The zoom warning goes while zoom is held back. The Spaces warning stays: holding back the Dock's
   swipe could not be observed on a live Mac here (see Consequences).
 

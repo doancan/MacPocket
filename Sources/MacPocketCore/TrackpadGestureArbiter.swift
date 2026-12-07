@@ -64,6 +64,10 @@ public struct TrackpadGestureArbiter: Sendable {
         public static let aspectRange: ClosedRange<Double> = 1...2.5
         /// Width over height of a typical built-in trackpad.
         public static let defaultAspect = 1.6
+        /// Kept above 1.1, where resting fingers drift, and below a spread a hand still reaches comfortably.
+        public static let pinchRatioRange: ClosedRange<Double> = 1.1...1.6
+        /// Kept above `decisionTravel`: a swipe is never completed by the motion that classifies it.
+        public static let swipeTravelRange: ClosedRange<Double> = 0.08...0.3
 
         public let taps: Bool
         public let rotation: Bool
@@ -76,10 +80,15 @@ public struct TrackpadGestureArbiter: Sendable {
         public let continuousRotation: Bool
         /// Physical width over height of the trackpad, to undo the distortion of normalized coordinates.
         public let aspect: Double
+        /// Spread ratio a pinch must reach (`TrackpadGestureArbiter.pinchRatio` by default).
+        public let pinchRatio: Double
+        /// Horizontal travel that completes a four-finger swipe (`TrackpadGestureArbiter.swipeTravel` by default).
+        public let swipeTravel: Double
 
         public init(taps: Bool = false, rotation: Bool = false, pinch: Bool = false, swipe: Bool = false,
                     pinchFingers: Int = 2, degreesPerStep: Double = defaultDegreesPerStep,
-                    continuousRotation: Bool = true, aspect: Double = defaultAspect) {
+                    continuousRotation: Bool = true, aspect: Double = defaultAspect,
+                    pinchRatio: Double = TrackpadGestureArbiter.pinchRatio, swipeTravel: Double = TrackpadGestureArbiter.swipeTravel) {
             self.taps = taps
             self.rotation = rotation
             self.pinch = pinch
@@ -88,6 +97,8 @@ public struct TrackpadGestureArbiter: Sendable {
             self.degreesPerStep = degreesPerStep.isFinite ? degreesPerStep.clamped(to: Self.degreesPerStepRange) : Self.defaultDegreesPerStep
             self.continuousRotation = continuousRotation
             self.aspect = aspect.isFinite ? aspect.clamped(to: Self.aspectRange) : Self.defaultAspect
+            self.pinchRatio = pinchRatio.isFinite ? pinchRatio.clamped(to: Self.pinchRatioRange) : TrackpadGestureArbiter.pinchRatio
+            self.swipeTravel = swipeTravel.isFinite ? swipeTravel.clamped(to: Self.swipeTravelRange) : TrackpadGestureArbiter.swipeTravel
         }
 
         public static let tapsOnly = Configuration(taps: true)
@@ -108,10 +119,10 @@ public struct TrackpadGestureArbiter: Sendable {
     public static let shapeDominance = 1.5
     /// A session that moved this far without a clear winner is left alone until all fingers lift.
     public static let undecidedTravelLimit = 0.15
-    /// Spread ratio a pinch must reach: 1.25 apart (open) or 1/1.25 together (close). A quarter is a clear
+    /// Default spread ratio a pinch must reach (`Configuration.pinchRatio`): 1.25 apart (open) or 1/1.25 together (close). A quarter is a clear
     /// intent yet reachable with fingers that start close together.
     public static let pinchRatio = 1.25
-    /// Horizontal centroid travel that completes a four-finger swipe, about 1.2 cm on a built-in trackpad.
+    /// Default horizontal centroid travel that completes a four-finger swipe (`Configuration.swipeTravel`), about 1.2 cm on a built-in trackpad.
     public static let swipeTravel = 0.15
     /// A swipe must be this many times more horizontal than vertical.
     public static let swipeAxisDominance = 2.0
@@ -343,8 +354,8 @@ private struct MotionTracker: Sendable {
         if phase == .undecided { classify(motion, fingers: fingers, configuration: configuration) }
         switch phase {
         case .rotation: return rotationSteps(configuration)
-        case .pinch: return pinchEvent(motion, fingers: fingers)
-        case .swipe: return swipeEvent(motion)
+        case .pinch: return pinchEvent(motion, fingers: fingers, ratio: configuration.pinchRatio)
+        case .swipe: return swipeEvent(motion, travel: configuration.swipeTravel)
         case .undecided, .finished: return []
         }
     }
@@ -412,12 +423,12 @@ private struct MotionTracker: Sendable {
         return [.rotation(clockwise: pending < 0, steps: steps)]
     }
 
-    private mutating func pinchEvent(_ motion: MotionSample, fingers: Int) -> [TrackpadGestureEvent] {
+    private mutating func pinchEvent(_ motion: MotionSample, fingers: Int, ratio pinchRatio: Double) -> [TrackpadGestureEvent] {
         let ratio = motion.spread / max(motion.anchorSpread, TrackpadGestureArbiter.minimumSpread)
         let direction: TrackpadPinchDirection
-        if ratio >= TrackpadGestureArbiter.pinchRatio {
+        if ratio >= pinchRatio {
             direction = .open
-        } else if ratio <= 1 / TrackpadGestureArbiter.pinchRatio {
+        } else if ratio <= 1 / pinchRatio {
             direction = .close
         } else {
             return []
@@ -428,7 +439,7 @@ private struct MotionTracker: Sendable {
 
     /// The axis is judged as the hand travels, not at the decision: a swipe may start slightly diagonal, and a
     /// hand that turns vertical is no swipe, however far it went sideways.
-    private mutating func swipeEvent(_ motion: MotionSample) -> [TrackpadGestureEvent] {
+    private mutating func swipeEvent(_ motion: MotionSample, travel: Double) -> [TrackpadGestureEvent] {
         typealias Arbiter = TrackpadGestureArbiter
         let horizontal = abs(motion.translation.x), vertical = abs(motion.translation.y)
         let horizontalDominates = horizontal >= Arbiter.swipeAxisDominance * vertical
@@ -436,7 +447,7 @@ private struct MotionTracker: Sendable {
             phase = .finished
             return []
         }
-        guard horizontal >= Arbiter.swipeTravel, horizontalDominates else { return [] }
+        guard horizontal >= travel, horizontalDominates else { return [] }
         phase = .finished
         return [.swipe(motion.translation.x < 0 ? .left : .right)]
     }

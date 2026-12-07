@@ -97,6 +97,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     @Published private(set) var conflicts: Set<TrackpadGestureConflict> = []
     /// The system's three-finger drag is on: the three-finger click has no effect (no tap at all).
     @Published private(set) var systemThreeFingerDrag = false
+    /// Every gesture, the click tap and the motion tap are off until it ends; stored apart from the settings.
+    @Published private(set) var pause: TrackpadGesturePause?
     private(set) var moduleRunning = false
     /// The Trackpad page's trial panel: recognized gestures are shown there and nothing runs, neither a gesture's
     /// action nor the three-finger click, and macOS's own motions pass. Memory only; off when the module stops and
@@ -133,6 +135,15 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     private var frontmostObserver: NSObjectProtocol?
     /// Follows Accessibility while a tap is wanted: a tap must go when trust is revoked.
     private var permissionTimer: Timer?
+    private let now: () -> Date
+    /// Played after a recognized gesture ran its action, when the person asked for it.
+    private let gestureFeedback: @MainActor @Sendable () -> Void
+    /// What a profile's tab and sidebar commands run in its app, for the page; never another app's menus without hardware.
+    let commandPreviewer: any TrackpadCommandPreviewing
+    /// Ends a timed pause: one timer at its end, only while the module runs.
+    private var pauseTimer: Timer?
+    /// A timer does not count time asleep, so a pause that ended during sleep is noticed on wake.
+    private var wakeObserver: NSObjectProtocol?
 
     init(defaults: UserDefaults = .standard, stream: TrackpadContactStream = .shared, executor: (any InputActionPerforming)? = nil,
          usesHardware: Bool = true,
@@ -142,8 +153,16 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
          fingers: TrackpadFingerMonitor = TrackpadFingerMonitor(),
          secureInput: @escaping @Sendable () -> Bool = { IsSecureEventInputEnabled() },
          startClickTap: ((TrackpadClickHandler) -> (any TrackpadEventTapping)?)? = nil,
-         startMotionTap: ((TrackpadMotionHandler) -> (any TrackpadEventTapping)?)? = nil) {
+         startMotionTap: ((TrackpadMotionHandler) -> (any TrackpadEventTapping)?)? = nil,
+         now: @escaping () -> Date = Date.init,
+         gestureFeedback: (@MainActor @Sendable () -> Void)? = nil,
+         commandPreviewer: (any TrackpadCommandPreviewing)? = nil) {
         self.systemPreferences = systemPreferences
+        self.commandPreviewer = commandPreviewer ?? (usesHardware ? AppCommandPreviewer() : InertTrackpadCommandPreviewer())
+        self.now = now
+        let haptic: @MainActor @Sendable () -> Void = { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        let silent: @MainActor @Sendable () -> Void = {}
+        self.gestureFeedback = gestureFeedback ?? (usesHardware ? haptic : silent)
         self.fingers = fingers
         let performer = ClickActionForwarder()
         // Without hardware nothing is read from or posted to the system.
@@ -167,6 +186,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         self.executor = executor ?? SystemInputActions.shared
         self.usesHardware = usesHardware
         settings = TrackpadGestureSettings.load(from: defaults)
+        pause = TrackpadGesturePause.load(from: defaults, now: now())
         performer.service = self
     }
 
@@ -184,6 +204,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         }
         refreshEnvironment()
         reconfigure()
+        schedulePauseEnd()
     }
 
     func stopForModule() {
@@ -192,9 +213,11 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         if let activationObserver { NotificationCenter.default.removeObserver(activationObserver) }
         activationObserver = nil
         reconfigure()
+        schedulePauseEnd()
     }
 
     func refreshEnvironment() {
+        endPauseIfDue()
         let nowTrusted = AXIsProcessTrusted()
         if nowTrusted != trusted { trusted = nowTrusted }
         refreshConflicts()
@@ -225,7 +248,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     /// Subscribes, unsubscribes or swaps the recognizer so that it always matches the settings. The click needs
     /// the stream too, for its finger counts, even when no contact gesture has an action.
     private func reconfigure() {
-        let available = moduleRunning && stream.isAvailable
+        let available = gesturesLive && stream.isAvailable
         let wanted = available ? settings.arbiterConfiguration() : nil
         if wanted != activeConfiguration {
             activeConfiguration = wanted
@@ -251,6 +274,69 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         configureTaps()
     }
 
+    // MARK: - Pause
+
+    /// Gestures can act: the module runs and nothing pauses them.
+    private var gesturesLive: Bool { moduleRunning && pause == nil }
+
+    /// Holds every gesture back and unsubscribes at once. Saved, so a relaunch keeps the pause until its end.
+    func pause(for duration: TrackpadGesturePauseDuration) {
+        setPause(.starting(duration, at: now()))
+    }
+
+    func resume() { setPause(nil) }
+
+    private func setPause(_ newValue: TrackpadGesturePause?) {
+        TrackpadGesturePause.save(newValue, to: defaults)
+        guard newValue != pause else { return }
+        pause = newValue
+        // Nothing is recognized while paused, so a trial would show nothing; it ends with the pause.
+        if newValue != nil { trialMode = false }
+        reconfigure()
+        schedulePauseEnd()
+    }
+
+    /// Resumes when the pause's end has passed (also a pause whose stored end a clock change made unbelievable).
+    private func endPauseIfDue() {
+        if let pause, !pause.isActive(at: now()) { resume() }
+    }
+
+    /// One timer at the end of a timed pause while the module runs, and a wake observer beside it; nothing for a
+    /// pause until resumed or no pause. Each call replaces what the previous one scheduled.
+    private func schedulePauseEnd() {
+        pauseTimer?.invalidate()
+        pauseTimer = nil
+        if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
+        wakeObserver = nil
+        guard moduleRunning, let end = pause?.end else { return }
+        let timer = Timer(fire: end, interval: 0, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.pauseTimerFired() } }
+        timer.tolerance = 1
+        RunLoop.main.add(timer, forMode: .common)
+        pauseTimer = timer
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.endPauseIfDue() }
+        }
+    }
+
+    /// Ends the pause, or schedules again when the wall clock went back since the timer was set: the pause must
+    /// never be left without its timer.
+    private func pauseTimerFired() {
+        endPauseIfDue()
+        if pause != nil { schedulePauseEnd() }
+    }
+
+    /// The system's four-finger swipe between Spaces is on in some trackpad domain.
+    var systemSpacesSwipeIsOn: Bool {
+        systemPreferences().contains { ($0[TrackpadSystemGestures.fourFingerHorizontalSwipeKey] as? Int) == 2 }
+    }
+
+    #if DEBUG
+    /// When the pause timer fires; nil without one.
+    var pauseTimerFireDate: Date? { pauseTimer?.isValid == true ? pauseTimer?.fireDate : nil }
+    /// What the pause timer does when it fires, without waiting for it.
+    func diagnosticPauseTimerFired() { pauseTimerFired() }
+    #endif
+
     private func restartRecognizer() {
         fingers.reset()
         guard let activeConfiguration else { return }
@@ -262,8 +348,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     /// Creates or removes both taps, the permission timer and the frontmost-app observer they share, and publishes
     /// what the taps read.
     private func configureTaps() {
-        let clickWanted = moduleRunning && settings.convertsClicks(systemThreeFingerDrag: systemThreeFingerDrag) && startClickTap != nil && stream.isAvailable
-        let motionWanted = moduleRunning && !settings.blockedSystemMotions.isEmpty && startMotionTap != nil && stream.isAvailable
+        let clickWanted = gesturesLive && settings.convertsClicks(systemThreeFingerDrag: systemThreeFingerDrag) && startClickTap != nil && stream.isAvailable
+        let motionWanted = gesturesLive && !settings.blockedSystemMotions.isEmpty && startMotionTap != nil && stream.isAvailable
         let wanted = clickWanted || motionWanted
         if wanted, permissionTimer == nil {
             let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshTrust() } }
@@ -315,7 +401,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     }
 
     private func publishSnapshots() {
-        let application = frontmostApplication(), accepting = moduleRunning && (trusted || !usesHardware) && !trialMode
+        let application = frontmostApplication(), accepting = gesturesLive && (trusted || !usesHardware) && !trialMode
         clickHandler.publish(.init(settings: settings, systemThreeFingerDrag: systemThreeFingerDrag, application: application,
                                    availableActions: availableActions(for: [.threeFingerClick]), accepting: accepting))
         motionHandler.publish(.init(settings: settings, application: application,
@@ -340,7 +426,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
 
     /// A converted press runs its action here, on the main actor, if the click is still wanted.
     fileprivate func performClick(_ binding: MouseButtonBinding) {
-        guard moduleRunning, settings.enabled, !trialMode, executor.isAvailable(binding.action) else { return }
+        guard gesturesLive, settings.enabled, !trialMode, executor.isAvailable(binding.action) else { return }
         executor.perform(binding)
     }
 
@@ -350,7 +436,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     /// Posting a click or keys needs Accessibility; without it the gesture does nothing rather than half-working.
     /// The frontmost app is read here, when the gesture fires, so its profile or exclusion applies.
     func handle(_ event: TrackpadGestureEvent) {
-        guard moduleRunning, settings.enabled else { return }
+        guard gesturesLive, settings.enabled else { return }
         // Pressing the trackpad down with three fingers is a click, not a tap: it already clicked, so a second
         // (synthetic) action would act twice, e.g. open a link in this tab and in a new one.
         // The click tap's own record covers a press it converted or swallowed, whatever the system state reports.
@@ -367,6 +453,10 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         guard run == .ran, let command else { return }
         // Rotation steps arrive as one event; the performer counts identical waiting requests into one.
         for _ in 0..<command.repeats { executor.perform(command.binding) }
+        // The trackpad plays haptics only under a finger: a tap arrives after the fingers lifted, so it gets none.
+        guard settings.hapticFeedback else { return }
+        if case .tap = event { return }
+        gestureFeedback()
     }
 
     #if DEBUG
@@ -380,7 +470,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     var moduleDiagnosticResources: [String: Int] {
         ["observer": activationObserver == nil ? 0 : 1, "listening": listening ? 1 : 0, "recognizer": activeConfiguration == nil ? 0 : 1,
          "clickTap": clickTap == nil ? 0 : 1, "clickHeld": clickHandler.isIdle ? 0 : 1, "permissionTimer": permissionTimer?.isValid == true ? 1 : 0,
-         "frontmostObserver": frontmostObserver == nil ? 0 : 1, "motionTap": motionTap == nil ? 0 : 1]
+         "frontmostObserver": frontmostObserver == nil ? 0 : 1, "motionTap": motionTap == nil ? 0 : 1,
+         "pauseTimer": pauseTimer?.isValid == true ? 1 : 0, "wakeObserver": wakeObserver == nil ? 0 : 1]
     }
     #endif
 }
