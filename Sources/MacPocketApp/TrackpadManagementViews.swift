@@ -5,12 +5,13 @@ import UniformTypeIdentifiers
 
 // MARK: - Pause
 
-/// Shown while every gesture is paused: what is paused, until when, and the way back.
+/// Shown while every gesture is paused: what is paused, until when, and the way back. Hidden while the main switch
+/// is off: nothing runs then anyway, and "Sürdür" would not bring anything back.
 struct TrackpadPauseBanner: View {
     @ObservedObject var service: TrackpadGestureService
 
     var body: some View {
-        if let pause = service.pause {
+        if let pause = service.pause, service.settings.enabled {
             HStack(alignment: .center, spacing: PocketSpacing.m) {
                 Image(systemName: "pause.circle.fill").font(.title3).foregroundStyle(.secondary)
                     .accessibilityHidden(true)
