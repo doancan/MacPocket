@@ -316,9 +316,9 @@ final class PocketModel {
     var processes: [ProcessEntry] = []
     var appPIDs: Set<Int32> = []
     var paused = false
-    var refreshSeconds = 2.0 {
+    var refreshSeconds = RefreshInterval.defaultSeconds {
         didSet {
-            if refreshSeconds != oldValue { UserDefaults.standard.set(refreshSeconds, forKey: "MacPocket.refreshSeconds") }
+            if refreshSeconds != oldValue { UserDefaults.standard.set(refreshSeconds, forKey: RefreshInterval.key) }
         }
     }
     let navigation = PocketNavigation()
@@ -396,8 +396,7 @@ final class PocketModel {
         self.readProcessSnapshot = readProcessSnapshot
         self.readSleepHolders = readSleepHolders
         if let historyStore { self.historyStore = historyStore }
-        let interval = UserDefaults.standard.double(forKey: "MacPocket.refreshSeconds")
-        if [1.0, 2.0, 5.0, 10.0].contains(interval) { refreshSeconds = interval }
+        refreshSeconds = RefreshInterval.seconds(from: .standard)
         guard startMonitoring else { return }
         for (notification, event) in [(NSWorkspace.willSleepNotification, "Uyku"), (NSWorkspace.didWakeNotification, "Uyanma")] {
             NSWorkspace.shared.notificationCenter.publisher(for: notification).sink { [weak self] _ in

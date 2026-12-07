@@ -540,8 +540,7 @@ private struct PocketAdvancedSettings: View {
 
     /// Most settings follow UserDefaults live; these are read once and are refreshed here.
     private func settingsDidChange() {
-        let interval = UserDefaults.standard.double(forKey: "MacPocket.refreshSeconds")
-        model.refreshSeconds = [1.0, 2.0, 5.0, 10.0].contains(interval) ? interval : 2
+        model.refreshSeconds = RefreshInterval.seconds(from: .standard)
         PocketDock.apply()
         needsRelaunch = true
     }
