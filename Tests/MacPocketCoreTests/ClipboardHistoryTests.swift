@@ -217,6 +217,21 @@ final class ClipboardArchiveTests: XCTestCase {
         XCTAssertEqual((folder[.posixPermissions] as? NSNumber)?.intValue, 0o700)
     }
 
+    func testUnreadableHistoryIsKeptAsideInsteadOfBeingOverwritten() throws {
+        let archive = ClipboardArchive(directory: directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let damaged = Data(#"{"items":[{"id":"not-a-uuid"}]}"#.utf8)
+        try damaged.write(to: archive.historyFile)
+
+        XCTAssertThrowsError(try archive.load())
+        var fresh = ClipboardHistory()
+        _ = fresh.record(.text("yeni"), at: Date(timeIntervalSince1970: 1_800_000_000), settings: ClipboardSettings())
+        try archive.save(fresh)
+
+        XCTAssertEqual(try Data(contentsOf: archive.unreadableHistoryFile), damaged)
+        XCTAssertEqual(try archive.load(), fresh)
+    }
+
     func testMissingFileIsAnEmptyHistory() throws {
         XCTAssertEqual(try ClipboardArchive(directory: directory).load(), ClipboardHistory())
     }
