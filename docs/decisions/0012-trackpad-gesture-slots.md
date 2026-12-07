@@ -42,7 +42,7 @@ turned the tool on in 1.3.4 for a middle click must not find their tabs closing 
 Pressing the trackpad down with three fingers is its own slot (`threeFingerClick`, in the tap group, absent by
 default). It is not a contact gesture: a session event tap on the left button's down, drag and up converts the press.
 The tap exists only while the slot holds an executable action (globally or in a profile), the module runs, the main
-switch is on and Accessibility is trusted. It runs on its own thread, because every left click on the Mac waits for
+switch is on, Accessibility is trusted and the system's three-finger drag is off. It runs on its own thread, because every left click on the Mac waits for
 it, and reads only a snapshot the main actor publishes (settings, frontmost app, which actions can run) and the
 latest finger count per trackpad, which the contact stream stamps with a monotonic clock on arrival.
 
@@ -58,9 +58,12 @@ latest finger count per trackpad, which the contact stream stamps with a monoton
 - **Fail open.** No or stale finger data, an unreadable frame, secure input, an excluded app, an action that cannot
   run, or the tap being refused all leave the click untouched.
 - A converted press also looks like a three-finger tap to the arbiter; the tap's recent-click guard covers it.
-- **Known limit.** With the system's three-finger drag on, the drag itself produces left-button events while three
-  fingers rest on the trackpad, and nothing reliable tells them apart from a press yet. The row warns that dragging
-  may trigger the action too.
+- **Not with three-finger drag.** With the system's three-finger drag on (`TrackpadThreeFingerDrag` in either
+  trackpad domain, read like the conflicts and again whenever MacPocket becomes active), the drag itself produces
+  left-button events while three fingers are on the trackpad, and nothing reliable tells them apart from a press.
+  Converting them would turn every drag into a middle drag or an action, so the slot has no effect: no tap, no finger
+  counts for it. The row says the gesture does not work while that setting is on and links to System Settings; the
+  picker stays usable, and the saved choice takes effect once the drag is turned off.
 - **Known limit.** Finger counts come from every multitouch device the stream reads, and the tap sees left clicks
   from every pointing device. A click from a mouse while three fingers rest on the trackpad, or a Magic Mouse click
   with three fingers on its surface, may convert too; telling devices apart needs another private call per device.

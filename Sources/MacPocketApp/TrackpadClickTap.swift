@@ -41,6 +41,8 @@ final class TrackpadClickHandler: @unchecked Sendable {
     /// What the main actor knows, copied for the tap thread.
     struct Snapshot: Equatable, Sendable {
         var settings = TrackpadGestureSettings()
+        /// The system's three-finger drag is on: nothing is converted.
+        var systemThreeFingerDrag = false
         /// Bundle identifier of the frontmost app, as for the other gestures (not the window under the pointer).
         var application: String?
         /// Actions of the click slot that can run now.
@@ -157,7 +159,7 @@ final class TrackpadClickHandler: @unchecked Sendable {
 
     /// Runs under `lock`. Cheapest checks first: most clicks stop at the finger count.
     private func decide() -> TrackpadClickConversion? {
-        guard snapshot.accepting, snapshot.settings.convertsClicks,
+        guard snapshot.accepting, snapshot.settings.convertsClicks(systemThreeFingerDrag: snapshot.systemThreeFingerDrag),
               let count = fingers.current(), count == TrackpadClickPolicy.fingers else { return nil }
         let binding = snapshot.settings.binding(for: .threeFingerClick, application: snapshot.application)
         return TrackpadClickPolicy.conversion(fingers: count, secureInput: secureInput(), binding: binding,

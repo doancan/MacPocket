@@ -22,7 +22,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Trackpad:** Her hareketin kendi eylemi var; Değiştirme seçiliyken hareket kapalı kalır.
 - **Trackpad:** Bu sürümde eklenen hareketler sen açana kadar kapalı kalır.
 - **Trackpad:** Bir sistem hareketi ya da Pencere Geçişi aynı hareketi kullanıyorsa sayfa uyarır.
-- **Trackpad:** Trackpad’e üç parmakla bastırmak orta tıklama, ⌥ ile tıklama ya da başka bir eylem olabilir.
+- **Trackpad:** Üç parmakla bastırmak orta tıklama, ⌥ ile tıklama ya da bir eylem olabilir; üç parmakla sürükleme açıkken çalışmaz.
 
 ## 1.3.4 — December 7, 2026
 

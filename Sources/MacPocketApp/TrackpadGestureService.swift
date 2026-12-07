@@ -77,6 +77,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     /// The system refused the click tap; retried when settings change or MacPocket becomes active.
     @Published private(set) var clickTapFailed = false
     @Published private(set) var conflicts: Set<TrackpadGestureConflict> = []
+    /// The system's three-finger drag is on: the three-finger click has no effect (no tap at all).
+    @Published private(set) var systemThreeFingerDrag = false
     private(set) var moduleRunning = false
     /// The recognizer the relay runs now; nil while not listening.
     private(set) var activeConfiguration: TrackpadGestureArbiter.Configuration?
@@ -155,7 +157,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         let nowTrusted = AXIsProcessTrusted()
         if nowTrusted != trusted { trusted = nowTrusted }
         refreshConflicts()
-        configureClickTap()
+        // The system's three-finger drag may have changed while MacPocket was in the background.
+        reconfigure()
     }
 
     func actionAvailable(_ action: MouseButtonAction) -> Bool { executor.isAvailable(action) }
@@ -164,7 +167,10 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     static let clickLatency = 0.15
 
     private func refreshConflicts() {
-        conflicts = TrackpadSystemGestures.conflicts(with: settings, preferences: systemPreferences(), switcher: .load(defaults))
+        let preferences = systemPreferences()
+        let drag = TrackpadSystemGestures.threeFingerDragIsOn(preferences)
+        if drag != systemThreeFingerDrag { systemThreeFingerDrag = drag }
+        conflicts = TrackpadSystemGestures.conflicts(with: settings, preferences: preferences, switcher: .load(defaults))
     }
 
     nonisolated static func readSystemPreferences() -> [[String: Any]] {
@@ -184,7 +190,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
             activeConfiguration = wanted
             if let wanted { relay.configure(wanted) { [weak self] event in self?.handle(event) } } else { relay.stop() }
         }
-        let needsStream = wanted != nil || (available && settings.convertsClicks)
+        let needsStream = wanted != nil || (available && settings.convertsClicks(systemThreeFingerDrag: systemThreeFingerDrag))
         if needsStream, !listening {
             stream.subscribe(self, sink: { [relay, fingers] device, contacts, timestamp in
                                  fingers.record(device: device, contacts: contacts)
@@ -215,7 +221,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     /// Creates or removes the click tap and publishes what it reads. A tap holding a converted press stays until
     /// that press is released (`clickReleased`), so a middle-button down never goes without its up.
     private func configureClickTap() {
-        let wanted = moduleRunning && settings.convertsClicks && startClickTap != nil && stream.isAvailable
+        let wanted = moduleRunning && settings.convertsClicks(systemThreeFingerDrag: systemThreeFingerDrag) && startClickTap != nil && stream.isAvailable
         if wanted, permissionTimer == nil {
             let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshTrust() } }
             timer.tolerance = 0.3
@@ -255,7 +261,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         let slots = [settings.bindings[TrackpadGesture.threeFingerClick.rawValue]]
             + settings.profiles.values.map { $0[TrackpadGesture.threeFingerClick.rawValue] }
         let actions = Set(slots.compactMap { $0?.action }.filter { $0 != .native })
-        clickHandler.publish(.init(settings: settings, application: frontmostApplication(),
+        clickHandler.publish(.init(settings: settings, systemThreeFingerDrag: systemThreeFingerDrag, application: frontmostApplication(),
                                    availableActions: actions.filter { executor.isAvailable($0) },
                                    accepting: moduleRunning && (trusted || !usesHardware)))
     }

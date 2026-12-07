@@ -160,7 +160,7 @@ final class TrackpadClickSettingsTests: XCTestCase {
             let loaded = TrackpadGestureSettings.load(from: defaults)
             XCTAssertTrue(loaded.enabled)
             XCTAssertFalse(loaded.isAssigned(.threeFingerClick))
-            XCTAssertFalse(loaded.convertsClicks)
+            XCTAssertFalse(loaded.convertsClicks(systemThreeFingerDrag: false))
             XCTAssertEqual(loaded.binding(for: .threeFingerTap, application: nil).action, .middleClick)
         }
     }
@@ -174,12 +174,12 @@ final class TrackpadClickSettingsTests: XCTestCase {
         settings.save(to: defaults)
         let loaded = TrackpadGestureSettings.load(from: defaults)
         XCTAssertEqual(loaded, settings)
-        XCTAssertTrue(loaded.convertsClicks)
+        XCTAssertTrue(loaded.convertsClicks(systemThreeFingerDrag: false))
         XCTAssertEqual(TrackpadGesture.threeFingerClick.group, .tap)
         XCTAssertFalse(TrackpadGesture.threeFingerClick.isTap)
         XCTAssertNil(loaded.arbiterConfiguration(), "the arbiter never recognizes the click")
         settings.enabled = false
-        XCTAssertFalse(settings.convertsClicks, "the main switch turns it off")
+        XCTAssertFalse(settings.convertsClicks(systemThreeFingerDrag: false), "the main switch turns it off")
     }
 
     func testProfilesAndExclusionsApplyToTheClick() {
@@ -187,7 +187,7 @@ final class TrackpadClickSettingsTests: XCTestCase {
         settings.enabled = true
         settings.bindings = [:]
         settings.set(.init(.missionControl), for: .threeFingerClick, application: "com.example.editor")
-        XCTAssertTrue(settings.convertsClicks, "a profile alone turns the click on")
+        XCTAssertTrue(settings.convertsClicks(systemThreeFingerDrag: false), "a profile alone turns the click on")
         XCTAssertEqual(settings.binding(for: .threeFingerClick, application: "com.example.other").action, .native)
         XCTAssertEqual(settings.binding(for: .threeFingerClick, application: "com.example.editor").action, .missionControl)
         settings.set(.init(.middleClick), for: .threeFingerClick, application: nil)
@@ -197,6 +197,20 @@ final class TrackpadClickSettingsTests: XCTestCase {
         XCTAssertEqual(settings.binding(for: .threeFingerClick, application: "com.example.game").action, .native)
         XCTAssertNil(TrackpadClickPolicy.conversion(fingers: 3, secureInput: false,
                                                     binding: settings.binding(for: .threeFingerClick, application: "com.example.game"), available: true))
+    }
+
+    func testTheSystemThreeFingerDragTurnsTheClickOffWhateverIsAssigned() {
+        var settings = TrackpadGestureSettings()
+        settings.enabled = true
+        settings.set(.init(.middleClick), for: .threeFingerClick, application: nil)
+        settings.set(.init(.missionControl), for: .threeFingerClick, application: "com.example.editor")
+        XCTAssertTrue(settings.convertsClicks(systemThreeFingerDrag: false))
+        XCTAssertFalse(settings.convertsClicks(systemThreeFingerDrag: true), "a drag is indistinguishable from a press: fail open")
+        XCTAssertEqual(settings.explicitBinding(for: .threeFingerClick, application: nil)?.action, .middleClick, "the choice is kept")
+        XCTAssertTrue(TrackpadSystemGestures.threeFingerDragIsOn([[:], [TrackpadSystemGestures.threeFingerDragKey: 1]]), "either domain")
+        XCTAssertFalse(TrackpadSystemGestures.threeFingerDragIsOn([[TrackpadSystemGestures.threeFingerDragKey: 0], [:]]))
+        XCTAssertFalse(TrackpadSystemGestures.threeFingerDragIsOn([[TrackpadSystemGestures.threeFingerDragKey: "yes"]]), "unreadable counts as off")
+        XCTAssertFalse(TrackpadSystemGestures.threeFingerDragIsOn([]))
     }
 
     func testSystemThreeFingerDragWarnsOnTheClickRow() {

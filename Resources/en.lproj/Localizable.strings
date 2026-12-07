@@ -5809,7 +5809,7 @@
 "Sistem Değerine Dön" = "Use System Value";
 "Sistem değeri" = "System value";
 "Sistemin üç parmakla dokunma ayarı da açık; ikisi birlikte tetiklenir." = "The system’s three-finger tap setting is also on; both will trigger together.";
-"Sistemde üç parmakla sürükleme açık; sürüklerken de tetiklenebilir." = "The system’s three-finger drag is on; dragging may trigger this too.";
+"Sistemin üç parmakla sürükleme ayarı açıkken bu hareket çalışmaz." = "This gesture doesn’t work while the system’s three-finger drag is on.";
 "Üç parmakla tıkla" = "Click with three fingers";
 "Üç parmakla trackpad’e bastır." = "Press the trackpad down with three fingers.";
 "Trackpad tıklamaları alınamadı. Erişilebilirlik iznini kontrol edip yeniden dene." = "Couldn’t receive trackpad clicks. Check Accessibility access and try again.";

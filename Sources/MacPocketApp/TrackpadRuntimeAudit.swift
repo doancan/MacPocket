@@ -22,7 +22,7 @@ import MacPocketCore
         var frontmost: String? = "com.example.editor"
         let service = TrackpadGestureService(defaults: defaults, stream: stream, executor: recorder, usesHardware: false,
                                              secondsSinceLeftClick: { .infinity }, frontmostApplication: { frontmost },
-                                             secureInput: { false })
+                                             systemPreferences: { [] }, secureInput: { false })
         let relay = TrackpadGestureRelay()
         let switcher = TrackpadSwipeMonitor(stream: stream, relay: relay)
         var swipes: [SwitcherGestureEvent] = []

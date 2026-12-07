@@ -309,6 +309,42 @@ final class TrackpadClickServiceTests: XCTestCase {
         XCTAssertTrue(service.moduleDiagnosticResources.values.allSatisfy { $0 == 0 })
     }
 
+    func testTheSystemThreeFingerDragMeansNoTapUntilItIsTurnedOff() {
+        let defaults = temporaryDefaults()
+        let tap = FakeClickTap()
+        var starts = 0
+        var drag: [[String: Any]] = [[:], [TrackpadSystemGestures.threeFingerDragKey: 1]]
+        let hub = TrackpadContactHub()
+        let service = TrackpadGestureService(defaults: defaults, stream: TrackpadContactStream(driver: StreamDriver(), hub: hub),
+                                             executor: RecordingInputActions(defaults: defaults), usesHardware: false,
+                                             frontmostApplication: { nil }, systemPreferences: { drag },
+                                             fingers: TrackpadFingerMonitor(now: { [clock] in clock.value }), secureInput: { false },
+                                             startClickTap: { _ in starts += 1; return tap })
+        service.start()
+        service.settings.bindings = [:]
+        service.settings.enabled = true
+        service.settings.set(.init(.middleClick), for: .threeFingerClick, application: nil)
+        XCTAssertTrue(service.systemThreeFingerDrag)
+        XCTAssertEqual(starts, 0, "no tap while the system drags with three fingers")
+        XCTAssertFalse(service.listening, "nothing else needs the stream")
+        XCTAssertTrue(service.conflicts.contains(.systemThreeFingerDrag), "the row says why")
+        hub.deliver(device: 1, contacts: contacts(3), timestamp: 1)
+        XCTAssertEqual(service.diagnosticClick(.leftMouseDown, mouse(.leftMouseDown))?.type, .leftMouseDown, "the slot has no effect")
+        _ = service.diagnosticClick(.leftMouseUp, mouse(.leftMouseUp))
+        // Turned off in System Settings; MacPocket reads it again when it becomes active.
+        drag = [[:], [:]]
+        service.refreshEnvironment()
+        XCTAssertFalse(service.systemThreeFingerDrag)
+        XCTAssertEqual(starts, 1, "the saved choice takes effect")
+        XCTAssertTrue(service.listening)
+        drag = [[TrackpadSystemGestures.threeFingerDragKey: 1]]
+        service.refreshEnvironment()
+        XCTAssertEqual(tap.stopped, 1, "turned on again: the tap goes")
+        XCTAssertFalse(service.listening)
+        service.stopForModule()
+        XCTAssertTrue(service.moduleDiagnosticResources.values.allSatisfy { $0 == 0 })
+    }
+
     func testTheSystemThreeFingerDragWarningReachesTheService() {
         let defaults = temporaryDefaults()
         let service = TrackpadGestureService(defaults: defaults, stream: TrackpadContactStream(driver: StreamDriver(), hub: TrackpadContactHub()),

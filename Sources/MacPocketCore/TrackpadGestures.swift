@@ -188,8 +188,11 @@ public struct TrackpadGestureSettings: DefaultedSettings, Equatable, Sendable {
     }
 
     /// Whether three-finger presses of the trackpad are watched: the click is not recognized by the arbiter but by
-    /// an event tap that needs live finger counts.
-    public var convertsClicks: Bool { enabled && isAssigned(.threeFingerClick) }
+    /// an event tap that needs live finger counts. Never while the system's three-finger drag is on: the drag makes
+    /// left-button events that nothing tells apart from a press, so every drag would be converted.
+    public func convertsClicks(systemThreeFingerDrag: Bool) -> Bool {
+        !systemThreeFingerDrag && enabled && isAssigned(.threeFingerClick)
+    }
 
     public static func load(from defaults: UserDefaults) -> Self {
         guard let data = defaults.data(forKey: storageKey), data.count <= maximumStoredBytes,
@@ -222,7 +225,7 @@ public enum TrackpadGestureConflict: String, CaseIterable, Identifiable, Sendabl
     case systemThreeFingerMotion
     /// System "Swipe between full-screen applications" with four fingers.
     case systemSpacesSwipe
-    /// System three-finger drag, against the three-finger click.
+    /// System three-finger drag: the three-finger click is inactive while it is on.
     case systemThreeFingerDrag
     /// MacPocket's own Window Switcher on a four-finger horizontal swipe; both read the same contacts.
     case windowSwitcherSwipe
@@ -257,7 +260,7 @@ public enum TrackpadGestureConflict: String, CaseIterable, Identifiable, Sendabl
         case .systemRotation: String(localized: "Sistemin döndürme hareketi de açık; fotoğraf ve haritalar ayrıca döner.")
         case .systemThreeFingerMotion: String(localized: "Sistemde üç parmakla kaydırma veya sürükleme açık; üç parmakla kıstırma onlarla karışabilir.")
         case .systemSpacesSwipe: String(localized: "Sistem dört parmakla masaüstleri arasında geçiyor. Yarıya dokunmayı seçmen önerilir.")
-        case .systemThreeFingerDrag: String(localized: "Sistemde üç parmakla sürükleme açık; sürüklerken de tetiklenebilir.")
+        case .systemThreeFingerDrag: String(localized: "Sistemin üç parmakla sürükleme ayarı açıkken bu hareket çalışmaz.")
         case .windowSwitcherSwipe: String(localized: "Pencere Geçişi de dört parmakla yatay kaydırmayı kullanıyor; ikisi birlikte çalışır.")
         }
     }
@@ -284,6 +287,11 @@ public enum TrackpadSystemGestures {
     public static let keys = [threeFingerTapKey, pinchKey, rotateKey, threeFingerDragKey, threeFingerHorizontalSwipeKey,
                               threeFingerVerticalSwipeKey, fourFingerHorizontalSwipeKey]
 
+    /// Whether "Use trackpad for dragging: three finger drag" is on in any trackpad domain.
+    public static func threeFingerDragIsOn(_ preferences: [[String: Any]]) -> Bool {
+        preferences.contains { ($0[threeFingerDragKey] as? Int).map { $0 != 0 } ?? false }
+    }
+
     public static func conflicts(with settings: TrackpadGestureSettings, preferences: [[String: Any]],
                                  switcher: SwitcherGestureOptions = .init()) -> Set<TrackpadGestureConflict> {
         func any(_ key: String, _ matches: (Int) -> Bool) -> Bool { preferences.contains { ($0[key] as? Int).map(matches) ?? false } }
@@ -292,7 +300,7 @@ public enum TrackpadSystemGestures {
         let pinch = settings.isAssigned(.pinch)
         var conflicts = Set<TrackpadGestureConflict>()
         if settings.isAssigned(.threeFingerTap), on(threeFingerTapKey) { conflicts.insert(.systemLookUp) }
-        if settings.isAssigned(.threeFingerClick), on(threeFingerDragKey) { conflicts.insert(.systemThreeFingerDrag) }
+        if settings.isAssigned(.threeFingerClick), threeFingerDragIsOn(preferences) { conflicts.insert(.systemThreeFingerDrag) }
         if pinch, settings.pinchFingers == 2, on(pinchKey) { conflicts.insert(.systemZoom) }
         if pinch, settings.pinchFingers == 3,
            on(threeFingerDragKey) || on(threeFingerHorizontalSwipeKey) || on(threeFingerVerticalSwipeKey) {
