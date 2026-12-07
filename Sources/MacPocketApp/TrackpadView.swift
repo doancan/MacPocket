@@ -378,7 +378,8 @@ struct TrackpadView: View {
             if explicit?.action == .shortcut {
                 KeyComboRecorder(combo: Binding(get: { service.settings.explicitBinding(for: row.gesture, application: application)?.shortcut }, set: {
                     service.settings.set(.init(.shortcut, shortcut: $0), for: row.gesture, application: application)
-                }), allowsClearing: true, requiresModifier: false, accessibilityTitle: Text("\(row.title) kısayolu"))
+                }), allowsClearing: true, requiresModifier: false, placeholder: "Kısayol kaydet",
+                   accessibilityTitle: Text("\(row.title) kısayolu"))
                 if explicit?.isExecutable != true {
                     notice("Kısayol kaydedilene kadar bu hareket bir şey yapmaz.")
                 }

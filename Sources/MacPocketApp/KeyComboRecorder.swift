@@ -27,6 +27,8 @@ struct KeyComboRecorder: View {
     /// false for macro steps, which may press plain keys such as ↩ or ⇥.
     var requiresModifier = true
     var recording: (Bool) -> Void = { _ in }
+    /// What the button says while nothing is recorded: "Kapalı" where an empty shortcut switches something off.
+    var placeholder: LocalizedStringKey = "Kapalı"
     /// What VoiceOver calls the recorder when the button's own text is not enough ("Sola kaydır kısayolu"); the
     /// recorded shortcut then becomes the value, as the title replaces the text that showed it.
     var accessibilityTitle: Text?
@@ -45,7 +47,7 @@ struct KeyComboRecorder: View {
                     } else if let combo {
                         Text(verbatim: KeyComboPresentation.displayName(combo))
                     } else {
-                        Text("Kapalı").foregroundStyle(.secondary)
+                        Text(placeholder).foregroundStyle(.secondary)
                     }
                 }
                 .frame(minWidth: 96)
