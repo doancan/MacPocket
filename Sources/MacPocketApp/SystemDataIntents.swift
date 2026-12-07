@@ -30,7 +30,7 @@ struct FreeSafeSystemDataIntent: AppIntent {
     }
 }
 
-/// The app's one Shortcuts provider: page navigation, connection diagnosis and Sistem Verisi.
+/// The app's one Shortcuts provider: page navigation, connection diagnosis, Sistem Verisi and pausing trackpad gestures.
 struct SystemDataShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: OpenPocketPageIntent(), phrases: ["\(.applicationName) sayfası aç", "\(.applicationName)’te \(\.$page) aç"],
@@ -41,6 +41,8 @@ struct SystemDataShortcuts: AppShortcutsProvider {
                     shortTitle: "Sistem Verisi Boyutu", systemImageName: "scope")
         AppShortcut(intent: FreeSafeSystemDataIntent(), phrases: ["\(.applicationName) ile güvenli Sistem Verisini temizle"],
                     shortTitle: "Güvenlileri Temizle", systemImageName: "trash")
+        AppShortcut(intent: PauseTrackpadGesturesIntent(), phrases: ["\(.applicationName) ile trackpad hareketlerini duraklat"],
+                    shortTitle: "Trackpad’i Duraklat", systemImageName: "pause.circle")
     }
 }
 

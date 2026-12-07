@@ -30,6 +30,22 @@ turned the tool on in 1.3.4 for a middle click must not find their tabs closing 
   four-finger tap and the swipes are inert; an unassigned half does nothing rather than running the four-finger tap,
   so one tap never means two things and a profile's opt-out stays an opt-out.
 - **Rotation sensitivity is three named steps** (45°, 30°, 20° per step), not a free slider.
+- **Pinch and swipe distances are three named steps too**: "Kıstırma mesafesi" (spread ratio 1.15, 1.25, 1.4) and
+  "Kaydırma mesafesi" (0.10, 0.15, 0.22 trackpad heights, about 0.8, 1.2 and 1.8 cm). Normal is the arbiter's
+  default, so settings stored before the option keep today's behaviour; the arbiter configuration clamps both values
+  and keeps the short swipe at twice the decision travel, so classifying a swipe never also completes it.
+- **Pause is not a setting.** "Duraklat" (15 minutes, an hour, or until resumed) is stored under its own key as an
+  end time, not in the settings: it is neither exported, reset nor undone with them. While it lasts nothing is
+  subscribed and neither tap exists (a press already converted still gets its release, as when the switch goes off).
+  A timed pause ends with one timer at its end while the module runs, checked again on wake and when MacPocket
+  becomes active; a stored end more than an hour ahead (a clock set back) is not believed. A Shortcuts action pauses
+  and resumes it, also while the module is off.
+- **Export** writes only these settings as `{"format": "MacPocket.trackpadGestures", "version": 1, "settings": …}`,
+  the settings in their stored format. Import is strict: the format and a whole-number version this build reads,
+  every value present decodable and in range, at most 1 MiB; a missing key (an older file) takes its default, and
+  bindings for unknown slots (a newer version's) and app entries past the stored limits are dropped as on load. A
+  refused file changes nothing. The recommended set, a reset, an import and removing or copying a profile can be
+  undone; an ordinary edit after them ends that history, since each step restores a whole snapshot.
 - **Aspect.** The arbiter keeps its default trackpad aspect (1.6): the driver reports no surface size without
   another private call per device, and the aspect only shifts where rotation and pinch are told apart.
 - **Conflicts are warnings.** System preferences are read from both trackpad domains (Look Up tap, `TrackpadPinch`,

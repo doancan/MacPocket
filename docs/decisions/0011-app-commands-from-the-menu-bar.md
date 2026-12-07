@@ -56,6 +56,12 @@ application from the system-wide element, then its focused element with the same
 text area, combo box, search field or editable web content. When focus cannot be read the key is posted: the guard
 only prevents typing.
 
+**Preview.** The Trackpad page shows, beside a profile's tab and sidebar rows, what the command would run in that
+app while it is open: the menu item's path, the key, or that nothing was found. It is the same resolution without the
+press, on its own background queue so a slow app never delays a real command, with no access to the performer's
+caches. "Not found" is said only after every read answered. Answers are kept per process for 30 seconds (a title
+changes as a sidebar shows and hides) and asked only while a profile is shown.
+
 ## Consequences
 
 - Most apps work without a table entry, in any system language whose titles the catalog lists (English and

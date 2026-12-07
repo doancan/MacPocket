@@ -27,6 +27,14 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Trackpad:** Dene kartı parmaklarını canlı, son hareketi ve öndeki uygulamada ne yapacağını gösterir.
 - **Trackpad:** Deneme modu hareketleri çalıştırmadan gösterir; kartı daraltınca veya sayfadan çıkınca kapanır.
 - **Trackpad:** Her hareket satırında hareketin küçük bir çizimi var; eylemi olmayan hareketler soluk görünür.
+- **Trackpad:** Tüm hareketleri 15 dakika, 1 saat ya da yeniden açana dek duraklat; duraklatma yeniden başlatmadan sonra da sürer.
+- **Trackpad:** Bir Kestirmeler eylemi trackpad hareketlerini duraklatır ya da sürdürür.
+- **Trackpad:** İsteğe bağlı hafif bir dokunsal geri bildirim, eylemini çalıştıran her döndürme, kıstırma ve kaydırmayı onaylar.
+- **Trackpad:** Kıstırma ve dört parmakla kaydırma mesafesi kısa, normal ya da uzun olabilir.
+- **Trackpad:** Önerilen Ayarlar tek tıkla kullanışlı bir eylem seti atar; Varsayılanlara Dön baştan başlatır. İkisi de geri alınabilir.
+- **Trackpad:** Profiller uygulamasıyla ve kaç hareketi değiştirdiğiyle listelenir; bir profil başka bir uygulamaya kopyalanabilir.
+- **Trackpad:** Açık bir uygulamanın profilinde sekme ve kenar çubuğu eylemleri orada çalışacak menü komutunu ya da kısayolu gösterir.
+- **Trackpad:** Trackpad hareket ayarları bir dosyaya dışa aktarılıp yeniden içe aktarılabilir.
 
 ### Improved
 - **Trackpad:** Hareketleri tanımak her dokunma güncellemesinde eskisinin üçte biri kadar iş gerektiriyor; parmaklar trackpad’deyken daha az işlemci harcanır.
