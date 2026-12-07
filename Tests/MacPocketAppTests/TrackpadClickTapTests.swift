@@ -23,7 +23,7 @@ private final class Shared<Value: Sendable>: @unchecked Sendable {
     func stopObservingHardware() {}
 }
 
-private final class FakeClickTap: TrackpadClickTapping {
+private final class FakeClickTap: TrackpadEventTapping {
     private(set) var stopped = 0
     func stop() { stopped += 1 }
 }

@@ -205,20 +205,46 @@ struct TrackpadView: View {
         case .rotation:
             Divider()
             optionSwitch("Döndürdükçe tekrarla", isOn: $service.settings.continuousRotation, enabled: service.settings.isAssigned(.rotation))
-        case .side where service.settings.sideGesture == .swipe:
+        case .pinch where service.settings.pinchFingers == 2:
             Divider()
-            optionSwitch("Yönü ters çevir", isOn: $service.settings.invertSwipe,
-                         enabled: service.settings.isAssigned(.swipeLeft) || service.settings.isAssigned(.swipeRight))
+            optionSwitch("macOS’in yakınlaştırmasını engelle",
+                         detail: "Kıstırmaya eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan macOS yakınlaştırır.",
+                         isOn: $service.settings.blockSystemZoom, enabled: service.settings.isAssigned(.pinch))
+            motionTapNotice(.zoom)
+        case .side where service.settings.sideGesture == .swipe:
+            let swipes = service.settings.isAssigned(.swipeLeft) || service.settings.isAssigned(.swipeRight)
+            Divider()
+            optionSwitch("Yönü ters çevir", isOn: $service.settings.invertSwipe, enabled: swipes)
+            Divider()
+            optionSwitch("macOS’in masaüstü geçişini engelle",
+                         detail: "Kaydırmaya eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan macOS masaüstü değiştirir.",
+                         isOn: $service.settings.blockSystemSpacesSwipe, enabled: swipes)
+            motionTapNotice(.spacesSwipe)
         default:
             EmptyView()
         }
     }
 
-    private func optionSwitch(_ title: LocalizedStringKey, isOn: Binding<Bool>, enabled: Bool) -> some View {
-        Toggle(isOn: isOn) { Text(title).foregroundStyle(enabled ? .primary : .secondary) }
-            .pocketSwitchRow()
-            .disabled(!enabled)
-            .accessibilityLabel(Text(title))
+    /// The system refused the tap that holds back macOS's own motion.
+    @ViewBuilder private func motionTapNotice(_ motion: TrackpadSystemMotion) -> some View {
+        if service.motionTapFailed, service.settings.blockedSystemMotions.contains(motion) {
+            notice("macOS’in hareketi engellenemedi. Erişilebilirlik iznini kontrol edip yeniden dene.")
+        }
+    }
+
+    private func optionSwitch(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, isOn: Binding<Bool>, enabled: Bool) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                Text(title).foregroundStyle(enabled ? .primary : .secondary)
+                if let detail {
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .pocketSwitchRow()
+        .disabled(!enabled)
+        .accessibilityLabel(Text(title))
+        .accessibilityHint(detail.map { Text($0) } ?? Text(verbatim: ""))
     }
 
     @ViewBuilder private func footnote(for group: TrackpadGestureGroup) -> some View {

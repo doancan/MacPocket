@@ -1,8 +1,9 @@
 import AppKit
 import MacPocketCore
 
-/// The fingers on each trackpad, written by the contact stream's callback thread and read by the click tap's
-/// thread. Every reading is stamped with `now` on arrival, the same clock the tap reads.
+/// The fingers on each trackpad and the arbiter's reading of their touch, written by the contact stream's callback
+/// thread and read by the click and motion taps' threads. Every reading is stamped with `now` on arrival, the same
+/// clock the taps read.
 final class TrackpadFingerMonitor: @unchecked Sendable {
     private let lock = NSLock()
     private var board = TrackpadFingerBoard()
@@ -13,10 +14,10 @@ final class TrackpadFingerMonitor: @unchecked Sendable {
     /// Seconds on a monotonic clock that does not run during sleep.
     static func uptime() -> Double { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1_000_000_000 }
 
-    func record(device: UInt64, contacts: [SwitcherGestureContact]?) {
+    func record(device: UInt64, contacts: [SwitcherGestureContact]?, claim: TrackpadSessionClaim? = nil) {
         let time = now()
         lock.lock()
-        board.record(device: device, fingers: contacts?.count, at: time)
+        board.record(device: device, fingers: contacts?.count, claim: claim, at: time)
         lock.unlock()
     }
 
@@ -33,11 +34,19 @@ final class TrackpadFingerMonitor: @unchecked Sendable {
         defer { lock.unlock() }
         return board.fingers(at: time)
     }
+
+    /// The touches on trackpads that reported within `TrackpadFingerBoard.maximumAge`.
+    func touches() -> [TrackpadTouchReading] {
+        let time = now()
+        lock.lock()
+        defer { lock.unlock() }
+        return board.touches(at: time)
+    }
 }
 
 /// The click tap's decisions, on the tap's own thread. It reads only a snapshot the main actor publishes and the
 /// finger monitor: no Accessibility, no app lookups, nothing slow, because every left click on the Mac waits for it.
-final class TrackpadClickHandler: @unchecked Sendable {
+final class TrackpadClickHandler: TrackpadTapHandling, @unchecked Sendable {
     /// What the main actor knows, copied for the tap thread.
     struct Snapshot: Equatable, Sendable {
         var settings = TrackpadGestureSettings()
@@ -96,7 +105,6 @@ final class TrackpadClickHandler: @unchecked Sendable {
         lock.unlock()
     }
 
-    /// The tap to turn back on when the system disables it; nil once it is removed.
     func attach(_ tap: CFMachPort?) {
         lock.lock()
         self.tap = tap
@@ -109,6 +117,9 @@ final class TrackpadClickHandler: @unchecked Sendable {
         defer { lock.unlock() }
         return pairing.isIdle
     }
+
+    /// The left button's events, for `TrackpadEventTap`.
+    static let events = TrackpadEventTap.mask([CGEventType.leftMouseDown, .leftMouseUp, .leftMouseDragged].map(\.rawValue))
 
     /// Seconds since a press was last converted: such a press is also a three-finger tap, which must not act again.
     var secondsSinceConversion: Double {
@@ -192,48 +203,68 @@ final class TrackpadClickHandler: @unchecked Sendable {
     }
 }
 
-/// A running click tap: `TrackpadClickEventTap`, or a stand-in in tests.
-protocol TrackpadClickTapping: AnyObject {
+/// What a trackpad event tap calls on its own thread.
+protocol TrackpadTapHandling: AnyObject, Sendable {
+    /// The tap to turn back on when the system disables it; nil once it is removed.
+    func attach(_ tap: CFMachPort?)
+    /// The system turned the tap off (a slow callback, user input); turn it back on.
+    func reenable()
+    /// The event to deliver, or nil to swallow it.
+    func handle(_ type: CGEventType, _ event: CGEvent, proxy: CGEventTapProxy?) -> CGEvent?
+}
+
+/// A running trackpad tap: `TrackpadEventTap`, or a stand-in in tests.
+protocol TrackpadEventTapping: AnyObject {
     func stop()
 }
 
-/// A session event tap for the left button, on a thread of its own: a busy main thread must never hold up
-/// clicks in other apps. Removing it stops the thread.
-final class TrackpadClickEventTap: TrackpadClickTapping, @unchecked Sendable {
+/// A session event tap on a thread of its own: a busy main thread must never hold up input in other apps.
+/// Removing it stops the thread.
+final class TrackpadEventTap: TrackpadEventTapping, @unchecked Sendable {
+    /// The callback's context. The tap thread holds this object until its run loop returns, so a callback in
+    /// flight during `stop` still finds its handler.
+    private final class Context {
+        let handler: any TrackpadTapHandling
+        init(_ handler: any TrackpadTapHandling) { self.handler = handler }
+    }
+
     private let tap: CFMachPort
     private let source: CFRunLoopSource
+    private let context: Context
     private let lock = NSLock()
     private var runLoop: CFRunLoop?
     private var stopped = false
 
-    private init(tap: CFMachPort, source: CFRunLoopSource) {
+    private init(tap: CFMachPort, source: CFRunLoopSource, context: Context) {
         self.tap = tap
         self.source = source
+        self.context = context
     }
 
+    static func mask(_ types: [UInt32]) -> CGEventMask { types.reduce(CGEventMask(0)) { $0 | CGEventMask(1) << CGEventMask($1) } }
+
     /// Nil when the system refuses the tap (Accessibility not granted, or revoked meanwhile).
-    static func start(handler: TrackpadClickHandler) -> TrackpadClickEventTap? {
+    static func start(handler: any TrackpadTapHandling, events: CGEventMask, name: String) -> TrackpadEventTap? {
         let callback: CGEventTapCallBack = { proxy, type, event, context in
             guard let context else { return Unmanaged.passUnretained(event) }
-            let handler = Unmanaged<TrackpadClickHandler>.fromOpaque(context).takeUnretainedValue()
+            let handler = Unmanaged<Context>.fromOpaque(context).takeUnretainedValue().handler
             if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
                 handler.reenable()
                 return Unmanaged.passUnretained(event)
             }
             return handler.handle(type, event, proxy: proxy).map { Unmanaged.passUnretained($0) }
         }
-        let mask = [CGEventType.leftMouseDown, .leftMouseUp, .leftMouseDragged].reduce(CGEventMask(0)) { $0 | CGEventMask(1 << $1.rawValue) }
-        // The handler outlives the tap: the service owns it for its whole life.
-        guard let created = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
-                                              callback: callback, userInfo: Unmanaged.passUnretained(handler).toOpaque()) else { return nil }
+        let context = Context(handler)
+        guard let created = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: events,
+                                              callback: callback, userInfo: Unmanaged.passUnretained(context).toOpaque()) else { return nil }
         guard let source = CFMachPortCreateRunLoopSource(nil, created, 0) else {
             CFMachPortInvalidate(created)
             return nil
         }
-        let eventTap = TrackpadClickEventTap(tap: created, source: source)
+        let eventTap = TrackpadEventTap(tap: created, source: source, context: context)
         handler.attach(created)
         let thread = Thread { eventTap.run() }
-        thread.name = "MacPocket trackpad click tap"
+        thread.name = name
         thread.qualityOfService = .userInteractive
         thread.start()
         return eventTap

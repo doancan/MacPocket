@@ -29,11 +29,15 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         receiver = nil
     }
 
-    func process(device: UInt64, contacts: [SwitcherGestureContact]?, timestamp: Double) {
+    /// Returns the arbiter's reading of the device's touch after this frame; nil while no arbiter runs.
+    @discardableResult
+    func process(device: UInt64, contacts: [SwitcherGestureContact]?, timestamp: Double) -> TrackpadSessionClaim? {
         lock.lock()
         let events = arbiter?.process(device: device, contacts: contacts, timestamp: timestamp) ?? [], epoch = generation
+        let claim = arbiter?.claim(device: device)
         lock.unlock()
         for event in events { deliver(event, epoch: epoch) }
+        return claim
     }
 
     private func deliver(_ event: TrackpadGestureEvent, epoch: UUID) {
@@ -50,10 +54,15 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
 /// Trackpad gestures for the Trackpad module. Listens to the shared contact stream only while the module runs, the
 /// switch is on and some gesture has an action; the window switcher's swipes keep their own subscription.
 ///
-/// The three-finger click is not a contact gesture: a left-button event tap (`TrackpadClickEventTap`) converts the
-/// press, reading the live finger count the contact stream publishes. The tap exists only while the click slot has
+/// The three-finger click is not a contact gesture: a left-button event tap (`TrackpadClickHandler` on a
+/// `TrackpadEventTap`) converts the press, reading the live finger count the contact stream publishes. The tap exists only while the click slot has
 /// an action, the module runs, the switch is on and Accessibility is trusted, and it outlives those conditions
 /// only until a press it converted is released.
+///
+/// Holding back macOS's own zoom and Spaces swipe is a second tap (`TrackpadMotionHandler` on a
+/// `TrackpadEventTap`), on gesture events only. It exists while one of those options is on with its motion
+/// assigned, the module runs, the switch is on and Accessibility is trusted, and goes at once otherwise: the
+/// receiver of a sequence it held back never saw its start, so nothing waits for an end (ADR 0013).
 ///
 /// The arbiter assumes the default trackpad aspect (`TrackpadGestureArbiter.Configuration.defaultAspect`): the
 /// multitouch driver reports no surface size without one more private call per device, and a few percent of
@@ -76,6 +85,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     @Published private(set) var listening = false
     /// The system refused the click tap; retried when settings change or MacPocket becomes active.
     @Published private(set) var clickTapFailed = false
+    /// The system refused the motion tap; retried like the click tap.
+    @Published private(set) var motionTapFailed = false
     @Published private(set) var conflicts: Set<TrackpadGestureConflict> = []
     /// The system's three-finger drag is on: the three-finger click has no effect (no tap at all).
     @Published private(set) var systemThreeFingerDrag = false
@@ -96,11 +107,15 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     private var activationObserver: NSObjectProtocol?
     private let fingers: TrackpadFingerMonitor
     private let clickHandler: TrackpadClickHandler
-    private var clickTap: (any TrackpadClickTapping)?
+    private var clickTap: (any TrackpadEventTapping)?
     /// Starts the click tap; nil means no tap can exist (tests without a stand-in).
-    private let startClickTap: ((TrackpadClickHandler) -> (any TrackpadClickTapping)?)?
+    private let startClickTap: ((TrackpadClickHandler) -> (any TrackpadEventTapping)?)?
+    private let motionHandler: TrackpadMotionHandler
+    private var motionTap: (any TrackpadEventTapping)?
+    /// Starts the motion tap; nil means no tap can exist (tests without a stand-in).
+    private let startMotionTap: ((TrackpadMotionHandler) -> (any TrackpadEventTapping)?)?
     private var frontmostObserver: NSObjectProtocol?
-    /// Follows Accessibility while the click is wanted: the tap must go when trust is revoked.
+    /// Follows Accessibility while a tap is wanted: a tap must go when trust is revoked.
     private var permissionTimer: Timer?
 
     init(defaults: UserDefaults = .standard, stream: TrackpadContactStream = .shared, executor: (any InputActionPerforming)? = nil,
@@ -110,7 +125,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
          systemPreferences: @escaping () -> [[String: Any]] = TrackpadGestureService.readSystemPreferences,
          fingers: TrackpadFingerMonitor = TrackpadFingerMonitor(),
          secureInput: @escaping @Sendable () -> Bool = { IsSecureEventInputEnabled() },
-         startClickTap: ((TrackpadClickHandler) -> (any TrackpadClickTapping)?)? = nil) {
+         startClickTap: ((TrackpadClickHandler) -> (any TrackpadEventTapping)?)? = nil,
+         startMotionTap: ((TrackpadMotionHandler) -> (any TrackpadEventTapping)?)? = nil) {
         self.systemPreferences = systemPreferences
         self.fingers = fingers
         let performer = ClickActionForwarder()
@@ -120,7 +136,10 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
                                    becameIdle: { performer.becameIdle() })
             : TrackpadClickHandler(fingers: fingers, secureInput: secureInput, perform: { binding in performer.forward(binding) },
                                    becameIdle: { performer.becameIdle() }, leftButtonIsDown: { true }, releaseMiddleButton: { _ in })
-        self.startClickTap = startClickTap ?? (usesHardware ? { TrackpadClickEventTap.start(handler: $0) } : nil)
+        self.startClickTap = startClickTap ?? (usesHardware ? { TrackpadEventTap.start(handler: $0, events: TrackpadClickHandler.events, name: "MacPocket trackpad click tap") } : nil)
+        motionHandler = usesHardware ? TrackpadMotionHandler(fingers: fingers) : TrackpadMotionHandler(fingers: fingers, commandDown: { false })
+        self.startMotionTap = startMotionTap
+            ?? (usesHardware ? { TrackpadEventTap.start(handler: $0, events: TrackpadMotionHandler.events, name: "MacPocket trackpad motion tap") } : nil)
         self.defaults = defaults
         self.secondsSinceLeftClick = secondsSinceLeftClick
         self.frontmostApplication = frontmostApplication
@@ -139,6 +158,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.clickTapFailed = false
+                self?.motionTapFailed = false
                 self?.refreshEnvironment()
             }
         }
@@ -193,8 +213,8 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         let needsStream = wanted != nil || (available && settings.convertsClicks(systemThreeFingerDrag: systemThreeFingerDrag))
         if needsStream, !listening {
             stream.subscribe(self, sink: { [relay, fingers] device, contacts, timestamp in
-                                 fingers.record(device: device, contacts: contacts)
-                                 relay.process(device: device, contacts: contacts, timestamp: timestamp)
+                                 let claim = relay.process(device: device, contacts: contacts, timestamp: timestamp)
+                                 fingers.record(device: device, contacts: contacts, claim: claim)
                              },
                              devicesChanged: { [weak self] _ in self?.restartRecognizer() },
                              willSleep: { [relay, fingers] in
@@ -207,7 +227,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
             fingers.reset()
             listening = false
         }
-        configureClickTap()
+        configureTaps()
     }
 
     private func restartRecognizer() {
@@ -216,12 +236,14 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         relay.configure(activeConfiguration) { [weak self] event in self?.handle(event) }
     }
 
-    // MARK: - Three-finger click
+    // MARK: - Event taps
 
-    /// Creates or removes the click tap and publishes what it reads. A tap holding a converted press stays until
-    /// that press is released (`clickReleased`), so a middle-button down never goes without its up.
-    private func configureClickTap() {
-        let wanted = moduleRunning && settings.convertsClicks(systemThreeFingerDrag: systemThreeFingerDrag) && startClickTap != nil && stream.isAvailable
+    /// Creates or removes both taps, the permission timer and the frontmost-app observer they share, and publishes
+    /// what the taps read.
+    private func configureTaps() {
+        let clickWanted = moduleRunning && settings.convertsClicks(systemThreeFingerDrag: systemThreeFingerDrag) && startClickTap != nil && stream.isAvailable
+        let motionWanted = moduleRunning && !settings.blockedSystemMotions.isEmpty && startMotionTap != nil && stream.isAvailable
+        let wanted = clickWanted || motionWanted
         if wanted, permissionTimer == nil {
             let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshTrust() } }
             timer.tolerance = 0.3
@@ -231,22 +253,35 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
             permissionTimer?.invalidate()
             permissionTimer = nil
         }
-        publishClickSnapshot()
-        let active = wanted && (trusted || !usesHardware)
+        publishSnapshots()
+        let permitted = trusted || !usesHardware
+        configureClickTap(active: clickWanted && permitted)
+        if !clickWanted, clickTapFailed { clickTapFailed = false }
+        configureMotionTap(active: motionWanted && permitted)
+        if !motionWanted, motionTapFailed { motionTapFailed = false }
+        observeFrontmost(clickTap != nil || motionTap != nil)
+    }
+
+    /// A tap holding a converted press stays until that press is released (`clickReleased`), so a middle-button
+    /// down never goes without its up.
+    private func configureClickTap(active: Bool) {
         if active, clickTap == nil, !clickTapFailed, let startClickTap {
-            if let created = startClickTap(clickHandler) {
-                clickTap = created
-                observeFrontmost(true)
-            } else {
-                clickTapFailed = true
-            }
+            if let created = startClickTap(clickHandler) { clickTap = created } else { clickTapFailed = true }
         } else if !active, let clickTap, clickHandler.isIdle {
             clickTap.stop()
             clickHandler.attach(nil)
             self.clickTap = nil
-            observeFrontmost(false)
         }
-        if !wanted, clickTapFailed { clickTapFailed = false }
+    }
+
+    private func configureMotionTap(active: Bool) {
+        if active, motionTap == nil, !motionTapFailed, let startMotionTap {
+            if let created = startMotionTap(motionHandler) { motionTap = created } else { motionTapFailed = true }
+        } else if !active, let motionTap {
+            motionTap.stop()
+            motionHandler.attach(nil)
+            self.motionTap = nil
+        }
     }
 
     private func refreshTrust() {
@@ -254,24 +289,31 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         guard nowTrusted != trusted else { return }
         trusted = nowTrusted
         clickTapFailed = false
-        configureClickTap()
+        motionTapFailed = false
+        configureTaps()
     }
 
-    private func publishClickSnapshot() {
-        let slots = [settings.bindings[TrackpadGesture.threeFingerClick.rawValue]]
-            + settings.profiles.values.map { $0[TrackpadGesture.threeFingerClick.rawValue] }
-        let actions = Set(slots.compactMap { $0?.action }.filter { $0 != .native })
-        clickHandler.publish(.init(settings: settings, systemThreeFingerDrag: systemThreeFingerDrag, application: frontmostApplication(),
-                                   availableActions: actions.filter { executor.isAvailable($0) },
-                                   accepting: moduleRunning && (trusted || !usesHardware)))
+    private func publishSnapshots() {
+        let application = frontmostApplication(), accepting = moduleRunning && (trusted || !usesHardware)
+        clickHandler.publish(.init(settings: settings, systemThreeFingerDrag: systemThreeFingerDrag, application: application,
+                                   availableActions: availableActions(for: [.threeFingerClick]), accepting: accepting))
+        motionHandler.publish(.init(settings: settings, application: application,
+                                    availableActions: availableActions(for: TrackpadSystemMotion.allCases.flatMap(\.slots)), accepting: accepting))
+    }
+
+    /// The actions assigned to `slots` anywhere that can run now.
+    private func availableActions(for slots: [TrackpadGesture]) -> Set<MouseButtonAction> {
+        let bindings = ([settings.bindings] + Array(settings.profiles.values)).flatMap { map in slots.compactMap { map[$0.rawValue] } }
+        return Set(bindings.map(\.action).filter { $0 != .native && executor.isAvailable($0) })
     }
 
     private func observeFrontmost(_ observe: Bool) {
+        guard observe != (frontmostObserver != nil) else { return }
         if let frontmostObserver { NSWorkspace.shared.notificationCenter.removeObserver(frontmostObserver) }
         frontmostObserver = nil
         guard observe else { return }
         frontmostObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.publishClickSnapshot() }
+            MainActor.assumeIsolated { self?.publishSnapshots() }
         }
     }
 
@@ -282,7 +324,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     }
 
     /// The tap released its last converted press: remove it now if it is no longer wanted.
-    fileprivate func clickReleased() { configureClickTap() }
+    fileprivate func clickReleased() { configureTaps() }
 
     /// Posting a click or keys needs Accessibility; without it the gesture does nothing rather than half-working.
     /// The frontmost app is read here, when the gesture fires, so its profile or exclusion applies.
@@ -305,10 +347,12 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     }
     /// Feeds a constructed (never posted) event through the click tap's handler, as the tap thread would.
     func diagnosticClick(_ type: CGEventType, _ event: CGEvent) -> CGEvent? { clickHandler.handle(type, event) }
+    /// Feeds a constructed (never posted) gesture event through the motion tap's handler; nil when it was dropped.
+    func diagnosticMotion(_ type: CGEventType, _ event: CGEvent) -> CGEvent? { motionHandler.handle(type, event) }
     var moduleDiagnosticResources: [String: Int] {
         ["observer": activationObserver == nil ? 0 : 1, "listening": listening ? 1 : 0, "recognizer": activeConfiguration == nil ? 0 : 1,
          "clickTap": clickTap == nil ? 0 : 1, "clickHeld": clickHandler.isIdle ? 0 : 1, "clickTimer": permissionTimer?.isValid == true ? 1 : 0,
-         "frontmostObserver": frontmostObserver == nil ? 0 : 1]
+         "frontmostObserver": frontmostObserver == nil ? 0 : 1, "motionTap": motionTap == nil ? 0 : 1]
     }
     #endif
 }

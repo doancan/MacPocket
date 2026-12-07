@@ -1,0 +1,275 @@
+import XCTest
+@testable import MacPocketCore
+
+final class TrackpadSystemMotionEventTests: XCTestCase {
+    func testOnlyZoomAndDockSwipesAreRead() {
+        let zoom = TrackpadSystemMotionEvent(eventType: 29, hidType: 8, phase: 1, swipeMotion: 0, command: false)
+        XCTAssertEqual(zoom, .init(motion: .zoom, phase: .began))
+        let swipe = TrackpadSystemMotionEvent(eventType: 30, hidType: 23, phase: 2, swipeMotion: 1, command: true)
+        XCTAssertEqual(swipe, .init(motion: .spacesSwipe, phase: .changed, horizontal: true, command: true))
+        XCTAssertEqual(TrackpadSystemMotionEvent(eventType: 30, hidType: 23, phase: 1, swipeMotion: 2, command: false)?.horizontal, false,
+                       "Mission Control's vertical swipe")
+        // Rotation, navigation swipes, smart magnify, other HID types on either event type, other event types.
+        for (type, hid) in [(29, 5), (29, 16), (29, 22), (29, 23), (30, 8), (30, 16), (31, 23), (22, 8)] as [(Int64, Int64)] {
+            XCTAssertNil(TrackpadSystemMotionEvent(eventType: type, hidType: hid, phase: 1, swipeMotion: 1, command: false), "\(type)/\(hid)")
+        }
+    }
+
+    func testPhasesFollowTheGesturePhaseBits() {
+        func phase(_ raw: Int64) -> TrackpadSystemMotionEvent.Phase? {
+            TrackpadSystemMotionEvent(eventType: 29, hidType: 8, phase: raw, swipeMotion: 0, command: false)?.phase
+        }
+        XCTAssertEqual(phase(128), .mayBegin)
+        XCTAssertEqual(phase(1), .began)
+        XCTAssertEqual(phase(2), .changed)
+        XCTAssertEqual(phase(4), .ended)
+        XCTAssertEqual(phase(8), .ended, "cancelled ends the sequence too")
+        XCTAssertEqual(phase(0), .other)
+        XCTAssertEqual(phase(3), .other)
+    }
+}
+
+final class TrackpadSystemMotionGateTests: XCTestCase {
+    private func zoom(_ phase: TrackpadSystemMotionEvent.Phase) -> TrackpadSystemMotionEvent { .init(motion: .zoom, phase: phase) }
+
+    func testOneDecisionAtTheStartHoldsUntilTheEnd() {
+        var gate = TrackpadSystemMotionGate()
+        var decisions = 0
+        var verdict = true
+        func drop(_ event: TrackpadSystemMotionEvent) -> Bool { gate.shouldDrop(event) { decisions += 1; return verdict } }
+        XCTAssertTrue(drop(zoom(.began)))
+        verdict = false
+        XCTAssertTrue(drop(zoom(.changed)), "whatever changes, the sequence keeps its verdict")
+        XCTAssertTrue(drop(zoom(.other)))
+        XCTAssertFalse(gate.isIdle)
+        XCTAssertTrue(drop(zoom(.ended)), "its end is dropped with it")
+        XCTAssertTrue(gate.isIdle)
+        XCTAssertEqual(decisions, 1)
+        XCTAssertFalse(drop(zoom(.changed)), "no sequence: passes")
+        XCTAssertEqual(decisions, 1, "only a start decides")
+    }
+
+    func testAPassedSequenceIsNeverCutShort() {
+        var gate = TrackpadSystemMotionGate()
+        var verdict = false
+        func drop(_ event: TrackpadSystemMotionEvent) -> Bool { gate.shouldDrop(event) { verdict } }
+        XCTAssertFalse(drop(zoom(.began)))
+        verdict = true
+        XCTAssertFalse(drop(zoom(.changed)), "a receiver that saw the start gets the rest")
+        XCTAssertFalse(drop(zoom(.ended)))
+    }
+
+    func testABeganAfterItsMayBeginKeepsThatVerdict() {
+        var gate = TrackpadSystemMotionGate()
+        var verdict = false
+        func drop(_ event: TrackpadSystemMotionEvent) -> Bool { gate.shouldDrop(event) { verdict } }
+        XCTAssertFalse(drop(zoom(.mayBegin)))
+        verdict = true
+        XCTAssertFalse(drop(zoom(.began)), "the may-begin already reached the app; its sequence continues")
+        XCTAssertFalse(drop(zoom(.ended)))
+        XCTAssertTrue(drop(zoom(.mayBegin)))
+        verdict = false
+        XCTAssertTrue(drop(zoom(.began)))
+        XCTAssertTrue(drop(zoom(.ended)))
+    }
+
+    func testASequenceWhoseEndNeverCameEndsAtTheNextStart() {
+        var gate = TrackpadSystemMotionGate()
+        var verdict = true
+        func drop(_ event: TrackpadSystemMotionEvent) -> Bool { gate.shouldDrop(event) { verdict } }
+        XCTAssertTrue(drop(zoom(.began)))
+        XCTAssertTrue(drop(zoom(.changed)))
+        verdict = false
+        XCTAssertFalse(drop(zoom(.began)), "a new began decides again")
+        XCTAssertFalse(drop(zoom(.changed)))
+    }
+
+    func testMotionsAreDecidedApartAndResetForgetsThem() {
+        var gate = TrackpadSystemMotionGate()
+        XCTAssertTrue(gate.shouldDrop(zoom(.began)) { true })
+        XCTAssertFalse(gate.shouldDrop(.init(motion: .spacesSwipe, phase: .began)) { false })
+        XCTAssertTrue(gate.shouldDrop(zoom(.changed)) { false })
+        XCTAssertFalse(gate.shouldDrop(.init(motion: .spacesSwipe, phase: .ended)) { true })
+        gate.reset()
+        XCTAssertTrue(gate.isIdle)
+        XCTAssertFalse(gate.shouldDrop(zoom(.ended)) { true }, "after a reset the rest of a sequence passes")
+    }
+}
+
+final class TrackpadSystemMotionPolicyTests: XCTestCase {
+    private let browser = "com.example.browser"
+
+    private func context(zoom: Bool = true, swipe: Bool = true, application: String? = "com.example.browser",
+                         pinchApplication: String? = nil, accepting: Bool = true) -> TrackpadSystemMotionPolicy.Context {
+        var settings = TrackpadGestureSettings()
+        settings.enabled = true
+        settings.blockSystemZoom = zoom
+        settings.blockSystemSpacesSwipe = swipe
+        settings.set(.init(.closeTab), for: .pinchClose, application: pinchApplication)
+        settings.set(.init(.leftSidebar), for: .swipeRight, application: nil)
+        return .init(settings: settings, application: application, availableActions: [.closeTab, .leftSidebar], accepting: accepting)
+    }
+
+    private func touches(_ fingers: Int, _ claim: TrackpadSessionClaim?) -> [TrackpadTouchReading] { [.init(fingers: fingers, claim: claim)] }
+
+    private let zoomStart = TrackpadSystemMotionEvent(motion: .zoom, phase: .began)
+    private let swipeStart = TrackpadSystemMotionEvent(motion: .spacesSwipe, phase: .began)
+
+    func testAPendingOrClaimedTouchOfTheAssignedMotionIsHeldBack() {
+        XCTAssertTrue(TrackpadSystemMotionPolicy.blocks(zoomStart, context: context(), touches: touches(2, .pending)))
+        XCTAssertTrue(TrackpadSystemMotionPolicy.blocks(zoomStart, context: context(), touches: touches(2, .pinch)))
+        XCTAssertTrue(TrackpadSystemMotionPolicy.blocks(swipeStart, context: context(), touches: touches(4, .pending)))
+        XCTAssertTrue(TrackpadSystemMotionPolicy.blocks(swipeStart, context: context(), touches: touches(4, .swipe)))
+    }
+
+    func testATouchReadAsSomethingElsePasses() {
+        for claim in [TrackpadSessionClaim.rotation, .swipe, .other, nil] {
+            XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(zoomStart, context: context(), touches: touches(2, claim)), "\(String(describing: claim))")
+        }
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(swipeStart, context: context(), touches: touches(4, .pinch)))
+    }
+
+    func testOtherFingerCountsOrNoFreshTouchPass() {
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(zoomStart, context: context(), touches: touches(3, .pending)))
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(swipeStart, context: context(), touches: touches(3, .pending)),
+                       "Spaces on three fingers is not the swipe MacPocket runs")
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(zoomStart, context: context(), touches: []), "stale or no finger data: fail open")
+    }
+
+    func testCommandLetsTheSystemGestureThrough() {
+        let commandZoom = TrackpadSystemMotionEvent(motion: .zoom, phase: .began, command: true)
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(commandZoom, context: context(), touches: touches(2, .pending)))
+        let commandSwipe = TrackpadSystemMotionEvent(motion: .spacesSwipe, phase: .began, command: true)
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(commandSwipe, context: context(), touches: touches(4, .pending)))
+    }
+
+    func testOnlyAppsWithTheGestureAssignedAreAffected() {
+        let pinchInBrowserOnly = context(pinchApplication: browser)
+        XCTAssertTrue(TrackpadSystemMotionPolicy.blocks(zoomStart, context: pinchInBrowserOnly, touches: touches(2, .pending)))
+        var elsewhere = pinchInBrowserOnly
+        elsewhere.application = "com.example.maps"
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(zoomStart, context: elsewhere, touches: touches(2, .pending)), "zoom works where no pinch is assigned")
+        var optedOut = context()
+        optedOut.settings.set(.init(.native), for: .pinchClose, application: browser)
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(zoomStart, context: optedOut, touches: touches(2, .pending)))
+        var excluded = context()
+        excluded.settings.excludedBundleIDs = [browser]
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(swipeStart, context: excluded, touches: touches(4, .pending)))
+        var unavailable = context()
+        unavailable.availableActions = []
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(zoomStart, context: unavailable, touches: touches(2, .pending)),
+                       "an action that cannot run must not cost the person their zoom")
+    }
+
+    func testTheOptionsAndTheirPreconditions() {
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(zoomStart, context: context(zoom: false), touches: touches(2, .pending)))
+        XCTAssertTrue(TrackpadSystemMotionPolicy.blocks(swipeStart, context: context(zoom: false), touches: touches(4, .pending)), "one switch per motion")
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(swipeStart, context: context(swipe: false), touches: touches(4, .pending)))
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(zoomStart, context: context(accepting: false), touches: touches(2, .pending)))
+        var threeFingerPinch = context()
+        threeFingerPinch.settings.pinchFingers = 3
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(zoomStart, context: threeFingerPinch, touches: touches(2, .pending)),
+                       "a three-finger pinch never collides with the system's two-finger zoom")
+        var halfTaps = context()
+        halfTaps.settings.sideGesture = .halfTaps
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(swipeStart, context: halfTaps, touches: touches(4, .pending)))
+        var off = context()
+        off.settings.enabled = false
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(zoomStart, context: off, touches: touches(2, .pending)))
+        let vertical = TrackpadSystemMotionEvent(motion: .spacesSwipe, phase: .began, horizontal: false)
+        XCTAssertFalse(TrackpadSystemMotionPolicy.blocks(vertical, context: context(), touches: touches(4, .pending)), "Mission Control passes")
+    }
+}
+
+final class TrackpadSystemMotionSettingsTests: XCTestCase {
+    func testBlockingIsOffByDefaultAndNeedsAnAssignedMotion() throws {
+        var settings = TrackpadGestureSettings()
+        XCTAssertFalse(settings.blockSystemZoom)
+        XCTAssertFalse(settings.blockSystemSpacesSwipe)
+        settings.enabled = true
+        settings.blockSystemZoom = true
+        settings.blockSystemSpacesSwipe = true
+        XCTAssertEqual(settings.blockedSystemMotions, [], "nothing assigned: nothing to hold back, no tap")
+        settings.set(.init(.closeTab), for: .pinchOpen, application: "com.example.browser")
+        XCTAssertEqual(settings.blockedSystemMotions, [.zoom], "a profile's assignment counts")
+        settings.set(.init(.leftSidebar), for: .swipeLeft, application: nil)
+        XCTAssertEqual(settings.blockedSystemMotions, [.zoom, .spacesSwipe])
+        settings.pinchFingers = 3
+        settings.sideGesture = .halfTaps
+        XCTAssertEqual(settings.blockedSystemMotions, [])
+        settings.pinchFingers = 2
+        settings.enabled = false
+        XCTAssertEqual(settings.blockedSystemMotions, [])
+    }
+
+    func testSettingsSavedBeforeTheOptionsLoadWithThemOff() throws {
+        let defaults = UserDefaults(suiteName: "TrackpadSystemMotionSettingsTests-\(UUID().uuidString)")!
+        var settings = TrackpadGestureSettings()
+        settings.enabled = true
+        settings.save(to: defaults)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: TrackpadGestureSettings.storageKey))) as? [String: Any])
+        object["blockSystemZoom"] = nil
+        object["blockSystemSpacesSwipe"] = nil
+        defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: TrackpadGestureSettings.storageKey)
+        let loaded = TrackpadGestureSettings.load(from: defaults)
+        XCTAssertTrue(loaded.enabled, "the rest is kept")
+        XCTAssertFalse(loaded.blockSystemZoom)
+        XCTAssertFalse(loaded.blockSystemSpacesSwipe)
+        settings.blockSystemZoom = true
+        settings.save(to: defaults)
+        XCTAssertTrue(TrackpadGestureSettings.load(from: defaults).blockSystemZoom)
+    }
+
+    func testTheZoomWarningGoesWhileZoomIsHeldBackButTheSpacesWarningStays() {
+        var settings = TrackpadGestureSettings()
+        settings.set(.init(.closeTab), for: .pinchClose, application: nil)
+        settings.set(.init(.leftSidebar), for: .swipeRight, application: nil)
+        let preferences: [[String: Any]] = [[TrackpadSystemGestures.pinchKey: 1, TrackpadSystemGestures.fourFingerHorizontalSwipeKey: 2]]
+        XCTAssertTrue(TrackpadSystemGestures.conflicts(with: settings, preferences: preferences).isSuperset(of: [.systemZoom, .systemSpacesSwipe]))
+        settings.blockSystemZoom = true
+        settings.blockSystemSpacesSwipe = true
+        let conflicts = TrackpadSystemGestures.conflicts(with: settings, preferences: preferences)
+        XCTAssertFalse(conflicts.contains(.systemZoom))
+        XCTAssertTrue(conflicts.contains(.systemSpacesSwipe), "unverified on a live Mac: the advice stays (ADR 0013)")
+    }
+}
+
+final class TrackpadSessionClaimTests: XCTestCase {
+    private func two(_ spread: Double) -> [SwitcherGestureContact] {
+        [.init(id: 1, x: 0.5 - spread, y: 0.5), .init(id: 2, x: 0.5 + spread, y: 0.5)]
+    }
+
+    func testTheArbiterReportsPendingThenThePinchUntilTheFingersLift() {
+        var arbiter = TrackpadGestureArbiter(configuration: .init(pinch: true))
+        XCTAssertNil(arbiter.claim(device: 1))
+        _ = arbiter.process(device: 1, contacts: [], timestamp: 0)
+        XCTAssertNil(arbiter.claim(device: 1), "no fingers: no session")
+        _ = arbiter.process(device: 1, contacts: two(0.1), timestamp: 0.01)
+        XCTAssertEqual(arbiter.claim(device: 1), .pending)
+        var fired: [TrackpadGestureEvent] = []
+        for step in 1...10 { fired += arbiter.process(device: 1, contacts: two(0.1 + Double(step) * 0.01), timestamp: 0.01 + Double(step) * 0.01) }
+        XCTAssertEqual(fired, [.pinch(.open, fingers: 2)])
+        XCTAssertEqual(arbiter.claim(device: 1), .pinch, "still the pinch's touch after it fired")
+        _ = arbiter.process(device: 1, contacts: [], timestamp: 0.2)
+        XCTAssertNil(arbiter.claim(device: 1))
+    }
+
+    func testAScrollIsNotOurs() {
+        var arbiter = TrackpadGestureArbiter(configuration: .init(pinch: true))
+        _ = arbiter.process(device: 1, contacts: [], timestamp: 0)
+        for step in 0...10 {
+            let y = 0.3 + Double(step) * 0.03
+            _ = arbiter.process(device: 1, contacts: [.init(id: 1, x: 0.4, y: y), .init(id: 2, x: 0.6, y: y)], timestamp: Double(step) * 0.01)
+        }
+        XCTAssertEqual(arbiter.claim(device: 1), .other)
+    }
+
+    func testTheBoardKeepsTheClaimOfFreshTouchesOnly() {
+        var board = TrackpadFingerBoard()
+        board.record(device: 1, fingers: 2, claim: .pinch, at: 1)
+        board.record(device: 2, fingers: 4, at: 1.05)
+        XCTAssertEqual(board.touches(at: 1.06).sorted { $0.fingers < $1.fingers }, [.init(fingers: 2, claim: .pinch), .init(fingers: 4, claim: nil)])
+        XCTAssertEqual(board.touches(at: 1.12), [.init(fingers: 4, claim: nil)], "the first touch went stale")
+        XCTAssertEqual(board.touches(at: 2), [])
+    }
+}

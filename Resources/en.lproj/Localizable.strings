@@ -5836,6 +5836,11 @@
 "Üç parmak" = "Three fingers";
 "Döndürdükçe tekrarla" = "Repeat while rotating";
 "Yönü ters çevir" = "Reverse direction";
+"macOS’in yakınlaştırmasını engelle" = "Block macOS zoom";
+"Kıstırmaya eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan macOS yakınlaştırır." = "In apps where a pinch has an action. Start the gesture while holding ⌘ and macOS zooms.";
+"macOS’in masaüstü geçişini engelle" = "Block macOS Space switching";
+"Kaydırmaya eylem atadığın uygulamalarda. Hareketi ⌘ basılıyken başlatırsan macOS masaüstü değiştirir." = "In apps where a swipe has an action. Start the gesture while holding ⌘ and macOS switches Spaces.";
+"macOS’in hareketi engellenemedi. Erişilebilirlik iznini kontrol edip yeniden dene." = "Couldn’t block the macOS gesture. Check Accessibility access and try again.";
 "Dört parmakla dokunma, “Dört parmakla sola ve sağa” bölümünde sol ve sağ yarıya ayrıldı." = "The four-finger tap is split into left and right halves under “Four Fingers Left and Right”.";
 "Kenar çubuğu eylemleri uygulamanın kendi menü komutunu kullanır." = "Sidebar actions use the app’s own menu command.";
 "Parmakları kaydırmadan dokun ve kaldır." = "Touch and lift without sliding your fingers.";

@@ -108,6 +108,10 @@ public struct TrackpadGestureSettings: DefaultedSettings, Equatable, Sendable {
     public var sideGesture = TrackpadSideGesture.swipe
     /// A physical swipe to the right runs the `swipeLeft` slot and the other way round.
     public var invertSwipe = false
+    /// Hold back macOS's own pinch-to-zoom while a two-finger pinch is MacPocket's in the frontmost app.
+    public var blockSystemZoom = false
+    /// Hold back macOS's four-finger swipe between Spaces while a swipe is MacPocket's in the frontmost app.
+    public var blockSystemSpacesSwipe = false
     public static let storageKey = "MacPocket.trackpadGestures.settings"
     static let maximumStoredBytes = 1_048_576
 
@@ -185,6 +189,18 @@ public struct TrackpadGestureSettings: DefaultedSettings, Equatable, Sendable {
         guard taps || rotation || pinch || swipe else { return nil }
         return .init(taps: taps, rotation: rotation, pinch: pinch, swipe: swipe, pinchFingers: pinchFingers,
                      degreesPerStep: rotationSensitivity.degreesPerStep, continuousRotation: continuousRotation, aspect: aspect)
+    }
+
+    /// The system responses to hold back in some app: the option is on, the motion is the one the system answers
+    /// (two-finger pinch, four-finger swipe) and its slot has an action somewhere. Empty means no tap is needed.
+    public var blockedSystemMotions: Set<TrackpadSystemMotion> {
+        guard enabled else { return [] }
+        return Set(TrackpadSystemMotion.allCases.filter { motion in
+            switch motion {
+            case .zoom: blockSystemZoom && pinchFingers == 2
+            case .spacesSwipe: blockSystemSpacesSwipe
+            }
+        }.filter { motion in motion.slots.contains { isAssigned($0) } })
     }
 
     /// Whether three-finger presses of the trackpad are watched: the click is not recognized by the arbiter but by
@@ -301,7 +317,7 @@ public enum TrackpadSystemGestures {
         var conflicts = Set<TrackpadGestureConflict>()
         if settings.isAssigned(.threeFingerTap), on(threeFingerTapKey) { conflicts.insert(.systemLookUp) }
         if settings.isAssigned(.threeFingerClick), threeFingerDragIsOn(preferences) { conflicts.insert(.systemThreeFingerDrag) }
-        if pinch, settings.pinchFingers == 2, on(pinchKey) { conflicts.insert(.systemZoom) }
+        if pinch, settings.pinchFingers == 2, on(pinchKey), !settings.blockSystemZoom { conflicts.insert(.systemZoom) }
         if pinch, settings.pinchFingers == 3,
            on(threeFingerDragKey) || on(threeFingerHorizontalSwipeKey) || on(threeFingerVerticalSwipeKey) {
             conflicts.insert(.systemThreeFingerMotion)
