@@ -167,6 +167,8 @@ private struct HubToolTile: View {
             .buttonStyle(HubTileButtonStyle(hovering: hovering))
             .accessibilityLabel(tool.title)
             .accessibilityHint(tool.description)
+            // The button's label replaces its children's, so the Trackpad tile's state is read as its value.
+            .modifier(HubToolAccessibilityValue(toolID: tool.id))
 
             Button(action: toggleFavorite) {
                 Image(systemName: isFavorite ? "star.fill" : "star")
@@ -183,6 +185,14 @@ private struct HubToolTile: View {
         }
         .onHover { hovering = $0 }
         .help(tool.description)
+    }
+}
+
+private struct HubToolAccessibilityValue: ViewModifier {
+    let toolID: String
+
+    func body(content: Content) -> some View {
+        if toolID == HubTool.trackpadID { content.modifier(TrackpadStatusAccessibilityValue()) } else { content }
     }
 }
 

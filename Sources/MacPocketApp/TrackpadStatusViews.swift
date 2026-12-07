@@ -57,6 +57,18 @@ struct TrackpadHubStatusLine: View {
     }
 }
 
+/// The same state as `TrackpadHubStatusLine`, as the accessibility value of the control that contains it.
+struct TrackpadStatusAccessibilityValue: ViewModifier {
+    @ObservedObject private var service = TrackpadGestureService.shared
+    @ObservedObject private var runtime = PocketModuleRuntime.shared
+    @ObservedObject private var devices = PointerDeviceMonitor.shared
+
+    func body(content: Content) -> some View {
+        let status = TrackpadGestureStatus.current(service: service, runtime: runtime, trackpadConnected: !devices.trackpads.isEmpty)
+        content.accessibilityValue(Text(verbatim: status.shortText(now: .now) ?? ""))
+    }
+}
+
 /// A dot and a few words; nothing while gestures are off. A timed pause redraws once a minute.
 struct TrackpadStatusLabel: View {
     let status: TrackpadGestureStatus
@@ -94,7 +106,8 @@ private struct TrackpadPauseClock<Content: View>: View {
 
 /// The menu bar panel's row while trackpad gestures need a look: paused, or waiting for Accessibility. Nothing
 /// otherwise, as the forgotten-work row. Presence is not shown here (`needsAttention`), so the device monitor is
-/// not held for it.
+/// not held for it. The panel reads Accessibility once when it opens (`PocketMenuBarView`), since opening it does
+/// not make MacPocket active.
 struct TrackpadPanelStatusRow: View {
     @ObservedObject private var service = TrackpadGestureService.shared
     @ObservedObject private var runtime = PocketModuleRuntime.shared

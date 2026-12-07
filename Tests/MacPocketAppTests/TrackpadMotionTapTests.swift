@@ -442,12 +442,12 @@ final class TrackpadMotionHandlerTests: XCTestCase {
     func testTheServiceShowsTheTipOnlyInFullScreenAndAtMostThreeTimes() async {
         let defaults = temporaryDefaults()
         let hub = TrackpadContactHub()
-        @MainActor final class Window { var fullScreen: Bool? = false; var shown: [String] = [] }
+        @MainActor final class Window { var fullScreen: Bool? = false; var shown: [String] = []; var reads = 0 }
         let window = Window()
         let service = TrackpadGestureService(defaults: defaults, stream: TrackpadContactStream(driver: StreamDriver(), hub: hub),
                                              executor: RecordingInputActions(defaults: defaults), usesHardware: false,
                                              frontmostApplication: { "com.example.video" }, systemPreferences: { [] }, secureInput: { false },
-                                             startMotionTap: { _ in FakeTap() }, frontmostIsFullScreen: { window.fullScreen },
+                                             startMotionTap: { _ in FakeTap() }, frontmostIsFullScreen: { window.reads += 1; return window.fullScreen },
                                              showTip: { window.shown.append($0) })
         service.start()
         service.settings.enabled = true
@@ -466,6 +466,7 @@ final class TrackpadMotionHandlerTests: XCTestCase {
             try? await Task.sleep(for: .milliseconds(150))
         }
         await swipe()
+        XCTAssertEqual(window.reads, 1, "the dropped swipe reached the main actor, which read the window once")
         XCTAssertEqual(window.shown, [], "not full screen")
         XCTAssertEqual(TrackpadFullScreenTip.shownCount(in: defaults), 0)
         window.fullScreen = true

@@ -66,7 +66,7 @@ turned the tool on in 1.3.4 for a middle click must not find their tabs closing 
   second line and opens the page; the menu bar panel shows a row only for a pause or the missing permission, with
   "Göster" (the page) or "İzin Ver" (the Accessibility pane). Everything is derived from published state (the
   service's settings, pause and trust, the module runtime, the device monitor, which the tile holds only while
-  shown); trust is read once when the tile appears, and a timed pause's minutes redraw once a minute.
+  shown); trust is read once when the tile appears or the panel opens, and a timed pause's minutes redraw once a minute.
 - **Export** writes only these settings as `{"format": "MacPocket.trackpadGestures", "version": 1, "settings": …}`,
   the settings in their stored format. Import is strict: the format and a whole-number version this build reads,
   every value present decodable and in range, at most 1 MiB; a missing key (an older file) takes its default, and

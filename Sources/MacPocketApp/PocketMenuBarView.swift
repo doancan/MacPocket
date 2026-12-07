@@ -80,6 +80,8 @@ struct PocketMenuBarView: View {
         .onAppear {
             keepSelectionOnAVisibleTab()
             updateProcessSampling()
+            // Opening the panel does not make MacPocket active, so the trackpad row would show a stale permission.
+            TrackpadGestureService.shared.refreshTrust()
         }
         .onChange(of: tabModules) { keepSelectionOnAVisibleTab() }
         .onChange(of: selection) { _, value in
