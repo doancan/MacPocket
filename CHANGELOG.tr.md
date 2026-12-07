@@ -37,7 +37,6 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Trackpad:** Trackpad hareket ayarları bir dosyaya dışa aktarılıp yeniden içe aktarılabilir.
 - **Trackpad:** Kenar çubuğu eylemleri, fare tuşlarında da, artık Codeyard, Gemini ve ChatGPT’de çalışır ve Claude’un yan panelini açar.
 - **Trackpad:** ChatGPT uygulamasında sekme eylemleri uygulamanın kendi sekme menü komutlarını çalıştırır.
-
 - **Trackpad:** Uygulama listesinde arama yapılabilir ve liste tümü, özel profilliler ya da dokunulmayanlar olarak süzülebilir.
 - **Trackpad:** Listedeki her uygulamanın bir anahtarı var; kapatınca orada hareketler durur, profili sonrası için saklanır.
 - **Trackpad:** Araçlar sayfası hareketlerin etkin, duraklatılmış, Erişilebilirlik bekliyor ya da trackpad’siz olduğunu gösterir.
@@ -45,12 +44,14 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Trackpad:** Kaydırmalar engellenirken tam ekran bir uygulamada masaüstü değiştirmek için ⌘ ipucu çıkar; en fazla 3 kez.
 - **Trackpad:** Yeni eylem Kapatılanı aç, yoksa yeni sekme: son kapatılan sekmeyi açar, yoksa yeni sekme açar.
 - **Trackpad:** Önerilen Ayarlar’da parmakları ayırmak artık kapatılan sekmeyi geri açar, kapatılan yoksa yeni sekme açar.
+
 ### Improved
 - **Trackpad:** Hareketleri tanımak her dokunma güncellemesinde eskisinin üçte biri kadar iş gerektiriyor; parmaklar trackpad’deyken daha az işlemci harcanır.
 - **Ayarlar:** Dışa aktarma ve sıfırlama açıklamaları, fare ve trackpad ayarlarının da dahil olduğunu söylüyor.
 
 ### Fixed
 - **Pano:** Okunamayan geçmiş dosyası bir sonraki kopyalamada silinmek yerine history.unreadable.json olarak saklanır.
+- **Hava Durumu:** Sıfırın hemen altındaki sıcaklıklar -0°C yerine 0°C görünür.
 
 ## 1.3.4 — December 7, 2026
 
