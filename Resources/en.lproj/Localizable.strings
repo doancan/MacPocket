@@ -5798,6 +5798,7 @@
 "Son hareket" = "Last gesture";
 "Henüz hareket yok" = "No gesture yet";
 "Tanınması için Trackpad hareketlerini kullan’ı aç." = "Turn on Use trackpad gestures to have gestures recognized.";
+"Hareketler duraklatıldı; sürdürünce burada görünür." = "Gestures are paused; they show here once you resume.";
 "Yalnız eylem atadığın hareketler tanınır; aşağıdan bir harekete eylem seç." = "Only gestures with an action are recognized; choose an action for a gesture below.";
 "%@ (eylem şu anda kapalı)" = "%@ (action is off right now)";
 "%@ (deneme modunda çalışmadı)" = "%@ (not run in trial mode)";
