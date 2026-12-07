@@ -7,13 +7,20 @@ import MacPocketCore
 @MainActor enum TrackpadRuntimeAudit {
     static func run() async -> [String: Bool] {
         guard ModuleRuntimeAudit.requested else { return [:] }
+        return await checks()
+    }
+
+    /// The audit itself, callable from tests: nothing it drives is real hardware or real input.
+    static func checks() async -> [String: Bool] {
         var checks: [String: Bool] = [:]
         guard let store = try? AuditDefaults(), let defaults = store.make() else { return ["trackpadDefaults": false] }
         defer { store.remove() }
         let driver = AuditMultitouchDriver(), hub = TrackpadContactHub()
         let stream = TrackpadContactStream(driver: driver, hub: hub)
         let recorder = RecordingInputActions(defaults: defaults)
-        let service = TrackpadGestureService(defaults: defaults, stream: stream, executor: recorder, usesHardware: false)
+        var frontmost: String? = "com.example.editor"
+        let service = TrackpadGestureService(defaults: defaults, stream: stream, executor: recorder, usesHardware: false,
+                                             secondsSinceLeftClick: { .infinity }, frontmostApplication: { frontmost })
         let relay = TrackpadGestureRelay()
         let switcher = TrackpadSwipeMonitor(stream: stream, relay: relay)
         var swipes: [SwitcherGestureEvent] = []
@@ -34,16 +41,40 @@ import MacPocketCore
         checks["trackpadSwipeIsNotATap"] = recorder.performed.count == 1
         checks["trackpadSwitcherStillReceivesSwipes"] = swipes.contains { if case .step = $0 { true } else { false } }
 
-        service.settings.set(.init(.missionControl), for: .fourFingerTap)
+        service.settings.set(.init(.missionControl), for: .fourFingerTap, application: nil)
         tap(hub, fingers: 4, at: 3)
         await settle()
         checks["trackpadFourFingerTapUsesItsBinding"] = recorder.performed.last?.action == .missionControl
 
+        checks["trackpadRotationOffUntilAssigned"] = service.activeConfiguration?.rotation == false
+        service.settings.set(.init(.nextTab), for: .rotateClockwise, application: nil)
+        checks["trackpadAssigningRotationReconfigures"] = service.activeConfiguration?.rotation == true && driver.started == 1
+        // A new recognizer waits for all fingers up before it listens.
+        hub.deliver(device: 1, contacts: [], timestamp: 3.9)
+        let beforeRotation = recorder.performed.count
+        rotate(hub, degrees: -70, at: 4)
+        await settle()
+        let rotated = recorder.performed.dropFirst(beforeRotation).map(\.action)
+        checks["trackpadRotationStepsPerformNextTab"] = rotated == [.nextTab, .nextTab]
+
+        service.settings.set(.init(.native), for: .rotateClockwise, application: "com.example.editor")
+        rotate(hub, degrees: -70, at: 5)
+        await settle()
+        checks["trackpadProfileOptOutWins"] = recorder.performed.count == beforeRotation + 2
+        frontmost = "com.example.browser"
+        service.settings.excludedBundleIDs = ["com.example.browser"]
+        tap(hub, fingers: 4, at: 6)
+        await settle()
+        checks["trackpadExcludedAppDoesNothing"] = recorder.performed.count == beforeRotation + 2
+        service.settings.excludedBundleIDs = []
+        frontmost = "com.example.editor"
+        let performedBeforeDisable = recorder.performed.count
+
         service.settings.enabled = false
         checks["trackpadDisableKeepsSwitcher"] = !service.listening && stream.subscriberCount == 1 && stream.isRunning && driver.stopped == 0
-        tap(hub, fingers: 3, at: 4)
+        tap(hub, fingers: 3, at: 7)
         await settle()
-        checks["trackpadDisabledTapDoesNothing"] = recorder.performed.count == 2
+        checks["trackpadDisabledTapDoesNothing"] = recorder.performed.count == performedBeforeDisable
         switcher.stop()
         checks["trackpadLastUnsubscribeStopsStream"] = stream.subscriberCount == 0 && !stream.isRunning && driver.stopped == 1 && hub.count == 0
         for _ in 1...3 {
@@ -69,6 +100,19 @@ import MacPocketCore
         for step in 0...10 {
             let x = 0.2 + Double(step) * 0.05
             hub.deliver(device: 1, contacts: (1...3).map { .init(id: Int32($0), x: x, y: 0.3 + Double($0) * 0.05) }, timestamp: time + Double(step) * 0.02)
+        }
+        hub.deliver(device: 1, contacts: [], timestamp: time + 0.3)
+    }
+
+    /// Two fingers turning around their midpoint; negative degrees turn clockwise.
+    private static func rotate(_ hub: TrackpadContactHub, degrees: Double, at time: Double) {
+        let aspect = TrackpadGestureArbiter.Configuration.defaultAspect, radius = 0.2
+        for step in 0...10 {
+            let angle = degrees * Double(step) / 10 * .pi / 180
+            let contacts = [0.0, .pi].enumerated().map { index, offset in
+                SwitcherGestureContact(id: Int32(index + 1), x: 0.5 + radius * cos(angle + offset) / aspect, y: 0.5 + radius * sin(angle + offset))
+            }
+            hub.deliver(device: 1, contacts: contacts, timestamp: time + Double(step) * 0.02)
         }
         hub.deliver(device: 1, contacts: [], timestamp: time + 0.3)
     }

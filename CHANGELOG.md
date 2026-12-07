@@ -8,6 +8,18 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ### Features
 - **Mouse:** Buttons can switch to the previous or next tab, toggle the left or right sidebar, or ⌥-click.
 - **Mouse:** Tab and sidebar actions run the app's own menu command, so they follow the app's shortcuts.
+- **Trackpad:** Turning two fingers can switch to the next or previous tab, one tab per step.
+- **Trackpad:** Rotation sensitivity has three steps, and continuous stepping while you keep turning can be turned off.
+- **Trackpad:** Pinching in can close a tab and spreading out can reopen the last closed one.
+- **Trackpad:** Pinch gestures use two or three fingers.
+- **Trackpad:** A four-finger swipe left or right can toggle a sidebar.
+- **Trackpad:** Swiping right brings in the left sidebar, as content follows your fingers; the direction can be reversed.
+- **Trackpad:** If four-finger swipes already move between Spaces, tap the left or right half with four fingers instead.
+- **Trackpad:** Every gesture can do something different in each app.
+- **Trackpad:** Apps you choose are left untouched by trackpad gestures.
+- **Trackpad:** Each gesture has its own action; Leave unchanged keeps it off.
+- **Trackpad:** Gestures added in this version stay off until you turn them on.
+- **Trackpad:** The page warns when a system gesture or the Window Switcher uses the same motion.
 
 ## 1.3.4 — December 7, 2026
 

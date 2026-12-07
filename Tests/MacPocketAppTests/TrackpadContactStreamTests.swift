@@ -142,7 +142,7 @@ final class TrackpadContactStreamTests: XCTestCase {
         let service = TrackpadGestureService(defaults: defaults, stream: stream, executor: recorder, usesHardware: false,
                                              secondsSinceLeftClick: { .infinity })
         service.start()
-        service.handle(.threeFingerTap)
+        service.handle(.tap(.threeFingerTap, half: .left))
         XCTAssertTrue(recorder.performed.isEmpty, "off by default")
         service.settings.enabled = true
         hub.deliver(device: 1, contacts: [], timestamp: 0)
@@ -151,10 +151,10 @@ final class TrackpadContactStreamTests: XCTestCase {
         hub.deliver(device: 1, contacts: [], timestamp: 1.1)
         for _ in 0..<50 where recorder.performed.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(recorder.performed.map(\.action), [.middleClick])
-        service.handle(.fourFingerTap)
+        service.handle(.tap(.fourFingerTap, half: .left))
         XCTAssertEqual(recorder.performed.count, 1, "an unassigned gesture does nothing")
         service.stopForModule()
-        service.handle(.threeFingerTap)
+        service.handle(.tap(.threeFingerTap, half: .left))
         XCTAssertEqual(recorder.performed.count, 1, "a stopped module does nothing")
     }
 
@@ -168,11 +168,93 @@ final class TrackpadContactStreamTests: XCTestCase {
                                              secondsSinceLeftClick: { sinceClick })
         service.start()
         service.settings.enabled = true
-        service.handle(.threeFingerTap)
+        service.handle(.tap(.threeFingerTap, half: .left))
         XCTAssertTrue(recorder.performed.isEmpty, "three fingers pressed the trackpad down: the click already happened")
         sinceClick = 5
-        service.handle(.threeFingerTap)
+        service.handle(.tap(.threeFingerTap, half: .left))
         XCTAssertEqual(recorder.performed.map(\.action), [.middleClick], "a light tap without a click runs its action")
         service.stopForModule()
+    }
+
+    func testAssigningAGestureSwapsTheRecognizerWithoutResubscribing() {
+        let driver = FakeMultitouchDriver(), hub = TrackpadContactHub()
+        let stream = TrackpadContactStream(driver: driver, hub: hub)
+        let service = TrackpadGestureService(defaults: temporaryDefaults(), stream: stream, executor: nil, usesHardware: false)
+        service.start()
+        service.settings.bindings = [:]
+        service.settings.enabled = true
+        XCTAssertFalse(service.listening, "no gesture has an action: the stream stays off")
+        XCTAssertEqual(stream.subscriberCount, 0)
+        service.settings.set(.init(.nextTab), for: .rotateClockwise, application: nil)
+        XCTAssertTrue(service.listening)
+        XCTAssertEqual(service.activeConfiguration, .init(rotation: true))
+        service.settings.rotationSensitivity = .high
+        XCTAssertEqual(service.activeConfiguration?.degreesPerStep, 20)
+        XCTAssertEqual(stream.subscriberCount, 1)
+        XCTAssertEqual(driver.started, 1, "a new recognizer never restarts the devices")
+        service.settings.set(nil, for: .rotateClockwise, application: nil)
+        XCTAssertFalse(service.listening)
+        XCTAssertEqual(stream.subscriberCount, 0)
+        service.stopForModule()
+    }
+
+    func testGesturesActForTheFrontmostAppAndRotationRepeats() {
+        let driver = FakeMultitouchDriver(), hub = TrackpadContactHub()
+        let stream = TrackpadContactStream(driver: driver, hub: hub)
+        let defaults = temporaryDefaults()
+        let recorder = RecordingInputActions(defaults: defaults)
+        var frontmost: String? = "com.example.browser"
+        let service = TrackpadGestureService(defaults: defaults, stream: stream, executor: recorder, usesHardware: false,
+                                             secondsSinceLeftClick: { 0 }, frontmostApplication: { frontmost })
+        service.start()
+        service.settings.enabled = true
+        service.settings.set(.init(.nextTab), for: .rotateClockwise, application: nil)
+        service.settings.set(.init(.copy), for: .rotateClockwise, application: "com.example.editor")
+        service.settings.set(.init(.closeTab), for: .pinchClose, application: nil)
+        service.handle(.rotation(clockwise: true, steps: 3))
+        XCTAssertEqual(recorder.performed.map(\.action), [.nextTab, .nextTab, .nextTab], "each step runs once")
+        service.handle(.pinch(.close, fingers: 2))
+        XCTAssertEqual(recorder.performed.last?.action, .closeTab, "the recent-click guard is for taps only")
+        frontmost = "com.example.editor"
+        service.handle(.rotation(clockwise: true, steps: 1))
+        XCTAssertEqual(recorder.performed.last?.action, .copy, "the frontmost app's profile applies")
+        service.settings.excludedBundleIDs = ["com.example.editor"]
+        let count = recorder.performed.count
+        service.handle(.pinch(.close, fingers: 2))
+        XCTAssertEqual(recorder.performed.count, count, "an excluded app gets nothing")
+        service.stopForModule()
+    }
+
+    func testATurnOnTheTrackpadReachesTheExecutorAsSteps() async {
+        let driver = FakeMultitouchDriver(), hub = TrackpadContactHub()
+        let stream = TrackpadContactStream(driver: driver, hub: hub)
+        let defaults = temporaryDefaults()
+        let recorder = RecordingInputActions(defaults: defaults)
+        let service = TrackpadGestureService(defaults: defaults, stream: stream, executor: recorder, usesHardware: false,
+                                             frontmostApplication: { nil })
+        service.start()
+        service.settings.enabled = true
+        service.settings.set(.init(.nextTab), for: .rotateClockwise, application: nil)
+        hub.deliver(device: 1, contacts: [], timestamp: 0)
+        // Two fingers turning 70° clockwise around their midpoint: two 30° steps.
+        let aspect = TrackpadGestureArbiter.Configuration.defaultAspect
+        for step in 0...10 {
+            let angle = -70.0 * Double(step) / 10 * .pi / 180
+            let contacts = [0.0, Double.pi].enumerated().map { index, offset in
+                SwitcherGestureContact(id: Int32(index + 1), x: 0.5 + 0.2 * cos(angle + offset) / aspect, y: 0.5 + 0.2 * sin(angle + offset))
+            }
+            hub.deliver(device: 1, contacts: contacts, timestamp: 1 + Double(step) * 0.02)
+        }
+        hub.deliver(device: 1, contacts: [], timestamp: 1.3)
+        for _ in 0..<50 where recorder.performed.count < 2 { try? await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(recorder.performed.map(\.action), [.nextTab, .nextTab])
+        service.stopForModule()
+    }
+
+    /// The runtime audit's checks, without launching the app.
+    func testTheRuntimeAuditPasses() async {
+        let checks = await TrackpadRuntimeAudit.checks()
+        XCTAssertFalse(checks.isEmpty)
+        XCTAssertEqual(checks.filter { !$0.value }.keys.sorted(), [])
     }
 }
