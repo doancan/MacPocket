@@ -1,0 +1,22 @@
+{"bundleID": "com.openai.codex", "app": "ChatGPT", "version": "26.1201.41126", "items": [
+  {"path": ["View"], "title": "Toggle Sidebar", "enabled": true, "shortcut": {"char": "S", "modifiers": 1}},
+  {"path": ["View"], "title": "Toggle Pinned Summary", "enabled": true},
+  {"path": ["View"], "title": "Open Terminal", "enabled": false, "shortcut": {"char": "<", "modifiers": 12}},
+  {"path": ["View"], "title": "Toggle navigation panel", "enabled": true, "shortcut": {"char": "E", "modifiers": 1}},
+  {"path": ["View"], "title": "Switch between Chat and tabs", "enabled": true, "shortcut": {"char": "B", "modifiers": 2}},
+  {"path": ["View"], "title": "Browser", "enabled": true},
+  {"path": ["View", "Browser"], "title": "New tab", "enabled": true, "shortcut": {"char": "T", "modifiers": 0}},
+  {"path": ["View", "Browser"], "title": "Focus Browser Address Bar", "enabled": true},
+  {"path": ["View", "Browser"], "title": "Reload Browser Page", "enabled": false, "shortcut": {"char": "R", "modifiers": 0}},
+  {"path": ["View"], "title": "Find", "enabled": true, "shortcut": {"char": "F", "modifiers": 0}},
+  {"path": ["View"], "title": "Back", "enabled": true, "shortcut": {"char": "Ğ", "modifiers": 0}},
+  {"path": ["View"], "title": "Forward", "enabled": true, "shortcut": {"char": "Ü", "modifiers": 0}},
+  {"path": ["View"], "title": "Previous Sidebar Item", "enabled": true, "shortcut": {"char": "Ğ", "modifiers": 2}},
+  {"path": ["View"], "title": "Next Sidebar Item", "enabled": true, "shortcut": {"char": "Ü", "modifiers": 2}},
+  {"path": ["View"], "title": "Previous Tab", "enabled": true, "shortcut": {"char": "Ğ", "modifiers": 1}},
+  {"path": ["View"], "title": "Next Tab", "enabled": true, "shortcut": {"char": "Ü", "modifiers": 1}},
+  {"path": ["View"], "title": "Zoom In", "enabled": true, "shortcut": {"char": ":", "modifiers": 0}},
+  {"path": ["View"], "title": "Zoom Out", "enabled": true, "shortcut": {"char": "-", "modifiers": 0}},
+  {"path": ["View"], "title": "Actual Size", "enabled": true, "shortcut": {"char": "0", "modifiers": 0}},
+  {"path": ["View"], "title": "Enter Full Screen", "enabled": true, "shortcut": {"char": "F", "modifiers": 24}}
+]}

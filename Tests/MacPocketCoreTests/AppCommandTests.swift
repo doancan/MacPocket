@@ -11,6 +11,7 @@ final class AppCommandTests: XCTestCase {
         XCTAssertTrue(AppCommandCatalog.matches("Hide Sidebar", anyOf: AppCommandCatalog.menuTitles(for: .leftSidebar)))
         XCTAssertTrue(AppCommandCatalog.matches("Kenar Çubuğunu Gizle", anyOf: AppCommandCatalog.menuTitles(for: .leftSidebar)))
         XCTAssertTrue(AppCommandCatalog.matches("Hide Navigator", anyOf: AppCommandCatalog.menuTitles(for: .leftSidebar)))
+        XCTAssertTrue(AppCommandCatalog.matches("Toggle Sidebar", anyOf: AppCommandCatalog.menuTitles(for: .leftSidebar)))
         XCTAssertTrue(AppCommandCatalog.matches("Show Inspectors", anyOf: AppCommandCatalog.menuTitles(for: .rightSidebar)))
         XCTAssertTrue(AppCommandCatalog.matches("Show Next Tab", anyOf: AppCommandCatalog.menuTitles(for: .nextTab)))
         XCTAssertTrue(AppCommandCatalog.matches("Select Previous Tab", anyOf: AppCommandCatalog.menuTitles(for: .previousTab)))

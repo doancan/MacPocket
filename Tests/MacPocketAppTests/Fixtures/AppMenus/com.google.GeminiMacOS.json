@@ -1,0 +1,11 @@
+{"bundleID": "com.google.GeminiMacOS", "app": "Gemini", "version": "1.153.4.1690", "items": [
+  {"path": ["View"], "title": "Toggle Sidebar", "enabled": true, "shortcut": {"char": "S", "modifiers": 4}},
+  {"path": ["View"], "title": "Toggle Mini Chat", "enabled": true, "shortcut": {"char": ",", "modifiers": 0}},
+  {"path": ["View"], "title": "Switch to Task", "enabled": false, "shortcut": {"char": "Ç", "modifiers": 0}},
+  {"path": ["View"], "title": "Reload", "enabled": true, "shortcut": {"char": "R", "modifiers": 0}},
+  {"path": ["View"], "title": "Toggle Antigravity", "enabled": true, "shortcut": {"char": "A", "modifiers": 1}},
+  {"path": ["View"], "title": "Make Text Bigger", "enabled": true, "shortcut": {"char": ":", "modifiers": 0}},
+  {"path": ["View"], "title": "Make Text Normal Size", "enabled": true, "shortcut": {"char": "0", "modifiers": 0}},
+  {"path": ["View"], "title": "Make Text Smaller", "enabled": true, "shortcut": {"char": "-", "modifiers": 0}},
+  {"path": ["View"], "title": "Enter Full Screen", "enabled": false, "shortcut": {"char": "F", "modifiers": 24}}
+]}
