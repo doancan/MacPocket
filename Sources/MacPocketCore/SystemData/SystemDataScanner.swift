@@ -26,6 +26,9 @@ public struct SystemDataEnvironment: Sendable {
     public var runningApplications: @Sendable () -> [RunningApplicationInfo]
     /// `lstat` flags of a path, nil when unreadable. Tests inject flags a non-root user cannot set.
     var fileFlags: SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags
+    /// Names of the processes working inside a folder (their current directory is in it). Tests inject a fixed
+    /// answer; the live one reads every process the user may inspect.
+    public var processesInside: @Sendable (String) -> [String] = { BuildActivity.listedTools(under: $0, toolNames: nil) ?? ["?"] }
 
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
                 systemRoot: URL = URL(fileURLWithPath: "/"),

@@ -178,13 +178,29 @@ extension SystemDataScanner {
     static func projectItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                              completeness: ScanCompleteness) async -> [SystemDataItem] {
         let volumes = env.includeExternalProjects ? env.externalVolumes() : []
-        let found = await StorageWork.run(control) {
+        var found = await StorageWork.run(control) {
             var all = SystemDataProjectFinder.find(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
             for volume in volumes {
                 all += SystemDataProjectFinder.find(home: volume, roots: SystemDataExternalVolumes.projectFolderNames, control: control)
             }
             return all
         }
+        // Worktrees of a repository with a build folder, merged and without changes; their build folders are
+        // looked for even when the worktree sits in a hidden folder the search skips.
+        var mergedWorktrees: [String] = []
+        for repository in Set(found.map(\.project)).sorted() where SystemDataProjectFinder.isRealDirectory(repository + "/.git/worktrees") {
+            mergedWorktrees += await SystemDataQuietProjects.mergedCleanWorktrees(repository: repository, env: env)
+        }
+        let known = Set(found.map(\.folder))
+        for worktree in mergedWorktrees {
+            let url = URL(fileURLWithPath: worktree)
+            let more = await StorageWork.run(control) {
+                SystemDataProjectFinder.find(home: url.deletingLastPathComponent(), roots: [url.lastPathComponent], control: control)
+            }
+            found += more.filter { !known.contains($0.folder) }
+        }
+        let editors = SystemDataQuietProjects.openFolders(env: env)
+        let merged = mergedWorktrees
         let items = await concurrentMap(found) { entry -> SystemDataItem? in
             guard let canonical = existingCanonicalPath(URL(fileURLWithPath: entry.folder)) else { return nil }
             control.setCurrent(URL(fileURLWithPath: entry.project).lastPathComponent + "/" + entry.kind.folderName)
@@ -192,14 +208,30 @@ extension SystemDataScanner {
             completeness.note(measurement)
             guard measurement.allocatedBytes >= minimumProjectFolderBytes else { return nil }
             let projectName = URL(fileURLWithPath: entry.project).lastPathComponent
+            let verdict = await SystemDataQuietProjects.check(project: entry.project, buildFolder: canonical, folderName: entry.kind.folderName,
+                                                              lastActivity: entry.lastActivity, env: env, editors: editors, mergedWorktrees: merged)
+            let quiet = verdict == .quiet
+            let downloads = entry.kind.rebuildCost == .downloadsAgain
+            var detail = downloads
+                ? String(localized: "Bağımlılıklar; proje yeniden kurulunca indirilir.")
+                : String(localized: "Derleme çıktısı; proje yeniden derlenince oluşur.")
+            switch verdict {
+            case .quiet:
+                detail += " " + String(localized: "Proje dokunulmadan duruyor: kilit dosyası var, git temiz ve gönderilmiş (ya da dalı birleştirilmiş), içinde çalışan bir şey ya da onu açık tutan bir düzenleyici yok.")
+            case .unverified(let reason):
+                detail += " " + String(localized: "Doğrulanamadı: \(reason)")
+            case .notQuiet:
+                break
+            }
+            let warning = quiet ? nil : downloads
+                ? String(localized: "Bağımlılıklar projenin bir sonraki kurulumunda yeniden indirilir.")
+                : String(localized: "Proje bir sonraki derlemede baştan derlenir; ilk derleme uzun sürer.")
             return SystemDataItem(
                 id: "project.\(canonical)", group: .projects, title: "\(entry.kind.folderName) — \(projectName)",
-                detail: entry.kind.rebuildCost == .downloadsAgain
-                    ? String(localized: "Bağımlılıklar; proje yeniden kurulunca indirilir.")
-                    : String(localized: "Derleme çıktısı; proje yeniden derlenince oluşur."),
-                safety: .review, regeneration: entry.kind.rebuildCost, paths: [canonical], sizeBytes: measurement.allocatedBytes,
+                detail: detail,
+                safety: quiet ? .safe : .review, regeneration: entry.kind.rebuildCost, paths: [canonical], sizeBytes: measurement.allocatedBytes,
                 lastActivity: entry.lastActivity ?? Date(timeIntervalSince1970: Double(measurement.newestModification)),
-                action: .removeFolder, projectPath: entry.project)
+                action: .removeFolder, warning: warning, projectPath: entry.project)
         }
         return items.sorted { $0.id < $1.id }
     }

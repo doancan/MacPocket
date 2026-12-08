@@ -1,0 +1,268 @@
+import Foundation
+import Testing
+@testable import MacPocketCore
+
+@Suite struct SystemDataQuietProjectsTests {
+    private typealias Quiet = SystemDataQuietProjects
+
+    // MARK: Git
+
+    @Test func gitStatusReadsBranchUpstreamAheadAndChanges() {
+        let pushed = "# branch.oid abc\n# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -2\n"
+        #expect(Quiet.gitStatus(pushed) == .init(branch: "main", hasUpstream: true, ahead: 0, isClean: true))
+        #expect(Quiet.isCleanAndPushed(Quiet.gitStatus(pushed)))
+        #expect(!Quiet.isCleanAndPushed(Quiet.gitStatus(pushed.replacingOccurrences(of: "+0", with: "+3"))))
+        #expect(!Quiet.isCleanAndPushed(Quiet.gitStatus(pushed + "1 .M N... 100644 100644 100644 a b src/app.ts\n")))
+        #expect(!Quiet.isCleanAndPushed(Quiet.gitStatus(pushed + "? notes.txt\n")), "an untracked file is work that is nowhere else")
+        #expect(!Quiet.isCleanAndPushed(Quiet.gitStatus("# branch.oid abc\n# branch.head main\n")), "no upstream, nothing pushed")
+        #expect(!Quiet.isCleanAndPushed(Quiet.gitStatus("# branch.oid abc\n# branch.head (detached)\n")))
+        #expect(Quiet.gitStatus("fatal: not a git repository") == nil)
+        #expect(!Quiet.isCleanAndPushed(nil))
+    }
+
+    @Test func worktreeListSkipsDetachedAndKeepsTheMainCheckoutFirst() {
+        let output = """
+        worktree /r/main
+        HEAD abc
+        branch refs/heads/main
+
+        worktree /r/.tmp/wt-a
+        HEAD def
+        branch refs/heads/feat/a
+
+        worktree /r/.tmp/wt-b
+        HEAD 123
+        detached
+
+        """
+        #expect(Quiet.worktrees(output) == [.init(path: "/r/main", branch: "main"), .init(path: "/r/.tmp/wt-a", branch: "feat/a"),
+                                             .init(path: "/r/.tmp/wt-b", branch: nil)])
+    }
+
+    // MARK: Editors
+
+    @Test func vsCodeStorageNamesOpenFoldersAndWorkspaces() throws {
+        let json = #"{"windowsState":{"lastActiveWindow":{"folder":"file:///Users/me/Projects/web"},"openedWindows":[{"folder":"file:///Users/me/Projects/api%20v2"},{"workspaceIdentifier":{"configURIPath":"file:///Users/me/Projects/mono/all.code-workspace"}}]}}"#
+        let folders = try #require(Quiet.vsCodeOpenFolders(Data(json.utf8)))
+        #expect(Set(folders) == ["/Users/me/Projects/web", "/Users/me/Projects/api v2", "/Users/me/Projects/mono"])
+        #expect(Quiet.vsCodeOpenFolders(Data("{}".utf8)) == nil)
+    }
+
+    @Test func jetBrainsRecentProjectsListOnlyTheOpenOnes() {
+        let xml = """
+        <application><component name="RecentProjectsManager"><option name="additionalInfo"><map>
+        <entry key="$USER_HOME$/Projects/app"><value><RecentProjectMetaInfo opened="true" frameTitle="app"><option name="build" value="x" /></RecentProjectMetaInfo></value></entry>
+        <entry key="$USER_HOME$/Projects/old"><value><RecentProjectMetaInfo frameTitle="old"></RecentProjectMetaInfo></value></entry>
+        </map></option></component></application>
+        """
+        #expect(Quiet.jetBrainsOpenProjects(xml, home: "/Users/me") == ["/Users/me/Projects/app"])
+    }
+
+    @Test func anOpenFolderCoversItsProjectsAndAProjectCoversItsOpenSubfolders() {
+        let open = Quiet.OpenFolders(paths: ["/p/mono"], xcodeWorkspaces: ["/p/ios/App"])
+        #expect(open.contains("/p/mono/web") && open.contains("/p/mono") && open.contains("/p/ios"))
+        #expect(!open.contains("/p/monorail"))
+    }
+
+    // MARK: Verdict
+
+    private func evidence(_ change: (inout Quiet.Evidence) -> Void = { _ in }) -> Quiet.Evidence {
+        var value = Quiet.Evidence(hasLockfile: true, idleDays: 45, cleanAndPushed: true, buildFolderIgnored: true,
+                                   mergedCleanWorktree: false, processInside: false, openInEditor: false)
+        change(&value)
+        return value
+    }
+
+    @Test func everyConditionMustHold() {
+        #expect(Quiet.isQuiet(evidence()))
+        #expect(!Quiet.isQuiet(evidence { $0.hasLockfile = false }))
+        #expect(!Quiet.isQuiet(evidence { $0.idleDays = 29 }))
+        #expect(!Quiet.isQuiet(evidence { $0.idleDays = nil }))
+        #expect(!Quiet.isQuiet(evidence { $0.cleanAndPushed = false }))
+        #expect(!Quiet.isQuiet(evidence { $0.buildFolderIgnored = false }), "a tracked build folder is the person's files")
+        #expect(!Quiet.isQuiet(evidence { $0.processInside = true }))
+        #expect(!Quiet.isQuiet(evidence { $0.openInEditor = true }))
+        #expect(!Quiet.isQuiet(evidence { $0.openInEditor = nil }), "an editor whose folders are unknown keeps everything")
+    }
+
+    @Test func aMergedCleanWorktreeNeedsNoUpstreamButStillWaits() {
+        #expect(Quiet.isQuiet(evidence { $0.mergedCleanWorktree = true; $0.cleanAndPushed = false }))
+        #expect(!Quiet.isQuiet(evidence { $0.mergedCleanWorktree = true; $0.idleDays = 0; $0.cleanAndPushed = false }),
+                "a branch made a minute ago also counts as merged")
+        #expect(!Quiet.isQuiet(evidence { $0.mergedCleanWorktree = true; $0.processInside = true }))
+    }
+
+    @Test func editorsWithoutAReadableListAreKnownByPrefix() {
+        for id in ["dev.zed.Zed-Preview", "org.gnu.Emacs", "com.macromates.TextMate", "com.coteditor.CotEditor", "com.jetbrains.fleet",
+                   "com.sublimetext.4", "com.apple.dt.Xcode-beta"] {
+            #expect(Quiet.isUnreadableEditor(id), "\(id)")
+        }
+        #expect(!Quiet.isUnreadableEditor("com.apple.dt.Xcode") && !Quiet.isUnreadableEditor("com.microsoft.VSCode"))
+    }
+
+    @Test func openFoldersCompareTheWayTheDiskDoes() {
+        let open = Quiet.OpenFolders(paths: ["/Users/Me/Projects/Web"], xcodeWorkspaces: [])
+        #expect(open.contains("/Users/me/projects/web/"[...].dropLast().description))
+        #expect(!open.contains("/Users/me/Projects/Api"))
+    }
+}
+
+/// Project rows a scan rates from a fake home and canned git output.
+@Suite struct SystemDataQuietProjectScanTests {
+    private func makeHome() throws -> URL {
+        let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
+        let url = URL(fileURLWithPath: base).appending(path: "system-data-quiet-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func write(_ relative: String, in home: URL, megabytes: Int = 0, age days: Int = 0) throws {
+        let file = home.appending(path: relative)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(count: megabytes > 0 ? megabytes * 1_000_000 : 64).write(to: file)
+        if days > 0 {
+            try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-Double(days) * 86_400)], ofItemAtPath: file.path)
+        }
+    }
+
+    private func project(_ name: String, in home: URL, lockfile: Bool = true, age: Int = 45) throws {
+        try write("Projects/\(name)/package.json", in: home, age: age)
+        if lockfile { try write("Projects/\(name)/package-lock.json", in: home, age: age) }
+        try write("Projects/\(name)/node_modules/dep/index.js", in: home, megabytes: 25)
+        try FileManager.default.createDirectory(at: home.appending(path: "Projects/\(name)/.git"), withIntermediateDirectories: true)
+        try Data("[core]\n\tbare = false\n".utf8).write(to: home.appending(path: "Projects/\(name)/.git/config"))
+    }
+
+    /// What `git rev-parse` reports: the nearest folder above `-C` that holds a `.git` folder.
+    static func layout(_ arguments: [String]) -> String? {
+        guard let index = arguments.firstIndex(of: "-C"), arguments.indices.contains(index + 1) else { return nil }
+        var folder = URL(fileURLWithPath: arguments[index + 1])
+        while folder.path != "/" {
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: folder.path + "/.git", isDirectory: &isDirectory), isDirectory.boolValue {
+                return "\(folder.path)\n\(folder.path)/.git\n\(folder.path)/.git\n"
+            }
+            folder.deleteLastPathComponent()
+        }
+        return nil
+    }
+
+    static let pushed = "# branch.oid abc\n# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -0\n"
+
+    private func scan(home: URL, git: @escaping @Sendable ([String]) -> String? = { arguments in
+        if arguments.contains("check-ignore") { return "" }
+        if arguments.contains("status") { return SystemDataQuietProjectScanTests.pushed }
+        return nil
+    }, processes: @escaping @Sendable (String) -> [String] = { _ in [] }, running: [String] = []) async -> SystemDataReport {
+        let temp = home.appending(path: "tmp", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        var environment = SystemDataEnvironment(home: home, temporaryDirectory: temp, run: { executable, arguments in
+            guard executable == "/usr/bin/env", arguments.contains("/usr/bin/git") else { return nil }
+            return arguments.contains("--absolute-git-dir") ? Self.layout(arguments) : git(arguments)
+        }, capacity: { nil }, runningApplications: { running.map { RunningApplicationInfo(bundleID: $0, name: $0) } })
+        environment.processesInside = processes
+        var report: SystemDataReport?
+        for await event in SystemDataScanner(environment: environment, maximumDuration: 60).scan() {
+            if case .finished(let finished) = event { report = finished }
+        }
+        return report ?? SystemDataReport(scannedAt: Date(), items: [], totalBytes: 0, freeBytes: 0, purgeableBytes: 0, complete: false)
+    }
+
+    private func row(_ report: SystemDataReport, _ name: String) -> SystemDataItem? {
+        report.items.first { $0.group == .projects && $0.paths.first?.hasSuffix("/Projects/\(name)/node_modules") == true }
+    }
+
+    @Test func aQuietProjectsBuildFolderIsSafeAndEligibleForTheClean() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("web", in: home)
+        let item = try #require(row(await scan(home: home), "web"))
+        #expect(item.safety == .safe)
+        #expect(SystemDataAutoClean.eligible([item], home: home).count == 1)
+    }
+
+    @Test func eachMissingProofKeepsTheRowToPickByHand() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("nolock", in: home, lockfile: false)
+        try project("fresh", in: home, age: 3)
+        try project("busy", in: home)
+        try project("dirty", in: home)
+        let report = await scan(home: home, git: { arguments in
+            if arguments.contains("check-ignore") { return "" }
+            if arguments.contains("status") {
+                return arguments.contains { $0.hasSuffix("/dirty") } ? SystemDataQuietProjectScanTests.pushed + "? new.txt\n" : SystemDataQuietProjectScanTests.pushed
+            }
+            return nil
+        }, processes: { $0.hasSuffix("/busy") ? ["zsh"] : [] })
+        for name in ["nolock", "fresh", "busy", "dirty"] {
+            #expect(try #require(row(report, name), "\(name)").safety == .review, "\(name)")
+        }
+    }
+
+    @Test func gitThatDoesNotAnswerOrDoesNotIgnoreTheFolderKeepsIt() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("web", in: home)
+        #expect(row(await scan(home: home, git: { _ in nil }), "web")?.safety == .review)
+        #expect(row(await scan(home: home, git: { $0.contains("status") ? SystemDataQuietProjectScanTests.pushed : nil }), "web")?.safety == .review)
+    }
+
+    @Test func aRepositoryWhoseConfigCanStartAProgramIsNeverQuiet() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("web", in: home)
+        try Data("[core]\n\tfsmonitor = ./watch.sh\n".utf8).write(to: home.appending(path: "Projects/web/.git/config"))
+        let web = row(await scan(home: home), "web")
+        #expect(web?.safety == .review)
+        #expect(web?.detail.contains("Doğrulanamadı") == true && web?.warning != nil, "the row says why it is not Safe and what removal costs")
+    }
+
+    @Test func editorsKeepTheProjectsTheyHaveOpenAndUnknownEditorsKeepEverything() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("web", in: home)
+        try project("api", in: home)
+        let storage = #"{"windowsState":{"openedWindows":[{"folder":"file://\#(home.path)/Projects/web"}]}}"#
+        try FileManager.default.createDirectory(at: home.appending(path: "Library/Application Support/Code/User/globalStorage"), withIntermediateDirectories: true)
+        try Data(storage.utf8).write(to: home.appending(path: "Library/Application Support/Code/User/globalStorage/storage.json"))
+        let withCode = await scan(home: home, running: ["com.microsoft.VSCode"])
+        #expect(row(withCode, "web")?.safety == .review && row(withCode, "api")?.safety == .safe)
+        let withZed = await scan(home: home, running: ["dev.zed.Zed"])
+        #expect(row(withZed, "api")?.safety == .review)
+        let withUnreadableJetBrains = home.appending(path: "Library/Application Support/JetBrains/IDEA2026.3/options/recentProjects.xml")
+        try FileManager.default.createDirectory(at: withUnreadableJetBrains, withIntermediateDirectories: true)
+        #expect(row(await scan(home: home, running: ["com.jetbrains.intellij"]), "api")?.safety == .review,
+                "a recent projects list that cannot be read keeps everything")
+    }
+
+    @Test func buildFoldersOfAMergedCleanWorktreeAreSafeEvenInAHiddenFolder() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("app", in: home, age: 1)
+        try FileManager.default.createDirectory(at: home.appending(path: "Projects/app/.git/worktrees/wt"), withIntermediateDirectories: true)
+        try write("Projects/app/.tmp/wt/package.json", in: home, age: 45)
+        try write("Projects/app/.tmp/wt/package-lock.json", in: home, age: 45)
+        try write("Projects/app/.tmp/wt/node_modules/dep/index.js", in: home, megabytes: 25)
+        let worktree = home.path + "/Projects/app/.tmp/wt"
+        let report = await scan(home: home, git: { arguments in
+            if arguments.contains("worktree") { return "worktree \(home.path)/Projects/app\nbranch refs/heads/main\n\nworktree \(worktree)\nbranch refs/heads/feat/x\n" }
+            if arguments.contains("symbolic-ref") { return "origin/main\n" }
+            if arguments.contains("--merged") { return "main\nfeat/x\n" }
+            if arguments.contains("check-ignore") { return "" }
+            if arguments.contains("--porcelain") && arguments.contains(worktree) { return "" }
+            if arguments.contains("status") { return SystemDataQuietProjectScanTests.pushed }
+            return nil
+        })
+        let worktreeRow = try #require(report.items.first { $0.paths.first == worktree + "/node_modules" })
+        #expect(worktreeRow.safety == .safe)
+        #expect(row(report, "app")?.safety == .review, "the main checkout was touched a day ago")
+    }
+
+    @Test func aSafeProjectRowIsNotRemovedOnceItIsNoLongerQuiet() async {
+        let item = SystemDataItem(id: "project./p/web/node_modules", group: .projects, title: "node_modules — web", detail: "", safety: .safe,
+                                  regeneration: .downloadsAgain, paths: ["/p/web/node_modules"], sizeBytes: 1, action: .removeFolder, projectPath: "/p/web")
+        #expect(await SystemDataReproof.decide(item, env: SystemDataEnvironment(run: { _, _ in nil })) == false,
+                "the project rule is asked again before removal, and an unanswered git keeps the folder")
+    }
+}

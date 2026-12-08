@@ -6190,3 +6190,4 @@
 "Taramadan sonra durumu değişti; artık güvenli sayılmadığı için silinmedi." = "Its state changed after the scan, so it is no longer considered safe and was not removed.";
 "Hâlâ güvenli olduğu doğrulanamadı; silinmedi." = "Could not confirm it is still safe, so it was not removed.";
 "Silme geçmişi kaydedilemedi: %@" = "The removal history could not be saved: %@";
+"Proje dokunulmadan duruyor: kilit dosyası var, git temiz ve gönderilmiş (ya da dalı birleştirilmiş), içinde çalışan bir şey ya da onu açık tutan bir düzenleyici yok." = "The project is left alone: it has a lockfile, git is clean and pushed (or its branch is merged), and nothing runs inside it or has it open in an editor.";

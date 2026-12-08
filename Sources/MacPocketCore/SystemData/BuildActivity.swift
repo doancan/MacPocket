@@ -10,12 +10,17 @@ public enum BuildActivity {
     ]
 
     /// The names of known build tools whose working directory is `root` or inside it, without duplicates,
-    /// sorted.
-    public static func runningTools(under root: String, toolNames: Set<String> = BuildActivity.toolNames) -> [String] {
+    /// sorted. With `toolNames` nil, every process counts (a shell, an editor's language server, a dev server).
+    public static func runningTools(under root: String, toolNames: Set<String>? = BuildActivity.toolNames) -> [String] {
+        listedTools(under: root, toolNames: toolNames) ?? []
+    }
+
+    /// The same, but nil when the process list itself cannot be read.
+    public static func listedTools(under root: String, toolNames: Set<String>?) -> [String]? {
         let rootPrefix = root.hasSuffix("/") ? root : root + "/"
         var found = Set<String>()
-        forEachProcess { pid, name in
-            guard toolNames.contains(name) else { return }
+        let listed = forEachProcess { pid, name in
+            if let toolNames, !toolNames.contains(name) { return }
             var info = proc_vnodepathinfo()
             guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, Int32(MemoryLayout<proc_vnodepathinfo>.size)) > 0 else { return }
             let cwd = withUnsafePointer(to: &info.pvi_cdir.vip_path) {
@@ -23,7 +28,7 @@ public enum BuildActivity {
             }
             if cwd == root || cwd.hasPrefix(rootPrefix) { found.insert(name) }
         }
-        return found.sorted()
+        return listed ? found.sorted() : nil
     }
 
     /// Which of `names` belong to a running process, wherever it works. Moving a tool's data waits until the
@@ -36,17 +41,20 @@ public enum BuildActivity {
         return found
     }
 
-    private static func forEachProcess(_ visit: (pid_t, String) -> Void) {
+    /// Visits every process but this one; false when the process list cannot be read.
+    @discardableResult
+    private static func forEachProcess(_ visit: (pid_t, String) -> Void) -> Bool {
         let size = proc_listpids(UInt32(PROC_ALL_PIDS), 0, nil, 0)
-        guard size > 0 else { return }
+        guard size > 0 else { return false }
         var pids = [pid_t](repeating: 0, count: Int(size) / MemoryLayout<pid_t>.size + 16)
         let filled = proc_listpids(UInt32(PROC_ALL_PIDS), 0, &pids, Int32(pids.count * MemoryLayout<pid_t>.size))
-        guard filled > 0 else { return }
+        guard filled > 0 else { return false }
         let own = getpid()
         for pid in pids.prefix(Int(filled) / MemoryLayout<pid_t>.size) where pid > 0 && pid != own {
             var nameBuffer = [CChar](repeating: 0, count: 256)
             guard proc_name(pid, &nameBuffer, UInt32(nameBuffer.count)) > 0 else { continue }
             visit(pid, String(decoding: nameBuffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self))
         }
+        return true
     }
 }
