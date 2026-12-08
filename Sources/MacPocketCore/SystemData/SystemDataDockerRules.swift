@@ -281,6 +281,32 @@ extension SystemDataDockerRules {
     }
 }
 
+// MARK: - Volumes
+
+extension SystemDataDockerRules {
+    static let largestVolumesShown = 3
+
+    struct UnusedVolumes: Equatable {
+        let count: Int
+        let bytes: Int64
+        let largest: [Volume]
+    }
+
+    /// Volumes no container is linked to, in total. Never one row per volume: a developer's engine can hold
+    /// hundreds.
+    static func unusedVolumes(_ volumes: [Volume]) -> UnusedVolumes? {
+        let unused = volumes.filter { $0.links == 0 }
+        guard !unused.isEmpty else { return nil }
+        let largest = unused.sorted { ($0.bytes, $1.name) > ($1.bytes, $0.name) }.prefix(largestVolumesShown)
+        return UnusedVolumes(count: unused.count, bytes: unused.reduce(0) { $0 + $1.bytes }, largest: Array(largest))
+    }
+
+    /// An anonymous volume is named by 64 hex digits; the first twelve are what `docker volume ls` abbreviates to.
+    static func displayName(_ volume: String) -> String {
+        volume.count == 64 && volume.allSatisfy(\.isHexDigit) ? String(volume.prefix(12)) + "…" : volume
+    }
+}
+
 extension SystemDataScanner {
     static let dockerDesktopDiskImageID = "docker.diskImage"
     static let orbStackDiskImageID = "docker.orbstack.diskImage"
@@ -316,6 +342,7 @@ extension SystemDataScanner {
     static let dockerOldBuildCacheID = "docker.buildCache.old"
     static let dockerDanglingImagesID = "docker.danglingImages"
     static let dockerImagesID = "docker.images"
+    static let dockerVolumesID = "docker.volumes"
     static let dockerContainersID = "docker.containers"
     static let dockerOldContainersID = "docker.containers.old"
 
@@ -340,7 +367,7 @@ extension SystemDataScanner {
         items += dockerContainerItems(docker: docker, host: host, containers: usage.containers, inspected: inspected, now: now)
         if let dangling, let item = dockerDanglingImagesItem(docker: docker, host: host, dangling: dangling, usage: usage) { items.append(item) }
         if let inspected, let item = await dockerImagesItem(docker: docker, host: host, usage: usage, inspected: inspected, env: env, control: control) { items.append(item) }
-        items += dockerLegacyItems(docker: docker, host: host, usage: usage)
+        if let item = dockerVolumesItem(volumes: usage.volumes) { items.append(item) }
         return items
     }
 
@@ -426,17 +453,17 @@ extension SystemDataScanner {
             action: .run(SystemDataCommand(docker, host + ["image", "rm"] + unused.flatMap(\.references))))
     }
 
-    /// Volumes keep their earlier whole-engine row (now pinned to the socket) until their own rule lands.
-    private static func dockerLegacyItems(docker: String, host: [String], usage: SystemDataDockerRules.Usage) -> [SystemDataItem] {
-        let volumes = usage.volumes.filter { $0.links == 0 }.reduce(0) { $0 + $1.bytes }
-        var items: [SystemDataItem] = []
-        if volumes > 0 {
-            items.append(SystemDataItem(id: "docker.volumes", group: .docker, title: String(localized: "Kullanılmayan Docker birimleri"),
-                                        detail: String(localized: "Hiçbir konteynere bağlı olmayan birimler."),
-                                        safety: .review, regeneration: .doesNotReturn, paths: [], sizeBytes: volumes,
-                                        action: .run(SystemDataCommand(docker, host + ["volume", "prune", "--force"])),
-                                        warning: String(localized: "Veritabanları verilerini birimlerde tutar; silinen veri geri gelmez.")))
-        }
-        return items
+    /// One manual row for every volume no container uses: MacPocket never removes a volume, because it can hold a
+    /// database. The row says how much there is, which are largest, and how to remove one by hand.
+    private static func dockerVolumesItem(volumes: [SystemDataDockerRules.Volume]) -> SystemDataItem? {
+        guard let unused = SystemDataDockerRules.unusedVolumes(volumes) else { return nil }
+        let size = unused.bytes.formatted(.byteCount(style: .file))
+        let largest = unused.largest.map { "\(SystemDataDockerRules.displayName($0.name)) (\($0.bytes.formatted(.byteCount(style: .file))))" }.joined(separator: ", ")
+        return SystemDataItem(
+            id: dockerVolumesID, group: .docker, title: String(localized: "Kullanılmayan Docker birimleri"),
+            detail: String(localized: "\(unused.count) birim hiçbir konteynere bağlı değil, toplam \(size). En büyükleri: \(largest)."),
+            safety: .manual, regeneration: .doesNotReturn, paths: [], sizeBytes: unused.bytes,
+            action: .manual(hint: String(localized: "Birimleri Docker’ın kendi arayüzünden ya da terminalde “docker volume rm <ad>” ile tek tek sil; MacPocket birim silmez.")),
+            warning: String(localized: "Veritabanları verilerini birimlerde tutar; silinen veri geri gelmez."))
     }
 }

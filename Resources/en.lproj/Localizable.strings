@@ -4516,7 +4516,6 @@
 "Henüz silme yok." = "No deletions yet.";
 "Her tarama ve silme bu Mac’te küçük bir dosyada tutulur; kalemlerin boyut değişimi, trend çizgisi ve “geri geldi” bildirimi bundan üretilir. Kapatırsan dosya silinir. Hiçbir şey Mac’inden çıkmaz." = "Every scan and deletion is kept in a small file on this Mac; size changes, trend lines and the “came back” list come from it. Turning it off deletes the file. Nothing leaves your Mac.";
 "Her şeyi silsen bile %lld GB’a %@ yetmiyor; yalnızca Güvenli öğeler seçildi (%@)." = "Even deleting everything falls %2$@ short of %1$lld GB; only Safe items were selected (%3$@).";
-"Hiçbir konteynere bağlı olmayan birimler." = "Volumes not attached to any container.";
 "Homebrew indirmeleri" = "Homebrew downloads";
 "Homebrew’un indirdiği paket arşivleri." = "Package archives Homebrew downloaded.";
 "Komut Satırı Araçları" = "Command Line Tools";
@@ -6418,3 +6417,6 @@
 "Etiketi ve konteyneri olmayan imajlar, genelde eski derlemelerin kalıntısı. Gerekirse yeniden derlenir." = "Images with no tag and no container, usually left over from earlier builds. They are rebuilt if needed.";
 
 "Hiçbir konteynerin kullanmadığı, 30 günden eski ve hiçbir proje Compose dosyasında geçmeyen imajlar. Gerekince yeniden çekilir ya da derlenir." = "Images no container uses, older than 30 days and named in no project’s Compose file. Pulled or built again when needed.";
+
+"%lld birim hiçbir konteynere bağlı değil, toplam %@. En büyükleri: %@." = "%lld volumes are not used by any container, %@ in total. Largest: %@.";
+"Birimleri Docker’ın kendi arayüzünden ya da terminalde “docker volume rm <ad>” ile tek tek sil; MacPocket birim silmez." = "Remove volumes one by one in Docker’s own interface or in a terminal with “docker volume rm <name>”; MacPocket does not remove volumes.";

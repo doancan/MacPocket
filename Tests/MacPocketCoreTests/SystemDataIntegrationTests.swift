@@ -57,18 +57,18 @@ import MacPocketTestSupport
         #expect(byID["docker.images"]?.sizeBytes == 1_200_000_000)
         #expect(byID["docker.buildCache.old"]?.safety == .safe)
         #expect(byID["docker.buildCache.old"]?.sizeBytes == 500_000_000)
-        #expect(byID["docker.volumes"]?.warning != nil)
+        #expect(byID["docker.volumes"]?.warning != nil && byID["docker.volumes"]?.isRemovable == false, "volumes are listed, never removed")
         #expect(byID["docker.containers"] == nil && byID["docker.containers.old"] == nil, "no containers, so no rows")
         #expect(byID["ollama.llama3:latest"]?.sizeBytes == 4_700_000_000)
 
-        let chosen = ["docker.images", "docker.buildCache.old", "docker.volumes", "ollama.llama3:latest"].compactMap { byID[$0] }
-        #expect(chosen.count == 4)
+        let chosen = ["docker.images", "docker.buildCache.old", "ollama.llama3:latest"].compactMap { byID[$0] }
+        #expect(chosen.count == 3)
         let outcomes = await SystemDataRemover().remove(chosen, mode: .deletePermanently, administratorPrompt: "x")
         #expect(outcomes.allSatisfy { $0.succeeded })
         let calls = Set(try String(contentsOf: log, encoding: .utf8).split(separator: "\n").map(String.init))
         let pin = "-H unix:///tmp/macpocket-test.sock"
         #expect(calls == ["docker \(pin) image rm web:old", "docker \(pin) builder prune --all --force --filter until=168h",
-                          "docker \(pin) volume prune --force", "ollama rm llama3:latest"])
+                          "ollama rm llama3:latest"])
     }
 
     @Test func aFailingToolIsReportedAndDoesNotStopTheOthers() async throws {

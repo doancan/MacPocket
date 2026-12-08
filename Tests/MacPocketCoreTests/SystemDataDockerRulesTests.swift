@@ -429,4 +429,53 @@ import Testing
         #expect(command(try #require(items.first { $0.id == SystemDataScanner.dockerImagesID }))?.arguments == Self.pin + ["image", "rm", "free:1"])
         #expect(!(try await scanEngine(home: home, usage: usage, inspect: nil).contains { $0.id == SystemDataScanner.dockerImagesID }))
     }
+
+    // MARK: Volumes
+
+    @Test func manyUnusedVolumesBecomeOneManualRowThatNamesTheLargestThree() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        var volumes = (0..<336).map { #"{"Name":"vol\#($0)","Links":"0","Size":"\#(1 + $0 % 5)MB"}"# }
+        volumes.append(#"{"Name":"\#(String(repeating: "ab", count: 32))","Links":"0","Size":"2GB"}"#)
+        volumes.append(#"{"Name":"big-db","Links":"0","Size":"3GB"}"#)
+        volumes.append(#"{"Name":"in-use","Links":"1","Size":"9GB"}"#)
+        let usage = #"{"Images":[],"Containers":[],"Volumes":[\#(volumes.joined(separator: ","))],"BuildCache":[]}"#
+        let items = try await scanEngine(home: home, usage: usage)
+        let rows = items.filter { $0.id == SystemDataScanner.dockerVolumesID }
+        #expect(rows.count == 1 && items.count == 1)
+        let row = try #require(rows.first)
+        #expect(row.safety == .manual && !row.isRemovable && row.warning != nil)
+        #expect(row.sizeBytes == 5_000_000_000 + (0..<336).reduce(0) { $0 + (1 + $1 % 5) * 1_000_000 })
+        #expect(row.detail.contains("338") && row.detail.contains("big-db") && row.detail.contains("abababababab…"))
+        #expect(!row.detail.contains("in-use"))
+        #expect(row.action.manualHint?.contains("docker volume rm") == true)
+        #expect(SystemDataAutoClean.eligible(items, home: home).isEmpty)
+    }
+
+    @Test func noUnusedVolumesMeansNoRow() {
+        #expect(SystemDataDockerRules.unusedVolumes([.init(name: "a", links: 1, bytes: 5)]) == nil)
+        #expect(SystemDataDockerRules.unusedVolumes([]) == nil)
+    }
+
+    // MARK: Parsing real-shaped output
+
+    @Test func theVerboseUsageReadsRealShapedEntries() throws {
+        let output = #"{"Images":[{"Containers":"0","CreatedAt":"2026-12-08 01:39:09 +0300 +03","CreatedSince":"18 hours ago","Digest":"","ID":"sha256:3478f8823ae2513719b7990812d836fa343050944d3e409d67f90c4e6521e1ce","Repository":"purlay-api","SharedSize":"2B","Size":"327MB","Tag":"rehearsal","UniqueSize":"326.6MB"}],"Containers":[{"Command":"\"docker-entrypoint.sh postgres\"","CreatedAt":"2026-11-20 22:32:59 +0300 +03","ID":"80aaff1d5673dc7e6e31f56152cebca40a350360bc1d91c5d5f6c1ac0eff61fe","Image":"postgres:18@sha256:e754","Labels":"desktop.docker.io/ports.scheme=v2","Names":"nextpress-dev","Size":"4.1kB","State":"created"}],"Volumes":[{"Driver":"local","Links":"0","Name":"c7b4","Scope":"local","Size":"48.79MB"}],"BuildCache":[{"CacheType":"regular","ID":"js3z","InUse":"false","LastUsedAt":"2026-11-19 11:34:06.00510793 +0000 UTC","Parent":"","Shared":"true","Size":"204MB","UsageCount":"1"}]}"#
+        let usage = try #require(SystemDataDockerRules.usage(output))
+        #expect(usage.images.first?.uniqueBytes == 326_600_000)
+        #expect(usage.images.first?.created == Date(timeIntervalSince1970: 1796683149))
+        #expect(usage.containers.first?.writableBytes == 4_100)
+        #expect(usage.volumes == [.init(name: "c7b4", links: 0, bytes: 48_790_000)])
+        #expect(usage.buildCache.first?.shared == true && usage.buildCache.first?.lastUsed != nil)
+        #expect(SystemDataDockerRules.usage(#"{"Images":[{"ID":"x"}],"Containers":[],"Volumes":[],"BuildCache":[]}"#) == nil, "an unreadable image entry fails the whole answer")
+        #expect(SystemDataDockerRules.usage("") == nil)
+    }
+
+    @Test func engineDatesReadTheZoneTheyCarry() throws {
+        let utc = try #require(SystemDataDockerRules.date(fromEngineText: "2026-11-19 11:34:06.00510793 +0000 UTC"))
+        let istanbul = try #require(SystemDataDockerRules.date(fromEngineText: "2026-11-19 14:34:06 +0300 +03"))
+        #expect(utc == istanbul)
+        #expect(SystemDataDockerRules.isoDate("0001-01-01T00:00:00Z") == nil)
+        #expect(SystemDataDockerRules.isoDate("2026-11-24T19:17:05.45769225Z") != nil)
+    }
 }
