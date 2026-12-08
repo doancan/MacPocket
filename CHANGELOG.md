@@ -19,6 +19,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ### Fixed
 - **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.
+- **System Data:** Finds unused Gradle, NDK, Flutter, Playwright and Terraform versions by what your projects use, and cleans Homebrew, uv and Next.js caches.
 
 ## 1.3.5 — December 8, 2026
 
