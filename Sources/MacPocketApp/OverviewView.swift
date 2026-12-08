@@ -305,6 +305,13 @@ private struct DiskTile: View {
                 TileBar(fraction: used ?? 0, tint: PocketTheme.disk, level: level, label: "Disk doluluğu", note: pocketDiskLevelNote(level))
                 Text(used.map { [String(localized: "\(pocketPercent($0 * 100)) dolu"), pocketDiskLevelNote(level)].compactMap { $0 }.joined(separator: " · ") } ?? " ")
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                if let line = DeveloperStorageService.shared.status.line {
+                    let away = if case .away = DeveloperStorageService.shared.status { true } else { false }
+                    Label { Text(verbatim: line) } icon: {
+                        Image(systemName: away ? "externaldrive.badge.xmark" : "externaldrive").foregroundStyle(away ? PocketTone.warning.color : .secondary)
+                    }
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
             }
         }
     }

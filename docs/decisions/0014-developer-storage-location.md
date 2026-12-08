@@ -61,7 +61,8 @@ exFAT, FAT and network volumes are refused with the reason (no hard links, clone
 volumes disappear without notice). The volume is identified by its UUID, never by its name; the mount path is looked
 up from the UUID each time, and a write is refused if the destination is not on that volume (a leftover plain
 folder under `/Volumes`). Before a move, free space must be at least twice the data being copied. A short
-sequential write measurement classifies the drive; below 300 MB/s MacPocket recommends moving only archives and
+sequential write measurement (256 MB, removed right after; run once per drive when the Storage Location page
+shows it, never in the background) classifies the drive; below 300 MB/s MacPocket recommends moving only archives and
 download caches, not DerivedData or the compilation cache.
 
 ### Moving
