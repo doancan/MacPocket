@@ -12,6 +12,12 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Uyanık Tut:** İsteğe bağlı "Yeniden başlatınca son durumu sürdür" ayarı, kapanma ya da yeniden başlatma sonrası Uyanık Tut'u aynı ayarlar ve kalan süreyle geri açar.
 - **Unutulan Süreçler:** Xcode yardımcıları, Gradle/Kotlin daemon’ları, Jupyter çekirdekleri, Ollama, LM Studio, Docker ve OrbStack adı ve belleğiyle görünür.
 - **Unutulan Süreçler:** Docker ve OrbStack sanal makineleri hiçbir zaman otomatik durdurulmaz; birini durdurmak her seferinde önce sorar.
+- **Geliştirici:** Simülatörler sekmesi simülatörleri çalışma zamanına göre boyut ve son kullanımla listeler; tek tıkla başlat ya da kapat.
+- **Geliştirici:** Açık bir simülatörde deep link aç, push bildirimi gönder, gizlilik izinlerini sıfırla ya da uygulamanın veri klasörünü aç.
+- **Geliştirici:** Son bağlantılar ve gönderilen push içerikleri sonraki sefer için saklanır.
+- **Geliştirici:** Ekran görüntüleri için 9:41’li temiz durum çubuğu; aynı menüden geri alınır.
+- **Geliştirici:** Bir simülatörü boyutunu gösteren onaydan sonra sıfırla ya da sil; açık bir simülatör asla sıfırlanmaz.
+- **Geliştirici:** Kullanılamayanları Sil, çalışma zamanı artık yüklü olmayan simülatörleri kaldırır.
 
 ### Fixed
 - **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.

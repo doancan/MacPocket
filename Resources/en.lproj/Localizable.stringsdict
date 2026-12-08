@@ -1741,5 +1741,53 @@
 			<string>%lld gestures set for this app</string>
 		</dict>
 	</dict>
+	<key>%lld aygıt</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld device</string>
+			<key>other</key>
+			<string>%lld devices</string>
+		</dict>
+	</dict>
+	<key>%lld kullanılamayan simülatör silindi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Deleted %lld unavailable simulator.</string>
+			<key>other</key>
+			<string>Deleted %lld unavailable simulators.</string>
+		</dict>
+	</dict>
+	<key>Çalışma zamanı artık yüklü olmayan %lld aygıt ve içindeki veriler kalıcı olarak silinir.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld device whose runtime is no longer installed is deleted permanently with its data.</string>
+			<key>other</key>
+			<string>%lld devices whose runtime is no longer installed are deleted permanently with their data.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

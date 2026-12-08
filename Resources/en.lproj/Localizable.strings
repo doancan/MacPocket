@@ -6233,6 +6233,7 @@
 "Örneği Yükle" = "Load Example";
 "İçerik %lld bayt; en fazla %lld bayt olabilir." = "The payload is %lld bytes; it can be at most %lld bytes.";
 "simctl işlemi tamamlayamadı: %@" = "simctl couldn’t finish the action: %@";
+"İçerik %lld bayt; en fazla 4096 bayt olabilir." = "The payload is %lld bytes; it can be at most 4096 bytes.";
 "İçerik (JSON)" = "Payload (JSON)";
 "İçerik bir JSON nesnesi olmalı: { … }" = "The payload must be a JSON object: { … }";
 "İçerikte bir “aps” nesnesi olmalı." = "The payload needs an “aps” object.";

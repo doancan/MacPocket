@@ -542,5 +542,20 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld hareket bu uygulamaya özel</string>
 	</dict>
+	<key>%lld aygıt</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld aygıt</string>
+	</dict>
+	<key>%lld kullanılamayan simülatör silindi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld kullanılamayan simülatör silindi.</string>
+	</dict>
+	<key>Çalışma zamanı artık yüklü olmayan %lld aygıt ve içindeki veriler kalıcı olarak silinir.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Çalışma zamanı artık yüklü olmayan %lld aygıt ve içindeki veriler kalıcı olarak silinir.</string>
+	</dict>
 </dict>
 </plist>
