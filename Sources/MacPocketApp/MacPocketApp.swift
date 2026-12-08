@@ -597,8 +597,11 @@ final class PocketModel {
         let generation = awakeOperationGeneration
         do {
             let updated = try await sleepController.setKeepDisplayAwake(keepDisplayAwake)
-            if generation == awakeOperationGeneration { awakeSession = updated; awakeError = nil }
-            if !awakeIsAutomatic { AwakeResume.store(updated, in: awakePreferences) }
+            if generation == awakeOperationGeneration {
+                awakeSession = updated; awakeError = nil
+                // Only a still-current manual session is recorded; a stop that ran meanwhile has cleared it.
+                if !awakeIsAutomatic { AwakeResume.store(updated, in: awakePreferences) }
+            }
         } catch {
             let current = await sleepController.status()
             if generation == awakeOperationGeneration { awakeError = error.localizedDescription; awakeSession = current }
@@ -619,8 +622,10 @@ final class PocketModel {
         awakeAutomation.pauseForManualControl()
         do {
             let created = try await sleepController.start(durationSeconds: duration, keepDisplayAwake: keepDisplayAwake)
-            if generation == awakeOperationGeneration { awakeSession = created; awakeError = nil }
-            AwakeResume.store(created, in: awakePreferences)
+            if generation == awakeOperationGeneration {
+                awakeSession = created; awakeError = nil
+                AwakeResume.store(created, in: awakePreferences)
+            }
         } catch {
             let current = await sleepController.status()
             if generation == awakeOperationGeneration { awakeError = error.localizedDescription; awakeSession = current }
@@ -662,8 +667,10 @@ final class PocketModel {
             ?? (awakePreferences.object(forKey: Self.awakeDisplayKey) as? Bool ?? Self.awakeDisplayDefault)
         do {
             let created = try await sleepController.start(durationSeconds: duration, keepDisplayAwake: keepDisplayAwake)
-            if generation == awakeOperationGeneration { awakeSession = created; awakeError = nil }
-            AwakeResume.store(created, in: awakePreferences)
+            if generation == awakeOperationGeneration {
+                awakeSession = created; awakeError = nil
+                AwakeResume.store(created, in: awakePreferences)
+            }
             return created
         } catch {
             let current = await sleepController.status()
