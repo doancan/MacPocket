@@ -33,6 +33,7 @@ extension DeveloperTab {
 struct DeveloperView: View {
     let model: PocketModel
     @ObservedObject private var navigation: PocketNavigation
+    @State private var simulators = SimulatorPanelModel()
 
     init(model: PocketModel) {
         self.model = model
@@ -42,15 +43,24 @@ struct DeveloperView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
             PocketPageHeading(title: "\(PocketPage.developer.localizedTitle)", subtitle: navigation.developerTab.subtitle,
-                              icon: PocketPage.developer.icon)
+                              icon: PocketPage.developer.icon) {
+                accessory
+            }
             .pocketPageSections(DeveloperTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
                                 selection: Binding(get: { navigation.developerTab }, set: { navigation.open($0) }), label: "Bölüm")
             switch navigation.developerTab {
             case .storageLocation: DeveloperStorageLocationView()
-            case .simulators: DeveloperSimulatorsView()
+            case .simulators: DeveloperSimulatorsView(model: simulators)
             case .projects: DeveloperProjectsView()
             }
         }
         .pocketPage()
+    }
+
+    @ViewBuilder private var accessory: some View {
+        switch navigation.developerTab {
+        case .simulators: DeveloperSimulatorsActions(model: simulators)
+        case .storageLocation, .projects: EmptyView()
+        }
     }
 }

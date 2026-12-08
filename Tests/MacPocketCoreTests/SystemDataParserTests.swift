@@ -141,6 +141,21 @@ import Testing
         #expect(devices[0].dataPathSize == 18_337_792)
     }
 
+    /// Current Xcode writes `lastUsedAt`; older releases wrote `lastBootedAt`. Either dates the device.
+    @Test func simulatorDevicesReadTheLastUseUnderEitherName() {
+        let json = """
+        {"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2":[
+          {"udid":"4D7835C1-DD1F-4C16-ACA9-42E301C7FDED","name":"A","dataPath":"/d/4D7835C1-DD1F-4C16-ACA9-42E301C7FDED/data",
+           "state":"Shutdown","lastUsedAt":"2026-11-30T00:15:08Z","deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.iPad-Air"},
+          {"udid":"AC3F48EB-2EDE-4471-8EAE-538698A57971","name":"B","dataPath":"/d/AC3F48EB-2EDE-4471-8EAE-538698A57971/data",
+           "state":"Shutdown"}]}}
+        """
+        let devices = SystemDataParsers.simulatorDevices(Data(json.utf8))
+        #expect(devices.count == 2)
+        #expect(devices[0].lastBooted == Date(timeIntervalSince1970: 1_795_997_708))
+        #expect(devices[1].lastBooted == nil)
+    }
+
     @Test func garbageInputYieldsNothing() {
         #expect(SystemDataParsers.simulatorRuntimes(Data("garbage".utf8)).isEmpty)
         #expect(SystemDataParsers.simulatorDevices(Data("[]".utf8)).isEmpty)
