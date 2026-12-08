@@ -184,6 +184,14 @@ import Testing
         #expect(Rules.staleSdkVersions([], referenced: []).isEmpty)
     }
 
+    @Test func aReleaseIsNewerThanItsOwnReleaseCandidates() {
+        func folders(_ names: [String]) -> [Rules.Entry] { names.map { .init(name: $0, path: "/sdk/" + $0) } }
+        #expect(Rules.staleSdkVersions(folders(["35.0.0", "35.0.0-rc1"]), referenced: []).map(\.name) == ["35.0.0-rc1"])
+        #expect(Rules.staleSdkVersions(folders(["35.0.0-rc1", "35.0.0-rc2"]), referenced: []).map(\.name) == ["35.0.0-rc1"])
+        #expect(Rules.staleSdkVersions(folders(["34.0.0", "35.0.0-rc1"]), referenced: []).map(\.name) == ["34.0.0"], "a newer candidate is still newer")
+        #expect(Rules.sdkVersionPrecedes("35.0.0-rc9", "35.0.0-rc10") && !Rules.sdkVersionPrecedes("35.0.0", "35.0.0"))
+    }
+
     private func androidHome(modules: [String]) throws -> URL {
         let home = try makeRoot()
         for (index, script) in modules.enumerated() {

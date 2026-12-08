@@ -399,10 +399,27 @@ extension SystemDataToolchainRules {
         name.wholeMatch(of: #/\d+(?:\.\d+)+(?:-[A-Za-z0-9.]+)?/#) != nil
     }
 
+    /// SDK version order: the numbers first, then a release above its own pre-releases (`35.0.0-rc1` comes
+    /// before `35.0.0`), then pre-releases by their own numbers.
+    static func sdkVersionPrecedes(_ lhs: String, _ rhs: String) -> Bool {
+        func parts(_ version: String) -> (core: String, preRelease: String?) {
+            let split = version.split(separator: "-", maxSplits: 1)
+            return (String(split[0]), split.count > 1 ? String(split[1]) : nil)
+        }
+        let (left, right) = (parts(lhs), parts(rhs))
+        let order = left.core.compare(right.core, options: .numeric)
+        if order != .orderedSame { return order == .orderedAscending }
+        switch (left.preRelease, right.preRelease) {
+        case (nil, _): return false
+        case (_?, nil): return true
+        case let (leftTag?, rightTag?): return leftTag.compare(rightTag, options: .numeric) == .orderedAscending
+        }
+    }
+
     /// The version folders of one SDK component that can go: not referenced by a project and not the newest.
     static func staleSdkVersions(_ folders: [Entry], referenced: Set<String>) -> [Entry] {
         let versions = folders.filter { isSdkVersionFolder($0.name) }
-        guard let newest = versions.max(by: { $0.name.compare($1.name, options: .numeric) == .orderedAscending }) else { return [] }
+        guard let newest = versions.max(by: { sdkVersionPrecedes($0.name, $1.name) }) else { return [] }
         return versions.filter { $0.name != newest.name && !referenced.contains($0.name) }
     }
 
