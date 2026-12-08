@@ -326,12 +326,16 @@ extension SystemDataToolchainRules {
     /// Hiding the old row keeps hiding the rows it became.
     /// Folders that rows made by these rules own (they left the fixed catalog), so the per-app cache and
     /// unexplained-folder rows still treat them as explained.
-    static let dynamicRowLocations = ["Library/Caches/Homebrew", ".gradle/caches", ".gradle/wrapper/dists"]
+    static let dynamicRowLocations = ["Library/Caches/Homebrew", ".cache/uv", "Library/Caches/uv", ".gradle/caches", ".gradle/wrapper/dists"]
         + ["platforms", "build-tools", "ndk", "emulator"].map { "Library/Android/sdk/" + $0 }
 
     static let legacyPrefixes = ["pkg.gradle", "android.sdkComponents"]
 
+    /// The uv cache used to be part of the pip row.
+    static let legacyParents = ["pkg.uv": "pkg.pip"]
+
     static func isHidden(_ id: String, in hidden: Set<String>) -> Bool {
-        legacyPrefixes.contains { id.hasPrefix($0 + ".") && hidden.contains($0) }
+        if let parent = legacyParents[id], hidden.contains(parent) { return true }
+        return legacyPrefixes.contains { id.hasPrefix($0 + ".") && hidden.contains($0) }
     }
 }

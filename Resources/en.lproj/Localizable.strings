@@ -4651,7 +4651,10 @@
 "npm önbelleği" = "npm cache";
 "npm’in içerik adresli paket önbelleği ve günlükleri." = "npm’s content-addressed package cache and logs.";
 "nvm ile kurduğun Node.js sürümleri." = "Node.js versions installed with nvm.";
-"pip ve uv önbelleği" = "pip and uv cache";
+"pip önbelleği" = "pip cache";
+"uv önbelleği" = "uv cache";
+"uv’nin indirdiği paketler ve derlenmiş wheel dosyaları; “uv cache prune” yalnız kullanılmayan kayıtları siler. Ne kadar yer açacağı önceden bilinmez. Silinen bir paket gerekince yeniden indirilir." = "Packages and built wheels uv downloaded; “uv cache prune” removes only entries nothing uses. How much it frees is not known beforehand. A removed package is downloaded again when needed.";
+"uv’nin indirdiği paketler ve derlenmiş wheel dosyaları; uv bu Mac’te kurulu görünmediği için klasör doğrudan silinir. Gerekince yeniden indirilir." = "Packages and built wheels uv downloaded; uv does not seem to be installed on this Mac, so the folder is removed directly. It is downloaded again when needed.";
 "pnpm deposu" = "pnpm store";
 "pnpm’in ortak paket deposu; projelerin node_modules klasörleri bu dosyalara sabit bağlıdır." = "pnpm’s shared package store; projects’ node_modules folders are hard-linked to these files.";
 "pyenv, rbenv ve SDKMAN ile kurduğun dil sürümleri." = "Language versions installed with pyenv, rbenv and SDKMAN.";

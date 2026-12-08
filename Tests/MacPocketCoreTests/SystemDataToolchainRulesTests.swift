@@ -508,4 +508,52 @@ import Testing
     @Test func theFixedCatalogNoLongerHoldsTheHomebrewRow() {
         #expect(!SystemDataCatalog.probes().contains { $0.id == "pkg.homebrew" })
     }
+
+    // MARK: uv
+
+    private func uvHome() throws -> URL {
+        let home = try makeRoot()
+        try write(".cache/uv/archive-v0/pkg/file", in: home, bytes: 300_000)
+        try write("Library/Caches/uv/wheels/w", in: home, bytes: 100_000)
+        return home
+    }
+
+    @Test func uvsCacheIsNoLongerPartOfThePipRow() throws {
+        let pip = try #require(SystemDataCatalog.probes().first { $0.id == "pkg.pip" })
+        #expect(!pip.locations.contains { $0.contains("uv") })
+        #expect(pip.locations.contains(".cache/pip") && pip.locations.contains("Library/Caches/pip"))
+    }
+
+    @Test func withUvTheCacheIsCleanedByUvAndItsSizeIsUnknown() async throws {
+        let home = try uvHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let tools = try makeTools(["uv"], in: home)
+        let items = await scan(environment(root: home, toolSearchPaths: [tools]))
+        let row = try #require(items.first { $0.id == "pkg.uv" })
+        #expect(items.count == 1 && row.safety == .safe && !row.sizeKnown && row.sizeBytes == 0)
+        #expect(row.action == .run(SystemDataCommand(tools + "/uv", ["cache", "prune"])))
+        #expect(Set(row.paths) == [home.path + "/.cache/uv", home.path + "/Library/Caches/uv"])
+        #expect(eligible(items, root: home).isEmpty, "no size, so a one-tap clean never runs it")
+    }
+
+    @Test func withoutUvTheFolderIsASafeRowWithItsMeasuredSize() async throws {
+        let home = try uvHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home))
+        let row = try #require(items.first { $0.id == "pkg.uv" })
+        #expect(row.safety == .safe && row.sizeKnown && row.sizeBytes >= 400_000 && row.action == .removeContents)
+        #expect(eligible(items, root: home) == ["pkg.uv"])
+    }
+
+    @Test func withoutACacheFolderThereIsNoUvRow() async throws {
+        let home = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let tools = try makeTools(["uv"], in: home)
+        #expect(await scan(environment(root: home, toolSearchPaths: [tools])).isEmpty)
+    }
+
+    @Test func hidingThePipRowStillHidesTheUvRow() {
+        #expect(SystemDataScanner.isHidden("pkg.uv", in: ["pkg.pip"]))
+        #expect(!SystemDataScanner.isHidden("pkg.uv", in: ["pkg.npm"]))
+    }
 }

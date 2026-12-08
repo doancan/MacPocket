@@ -9,11 +9,12 @@ extension SystemDataScanner {
                                completeness: ScanCompleteness,
                                processEnvironment: [String: String] = ProcessInfo.processInfo.environment) async -> [SystemDataItem] {
         async let homebrew = homebrewItems(env: env, control: control, links: links, completeness: completeness)
+        async let uv = uvItems(env: env, control: control, links: links, completeness: completeness)
         let gradleRoots = SystemDataCatalog.resolve([".gradle/wrapper/dists", ".gradle/caches"], home: env.home)
         let androidRoots = SystemDataCatalog.resolve(androidSdkRoots, home: env.home)
         let flutterSDKs = flutterSDKFolders(env: env, processEnvironment: processEnvironment)
         let terraformCache = SystemDataCatalog.resolve([terraformPluginCache], home: env.home).first
-        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil else { return await homebrew }
+        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil else { return await homebrew + uv }
         let needsReferences = !gradleRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || androidRoots.contains { androidVersionedComponents.contains(($0 as NSString).lastPathComponent) }
         let references = needsReferences ? await StorageWork.run(control) {
             SystemDataToolchainRules.collectReferences(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
@@ -24,7 +25,7 @@ extension SystemDataScanner {
         if let terraformCache {
             items += await terraformItems(cacheFolder: terraformCache, references: references, env: env, control: control, links: links, completeness: completeness)
         }
-        return await homebrew + items
+        return await homebrew + uv + items
     }
 
     // MARK: Gradle
@@ -197,6 +198,34 @@ extension SystemDataScanner {
         }
         let probe = SystemDataProbe(
             id: "pkg.homebrew", group: .packages, title: title, detail: String(localized: "Homebrew’un indirdiği paket arşivleri."),
+            safety: .safe, regeneration: .downloadsAgain, locations: [], action: .removeContents)
+        return await measure(probe, paths: folders, control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
+    }
+}
+
+extension SystemDataScanner {
+    // MARK: uv
+
+    static let uvCacheLocations = [".cache/uv", "Library/Caches/uv"]
+
+    /// uv's cache is only ever cleaned by uv itself: its documentation warns against touching it directly.
+    /// `uv cache prune` has no preview, so that row has no size and stays out of the one-tap clean. Without uv
+    /// installed the folder is all there is, and it is offered with its measured size.
+    static func uvItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
+                        completeness: ScanCompleteness) async -> [SystemDataItem] {
+        let folders = SystemDataCatalog.resolve(uvCacheLocations, home: env.home)
+        guard !folders.isEmpty else { return [] }
+        let title = String(localized: "uv önbelleği")
+        if let uv = SystemDataCatalog.executable(named: "uv", in: env.toolSearchPaths) {
+            return [SystemDataItem(
+                id: "pkg.uv", group: .packages, title: title,
+                detail: String(localized: "uv’nin indirdiği paketler ve derlenmiş wheel dosyaları; “uv cache prune” yalnız kullanılmayan kayıtları siler. Ne kadar yer açacağı önceden bilinmez. Silinen bir paket gerekince yeniden indirilir."),
+                safety: .safe, regeneration: .downloadsAgain, paths: folders, sizeBytes: 0,
+                action: .run(SystemDataCommand(uv, ["cache", "prune"])), sizeKnown: false)]
+        }
+        let probe = SystemDataProbe(
+            id: "pkg.uv", group: .packages, title: title,
+            detail: String(localized: "uv’nin indirdiği paketler ve derlenmiş wheel dosyaları; uv bu Mac’te kurulu görünmediği için klasör doğrudan silinir. Gerekince yeniden indirilir."),
             safety: .safe, regeneration: .downloadsAgain, locations: [], action: .removeContents)
         return await measure(probe, paths: folders, control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
     }
