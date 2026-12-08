@@ -1,8 +1,7 @@
 import SwiftUI
 import XCTest
 @testable import MacPocketApp
-import MacPocketCore
-
+@testable import MacPocketCore
 /// Answers simctl from fixtures for page images; nothing runs on this Mac.
 private struct FixtureSimctl: SimctlRunning {
     static let devices = """
@@ -33,6 +32,32 @@ private struct FixtureSimctl: SimctlRunning {
     }
 }
 
+/// Answers git from fixtures for page images; nothing runs git on this Mac.
+private struct FixtureGit: GitRunning {
+    func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String {
+        let name = (repository as NSString).lastPathComponent
+        if name == "legacy-tool" { throw .failed("fatal: detected dubious ownership in repository") }
+        switch arguments.first {
+        case "status":
+            return name == "Storefront"
+                ? "# branch.head feature/checkout-redesign\n# branch.upstream origin/feature/checkout-redesign\n# branch.ab +3 -1\n1 .M x\n1 M. y\n? z\n"
+                : "# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -0\n"
+        case "for-each-ref":
+            if arguments.contains("refs/remotes") { return "refs/remotes/origin/main\n" }
+            if arguments.contains(where: { $0.hasPrefix("--merged") }) { return "refs/heads/main\nrefs/heads/fix/login\n" }
+            var refs = "refs/heads/main\u{0}origin/main\u{0}\u{0}1796700000\u{0}c1\n"
+            if name == "MacApp" { refs += "refs/heads/spike\u{0}\u{0}\u{0}1796600000\u{0}c2\nrefs/stash\u{0}\u{0}\u{0}1796600000\u{0}c3\n" }
+            return refs
+        case "worktree":
+            return name == "MacApp" ? "worktree \(repository)\nbranch refs/heads/main\n\nworktree \(repository)/.tmp/wt-login\nbranch refs/heads/fix/login\n\n"
+                : "worktree \(repository)\nbranch refs/heads/main\n\n"
+        case "symbolic-ref": return "origin/main\n"
+        case "rev-list": return "c2\n"
+        default: return ""
+        }
+    }
+}
+
 /// Images of Geliştirici › Simülatörler with fixture devices, light and dark. Opt-in (`MACPOCKET_RENDER_DIR`).
 @MainActor
 final class DeveloperRenderTests: XCTestCase {
@@ -55,5 +80,27 @@ final class DeveloperRenderTests: XCTestCase {
         .environment(\.pocketTint, PocketPage.developer.tint)
         .buttonStyle(.pocketSecondary)
         .pocketPage(), name: "developer-simulators", into: directory)
+    }
+
+    func testProjectsTabRenders() async throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        PageRenderHarness.withPlainChrome(self)
+        let home = NSHomeDirectory()
+        let paths = ["Storefront", "MacApp", "api-server", "legacy-tool"].map { home + "/Projects/" + $0 }
+        let footprints = [SystemDataProjectFootprint(path: paths[0], name: "", items: [], bytes: 1_840_000_000, idleDays: 0, isDeleted: false)]
+        let model = ProjectsBoardModel(scanner: GitProjectScanner(runner: FixtureGit()), findRepositories: { paths }, footprints: { footprints })
+        await model.load()
+        let selection = Binding.constant(DeveloperTab.projects)
+        try PageRenderHarness.render(VStack(alignment: .leading, spacing: PocketSpacing.l) {
+            PocketPageHeading(title: "Geliştirici", subtitle: DeveloperTab.projects.subtitle, icon: PocketPage.developer.icon) {
+                DeveloperProjectsActions(model: model)
+            }
+            .pocketPageSections(DeveloperTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
+                                selection: selection, label: "Bölüm")
+            DeveloperProjectsView(model: model)
+        }
+        .environment(\.pocketTint, PocketPage.developer.tint)
+        .buttonStyle(.pocketSecondary)
+        .pocketPage(), name: "developer-projects", into: directory)
     }
 }

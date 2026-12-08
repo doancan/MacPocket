@@ -34,6 +34,7 @@ struct DeveloperView: View {
     let model: PocketModel
     @ObservedObject private var navigation: PocketNavigation
     @State private var simulators = SimulatorPanelModel()
+    @State private var projects = ProjectsBoardModel()
 
     init(model: PocketModel) {
         self.model = model
@@ -51,7 +52,7 @@ struct DeveloperView: View {
             switch navigation.developerTab {
             case .storageLocation: DeveloperStorageLocationView()
             case .simulators: DeveloperSimulatorsView(model: simulators)
-            case .projects: DeveloperProjectsView()
+            case .projects: DeveloperProjectsView(model: projects)
             }
         }
         .pocketPage()
@@ -60,7 +61,8 @@ struct DeveloperView: View {
     @ViewBuilder private var accessory: some View {
         switch navigation.developerTab {
         case .simulators: DeveloperSimulatorsActions(model: simulators)
-        case .storageLocation, .projects: EmptyView()
+        case .projects: DeveloperProjectsActions(model: projects)
+        case .storageLocation: EmptyView()
         }
     }
 }
