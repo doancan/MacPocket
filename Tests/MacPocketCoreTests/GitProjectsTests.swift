@@ -284,7 +284,7 @@ struct GitRepositoryFinderTests {
 }
 
 struct SafeGitTests {
-    @Test(arguments: ["filter.lfs.clean", "filter.x.smudge", "filter.x.process", "core.fsmonitor", "core.hookspath", "core.sshcommand",
+    @Test(arguments: ["filter.lfs.clean", "filter.x.smudge", "filter.x.process", "core.fsmonitor", "core.sshcommand",
                       "core.askpass", "core.editor", "core.pager", "core.gitproxy", "diff.img.textconv", "diff.img.command",
                       "merge.ours.driver", "include.path", "includeif.gitdir:~/work/.path", "uploadpack.packobjectshook",
                       "credential.helper", "credential.https://example.com.helper", "FILTER.X.CLEAN"])
@@ -294,7 +294,7 @@ struct SafeGitTests {
 
     @Test func ordinaryKeysAreAllowed() {
         let keys = ["core.filemode", "core.autocrlf", "core.bare", "remote.origin.url", "remote.origin.fetch", "branch.main.merge",
-                    "user.name", "diff.renames", "merge.ff", "core.fsmonitorhookversion"]
+                    "user.name", "diff.renames", "merge.ff", "core.fsmonitorhookversion", "core.hookspath"]
         #expect(SafeGit.rejectedKeys(keys).isEmpty)
     }
 
@@ -324,7 +324,6 @@ struct SafeGitTests {
         ("[filter \"x\"]\n\tsmudge = ./run.sh", "filter.x.smudge"),
         ("[filter \"x\"]\n\tprocess = ./run.sh", "filter.x.process"),
         ("[core]\n\tfsmonitor = ./watch", "core.fsmonitor"),
-        ("[core]\n\thooksPath = .githooks", "core.hookspath"),
         ("[core]\n\tsshCommand = ./ssh", "core.sshcommand"),
         ("[core]\n\taskPass = ./ask", "core.askpass"),
         ("[core]\n\teditor = vim", "core.editor"),
@@ -362,6 +361,33 @@ struct SafeGitTests {
         #expect(await git.refusal(for: submodule.path) == .configRunsPrograms(["filter.x.clean"]))
         #expect(await git.refusal(for: broken.path) == .unreadableConfig, "a config git cannot read is refused")
         #expect(await git.refusal(for: "/no/such/repository") == .unreadableConfig)
+    }
+
+    @Test func aRepositoryWithItsOwnHooksIsReadButItsHooksNeverRun() async throws {
+        let developer = try #require(SafeGit.selectedDeveloperDirectory())
+        let git = developer + "/usr/bin/git"
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("safegit-hooks-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let marker = root.appendingPathComponent("hook-ran")
+        let hooks = root.appendingPathComponent("repo/.githooks")
+        try FileManager.default.createDirectory(at: hooks, withIntermediateDirectories: true)
+        let hook = hooks.appendingPathComponent("pre-commit")
+        try Data("#!/bin/sh\ntouch '\(marker.path)'\n".utf8).write(to: hook)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hook.path)
+        let repo = root.appendingPathComponent("repo").path
+        for arguments in [["init", "-q"], ["config", "core.hooksPath", ".githooks"], ["config", "user.name", "t"], ["config", "user.email", "t@example.com"]] {
+            #expect(try await BoundedProcess.run(git, ["-C", repo] + arguments, timeout: 20).status == 0)
+        }
+        #expect(await SafeGit().refusal(for: repo) == nil, "core.hooksPath alone does not stop the read")
+        let results = await GitProjectScanner(runner: SafeGit()).scan([repo])
+        guard case .read? = results.first else { Issue.record("not read: \(results)"); return }
+
+        // Even a command that would fire the hook does not, because of SafeGit's own core.hooksPath.
+        _ = try await SafeGit().run(["commit", "-q", "--allow-empty", "-m", "a"], in: repo, timeout: 20)
+        #expect(!FileManager.default.fileExists(atPath: marker.path), "SafeGit never runs the repository's hooks")
+        // The hook itself is live: plain git runs it.
+        #expect(try await BoundedProcess.run(git, ["-C", repo, "commit", "-q", "--allow-empty", "-m", "b"], timeout: 20).status == 0)
+        #expect(FileManager.default.fileExists(atPath: marker.path))
     }
 
     @Test func aChangedConfigIsCheckedAgain() async throws {

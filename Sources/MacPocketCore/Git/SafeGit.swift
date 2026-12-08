@@ -111,7 +111,9 @@ public struct SafeGit: GitRunning {
 
     /// Config keys git reports (section and key lowercased, subsection as written) that make git start a program, or
     /// pull in another file that could. `(?s)`: a subsection may hold a Unicode line separator, which `.` must match too.
-    static let rejectedKeyPattern = #"(?s)^(filter\..*|core\.(fsmonitor|hookspath|sshcommand|askpass|editor|pager|gitproxy)|diff\..*\.(textconv|command)|merge\..*\.driver|include(if)?\..*|uploadpack\..*|credential\..*)$"#
+    /// `core.hooksPath` is allowed: many projects set it for their own hooks, the read-only commands run here fire no
+    /// hooks, and `-c core.hooksPath=/dev/null` on every command line wins over the repository's value anyway.
+    static let rejectedKeyPattern = #"(?s)^(filter\..*|core\.(fsmonitor|sshcommand|askpass|editor|pager|gitproxy)|diff\..*\.(textconv|command)|merge\..*\.driver|include(if)?\..*|uploadpack\..*|credential\..*)$"#
 
     /// The keys among `names` that make git run a program.
     public static func rejectedKeys(_ names: [String]) -> [String] {
