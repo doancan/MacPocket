@@ -78,10 +78,11 @@ daemons, Jupyter kernels, local model servers (Ollama, LM Studio) and container 
   matched against whole arguments (the daemon's main class, `ipykernel_launcher`). The process's start time is
   checked again after the read. Only the preset is kept, once per process run; the arguments are dropped at once and
   never stored, logged or shown. "Always ignore" on such a finding records the preset, not the shared `java`.
-- **Container VMs are stopped only by the person.** A group with a Docker or OrbStack process anywhere in it is never
-  stopped automatically, whatever its category's policy, and its notification offers no Stop. The app asks with a
-  plain alert (no "Don't ask again") that names the data loss. The stopper refuses an automatic stop whose live tree
-  reaches such a process.
+- **Container VMs are stopped only by the person.** A group with a process that runs a Docker or OrbStack VM
+  (`com.docker.*` in Docker.app, OrbStack's helper; not their command line tools) anywhere in it is never stopped
+  automatically, whatever its category's policy, and its notification offers no Stop. The app asks with a plain alert
+  (no "Don't ask again") that names the data loss. The stopper refuses any stop not confirmed in the app whose live
+  tree reaches such a process.
 
 Consequences: the argument read costs one `sysctl` per new `java`/`python` run, inside the guard's measured pass.
 Docker's and OrbStack's guests run in Apple's `com.apple.Virtualization.VirtualMachine` service under `/System`, which

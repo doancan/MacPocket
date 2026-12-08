@@ -39,8 +39,9 @@ public enum ForgottenPreset: String, CaseIterable, Sendable {
     /// The preset an executable path alone shows, or nil.
     public static func recognize(executablePath path: String) -> ForgottenPreset? {
         let name = ForgottenGrouping.fileName(path)
-        if path.contains("/Docker.app/Contents/") { return .docker }
-        if path.contains("/OrbStack.app/Contents/") { return .orbStack }
+        // Only the processes that run the VM: the `docker` and `orb` command line tools in the same bundles are not.
+        if path.contains("/Docker.app/Contents/MacOS/") && name.hasPrefix("com.docker.") { return .docker }
+        if path.contains("/OrbStack.app/Contents/") && (name == "OrbStack Helper" || name == "vmgr") { return .orbStack }
         if path.contains("/Ollama.app/Contents/") || name == "ollama" || name.hasPrefix("ollama_") { return .ollama }
         if path.contains("/LM Studio.app/Contents/") || path.contains("/.lmstudio/") { return .lmStudio }
         switch name {
@@ -103,7 +104,9 @@ public struct DarwinProcessArguments: ProcessArgumentsReading {
         let argc = bytes.prefix(countSize).withUnsafeBytes { $0.loadUnaligned(as: Int32.self) }
         guard argc > 0 else { return [] }
         var index = bytes.startIndex + countSize
-        // The executable path, then the NUL padding before the first argument.
+        // The executable path, then the NUL padding before the first argument. An empty `argv[0]` cannot be told from
+        // the padding, so then the last string read is the first environment entry: it is only compared with the
+        // preset tokens (never `NAME=value` shaped) and dropped with the rest.
         while index < bytes.endIndex, bytes[index] != 0 { index += 1 }
         while index < bytes.endIndex, bytes[index] == 0 { index += 1 }
         var arguments: [String] = []

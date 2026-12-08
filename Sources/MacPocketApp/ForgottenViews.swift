@@ -84,6 +84,7 @@ struct ForgottenFindingRow: View {
                     .buttonStyle(.pocketSecondary)
                     .disabled(isBusy)
                     .help(ForgottenText.stopExplanation(finding))
+                    .accessibilityHint(ForgottenText.stopExplanation(finding))
                     .alert(Text(String(localized: "\(finding.title) durdurulsun mu?")), isPresented: $confirmVirtualMachineStop) {
                         Button("Sanal makineyi durdur", role: .destructive) { Task { await service.perform(stop, on: finding) } }
                         Button("Vazgeç", role: .cancel) {}
