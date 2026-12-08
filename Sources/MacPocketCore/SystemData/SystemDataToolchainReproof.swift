@@ -119,13 +119,15 @@ extension SystemDataToolchainRules {
         return Set(item.paths).isSubset(of: Set(stale.map(\.path)))
     }
 
-    /// The SDK folder is still there, `fvm` still runs, the global default still points elsewhere and no
-    /// project pins the version.
+    /// The SDK folder is still there, `fvm` still runs, its settings still name this cache, the global
+    /// default still points elsewhere and no project pins the version.
     private static func reproveFlutter(_ item: SystemDataItem, env: SystemDataEnvironment, references: SystemDataToolchainReferences?) -> Bool? {
         guard let references, case .run(let command) = item.action, let version = command.arguments.last, let sdkFolder = item.paths.first else { return nil }
         guard FileManager.default.isExecutableFile(atPath: command.executable) else { return nil }
-        guard references.proves(.flutter), SystemDataProjectFinder.isRealDirectory(sdkFolder) else { return false }
+        guard references.proves(.flutter), isFlutterVersionName(version), name(sdkFolder) == version,
+              SystemDataProjectFinder.isRealDirectory(sdkFolder) else { return false }
         let cache = ((sdkFolder as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent
+        guard fvmCacheSetting(home: env.home, cacheFolder: cache) == .agrees else { return false }
         switch globalFlutter(cacheFolder: cache) {
         case .unreadable: return nil
         case .version(let global) where global == version: return false

@@ -124,6 +124,7 @@ extension SystemDataScanner {
         let fvm: String
         let cacheFolder: String
         let sdks: [SystemDataToolchainRules.Entry]
+        var setting: SystemDataToolchainRules.FvmCacheSetting = .agrees
     }
 
     /// FVM's installed SDKs, when `fvm` itself is installed and its cache folder is inside the home folder.
@@ -132,7 +133,8 @@ extension SystemDataScanner {
         guard let fvm = SystemDataCatalog.executable(named: "fvm", in: env.toolSearchPaths),
               let cache = SystemDataToolchainRules.fvmCacheFolder(home: env.home, environment: processEnvironment),
               SystemDataCatalog.isUnlinked(URL(fileURLWithPath: cache + "/versions"), home: env.home) else { return empty }
-        return FlutterSDKs(fvm: fvm, cacheFolder: cache, sdks: SystemDataToolchainRules.installedFlutterSDKs(cacheFolder: cache, flags: env.fileFlags))
+        return FlutterSDKs(fvm: fvm, cacheFolder: cache, sdks: SystemDataToolchainRules.installedFlutterSDKs(cacheFolder: cache, flags: env.fileFlags),
+                           setting: SystemDataToolchainRules.fvmCacheSetting(home: env.home, cacheFolder: cache))
     }
 
     /// One row per Flutter SDK no project pins and the global default does not point at, removed with
@@ -142,7 +144,11 @@ extension SystemDataScanner {
                              control: StorageScanControl, links: HardLinkRegistry, completeness: ScanCompleteness) async -> [SystemDataItem] {
         guard !installed.sdks.isEmpty else { return [] }
         let global = SystemDataToolchainRules.globalFlutter(cacheFolder: installed.cacheFolder)
-        let doubt: String? = if global == .unreadable {
+        let doubt: String? = if installed.setting == .unreadable {
+            String(localized: "FVM’in ayar dosyası okunamadı.")
+        } else if installed.setting == .differs {
+            String(localized: "FVM’in ayarları önbelleği başka bir klasörde gösteriyor.")
+        } else if global == .unreadable {
             String(localized: "FVM’in genel varsayılan sürüm bağlantısı (default) okunamadı.")
         } else {
             references.doubt(.flutter).map { doubtSentence($0, file: ".fvmrc") }

@@ -392,6 +392,51 @@ import Testing
         #expect(!rows.isEmpty && rows.allSatisfy { $0.safety == .review && $0.detail.contains("hiçbir proje bulunamadı") })
     }
 
+    @Test func onlyVersionAndChannelNamesAreGivenToFvmRemove() {
+        for name in ["3.19.0", "v3.19.0", "3.22.0-0.1.pre", "3.19.0@beta", "stable", "beta", "master", "f4c74a6ec3"] {
+            #expect(Rules.isFlutterVersionName(name), "\(name)")
+        }
+        for name in ["-rf", "--help", "-3.19.0", "3.19", "custom fork", "../3.19.0", "3.19.0 --force", "STABLE", ""] {
+            #expect(!Rules.isFlutterVersionName(name), "\(name)")
+        }
+    }
+
+    @Test func aFolderNamedLikeAnOptionIsNeverOffered() async throws {
+        let (home, tools) = try fvmHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        for name in ["-rf", "--all"] {
+            try write("fvm/versions/\(name)/bin/flutter", in: home)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home.path + "/fvm/versions/\(name)/bin/flutter")
+        }
+        let env = environment(root: home, toolSearchPaths: [tools])
+        let rows = flutterRows(await scan(env))
+        #expect(rows.map(\.id) == ["toolchain.fvm.3.10.0", "toolchain.fvm.3.24.0"])
+        let forged = SystemDataItem(id: "toolchain.fvm.-rf", group: .toolchains, title: "x", detail: "", safety: .safe, regeneration: .downloadsAgain,
+                                    paths: [home.path + "/fvm/versions/-rf"], sizeBytes: 1, action: .run(SystemDataCommand(tools + "/fvm", ["remove", "-rf"])))
+        #expect(await Rules.reprove(forged, env: env, references: freshReferences(home)) == false)
+    }
+
+    @Test func fvmSettingsThatNameAnotherCacheOrCannotBeReadMakeTheRowsWait() async throws {
+        let (home, tools) = try fvmHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let env = environment(root: home, toolSearchPaths: [tools])
+        let safeRow = try #require(flutterRows(await scan(env)).first)
+        let settings = "Library/Application Support/fvm/.fvmrc"
+        try writeText(settings, #"{"cachePath": "~/fvm"}"#, in: home)
+        #expect(flutterRows(await scan(env)).allSatisfy { $0.safety == .safe }, "the setting names the scanned folder")
+        try writeText(settings, #"{"cachePath": "/Volumes/Work/fvm"}"#, in: home)
+        let moved = flutterRows(await scan(env))
+        #expect(!moved.isEmpty && moved.allSatisfy { $0.safety == .review && $0.detail.contains("başka bir klasörde") })
+        #expect(await Rules.reprove(safeRow, env: env, references: freshReferences(home)) == false)
+        try writeText(settings, "{broken", in: home)
+        let broken = flutterRows(await scan(env))
+        #expect(!broken.isEmpty && broken.allSatisfy { $0.safety == .review && $0.detail.contains("ayar dosyası okunamadı") })
+        try FileManager.default.removeItem(at: home.appending(path: settings))
+        try writeText("fvm/.settings", #"{"cachePath": 5}"#, in: home)
+        #expect(flutterRows(await scan(env)).allSatisfy { $0.safety == .review }, "an FVM 2 settings file is read too")
+        #expect(Rules.fvmCacheSetting(home: home, cacheFolder: home.path + "/fvm") == .unreadable)
+    }
+
     @Test func withoutFvmOrItsCacheThereIsNoFlutterRule() async throws {
         let (home, tools) = try fvmHome()
         defer { try? FileManager.default.removeItem(at: home) }

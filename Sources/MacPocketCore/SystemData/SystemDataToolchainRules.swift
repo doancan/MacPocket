@@ -451,6 +451,46 @@ extension SystemDataToolchainRules {
         return custom
     }
 
+    /// Where FVM keeps its own settings: FVM 3 on macOS, FVM 3 with an XDG layout, and FVM 2.
+    static let fvmSettingsLocations = ["Library/Application Support/fvm/.fvmrc", ".config/fvm/.fvmrc", "fvm/.settings"]
+
+    /// What FVM's own settings say about its cache folder.
+    enum FvmCacheSetting: Equatable {
+        /// No settings file names another folder.
+        case agrees
+        /// A `cachePath` setting names a folder other than the one scanned.
+        case differs
+        /// A settings file exists but cannot be read or understood.
+        case unreadable
+    }
+
+    /// Checks every FVM settings file for a `cachePath` other than `cacheFolder`. A file that is there but not
+    /// a JSON object, or whose `cachePath` is not text, is unreadable.
+    static func fvmCacheSetting(home: URL, cacheFolder: String, readFile: (String) -> Data? = readSmallFile) -> FvmCacheSetting {
+        func normalized(_ path: String) -> String {
+            let expanded = path == "~" || path.hasPrefix("~/") ? home.path + path.dropFirst() : path
+            let url = URL(fileURLWithPath: expanded).standardized
+            return existingCanonicalPath(url) ?? url.path
+        }
+        var result = FvmCacheSetting.agrees
+        for location in fvmSettingsLocations {
+            let file = home.appending(path: location).path
+            var info = stat()
+            guard lstat(file, &info) == 0 else { continue }
+            guard let object = readFile(file).flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any] else { return .unreadable }
+            guard let value = object["cachePath"] else { continue }
+            guard let cachePath = value as? String else { return .unreadable }
+            if !cachePath.isEmpty, normalized(cachePath) != normalized(cacheFolder) { result = .differs }
+        }
+        return result
+    }
+
+    /// A folder name `fvm remove` may be given: a release (`3.19.0`, `v3.19.0-0.1.pre`, `3.19.0@beta`), a
+    /// channel or a commit. Anything else, a name starting with "-" above all, is never passed to it.
+    static func isFlutterVersionName(_ name: String) -> Bool {
+        name.wholeMatch(of: #/(?:stable|beta|dev|master|main)|v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+\-]*)?(?:@(?:stable|beta|dev|master|main))?|[0-9a-f]{7,40}/#) != nil
+    }
+
     /// Installed SDKs in `<cache>/versions`: real folders holding `bin/flutter`. A fork's folder, which holds
     /// versions of its own, is not one.
     static func installedFlutterSDKs(cacheFolder: String, flags: SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags) -> [Entry] {
@@ -476,9 +516,10 @@ extension SystemDataToolchainRules {
         return .version(String(name))
     }
 
-    /// SDKs no project pins and that are not the global default.
+    /// SDKs no project pins and that are not the global default, with a name `fvm remove` may be given.
     static func unreferencedFlutterSDKs(_ installed: [Entry], references: SystemDataToolchainReferences, global: GlobalFlutter) -> [Entry] {
         installed.filter { sdk in
+            guard isFlutterVersionName(sdk.name) else { return false }
             if case .version(let name) = global, name == sdk.name { return false }
             return !references.flutterVersions.contains(sdk.name)
         }
