@@ -747,7 +747,7 @@ private struct SystemDataAutomationTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            Text("Hepsi isteğe bağlıdır ve kapalı başlar. MacPocket’ın kendiliğinden yaptığı tek şey, açarsan haftalık güvenli temizliktir.")
+            Text("Hepsi isteğe bağlıdır ve kapalı başlar. MacPocket’ın kendiliğinden yaptığı tek şey, açarsan güvenli temizliktir: haftada bir ya da boş alan azalınca.")
                 .font(.callout).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
                 Toggle("Günde bir kez arka planda tara", isOn: $settings.dailyScan)
@@ -765,6 +765,15 @@ private struct SystemDataAutomationTab: View {
                 Divider()
                 Toggle("Her hafta Güvenli öğeleri otomatik temizle", isOn: $settings.autoClean)
                 Text("Yalnızca “Güvenli” olan, parola istemeyen ve sahibi uygulaması kapalı öğeler kaldırılır; “İncele” öğelerine hiç dokunulmaz. İzlediğin bir taramada çalışmaz.")
+                    .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
+                Toggle("Boş alan azalınca Güvenli öğeleri hemen temizle", isOn: $settings.lowSpaceClean)
+                if settings.lowSpaceClean {
+                    Picker("Temizlik eşiği", selection: $settings.lowSpaceCleanGigabytes) {
+                        ForEach(SystemDataAutomationSettings.allowedLowSpaceCleanGigabytes, id: \.self) { Text("\($0) GB").tag($0) }
+                    }
+                    .pickerStyle(.menu).fixedSize()
+                }
+                Text("Boş alan eşiğin altına inince aynı güvenli temizlik çalışır ve onaylarsan ne kadar daha boşalabileceğini bildirir. Aşağı inerken bir kez çalışır.")
                     .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
             }
             .pocketCard(padding: PocketSpacing.m)
@@ -810,7 +819,7 @@ private struct SystemDataAutomationTab: View {
         .onChange(of: settings) { old, new in
             new.save(to: .standard)
             let alertsTurnedOn = (new.lowSpaceAlert && !old.lowSpaceAlert) || (new.growthAlert && !old.growthAlert)
-                || (new.weeklySummary && !old.weeklySummary) || (new.autoClean && !old.autoClean)
+                || (new.weeklySummary && !old.weeklySummary) || (new.autoClean && !old.autoClean) || (new.lowSpaceClean && !old.lowSpaceClean)
             if alertsTurnedOn { Task { _ = await PocketAlertNotifier.requestAuthorization(); notificationsDenied = await PocketAlertNotifier.authorizationDenied() } }
         }
         .task { notificationsDenied = await PocketAlertNotifier.authorizationDenied(); state = SystemDataAutomationState.load(from: .standard) }

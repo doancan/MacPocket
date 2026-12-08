@@ -4674,7 +4674,6 @@
 "Günde bir kez arka planda tara" = "Scan in the background once a day";
 "Haftalık Sistem Verisi özeti" = "Weekly System Data summary";
 "Haftalık özet gönder" = "Send a weekly summary";
-"Hepsi isteğe bağlıdır ve kapalı başlar. MacPocket’ın kendiliğinden yaptığı tek şey, açarsan haftalık güvenli temizliktir." = "All of this is optional and starts off. The only thing MacPocket ever does on its own is the weekly safe clean, if you turn it on.";
 "Her hafta Güvenli öğeleri otomatik temizle" = "Clean Safe items automatically every week";
 "Otomasyon" = "Automation";
 "Otomatik temizlik tamamlandı" = "Automatic clean finished";
@@ -6191,3 +6190,12 @@
 "Hâlâ güvenli olduğu doğrulanamadı; silinmedi." = "Could not confirm it is still safe, so it was not removed.";
 "Silme geçmişi kaydedilemedi: %@" = "The removal history could not be saved: %@";
 "Proje dokunulmadan duruyor: kilit dosyası var, git temiz ve gönderilmiş (ya da dalı birleştirilmiş), içinde çalışan bir şey ya da onu açık tutan bir düzenleyici yok." = "The project is left alone: it has a lockfile, git is clean and pushed (or its branch is merged), and nothing runs inside it or has it open in an editor.";
+"Proje taramadan sonra kullanıldı, değişti ya da açık; derleme klasörü silinmedi." = "The project was used, changed or opened since the scan; its build folder was not removed.";
+"Onaylarsan %@ daha boşalabilir." = "Confirm the remaining items to free %@ more.";
+"Boş alan %@ kalmıştı; %lld güvenli öğe kaldırıldı ve %@ boşaldı." = "Only %1$@ was free; %2$lld safe items were removed, freeing %3$@.";
+"Boş alan %@ kaldı; kendiliğinden kaldırılacak güvenli öğe yok." = "Only %@ is free; there are no safe items to remove automatically.";
+"Boş alan azaldı" = "Free space is low";
+"Hepsi isteğe bağlıdır ve kapalı başlar. MacPocket’ın kendiliğinden yaptığı tek şey, açarsan güvenli temizliktir: haftada bir ya da boş alan azalınca." = "Everything here is optional and starts off. The only thing MacPocket does on its own, if you turn it on, is the safe cleanup: once a week or when free space runs low.";
+"Boş alan azalınca Güvenli öğeleri hemen temizle" = "Clean Safe items as soon as free space runs low";
+"Temizlik eşiği" = "Cleanup threshold";
+"Boş alan eşiğin altına inince aynı güvenli temizlik çalışır ve onaylarsan ne kadar daha boşalabileceğini bildirir. Aşağı inerken bir kez çalışır." = "When free space drops below the threshold, the same safe cleanup runs and a notification says how much more confirming the other items would free. It runs once on the way down.";

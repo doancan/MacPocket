@@ -266,3 +266,73 @@ import Testing
                 "the project rule is asked again before removal, and an unanswered git keeps the folder")
     }
 }
+
+@Suite struct SystemDataLowSpaceCleanTests {
+    private static let gb: Int64 = 1_000_000_000
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func report(freeGB: Int64, reviewGB: Int64 = 12) -> SystemDataReport {
+        let safe = SystemDataItem(id: "cache", group: .packages, title: "c", detail: "", safety: .safe, regeneration: .rebuildsLocally,
+                                  paths: ["/x"], sizeBytes: 3 * Self.gb, action: .removeContents)
+        let review = SystemDataItem(id: "venv", group: .projects, title: "v", detail: "", safety: .review, regeneration: .downloadsAgain,
+                                    paths: ["/y"], sizeBytes: reviewGB * Self.gb, action: .removeFolder)
+        let manual = SystemDataItem(id: "vm", group: .virtualMachines, title: "m", detail: "", safety: .review, regeneration: .doesNotReturn,
+                                    paths: ["/z"], sizeBytes: 50 * Self.gb, action: .manual(hint: "x"))
+        return SystemDataReport(scannedAt: now, items: [safe, review, manual], totalBytes: 500 * Self.gb, freeBytes: freeGB * Self.gb,
+                                purgeableBytes: 0, complete: true)
+    }
+
+    private var settings: SystemDataAutomationSettings {
+        var value = SystemDataAutomationSettings()
+        value.lowSpaceClean = true
+        value.autoClean = true
+        return value
+    }
+
+    @Test func belowTheLineTheCleanRunsOnceAndNamesWhatConfirmingWouldFree() {
+        var state = SystemDataAutomationState()
+        state.lastAutoClean = now
+        let first = SystemDataAutomationPolicy.decide(settings: settings, state: &state, report: report(freeGB: 15), history: SystemDataHistory(),
+                                                      watching: false, now: now)
+        #expect(first == [.lowSpaceClean(freeBytes: 15 * Self.gb, reviewBytes: 12 * Self.gb)], "manual rows are not counted")
+        #expect(state.lowSpaceCleanFired)
+        #expect(SystemDataAutomationPolicy.decide(settings: settings, state: &state, report: report(freeGB: 14), history: SystemDataHistory(),
+                                                  watching: false, now: now).isEmpty)
+        _ = SystemDataAutomationPolicy.decide(settings: settings, state: &state, report: report(freeGB: 25), history: SystemDataHistory(), watching: false, now: now)
+        #expect(!state.lowSpaceCleanFired, "back above the line arms it again")
+    }
+
+    @Test func itNeverRunsUnderSomeonesEyesOrWhenOff() {
+        var state = SystemDataAutomationState()
+        #expect(!SystemDataAutomationPolicy.decide(settings: settings, state: &state, report: report(freeGB: 5), history: SystemDataHistory(),
+                                                   watching: true, now: now).contains { if case .lowSpaceClean = $0 { true } else { false } })
+        var off = SystemDataAutomationSettings()
+        off.lowSpaceAlert = false
+        #expect(SystemDataAutomationPolicy.decide(settings: off, state: &state, report: report(freeGB: 5), history: SystemDataHistory(),
+                                                  watching: false, now: now).isEmpty)
+    }
+
+    @Test func theWeeklyCleanDoesNotRunTwiceInTheSamePass() {
+        var state = SystemDataAutomationState()
+        let actions = SystemDataAutomationPolicy.decide(settings: settings, state: &state, report: report(freeGB: 5), history: SystemDataHistory(),
+                                                        watching: false, now: now)
+        #expect(!actions.contains(.autoClean) && actions.count == 1)
+    }
+
+    @Test func theCheapCheckBetweenScansFollowsTheLineAndTheFiredFlag() {
+        var state = SystemDataAutomationState()
+        #expect(SystemDataAutomationPolicy.isLowSpaceCleanDue(settings, state: state, freeBytes: 19 * Self.gb))
+        #expect(!SystemDataAutomationPolicy.isLowSpaceCleanDue(settings, state: state, freeBytes: 21 * Self.gb))
+        #expect(!SystemDataAutomationPolicy.isLowSpaceCleanDue(settings, state: state, freeBytes: nil))
+        #expect(!SystemDataAutomationPolicy.isLowSpaceCleanDue(SystemDataAutomationSettings(), state: state, freeBytes: Self.gb), "off by default")
+        state.lowSpaceCleanFired = true
+        #expect(!SystemDataAutomationPolicy.isLowSpaceCleanDue(settings, state: state, freeBytes: Self.gb))
+    }
+
+    @Test func settingsSavedBeforeTheTriggerKeepTheirValuesAndGetTheDefaults() throws {
+        let old = Data(#"{"dailyScan":true,"lowSpaceAlert":true,"lowSpaceGigabytes":50,"growthAlert":false,"weeklySummary":true,"autoClean":true}"#.utf8)
+        let decoded = try #require(SystemDataAutomationSettings.decodeKeepingStoredValues(from: old))
+        #expect(decoded.dailyScan && decoded.lowSpaceAlert && decoded.lowSpaceGigabytes == 50 && decoded.autoClean)
+        #expect(!decoded.lowSpaceClean && decoded.lowSpaceCleanGigabytes == 20 && decoded.lowSpaceCleanBytes == 20 * Self.gb)
+    }
+}
