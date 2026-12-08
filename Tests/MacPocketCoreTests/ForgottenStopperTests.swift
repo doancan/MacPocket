@@ -84,6 +84,21 @@ final class ForgottenStopperTests: XCTestCase {
          Self.row(50, parent: 40, path: "/Applications/MacPocket.app/Contents/MacOS/MacPocket")]
     }
 
+    func testAnAutomaticStopThatWouldReachAContainerVMIsRefusedButTheSameStopByHandRuns() async {
+        let root = Self.row(100, parent: 1)
+        let vm = Self.row(101, parent: 100, path: "/Applications/Docker.app/Contents/MacOS/com.docker.virtualization")
+        let world = World(base() + [root, vm])
+        // The finding was made before the VM showed up in it: the live tree decides.
+        let automatic = await stopper(world).stop(finding(root: root, members: [root, vm]), automatic: true)
+        XCTAssertTrue(world.sent.isEmpty, "nothing is signalled")
+        XCTAssertEqual(automatic.summary, .failed)
+        XCTAssertEqual(Set(automatic.members.map(\.outcome)), [.refused])
+
+        let manual = await stopper(world).stop(finding(root: root, members: [root, vm]))
+        XCTAssertEqual(manual.summary, .stopped)
+        XCTAssertEqual(world.sent.map(\.pid), [101, 100])
+    }
+
     func testLeavesGetSIGTERMBeforeTheRootAndEveryoneIsReported() async {
         let root = Self.row(100, parent: 1), child = Self.row(101, parent: 100), grandchild = Self.row(102, parent: 101)
         let world = World(base() + [root, child, grandchild])

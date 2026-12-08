@@ -60,3 +60,29 @@ MacPocket watches for forgotten work and tells the person; it stops work only wh
   the window are settings.
 - `simctl` comes with Xcode; without it a simulator finding still appears, and stopping it reports that the tool is
   missing.
+
+## Amendment: named presets
+
+Developer leftovers that keep running after their tool is gone are common enough to deserve a name: Xcode's helpers
+(SourceKitService, swift-frontend, XCBBuildService/SWBBuildService, IBAgent, lldb-rpc-server), Gradle and Kotlin
+daemons, Jupyter kernels, local model servers (Ollama, LM Studio) and container VMs (Docker, OrbStack).
+
+- **A preset names, it does not decide who counts.** It is a field of the finding (`ForgottenPreset`), not a new
+  category: the category and its opt-in stay what the executable gives (a Gradle daemon is still `java`, a dev
+  server). Everything above still applies first: an app's helper family, a simulator's daemons and Apple's code are
+  never findings, so SourceKitService is reported only after Xcode has quit and left it running.
+- **The root names the group.** The title must describe everything Stop ends, so a kernel under a running Jupyter
+  server does not rename the server's tree. A named finding also shows the resident memory of its members.
+- **Arguments are read, never kept.** Gradle, Kotlin and Jupyter run as `java` or `python`; only those executables,
+  and only the person's own, are read with `sysctl(KERN_PROCARGS2)`: exactly `argc` strings, never the environment,
+  matched against whole arguments (the daemon's main class, `ipykernel_launcher`). The process's start time is
+  checked again after the read. Only the preset is kept, once per process run; the arguments are dropped at once and
+  never stored, logged or shown. "Always ignore" on such a finding records the preset, not the shared `java`.
+- **Container VMs are stopped only by the person.** A group with a Docker or OrbStack process anywhere in it is never
+  stopped automatically, whatever its category's policy, and its notification offers no Stop. The app asks with a
+  plain alert (no "Don't ask again") that names the data loss. The stopper refuses an automatic stop whose live tree
+  reaches such a process.
+
+Consequences: the argument read costs one `sysctl` per new `java`/`python` run, inside the guard's measured pass.
+Docker's and OrbStack's guests run in Apple's `com.apple.Virtualization.VirtualMachine` service under `/System`, which
+stays outside the guard; a Docker finding counts and shows only Docker's own processes, not the guest's CPU or memory.

@@ -159,7 +159,8 @@ public struct ForgottenStopReport: Equatable, Sendable {
 /// - processes that are not the person's own, Apple's code, MacPocket and its ancestors are refused;
 /// - SIGTERM goes to the leaves first and the root last, so a supervisor does not restart what was just stopped;
 ///   after `terminationGrace` whatever still has its identity gets SIGKILL.
-/// A simulator is shut down with simctl; its daemons are never signalled.
+/// A simulator is shut down with simctl; its daemons are never signalled. An automatic stop that would reach a container
+/// VM (Docker, OrbStack), recorded or found in the live tree, is refused as a whole.
 public struct ForgottenStopper: Sendable {
     private let table: any ProcessTableReading
     private let signals: any ProcessSignaling & Sendable
@@ -188,7 +189,8 @@ public struct ForgottenStopper: Sendable {
         self.simulatorGrace = simulatorGrace
     }
 
-    public func stop(_ finding: ForgottenFinding) async -> ForgottenStopReport {
+    /// - Parameter automatic: the guard acts on its own, after the grace; the person did not ask for this stop.
+    public func stop(_ finding: ForgottenFinding, automatic: Bool = false) async -> ForgottenStopReport {
         if let simulator = finding.simulator, simulator.launchdPID == finding.key.root.pid,
            finding.allowedActions.contains(.shutdownSimulator(udid: simulator.udid)) {
             return await shutdown(simulator, root: finding.key.root)
@@ -196,7 +198,7 @@ public struct ForgottenStopper: Sendable {
         guard finding.allowedActions.contains(.stop) else {
             return ForgottenStopReport(members: [.init(identity: finding.key.root, outcome: .refused)], simulatorFailure: nil)
         }
-        return await stopTree(finding)
+        return await stopTree(finding, automatic: automatic)
     }
 
     // MARK: Simulators
@@ -220,7 +222,7 @@ public struct ForgottenStopper: Sendable {
 
     // MARK: Process trees
 
-    private func stopTree(_ finding: ForgottenFinding) async -> ForgottenStopReport {
+    private func stopTree(_ finding: ForgottenFinding, automatic: Bool) async -> ForgottenStopReport {
         let rows = table.rows()
         let live = Dictionary(rows.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
         let shielded = shieldedPIDs(live)
@@ -252,6 +254,10 @@ public struct ForgottenStopper: Sendable {
             }
         }
         if results[finding.key.root.pid] == nil { results[finding.key.root.pid] = (finding.key.root, .alreadyGone) }
+        if automatic && (finding.containsVirtualMachine || targets.contains { Self.isVirtualMachine($0.row) }) {
+            return ForgottenStopReport(members: targets.map { .init(identity: $0.row.identity, outcome: .refused) },
+                                       simulatorFailure: nil)
+        }
 
         // Leaves first, root last. Recorded orphans have no depth; they go before the root.
         let ordered = targets.sorted { ($0.depth == 0 ? 0 : 1, $0.depth) > ($1.depth == 0 ? 0 : 1, $1.depth) }.map(\.row)
@@ -311,6 +317,10 @@ public struct ForgottenStopper: Sendable {
     }
 
     private static func isAppBundle(_ path: String) -> Bool { path.contains(".app/Contents/MacOS/") }
+
+    private static func isVirtualMachine(_ row: ProcessTableRow) -> Bool {
+        ForgottenPreset.recognize(executablePath: row.identity.executablePath)?.isVirtualMachine == true
+    }
 
     /// launchd, MacPocket and every ancestor of MacPocket: stopping one would take MacPocket (or the session) down.
     private func shieldedPIDs(_ live: [Int32: ProcessTableRow]) -> Set<Int32> {
