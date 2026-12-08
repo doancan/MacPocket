@@ -6291,3 +6291,5 @@
 "Her tarayıcının en yenisi dışındaki Playwright derlemeleri; projeler tam taranamadığı için onaylamadan silinmez. Bir test isterse “npx playwright install” yeniden indirir." = "Playwright builds other than the newest of each browser; because the projects could not be fully scanned they are not removed without your confirmation. “npx playwright install” downloads one again if a test needs it.";
 "Metro ve Expo önbelleği" = "Metro and Expo cache";
 "React Native ve Expo’nun paketleyicisi Metro’nun geçici klasördeki önbelleği; en az bir gündür kullanılmıyor. Sonraki paketlemede yeniden oluşur, ilk paketleme yavaş olur." = "The cache of Metro, the bundler of React Native and Expo, in the temporary folder; it has not been used for at least a day. It is rebuilt on the next bundle, and that first bundle is slower.";
+"Next.js önbelleği — %@" = "Next.js cache — %@";
+"Next.js’in derleme önbelleği; iki haftadır dokunulmadı. Sonraki derlemede yeniden oluşur, ilk derleme yavaş olur." = "Next.js’s build cache; untouched for two weeks. It is rebuilt on the next build, and that first build is slower.";

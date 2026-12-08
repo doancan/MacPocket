@@ -331,3 +331,30 @@ extension SystemDataScanner {
             action: .removeIfUntouched(days: metroIdleDays))]
     }
 }
+
+extension SystemDataScanner {
+    // MARK: Next.js cache
+
+    /// The Safe row for `.next/cache` and the paths of everything else in `.next`, when the cache has been
+    /// untouched for two weeks and is big enough to list. Nil otherwise: the `.next` row then stays whole.
+    static func nextCacheSplit(entry: ProjectBuildFolder, folder: String, env: SystemDataEnvironment, control: StorageScanControl,
+                               links: HardLinkRegistry, completeness: ScanCompleteness) async -> (item: SystemDataItem, remainder: [String])? {
+        let cache = folder + "/cache"
+        guard SystemDataProjectFinder.isRealDirectory(cache) else { return nil }
+        let cutoff = env.now().addingTimeInterval(-Double(SystemDataToolchainRules.nextCacheIdleDays) * 86_400)
+        let found = await StorageWork.run(control) { () -> (lastUse: Date, measurement: StorageMeasurement)? in
+            guard case .at(let lastUse) = SystemDataDownloads.lastUse(cache, control: control), lastUse < cutoff else { return nil }
+            return (lastUse, DirectorySizer.measure(cache, control: control, links: links))
+        }
+        guard let found else { return nil }
+        completeness.note(found.measurement)
+        guard found.measurement.allocatedBytes >= minimumProjectFolderBytes else { return nil }
+        let projectName = URL(fileURLWithPath: entry.project).lastPathComponent
+        let item = SystemDataItem(
+            id: SystemDataToolchainRules.nextCacheIDPrefix + folder, group: .projects, title: String(localized: "Next.js önbelleği — \(projectName)"),
+            detail: String(localized: "Next.js’in derleme önbelleği; iki haftadır dokunulmadı. Sonraki derlemede yeniden oluşur, ilk derleme yavaş olur."),
+            safety: .safe, regeneration: .rebuildsLocally, paths: [cache], sizeBytes: found.measurement.allocatedBytes,
+            lastActivity: found.lastUse, action: .removeIfUntouched(days: SystemDataToolchainRules.nextCacheIdleDays), projectPath: entry.project)
+        return (item, SystemDataToolchainRules.remainder(of: [folder], excluding: [cache], flags: env.fileFlags))
+    }
+}

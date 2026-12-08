@@ -188,6 +188,17 @@ enum SystemDataToolchainRules {
 }
 
 extension SystemDataToolchainRules {
+    // MARK: Next.js
+
+    static let nextFolderName = ".next"
+    static let nextCacheIdleDays = 14
+    static let nextCacheIDPrefix = "project.nextCache."
+
+    /// The `.next` folder a cache row's id names, so hiding the `.next` row hides its cache row too.
+    static func nextFolder(ofCacheRowID id: String) -> String? {
+        id.hasPrefix(nextCacheIDPrefix) ? String(id.dropFirst(nextCacheIDPrefix.count)) : nil
+    }
+
     // MARK: Metro
 
     /// The caches Metro and the Expo tools keep in the temporary folder: the transform cache and the
@@ -411,6 +422,7 @@ extension SystemDataToolchainRules {
 
     static func isHidden(_ id: String, in hidden: Set<String>) -> Bool {
         if let parent = legacyParents[id], hidden.contains(parent) { return true }
+        if let folder = nextFolder(ofCacheRowID: id), hidden.contains("project." + folder) { return true }
         return legacyPrefixes.contains { id.hasPrefix($0 + ".") && hidden.contains($0) }
     }
 }

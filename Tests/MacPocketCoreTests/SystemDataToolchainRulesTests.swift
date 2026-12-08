@@ -33,6 +33,8 @@ import Testing
     }
 
     private var inTenDays: Date { Date().addingTimeInterval(10 * 86_400) }
+    /// Files are created now, and a folder's "added" date cannot be set: the clock moves past it instead.
+    private var inFifteenDays: Date { Date().addingTimeInterval(15 * 86_400) }
 
     private func scan(_ env: SystemDataEnvironment, processEnvironment: [String: String] = [:]) async -> [SystemDataItem] {
         await SystemDataScanner.toolchainItems(env: env, control: StorageScanControl(maximumDuration: 30, maximumEntries: 1_000_000),
@@ -750,5 +752,65 @@ import Testing
         defer { try? FileManager.default.removeItem(at: home) }
         try write("tmp/other/x", in: home)
         #expect(await scan(environment(root: home, now: inTenDays)).isEmpty)
+    }
+
+    // MARK: Next.js cache
+
+    private func nextHome(cacheAgeDays: Int) throws -> URL {
+        let home = try makeRoot()
+        try writeText("Projects/web/package.json", "{}", in: home)
+        try write("Projects/web/.next/cache/webpack/pack", in: home, bytes: 21_000_000)
+        try write("Projects/web/.next/server/app.js", in: home, bytes: 22_000_000)
+        try write("Projects/web/.next/BUILD_ID", in: home, bytes: 100)
+        if cacheAgeDays > 0 {
+            let old = Date().addingTimeInterval(-Double(cacheAgeDays) * 86_400)
+            for path in ["cache/webpack/pack", "cache/webpack", "cache"] {
+                try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: home.path + "/Projects/web/.next/" + path)
+            }
+        }
+        return home
+    }
+
+    private func projectRows(_ env: SystemDataEnvironment) async -> [SystemDataItem] {
+        await SystemDataScanner.projectItems(env: env, control: StorageScanControl(maximumDuration: 60, maximumEntries: 1_000_000),
+                                             links: HardLinkRegistry(), completeness: ScanCompleteness())
+    }
+
+    @Test func aNextCacheUntouchedForTwoWeeksIsASafeRowAndTheNextRowListsTheRest() async throws {
+        let home = try nextHome(cacheAgeDays: 20)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let rows = await projectRows(environment(root: home, now: inFifteenDays))
+        let next = home.path + "/Projects/web/.next"
+        let cache = try #require(rows.first { $0.id == "project.nextCache." + next })
+        let rest = try #require(rows.first { $0.id == "project." + next })
+        #expect(cache.safety == .safe && cache.action == .removeIfUntouched(days: 14) && cache.paths == [next + "/cache"])
+        #expect(cache.group == .projects && cache.projectPath == home.path + "/Projects/web" && cache.lastActivity != nil)
+        #expect(rest.safety == .review && rest.action == .removeFolder && Set(rest.paths) == [next + "/server", next + "/BUILD_ID"])
+        #expect(cache.sizeBytes + rest.sizeBytes <= bytes(of: [next]) && cache.sizeBytes + rest.sizeBytes > bytes(of: [next]) - 20_000,
+                "the two rows cover the folder once, less its own directory entry")
+        #expect(eligible(rows, root: home) == ["project.nextCache." + next])
+    }
+
+    @Test func aRecentNextCacheStaysInTheWholeNextRow() async throws {
+        let home = try nextHome(cacheAgeDays: 3)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let rows = await projectRows(environment(root: home, now: Date().addingTimeInterval(86_400)))
+        #expect(rows.map(\.id) == ["project." + home.path + "/Projects/web/.next"])
+        #expect(rows[0].paths == [home.path + "/Projects/web/.next"] && rows[0].sizeBytes >= 43_000_000)
+    }
+
+    @Test func aSmallNextCacheIsNotSplitOut() async throws {
+        let home = try nextHome(cacheAgeDays: 20)
+        defer { try? FileManager.default.removeItem(at: home) }
+        try Data(count: 100).write(to: home.appending(path: "Projects/web/.next/cache/webpack/pack"))
+        let rows = await projectRows(environment(root: home, now: inFifteenDays))
+        #expect(rows.map(\.id) == ["project." + home.path + "/Projects/web/.next"])
+    }
+
+    @Test func hidingTheNextRowAlsoHidesItsCacheRow() {
+        let next = "/Users/me/Projects/web/.next"
+        #expect(SystemDataScanner.isHidden("project.nextCache." + next, in: ["project." + next]))
+        #expect(!SystemDataScanner.isHidden("project.nextCache." + next, in: ["project./Users/me/Projects/other/.next"]))
+        #expect(!SystemDataScanner.isHidden("project." + next, in: ["project.nextCache." + next]))
     }
 }
