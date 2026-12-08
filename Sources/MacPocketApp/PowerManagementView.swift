@@ -284,6 +284,7 @@ struct PowerKeepAwakeCard: View {
     var model: PocketModel
     @State private var changing = false
     @State private var idleOff = IdleDisplayOffSettings.load(from: .standard)
+    @AppStorage(AwakeResume.enabledKey) private var resumeAfterRestart = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
@@ -315,7 +316,9 @@ struct PowerKeepAwakeCard: View {
             AwakeDisplayToggle(model: model)
             AwakeBatteryGuardPicker()
             AwakeResumeToggle()
-            Text("Boşta uyku geçici olarak engellenir; süre dolunca veya MacPocket kapanınca sona erer. Kalıcı ayar değişmez.")
+            Text(resumeAfterRestart
+                 ? "Boşta uyku geçici olarak engellenir; süre dolunca sona erer. MacPocket kapanınca durur, yeniden açıldığında süre dolmadıysa sürer. Kalıcı ayar değişmez."
+                 : "Boşta uyku geçici olarak engellenir; süre dolunca veya MacPocket kapanınca sona erer. Kalıcı ayar değişmez.")
                 .font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Divider()
