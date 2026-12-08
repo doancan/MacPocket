@@ -66,17 +66,36 @@ download caches, not DerivedData or the compilation cache.
 
 ### Moving
 
-1. The owning tools must not be running (Xcode, its build services and `xcodebuild` for Xcode; `go`, `npm`,
-   `brew`, `ollama`, `gradle` for theirs). The check reuses `BuildActivity`'s process listing.
+1. The owning tools must not be running (Xcode and `xcodebuild` for Xcode; `go`, `npm`, `brew`, `ollama`,
+   `gradle` for theirs). The check reuses `BuildActivity`'s process listing. Xcode's build services are not
+   counted: Xcode Service keeps them alive long after Xcode quits, and a build they run mid-copy changes the
+   source, which the copy check catches. The check runs again right before the switch and before a deletion.
 2. Data the tool cannot rebuild cheaply (Archives, Ollama and Hugging Face models, PyTorch, Playwright, Gradle,
    Go modules) is copied with `ditto` into a `.partial` folder, verified by file count and logical bytes, and only
    then renamed into place. Rebuildable caches (DerivedData, Compilation Cache, Go build cache, npm and Homebrew
-   caches) can instead be switched without copying.
+   caches) can instead be switched without copying. A source with any part that cannot be read is not copied.
+   On the volume no link is followed: each folder down to the tool's folder is created one at a time and must be
+   a real folder on that volume; the speed measurement uses a uniquely named file opened with `O_EXCL` and
+   `O_NOFOLLOW` and checked to be a regular file on the volume.
 3. The record is written with the old value **before** the setting changes, then marked applied once the setting
    reads back with the new value. A crash in between is visible on the next launch and resolved by reading the
-   setting.
-4. The old copy is deleted only after the person confirms, through `FileRemoval`. For Gradle only its caches are
-   deleted; `gradle.properties` and init scripts stay in the original folder.
+   setting. A switch that fails, or does not read back, writes the old value back and drops the entry; if even
+   that fails the entry stays and the next reconcile settles it.
+4. The old copy is removed only after the person confirms, through `FileRemoval`: rebuildable caches are deleted,
+   anything else goes to the Trash. It is offered only while the tool uses the volume and never fell back since
+   the move, because during a fallback the tool wrote to the old location and that data exists nowhere else. For
+   Gradle only its caches are removed; `gradle.properties` and init scripts stay in the original folder. Right
+   before deleting, the setting must read back the volume path, the volume copy must be there, and a copied old
+   location must still match the fingerprint verified at the move; anything else keeps both copies and says why.
+   The confirmation names what is lost per tool (for Archives: the dSYMs, so old crash reports cannot be
+   symbolicated, once the drive is gone).
+5. Every operation reports each tool as done, skipped with a reason, or failed with a reason. The page shows
+   these, and the last 200 are kept in `developer-storage-history.json` next to the record.
+
+Moves, undo, deletions and following the volume run one at a time, so a mount event in the middle of a move
+cannot read a half-changed state. A setting that cannot be read is reported and left alone, never taken for
+"not set". A tool whose variable the person sets in their own shell files (`~/.zshrc` and the like) is not
+offered: that assignment would win over MacPocket's block in their shells.
 
 ### Unplugging
 
@@ -84,7 +103,8 @@ MacPocket observes mounts. When the volume goes away, each moved tool is switche
 entry is marked as a temporary fallback; when it comes back, the recorded new value is applied again. A setting
 that cannot be written now (Xcode is open) stays pending and is retried when the owning app quits. A setting that
 someone changed outside MacPocket is never overwritten; the entry is marked as changed elsewhere and left alone.
-The person is notified once per unplug, and the menu bar and Overview show whether the developer disk is connected
+When the volume comes back at another mount path, the stored values (the shell block and the login job) are
+rewritten too. The person is notified once per unplug, and the menu bar and Overview show whether the developer disk is connected
 and where builds go meanwhile.
 
 ### Undo
