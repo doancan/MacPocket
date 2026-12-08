@@ -128,9 +128,6 @@ enum SystemDataCatalog {
         .init(id: "pkg.bunDeno", group: .packages, title: String(localized: "Bun ve Deno önbelleği"),
               detail: String(localized: "Bun ve Deno’nun paket önbellekleri."),
               safety: .safe, regeneration: .downloadsAgain, locations: [".bun/install/cache", "Library/Caches/deno"], action: .removeContents),
-        .init(id: "pkg.browsers", group: .packages, title: String(localized: "Cypress ve Playwright tarayıcıları"),
-              detail: String(localized: "Test araçlarının indirdiği tarayıcı sürümleri."),
-              safety: .review, regeneration: .downloadsAgain, locations: ["Library/Caches/Cypress", "Library/Caches/ms-playwright"], action: .removeContents),
     ]
 
     // MARK: Toolchains

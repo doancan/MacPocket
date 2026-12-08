@@ -14,8 +14,10 @@ extension SystemDataScanner {
         let androidRoots = SystemDataCatalog.resolve(androidSdkRoots, home: env.home)
         let flutterSDKs = flutterSDKFolders(env: env, processEnvironment: processEnvironment)
         let terraformCache = SystemDataCatalog.resolve([terraformPluginCache], home: env.home).first
-        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil else { return await homebrew + uv }
-        let needsReferences = !gradleRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || androidRoots.contains { androidVersionedComponents.contains(($0 as NSString).lastPathComponent) }
+        let browserRoots = SystemDataCatalog.resolve(browserCacheLocations, home: env.home)
+        let playwrightCache = browserRoots.first { $0.hasSuffix("/ms-playwright") }
+        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || !browserRoots.isEmpty else { return await homebrew + uv }
+        let needsReferences = !gradleRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || playwrightCache != nil || androidRoots.contains { androidVersionedComponents.contains(($0 as NSString).lastPathComponent) }
         let references = needsReferences ? await StorageWork.run(control) {
             SystemDataToolchainRules.collectReferences(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
         } : SystemDataToolchainReferences()
@@ -25,6 +27,7 @@ extension SystemDataScanner {
         if let terraformCache {
             items += await terraformItems(cacheFolder: terraformCache, references: references, env: env, control: control, links: links, completeness: completeness)
         }
+        items += await playwrightItems(roots: browserRoots, references: references, env: env, control: control, links: links, completeness: completeness)
         return await homebrew + uv + items
     }
 
@@ -252,5 +255,41 @@ extension SystemDataScanner {
         case (false, true): String(localized: "Hugging Face veri seti; son 90 günde hiçbir dosyasına erişilmedi. “hf cache rm” ile kaldırılır, gerekince yeniden indirilir.")
         }
         return (detail, .run(SystemDataCommand(hf, SystemDataToolchainRules.huggingFaceRemoveArguments(repository))))
+    }
+}
+
+extension SystemDataScanner {
+    // MARK: Playwright
+
+    static let browserCacheLocations = ["Library/Caches/Cypress", "Library/Caches/ms-playwright"]
+
+    /// Playwright browser builds older than the newest of their kind that no project's `playwright-core` wants.
+    /// They are Safe only when every project was read from a complete walk; otherwise they wait for
+    /// confirmation. Cypress and whatever Playwright keeps stay one Review row, listed entry by entry so the
+    /// rows never cover the same bytes.
+    static func playwrightItems(roots: [String], references: SystemDataToolchainReferences, env: SystemDataEnvironment,
+                                control: StorageScanControl, links: HardLinkRegistry, completeness: ScanCompleteness) async -> [SystemDataItem] {
+        let installed = roots.filter { $0.hasSuffix("/ms-playwright") }.flatMap { SystemDataToolchainRules.entries(in: $0, flags: env.fileFlags) }
+        let old = SystemDataToolchainRules.oldPlaywrightBuilds(installed, references: references)
+        let safe = references.isReliable(.playwright)
+        var items: [SystemDataItem] = []
+        let oldProbe = SystemDataProbe(
+            id: "pkg.browsers.oldPlaywright", group: .packages, title: String(localized: "Eski Playwright tarayıcıları"),
+            detail: safe
+                ? String(localized: "Her tarayıcının en yenisi ve projelerin istediği sürümler dışındaki Playwright tarayıcı derlemeleri; bir test eskisini isterse “npx playwright install” yeniden indirir.")
+                : String(localized: "Her tarayıcının en yenisi dışındaki Playwright derlemeleri; projeler tam taranamadığı için onaylamadan silinmez. Bir test isterse “npx playwright install” yeniden indirir."),
+            safety: safe ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder)
+        if let item = await measure(oldProbe, paths: old.map(\.path), control: control, links: links, completeness: completeness, flags: env.fileFlags) {
+            items.append(item)
+        }
+        let remainderProbe = SystemDataProbe(
+            id: "pkg.browsers", group: .packages, title: String(localized: "Cypress ve Playwright tarayıcıları"),
+            detail: String(localized: "Test araçlarının indirdiği tarayıcı sürümleri."),
+            safety: .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder)
+        let rest = SystemDataToolchainRules.remainder(of: roots, excluding: Set(old.map(\.path)), flags: env.fileFlags)
+        if let item = await measure(remainderProbe, paths: rest, control: control, links: links, completeness: completeness, flags: env.fileFlags) {
+            items.append(item)
+        }
+        return items
     }
 }

@@ -5,7 +5,7 @@ import Foundation
 /// possibly referenced.
 struct SystemDataToolchainReferences: Equatable, Sendable {
     /// The kinds of reference a rule depends on, so one unreadable file only holds back its own rule.
-    enum Source: Hashable, Sendable { case gradle, android, flutter, terraform }
+    enum Source: Hashable, Sendable { case gradle, android, flutter, terraform, playwright }
 
     /// False when the directory limit, the depth limit, a cancel or an unreadable folder cut the walk short.
     var walkComplete = true
@@ -23,6 +23,9 @@ struct SystemDataToolchainReferences: Equatable, Sendable {
     var flutterVersions: Set<String> = []
     /// Provider versions in `.terraform.lock.hcl` files, by `host/namespace/type`.
     var terraformProviderVersions: [String: Set<String>] = [:]
+    /// Playwright browser builds a project's `playwright-core` wants, as the cache names them
+    /// (`chromium-1155`, `chromium_headless_shell-1155`).
+    var playwrightBrowsers: Set<String> = []
 
     /// At least one Android module was found and each of them names the version, so none falls back to a default.
     var everyAndroidModulePinsNdk: Bool { androidModules > 0 && modulesWithoutNdkVersion == 0 }
@@ -81,6 +84,12 @@ enum SystemDataToolchainRules {
                 if let versions = readFile(directory + "/.fvm/fvm_config.json").flatMap({ flutterVersions(fvmConfig: $0, key: "flutterSdkVersion") }) {
                     references.flutterVersions.formUnion(versions)
                 } else { references.unreadable.insert(.flutter) }
+            }
+            let browsersFile = directory + "/node_modules/playwright-core/browsers.json"
+            if present.contains("node_modules"), fm.fileExists(atPath: browsersFile) {
+                if let browsers = readFile(browsersFile).flatMap(playwrightBrowsers) {
+                    references.playwrightBrowsers.formUnion(browsers)
+                } else { references.unreadable.insert(.playwright) }
             }
             if present.contains(".terraform.lock.hcl") {
                 if let providers = readFile(directory + "/.terraform.lock.hcl").flatMap({ String(data: $0, encoding: .utf8) }).flatMap(terraformLockProviders) {
@@ -179,6 +188,32 @@ enum SystemDataToolchainRules {
 }
 
 extension SystemDataToolchainRules {
+    // MARK: Playwright
+
+    /// The browser builds a `playwright-core/browsers.json` lists, named like the folders in
+    /// `~/Library/Caches/ms-playwright` (`chromium-headless-shell` there is `chromium_headless_shell`). Nil when
+    /// the file lists none.
+    static func playwrightBrowsers(_ json: Data) -> Set<String>? {
+        guard let object = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any],
+              let browsers = object["browsers"] as? [[String: Any]] else { return nil }
+        let names = browsers.compactMap { browser -> String? in
+            guard let name = browser["name"] as? String, let revision = browser["revision"] as? String, !name.isEmpty, !revision.isEmpty else { return nil }
+            return name.replacingOccurrences(of: "-", with: "_") + "-" + revision
+        }
+        return names.isEmpty ? nil : Set(names)
+    }
+
+    /// Installed builds that can go: not the newest revision of their browser and not wanted by a project.
+    /// Folders not named `<browser>-<revision>` (profiles, locks) are never touched.
+    static func oldPlaywrightBuilds(_ installed: [Entry], references: SystemDataToolchainReferences) -> [Entry] {
+        let builds = installed.compactMap { entry -> (entry: Entry, browser: String, revision: Int)? in
+            guard let match = entry.name.wholeMatch(of: #/([a-z][a-z_]*)-(\d+)/#), let revision = Int(match.output.2) else { return nil }
+            return (entry, String(match.output.1), revision)
+        }
+        let newest = Dictionary(grouping: builds, by: \.browser).mapValues { $0.map(\.revision).max() ?? 0 }
+        return builds.filter { $0.revision != newest[$0.browser] && !references.playwrightBrowsers.contains($0.entry.name) }.map(\.entry)
+    }
+
     // MARK: Hugging Face
 
     static let huggingFaceUnusedDays = 90
@@ -358,10 +393,10 @@ extension SystemDataToolchainRules {
     /// Hiding the old row keeps hiding the rows it became.
     /// Folders that rows made by these rules own (they left the fixed catalog), so the per-app cache and
     /// unexplained-folder rows still treat them as explained.
-    static let dynamicRowLocations = ["Library/Caches/Homebrew", ".cache/uv", "Library/Caches/uv", ".gradle/caches", ".gradle/wrapper/dists"]
+    static let dynamicRowLocations = ["Library/Caches/Homebrew", "Library/Caches/Cypress", "Library/Caches/ms-playwright", ".cache/uv", "Library/Caches/uv", ".gradle/caches", ".gradle/wrapper/dists"]
         + ["platforms", "build-tools", "ndk", "emulator"].map { "Library/Android/sdk/" + $0 }
 
-    static let legacyPrefixes = ["pkg.gradle", "android.sdkComponents"]
+    static let legacyPrefixes = ["pkg.gradle", "android.sdkComponents", "pkg.browsers"]
 
     /// The uv cache used to be part of the pip row.
     static let legacyParents = ["pkg.uv": "pkg.pip"]

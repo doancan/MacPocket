@@ -621,4 +621,76 @@ import Testing
         let rows = await huggingFaceRows(environment(root: home))
         #expect(rows.count == 3 && rows.values.allSatisfy { $0.action == .removeFolder && $0.safety == .review && !$0.detail.contains("hf cache") })
     }
+
+    // MARK: Playwright
+
+    @Test func aBrowsersFileNamesBuildsTheWayTheCacheFoldersDo() throws {
+        let json = Data(#"{"comment": "x", "browsers": [{"name": "chromium", "revision": "1155"}, {"name": "chromium-headless-shell", "revision": "1155"}, {"name": "ffmpeg", "revision": "1011"}]}"#.utf8)
+        #expect(Rules.playwrightBrowsers(json) == ["chromium-1155", "chromium_headless_shell-1155", "ffmpeg-1011"])
+        #expect(Rules.playwrightBrowsers(Data("{}".utf8)) == nil)
+        #expect(Rules.playwrightBrowsers(Data("nope".utf8)) == nil)
+    }
+
+    private let browserBuilds = ["chromium-1248", "chromium-1255", "chromium_headless_shell-1248", "chromium_headless_shell-1255", "ffmpeg-1013", "webkit-2370"]
+
+    private func playwrightHome(projectBrowsers: String? = #"{"browsers": [{"name": "chromium", "revision": "1248"}]}"#) throws -> URL {
+        let home = try makeRoot()
+        for name in browserBuilds + ["mcp-chrome-ab12", "b", ".links"] { try write("Library/Caches/ms-playwright/\(name)/x", in: home, bytes: 200_000) }
+        try write("Library/Caches/Cypress/13.0.0/Cypress", in: home, bytes: 200_000)
+        if let projectBrowsers { try writeText("Projects/web/node_modules/playwright-core/browsers.json", projectBrowsers, in: home) }
+        return home
+    }
+
+    private func names(_ item: SystemDataItem?) -> [String] { (item?.paths ?? []).map { ($0 as NSString).lastPathComponent }.sorted() }
+
+    @Test func oldPlaywrightBuildsAreSafeAndTheNewestAndReferencedStay() async throws {
+        let home = try playwrightHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home))
+        let old = try #require(items.first { $0.id == "pkg.browsers.oldPlaywright" })
+        #expect(old.safety == .safe && old.action == .removeFolder)
+        #expect(names(old) == ["chromium_headless_shell-1248"], "chromium-1248 is wanted by a project; every browser keeps its newest")
+        #expect(eligible(items, root: home) == ["pkg.browsers.oldPlaywright"])
+    }
+
+    @Test func theRemainderRowKeepsEverythingElseWithoutCountingTwice() async throws {
+        let home = try playwrightHome(projectBrowsers: nil)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home))
+        let old = try #require(items.first { $0.id == "pkg.browsers.oldPlaywright" })
+        let rest = try #require(items.first { $0.id == "pkg.browsers" })
+        #expect(names(old) == ["chromium-1248", "chromium_headless_shell-1248"])
+        #expect(rest.safety == .review && rest.action == .removeFolder)
+        #expect(names(rest) == [".links", "13.0.0", "b", "chromium-1255", "chromium_headless_shell-1255", "ffmpeg-1013", "mcp-chrome-ab12", "webkit-2370"])
+        let everyChild = ["Cypress", "ms-playwright"].flatMap { Rules.entries(in: home.path + "/Library/Caches/" + $0).map(\.path) }
+        let paths = items.flatMap(\.paths)
+        #expect(Set(paths) == Set(everyChild) && paths.count == everyChild.count)
+        #expect(items.reduce(0) { $0 + $1.sizeBytes } == bytes(of: everyChild))
+    }
+
+    @Test func aCutWalkOrAnUnreadableBrowsersFileMakesTheOldBuildsReview() async throws {
+        let home = try playwrightHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try writeText("Projects/odd/node_modules/playwright-core/browsers.json", "{broken", in: home)
+        let unreadable = await scan(environment(root: home))
+        #expect(try #require(unreadable.first { $0.id == "pkg.browsers.oldPlaywright" }).safety == .review)
+        #expect(eligible(unreadable, root: home).isEmpty)
+        try FileManager.default.removeItem(at: home.appending(path: "Projects/odd"))
+        try write("Projects/a/b/c/d/e/f/g/x", in: home)
+        let cut = await scan(environment(root: home))
+        #expect(try #require(cut.first { $0.id == "pkg.browsers.oldPlaywright" }).safety == .review)
+        #expect(eligible(cut, root: home).isEmpty)
+    }
+
+    @Test func onlyCypressMeansNoPlaywrightRowAndNoWalk() async throws {
+        let home = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Library/Caches/Cypress/13.0.0/Cypress", in: home)
+        let items = await scan(environment(root: home))
+        #expect(items.map(\.id) == ["pkg.browsers"])
+    }
+
+    @Test func hidingTheOldBrowsersRowStillHidesTheRowsItBecame() {
+        #expect(SystemDataScanner.isHidden("pkg.browsers.oldPlaywright", in: ["pkg.browsers"]))
+    }
 }
