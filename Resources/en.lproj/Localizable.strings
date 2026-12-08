@@ -6088,3 +6088,32 @@
 "Geliştirici araçlarının büyük klasörlerini harici diske taşıma burada yer alacak." = "Moving the large folders of developer tools to an external drive will live here.";
 "iOS simülatörlerin burada listelenecek." = "Your iOS simulators will be listed here.";
 "Projelerinin git durumu burada listelenecek." = "The git status of your projects will be listed here.";
+
+/* Developer storage location */
+"Xcode DerivedData" = "Xcode DerivedData";
+"Xcode Arşivleri" = "Xcode Archives";
+"Xcode Derleme Önbelleği" = "Xcode Compilation Cache";
+"Go derleme önbelleği" = "Go build cache";
+"Go modülleri" = "Go modules";
+"npm önbelleği" = "npm cache";
+"Homebrew indirmeleri" = "Homebrew downloads";
+"Hugging Face modelleri" = "Hugging Face models";
+"Ollama modelleri" = "Ollama models";
+"Playwright tarayıcıları" = "Playwright browsers";
+"PyTorch önbelleği" = "PyTorch cache";
+"Gradle" = "Gradle";
+"Docker disk görüntüsü" = "Docker disk image";
+"Ağ diskleri haber vermeden kopabilir; build ve önbellekler için uygun değil." = "Network volumes can disconnect without warning, so they aren’t suitable for builds and caches.";
+"Bu bir disk görüntüsü, gerçek bir sürücü değil." = "This is a disk image, not a drive.";
+"Bu Mac'in kendi diski; harici bir sürücü seç." = "This is the Mac’s own disk. Choose an external drive.";
+"Bu disk salt okunur." = "This disk is read-only.";
+"Time Machine yedek diski; yedeklere dokunulmaz." = "This is a Time Machine backup disk; backups are never touched.";
+"Bu disk %@ biçiminde. Geliştirici araçları sabit bağlantı, klon ve Unix izinleri ister; yalnızca APFS diskler uygun." = "This disk is formatted as %@. Developer tools need hard links, clones and Unix permissions, so only APFS disks qualify.";
+"Diskin kimliği okunamadı; takıp çıkarınca tanınamaz." = "The disk’s identifier couldn’t be read, so it wouldn’t be recognized after reconnecting.";
+"bilinmeyen" = "an unknown format";
+"Araçlar şu an “%@” diskinde. Önce hepsini geri al, sonra başka bir disk seç." = "Tools are on “%@” now. Undo all first, then choose another disk.";
+"Bu konumları MacPocket'in diğer kopyası (geliştirme ya da yayın sürümü) yönetiyor. Önce oradan geri al." = "The other copy of MacPocket (development or release build) manages these locations. Undo them there first.";
+"Diskte yeterli boş alan yok: taşınacak verinin iki katı (%@) gerekiyor." = "There isn’t enough free space on the disk: twice the data to move (%@) is needed.";
+"Taşınacak araç seçilmedi." = "No tools are selected to move.";
+"Geliştirici depolama kaydı okunamadı: %@" = "The developer storage record couldn’t be read: %@";
+"Geliştirici depolama kaydı MacPocket'in daha yeni bir sürümüyle yazılmış." = "The developer storage record was written by a newer version of MacPocket.";
