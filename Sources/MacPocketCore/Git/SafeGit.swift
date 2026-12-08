@@ -145,6 +145,8 @@ public struct SafeGit: GitRunning {
         if let known = Self.verdicts.withLock({ $0[key] }), known.fingerprint == fingerprint { return known.refusal }
         var rejected: Set<String> = []
         for file in files {
+            // Not remembered: a config git could not read this time (for example while a cold system is slow to
+            // start git) is refused now and checked again on the next read.
             guard let names = await Self.keys(inConfigFile: file, executable: executable) else {
                 return .unreadableConfig
             }
@@ -196,9 +198,13 @@ public struct SafeGit: GitRunning {
     }
 
     /// The key names git reads from one config file, with includes off, or nil when git cannot read it.
+    /// Reading a config file is instant once git has started, but the first start of git on a cold or busy Mac can
+    /// take many seconds (the system checks the binary first), so the limit matches a git command's.
+    static let configReadTimeout: TimeInterval = 30
+
     static func keys(inConfigFile file: String, executable: String) async -> [String]? {
         let arguments = ["-C", "/", "config", "--no-includes", "--file", file, "--null", "--name-only", "--list"]
-        guard let result = try? await BoundedProcess.run(executable, arguments, timeout: 5, environment: environment()),
+        guard let result = try? await BoundedProcess.run(executable, arguments, timeout: configReadTimeout, environment: environment()),
               result.status == 0 else { return nil }
         return result.output.split(separator: "\0").map(String.init).filter { !$0.isEmpty }
     }

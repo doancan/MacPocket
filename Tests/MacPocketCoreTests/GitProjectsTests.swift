@@ -344,7 +344,8 @@ struct SafeGitTests {
     func gitReadsTheConfigAndEveryProgramKeyIsRefused(config: String, key: String) async throws {
         let fixture = try Fixture(config: config)
         defer { fixture.remove() }
-        #expect(await SafeGit().refusal(for: fixture.path) == .configRunsPrograms([key]))
+        let refusal = await SafeGit().refusal(for: fixture.path)
+        #expect(refusal == .configRunsPrograms([key]))
     }
 
     @Test func refusalsCoverOwnershipTheWorktreeConfigAndSubmodules() async throws {
@@ -355,12 +356,18 @@ struct SafeGitTests {
         let broken = try Fixture(config: "[core\n\tbare = false")
         defer { [safe, worktree, submodule, broken].forEach { $0.remove() } }
         let git = SafeGit()
-        #expect(await git.refusal(for: safe.path) == nil)
-        #expect(await git.refusal(for: safe.path, currentUser: getuid() + 1) == .foreignOwner)
-        #expect(await git.refusal(for: worktree.path) == .configRunsPrograms(["core.fsmonitor"]))
-        #expect(await git.refusal(for: submodule.path) == .configRunsPrograms(["filter.x.clean"]))
-        #expect(await git.refusal(for: broken.path) == .unreadableConfig, "a config git cannot read is refused")
-        #expect(await git.refusal(for: "/no/such/repository") == .unreadableConfig)
+        let safeRefusal = await git.refusal(for: safe.path)
+        #expect(safeRefusal == nil)
+        let foreign = await git.refusal(for: safe.path, currentUser: getuid() + 1)
+        #expect(foreign == .foreignOwner)
+        let worktreeRefusal = await git.refusal(for: worktree.path)
+        #expect(worktreeRefusal == .configRunsPrograms(["core.fsmonitor"]))
+        let submoduleRefusal = await git.refusal(for: submodule.path)
+        #expect(submoduleRefusal == .configRunsPrograms(["filter.x.clean"]))
+        let brokenRefusal = await git.refusal(for: broken.path)
+        #expect(brokenRefusal == .unreadableConfig, "a config git cannot read is refused")
+        let missing = await git.refusal(for: "/no/such/repository")
+        #expect(missing == .unreadableConfig)
     }
 
     @Test func aRepositoryWithItsOwnHooksIsReadButItsHooksNeverRun() async throws {
@@ -376,17 +383,18 @@ struct SafeGitTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hook.path)
         let repo = root.appendingPathComponent("repo").path
         for arguments in [["init", "-q"], ["config", "core.hooksPath", ".githooks"], ["config", "user.name", "t"], ["config", "user.email", "t@example.com"]] {
-            #expect(try await BoundedProcess.run(git, ["-C", repo] + arguments, timeout: 20).status == 0)
+            #expect(try await BoundedProcess.run(git, ["-C", repo] + arguments, timeout: 120).status == 0)
         }
-        #expect(await SafeGit().refusal(for: repo) == nil, "core.hooksPath alone does not stop the read")
+        let refusal = await SafeGit().refusal(for: repo)
+        #expect(refusal == nil, "core.hooksPath alone does not stop the read")
         let results = await GitProjectScanner(runner: SafeGit()).scan([repo])
         guard case .read? = results.first else { Issue.record("not read: \(results)"); return }
 
         // Even a command that would fire the hook does not, because of SafeGit's own core.hooksPath.
-        _ = try await SafeGit().run(["commit", "-q", "--allow-empty", "-m", "a"], in: repo, timeout: 20)
+        _ = try await SafeGit().run(["commit", "-q", "--allow-empty", "-m", "a"], in: repo, timeout: 120)
         #expect(!FileManager.default.fileExists(atPath: marker.path), "SafeGit never runs the repository's hooks")
         // The hook itself is live: plain git runs it.
-        #expect(try await BoundedProcess.run(git, ["-C", repo, "commit", "-q", "--allow-empty", "-m", "b"], timeout: 20).status == 0)
+        #expect(try await BoundedProcess.run(git, ["-C", repo, "commit", "-q", "--allow-empty", "-m", "b"], timeout: 120).status == 0)
         #expect(FileManager.default.fileExists(atPath: marker.path))
     }
 
@@ -394,9 +402,11 @@ struct SafeGitTests {
         let fixture = try Fixture(config: "[core]\n\tbare = false")
         defer { fixture.remove() }
         let git = SafeGit()
-        #expect(await git.refusal(for: fixture.path) == nil)
+        let before = await git.refusal(for: fixture.path)
+        #expect(before == nil)
         try fixture.write("[core]\n\tbare = false\n\tpager = ./page", to: ".git/config")
-        #expect(await git.refusal(for: fixture.path) == .configRunsPrograms(["core.pager"]))
+        let after = await git.refusal(for: fixture.path)
+        #expect(after == .configRunsPrograms(["core.pager"]))
     }
 
     @Test func theGitFolderIsFoundTheWayGitFindsIt() throws {
@@ -419,7 +429,8 @@ struct SafeGitTests {
         try Data("../..\n".utf8).write(to: common.appendingPathComponent("worktrees/wt/commondir"))
         try FileManager.default.createDirectory(at: root.appendingPathComponent("wt"), withIntermediateDirectories: true)
         try Data("gitdir: \(common.path)/worktrees/wt\n".utf8).write(to: root.appendingPathComponent("wt/.git"))
-        #expect(await SafeGit().refusal(for: root.appendingPathComponent("wt").path) == .configRunsPrograms(["filter.x.smudge"]))
+        let refusal = await SafeGit().refusal(for: root.appendingPathComponent("wt").path)
+        #expect(refusal == .configRunsPrograms(["filter.x.smudge"]))
     }
 
     @Test func theRunnerRefusesBeforeGitStartsAndTheScannerSkips() async throws {
