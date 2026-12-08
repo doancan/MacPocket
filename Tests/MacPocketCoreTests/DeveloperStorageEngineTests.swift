@@ -19,6 +19,31 @@ import Testing
         #expect(NpmrcText.value(of: "cache", in: "# cache=/x\n") == nil)
     }
 
+    @Test func npmrcQuotesPathsThatWouldOtherwiseStartAComment() {
+        let path = "/Volumes/Dev#1; \"x\"/npm"
+        let text = NpmrcText.setting("cache", to: path, in: "")
+        #expect(text == "cache=\"/Volumes/Dev#1; \\\"x\\\"/npm\"\n")
+        #expect(NpmrcText.value(of: "cache", in: text) == path)
+    }
+
+    @Test func shellFilesThatSetAVariableAreRecognised() {
+        let text = """
+        # export HOMEBREW_CACHE=/commented
+        export HF_HUB_CACHE="$HOME/hf"
+        GOCACHE=/tmp/go; export GOCACHE
+        launchctl setenv OLLAMA_MODELS /models
+        set -gx TORCH_HOME /torch
+        \(DeveloperEnvironmentText.replacingBlock(in: "", with: [(name: "GRADLE_USER_HOME", value: "/g")]))
+        """
+        let names = DeveloperShellFiles.assignedVariables(in: text)
+        #expect(names.isSuperset(of: ["HF_HUB_CACHE", "GOCACHE", "OLLAMA_MODELS", "TORCH_HOME"]))
+        #expect(!names.contains("HOMEBREW_CACHE"), "a comment sets nothing")
+        #expect(!names.contains("GRADLE_USER_HOME"), "MacPocket's own block is not the person's")
+        let context = DeveloperStorageContext(home: "/h", shellVariables: ["npm_config_cache": "~/.zshrc"])
+        #expect(context.shellFile(overriding: .npmCache) == "~/.zshrc")
+        #expect(context.shellFile(overriding: .xcodeArchives) == nil)
+    }
+
     @Test func goEnvironmentFileValues() {
         let text = "GOPROXY=direct\nGOCACHE=/Volumes/Work Drive/go\n"
         #expect(GoEnvironmentText.value(of: "GOCACHE", in: text) == "/Volumes/Work Drive/go")
@@ -104,6 +129,16 @@ import Testing
         #expect(try String(contentsOf: target, encoding: .utf8) == "//registry/:_authToken=t\n")
     }
 
+    @Test func aDotfileThatIsNotUTF8IsLeftAlone() throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appending(path: ".npmrc")
+        let bytes = Data([0x63, 0x61, 0x63, 0x68, 0x65, 0x3D, 0xFF, 0xFE, 0x0A])
+        try bytes.write(to: file)
+        #expect(throws: DeveloperSettingError.self) { try NpmrcSettingStore(url: file).write("cache", value: "/x") }
+        #expect(try Data(contentsOf: file) == bytes)
+    }
+
     @Test func environmentGoesToTheBlockTheLoginJobAndTheSession() async throws {
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -165,6 +200,29 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: destination + ".partial"))
     }
 
+    @Test func aFailedCopyLeavesNothingBehindAndARepeatedOneIsAccepted() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = try makeTree(root.appending(path: "Models"))
+        let destination = root.appending(path: "Volume/Models").path
+        let failing = DeveloperStorageMover { _, arguments in
+            try? FileManager.default.createDirectory(atPath: arguments[1], withIntermediateDirectories: true)
+            return (1, "disk full")
+        }
+        await #expect(throws: DeveloperStorageCopyError.copyFailed("disk full")) { try await failing.copy(from: source.path, to: destination) }
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: root.appending(path: "Volume").path)
+        #expect(leftovers.isEmpty, "no .partial folder stays")
+        try await DeveloperStorageMover().copy(from: source.path, to: destination)
+        try await DeveloperStorageMover().copy(from: source.path, to: destination)
+        #expect(DeveloperStorageMover.fingerprint(of: destination) == DeveloperStorageMover.fingerprint(of: source.path),
+                "a second attempt finds the same data in place and accepts it")
+        let link = root.appending(path: "Linked")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: source)
+        await #expect(throws: DeveloperStorageCopyError.sourceIsLink(link.path)) {
+            try await DeveloperStorageMover().copy(from: link.path, to: root.appending(path: "Volume/L").path)
+        }
+    }
+
     @Test func refusesAFolderThatIsNotEmptyAndStartsFreshWhenThereIsNoData() async throws {
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -190,6 +248,7 @@ import Testing
         let settings: DeveloperSettings
         let store: DeveloperStorageRecordStore
         let launchd: FakeLaunchd
+        let go: FakeGo
         let running: RunningSet
 
         func context(_ values: [DeveloperStorageTool: String] = [:]) -> DeveloperStorageContext {
@@ -205,6 +264,7 @@ import Testing
     private func fixture() throws -> Fixture {
         let root = try temporaryRoot()
         let home = root.appending(path: "home").path
+        try FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
         let volumeRoot = root.appending(path: "Volumes/Work Drive")
         try FileManager.default.createDirectory(at: volumeRoot, withIntermediateDirectories: true)
         let domain = "com.doancan.MacPocket.tests.devstorage.\(UUID().uuidString)"
@@ -223,14 +283,14 @@ import Testing
         let engine = DeveloperStorageEngine(store: store, settings: settings,
                                             volumeUUID: { $0 == volumePath || $0.hasPrefix(volumePath + "/") ? "VOL-UUID" : "INTERNAL" },
                                             runningProcesses: { running.names.intersection($0) },
-                                            makeWritable: { _, _ in (0, "") }, now: { Date(timeIntervalSince1970: 2_000) })
+                                            makeWritable: { _, _ in (0, "") }, removalMode: { _ in .deletePermanently }, now: { Date(timeIntervalSince1970: 2_000) })
         // A volume under /Volumes is required by the rules; the fixture's lives in a temporary folder, so the
         // plan is made against a stand-in and the engine against the real folder.
         let volume = SystemDataExternalVolumes.Volume(url: volumeRoot, isLocal: true, isInternal: false, isReadOnly: false,
                                                       isRootFileSystem: false, isTimeMachineDestination: false, uuid: "VOL-UUID",
                                                       name: "Work Drive", availableBytes: 1_000_000_000_000)
         return Fixture(root: root, home: home, volume: volume, domain: domain, engine: engine, settings: settings, store: store,
-                       launchd: launchd, running: running)
+                       launchd: launchd, go: go, running: running)
     }
 
     private func plan(_ fixture: Fixture, _ tools: [DeveloperStorageTool]) async -> DeveloperStorageMovePlan {
@@ -350,17 +410,74 @@ import Testing
         try Data("x".utf8).write(to: gradle.appending(path: "caches/modules-2/a.jar"))
         try Data("org.gradle.jvmargs=-Xmx4g\n".utf8).write(to: gradle.appending(path: "gradle.properties"))
         #expect(await fixture.engine.move(await plan(fixture, [.gradleUserHome]), to: fixture.volume).isEmpty)
-        try await fixture.engine.deleteOldCopy(of: .gradleUserHome)
+        try await fixture.engine.deleteOldCopy(of: .gradleUserHome, mounted: [fixture.volume])
         #expect(!FileManager.default.fileExists(atPath: gradle.appending(path: "caches").path))
         #expect(FileManager.default.fileExists(atPath: gradle.appending(path: "gradle.properties").path))
         #expect(try fixture.store.load()?.entry(for: .gradleUserHome)?.oldCopyRemoved == true)
-        await #expect(throws: DeveloperStorageEngineError.oldCopyMissing) { try await fixture.engine.deleteOldCopy(of: .gradleUserHome) }
+        await #expect(throws: DeveloperStorageEngineError.oldCopyMissing) {
+            try await fixture.engine.deleteOldCopy(of: .gradleUserHome, mounted: [fixture.volume])
+        }
+        await #expect(throws: DeveloperStorageEngineError.volumeAway, "copying back needs the drive") {
+            let failures = await fixture.engine.undo([.gradleUserHome], copyBack: true, mounted: [])
+            if failures[.gradleUserHome] != nil { throw DeveloperStorageEngineError.volumeAway }
+        }
+        #expect(try fixture.store.load()?.entry(for: .gradleUserHome) != nil, "a refused undo keeps the record")
 
         // Undo with copy back brings the data home before switching.
         #expect(await fixture.engine.undo([.gradleUserHome], copyBack: true, mounted: [fixture.volume]).isEmpty)
         #expect(FileManager.default.fileExists(atPath: gradle.appending(path: "caches/modules-2/a.jar").path))
         #expect(try String(contentsOf: gradle.appending(path: "gradle.properties"), encoding: .utf8) == "org.gradle.jvmargs=-Xmx4g\n")
         #expect(try await fixture.settings.read(.gradleUserHome) == nil)
+    }
+
+    @Test func theOldCopyIsNotOfferedOnceTheToolFellBack() async throws {
+        let fixture = try fixture()
+        defer { fixture.cleanUp() }
+        _ = try makeTree(URL(fileURLWithPath: fixture.home + "/Library/Developer/Xcode/Archives"))
+        #expect(await fixture.engine.move(await plan(fixture, [.xcodeArchives]), to: fixture.volume).isEmpty)
+        _ = await fixture.engine.reconcile(mounted: [])
+        await #expect(throws: DeveloperStorageEngineError.volumeAway, "while away the tool works in the old location") {
+            try await fixture.engine.deleteOldCopy(of: .xcodeArchives, mounted: [])
+        }
+        _ = await fixture.engine.reconcile(mounted: [fixture.volume])
+        #expect(try fixture.store.load()?.entry(for: .xcodeArchives)?.phase == .active)
+        await #expect(throws: DeveloperStorageEngineError.oldCopyMayHaveNewData, "archives made meanwhile exist only there") {
+            try await fixture.engine.deleteOldCopy(of: .xcodeArchives, mounted: [fixture.volume])
+        }
+        #expect(FileManager.default.fileExists(atPath: fixture.home + "/Library/Developer/Xcode/Archives/a/one.txt"))
+    }
+
+    @Test func aRemountAtAnotherPathUpdatesTheShellBlockToo() async throws {
+        let fixture = try fixture()
+        defer { fixture.cleanUp() }
+        let failures = await fixture.engine.move(await plan(fixture, [.homebrewCache]), to: fixture.volume)
+        #expect(failures.isEmpty, "\(failures)")
+        _ = await fixture.engine.reconcile(mounted: [])
+        let moved = fixture.root.appending(path: "Volumes/Work Drive 1")
+        try FileManager.default.moveItem(at: fixture.volume.url, to: moved)
+        let remounted = SystemDataExternalVolumes.Volume(url: moved, isLocal: true, isInternal: false, isReadOnly: false, isRootFileSystem: false,
+                                                         isTimeMachineDestination: false, uuid: "VOL-UUID", name: "Work Drive")
+        let engine = DeveloperStorageEngine(store: fixture.store, settings: fixture.settings,
+                                            volumeUUID: { $0.hasPrefix(moved.path) ? "VOL-UUID" : "INTERNAL" }, runningProcesses: { _ in [] })
+        let outcome = await engine.reconcile(mounted: [remounted])
+        #expect(outcome.reapplied == [.homebrewCache])
+        let expected = moved.path + "/MacPocket Developer/Homebrew"
+        #expect(try fixture.settings.environment.readPersisted("HOMEBREW_CACHE") == expected)
+        #expect(try await fixture.settings.read(.homebrewCache) == expected)
+        #expect(try fixture.store.load()?.entry(for: .homebrewCache)?.appliedValue == expected)
+    }
+
+    @Test func aSettingThatCannotBeReadIsNeitherFollowedNorForgotten() async throws {
+        let fixture = try fixture()
+        defer { fixture.cleanUp() }
+        #expect(await fixture.engine.move(await plan(fixture, [.goBuildCache]), to: fixture.volume).isEmpty)
+        fixture.go.failing = true
+        let outcome = await fixture.engine.reconcile(mounted: [])
+        #expect(outcome.failed[.goBuildCache] != nil)
+        #expect(try fixture.store.load()?.entry(for: .goBuildCache)?.phase == .active)
+        let undo = await fixture.engine.undo([.goBuildCache], copyBack: false, mounted: [])
+        #expect(undo[.goBuildCache] != nil)
+        #expect(try fixture.store.load()?.entry(for: .goBuildCache) != nil, "the old value is kept for a later undo")
     }
 
     @Test func withoutARecordFollowingTheVolumeReadsNothing() async throws {
@@ -434,12 +551,19 @@ private final class FakeLaunchd: @unchecked Sendable {
 
 /// `go env` against a temporary environment file.
 private final class FakeGo: @unchecked Sendable {
-    // The lock guards `recorded`; the file is only written under it.
+    // The lock guards `recorded` and `broken`; the file is only written under it.
     private let lock = NSLock()
     private let file: URL
     private var recorded: [[String]] = []
+    private var broken = false
 
     init(file: URL) { self.file = file }
+
+    /// Makes `go env GOENV` fail, as a broken Go install would.
+    var failing: Bool {
+        get { lock.withLock { broken } }
+        set { lock.withLock { broken = newValue } }
+    }
 
     var calls: [[String]] { lock.withLock { recorded } }
 
@@ -449,7 +573,7 @@ private final class FakeGo: @unchecked Sendable {
                 recorded.append(arguments)
                 var lines = ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
                 switch Array(arguments.prefix(2)) {
-                case ["env", "GOENV"]: return (0, file.path + "\n")
+                case ["env", "GOENV"]: return broken ? (1, "go: broken") : (0, file.path)
                 case ["env", "-w"]:
                     let key = arguments[2].split(separator: "=", maxSplits: 1)[0]
                     lines.removeAll { $0.hasPrefix(key + "=") }

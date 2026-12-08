@@ -29,6 +29,9 @@ public struct DeveloperStorageEntry: Codable, Equatable, Sendable, Identifiable 
     public let dataCopied: Bool
     /// The person confirmed deleting the data at `originalLocation`.
     public var oldCopyRemoved: Bool
+    /// The last time the tool fell back to its old location. Data written there meanwhile exists only there,
+    /// so the old copy is no longer offered for deletion.
+    public var lastFallbackAt: Date?
     public let movedAt: Date
     public var updatedAt: Date
 

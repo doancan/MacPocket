@@ -75,8 +75,15 @@ download caches, not DerivedData or the compilation cache.
 3. The record is written with the old value **before** the setting changes, then marked applied once the setting
    reads back with the new value. A crash in between is visible on the next launch and resolved by reading the
    setting.
-4. The old copy is deleted only after the person confirms, through `FileRemoval`. For Gradle only its caches are
-   deleted; `gradle.properties` and init scripts stay in the original folder.
+4. The old copy is removed only after the person confirms, through `FileRemoval`: rebuildable caches are deleted,
+   anything else goes to the Trash. It is offered only while the tool uses the volume and never fell back since
+   the move, because during a fallback the tool wrote to the old location and that data exists nowhere else. For
+   Gradle only its caches are removed; `gradle.properties` and init scripts stay in the original folder.
+
+Moves, undo, deletions and following the volume run one at a time, so a mount event in the middle of a move
+cannot read a half-changed state. A setting that cannot be read is reported and left alone, never taken for
+"not set". A tool whose variable the person sets in their own shell files (`~/.zshrc` and the like) is not
+offered: that assignment would win over MacPocket's block in their shells.
 
 ### Unplugging
 
@@ -84,7 +91,8 @@ MacPocket observes mounts. When the volume goes away, each moved tool is switche
 entry is marked as a temporary fallback; when it comes back, the recorded new value is applied again. A setting
 that cannot be written now (Xcode is open) stays pending and is retried when the owning app quits. A setting that
 someone changed outside MacPocket is never overwritten; the entry is marked as changed elsewhere and left alone.
-The person is notified once per unplug, and the menu bar and Overview show whether the developer disk is connected
+When the volume comes back at another mount path, the stored values (the shell block and the login job) are
+rewritten too. The person is notified once per unplug, and the menu bar and Overview show whether the developer disk is connected
 and where builds go meanwhile.
 
 ### Undo

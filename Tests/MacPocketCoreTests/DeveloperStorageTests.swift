@@ -168,6 +168,14 @@ private func record(_ entries: DeveloperStorageEntry...) -> DeveloperStorageReco
         #expect(plan.skipped[.homebrewCache] == .alreadyMoved)
     }
 
+    @Test func aVariableSetInTheShellFilesIsNotMoved() {
+        let context = DeveloperStorageContext(home: home, shellVariables: ["HF_HUB_CACHE": "~/.zshrc"])
+        let input = DeveloperStoragePlanner.MoveInput(selection: [.huggingFaceHub: nil, .xcodeArchives: nil], sizes: [:], context: context,
+                                                      volume: volume())
+        #expect(DeveloperStoragePlanner.skipReason(for: .huggingFaceHub, in: input) == .setInShellFile("~/.zshrc"))
+        #expect(DeveloperStoragePlanner.skipReason(for: .xcodeArchives, in: input) == nil)
+    }
+
     @Test func xcodeRunningBlocksItsData() throws {
         #expect(throws: DeveloperStorageMoveProblem.nothingToMove) {
             try DeveloperStoragePlanner.planMove(input([.xcodeArchives: nil], running: ["Xcode"]))
@@ -253,6 +261,8 @@ private func record(_ entries: DeveloperStorageEntry...) -> DeveloperStorageReco
         #expect(steps(entry(.xcodeArchives, phase: .switching)) == [.forget(.xcodeArchives)])
         #expect(steps(entry(.xcodeArchives, phase: .switching), current: [.xcodeArchives: applied]) == [.mark(.xcodeArchives, .active)])
         #expect(steps(entry(.xcodeArchives, phase: .switching), current: [.xcodeArchives: "/x"]) == [.mark(.xcodeArchives, .changedElsewhere)])
+        #expect(steps(entry(.xcodeArchives, phase: .switching), mount: nil, current: [.xcodeArchives: applied]) == [.mark(.xcodeArchives, .active)],
+                "a switch that landed before a crash is kept even while the drive is away")
     }
 
     @Test func undoRestoresEveryOldValueAndForgetsWhatIsAlreadyBack() {
