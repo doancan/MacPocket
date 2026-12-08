@@ -151,7 +151,7 @@ extension SystemDataScanner {
         } else if global == .unreadable {
             String(localized: "FVM’in genel varsayılan sürüm bağlantısı (default) okunamadı.")
         } else {
-            references.doubt(.flutter).map { doubtSentence($0, file: ".fvmrc") }
+            references.doubt(.flutter).map { doubtSentence($0, file: ".fvmrc / fvm_config.json") }
         }
         var items: [SystemDataItem] = []
         for sdk in SystemDataToolchainRules.unreferencedFlutterSDKs(installed.sdks, references: references, global: global) {
@@ -445,7 +445,7 @@ extension SystemDataScanner {
     static func playwrightDoubtSentence(_ doubt: SystemDataToolchainReferences.Doubt) -> String {
         switch doubt {
         case .walkIncomplete: String(localized: "Proje klasörleri tam taranamadı.")
-        case .unreadable: String(localized: "Playwright’ın kayıtlı bir kurulumunun browsers.json dosyası okunamadı.")
+        case .unreadable: String(localized: "Playwright’ın kaydı ya da bir kurulumunun browsers.json dosyası okunamadı.")
         case .noProject: String(localized: "Playwright’ın kaydında hâlâ var olan hiçbir kurulum bulunamadı.")
         }
     }
