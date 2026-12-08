@@ -307,6 +307,17 @@ extension SystemDataDockerRules {
     }
 }
 
+/// After something is removed through Docker the disk image file keeps its size until Docker Desktop restarts.
+public enum SystemDataDockerRestartHint {
+    /// The sentence to add to a removal's result: only when a Docker row was removed and Docker Desktop's disk
+    /// image row is in the list, since without that file there is nothing to shrink.
+    public static func suggestion(removed: [SystemDataItem], available: [SystemDataItem]) -> String? {
+        guard removed.contains(where: { $0.group == .docker }),
+              available.contains(where: { $0.id == SystemDataScanner.dockerDesktopDiskImageID }) else { return nil }
+        return String(localized: "Diskte yer açılması için Docker Desktop’ı yeniden başlat; disk dosyası o zaman küçülür.")
+    }
+}
+
 extension SystemDataScanner {
     static let dockerDesktopDiskImageID = "docker.diskImage"
     static let orbStackDiskImageID = "docker.orbstack.diskImage"

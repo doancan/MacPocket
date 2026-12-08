@@ -100,6 +100,10 @@ final class SystemDataAutomationService {
         var body: [String] = []
         if !done.isEmpty {
             body.append(String(localized: "\(done.count) güvenli öğe kaldırıldı; \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) boşaldı."))
+            let byDoneID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            if let restart = SystemDataDockerRestartHint.suggestion(removed: done.compactMap { byDoneID[$0.itemID] }, available: report.items) {
+                body.append(restart)
+            }
         }
         // Failures are told; a skipped row (an app open, nothing left to remove) waits for next week and is in
         // the history.

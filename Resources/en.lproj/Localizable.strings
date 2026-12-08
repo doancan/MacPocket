@@ -6420,3 +6420,5 @@
 
 "%lld birim hiçbir konteynere bağlı değil, toplam %@. En büyükleri: %@." = "%lld volumes are not used by any container, %@ in total. Largest: %@.";
 "Birimleri Docker’ın kendi arayüzünden ya da terminalde “docker volume rm <ad>” ile tek tek sil; MacPocket birim silmez." = "Remove volumes one by one in Docker’s own interface or in a terminal with “docker volume rm <name>”; MacPocket does not remove volumes.";
+
+"Diskte yer açılması için Docker Desktop’ı yeniden başlat; disk dosyası o zaman küçülür." = "Restart Docker Desktop to get the space back on disk; the disk file shrinks then.";

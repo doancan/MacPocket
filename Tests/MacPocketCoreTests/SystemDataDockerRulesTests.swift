@@ -478,4 +478,18 @@ import Testing
         #expect(SystemDataDockerRules.isoDate("0001-01-01T00:00:00Z") == nil)
         #expect(SystemDataDockerRules.isoDate("2026-11-24T19:17:05.45769225Z") != nil)
     }
+
+    // MARK: Restart hint
+
+    private func row(_ id: String, group: SystemDataGroup = .docker) -> SystemDataItem {
+        SystemDataItem(id: id, group: group, title: id, detail: "", safety: .safe, regeneration: .rebuildsLocally, paths: [], sizeBytes: 1, action: .run(SystemDataCommand("/x")))
+    }
+
+    @Test func theRestartHintAppearsOnlyForDockerRemovalsWithADockerDesktopDiskImage() {
+        let disk = row(SystemDataScanner.dockerDesktopDiskImageID)
+        #expect(SystemDataDockerRestartHint.suggestion(removed: [row("docker.images")], available: [disk]) != nil)
+        #expect(SystemDataDockerRestartHint.suggestion(removed: [row("docker.images")], available: [row(SystemDataScanner.orbStackDiskImageID)]) == nil)
+        #expect(SystemDataDockerRestartHint.suggestion(removed: [row("derived", group: .xcode)], available: [disk]) == nil)
+        #expect(SystemDataDockerRestartHint.suggestion(removed: [], available: [disk]) == nil)
+    }
 }
