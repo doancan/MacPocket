@@ -860,6 +860,24 @@ import Testing
         Rules.collectReferences(home: home, roots: SystemDataCatalog.projectRoots, control: StorageScanControl(maximumDuration: 30))
     }
 
+    @Test func aWalkPastItsDeadlineIsIncompleteAndProvesNothing() async throws {
+        let home = try gradleHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let control = StorageScanControl(maximumDuration: 30)
+        let late = Rules.collectReferences(home: home, roots: SystemDataCatalog.projectRoots, control: control,
+                                           now: { control.deadline.addingTimeInterval(1) })
+        #expect(!late.walkComplete && late.gradleVersions.isEmpty)
+        let empty = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: empty) }
+        #expect(!Rules.collectReferences(home: empty, roots: SystemDataCatalog.projectRoots, control: control,
+                                         now: { control.deadline }).walkComplete, "no root to walk is still past the deadline")
+        let stopped = StorageScanControl(maximumDuration: 30)
+        stopped.stop()
+        #expect(!Rules.collectReferences(home: home, roots: SystemDataCatalog.projectRoots, control: stopped).walkComplete)
+        let stale = try #require(await scan(environment(root: home)).first { $0.id == "pkg.gradle.unreferenced" })
+        #expect(await Rules.reprove(stale, env: environment(root: home), references: late) == false)
+    }
+
     @Test func aRowThatIsNotSafeOrNotOursIsNeverReproved() async throws {
         let home = try gradleHome()
         defer { try? FileManager.default.removeItem(at: home) }

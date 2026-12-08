@@ -44,16 +44,19 @@ enum SystemDataToolchainRules {
 
     /// Walks the project folders under `home` once and reads every reference file next to a project marker.
     /// Dot-folders, dependency folders and build output are not entered; `readFile` returns nil for a file
-    /// that is missing, too large or unreadable.
+    /// that is missing, too large or unreadable. A cancel, a stop or the control's deadline ends the walk and
+    /// marks it incomplete, so the rules that depend on it fail closed.
     static func collectReferences(home: URL, roots: [String], control: StorageScanControl,
-                                  readFile: (String) -> Data? = readSmallFile) -> SystemDataToolchainReferences {
+                                  readFile: (String) -> Data? = readSmallFile,
+                                  now: () -> Date = Date.init) -> SystemDataToolchainReferences {
         let fm = FileManager.default
         var references = SystemDataToolchainReferences()
         var visited = 0
         let buildNames = Set(SystemDataProjectFinder.kinds.map(\.folderName))
+        func mustStop() -> Bool { control.isCancelled || control.isStopped || now() >= control.deadline }
 
         func walk(_ directory: String, depth: Int) {
-            guard !control.isCancelled, visited < SystemDataProjectFinder.maximumDirectories else { references.walkComplete = false; return }
+            guard !mustStop(), visited < SystemDataProjectFinder.maximumDirectories else { references.walkComplete = false; return }
             guard let names = try? fm.contentsOfDirectory(atPath: directory) else { references.walkComplete = false; return }
             visited += 1
             read(directory, names: names)
@@ -111,6 +114,7 @@ enum SystemDataToolchainRules {
             }
         }
 
+        guard !mustStop() else { references.walkComplete = false; return references }
         for root in roots {
             let path = home.appending(path: root, directoryHint: .isDirectory).path
             if SystemDataProjectFinder.isRealDirectory(path) { walk(path, depth: 0) }
