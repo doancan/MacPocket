@@ -265,6 +265,46 @@ import Testing
         #expect(await SystemDataReproof.decide(item, env: SystemDataEnvironment(run: { _, _ in nil })) == false,
                 "the project rule is asked again before removal, and an unanswered git keeps the folder")
     }
+
+    // MARK: Budget
+
+    @Test func theSearchStopsAtItsDeadlineOrAStopAndSaysItIsIncomplete() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("web", in: home)
+        let full = SystemDataProjectFinder.find(home: home, roots: ["Projects"], control: StorageScanControl())
+        #expect(full.complete && full.folders.count == 1)
+        let late = SystemDataProjectFinder.find(home: home, roots: ["Projects"], control: StorageScanControl(), deadline: .distantPast)
+        #expect(!late.complete && late.folders.isEmpty)
+        let stopped = StorageScanControl()
+        stopped.stop()
+        #expect(!SystemDataProjectFinder.find(home: home, roots: ["Projects"], control: stopped).complete)
+        let tight = StorageScanControl(maximumEntries: 1)
+        #expect(!SystemDataProjectFinder.find(home: home, roots: ["Projects"], control: tight).complete, "each folder counts against the scan's budget")
+    }
+
+    @Test func aProjectTheBudgetLeftUncheckedIsListedButNeverSafe() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("web", in: home)
+        for index in 0..<300 { try write("Projects/web/node_modules/dep/file\(index).js", in: home) }
+        let environment = SystemDataEnvironment(home: home, temporaryDirectory: home, run: { executable, arguments in
+            guard executable == "/usr/bin/env", arguments.contains("/usr/bin/git") else { return nil }
+            if arguments.contains("--absolute-git-dir") { return Self.layout(arguments) }
+            if arguments.contains("check-ignore") { return "" }
+            return arguments.contains("status") ? Self.pushed : nil
+        }, capacity: { nil })
+        // Enough budget to find the project, not enough to measure its 300 files (the sizer counts in batches of 256).
+        let control = StorageScanControl(maximumEntries: 20)
+        let items = await SystemDataScanner.projectItems(env: environment, control: control, links: HardLinkRegistry(), completeness: ScanCompleteness())
+        let item = try #require(items.first)
+        #expect(item.safety == .review && !item.sizeKnown && item.detail.contains("Doğrulanamadı"))
+        #expect(SystemDataAutoClean.eligible(items, home: home).isEmpty)
+
+        let none = await SystemDataScanner.projectItems(env: environment, control: StorageScanControl(), links: HardLinkRegistry(),
+                                                        completeness: ScanCompleteness(), searchBudget: 0)
+        #expect(none.allSatisfy { $0.safety != .safe }, "with no time left nothing is checked, so nothing is Safe")
+    }
 }
 
 @Suite struct SystemDataExternalCleanupTests {

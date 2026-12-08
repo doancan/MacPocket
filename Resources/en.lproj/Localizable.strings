@@ -6213,3 +6213,4 @@
 "açık projeleri okunamayan bir düzenleyici çalışıyor." = "an editor whose open projects can’t be read is running.";
 "git bu projede çalıştırılmadı; depo ayarları bir program başlatabiliyor ya da depo sana ait değil." = "git wasn’t run in this project; the repository settings can start a program, or the repository isn’t yours.";
 "git durumu okunamadı." = "git status couldn’t be read.";
+"proje taraması süre sınırına ulaştı; bu proje denetlenmedi." = "the project search ran out of time; this project wasn’t checked.";
