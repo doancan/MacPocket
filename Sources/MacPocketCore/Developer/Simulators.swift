@@ -22,6 +22,8 @@ public struct SimulatorDevice: Identifiable, Equatable, Sendable {
     public let family: Family
     public let runtimeIdentifier: String
     public let isBooted: Bool
+    /// simctl reported "Shutdown". Only such a device is erased or deleted; any other or unknown state is left alone.
+    public let isShutdown: Bool
     /// False when the device's runtime is no longer installed; it can never boot again.
     public let isAvailable: Bool
     /// The device's `data` folder; its parent is the device folder.
@@ -33,13 +35,14 @@ public struct SimulatorDevice: Identifiable, Equatable, Sendable {
     public var id: String { udid }
     public var deviceFolder: String { (dataPath as NSString).deletingLastPathComponent }
 
-    public init(udid: String, name: String, family: Family, runtimeIdentifier: String, isBooted: Bool, isAvailable: Bool,
-                dataPath: String, dataSizeBytes: Int64?, lastUsed: Date?) {
+    public init(udid: String, name: String, family: Family, runtimeIdentifier: String, isBooted: Bool, isShutdown: Bool,
+                isAvailable: Bool, dataPath: String, dataSizeBytes: Int64?, lastUsed: Date?) {
         self.udid = udid
         self.name = name
         self.family = family
         self.runtimeIdentifier = runtimeIdentifier
         self.isBooted = isBooted
+        self.isShutdown = isShutdown
         self.isAvailable = isAvailable
         self.dataPath = dataPath
         self.dataSizeBytes = dataSizeBytes
@@ -74,7 +77,8 @@ public struct SimulatorInventory: Equatable, Sendable {
         let names = runtimeJSON.map(SystemDataParsers.simulatorRuntimeNames) ?? [:]
         let devices = SystemDataParsers.simulatorDevices(deviceJSON).map { parsed in
             SimulatorDevice(udid: parsed.udid, name: parsed.name, family: .init(deviceType: parsed.deviceTypeIdentifier),
-                            runtimeIdentifier: parsed.runtimeIdentifier, isBooted: parsed.isBooted, isAvailable: parsed.isAvailable,
+                            runtimeIdentifier: parsed.runtimeIdentifier, isBooted: parsed.isBooted, isShutdown: parsed.isShutdown,
+                            isAvailable: parsed.isAvailable,
                             dataPath: parsed.dataPath, dataSizeBytes: parsed.dataPathSize > 0 ? parsed.dataPathSize : nil,
                             lastUsed: parsed.lastBooted ?? lastUsedFallback((parsed.dataPath as NSString).deletingLastPathComponent))
         }
@@ -256,6 +260,8 @@ public enum SimulatorControlError: Error, Equatable, Sendable, LocalizedError {
     case failed(String)
     case deviceBooted
     case deviceNotBooted
+    /// Booting, shutting down, being created, or a state simctl did not name: not safe to erase or delete.
+    case deviceBusy
     case deviceNotFound
     case invalidInput
     /// The task that waited for simctl was cancelled (the tab was left); not something to report.
@@ -270,6 +276,7 @@ public enum SimulatorControlError: Error, Equatable, Sendable, LocalizedError {
             : String(localized: "simctl işlemi tamamlayamadı: \(Self.firstLine(detail))")
         case .deviceBooted: String(localized: "Simülatör açık. Silmeden ya da sıfırlamadan önce kapat.")
         case .deviceNotBooted: String(localized: "Bunun için simülatörün açık olması gerekiyor.")
+        case .deviceBusy: String(localized: "Simülatör şu an açılıyor ya da kapanıyor. Kapandığında yeniden dene.")
         case .deviceNotFound: String(localized: "Bu simülatör artık yok; liste yenilendi.")
         case .invalidInput: String(localized: "Girilen değer geçerli değil.")
         case .cancelled: String(localized: "İşlem durduruldu.")
@@ -364,6 +371,7 @@ public struct SimulatorController: Sendable {
         if action.isDestructive || action.needsBootedDevice {
             guard let device = try await inventory(runtimeNames: false).device(udid) else { throw .deviceNotFound }
             if action.isDestructive && device.isBooted { throw .deviceBooted }
+            if action.isDestructive && !device.isShutdown { throw .deviceBusy }
             if action.needsBootedDevice && !device.isBooted { throw .deviceNotBooted }
         }
         guard case .push(_, let payload) = action else {
@@ -380,9 +388,55 @@ public struct SimulatorController: Sendable {
         _ = try await runner.run(action.arguments(udid: udid, payloadPath: file.path), timeout: action.timeout)
     }
 
-    /// Deletes every device whose runtime is gone; they can never boot again.
-    public func deleteUnavailable() async throws(SimulatorControlError) {
-        _ = try await runner.run(["delete", "unavailable"], timeout: 120)
+    /// Deletes the chosen devices that simctl, read again now, still reports unavailable and shut down; each is
+    /// deleted on its own so every one gets its own result. Throws only when the devices cannot be read, before
+    /// anything is deleted.
+    public func deleteUnavailable(_ udids: [String]) async throws(SimulatorControlError) -> [SimulatorRemovalResult] {
+        let current = try await inventory(runtimeNames: false)
+        var results: [SimulatorRemovalResult] = []
+        for udid in udids {
+            guard let device = current.device(udid) else {
+                results.append(SimulatorRemovalResult(udid: udid, name: udid, outcome: .skipped(String(localized: "artık yok"))))
+                continue
+            }
+            func record(_ outcome: SimulatorRemovalResult.Outcome) {
+                results.append(SimulatorRemovalResult(udid: udid, name: device.name, outcome: outcome))
+            }
+            guard SimulatorInput.isUDID(udid) else { record(.skipped(SimulatorControlError.invalidInput.localizedDescription)); continue }
+            guard !Task.isCancelled else { record(.skipped(SimulatorControlError.cancelled.localizedDescription)); continue }
+            guard !device.isAvailable else {
+                record(.skipped(String(localized: "yeniden kullanılabilir durumda"))); continue
+            }
+            guard device.isShutdown else {
+                record(.skipped((device.isBooted ? SimulatorControlError.deviceBooted : .deviceBusy).localizedDescription)); continue
+            }
+            do {
+                _ = try await runner.run(SimulatorAction.delete.arguments(udid: udid), timeout: SimulatorAction.delete.timeout)
+                record(.done)
+            } catch {
+                record(.failed(error.localizedDescription))
+            }
+        }
+        return results
+    }
+}
+
+/// What happened to one device of a removal that acts on several.
+public struct SimulatorRemovalResult: Equatable, Sendable {
+    public enum Outcome: Equatable, Sendable {
+        case done
+        case skipped(String)
+        case failed(String)
+    }
+
+    public let udid: String
+    public let name: String
+    public let outcome: Outcome
+
+    public init(udid: String, name: String, outcome: Outcome) {
+        self.udid = udid
+        self.name = name
+        self.outcome = outcome
     }
 }
 

@@ -18,13 +18,14 @@ extension SimulatorDevice.Family {
 /// Geliştirici › Simülatörler heading buttons.
 struct DeveloperSimulatorsActions: View {
     let model: SimulatorPanelModel
-    @State private var confirmUnavailable = false
+    /// The devices shown in the confirmation; only these are deleted.
+    @State private var pendingUnavailable: [SimulatorDevice] = []
 
     var body: some View {
         HStack(spacing: PocketSpacing.s) {
             let unavailable = model.inventory.unavailable.count
             if unavailable > 0 {
-                Button(role: .destructive) { confirmUnavailable = true } label: {
+                Button(role: .destructive) { pendingUnavailable = model.inventory.unavailable } label: {
                     Label("Kullanılamayanları Sil (\(unavailable))", systemImage: "trash")
                 }
                 .disabled(model.deletingUnavailable)
@@ -34,11 +35,25 @@ struct DeveloperSimulatorsActions: View {
                 .disabled(model.isLoading)
                 .keyboardShortcut("r", modifiers: .command)
         }
-        .confirmationDialog("Kullanılamayan simülatörler silinsin mi?", isPresented: $confirmUnavailable) {
-            Button("Sil", role: .destructive) { Task { await model.deleteUnavailable() } }
+        .confirmationDialog("Kullanılamayan simülatörler silinsin mi?",
+                            isPresented: Binding(get: { !pendingUnavailable.isEmpty }, set: { if !$0 { pendingUnavailable = [] } })) {
+            Button("Sil", role: .destructive) {
+                let devices = pendingUnavailable
+                Task { await model.deleteUnavailable(devices) }
+            }
         } message: {
-            Text("Çalışma zamanı artık yüklü olmayan \(model.inventory.unavailable.count) aygıt ve içindeki veriler kalıcı olarak silinir.")
+            Text(Self.unavailableMessage(pendingUnavailable))
         }
+    }
+}
+
+extension DeveloperSimulatorsActions {
+    /// What is lost, in one sentence, with the size simctl reported.
+    static func unavailableMessage(_ devices: [SimulatorDevice]) -> String {
+        let sizes = devices.compactMap(\.dataSizeBytes)
+        let size = sizes.isEmpty ? String(localized: "bilinmeyen boyutta") : pocketDiskBytes(sizes.reduce(0, +))
+        let names = devices.prefix(4).map(\.name).joined(separator: ", ") + (devices.count > 4 ? "…" : "")
+        return String(localized: "Çalışma zamanı kaldırılmış aygıtlar silinir: \(names). Bu aygıtlardaki uygulama verileri ve girişler geri gelmez (\(size)).")
     }
 }
 
@@ -147,8 +162,8 @@ struct DeveloperSimulatorsView: View {
     private func removalMessage(_ pending: PendingRemoval) -> String {
         let size = pending.device.dataSizeBytes.map(pocketDiskBytes) ?? String(localized: "bilinmeyen boyutta")
         return pending.action == .erase
-            ? String(localized: "Aygıttaki tüm uygulamalar ve veriler (\(size)) kalıcı olarak silinir; aygıt fabrika durumuna döner. Bu geri alınamaz.")
-            : String(localized: "Aygıt ve içindeki tüm veriler (\(size)) kalıcı olarak silinir. Bu geri alınamaz.")
+            ? String(localized: "Bu cihazdaki uygulama verileri ve girişler geri gelmez (\(size)); aygıt fabrika durumuna döner.")
+            : String(localized: "Bu cihazdaki uygulama verileri ve girişler geri gelmez (\(size)); aygıt listeden kalkar.")
     }
 }
 
@@ -266,9 +281,9 @@ private struct SimulatorDeviceRow: View {
         }
         Section {
             Button("Sil ve Sıfırla…", systemImage: "arrow.counterclockwise", role: .destructive) { remove(.erase) }
-                .disabled(device.isBooted || !device.isAvailable)
+                .disabled(!device.isShutdown || !device.isAvailable)
             Button("Aygıtı Sil…", systemImage: "trash", role: .destructive) { remove(.delete) }
-                .disabled(device.isBooted)
+                .disabled(!device.isShutdown)
         } footer: {
             if device.isBooted { Text("Silmek ya da sıfırlamak için önce kapat.") }
         }

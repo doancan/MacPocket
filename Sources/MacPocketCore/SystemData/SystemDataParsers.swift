@@ -26,6 +26,8 @@ enum SystemDataParsers {
         let lastBooted: Date?
         /// `com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro`; empty when simctl did not say.
         var deviceTypeIdentifier = ""
+        /// simctl said "Shutdown": not booted, booting, shutting down or being created.
+        var isShutdown = false
     }
 
     struct DockerUsage: Equatable {
@@ -80,7 +82,8 @@ enum SystemDataParsers {
                                        dataPathSize: max(0, (device["dataPathSize"] as? NSNumber)?.int64Value ?? 0),
                                        isAvailable: device["isAvailable"] as? Bool ?? true,
                                        isBooted: (device["state"] as? String) == "Booted", lastBooted: booted,
-                                       deviceTypeIdentifier: device["deviceTypeIdentifier"] as? String ?? "")
+                                       deviceTypeIdentifier: device["deviceTypeIdentifier"] as? String ?? "",
+                                       isShutdown: (device["state"] as? String) == "Shutdown")
             }
         }.sorted { $0.udid < $1.udid }
     }

@@ -6183,8 +6183,6 @@
 "Yüklü model bellekten çıkar; yarım kalan yanıtlar kaybolur. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz." = "The loaded model is unloaded from memory; unfinished responses are lost. MacPocket never stops this on its own.";
 "Çalışan notebook durumu kaybolur: değişkenler ve yüklenen veriler yeniden hesaplanmalı. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz." = "The running notebook’s state is lost: variables and loaded data must be computed again. MacPocket never stops this on its own.";
 "Aygıt Klasörünü Finder’da Göster" = "Show Device Folder in Finder";
-"Aygıt ve içindeki tüm veriler (%@) kalıcı olarak silinir. Bu geri alınamaz." = "The device and all its data (%@) are deleted permanently. This can’t be undone.";
-"Aygıttaki tüm uygulamalar ve veriler (%@) kalıcı olarak silinir; aygıt fabrika durumuna döner. Bu geri alınamaz." = "All apps and data on the device (%@) are deleted permanently and the device returns to factory state. This can’t be undone.";
 "Aygıtı Sil…" = "Delete Device…";
 "Açık aygıtta" = "On a running device";
 "Bağlantı Aç" = "Open Link";
@@ -6250,3 +6248,11 @@
 "“%@” üzerinde bir deep link ya da web adresi açar." = "Opens a deep link or web address on “%@”.";
 "“%@” üzerindeki bir uygulamaya test bildirimi gönderir." = "Sends a test notification to an app on “%@”.";
 "“%@” üzerindeki tüm uygulamaların gizlilik izinleri sıfırlandı." = "Reset privacy permissions of every app on “%@”.";
+"Simülatör şu an açılıyor ya da kapanıyor. Kapandığında yeniden dene." = "The simulator is starting up or shutting down. Try again once it’s shut down.";
+"artık yok" = "no longer exists";
+"yeniden kullanılabilir durumda" = "is usable again";
+"%@ silinemedi: %@" = "%1$@ couldn’t be deleted: %2$@";
+"Silinen: %lld · Atlanan: %lld · Başarısız: %lld" = "Deleted: %lld · Skipped: %lld · Failed: %lld";
+"Çalışma zamanı kaldırılmış aygıtlar silinir: %@. Bu aygıtlardaki uygulama verileri ve girişler geri gelmez (%@)." = "Devices whose runtime was removed will be deleted: %1$@. The app data and sign-ins on them can’t be recovered (%2$@).";
+"Bu cihazdaki uygulama verileri ve girişler geri gelmez (%@); aygıt fabrika durumuna döner." = "The app data and sign-ins on this device can’t be recovered (%@); the device returns to its factory state.";
+"Bu cihazdaki uygulama verileri ve girişler geri gelmez (%@); aygıt listeden kalkar." = "The app data and sign-ins on this device can’t be recovered (%@); the device is removed from the list.";

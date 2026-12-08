@@ -121,18 +121,36 @@ final class SimulatorPanelModel {
         await perform(.push(bundleID: bundleID, payload: payload), on: device)
     }
 
-    func deleteUnavailable() async {
-        guard !deletingUnavailable else { return }
+    /// Deletes the unavailable devices the person confirmed; simctl is asked again before each one.
+    func deleteUnavailable(_ devices: [SimulatorDevice]) async {
+        guard !deletingUnavailable, !devices.isEmpty else { return }
         deletingUnavailable = true
         defer { deletingUnavailable = false }
-        let count = inventory.unavailable.count
         do {
-            try await controller.deleteUnavailable()
-            notice = Notice(text: String(localized: "\(count) kullanılamayan simülatör silindi."), tone: .success)
+            notice = Self.removalNotice(try await controller.deleteUnavailable(devices.map(\.udid)))
         } catch {
             notice = Notice(text: error.localizedDescription, tone: .warning)
         }
         await load()
+    }
+
+    /// One line of counts, then a line for every device that was skipped or failed, with the reason.
+    static func removalNotice(_ results: [SimulatorRemovalResult]) -> Notice {
+        var done = 0, skipped = 0, failed = 0
+        var details: [String] = []
+        for result in results {
+            switch result.outcome {
+            case .done: done += 1
+            case .skipped(let reason):
+                skipped += 1
+                details.append(String(localized: "\(result.name) atlandı: \(reason)"))
+            case .failed(let reason):
+                failed += 1
+                details.append(String(localized: "\(result.name) silinemedi: \(reason)"))
+            }
+        }
+        let summary = String(localized: "Silinen: \(done) · Atlanan: \(skipped) · Başarısız: \(failed)")
+        return Notice(text: ([summary] + details).joined(separator: "\n"), tone: done == results.count ? .success : .warning)
     }
 
     func openDataFolder(of app: SimulatorApp, on device: SimulatorDevice) async {
