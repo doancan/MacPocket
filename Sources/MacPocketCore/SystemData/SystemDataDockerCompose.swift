@@ -11,11 +11,15 @@ enum SystemDataDockerCompose {
         var repositories = Set<String>()
         /// Repository name prefixes, for files that could not be read.
         var prefixes = Set<String>()
+        /// A file used something this reader does not follow (variables, merges, includes, digest-only images), so
+        /// what the projects name is not known and no image may be offered.
+        var unresolved = false
 
         mutating func formUnion(_ other: References) {
             images.formUnion(other.images)
             repositories.formUnion(other.repositories)
             prefixes.formUnion(other.prefixes)
+            unresolved = unresolved || other.unresolved
         }
 
         func contains(repository: String, tag: String) -> Bool {
@@ -47,6 +51,14 @@ enum SystemDataDockerCompose {
         return (normalizedRepository(withoutDigest), "latest")
     }
 
+    /// `name@sha256:…` without a tag: the image is found by digest, so the tag it carries locally is unknown.
+    static func isDigestOnly(_ image: String) -> Bool {
+        guard let at = image.firstIndex(of: "@") else { return false }
+        let name = image[..<at]
+        let lastSlash = name.lastIndex(of: "/") ?? name.startIndex
+        return !name[lastSlash...].contains(":")
+    }
+
     /// Compose's own project name rule: lower case, only letters, digits, `-` and `_`.
     static func projectName(_ raw: String) -> String {
         String(raw.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
@@ -65,7 +77,6 @@ enum SystemDataDockerCompose {
         var propertyIndent: Int?
         var current: (name: String, image: String?, builds: Bool)?
         var sawService = false
-        var unresolved = false
         var services: [(name: String, image: String?, builds: Bool)] = []
 
         func finishService() { if let current { services.append(current) }; current = nil; propertyIndent = nil }
@@ -80,10 +91,12 @@ enum SystemDataDockerCompose {
                 finishService()
                 inServices = key == "services"
                 serviceIndent = nil
+                if key == "include" || (key == "services" && !value.isEmpty) { result.unresolved = true }
                 if key == "name", !value.isEmpty, !value.contains("$") { projectNameValue = projectName(value) }
                 continue
             }
             guard inServices else { continue }
+            if key == "<<" || key == "extends" { result.unresolved = true }
             if serviceIndent == nil { serviceIndent = indent }
             if indent == serviceIndent {
                 finishService()
@@ -98,14 +111,17 @@ enum SystemDataDockerCompose {
             }
         }
         finishService()
-        guard sawService else { return fallback }
+        guard sawService, !result.unresolved else {
+            var unreadable = fallback
+            unreadable.unresolved = result.unresolved
+            return unreadable
+        }
 
         let project = projectNameValue.flatMap { $0.isEmpty ? nil : $0 } ?? projectName(folderName)
         for service in services {
             if let image = service.image, !image.isEmpty {
-                if let variable = image.firstIndex(of: "$") {
-                    let prefix = normalizedRepository(String(image[..<variable]))
-                    if prefix.isEmpty { unresolved = true } else { result.prefixes.insert(prefix) }
+                if image.contains("$") || isDigestOnly(image) {
+                    result.unresolved = true
                 } else {
                     let reference = normalizedReference(image)
                     result.images.insert(reference.repository + ":" + reference.tag)
@@ -116,7 +132,6 @@ enum SystemDataDockerCompose {
                 result.repositories.formUnion(["\(project)-\(name)", "\(project)_\(name)"])
             }
         }
-        if unresolved { result.formUnion(fallback) }
         return result
     }
 
@@ -158,7 +173,11 @@ enum SystemDataDockerCompose {
         func walk(_ directory: String, depth: Int) {
             guard depth <= SystemDataProjectFinder.maximumDepth, !control.isCancelled else { complete = complete && !control.isCancelled; return }
             guard visited < SystemDataProjectFinder.maximumDirectories else { complete = false; return }
-            guard let names = try? fm.contentsOfDirectory(atPath: directory) else { return }
+            guard let names = try? fm.contentsOfDirectory(atPath: directory) else {
+                // A project folder that cannot be listed (privacy-protected, denied) may hold the file that matters.
+                if depth == 0 { complete = false }
+                return
+            }
             visited += 1
             for name in names {
                 if isComposeFileName(name) { files.insert(directory + "/" + name); continue }
@@ -178,7 +197,7 @@ enum SystemDataDockerCompose {
             let folder = URL(fileURLWithPath: file).deletingLastPathComponent().lastPathComponent
             result.formUnion(references(contents: readSmallFile(file), folderName: folder))
         }
-        return result
+        return result.unresolved ? nil : result
     }
 
     private static func readSmallFile(_ path: String) -> String? {
