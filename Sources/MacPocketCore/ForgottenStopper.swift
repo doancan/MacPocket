@@ -256,7 +256,7 @@ public struct ForgottenStopper: Sendable {
         }
         if results[finding.key.root.pid] == nil { results[finding.key.root.pid] = (finding.key.root, .alreadyGone) }
         let rootPID = finding.key.root.pid
-        if !confirmed && (finding.containsVirtualMachine || targets.contains { Self.isVirtualMachine($0.row) }) {
+        if !confirmed && (finding.needsExplicitConfirmation || targets.contains { Self.isVirtualMachine($0.row) }) {
             for target in targets { results[target.row.pid] = (target.row.identity, .refused) }
             return Self.report(results, rootPID: rootPID)
         }

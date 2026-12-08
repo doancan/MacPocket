@@ -32,6 +32,13 @@ public enum ForgottenPreset: String, CaseIterable, Sendable {
     /// automatically, and only from the app after an explicit confirmation.
     public var isVirtualMachine: Bool { self == .docker || self == .orbStack }
 
+    /// Holds work in memory that stopping throws away: a loaded model, or a notebook's variables and data. Like a
+    /// container VM it is never stopped automatically or from a notification, only after a confirmation in the app.
+    public var holdsWorkInMemory: Bool { self == .ollama || self == .lmStudio || self == .jupyterKernel }
+
+    /// Stopping it needs the in-app confirmation, which cannot be turned off.
+    public var needsExplicitConfirmation: Bool { isVirtualMachine || holdsWorkInMemory }
+
     /// Told apart by the arguments, not the executable: they all run as `java` or `python`. Such a preset is what
     /// "Always ignore" records, so ignoring a Gradle daemon does not silence every Java program.
     public var isRecognizedByArguments: Bool { self == .gradleDaemon || self == .kotlinDaemon || self == .jupyterKernel }

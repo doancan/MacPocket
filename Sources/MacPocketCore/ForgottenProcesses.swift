@@ -325,14 +325,19 @@ public struct ForgottenFinding: Identifiable, Equatable, Sendable {
         allowedActions.first { if case .shutdownSimulator = $0 { true } else { $0 == .stop } }
     }
 
+    /// A container VM, a model server or a notebook kernel: stopping it loses work, so only a confirmation in the
+    /// app stops it.
+    public var needsExplicitConfirmation: Bool { containsVirtualMachine || preset?.needsExplicitConfirmation == true }
+
     /// True when the guard may stop it without asking: its category is set to automatic, nothing supervises it,
-    /// it has not proven to come back, it holds no container VM, and it can be stopped at all.
+    /// it has not proven to come back, it holds no container VM or work in memory, and it can be stopped at all.
     public func allowsAutomaticStop(under settings: ForgottenGuardSettings) -> Bool {
-        settings.policy(for: category) == .auto && isOrphan && !restartsItself && !containsVirtualMachine && stopAction != nil
+        settings.policy(for: category) == .auto && isOrphan && !restartsItself && !needsExplicitConfirmation && stopAction != nil
     }
 
-    /// Whether a notification may offer Stop: it stops without the in-app confirmation, so a container VM never does.
-    public var canStopFromNotification: Bool { stopAction != nil && !containsVirtualMachine }
+    /// Whether a notification may offer Stop: it stops without the in-app confirmation, so work that needs that
+    /// confirmation never does.
+    public var canStopFromNotification: Bool { stopAction != nil && !needsExplicitConfirmation }
 }
 
 /// What the detector needs to know about the Mac besides the process table.

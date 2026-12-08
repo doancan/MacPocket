@@ -73,7 +73,7 @@ struct ForgottenFindingRow: View {
             ignoreMenu
             if let stop = finding.stopAction {
                 Button(stopTitle(stop)) {
-                    if finding.containsVirtualMachine {
+                    if finding.needsExplicitConfirmation {
                         confirmVirtualMachineStop = true
                     } else if PocketConfirmation.stopForgottenProcess.isSkipped {
                         Task { await service.perform(stop, on: finding) }
@@ -86,7 +86,9 @@ struct ForgottenFindingRow: View {
                     .help(ForgottenText.stopExplanation(finding))
                     .accessibilityHint(ForgottenText.stopExplanation(finding))
                     .alert(Text(String(localized: "\(finding.title) durdurulsun mu?")), isPresented: $confirmVirtualMachineStop) {
-                        Button("Sanal makineyi durdur", role: .destructive) { Task { await service.perform(stop, on: finding) } }
+                        Button(finding.containsVirtualMachine ? String(localized: "Sanal makineyi durdur") : stopTitle(stop), role: .destructive) {
+                            Task { await service.perform(stop, on: finding) }
+                        }
                         Button("Vazgeç", role: .cancel) {}
                     } message: {
                         Text(verbatim: ForgottenText.stopExplanation(finding))

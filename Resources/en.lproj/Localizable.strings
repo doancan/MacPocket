@@ -6180,3 +6180,5 @@
 "LM Studio" = "LM Studio";
 "Docker sanal makinesi" = "Docker virtual machine";
 "OrbStack sanal makinesi" = "OrbStack virtual machine";
+"Yüklü model bellekten çıkar; yarım kalan yanıtlar kaybolur. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz." = "The loaded model is unloaded from memory; unfinished responses are lost. MacPocket never stops this on its own.";
+"Çalışan notebook durumu kaybolur: değişkenler ve yüklenen veriler yeniden hesaplanmalı. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz." = "The running notebook’s state is lost: variables and loaded data must be computed again. MacPocket never stops this on its own.";

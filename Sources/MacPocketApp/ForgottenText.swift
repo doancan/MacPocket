@@ -70,6 +70,13 @@ enum ForgottenText {
         if finding.containsVirtualMachine {
             return String(localized: "Sanal makine kapanır ve içindeki tüm konteynerler durur; diske yazılmamış veriler kaybolabilir. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz.")
         }
+        switch finding.preset {
+        case .ollama?, .lmStudio?:
+            return String(localized: "Yüklü model bellekten çıkar; yarım kalan yanıtlar kaybolur. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz.")
+        case .jupyterKernel?:
+            return String(localized: "Çalışan notebook durumu kaybolur: değişkenler ve yüklenen veriler yeniden hesaplanmalı. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz.")
+        default: break
+        }
         return String(localized: "Süreç ve başlattıkları önce kibarca, yanıt vermezlerse zorla durdurulur. Kaydedilmemiş işler kaybolabilir.")
     }
 
