@@ -79,6 +79,34 @@ enum SystemDataXcodeRules {
         return (lhs.build ?? "").compare(rhs.build ?? "", options: .numeric) == .orderedAscending
     }
 
+    // MARK: Archives
+
+    struct ArchiveInfo: Equatable {
+        let path: String
+        let bundleID: String
+        let version: String
+        let created: Date
+    }
+
+    /// Reads the `Info.plist` of an `.xcarchive`; nil when it does not name an app and its version.
+    static func archiveInfo(path: String, infoPlist: Data) -> ArchiveInfo? {
+        guard let plist = try? PropertyListSerialization.propertyList(from: infoPlist, format: nil) as? [String: Any],
+              let app = plist["ApplicationProperties"] as? [String: Any],
+              let bundleID = app["CFBundleIdentifier"] as? String, !bundleID.isEmpty,
+              let version = app["CFBundleShortVersionString"] as? String, !version.isEmpty,
+              let created = plist["CreationDate"] as? Date else { return nil }
+        return ArchiveInfo(path: path, bundleID: bundleID, version: version, created: created)
+    }
+
+    /// Archives that have a newer archive of the same app and version. The newest of each version stays: its
+    /// dSYMs symbolicate the crash reports of that version.
+    static func supersededArchives(_ archives: [ArchiveInfo]) -> [ArchiveInfo] {
+        Dictionary(grouping: archives) { [$0.bundleID, $0.version] }.values.flatMap { builds -> [ArchiveInfo] in
+            guard let newest = builds.max(by: { ($0.created, $0.path) < ($1.created, $1.path) }) else { return [] }
+            return builds.filter { $0 != newest }
+        }.sorted { $0.path < $1.path }
+    }
+
     // MARK: Compilation cache
 
     /// A custom compilation cache location from Xcode's settings, accepted only when it is a real folder of its
@@ -170,6 +198,46 @@ extension SystemDataScanner {
                                     completeness: completeness, flags: env.fileFlags) { items.append(item) }
         if let item = await measure(keptProbe, paths: all.map(\.path).filter { !stale.contains($0) }, control: control, links: links,
                                     completeness: completeness, flags: env.fileFlags) { items.append(item) }
+        return items
+    }
+
+    // MARK: Archives
+
+    /// Archives are never removed in one go: the newest archive of each app version stays out of reach, and
+    /// only older archives of a version that has a newer one are offered, to be confirmed by hand.
+    static func archiveItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
+                             completeness: ScanCompleteness) async -> [SystemDataItem] {
+        let root = env.home.appending(path: "Library/Developer/Xcode/Archives", directoryHint: .isDirectory)
+        guard SystemDataCatalog.isUnlinked(root, home: env.home), SystemDataProjectFinder.isRealDirectory(root.path),
+              let rootPath = existingCanonicalPath(root) else { return [] }
+        let archives = childFolders(of: URL(fileURLWithPath: rootPath)).flatMap { day in
+            childFolders(of: URL(fileURLWithPath: day.path)).filter { $0.name.hasSuffix(".xcarchive") }.compactMap { archive in
+                FileManager.default.contents(atPath: archive.path + "/Info.plist")
+                    .flatMap { SystemDataXcodeRules.archiveInfo(path: archive.path, infoPlist: $0) }
+            }
+        }
+        let superseded = SystemDataXcodeRules.supersededArchives(archives).map(\.path)
+        var items: [SystemDataItem] = []
+        let olderProbe = SystemDataProbe(
+            id: "xcode.archives.superseded", group: .xcode, title: String(localized: "Eski Xcode arşivleri"),
+            detail: String(localized: "Aynı uygulama sürümünün daha yeni bir arşivi olan eski derlemeler. Her sürümün en yeni arşivi ve dSYM dosyaları korunur; bu derlemelerin hata raporlarını çözmen gerekmiyorsa kaldırabilirsin."),
+            safety: .review, regeneration: .doesNotReturn, locations: [], action: .removeFolder, busyBundleIDs: [xcodeBundleID])
+        if let item = await measure(olderProbe, paths: superseded, control: control, links: links, completeness: completeness, flags: env.fileFlags) {
+            items.append(item)
+        }
+        control.setCurrent(String(localized: "Xcode arşivleri"))
+        let excluded = Set(superseded)
+        let rest = await StorageWork.run(control) { DirectorySizer.measure(rootPath, control: control, links: links, excluding: excluded) }
+        completeness.note(rest)
+        if rest.allocatedBytes > 0 {
+            items.append(SystemDataItem(
+                id: "xcode.archives", group: .xcode, title: String(localized: "Xcode arşivleri"),
+                detail: String(localized: "Dağıtım için aldığın arşivler ve dSYM dosyaları; her uygulama sürümünün en yenisi. Kaldırırsan o sürümlerin hata raporlarını çözemezsin, bu yüzden MacPocket silmez."),
+                safety: .manual, regeneration: .doesNotReturn, paths: [rootPath], sizeBytes: rest.allocatedBytes,
+                lastActivity: rest.newestModification > 0 ? Date(timeIntervalSince1970: Double(rest.newestModification)) : nil,
+                action: .manual(hint: String(localized: "Gerekmeyen arşivleri Xcode’da Window ▸ Organizer ▸ Archives bölümünden sil.")),
+                busyBundleIDs: [xcodeBundleID]))
+        }
         return items
     }
 }

@@ -67,12 +67,8 @@ enum SystemDataCatalog {
     // MARK: Xcode
 
     private static let xcode: [SystemDataProbe] = [
-        // DerivedData, the compilation cache, device support and previews are not probes: the scanner
+        // DerivedData, the compilation cache, device support, archives and previews are not probes: the scanner
         // splits them by rule (see derivedDataItems and SystemDataXcodeRules).
-        .init(id: "xcode.archives", group: .xcode, title: String(localized: "Xcode arşivleri"),
-              detail: String(localized: "Dağıtım için aldığın arşivler ve dSYM dosyaları; kaldırınca eski sürümlerin hata raporlarını çözemezsin."),
-              safety: .review, regeneration: .doesNotReturn, locations: ["Library/Developer/Xcode/Archives"], action: .removeContents,
-              busyBundleIDs: ["com.apple.dt.Xcode"]),
         .init(id: "xcode.documentation", group: .xcode, title: String(localized: "Belge önbelleği"),
               detail: String(localized: "Xcode’un oluşturduğu belge dizinleri."),
               safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Developer/Xcode/DocumentationCache"], action: .removeContents),

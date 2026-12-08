@@ -315,7 +315,6 @@ import Testing
         #expect(SystemDataScanner.deviceSupportFolders.contains("macOS DeviceSupport"))
         #expect(probes["pkg.gradle"]?.busyBundleIDs == ["com.google.android.studio"])
         #expect(probes["simulator.caches"]?.busyBundleIDs.contains("com.apple.iphonesimulator") == true)
-        #expect(probes["xcode.archives"]?.busyBundleIDs == ["com.apple.dt.Xcode"])
     }
 
     // MARK: Kept paths

@@ -112,6 +112,27 @@ import Testing
         #expect(Rules.staleDeviceSupport(folders, pairedDevices: []).map(\.name) == ["iPhone19,7 27.0 (24A300)"])
     }
 
+    // MARK: Archives
+
+    private func archive(_ path: String, _ id: String, _ version: String, daysAgo: Double) -> Rules.ArchiveInfo {
+        Rules.ArchiveInfo(path: path, bundleID: id, version: version, created: Self.now.addingTimeInterval(-daysAgo * 86_400))
+    }
+
+    @Test func onlyOlderArchivesOfAVersionWithANewerOneAreSuperseded() {
+        let archives = [archive("/a/1", "com.x.app", "1.0", daysAgo: 30), archive("/a/2", "com.x.app", "1.0", daysAgo: 10),
+                        archive("/a/3", "com.x.app", "1.1", daysAgo: 40), archive("/a/4", "com.x.other", "1.0", daysAgo: 50)]
+        #expect(Rules.supersededArchives(archives).map(\.path) == ["/a/1"])
+    }
+
+    @Test func archiveInfoNeedsAnAppAndItsVersion() throws {
+        let created = Date(timeIntervalSince1970: 1_700_000_000)
+        let plist: [String: Any] = ["ApplicationProperties": ["CFBundleIdentifier": "com.x.app", "CFBundleShortVersionString": "2.0"], "CreationDate": created]
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        #expect(Rules.archiveInfo(path: "/a", infoPlist: data) == .init(path: "/a", bundleID: "com.x.app", version: "2.0", created: created))
+        let noApp = try PropertyListSerialization.data(fromPropertyList: ["CreationDate": created], format: .xml, options: 0)
+        #expect(Rules.archiveInfo(path: "/a", infoPlist: noApp) == nil)
+    }
+
     // MARK: Compilation cache
 
     @Test func aCustomCacheLocationMustBeAFolderOfItsOwn() {
@@ -141,6 +162,14 @@ import Testing
         let file = home.appending(path: relative)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(count: megabytes * 1_000_000).write(to: file)
+    }
+
+    private func writeArchive(_ name: String, day: String, version: String, created: Date, in home: URL) throws {
+        let folder = "Library/Developer/Xcode/Archives/\(day)/\(name).xcarchive"
+        try write(folder + "/dSYMs/App.dSYM", in: home, megabytes: 2)
+        let plist: [String: Any] = ["ApplicationProperties": ["CFBundleIdentifier": "com.x.app", "CFBundleShortVersionString": version],
+                                    "CreationDate": created]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: home.appending(path: folder + "/Info.plist"))
     }
 
     private func scan(home: URL, run: @escaping SystemDataEnvironment.CommandRunner) async -> SystemDataReport {
@@ -180,6 +209,22 @@ import Testing
         let report = await scan(home: home) { _, _ in nil }
         #expect(!report.items.contains { $0.id == "xcode.deviceSupport.stale" })
         #expect(report.items.first { $0.id == "xcode.deviceSupport" }?.paths.count == 2)
+    }
+
+    @Test func archivesAreNeverRemovableAndOnlyOlderBuildsOfAVersionAreOffered() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let now = Date()
+        try writeArchive("App old", day: "2026-10-01", version: "1.0", created: now.addingTimeInterval(-60 * 86_400), in: home)
+        try writeArchive("App new", day: "2026-11-01", version: "1.0", created: now.addingTimeInterval(-30 * 86_400), in: home)
+        try writeArchive("App next", day: "2026-11-02", version: "1.1", created: now.addingTimeInterval(-29 * 86_400), in: home)
+        let report = await scan(home: home) { _, _ in nil }
+        let older = try #require(report.items.first { $0.id == "xcode.archives.superseded" })
+        #expect(older.safety == .review && older.paths.count == 1 && older.paths[0].hasSuffix("App old.xcarchive"))
+        #expect(SystemDataAutoClean.eligible([older]).isEmpty)
+        let rest = try #require(report.items.first { $0.id == "xcode.archives" })
+        #expect(!rest.isRemovable && rest.safety == .manual)
+        #expect(rest.sizeBytes >= 4_000_000 && rest.sizeBytes < 6_000_000, "the offered archive is not counted twice")
     }
 
     @Test func compilationCacheIsItsOwnRowAndLeavesTheSharedDerivedDataRow() async throws {
@@ -236,6 +281,7 @@ import Testing
 
     @Test func hidingAnOldRowKeepsTheRowsItBecameHidden() {
         #expect(SystemDataScanner.isHidden("xcode.deviceSupport.stale", in: ["xcode.deviceSupport"]))
+        #expect(SystemDataScanner.isHidden("xcode.archives.superseded", in: ["xcode.archives"]))
         #expect(SystemDataScanner.isHidden("xcode.compilationCache", in: [SystemDataDerivedData.remainderID]))
         #expect(!SystemDataScanner.isHidden("xcode.compilationCache", in: ["xcode.deviceSupport"]))
     }

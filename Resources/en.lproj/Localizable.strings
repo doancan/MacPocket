@@ -4486,7 +4486,6 @@
 "CocoaPods önbelleği" = "CocoaPods cache";
 "Conda ortamları" = "Conda environments";
 "Cypress ve Playwright tarayıcıları" = "Cypress and Playwright browsers";
-"Dağıtım için aldığın arşivler ve dSYM dosyaları; kaldırınca eski sürümlerin hata raporlarını çözemezsin." = "Archives and dSYM files from distribution builds; once removed you cannot symbolicate crash reports of old versions.";
 "DerivedData" = "DerivedData";
 "Derleme çıktısı; proje yeniden derlenince oluşur." = "Build output; recreated when the project is built again.";
 "Discord önbelleği" = "Discord cache";
@@ -6396,3 +6395,7 @@
 "Eski aygıt desteği dosyaları" = "Old device support files";
 "Aynı aygıt türünün daha yeni bir sürümü olan ve eşlenmiş hiçbir aygıtın kullanmadığı simge dosyaları; o sürümde bir aygıt bağlanırsa yeniden oluşur." = "Symbol files for which a newer version of the same device type exists and that no paired device uses; recreated if a device on that version connects.";
 "Bağladığın iPhone, iPad, Watch ve TV aygıtlarının simge dosyaları; her aygıt türünün en yenisi ve eşlenmiş aygıtların sürümleri. Aygıt yeniden bağlanınca oluşur ve ilk bağlanma yavaş olur." = "Symbol files of the iPhone, iPad, Watch and TV devices you connected: the newest of each device type and the versions of paired devices. Recreated when the device connects again; that first connection is slow.";
+"Eski Xcode arşivleri" = "Older Xcode archives";
+"Aynı uygulama sürümünün daha yeni bir arşivi olan eski derlemeler. Her sürümün en yeni arşivi ve dSYM dosyaları korunur; bu derlemelerin hata raporlarını çözmen gerekmiyorsa kaldırabilirsin." = "Older builds of an app version that has a newer archive. The newest archive and dSYM files of each version are kept; remove these if you don't need to symbolicate their crash reports.";
+"Dağıtım için aldığın arşivler ve dSYM dosyaları; her uygulama sürümünün en yenisi. Kaldırırsan o sürümlerin hata raporlarını çözemezsin, bu yüzden MacPocket silmez." = "Archives and dSYM files you made for distribution, the newest of each app version. Without them you can't symbolicate those versions' crash reports, so MacPocket doesn't remove them.";
+"Gerekmeyen arşivleri Xcode’da Window ▸ Organizer ▸ Archives bölümünden sil." = "Delete archives you no longer need in Xcode under Window ▸ Organizer ▸ Archives.";
