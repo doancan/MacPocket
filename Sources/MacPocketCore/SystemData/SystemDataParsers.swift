@@ -17,6 +17,13 @@ enum SystemDataParsers {
         var lastUsed: Date? = nil
     }
 
+    /// A real device paired with this Mac, as `devicectl` lists it.
+    struct PairedDevice: Equatable {
+        let productType: String
+        let version: [Int]
+        let build: String
+    }
+
     struct SimulatorDevice: Equatable {
         let udid: String
         let name: String
@@ -74,6 +81,26 @@ enum SystemDataParsers {
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return fractional.date(from: text) ?? ISO8601DateFormatter().date(from: text)
+    }
+
+    /// Reads `xcrun devicectl list devices --json-output`: the physical devices paired with this Mac, plugged in
+    /// or not. Nil when the output is not that shape, so "could not tell" never reads as "no devices".
+    static func pairedDevices(_ data: Data) -> [PairedDevice]? {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let devices = (root["result"] as? [String: Any])?["devices"] as? [[String: Any]] else { return nil }
+        return devices.compactMap { device -> PairedDevice? in
+            // `properties` replaces the deprecated `hardwareProperties`/`deviceProperties`; either may be the one present.
+            let current = device["properties"] as? [String: Any] ?? [:]
+            let hardware = current["hardware"] as? [String: Any] ?? device["hardwareProperties"] as? [String: Any] ?? [:]
+            let software = current["software"] as? [String: Any] ?? [:]
+            let legacy = device["deviceProperties"] as? [String: Any] ?? [:]
+            let version = ((software["osVersionNumber"] as? [String: Any])?["stringValue"] as? String) ?? legacy["osVersionNumber"] as? String
+            let build = (((software["osBuildVersions"] as? [String: Any])?["buildVersion"] as? [String: Any])?["name"] as? String)
+                ?? legacy["osBuildUpdate"] as? String
+            guard (hardware["reality"] as? String) == "physical", let productType = hardware["productType"] as? String,
+                  let version, let build else { return nil }
+            return PairedDevice(productType: productType, version: version.split(separator: ".").compactMap { Int($0) }, build: build)
+        }
     }
 
     static func simulatorDevices(_ data: Data) -> [SimulatorDevice] {

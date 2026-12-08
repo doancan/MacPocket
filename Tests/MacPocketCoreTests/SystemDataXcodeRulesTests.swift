@@ -72,6 +72,46 @@ import Testing
         #expect(runtimes.first { $0.identifier == Self.newID }?.lastUsed == nil)
     }
 
+    // MARK: Paired devices
+
+    @Test func pairedDevicesAreThePhysicalOnesInEitherShape() throws {
+        let current = #"{"result":{"devices":[{"properties":{"hardware":{"reality":"physical","productType":"iPhone19,7"},"software":{"osVersionNumber":{"stringValue":"27.2.1"},"osBuildVersions":{"buildVersion":{"name":"24B156"}}}}},{"properties":{"hardware":{"reality":"simulated","productType":"iPhone19,2"},"software":{"osVersionNumber":{"stringValue":"27.2"},"osBuildVersions":{"buildVersion":{"name":"24B8117"}}}}}]}}"#
+        let legacy = #"{"result":{"devices":[{"hardwareProperties":{"reality":"physical","productType":"Watch7,1"},"deviceProperties":{"osVersionNumber":"11.2","osBuildUpdate":"23S100"}}]}}"#
+        #expect(try #require(SystemDataParsers.pairedDevices(Data(current.utf8))) == [.init(productType: "iPhone19,7", version: [27, 2, 1], build: "24B156")])
+        #expect(try #require(SystemDataParsers.pairedDevices(Data(legacy.utf8))) == [.init(productType: "Watch7,1", version: [11, 2], build: "23S100")])
+        #expect(SystemDataParsers.pairedDevices(Data("not json".utf8)) == nil)
+        #expect(SystemDataParsers.pairedDevices(Data(#"{"result":{}}"#.utf8)) == nil)
+        #expect(SystemDataParsers.pairedDevices(Data(#"{"result":{"devices":[]}}"#.utf8)) == [])
+    }
+
+    // MARK: Device support
+
+    private func folder(_ name: String, platform: String = "iOS DeviceSupport") -> Rules.DeviceSupportFolder? {
+        Rules.deviceSupportFolder(name: name, path: "/ds/\(platform)/\(name)", platformFolder: platform)
+    }
+
+    @Test func deviceSupportNamesAreReadInTheirOldAndNewForms() throws {
+        let modern = try #require(folder("iPhone19,7 27.2.1 (24B156)"))
+        #expect(modern.model == "iPhone19,7" && modern.version == [27, 2, 1] && modern.build == "24B156")
+        let old = try #require(folder("16.4.1 (20E252) arm64e"))
+        #expect(old.model == nil && old.version == [16, 4, 1] && old.build == "20E252" && old.family == "iOS DeviceSupport")
+        #expect(folder("Some Notes") == nil)
+    }
+
+    @Test func theNewestOfEachFamilyAndEveryPairedDevicesSystemStay() throws {
+        let folders = try ["iPhone19,7 27.0 (24A300)", "iPhone19,7 27.1 (24A500)", "iPhone19,7 27.2.1 (24B156)",
+                           "iPad16,9 26.4 (23E100)", "17.0 (21A329)", "18.0 (22A3354)"].map { try #require(folder($0)) }
+        let paired = [SystemDataParsers.PairedDevice(productType: "iPhone19,7", version: [27, 1], build: "24A500")]
+        let stale = Rules.staleDeviceSupport(folders, pairedDevices: paired).map(\.name)
+        #expect(stale == ["17.0 (21A329)", "iPhone19,7 27.0 (24A300)"])
+    }
+
+    @Test func withoutADeviceListNothingIsStale() throws {
+        let folders = try ["iPhone19,7 27.0 (24A300)", "iPhone19,7 27.1 (24A500)"].map { try #require(folder($0)) }
+        #expect(Rules.staleDeviceSupport(folders, pairedDevices: nil).isEmpty)
+        #expect(Rules.staleDeviceSupport(folders, pairedDevices: []).map(\.name) == ["iPhone19,7 27.0 (24A300)"])
+    }
+
     // MARK: Compilation cache
 
     @Test func aCustomCacheLocationMustBeAFolderOfItsOwn() {
@@ -112,6 +152,34 @@ import Testing
             if case .finished(let finished) = event { report = finished }
         }
         return report ?? SystemDataReport(scannedAt: Date(), items: [], totalBytes: 0, freeBytes: 0, purgeableBytes: 0, complete: false)
+    }
+
+    private static let devicectl = #"{"result":{"devices":[{"properties":{"hardware":{"reality":"physical","productType":"iPhone19,7"},"software":{"osVersionNumber":{"stringValue":"27.1"},"osBuildVersions":{"buildVersion":{"name":"24A500"}}}}}]}}"#
+
+    @Test func deviceSupportSplitsIntoASafeRowAndARowToPickByHand() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        for name in ["iPhone19,7 27.0 (24A300)", "iPhone19,7 27.1 (24A500)", "iPhone19,7 27.2.1 (24B156)"] {
+            try write("Library/Developer/Xcode/iOS DeviceSupport/\(name)/Symbols/dyld", in: home)
+        }
+        let report = await scan(home: home) { _, arguments in arguments.first == "devicectl" ? Self.devicectl : nil }
+        let stale = try #require(report.items.first { $0.id == "xcode.deviceSupport.stale" })
+        #expect(stale.safety == .safe && stale.action == .removeFolder)
+        #expect(stale.paths.map { URL(fileURLWithPath: $0).lastPathComponent } == ["iPhone19,7 27.0 (24A300)"])
+        let kept = try #require(report.items.first { $0.id == "xcode.deviceSupport" })
+        #expect(kept.safety == .review && kept.paths.count == 2)
+        #expect(Set(stale.paths).isDisjoint(with: kept.paths))
+    }
+
+    @Test func withoutDevicectlNoDeviceSupportIsSafe() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        for name in ["iPhone19,7 27.0 (24A300)", "iPhone19,7 27.2.1 (24B156)"] {
+            try write("Library/Developer/Xcode/iOS DeviceSupport/\(name)/Symbols/dyld", in: home)
+        }
+        let report = await scan(home: home) { _, _ in nil }
+        #expect(!report.items.contains { $0.id == "xcode.deviceSupport.stale" })
+        #expect(report.items.first { $0.id == "xcode.deviceSupport" }?.paths.count == 2)
     }
 
     @Test func compilationCacheIsItsOwnRowAndLeavesTheSharedDerivedDataRow() async throws {
@@ -167,6 +235,7 @@ import Testing
     }
 
     @Test func hidingAnOldRowKeepsTheRowsItBecameHidden() {
+        #expect(SystemDataScanner.isHidden("xcode.deviceSupport.stale", in: ["xcode.deviceSupport"]))
         #expect(SystemDataScanner.isHidden("xcode.compilationCache", in: [SystemDataDerivedData.remainderID]))
         #expect(!SystemDataScanner.isHidden("xcode.compilationCache", in: ["xcode.deviceSupport"]))
     }

@@ -33,6 +33,52 @@ enum SystemDataXcodeRules {
         }.map(\.identifier))
     }
 
+    // MARK: Device support
+
+    struct DeviceSupportFolder: Equatable {
+        let name: String
+        let path: String
+        /// `iPhone19,7` in `iPhone19,7 27.2.1 (24B156)`; nil in the older `17.0 (21A329)` form.
+        let model: String?
+        let version: [Int]
+        let build: String?
+        /// The platform folder it sits in (`iOS DeviceSupport`), so model-less folders of one platform compare.
+        let platformFolder: String
+
+        var family: String { model ?? platformFolder }
+    }
+
+    /// Reads a DeviceSupport folder name. Nil for anything else, which then always stays.
+    static func deviceSupportFolder(name: String, path: String, platformFolder: String) -> DeviceSupportFolder? {
+        let pattern = #/^(?:([A-Za-z]+\d+,\d+) )?(\d+(?:\.\d+){0,3})(?: \(([0-9A-Za-z]+)\))?(?: [A-Za-z0-9_]+)?$/#
+        guard let match = name.wholeMatch(of: pattern) else { return nil }
+        let version = match.2.split(separator: ".").compactMap { Int($0) }
+        return DeviceSupportFolder(name: name, path: path, model: match.1.map(String.init), version: version,
+                                   build: match.3.map(String.init), platformFolder: platformFolder)
+    }
+
+    /// Folders that can go: not the newest of their device family, and not the system of any paired device.
+    /// Without a readable device list nothing goes, because a device that is plugged in right now would lose
+    /// its symbols.
+    static func staleDeviceSupport(_ folders: [DeviceSupportFolder], pairedDevices: [SystemDataParsers.PairedDevice]?) -> [DeviceSupportFolder] {
+        guard let pairedDevices else { return [] }
+        let newest = Dictionary(grouping: folders, by: \.family).compactMapValues { members in
+            members.max { isOlder($0, than: $1) }?.path
+        }
+        return folders.filter { folder in
+            guard newest[folder.family] != folder.path else { return false }
+            return !pairedDevices.contains { device in
+                if let build = folder.build { return build == device.build }
+                return folder.version == device.version && (folder.model == nil || folder.model == device.productType)
+            }
+        }.sorted { $0.path < $1.path }
+    }
+
+    private static func isOlder(_ lhs: DeviceSupportFolder, than rhs: DeviceSupportFolder) -> Bool {
+        if lhs.version != rhs.version { return lhs.version.lexicographicallyPrecedes(rhs.version) }
+        return (lhs.build ?? "").compare(rhs.build ?? "", options: .numeric) == .orderedAscending
+    }
+
     // MARK: Compilation cache
 
     /// A custom compilation cache location from Xcode's settings, accepted only when it is a real folder of its
@@ -89,5 +135,41 @@ extension SystemDataScanner {
             detail: String(localized: "Xcode’un projeler arasında paylaştığı derlenmiş modül önbelleği; sonraki derlemede yeniden oluşur, ilk derleme biraz uzar."),
             safety: .safe, regeneration: .rebuildsLocally, locations: [], action: .removeFolder, busyBundleIDs: [xcodeBundleID])
         return await measure(probe, paths: paths, control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
+    }
+
+    // MARK: Device support
+
+    static let deviceSupportFolders = ["iOS DeviceSupport", "watchOS DeviceSupport", "tvOS DeviceSupport", "visionOS DeviceSupport", "macOS DeviceSupport"]
+
+    /// One Safe row for the symbol folders no paired device needs (not the newest of their device family), one
+    /// row to pick by hand for the rest.
+    static func deviceSupportItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
+                                   completeness: ScanCompleteness) async -> [SystemDataItem] {
+        let xcodeFolder = env.home.appending(path: "Library/Developer/Xcode", directoryHint: .isDirectory)
+        var all: [(name: String, path: String, platform: String)] = []
+        for platform in deviceSupportFolders {
+            let url = xcodeFolder.appending(path: platform, directoryHint: .isDirectory)
+            guard SystemDataCatalog.isUnlinked(url, home: env.home) else { continue }
+            all += childFolders(of: url).map { ($0.name, $0.path, platform) }
+        }
+        guard !all.isEmpty else { return [] }
+        let parsed = all.compactMap { SystemDataXcodeRules.deviceSupportFolder(name: $0.name, path: $0.path, platformFolder: $0.platform) }
+        let devices = await env.run("/usr/bin/xcrun", ["devicectl", "list", "devices", "--json-output", "/dev/stdout", "-q"])
+            .flatMap { SystemDataParsers.pairedDevices(Data($0.utf8)) }
+        let stale = Set(SystemDataXcodeRules.staleDeviceSupport(parsed, pairedDevices: devices).map(\.path))
+        let staleProbe = SystemDataProbe(
+            id: "xcode.deviceSupport.stale", group: .xcode, title: String(localized: "Eski aygıt desteği dosyaları"),
+            detail: String(localized: "Aynı aygıt türünün daha yeni bir sürümü olan ve eşlenmiş hiçbir aygıtın kullanmadığı simge dosyaları; o sürümde bir aygıt bağlanırsa yeniden oluşur."),
+            safety: .safe, regeneration: .rebuildsLocally, locations: [], action: .removeFolder, busyBundleIDs: [xcodeBundleID])
+        let keptProbe = SystemDataProbe(
+            id: "xcode.deviceSupport", group: .xcode, title: String(localized: "Aygıt desteği dosyaları"),
+            detail: String(localized: "Bağladığın iPhone, iPad, Watch ve TV aygıtlarının simge dosyaları; her aygıt türünün en yenisi ve eşlenmiş aygıtların sürümleri. Aygıt yeniden bağlanınca oluşur ve ilk bağlanma yavaş olur."),
+            safety: .review, regeneration: .rebuildsLocally, locations: [], action: .removeFolder, busyBundleIDs: [xcodeBundleID])
+        var items: [SystemDataItem] = []
+        if let item = await measure(staleProbe, paths: all.map(\.path).filter(stale.contains), control: control, links: links,
+                                    completeness: completeness, flags: env.fileFlags) { items.append(item) }
+        if let item = await measure(keptProbe, paths: all.map(\.path).filter { !stale.contains($0) }, control: control, links: links,
+                                    completeness: completeness, flags: env.fileFlags) { items.append(item) }
+        return items
     }
 }

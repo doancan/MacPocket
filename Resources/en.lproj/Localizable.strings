@@ -4461,7 +4461,6 @@
 "Ayrıntıları göster" = "Show details";
 "Açık bir simülatör var; önce kapat." = "A simulator is running; shut it down first.";
 "Açıklanamayan büyük klasörler aranıyor…" = "Looking for unexplained large folders…";
-"Bağladığın iPhone, iPad, Watch ve TV aygıtlarının simge dosyaları; aygıt yeniden bağlanınca oluşur ve ilk bağlanma yavaş olur." = "Symbol files of the iPhones, iPads, Watches and TVs you connected; recreated when a device reconnects, and the first connection is slow.";
 "Bağımlılıklar; proje yeniden kurulunca indirilir." = "Dependencies; downloaded again when the project is reinstalled.";
 "Başka bir kategorinin açıklamadığı büyük klasör. Silmeden önce içine bak." = "A large folder no other category explains. Look inside before deleting.";
 "Belge önbelleği" = "Documentation cache";
@@ -6394,3 +6393,6 @@
 "Canvas önizlemelerinin kullandığı simülatör kopyaları; Apple’ın simctl aracıyla silinir ve önizleme açılınca yeniden oluşur." = "Simulator copies used by canvas previews; removed with Apple's simctl tool and recreated when a preview opens.";
 "Xcode derleme önbelleği" = "Xcode compilation cache";
 "Xcode’un projeler arasında paylaştığı derlenmiş modül önbelleği; sonraki derlemede yeniden oluşur, ilk derleme biraz uzar." = "The compiled module cache Xcode shares between projects; rebuilt by the next build, which takes a little longer.";
+"Eski aygıt desteği dosyaları" = "Old device support files";
+"Aynı aygıt türünün daha yeni bir sürümü olan ve eşlenmiş hiçbir aygıtın kullanmadığı simge dosyaları; o sürümde bir aygıt bağlanırsa yeniden oluşur." = "Symbol files for which a newer version of the same device type exists and that no paired device uses; recreated if a device on that version connects.";
+"Bağladığın iPhone, iPad, Watch ve TV aygıtlarının simge dosyaları; her aygıt türünün en yenisi ve eşlenmiş aygıtların sürümleri. Aygıt yeniden bağlanınca oluşur ve ilk bağlanma yavaş olur." = "Symbol files of the iPhone, iPad, Watch and TV devices you connected: the newest of each device type and the versions of paired devices. Recreated when the device connects again; that first connection is slow.";
