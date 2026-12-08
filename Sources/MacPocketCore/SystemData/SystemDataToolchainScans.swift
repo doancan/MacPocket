@@ -6,16 +6,19 @@ extension SystemDataScanner {
     /// Rows for the toolchain leftovers that depend on what the projects reference. The project walk runs once,
     /// and only when one of the tools it serves is installed.
     static func toolchainItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
-                               completeness: ScanCompleteness) async -> [SystemDataItem] {
+                               completeness: ScanCompleteness,
+                               processEnvironment: [String: String] = ProcessInfo.processInfo.environment) async -> [SystemDataItem] {
         let gradleRoots = SystemDataCatalog.resolve([".gradle/wrapper/dists", ".gradle/caches"], home: env.home)
         let androidRoots = SystemDataCatalog.resolve(androidSdkRoots, home: env.home)
-        guard !gradleRoots.isEmpty || !androidRoots.isEmpty else { return [] }
-        let needsReferences = !gradleRoots.isEmpty || androidRoots.contains { androidVersionedComponents.contains(($0 as NSString).lastPathComponent) }
+        let flutterSDKs = flutterSDKFolders(env: env, processEnvironment: processEnvironment)
+        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty else { return [] }
+        let needsReferences = !gradleRoots.isEmpty || !flutterSDKs.sdks.isEmpty || androidRoots.contains { androidVersionedComponents.contains(($0 as NSString).lastPathComponent) }
         let references = needsReferences ? await StorageWork.run(control) {
             SystemDataToolchainRules.collectReferences(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
         } : SystemDataToolchainReferences()
         var items = await gradleItems(roots: gradleRoots, references: references, env: env, control: control, links: links, completeness: completeness)
         items += await androidSdkItems(roots: androidRoots, references: references, env: env, control: control, links: links, completeness: completeness)
+        items += await flutterItems(flutterSDKs, references: references, env: env, control: control, links: links, completeness: completeness)
         return items
     }
 
@@ -94,6 +97,50 @@ extension SystemDataScanner {
         let rest = SystemDataToolchainRules.remainder(of: roots, excluding: Set((staleNdk + staleBuildTools).map(\.path)), flags: env.fileFlags)
         if let item = await measure(remainderProbe, paths: rest, control: control, links: links, completeness: completeness, flags: env.fileFlags) {
             items.append(item)
+        }
+        return items
+    }
+}
+
+extension SystemDataScanner {
+    // MARK: Flutter (FVM)
+
+    struct FlutterSDKs {
+        let fvm: String
+        let cacheFolder: String
+        let sdks: [SystemDataToolchainRules.Entry]
+    }
+
+    /// FVM's installed SDKs, when `fvm` itself is installed and its cache folder is inside the home folder.
+    static func flutterSDKFolders(env: SystemDataEnvironment, processEnvironment: [String: String]) -> FlutterSDKs {
+        let empty = FlutterSDKs(fvm: "", cacheFolder: "", sdks: [])
+        guard let fvm = SystemDataCatalog.executable(named: "fvm", in: env.toolSearchPaths),
+              let cache = SystemDataToolchainRules.fvmCacheFolder(home: env.home, environment: processEnvironment),
+              SystemDataCatalog.isUnlinked(URL(fileURLWithPath: cache + "/versions"), home: env.home) else { return empty }
+        return FlutterSDKs(fvm: fvm, cacheFolder: cache, sdks: SystemDataToolchainRules.installedFlutterSDKs(cacheFolder: cache, flags: env.fileFlags))
+    }
+
+    /// One row per Flutter SDK no project pins and the global default does not point at, removed with
+    /// `fvm remove` so FVM keeps its own bookkeeping. Safe only when every pin was read from a complete walk
+    /// and the global default could be resolved; otherwise the same rows wait for confirmation.
+    static func flutterItems(_ installed: FlutterSDKs, references: SystemDataToolchainReferences, env: SystemDataEnvironment,
+                             control: StorageScanControl, links: HardLinkRegistry, completeness: ScanCompleteness) async -> [SystemDataItem] {
+        guard !installed.sdks.isEmpty else { return [] }
+        let global = SystemDataToolchainRules.globalFlutter(cacheFolder: installed.cacheFolder)
+        let safe = references.isReliable(.flutter) && global != .unreadable
+        var items: [SystemDataItem] = []
+        for sdk in SystemDataToolchainRules.unreferencedFlutterSDKs(installed.sdks, references: references, global: global) {
+            let probe = SystemDataProbe(
+                id: "toolchain.fvm.\(sdk.name)", group: .toolchains, title: String(localized: "Flutter sürümü: \(sdk.name)"),
+                detail: safe
+                    ? String(localized: "FVM önbelleğindeki bu Flutter sürümünü hiçbir proje sabitlemiyor ve genel varsayılan değil; “fvm remove” ile kaldırılır, bir proje isterse FVM yeniden indirir.")
+                    : String(localized: "FVM önbelleğindeki bu Flutter sürümünü bulunan hiçbir proje sabitlemiyor, ama projeler tam taranamadı; “fvm remove” ile kaldırılır ve gerekirse FVM yeniden indirir."),
+                safety: safe ? .safe : .review, regeneration: .downloadsAgain, locations: [],
+                action: .run(SystemDataCommand(installed.fvm, ["remove", sdk.name])),
+                busyBundleIDs: [androidStudioBundleID, "com.microsoft.VSCode"])
+            if let item = await measure(probe, paths: [sdk.path], control: control, links: links, completeness: completeness, flags: env.fileFlags) {
+                items.append(item)
+            }
         }
         return items
     }

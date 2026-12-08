@@ -46,7 +46,7 @@ extension SystemDataCatalog {
 
     /// The places developer tools install to; GUI apps do not inherit a shell PATH.
     static func defaultToolSearchPaths(home: URL) -> [String] {
-        ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", home.path + "/.docker/bin", home.path + "/.orbstack/bin",
+        ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", home.path + "/.pub-cache/bin", home.path + "/.docker/bin", home.path + "/.orbstack/bin",
          "/Applications/Docker.app/Contents/Resources/bin", "/Applications/Ollama.app/Contents/Resources"]
     }
 

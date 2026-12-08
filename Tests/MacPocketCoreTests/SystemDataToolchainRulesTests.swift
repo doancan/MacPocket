@@ -32,9 +32,19 @@ import Testing
                               run: run, capacity: { nil })
     }
 
-    private func scan(_ env: SystemDataEnvironment) async -> [SystemDataItem] {
+    private func scan(_ env: SystemDataEnvironment, processEnvironment: [String: String] = [:]) async -> [SystemDataItem] {
         await SystemDataScanner.toolchainItems(env: env, control: StorageScanControl(maximumDuration: 30, maximumEntries: 1_000_000),
-                                               links: HardLinkRegistry(), completeness: ScanCompleteness())
+                                               links: HardLinkRegistry(), completeness: ScanCompleteness(), processEnvironment: processEnvironment)
+    }
+
+    /// A folder of fake tools, each an executable file, to be searched in place of the real ones.
+    private func makeTools(_ names: [String], in root: URL) throws -> String {
+        let folder = root.appending(path: "tools", directoryHint: .isDirectory)
+        for name in names {
+            try write("tools/" + name, in: root, bytes: 10)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.appending(path: name).path)
+        }
+        return folder.path
     }
 
     private func bytes(of paths: [String]) -> Int64 {
@@ -249,5 +259,108 @@ import Testing
 
     @Test func hidingTheOldSdkRowStillHidesTheRowsItBecame() {
         #expect(SystemDataScanner.isHidden("android.sdkComponents.ndk", in: ["android.sdkComponents"]))
+    }
+
+    // MARK: Flutter (FVM)
+
+    @Test func fvmConfigsNameTheMainVersionAndEveryFlavor() throws {
+        let rc = Data(#"{"flutter": "3.19.0", "flavors": {"dev": "3.22.1", "prod": "stable"}}"#.utf8)
+        #expect(Rules.flutterVersions(fvmConfig: rc, key: "flutter") == ["3.19.0", "3.22.1", "stable"])
+        let legacy = Data(#"{"flutterSdkVersion": "3.10.0"}"#.utf8)
+        #expect(Rules.flutterVersions(fvmConfig: legacy, key: "flutterSdkVersion") == ["3.10.0"])
+        #expect(Rules.flutterVersions(fvmConfig: legacy, key: "flutter") == nil)
+        #expect(Rules.flutterVersions(fvmConfig: Data("not json".utf8), key: "flutter") == nil)
+        #expect(Rules.flutterVersions(fvmConfig: Data(#"{"flutter": ""}"#.utf8), key: "flutter") == nil)
+    }
+
+    @Test func theFvmCacheIsInTheHomeFolderUnlessASettingNamesAnotherFolderInsideIt() {
+        let home = URL(fileURLWithPath: "/Users/me")
+        #expect(Rules.fvmCacheFolder(home: home, environment: [:]) == "/Users/me/fvm")
+        #expect(Rules.fvmCacheFolder(home: home, environment: ["FVM_CACHE_PATH": "/Users/me/tools/fvm"]) == "/Users/me/tools/fvm")
+        #expect(Rules.fvmCacheFolder(home: home, environment: ["FVM_CACHE_PATH": "/Volumes/x/fvm"]) == nil)
+        #expect(Rules.fvmCacheFolder(home: home, environment: ["FVM_CACHE_PATH": "/Users/me/../other"]) == nil)
+        #expect(Rules.fvmCacheFolder(home: home, environment: ["FVM_CACHE_PATH": "/Users/me"]) == nil)
+    }
+
+    private func fvmHome(pins: [String: String] = ["Projects/app/.fvmrc": #"{"flutter": "3.19.0"}"#], defaultVersion: String? = "3.22.1") throws -> (URL, String) {
+        let home = try makeRoot()
+        for (path, text) in pins { try writeText(path, text, in: home) }
+        for version in ["3.10.0", "3.19.0", "3.22.1", "3.24.0"] { try write("fvm/versions/\(version)/bin/flutter", in: home, bytes: 200_000) }
+        for version in ["3.10.0", "3.19.0", "3.22.1", "3.24.0"] {
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home.path + "/fvm/versions/\(version)/bin/flutter")
+        }
+        try write("fvm/versions/somefork/3.0.0/bin/flutter", in: home)
+        if let defaultVersion {
+            try FileManager.default.createSymbolicLink(atPath: home.path + "/fvm/default", withDestinationPath: home.path + "/fvm/versions/" + defaultVersion)
+        }
+        return (home, try makeTools(["fvm"], in: home))
+    }
+
+    private func flutterRows(_ items: [SystemDataItem]) -> [SystemDataItem] { items.filter { $0.id.hasPrefix("toolchain.fvm.") } }
+
+    @Test func eachUnpinnedFlutterVersionIsASafeRowRemovedThroughFvm() async throws {
+        let (home, tools) = try fvmHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let rows = flutterRows(await scan(environment(root: home, toolSearchPaths: [tools])))
+        #expect(rows.map(\.id) == ["toolchain.fvm.3.10.0", "toolchain.fvm.3.24.0"].sorted(), "3.19.0 is pinned, 3.22.1 is the global default, somefork is no SDK")
+        for row in rows {
+            #expect(row.safety == .safe && row.sizeKnown && row.sizeBytes >= 200_000)
+            let version = String(row.id.dropFirst("toolchain.fvm.".count))
+            #expect(row.action == .run(SystemDataCommand(tools + "/fvm", ["remove", version])))
+        }
+        #expect(Set(eligible(rows, root: home)) == Set(rows.map(\.id)))
+    }
+
+    @Test func flavorsKeepTheirVersionsToo() async throws {
+        let (home, tools) = try fvmHome(pins: ["Projects/app/.fvmrc": #"{"flutter": "3.19.0", "flavors": {"beta": "3.24.0"}}"#])
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(flutterRows(await scan(environment(root: home, toolSearchPaths: [tools]))).map(\.id) == ["toolchain.fvm.3.10.0"])
+    }
+
+    @Test func theOlderConfigFormatPinsVersionsToo() async throws {
+        let (home, tools) = try fvmHome(pins: ["Projects/app/.fvm/fvm_config.json": #"{"flutterSdkVersion": "3.10.0"}"#])
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(flutterRows(await scan(environment(root: home, toolSearchPaths: [tools]))).map(\.id) == ["toolchain.fvm.3.19.0", "toolchain.fvm.3.24.0"])
+    }
+
+    @Test func anUnreadablePinOrACutWalkMakesTheFlutterRowsReview() async throws {
+        let (home, tools) = try fvmHome(pins: ["Projects/app/.fvmrc": #"{"flutter": "3.19.0"}"#, "Projects/odd/.fvmrc": "{broken"])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let unreadable = flutterRows(await scan(environment(root: home, toolSearchPaths: [tools])))
+        #expect(!unreadable.isEmpty && unreadable.allSatisfy { $0.safety == .review })
+        #expect(eligible(unreadable, root: home).isEmpty)
+        try FileManager.default.removeItem(at: home.appending(path: "Projects/odd"))
+        try write("Projects/a/b/c/d/e/f/g/x", in: home)
+        let cut = flutterRows(await scan(environment(root: home, toolSearchPaths: [tools])))
+        #expect(!cut.isEmpty && cut.allSatisfy { $0.safety == .review })
+    }
+
+    @Test func aGlobalDefaultThatCannotBeFollowedMakesTheFlutterRowsReview() async throws {
+        let (home, tools) = try fvmHome(defaultVersion: nil)
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("fvm/default/marker", in: home)
+        let rows = flutterRows(await scan(environment(root: home, toolSearchPaths: [tools])))
+        #expect(!rows.isEmpty && rows.allSatisfy { $0.safety == .review })
+    }
+
+    @Test func withoutFvmOrItsCacheThereIsNoFlutterRule() async throws {
+        let (home, tools) = try fvmHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(flutterRows(await scan(environment(root: home))).isEmpty, "fvm is not installed")
+        try FileManager.default.removeItem(at: home.appending(path: "fvm"))
+        #expect(flutterRows(await scan(environment(root: home, toolSearchPaths: [tools]))).isEmpty, "no cache folder")
+    }
+
+    @Test func theFvmCachePathSettingIsHonouredInsideTheHomeFolder() async throws {
+        let (home, tools) = try fvmHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try FileManager.default.createDirectory(at: home.appending(path: "elsewhere"), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: home.appending(path: "fvm"), to: home.appending(path: "elsewhere/cache"))
+        let env = environment(root: home, toolSearchPaths: [tools])
+        #expect(flutterRows(await scan(env)).isEmpty)
+        let honoured = await scan(env, processEnvironment: ["FVM_CACHE_PATH": home.path + "/elsewhere/cache"])
+        #expect(!flutterRows(honoured).isEmpty)
+        let outside = await scan(env, processEnvironment: ["FVM_CACHE_PATH": "/Volumes/x/cache"])
+        #expect(flutterRows(outside).isEmpty)
     }
 }

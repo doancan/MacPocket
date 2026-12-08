@@ -5,7 +5,7 @@ import Foundation
 /// possibly referenced.
 struct SystemDataToolchainReferences: Equatable, Sendable {
     /// The kinds of reference a rule depends on, so one unreadable file only holds back its own rule.
-    enum Source: Hashable, Sendable { case gradle, android }
+    enum Source: Hashable, Sendable { case gradle, android, flutter }
 
     /// False when the directory limit, the depth limit, a cancel or an unreadable folder cut the walk short.
     var walkComplete = true
@@ -19,6 +19,8 @@ struct SystemDataToolchainReferences: Equatable, Sendable {
     var modulesWithoutBuildToolsVersion = 0
     var ndkVersions: Set<String> = []
     var buildToolsVersions: Set<String> = []
+    /// Flutter versions (or channels) pinned by `.fvmrc` and `.fvm/fvm_config.json`, flavors included.
+    var flutterVersions: Set<String> = []
 
     /// At least one Android module was found and each of them names the version, so none falls back to a default.
     var everyAndroidModulePinsNdk: Bool { androidModules > 0 && modulesWithoutNdkVersion == 0 }
@@ -67,6 +69,16 @@ enum SystemDataToolchainRules {
                 if let text = readFile(file).flatMap({ String(data: $0, encoding: .utf8) }) {
                     if let version = gradleWrapperVersion(text) { references.gradleVersions.insert(version) } else { references.unreadable.insert(.gradle) }
                 } else if fm.fileExists(atPath: file) { references.unreadable.insert(.gradle) }
+            }
+            if present.contains(".fvmrc") {
+                if let versions = readFile(directory + "/.fvmrc").flatMap({ flutterVersions(fvmConfig: $0, key: "flutter") }) {
+                    references.flutterVersions.formUnion(versions)
+                } else { references.unreadable.insert(.flutter) }
+            }
+            if present.contains(".fvm"), fm.fileExists(atPath: directory + "/.fvm/fvm_config.json") {
+                if let versions = readFile(directory + "/.fvm/fvm_config.json").flatMap({ flutterVersions(fvmConfig: $0, key: "flutterSdkVersion") }) {
+                    references.flutterVersions.formUnion(versions)
+                } else { references.unreadable.insert(.flutter) }
             }
             for scriptName in ["build.gradle", "build.gradle.kts"] where present.contains(scriptName) {
                 guard let text = readFile(directory + "/" + scriptName).flatMap({ String(data: $0, encoding: .utf8) }) else {
@@ -160,6 +172,59 @@ enum SystemDataToolchainRules {
 }
 
 extension SystemDataToolchainRules {
+    // MARK: Flutter (FVM)
+
+    /// The Flutter versions an FVM config pins: the main one under `key` (`flutter` in `.fvmrc`,
+    /// `flutterSdkVersion` in the older `fvm_config.json`) and every flavor's. Nil when the file is not a
+    /// config that names one.
+    static func flutterVersions(fvmConfig: Data, key: String) -> Set<String>? {
+        guard let object = (try? JSONSerialization.jsonObject(with: fvmConfig)) as? [String: Any],
+              let main = object[key] as? String, !main.isEmpty else { return nil }
+        let flavors = (object["flavors"] as? [String: Any])?.values.compactMap { $0 as? String } ?? []
+        return Set([main] + flavors)
+    }
+
+    /// FVM's cache folder: `FVM_CACHE_PATH` when set (only a folder inside the home folder is accepted, since
+    /// removal runs there), else `~/fvm`. Nil for an unusable setting, which leaves the rule off.
+    static func fvmCacheFolder(home: URL, environment: [String: String]) -> String? {
+        guard let custom = environment["FVM_CACHE_PATH"], !custom.isEmpty else { return home.appending(path: "fvm").path }
+        guard custom.hasPrefix(home.path + "/"), !custom.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }) else { return nil }
+        return custom
+    }
+
+    /// Installed SDKs in `<cache>/versions`: real folders holding `bin/flutter`. A fork's folder, which holds
+    /// versions of its own, is not one.
+    static func installedFlutterSDKs(cacheFolder: String, flags: SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags) -> [Entry] {
+        entries(in: cacheFolder + "/versions", flags: flags).filter {
+            SystemDataProjectFinder.isRealDirectory($0.path) && FileManager.default.isExecutableFile(atPath: $0.path + "/bin/flutter")
+        }
+    }
+
+    /// The version `<cache>/default` links to, the one `flutter` runs outside any project. Nil when there is
+    /// no default; `.unreadable` when the link exists but cannot be followed.
+    enum GlobalFlutter: Equatable {
+        case none
+        case version(String)
+        case unreadable
+    }
+
+    static func globalFlutter(cacheFolder: String) -> GlobalFlutter {
+        let link = cacheFolder + "/default"
+        var info = stat()
+        guard lstat(link, &info) == 0 else { return .none }
+        guard (info.st_mode & S_IFMT) == S_IFLNK, let target = try? FileManager.default.destinationOfSymbolicLink(atPath: link),
+              let name = target.split(separator: "/").last else { return .unreadable }
+        return .version(String(name))
+    }
+
+    /// SDKs no project pins and that are not the global default.
+    static func unreferencedFlutterSDKs(_ installed: [Entry], references: SystemDataToolchainReferences, global: GlobalFlutter) -> [Entry] {
+        installed.filter { sdk in
+            if case .version(let name) = global, name == sdk.name { return false }
+            return !references.flutterVersions.contains(sdk.name)
+        }
+    }
+
     // MARK: Android SDK
 
     struct AndroidBuildScript: Equatable {

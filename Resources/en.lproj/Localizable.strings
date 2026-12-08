@@ -6272,3 +6272,6 @@
 "Taramadan sonra durumu değişti; artık güvenli sayılmadığı için silinmedi." = "Its state changed after the scan, so it is no longer considered safe and was not removed.";
 "Hâlâ güvenli olduğu doğrulanamadı; silinmedi." = "Could not confirm it is still safe, so it was not removed.";
 "Silme geçmişi kaydedilemedi: %@" = "The removal history could not be saved: %@";
+"Flutter sürümü: %@" = "Flutter version: %@";
+"FVM önbelleğindeki bu Flutter sürümünü hiçbir proje sabitlemiyor ve genel varsayılan değil; “fvm remove” ile kaldırılır, bir proje isterse FVM yeniden indirir." = "No project pins this Flutter version from the FVM cache and it is not the global default; it is removed with “fvm remove” and FVM downloads it again if a project needs it.";
+"FVM önbelleğindeki bu Flutter sürümünü bulunan hiçbir proje sabitlemiyor, ama projeler tam taranamadı; “fvm remove” ile kaldırılır ve gerekirse FVM yeniden indirir." = "No project that was found pins this Flutter version from the FVM cache, but the projects could not be fully scanned; it is removed with “fvm remove” and FVM downloads it again if needed.";
