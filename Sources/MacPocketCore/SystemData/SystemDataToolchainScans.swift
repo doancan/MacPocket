@@ -191,29 +191,54 @@ extension SystemDataScanner {
 extension SystemDataScanner {
     // MARK: Homebrew
 
+    static let homebrewCacheLocation = "Library/Caches/Homebrew"
+
     /// Homebrew's own cleanup, sized by its dry run. `HOMEBREW_NO_AUTOREMOVE` keeps `brew cleanup` from also
-    /// uninstalling formulae it considers unneeded: only caches and old downloads go. When the dry run fails or
-    /// reports no size, the download folder is offered instead, never both.
+    /// uninstalling formulae it considers unneeded. The row is Safe only when every path the dry run lists is
+    /// inside the download cache; old versions of installed packages, logs or anything else make it wait for
+    /// confirmation, and a dry run that fails or cannot be read leaves it unverified. Without brew the
+    /// download folder is offered instead.
     static func homebrewItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                               completeness: ScanCompleteness) async -> [SystemDataItem] {
-        let folders = SystemDataCatalog.resolve(["Library/Caches/Homebrew"], home: env.home)
+        let folders = SystemDataCatalog.resolve([homebrewCacheLocation], home: env.home)
         let title = String(localized: "Homebrew indirmeleri")
-        if let brew = SystemDataCatalog.executable(named: "brew", in: env.toolSearchPaths) {
-            let arguments = ["HOMEBREW_NO_AUTOREMOVE=1", brew, "cleanup", "--prune=all"]
-            if let output = await env.run("/usr/bin/env", arguments + ["--dry-run"]),
-               let bytes = SystemDataToolchainRules.homebrewFreedBytes(dryRunOutput: output) {
-                guard bytes > 0 else { return [] }
-                return [SystemDataItem(
-                    id: "pkg.homebrew", group: .packages, title: title,
-                    detail: String(localized: "Homebrew’un eski indirmeleri ve önbelleği; “brew cleanup” ile silinir, yüklü paketlere dokunmaz. Bir paket yeniden kurulunca ya da güncellenince indirilir."),
-                    safety: .safe, regeneration: .downloadsAgain, paths: folders, sizeBytes: bytes,
-                    action: .run(SystemDataCommand("/usr/bin/env", arguments)))]
-            }
+        guard let brew = SystemDataCatalog.executable(named: "brew", in: env.toolSearchPaths) else {
+            let probe = SystemDataProbe(
+                id: "pkg.homebrew", group: .packages, title: title, detail: String(localized: "Homebrew’un indirdiği paket arşivleri."),
+                safety: .safe, regeneration: .downloadsAgain, locations: [], action: .removeContents)
+            return await measure(probe, paths: folders, control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
         }
-        let probe = SystemDataProbe(
-            id: "pkg.homebrew", group: .packages, title: title, detail: String(localized: "Homebrew’un indirdiği paket arşivleri."),
-            safety: .safe, regeneration: .downloadsAgain, locations: [], action: .removeContents)
-        return await measure(probe, paths: folders, control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
+        let arguments = ["HOMEBREW_NO_AUTOREMOVE=1", brew, "cleanup", "--prune=all"]
+        let cleanup = SystemDataAction.run(SystemDataCommand("/usr/bin/env", arguments))
+        let cacheFolder = folders.first ?? env.home.appending(path: homebrewCacheLocation).path
+        let output = await env.run("/usr/bin/env", arguments + ["--dry-run"])
+        // A successful dry run with nothing to say, or one that frees nothing, has nothing to clean.
+        if let output, output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || SystemDataToolchainRules.homebrewFreedBytes(dryRunOutput: output) == 0 { return [] }
+        guard let output, let bytes = SystemDataToolchainRules.homebrewFreedBytes(dryRunOutput: output),
+              let scope = SystemDataToolchainRules.homebrewCleanupScope(dryRunOutput: output, cacheFolder: cacheFolder) else {
+            guard !folders.isEmpty else { return [] }
+            return [SystemDataItem(
+                id: "pkg.homebrew", group: .packages, title: title,
+                detail: String(localized: "Doğrulanamadı: “brew cleanup --dry-run” çalışmadı ya da çıktısı okunamadı; neyi sileceği ve ne kadar yer açacağı bilinmiyor."),
+                safety: .review, regeneration: .doesNotReturn, paths: folders, sizeBytes: 0, action: cleanup,
+                warning: String(localized: "Önbelleğin yanında yüklü paketlerin eski sürümleri de silinebilir; bunlar sonradan yeniden kurulamayabilir."),
+                sizeKnown: false)]
+        }
+        let (detail, warning): (String, String?) = switch scope {
+        case .cacheOnly:
+            (String(localized: "Homebrew’un eski indirmeleri ve önbelleği; “brew cleanup” ile silinir ve yalnız bu önbelleğe dokunur. Bir paket yeniden kurulunca ya da güncellenince indirilir."), nil)
+        case .beyondCache:
+            (String(localized: "“brew cleanup” indirme önbelleğinin yanında Homebrew’un günlüklerini ve artık kullanmadığı eski yardımcı dosyalarını da siler."),
+             String(localized: "Homebrew’un günlükleri ve eski yardımcı dosyaları da silinir; bunlar geri gelmez."))
+        case .oldInstalledVersions:
+            (String(localized: "“brew cleanup” indirme önbelleğinin yanında yüklü paketlerin eski sürümlerini de siler."),
+             String(localized: "Yüklü paketlerin eski sürümleri silinir; bunlar sonradan yeniden kurulamayabilir."))
+        }
+        return [SystemDataItem(
+            id: "pkg.homebrew", group: .packages, title: title, detail: detail,
+            safety: warning == nil ? .safe : .review, regeneration: warning == nil ? .downloadsAgain : .doesNotReturn,
+            paths: folders, sizeBytes: bytes, action: cleanup, warning: warning)]
     }
 }
 

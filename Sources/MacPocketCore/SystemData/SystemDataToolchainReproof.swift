@@ -46,13 +46,18 @@ extension SystemDataToolchainRules {
 
     // MARK: Tools and clocks
 
-    /// The dry run is asked again: it must still free something. A failing run is unknown, not "yes".
+    /// The dry run is asked again: it must still free something and still touch nothing but the download
+    /// cache. A failing or unreadable run is unknown, not "yes". The folder row (brew not installed) needs
+    /// its folder.
     private static func reproveHomebrew(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool? {
         guard case .run(let command) = item.action else { return directoriesExist(item.paths) }
+        let cacheFolder = item.paths.first ?? env.home.appending(path: SystemDataScanner.homebrewCacheLocation).path
         guard command.executable == "/usr/bin/env", FileManager.default.isExecutableFile(atPath: command.arguments.dropFirst().first ?? ""),
               let output = await env.run(command.executable, command.arguments + ["--dry-run"]),
               let bytes = homebrewFreedBytes(dryRunOutput: output) else { return nil }
-        return bytes > 0
+        guard bytes > 0 else { return false }
+        guard let scope = homebrewCleanupScope(dryRunOutput: output, cacheFolder: cacheFolder) else { return nil }
+        return scope == .cacheOnly
     }
 
     /// Only the folder row (uv is not installed) can be Safe; with uv present the row is Review.

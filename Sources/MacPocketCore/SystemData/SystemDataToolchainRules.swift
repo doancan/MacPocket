@@ -343,6 +343,48 @@ extension SystemDataToolchainRules {
         return Int64(number * pow(1024, Double(exponent)))
     }
 
+    /// What `brew cleanup --dry-run` would remove besides Homebrew's download cache.
+    enum HomebrewCleanupScope: Equatable {
+        /// Every listed path is inside the cache folder.
+        case cacheOnly
+        /// Something outside the cache that is not an installed package: logs, Homebrew's old bundled Ruby,
+        /// broken links.
+        case beyondCache
+        /// An old version of an installed formula or cask (`Cellar`, `Caskroom`).
+        case oldInstalledVersions
+    }
+
+    /// Classifies every "Would remove" line of a dry run against `cacheFolder`. Nil when a line names no path
+    /// that can be read, or when no path is listed: then what the cleanup would touch is unknown.
+    static func homebrewCleanupScope(dryRunOutput: String, cacheFolder: String) -> HomebrewCleanupScope? {
+        let cachePrefix = URL(fileURLWithPath: cacheFolder).standardized.path + "/"
+        var scope = HomebrewCleanupScope.cacheOnly
+        var listed = 0
+        for line in dryRunOutput.split(whereSeparator: \.isNewline) {
+            let text = line.trimmingCharacters(in: .whitespaces)
+            guard text.hasPrefix("Would ") else { continue }
+            guard let path = homebrewRemovedPath(text) else { return nil }
+            listed += 1
+            if path.hasPrefix(cachePrefix) { continue }
+            let components = path.split(separator: "/")
+            if components.contains("Cellar") || components.contains("Caskroom") {
+                scope = .oldInstalledVersions
+            } else if scope == .cacheOnly {
+                scope = .beyondCache
+            }
+        }
+        return listed > 0 ? scope : nil
+    }
+
+    /// The absolute path in `Would remove: /path (12KB)` or `Would remove (broken link): /path`, standardized.
+    static func homebrewRemovedPath(_ line: String) -> String? {
+        guard let colon = line.range(of: ": ") else { return nil }
+        var path = String(line[colon.upperBound...])
+        if path.hasSuffix(")"), let size = path.range(of: " (", options: .backwards) { path = String(path[..<size.lowerBound]) }
+        guard path.hasPrefix("/") else { return nil }
+        return URL(fileURLWithPath: path).standardized.path
+    }
+
     // MARK: Terraform
 
     /// The provider versions a `.terraform.lock.hcl` pins, as `host/namespace/type` and version. Nil when a
