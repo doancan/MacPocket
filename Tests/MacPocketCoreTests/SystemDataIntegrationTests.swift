@@ -67,7 +67,7 @@ import MacPocketTestSupport
         #expect(outcomes.allSatisfy { $0.succeeded })
         let calls = Set(try String(contentsOf: log, encoding: .utf8).split(separator: "\n").map(String.init))
         let pin = "-H unix:///tmp/macpocket-test.sock"
-        #expect(calls == ["docker \(pin) image prune --all --force", "docker \(pin) builder prune --all --force --filter until=168h",
+        #expect(calls == ["docker \(pin) image rm web:old", "docker \(pin) builder prune --all --force --filter until=168h",
                           "docker \(pin) volume prune --force", "ollama rm llama3:latest"])
     }
 

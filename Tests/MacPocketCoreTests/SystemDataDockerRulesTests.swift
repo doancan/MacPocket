@@ -124,8 +124,9 @@ import Testing
     /// The same container as `docker inspect` prints it.
     private struct Inspect {
         let id: String, status: String, finishedHoursAgo: Double?, createdHoursAgo: Double
+        var imageID = "sha256:img"
         var line: String {
-            "\(id)\(String(repeating: "0", count: 52)) \(status) \(SystemDataDockerRulesTests.isoText(finishedHoursAgo.map(SystemDataDockerRulesTests.hoursAgo))) \(SystemDataDockerRulesTests.isoText(SystemDataDockerRulesTests.hoursAgo(createdHoursAgo))) sha256:img"
+            "\(id)\(String(repeating: "0", count: 52)) \(status) \(SystemDataDockerRulesTests.isoText(finishedHoursAgo.map(SystemDataDockerRulesTests.hoursAgo))) \(SystemDataDockerRulesTests.isoText(SystemDataDockerRulesTests.hoursAgo(createdHoursAgo))) \(imageID)"
         }
     }
 
@@ -291,5 +292,141 @@ import Testing
         let eligible = SystemDataAutoClean.eligible(items, home: home).map(\.id).sorted()
         #expect(eligible == [SystemDataScanner.dockerOldBuildCacheID, SystemDataScanner.dockerOldContainersID, SystemDataScanner.dockerDanglingImagesID].sorted())
         #expect(items.count > eligible.count, "the remainder rows exist and stay by hand")
+    }
+
+    // MARK: Compose references
+
+    private typealias Compose = SystemDataDockerCompose
+
+    @Test func imageNamesNormaliseAcrossRegistryPrefixesAndDefaultTags() {
+        #expect(Compose.normalizedReference("redis") == ("redis", "latest"))
+        #expect(Compose.normalizedReference("docker.io/library/redis:8-alpine") == ("redis", "8-alpine"))
+        #expect(Compose.normalizedReference("library/postgres:18") == ("postgres", "18"))
+        #expect(Compose.normalizedReference("localhost:5000/team/app") == ("localhost:5000/team/app", "latest"))
+        #expect(Compose.normalizedReference("ghcr.io/Org/App:v1@sha256:abc") == ("ghcr.io/org/app", "v1"))
+    }
+
+    @Test func aComposeFileNamesItsImagesAndWhatItBuilds() {
+        let yaml = """
+        # app stack
+        name: Purlay
+        services:
+          postgres:
+            image: "postgres:18-alpine"   # database
+            ports:
+              - "5432:5432"
+          api:
+            build:
+              context: .
+              dockerfile: Dockerfile
+            image: registry.example.com/api:1.2
+          web:
+            build: ./web
+            environment:
+              image: not-an-image
+        volumes:
+          data:
+        """
+        let found = Compose.references(contents: yaml, folderName: "somefolder")
+        #expect(found.images == ["postgres:18-alpine", "registry.example.com/api:1.2"])
+        #expect(found.repositories == ["purlay-api", "purlay_api", "purlay-web", "purlay_web"])
+        #expect(found.prefixes.isEmpty)
+        #expect(found.contains(repository: "docker.io/library/postgres", tag: "18-alpine"))
+        #expect(!found.contains(repository: "postgres", tag: "17"))
+        #expect(found.contains(repository: "purlay-web", tag: "anything"))
+    }
+
+    @Test func theProjectNameDefaultsToTheFolderNameLowercased() {
+        let found = Compose.references(contents: "services:\n  Api:\n    build: .\n", folderName: "My App")
+        #expect(found.repositories == ["myapp-api", "myapp_api"])
+    }
+
+    @Test func anUnreadableOrUnderstoodFileKeepsEverythingItsFolderCouldOwn() {
+        #expect(Compose.references(contents: nil, folderName: "Purlay").prefixes == ["purlay"])
+        #expect(Compose.references(contents: "{ not: [yaml", folderName: "purlay").prefixes == ["purlay"])
+        let variable = Compose.references(contents: "services:\n  a:\n    image: ${REGISTRY}/a:${TAG}\n  b:\n    image: myreg/b:${TAG:-1}\n", folderName: "shop")
+        #expect(variable.prefixes == ["shop", "myreg/b:"])
+    }
+
+    @Test func containerLabelsNameTheirComposeFilesAndProject() {
+        let labels = "com.docker.compose.config-hash=abc,com.docker.compose.project=Purlay,com.docker.compose.project.config_files=/p/purlay/docker-compose.yml,/p/purlay/docker-compose.dev.yml,com.docker.compose.project.working_dir=/p/purlay,com.docker.compose.service=db"
+        let found = Compose.composeLabels(labels)
+        #expect(found.project == "purlay")
+        #expect(found.files == ["/p/purlay/docker-compose.yml", "/p/purlay/docker-compose.dev.yml"])
+        #expect(Compose.composeLabels("desktop.docker.io/ports.scheme=v2").files.isEmpty)
+    }
+
+    @Test func composeFileNamesIncludeOverrides() {
+        for name in ["compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.override.yml", "docker-compose.prod.yaml"] { #expect(Compose.isComposeFileName(name), "\(name)") }
+        for name in ["docker-compose.yml.bak", "compose.json", "mycompose.yml", "Dockerfile"] { #expect(!Compose.isComposeFileName(name), "\(name)") }
+    }
+
+    // MARK: Unused images
+
+    private func imageEntry(_ id: String, _ repository: String, _ tag: String, daysOld: Double, containers: Int = 0, bytes: String = "100MB") -> String {
+        #"{"ID":"sha256:\#(id)","Repository":"\#(repository)","Tag":"\#(tag)","CreatedAt":"\#(Self.engineText(Self.now.addingTimeInterval(-daysOld * 86_400)).replacingOccurrences(of: ".000", with: ""))","Containers":"\#(containers)","UniqueSize":"\#(bytes)"}"#
+    }
+
+    private func imageUsage(_ entries: [String]) -> String {
+        #"{"Images":[\#(entries.joined(separator: ","))],"Containers":[],"Volumes":[],"BuildCache":[]}"#
+    }
+
+    private func writeCompose(_ yaml: String, folder: String, in home: URL, file: String = "docker-compose.yml") throws {
+        let directory = home.appending(path: "Projects/\(folder)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(yaml.utf8).write(to: directory.appending(path: file))
+    }
+
+    @Test func anImageNoProjectNamesAndNothingUsesIsOfferedWithItsTagsByName() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let usage = imageUsage([imageEntry("a1", "tool", "1", daysOld: 60), imageEntry("a1", "tool", "stable", daysOld: 60),
+                                imageEntry("b2", "recent", "1", daysOld: 5)])
+        let item = try #require(try await scanEngine(home: home, usage: usage).first { $0.id == SystemDataScanner.dockerImagesID })
+        #expect(item.safety == .review && item.sizeBytes == 100_000_000, "one image, counted once for its two tags")
+        #expect(command(item)?.arguments == Self.pin + ["image", "rm", "tool:1", "tool:stable"])
+        #expect(SystemDataAutoClean.eligible([item], home: home).isEmpty)
+    }
+
+    @Test func imagesAProjectNamesOrBuildsStayEvenWhenOldAndUnused() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try writeCompose("services:\n  db:\n    image: docker.io/library/postgres:18\n  api:\n    build: .\n  cache:\n    image: redis\n", folder: "Shop", in: home)
+        let usage = imageUsage([imageEntry("a1", "postgres", "18", daysOld: 90), imageEntry("a2", "shop-api", "latest", daysOld: 90),
+                                imageEntry("a3", "redis", "latest", daysOld: 90), imageEntry("a4", "postgres", "17", daysOld: 90)])
+        let item = try #require(try await scanEngine(home: home, usage: usage).first { $0.id == SystemDataScanner.dockerImagesID })
+        #expect(command(item)?.arguments == Self.pin + ["image", "rm", "postgres:17"])
+    }
+
+    @Test func aComposeFileOutsideTheProjectFoldersIsFoundThroughContainerLabels() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let elsewhere = home.appending(path: "Elsewhere/stack", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try Data("services:\n  db:\n    image: postgres:16\n".utf8).write(to: elsewhere.appending(path: "compose.yaml"))
+        let box = #"{"ID":"\#(String(repeating: "c", count: 64))","Names":"stack-db-1","Size":"1MB","Labels":"com.docker.compose.project=stack,com.docker.compose.project.config_files=\#(elsewhere.path)/compose.yaml"}"#
+        let usage = #"{"Images":[\#(imageEntry("a1", "postgres", "16", daysOld: 90)),\#(imageEntry("a2", "other", "1", daysOld: 90))],"Containers":[\#(box)],"Volumes":[],"BuildCache":[]}"#
+        let items = try await scanEngine(home: home, usage: usage, inspect: [Inspect(id: String(repeating: "c", count: 12), status: "running", finishedHoursAgo: nil, createdHoursAgo: 1)])
+        #expect(command(try #require(items.first { $0.id == SystemDataScanner.dockerImagesID }))?.arguments == Self.pin + ["image", "rm", "other:1"])
+    }
+
+    @Test func anUnreadableComposeFileKeepsImagesNamedAfterItsFolder() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try writeCompose("services: [broken", folder: "Purlay", in: home)
+        let usage = imageUsage([imageEntry("a1", "purlay-api", "rehearsal", daysOld: 90), imageEntry("a2", "unrelated", "1", daysOld: 90)])
+        let item = try #require(try await scanEngine(home: home, usage: usage).first { $0.id == SystemDataScanner.dockerImagesID })
+        #expect(command(item)?.arguments == Self.pin + ["image", "rm", "unrelated:1"])
+    }
+
+    @Test func anImageAStoppedContainerUsesStaysAndUnknownContainersMeanNoImageRow() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let box = Box(id: "aaaaaaaaaaaa", size: "1MB")
+        let usage = #"{"Images":[\#(imageEntry("a1", "tool", "1", daysOld: 90)),\#(imageEntry("a2", "free", "1", daysOld: 90))],"Containers":[\#(box.json)],"Volumes":[],"BuildCache":[]}"#
+        let stopped = Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 1, createdHoursAgo: 2, imageID: "sha256:a1")
+        let items = try await scanEngine(home: home, usage: usage, inspect: [stopped])
+        #expect(command(try #require(items.first { $0.id == SystemDataScanner.dockerImagesID }))?.arguments == Self.pin + ["image", "rm", "free:1"])
+        #expect(!(try await scanEngine(home: home, usage: usage, inspect: nil).contains { $0.id == SystemDataScanner.dockerImagesID }))
     }
 }

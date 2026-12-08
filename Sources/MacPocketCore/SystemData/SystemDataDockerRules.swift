@@ -255,6 +255,32 @@ extension SystemDataDockerRules {
     }
 }
 
+// MARK: - Unused images
+
+extension SystemDataDockerRules {
+    static let unusedImageDays = 30
+
+    struct UnusedImage: Equatable {
+        let id: String
+        /// Every `repository:tag` the image carries; removing the last one removes the image.
+        let references: [String]
+        let bytes: Int64
+    }
+
+    /// Tagged images no container uses (running or stopped, by the daemon's count and by the containers' own
+    /// image), made over 30 days ago, and named by no Compose file. An image with any referenced tag stays whole.
+    static func unusedOldImages(usage: Usage, inspected: [InspectedContainer], references: SystemDataDockerCompose.References, now: Date) -> [UnusedImage] {
+        let cutoff = now.addingTimeInterval(-Double(unusedImageDays) * 86_400)
+        let usedByContainers = Set(inspected.map(\.imageID))
+        return Dictionary(grouping: usage.images.filter(\.isTagged), by: \.id).compactMap { id, entries -> UnusedImage? in
+            guard !usedByContainers.contains(id), entries.allSatisfy({ $0.containers == 0 }),
+                  let created = entries.first?.created, created < cutoff,
+                  !entries.contains(where: { references.contains(repository: $0.repository, tag: $0.tag) }) else { return nil }
+            return UnusedImage(id: id, references: entries.map { "\($0.repository):\($0.tag)" }.sorted(), bytes: entries[0].uniqueBytes)
+        }.sorted { $0.id < $1.id }
+    }
+}
+
 extension SystemDataScanner {
     static let dockerDesktopDiskImageID = "docker.diskImage"
     static let orbStackDiskImageID = "docker.orbstack.diskImage"
@@ -289,13 +315,14 @@ extension SystemDataScanner {
     static let dockerBuildCacheID = "docker.buildCache"
     static let dockerOldBuildCacheID = "docker.buildCache.old"
     static let dockerDanglingImagesID = "docker.danglingImages"
+    static let dockerImagesID = "docker.images"
     static let dockerContainersID = "docker.containers"
     static let dockerOldContainersID = "docker.containers.old"
 
     /// Docker rows. Everything is asked of one engine, the one on the active local unix socket, and every command
     /// is pinned to that socket. Without the CLI, an answer, or a local endpoint there are no rows; and when a
     /// probe fails its rows are left out rather than guessed.
-    static func dockerItems(env: SystemDataEnvironment) async -> [SystemDataItem] {
+    static func dockerItems(env: SystemDataEnvironment, control: StorageScanControl) async -> [SystemDataItem] {
         guard let docker = SystemDataCatalog.executable(named: "docker", in: env.toolSearchPaths),
               let socket = SystemDataDockerRules.localSocketPath(
                 contextHost: await env.run(docker, ["context", "inspect", "--format", "{{json .Endpoints.docker.Host}}"])) else { return [] }
@@ -312,6 +339,7 @@ extension SystemDataScanner {
         items += dockerBuildCacheItems(docker: docker, host: host, records: usage.buildCache, now: now)
         items += dockerContainerItems(docker: docker, host: host, containers: usage.containers, inspected: inspected, now: now)
         if let dangling, let item = dockerDanglingImagesItem(docker: docker, host: host, dangling: dangling, usage: usage) { items.append(item) }
+        if let inspected, let item = await dockerImagesItem(docker: docker, host: host, usage: usage, inspected: inspected, env: env, control: control) { items.append(item) }
         items += dockerLegacyItems(docker: docker, host: host, usage: usage)
         return items
     }
@@ -370,17 +398,38 @@ extension SystemDataScanner {
             action: .run(SystemDataCommand(docker, host + ["image", "prune", "--force"])))
     }
 
-    /// Images and volumes keep their earlier whole-engine rows (now pinned to the socket) until their own rules land.
+    /// Images nothing uses, old, and named by no project's Compose file. Without the container list or a complete
+    /// project search there is no row: what a project still needs is then unknown.
+    private static func dockerImagesItem(docker: String, host: [String], usage: SystemDataDockerRules.Usage,
+                                         inspected: [SystemDataDockerRules.InspectedContainer], env: SystemDataEnvironment,
+                                         control: StorageScanControl) async -> SystemDataItem? {
+        var files = Set<String>()
+        var projects = Set<String>()
+        for container in usage.containers {
+            let labels = SystemDataDockerCompose.composeLabels(container.labels)
+            files.formUnion(labels.files)
+            if let project = labels.project { projects.insert(project) }
+        }
+        let home = env.home
+        let (knownFiles, knownProjects) = (files, projects)
+        guard let references = await StorageWork.run(control, {
+            SystemDataDockerCompose.referencesInProjects(home: home, roots: SystemDataCatalog.projectRoots, extraFiles: knownFiles,
+                                                         projectNames: knownProjects, control: control)
+        }) else { return nil }
+        let unused = SystemDataDockerRules.unusedOldImages(usage: usage, inspected: inspected, references: references, now: env.now())
+        let bytes = unused.reduce(0) { $0 + $1.bytes }
+        guard bytes > 0 else { return nil }
+        return SystemDataItem(
+            id: dockerImagesID, group: .docker, title: String(localized: "Kullanılmayan Docker imajları"),
+            detail: String(localized: "Hiçbir konteynerin kullanmadığı, 30 günden eski ve hiçbir proje Compose dosyasında geçmeyen imajlar. Gerekince yeniden çekilir ya da derlenir."),
+            safety: .review, regeneration: .downloadsAgain, paths: [], sizeBytes: bytes,
+            action: .run(SystemDataCommand(docker, host + ["image", "rm"] + unused.flatMap(\.references))))
+    }
+
+    /// Volumes keep their earlier whole-engine row (now pinned to the socket) until their own rule lands.
     private static func dockerLegacyItems(docker: String, host: [String], usage: SystemDataDockerRules.Usage) -> [SystemDataItem] {
-        let images = usage.images.filter { $0.containers == 0 }.reduce(0) { $0 + $1.uniqueBytes }
         let volumes = usage.volumes.filter { $0.links == 0 }.reduce(0) { $0 + $1.bytes }
         var items: [SystemDataItem] = []
-        if images > 0 {
-            items.append(SystemDataItem(id: "docker.images", group: .docker, title: String(localized: "Kullanılmayan Docker imajları"),
-                                        detail: String(localized: "Hiçbir konteynerin kullanmadığı imajlar; gerekince yeniden çekilir."),
-                                        safety: .review, regeneration: .downloadsAgain, paths: [], sizeBytes: images,
-                                        action: .run(SystemDataCommand(docker, host + ["image", "prune", "--all", "--force"]))))
-        }
         if volumes > 0 {
             items.append(SystemDataItem(id: "docker.volumes", group: .docker, title: String(localized: "Kullanılmayan Docker birimleri"),
                                         detail: String(localized: "Hiçbir konteynere bağlı olmayan birimler."),

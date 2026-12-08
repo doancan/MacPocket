@@ -4472,7 +4472,6 @@
 "Bu sürümde açık bir simülatör var." = "A simulator is running on this version.";
 "Bu sürüme bağlı simülatör aygıtı yok; Xcode güncellemeleri bunları geride bırakır." = "No simulator device uses this version; Xcode updates leave these behind.";
 "Bu öğeyi MacPocket kaldırmaz." = "MacPocket does not remove this item.";
-"BuildKit’in önbelleği; sonraki derlemeler yavaşlar." = "BuildKit’s cache; later builds get slower.";
 "Bun ve Deno önbelleği" = "Bun and Deno cache";
 "Bun ve Deno’nun paket önbellekleri." = "Package caches of Bun and Deno.";
 "Bunun %@ kadarı geri gelmek için internet ister." = "%@ of this needs the internet to come back.";
@@ -4518,7 +4517,6 @@
 "Her tarama ve silme bu Mac’te küçük bir dosyada tutulur; kalemlerin boyut değişimi, trend çizgisi ve “geri geldi” bildirimi bundan üretilir. Kapatırsan dosya silinir. Hiçbir şey Mac’inden çıkmaz." = "Every scan and deletion is kept in a small file on this Mac; size changes, trend lines and the “came back” list come from it. Turning it off deletes the file. Nothing leaves your Mac.";
 "Her şeyi silsen bile %lld GB’a %@ yetmiyor; yalnızca Güvenli öğeler seçildi (%@)." = "Even deleting everything falls %2$@ short of %1$lld GB; only Safe items were selected (%3$@).";
 "Hiçbir konteynere bağlı olmayan birimler." = "Volumes not attached to any container.";
-"Hiçbir konteynerin kullanmadığı imajlar; gerekince yeniden çekilir." = "Images no container uses; pulled again when needed.";
 "Homebrew indirmeleri" = "Homebrew downloads";
 "Homebrew’un indirdiği paket arşivleri." = "Package archives Homebrew downloaded.";
 "Komut Satırı Araçları" = "Command Line Tools";
@@ -4649,7 +4647,6 @@
 "torch.hub ve torchvision’ın indirdiği ağırlıklar." = "Weights torch.hub and torchvision downloaded.";
 "~/Library/Logs altındaki uygulama günlükleri ve çökme raporları." = "App logs and crash reports under ~/Library/Logs.";
 "Çalışacak komut" = "Command that will run";
-"Çalışmayan konteynerlerin yazılabilir katmanları." = "Writable layers of containers that are not running.";
 "Çevrimdışı olmayan çalma önbelleği; şarkılar yeniden akıtılır." = "Playback cache of songs not saved offline; they stream again.";
 "Çöp’e taşı: %@%@" = "Move to Trash: %@%@";
 "Çöp’teki öğeler; boşaltılana kadar yer kaplar." = "Items in the Trash; they take space until it is emptied.";
@@ -6419,3 +6416,5 @@
 "Son 3 günde durmuş konteynerler. Konteynerin kendi içindeki dosyalar da gider; imajlar ve birimler kalır." = "Containers stopped in the last 3 days. Files inside the container go with it; images and volumes stay.";
 "Etiketsiz Docker imajları" = "Untagged Docker images";
 "Etiketi ve konteyneri olmayan imajlar, genelde eski derlemelerin kalıntısı. Gerekirse yeniden derlenir." = "Images with no tag and no container, usually left over from earlier builds. They are rebuilt if needed.";
+
+"Hiçbir konteynerin kullanmadığı, 30 günden eski ve hiçbir proje Compose dosyasında geçmeyen imajlar. Gerekince yeniden çekilir ya da derlenir." = "Images no container uses, older than 30 days and named in no project’s Compose file. Pulled or built again when needed.";
