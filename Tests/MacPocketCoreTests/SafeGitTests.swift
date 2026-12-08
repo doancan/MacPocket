@@ -38,6 +38,8 @@ import Testing
         "[includeIf \"gitdir:~/\"]\n\tpath = other.config",
         "[uploadpack]\n\tpackObjectsHook = evil",
         "[credential]\n\thelper = evil",
+        "[core]\n\tgitProxy = evil",
+        "[merge \"ours\"]\n\tdriver = evil %A",
         "[core] pager = evil",
     ])
     func eachKeyThatCanStartAProgramIsRefused(config: String) {

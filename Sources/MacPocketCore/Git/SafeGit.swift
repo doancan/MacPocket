@@ -44,7 +44,7 @@ public enum SafeGit {
     /// Sections in which every key is refused.
     private static let refusedSections: Set<String> = ["filter", "include", "includeif", "uploadpack", "credential"]
     /// Keys refused in the `core` section.
-    private static let refusedCoreKeys: Set<String> = ["fsmonitor", "hookspath", "sshcommand", "askpass", "editor", "pager"]
+    private static let refusedCoreKeys: Set<String> = ["fsmonitor", "hookspath", "sshcommand", "askpass", "editor", "pager", "gitproxy"]
     /// Keys refused in any `diff.<driver>` section.
     private static let refusedDiffKeys: Set<String> = ["textconv", "command"]
 
@@ -140,6 +140,7 @@ public enum SafeGit {
         if refusedSections.contains(section) { return true }
         if section == "core" { return refusedCoreKeys.contains(key) }
         if section == "diff" { return refusedDiffKeys.contains(key) }
+        if section == "merge" { return key == "driver" }
         return false
     }
 
