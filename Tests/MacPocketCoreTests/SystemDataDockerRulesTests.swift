@@ -410,6 +410,15 @@ import Testing
         #expect(command(try #require(items.first { $0.id == SystemDataScanner.dockerImagesID }))?.arguments == Self.pin + ["image", "rm", "other:1"])
     }
 
+    @Test func aDevContainerComposeFileCounts() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try writeCompose("services:\n  workspace:\n    image: devbox:1\n", folder: "app/.devcontainer", in: home, file: "compose.yaml")
+        let usage = imageUsage([imageEntry("a1", "devbox", "1", daysOld: 90), imageEntry("a2", "other", "1", daysOld: 90)])
+        let item = try #require(try await scanEngine(home: home, usage: usage).first { $0.id == SystemDataScanner.dockerImagesID })
+        #expect(command(item)?.arguments == Self.pin + ["image", "rm", "other:1"])
+    }
+
     @Test func anUnreadableComposeFileKeepsImagesNamedAfterItsFolder() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }

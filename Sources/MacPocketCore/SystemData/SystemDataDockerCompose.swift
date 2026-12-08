@@ -143,6 +143,8 @@ enum SystemDataDockerCompose {
     // MARK: Finding the files
 
     static let maximumFileBytes = 1_000_000
+    /// The one hidden folder a Compose file is kept in (`.devcontainer/compose.yaml`).
+    static let devContainerFolder = ".devcontainer"
 
     /// Every Compose file in the usual project folders (the same places and depth as the project search), plus
     /// `extraFiles`, read and parsed. Nil when the search was cut short or cancelled: a project that was not
@@ -160,7 +162,7 @@ enum SystemDataDockerCompose {
             visited += 1
             for name in names {
                 if isComposeFileName(name) { files.insert(directory + "/" + name); continue }
-                guard !name.hasPrefix("."), name != "node_modules", !SystemDataProjectFinder.skippedDirectoryNames.contains(name),
+                guard !name.hasPrefix(".") || name == devContainerFolder, name != "node_modules", !SystemDataProjectFinder.skippedDirectoryNames.contains(name),
                       !SystemDataProjectFinder.leafExtensions.contains((name as NSString).pathExtension.lowercased()),
                       SystemDataProjectFinder.isRealDirectory(directory + "/" + name) else { continue }
                 walk(directory + "/" + name, depth: depth + 1)
