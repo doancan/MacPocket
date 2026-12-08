@@ -6207,3 +6207,9 @@
 "Spotlight dizini: %@" = "Spotlight index: %@";
 "Spotlight’ın bu disk için tuttuğu arama dizini; macOS yönetir." = "The search index Spotlight keeps for this drive; managed by macOS.";
 "Gerekirse Sistem Ayarları ▸ Spotlight ▸ Gizlilik’ten bu diski dizinlemeyi kapat." = "If needed, stop indexing this drive in System Settings ▸ Spotlight ▸ Privacy.";
+"Doğrulanamadı: %@" = "Couldn’t verify: %@";
+"Bağımlılıklar projenin bir sonraki kurulumunda yeniden indirilir." = "Dependencies download again the next time the project is installed.";
+"Proje bir sonraki derlemede baştan derlenir; ilk derleme uzun sürer." = "The project builds from scratch next time; the first build takes a long time.";
+"açık projeleri okunamayan bir düzenleyici çalışıyor." = "an editor whose open projects can’t be read is running.";
+"git bu projede çalıştırılmadı; depo ayarları bir program başlatabiliyor ya da depo sana ait değil." = "git wasn’t run in this project; the repository settings can start a program, or the repository isn’t yours.";
+"git durumu okunamadı." = "git status couldn’t be read.";
