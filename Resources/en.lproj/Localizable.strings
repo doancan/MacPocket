@@ -6382,3 +6382,11 @@
 "Süreçlerin komut satırı okunamadı; sunucu türleri gösterilmiyor." = "The processes’ command lines couldn’t be read, so server kinds aren’t shown.";
 "PID %d sürecinin kimliği okunamadı; durdurulmadı." = "The identity of PID %d couldn’t be read; it wasn’t stopped.";
 "%@ ağ adresini göster" = "Show %@ network address";
+"Başarısız" = "Failed";
+"%@: komut başarılı oldu ama diskte yer açılmadı." = "%@: the command succeeded but freed no space on the disk.";
+"%lld komut başarılı oldu ama diskte yer açmadı." = "%lld commands succeeded but freed no space on the disk.";
+"Atlandı: %@: %@" = "Skipped: %1$@: %2$@";
+"%lld öğe atlandı. İlki: %@: %@" = "%1$lld items were skipped. First: %2$@: %3$@";
+"Taramadan sonra durumu değişti; artık güvenli sayılmadığı için silinmedi." = "Its state changed after the scan, so it is no longer considered safe and was not removed.";
+"Hâlâ güvenli olduğu doğrulanamadı; silinmedi." = "Could not confirm it is still safe, so it was not removed.";
+"Silme geçmişi kaydedilemedi: %@" = "The removal history could not be saved: %@";

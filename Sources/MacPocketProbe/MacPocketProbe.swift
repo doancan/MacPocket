@@ -272,8 +272,11 @@ struct MacPocketProbe {
                 NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == id }?.localizedName
             })
             let outcomes = await remover.remove(items, mode: .deletePermanently, administratorPrompt: "MacPocket")
-            for outcome in outcomes { print("\(outcome.succeeded ? "ok  " : "FAIL") \(outcome.title)\(outcome.error.map { " — \($0)" } ?? "")") }
-            if outcomes.contains(where: { !$0.succeeded }) { exit(1) }
+            for outcome in outcomes {
+                let mark = switch outcome.status { case .removed: "ok  "; case .skipped: "SKIP"; case .failed: "FAIL" }
+                print("\(mark) \(outcome.title)\(outcome.error.map { " — \($0)" } ?? "")")
+            }
+            if outcomes.contains(where: { $0.status == .failed }) { exit(1) }
         default:
             throw ProbeError.usage("system-data [--json] | free <GB> | clean [--apply]")
         }
