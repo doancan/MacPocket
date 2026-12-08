@@ -13,6 +13,8 @@ enum SystemDataParsers {
         let deletable: Bool
         /// `com.apple.CoreSimulator.SimRuntime.iOS-27-2`, the key simulator devices are listed under.
         let runtimeIdentifier: String
+        /// When a simulator last ran on it; nil when simctl has never recorded a use.
+        var lastUsed: Date? = nil
     }
 
     struct SimulatorDevice: Equatable {
@@ -53,7 +55,8 @@ enum SystemDataParsers {
             let platform = (value["platformIdentifier"] as? String)?.split(separator: ".").last.map(String.init) ?? ""
             return SimulatorRuntime(identifier: identifier, version: value["version"] as? String ?? "", build: value["build"] as? String ?? "",
                                     platform: platform, sizeBytes: max(0, size), state: value["state"] as? String ?? "",
-                                    deletable: value["deletable"] as? Bool ?? false, runtimeIdentifier: runtime)
+                                    deletable: value["deletable"] as? Bool ?? false, runtimeIdentifier: runtime,
+                                    lastUsed: (value["lastUsedAt"] as? String).flatMap(isoDate))
         }.sorted { ($0.version, $0.identifier) < ($1.version, $1.identifier) }
     }
 
@@ -64,6 +67,13 @@ enum SystemDataParsers {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: [String: Any]] else { return nil }
         let builds = Set(root.values.compactMap { $0["chosenRuntimeBuild"] as? String }.filter { !$0.isEmpty })
         return builds.isEmpty ? nil : builds
+    }
+
+    /// `2026-11-29T07:59:58Z`, with or without fractional seconds.
+    static func isoDate(_ text: String) -> Date? {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return fractional.date(from: text) ?? ISO8601DateFormatter().date(from: text)
     }
 
     static func simulatorDevices(_ data: Data) -> [SimulatorDevice] {

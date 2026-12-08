@@ -6390,3 +6390,5 @@
 "Taramadan sonra durumu değişti; artık güvenli sayılmadığı için silinmedi." = "Its state changed after the scan, so it is no longer considered safe and was not removed.";
 "Hâlâ güvenli olduğu doğrulanamadı; silinmedi." = "Could not confirm it is still safe, so it was not removed.";
 "Silme geçmişi kaydedilemedi: %@" = "The removal history could not be saved: %@";
+"Açık bir simülatör var; çalışma zamanı kaldırılırsa kapanır. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices), sonra tekrar dene." = "A simulator is running and would shut down if its runtime were removed. Shut it down first (Simulator ▸ Device ▸ Shut Down All Devices), then try again.";
+"Aynı türün daha yeni bir sürümü var, %lld gündür kullanılmadı ve seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; Apple’ın simctl aracıyla kaldırılır." = "A newer version of this kind is installed, it hasn't been used for %lld days and no SDK of the selected Xcode matches it; removed with Apple's simctl tool.";
