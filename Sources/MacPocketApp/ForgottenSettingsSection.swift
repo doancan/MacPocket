@@ -58,7 +58,7 @@ struct ForgottenSettingsSections: View {
                 }
             }
             .pocketMenuPicker()
-            Text("Otomatik durdurma yalnızca sahipsiz işlere uygulanır: açık bir terminalde, düzenleyicide ya da başka bir uygulamanın altında çalışan hiçbir şey kendiliğinden durdurulmaz. Önce bir bildirim gelir; Çalışmaya devam etsin ile vazgeçebilirsin.")
+            Text("Otomatik durdurma yalnızca sahipsiz işlere uygulanır: açık bir terminalde, düzenleyicide ya da başka bir uygulamanın altında çalışan hiçbir şey kendiliğinden durdurulmaz. Önce bir bildirim gelir; Çalışmaya devam etsin ile vazgeçebilirsin. Docker ve OrbStack sanal makineleri hiçbir zaman otomatik durdurulmaz.")
                 .font(.callout).foregroundStyle(.secondary)
         } header: { Text("Ne yapılsın") }
         .disabled(!service.settings.enabled)
@@ -177,6 +177,7 @@ struct ForgottenSettingsSections: View {
         case .executablePath(let path): path
         case .bundleID(let bundleID): bundleID
         case .simulatorUDID(let udid): String(localized: "Simülatör \(udid)")
+        case .preset: String(localized: "Hangi Java ya da Python ile çalışırsa çalışsın")
         }
     }
 

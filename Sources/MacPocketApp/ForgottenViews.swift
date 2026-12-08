@@ -40,6 +40,8 @@ struct ForgottenFindingRow: View {
     let finding: ForgottenFinding
     var service: ForgottenGuardService
     @State private var confirmStop = false
+    /// A container VM always asks, with a plain alert: "Don't ask again" must not cover losing container data.
+    @State private var confirmVirtualMachineStop = false
 
     private var isBusy: Bool { service.busy.contains(finding.key) }
 
@@ -71,7 +73,9 @@ struct ForgottenFindingRow: View {
             ignoreMenu
             if let stop = finding.stopAction {
                 Button(stopTitle(stop)) {
-                    if PocketConfirmation.stopForgottenProcess.isSkipped {
+                    if finding.containsVirtualMachine {
+                        confirmVirtualMachineStop = true
+                    } else if PocketConfirmation.stopForgottenProcess.isSkipped {
                         Task { await service.perform(stop, on: finding) }
                     } else {
                         confirmStop = true
@@ -79,13 +83,19 @@ struct ForgottenFindingRow: View {
                 }
                     .buttonStyle(.pocketSecondary)
                     .disabled(isBusy)
-                    .help(stopHelp(stop))
+                    .help(ForgottenText.stopExplanation(finding))
+                    .alert(Text(String(localized: "\(finding.title) durdurulsun mu?")), isPresented: $confirmVirtualMachineStop) {
+                        Button("Sanal makineyi durdur", role: .destructive) { Task { await service.perform(stop, on: finding) } }
+                        Button("Vazgeç", role: .cancel) {}
+                    } message: {
+                        Text(verbatim: ForgottenText.stopExplanation(finding))
+                    }
                     .pocketConfirmation(Text(String(localized: "\(finding.title) durdurulsun mu?")), isPresented: $confirmStop,
                                         skip: .stopForgottenProcess) {
                         Button(stopTitle(stop), role: .destructive) { Task { await service.perform(stop, on: finding) } }
                         Button("Vazgeç", role: .cancel) {}
                     } message: {
-                        Text(verbatim: stopHelp(stop))
+                        Text(verbatim: ForgottenText.stopExplanation(finding))
                     }
             }
         }
@@ -108,13 +118,6 @@ struct ForgottenFindingRow: View {
     private func stopTitle(_ action: ForgottenAction) -> String {
         if case .shutdownSimulator = action { return String(localized: "Kapat") }
         return String(localized: "Durdur")
-    }
-
-    private func stopHelp(_ action: ForgottenAction) -> String {
-        if case .shutdownSimulator = action {
-            return String(localized: "Simülatör Xcode’un yaptığı gibi kapatılır; açık uygulamaları kapanır.")
-        }
-        return String(localized: "Süreç ve başlattıkları önce kibarca, yanıt vermezlerse zorla durdurulur. Kaydedilmemiş işler kaybolabilir.")
     }
 }
 

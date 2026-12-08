@@ -312,7 +312,10 @@ final class ForgottenGuardService {
             return
         }
         switch action {
-        case .stop: await stopWork(finding, automatic: false)
+        case .stop:
+            // A container VM is stopped only from the app, after its own confirmation.
+            guard finding.canStopFromNotification else { showInApp(); return }
+            await stopWork(finding, automatic: false)
         case .keepRunning: snooze(finding)
         case .exempt: exempt(finding)
         case .pauseOneHour: break
@@ -324,7 +327,7 @@ final class ForgottenGuardService {
         busy.insert(finding.key)
         schedule.cancel(finding.key)
         graceDeadlines = schedule.deadlines
-        let report = await stopper.stop(finding)
+        let report = await stopper.stop(finding, automatic: automatic)
         busy.remove(finding.key)
         if automatic { detector.recordStop(of: finding, automatic: true, at: now()) }
         appendHistory(finding, kind: automatic ? .stoppedAutomatically : .stopped, outcome: .init(report.summary))
@@ -395,7 +398,7 @@ final class ForgottenGuardService {
                                                    title: ForgottenText.notificationTitle(finding, kind: kind,
                                                                                           graceSeconds: settings.autoGraceSeconds),
                                                    body: ForgottenText.notificationBody(finding, kind: kind),
-                                                   canStop: finding.stopAction != nil))
+                                                   canStop: finding.canStopFromNotification))
     }
 
     private func withdraw(_ key: ForgottenGroupKey) {
