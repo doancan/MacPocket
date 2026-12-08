@@ -144,4 +144,110 @@ import Testing
         #expect(!SystemDataScanner.isHidden("pkg.gradle.unreferenced", in: ["pkg.gradleX"]))
         #expect(!SystemDataScanner.isHidden("pkg.cargo", in: ["pkg.gradle"]))
     }
+
+    // MARK: Android SDK
+
+    @Test func onlyAVersionWrittenAsTextIsAPin() {
+        let kotlin = Rules.androidBuildScript("android {\n    ndkVersion = \"26.1.10909125\"\n    buildToolsVersion = \"34.0.0\"\n}\n")
+        #expect(kotlin == .init(isModule: true, ndkVersions: ["26.1.10909125"], buildToolsVersions: ["34.0.0"]))
+        let groovy = Rules.androidBuildScript("android {\n  ndkVersion '25.1.8937393'\n  buildToolsVersion \"33.0.1\"\n}")
+        #expect(groovy.ndkVersions == ["25.1.8937393"] && groovy.buildToolsVersions == ["33.0.1"])
+        let indirect = Rules.androidBuildScript("android {\n  ndkVersion rootProject.ext.ndkVersion\n  ndkVersion = \"$ndk\"\n  buildToolsVersion = libs.versions.tools.get()\n}")
+        #expect(indirect.isModule && indirect.ndkVersions.isEmpty && indirect.buildToolsVersions.isEmpty)
+        let commented = Rules.androidBuildScript("android {\n  // ndkVersion \"25.0.0\"\n  /* buildToolsVersion \"30.0.0\" */\n}")
+        #expect(commented.ndkVersions.isEmpty && commented.buildToolsVersions.isEmpty)
+        let root = Rules.androidBuildScript("plugins { id 'com.android.application' version '8.1.0' apply false }")
+        #expect(!root.isModule)
+    }
+
+    @Test func theNewestAndTheReferencedSdkVersionsStay() {
+        func folders(_ names: [String]) -> [Rules.Entry] { names.map { .init(name: $0, path: "/sdk/" + $0) } }
+        let ndk = folders(["25.1.8937393", "26.1.10909125", "27.0.12077973", "ndk-bundle", ".DS_Store"])
+        #expect(Rules.staleSdkVersions(ndk, referenced: []).map(\.name) == ["25.1.8937393", "26.1.10909125"])
+        #expect(Rules.staleSdkVersions(ndk, referenced: ["26.1.10909125"]).map(\.name) == ["25.1.8937393"])
+        #expect(Rules.staleSdkVersions(folders(["9.0.0", "10.0.0"]), referenced: []).map(\.name) == ["9.0.0"], "10 is newer than 9")
+        #expect(Rules.staleSdkVersions(folders(["34.0.0"]), referenced: []).isEmpty)
+        #expect(Rules.staleSdkVersions([], referenced: []).isEmpty)
+    }
+
+    private func androidHome(modules: [String]) throws -> URL {
+        let home = try makeRoot()
+        for (index, script) in modules.enumerated() {
+            try writeText("Projects/app\(index)/app/build.gradle", script, in: home)
+        }
+        for folder in ["ndk/25.1.8937393", "ndk/26.1.10909125", "ndk/27.0.12077973", "build-tools/33.0.1", "build-tools/34.0.0", "build-tools/35.0.0",
+                       "platforms/android-34", "emulator"] {
+            try write("Library/Android/sdk/\(folder)/file", in: home, bytes: 200_000)
+        }
+        return home
+    }
+
+    private let pinned = "android {\n  ndkVersion \"26.1.10909125\"\n  buildToolsVersion \"34.0.0\"\n}\n"
+
+    @Test func oldAndroidVersionsAreSafeWhenEveryModuleNamesItsVersions() async throws {
+        let home = try androidHome(modules: [pinned])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home))
+        let ndk = try #require(items.first { $0.id == "android.sdkComponents.ndk" })
+        let tools = try #require(items.first { $0.id == "android.sdkComponents.buildTools" })
+        #expect(ndk.safety == .safe && ndk.action == .removeFolder && ndk.paths.map { ($0 as NSString).lastPathComponent } == ["25.1.8937393"])
+        #expect(tools.safety == .safe && tools.paths.map { ($0 as NSString).lastPathComponent } == ["33.0.1"])
+        #expect(ndk.busyBundleIDs == ["com.google.android.studio"] && ndk.regeneration == .downloadsAgain)
+        #expect(Set(eligible(items, root: home)) == ["android.sdkComponents.ndk", "android.sdkComponents.buildTools"])
+    }
+
+    @Test func androidRowsPartitionTheSdkFoldersSoNothingIsCountedTwice() async throws {
+        let home = try androidHome(modules: [pinned])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home))
+        let rest = try #require(items.first { $0.id == "android.sdkComponents" })
+        #expect(rest.safety == .review && rest.action == .removeFolder)
+        #expect(rest.paths.map { ($0 as NSString).lastPathComponent }.sorted()
+                == ["26.1.10909125", "27.0.12077973", "34.0.0", "35.0.0", "android-34", "file"])
+        let everyChild = ["platforms", "build-tools", "ndk", "emulator"].flatMap { Rules.entries(in: home.path + "/Library/Android/sdk/" + $0).map(\.path) }
+        let paths = items.flatMap(\.paths)
+        #expect(Set(paths) == Set(everyChild) && paths.count == everyChild.count)
+        #expect(items.reduce(0) { $0 + $1.sizeBytes } == bytes(of: everyChild))
+    }
+
+    @Test func aModuleWithoutAPinMakesTheOldVersionsReviewRows() async throws {
+        let home = try androidHome(modules: [pinned, "android {\n  ndkVersion \"26.1.10909125\"\n}\n"])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home))
+        #expect(try #require(items.first { $0.id == "android.sdkComponents.ndk" }).safety == .safe)
+        #expect(try #require(items.first { $0.id == "android.sdkComponents.buildTools" }).safety == .review)
+        #expect(eligible(items, root: home) == ["android.sdkComponents.ndk"])
+    }
+
+    @Test func noAndroidModuleFoundMeansNothingIsKnownAboutDefaults() async throws {
+        let home = try androidHome(modules: [])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home))
+        #expect(items.filter { $0.id.hasPrefix("android.sdkComponents.") }.count == 2 && items.filter { $0.id.hasPrefix("android.sdkComponents.") }.allSatisfy { $0.safety == .review })
+        #expect(eligible(items, root: home).isEmpty)
+    }
+
+    @Test func anIncompleteWalkOrUnreadableScriptMakesTheOldVersionsReviewRows() async throws {
+        let home = try androidHome(modules: [pinned])
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Projects/a/b/c/d/e/f/g/x", in: home)
+        let cut = await scan(environment(root: home))
+        #expect(eligible(cut, root: home).isEmpty && cut.contains { $0.id == "android.sdkComponents.ndk" })
+        try FileManager.default.removeItem(at: home.appending(path: "Projects/a"))
+        try write("Projects/big/app/build.gradle", in: home, bytes: SystemDataToolchainRules.maximumReferenceFileBytes + 1)
+        let unreadable = await scan(environment(root: home))
+        #expect(eligible(unreadable, root: home).isEmpty && unreadable.contains { $0.id == "android.sdkComponents.ndk" })
+    }
+
+    @Test func platformsAloneStayOneReviewRowWithoutAnyWalk() async throws {
+        let home = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Library/Android/sdk/platforms/android-34/x", in: home)
+        let items = await scan(environment(root: home))
+        #expect(items.map(\.id) == ["android.sdkComponents"])
+    }
+
+    @Test func hidingTheOldSdkRowStillHidesTheRowsItBecame() {
+        #expect(SystemDataScanner.isHidden("android.sdkComponents.ndk", in: ["android.sdkComponents"]))
+    }
 }

@@ -5,13 +5,24 @@ import Foundation
 /// possibly referenced.
 struct SystemDataToolchainReferences: Equatable, Sendable {
     /// The kinds of reference a rule depends on, so one unreadable file only holds back its own rule.
-    enum Source: Hashable, Sendable { case gradle }
+    enum Source: Hashable, Sendable { case gradle, android }
 
     /// False when the directory limit, the depth limit, a cancel or an unreadable folder cut the walk short.
     var walkComplete = true
     /// Sources with a reference file that exists but could not be read or understood.
     var unreadable: Set<Source> = []
     var gradleVersions: Set<String> = []
+    /// Gradle modules with an `android { }` block, and how many of them name no NDK or build-tools version in
+    /// plain text; the Android Gradle plugin picks a default for those.
+    var androidModules = 0
+    var modulesWithoutNdkVersion = 0
+    var modulesWithoutBuildToolsVersion = 0
+    var ndkVersions: Set<String> = []
+    var buildToolsVersions: Set<String> = []
+
+    /// At least one Android module was found and each of them names the version, so none falls back to a default.
+    var everyAndroidModulePinsNdk: Bool { androidModules > 0 && modulesWithoutNdkVersion == 0 }
+    var everyAndroidModulePinsBuildTools: Bool { androidModules > 0 && modulesWithoutBuildToolsVersion == 0 }
 
     /// Versions found in `source` can be trusted to be every version in use.
     func isReliable(_ source: Source) -> Bool { walkComplete && !unreadable.contains(source) }
@@ -56,6 +67,19 @@ enum SystemDataToolchainRules {
                 if let text = readFile(file).flatMap({ String(data: $0, encoding: .utf8) }) {
                     if let version = gradleWrapperVersion(text) { references.gradleVersions.insert(version) } else { references.unreadable.insert(.gradle) }
                 } else if fm.fileExists(atPath: file) { references.unreadable.insert(.gradle) }
+            }
+            for scriptName in ["build.gradle", "build.gradle.kts"] where present.contains(scriptName) {
+                guard let text = readFile(directory + "/" + scriptName).flatMap({ String(data: $0, encoding: .utf8) }) else {
+                    references.unreadable.insert(.android)
+                    continue
+                }
+                let script = androidBuildScript(text)
+                references.ndkVersions.formUnion(script.ndkVersions)
+                references.buildToolsVersions.formUnion(script.buildToolsVersions)
+                guard script.isModule else { continue }
+                references.androidModules += 1
+                if script.ndkVersions.isEmpty { references.modulesWithoutNdkVersion += 1 }
+                if script.buildToolsVersions.isEmpty { references.modulesWithoutBuildToolsVersion += 1 }
             }
         }
 
@@ -136,11 +160,42 @@ enum SystemDataToolchainRules {
 }
 
 extension SystemDataToolchainRules {
+    // MARK: Android SDK
+
+    struct AndroidBuildScript: Equatable {
+        /// Has an `android { }` block: an app or library module, not a build's root script.
+        let isModule: Bool
+        let ndkVersions: Set<String>
+        let buildToolsVersions: Set<String>
+    }
+
+    /// What a `build.gradle` or `build.gradle.kts` says about the NDK and build-tools versions. Only a version
+    /// written out as text counts as pinned (`ndkVersion = "25.1.8937393"`); a property or an expression is
+    /// not, because it cannot be resolved here. Comments are ignored so a commented-out pin pins nothing.
+    static func androidBuildScript(_ text: String) -> AndroidBuildScript {
+        let code = text.replacing(#/(?s:/\*.*?\*/)|//[^\n]*/#, with: "")
+        let ndk = code.matches(of: #/\bndkVersion\s*=?\s*["']([0-9][^"'$\s]*)["']/#).map { String($0.output.1) }
+        let buildTools = code.matches(of: #/\bbuildToolsVersion\s*=?\s*["']([0-9][^"'$\s]*)["']/#).map { String($0.output.1) }
+        return AndroidBuildScript(isModule: code.contains(#/\bandroid\s*\{/#), ndkVersions: Set(ndk), buildToolsVersions: Set(buildTools))
+    }
+
+    /// `25.1.8937393` or `35.0.0-rc1`: a folder named after an SDK component version.
+    static func isSdkVersionFolder(_ name: String) -> Bool {
+        name.wholeMatch(of: #/\d+(?:\.\d+)+(?:-[A-Za-z0-9.]+)?/#) != nil
+    }
+
+    /// The version folders of one SDK component that can go: not referenced by a project and not the newest.
+    static func staleSdkVersions(_ folders: [Entry], referenced: Set<String>) -> [Entry] {
+        let versions = folders.filter { isSdkVersionFolder($0.name) }
+        guard let newest = versions.max(by: { $0.name.compare($1.name, options: .numeric) == .orderedAscending }) else { return [] }
+        return versions.filter { $0.name != newest.name && !referenced.contains($0.name) }
+    }
+
     // MARK: Rows that used to be one
 
     /// Rows whose folders these rules split out keep the id of the row they came from, with a suffix.
     /// Hiding the old row keeps hiding the rows it became.
-    static let legacyPrefixes = ["pkg.gradle"]
+    static let legacyPrefixes = ["pkg.gradle", "android.sdkComponents"]
 
     static func isHidden(_ id: String, in hidden: Set<String>) -> Bool {
         legacyPrefixes.contains { id.hasPrefix($0 + ".") && hidden.contains($0) }

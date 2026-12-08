@@ -4551,7 +4551,13 @@
 "Parallels disk görüntüleri; içindeki işletim sistemi ve veriler de gider." = "Parallels disk images; the operating system and data inside go too.";
 "Parallels sanal makineleri" = "Parallels virtual machines";
 "Planı Kopyala" = "Copy Plan";
-"Platformlar, derleme araçları, NDK ve emülatör; SDK Manager ile yeniden indirilir." = "Platforms, build tools, NDK and emulator; downloaded again with SDK Manager.";
+"Platformlar, kullandığın ve en yeni derleme araçları ile NDK sürümleri ve emülatör; SDK Manager ile yeniden indirilir." = "Platforms, the build-tools and NDK versions you use and the newest ones, and the emulator; downloaded again with SDK Manager.";
+"Eski Android NDK sürümleri" = "Old Android NDK versions";
+"Hiçbir projenin istemediği ve en yeni olmayan NDK sürümleri; bir proje isterse SDK Manager yeniden indirir." = "NDK versions that no project asks for and that are not the newest; SDK Manager downloads one again if a project needs it.";
+"En yeni olmayan ve sabitlenmemiş NDK sürümleri. Bazı projeler NDK sürümünü yazmıyor ve Android Gradle eklentisi onlar için kendi seçtiğini kullanıyor; bu yüzden onaylamadan silinmez. Silinen sürüm gerekirse yeniden indirilir." = "NDK versions that are not the newest and that no project pins. Some projects do not name an NDK version and the Android Gradle plugin uses whichever it picks for them, so these are not removed without your confirmation. A removed version is downloaded again if needed.";
+"Eski Android derleme araçları" = "Old Android build tools";
+"Hiçbir projenin istemediği ve en yeni olmayan derleme araçları sürümleri; bir proje isterse SDK Manager yeniden indirir." = "Build-tools versions that no project asks for and that are not the newest; SDK Manager downloads one again if a project needs it.";
+"En yeni olmayan ve sabitlenmemiş derleme araçları sürümleri. Bazı projeler sürümü yazmıyor ve Android Gradle eklentisi onlar için kendi seçtiğini kullanıyor; bu yüzden onaylamadan silinmez. Silinen sürüm gerekirse yeniden indirilir." = "Build-tools versions that are not the newest and that no project pins. Some projects do not name a version and the Android Gradle plugin uses whichever it picks for them, so these are not removed without your confirmation. A removed version is downloaded again if needed.";
 "Pod tanımlarının yerel kopyası; ilk kullanımda yeniden klonlanır ve uzun sürebilir." = "A local copy of pod definitions; cloned again on first use, which can take long.";
 "Premiere ve After Effects’in medya önbellek dosyaları; projeler açılınca yeniden oluşur." = "Premiere and After Effects media cache files; recreated when projects open.";
 "Proje derleme klasörleri" = "Project build folders";

@@ -8,11 +8,15 @@ extension SystemDataScanner {
     static func toolchainItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                                completeness: ScanCompleteness) async -> [SystemDataItem] {
         let gradleRoots = SystemDataCatalog.resolve([".gradle/wrapper/dists", ".gradle/caches"], home: env.home)
-        guard !gradleRoots.isEmpty else { return [] }
-        let references = await StorageWork.run(control) {
+        let androidRoots = SystemDataCatalog.resolve(androidSdkRoots, home: env.home)
+        guard !gradleRoots.isEmpty || !androidRoots.isEmpty else { return [] }
+        let needsReferences = !gradleRoots.isEmpty || androidRoots.contains { androidVersionedComponents.contains(($0 as NSString).lastPathComponent) }
+        let references = needsReferences ? await StorageWork.run(control) {
             SystemDataToolchainRules.collectReferences(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
-        }
-        return await gradleItems(roots: gradleRoots, references: references, env: env, control: control, links: links, completeness: completeness)
+        } : SystemDataToolchainReferences()
+        var items = await gradleItems(roots: gradleRoots, references: references, env: env, control: control, links: links, completeness: completeness)
+        items += await androidSdkItems(roots: androidRoots, references: references, env: env, control: control, links: links, completeness: completeness)
+        return items
     }
 
     // MARK: Gradle
@@ -36,6 +40,58 @@ extension SystemDataScanner {
             detail: String(localized: "Gradle’ın bağımlılık ve derleme önbellekleri ile projelerin kullandığı dağıtımlar; kaldırırsan sonraki derlemede yeniden indirilir."),
             safety: .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder, busyBundleIDs: [androidStudioBundleID])
         let rest = SystemDataToolchainRules.remainder(of: roots, excluding: Set(unreferenced.map(\.path)), flags: env.fileFlags)
+        if let item = await measure(remainderProbe, paths: rest, control: control, links: links, completeness: completeness, flags: env.fileFlags) {
+            items.append(item)
+        }
+        return items
+    }
+}
+
+extension SystemDataScanner {
+    // MARK: Android SDK
+
+    static let androidSdkRoots = ["platforms", "build-tools", "ndk", "emulator"].map { "Library/Android/sdk/" + $0 }
+    static let androidVersionedComponents: Set<String> = ["build-tools", "ndk"]
+
+    /// NDK and build-tools versions that no project pins and that are not the newest installed. They are Safe
+    /// only when every Android module found names its versions, because the Android Gradle plugin picks a
+    /// default for a module that does not; otherwise they are offered to be confirmed. The rest of the SDK
+    /// stays one Review row, listed folder by folder so the rows never cover the same bytes.
+    static func androidSdkItems(roots: [String], references: SystemDataToolchainReferences, env: SystemDataEnvironment,
+                                control: StorageScanControl, links: HardLinkRegistry, completeness: ScanCompleteness) async -> [SystemDataItem] {
+        func entries(_ component: String) -> [SystemDataToolchainRules.Entry] {
+            roots.filter { ($0 as NSString).lastPathComponent == component }.flatMap { SystemDataToolchainRules.entries(in: $0, flags: env.fileFlags) }
+        }
+        let staleNdk = SystemDataToolchainRules.staleSdkVersions(entries("ndk"), referenced: references.ndkVersions)
+        let staleBuildTools = SystemDataToolchainRules.staleSdkVersions(entries("build-tools"), referenced: references.buildToolsVersions)
+        let reliable = references.isReliable(.android)
+        let ndkSafe = reliable && references.everyAndroidModulePinsNdk
+        let buildToolsSafe = reliable && references.everyAndroidModulePinsBuildTools
+        var items: [SystemDataItem] = []
+        let ndkProbe = SystemDataProbe(
+            id: "android.sdkComponents.ndk", group: .android, title: String(localized: "Eski Android NDK sürümleri"),
+            detail: ndkSafe
+                ? String(localized: "Hiçbir projenin istemediği ve en yeni olmayan NDK sürümleri; bir proje isterse SDK Manager yeniden indirir.")
+                : String(localized: "En yeni olmayan ve sabitlenmemiş NDK sürümleri. Bazı projeler NDK sürümünü yazmıyor ve Android Gradle eklentisi onlar için kendi seçtiğini kullanıyor; bu yüzden onaylamadan silinmez. Silinen sürüm gerekirse yeniden indirilir."),
+            safety: ndkSafe ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder,
+            busyBundleIDs: [androidStudioBundleID])
+        let buildToolsProbe = SystemDataProbe(
+            id: "android.sdkComponents.buildTools", group: .android, title: String(localized: "Eski Android derleme araçları"),
+            detail: buildToolsSafe
+                ? String(localized: "Hiçbir projenin istemediği ve en yeni olmayan derleme araçları sürümleri; bir proje isterse SDK Manager yeniden indirir.")
+                : String(localized: "En yeni olmayan ve sabitlenmemiş derleme araçları sürümleri. Bazı projeler sürümü yazmıyor ve Android Gradle eklentisi onlar için kendi seçtiğini kullanıyor; bu yüzden onaylamadan silinmez. Silinen sürüm gerekirse yeniden indirilir."),
+            safety: buildToolsSafe ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder,
+            busyBundleIDs: [androidStudioBundleID])
+        for (probe, stale) in [(ndkProbe, staleNdk), (buildToolsProbe, staleBuildTools)] {
+            if let item = await measure(probe, paths: stale.map(\.path), control: control, links: links, completeness: completeness, flags: env.fileFlags) {
+                items.append(item)
+            }
+        }
+        let remainderProbe = SystemDataProbe(
+            id: "android.sdkComponents", group: .android, title: String(localized: "Android SDK bileşenleri"),
+            detail: String(localized: "Platformlar, kullandığın ve en yeni derleme araçları ile NDK sürümleri ve emülatör; SDK Manager ile yeniden indirilir."),
+            safety: .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder, busyBundleIDs: [androidStudioBundleID])
+        let rest = SystemDataToolchainRules.remainder(of: roots, excluding: Set((staleNdk + staleBuildTools).map(\.path)), flags: env.fileFlags)
         if let item = await measure(remainderProbe, paths: rest, control: control, links: links, completeness: completeness, flags: env.fileFlags) {
             items.append(item)
         }
