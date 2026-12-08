@@ -29,6 +29,9 @@ public struct SystemDataEnvironment: Sendable {
     /// Names of the processes working inside a folder (their current directory is in it). Tests inject a fixed
     /// answer; the live one reads every process the user may inspect.
     public var processesInside: @Sendable (String) -> [String] = { BuildActivity.listedTools(under: $0, toolNames: nil) ?? ["?"] }
+    /// APFS drives whose Trash and project build folders are looked at, when `includeExternalCleanup` is on.
+    public var cleanupVolumes: @Sendable () -> [URL] = SystemDataExternalVolumes.cleanupVolumeURLs
+    public var includeExternalCleanup = false
 
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
                 systemRoot: URL = URL(fileURLWithPath: "/"),
@@ -190,6 +193,7 @@ public actor SystemDataScanner {
         for item in await Self.inactiveXcodeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.finalCutItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.projectItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.externalVolumeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
         enter(String(localized: "Açıklanamayan büyük klasörler aranıyor…"))
         let covered = await collector.coveredPaths + catalogPaths

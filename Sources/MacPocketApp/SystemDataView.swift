@@ -557,6 +557,9 @@ private struct SystemDataRow: View {
 private struct SystemDataProjectsTab: View {
     let model: SystemDataViewModel
     @AppStorage(SystemDataExternalVolumes.defaultsKey) private var externalProjects = false
+    @AppStorage(SystemDataExternalVolumes.cleanupDefaultsKey) private var externalCleanup = false
+    /// Plugged-in drives formatted exFAT or FAT, named in a warning.
+    @State private var unsuitableDrives: [String] = []
 
     var body: some View {
         let selection = model.selection
@@ -568,13 +571,28 @@ private struct SystemDataProjectsTab: View {
                 Button("Boşta ve Silinmiş Projeleri Seç") { model.selectIdleProjects() }
                     .help("Klasörü artık olmayan ve 60 gündür dokunulmayan projelerin parçalarını seçer")
             }
-            VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                Toggle("Harici disklerdeki projeleri de ara", isOn: $externalProjects)
-                Text("Takılı disklerin en üstündeki Developer, Projects, Projeler, Code ve dev klasörlerine bakılır. Time Machine diskleri, ağ paylaşımları, salt okunur birimler ve Mac’in kendi diskleri taranmaz; diskin geri kalanına dokunulmaz. Değişiklik sonraki taramada geçerli olur.")
-                    .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                    Toggle("Harici disklerdeki projeleri de ara", isOn: $externalProjects)
+                    Text("Takılı disklerin en üstündeki Developer, Projects, Projeler, Code ve dev klasörlerine bakılır. Time Machine diskleri, ağ paylaşımları, salt okunur birimler ve Mac’in kendi diskleri taranmaz; diskin geri kalanına dokunulmaz. Değişiklik sonraki taramada geçerli olur.")
+                        .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                    Toggle("Harici APFS disklerin Çöp Kutusu’nu da göster", isOn: $externalCleanup)
+                    Text("Açıksa APFS biçimli harici disklerin Çöp Kutusu ve Spotlight dizini de listelenir ve bu disklerin projeleri de aranır. Hiçbiri kendiliğinden silinmez; Time Machine diskleri hiç taranmaz.")
+                        .font(.caption).foregroundStyle(Color.readableSecondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if !unsuitableDrives.isEmpty {
+                    PocketMessage("\(unsuitableDrives.joined(separator: ", ")) exFAT veya FAT biçimli; bağlantı ve izin desteği olmadığı için geliştirme için uygun değil ve taranmaz.", tone: .warning)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .pocketCard(padding: PocketSpacing.m)
+            .task {
+                unsuitableDrives = SystemDataExternalVolumes.mounted()
+                    .filter { SystemDataExternalVolumes.isEligible($0) && $0.isUnsuitableForDevelopment }
+                    .map { FileManager.default.displayName(atPath: $0.url.path) }
+            }
             let projects = model.projects
             let deleted = projects.filter(\.isDeleted)
             if !deleted.isEmpty {

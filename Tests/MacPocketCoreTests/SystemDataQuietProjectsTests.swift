@@ -267,6 +267,64 @@ import Testing
     }
 }
 
+@Suite struct SystemDataExternalCleanupTests {
+    @Test func onlyEligibleAPFSDrivesAreCleanedAndExFATIsFlagged() {
+        func volume(_ fileSystem: String, timeMachine: Bool = false) -> SystemDataExternalVolumes.Volume {
+            .init(url: URL(fileURLWithPath: "/Volumes/Ext"), isLocal: true, isInternal: false, isReadOnly: false, isRootFileSystem: false,
+                  isTimeMachineDestination: timeMachine, fileSystem: fileSystem)
+        }
+        #expect(SystemDataExternalVolumes.isCleanupEligible(volume("apfs")))
+        #expect(!SystemDataExternalVolumes.isCleanupEligible(volume("exfat")) && volume("exfat").isUnsuitableForDevelopment)
+        #expect(volume("msdos").isUnsuitableForDevelopment && !volume("apfs").isUnsuitableForDevelopment)
+        #expect(!SystemDataExternalVolumes.isCleanupEligible(volume("apfs", timeMachine: true)))
+    }
+
+    @Test func timeMachineMountPointsComeFromTmutil() {
+        let plist = """
+        <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Destinations</key><array>
+        <dict><key>MountPoint</key><string>/Volumes/Backup</string><key>Kind</key><string>Local</string></dict>
+        <dict><key>Kind</key><string>Network</string></dict></array></dict></plist>
+        """
+        #expect(SystemDataExternalVolumes.timeMachineMountPoints(plist) == ["/Volumes/Backup"])
+        #expect(SystemDataExternalVolumes.timeMachineMountPoints("garbage") == nil, "an unreadable answer is not \"no backup disks\"")
+        let none = #"<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict></dict></plist>"#
+        #expect(SystemDataExternalVolumes.timeMachineMountPoints(none) == [])
+    }
+
+    @Test func aDrivesTrashIsListedOnlyWhenSwitchedOnAndNeverForTimeMachine() async throws {
+        let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-ext-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let home = root.appending(path: "home"), drive = root.appending(path: "Drive"), backup = root.appending(path: "Backup")
+        for volume in [drive, backup] {
+            let trash = volume.appending(path: ".Trashes/\(getuid())")
+            try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+            try Data(count: 2_000_000).write(to: trash.appending(path: "old.mov"))
+        }
+        try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
+        func scan(on: Bool) async -> [SystemDataItem] {
+            var environment = SystemDataEnvironment(home: home, temporaryDirectory: home.appending(path: "tmp"), run: { executable, _ in
+                executable == "/usr/bin/tmutil"
+                    ? #"<plist version="1.0"><dict><key>Destinations</key><array><dict><key>MountPoint</key><string>\#(backup.path)</string></dict></array></dict></plist>"#
+                    : nil
+            }, capacity: { nil })
+            environment.cleanupVolumes = { [drive, backup] }
+            environment.includeExternalCleanup = on
+            var items: [SystemDataItem] = []
+            for await event in SystemDataScanner(environment: environment, maximumDuration: 60).scan() {
+                if case .finished(let report) = event { items = report.items }
+            }
+            return items
+        }
+        #expect(!(await scan(on: false)).contains { $0.id.hasPrefix("external.") })
+        let items = await scan(on: true)
+        let trash = try #require(items.first { $0.id == "external.trash.\(drive.path)" })
+        #expect(trash.group == .trash && trash.sizeBytes >= 2_000_000)
+        #expect(SystemDataAutoClean.eligible([trash]).isEmpty, "a drive's Trash is never emptied without the person")
+        #expect(!items.contains { $0.id == "external.trash.\(backup.path)" })
+    }
+}
+
 @Suite struct SystemDataLowSpaceCleanTests {
     private static let gb: Int64 = 1_000_000_000
     private let now = Date(timeIntervalSince1970: 1_800_000_000)

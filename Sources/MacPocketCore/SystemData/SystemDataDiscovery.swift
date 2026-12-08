@@ -177,7 +177,8 @@ extension SystemDataScanner {
 
     static func projectItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                              completeness: ScanCompleteness) async -> [SystemDataItem] {
-        let volumes = env.includeExternalProjects ? env.externalVolumes() : []
+        let volumes = Array(Set((env.includeExternalProjects ? env.externalVolumes() : []) + (env.includeExternalCleanup ? await externalCleanupVolumes(env: env) : [])))
+            .sorted { $0.path < $1.path }
         var found = await StorageWork.run(control) {
             var all = SystemDataProjectFinder.find(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
             for volume in volumes {

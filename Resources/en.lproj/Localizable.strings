@@ -6195,7 +6195,15 @@
 "Boş alan %@ kalmıştı; %lld güvenli öğe kaldırıldı ve %@ boşaldı." = "Only %1$@ was free; %2$lld safe items were removed, freeing %3$@.";
 "Boş alan %@ kaldı; kendiliğinden kaldırılacak güvenli öğe yok." = "Only %@ is free; there are no safe items to remove automatically.";
 "Boş alan azaldı" = "Free space is low";
+"Harici APFS disklerin Çöp Kutusu’nu da göster" = "Also show the Trash of external APFS drives";
+"Açıksa APFS biçimli harici disklerin Çöp Kutusu ve Spotlight dizini de listelenir ve bu disklerin projeleri de aranır. Hiçbiri kendiliğinden silinmez; Time Machine diskleri hiç taranmaz." = "When on, the Trash and Spotlight index of external APFS drives are listed and their projects are searched too. None of it is removed automatically; Time Machine drives are never scanned.";
+"%@ exFAT veya FAT biçimli; bağlantı ve izin desteği olmadığı için geliştirme için uygun değil ve taranmaz." = "%@ is formatted exFAT or FAT; without links and permissions it is not suited to development and is not scanned.";
 "Hepsi isteğe bağlıdır ve kapalı başlar. MacPocket’ın kendiliğinden yaptığı tek şey, açarsan güvenli temizliktir: haftada bir ya da boş alan azalınca." = "Everything here is optional and starts off. The only thing MacPocket does on its own, if you turn it on, is the safe cleanup: once a week or when free space runs low.";
 "Boş alan azalınca Güvenli öğeleri hemen temizle" = "Clean Safe items as soon as free space runs low";
 "Temizlik eşiği" = "Cleanup threshold";
 "Boş alan eşiğin altına inince aynı güvenli temizlik çalışır ve onaylarsan ne kadar daha boşalabileceğini bildirir. Aşağı inerken bir kez çalışır." = "When free space drops below the threshold, the same safe cleanup runs and a notification says how much more confirming the other items would free. It runs once on the way down.";
+"Çöp Kutusu: %@" = "Trash: %@";
+"Bu diskten Çöp’e attığın öğeler; Çöp boşaltılana kadar diskte yer kaplar ve silinince geri gelmez." = "Items you moved to the Trash from this drive; they take space on it until the Trash is emptied and don't come back once deleted.";
+"Spotlight dizini: %@" = "Spotlight index: %@";
+"Spotlight’ın bu disk için tuttuğu arama dizini; macOS yönetir." = "The search index Spotlight keeps for this drive; managed by macOS.";
+"Gerekirse Sistem Ayarları ▸ Spotlight ▸ Gizlilik’ten bu diski dizinlemeyi kapat." = "If needed, stop indexing this drive in System Settings ▸ Spotlight ▸ Privacy.";
