@@ -8,6 +8,7 @@ struct DeveloperStorageLocationView: View {
     @State private var confirmingMove = false
     @State private var confirmingUndoAll = false
     @State private var deleting: DeveloperStorageLocationModel.ToolRow?
+    @State private var undoing: DeveloperStorageLocationModel.ToolRow?
 
     var body: some View {
         ScrollView {
@@ -36,6 +37,9 @@ struct DeveloperStorageLocationView: View {
         .scrollIndicators(.automatic)
         .task { await model.load() }
         .onChange(of: model.service.record) { _, _ in Task { await model.load() } }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
+            Task { await model.refreshRunning() }
+        }
         .alert(moveTitle, isPresented: $confirmingMove) {
             Button("Taşı") { Task { await model.moveSelected() } }
             Button("Vazgeç", role: .cancel) {}
@@ -56,6 +60,25 @@ struct DeveloperStorageLocationView: View {
         } message: { row in
             Text(deleteMessage(row))
         }
+        .alert(undoTitle, isPresented: Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } }), presenting: undoing) { row in
+            Button("Geri Al") { Task { await model.undo([row.tool]) } }
+            Button("Vazgeç", role: .cancel) {}
+        } message: { row in
+            Text(undoMessage(row))
+        }
+    }
+
+    private var undoTitle: String {
+        guard let row = undoing else { return "" }
+        return String(localized: "\(row.tool.title) eski konumuna dönsün mü?")
+    }
+
+    private func undoMessage(_ row: DeveloperStorageLocationModel.ToolRow) -> String {
+        let path = ((row.entry?.originalLocation ?? "") as NSString).abbreviatingWithTildeInPath
+        if let entry = row.entry, entry.oldCopyRemoved, !row.tool.isRebuildable {
+            return String(localized: "Ayar \(path) konumuna döner. Eski kopya silindiği için veri önce harici diskten geri kopyalanır; disk takılı olmalı.")
+        }
+        return String(localized: "Ayar \(path) konumuna döner. Harici diskteki veri silinmez.")
     }
 
     // MARK: Tools
@@ -70,7 +93,7 @@ struct DeveloperStorageLocationView: View {
             VStack(spacing: 0) {
                 let rows = model.rows.filter { $0.tool != .docker }
                 ForEach(rows) { row in
-                    DeveloperStorageToolRow(model: model, row: row, onDeleteOldCopy: { deleting = row })
+                    DeveloperStorageToolRow(model: model, row: row, onDeleteOldCopy: { deleting = row }, onUndo: { undoing = row })
                     if row.id != rows.last?.id { Divider() }
                 }
             }
@@ -82,7 +105,7 @@ struct DeveloperStorageLocationView: View {
 
     private var moveBar: some View {
         HStack(alignment: .center, spacing: PocketSpacing.m) {
-            Text(planSummary).font(.callout).foregroundStyle(planProblem == nil ? .secondary : Color.orange)
+            Text(planSummary).font(.callout).foregroundStyle(planProblem == nil ? .secondary : PocketTone.warning.color)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: PocketSpacing.m)
             Button("Seçili Araçları Taşı") { confirmingMove = true }
@@ -105,6 +128,9 @@ struct DeveloperStorageLocationView: View {
     private var planSummary: String {
         if let planProblem { return planProblem }
         guard case .success(let plan)? = model.plan else {
+            if model.hasRecord, model.volume == nil {
+                return String(localized: "Geliştirici diski takılı değil; başka araç taşımak için diski tak.")
+            }
             return model.hasRecord || model.volume != nil
                 ? String(localized: "Taşımak istediğin araçları seç.")
                 : String(localized: "Önce uygun bir disk seç.")
@@ -169,7 +195,8 @@ struct DeveloperStorageLocationView: View {
         if !row.tool.isRebuildable {
             text += " " + String(localized: "Sonra geri alırsan veri harici diskten geri kopyalanır; o sırada disk takılı olmalı.")
         }
-        return text
+        // What is lost from then on: the drive holds the only copy.
+        return text + " " + row.tool.oldCopyLossWarning(size: model.oldCopySizes[row.tool].map(pocketDiskBytes) ?? String(localized: "bu veri"))
     }
 }
 
@@ -196,7 +223,7 @@ private struct DeveloperStorageVolumeCard: View {
         let connected = if case .connected = status { true } else { false }
         return HStack(alignment: .center, spacing: PocketSpacing.m) {
             Image(systemName: connected ? "externaldrive.fill" : "externaldrive.badge.xmark")
-                .font(.title2).foregroundStyle(connected ? Color.accentColor : Color.orange)
+                .font(.title2).foregroundStyle(connected ? Color.accentColor : PocketTone.warning.color)
                 .frame(width: 32).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 Text(verbatim: record.volumeName).font(.headline)
@@ -270,6 +297,7 @@ private struct DeveloperStorageToolRow: View {
     let model: DeveloperStorageLocationModel
     let row: DeveloperStorageLocationModel.ToolRow
     let onDeleteOldCopy: () -> Void
+    let onUndo: () -> Void
 
     var body: some View {
         HStack(alignment: .center, spacing: PocketSpacing.m) {
@@ -287,7 +315,7 @@ private struct DeveloperStorageToolRow: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
                     .help(row.location)
-                if let note { Text(verbatim: note).font(.caption).foregroundStyle(noteIsWarning ? Color.orange : .secondary)
+                if let note { Text(verbatim: note).font(.caption).foregroundStyle(noteIsWarning ? PocketTone.warning.color : .secondary)
                     .fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -332,7 +360,7 @@ private struct DeveloperStorageToolRow: View {
                     Button("Eski Kopyayı Sil…", role: .destructive, action: onDeleteOldCopy)
                 }
                 Divider()
-                Button("Eski Konuma Geri Al") { Task { await model.undo([row.tool]) } }
+                Button("Eski Konuma Geri Al…", action: onUndo)
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
@@ -368,14 +396,7 @@ private struct DeveloperStorageToolRow: View {
             default: return nil
             }
         }
-        switch model.skipReason(for: row.tool) {
-        case .ownerRunning(let owners)?: return String(localized: "Taşımak için önce kapat: \(owners.joined(separator: ", ")).")
-        case .travelsWith(let carrier)?: return String(localized: "\(carrier.title) ile birlikte taşınır.")
-        case .alreadyOnVolume?: return String(localized: "Zaten bu diskte.")
-        case .setInShellFile(let file)?:
-            return String(localized: "\(file) bu aracın konumunu kendisi ayarlıyor; oradaki satırı kaldırırsan taşınabilir.")
-        default: break
-        }
+        if let reason = model.skipReason(for: row.tool), reason != .guided, reason != .alreadyMoved { return reason.explanation }
         if row.tool.isLatencySensitive, let volume = model.volume, model.speed(of: volume) == .slow {
             return String(localized: "Bu disk yavaş; build'ler yavaşlar. Dahili diskte bırakman önerilir.")
         }

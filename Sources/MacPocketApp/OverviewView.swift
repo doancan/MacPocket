@@ -308,7 +308,7 @@ private struct DiskTile: View {
                 if let line = DeveloperStorageService.shared.status.line {
                     let away = if case .away = DeveloperStorageService.shared.status { true } else { false }
                     Label { Text(verbatim: line) } icon: {
-                        Image(systemName: away ? "externaldrive.badge.xmark" : "externaldrive").foregroundStyle(away ? Color.orange : .secondary)
+                        Image(systemName: away ? "externaldrive.badge.xmark" : "externaldrive").foregroundStyle(away ? PocketTone.warning.color : .secondary)
                     }
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }

@@ -140,8 +140,8 @@ struct DeveloperStoragePanelRow: View {
             .padding(.vertical, PocketSpacing.s)
             .background {
                 let shape = RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous)
-                shape.fill(Color.orange.opacity(0.10))
-                    .overlay { shape.strokeBorder(Color.orange.opacity(0.25), lineWidth: 0.5) }
+                shape.fill(PocketTone.warning.color.opacity(0.10))
+                    .overlay { shape.strokeBorder(PocketTone.warning.color.opacity(0.25), lineWidth: 0.5) }
             }
         }
     }
