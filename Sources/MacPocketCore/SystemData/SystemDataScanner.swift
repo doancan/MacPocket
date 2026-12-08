@@ -183,6 +183,7 @@ public actor SystemDataScanner {
 
         enter(String(localized: "Proje derleme klasörleri aranıyor…"))
         for item in await Self.derivedDataItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.previewItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.jetBrainsItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.inactiveXcodeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.finalCutItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }

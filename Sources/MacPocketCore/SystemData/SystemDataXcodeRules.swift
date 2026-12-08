@@ -34,3 +34,23 @@ enum SystemDataXcodeRules {
     }
 
 }
+
+extension SystemDataScanner {
+    static let xcodeBundleID = "com.apple.dt.Xcode"
+
+    // MARK: Previews
+
+    /// The SwiftUI preview simulators, removed through simctl's own preview device set so CoreSimulator keeps
+    /// its bookkeeping. Xcode must be closed: it is the only thing that runs them.
+    static func previewItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
+                             completeness: ScanCompleteness) async -> [SystemDataItem] {
+        let folder = env.home.appending(path: "Library/Developer/Xcode/UserData/Previews", directoryHint: .isDirectory)
+        guard SystemDataCatalog.isUnlinked(folder, home: env.home), let path = existingCanonicalPath(folder) else { return [] }
+        let probe = SystemDataProbe(
+            id: "xcode.previews", group: .xcode, title: String(localized: "SwiftUI önizleme aygıtları"),
+            detail: String(localized: "Canvas önizlemelerinin kullandığı simülatör kopyaları; Apple’ın simctl aracıyla silinir ve önizleme açılınca yeniden oluşur."),
+            safety: .safe, regeneration: .rebuildsLocally, locations: [],
+            action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "--set", "previews", "delete", "all"])), busyBundleIDs: [xcodeBundleID])
+        return await measure(probe, paths: [path], control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
+    }
+}

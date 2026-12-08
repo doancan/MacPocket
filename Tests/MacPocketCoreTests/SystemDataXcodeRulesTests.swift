@@ -100,6 +100,17 @@ import Testing
         return report ?? SystemDataReport(scannedAt: Date(), items: [], totalBytes: 0, freeBytes: 0, purgeableBytes: 0, complete: false)
     }
 
+    @Test func previewDevicesAreRemovedThroughSimctlWhileXcodeIsClosed() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Library/Developer/Xcode/UserData/Previews/Simulator Devices/X/data/a.bin", in: home, megabytes: 2)
+        let report = await scan(home: home) { _, _ in nil }
+        let previews = try #require(report.items.first { $0.id == "xcode.previews" })
+        #expect(previews.safety == .safe && previews.busyBundleIDs == ["com.apple.dt.Xcode"])
+        #expect(previews.action == .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "--set", "previews", "delete", "all"])))
+        #expect(SystemDataAutoClean.block(for: previews, runningBundleIDs: ["com.apple.dt.Xcode"], home: home) == .appOpen(bundleID: "com.apple.dt.Xcode"))
+    }
+
     @Test func aRuntimeSimctlCallsOutdatedAndUnusedBecomesSafe() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }

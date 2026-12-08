@@ -4477,7 +4477,6 @@
 "Bun ve Deno önbelleği" = "Bun and Deno cache";
 "Bun ve Deno’nun paket önbellekleri." = "Package caches of Bun and Deno.";
 "Bunun %@ kadarı geri gelmek için internet ister." = "%@ of this needs the internet to come back.";
-"Canvas önizlemelerinin kullandığı simülatör kopyaları; önizleme açılınca yeniden oluşur." = "Simulator copies used by canvas previews; recreated when a preview opens.";
 "Cargo kayıt defteri" = "Cargo registry";
 "Chrome cihaz içi model" = "Chrome on-device model";
 "Chrome’un cihaz içi yapay zekâ modeli; gerekince yeniden indirilir." = "Chrome’s on-device AI model; downloaded again when needed.";
@@ -6392,3 +6391,4 @@
 "Silme geçmişi kaydedilemedi: %@" = "The removal history could not be saved: %@";
 "Açık bir simülatör var; çalışma zamanı kaldırılırsa kapanır. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices), sonra tekrar dene." = "A simulator is running and would shut down if its runtime were removed. Shut it down first (Simulator ▸ Device ▸ Shut Down All Devices), then try again.";
 "Aynı türün daha yeni bir sürümü var, %lld gündür kullanılmadı ve seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; Apple’ın simctl aracıyla kaldırılır." = "A newer version of this kind is installed, it hasn't been used for %lld days and no SDK of the selected Xcode matches it; removed with Apple's simctl tool.";
+"Canvas önizlemelerinin kullandığı simülatör kopyaları; Apple’ın simctl aracıyla silinir ve önizleme açılınca yeniden oluşur." = "Simulator copies used by canvas previews; removed with Apple's simctl tool and recreated when a preview opens.";
