@@ -342,6 +342,9 @@
 "Ekranları kısa süre karart; MacPocket içindeki yanlış girişleri önle. Escape veya iki saniye basılı tutarak çık." = "Black out your displays briefly and block stray input inside MacPocket. Exit with Escape or a two-second press.";
 "Ekranları kısa süreliğine karart, yanlışlıkla tıklamayı önle." = "Black out your displays briefly and prevent accidental clicks.";
 "Ekranı da açık tut" = "Keep the display on too";
+"Yeniden başlatınca son durumu sürdür" = "Resume after restart";
+"Boşta uyku geçici olarak engellenir; süre dolunca sona erer. MacPocket kapanınca durur, yeniden açıldığında süre dolmadıysa sürer. Kalıcı ayar değişmez." = "Idle sleep is blocked temporarily and ends when the time is up. It stops when MacPocket quits and continues on relaunch if the time has not run out. No permanent setting changes.";
+"Uyanık tutma açıkken MacPocket kapanır ya da Mac yeniden başlarsa, süre dolmadıysa aynı ayarlarla geri açılır." = "If MacPocket quits or the Mac restarts while Keep Awake is on, it turns back on with the same settings unless its time has run out.";
 "Ekranı kapat" = "Turn display off";
 "Elektrik kesilip geri geldiğinde Mac kendiliğinden açılır." = "The Mac starts up on its own when power returns after an outage.";
 "Elektrik kesintisinden sonra başlat" = "Start up after a power failure";

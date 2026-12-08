@@ -40,6 +40,39 @@ actor RecordingSleepController: SleepControlling {
     override func setUp() async throws { store = try TemporaryDefaults() }
     override func tearDown() async throws { try store.remove() }
 
+    func testRelaunchResumesTheRunningManualSessionOnceWhenEnabled() async throws {
+        preferences.set(true, forKey: AwakeResume.enabledKey)
+        let first = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false, awakePreferences: preferences)
+        await first.startAwake(duration: nil, display: false)
+
+        let controller = RecordingSleepController()
+        let relaunched = PocketModel(sleepController: controller, startMonitoring: false, awakePreferences: preferences)
+        await relaunched.resumeAwakeIfNeeded()
+        await relaunched.resumeAwakeIfNeeded()
+
+        XCTAssertEqual(relaunched.awakeSession?.active, true)
+        XCTAssertEqual(relaunched.awakeSession?.keepDisplayAwake, false)
+        XCTAssertNil(relaunched.awakeSession?.endsAt)
+        let starts = await controller.starts
+        XCTAssertEqual(starts, 1, "a second call must not start another session")
+    }
+
+    func testRelaunchDoesNotResumeAfterManualStopOrWhenDisabled() async throws {
+        preferences.set(true, forKey: AwakeResume.enabledKey)
+        let first = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false, awakePreferences: preferences)
+        await first.startAwake(duration: 600)
+        await first.stopAwake()
+        let afterStop = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false, awakePreferences: preferences)
+        await afterStop.resumeAwakeIfNeeded()
+        XCTAssertNil(afterStop.awakeSession)
+
+        await first.startAwake(duration: 600)
+        preferences.set(false, forKey: AwakeResume.enabledKey)
+        let disabled = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false, awakePreferences: preferences)
+        await disabled.resumeAwakeIfNeeded()
+        XCTAssertNil(disabled.awakeSession)
+    }
+
     func testDisplayChoiceChangesTheRunningSessionInPlace() async throws {
         let controller = RecordingSleepController()
         let model = PocketModel(sleepController: controller, startMonitoring: false, awakePreferences: preferences)
