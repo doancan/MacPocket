@@ -147,6 +147,16 @@ enum SystemDataToolchainRules {
 
     static let playwrightLinksFolder = "Library/Caches/ms-playwright/.links"
 
+    enum PathState { case present, missing, unreachable }
+
+    /// Whether `path` is there. Only "no such file" means it is gone; a path that cannot be reached
+    /// (no permission, a volume that is not mounted the usual way) is unknown, not missing.
+    static func pathState(_ path: String, follow: Bool = true) -> PathState {
+        var info = stat()
+        if (follow ? stat(path, &info) : lstat(path, &info)) == 0 { return .present }
+        return errno == ENOENT || errno == ENOTDIR ? .missing : .unreachable
+    }
+
     /// Reads Playwright's own registry the way its install-time cleanup does: each file in `.links` holds the
     /// path of an installed `playwright-core` package, and that package's `browsers.json` lists the builds it
     /// uses. A link whose package is gone is skipped, as Playwright skips it; a package that is there but
@@ -166,7 +176,11 @@ enum SystemDataToolchainRules {
                 references.unreadable.insert(.playwright)
                 continue
             }
-            guard fm.fileExists(atPath: target) else { continue }
+            switch pathState(target) {
+            case .missing: continue
+            case .unreachable: references.unreadable.insert(.playwright); continue
+            case .present: break
+            }
             guard let browsers = readFile(target + "/browsers.json").flatMap(playwrightBrowsers) else {
                 references.unreadable.insert(.playwright)
                 continue
@@ -480,8 +494,11 @@ extension SystemDataToolchainRules {
         var result = FvmCacheSetting.agrees
         for location in fvmSettingsLocations {
             let file = home.appending(path: location).path
-            var info = stat()
-            guard lstat(file, &info) == 0 else { continue }
+            switch pathState(file, follow: false) {
+            case .missing: continue
+            case .unreachable: return .unreadable
+            case .present: break
+            }
             guard let object = readFile(file).flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any] else { return .unreadable }
             guard let value = object["cachePath"] else { continue }
             guard let cachePath = value as? String else { return .unreadable }

@@ -894,6 +894,24 @@ import Testing
         #expect(old.safety == .safe && names(old) == ["chromium_headless_shell-1248"])
     }
 
+    @Test func aPackageThatCannotBeReachedIsNotTakenForGone() async throws {
+        let home = try playwrightHome(projectBrowsers: nil)
+        let locked = home.appending(path: "locked")
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            try? FileManager.default.removeItem(at: home)
+        }
+        try writeText("Projects/web/node_modules/playwright-core/browsers.json", #"{"browsers": [{"name": "webkit", "revision": "2370"}]}"#, in: home)
+        let reachable = "elsewhere/node_modules/playwright-core"
+        try writeText(reachable + "/browsers.json", #"{"browsers": [{"name": "chromium", "revision": "1248"}]}"#, in: home)
+        try link(reachable, named: "ok", in: home)
+        try writeText("locked/node_modules/playwright-core/browsers.json", #"{"browsers": [{"name": "chromium", "revision": "1248"}]}"#, in: home)
+        try link("locked/node_modules/playwright-core", named: "locked", in: home)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        let old = try #require(await scan(environment(root: home)).first { $0.id == "pkg.browsers.oldPlaywright" })
+        #expect(old.safety == .review && old.detail.contains("browsers.json"))
+    }
+
     @Test func withoutAnyLivePackageInTheRegistryOldBuildsWaitForConfirmation() async throws {
         let home = try playwrightHome(projectBrowsers: nil)
         defer { try? FileManager.default.removeItem(at: home) }
