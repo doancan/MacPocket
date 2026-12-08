@@ -6410,3 +6410,12 @@
 "Docker’ın tüm imajlarını, konteynerlerini ve birimlerini tutan tek dosya. Görünen %@, diskte %@. Docker’dan bir şey silmek yeri dosyanın içinde boşaltır; Docker Desktop’ı yeniden başlatınca dosya küçülür." = "The single file that holds all of Docker’s images, containers and volumes. Apparent size %@, %@ on disk. Removing something in Docker frees space inside the file; restarting Docker Desktop lets the file shrink.";
 "OrbStack’in tüm imajlarını, konteynerlerini ve birimlerini tutan tek dosya. Görünen %@, diskte %@. Docker’dan bir şey silmek yeri dosyanın içinde boşaltır; OrbStack’i yeniden başlatınca dosya küçülebilir." = "The single file that holds all of OrbStack’s images, containers and volumes. Apparent size %@, %@ on disk. Removing something in Docker frees space inside the file; restarting OrbStack may let the file shrink.";
 "Dosyayı silme: tüm Docker verin gider. Yer açmak için aşağıdaki Docker satırlarını kullan, sonra uygulamayı yeniden başlat." = "Do not delete the file: all your Docker data would go. Use the Docker rows to free space, then restart the app.";
+
+"Eski Docker derleme önbelleği" = "Old Docker build cache";
+"7 günden uzun süredir kullanılmayan BuildKit önbelleği. Aynı adımlar yeniden derlenince oluşur; o derleme bir kez yavaşlar." = "BuildKit cache not used for over 7 days. It is rebuilt the next time those steps run, so that build is slower once.";
+"Son 7 günde kullanılmış BuildKit önbelleği; devam eden derlemelerin önbelleği kalır. Sonraki derlemeler yavaşlar." = "BuildKit cache used in the last 7 days; the cache of a build in progress stays. Later builds are slower.";
+"Eski durmuş Docker konteynerleri" = "Old stopped Docker containers";
+"3 günden uzun süredir duran konteynerler. Konteynerin kendi içindeki dosyalar da gider; imajlar ve birimler kalır, Compose konteyneri yeniden oluşturur." = "Containers stopped for over 3 days. Files inside the container go with it; images and volumes stay, and Compose recreates the container.";
+"Son 3 günde durmuş konteynerler. Konteynerin kendi içindeki dosyalar da gider; imajlar ve birimler kalır." = "Containers stopped in the last 3 days. Files inside the container go with it; images and volumes stay.";
+"Etiketsiz Docker imajları" = "Untagged Docker images";
+"Etiketi ve konteyneri olmayan imajlar, genelde eski derlemelerin kalıntısı. Gerekirse yeniden derlenir." = "Images with no tag and no container, usually left over from earlier builds. They are rebuilt if needed.";

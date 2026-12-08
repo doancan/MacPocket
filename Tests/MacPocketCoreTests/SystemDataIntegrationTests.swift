@@ -40,12 +40,12 @@ import MacPocketTestSupport
         try FileManager.default.createDirectory(at: tools, withIntermediateDirectories: true)
         let log = root.appending(path: "calls.log")
         try script("docker", in: tools, body: """
-        if [ "$1" = "system" ] && [ "$2" = "df" ]; then
-          echo '{"Reclaimable":"1.2GB (50%)","Size":"2.4GB","Type":"Images"}'
-          echo '{"Reclaimable":"500MB","Size":"500MB","Type":"Build Cache"}'
-          echo '{"Reclaimable":"3GB (100%)","Size":"3GB","Type":"Local Volumes"}'
-          echo '{"Reclaimable":"0B (0%)","Size":"10MB","Type":"Containers"}'
-        else echo "docker $*" >> '\(log.path)'; fi
+        if [ "$1" = "context" ]; then echo '"unix:///tmp/macpocket-test.sock"'; exit 0; fi
+        case "$3 $4" in
+          "system df") echo '{"Images":[{"ID":"sha256:aa","Repository":"web","Tag":"old","CreatedAt":"2020-01-01 00:00:00 +0000 UTC","Containers":"0","UniqueSize":"1.2GB"}],"Containers":[],"Volumes":[{"Name":"data","Links":"0","Size":"3GB"}],"BuildCache":[{"ID":"c1","Parent":"","InUse":"false","Shared":"false","LastUsedAt":"2020-01-01 00:00:00.5 +0000 UTC","Size":"500MB"}]}';;
+          "image ls") ;;
+          *) echo "docker $*" >> '\(log.path)';;
+        esac
         """)
         try script("ollama", in: tools, body: """
         if [ "$1" = "list" ]; then
@@ -55,18 +55,20 @@ import MacPocketTestSupport
         let items = await scan(try isolatedEnvironment(root: root, tools: tools))
         let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         #expect(byID["docker.images"]?.sizeBytes == 1_200_000_000)
-        #expect(byID["docker.buildCache"]?.safety == .safe)
+        #expect(byID["docker.buildCache.old"]?.safety == .safe)
+        #expect(byID["docker.buildCache.old"]?.sizeBytes == 500_000_000)
         #expect(byID["docker.volumes"]?.warning != nil)
-        #expect(byID["docker.containers"] == nil, "nothing reclaimable, so no row")
+        #expect(byID["docker.containers"] == nil && byID["docker.containers.old"] == nil, "no containers, so no rows")
         #expect(byID["ollama.llama3:latest"]?.sizeBytes == 4_700_000_000)
 
-        let chosen = ["docker.images", "docker.buildCache", "docker.volumes", "ollama.llama3:latest"].compactMap { byID[$0] }
+        let chosen = ["docker.images", "docker.buildCache.old", "docker.volumes", "ollama.llama3:latest"].compactMap { byID[$0] }
         #expect(chosen.count == 4)
         let outcomes = await SystemDataRemover().remove(chosen, mode: .deletePermanently, administratorPrompt: "x")
         #expect(outcomes.allSatisfy { $0.succeeded })
         let calls = Set(try String(contentsOf: log, encoding: .utf8).split(separator: "\n").map(String.init))
-        #expect(calls == ["docker image prune --all --force", "docker builder prune --all --force",
-                          "docker volume prune --force", "ollama rm llama3:latest"])
+        let pin = "-H unix:///tmp/macpocket-test.sock"
+        #expect(calls == ["docker \(pin) image prune --all --force", "docker \(pin) builder prune --all --force --filter until=168h",
+                          "docker \(pin) volume prune --force", "ollama rm llama3:latest"])
     }
 
     @Test func aFailingToolIsReportedAndDoesNotStopTheOthers() async throws {
@@ -178,45 +180,35 @@ import MacPocketTestSupport
 }
 
 @Suite struct DockerLiveTests {
-    /// Uses the real `docker` when its daemon answers (read-only: `docker system df`); nothing is pruned.
+    /// Uses the real `docker` when its daemon answers (read-only: `docker system df`, `inspect`, `image ls`);
+    /// nothing is pruned.
     ///
-    /// The scan takes about 30 seconds and asks the daemon on its own, so the daemon is read before and after
-    /// it: unchanged, the scanner must report exactly what it says; changed in the meantime (a build, a pull,
-    /// another app's containers), the scanner's figure must lie between the two real readings.
+    /// The scan asks the daemon on its own, so the daemon is read before and after it: the build cache rows
+    /// together must match what the daemon calls reclaimable (it prints four digits, hence the tolerance), and
+    /// every command a row would run is pinned to the local socket.
     @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: "/opt/homebrew/bin/docker")))
-    func theScannerReportsWhatARealDockerDaemonSaysIsReclaimable() async throws {
-        guard let before = await Self.reclaimable() else { return }   // daemon not running
-        #expect(!before.isEmpty, "the real output must parse")
+    func theScannerReportsWhatARealDockerDaemonSaysIsReclaimableAndPinsEveryCommand() async throws {
+        guard let before = await Self.reclaimableBuildCache() else { return }   // daemon not running
         var items: [SystemDataItem] = []
         for await event in SystemDataScanner(environment: SystemDataEnvironment(toolSearchPaths: ["/opt/homebrew/bin"], capacity: { nil })).scan() {
             if case .finished(let report) = event { items = report.items.filter { $0.group == .docker } }
         }
-        let after = try #require(await Self.reclaimable(), "the daemon stopped answering during the scan")
-        for id in Set(before.keys).union(after.keys) {
-            let low = min(before[id] ?? 0, after[id] ?? 0), high = max(before[id] ?? 0, after[id] ?? 0)
-            let reported = items.first { $0.id == id }?.sizeBytes ?? 0
-            #expect((low...high).contains(reported), "\(id): scanner \(reported), daemon \(before[id] ?? 0) before and \(after[id] ?? 0) after")
+        let after = try #require(await Self.reclaimableBuildCache(), "the daemon stopped answering during the scan")
+        let reported = items.filter { $0.id.hasPrefix("docker.buildCache") }.reduce(0) { $0 + $1.sizeBytes }
+        let low = Double(min(before, after)) * 0.99, high = Double(max(before, after)) * 1.01
+        #expect((low...high).contains(Double(reported)), "build cache rows \(reported), daemon \(before) before and \(after) after")
+        for case .run(let command) in items.map(\.action) {
+            #expect(command.arguments.first == "-H" && command.arguments.dropFirst().first?.hasPrefix("unix:///") == true, "\(command.displayLine)")
         }
-        // Every reported item is a kind the daemon had something reclaimable in, before or after.
-        #expect(items.allSatisfy { (before[$0.id] ?? 0) > 0 || (after[$0.id] ?? 0) > 0 }, "\(items.map(\.id))")
     }
 
-    /// Reclaimable bytes by scanner item id, as the daemon reports them now; nil when it does not answer.
-    private static func reclaimable() async -> [String: Int64]? {
-        guard let df = await SystemDataEnvironment.liveRunner("/opt/homebrew/bin/docker", ["system", "df", "--format", "{{json .}}"]) else {
-            return nil
+    private static func reclaimableBuildCache() async -> Int64? {
+        guard let df = await SystemDataEnvironment.liveRunner("/opt/homebrew/bin/docker", ["system", "df", "--format", "{{json .}}"]) else { return nil }
+        for line in df.split(whereSeparator: \.isNewline) {
+            guard let object = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any], object["Type"] as? String == "Build Cache" else { continue }
+            return (object["Reclaimable"] as? String).flatMap { $0.split(separator: " ").first.map(String.init) }.flatMap(SystemDataParsers.bytes(fromHumanSize:)) ?? 0
         }
-        var bytes: [String: Int64] = [:]
-        for entry in SystemDataParsers.dockerUsage(df) where entry.reclaimableBytes > 0 {
-            let id = switch entry.kind {
-            case .images: "docker.images"
-            case .buildCache: "docker.buildCache"
-            case .containers: "docker.containers"
-            case .volumes: "docker.volumes"
-            }
-            bytes[id] = entry.reclaimableBytes
-        }
-        return bytes
+        return 0
     }
 }
 

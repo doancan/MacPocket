@@ -38,6 +38,223 @@ enum SystemDataDockerRules {
     }
 }
 
+// MARK: - Engine endpoint
+
+extension SystemDataDockerRules {
+    /// The socket path of the active endpoint when it is a local unix socket, read from
+    /// `docker context inspect --format '{{json .Endpoints.docker.Host}}'`. Nil for no answer or any other
+    /// endpoint (tcp, ssh), so no command is ever generated for an engine that is not on this Mac.
+    static func localSocketPath(contextHost output: String?) -> String? {
+        guard let output, let data = output.trimmingCharacters(in: .whitespacesAndNewlines).data(using: .utf8),
+              let host = (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) as? String,
+              host.hasPrefix("unix:///") else { return nil }
+        let path = String(host.dropFirst("unix://".count))
+        guard !path.contains("\0"), !path.contains("\n"), !path.split(separator: "/").contains("..") else { return nil }
+        return path
+    }
+
+    /// Every generated command starts with this, so a later `docker context use` cannot redirect it.
+    static func hostArguments(socket: String) -> [String] { ["-H", "unix://" + socket] }
+}
+
+// MARK: - Engine usage (`docker system df -v --format json`)
+
+extension SystemDataDockerRules {
+    struct Image: Equatable {
+        let id: String
+        let repository: String
+        let tag: String
+        let created: Date?
+        let containers: Int
+        let uniqueBytes: Int64
+        var isTagged: Bool { repository != "<none>" && tag != "<none>" }
+    }
+
+    struct Container: Equatable {
+        let id: String
+        let name: String
+        let writableBytes: Int64
+        /// Comma-joined `key=value` pairs, as Docker prints them.
+        let labels: String
+    }
+
+    struct Volume: Equatable {
+        let name: String
+        let links: Int
+        let bytes: Int64
+    }
+
+    struct CacheRecord: Equatable {
+        let id: String
+        let parents: [String]
+        let inUse: Bool
+        let shared: Bool
+        let lastUsed: Date?
+        let bytes: Int64
+    }
+
+    struct Usage: Equatable {
+        let images: [Image]
+        let containers: [Container]
+        let volumes: [Volume]
+        let buildCache: [CacheRecord]
+    }
+
+    /// Reads the verbose disk usage. Nil when the output is not the expected JSON or any image or container
+    /// entry cannot be read: a list with a hole in it could hide something that is in use.
+    static func usage(_ output: String?) -> Usage? {
+        guard let output, let root = (try? JSONSerialization.jsonObject(with: Data(output.utf8))) as? [String: Any] else { return nil }
+        func entries(_ key: String) -> [[String: Any]] { (root[key] as? [[String: Any]]) ?? [] }
+        func text(_ entry: [String: Any], _ key: String) -> String? { entry[key] as? String }
+        func size(_ entry: [String: Any], _ key: String) -> Int64 {
+            text(entry, key).flatMap { $0.split(separator: " ").first.map(String.init) }.flatMap(SystemDataParsers.bytes(fromHumanSize:)) ?? 0
+        }
+        var images: [Image] = []
+        for entry in entries("Images") {
+            guard let id = text(entry, "ID"), let repository = text(entry, "Repository"), let tag = text(entry, "Tag"),
+                  let containers = text(entry, "Containers").flatMap({ Int($0) }) else { return nil }
+            images.append(Image(id: id, repository: repository, tag: tag, created: text(entry, "CreatedAt").flatMap(date(fromEngineText:)),
+                                containers: containers, uniqueBytes: size(entry, "UniqueSize")))
+        }
+        var containers: [Container] = []
+        for entry in entries("Containers") {
+            guard let id = text(entry, "ID"), let name = text(entry, "Names") else { return nil }
+            containers.append(Container(id: id, name: name, writableBytes: size(entry, "Size"), labels: text(entry, "Labels") ?? ""))
+        }
+        let volumes = entries("Volumes").compactMap { entry -> Volume? in
+            guard let name = text(entry, "Name"), let links = text(entry, "Links").flatMap({ Int($0) }) else { return nil }
+            return Volume(name: name, links: links, bytes: size(entry, "Size"))
+        }
+        let cache = entries("BuildCache").compactMap { entry -> CacheRecord? in
+            guard let id = text(entry, "ID") else { return nil }
+            return CacheRecord(id: id, parents: (text(entry, "Parent") ?? "").split(separator: ",").map(String.init),
+                               inUse: text(entry, "InUse") != "false", shared: text(entry, "Shared") != "false",
+                               lastUsed: text(entry, "LastUsedAt").flatMap(date(fromEngineText:)), bytes: size(entry, "Size"))
+        }
+        return Usage(images: images, containers: containers, volumes: volumes, buildCache: cache)
+    }
+
+    /// `2026-11-19 11:34:06.005107 +0000 UTC` and `2026-12-08 01:39:09 +0300 +03`: date, time, numeric zone.
+    static func date(fromEngineText text: String) -> Date? {
+        let parts = text.split(separator: " ")
+        guard parts.count >= 3 else { return nil }
+        let time = parts[1].split(separator: ".").first.map(String.init) ?? String(parts[1])
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss Z"
+        return formatter.date(from: "\(parts[0]) \(time) \(parts[2])")
+    }
+}
+
+// MARK: - Build cache
+
+extension SystemDataDockerRules {
+    static let oldBuildCacheHours = 168
+
+    /// What Docker itself counts as reclaimable: not in use and not shared with another record.
+    static func reclaimableBuildCacheBytes(_ records: [CacheRecord]) -> Int64 {
+        records.filter { !$0.inUse && !$0.shared }.reduce(0) { $0 + $1.bytes }
+    }
+
+    /// Reclaimable records last used more than a week ago, minus any a newer record is built on (a parent
+    /// stays while something that is not going away needs it). A record with no known last use is not old.
+    static func oldBuildCacheBytes(_ records: [CacheRecord], now: Date) -> Int64 {
+        let cutoff = now.addingTimeInterval(-Double(oldBuildCacheHours) * 3_600)
+        func isOld(_ record: CacheRecord) -> Bool { !record.inUse && (record.lastUsed.map { $0 < cutoff } ?? false) }
+        let byID = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var needed = Set<String>()
+        var pending = records.filter { !isOld($0) }.flatMap(\.parents)
+        while let id = pending.popLast() {
+            guard needed.insert(id).inserted, let record = byID[id] else { continue }
+            pending += record.parents
+        }
+        return records.filter { isOld($0) && !$0.shared && !needed.contains($0.id) }.reduce(0) { $0 + $1.bytes }
+    }
+}
+
+// MARK: - Containers
+
+extension SystemDataDockerRules {
+    static let stoppedContainerHours = 72
+
+    struct InspectedContainer: Equatable {
+        let id: String
+        let status: String
+        let finished: Date?
+        let created: Date?
+        let imageID: String
+
+        var isStopped: Bool { status == "exited" || status == "created" }
+
+        /// Stopped for longer than `hours`. A container that ran counts from when it stopped, a never-started one
+        /// from when it was created; an unreadable date is not old.
+        func isStopped(forMoreThan hours: Int, now: Date) -> Bool {
+            guard isStopped else { return false }
+            let since = status == "created" ? created : finished
+            return since.map { now.timeIntervalSince($0) > Double(hours) * 3_600 } ?? false
+        }
+    }
+
+    static let inspectFormat = "{{.Id}} {{.State.Status}} {{.State.FinishedAt}} {{.Created}} {{.Image}}"
+
+    /// One line per container in the order asked. Nil when a line is missing or malformed: nothing is then
+    /// known about how long any container has been stopped.
+    static func inspectedContainers(_ output: String?, count: Int) -> [InspectedContainer]? {
+        guard let output else { return nil }
+        let lines = output.split(whereSeparator: \.isNewline)
+        guard lines.count == count else { return nil }
+        var result: [InspectedContainer] = []
+        for line in lines {
+            let words = line.split(separator: " ", omittingEmptySubsequences: true)
+            guard words.count == 5 else { return nil }
+            result.append(InspectedContainer(id: String(words[0]), status: String(words[1]), finished: isoDate(String(words[2])),
+                                             created: isoDate(String(words[3])), imageID: String(words[4])))
+        }
+        return result
+    }
+
+    /// An ISO date as `docker inspect` prints it; the zero date of a container that never stopped is no date.
+    static func isoDate(_ text: String) -> Date? {
+        let withoutFraction = text.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression)
+        guard let date = ISO8601DateFormatter().date(from: withoutFraction), date.timeIntervalSince1970 > 0 else { return nil }
+        return date
+    }
+
+    static func shortID(_ id: String) -> String { String(id.prefix(12)) }
+}
+
+// MARK: - Dangling images
+
+extension SystemDataDockerRules {
+    struct DanglingImage: Equatable {
+        let id: String
+        let bytes: Int64
+    }
+
+    /// Reads `docker image ls --filter dangling=true --no-trunc --format json`, one object per line. Nil when a
+    /// line cannot be read; empty output is a real "none".
+    static func danglingImages(_ output: String?) -> [DanglingImage]? {
+        guard let output else { return nil }
+        var images: [DanglingImage] = []
+        for line in output.split(whereSeparator: \.isNewline) {
+            guard let object = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
+                  let id = object["ID"] as? String else { return nil }
+            images.append(DanglingImage(id: id, bytes: (object["Size"] as? String).flatMap(SystemDataParsers.bytes(fromHumanSize:)) ?? 0))
+        }
+        return images
+    }
+
+    /// What pruning them frees: the layers only they hold (`UniqueSize`), so layers shared with a kept image
+    /// are not promised. An image a container uses stays, so it does not count.
+    static func danglingImageBytes(_ dangling: [DanglingImage], usage: Usage) -> Int64 {
+        let known = Dictionary(usage.images.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return dangling.reduce(0) { total, image in
+            guard let match = known[image.id] else { return total + image.bytes }
+            return match.containers > 0 ? total : total + match.uniqueBytes
+        }
+    }
+}
+
 extension SystemDataScanner {
     static let dockerDesktopDiskImageID = "docker.diskImage"
     static let orbStackDiskImageID = "docker.orbstack.diskImage"
@@ -63,6 +280,113 @@ extension SystemDataScanner {
                 safety: .manual, regeneration: .doesNotReturn, paths: [path], sizeBytes: size.allocatedBytes,
                 action: .manual(hint: String(localized: "Dosyayı silme: tüm Docker verin gider. Yer açmak için aşağıdaki Docker satırlarını kullan, sonra uygulamayı yeniden başlat.")),
                 busyBundleIDs: []))
+        }
+        return items
+    }
+}
+
+extension SystemDataScanner {
+    static let dockerBuildCacheID = "docker.buildCache"
+    static let dockerOldBuildCacheID = "docker.buildCache.old"
+    static let dockerDanglingImagesID = "docker.danglingImages"
+    static let dockerContainersID = "docker.containers"
+    static let dockerOldContainersID = "docker.containers.old"
+
+    /// Docker rows. Everything is asked of one engine, the one on the active local unix socket, and every command
+    /// is pinned to that socket. Without the CLI, an answer, or a local endpoint there are no rows; and when a
+    /// probe fails its rows are left out rather than guessed.
+    static func dockerItems(env: SystemDataEnvironment) async -> [SystemDataItem] {
+        guard let docker = SystemDataCatalog.executable(named: "docker", in: env.toolSearchPaths),
+              let socket = SystemDataDockerRules.localSocketPath(
+                contextHost: await env.run(docker, ["context", "inspect", "--format", "{{json .Endpoints.docker.Host}}"])) else { return [] }
+        let host = SystemDataDockerRules.hostArguments(socket: socket)
+        guard let usage = SystemDataDockerRules.usage(await env.run(docker, host + ["system", "df", "-v", "--format", "json"])) else { return [] }
+        let now = env.now()
+        let inspected = usage.containers.isEmpty ? [] : SystemDataDockerRules.inspectedContainers(
+            await env.run(docker, host + ["inspect", "--type", "container", "--format", SystemDataDockerRules.inspectFormat] + usage.containers.map(\.id)),
+            count: usage.containers.count)
+        let dangling = SystemDataDockerRules.danglingImages(
+            await env.run(docker, host + ["image", "ls", "--filter", "dangling=true", "--no-trunc", "--format", "json"]))
+
+        var items: [SystemDataItem] = []
+        items += dockerBuildCacheItems(docker: docker, host: host, records: usage.buildCache, now: now)
+        items += dockerContainerItems(docker: docker, host: host, containers: usage.containers, inspected: inspected, now: now)
+        if let dangling, let item = dockerDanglingImagesItem(docker: docker, host: host, dangling: dangling, usage: usage) { items.append(item) }
+        items += dockerLegacyItems(docker: docker, host: host, usage: usage)
+        return items
+    }
+
+    private static func dockerBuildCacheItems(docker: String, host: [String], records: [SystemDataDockerRules.CacheRecord], now: Date) -> [SystemDataItem] {
+        let total = SystemDataDockerRules.reclaimableBuildCacheBytes(records)
+        let old = min(total, SystemDataDockerRules.oldBuildCacheBytes(records, now: now))
+        var items: [SystemDataItem] = []
+        if old > 0 {
+            items.append(SystemDataItem(
+                id: dockerOldBuildCacheID, group: .docker, title: String(localized: "Eski Docker derleme önbelleği"),
+                detail: String(localized: "7 günden uzun süredir kullanılmayan BuildKit önbelleği. Aynı adımlar yeniden derlenince oluşur; o derleme bir kez yavaşlar."),
+                safety: .safe, regeneration: .rebuildsLocally, paths: [], sizeBytes: old,
+                action: .run(SystemDataCommand(docker, host + ["builder", "prune", "--all", "--force", "--filter", "until=\(SystemDataDockerRules.oldBuildCacheHours)h"]))))
+        }
+        if total - old > 0 {
+            items.append(SystemDataItem(
+                id: dockerBuildCacheID, group: .docker, title: String(localized: "Docker derleme önbelleği"),
+                detail: String(localized: "Son 7 günde kullanılmış BuildKit önbelleği; devam eden derlemelerin önbelleği kalır. Sonraki derlemeler yavaşlar."),
+                safety: .review, regeneration: .rebuildsLocally, paths: [], sizeBytes: total - old,
+                action: .run(SystemDataCommand(docker, host + ["builder", "prune", "--all", "--force"]))))
+        }
+        return items
+    }
+
+    private static func dockerContainerItems(docker: String, host: [String], containers: [SystemDataDockerRules.Container],
+                                             inspected: [SystemDataDockerRules.InspectedContainer]?, now: Date) -> [SystemDataItem] {
+        guard let inspected else { return [] }
+        let sizes = Dictionary(containers.map { ($0.id, $0.writableBytes) }, uniquingKeysWith: { first, _ in first })
+        let stopped = inspected.filter(\.isStopped)
+        let old = stopped.filter { $0.isStopped(forMoreThan: SystemDataDockerRules.stoppedContainerHours, now: now) }
+        let oldIDs = Set(old.map(\.id))
+        let rest = stopped.filter { !oldIDs.contains($0.id) }
+        func row(_ id: String, _ list: [SystemDataDockerRules.InspectedContainer], title: String, detail: String, safety: SystemDataSafety) -> SystemDataItem? {
+            guard !list.isEmpty else { return nil }
+            return SystemDataItem(id: id, group: .docker, title: title, detail: detail, safety: safety, regeneration: .doesNotReturn, paths: [],
+                                  sizeBytes: list.reduce(0) { $0 + (sizes[$1.id] ?? 0) },
+                                  action: .run(SystemDataCommand(docker, host + ["rm"] + list.map { SystemDataDockerRules.shortID($0.id) })))
+        }
+        return [row(dockerOldContainersID, old, title: String(localized: "Eski durmuş Docker konteynerleri"),
+                    detail: String(localized: "3 günden uzun süredir duran konteynerler. Konteynerin kendi içindeki dosyalar da gider; imajlar ve birimler kalır, Compose konteyneri yeniden oluşturur."),
+                    safety: .safe),
+                row(dockerContainersID, rest, title: String(localized: "Durmuş Docker konteynerleri"),
+                    detail: String(localized: "Son 3 günde durmuş konteynerler. Konteynerin kendi içindeki dosyalar da gider; imajlar ve birimler kalır."),
+                    safety: .review)].compactMap { $0 }
+    }
+
+    private static func dockerDanglingImagesItem(docker: String, host: [String], dangling: [SystemDataDockerRules.DanglingImage],
+                                                 usage: SystemDataDockerRules.Usage) -> SystemDataItem? {
+        let bytes = SystemDataDockerRules.danglingImageBytes(dangling, usage: usage)
+        guard bytes > 0 else { return nil }
+        return SystemDataItem(
+            id: dockerDanglingImagesID, group: .docker, title: String(localized: "Etiketsiz Docker imajları"),
+            detail: String(localized: "Etiketi ve konteyneri olmayan imajlar, genelde eski derlemelerin kalıntısı. Gerekirse yeniden derlenir."),
+            safety: .safe, regeneration: .rebuildsLocally, paths: [], sizeBytes: bytes,
+            action: .run(SystemDataCommand(docker, host + ["image", "prune", "--force"])))
+    }
+
+    /// Images and volumes keep their earlier whole-engine rows (now pinned to the socket) until their own rules land.
+    private static func dockerLegacyItems(docker: String, host: [String], usage: SystemDataDockerRules.Usage) -> [SystemDataItem] {
+        let images = usage.images.filter { $0.containers == 0 }.reduce(0) { $0 + $1.uniqueBytes }
+        let volumes = usage.volumes.filter { $0.links == 0 }.reduce(0) { $0 + $1.bytes }
+        var items: [SystemDataItem] = []
+        if images > 0 {
+            items.append(SystemDataItem(id: "docker.images", group: .docker, title: String(localized: "Kullanılmayan Docker imajları"),
+                                        detail: String(localized: "Hiçbir konteynerin kullanmadığı imajlar; gerekince yeniden çekilir."),
+                                        safety: .review, regeneration: .downloadsAgain, paths: [], sizeBytes: images,
+                                        action: .run(SystemDataCommand(docker, host + ["image", "prune", "--all", "--force"]))))
+        }
+        if volumes > 0 {
+            items.append(SystemDataItem(id: "docker.volumes", group: .docker, title: String(localized: "Kullanılmayan Docker birimleri"),
+                                        detail: String(localized: "Hiçbir konteynere bağlı olmayan birimler."),
+                                        safety: .review, regeneration: .doesNotReturn, paths: [], sizeBytes: volumes,
+                                        action: .run(SystemDataCommand(docker, host + ["volume", "prune", "--force"])),
+                                        warning: String(localized: "Veritabanları verilerini birimlerde tutar; silinen veri geri gelmez.")))
         }
         return items
     }
