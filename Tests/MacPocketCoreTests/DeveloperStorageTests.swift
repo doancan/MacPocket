@@ -39,6 +39,12 @@ private func record(_ entries: DeveloperStorageEntry...) -> DeveloperStorageReco
         #expect(DeveloperStorageTool.huggingFaceHub.setting == .environment("HF_HUB_CACHE"))
     }
 
+    @Test func xcodeBuildServicesLeftRunningAfterXcodeQuitsDoNotBlockAMove() {
+        for tool in [DeveloperStorageTool.xcodeDerivedData, .xcodeArchives, .xcodeCompilationCache] {
+            #expect(tool.ownerProcessNames == ["Xcode", "xcodebuild"])
+        }
+    }
+
     @Test func folderNamesAreUnique() {
         let names = DeveloperStorageTool.allCases.map(\.folderName)
         #expect(Set(names).count == names.count)

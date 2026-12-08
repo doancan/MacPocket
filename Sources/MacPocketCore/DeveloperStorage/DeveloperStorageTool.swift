@@ -103,11 +103,13 @@ public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Ident
         self == .xcodeDerivedData || self == .xcodeCompilationCache
     }
 
-    /// Processes that hold this data open or rewrite the setting; nothing moves while one runs.
+    /// Processes that hold this data open or rewrite the setting; nothing moves while one runs. Xcode's build
+    /// services are left out: Xcode Service keeps them alive for weeks after Xcode quits, and a build they run
+    /// mid-copy is caught by the copy's before-and-after check.
     public var ownerProcessNames: Set<String> {
         switch self {
         case .xcodeDerivedData, .xcodeArchives, .xcodeCompilationCache:
-            ["Xcode", "xcodebuild", "XCBBuildService", "SWBBuildService"]
+            ["Xcode", "xcodebuild"]
         case .goBuildCache, .goModuleCache: ["go", "gopls"]
         case .npmCache: ["npm", "npx"]
         case .homebrewCache: ["brew"]
