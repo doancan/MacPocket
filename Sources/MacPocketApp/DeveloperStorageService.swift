@@ -28,7 +28,7 @@ final class DeveloperStorageService {
     @ObservationIgnored private let mountedVolumes: @Sendable () -> [SystemDataExternalVolumes.Volume]
 
     init(engine: DeveloperStorageEngine = DeveloperStorageEngine(),
-         mountedVolumes: @escaping @Sendable () -> [SystemDataExternalVolumes.Volume] = { SystemDataExternalVolumes.mounted() }) {
+         mountedVolumes: @escaping @Sendable () -> [SystemDataExternalVolumes.Volume] = { SystemDataExternalVolumes.mounted(detailed: true) }) {
         self.engine = engine
         self.mountedVolumes = mountedVolumes
     }

@@ -49,24 +49,32 @@ public enum SystemDataExternalVolumes {
     }
 
     /// Mounted volumes read from the system. Reading only asks for resource values; nothing is opened or
-    /// walked.
-    public static func mounted() -> [Volume] {
-        let keys: [URLResourceKey] = [.volumeIsLocalKey, .volumeIsInternalKey, .volumeIsReadOnlyKey, .volumeIsRootFileSystemKey,
-                                      .volumeUUIDStringKey, .volumeLocalizedNameKey, .volumeTypeNameKey,
-                                      .volumeAvailableCapacityForImportantUsageKey]
+    /// walked. `detailed` adds what the developer storage location needs (UUID, name, format, free space and
+    /// the disk image check); it costs a DiskArbitration lookup per local volume, so the projects search
+    /// leaves it out.
+    public static func mounted(detailed: Bool = false) -> [Volume] {
+        var keys: [URLResourceKey] = [.volumeIsLocalKey, .volumeIsInternalKey, .volumeIsReadOnlyKey, .volumeIsRootFileSystemKey]
+        if detailed {
+            keys += [.volumeUUIDStringKey, .volumeLocalizedNameKey, .volumeTypeNameKey, .volumeAvailableCapacityForImportantUsageKey]
+        }
         let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
-        let session = DASessionCreate(kCFAllocatorDefault)
+        let session = detailed ? DASessionCreate(kCFAllocatorDefault) : nil
         return urls.compactMap { url in
             guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
             let timeMachine = FileManager.default.fileExists(atPath: url.appending(path: "Backups.backupdb").path)
                 || FileManager.default.fileExists(atPath: url.appending(path: ".com.apple.timemachine.supported").path)
-            return Volume(url: url, isLocal: values.volumeIsLocal ?? false, isInternal: values.volumeIsInternal ?? true,
+            let isLocal = values.volumeIsLocal ?? false
+            // Network volumes are refused anyway; asking one for its free space can stall.
+            let available = detailed && isLocal ? values.volumeAvailableCapacityForImportantUsage : nil
+            let diskImage = isLocal ? session.map { isDiskImage(url, session: $0) } ?? false : false
+            return Volume(url: url, isLocal: isLocal, isInternal: values.volumeIsInternal ?? true,
                           isReadOnly: values.volumeIsReadOnly ?? true, isRootFileSystem: values.volumeIsRootFileSystem ?? false,
                           isTimeMachineDestination: timeMachine, uuid: values.volumeUUIDString, name: values.volumeLocalizedName,
-                          fileSystem: values.volumeTypeName?.lowercased() ?? "", isDiskImage: session.map { isDiskImage(url, session: $0) } ?? false,
-                          availableBytes: values.volumeAvailableCapacityForImportantUsage)
+                          fileSystem: values.volumeTypeName?.lowercased() ?? "", isDiskImage: diskImage, availableBytes: available)
         }
     }
+
+    public static func eligibleVolumeURLs() -> [URL] { mounted().filter(isEligible).map(\.url) }
 
     /// Disk images report "Disk Image" as their device protocol.
     private static func isDiskImage(_ url: URL, session: DASession) -> Bool {
@@ -75,6 +83,4 @@ public enum SystemDataExternalVolumes {
         let deviceProtocol = (description[kDADiskDescriptionDeviceProtocolKey as String] as? String)?.trimmingCharacters(in: .whitespaces)
         return deviceProtocol == "Disk Image"
     }
-
-    public static func eligibleVolumeURLs() -> [URL] { mounted().filter(isEligible).map(\.url) }
 }
