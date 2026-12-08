@@ -125,8 +125,8 @@ public actor DeveloperStorageEngine {
         let current = try await settings.read(item.tool)
         guard DeveloperStoragePlanner.samePath(current, item.originalValue) else { throw DeveloperStorageEngineError.settingChanged }
         switch item.mode {
-        case .copy: try await mover.copy(from: item.source, to: item.destination)
-        case .switchOnly: try mover.createFolder(item.destination)
+        case .copy: try await mover.copy(from: item.source, to: item.destination, within: volume.url.path)
+        case .switchOnly: try mover.createFolder(item.destination, within: volume.url.path)
         }
         guard volumeUUID(item.destination) == uuid else { throw DeveloperStorageCopyError.notOnVolume(item.destination) }
 

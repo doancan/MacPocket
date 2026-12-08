@@ -175,6 +175,40 @@ import Testing
 }
 
 @Suite struct DeveloperStorageMoverTests {
+    @Test func aLinkPlantedOnTheVolumeIsNotFollowed() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = try makeTree(root.appending(path: "Archives"))
+        let volume = root.appending(path: "Volume")
+        let elsewhere = root.appending(path: "Home")
+        try FileManager.default.createDirectory(at: volume, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: volume.appending(path: "MacPocket Developer").path, withDestinationPath: elsewhere.path)
+        let destination = volume.appending(path: "MacPocket Developer/Xcode Archives").path
+        await #expect(throws: DeveloperStorageCopyError.unsafeDestination(volume.appending(path: "MacPocket Developer").path)) {
+            try await DeveloperStorageMover().copy(from: source.path, to: destination, within: volume.path)
+        }
+        #expect(throws: DeveloperStorageCopyError.self) { try DeveloperStorageMover().createFolder(destination, within: volume.path) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: elsewhere.path).isEmpty)
+    }
+
+    @Test func aFileInPlaceOfAFolderOnTheVolumeIsRefused() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let volume = root.appending(path: "Volume")
+        try FileManager.default.createDirectory(at: volume, withIntermediateDirectories: true)
+        let blocker = volume.appending(path: "MacPocket Developer").path
+        try Data("x".utf8).write(to: URL(fileURLWithPath: blocker))
+        #expect(throws: DeveloperStorageCopyError.unsafeDestination(blocker)) {
+            try DeveloperStorageMover().createFolder(blocker + "/npm", within: volume.path)
+        }
+        #expect(throws: DeveloperStorageCopyError.notOnVolume("/elsewhere/npm")) {
+            try DeveloperStorageMover().createFolder("/elsewhere/npm", within: volume.path)
+        }
+        try DeveloperStorageMover().createFolder(volume.appending(path: "Other/npm").path, within: volume.path)
+        #expect(FileManager.default.fileExists(atPath: volume.appending(path: "Other/npm").path))
+    }
+
     @Test func copiesVerifiesAndLeavesTheSourceAlone() async throws {
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }

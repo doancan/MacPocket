@@ -7,6 +7,7 @@ public enum DeveloperStorageCopyError: Error, LocalizedError, Equatable {
     case sourceChanged
     case notOnVolume(String)
     case sourceIsLink(String)
+    case unsafeDestination(String)
 
     public var errorDescription: String? {
         switch self {
@@ -16,6 +17,8 @@ public enum DeveloperStorageCopyError: Error, LocalizedError, Equatable {
         case .sourceChanged: String(localized: "Veri kopyalanırken değişti; ayar değiştirilmedi. Araç kapalıyken yeniden dene.")
         case .notOnVolume(let path): String(localized: "Hedef seçilen diskte değil: \(path)")
         case .sourceIsLink(let path): String(localized: "Kaynak bir sembolik bağlantı; MacPocket bağlantıları taşımaz: \(path)")
+        case .unsafeDestination(let path):
+            String(localized: "Hedef yolda bir sembolik bağlantı ya da klasör olmayan bir öğe var; MacPocket oraya yazmaz: \(path)")
         }
     }
 }
@@ -38,9 +41,11 @@ public struct DeveloperStorageMover: Sendable {
 
     /// Makes `destination` hold a verified copy of `source`. A missing source only creates the folder, so the
     /// tool starts there. An empty destination folder is reused, one that already holds the same data (an
-    /// earlier attempt) is accepted, and anything else in the way is refused.
-    public func copy(from source: String, to destination: String) async throws {
+    /// earlier attempt) is accepted, and anything else in the way is refused. With `volumeRoot`, every folder
+    /// between it and `destination` must be a real folder on that volume (see ``makeFolders(to:within:)``).
+    public func copy(from source: String, to destination: String, within volumeRoot: String? = nil) async throws {
         if (try? FileManager.default.destinationOfSymbolicLink(atPath: source)) != nil { throw DeveloperStorageCopyError.sourceIsLink(source) }
+        if let volumeRoot { try Self.makeFolders(to: destination, within: volumeRoot) }
         let sourceExists = FileManager.default.fileExists(atPath: source)
         if sourceExists, isNonEmptyFolder(destination), Self.fingerprint(of: destination) == Self.fingerprint(of: source) { return }
         try prepare(destination)
@@ -77,7 +82,8 @@ public struct DeveloperStorageMover: Sendable {
     }
 
     /// Creates the folder a switched tool starts filling.
-    public func createFolder(_ destination: String) throws {
+    public func createFolder(_ destination: String, within volumeRoot: String? = nil) throws {
+        if let volumeRoot { try Self.makeFolders(to: destination, within: volumeRoot) }
         try prepare(destination)
         try FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
     }
@@ -93,6 +99,32 @@ public struct DeveloperStorageMover: Sendable {
             try? FileManager.default.removeItem(atPath: destination + "/.DS_Store")
         }
         try FileManager.default.createDirectory(atPath: (destination as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+    }
+
+    /// Creates the folders from `volumeRoot` down to `path` one at a time, never following a link: each one
+    /// must be a real folder on the same device as `volumeRoot`, so a link planted on the volume (say, the
+    /// "MacPocket Developer" folder pointing into the home folder) cannot redirect what MacPocket writes.
+    static func makeFolders(to path: String, within volumeRoot: String) throws {
+        // Plain string comparison: standardizingPath drops "/private" only from paths that exist.
+        let root = volumeRoot.hasSuffix("/") ? String(volumeRoot.dropLast()) : volumeRoot
+        let components = path.hasPrefix(root + "/") ? path.dropFirst(root.count + 1).split(separator: "/") : []
+        guard !components.isEmpty, !components.contains(where: { $0 == ".." || $0 == "." }) else {
+            throw DeveloperStorageCopyError.notOnVolume(path)
+        }
+        var rootInfo = stat()
+        guard stat(root, &rootInfo) == 0 else { throw DeveloperStorageCopyError.notOnVolume(path) }
+        var current = root
+        for component in components {
+            current += "/" + component
+            var info = stat()
+            if lstat(current, &info) != 0 {
+                guard errno == ENOENT, mkdir(current, 0o755) == 0 || errno == EEXIST, lstat(current, &info) == 0 else {
+                    throw DeveloperStorageCopyError.copyFailed(String(cString: strerror(errno)) + ": " + current)
+                }
+            }
+            guard info.st_mode & S_IFMT == S_IFDIR else { throw DeveloperStorageCopyError.unsafeDestination(current) }
+            guard info.st_dev == rootInfo.st_dev else { throw DeveloperStorageCopyError.notOnVolume(current) }
+        }
     }
 
     // MARK: Fingerprint
