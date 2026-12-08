@@ -10,13 +10,14 @@ extension SystemDataScanner {
                                processEnvironment: [String: String] = ProcessInfo.processInfo.environment) async -> [SystemDataItem] {
         async let homebrew = homebrewItems(env: env, control: control, links: links, completeness: completeness)
         async let uv = uvItems(env: env, control: control, links: links, completeness: completeness)
+        async let metro = metroItems(env: env, control: control, links: links, completeness: completeness)
         let gradleRoots = SystemDataCatalog.resolve([".gradle/wrapper/dists", ".gradle/caches"], home: env.home)
         let androidRoots = SystemDataCatalog.resolve(androidSdkRoots, home: env.home)
         let flutterSDKs = flutterSDKFolders(env: env, processEnvironment: processEnvironment)
         let terraformCache = SystemDataCatalog.resolve([terraformPluginCache], home: env.home).first
         let browserRoots = SystemDataCatalog.resolve(browserCacheLocations, home: env.home)
         let playwrightCache = browserRoots.first { $0.hasSuffix("/ms-playwright") }
-        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || !browserRoots.isEmpty else { return await homebrew + uv }
+        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || !browserRoots.isEmpty else { return await homebrew + uv + metro }
         let needsReferences = !gradleRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || playwrightCache != nil || androidRoots.contains { androidVersionedComponents.contains(($0 as NSString).lastPathComponent) }
         let references = needsReferences ? await StorageWork.run(control) {
             SystemDataToolchainRules.collectReferences(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
@@ -28,7 +29,7 @@ extension SystemDataScanner {
             items += await terraformItems(cacheFolder: terraformCache, references: references, env: env, control: control, links: links, completeness: completeness)
         }
         items += await playwrightItems(roots: browserRoots, references: references, env: env, control: control, links: links, completeness: completeness)
-        return await homebrew + uv + items
+        return await homebrew + uv + metro + items
     }
 
     // MARK: Gradle
@@ -291,5 +292,42 @@ extension SystemDataScanner {
             items.append(item)
         }
         return items
+    }
+}
+
+extension SystemDataScanner {
+    // MARK: Metro and Expo
+
+    static let metroIdleDays = 1
+
+    /// Metro's temporary caches, one row for the ones nobody touched for a day. The day is checked again when
+    /// the row is removed, so a bundler that wakes up in between keeps its cache. The "temporary files" row
+    /// leaves these names out, so no byte is in both.
+    static func metroItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
+                           completeness: ScanCompleteness) async -> [SystemDataItem] {
+        guard let temporary = existingCanonicalPath(env.temporaryDirectory) else { return [] }
+        let cutoff = env.now().addingTimeInterval(-Double(metroIdleDays) * 86_400)
+        let found = await StorageWork.run(control) { () -> (paths: [String], measurement: StorageMeasurement, lastUse: Date?) in
+            var total = StorageMeasurement()
+            var idle: [String] = []
+            var newest: Date?
+            for entry in SystemDataToolchainRules.entries(in: temporary, flags: env.fileFlags) where SystemDataToolchainRules.isMetroCacheName(entry.name) {
+                var info = stat()
+                guard lstat(entry.path, &info) == 0, case .at(let lastUse) = SystemDataDownloads.lastUse(entry.path, control: control),
+                      lastUse < cutoff else { continue }
+                total.add(measureEntry(entry.path, info: info, control: control, links: links))
+                idle.append(entry.path)
+                newest = max(newest ?? lastUse, lastUse)
+            }
+            return (idle, total, newest)
+        }
+        completeness.note(found.measurement)
+        guard found.measurement.allocatedBytes > 0 else { return [] }
+        return [SystemDataItem(
+            id: "temp.metro", group: .temporary, title: String(localized: "Metro ve Expo önbelleği"),
+            detail: String(localized: "React Native ve Expo’nun paketleyicisi Metro’nun geçici klasördeki önbelleği; en az bir gündür kullanılmıyor. Sonraki paketlemede yeniden oluşur, ilk paketleme yavaş olur."),
+            safety: .safe, regeneration: .rebuildsLocally, paths: found.paths, sizeBytes: found.measurement.allocatedBytes,
+            lastActivity: found.lastUse,
+            action: .removeIfUntouched(days: metroIdleDays))]
     }
 }

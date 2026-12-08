@@ -188,6 +188,14 @@ enum SystemDataToolchainRules {
 }
 
 extension SystemDataToolchainRules {
+    // MARK: Metro
+
+    /// The caches Metro and the Expo tools keep in the temporary folder: the transform cache and the
+    /// file-system maps (`metro-file-map-…`, `haste-map-…`). All of them are rebuilt on the next bundle.
+    static func isMetroCacheName(_ name: String) -> Bool {
+        name == "metro-cache" || name.hasPrefix("metro-file-map-") || name.hasPrefix("haste-map-")
+    }
+
     // MARK: Playwright
 
     /// The browser builds a `playwright-core/browsers.json` lists, named like the folders in

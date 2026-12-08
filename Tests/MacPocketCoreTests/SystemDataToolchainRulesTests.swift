@@ -27,10 +27,12 @@ import Testing
     }
 
     private func environment(root: URL, run: @escaping SystemDataEnvironment.CommandRunner = { _, _ in nil },
-                             toolSearchPaths: [String] = []) -> SystemDataEnvironment {
+                             toolSearchPaths: [String] = [], now: Date = Date()) -> SystemDataEnvironment {
         SystemDataEnvironment(home: root, systemRoot: root, temporaryDirectory: root.appending(path: "tmp"), toolSearchPaths: toolSearchPaths,
-                              run: run, capacity: { nil })
+                              run: run, now: { now }, capacity: { nil })
     }
+
+    private var inTenDays: Date { Date().addingTimeInterval(10 * 86_400) }
 
     private func scan(_ env: SystemDataEnvironment, processEnvironment: [String: String] = [:]) async -> [SystemDataItem] {
         await SystemDataScanner.toolchainItems(env: env, control: StorageScanControl(maximumDuration: 30, maximumEntries: 1_000_000),
@@ -692,5 +694,61 @@ import Testing
 
     @Test func hidingTheOldBrowsersRowStillHidesTheRowsItBecame() {
         #expect(SystemDataScanner.isHidden("pkg.browsers.oldPlaywright", in: ["pkg.browsers"]))
+    }
+
+    // MARK: Metro and Expo
+
+    @Test func metroCacheNamesAreTheTransformCacheAndTheFileMaps() {
+        for name in ["metro-cache", "metro-file-map-ab12", "haste-map-metro-1-2"] { #expect(Rules.isMetroCacheName(name), "\(name)") }
+        for name in ["metro-cache-x", "metro", "haste", "my-haste-map-1", "react-native-packager-cache"] { #expect(!Rules.isMetroCacheName(name), "\(name)") }
+    }
+
+    private func metroHome() throws -> URL {
+        let home = try makeRoot()
+        for name in ["metro-cache/a/b", "metro-file-map-ab12", "haste-map-x-1", "other-cache/z"] { try write("tmp/\(name)", in: home, bytes: 200_000) }
+        return home
+    }
+
+    @Test func idleMetroCachesAreOneSafeRowCheckedAgainWhenRemoved() async throws {
+        let home = try metroHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home, now: inTenDays))
+        let row = try #require(items.first { $0.id == "temp.metro" })
+        #expect(row.safety == .safe && row.action == .removeIfUntouched(days: 1) && row.lastActivity != nil)
+        #expect(names(row) == ["haste-map-x-1", "metro-cache", "metro-file-map-ab12"])
+        #expect(eligible(items, root: home) == ["temp.metro"])
+    }
+
+    @Test func aCacheTouchedWithinTheLastDayIsLeftOut() async throws {
+        let home = try metroHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home))
+        #expect(items.isEmpty, "everything was written just now")
+    }
+
+    @Test func theTemporaryFilesRowLeavesMetroCachesToTheMetroRowSoNothingIsCountedTwice() async throws {
+        let home = try metroHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let old = Date().addingTimeInterval(-10 * 86_400)
+        for name in ["metro-cache", "metro-file-map-ab12", "haste-map-x-1", "other-cache"] {
+            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: home.path + "/tmp/" + name)
+        }
+        for file in ["metro-cache/a/b", "metro-file-map-ab12", "haste-map-x-1", "other-cache/z"] {
+            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: home.path + "/tmp/" + file)
+        }
+        let control = StorageScanControl(maximumDuration: 30, maximumEntries: 1_000_000)
+        let env = environment(root: home, now: inTenDays)
+        let temporary = try #require(await SystemDataScanner.temporaryItems(env: env, control: control, links: HardLinkRegistry(), completeness: ScanCompleteness()).first)
+        let metro = try #require(await SystemDataScanner.metroItems(env: env, control: control, links: HardLinkRegistry(), completeness: ScanCompleteness()).first)
+        #expect(temporary.sizeBytes == bytes(of: [home.path + "/tmp/other-cache"]))
+        #expect(temporary.sizeBytes < metro.sizeBytes, "only other-cache is left in the temporary row")
+        #expect(temporary.sizeBytes + metro.sizeBytes == bytes(of: ["metro-cache", "metro-file-map-ab12", "haste-map-x-1", "other-cache"].map { home.path + "/tmp/" + $0 }))
+    }
+
+    @Test func withoutMetroCachesThereIsNoRow() async throws {
+        let home = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("tmp/other/x", in: home)
+        #expect(await scan(environment(root: home, now: inTenDays)).isEmpty)
     }
 }
