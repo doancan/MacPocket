@@ -6404,3 +6404,9 @@
 "Simülatörlerdeki uygulama verileri ve girişler geri gelmez." = "App data and sign-ins on the simulators don’t come back.";
 "Bu aygıtlardan biri yeniden bağlanınca Xcode simge dosyalarını baştan kopyalar; ilk bağlantı uzun sürer." = "When one of these devices connects again, Xcode copies its symbol files from scratch; the first connection takes a long time.";
 "dSYM dosyaları da silinir; bu derlemelerin çökme raporları artık çözülemez." = "The dSYM files go too; crash reports from these builds can no longer be symbolicated.";
+
+"Docker Desktop disk dosyası" = "Docker Desktop disk file";
+"OrbStack disk dosyası" = "OrbStack disk file";
+"Docker’ın tüm imajlarını, konteynerlerini ve birimlerini tutan tek dosya. Görünen %@, diskte %@. Docker’dan bir şey silmek yeri dosyanın içinde boşaltır; Docker Desktop’ı yeniden başlatınca dosya küçülür." = "The single file that holds all of Docker’s images, containers and volumes. Apparent size %@, %@ on disk. Removing something in Docker frees space inside the file; restarting Docker Desktop lets the file shrink.";
+"OrbStack’in tüm imajlarını, konteynerlerini ve birimlerini tutan tek dosya. Görünen %@, diskte %@. Docker’dan bir şey silmek yeri dosyanın içinde boşaltır; OrbStack’i yeniden başlatınca dosya küçülebilir." = "The single file that holds all of OrbStack’s images, containers and volumes. Apparent size %@, %@ on disk. Removing something in Docker frees space inside the file; restarting OrbStack may let the file shrink.";
+"Dosyayı silme: tüm Docker verin gider. Yer açmak için aşağıdaki Docker satırlarını kullan, sonra uygulamayı yeniden başlat." = "Do not delete the file: all your Docker data would go. Use the Docker rows to free space, then restart the app.";
