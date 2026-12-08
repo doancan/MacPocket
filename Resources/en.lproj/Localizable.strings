@@ -4512,7 +4512,9 @@
 "Go modülleri ve derleme önbelleği" = "Go modules and build cache";
 "Go’nun indirdiği modüller ve derleme önbelleği." = "Modules Go downloaded and its build cache.";
 "Gradle önbelleği" = "Gradle cache";
-"Gradle’ın bağımlılık ve derleme önbellekleri ile indirdiği dağıtımlar." = "Gradle’s dependency and build caches and the distributions it downloaded.";
+"Gradle’ın bağımlılık ve derleme önbellekleri ile projelerin kullandığı dağıtımlar; kaldırırsan sonraki derlemede yeniden indirilir." = "Gradle’s dependency and build caches and the distributions projects use; if you remove them they are downloaded again on the next build.";
+"Kullanılmayan Gradle sürümleri" = "Unused Gradle versions";
+"Hiçbir projenin Gradle sarmalayıcısının istemediği Gradle sürümleri ve önbellekleri; bir proje o sürümü isterse yeniden indirilir ve ilk derleme uzar." = "Gradle versions and caches that no project’s Gradle wrapper asks for; if a project needs one it is downloaded again and its first build takes longer.";
 "Günlükler ve tanılama" = "Logs and diagnostics";
 "Güvenlileri Seç" = "Select Safe";
 "Henüz geri gelen bir şey yok." = "Nothing has come back yet.";

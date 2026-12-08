@@ -187,6 +187,7 @@ public actor SystemDataScanner {
         for item in await Self.inactiveXcodeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.finalCutItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.projectItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.toolchainItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
         enter(String(localized: "Açıklanamayan büyük klasörler aranıyor…"))
         let covered = await collector.coveredPaths + catalogPaths
@@ -242,6 +243,7 @@ public actor SystemDataScanner {
     static func isHidden(_ id: String, in hidden: Set<String>) -> Bool {
         if hidden.contains(id) { return true }
         if id == SystemDataDerivedData.remainderID, hidden.contains(SystemDataDerivedData.legacyID) { return true }
+        if SystemDataToolchainRules.isHidden(id, in: hidden) { return true }
         return ["ai.huggingface", SystemDataDerivedData.legacyID].contains { id.hasPrefix($0 + ".") && hidden.contains($0) }
     }
 

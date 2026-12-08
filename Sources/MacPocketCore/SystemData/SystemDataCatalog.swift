@@ -50,7 +50,7 @@ enum SystemDataCatalog {
 
     /// Bump when a rule that lives in code changes what a saved row may do (discovered rows, per-app cache
     /// rows, the one-tap rule). Catalog rows change `revision` on their own.
-    private static let rulesVersion = 2
+    private static let rulesVersion = 5
 
     /// The rules a report was made with: every catalog row's safety, action, locations and owning apps, plus
     /// `rulesVersion`. A saved report with another revision is not shown, since its rows would be offered with
@@ -119,10 +119,6 @@ enum SystemDataCatalog {
         .init(id: "pkg.cocoapodsSpecs", group: .packages, title: String(localized: "CocoaPods spec deposu"),
               detail: String(localized: "Pod tanımlarının yerel kopyası; ilk kullanımda yeniden klonlanır ve uzun sürebilir."),
               safety: .review, regeneration: .downloadsAgain, locations: [".cocoapods/repos"], action: .removeContents),
-        .init(id: "pkg.gradle", group: .packages, title: String(localized: "Gradle önbelleği"),
-              detail: String(localized: "Gradle’ın bağımlılık ve derleme önbellekleri ile indirdiği dağıtımlar."),
-              safety: .review, regeneration: .downloadsAgain, locations: [".gradle/caches", ".gradle/wrapper/dists"], action: .removeContents,
-              busyBundleIDs: ["com.google.android.studio"]),
         .init(id: "pkg.cargo", group: .packages, title: String(localized: "Cargo kayıt defteri"),
               detail: String(localized: "İndirilen Rust crate’leri ve git bağımlılıkları."),
               safety: .review, regeneration: .downloadsAgain, locations: [".cargo/registry", ".cargo/git"], action: .removeContents),
