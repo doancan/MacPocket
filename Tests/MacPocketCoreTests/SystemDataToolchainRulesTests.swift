@@ -570,7 +570,7 @@ import Testing
         let (home, tools) = try brewHome()
         defer { try? FileManager.default.removeItem(at: home) }
         let log = CommandLog()
-        let env = environment(root: home, run: brewRunner(output: cacheOnlyDryRun(home), log: log), toolSearchPaths: [tools])
+        let env = environment(root: home, run: brewRunner(output: regenerableDryRun(home), log: log), toolSearchPaths: [tools])
         let items = await scan(env)
         let row = try #require(items.first { $0.id == "pkg.homebrew" })
         #expect(items.filter { $0.id == "pkg.homebrew" }.count == 1)
@@ -581,19 +581,29 @@ import Testing
         #expect(eligible(items, root: home) == ["pkg.homebrew"])
     }
 
-    private func cacheOnlyDryRun(_ home: URL) -> String {
+    private func regenerableDryRun(_ home: URL) -> String {
         "Would remove: \(home.path)/Library/Caches/Homebrew/downloads/pkg.tar (300KB)\n==> This operation would free approximately 2.5MB of disk space.\n"
     }
 
-    @Test func dryRunLinesAreSortedIntoCacheOldVersionsAndEverythingElse() {
+    @Test func dryRunLinesAreSortedIntoRegenerableFilesOldVersionsAndEverythingElse() {
         let cache = "/Users/me/Library/Caches/Homebrew"
-        func scope(_ lines: [String]) -> Rules.HomebrewCleanupScope? {
-            Rules.homebrewCleanupScope(dryRunOutput: (lines + ["==> This operation would free approximately 1MB of disk space."]).joined(separator: "\n"), cacheFolder: cache)
+        let logs = "/Users/me/Library/Logs/Homebrew"
+        let ruby = "/opt/homebrew/Library/Homebrew/vendor/portable-ruby"
+        func scope(_ lines: [String], current: String? = "4.0.8") -> Rules.HomebrewCleanupScope? {
+            Rules.homebrewCleanupScope(dryRunOutput: (lines + ["==> This operation would free approximately 1MB of disk space."]).joined(separator: "\n"),
+                                       cacheFolder: cache, logsFolder: logs, currentPortableRuby: { $0 == ruby ? current : nil })
         }
-        #expect(scope(["Would remove: \(cache)/downloads/a--b.tar.gz (1.2MB)", "Would remove: \(cache)/Cask/x.dmg (3MB)"]) == .cacheOnly)
+        #expect(scope(["Would remove: \(cache)/downloads/a--b.tar.gz (1.2MB)", "Would remove: \(cache)/Cask/x.dmg (3MB)"]) == .regenerableOnly)
+        #expect(scope(["Would remove: \(logs)/node (64B)", "Would remove: \(ruby)/4.0.7 (1,707 files, 34.6MB)",
+                       "Would remove: \(ruby)/4.0.7_1 (1,707 files, 34.6MB)", "Would remove: \(cache)/a (1MB)"]) == .regenerableOnly)
+        #expect(scope(["Would remove: \(ruby)/4.0.8 (1,707 files, 34.6MB)"]) == .beyondCache, "the Ruby in use is never counted as old")
+        #expect(scope(["Would remove: \(ruby)/4.0.7 (1,707 files, 34.6MB)"], current: nil) == .beyondCache, "an unreadable current link proves nothing")
+        #expect(scope(["Would remove: \(ruby)/current (1 file, 1B)"]) == .beyondCache)
+        #expect(scope(["Would remove: \(ruby)/4.0.7/lib/ruby (1MB)"]) == .beyondCache, "only whole version folders count")
+        #expect(scope(["Would remove: /tmp/vendor/portable-ruby/4.0.7 (1MB)"]) == .beyondCache, "only Homebrew's own vendor folder counts")
+        #expect(scope(["Would remove: \(logs)/../Other/file (1MB)"]) == .beyondCache, "a path that only looks like it is in the logs")
         #expect(scope(["Would remove: \(cache)/a (1MB)", "Would remove: /opt/homebrew/Cellar/node/22.1.0 (2,345 files, 80MB)"]) == .oldInstalledVersions)
-        #expect(scope(["Would remove: /opt/homebrew/Caskroom/firefox/120.0 (1 file, 300MB)", "Would remove: /Users/me/Library/Logs/Homebrew/node (64B)"]) == .oldInstalledVersions)
-        #expect(scope(["Would remove: /Users/me/Library/Logs/Homebrew/node (64B)"]) == .beyondCache)
+        #expect(scope(["Would remove: /opt/homebrew/Caskroom/firefox/120.0 (1 file, 300MB)", "Would remove: \(logs)/node (64B)"]) == .oldInstalledVersions)
         #expect(scope(["Would remove (broken link): /opt/homebrew/bin/old"]) == .beyondCache)
         #expect(scope(["Would remove: \(cache)/../Other/file (1MB)"]) == .beyondCache, "a path that only looks like it is in the cache")
         #expect(scope(["Would remove: something odd"]) == nil)
@@ -603,14 +613,17 @@ import Testing
     @Test func oldVersionsOfInstalledPackagesMakeTheHomebrewRowWaitForConfirmation() async throws {
         let (home, tools) = try brewHome()
         defer { try? FileManager.default.removeItem(at: home) }
-        let output = cacheOnlyDryRun(home) + "Would remove: /opt/homebrew/Cellar/node/22.1.0 (2,345 files, 80MB)\n"
+        let output = regenerableDryRun(home) + "Would remove: /opt/homebrew/Cellar/node/22.1.0 (2,345 files, 80MB)\n"
         let items = await scan(environment(root: home, run: brewRunner(output: output, log: CommandLog()), toolSearchPaths: [tools]))
         let row = try #require(items.first { $0.id == "pkg.homebrew" })
         #expect(row.safety == .review && row.regeneration == .doesNotReturn && row.warning?.contains("eski sürümleri") == true)
         #expect(!row.detail.contains("dokunmaz") && eligible(items, root: home).isEmpty)
-        let logs = cacheOnlyDryRun(home) + "Would remove: \(home.path)/Library/Logs/Homebrew/node (64B)\n"
+        let logs = regenerableDryRun(home) + "Would remove: \(home.path)/Library/Logs/Homebrew/node (64B)\n"
         let logRow = try #require(await scan(environment(root: home, run: brewRunner(output: logs, log: CommandLog()), toolSearchPaths: [tools])).first)
-        #expect(logRow.safety == .review && logRow.warning?.contains("günlükleri") == true)
+        #expect(logRow.safety == .safe && logRow.warning == nil, "install logs are made again by brew")
+        let links = regenerableDryRun(home) + "Would remove (broken link): /opt/homebrew/bin/old\n"
+        let linkRow = try #require(await scan(environment(root: home, run: brewRunner(output: links, log: CommandLog()), toolSearchPaths: [tools])).first)
+        #expect(linkRow.safety == .review && linkRow.warning?.contains("Önbellek dışındaki") == true)
     }
 
     @Test func aFailingOrUnreadableDryRunNeverFallsBackToASafeFolderRow() async throws {
@@ -1199,7 +1212,7 @@ import Testing
     @Test func homebrewIsReprovedByItsDryRunAndAFailingRunIsUnknown() async throws {
         let (home, tools) = try brewHome()
         defer { try? FileManager.default.removeItem(at: home) }
-        let freed = cacheOnlyDryRun(home)
+        let freed = regenerableDryRun(home)
         let row = try #require(await scan(environment(root: home, run: brewRunner(output: freed, log: CommandLog()), toolSearchPaths: [tools])).first)
         #expect(row.safety == .safe)
         func answer(_ output: String?) async -> Bool? {

@@ -365,37 +365,58 @@ extension SystemDataToolchainRules {
         return Int64(number * pow(1024, Double(exponent)))
     }
 
-    /// What `brew cleanup --dry-run` would remove besides Homebrew's download cache.
+    /// What `brew cleanup --dry-run` would remove besides what Homebrew makes again on its own.
     enum HomebrewCleanupScope: Equatable {
-        /// Every listed path is inside the cache folder.
-        case cacheOnly
-        /// Something outside the cache that is not an installed package: logs, Homebrew's old bundled Ruby,
-        /// broken links.
+        /// Every listed path is something Homebrew makes again: its download cache, its install logs, or a
+        /// bundled Ruby it no longer uses.
+        case regenerableOnly
+        /// Something else that is not an installed package, such as broken links.
         case beyondCache
         /// An old version of an installed formula or cask (`Cellar`, `Caskroom`).
         case oldInstalledVersions
     }
 
-    /// Classifies every "Would remove" line of a dry run against `cacheFolder`. Nil when a line names no path
-    /// that can be read, or when no path is listed: then what the cleanup would touch is unknown.
-    static func homebrewCleanupScope(dryRunOutput: String, cacheFolder: String) -> HomebrewCleanupScope? {
-        let cachePrefix = URL(fileURLWithPath: cacheFolder).standardized.path + "/"
-        var scope = HomebrewCleanupScope.cacheOnly
+    /// Classifies every "Would remove" line of a dry run. Nil when a line names no path that can be read, or
+    /// when no path is listed: then what the cleanup would touch is unknown.
+    /// - Parameters:
+    ///   - logsFolder: `~/Library/Logs/Homebrew`; brew writes a log folder per install and makes it again.
+    ///   - currentPortableRuby: the version folder the `current` link in a `portable-ruby` folder points to,
+    ///     nil when unreadable. A bundled Ruby counts as old only when it is not the one in use.
+    static func homebrewCleanupScope(dryRunOutput: String, cacheFolder: String, logsFolder: String,
+                                     currentPortableRuby: (String) -> String? = currentPortableRubyVersion) -> HomebrewCleanupScope? {
+        let regenerablePrefixes = [cacheFolder, logsFolder].map { URL(fileURLWithPath: $0).standardized.path + "/" }
+        var scope = HomebrewCleanupScope.regenerableOnly
         var listed = 0
         for line in dryRunOutput.split(whereSeparator: \.isNewline) {
             let text = line.trimmingCharacters(in: .whitespaces)
             guard text.hasPrefix("Would ") else { continue }
             guard let path = homebrewRemovedPath(text) else { return nil }
             listed += 1
-            if path.hasPrefix(cachePrefix) { continue }
+            if regenerablePrefixes.contains(where: path.hasPrefix) || isOldPortableRuby(path, current: currentPortableRuby) { continue }
             let components = path.split(separator: "/")
             if components.contains("Cellar") || components.contains("Caskroom") {
                 scope = .oldInstalledVersions
-            } else if scope == .cacheOnly {
+            } else if scope == .regenerableOnly {
                 scope = .beyondCache
             }
         }
         return listed > 0 ? scope : nil
+    }
+
+    /// A version folder right inside Homebrew's `vendor/portable-ruby` that the `current` link does not point to.
+    static func isOldPortableRuby(_ path: String, current: (String) -> String?) -> Bool {
+        let url = URL(fileURLWithPath: path)
+        let parent = url.deletingLastPathComponent().path
+        let name = url.lastPathComponent
+        guard parent.hasSuffix("/Library/Homebrew/vendor/portable-ruby"), !name.isEmpty, name != "current", !name.hasPrefix("."),
+              let inUse = current(parent) else { return false }
+        return name != inUse
+    }
+
+    /// The version folder `<folder>/current` links to.
+    static func currentPortableRubyVersion(_ folder: String) -> String? {
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: folder + "/current") else { return nil }
+        return URL(fileURLWithPath: target).lastPathComponent
     }
 
     /// The absolute path in `Would remove: /path (12KB)` or `Would remove (broken link): /path`, standardized.

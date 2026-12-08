@@ -61,8 +61,9 @@ extension SystemDataToolchainRules {
               let output = await env.run(command.executable, command.arguments + ["--dry-run"]),
               let bytes = homebrewFreedBytes(dryRunOutput: output) else { return nil }
         guard bytes > 0 else { return false }
-        guard let scope = homebrewCleanupScope(dryRunOutput: output, cacheFolder: cacheFolder) else { return nil }
-        return scope == .cacheOnly
+        guard let scope = homebrewCleanupScope(dryRunOutput: output, cacheFolder: cacheFolder,
+                                              logsFolder: env.home.appending(path: SystemDataScanner.homebrewLogsLocation).path) else { return nil }
+        return scope == .regenerableOnly
     }
 
     /// Every path is still untouched for `days`. A walk that cannot finish or a path that is gone is unknown.

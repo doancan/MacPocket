@@ -198,6 +198,7 @@ extension SystemDataScanner {
     // MARK: Homebrew
 
     static let homebrewCacheLocation = "Library/Caches/Homebrew"
+    static let homebrewLogsLocation = "Library/Logs/Homebrew"
 
     /// Homebrew's own cleanup, sized by its dry run. `HOMEBREW_NO_AUTOREMOVE` keeps `brew cleanup` from also
     /// uninstalling formulae it considers unneeded. The row is Safe only when every path the dry run lists is
@@ -222,7 +223,8 @@ extension SystemDataScanner {
         if let output, output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || SystemDataToolchainRules.homebrewFreedBytes(dryRunOutput: output) == 0 { return [] }
         guard let output, let bytes = SystemDataToolchainRules.homebrewFreedBytes(dryRunOutput: output),
-              let scope = SystemDataToolchainRules.homebrewCleanupScope(dryRunOutput: output, cacheFolder: cacheFolder) else {
+              let scope = SystemDataToolchainRules.homebrewCleanupScope(dryRunOutput: output, cacheFolder: cacheFolder,
+                                                                       logsFolder: env.home.appending(path: homebrewLogsLocation).path) else {
             guard !folders.isEmpty else { return [] }
             return [SystemDataItem(
                 id: "pkg.homebrew", group: .packages, title: title,
@@ -232,11 +234,11 @@ extension SystemDataScanner {
                 sizeKnown: false)]
         }
         let (detail, warning): (String, String?) = switch scope {
-        case .cacheOnly:
-            (String(localized: "Homebrew’un eski indirmeleri ve önbelleği; “brew cleanup” ile silinir ve yalnız bu önbelleğe dokunur. Bir paket yeniden kurulunca ya da güncellenince indirilir."), nil)
+        case .regenerableOnly:
+            (String(localized: "Homebrew’un eski indirmeleri, önbelleği, kurulum günlükleri ve artık kullanmadığı eski Ruby sürümleri; “brew cleanup” ile silinir ve yüklü paketlere dokunmaz. Gerekenleri Homebrew yeniden indirir ya da oluşturur."), nil)
         case .beyondCache:
-            (String(localized: "“brew cleanup” indirme önbelleğinin yanında Homebrew’un günlüklerini ve artık kullanmadığı eski yardımcı dosyalarını da siler."),
-             String(localized: "Homebrew’un günlükleri ve eski yardımcı dosyaları da silinir; bunlar geri gelmez."))
+            (String(localized: "“brew cleanup” indirme önbelleğinin yanında Homebrew’un bozuk bağlantılar gibi başka dosyalarını da siler."),
+             String(localized: "Önbellek dışındaki Homebrew dosyaları da silinir; bunlar geri gelmez."))
         case .oldInstalledVersions:
             (String(localized: "“brew cleanup” indirme önbelleğinin yanında yüklü paketlerin eski sürümlerini de siler."),
              String(localized: "Yüklü paketlerin eski sürümleri silinir; bunlar sonradan yeniden kurulamayabilir."))
