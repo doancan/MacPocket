@@ -3,7 +3,7 @@ import Foundation
 /// Decides when a project's build folder may be removed without asking: when the project is provably left
 /// alone. Every check fails closed: an unreadable git answer, a missing upstream, an editor whose open folders
 /// cannot be read, or a process working inside the project keeps the folder a row to pick by hand. Git runs
-/// through `SafeGit`, so a repository whose config can start a program is never called quiet.
+/// through `SystemDataGit`, so a repository whose config can start a program is never called quiet.
 ///
 /// This is MacPocket's own `isProjectQuiet`; a Projects board helper of the same name may replace it once it
 /// lands on main.
@@ -237,16 +237,16 @@ extension SystemDataQuietProjects {
     /// Worktrees of the repository at `repository` whose branch is merged into the default branch and that have
     /// no changes. Squash merges are not detected as merged, so their worktrees stay.
     static func mergedCleanWorktrees(repository: String, env: SystemDataEnvironment) async -> [String] {
-        guard let list = await SafeGit.run(["worktree", "list", "--porcelain"], in: repository, runner: env.run) else { return [] }
+        guard let list = await SystemDataGit.run(["worktree", "list", "--porcelain"], in: repository, runner: env.run) else { return [] }
         let others = worktrees(list).dropFirst().filter { $0.branch != nil }
         guard !others.isEmpty,
-              let base = await SafeGit.run(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], in: repository, runner: env.run)?
+              let base = await SystemDataGit.run(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], in: repository, runner: env.run)?
                 .trimmingCharacters(in: .whitespacesAndNewlines), !base.isEmpty,
-              let mergedOutput = await SafeGit.run(["branch", "--merged", base, "--format=%(refname:short)"], in: repository, runner: env.run) else { return [] }
+              let mergedOutput = await SystemDataGit.run(["branch", "--merged", base, "--format=%(refname:short)"], in: repository, runner: env.run) else { return [] }
         let merged = Set(mergedOutput.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) })
         var result: [String] = []
         for worktree in others where merged.contains(worktree.branch ?? "") {
-            guard let status = await SafeGit.run(["status", "--porcelain"], in: worktree.path, runner: env.run), status.isEmpty,
+            guard let status = await SystemDataGit.run(["status", "--porcelain"], in: worktree.path, runner: env.run), status.isEmpty,
                   let canonical = existingCanonicalPath(URL(fileURLWithPath: worktree.path)) else { continue }
             result.append(canonical)
         }
@@ -276,12 +276,12 @@ extension SystemDataQuietProjects {
         guard evidence.openInEditor != nil else {
             return .unverified(String(localized: "açık projeleri okunamayan bir düzenleyici çalışıyor."))
         }
-        guard await SafeGit.isRunnable(in: project, runner: env.run) else {
+        guard await SystemDataGit.isRunnable(in: project, runner: env.run) else {
             return .unverified(String(localized: "git bu projede çalıştırılmadı; depo ayarları bir program başlatabiliyor ya da depo sana ait değil."))
         }
-        evidence.buildFolderIgnored = await SafeGit.run(["check-ignore", "-q", "--", buildFolder], in: project, runner: env.run) != nil
+        evidence.buildFolderIgnored = await SystemDataGit.run(["check-ignore", "-q", "--", buildFolder], in: project, runner: env.run) != nil
         if !evidence.mergedCleanWorktree {
-            guard let status = await SafeGit.run(["status", "--porcelain=v2", "--branch"], in: project, runner: env.run).flatMap(gitStatus) else {
+            guard let status = await SystemDataGit.run(["status", "--porcelain=v2", "--branch"], in: project, runner: env.run).flatMap(gitStatus) else {
                 return .unverified(String(localized: "git durumu okunamadı."))
             }
             evidence.cleanAndPushed = isCleanAndPushed(status)
@@ -303,7 +303,7 @@ extension SystemDataQuietProjects {
     public static func stillQuiet(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool {
         guard isQuietProjectRow(item), let project = item.projectPath, let folder = item.paths.first, item.paths.count == 1 else { return false }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: project)) ?? []
-        let toplevel = await SafeGit.run(["rev-parse", "--show-toplevel"], in: project, runner: env.run)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let toplevel = await SystemDataGit.run(["rev-parse", "--show-toplevel"], in: project, runner: env.run)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let merged = await toplevel.asyncMap { await mergedCleanWorktrees(repository: $0, env: env) } ?? []
         return await check(project: project, buildFolder: folder, folderName: URL(fileURLWithPath: folder).lastPathComponent,
                            lastActivity: SystemDataProjectFinder.projectActivity(project, names: names),

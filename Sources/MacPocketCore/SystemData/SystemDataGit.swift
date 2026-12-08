@@ -9,7 +9,7 @@ import Foundation
 /// here and any key that can start a program refuses the call; the repository must belong to the current user
 /// on a volume that enforces ownership; and every call turns those features off on the command line as well.
 /// A refused or failed call returns nil, so callers fail closed.
-public enum SafeGit {
+public enum SystemDataGit {
     public typealias Runner = @Sendable (_ executable: String, _ arguments: [String]) async -> String?
 
     static let executable = "/usr/bin/git"
@@ -165,9 +165,9 @@ public enum SafeGit {
 
 // MARK: - Reading the repository
 
-extension SafeGit.RepositoryFacts {
+extension SystemDataGit.RepositoryFacts {
     /// Reads the config files and owners of the repository in `layout`. Nil when any of them cannot be read.
-    static func read(_ layout: SafeGit.Layout) -> Self? {
+    static func read(_ layout: SystemDataGit.Layout) -> Self? {
         let manager = FileManager.default
         let configPaths = Array(Set([layout.commonDirectory + "/config", layout.gitDirectory + "/config.worktree",
                                      layout.commonDirectory + "/config.worktree"])).sorted()

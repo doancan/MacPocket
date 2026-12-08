@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import MacPocketCore
 
-@Suite struct SafeGitTests {
+@Suite struct SystemDataGitTests {
     private static let plain = """
     [core]
     \trepositoryformatversion = 0
@@ -17,9 +17,9 @@ import Testing
     """
 
     @Test func anOrdinaryConfigHasNothingToRefuse() {
-        #expect(SafeGit.unsafeConfigKeys(Self.plain) == [])
-        #expect(SafeGit.unsafeConfigKeys("") == [])
-        #expect(SafeGit.unsafeConfigKeys("# comment\n; other\n\n[core]\n  bare\n") == [])
+        #expect(SystemDataGit.unsafeConfigKeys(Self.plain) == [])
+        #expect(SystemDataGit.unsafeConfigKeys("") == [])
+        #expect(SystemDataGit.unsafeConfigKeys("# comment\n; other\n\n[core]\n  bare\n") == [])
     }
 
     @Test(arguments: [
@@ -43,7 +43,7 @@ import Testing
         "[core] pager = evil",
     ])
     func eachKeyThatCanStartAProgramIsRefused(config: String) {
-        #expect(SafeGit.unsafeConfigKeys(Self.plain + "\n" + config)?.isEmpty == false, "\(config)")
+        #expect(SystemDataGit.unsafeConfigKeys(Self.plain + "\n" + config)?.isEmpty == false, "\(config)")
     }
 
     @Test(arguments: [
@@ -54,22 +54,22 @@ import Testing
         "[ünicode]\n\tkey = 1",
     ])
     func aLineThatCannotBeReadRefusesTheWholeFile(config: String) {
-        #expect(SafeGit.unsafeConfigKeys(config) == nil, "\(config)")
+        #expect(SystemDataGit.unsafeConfigKeys(config) == nil, "\(config)")
     }
 
     @Test func trustNeedsTheCurrentUserToOwnEverythingOnAVolumeThatChecksOwnership() {
-        let facts = SafeGit.RepositoryFacts(configs: [Self.plain], owners: [501, 501], ownershipIgnored: false)
-        #expect(SafeGit.isTrusted(facts, user: 501))
-        #expect(!SafeGit.isTrusted(facts, user: 502))
+        let facts = SystemDataGit.RepositoryFacts(configs: [Self.plain], owners: [501, 501], ownershipIgnored: false)
+        #expect(SystemDataGit.isTrusted(facts, user: 501))
+        #expect(!SystemDataGit.isTrusted(facts, user: 502))
         var ignored = facts
         ignored.ownershipIgnored = true
-        #expect(!SafeGit.isTrusted(ignored, user: 501))
+        #expect(!SystemDataGit.isTrusted(ignored, user: 501))
         var mixed = facts
         mixed.owners = [501, 0]
-        #expect(!SafeGit.isTrusted(mixed, user: 501))
+        #expect(!SystemDataGit.isTrusted(mixed, user: 501))
         var unsafe = facts
         unsafe.configs.append("[core]\n\tfsmonitor = evil")
-        #expect(!SafeGit.isTrusted(unsafe, user: 501))
+        #expect(!SystemDataGit.isTrusted(unsafe, user: 501))
     }
 
     @Test(arguments: [
@@ -79,36 +79,36 @@ import Testing
         "[core]\r\n\tfsmonitor = ./evil\r\n",
     ])
     func aKeyGitReadsIsNotHiddenByHowTheLineIsWritten(config: String) {
-        #expect(SafeGit.unsafeConfigKeys(config)?.isEmpty == false, "\(config)")
+        #expect(SystemDataGit.unsafeConfigKeys(config)?.isEmpty == false, "\(config)")
     }
 
     @Test func aQuotedBracketBelongsToTheSubsection() {
-        #expect(SafeGit.unsafeConfigKeys("[remote \"a]b\"]\n\turl = x\n[branch \"q\\\"]\"]\n\tremote = a\n") == [])
+        #expect(SystemDataGit.unsafeConfigKeys("[remote \"a]b\"]\n\turl = x\n[branch \"q\\\"]\"]\n\tremote = a\n") == [])
     }
 
     @Test func everyCallTurnsProgramsOffAndKeepsOtherConfigOut() {
-        let arguments = SafeGit.invocation(["status", "--porcelain"], in: "/p")
+        let arguments = SystemDataGit.invocation(["status", "--porcelain"], in: "/p")
         #expect(arguments.starts(with: ["-u", "GIT_DIR", "-u", "GIT_WORK_TREE"]))
-        for variable in SafeGit.clearedVariables { #expect(arguments.contains(variable)) }
-        for variable in SafeGit.environment { #expect(arguments.contains(variable)) }
+        for variable in SystemDataGit.clearedVariables { #expect(arguments.contains(variable)) }
+        for variable in SystemDataGit.environment { #expect(arguments.contains(variable)) }
         #expect(arguments.contains("/usr/bin/git") && arguments.contains("--no-optional-locks"))
         for setting in ["core.fsmonitor=false", "core.hooksPath=/dev/null", "core.pager=cat", "core.untrackedCache=false",
                         "color.ui=false", "submodule.recurse=false"] {
             #expect(arguments.contains(setting))
         }
         #expect(arguments.suffix(5) == ["-C", "/p", "status", "--ignore-submodules=all", "--porcelain"], "submodules start their own git")
-        #expect(SafeGit.invocation(["check-ignore", "x"], in: "/p").suffix(2) == ["check-ignore", "x"])
+        #expect(SystemDataGit.invocation(["check-ignore", "x"], in: "/p").suffix(2) == ["check-ignore", "x"])
     }
 
     @Test func theLayoutIsThreeAbsolutePaths() {
-        #expect(SafeGit.parseLayout("/r\n/r/.git\n/r/.git\n") == .init(worktree: "/r", gitDirectory: "/r/.git", commonDirectory: "/r/.git"))
-        #expect(SafeGit.parseLayout("/r\n/r/.git\n") == nil)
-        #expect(SafeGit.parseLayout("r\n.git\n.git\n") == nil)
+        #expect(SystemDataGit.parseLayout("/r\n/r/.git\n/r/.git\n") == .init(worktree: "/r", gitDirectory: "/r/.git", commonDirectory: "/r/.git"))
+        #expect(SystemDataGit.parseLayout("/r\n/r/.git\n") == nil)
+        #expect(SystemDataGit.parseLayout("r\n.git\n.git\n") == nil)
     }
 
     // MARK: With git itself
 
-    private static let realRunner: SafeGit.Runner = { executable, arguments in
+    private static let realRunner: SystemDataGit.Runner = { executable, arguments in
         guard let result = try? await BoundedProcess.run(executable, arguments, timeout: 30), result.status == 0 else { return nil }
         return result.output
     }
@@ -139,10 +139,10 @@ import Testing
         try await gitInit(clean)
         try await gitInit(hostile)
         try append("[core]\n\tfsmonitor = ./evil.sh\n", toConfigOf: hostile)
-        let top = await SafeGit.run(["rev-parse", "--show-toplevel"], in: clean.path, runner: Self.realRunner)
+        let top = await SystemDataGit.run(["rev-parse", "--show-toplevel"], in: clean.path, runner: Self.realRunner)
         #expect(top?.trimmingCharacters(in: .whitespacesAndNewlines) == clean.path)
-        #expect(await SafeGit.run(["rev-parse", "--show-toplevel"], in: hostile.path, runner: Self.realRunner) == nil)
-        #expect(await SafeGit.run(["status"], in: clean.path + "/missing", runner: Self.realRunner) == nil)
+        #expect(await SystemDataGit.run(["rev-parse", "--show-toplevel"], in: hostile.path, runner: Self.realRunner) == nil)
+        #expect(await SystemDataGit.run(["status"], in: clean.path + "/missing", runner: Self.realRunner) == nil)
     }
 
     @Test func theConfigCheckedIsTheOneGitUsesEvenPastAnEmptyGitFolder() async throws {
@@ -152,8 +152,8 @@ import Testing
         try append("[filter \"w\"]\n\tclean = ./evil.sh\n", toConfigOf: outer)
         let project = outer.appending(path: "proj")
         try FileManager.default.createDirectory(at: project.appending(path: ".git"), withIntermediateDirectories: true)
-        let layout = await SafeGit.layout(of: project.path, runner: Self.realRunner)
+        let layout = await SystemDataGit.layout(of: project.path, runner: Self.realRunner)
         #expect(layout?.worktree == outer.path, "git skips the empty .git and uses the outer repository")
-        #expect(await SafeGit.run(["status"], in: project.path, runner: Self.realRunner) == nil)
+        #expect(await SystemDataGit.run(["status"], in: project.path, runner: Self.realRunner) == nil)
     }
 }
