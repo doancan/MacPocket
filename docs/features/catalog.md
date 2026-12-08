@@ -42,6 +42,12 @@ All network tools live on one page with tabs.
 | Applications | A summary (app count and total size, updates, apps unused for 90 days, leftovers and installer files in Downloads and on the Desktop, each with a review and a primary action) and a manager: Uninstaller, Updater and Leftovers sections; filters with counts (all, unused, suspicious signature, selected, store, vendor), search and sort by name, size or last use; a checklist that removes the ticked apps and everything found for them. Removal is permanent. Sizes are measured in parallel and cached until a bundle changes | Administrator password for items in /Library or owned by root; Downloads and Desktop access for installer files |
 | USB & Thunderbolt | Connected USB devices and Thunderbolt ports with their link speed and allotted power, and a warning when storage runs at USB 2 speed. Selecting a device or port opens **What happens if I unplug it?**: the disks, open files, network sessions and displays that depend on its cable, with eject handed to Disk Manager. Updates on plug and unplug without polling | – |
 
+## Developer
+
+| Tool | Description | Needs |
+| --- | --- | --- |
+| Developer | One page for everyday developer tools, one tab per job: **Storage Location**, **Simulators** and **Projects** | – |
+
 ## Productivity
 
 | Tool | Description | Needs |
