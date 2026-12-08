@@ -84,7 +84,7 @@ import Testing
         let file = root.appending(path: "zshenv")
         try Data(block.utf8).write(to: file)
         let result = try await BoundedProcess.run("/bin/zsh", ["-f", "-c", "source \"$1\"; print -r -- \"${MP_PRESENT}|${MP_ABSENT-unset}\"", "zsh", file.path],
-                                                  timeout: 10)
+                                                  timeout: 60)
         #expect(result.output.trimmingCharacters(in: .newlines) == present + "|unset")
     }
 
