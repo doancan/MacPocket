@@ -314,6 +314,7 @@ struct PowerKeepAwakeCard: View {
             }
             AwakeDisplayToggle(model: model)
             AwakeBatteryGuardPicker()
+            AwakeResumeToggle()
             Text("Boşta uyku geçici olarak engellenir; süre dolunca veya MacPocket kapanınca sona erer. Kalıcı ayar değişmez.")
                 .font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

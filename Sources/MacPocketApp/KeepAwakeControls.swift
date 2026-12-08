@@ -96,6 +96,22 @@ struct AwakeBatteryGuardPicker: View {
     }
 }
 
+/// Opt-in: start the manual session again at the next launch if it was running when MacPocket quit.
+struct AwakeResumeToggle: View {
+    @AppStorage(AwakeResume.enabledKey) private var enabled = false
+
+    var body: some View {
+        Toggle(isOn: $enabled) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Yeniden başlatınca son durumu sürdür")
+                Text("Uyanık tutma açıkken MacPocket kapanır ya da Mac yeniden başlarsa, süre dolmadıysa aynı ayarlarla geri açılır.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .pocketSwitchRow()
+    }
+}
+
 /// "Keep the display on too". It shows what the running session really holds and changes that session in
 /// place; with no session it is the choice for the next one.
 struct AwakeDisplayToggle: View {

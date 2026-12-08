@@ -9,6 +9,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ### Features
 - **Geliştirici:** Kenar çubuğundaki yeni Geliştirici sayfası geliştirici araçlarını Depolama Yeri, Simülatörler ve Projeler sekmelerinde toplar.
+- **Uyanık Tut:** İsteğe bağlı "Yeniden başlatınca son durumu sürdür" ayarı, kapanma ya da yeniden başlatma sonrası Uyanık Tut'u aynı ayarlar ve kalan süreyle geri açar.
 
 ## 1.3.5 — December 8, 2026
 

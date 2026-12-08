@@ -416,6 +416,7 @@ final class PocketModel {
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willPowerOffNotification).sink { _ in
             if SimulatorShutdown.isEnabled() { SimulatorShutdown.shutdownAll() }
         }.store(in: &subscriptions)
+        Task { [weak self] in await self?.resumeAwakeIfNeeded() }
         pollingTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let seconds = await self?.monitoringTick() else { return }
@@ -597,6 +598,29 @@ final class PocketModel {
         do {
             let updated = try await sleepController.setKeepDisplayAwake(keepDisplayAwake)
             if generation == awakeOperationGeneration { awakeSession = updated; awakeError = nil }
+            if !awakeIsAutomatic { AwakeResume.store(updated, in: awakePreferences) }
+        } catch {
+            let current = await sleepController.status()
+            if generation == awakeOperationGeneration { awakeError = error.localizedDescription; awakeSession = current }
+        }
+    }
+
+    /// Starts the manual session that was running when MacPocket quit, the Mac restarted or the user logged
+    /// out, once per launch and only when "Resume after restart" is on. Only manual sessions are recorded;
+    /// automation (app running, power, display, lock) re-evaluates its own conditions through the normal tick.
+    func resumeAwakeIfNeeded() async {
+        guard case let .resume(duration, keepDisplayAwake) = AwakeResume.decision(from: awakePreferences) else {
+            AwakeResume.store(nil, in: awakePreferences)
+            return
+        }
+        guard awakeSession == nil, await sleepController.status() == nil else { return }
+        awakeOperationGeneration += 1
+        let generation = awakeOperationGeneration
+        awakeAutomation.pauseForManualControl()
+        do {
+            let created = try await sleepController.start(durationSeconds: duration, keepDisplayAwake: keepDisplayAwake)
+            if generation == awakeOperationGeneration { awakeSession = created; awakeError = nil }
+            AwakeResume.store(created, in: awakePreferences)
         } catch {
             let current = await sleepController.status()
             if generation == awakeOperationGeneration { awakeError = error.localizedDescription; awakeSession = current }
@@ -639,6 +663,7 @@ final class PocketModel {
         do {
             let created = try await sleepController.start(durationSeconds: duration, keepDisplayAwake: keepDisplayAwake)
             if generation == awakeOperationGeneration { awakeSession = created; awakeError = nil }
+            AwakeResume.store(created, in: awakePreferences)
             return created
         } catch {
             let current = await sleepController.status()
@@ -648,6 +673,8 @@ final class PocketModel {
     }
 
     func stopAwake() async {
+        // Stopping by hand (or the battery guard) is the user's last word: nothing to resume.
+        AwakeResume.store(nil, in: awakePreferences)
         awakeOperationGeneration += 1
         let generation = awakeOperationGeneration
         awakeAutomation.pauseForManualControl()
