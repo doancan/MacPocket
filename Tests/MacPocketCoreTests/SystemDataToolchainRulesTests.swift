@@ -528,16 +528,17 @@ import Testing
         #expect(pip.locations.contains(".cache/pip") && pip.locations.contains("Library/Caches/pip"))
     }
 
-    @Test func withUvTheCacheIsCleanedByUvAndItsSizeIsUnknown() async throws {
+    @Test func withUvTheCacheIsCleanedByUvButAnUnknownSizeIsNeverSafe() async throws {
         let home = try uvHome()
         defer { try? FileManager.default.removeItem(at: home) }
         let tools = try makeTools(["uv"], in: home)
         let items = await scan(environment(root: home, toolSearchPaths: [tools]))
         let row = try #require(items.first { $0.id == "pkg.uv" })
-        #expect(items.count == 1 && row.safety == .safe && !row.sizeKnown && row.sizeBytes == 0)
+        #expect(items.count == 1 && row.safety == .review && !row.sizeKnown && row.sizeBytes == 0)
+        #expect(row.detail.hasPrefix("Doğrulanamadı:") && row.warning != nil)
         #expect(row.action == .run(SystemDataCommand(tools + "/uv", ["cache", "prune"])))
         #expect(Set(row.paths) == [home.path + "/.cache/uv", home.path + "/Library/Caches/uv"])
-        #expect(eligible(items, root: home).isEmpty, "no size, so a one-tap clean never runs it")
+        #expect(eligible(items, root: home).isEmpty)
     }
 
     @Test func withoutUvTheFolderIsASafeRowWithItsMeasuredSize() async throws {
@@ -812,5 +813,156 @@ import Testing
         #expect(SystemDataScanner.isHidden("project.nextCache." + next, in: ["project." + next]))
         #expect(!SystemDataScanner.isHidden("project.nextCache." + next, in: ["project./Users/me/Projects/other/.next"]))
         #expect(!SystemDataScanner.isHidden("project." + next, in: ["project.nextCache." + next]))
+    }
+
+    // MARK: Warnings and unverified reasons
+
+    @Test func reviewRowsThatCostADownloadSayHowMuchIsLostAndSafeRowsSayNothing() async throws {
+        let home = try gradleHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home))
+        let rest = try #require(items.first { $0.id == "pkg.gradle" })
+        let stale = try #require(items.first { $0.id == "pkg.gradle.unreferenced" })
+        #expect(rest.warning?.hasSuffix("yeniden indirilir.") == true && rest.warning?.isEmpty == false)
+        #expect(stale.warning == nil)
+    }
+
+    @Test func rowsHeldBackByAnIncompleteWalkSayTheyCouldNotBeVerified() async throws {
+        let home = try androidHome(modules: [pinned])
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Projects/a/b/c/d/e/f/g/x", in: home)
+        let rows = await scan(environment(root: home)).filter { $0.id.hasPrefix("android.sdkComponents.") }
+        #expect(rows.count == 2 && rows.allSatisfy { $0.detail.hasPrefix("Doğrulanamadı:") && $0.warning != nil })
+    }
+
+    @Test func huggingFaceRowsWarnWhatIsDownloadedAgain() async throws {
+        let home = try huggingFaceHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let rows = await huggingFaceRows(environment(root: home))
+        #expect(rows.values.allSatisfy { $0.warning?.hasSuffix("yeniden indirilir.") == true })
+    }
+
+    // MARK: Re-proving a Safe row right before it is removed
+
+    private func reprove(_ item: SystemDataItem?, _ env: SystemDataEnvironment, references: SystemDataToolchainReferences? = nil) async throws -> Bool? {
+        await Rules.reprove(try #require(item), env: env, references: references)
+    }
+
+    private func freshReferences(_ home: URL) -> SystemDataToolchainReferences {
+        Rules.collectReferences(home: home, roots: SystemDataCatalog.projectRoots, control: StorageScanControl(maximumDuration: 30))
+    }
+
+    @Test func aRowThatIsNotSafeOrNotOursIsNeverReproved() async throws {
+        let home = try gradleHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let env = environment(root: home)
+        let items = await scan(env)
+        #expect(try await reprove(items.first { $0.id == "pkg.gradle" }, env) == false)
+        let stranger = SystemDataItem(id: "pkg.cargo", group: .packages, title: "x", detail: "x", safety: .safe, regeneration: .downloadsAgain,
+                                      paths: [home.path], sizeBytes: 1, action: .removeFolder)
+        #expect(await Rules.reprove(stranger, env: env) == nil)
+    }
+
+    @Test func gradleIsReprovedAgainstFreshReferencesAndUnknownWithoutThem() async throws {
+        let home = try gradleHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let env = environment(root: home)
+        let stale = try #require(await scan(env).first { $0.id == "pkg.gradle.unreferenced" })
+        #expect(await Rules.reprove(stale, env: env) == nil, "references cannot be re-queried")
+        #expect(await Rules.reprove(stale, env: env, references: freshReferences(home)) == true)
+        try writeText("Projects/late/gradle/wrapper/gradle-wrapper.properties", wrapper("7.0", kind: "all"), in: home)
+        #expect(await Rules.reprove(stale, env: env, references: freshReferences(home)) == false, "a project started to use 7.0 since the scan")
+        try write("Projects/a/b/c/d/e/f/g/x", in: home)
+        #expect(await Rules.reprove(stale, env: env, references: freshReferences(home)) == false, "a cut walk proves nothing")
+        try FileManager.default.removeItem(at: home.appending(path: ".gradle/caches/7.0"))
+        try FileManager.default.removeItem(at: home.appending(path: ".gradle/wrapper/dists/gradle-7.0-all"))
+        #expect(await Rules.reprove(stale, env: env, references: SystemDataToolchainReferences()) == false, "the folders are gone")
+    }
+
+    @Test func androidAndPlaywrightAndTerraformAreReprovedAgainstFreshReferences() async throws {
+        let home = try androidHome(modules: [pinned])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let env = environment(root: home)
+        let ndk = try #require(await scan(env).first { $0.id == "android.sdkComponents.ndk" })
+        #expect(await Rules.reprove(ndk, env: env, references: freshReferences(home)) == true)
+        try writeText("Projects/app0/app/build.gradle", "android {\n  ndkVersion \"25.1.8937393\"\n}\n", in: home)
+        #expect(await Rules.reprove(ndk, env: env, references: freshReferences(home)) == false)
+        try writeText("Projects/app0/app/build.gradle", "android {\n  ndkVersion \"26.1.10909125\"\n}\n", in: home)
+        try write("Library/Android/sdk/ndk/28.0.0/file", in: home)
+        #expect(await Rules.reprove(ndk, env: env, references: freshReferences(home)) == true, "still not the newest")
+
+        let browsers = try playwrightHome()
+        defer { try? FileManager.default.removeItem(at: browsers) }
+        let browserEnv = environment(root: browsers)
+        let old = try #require(await scan(browserEnv).first { $0.id == "pkg.browsers.oldPlaywright" })
+        #expect(await Rules.reprove(old, env: browserEnv, references: freshReferences(browsers)) == true)
+        try writeText("Projects/web/node_modules/playwright-core/browsers.json", #"{"browsers": [{"name": "chromium-headless-shell", "revision": "1248"}]}"#, in: browsers)
+        #expect(await Rules.reprove(old, env: browserEnv, references: freshReferences(browsers)) == false)
+
+        let terraform = try terraformHome()
+        defer { try? FileManager.default.removeItem(at: terraform) }
+        let terraformEnv = environment(root: terraform)
+        let row = try #require(await scan(terraformEnv).first { $0.id == "toolchain.terraform.unreferenced" })
+        #expect(await Rules.reprove(row, env: terraformEnv, references: freshReferences(terraform)) == true)
+        try writeText("Projects/new/.terraform.lock.hcl", lock([("\(awsHost)/aws", "4.67.0")]), in: terraform)
+        #expect(await Rules.reprove(row, env: terraformEnv, references: freshReferences(terraform)) == false)
+    }
+
+    @Test func aFlutterVersionIsReprovedAgainstItsPinsItsDefaultLinkAndItsTool() async throws {
+        let (home, tools) = try fvmHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let env = environment(root: home, toolSearchPaths: [tools])
+        let row = try #require(await scan(env).first { $0.id == "toolchain.fvm.3.24.0" })
+        #expect(await Rules.reprove(row, env: env, references: freshReferences(home)) == true)
+        try writeText("Projects/late/.fvmrc", #"{"flutter": "3.24.0"}"#, in: home)
+        #expect(await Rules.reprove(row, env: env, references: freshReferences(home)) == false)
+        try FileManager.default.removeItem(at: home.appending(path: "Projects/late"))
+        try FileManager.default.removeItem(atPath: home.path + "/fvm/default")
+        try FileManager.default.createSymbolicLink(atPath: home.path + "/fvm/default", withDestinationPath: home.path + "/fvm/versions/3.24.0")
+        #expect(await Rules.reprove(row, env: env, references: freshReferences(home)) == false, "it became the global default")
+        try FileManager.default.removeItem(atPath: tools + "/fvm")
+        #expect(await Rules.reprove(row, env: env, references: freshReferences(home)) == nil, "fvm is gone")
+    }
+
+    @Test func homebrewIsReprovedByItsDryRunAndAFailingRunIsUnknown() async throws {
+        let (home, tools) = try brewHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let freed = "==> This operation would free approximately 2.5MB of disk space.\n"
+        let row = try #require(await scan(environment(root: home, run: brewRunner(output: freed, log: CommandLog()), toolSearchPaths: [tools])).first)
+        func answer(_ output: String?) async -> Bool? {
+            await Rules.reprove(row, env: environment(root: home, run: brewRunner(output: output, log: CommandLog()), toolSearchPaths: [tools]))
+        }
+        #expect(await answer(freed) == true)
+        #expect(await answer("==> This operation would free approximately 0B of disk space.") == false)
+        #expect(await answer(nil) == nil, "non-zero exit or timeout")
+        #expect(await answer("garbage") == nil)
+    }
+
+    @Test func theUvFolderRowIsReprovedOnlyWhileUvIsAbsent() async throws {
+        let home = try uvHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let row = try #require(await scan(environment(root: home)).first)
+        #expect(await Rules.reprove(row, env: environment(root: home)) == true)
+        let tools = try makeTools(["uv"], in: home)
+        #expect(await Rules.reprove(row, env: environment(root: home, toolSearchPaths: [tools])) == false)
+        try FileManager.default.removeItem(at: home.appending(path: ".cache"))
+        #expect(await Rules.reprove(row, env: environment(root: home)) == false, "its folder is gone")
+    }
+
+    @Test func idleRowsAreReprovedAgainstTheClock() async throws {
+        let home = try metroHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let row = try #require(await scan(environment(root: home, now: inTenDays)).first { $0.id == "temp.metro" })
+        #expect(await Rules.reprove(row, env: environment(root: home, now: inTenDays)) == true)
+        #expect(await Rules.reprove(row, env: environment(root: home)) == false, "used within the last day")
+        try FileManager.default.removeItem(at: home.appending(path: "tmp/metro-cache"))
+        #expect(await Rules.reprove(row, env: environment(root: home, now: inTenDays)) == nil, "a path is gone")
+
+        let next = try nextHome(cacheAgeDays: 20)
+        defer { try? FileManager.default.removeItem(at: next) }
+        let rows = await projectRows(environment(root: next, now: inFifteenDays))
+        let cache = try #require(rows.first { $0.id.hasPrefix("project.nextCache.") })
+        #expect(await Rules.reprove(cache, env: environment(root: next, now: inFifteenDays)) == true)
+        #expect(await Rules.reprove(cache, env: environment(root: next)) == false)
     }
 }

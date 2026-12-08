@@ -88,7 +88,7 @@ extension SystemDataScanner {
             let probe = SystemDataProbe(
                 id: "ai.huggingface.\(folder.name)", group: .aiModels, title: "Hugging Face: \(repository.displayName)",
                 detail: row.detail, safety: .review, regeneration: .downloadsAgain, locations: [], action: row.action)
-            if let item = await measure(probe, paths: [folder.path], control: control, links: links, completeness: completeness, flags: env.fileFlags) { items.append(item) }
+            if let item = await measure(probe, paths: [folder.path], control: control, links: links, completeness: completeness, flags: env.fileFlags) { items.append(warnedIfReview(item)) }
         }
         return items
     }

@@ -17,7 +17,7 @@ extension SystemDataScanner {
         let terraformCache = SystemDataCatalog.resolve([terraformPluginCache], home: env.home).first
         let browserRoots = SystemDataCatalog.resolve(browserCacheLocations, home: env.home)
         let playwrightCache = browserRoots.first { $0.hasSuffix("/ms-playwright") }
-        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || !browserRoots.isEmpty else { return await homebrew + uv + metro }
+        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || !browserRoots.isEmpty else { return await homebrew + uv.map(Self.warnedIfReview) + metro }
         let needsReferences = !gradleRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || playwrightCache != nil || androidRoots.contains { androidVersionedComponents.contains(($0 as NSString).lastPathComponent) }
         let references = needsReferences ? await StorageWork.run(control) {
             SystemDataToolchainRules.collectReferences(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
@@ -29,7 +29,7 @@ extension SystemDataScanner {
             items += await terraformItems(cacheFolder: terraformCache, references: references, env: env, control: control, links: links, completeness: completeness)
         }
         items += await playwrightItems(roots: browserRoots, references: references, env: env, control: control, links: links, completeness: completeness)
-        return await homebrew + uv + metro + items
+        return await homebrew + uv.map(Self.warnedIfReview) + metro + items.map(Self.warnedIfReview)
     }
 
     // MARK: Gradle
@@ -85,14 +85,14 @@ extension SystemDataScanner {
             id: "android.sdkComponents.ndk", group: .android, title: String(localized: "Eski Android NDK sürümleri"),
             detail: ndkSafe
                 ? String(localized: "Hiçbir projenin istemediği ve en yeni olmayan NDK sürümleri; bir proje isterse SDK Manager yeniden indirir.")
-                : String(localized: "En yeni olmayan ve sabitlenmemiş NDK sürümleri. Bazı projeler NDK sürümünü yazmıyor ve Android Gradle eklentisi onlar için kendi seçtiğini kullanıyor; bu yüzden onaylamadan silinmez. Silinen sürüm gerekirse yeniden indirilir."),
+                : String(localized: "Doğrulanamadı: en yeni olmayan ve sabitlenmemiş NDK sürümleri. Bazı projeler NDK sürümünü yazmıyor ve Android Gradle eklentisi onlar için kendi seçtiğini kullanıyor; bu yüzden onaylamadan silinmez. Silinen sürüm gerekirse yeniden indirilir."),
             safety: ndkSafe ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder,
             busyBundleIDs: [androidStudioBundleID])
         let buildToolsProbe = SystemDataProbe(
             id: "android.sdkComponents.buildTools", group: .android, title: String(localized: "Eski Android derleme araçları"),
             detail: buildToolsSafe
                 ? String(localized: "Hiçbir projenin istemediği ve en yeni olmayan derleme araçları sürümleri; bir proje isterse SDK Manager yeniden indirir.")
-                : String(localized: "En yeni olmayan ve sabitlenmemiş derleme araçları sürümleri. Bazı projeler sürümü yazmıyor ve Android Gradle eklentisi onlar için kendi seçtiğini kullanıyor; bu yüzden onaylamadan silinmez. Silinen sürüm gerekirse yeniden indirilir."),
+                : String(localized: "Doğrulanamadı: en yeni olmayan ve sabitlenmemiş derleme araçları sürümleri. Bazı projeler sürümü yazmıyor ve Android Gradle eklentisi onlar için kendi seçtiğini kullanıyor; bu yüzden onaylamadan silinmez. Silinen sürüm gerekirse yeniden indirilir."),
             safety: buildToolsSafe ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder,
             busyBundleIDs: [androidStudioBundleID])
         for (probe, stale) in [(ndkProbe, staleNdk), (buildToolsProbe, staleBuildTools)] {
@@ -144,7 +144,7 @@ extension SystemDataScanner {
                 id: "toolchain.fvm.\(sdk.name)", group: .toolchains, title: String(localized: "Flutter sürümü: \(sdk.name)"),
                 detail: safe
                     ? String(localized: "FVM önbelleğindeki bu Flutter sürümünü hiçbir proje sabitlemiyor ve genel varsayılan değil; “fvm remove” ile kaldırılır, bir proje isterse FVM yeniden indirir.")
-                    : String(localized: "FVM önbelleğindeki bu Flutter sürümünü bulunan hiçbir proje sabitlemiyor, ama projeler tam taranamadı; “fvm remove” ile kaldırılır ve gerekirse FVM yeniden indirir."),
+                    : String(localized: "Doğrulanamadı: fVM önbelleğindeki bu Flutter sürümünü bulunan hiçbir proje sabitlemiyor, ama projeler tam taranamadı; “fvm remove” ile kaldırılır ve gerekirse FVM yeniden indirir."),
                 safety: safe ? .safe : .review, regeneration: .downloadsAgain, locations: [],
                 action: .run(SystemDataCommand(installed.fvm, ["remove", sdk.name])),
                 busyBundleIDs: [androidStudioBundleID, "com.microsoft.VSCode"])
@@ -172,7 +172,7 @@ extension SystemDataScanner {
             id: "toolchain.terraform.unreferenced", group: .toolchains, title: String(localized: "Kullanılmayan Terraform sağlayıcı sürümleri"),
             detail: safe
                 ? String(localized: "Hiçbir projenin .terraform.lock.hcl dosyasında geçmeyen sağlayıcı sürümleri; bir proje isterse “terraform init” yeniden indirir.")
-                : String(localized: "Bulunan hiçbir projenin .terraform.lock.hcl dosyasında geçmeyen sağlayıcı sürümleri; projeler tam taranamadığı için onaylamadan silinmez. Gerekirse “terraform init” yeniden indirir."),
+                : String(localized: "Doğrulanamadı: bulunan hiçbir projenin .terraform.lock.hcl dosyasında geçmeyen sağlayıcı sürümleri; projeler tam taranamadığı için onaylamadan silinmez. Gerekirse “terraform init” yeniden indirir."),
             safety: safe ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder)
         return await measure(probe, paths: stale.map(\.path), control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
     }
@@ -221,10 +221,11 @@ extension SystemDataScanner {
         guard !folders.isEmpty else { return [] }
         let title = String(localized: "uv önbelleği")
         if let uv = SystemDataCatalog.executable(named: "uv", in: env.toolSearchPaths) {
+            // `uv cache prune` has no preview, so its size is unknown: it is never offered as Safe.
             return [SystemDataItem(
                 id: "pkg.uv", group: .packages, title: title,
-                detail: String(localized: "uv’nin indirdiği paketler ve derlenmiş wheel dosyaları; “uv cache prune” yalnız kullanılmayan kayıtları siler. Ne kadar yer açacağı önceden bilinmez. Silinen bir paket gerekince yeniden indirilir."),
-                safety: .safe, regeneration: .downloadsAgain, paths: folders, sizeBytes: 0,
+                detail: String(localized: "Doğrulanamadı: “uv cache prune” ne kadar yer açacağını önceden göstermez. Yalnız kullanılmayan kayıtları siler; silinen bir paket gerekince yeniden indirilir."),
+                safety: .review, regeneration: .downloadsAgain, paths: folders, sizeBytes: 0,
                 action: .run(SystemDataCommand(uv, ["cache", "prune"])), sizeKnown: false)]
         }
         let probe = SystemDataProbe(
@@ -278,7 +279,7 @@ extension SystemDataScanner {
             id: "pkg.browsers.oldPlaywright", group: .packages, title: String(localized: "Eski Playwright tarayıcıları"),
             detail: safe
                 ? String(localized: "Her tarayıcının en yenisi ve projelerin istediği sürümler dışındaki Playwright tarayıcı derlemeleri; bir test eskisini isterse “npx playwright install” yeniden indirir.")
-                : String(localized: "Her tarayıcının en yenisi dışındaki Playwright derlemeleri; projeler tam taranamadığı için onaylamadan silinmez. Bir test isterse “npx playwright install” yeniden indirir."),
+                : String(localized: "Doğrulanamadı: her tarayıcının en yenisi dışındaki Playwright derlemeleri; projeler tam taranamadığı için onaylamadan silinmez. Bir test isterse “npx playwright install” yeniden indirir."),
             safety: safe ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder)
         if let item = await measure(oldProbe, paths: old.map(\.path), control: control, links: links, completeness: completeness, flags: env.fileFlags) {
             items.append(item)
@@ -356,5 +357,26 @@ extension SystemDataScanner {
             safety: .safe, regeneration: .rebuildsLocally, paths: [cache], sizeBytes: found.measurement.allocatedBytes,
             lastActivity: found.lastUse, action: .removeIfUntouched(days: SystemDataToolchainRules.nextCacheIdleDays), projectPath: entry.project)
         return (item, SystemDataToolchainRules.remainder(of: [folder], excluding: [cache], flags: env.fileFlags))
+    }
+}
+
+extension SystemDataScanner {
+    // MARK: What a confirmation says
+
+    /// A Review row that costs a download says, in one sentence, what it costs before it is confirmed.
+    static func warnedIfReview(_ item: SystemDataItem) -> SystemDataItem {
+        guard item.safety == .review, item.regeneration == .downloadsAgain, item.warning == nil else { return item }
+        let warning = item.sizeKnown && item.sizeBytes > 0
+            ? String(localized: "\(ByteCountFormatter.string(fromByteCount: item.sizeBytes, countStyle: .file)) yeniden indirilir.")
+            : String(localized: "Silinenler gerekince yeniden indirilir.")
+        return item.with(warning: warning)
+    }
+}
+
+extension SystemDataItem {
+    func with(warning: String) -> SystemDataItem {
+        SystemDataItem(id: id, group: group, title: title, detail: detail, safety: safety, regeneration: regeneration, paths: paths,
+                       sizeBytes: sizeBytes, lastActivity: lastActivity, action: action, warning: warning, busyBundleIDs: busyBundleIDs,
+                       sizeKnown: sizeKnown, projectPath: projectPath)
     }
 }
