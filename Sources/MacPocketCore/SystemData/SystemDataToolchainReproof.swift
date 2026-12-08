@@ -12,7 +12,8 @@ extension SystemDataToolchainRules {
         guard item.safety == .safe else { return false }
         switch item.id {
         case "pkg.homebrew": return await reproveHomebrew(item, env: env)
-        case "pkg.uv": return reproveUvFolder(item, env: env)
+        // The uv cache is never Safe: with uv it is pruned without a preview, without uv it may still be in use.
+        case "pkg.uv": return false
         case "temp.metro": return reproveIdle(item, days: SystemDataScanner.metroIdleDays, env: env)
         case "pkg.gradle.unreferenced": return reproveGradle(item, references: references)
         case "pkg.browsers.oldPlaywright": return reprovePlaywright(item, references: references)
@@ -58,13 +59,6 @@ extension SystemDataToolchainRules {
         guard bytes > 0 else { return false }
         guard let scope = homebrewCleanupScope(dryRunOutput: output, cacheFolder: cacheFolder) else { return nil }
         return scope == .cacheOnly
-    }
-
-    /// Only the folder row (uv is not installed) can be Safe; with uv present the row is Review.
-    private static func reproveUvFolder(_ item: SystemDataItem, env: SystemDataEnvironment) -> Bool? {
-        guard item.action == .removeContents else { return false }
-        guard SystemDataCatalog.executable(named: "uv", in: env.toolSearchPaths) == nil else { return false }
-        return directoriesExist(item.paths)
     }
 
     /// Every path is still untouched for `days`. A walk that cannot finish or a path that is gone is unknown.

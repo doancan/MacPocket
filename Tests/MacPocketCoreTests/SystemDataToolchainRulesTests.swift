@@ -625,19 +625,20 @@ import Testing
         let items = await scan(environment(root: home, toolSearchPaths: [tools]))
         let row = try #require(items.first { $0.id == "pkg.uv" })
         #expect(items.count == 1 && row.safety == .review && !row.sizeKnown && row.sizeBytes == 0)
-        #expect(row.detail.hasPrefix("Doğrulanamadı:") && row.warning != nil)
+        #expect(row.detail.hasPrefix("Doğrulanamadı:") && row.warning?.contains("wheel") == true)
         #expect(row.action == .run(SystemDataCommand(tools + "/uv", ["cache", "prune"])))
         #expect(Set(row.paths) == [home.path + "/.cache/uv", home.path + "/Library/Caches/uv"])
         #expect(eligible(items, root: home).isEmpty)
     }
 
-    @Test func withoutUvTheFolderIsASafeRowWithItsMeasuredSize() async throws {
+    @Test func withoutUvTheFolderWaitsForConfirmationWithItsMeasuredSize() async throws {
         let home = try uvHome()
         defer { try? FileManager.default.removeItem(at: home) }
         let items = await scan(environment(root: home))
         let row = try #require(items.first { $0.id == "pkg.uv" })
-        #expect(row.safety == .safe && row.sizeKnown && row.sizeBytes >= 400_000 && row.action == .removeContents)
-        #expect(eligible(items, root: home) == ["pkg.uv"])
+        #expect(row.safety == .review && row.sizeKnown && row.sizeBytes >= 400_000 && row.action == .removeContents)
+        #expect(row.detail.hasPrefix("Doğrulanamadı:") && row.warning?.contains("uvx") == true)
+        #expect(eligible(items, root: home).isEmpty)
     }
 
     @Test func withoutACacheFolderThereIsNoUvRow() async throws {
@@ -1116,15 +1117,12 @@ import Testing
         #expect(await answer(freed + "Would remove: /opt/homebrew/Cellar/node/22.1.0 (80MB)\n") == false, "an old installed version appeared since the scan")
     }
 
-    @Test func theUvFolderRowIsReprovedOnlyWhileUvIsAbsent() async throws {
+    @Test func aUvRowIsNeverReprovedAsSafe() async throws {
         let home = try uvHome()
         defer { try? FileManager.default.removeItem(at: home) }
-        let row = try #require(await scan(environment(root: home)).first)
-        #expect(await Rules.reprove(row, env: environment(root: home)) == true)
-        let tools = try makeTools(["uv"], in: home)
-        #expect(await Rules.reprove(row, env: environment(root: home, toolSearchPaths: [tools])) == false)
-        try FileManager.default.removeItem(at: home.appending(path: ".cache"))
-        #expect(await Rules.reprove(row, env: environment(root: home)) == false, "its folder is gone")
+        let folder = SystemDataItem(id: "pkg.uv", group: .packages, title: "uv", detail: "", safety: .safe, regeneration: .downloadsAgain,
+                                    paths: [home.path + "/.cache/uv"], sizeBytes: 1, action: .removeContents)
+        #expect(await Rules.reprove(folder, env: environment(root: home)) == false, "a Safe uv row saved by an older version")
     }
 
     @Test func idleRowsAreReprovedAgainstTheClock() async throws {

@@ -247,26 +247,29 @@ extension SystemDataScanner {
 
     static let uvCacheLocations = [".cache/uv", "Library/Caches/uv"]
 
-    /// uv's cache is only ever cleaned by uv itself: its documentation warns against touching it directly.
-    /// `uv cache prune` has no preview, so that row has no size and stays out of the one-tap clean. Without uv
-    /// installed the folder is all there is, and it is offered with its measured size.
+    /// uv's cache is cleaned by uv itself: its documentation warns against touching it directly. `uv cache
+    /// prune` has no preview, so that row has no size and stays out of the one-tap clean. When uv is not found
+    /// on the search paths it may still be installed elsewhere and in use, so the folder is offered only for
+    /// confirmation. Whether a `uv` process is running is not checked: the environment only lists apps.
     static func uvItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                         completeness: ScanCompleteness) async -> [SystemDataItem] {
         let folders = SystemDataCatalog.resolve(uvCacheLocations, home: env.home)
         guard !folders.isEmpty else { return [] }
         let title = String(localized: "uv önbelleği")
         if let uv = SystemDataCatalog.executable(named: "uv", in: env.toolSearchPaths) {
-            // `uv cache prune` has no preview, so its size is unknown: it is never offered as Safe.
             return [SystemDataItem(
                 id: "pkg.uv", group: .packages, title: title,
                 detail: String(localized: "Doğrulanamadı: “uv cache prune” ne kadar yer açacağını önceden göstermez. Yalnız kullanılmayan kayıtları siler; silinen bir paket gerekince yeniden indirilir."),
                 safety: .review, regeneration: .downloadsAgain, paths: folders, sizeBytes: 0,
-                action: .run(SystemDataCommand(uv, ["cache", "prune"])), sizeKnown: false)]
+                action: .run(SystemDataCommand(uv, ["cache", "prune"])),
+                warning: String(localized: "Hiçbir ortamın kullanmadığı paket arşivleri ve derlenmiş wheel dosyaları silinir; bir proje onları yeniden isterse uv tekrar indirir."),
+                sizeKnown: false)]
         }
         let probe = SystemDataProbe(
             id: "pkg.uv", group: .packages, title: title,
-            detail: String(localized: "uv’nin indirdiği paketler ve derlenmiş wheel dosyaları; uv bu Mac’te kurulu görünmediği için klasör doğrudan silinir. Gerekince yeniden indirilir."),
-            safety: .safe, regeneration: .downloadsAgain, locations: [], action: .removeContents)
+            detail: String(localized: "Doğrulanamadı: uv arama yollarında bulunamadı, bu yüzden önbellek kendi komutuyla temizlenemez ve kullanımda olup olmadığı bilinemez; onaylarsan klasör doğrudan silinir."),
+            safety: .review, regeneration: .downloadsAgain, locations: [], action: .removeContents,
+            warning: String(localized: "uv’nin indirdiği tüm paketler, derlenmiş wheel dosyaları ve “uvx” ile çalıştırılan araçların ortamları silinir; sonraki kullanımda hepsi yeniden indirilir."))
         return await measure(probe, paths: folders, control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
     }
 }
