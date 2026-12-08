@@ -110,6 +110,7 @@ struct PocketMenuBarView: View {
                 .frame(height: groupedContentHeight)
             Divider()
             forgottenRow
+            developerStorageRow
             trackpadRow
             UpdateIndicator(placement: .panel,
                             insets: EdgeInsets(top: PocketSpacing.s, leading: PocketSpacing.s, bottom: 0, trailing: PocketSpacing.s))
@@ -124,6 +125,18 @@ struct PocketMenuBarView: View {
             ForgottenPanelRow(service: .shared) {
                 close()
                 model.navigation.open(PerformanceTab.processes)
+                model.openMainWindow?()
+            }
+            .padding(EdgeInsets(top: PocketSpacing.s, leading: PocketSpacing.s, bottom: 0, trailing: PocketSpacing.s))
+        }
+    }
+
+    /// The developer disk is away and builds go to the Mac; nothing while it is connected or unused.
+    @ViewBuilder private var developerStorageRow: some View {
+        if case .away = DeveloperStorageService.shared.status {
+            DeveloperStoragePanelRow(service: .shared) {
+                close()
+                model.navigation.open(DeveloperTab.storageLocation)
                 model.openMainWindow?()
             }
             .padding(EdgeInsets(top: PocketSpacing.s, leading: PocketSpacing.s, bottom: 0, trailing: PocketSpacing.s))
@@ -145,6 +158,7 @@ struct PocketMenuBarView: View {
             detail
             Divider()
             forgottenRow
+            developerStorageRow
             trackpadRow
             UpdateIndicator(placement: .panel,
                             insets: EdgeInsets(top: PocketSpacing.s, leading: PocketSpacing.s, bottom: 0, trailing: PocketSpacing.s))
