@@ -22,6 +22,20 @@ public enum DeveloperStorageSkipReason: Equatable, Sendable {
     case alreadyMoved
     case alreadyOnVolume
     case ownerRunning([String])
+    /// The person's shell file sets the tool's variable; it would win over the setting in their shells.
+    case setInShellFile(String)
+
+    public var explanation: String {
+        switch self {
+        case .guided: String(localized: "Bu araç kendi ayarlarından taşınır.")
+        case .travelsWith(let carrier): String(localized: "\(carrier.title) ile birlikte taşınır.")
+        case .alreadyMoved: String(localized: "Zaten taşındı.")
+        case .alreadyOnVolume: String(localized: "Zaten bu diskte.")
+        case .ownerRunning(let owners): String(localized: "Taşımak için önce kapat: \(owners.joined(separator: ", ")).")
+        case .setInShellFile(let file):
+            String(localized: "\(file) bu aracın konumunu kendisi ayarlıyor; oradaki satırı kaldırırsan taşınabilir.")
+        }
+    }
 }
 
 /// Why the whole move cannot start.
@@ -134,6 +148,11 @@ public enum DeveloperStoragePlanner {
         return DeveloperStorageMovePlan(items: items, skipped: skipped, bytesToCopy: bytesToCopy, slowDriveWarnings: warnings)
     }
 
+    /// Why `tool` would not be part of a move with `input`; nil when it would be.
+    public static func skipReason(for tool: DeveloperStorageTool, in input: MoveInput) -> DeveloperStorageSkipReason? {
+        skipReason(tool, input: input, mountPath: input.volume.url.path)
+    }
+
     private static func skipReason(_ tool: DeveloperStorageTool, input: MoveInput, mountPath: String) -> DeveloperStorageSkipReason? {
         if tool.setting == .guided { return .guided }
         if let carrier = tool.travelsWith, input.selection[carrier] != nil || input.record?.entry(for: carrier) != nil {
@@ -141,6 +160,7 @@ public enum DeveloperStoragePlanner {
         }
         if input.record?.entry(for: tool) != nil { return .alreadyMoved }
         if isInside(input.context.currentLocation(of: tool), mountPath) { return .alreadyOnVolume }
+        if let file = input.context.shellFile(overriding: tool) { return .setInShellFile(file) }
         let owners = tool.ownerProcessNames.intersection(input.runningProcesses)
         if !owners.isEmpty { return .ownerRunning(owners.sorted()) }
         return nil
@@ -171,7 +191,8 @@ public enum DeveloperStoragePlanner {
         case .changedElsewhere:
             return nil
         case .switching:
-            if let mounted, samePath(current, mounted) || samePath(current, entry.appliedValue) { return .mark(tool, .active) }
+            // The write landed (a crash came before the record said so); the next pass follows the volume.
+            if samePath(current, entry.appliedValue) || mounted.map({ samePath(current, $0) }) == true { return .mark(tool, .active) }
             if samePath(current, entry.originalValue) { return .forget(tool) }
             return .mark(tool, .changedElsewhere)
         case .active, .fallback:

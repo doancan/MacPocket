@@ -103,11 +103,13 @@ public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Ident
         self == .xcodeDerivedData || self == .xcodeCompilationCache
     }
 
-    /// Processes that hold this data open or rewrite the setting; nothing moves while one runs.
+    /// Processes that hold this data open or rewrite the setting; nothing moves while one runs. Xcode's build
+    /// services are left out: Xcode Service keeps them alive for weeks after Xcode quits, and a build they run
+    /// mid-copy is caught by the copy's before-and-after check.
     public var ownerProcessNames: Set<String> {
         switch self {
         case .xcodeDerivedData, .xcodeArchives, .xcodeCompilationCache:
-            ["Xcode", "xcodebuild", "XCBBuildService", "SWBBuildService"]
+            ["Xcode", "xcodebuild"]
         case .goBuildCache, .goModuleCache: ["go", "gopls"]
         case .npmCache: ["npm", "npx"]
         case .homebrewCache: ["brew"]
@@ -115,6 +117,33 @@ public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Ident
         case .gradleUserHome: ["gradle", "GradleDaemon"]
         case .huggingFaceHub, .playwrightBrowsers, .torchHome: []
         case .docker: ["Docker", "com.docker.backend", "com.docker.virtualization"]
+        }
+    }
+
+    /// One sentence on what deleting the old copy on the Mac costs, with the old copy's size: from then on the only
+    /// copy is on the external drive, and while it is unplugged the tool starts from nothing.
+    public func oldCopyLossWarning(size: String) -> String {
+        switch self {
+        case .xcodeDerivedData: String(localized: "Disk takılı değilken her proje sıfırdan derlenir (\(size) yeniden oluşur).")
+        case .xcodeArchives:
+            String(localized: "Arşivler (\(size)) yalnız harici diskte kalır; disk kaybolursa dSYM'ler silinir ve eski çökme raporları çözülemez.")
+        case .xcodeCompilationCache: String(localized: "Disk takılı değilken derleme önbelleği (\(size)) yeniden oluşur; ilk build'ler yavaşlar.")
+        case .goBuildCache: String(localized: "Disk takılı değilken Go paketleri yeniden derlenir (\(size)).")
+        case .goModuleCache, .npmCache, .homebrewCache, .gradleUserHome:
+            String(localized: "Disk takılı değilken \(size) indirme yeniden yapılır.")
+        case .huggingFaceHub, .ollamaModels, .torchHome:
+            String(localized: "Modeller (\(size)) yalnız harici diskte kalır; disk takılı değilken yeniden indirilmeleri gerekir.")
+        case .playwrightBrowsers: String(localized: "Disk takılı değilken tarayıcılar (\(size)) yeniden indirilir.")
+        case .docker: String(localized: "Docker verisi Docker'ın kendi ayarlarından yönetilir.")
+        }
+    }
+
+    /// Environment variables that, set in the person's own shell files, win over the setting MacPocket writes.
+    public var overridingVariables: [String] {
+        switch setting {
+        case .environment(let name), .goEnvironment(let name): [name]
+        case .npmConfig(let key): ["npm_config_\(key)", "NPM_CONFIG_\(key.uppercased())"]
+        case .preference, .guided: []
         }
     }
 
@@ -186,11 +215,20 @@ public struct DeveloperStorageContext: Sendable {
     public let environment: [String: String]
     /// Explicit values read from each tool's setting; absent when the setting is not set.
     public let currentValues: [DeveloperStorageTool: String]
+    /// Variables the person's own shell files set, with the file that sets them.
+    public let shellVariables: [String: String]
 
-    public init(home: String, environment: [String: String] = [:], currentValues: [DeveloperStorageTool: String] = [:]) {
+    public init(home: String, environment: [String: String] = [:], currentValues: [DeveloperStorageTool: String] = [:],
+                shellVariables: [String: String] = [:]) {
         self.home = home
         self.environment = environment
         self.currentValues = currentValues
+        self.shellVariables = shellVariables
+    }
+
+    /// The shell file that sets one of the tool's variables, if any.
+    public func shellFile(overriding tool: DeveloperStorageTool) -> String? {
+        tool.overridingVariables.lazy.compactMap { shellVariables[$0] }.first
     }
 
     /// Where the tool writes today: its explicit setting, or its default.
