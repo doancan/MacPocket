@@ -71,7 +71,9 @@ enum SystemDataParsers {
         return byRuntime.flatMap { runtime, devices in
             devices.compactMap { device -> SimulatorDevice? in
                 guard let udid = device["udid"] as? String, isUUID(udid), let path = device["dataPath"] as? String else { return nil }
-                let booted = (device["lastBootedAt"] as? String).flatMap { formatter.date(from: $0) ?? plain.date(from: $0) }
+                // Current Xcode writes `lastUsedAt`; older releases wrote `lastBootedAt`.
+                let booted = ((device["lastUsedAt"] as? String) ?? (device["lastBootedAt"] as? String))
+                    .flatMap { formatter.date(from: $0) ?? plain.date(from: $0) }
                 return SimulatorDevice(udid: udid, name: device["name"] as? String ?? "", runtimeIdentifier: runtime, dataPath: path,
                                        dataPathSize: max(0, (device["dataPathSize"] as? NSNumber)?.int64Value ?? 0),
                                        isAvailable: device["isAvailable"] as? Bool ?? true,

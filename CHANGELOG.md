@@ -11,6 +11,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Forgotten Processes:** Xcode helpers, Gradle and Kotlin daemons, Jupyter kernels, Ollama, LM Studio, Docker and OrbStack appear by name, with their memory.
 - **Forgotten Processes:** Docker and OrbStack virtual machines are never stopped automatically; stopping one asks first every time.
 
+### Fixed
+- **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.
+
 ## 1.3.5 — December 8, 2026
 
 ### Features

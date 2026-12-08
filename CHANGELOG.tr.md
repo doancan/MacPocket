@@ -13,6 +13,9 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Unutulan Süreçler:** Xcode yardımcıları, Gradle/Kotlin daemon’ları, Jupyter çekirdekleri, Ollama, LM Studio, Docker ve OrbStack adı ve belleğiyle görünür.
 - **Unutulan Süreçler:** Docker ve OrbStack sanal makineleri hiçbir zaman otomatik durdurulmaz; birini durdurmak her seferinde önce sorar.
 
+### Fixed
+- **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.
+
 ## 1.3.5 — December 8, 2026
 
 ### Features
