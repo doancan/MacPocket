@@ -6098,8 +6098,6 @@
 "Xcode Derleme Önbelleği" = "Xcode Compilation Cache";
 "Go derleme önbelleği" = "Go build cache";
 "Go modülleri" = "Go modules";
-"npm önbelleği" = "npm cache";
-"Homebrew indirmeleri" = "Homebrew downloads";
 "Hugging Face modelleri" = "Hugging Face models";
 "Ollama modelleri" = "Ollama models";
 "Playwright tarayıcıları" = "Playwright browsers";
