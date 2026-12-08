@@ -283,15 +283,39 @@ extension SystemDataScanner {
 extension SystemDataScanner {
     // MARK: Hugging Face
 
-    /// The row's wording and action for one cached repository. With the `hf` command installed the repository
-    /// is removed through it, and one whose files nobody read for 90 days says so. Its output format is not
-    /// documented, so it is only ever run, never parsed.
-    static func huggingFaceRow(repository: SystemDataAppFolders.HuggingFaceRepository, folder: String, hf: String?,
+    /// The Hub client found for removing repositories: `hf cache rm` exists only from huggingface_hub 1.0.
+    enum HuggingFaceClient: Equatable {
+        case missing
+        /// Installed, but older than 1.0 or its version could not be read.
+        case unsupported
+        case ready(String)
+    }
+
+    /// Asks `hf` its version once (`hf version`, then `hf --version`), read-only and with the runner's timeout.
+    static func huggingFaceClient(env: SystemDataEnvironment) async -> HuggingFaceClient {
+        guard let hf = SystemDataCatalog.executable(named: "hf", in: env.toolSearchPaths) else { return .missing }
+        for arguments in [["version"], ["--version"]] {
+            guard let output = await env.run(hf, arguments), let major = SystemDataToolchainRules.huggingFaceMajorVersion(output) else { continue }
+            return major >= 1 ? .ready(hf) : .unsupported
+        }
+        return .unsupported
+    }
+
+    /// The row's wording and action for one cached repository. With a Hub client that has `hf cache rm` the
+    /// repository is removed through it, and one whose files nobody read for 90 days says so. Its output
+    /// format is not documented, so it is only ever run, never parsed.
+    static func huggingFaceRow(repository: SystemDataAppFolders.HuggingFaceRepository, folder: String, client: HuggingFaceClient,
                                now: Date) -> (detail: String, action: SystemDataAction) {
         let isModel = repository.kind == .model
-        guard let hf else {
+        let hf: String
+        switch client {
+        case .missing:
             return (isModel ? String(localized: "Hugging Face model deposu; bir araç veya betik ihtiyaç duyunca yeniden indirilir.")
                             : String(localized: "Hugging Face veri seti; bir araç veya betik ihtiyaç duyunca yeniden indirilir."), .removeFolder)
+        case .unsupported:
+            return (String(localized: "Kurulu “hf” komutu 1.0’dan eski ya da sürümü okunamadı, bu yüzden “hf cache rm” kullanılamıyor; onaylarsan klasör doğrudan silinir ve gerekince yeniden indirilir."),
+                    .removeFolder)
+        case .ready(let path): hf = path
         }
         let unused = SystemDataToolchainRules.isUnusedHuggingFaceRepository(repositoryFolder: folder, now: now)
         let detail = switch (isModel, unused) {
@@ -301,6 +325,14 @@ extension SystemDataScanner {
         case (false, true): String(localized: "Hugging Face veri seti; son 90 günde hiçbir dosyasına erişilmedi. “hf cache rm” ile kaldırılır, gerekince yeniden indirilir.")
         }
         return (detail, .run(SystemDataCommand(hf, SystemDataToolchainRules.huggingFaceRemoveArguments(repository))))
+    }
+
+    /// What confirming a repository's row costs: which model or data set must be downloaded again, and how much.
+    static func huggingFaceWarning(repository: SystemDataAppFolders.HuggingFaceRepository, sizeBytes: Int64) -> String {
+        let size = ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file)
+        return repository.kind == .model
+            ? String(localized: "“\(repository.displayName)” modeli silinir; onu kullanan bir araç bir dahaki sefere \(size) yeniden indirir.")
+            : String(localized: "“\(repository.displayName)” veri seti silinir; onu kullanan bir araç bir dahaki sefere \(size) yeniden indirir.")
     }
 }
 

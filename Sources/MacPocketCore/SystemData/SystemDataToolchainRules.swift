@@ -327,6 +327,11 @@ extension SystemDataToolchainRules {
         return now.timeIntervalSince(access) > Double(huggingFaceUnusedDays) * 86_400
     }
 
+    /// The major version in `hf version` output (`huggingface_hub version: 1.1.4`). Nil when none is printed.
+    static func huggingFaceMajorVersion(_ output: String) -> Int? {
+        output.firstMatch(of: #/(\d+)\.\d+/#).flatMap { Int($0.output.1) }
+    }
+
     /// `hf cache rm model/org/name --yes`: the Hub client deletes the repository and its bookkeeping itself.
     static func huggingFaceRemoveArguments(_ repository: SystemDataAppFolders.HuggingFaceRepository) -> [String] {
         ["cache", "rm", (repository.kind == .model ? "model" : "dataset") + "/" + repository.displayName, "--yes"]

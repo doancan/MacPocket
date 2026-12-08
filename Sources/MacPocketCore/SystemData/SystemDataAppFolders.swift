@@ -80,15 +80,19 @@ extension SystemDataScanner {
     static func huggingFaceItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                                  completeness: ScanCompleteness) async -> [SystemDataItem] {
         let hub = env.home.appending(path: ".cache/huggingface/hub", directoryHint: .isDirectory)
-        let hf = SystemDataCatalog.executable(named: "hf", in: env.toolSearchPaths)
+        let folders = childFolders(of: hub)
+        guard folders.contains(where: { SystemDataAppFolders.huggingFaceRepository(folderName: $0.name) != nil }) else { return [] }
+        let client = await huggingFaceClient(env: env)
         var items: [SystemDataItem] = []
-        for folder in childFolders(of: hub) {
+        for folder in folders {
             guard let repository = SystemDataAppFolders.huggingFaceRepository(folderName: folder.name) else { continue }
-            let row = huggingFaceRow(repository: repository, folder: folder.path, hf: hf, now: env.now())
+            let row = huggingFaceRow(repository: repository, folder: folder.path, client: client, now: env.now())
             let probe = SystemDataProbe(
                 id: "ai.huggingface.\(folder.name)", group: .aiModels, title: "Hugging Face: \(repository.displayName)",
                 detail: row.detail, safety: .review, regeneration: .downloadsAgain, locations: [], action: row.action)
-            if let item = await measure(probe, paths: [folder.path], control: control, links: links, completeness: completeness, flags: env.fileFlags) { items.append(warnedIfReview(item)) }
+            if let item = await measure(probe, paths: [folder.path], control: control, links: links, completeness: completeness, flags: env.fileFlags) {
+                items.append(item.with(warning: huggingFaceWarning(repository: repository, sizeBytes: item.sizeBytes)))
+            }
         }
         return items
     }

@@ -735,22 +735,49 @@ import Testing
         #expect(!Rules.isUnusedHuggingFaceRepository(repositoryFolder: hub + "models--org--old", now: Date()))
     }
 
+    private func hubRunner(_ version: String?, log: CommandLog = CommandLog()) -> SystemDataEnvironment.CommandRunner {
+        { executable, arguments in
+            log.add(([executable] + arguments).joined(separator: " "))
+            return arguments == ["version"] ? version : nil
+        }
+    }
+
+    @Test func theHubClientVersionIsReadFromItsOutput() {
+        #expect(Rules.huggingFaceMajorVersion("huggingface_hub version: 1.1.4\n") == 1)
+        #expect(Rules.huggingFaceMajorVersion("0.36.0") == 0)
+        #expect(Rules.huggingFaceMajorVersion("unknown") == nil)
+    }
+
     @Test func withTheHubClientEachRepositoryIsRemovedThroughItAndStaysReview() async throws {
         let home = try huggingFaceHome()
         defer { try? FileManager.default.removeItem(at: home) }
         let tools = try makeTools(["hf"], in: home)
-        let rows = await huggingFaceRows(environment(root: home, toolSearchPaths: [tools]))
+        let log = CommandLog()
+        let rows = await huggingFaceRows(environment(root: home, run: hubRunner("huggingface_hub version: 1.1.4", log: log), toolSearchPaths: [tools]))
+        #expect(log.all == [tools + "/hf version"], "asked once per scan, read-only")
         #expect(rows["ai.huggingface.models--org--old"]?.action == .run(SystemDataCommand(tools + "/hf", ["cache", "rm", "model/org/old", "--yes"])))
         #expect(rows["ai.huggingface.datasets--org--set"]?.action == .run(SystemDataCommand(tools + "/hf", ["cache", "rm", "dataset/org/set", "--yes"])))
         #expect(rows.count == 3 && rows.values.allSatisfy { $0.safety == .review && $0.sizeBytes > 0 })
         #expect(eligible(Array(rows.values), root: home).isEmpty)
     }
 
+    @Test func aHubClientOlderThanOneOrOfUnknownVersionIsNotUsedAndSaysWhy() async throws {
+        let home = try huggingFaceHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let tools = try makeTools(["hf"], in: home)
+        for version in ["huggingface_hub version: 0.36.0", nil] {
+            let log = CommandLog()
+            let rows = await huggingFaceRows(environment(root: home, run: hubRunner(version, log: log), toolSearchPaths: [tools]))
+            #expect(rows.count == 3 && rows.values.allSatisfy { $0.safety == .review && $0.action == .removeFolder && $0.detail.contains("1.0") })
+            #expect(!log.all.contains { $0.contains("cache") }, "nothing but the version is asked")
+        }
+    }
+
     @Test func aRepositoryNobodyReadFor90DaysSaysSoInItsDetail() async throws {
         let home = try huggingFaceHome()
         defer { try? FileManager.default.removeItem(at: home) }
         let tools = try makeTools(["hf"], in: home)
-        let rows = await huggingFaceRows(environment(root: home, toolSearchPaths: [tools]))
+        let rows = await huggingFaceRows(environment(root: home, run: hubRunner("1.0.0"), toolSearchPaths: [tools]))
         #expect(rows["ai.huggingface.models--org--old"]?.detail.contains("90") == true)
         #expect(rows["ai.huggingface.datasets--org--set"]?.detail.contains("90") == true)
         #expect(rows["ai.huggingface.models--org--fresh"]?.detail.contains("90") == false)
@@ -1038,7 +1065,9 @@ import Testing
         let home = try huggingFaceHome()
         defer { try? FileManager.default.removeItem(at: home) }
         let rows = await huggingFaceRows(environment(root: home))
-        #expect(rows.values.allSatisfy { $0.warning?.hasSuffix("yeniden indirilir.") == true })
+        #expect(rows["ai.huggingface.models--org--old"]?.warning?.contains("“org/old” modeli") == true)
+        #expect(rows["ai.huggingface.datasets--org--set"]?.warning?.contains("“org/set” veri seti") == true)
+        #expect(rows.values.allSatisfy { $0.warning?.hasSuffix("yeniden indirir.") == true })
     }
 
     // MARK: Re-proving a Safe row right before it is removed
