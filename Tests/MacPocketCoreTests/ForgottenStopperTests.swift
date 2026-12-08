@@ -63,11 +63,12 @@ final class ForgottenStopperTests: XCTestCase {
                         leadsTerminalJob: terminalJob)
     }
 
-    private func finding(root: ProcessTableRow, members: [ProcessTableRow], simulator: BootedSimulator? = nil) -> ForgottenFinding {
+    private func finding(root: ProcessTableRow, members: [ProcessTableRow], simulator: BootedSimulator? = nil,
+                         preset: ForgottenPreset? = nil) -> ForgottenFinding {
         var actions: Set<ForgottenAction> = [.exempt, .snooze, .openProcesses]
         actions.insert(simulator.map { .shutdownSimulator(udid: $0.udid) } ?? .stop)
         return ForgottenFinding(key: ForgottenGroupKey(root: root.identity, simulatorUDID: simulator?.udid), category: .other,
-                                title: "worker", executablePath: root.identity.executablePath, memberCount: members.count,
+                                title: "worker", executablePath: root.identity.executablePath, preset: preset, memberCount: members.count,
                                 cpuPercent: 90, runningFor: 3_600, highSince: .distantPast, supervisor: nil, restartsItself: false,
                                 allowedActions: actions, members: members.map(\.identity), simulator: simulator,
                                 exemptionTarget: .executablePath(root.identity.executablePath))
@@ -82,6 +83,39 @@ final class ForgottenStopperTests: XCTestCase {
     private func base() -> [ProcessTableRow] {
         [Self.row(1, parent: 0, path: "/sbin/launchd", uid: 0), Self.row(40, parent: 1, path: "/bin/zsh"),
          Self.row(50, parent: 40, path: "/Applications/MacPocket.app/Contents/MacOS/MacPocket")]
+    }
+
+    func testAnUnconfirmedStopThatWouldReachAContainerVMIsRefusedButAConfirmedOneRuns() async {
+        let root = Self.row(100, parent: 1)
+        let vm = Self.row(101, parent: 100, path: "/Applications/Docker.app/Contents/MacOS/com.docker.virtualization")
+        let world = World(base() + [root, vm])
+        // The finding was made before the VM showed up in it: the live tree decides.
+        let unconfirmed = await stopper(world).stop(finding(root: root, members: [root, vm]), confirmed: false)
+        XCTAssertTrue(world.sent.isEmpty, "nothing is signalled")
+        XCTAssertEqual(unconfirmed.summary, .failed)
+        XCTAssertEqual(unconfirmed.members.map(\.identity.pid), [100, 101])
+        XCTAssertEqual(Set(unconfirmed.members.map(\.outcome)), [.refused])
+
+        let manual = await stopper(world).stop(finding(root: root, members: [root, vm]))
+        XCTAssertEqual(manual.summary, .stopped)
+        XCTAssertEqual(world.sent.map(\.pid), [101, 100])
+    }
+
+    func testWorkHeldInMemoryIsStoppedOnlyWithAConfirmation() async {
+        for preset in [ForgottenPreset.ollama, .lmStudio, .jupyterKernel] {
+            let root = Self.row(100, parent: 1, path: "/opt/homebrew/bin/python3")
+            let world = World(base() + [root])
+            let finding = finding(root: root, members: [root], preset: preset)
+            var automatic = ForgottenGuardSettings()
+            for category in ForgottenCategory.allCases { automatic.policies[category] = .auto }
+            XCTAssertFalse(finding.allowsAutomaticStop(under: automatic), "\(preset)")
+            XCTAssertFalse(finding.canStopFromNotification, "\(preset)")
+            let unconfirmed = await stopper(world).stop(finding, confirmed: false)
+            XCTAssertTrue(world.sent.isEmpty, "\(preset): nothing is signalled without a confirmation")
+            XCTAssertEqual(unconfirmed.members.map(\.outcome), [.refused])
+            let confirmed = await stopper(world).stop(finding)
+            XCTAssertEqual(confirmed.summary, .stopped)
+        }
     }
 
     func testLeavesGetSIGTERMBeforeTheRootAndEveryoneIsReported() async {

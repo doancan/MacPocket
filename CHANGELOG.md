@@ -8,6 +8,8 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ### Features
 - **Developer:** A new Developer page in the sidebar gathers developer tools in Storage Location, Simulators and Projects tabs.
 - **Keep Awake:** An optional "Resume after restart" setting turns Keep Awake back on after a quit or restart, with the same settings and the time left.
+- **Forgotten Processes:** Xcode helpers, Gradle and Kotlin daemons, Jupyter kernels, Ollama, LM Studio, Docker and OrbStack appear by name, with their memory.
+- **Forgotten Processes:** Docker and OrbStack virtual machines are never stopped automatically; stopping one asks first every time.
 
 ## 1.3.5 — December 8, 2026
 

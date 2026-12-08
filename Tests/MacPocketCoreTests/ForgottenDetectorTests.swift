@@ -7,19 +7,19 @@ private struct FakeTable {
     var rows: [Int32: ProcessEntry] = [:]
 
     mutating func add(_ pid: Int32, parent: Int32, path: String, cpu: Double? = 0, uid: UInt32 = user, start: UInt64 = 1_000,
-                      name: String? = nil) {
+                      name: String? = nil, memory: UInt64? = 0) {
         let identity = ProcessIdentity(pid: pid, startSeconds: start, startMicroseconds: 0, effectiveUserID: uid,
                                        realUserID: uid, executablePath: path)
         rows[pid] = ProcessEntry(pid: pid, name: name ?? URL(fileURLWithPath: path).lastPathComponent, user: "\(uid)",
-                                 state: "running", cpuPercent: cpu ?? 0, cpuSampleAvailable: cpu != nil, residentBytes: 0,
-                                 memorySampleAvailable: true, threadCount: 1, parentPID: parent, command: path,
+                                 state: "running", cpuPercent: cpu ?? 0, cpuSampleAvailable: cpu != nil, residentBytes: memory ?? 0,
+                                 memorySampleAvailable: memory != nil, threadCount: 1, parentPID: parent, command: path,
                                  identity: identity, canTerminate: true)
     }
 
     mutating func setCPU(_ pid: Int32, _ cpu: Double?) {
         guard let row = rows[pid] else { return }
         add(pid, parent: row.parentPID, path: row.command, cpu: cpu, uid: row.identity.effectiveUserID,
-            start: row.identity.startSeconds, name: row.name)
+            start: row.identity.startSeconds, name: row.name, memory: row.memorySampleAvailable ? row.residentBytes : nil)
     }
 
     func snapshot(at date: Date) -> ProcessSnapshot {
@@ -43,10 +43,12 @@ final class ForgottenDetectorTests: XCTestCase {
     private let minute: TimeInterval = 60
 
     private func context(onBattery: Bool = false, apps: [Int32: String] = [300: "Terminal"], visible: Set<Int32> = [300],
-                         simulatorApp: String? = nil, xcode: String? = nil, interactiveShells: Set<Int32> = []) -> ForgottenContext {
+                         simulatorApp: String? = nil, xcode: String? = nil, interactiveShells: Set<Int32> = [],
+                         argumentPresets: [Int32: ForgottenPreset] = [:]) -> ForgottenContext {
         ForgottenContext(onBattery: onBattery, visibleAppPIDs: visible, appNames: apps,
                          protectedPaths: ["/Applications/MacPocket.app/"], simulatorAppName: simulatorApp, xcodeName: xcode,
-                         ownPID: 999, currentUserID: FakeTable.user, interactiveShellPIDs: interactiveShells)
+                         ownPID: 999, currentUserID: FakeTable.user, interactiveShellPIDs: interactiveShells,
+                         argumentPresets: argumentPresets)
     }
 
     private func detector(_ configure: (inout ForgottenGuardSettings) -> Void = { _ in },
@@ -494,6 +496,110 @@ final class ForgottenDetectorTests: XCTestCase {
         // The bound catches work that grows with the square of the table (2000² steps take seconds), not small
         // differences between machines: a debug build under a parallel run on CI took 74 ms, a laptop under 60 ms.
         XCTAssertLessThan(elapsed / 30, .milliseconds(500), "one pass over 2000 processes")
+    }
+
+    // MARK: Named presets
+
+    private static let sourceKit = "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/"
+        + "sourcekitd.framework/Versions/A/XPCServices/SourceKitService.xpc/Contents/MacOS/SourceKitService"
+    private static let java = "/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java"
+    private static let python = "/opt/homebrew/Cellar/python@3.13/3.13.1/Frameworks/Python.framework/Versions/3.13/bin/python3.13"
+    private static let dockerBackend = "/Applications/Docker.app/Contents/MacOS/com.docker.backend"
+
+    func testAPresetNamesItsRootAndShowsTheGroupsMemory() throws {
+        var table = FakeTable.base()
+        table.add(500, parent: 1, path: Self.sourceKit, cpu: 60, memory: 900_000_000)
+        table.add(501, parent: 500, path: "/usr/bin/yes", cpu: 0, memory: 100_000_000)
+        table.add(502, parent: 500, path: "/usr/bin/true", cpu: 0, memory: nil)
+        var detector = detector()
+        let finding = try XCTUnwrap(run(&detector, table, minutes: 30).last?.first)
+        XCTAssertEqual(finding.preset, .sourceKit)
+        XCTAssertEqual(finding.title, ForgottenPreset.sourceKit.title)
+        XCTAssertEqual(finding.residentBytes, 1_000_000_000, "members whose memory cannot be read are left out")
+        XCTAssertEqual(finding.category, .other, "a preset does not move work to another category")
+        XCTAssertEqual(finding.exemptionTarget, .executablePath(Self.sourceKit))
+    }
+
+    func testMemoryIsUnknownWhenNoMemberCouldBeRead() throws {
+        var table = FakeTable.base()
+        table.add(500, parent: 1, path: Self.sourceKit, cpu: 60, memory: nil)
+        var detector = detector()
+        XCTAssertNil(try XCTUnwrap(run(&detector, table, minutes: 30).last?.first).residentBytes)
+    }
+
+    func testAnArgumentPresetNamesAJavaRootAndIsIgnoredOnItsOwn() throws {
+        var table = FakeTable.base()
+        table.add(500, parent: 1, path: Self.java, cpu: 60)
+        table.add(600, parent: 1, path: Self.java, cpu: 60, start: 2_000)
+        let context = context(argumentPresets: [500: .gradleDaemon])
+        var detector = detector()
+        let findings = try XCTUnwrap(run(&detector, table, minutes: 30, context: context).last)
+        let gradle = try XCTUnwrap(findings.first { $0.key.root.pid == 500 })
+        XCTAssertEqual(gradle.preset, .gradleDaemon)
+        XCTAssertEqual(gradle.title, ForgottenPreset.gradleDaemon.title)
+        XCTAssertEqual(gradle.category, .devServer)
+        XCTAssertEqual(gradle.exemptionTarget, .preset(.gradleDaemon), "ignoring it must not silence every Java program")
+        let plain = try XCTUnwrap(findings.first { $0.key.root.pid == 600 })
+        XCTAssertNil(plain.preset)
+        XCTAssertEqual(plain.title, "java")
+
+        var exempt = self.detector { $0.exemptions = [ForgottenExemption(target: .preset(.gradleDaemon), label: "", addedAt: self.start)] }
+        let left = try XCTUnwrap(run(&exempt, table, minutes: 30, context: context).last)
+        XCTAssertEqual(left.map(\.key.root.pid), [600])
+    }
+
+    func testAMemberPresetNeverRenamesTheTreeItBelongsTo() throws {
+        var table = FakeTable.base()
+        table.add(500, parent: 1, path: Self.python, cpu: 10)    // a Jupyter server
+        table.add(501, parent: 500, path: Self.python, cpu: 50)  // its kernel
+        var detector = detector()
+        let finding = try XCTUnwrap(run(&detector, table, minutes: 30, context: context(argumentPresets: [501: .jupyterKernel])).last?.first)
+        XCTAssertNil(finding.preset, "Stop ends the server too; the title must not say kernel")
+        XCTAssertEqual(finding.title, "python3.13")
+        XCTAssertFalse(finding.containsVirtualMachine)
+    }
+
+    func testAContainerVMIsNeverStoppedAutomaticallyNorFromANotification() throws {
+        var table = FakeTable.base()
+        table.add(500, parent: 1, path: Self.dockerBackend, cpu: 60)
+        table.add(501, parent: 500, path: "/Applications/Docker.app/Contents/MacOS/com.docker.virtualization", cpu: 10)
+        var detector = detector()
+        let finding = try XCTUnwrap(run(&detector, table, minutes: 30).last?.first)
+        XCTAssertEqual(finding.preset, .docker)
+        XCTAssertTrue(finding.isOrphan)
+        XCTAssertTrue(finding.containsVirtualMachine)
+        XCTAssertFalse(finding.allowsAutomaticStop(under: autoSettings()))
+        XCTAssertFalse(finding.canStopFromNotification)
+        XCTAssertEqual(finding.stopAction, .stop, "the person can still stop it from the app")
+    }
+
+    func testAVMBelowAnotherRootStillBlocksAutomaticStops() throws {
+        var table = FakeTable.base()
+        table.add(500, parent: 1, path: "/usr/local/bin/launcher", cpu: 60)
+        table.add(501, parent: 500, path: "/Applications/OrbStack.app/Contents/Frameworks/OrbStack Helper.app/Contents/MacOS/OrbStack Helper",
+                  cpu: 10)
+        var detector = detector()
+        let finding = try XCTUnwrap(run(&detector, table, minutes: 30).last?.first)
+        XCTAssertNil(finding.preset)
+        XCTAssertTrue(finding.containsVirtualMachine)
+        XCTAssertFalse(finding.allowsAutomaticStop(under: autoSettings()))
+    }
+
+    func testPresetsDoNotPullInWhatAnAppOrASimulatorOwns() throws {
+        var table = FakeTable.base()
+        table.add(400, parent: 1, path: "/Applications/Xcode.app/Contents/MacOS/Xcode")
+        table.add(500, parent: 1, path: Self.sourceKit, cpu: 90)
+        var detector = detector()
+        let withXcode = context(apps: [300: "Terminal", 400: "Xcode"], visible: [300, 400, 500])
+        XCTAssertTrue(run(&detector, table, minutes: 40, context: withXcode).allSatisfy(\.isEmpty), "Xcode's family")
+
+        var simulatorTable = simulatorTable()
+        simulatorTable.add(710, parent: 700, path: "/opt/homebrew/bin/ollama", cpu: 90)
+        var simulator = self.detector()
+        let finding = try XCTUnwrap(run(&simulator, simulatorTable, minutes: 30, simulators: [booted()]).last?.first)
+        XCTAssertEqual(finding.category, .simulator)
+        XCTAssertNil(finding.preset)
+        XCTAssertFalse(finding.containsVirtualMachine)
     }
 
     private func autoSettings() -> ForgottenGuardSettings {

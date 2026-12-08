@@ -12,6 +12,9 @@ final class ForgottenSystemSampler: ForgottenSampling {
     private let monitor = ProcessMonitor(maximumSampleGap: ForgottenGuardService.sampleInterval * 2.5)
     private let discovery: any SimulatorDiscovering = DarwinSimulatorDiscovery()
     private var simulatorCache = ForgottenSimulatorCache()
+    /// Gradle, Kotlin and Jupyter are told apart by their arguments: read once per `java`/`python` run, only the
+    /// preset is kept.
+    private var argumentPresets = ForgottenArgumentPresets()
 
     static let simulatorBundleID = "com.apple.iphonesimulator"
     static let xcodeBundleID = "com.apple.dt.Xcode"
@@ -36,11 +39,20 @@ final class ForgottenSystemSampler: ForgottenSampling {
         let monitor = monitor
         let clock = ContinuousClock()
         let started = clock.now
-        let read: (ProcessSnapshot, [ProcessLineage], Set<Int32>)? = await Task.detached(priority: .utility) {
-            guard let snapshot = try? await monitor.snapshot() else { return nil }
-            return (snapshot, DarwinProcessLineageReader().lineages(), DarwinProcessTable.interactiveShells(among: snapshot.processes))
-        }.value
-        guard let (snapshot, lineages, interactiveShells) = read else { return nil }
+        let knownPresets = argumentPresets
+        let userID = getuid()
+        let read: (ProcessSnapshot, [ProcessLineage], Set<Int32>, ForgottenArgumentPresets, [Int32: ForgottenPreset])? =
+            await Task.detached(priority: .utility) {
+                guard let snapshot = try? await monitor.snapshot() else { return nil }
+                var argumentPresets = knownPresets
+                let presets = argumentPresets.presets(for: snapshot.processes, userID: userID, reader: DarwinProcessArguments()) {
+                    ProcessMonitor.startTime(of: $0).map { ($0.seconds, $0.microseconds) }
+                }
+                return (snapshot, DarwinProcessLineageReader().lineages(),
+                        DarwinProcessTable.interactiveShells(among: snapshot.processes), argumentPresets, presets)
+            }.value
+        guard let (snapshot, lineages, interactiveShells, updatedPresets, presets) = read else { return nil }
+        self.argumentPresets = updatedPresets
         let simulators = await simulators(in: snapshot)
         let ownPID = getpid()
         let appPIDs = Set(apps.map(\.pid))
@@ -57,7 +69,7 @@ final class ForgottenSystemSampler: ForgottenSampling {
             protectedPaths: Self.protectedPaths,
             simulatorAppName: apps.first { $0.bundleID == Self.simulatorBundleID }?.name,
             xcodeName: apps.first { $0.bundleID == Self.xcodeBundleID }?.name,
-            ownPID: ownPID, currentUserID: getuid(), interactiveShellPIDs: interactiveShells)
+            ownPID: ownPID, currentUserID: userID, interactiveShellPIDs: interactiveShells, argumentPresets: presets)
         return ForgottenSample(snapshot: snapshot, simulators: simulators, context: context,
                                costSeconds: Double(cost.components.seconds) + Double(cost.components.attoseconds) / 1e18)
     }

@@ -331,6 +331,11 @@ public actor ProcessMonitor {
         throw ProcessMonitorError.enumerationFailed(EOVERFLOW)
     }
 
+    /// A process's start time, to tell whether its PID changed hands; nil when it is gone.
+    public static func startTime(of pid: Int32) -> (seconds: UInt64, microseconds: UInt64)? {
+        readBSD(pid: pid).map { ($0.pbi_start_tvsec, $0.pbi_start_tvusec) }
+    }
+
     static func readBSD(pid: Int32) -> proc_bsdinfo? {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
