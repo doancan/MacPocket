@@ -41,11 +41,16 @@ extension SystemDataScanner {
         let dists = roots.filter { $0.hasSuffix("/wrapper/dists") }.flatMap { SystemDataToolchainRules.entries(in: $0, flags: env.fileFlags) }
         let caches = roots.filter { $0.hasSuffix("/caches") }.flatMap { SystemDataToolchainRules.entries(in: $0, flags: env.fileFlags) }
         let unreferenced = SystemDataToolchainRules.unreferencedGradleFolders(distributions: dists, caches: caches, references: references)
+        let doubt = references.doubt(.gradle)
         var items: [SystemDataItem] = []
         let unreferencedProbe = SystemDataProbe(
             id: "pkg.gradle.unreferenced", group: .packages, title: String(localized: "Kullanılmayan Gradle sürümleri"),
-            detail: String(localized: "Hiçbir projenin Gradle sarmalayıcısının istemediği Gradle sürümleri ve önbellekleri; bir proje o sürümü isterse yeniden indirilir ve ilk derleme uzar."),
-            safety: .safe, regeneration: .downloadsAgain, locations: [], action: .removeFolder, busyBundleIDs: [androidStudioBundleID])
+            detail: doubt.map { unverified(doubtSentence($0, file: "gradle-wrapper.properties"),
+                                           String(localized: "Hiçbir projenin Gradle sarmalayıcısında geçmeyen Gradle sürümleri onaylamadan silinmez; bir proje isterse yeniden indirilir.")) }
+                ?? String(localized: "Hiçbir projenin Gradle sarmalayıcısının istemediği Gradle sürümleri ve önbellekleri; bir proje o sürümü isterse yeniden indirilir ve ilk derleme uzar."),
+            safety: doubt == nil ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder,
+            warning: doubt == nil ? nil : String(localized: "Bu Gradle sürümleri silinir; onları isteyen bir proje ilk derlemede yeniden indirir."),
+            busyBundleIDs: [androidStudioBundleID])
         if let item = await measure(unreferencedProbe, paths: unreferenced.map(\.path), control: control, links: links,
                                     completeness: completeness, flags: env.fileFlags) { items.append(item) }
         let remainderProbe = SystemDataProbe(
@@ -137,16 +142,20 @@ extension SystemDataScanner {
                              control: StorageScanControl, links: HardLinkRegistry, completeness: ScanCompleteness) async -> [SystemDataItem] {
         guard !installed.sdks.isEmpty else { return [] }
         let global = SystemDataToolchainRules.globalFlutter(cacheFolder: installed.cacheFolder)
-        let safe = references.isReliable(.flutter) && global != .unreadable
+        let doubt: String? = if global == .unreadable {
+            String(localized: "FVM’in genel varsayılan sürüm bağlantısı (default) okunamadı.")
+        } else {
+            references.doubt(.flutter).map { doubtSentence($0, file: ".fvmrc") }
+        }
         var items: [SystemDataItem] = []
         for sdk in SystemDataToolchainRules.unreferencedFlutterSDKs(installed.sdks, references: references, global: global) {
             let probe = SystemDataProbe(
                 id: "toolchain.fvm.\(sdk.name)", group: .toolchains, title: String(localized: "Flutter sürümü: \(sdk.name)"),
-                detail: safe
-                    ? String(localized: "FVM önbelleğindeki bu Flutter sürümünü hiçbir proje sabitlemiyor ve genel varsayılan değil; “fvm remove” ile kaldırılır, bir proje isterse FVM yeniden indirir.")
-                    : String(localized: "Doğrulanamadı: fVM önbelleğindeki bu Flutter sürümünü bulunan hiçbir proje sabitlemiyor, ama projeler tam taranamadı; “fvm remove” ile kaldırılır ve gerekirse FVM yeniden indirir."),
-                safety: safe ? .safe : .review, regeneration: .downloadsAgain, locations: [],
+                detail: doubt.map { unverified($0, String(localized: "Bulunan hiçbir projenin sabitlemediği bu Flutter sürümü onaylamadan silinmez; “fvm remove” ile kaldırılır ve gerekirse FVM yeniden indirir.")) }
+                    ?? String(localized: "FVM önbelleğindeki bu Flutter sürümünü hiçbir proje sabitlemiyor ve genel varsayılan değil; “fvm remove” ile kaldırılır, bir proje isterse FVM yeniden indirir."),
+                safety: doubt == nil ? .safe : .review, regeneration: .downloadsAgain, locations: [],
                 action: .run(SystemDataCommand(installed.fvm, ["remove", sdk.name])),
+                warning: doubt == nil ? nil : String(localized: "Flutter \(sdk.name) silinir; onu kullanan bir proje FVM yeniden indirene kadar derlenmez."),
                 busyBundleIDs: [androidStudioBundleID, "com.microsoft.VSCode"])
             if let item = await measure(probe, paths: [sdk.path], control: control, links: links, completeness: completeness, flags: env.fileFlags) {
                 items.append(item)
@@ -167,13 +176,14 @@ extension SystemDataScanner {
                                control: StorageScanControl, links: HardLinkRegistry, completeness: ScanCompleteness) async -> [SystemDataItem] {
         let cached = SystemDataToolchainRules.terraformCachedProviders(cacheFolder: cacheFolder, flags: env.fileFlags)
         let stale = SystemDataToolchainRules.unreferencedTerraformProviders(cached, references: references)
-        let safe = references.isReliable(.terraform)
+        let doubt = references.doubt(.terraform)
         let probe = SystemDataProbe(
             id: "toolchain.terraform.unreferenced", group: .toolchains, title: String(localized: "Kullanılmayan Terraform sağlayıcı sürümleri"),
-            detail: safe
-                ? String(localized: "Hiçbir projenin .terraform.lock.hcl dosyasında geçmeyen sağlayıcı sürümleri; bir proje isterse “terraform init” yeniden indirir.")
-                : String(localized: "Doğrulanamadı: bulunan hiçbir projenin .terraform.lock.hcl dosyasında geçmeyen sağlayıcı sürümleri; projeler tam taranamadığı için onaylamadan silinmez. Gerekirse “terraform init” yeniden indirir."),
-            safety: safe ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder)
+            detail: doubt.map { unverified(doubtSentence($0, file: ".terraform.lock.hcl"),
+                                           String(localized: "Bulunan hiçbir .terraform.lock.hcl dosyasında geçmeyen sağlayıcı sürümleri onaylamadan silinmez; gerekirse “terraform init” yeniden indirir.")) }
+                ?? String(localized: "Hiçbir projenin .terraform.lock.hcl dosyasında geçmeyen sağlayıcı sürümleri; bir proje isterse “terraform init” yeniden indirir."),
+            safety: doubt == nil ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder,
+            warning: doubt == nil ? nil : String(localized: "Bu sağlayıcı sürümleri silinir; onları kullanan bir proje “terraform init” yeniden indirene kadar çalışmaz."))
         return await measure(probe, paths: stale.map(\.path), control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
     }
 }
@@ -273,14 +283,15 @@ extension SystemDataScanner {
                                 control: StorageScanControl, links: HardLinkRegistry, completeness: ScanCompleteness) async -> [SystemDataItem] {
         let installed = roots.filter { $0.hasSuffix("/ms-playwright") }.flatMap { SystemDataToolchainRules.entries(in: $0, flags: env.fileFlags) }
         let old = SystemDataToolchainRules.oldPlaywrightBuilds(installed, references: references)
-        let safe = references.isReliable(.playwright)
+        let doubt = references.doubt(.playwright)
         var items: [SystemDataItem] = []
         let oldProbe = SystemDataProbe(
             id: "pkg.browsers.oldPlaywright", group: .packages, title: String(localized: "Eski Playwright tarayıcıları"),
-            detail: safe
-                ? String(localized: "Her tarayıcının en yenisi ve projelerin istediği sürümler dışındaki Playwright tarayıcı derlemeleri; bir test eskisini isterse “npx playwright install” yeniden indirir.")
-                : String(localized: "Doğrulanamadı: her tarayıcının en yenisi dışındaki Playwright derlemeleri; projeler tam taranamadığı için onaylamadan silinmez. Bir test isterse “npx playwright install” yeniden indirir."),
-            safety: safe ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder)
+            detail: doubt.map { unverified(doubtSentence($0, file: "browsers.json"),
+                                           String(localized: "Her tarayıcının en yenisi dışındaki Playwright derlemeleri onaylamadan silinmez; bir test isterse “npx playwright install” yeniden indirir.")) }
+                ?? String(localized: "Her tarayıcının en yenisi ve projelerin istediği sürümler dışındaki Playwright tarayıcı derlemeleri; bir test eskisini isterse “npx playwright install” yeniden indirir."),
+            safety: doubt == nil ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder,
+            warning: doubt == nil ? nil : String(localized: "Bu tarayıcı derlemeleri silinir; onları isteyen testler “npx playwright install” çalıştırılana kadar başlamaz."))
         if let item = await measure(oldProbe, paths: old.map(\.path), control: control, links: links, completeness: completeness, flags: env.fileFlags) {
             items.append(item)
         }
@@ -362,6 +373,20 @@ extension SystemDataScanner {
 
 extension SystemDataScanner {
     // MARK: What a confirmation says
+
+    /// Why a rule that depends on project references could not be verified, as the first sentence of its note.
+    static func doubtSentence(_ doubt: SystemDataToolchainReferences.Doubt, file: String) -> String {
+        switch doubt {
+        case .walkIncomplete: String(localized: "Proje klasörleri tam taranamadı.")
+        case .unreadable: String(localized: "Bir projenin \(file) dosyası okunamadı.")
+        case .noProject: String(localized: "Proje klasörlerinde \(file) dosyası olan hiçbir proje bulunamadı.")
+        }
+    }
+
+    /// A Review row's note: why it could not be verified, then what it holds.
+    static func unverified(_ reason: String, _ rest: String) -> String {
+        String(localized: "Doğrulanamadı: \(reason) \(rest)")
+    }
 
     /// A Review row that costs a download says, in one sentence, what it costs before it is confirmed.
     static func warnedIfReview(_ item: SystemDataItem) -> SystemDataItem {

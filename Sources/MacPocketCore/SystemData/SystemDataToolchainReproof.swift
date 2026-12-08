@@ -88,7 +88,7 @@ extension SystemDataToolchainRules {
 
     private static func reproveGradle(_ item: SystemDataItem, references: SystemDataToolchainReferences?) -> Bool? {
         guard let references, directoriesExist(item.paths) != nil else { return nil }
-        guard references.isReliable(.gradle), directoriesExist(item.paths) == true else { return false }
+        guard references.proves(.gradle), directoriesExist(item.paths) == true else { return false }
         return item.paths.allSatisfy { path in
             let version = gradleDistributionVersion(folderName: name(path)) ?? (isGradleVersionFolder(name(path)) ? name(path) : nil)
             return version.map { !references.gradleVersions.contains($0) } ?? false
@@ -97,14 +97,14 @@ extension SystemDataToolchainRules {
 
     private static func reprovePlaywright(_ item: SystemDataItem, references: SystemDataToolchainReferences?) -> Bool? {
         guard let references, let parent = item.paths.first.map({ ($0 as NSString).deletingLastPathComponent }) else { return nil }
-        guard references.isReliable(.playwright), directoriesExist(item.paths) == true else { return false }
+        guard references.proves(.playwright), directoriesExist(item.paths) == true else { return false }
         let stale = Set(oldPlaywrightBuilds(entries(in: parent), references: references).map(\.path))
         return item.paths.allSatisfy(stale.contains)
     }
 
     private static func reproveTerraform(_ item: SystemDataItem, references: SystemDataToolchainReferences?) -> Bool? {
         guard let references, directoriesExist(item.paths) != nil else { return nil }
-        guard references.isReliable(.terraform), directoriesExist(item.paths) == true else { return false }
+        guard references.proves(.terraform), directoriesExist(item.paths) == true else { return false }
         return item.paths.allSatisfy { path in
             let version = name(path)
             let provider = (path as NSString).deletingLastPathComponent.split(separator: "/").suffix(3).joined(separator: "/")
@@ -125,7 +125,7 @@ extension SystemDataToolchainRules {
     private static func reproveFlutter(_ item: SystemDataItem, env: SystemDataEnvironment, references: SystemDataToolchainReferences?) -> Bool? {
         guard let references, case .run(let command) = item.action, let version = command.arguments.last, let sdkFolder = item.paths.first else { return nil }
         guard FileManager.default.isExecutableFile(atPath: command.executable) else { return nil }
-        guard references.isReliable(.flutter), SystemDataProjectFinder.isRealDirectory(sdkFolder) else { return false }
+        guard references.proves(.flutter), SystemDataProjectFinder.isRealDirectory(sdkFolder) else { return false }
         let cache = ((sdkFolder as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent
         switch globalFlutter(cacheFolder: cache) {
         case .unreadable: return nil

@@ -11,6 +11,9 @@ struct SystemDataToolchainReferences: Equatable, Sendable {
     var walkComplete = true
     /// Sources with a reference file that exists but could not be read or understood.
     var unreadable: Set<Source> = []
+    /// Sources with at least one reference file found, readable or not. With none, nothing is known about
+    /// which versions are in use.
+    var found: Set<Source> = []
     var gradleVersions: Set<String> = []
     /// Gradle modules with an `android { }` block, and how many of them name no NDK or build-tools version in
     /// plain text; the Android Gradle plugin picks a default for those.
@@ -33,6 +36,19 @@ struct SystemDataToolchainReferences: Equatable, Sendable {
 
     /// Versions found in `source` can be trusted to be every version in use.
     func isReliable(_ source: Source) -> Bool { walkComplete && !unreadable.contains(source) }
+
+    /// Why a rule that depends on `source` cannot call anything unused.
+    enum Doubt: Equatable, Sendable { case walkIncomplete, unreadable, noProject }
+
+    /// Nil when every reference of `source` was read from a complete walk that found at least one project
+    /// using it; only then may an unreferenced version be Safe.
+    func doubt(_ source: Source) -> Doubt? {
+        if !walkComplete { return .walkIncomplete }
+        if unreadable.contains(source) { return .unreadable }
+        return found.contains(source) ? nil : .noProject
+    }
+
+    func proves(_ source: Source) -> Bool { doubt(source) == nil }
 }
 
 /// The rules that decide which toolchain leftovers are Safe. Each rule keeps what a project still names and
@@ -74,27 +90,32 @@ enum SystemDataToolchainRules {
             let present = Set(names)
             if present.contains("gradle"), SystemDataProjectFinder.isRealDirectory(directory + "/gradle/wrapper") {
                 let file = directory + "/gradle/wrapper/gradle-wrapper.properties"
+                if fm.fileExists(atPath: file) { references.found.insert(.gradle) }
                 if let text = readFile(file).flatMap({ String(data: $0, encoding: .utf8) }) {
                     if let version = gradleWrapperVersion(text) { references.gradleVersions.insert(version) } else { references.unreadable.insert(.gradle) }
                 } else if fm.fileExists(atPath: file) { references.unreadable.insert(.gradle) }
             }
             if present.contains(".fvmrc") {
+                references.found.insert(.flutter)
                 if let versions = readFile(directory + "/.fvmrc").flatMap({ flutterVersions(fvmConfig: $0, key: "flutter") }) {
                     references.flutterVersions.formUnion(versions)
                 } else { references.unreadable.insert(.flutter) }
             }
             if present.contains(".fvm"), fm.fileExists(atPath: directory + "/.fvm/fvm_config.json") {
+                references.found.insert(.flutter)
                 if let versions = readFile(directory + "/.fvm/fvm_config.json").flatMap({ flutterVersions(fvmConfig: $0, key: "flutterSdkVersion") }) {
                     references.flutterVersions.formUnion(versions)
                 } else { references.unreadable.insert(.flutter) }
             }
             let browsersFile = directory + "/node_modules/playwright-core/browsers.json"
             if present.contains("node_modules"), fm.fileExists(atPath: browsersFile) {
+                references.found.insert(.playwright)
                 if let browsers = readFile(browsersFile).flatMap(playwrightBrowsers) {
                     references.playwrightBrowsers.formUnion(browsers)
                 } else { references.unreadable.insert(.playwright) }
             }
             if present.contains(".terraform.lock.hcl") {
+                references.found.insert(.terraform)
                 if let providers = readFile(directory + "/.terraform.lock.hcl").flatMap({ String(data: $0, encoding: .utf8) }).flatMap(terraformLockProviders) {
                     for (provider, version) in providers { references.terraformProviderVersions[provider, default: []].insert(version) }
                 } else { references.unreadable.insert(.terraform) }
@@ -180,7 +201,7 @@ enum SystemDataToolchainRules {
     }
 
     /// The Gradle distribution and cache folders no project names. Nothing when the references cannot be
-    /// trusted.
+    /// trusted. Whether they are Safe also needs a project that uses Gradle (`proves(.gradle)`).
     static func unreferencedGradleFolders(distributions: [Entry], caches: [Entry], references: SystemDataToolchainReferences) -> [Entry] {
         guard references.isReliable(.gradle) else { return [] }
         let dists = distributions.filter { entry in

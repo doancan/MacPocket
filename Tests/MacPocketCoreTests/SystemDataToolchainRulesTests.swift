@@ -153,6 +153,27 @@ import Testing
         #expect(eligible(items, root: home) == ["pkg.gradle.unreferenced"])
     }
 
+    @Test func withNoGradleProjectFoundTheUnusedVersionsWaitForConfirmation() async throws {
+        let home = try gradleHome(wrapperVersions: [])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home))
+        let stale = try #require(items.first { $0.id == "pkg.gradle.unreferenced" })
+        #expect(stale.safety == .review && stale.detail.hasPrefix("Doğrulanamadı:") && stale.detail.contains("hiçbir proje bulunamadı"))
+        #expect(stale.warning?.contains("Gradle") == true)
+        #expect(eligible(items, root: home).isEmpty)
+    }
+
+    @Test func aProjectInAnIdeFolderOutsideTheOldRootsKeepsItsVersion() async throws {
+        let home = try gradleHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try writeText("IdeaProjects/tool/gradle/wrapper/gradle-wrapper.properties", wrapper("7.0", kind: "all"), in: home)
+        let items = await scan(environment(root: home))
+        #expect(items.map(\.id) == ["pkg.gradle"], "7.0 is used by a project in ~/IdeaProjects")
+        for root in ["AndroidStudioProjects", "StudioProjects", "IdeaProjects", "XcodeProjects", "GitHub", "git", "work", "Sites"] {
+            #expect(SystemDataCatalog.projectRoots.contains(root), "\(root)")
+        }
+    }
+
     @Test func hidingTheOldGradleRowStillHidesTheRowsItBecame() {
         #expect(SystemDataScanner.isHidden("pkg.gradle.unreferenced", in: ["pkg.gradle"]))
         #expect(!SystemDataScanner.isHidden("pkg.gradle.unreferenced", in: ["pkg.gradleX"]))
@@ -355,6 +376,22 @@ import Testing
         #expect(!rows.isEmpty && rows.allSatisfy { $0.safety == .review })
     }
 
+    @Test func anUnreadableDefaultLinkIsNamedAsTheReasonNotTheScan() async throws {
+        let (home, tools) = try fvmHome(defaultVersion: nil)
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("fvm/default/marker", in: home)
+        let rows = flutterRows(await scan(environment(root: home, toolSearchPaths: [tools])))
+        #expect(!rows.isEmpty && rows.allSatisfy { $0.detail.contains("(default)") && !$0.detail.contains("taranamadı") })
+        #expect(rows.allSatisfy { $0.warning?.hasPrefix("Flutter ") == true })
+    }
+
+    @Test func withNoFlutterProjectFoundTheVersionsWaitForConfirmation() async throws {
+        let (home, tools) = try fvmHome(pins: [:])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let rows = flutterRows(await scan(environment(root: home, toolSearchPaths: [tools])))
+        #expect(!rows.isEmpty && rows.allSatisfy { $0.safety == .review && $0.detail.contains("hiçbir proje bulunamadı") })
+    }
+
     @Test func withoutFvmOrItsCacheThereIsNoFlutterRule() async throws {
         let (home, tools) = try fvmHome()
         defer { try? FileManager.default.removeItem(at: home) }
@@ -434,6 +471,15 @@ import Testing
         try write("Projects/a/b/c/d/e/f/g/x", in: home)
         let cut = await scan(environment(root: home))
         #expect(try #require(terraformRow(cut)).safety == .review && eligible(cut, root: home).isEmpty)
+    }
+
+    @Test func withNoTerraformProjectFoundTheProvidersWaitForConfirmation() async throws {
+        let home = try terraformHome(locks: [:])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home))
+        let row = try #require(terraformRow(items))
+        #expect(row.safety == .review && row.detail.contains("hiçbir proje bulunamadı") && row.warning?.contains("terraform init") == true)
+        #expect(eligible(items, root: home).isEmpty)
     }
 
     @Test func withoutAPluginCacheThereIsNoTerraformRule() async throws {
@@ -932,6 +978,8 @@ import Testing
         #expect(await Rules.reprove(row, env: terraformEnv, references: freshReferences(terraform)) == true)
         try writeText("Projects/new/.terraform.lock.hcl", lock([("\(awsHost)/aws", "4.67.0")]), in: terraform)
         #expect(await Rules.reprove(row, env: terraformEnv, references: freshReferences(terraform)) == false)
+        try FileManager.default.removeItem(at: terraform.appending(path: "Projects"))
+        #expect(await Rules.reprove(row, env: terraformEnv, references: freshReferences(terraform)) == false, "no project left proves nothing")
     }
 
     @Test func aFlutterVersionIsReprovedAgainstItsPinsItsDefaultLinkAndItsTool() async throws {

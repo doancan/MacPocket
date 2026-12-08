@@ -38,9 +38,10 @@ enum SystemDataCatalog {
         (electronCacheNames + extra).map { "Library/Application Support/\(app)/\($0)" }
     }
 
-    /// Folders under a project that are build output; a project is any folder holding one of the marker
-    /// files.
-    static let projectRoots = ["Developer", "Projects", "Projeler", "Code", "dev", "Desktop", "Documents", "src", "repos", "workspace"]
+    /// The home folders projects are searched in. Some are created by IDEs (`AndroidStudioProjects`,
+    /// `IdeaProjects`), the rest are common by convention; a project outside all of them is not seen.
+    static let projectRoots = ["Developer", "Projects", "Projeler", "Code", "dev", "Desktop", "Documents", "src", "repos", "workspace",
+                               "AndroidStudioProjects", "StudioProjects", "IdeaProjects", "XcodeProjects", "GitHub", "git", "work", "Sites"]
 
     /// The fixed probes. Dynamic items (simulator runtimes, Docker, Ollama models, snapshots, backups,
     /// project build folders, unexplained large folders) come from the scanner.
