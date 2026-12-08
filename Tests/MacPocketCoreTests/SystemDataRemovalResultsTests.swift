@@ -1,0 +1,107 @@
+import Foundation
+import Testing
+@testable import MacPocketCore
+
+@Suite struct SystemDataRemovalResultsTests {
+    private final class Readings: @unchecked Sendable {
+        private let lock = NSLock()
+        private var values: [Int64?]
+        init(_ values: [Int64?]) { self.values = values }
+        func next() -> Int64? { lock.withLock { values.isEmpty ? nil : values.removeFirst() } }
+    }
+
+    private func command(_ id: String = "tool.prune", safety: SystemDataSafety = .safe, size: Int64 = 5_000) -> SystemDataItem {
+        SystemDataItem(id: id, group: .packages, title: id, detail: "", safety: safety, regeneration: .rebuildsLocally,
+                       paths: [], sizeBytes: size, action: .run(SystemDataCommand("/usr/bin/true", ["prune"])))
+    }
+
+    private func remover(run: @escaping SystemDataRemover.CommandRunner = { _, _ in (0, "") },
+                         free: [Int64?] = [nil, nil],
+                         reprove: @escaping @Sendable (SystemDataItem) async -> Bool? = { _ in true }) -> SystemDataRemover {
+        let readings = Readings(free)
+        return SystemDataRemover(runCommand: run, bootedSimulatorCount: { 0 }, freeSpace: { readings.next() }, reprove: reprove)
+    }
+
+    @Test func aCommandReportsWhatTheDiskGained() async {
+        let outcome = await remover(free: [1_000, 4_000]).remove([command()], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.status == .removed && outcome?.sizeBytes == 3_000 && outcome?.freedNothing == false)
+    }
+
+    @Test func aCommandThatSucceedsButFreesNothingSaysSo() async {
+        let outcome = await remover(free: [4_000, 3_000]).remove([command()], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.status == .removed && outcome?.sizeBytes == 0 && outcome?.freedNothing == true)
+    }
+
+    @Test func withoutAReadingTheScannedSizeStands() async {
+        let outcome = await remover(free: [nil, 9_000]).remove([command()], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.status == .removed && outcome?.sizeBytes == 5_000 && outcome?.measured == false)
+    }
+
+    @Test func aRowOfUnknownSizeIsNeverSaidToFreeNothing() async {
+        let snapshots = SystemDataItem(id: "snapshots", group: .snapshots, title: "s", detail: "", safety: .review, regeneration: .rebuildsLocally,
+                                       paths: [], sizeBytes: 0, action: .run(SystemDataCommand("/usr/bin/tmutil", ["deletelocalsnapshots", "/"])),
+                                       sizeKnown: false)
+        let outcome = await remover(free: [4_000, 4_000]).remove([snapshots], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.status == .removed && outcome?.freedNothing == false, "APFS frees snapshot space after tmutil returns")
+    }
+
+    @Test(arguments: [(Int32(1), "permission denied"), (Int32(124), ""), (Int32(1), "timed out after 900 s")])
+    func aCommandThatFailsIsReportedWithItsMessage(status: Int32, message: String) async {
+        let outcome = await remover(run: { _, _ in (status, message) }).remove([command()], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.status == .failed && outcome?.sizeBytes == 0 && outcome?.succeeded == false)
+        #expect(outcome?.error?.contains(message.isEmpty ? "exit \(status)" : message) == true)
+    }
+
+    @Test func aSafeRowWhoseRuleNoLongerHoldsIsSkippedWithoutRunning() async {
+        let started = Locked(0)
+        let changed = remover(run: { _, _ in started.mutate { $0 += 1 }; return (0, "") }, reprove: { _ in false })
+        let outcome = await changed.remove([command()], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.status == .skipped && outcome?.error == SystemDataRemovalError.changedSinceScan.localizedDescription)
+        let unknown = remover(run: { _, _ in started.mutate { $0 += 1 }; return (0, "") }, reprove: { _ in nil })
+        #expect(await unknown.remove([command()], mode: .deletePermanently, administratorPrompt: nil).first?.error
+                == SystemDataRemovalError.couldNotVerify.localizedDescription)
+        #expect(started.value == 0)
+    }
+
+    @Test func onlySafeRowsAreProvedAgain() async {
+        let asked = Locked(0)
+        let checking = remover(reprove: { _ in asked.mutate { $0 += 1 }; return false })
+        let outcome = await checking.remove([command(safety: .review)], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.status == .removed && asked.value == 0)
+    }
+
+    @Test func registeredChecksDecideOnlyTheirOwnSafeRows() async {
+        let checks: [(prefix: String, check: SystemDataReproof.Check)] = [("tool.", { _, _ in false })]
+        let env = SystemDataEnvironment(run: { _, _ in nil })
+        #expect(await SystemDataReproof.decide(command(), env: env, checks: checks) == false)
+        #expect(await SystemDataReproof.decide(command("other.prune"), env: env, checks: checks) == true)
+        #expect(await SystemDataReproof.decide(command(safety: .review), env: env, checks: checks) == true)
+    }
+
+    @Test func aRowThatCannotBeRemovedIsSkipped() async {
+        let manual = SystemDataItem(id: "m", group: .packages, title: "m", detail: "", safety: .manual, regeneration: .rebuildsLocally,
+                                    paths: [], sizeBytes: 1, action: .manual(hint: "x"))
+        let outcome = await remover().remove([manual], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(outcome?.status == .skipped && outcome?.sizeBytes == 0)
+    }
+
+    @Test func historyKeepsEveryAttemptAndReadsOldRecordsAsRemovals() throws {
+        let old = #"{"date":0,"itemID":"a","title":"A","bytes":7,"paths":["/x"]}"#
+        let decoded = try JSONDecoder().decode(SystemDataDeletionRecord.self, from: Data(old.utf8))
+        #expect(decoded.status == .removed && decoded.reason == nil && decoded.bytes == 7)
+        let failed = SystemDataDeletionRecord(outcome: SystemDataRemovalOutcome(itemID: "a", title: "A", status: .failed, sizeBytes: 9, error: "boom"),
+                                              item: command("a"), date: Date())
+        let roundTrip = try JSONDecoder().decode(SystemDataDeletionRecord.self, from: JSONEncoder().encode(failed))
+        #expect(roundTrip == failed && roundTrip.bytes == 0 && roundTrip.reason == "boom")
+    }
+
+    @Test func onlyRealRemovalsCountAsComingBack() {
+        var history = SystemDataHistory()
+        let date = Date(timeIntervalSince1970: 1_000)
+        history.recordDeletion(SystemDataDeletionRecord(date: date, itemID: "a", title: "A", bytes: 0, paths: [], status: .failed, reason: "x"))
+        history.recordDeletion(SystemDataDeletionRecord(date: date, itemID: "b", title: "B", bytes: 0, paths: []))
+        history.recordDeletion(SystemDataDeletionRecord(date: date, itemID: "c", title: "C", bytes: 600_000_000, paths: []))
+        let current = ["a", "b", "c"].map { command($0, size: 900_000_000) }
+        #expect(history.returnedItems(current: current, now: date.addingTimeInterval(60)).map(\.itemID) == ["c"])
+    }
+}

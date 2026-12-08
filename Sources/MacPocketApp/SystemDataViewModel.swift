@@ -547,15 +547,19 @@ final class SystemDataViewModel {
         let prompt = String(localized: "MacPocket seçtiğin sistem verisini kaldırmak için yönetici izni istiyor.")
         let outcomes = await remover.remove(chosen, mode: preview.mode, administratorPrompt: prompt)
         let succeeded = outcomes.filter(\.succeeded)
-        let failed = outcomes.filter { !$0.succeeded }
+        let notRemoved = outcomes.filter { !$0.succeeded }
 
         let now = Date()
         let byID = Dictionary(chosen.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        if rememberChanges, !succeeded.isEmpty {
-            let records = succeeded.compactMap { outcome in
-                byID[outcome.itemID].map { SystemDataDeletionRecord(date: now, itemID: $0.id, title: $0.title, bytes: $0.sizeBytes, paths: $0.paths) }
+        if rememberChanges, !outcomes.isEmpty {
+            let records = outcomes.compactMap { outcome in
+                byID[outcome.itemID].map { SystemDataDeletionRecord(outcome: outcome, item: $0, date: now) }
             }
-            if let updated = try? await store.update({ history in records.forEach { history.recordDeletion($0) } }) { history = updated }
+            do {
+                history = try await store.update { history in records.forEach { history.recordDeletion($0) } }
+            } catch {
+                errorMessage = String(localized: "Silme geçmişi kaydedilemedi: \(error.localizedDescription)")
+            }
         }
         let gone = Set(succeeded.map(\.itemID))
         items.removeAll { gone.contains($0.id) }
@@ -579,12 +583,32 @@ final class SystemDataViewModel {
                 ? String(localized: "\(deleted.count) öğe kaldırıldı; \(text(deleted)) boşaldı.")
                 : String(localized: "Çöp Kutusu boşaltıldı; \(text(deleted)) boşaldı."))
         }
-        statusMessage = summary.isEmpty ? nil : summary.joined(separator: " ")
-        if let first = failed.first {
-            errorMessage = failed.count == 1
-                ? "\(first.title): \(first.error ?? "")"
-                : String(localized: "\(failed.count) öğe kaldırılamadı. İlki: \(first.title): \(first.error ?? "")")
+        let freedNothing = succeeded.filter(\.freedNothing)
+        if let first = freedNothing.first {
+            summary.append(freedNothing.count == 1
+                ? String(localized: "\(first.title): komut başarılı oldu ama diskte yer açılmadı.")
+                : String(localized: "\(freedNothing.count) komut başarılı oldu ama diskte yer açmadı."))
         }
+        statusMessage = summary.isEmpty ? nil : summary.joined(separator: " ")
+        if let problems = Self.problemSummary(notRemoved) { errorMessage = problems }
+    }
+
+    /// One line for the items that were skipped or failed, naming the first of each with its reason.
+    static func problemSummary(_ outcomes: [SystemDataRemovalOutcome]) -> String? {
+        var parts: [String] = []
+        let failed = outcomes.filter { $0.status == .failed }
+        let skipped = outcomes.filter { $0.status == .skipped }
+        if let first = failed.first {
+            parts.append(failed.count == 1
+                ? "\(first.title): \(first.error ?? "")"
+                : String(localized: "\(failed.count) öğe kaldırılamadı. İlki: \(first.title): \(first.error ?? "")"))
+        }
+        if let first = skipped.first {
+            parts.append(skipped.count == 1
+                ? String(localized: "Atlandı: \(first.title): \(first.error ?? "")")
+                : String(localized: "\(skipped.count) öğe atlandı. İlki: \(first.title): \(first.error ?? "")"))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
     // MARK: Shrink
