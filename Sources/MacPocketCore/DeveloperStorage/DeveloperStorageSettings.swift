@@ -144,7 +144,9 @@ public struct GoEnvironmentSettingStore: Sendable {
 
     public func read(_ key: String) async throws -> String? {
         let file = try await environmentFile()
-        guard let data = try? Data(contentsOf: file) else { return nil }
+        // Only a missing file means "not set"; one that cannot be read must not be taken for that.
+        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+        let data = try Data(contentsOf: file)
         return GoEnvironmentText.value(of: key, in: String(decoding: data, as: UTF8.self))
     }
 
