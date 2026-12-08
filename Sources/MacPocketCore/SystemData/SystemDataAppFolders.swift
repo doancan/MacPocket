@@ -80,15 +80,14 @@ extension SystemDataScanner {
     static func huggingFaceItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                                  completeness: ScanCompleteness) async -> [SystemDataItem] {
         let hub = env.home.appending(path: ".cache/huggingface/hub", directoryHint: .isDirectory)
+        let hf = SystemDataCatalog.executable(named: "hf", in: env.toolSearchPaths)
         var items: [SystemDataItem] = []
         for folder in childFolders(of: hub) {
             guard let repository = SystemDataAppFolders.huggingFaceRepository(folderName: folder.name) else { continue }
+            let row = huggingFaceRow(repository: repository, folder: folder.path, hf: hf, now: env.now())
             let probe = SystemDataProbe(
                 id: "ai.huggingface.\(folder.name)", group: .aiModels, title: "Hugging Face: \(repository.displayName)",
-                detail: repository.kind == .model
-                    ? String(localized: "Hugging Face model deposu; bir araç veya betik ihtiyaç duyunca yeniden indirilir.")
-                    : String(localized: "Hugging Face veri seti; bir araç veya betik ihtiyaç duyunca yeniden indirilir."),
-                safety: .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder)
+                detail: row.detail, safety: .review, regeneration: .downloadsAgain, locations: [], action: row.action)
             if let item = await measure(probe, paths: [folder.path], control: control, links: links, completeness: completeness, flags: env.fileFlags) { items.append(item) }
         }
         return items

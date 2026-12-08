@@ -179,6 +179,38 @@ enum SystemDataToolchainRules {
 }
 
 extension SystemDataToolchainRules {
+    // MARK: Hugging Face
+
+    static let huggingFaceUnusedDays = 90
+    static let maximumBlobsRead = 20_000
+
+    /// The newest access time among the files in a repository's `blobs` folder; nil when there are none. The
+    /// hub cache stores each downloaded file once there, and `snapshots` only links to them.
+    static func lastBlobAccess(repositoryFolder: String) -> Date? {
+        var newest: Int = 0
+        var seen = 0
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: repositoryFolder + "/blobs")) ?? [] {
+            seen += 1
+            if seen > maximumBlobsRead { return nil }
+            var info = stat()
+            guard lstat(repositoryFolder + "/blobs/" + name, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { continue }
+            newest = max(newest, info.st_atimespec.tv_sec)
+        }
+        return newest > 0 ? Date(timeIntervalSince1970: Double(newest)) : nil
+    }
+
+    /// True when the repository's files were last read more than `huggingFaceUnusedDays` ago. A folder whose
+    /// access times cannot be read is not called unused.
+    static func isUnusedHuggingFaceRepository(repositoryFolder: String, now: Date) -> Bool {
+        guard let access = lastBlobAccess(repositoryFolder: repositoryFolder) else { return false }
+        return now.timeIntervalSince(access) > Double(huggingFaceUnusedDays) * 86_400
+    }
+
+    /// `hf cache rm model/org/name --yes`: the Hub client deletes the repository and its bookkeeping itself.
+    static func huggingFaceRemoveArguments(_ repository: SystemDataAppFolders.HuggingFaceRepository) -> [String] {
+        ["cache", "rm", (repository.kind == .model ? "model" : "dataset") + "/" + repository.displayName, "--yes"]
+    }
+
     // MARK: Homebrew
 
     /// The size `brew cleanup --dry-run` reports ("This operation would free approximately 1.7GB of disk

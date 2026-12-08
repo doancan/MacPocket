@@ -556,4 +556,69 @@ import Testing
         #expect(SystemDataScanner.isHidden("pkg.uv", in: ["pkg.pip"]))
         #expect(!SystemDataScanner.isHidden("pkg.uv", in: ["pkg.npm"]))
     }
+
+    // MARK: Hugging Face
+
+    private func setAccess(_ relative: String, in root: URL, daysAgo: Int) {
+        let when = Date().addingTimeInterval(-Double(daysAgo) * 86_400).timeIntervalSince1970
+        var times = [timeval(tv_sec: Int(when), tv_usec: 0), timeval(tv_sec: Int(when), tv_usec: 0)]
+        utimes(root.appending(path: relative).path, &times)
+    }
+
+    private func huggingFaceHome() throws -> URL {
+        let home = try makeRoot()
+        try write(".cache/huggingface/hub/models--org--old/blobs/a", in: home, bytes: 300_000)
+        try write(".cache/huggingface/hub/models--org--old/blobs/b", in: home, bytes: 100_000)
+        try write(".cache/huggingface/hub/datasets--org--set/blobs/c", in: home, bytes: 100_000)
+        try write(".cache/huggingface/hub/models--org--fresh/blobs/d", in: home, bytes: 100_000)
+        setAccess(".cache/huggingface/hub/models--org--old/blobs/a", in: home, daysAgo: 200)
+        setAccess(".cache/huggingface/hub/models--org--old/blobs/b", in: home, daysAgo: 120)
+        setAccess(".cache/huggingface/hub/datasets--org--set/blobs/c", in: home, daysAgo: 100)
+        return home
+    }
+
+    private func huggingFaceRows(_ env: SystemDataEnvironment) async -> [String: SystemDataItem] {
+        let items = await SystemDataScanner.huggingFaceItems(env: env, control: StorageScanControl(maximumDuration: 30, maximumEntries: 1_000_000),
+                                                             links: HardLinkRegistry(), completeness: ScanCompleteness())
+        return Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+    }
+
+    @Test func theNewestBlobAccessDecidesWhetherARepositoryIsUnused() throws {
+        let home = try huggingFaceHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let hub = home.path + "/.cache/huggingface/hub/"
+        #expect(Rules.isUnusedHuggingFaceRepository(repositoryFolder: hub + "models--org--old", now: Date()))
+        #expect(!Rules.isUnusedHuggingFaceRepository(repositoryFolder: hub + "models--org--fresh", now: Date()))
+        #expect(!Rules.isUnusedHuggingFaceRepository(repositoryFolder: hub + "models--org--missing", now: Date()), "unreadable is not unused")
+        setAccess(".cache/huggingface/hub/models--org--old/blobs/b", in: home, daysAgo: 3)
+        #expect(!Rules.isUnusedHuggingFaceRepository(repositoryFolder: hub + "models--org--old", now: Date()))
+    }
+
+    @Test func withTheHubClientEachRepositoryIsRemovedThroughItAndStaysReview() async throws {
+        let home = try huggingFaceHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let tools = try makeTools(["hf"], in: home)
+        let rows = await huggingFaceRows(environment(root: home, toolSearchPaths: [tools]))
+        #expect(rows["ai.huggingface.models--org--old"]?.action == .run(SystemDataCommand(tools + "/hf", ["cache", "rm", "model/org/old", "--yes"])))
+        #expect(rows["ai.huggingface.datasets--org--set"]?.action == .run(SystemDataCommand(tools + "/hf", ["cache", "rm", "dataset/org/set", "--yes"])))
+        #expect(rows.count == 3 && rows.values.allSatisfy { $0.safety == .review && $0.sizeBytes > 0 })
+        #expect(eligible(Array(rows.values), root: home).isEmpty)
+    }
+
+    @Test func aRepositoryNobodyReadFor90DaysSaysSoInItsDetail() async throws {
+        let home = try huggingFaceHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let tools = try makeTools(["hf"], in: home)
+        let rows = await huggingFaceRows(environment(root: home, toolSearchPaths: [tools]))
+        #expect(rows["ai.huggingface.models--org--old"]?.detail.contains("90") == true)
+        #expect(rows["ai.huggingface.datasets--org--set"]?.detail.contains("90") == true)
+        #expect(rows["ai.huggingface.models--org--fresh"]?.detail.contains("90") == false)
+    }
+
+    @Test func withoutTheHubClientTheFolderIsRemovedAsBefore() async throws {
+        let home = try huggingFaceHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let rows = await huggingFaceRows(environment(root: home))
+        #expect(rows.count == 3 && rows.values.allSatisfy { $0.action == .removeFolder && $0.safety == .review && !$0.detail.contains("hf cache") })
+    }
 }

@@ -230,3 +230,27 @@ extension SystemDataScanner {
         return await measure(probe, paths: folders, control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
     }
 }
+
+extension SystemDataScanner {
+    // MARK: Hugging Face
+
+    /// The row's wording and action for one cached repository. With the `hf` command installed the repository
+    /// is removed through it, and one whose files nobody read for 90 days says so. Its output format is not
+    /// documented, so it is only ever run, never parsed.
+    static func huggingFaceRow(repository: SystemDataAppFolders.HuggingFaceRepository, folder: String, hf: String?,
+                               now: Date) -> (detail: String, action: SystemDataAction) {
+        let isModel = repository.kind == .model
+        guard let hf else {
+            return (isModel ? String(localized: "Hugging Face model deposu; bir araç veya betik ihtiyaç duyunca yeniden indirilir.")
+                            : String(localized: "Hugging Face veri seti; bir araç veya betik ihtiyaç duyunca yeniden indirilir."), .removeFolder)
+        }
+        let unused = SystemDataToolchainRules.isUnusedHuggingFaceRepository(repositoryFolder: folder, now: now)
+        let detail = switch (isModel, unused) {
+        case (true, false): String(localized: "Hugging Face model deposu; “hf cache rm” ile kaldırılır, bir araç veya betik ihtiyaç duyunca yeniden indirilir.")
+        case (false, false): String(localized: "Hugging Face veri seti; “hf cache rm” ile kaldırılır, bir araç veya betik ihtiyaç duyunca yeniden indirilir.")
+        case (true, true): String(localized: "Hugging Face model deposu; son 90 günde hiçbir dosyasına erişilmedi. “hf cache rm” ile kaldırılır, gerekince yeniden indirilir.")
+        case (false, true): String(localized: "Hugging Face veri seti; son 90 günde hiçbir dosyasına erişilmedi. “hf cache rm” ile kaldırılır, gerekince yeniden indirilir.")
+        }
+        return (detail, .run(SystemDataCommand(hf, SystemDataToolchainRules.huggingFaceRemoveArguments(repository))))
+    }
+}
