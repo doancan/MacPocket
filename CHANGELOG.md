@@ -10,6 +10,10 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Keep Awake:** An optional "Resume after restart" setting turns Keep Awake back on after a quit or restart, with the same settings and the time left.
 - **Forgotten Processes:** Xcode helpers, Gradle and Kotlin daemons, Jupyter kernels, Ollama, LM Studio, Docker and OrbStack appear by name, with their memory.
 - **Forgotten Processes:** Docker and OrbStack virtual machines are never stopped automatically; stopping one asks first every time.
+- **Disk Cleaner:** Build folders of projects untouched for 30 days, with a lockfile, clean pushed git and no open editor, are safe to clean.
+- **Disk Cleaner:** Build folders of git worktrees whose branch is merged and that have no changes are safe to clean.
+- **Disk Cleaner:** When free space drops below a threshold you choose, the safe cleanup can run and say how much more confirming would free.
+- **Disk Cleaner:** The Trash of external APFS drives can be listed; exFAT and FAT drives are marked as unsuited to development.
 
 ## 1.3.5 — December 8, 2026
 

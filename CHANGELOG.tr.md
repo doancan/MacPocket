@@ -12,6 +12,10 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Uyanık Tut:** İsteğe bağlı "Yeniden başlatınca son durumu sürdür" ayarı, kapanma ya da yeniden başlatma sonrası Uyanık Tut'u aynı ayarlar ve kalan süreyle geri açar.
 - **Unutulan Süreçler:** Xcode yardımcıları, Gradle/Kotlin daemon’ları, Jupyter çekirdekleri, Ollama, LM Studio, Docker ve OrbStack adı ve belleğiyle görünür.
 - **Unutulan Süreçler:** Docker ve OrbStack sanal makineleri hiçbir zaman otomatik durdurulmaz; birini durdurmak her seferinde önce sorar.
+- **Disk Temizleyici:** 30 gündür dokunulmayan, kilit dosyalı, git’i temiz ve gönderilmiş, açık olmayan projelerin derleme klasörleri güvenle temizlenir.
+- **Disk Temizleyici:** Dalı birleştirilmiş ve değişikliği olmayan git worktree’lerinin derleme klasörleri güvenle temizlenir.
+- **Disk Temizleyici:** Boş alan seçtiğin eşiğin altına inince güvenli temizlik çalışabilir ve onaylarsan ne kadar daha boşalacağını söyler.
+- **Disk Temizleyici:** Harici APFS disklerin Çöp Kutusu listelenebilir; exFAT ve FAT diskler geliştirme için uygun değil diye işaretlenir.
 
 ## 1.3.5 — December 8, 2026
 
