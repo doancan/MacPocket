@@ -25,6 +25,25 @@ extension SystemDataToolchainRules {
         }
     }
 
+    /// Rows whose verdict rests on what projects reference.
+    static let referenceRowIDs: Set<String> = ["pkg.gradle.unreferenced", "pkg.browsers.oldPlaywright", "toolchain.terraform.unreferenced",
+                                               "android.sdkComponents.ndk", "android.sdkComponents.buildTools"]
+    static let flutterIDPrefix = "toolchain.fvm."
+    /// The id prefixes of every Safe row these rules make, for the remover's check.
+    static let reprovedPrefixes = ["pkg.homebrew", "pkg.uv", "temp.metro", flutterIDPrefix, nextCacheIDPrefix] + referenceRowIDs.sorted()
+    /// How long the project walk may take at removal time; a walk cut short is unknown, so the row is skipped.
+    static let referenceRecheckSeconds: TimeInterval = 60
+
+    /// The check the remover uses: rows that rest on project references walk the projects again first.
+    static func reproveNow(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool? {
+        guard referenceRowIDs.contains(item.id) || item.id.hasPrefix(flutterIDPrefix) else { return await reprove(item, env: env) }
+        let control = StorageScanControl(maximumDuration: referenceRecheckSeconds)
+        let references = await StorageWork.run(control) {
+            collectReferences(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
+        }
+        return await reprove(item, env: env, references: references)
+    }
+
     // MARK: Tools and clocks
 
     /// The dry run is asked again: it must still free something. A failing run is unknown, not "yes".

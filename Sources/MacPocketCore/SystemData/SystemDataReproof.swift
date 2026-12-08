@@ -10,7 +10,8 @@ public enum SystemDataReproof {
     public typealias Check = @Sendable (SystemDataItem, SystemDataEnvironment) async -> Bool?
 
     /// Rules with a check, by the id prefix of the rows they make Safe.
-    static let checks: [(prefix: String, check: Check)] = []
+    static let checks: [(prefix: String, check: Check)] =
+        SystemDataToolchainRules.reprovedPrefixes.map { ($0, SystemDataToolchainRules.reproveNow) }
 
     /// The verdict for `item`: rows that are not Safe, or whose rule has no check, keep the scan's verdict.
     public static func decide(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool? {

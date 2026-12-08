@@ -965,4 +965,17 @@ import Testing
         #expect(await Rules.reprove(cache, env: environment(root: next, now: inFifteenDays)) == true)
         #expect(await Rules.reprove(cache, env: environment(root: next)) == false)
     }
+
+    @Test func theRemoverAsksTheToolchainRuleAgainForEachSafeRow() async throws {
+        let home = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "toolchain-reprove-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let silent = SystemDataEnvironment(home: home, run: { _, _ in nil }, capacity: { nil })
+        for id in SystemDataToolchainRules.reprovedPrefixes {
+            let item = SystemDataItem(id: id == SystemDataToolchainRules.flutterIDPrefix || id == SystemDataToolchainRules.nextCacheIDPrefix ? id + "x" : id,
+                                      group: .packages, title: id, detail: "", safety: .safe, regeneration: .downloadsAgain,
+                                      paths: [home.path + "/gone"], sizeBytes: 1, action: .removeFolder)
+            #expect(await SystemDataReproof.decide(item, env: silent) != true, "\(id) is asked again, and a silent tool or missing folder is never a yes")
+        }
+    }
 }
