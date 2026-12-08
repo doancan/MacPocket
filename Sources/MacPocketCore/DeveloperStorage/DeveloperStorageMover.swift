@@ -8,6 +8,8 @@ public enum DeveloperStorageCopyError: Error, LocalizedError, Equatable {
     case notOnVolume(String)
     case sourceIsLink(String)
     case unsafeDestination(String)
+    case unreadable(String)
+    case partialLeft(reason: String, path: String)
 
     public var errorDescription: String? {
         switch self {
@@ -17,6 +19,9 @@ public enum DeveloperStorageCopyError: Error, LocalizedError, Equatable {
         case .sourceChanged: String(localized: "Veri kopyalanırken değişti; ayar değiştirilmedi. Araç kapalıyken yeniden dene.")
         case .notOnVolume(let path): String(localized: "Hedef seçilen diskte değil: \(path)")
         case .sourceIsLink(let path): String(localized: "Kaynak bir sembolik bağlantı; MacPocket bağlantıları taşımaz: \(path)")
+        case .unreadable(let path): String(localized: "Bir kısmı okunamadığı için kopya doğrulanamaz; hiçbir şey değiştirilmedi: \(path)")
+        case .partialLeft(let reason, let path):
+            String(localized: "Kopyalama yarıda kaldı ve yarım kopya silinemedi (\(reason)). Kendin silebilirsin: \(path)")
         case .unsafeDestination(let path):
             String(localized: "Hedef yolda bir sembolik bağlantı ya da klasör olmayan bir öğe var; MacPocket oraya yazmaz: \(path)")
         }
@@ -39,46 +44,52 @@ public struct DeveloperStorageMover: Sendable {
         } catch { return (1, error.localizedDescription) }
     }
 
-    /// Makes `destination` hold a verified copy of `source`. A missing source only creates the folder, so the
-    /// tool starts there. An empty destination folder is reused, one that already holds the same data (an
-    /// earlier attempt) is accepted, and anything else in the way is refused. With `volumeRoot`, every folder
-    /// between it and `destination` must be a real folder on that volume (see ``makeFolders(to:within:)``).
-    public func copy(from source: String, to destination: String, within volumeRoot: String? = nil) async throws {
+    /// Makes `destination` hold a verified copy of `source` and returns the verified fingerprint (nil when there
+    /// was no source). A missing source only creates the folder, so the tool starts there. An empty destination
+    /// folder is reused, one that already holds the same data (an earlier attempt) is accepted, and anything else
+    /// in the way is refused. With `volumeRoot`, every folder between it and `destination` must be a real folder
+    /// on that volume (see ``makeFolders(to:within:)``).
+    @discardableResult
+    public func copy(from source: String, to destination: String, within volumeRoot: String? = nil) async throws -> DeveloperStorageFingerprint? {
         if (try? FileManager.default.destinationOfSymbolicLink(atPath: source)) != nil { throw DeveloperStorageCopyError.sourceIsLink(source) }
-        if let volumeRoot { try Self.makeFolders(to: destination, within: volumeRoot) }
-        let sourceExists = FileManager.default.fileExists(atPath: source)
-        if sourceExists, isNonEmptyFolder(destination), Self.fingerprint(of: destination) == Self.fingerprint(of: source) { return }
-        try prepare(destination)
-        guard sourceExists else {
-            try FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
-            return
+        if let volumeRoot {
+            // The destination itself appears only when the verified copy is renamed into place.
+            try Self.makeFolders(to: (destination as NSString).deletingLastPathComponent, within: volumeRoot)
+            var info = stat()
+            if lstat(destination, &info) == 0, info.st_mode & S_IFMT != S_IFDIR { throw DeveloperStorageCopyError.unsafeDestination(destination) }
         }
+        guard FileManager.default.fileExists(atPath: source) else {
+            try prepare(destination)
+            try FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
+            return nil
+        }
+        let before = try Self.readableFingerprint(of: source)
+        if try isNonEmptyFolder(destination), Self.fingerprint(of: destination) == before { return before }
+        try prepare(destination)
         // A name of its own, so nothing that happens to sit next to the destination is touched.
         let partial = destination + ".partial-" + UUID().uuidString.prefix(8)
-        let before = Self.fingerprint(of: source)
         let copied = await run("/usr/bin/ditto", [source, partial])
-        func discard() { try? FileManager.default.removeItem(atPath: partial) }
-        guard copied.status == 0 else {
-            discard()
-            throw DeveloperStorageCopyError.copyFailed(copied.message)
-        }
-        guard Self.fingerprint(of: source) == before else {
-            discard()
-            throw DeveloperStorageCopyError.sourceChanged
-        }
-        guard Self.fingerprint(of: partial) == before else {
-            discard()
-            throw DeveloperStorageCopyError.verificationFailed
-        }
+        guard copied.status == 0 else { throw discarding(partial, after: .copyFailed(copied.message)) }
+        guard Self.fingerprint(of: source) == before else { throw discarding(partial, after: .sourceChanged) }
+        guard Self.fingerprint(of: partial) == before else { throw discarding(partial, after: .verificationFailed) }
         // rename(2) replaces an empty folder and fails if anything was written there meanwhile.
-        guard rename(partial, destination) == 0 else {
-            discard()
-            throw DeveloperStorageCopyError.destinationNotEmpty(destination)
+        guard rename(partial, destination) == 0 else { throw discarding(partial, after: .destinationNotEmpty(destination)) }
+        return before
+    }
+
+    /// Removes an unfinished copy. When even that fails, the error says where the leftover is.
+    private func discarding(_ partial: String, after error: DeveloperStorageCopyError) -> DeveloperStorageCopyError {
+        do {
+            if FileManager.default.fileExists(atPath: partial) { try FileManager.default.removeItem(atPath: partial) }
+            return error
+        } catch {
+            return .partialLeft(reason: error.localizedDescription, path: partial)
         }
     }
 
-    private func isNonEmptyFolder(_ path: String) -> Bool {
-        !((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).filter { $0 != ".DS_Store" }.isEmpty
+    private func isNonEmptyFolder(_ path: String) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: path) else { return false }
+        return try !FileManager.default.contentsOfDirectory(atPath: path).filter { $0 != ".DS_Store" }.isEmpty
     }
 
     /// Creates the folder a switched tool starts filling.
@@ -91,8 +102,7 @@ public struct DeveloperStorageMover: Sendable {
     private func prepare(_ destination: String) throws {
         var isDirectory: ObjCBool = false
         if FileManager.default.fileExists(atPath: destination, isDirectory: &isDirectory) {
-            let contents = (try? FileManager.default.contentsOfDirectory(atPath: destination)) ?? []
-            guard isDirectory.boolValue, contents.allSatisfy({ $0 == ".DS_Store" }) else {
+            guard isDirectory.boolValue, try FileManager.default.contentsOfDirectory(atPath: destination).allSatisfy({ $0 == ".DS_Store" }) else {
                 throw DeveloperStorageCopyError.destinationNotEmpty(destination)
             }
             // Finder's view settings would stop the rename that puts the copy in place.
@@ -129,26 +139,43 @@ public struct DeveloperStorageMover: Sendable {
 
     // MARK: Fingerprint
 
-    struct Fingerprint: Equatable {
-        var files = 0
-        var directories = 0
-        var bytes: Int64 = 0
-    }
-
-    /// Logical bytes, not allocated ones: allocation differs between volumes (clones, compression).
-    static func fingerprint(of path: String) -> Fingerprint {
-        var result = Fingerprint()
-        TreeWalker.walk(path) { entry in
+    /// Logical bytes, not allocated ones: allocation differs between volumes (clones, compression). Nil when the
+    /// folder cannot be walked completely: a part that cannot be read cannot be compared either.
+    public static func fingerprint(of path: String) -> DeveloperStorageFingerprint? {
+        var result = DeveloperStorageFingerprint()
+        var complete = true
+        let started = TreeWalker.walk(path) { entry in
             switch entry.kind {
             case .file:
                 result.files += 1
                 result.bytes += entry.logicalBytes
             case .symlink: result.files += 1
             case .directory where entry.level > 0: result.directories += 1
+            case .unreadable:
+                complete = false
+                return .stop
             default: break
             }
             return .proceed
         }
-        return result
+        return started && complete ? result : nil
+    }
+
+    static func readableFingerprint(of path: String) throws -> DeveloperStorageFingerprint {
+        guard let fingerprint = fingerprint(of: path) else { throw DeveloperStorageCopyError.unreadable(path) }
+        return fingerprint
+    }
+}
+
+/// What a copy is checked against: counts and logical bytes of everything under a folder.
+public struct DeveloperStorageFingerprint: Codable, Equatable, Sendable {
+    public var files = 0
+    public var directories = 0
+    public var bytes: Int64 = 0
+
+    public init(files: Int = 0, directories: Int = 0, bytes: Int64 = 0) {
+        self.files = files
+        self.directories = directories
+        self.bytes = bytes
     }
 }

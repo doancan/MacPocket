@@ -27,6 +27,9 @@ public struct DeveloperStorageEntry: Codable, Equatable, Sendable, Identifiable 
     public var phase: Phase
     /// The data was copied to the volume (rather than switched, leaving the tool to rebuild it).
     public let dataCopied: Bool
+    /// The copy's verified fingerprint at the move. The old copy may only be deleted while it still matches:
+    /// anything added or changed there since would exist nowhere else.
+    public var copiedFingerprint: DeveloperStorageFingerprint?
     /// The person confirmed deleting the data at `originalLocation`.
     public var oldCopyRemoved: Bool
     /// The last time the tool fell back to its old location. Data written there meanwhile exists only there,
@@ -38,7 +41,8 @@ public struct DeveloperStorageEntry: Codable, Equatable, Sendable, Identifiable 
     public var id: DeveloperStorageTool { tool }
 
     public init(tool: DeveloperStorageTool, originalValue: String?, originalLocation: String, relativePath: String, appliedValue: String,
-                phase: Phase, dataCopied: Bool, oldCopyRemoved: Bool = false, movedAt: Date, updatedAt: Date? = nil) {
+                phase: Phase, dataCopied: Bool, copiedFingerprint: DeveloperStorageFingerprint? = nil, oldCopyRemoved: Bool = false,
+                movedAt: Date, updatedAt: Date? = nil) {
         self.tool = tool
         self.originalValue = originalValue
         self.originalLocation = originalLocation
@@ -46,6 +50,7 @@ public struct DeveloperStorageEntry: Codable, Equatable, Sendable, Identifiable 
         self.appliedValue = appliedValue
         self.phase = phase
         self.dataCopied = dataCopied
+        self.copiedFingerprint = copiedFingerprint
         self.oldCopyRemoved = oldCopyRemoved
         self.movedAt = movedAt
         self.updatedAt = updatedAt ?? movedAt

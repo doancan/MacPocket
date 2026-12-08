@@ -24,6 +24,18 @@ public enum DeveloperStorageSkipReason: Equatable, Sendable {
     case ownerRunning([String])
     /// The person's shell file sets the tool's variable; it would win over the setting in their shells.
     case setInShellFile(String)
+
+    public var explanation: String {
+        switch self {
+        case .guided: String(localized: "Bu araç kendi ayarlarından taşınır.")
+        case .travelsWith(let carrier): String(localized: "\(carrier.title) ile birlikte taşınır.")
+        case .alreadyMoved: String(localized: "Zaten taşındı.")
+        case .alreadyOnVolume: String(localized: "Zaten bu diskte.")
+        case .ownerRunning(let owners): String(localized: "Taşımak için önce kapat: \(owners.joined(separator: ", ")).")
+        case .setInShellFile(let file):
+            String(localized: "\(file) bu aracın konumunu kendisi ayarlıyor; oradaki satırı kaldırırsan taşınabilir.")
+        }
+    }
 }
 
 /// Why the whole move cannot start.

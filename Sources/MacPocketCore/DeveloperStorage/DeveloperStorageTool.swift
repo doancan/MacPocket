@@ -120,6 +120,24 @@ public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Ident
         }
     }
 
+    /// One sentence on what deleting the old copy on the Mac costs, with the old copy's size: from then on the only
+    /// copy is on the external drive, and while it is unplugged the tool starts from nothing.
+    public func oldCopyLossWarning(size: String) -> String {
+        switch self {
+        case .xcodeDerivedData: String(localized: "Disk takılı değilken her proje sıfırdan derlenir (\(size) yeniden oluşur).")
+        case .xcodeArchives:
+            String(localized: "Arşivler (\(size)) yalnız harici diskte kalır; disk kaybolursa dSYM'ler silinir ve eski çökme raporları çözülemez.")
+        case .xcodeCompilationCache: String(localized: "Disk takılı değilken derleme önbelleği (\(size)) yeniden oluşur; ilk build'ler yavaşlar.")
+        case .goBuildCache: String(localized: "Disk takılı değilken Go paketleri yeniden derlenir (\(size)).")
+        case .goModuleCache, .npmCache, .homebrewCache, .gradleUserHome:
+            String(localized: "Disk takılı değilken \(size) indirme yeniden yapılır.")
+        case .huggingFaceHub, .ollamaModels, .torchHome:
+            String(localized: "Modeller (\(size)) yalnız harici diskte kalır; disk takılı değilken yeniden indirilmeleri gerekir.")
+        case .playwrightBrowsers: String(localized: "Disk takılı değilken tarayıcılar (\(size)) yeniden indirilir.")
+        case .docker: String(localized: "Docker verisi Docker'ın kendi ayarlarından yönetilir.")
+        }
+    }
+
     /// Environment variables that, set in the person's own shell files, win over the setting MacPocket writes.
     public var overridingVariables: [String] {
         switch setting {

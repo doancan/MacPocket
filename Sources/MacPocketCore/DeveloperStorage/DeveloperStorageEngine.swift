@@ -9,6 +9,10 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
     case unreadable
     case settingChanged
     case oldCopyMayHaveNewData
+    case newCopyMissing
+    case oldCopyUnverified
+    case rollbackFailed(String, rollback: String)
+    case recordNotSaved(String)
 
     public var errorDescription: String? {
         switch self {
@@ -21,6 +25,12 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
         case .settingChanged: String(localized: "Ayar plan yapıldıktan sonra değişti; sayfayı yenileyip yeniden dene.")
         case .oldCopyMayHaveNewData:
             String(localized: "Disk çıkarıldığı sırada araç eski konuma yazdı; oradaki yeni veriler başka yerde yok. Eski kopyayı Finder'da kendin gözden geçir.")
+        case .newCopyMissing: String(localized: "Diskteki kopya bulunamadı; eski kopya silinmedi.")
+        case .oldCopyUnverified:
+            String(localized: "Eski kopya taşımadan sonra değişmiş ya da taşıma doğrulaması kayıtlı değil; başka yerde olmayan veri olabilir, silinmedi.")
+        case .rollbackFailed(let reason, let rollback):
+            String(localized: "Ayar yeni konuma geçirilemedi (\(reason)) ve eski değeri de geri yazılamadı (\(rollback)). MacPocket kaydı tutuyor; disk takılıyken uygulama yeniden açılınca düzeltilir.")
+        case .recordNotSaved(let reason): String(localized: "Ayar eski değerine döndü ama kayıt güncellenemedi: \(reason)")
         }
     }
 }
@@ -42,6 +52,7 @@ public actor DeveloperStorageEngine {
     public typealias ProcessReader = @Sendable (_ names: Set<String>) -> Set<String>
 
     private let store: DeveloperStorageRecordStore
+    private let history: DeveloperStorageHistoryStore
     private let settings: DeveloperSettings
     private let mover: DeveloperStorageMover
     private let trash: FileTrashService
@@ -51,7 +62,8 @@ public actor DeveloperStorageEngine {
     private let removalMode: @Sendable (DeveloperStorageTool) -> RemovalMode
     private let now: @Sendable () -> Date
 
-    public init(store: DeveloperStorageRecordStore = DeveloperStorageRecordStore(), settings: DeveloperSettings = .live(),
+    public init(store: DeveloperStorageRecordStore = DeveloperStorageRecordStore(),
+                history: DeveloperStorageHistoryStore = DeveloperStorageHistoryStore(), settings: DeveloperSettings = .live(),
                 mover: DeveloperStorageMover = DeveloperStorageMover(), trash: FileTrashService = FileTrashService(),
                 volumeUUID: @escaping VolumeUUIDReader = DeveloperStorageEngine.liveVolumeUUID,
                 runningProcesses: @escaping ProcessReader = { BuildActivity.runningProcessNames(among: $0) },
@@ -59,6 +71,7 @@ public actor DeveloperStorageEngine {
                 removalMode: @escaping @Sendable (DeveloperStorageTool) -> RemovalMode = DeveloperStorageEngine.oldCopyRemovalMode,
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.store = store
+        self.history = history
         self.settings = settings
         self.mover = mover
         self.trash = trash
@@ -104,17 +117,23 @@ public actor DeveloperStorageEngine {
 
     // MARK: Moving
 
-    /// Moves each planned tool in turn. A tool that fails keeps its old setting; the others go on.
+    /// Moves each planned tool in turn and reports every tool of the plan: moved, skipped or failed. A tool that
+    /// fails keeps its old setting; the others go on.
     public func move(_ plan: DeveloperStorageMovePlan, to volume: SystemDataExternalVolumes.Volume,
-                     progress: @Sendable (DeveloperStorageTool) -> Void = { _ in }) async -> [DeveloperStorageTool: String] {
+                     progress: @Sendable (DeveloperStorageTool) -> Void = { _ in }) async -> [DeveloperStorageEvent] {
         await beginOperation()
         defer { endOperation() }
-        var failures: [DeveloperStorageTool: String] = [:]
+        var events = DeveloperStorageTool.allCases.compactMap { tool in
+            plan.skipped[tool].map { event(tool, .move, .skipped($0.explanation)) }
+        }
         for item in plan.items {
             progress(item.tool)
-            do { try await move(item, to: volume) } catch { failures[item.tool] = error.localizedDescription }
+            do {
+                try await move(item, to: volume)
+                events.append(event(item.tool, .move, .done))
+            } catch { events.append(event(item.tool, .move, .failed(error.localizedDescription))) }
         }
-        return failures
+        return log(events)
     }
 
     private func move(_ item: DeveloperStorageMoveItem, to volume: SystemDataExternalVolumes.Volume) async throws {
@@ -124,27 +143,45 @@ public actor DeveloperStorageEngine {
         // The recorded old value must be what the setting holds now, read without error.
         let current = try await settings.read(item.tool)
         guard DeveloperStoragePlanner.samePath(current, item.originalValue) else { throw DeveloperStorageEngineError.settingChanged }
+        var fingerprint: DeveloperStorageFingerprint?
         switch item.mode {
-        case .copy: try await mover.copy(from: item.source, to: item.destination, within: volume.url.path)
+        case .copy: fingerprint = try await mover.copy(from: item.source, to: item.destination, within: volume.url.path)
         case .switchOnly: try mover.createFolder(item.destination, within: volume.url.path)
         }
+        // A copy can take hours: the volume, the tools and the setting are checked again right before the switch.
         guard volumeUUID(item.destination) == uuid else { throw DeveloperStorageCopyError.notOnVolume(item.destination) }
+        let ownersNow = runningProcesses(item.tool.ownerProcessNames)
+        guard ownersNow.isEmpty else { throw DeveloperStorageEngineError.ownerRunning(ownersNow.sorted()) }
+        guard try await DeveloperStoragePlanner.samePath(settings.read(item.tool), item.originalValue) else {
+            throw DeveloperStorageEngineError.settingChanged
+        }
 
         var record = try store.load() ?? DeveloperStorageRecord(volumeUUID: uuid, volumeName: volume.name)
         let entry = DeveloperStorageEntry(tool: item.tool, originalValue: item.originalValue, originalLocation: item.source,
                                           relativePath: DeveloperStorageVolumes.relativePath(for: item.tool), appliedValue: item.destination,
-                                          phase: .switching, dataCopied: item.mode == .copy, movedAt: now())
+                                          phase: .switching, dataCopied: item.mode == .copy, copiedFingerprint: fingerprint, movedAt: now())
         record.upsert(entry)
         try store.save(record)
         do {
             try await settings.write(item.tool, value: item.destination, scope: .persistent)
         } catch {
-            try? await settings.write(item.tool, value: item.originalValue, scope: .persistent)
-            record.remove(item.tool)
-            try? store.save(record)
+            try await rollBack(item, after: error, record: record)
             throw error
         }
         try update(item.tool) { $0.phase = .active }
+    }
+
+    /// Puts the old value back after a failed switch. If that fails too, the `switching` entry stays, so the next
+    /// reconcile reads the setting and settles it.
+    private func rollBack(_ item: DeveloperStorageMoveItem, after error: Error, record: DeveloperStorageRecord) async throws {
+        do {
+            try await settings.write(item.tool, value: item.originalValue, scope: .persistent)
+        } catch let rollback {
+            throw DeveloperStorageEngineError.rollbackFailed(error.localizedDescription, rollback: rollback.localizedDescription)
+        }
+        var record = record
+        record.remove(item.tool)
+        do { try store.save(record) } catch { throw DeveloperStorageEngineError.recordNotSaved(error.localizedDescription) }
     }
 
     // MARK: Following the volume
@@ -179,18 +216,22 @@ public actor DeveloperStorageEngine {
                     if phase == .fallback { outcome.fellBack.append(tool) } else { outcome.reapplied.append(tool) }
                 } catch { outcome.failed[tool] = error.localizedDescription }
             case .mark(let tool, let phase):
-                try? update(tool) { entry in
-                    entry.phase = phase
-                    if phase == .fallback { entry.lastFallbackAt = now() }
-                }
+                do {
+                    try update(tool) { entry in
+                        entry.phase = phase
+                        if phase == .fallback { entry.lastFallbackAt = now() }
+                    }
+                } catch { outcome.failed[tool] = error.localizedDescription }
             case .forget(let tool):
-                try? forget(tool)
+                do { try forget(tool) } catch { outcome.failed[tool] = error.localizedDescription }
             case .wait(let tool, let owners):
                 outcome.waiting[tool] = owners
             case .restore:
                 break
             }
         }
+        _ = log(outcome.fellBack.map { event($0, .fallback, .done) } + outcome.reapplied.map { event($0, .reapply, .done) }
+            + outcome.failed.sorted { $0.key.rawValue < $1.key.rawValue }.map { event($0.key, .reapply, .failed($0.value)) })
         return outcome
     }
 
@@ -205,17 +246,26 @@ public actor DeveloperStorageEngine {
     /// `copyBack`, data whose old copy was deleted and that the tool cannot rebuild is copied back first; that
     /// needs the volume, so such a tool is refused while it is away.
     public func undo(_ tools: [DeveloperStorageTool], copyBack: Bool,
-                     mounted volumes: [SystemDataExternalVolumes.Volume]) async -> [DeveloperStorageTool: String] {
+                     mounted volumes: [SystemDataExternalVolumes.Volume]) async -> [DeveloperStorageEvent] {
         await beginOperation()
         defer { endOperation() }
         var failures: [DeveloperStorageTool: String] = [:]
+        var skipped: [DeveloperStorageTool: String] = [:]
+        var done: [DeveloperStorageTool] = []
+        func events() -> [DeveloperStorageEvent] {
+            log(tools.compactMap { tool in
+                if let reason = failures[tool] { return event(tool, .undo, .failed(reason)) }
+                if let reason = skipped[tool] { return event(tool, .undo, .skipped(reason)) }
+                return done.contains(tool) ? event(tool, .undo, .done) : nil
+            })
+        }
         let record: DeveloperStorageRecord
         do {
-            guard let loaded = try store.load() else { return failures }
+            guard let loaded = try store.load() else { return events() }
             record = loaded
         } catch {
             for tool in tools { failures[tool] = error.localizedDescription }
-            return failures
+            return events()
         }
         let mountPath = mountPath(of: record, in: volumes)
         var entries = record.entries.filter { tools.contains($0.tool) }
@@ -235,14 +285,16 @@ public actor DeveloperStorageEngine {
                     if copyBack, needsCopyBack(entry), let mountPath { try await copyBackData(entry, from: mountPath) }
                     try await settings.write(tool, value: value, scope: .persistent)
                     try forget(tool)
+                    done.append(tool)
                 case .forget(let tool):
                     guard let entry = record.entry(for: tool) else { continue }
                     if copyBack, needsCopyBack(entry), let mountPath { try await copyBackData(entry, from: mountPath) }
                     // The session already has the old value; the stored block may still name the volume.
                     if case .environment(let name) = tool.setting { try settings.environment.removePersisted(name) }
                     try forget(tool)
+                    done.append(tool)
                 case .wait(let tool, let owners):
-                    failures[tool] = DeveloperStorageEngineError.ownerRunning(owners).localizedDescription
+                    skipped[tool] = DeveloperStorageEngineError.ownerRunning(owners).localizedDescription
                 case .write, .mark:
                     break
                 }
@@ -251,7 +303,7 @@ public actor DeveloperStorageEngine {
                 if case .forget(let tool) = step { failures[tool] = error.localizedDescription }
             }
         }
-        return failures
+        return events()
     }
 
     private func needsCopyBack(_ entry: DeveloperStorageEntry) -> Bool {
@@ -279,23 +331,47 @@ public actor DeveloperStorageEngine {
     public func deleteOldCopy(of tool: DeveloperStorageTool, mounted volumes: [SystemDataExternalVolumes.Volume]) async throws {
         await beginOperation()
         defer { endOperation() }
+        do {
+            try await removeOldCopy(of: tool, mounted: volumes)
+            _ = log([event(tool, .removeOldCopy, .done)])
+        } catch {
+            _ = log([event(tool, .removeOldCopy, .failed(error.localizedDescription))])
+            throw error
+        }
+    }
+
+    /// Deletes only when the tool demonstrably uses the volume's copy: the setting reads back the volume path, the
+    /// copy is there, and a copied old location still matches the fingerprint verified at the move.
+    private func removeOldCopy(of tool: DeveloperStorageTool, mounted volumes: [SystemDataExternalVolumes.Volume]) async throws {
         guard let record = try store.load(), let entry = record.entry(for: tool) else { throw DeveloperStorageEngineError.notRecorded }
         guard !entry.oldCopyRemoved else { throw DeveloperStorageEngineError.oldCopyMissing }
         guard entry.phase == .active, mountPath(of: record, in: volumes) != nil else { throw DeveloperStorageEngineError.volumeAway }
         guard entry.lastFallbackAt == nil else { throw DeveloperStorageEngineError.oldCopyMayHaveNewData }
-        let owners = runningProcesses(tool.ownerProcessNames)
-        guard owners.isEmpty else { throw DeveloperStorageEngineError.ownerRunning(owners.sorted()) }
+        guard try await DeveloperStoragePlanner.samePath(settings.read(tool), entry.appliedValue) else {
+            throw DeveloperStorageEngineError.settingChanged
+        }
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: entry.appliedValue, isDirectory: &isFolder), isFolder.boolValue,
+              volumeUUID(entry.appliedValue) == record.volumeUUID else { throw DeveloperStorageEngineError.newCopyMissing }
         let root = entry.originalLocation
         // Never the volume's own copy: the old location must be on another volume than the record's.
         guard volumeUUID(root) != record.volumeUUID, !DeveloperStoragePlanner.samePath(root, entry.appliedValue) else {
             throw DeveloperStorageEngineError.oldCopyMissing
         }
+        if entry.dataCopied, FileManager.default.fileExists(atPath: root) {
+            guard let verified = entry.copiedFingerprint else { throw DeveloperStorageEngineError.oldCopyUnverified }
+            guard try DeveloperStorageMover.readableFingerprint(of: root) == verified else { throw DeveloperStorageEngineError.oldCopyUnverified }
+        }
         let targets = (tool.oldCopyRemovableSubpaths?.map { root + "/" + $0 } ?? [root]).filter { FileManager.default.fileExists(atPath: $0) }
         if !targets.isEmpty {
             if tool == .goModuleCache {
                 // Go writes its module cache read-only; deletion needs write permission on the folders.
-                _ = await makeWritable("/bin/chmod", ["-R", "u+w", root])
+                let writable = await makeWritable("/bin/chmod", ["-R", "u+w", root])
+                guard writable.status == 0 else { throw DeveloperStorageEngineError.removalFailed(writable.message) }
             }
+            // Measuring may take a while; the tool must still be closed at the moment of deletion.
+            let owners = runningProcesses(tool.ownerProcessNames)
+            guard owners.isEmpty else { throw DeveloperStorageEngineError.ownerRunning(owners.sorted()) }
             let requests = try targets.map { path -> FileTrashRequest in
                 let url = URL(fileURLWithPath: path)
                 return FileTrashRequest(url: url, identity: try FileIdentity.read(url), root: url.deletingLastPathComponent())
@@ -312,6 +388,25 @@ public actor DeveloperStorageEngine {
     }
 
     // MARK: Record
+
+    private func event(_ tool: DeveloperStorageTool, _ action: DeveloperStorageEvent.Action,
+                       _ outcome: DeveloperStorageEvent.Outcome) -> DeveloperStorageEvent {
+        DeveloperStorageEvent(date: now(), tool: tool, action: action, outcome: outcome)
+    }
+
+    /// The history file that could not be written, if the last attempt failed; the results themselves are still
+    /// returned to the caller.
+    public private(set) var historyError: String?
+
+    private func log(_ events: [DeveloperStorageEvent]) -> [DeveloperStorageEvent] {
+        do {
+            try history.append(events)
+            historyError = nil
+        } catch { historyError = error.localizedDescription }
+        return events
+    }
+
+    public func recentEvents() throws -> [DeveloperStorageEvent] { try history.load() }
 
     private func update(_ tool: DeveloperStorageTool, _ change: (inout DeveloperStorageEntry) -> Void) throws {
         guard var record = try store.load(), var entry = record.entry(for: tool) else { throw DeveloperStorageEngineError.notRecorded }
