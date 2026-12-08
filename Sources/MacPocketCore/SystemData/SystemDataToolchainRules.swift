@@ -341,9 +341,12 @@ extension SystemDataToolchainRules {
         return now.timeIntervalSince(access) > Double(huggingFaceUnusedDays) * 86_400
     }
 
-    /// The major version in `hf version` output (`huggingface_hub version: 1.1.4`). Nil when none is printed.
+    /// The major version in `hf version` output: a full `x.y.z` on a line that says "version"
+    /// (`huggingface_hub version: 0.36.0`, `version: 1.1.4`). Nil when there is none, or when the lines name
+    /// different majors, so a Python or tool version printed alongside is never taken for it.
     static func huggingFaceMajorVersion(_ output: String) -> Int? {
-        output.firstMatch(of: #/(\d+)\.\d+/#).flatMap { Int($0.output.1) }
+        let majors = Set(output.matches(of: #/(?i)\bversion\b[^0-9\n]*v?(\d+)\.\d+\.\d+/#).compactMap { Int($0.output.1) })
+        return majors.count == 1 ? majors.first : nil
     }
 
     /// `hf cache rm model/org/name --yes`: the Hub client deletes the repository and its bookkeeping itself.

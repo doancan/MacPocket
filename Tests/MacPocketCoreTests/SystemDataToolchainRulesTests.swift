@@ -744,7 +744,10 @@ import Testing
 
     @Test func theHubClientVersionIsReadFromItsOutput() {
         #expect(Rules.huggingFaceMajorVersion("huggingface_hub version: 1.1.4\n") == 1)
-        #expect(Rules.huggingFaceMajorVersion("0.36.0") == 0)
+        #expect(Rules.huggingFaceMajorVersion("hf version\n  version: 1.2.0\n") == 1)
+        #expect(Rules.huggingFaceMajorVersion("huggingface_hub version: 0.36.0") == 0)
+        #expect(Rules.huggingFaceMajorVersion("Python 3.12.1 at /opt/hf-1.0.0/bin") == nil, "a number that is not the version")
+        #expect(Rules.huggingFaceMajorVersion("version: 0.36.0\nPython version: 3.12.1") == nil, "two majors are not one answer")
         #expect(Rules.huggingFaceMajorVersion("unknown") == nil)
     }
 
@@ -777,7 +780,7 @@ import Testing
         let home = try huggingFaceHome()
         defer { try? FileManager.default.removeItem(at: home) }
         let tools = try makeTools(["hf"], in: home)
-        let rows = await huggingFaceRows(environment(root: home, run: hubRunner("1.0.0"), toolSearchPaths: [tools]))
+        let rows = await huggingFaceRows(environment(root: home, run: hubRunner("huggingface_hub version: 1.0.0"), toolSearchPaths: [tools]))
         #expect(rows["ai.huggingface.models--org--old"]?.detail.contains("90") == true)
         #expect(rows["ai.huggingface.datasets--org--set"]?.detail.contains("90") == true)
         #expect(rows["ai.huggingface.models--org--fresh"]?.detail.contains("90") == false)
