@@ -14,22 +14,26 @@ public enum DeveloperStorageMeasurements {
 
     public static let speedTestBytes = 256 << 20
     static let speedTestBlock = 8 << 20
-    static let speedTestFileName = ".macpocket-speed-test"
+    static let speedTestFilePrefix = ".macpocket-speed-test-"
 
     /// Sequential write speed of the volume at `mountPath`, in bytes per second: a 256 MB file written past
-    /// the cache, flushed and removed. Nil when the volume cannot be written.
+    /// the cache, flushed and removed. Nil when the volume cannot be written. The file has a name of its own and
+    /// is created exclusively without following links, and must be a regular file on the volume itself, so
+    /// nothing planted on the drive can make this write somewhere else.
     public static func writeSpeed(of mountPath: String, bytes: Int = speedTestBytes) -> Double? {
-        let path = mountPath + "/" + speedTestFileName
-        let descriptor = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0o600)
+        var volume = stat()
+        guard stat(mountPath, &volume) == 0 else { return nil }
+        let path = mountPath + "/" + speedTestFilePrefix + UUID().uuidString
+        let descriptor = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard descriptor >= 0 else { return nil }
         defer {
             close(descriptor)
             unlink(path)
         }
+        var file = stat()
+        guard fstat(descriptor, &file) == 0, file.st_mode & S_IFMT == S_IFREG, file.st_dev == volume.st_dev else { return nil }
         _ = fcntl(descriptor, F_NOCACHE, 1)
-        var block = [UInt8](repeating: 0, count: speedTestBlock)
-        // Random-looking content, so compressing controllers do not flatter the result.
-        for index in block.indices { block[index] = UInt8(truncatingIfNeeded: index &* 2_654_435_761 >> 13) }
+        let block = randomBlock()
         let started = DispatchTime.now().uptimeNanoseconds
         var written = 0
         while written < bytes {
@@ -40,5 +44,12 @@ public enum DeveloperStorageMeasurements {
         guard fcntl(descriptor, F_FULLFSYNC) == 0 || fsync(descriptor) == 0 else { return nil }
         let seconds = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
         return seconds > 0 ? Double(written) / seconds : nil
+    }
+
+    /// Random content, so compressing controllers do not flatter the result.
+    static func randomBlock() -> [UInt8] {
+        var block = [UInt8](repeating: 0, count: speedTestBlock)
+        block.withUnsafeMutableBytes { arc4random_buf($0.baseAddress, $0.count) }
+        return block
     }
 }
