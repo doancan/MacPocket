@@ -179,6 +179,17 @@ enum SystemDataToolchainRules {
 }
 
 extension SystemDataToolchainRules {
+    // MARK: Homebrew
+
+    /// The size `brew cleanup --dry-run` reports ("This operation would free approximately 1.7GB of disk
+    /// space"), in bytes. Nil when the output has no such line.
+    static func homebrewFreedBytes(dryRunOutput: String) -> Int64? {
+        guard let match = dryRunOutput.firstMatch(of: #/would free approximately ([0-9][0-9.,]*)\s?([KMGT]?B)/#),
+              let number = Double(match.output.1.replacingOccurrences(of: ",", with: "")) else { return nil }
+        let exponent = ["B": 0, "KB": 1, "MB": 2, "GB": 3, "TB": 4][String(match.output.2)] ?? 0
+        return Int64(number * pow(1024, Double(exponent)))
+    }
+
     // MARK: Terraform
 
     /// The provider versions a `.terraform.lock.hcl` pins, as `host/namespace/type` and version. Nil when a
@@ -313,6 +324,11 @@ extension SystemDataToolchainRules {
 
     /// Rows whose folders these rules split out keep the id of the row they came from, with a suffix.
     /// Hiding the old row keeps hiding the rows it became.
+    /// Folders that rows made by these rules own (they left the fixed catalog), so the per-app cache and
+    /// unexplained-folder rows still treat them as explained.
+    static let dynamicRowLocations = ["Library/Caches/Homebrew", ".gradle/caches", ".gradle/wrapper/dists"]
+        + ["platforms", "build-tools", "ndk", "emulator"].map { "Library/Android/sdk/" + $0 }
+
     static let legacyPrefixes = ["pkg.gradle", "android.sdkComponents"]
 
     static func isHidden(_ id: String, in hidden: Set<String>) -> Bool {

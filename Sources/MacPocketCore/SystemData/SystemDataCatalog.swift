@@ -98,9 +98,6 @@ enum SystemDataCatalog {
     // MARK: Package managers
 
     private static let packages: [SystemDataProbe] = [
-        .init(id: "pkg.homebrew", group: .packages, title: String(localized: "Homebrew indirmeleri"),
-              detail: String(localized: "Homebrew’un indirdiği paket arşivleri."),
-              safety: .safe, regeneration: .downloadsAgain, locations: ["Library/Caches/Homebrew"], action: .removeContents),
         .init(id: "pkg.npm", group: .packages, title: String(localized: "npm önbelleği"),
               detail: String(localized: "npm’in içerik adresli paket önbelleği ve günlükleri."),
               safety: .safe, regeneration: .downloadsAgain, locations: [".npm/_cacache", ".npm/_logs"], action: .removeContents),

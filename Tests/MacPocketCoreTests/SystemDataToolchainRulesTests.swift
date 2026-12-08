@@ -430,4 +430,82 @@ import Testing
         try writeText("Projects/infra/.terraform.lock.hcl", lock([("\(awsHost)/aws", "5.31.0")]), in: home)
         #expect(await scan(environment(root: home)).isEmpty)
     }
+
+    // MARK: Homebrew
+
+    @Test func theDryRunSizeIsReadInBytes() {
+        func parse(_ text: String) -> Int64? { Rules.homebrewFreedBytes(dryRunOutput: text) }
+        #expect(parse("==> This operation would free approximately 1.7GB of disk space.\n") == Int64(1.7 * 1_073_741_824))
+        #expect(parse("Would remove: /x (3B)\n==> This operation would free approximately 381.8MB of disk space.") == Int64(381.8 * 1_048_576))
+        #expect(parse("==> This operation would free approximately 12KB of disk space.") == 12_288)
+        #expect(parse("==> This operation would free approximately 0B of disk space.") == 0)
+        #expect(parse("Nothing to clean up") == nil)
+        #expect(parse("") == nil)
+    }
+
+    private func brewHome() throws -> (URL, String) {
+        let home = try makeRoot()
+        try write("Library/Caches/Homebrew/downloads/pkg.tar", in: home, bytes: 300_000)
+        return (home, try makeTools(["brew"], in: home))
+    }
+
+    private func brewRunner(output: String?, log: CommandLog) -> SystemDataEnvironment.CommandRunner {
+        { executable, arguments in
+            log.add(([executable] + arguments).joined(separator: " "))
+            return output
+        }
+    }
+
+    private final class CommandLog: @unchecked Sendable {
+        private let lock = NSLock()
+        private var lines: [String] = []
+        func add(_ line: String) { lock.withLock { lines.append(line) } }
+        var all: [String] { lock.withLock { lines } }
+    }
+
+    @Test func homebrewIsOneSafeCommandRowSizedByItsDryRun() async throws {
+        let (home, tools) = try brewHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let log = CommandLog()
+        let env = environment(root: home, run: brewRunner(output: "==> This operation would free approximately 2.5MB of disk space.\n", log: log), toolSearchPaths: [tools])
+        let items = await scan(env)
+        let row = try #require(items.first { $0.id == "pkg.homebrew" })
+        #expect(items.filter { $0.id == "pkg.homebrew" }.count == 1)
+        #expect(row.safety == .safe && row.sizeKnown && row.sizeBytes == Int64(2.5 * 1_048_576))
+        #expect(row.action == .run(SystemDataCommand("/usr/bin/env", ["HOMEBREW_NO_AUTOREMOVE=1", tools + "/brew", "cleanup", "--prune=all"])))
+        #expect(log.all == ["/usr/bin/env HOMEBREW_NO_AUTOREMOVE=1 \(tools)/brew cleanup --prune=all --dry-run"])
+        #expect(row.paths == [home.path + "/Library/Caches/Homebrew"])
+        #expect(eligible(items, root: home) == ["pkg.homebrew"])
+    }
+
+    @Test func aFailingOrSilentDryRunFallsBackToTheDownloadFolderNeverBoth() async throws {
+        let (home, tools) = try brewHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        for output in [nil, "Error: something\n"] {
+            let items = await scan(environment(root: home, run: brewRunner(output: output, log: CommandLog()), toolSearchPaths: [tools]))
+            let rows = items.filter { $0.id == "pkg.homebrew" }
+            #expect(rows.count == 1)
+            #expect(rows[0].action == .removeContents && rows[0].safety == .safe && rows[0].sizeBytes >= 300_000)
+        }
+    }
+
+    @Test func withoutBrewTheDownloadFolderIsTheRowAndNothingIsRun() async throws {
+        let (home, _) = try brewHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let log = CommandLog()
+        let items = await scan(environment(root: home, run: brewRunner(output: "would free approximately 9GB", log: log)))
+        #expect(items.map(\.id) == ["pkg.homebrew"] && items[0].action == .removeContents)
+        #expect(log.all.isEmpty)
+    }
+
+    @Test func aDryRunThatFreesNothingOffersNothing() async throws {
+        let (home, tools) = try brewHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let env = environment(root: home, run: brewRunner(output: "==> This operation would free approximately 0B of disk space.", log: CommandLog()), toolSearchPaths: [tools])
+        #expect(await scan(env).isEmpty)
+    }
+
+    @Test func theFixedCatalogNoLongerHoldsTheHomebrewRow() {
+        #expect(!SystemDataCatalog.probes().contains { $0.id == "pkg.homebrew" })
+    }
 }

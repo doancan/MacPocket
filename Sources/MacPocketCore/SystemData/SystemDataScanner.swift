@@ -164,7 +164,8 @@ public actor SystemDataScanner {
                 if !Task.isCancelled { addNext() }
             }
         }
-        let catalogPaths = catalog.flatMap { SystemDataCatalog.resolve($0.locations, home: env.home, systemRoot: env.systemRoot) }
+        let catalogPaths = (catalog.flatMap(\.locations) + SystemDataToolchainRules.dynamicRowLocations)
+            .flatMap { SystemDataCatalog.resolve([$0], home: env.home, systemRoot: env.systemRoot) }
         for item in await Self.appCacheItems(env: env, control: control, links: links, completeness: completeness, catalogPaths: catalogPaths) {
             await collector.add(item)
         }

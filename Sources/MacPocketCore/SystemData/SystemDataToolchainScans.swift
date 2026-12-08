@@ -8,11 +8,12 @@ extension SystemDataScanner {
     static func toolchainItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                                completeness: ScanCompleteness,
                                processEnvironment: [String: String] = ProcessInfo.processInfo.environment) async -> [SystemDataItem] {
+        async let homebrew = homebrewItems(env: env, control: control, links: links, completeness: completeness)
         let gradleRoots = SystemDataCatalog.resolve([".gradle/wrapper/dists", ".gradle/caches"], home: env.home)
         let androidRoots = SystemDataCatalog.resolve(androidSdkRoots, home: env.home)
         let flutterSDKs = flutterSDKFolders(env: env, processEnvironment: processEnvironment)
         let terraformCache = SystemDataCatalog.resolve([terraformPluginCache], home: env.home).first
-        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil else { return [] }
+        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil else { return await homebrew }
         let needsReferences = !gradleRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || androidRoots.contains { androidVersionedComponents.contains(($0 as NSString).lastPathComponent) }
         let references = needsReferences ? await StorageWork.run(control) {
             SystemDataToolchainRules.collectReferences(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
@@ -23,7 +24,7 @@ extension SystemDataScanner {
         if let terraformCache {
             items += await terraformItems(cacheFolder: terraformCache, references: references, env: env, control: control, links: links, completeness: completeness)
         }
-        return items
+        return await homebrew + items
     }
 
     // MARK: Gradle
@@ -169,5 +170,34 @@ extension SystemDataScanner {
                 : String(localized: "Bulunan hiçbir projenin .terraform.lock.hcl dosyasında geçmeyen sağlayıcı sürümleri; projeler tam taranamadığı için onaylamadan silinmez. Gerekirse “terraform init” yeniden indirir."),
             safety: safe ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder)
         return await measure(probe, paths: stale.map(\.path), control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
+    }
+}
+
+extension SystemDataScanner {
+    // MARK: Homebrew
+
+    /// Homebrew's own cleanup, sized by its dry run. `HOMEBREW_NO_AUTOREMOVE` keeps `brew cleanup` from also
+    /// uninstalling formulae it considers unneeded: only caches and old downloads go. When the dry run fails or
+    /// reports no size, the download folder is offered instead, never both.
+    static func homebrewItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
+                              completeness: ScanCompleteness) async -> [SystemDataItem] {
+        let folders = SystemDataCatalog.resolve(["Library/Caches/Homebrew"], home: env.home)
+        let title = String(localized: "Homebrew indirmeleri")
+        if let brew = SystemDataCatalog.executable(named: "brew", in: env.toolSearchPaths) {
+            let arguments = ["HOMEBREW_NO_AUTOREMOVE=1", brew, "cleanup", "--prune=all"]
+            if let output = await env.run("/usr/bin/env", arguments + ["--dry-run"]),
+               let bytes = SystemDataToolchainRules.homebrewFreedBytes(dryRunOutput: output) {
+                guard bytes > 0 else { return [] }
+                return [SystemDataItem(
+                    id: "pkg.homebrew", group: .packages, title: title,
+                    detail: String(localized: "Homebrew’un eski indirmeleri ve önbelleği; “brew cleanup” ile silinir, yüklü paketlere dokunmaz. Bir paket yeniden kurulunca ya da güncellenince indirilir."),
+                    safety: .safe, regeneration: .downloadsAgain, paths: folders, sizeBytes: bytes,
+                    action: .run(SystemDataCommand("/usr/bin/env", arguments)))]
+            }
+        }
+        let probe = SystemDataProbe(
+            id: "pkg.homebrew", group: .packages, title: title, detail: String(localized: "Homebrew’un indirdiği paket arşivleri."),
+            safety: .safe, regeneration: .downloadsAgain, locations: [], action: .removeContents)
+        return await measure(probe, paths: folders, control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
     }
 }
