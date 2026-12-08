@@ -87,6 +87,13 @@ public enum CounterDelta {
     }
 }
 
+public enum LocalNetwork {
+    /// This Mac's IPv4 address on the default-route interface, the one other devices on the network reach it at.
+    public static func ipv4Address() -> String? {
+        NetworkSampler.primaryInterfaceName().flatMap { NetworkSampler.readInterfaces().ipv4[$0] }
+    }
+}
+
 /// Samples interface counters on each call. Not thread-safe by itself; owned by `SystemMonitor`.
 struct NetworkSampler {
     private var previous: [InterfaceCounters]?
