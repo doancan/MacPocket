@@ -24,6 +24,10 @@ enum SystemDataParsers {
         let isAvailable: Bool
         let isBooted: Bool
         let lastBooted: Date?
+        /// `com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro`; empty when simctl did not say.
+        var deviceTypeIdentifier = ""
+        /// simctl said "Shutdown": not booted, booting, shutting down or being created.
+        var isShutdown = false
     }
 
     struct DockerUsage: Equatable {
@@ -71,13 +75,27 @@ enum SystemDataParsers {
         return byRuntime.flatMap { runtime, devices in
             devices.compactMap { device -> SimulatorDevice? in
                 guard let udid = device["udid"] as? String, isUUID(udid), let path = device["dataPath"] as? String else { return nil }
-                let booted = (device["lastBootedAt"] as? String).flatMap { formatter.date(from: $0) ?? plain.date(from: $0) }
+                // Current Xcode writes `lastUsedAt`; older releases wrote `lastBootedAt`.
+                let booted = ((device["lastUsedAt"] as? String) ?? (device["lastBootedAt"] as? String))
+                    .flatMap { formatter.date(from: $0) ?? plain.date(from: $0) }
                 return SimulatorDevice(udid: udid, name: device["name"] as? String ?? "", runtimeIdentifier: runtime, dataPath: path,
                                        dataPathSize: max(0, (device["dataPathSize"] as? NSNumber)?.int64Value ?? 0),
                                        isAvailable: device["isAvailable"] as? Bool ?? true,
-                                       isBooted: (device["state"] as? String) == "Booted", lastBooted: booted)
+                                       isBooted: (device["state"] as? String) == "Booted", lastBooted: booted,
+                                       deviceTypeIdentifier: device["deviceTypeIdentifier"] as? String ?? "",
+                                       isShutdown: (device["state"] as? String) == "Shutdown")
             }
         }.sorted { $0.udid < $1.udid }
+    }
+
+    /// Reads `xcrun simctl list runtimes -j`: runtime identifier → its name (`iOS 27.2`).
+    static func simulatorRuntimeNames(_ data: Data) -> [String: String] {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let runtimes = root["runtimes"] as? [[String: Any]] else { return [:] }
+        return Dictionary(runtimes.compactMap { runtime -> (String, String)? in
+            guard let identifier = runtime["identifier"] as? String, let name = runtime["name"] as? String, !name.isEmpty else { return nil }
+            return (identifier, name)
+        }, uniquingKeysWith: { first, _ in first })
     }
 
     static func isUUID(_ value: String) -> Bool {

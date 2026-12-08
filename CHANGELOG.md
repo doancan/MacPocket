@@ -10,6 +10,15 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Keep Awake:** An optional "Resume after restart" setting turns Keep Awake back on after a quit or restart, with the same settings and the time left.
 - **Forgotten Processes:** Xcode helpers, Gradle and Kotlin daemons, Jupyter kernels, Ollama, LM Studio, Docker and OrbStack appear by name, with their memory.
 - **Forgotten Processes:** Docker and OrbStack virtual machines are never stopped automatically; stopping one asks first every time.
+- **Developer:** The Simulators tab lists simulators by runtime with their size and last use; boot or shut one down in one click.
+- **Developer:** On a running simulator, open a deep link, send a push notification, reset privacy permissions or open an app’s data folder.
+- **Developer:** Recent links and sent push payloads are kept for the next time.
+- **Developer:** A clean 9:41 status bar for screenshots, turned back off from the same menu.
+- **Developer:** Erase or delete a simulator after a confirmation that shows its size; a running one is never erased.
+- **Developer:** Delete Unavailable removes simulators whose runtime is no longer installed.
+
+### Fixed
+- **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.
 
 ## 1.3.5 — December 8, 2026
 
