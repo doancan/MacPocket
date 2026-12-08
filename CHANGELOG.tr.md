@@ -18,6 +18,9 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Geliştirici:** Ekran görüntüleri için 9:41’li temiz durum çubuğu; aynı menüden geri alınır.
 - **Geliştirici:** Bir simülatörü boyutunu gösteren onaydan sonra sıfırla ya da sil; açık bir simülatör asla sıfırlanmaz.
 - **Geliştirici:** Kullanılamayanları Sil, çalışma zamanı artık yüklü olmayan simülatörleri kaldırır.
+- **Geliştirici:** Depolama Yeri, Xcode build verilerini, arşivleri ve büyük paket ve model önbelleklerini harici APFS diske taşır.
+- **Geliştirici:** Her araç kendi ayarıyla taşınır; disk çıkarılınca Mac’e döner, takılınca yeniden diske geçer.
+- **Geliştirici:** Hepsini Geri Al her aracın eski ayarını geri yükler; eski kopyalar yalnızca onayınla kaldırılır.
 
 ### Fixed
 - **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.

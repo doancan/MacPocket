@@ -47,6 +47,7 @@ All network tools live on one page with tabs.
 | Tool | Description | Needs |
 | --- | --- | --- |
 | Developer | One page for everyday developer tools, one tab per job: **Storage Location**, **Simulators** and **Projects** | – |
+| Storage Location | Moves Xcode DerivedData, archives and compilation cache, Go, npm, Homebrew, Hugging Face, Ollama, Playwright, PyTorch and Gradle data to one external APFS drive through each tool's own setting; falls back to the internal disk while the drive is unplugged and back again when it returns; Undo All restores every old setting. Docker is a guided step. Not moved: pnpm store, uv cache, conda packages and simulator devices ([ADR 0014](../decisions/0014-developer-storage-location.md)) | Removable Volumes for the write speed check |
 
 ## Productivity
 

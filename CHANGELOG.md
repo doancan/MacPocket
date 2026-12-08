@@ -16,6 +16,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Developer:** A clean 9:41 status bar for screenshots, turned back off from the same menu.
 - **Developer:** Erase or delete a simulator after a confirmation that shows its size; a running one is never erased.
 - **Developer:** Delete Unavailable removes simulators whose runtime is no longer installed.
+- **Developer:** Storage Location moves Xcode build data, archives and big package and model caches to an external APFS drive.
+- **Developer:** Each tool moves through its own setting, falls back to the Mac when the drive is unplugged and returns when it’s plugged in.
+- **Developer:** Undo All restores every tool’s old setting; old copies are removed only when you confirm.
 
 ### Fixed
 - **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.
