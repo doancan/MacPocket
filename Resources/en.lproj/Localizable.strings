@@ -4602,7 +4602,6 @@
 "VMware Fusion kitaplığından sanal makineyi sil." = "Delete the virtual machine from the VMware Fusion library.";
 "VMware Fusion sanal makineleri" = "VMware Fusion virtual machines";
 "VS Code ve Cursor eklentileri; yeniden indirilebilir." = "VS Code and Cursor extensions; they can be downloaded again.";
-"Veritabanları verilerini birimlerde tutar; silinen veri geri gelmez." = "Databases keep their data in volumes; deleted data does not come back.";
 "VirtualBox disk görüntüleri." = "VirtualBox disk images.";
 "VirtualBox sanal makineleri" = "VirtualBox virtual machines";
 "VirtualBox yöneticisinden sanal makineyi sil." = "Delete the virtual machine from VirtualBox Manager.";
@@ -6422,3 +6421,10 @@
 "Birimleri Docker’ın kendi arayüzünden ya da terminalde “docker volume rm <ad>” ile tek tek sil; MacPocket birim silmez." = "Remove volumes one by one in Docker’s own interface or in a terminal with “docker volume rm <name>”; MacPocket does not remove volumes.";
 
 "Diskte yer açılması için Docker Desktop’ı yeniden başlat; disk dosyası o zaman küçülür." = "Restart Docker Desktop to get the space back on disk; the disk file shrinks then.";
+
+"Son 7 günde kullanılan derleme önbelleği de silinir; sonraki derlemeler baştan çalışır." = "Build cache used in the last 7 days is removed too; later builds start from scratch.";
+"Konteynerlerin içindeki dosyalar kalıcı olarak silinir." = "Files inside the containers are deleted permanently.";
+"İmajlar silinir; kullanmak istersen yeniden çekilmeleri ya da derlenmeleri gerekir." = "The images are removed; if you want to use them they must be pulled or built again.";
+"Veritabanı verisi kalıcı olarak silinir." = "Database data is deleted permanently.";
+"Dosya silinirse tüm Docker imajları, konteynerleri ve birimleri kalıcı olarak gider." = "If the file is deleted, all Docker images, containers and volumes are lost for good.";
+"Doğrulanamadı: bazı konteynerlerin ne zaman durduğu okunamadı." = "Could not verify: when some containers stopped could not be read.";

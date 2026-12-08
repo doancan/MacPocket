@@ -177,7 +177,6 @@ public actor SystemDataScanner {
 
         enter(String(localized: "Docker, yapay zekâ modelleri ve yedekler…"))
         for item in await Self.huggingFaceItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
-        for item in Self.dockerDiskImageItems(env: env) { await collector.add(item) }
         for item in await Self.dockerItems(env: env, control: control) { await collector.add(item) }
         for item in await Self.ollamaItems(env: env) { await collector.add(item) }
         for item in await Self.backupItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }

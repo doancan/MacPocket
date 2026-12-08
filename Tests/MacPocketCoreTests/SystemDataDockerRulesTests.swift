@@ -125,8 +125,9 @@ import Testing
     private struct Inspect {
         let id: String, status: String, finishedHoursAgo: Double?, createdHoursAgo: Double
         var imageID = "sha256:img"
+        var compose = false
         var line: String {
-            "\(id)\(String(repeating: "0", count: 52)) \(status) \(SystemDataDockerRulesTests.isoText(finishedHoursAgo.map(SystemDataDockerRulesTests.hoursAgo))) \(SystemDataDockerRulesTests.isoText(SystemDataDockerRulesTests.hoursAgo(createdHoursAgo))) \(imageID)"
+            "\(id)\(String(repeating: "0", count: 52)) \(status) \(SystemDataDockerRulesTests.isoText(finishedHoursAgo.map(SystemDataDockerRulesTests.hoursAgo))) \(SystemDataDockerRulesTests.isoText(SystemDataDockerRulesTests.hoursAgo(createdHoursAgo))) \(imageID) \(compose ? "compose" : "plain")"
         }
     }
 
@@ -344,8 +345,41 @@ import Testing
     @Test func anUnreadableOrUnderstoodFileKeepsEverythingItsFolderCouldOwn() {
         #expect(Compose.references(contents: nil, folderName: "Purlay").prefixes == ["purlay"])
         #expect(Compose.references(contents: "{ not: [yaml", folderName: "purlay").prefixes == ["purlay"])
-        let variable = Compose.references(contents: "services:\n  a:\n    image: ${REGISTRY}/a:${TAG}\n  b:\n    image: myreg/b:${TAG:-1}\n", folderName: "shop")
-        #expect(variable.prefixes == ["shop", "myreg/b:"])
+        #expect(Compose.references(contents: "services:\n  a:\n    image: ${REGISTRY}/a:${TAG}\n", folderName: "shop").unresolved)
+    }
+
+    @Test func fileShapesTheReaderDoesNotFollowLeaveTheImagesUnknown() {
+        let cases: [(String, String)] = [
+            ("a variable in an image", "services:\n  a:\n    image: myreg/b:${TAG:-1}\n"),
+            ("a merge key", "x-base: &base\n  image: a:1\nservices:\n  a:\n    <<: *base\n"),
+            ("extends", "services:\n  a:\n    extends:\n      file: other.yml\n      service: a\n"),
+            ("an include", "include:\n  - other.yml\nservices:\n  a:\n    image: a:1\n"),
+            ("flow style services", "services: { a: { image: a:1 } }\n"),
+            ("a digest-only image", "services:\n  a:\n    image: ghcr.io/x/a@sha256:0123\n"),
+        ]
+        for (name, yaml) in cases { #expect(Compose.references(contents: yaml, folderName: "shop").unresolved, "\(name)") }
+        #expect(!Compose.references(contents: "services:\n  a:\n    image: a:1@sha256:0123\n", folderName: "shop").unresolved, "a tag with a digest is fine")
+    }
+
+    @Test func anUnresolvedComposeFileRemovesTheImageRow() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try writeCompose("services:\n  a:\n    image: ${IMAGE}\n", folder: "app", in: home)
+        let usage = imageUsage([imageEntry("a1", "other", "1", daysOld: 90)])
+        #expect(try await scanEngine(home: home, usage: usage).contains { $0.id == SystemDataScanner.dockerImagesID } == false)
+    }
+
+    @Test func aProjectFolderThatCannotBeListedRemovesTheImageRow() async throws {
+        let home = try makeHome()
+        let root = home.appending(path: "Projects", directoryHint: .isDirectory)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+            try? FileManager.default.removeItem(at: home)
+        }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: root.path)
+        let usage = imageUsage([imageEntry("a1", "other", "1", daysOld: 90)])
+        #expect(try await scanEngine(home: home, usage: usage).contains { $0.id == SystemDataScanner.dockerImagesID } == false)
     }
 
     @Test func containerLabelsNameTheirComposeFilesAndProject() {
@@ -422,7 +456,9 @@ import Testing
     @Test func anUnreadableComposeFileKeepsImagesNamedAfterItsFolder() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
-        try writeCompose("services: [broken", folder: "Purlay", in: home)
+        try writeCompose("services:\n  a:\n    image: a:1\n", folder: "Purlay", in: home)
+        let file = home.appending(path: "Projects/Purlay/docker-compose.yml")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
         let usage = imageUsage([imageEntry("a1", "purlay-api", "rehearsal", daysOld: 90), imageEntry("a2", "unrelated", "1", daysOld: 90)])
         let item = try #require(try await scanEngine(home: home, usage: usage).first { $0.id == SystemDataScanner.dockerImagesID })
         #expect(command(item)?.arguments == Self.pin + ["image", "rm", "unrelated:1"])
@@ -491,7 +527,8 @@ import Testing
     // MARK: Restart hint
 
     private func row(_ id: String, group: SystemDataGroup = .docker) -> SystemDataItem {
-        SystemDataItem(id: id, group: group, title: id, detail: "", safety: .safe, regeneration: .rebuildsLocally, paths: [], sizeBytes: 1, action: .run(SystemDataCommand("/x")))
+        SystemDataItem(id: id, group: group, title: id, detail: "", safety: .safe, regeneration: .rebuildsLocally, paths: [], sizeBytes: 1,
+                       action: .run(SystemDataCommand("/x/docker", Self.pin + ["image", "rm", "a:1"])))
     }
 
     @Test func theRestartHintAppearsOnlyForDockerRemovalsWithADockerDesktopDiskImage() {
@@ -500,5 +537,116 @@ import Testing
         #expect(SystemDataDockerRestartHint.suggestion(removed: [row("docker.images")], available: [row(SystemDataScanner.orbStackDiskImageID)]) == nil)
         #expect(SystemDataDockerRestartHint.suggestion(removed: [row("derived", group: .xcode)], available: [disk]) == nil)
         #expect(SystemDataDockerRestartHint.suggestion(removed: [], available: [disk]) == nil)
+    }
+
+    // MARK: Review fixes
+
+    @Test func anOldStoppedComposeContainerStaysByHand() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let boxes = [Box(id: "aaaaaaaaaaaa", size: "1MB"), Box(id: "bbbbbbbbbbbb", size: "1MB")]
+        let inspect = [Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 500, createdHoursAgo: 900, compose: true),
+                       Inspect(id: "bbbbbbbbbbbb", status: "exited", finishedHoursAgo: 500, createdHoursAgo: 900)]
+        let items = try await scanEngine(home: home, usage: usageJSON(boxes: boxes), inspect: inspect)
+        #expect(command(try #require(items.first { $0.id == SystemDataScanner.dockerOldContainersID }))?.arguments == Self.pin + ["rm", "bbbbbbbbbbbb"])
+        let rest = try #require(items.first { $0.id == SystemDataScanner.dockerContainersID })
+        #expect(rest.safety == .review && command(rest)?.arguments == Self.pin + ["rm", "aaaaaaaaaaaa"])
+    }
+
+    @Test func theDiskImageRowKeepsOnlyWhatTheDockerRowsDoNotExplain() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try writeSparse("Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw", in: home, apparent: 9_000_000_000, written: 6_000_000)
+        let allocated = try #require(SystemDataDockerRules.diskImageSize(atPath: home.path + "/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw")).allocatedBytes
+        let usage = usageJSON(cache: [Cache(id: "old", hours: 500, bytes: "1MB")])
+        let items = try await scanEngine(home: home, usage: usage)
+        let disk = try #require(items.first { $0.id == SystemDataScanner.dockerDesktopDiskImageID })
+        let engineRows = items.filter { $0.id != disk.id }
+        #expect(!engineRows.isEmpty)
+        #expect(disk.sizeBytes + engineRows.reduce(0) { $0 + $1.sizeBytes } == allocated, "every byte of the file is counted once")
+        let huge = usageJSON(cache: [Cache(id: "old", hours: 500, bytes: "40GB")])
+        #expect(try await scanEngine(home: home, usage: huge).first { $0.id == SystemDataScanner.dockerDesktopDiskImageID }?.sizeBytes == 0, "never negative")
+    }
+
+    @Test func theRestartHintFollowsTheEngineTheCommandRanAgainst() {
+        let disk = row(SystemDataScanner.dockerDesktopDiskImageID)
+        func removed(_ socket: String) -> SystemDataItem {
+            SystemDataItem(id: "docker.images", group: .docker, title: "t", detail: "", safety: .review, regeneration: .downloadsAgain, paths: [], sizeBytes: 1,
+                           action: .run(SystemDataCommand("/x/docker", ["-H", "unix://" + socket, "image", "rm", "a:1"])))
+        }
+        #expect(SystemDataDockerRestartHint.suggestion(removed: [removed("/Users/a/.docker/run/docker.sock")], available: [disk]) != nil)
+        #expect(SystemDataDockerRestartHint.suggestion(removed: [removed("/Users/a/.orbstack/run/docker.sock")], available: [disk]) == nil)
+        #expect(SystemDataDockerRestartHint.suggestion(removed: [removed("/Users/a/.colima/default/docker.sock")], available: [disk]) == nil)
+    }
+
+    private func reproveEnvironment(_ answer: @escaping @Sendable (String, [String]) async -> String?) -> SystemDataEnvironment {
+        SystemDataEnvironment(home: FileManager.default.temporaryDirectory, run: answer, now: { Self.now }, capacity: { nil })
+    }
+
+    private func storedRow(_ id: String, _ arguments: [String]) -> SystemDataItem {
+        SystemDataItem(id: id, group: .docker, title: "t", detail: "", safety: .safe, regeneration: .doesNotReturn, paths: [], sizeBytes: 1,
+                       action: .run(SystemDataCommand("/x/docker", Self.pin + arguments)))
+    }
+
+    @Test func aStoredContainerRowIsReprovedByAskingTheEngineAgain() async {
+        let item = storedRow(SystemDataScanner.dockerOldContainersID, ["rm", "aaaaaaaaaaaa", "bbbbbbbbbbbb"])
+        let a = Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 100, createdHoursAgo: 200)
+        let b = Inspect(id: "bbbbbbbbbbbb", status: "created", finishedHoursAgo: nil, createdHoursAgo: 100)
+        func verdict(_ lines: [Inspect]) async -> Bool? {
+            let output = lines.map(\.line).joined(separator: "\n")
+            return await SystemDataDockerRules.reprove(item, env: reproveEnvironment { _, arguments in
+                #expect(Array(arguments.prefix(2)) == Self.pin, "the re-query is pinned too")
+                return output
+            })
+        }
+        #expect(await verdict([a, b]) == true)
+        #expect(await verdict([a, Inspect(id: b.id, status: "running", finishedHoursAgo: nil, createdHoursAgo: 100)]) == false, "started again")
+        #expect(await verdict([a, Inspect(id: b.id, status: "exited", finishedHoursAgo: 10, createdHoursAgo: 100)]) == false, "stopped less than 72 hours ago")
+        #expect(await verdict([a, Inspect(id: b.id, status: "exited", finishedHoursAgo: 100, createdHoursAgo: 100, compose: true)]) == false, "a Compose project owns it")
+        #expect(await verdict([a]) == nil, "a short answer proves nothing")
+    }
+
+    @Test func aFailedTimedOutOrGarbledAnswerIsNeverAYes() async {
+        let rows = [storedRow(SystemDataScanner.dockerOldContainersID, ["rm", "aaaaaaaaaaaa"]),
+                    storedRow(SystemDataScanner.dockerOldBuildCacheID, ["builder", "prune", "--all", "--force", "--filter", "until=168h"]),
+                    storedRow(SystemDataScanner.dockerDanglingImagesID, ["image", "prune", "--force"])]
+        for item in rows {
+            #expect(await SystemDataDockerRules.reprove(item, env: reproveEnvironment { _, _ in nil }) == nil, "\(item.id): non-zero exit or timeout")
+            #expect(await SystemDataDockerRules.reprove(item, env: reproveEnvironment { _, _ in "not json at all" }) == nil, "\(item.id): garbage")
+        }
+    }
+
+    @Test func theEngineRowsThatOnlyTouchUnusedThingsAreReprovedWhileTheEngineAnswers() async {
+        let usage = usageJSON()
+        for item in [storedRow(SystemDataScanner.dockerOldBuildCacheID, ["builder", "prune", "--all", "--force", "--filter", "until=168h"]),
+                     storedRow(SystemDataScanner.dockerDanglingImagesID, ["image", "prune", "--force"])] {
+            #expect(await SystemDataDockerRules.reprove(item, env: reproveEnvironment { _, _ in usage }) == true)
+        }
+        let review = storedRow("docker.images", ["image", "rm", "a:1"])
+        #expect(await SystemDataDockerRules.reprove(review, env: reproveEnvironment { _, _ in usage }) == nil, "only Safe rows are reproved")
+        let unpinned = SystemDataItem(id: SystemDataScanner.dockerOldBuildCacheID, group: .docker, title: "t", detail: "", safety: .safe, regeneration: .rebuildsLocally,
+                                      paths: [], sizeBytes: 1, action: .run(SystemDataCommand("/x/docker", ["builder", "prune"])))
+        #expect(await SystemDataDockerRules.reprove(unpinned, env: reproveEnvironment { _, _ in usage }) == nil, "a command without the socket pin is never reproved")
+    }
+
+    @Test func everyReviewAndManualDockerRowSaysWhatIsLost() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try writeSparse("Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw", in: home, apparent: 9_000_000_000, written: 6_000_000)
+        let usage = #"{"Images":[\#(imageEntry("a1", "tool", "1", daysOld: 90))],"Containers":[\#(Box(id: "aaaaaaaaaaaa", size: "1MB").json)],"Volumes":[{"Name":"v","Links":"0","Size":"1GB"}],"BuildCache":[\#(Cache(id: "n", hours: 5, bytes: "1GB").json)]}"#
+        let items = try await scanEngine(home: home, usage: usage, inspect: [Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 5, createdHoursAgo: 9)])
+        let notSafe = items.filter { $0.safety != .safe }
+        #expect(notSafe.count >= 5)
+        #expect(notSafe.allSatisfy { $0.warning?.isEmpty == false }, "\(notSafe.filter { $0.warning == nil }.map(\.id))")
+        #expect(items.first { $0.id == SystemDataScanner.dockerVolumesID }?.warning == "Veritabanı verisi kalıcı olarak silinir.")
+    }
+
+    @Test func containersWhoseStopTimeIsUnreadableSayTheyCouldNotBeVerified() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = try await scanEngine(home: home, usage: usageJSON(boxes: [Box(id: "aaaaaaaaaaaa", size: "1MB")]),
+                                         inspect: [Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: nil, createdHoursAgo: 900)])
+        let row = try #require(items.first { $0.id == SystemDataScanner.dockerContainersID })
+        #expect(row.safety == .review && row.detail.contains("Doğrulanamadı"))
     }
 }
