@@ -7,6 +7,9 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+### Features
+- **Geliştirici:** Kenar çubuğundaki yeni Geliştirici sayfası geliştirici araçlarını Depolama Yeri, Simülatörler ve Projeler sekmelerinde toplar.
+
 ## 1.3.5 — December 8, 2026
 
 ### Features

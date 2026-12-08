@@ -164,6 +164,7 @@ struct PocketRootView: View {
         case .menuBar: MenuBarStudioView(model: model)
         case .network: NetworkManagementView(model: model)
         case .benchmark: BenchmarkView(model: model)
+        case .developer: DeveloperView(model: model)
         case .tools:
             if let tool = navigation.tool {
                 ToolPage(tool: tool, navigation: navigation)
@@ -238,7 +239,7 @@ struct PocketSidebarSection: Identifiable {
 
     static var all: [PocketSidebarSection] {
         [PocketSidebarSection(id: "mac", title: "Mac’in", pages: [.overview, .performance, .benchmark, .power, .menuBar]),
-         PocketSidebarSection(id: "maintenance", title: "Bakım", pages: [.diskManager, .applications, .tools]),
+         PocketSidebarSection(id: "maintenance", title: "Bakım", pages: [.diskManager, .applications, .tools, .developer]),
          PocketSidebarSection(id: "connection", title: "Bağlantı", pages: [.network, .ssh])]
     }
 }
@@ -455,7 +456,7 @@ enum PocketToolbarPolicy {
         switch page {
         // Network's tabs and the tools refresh on their own (Ports and Traffic have their own timers).
         case .overview, .performance, .power, .menuBar: true
-        case .network, .tools, .diskManager, .applications, .ssh, .benchmark: false
+        case .network, .tools, .diskManager, .applications, .ssh, .benchmark, .developer: false
         }
     }
 

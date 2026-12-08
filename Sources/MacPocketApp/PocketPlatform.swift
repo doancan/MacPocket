@@ -146,6 +146,7 @@ extension PocketPage {
         case .ssh: Color(hex: 0x22A55B)
         case .menuBar: Color(hex: 0x3B7BFF)
         case .benchmark: Color(hex: 0xE5484D)
+        case .developer: Color(hex: 0xD6457F)
         }
     }
 }

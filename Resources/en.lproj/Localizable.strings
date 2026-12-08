@@ -6078,3 +6078,13 @@
 "Kısayol yok" = "No shortcut";
 "Tüm hareket atamaları, uygulama profilleri ve kapalı uygulamalar silinir; Trackpad hareketleri de kapanır. Düzen › Geri Al ile geri alabilirsin." = "All gesture assignments, app profiles and switched-off apps are deleted, and trackpad gestures are turned off. You can take it back with Edit › Undo.";
 "Kısayol kaydet" = "Record Shortcut";
+"Depolama Yeri" = "Storage Location";
+"Geliştirici araçlarının büyük klasörleri hangi diskte, gör ve yönet." = "See and manage which drive holds the large folders of your developer tools.";
+"iOS simülatörlerini başlat, kapat, sıfırla; uygulama verisini aç, bağlantı ve bildirim gönder." = "Boot, shut down and reset iOS simulators; open app data, send links and notifications.";
+"Projelerinin git durumu, build klasörleri ve çalışan yerel sunucuları." = "Git status, build folders and running local servers of your projects.";
+"Xcode, Docker ve paket önbelleklerinin bulunduğu disk" = "The drive that holds Xcode, Docker and package caches";
+"iOS simülatörleri: başlat, kapat, deep link, push, temiz durum çubuğu" = "iOS simulators: boot, shut down, deep link, push, clean status bar";
+"Git dalları, push edilmemiş işler, worktree’ler ve build klasörleri" = "Git branches, unpushed work, worktrees and build folders";
+"Geliştirici araçlarının büyük klasörlerini harici diske taşıma burada yer alacak." = "Moving the large folders of developer tools to an external drive will live here.";
+"iOS simülatörlerin burada listelenecek." = "Your iOS simulators will be listed here.";
+"Projelerinin git durumu burada listelenecek." = "The git status of your projects will be listed here.";

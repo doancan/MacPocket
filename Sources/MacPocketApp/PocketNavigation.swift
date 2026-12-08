@@ -9,8 +9,10 @@ enum PocketPage: String, CaseIterable, Identifiable, Hashable {
     case diskManager = "Disk Yöneticisi", applications = "Uygulamalar", tools = "Araçlar"
     case network = "Ağ Yönetimi"
     case ssh = "SSH Yöneticisi"
-    // ⌘1…⌘9 go to the first nine cases in this order; last, so it takes no shortcut from another page.
+    // ⌘1…⌘9 go to the first nine cases in this order; later pages go after them, so they take no shortcut from
+    // another page.
     case benchmark = "Performans"
+    case developer = "Geliştirici"
     var id: String { rawValue }
     var icon: String {
         switch self {
@@ -24,6 +26,7 @@ enum PocketPage: String, CaseIterable, Identifiable, Hashable {
         case .ssh: "server.rack"
         case .menuBar: "menubar.rectangle"
         case .benchmark: "gauge.with.dots.needle.67percent"
+        case .developer: "chevron.left.forwardslash.chevron.right"
         }
     }
 
@@ -111,6 +114,27 @@ enum PerformanceTab: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
+/// The tabs of Geliştirici. Raw values are stable identifiers (stored, and used as command-bar ids).
+enum DeveloperTab: String, CaseIterable, Identifiable, Hashable {
+    case storageLocation = "developer-storage-location", simulators = "developer-simulators", projects = "developer-projects"
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .storageLocation: "externaldrive"
+        case .simulators: "iphone"
+        case .projects: "folder"
+        }
+    }
+    var localizedTitle: String {
+        switch self {
+        case .storageLocation: String(localized: "Depolama Yeri")
+        case .simulators: String(localized: "Simülatörler")
+        case .projects: String(localized: "Projeler")
+        }
+    }
+}
+
 /// Raw values are stable identifiers; show `localizedTitle` instead.
 enum PocketTool: String, CaseIterable, Identifiable {
     case screenCleaning = "Ekran Temizleme"
@@ -176,6 +200,8 @@ final class PocketNavigation: ObservableObject {
     @Published var diskTab: DiskManagerTab { didSet { rememberIfChanged(oldValue != diskTab) } }
     /// The tab Sistem İzleme shows; kept while the person visits other pages.
     @Published var performanceTab: PerformanceTab { didSet { rememberIfChanged(oldValue != performanceTab) } }
+    /// The tab Geliştirici shows; kept while the person visits other pages.
+    @Published var developerTab: DeveloperTab { didSet { rememberIfChanged(oldValue != developerTab) } }
     /// The tab the Fare tool shows; kept while the person visits other pages.
     @Published var mouseTab: MouseTab = .buttons
 
@@ -185,12 +211,14 @@ final class PocketNavigation: ObservableObject {
         networkTab = launch.networkTab ?? .diagnosis
         diskTab = launch.diskTab ?? .overview
         performanceTab = launch.performanceTab ?? .overview
+        developerTab = launch.developerTab ?? .simulators
         mouseTab = launch.mouseTab ?? .buttons
     }
 
     private func rememberIfChanged(_ changed: Bool) {
         guard changed else { return }
-        LaunchDestination(page: page, tool: tool, networkTab: networkTab, diskTab: diskTab, performanceTab: performanceTab).remember()
+        LaunchDestination(page: page, tool: tool, networkTab: networkTab, diskTab: diskTab, performanceTab: performanceTab,
+                          developerTab: developerTab).remember()
     }
     var title: String { page == .tools ? tool?.localizedTitle ?? page.localizedTitle : page.localizedTitle }
     func select(_ page: PocketPage) {
@@ -225,6 +253,11 @@ final class PocketNavigation: ObservableObject {
         tool = nil
         page = .diskManager
     }
+    func open(_ tab: DeveloperTab) {
+        developerTab = tab
+        tool = nil
+        page = .developer
+    }
 }
 
 /// Operations MacPocket must not be quit or restarted in the middle of; read by the quit guard and the update cue.
@@ -248,6 +281,7 @@ struct LaunchDestination: Equatable {
     var networkTab: NetworkTab?
     var diskTab: DiskManagerTab?
     var performanceTab: PerformanceTab?
+    var developerTab: DeveloperTab?
     /// Set when the remembered tool was one of the former mouse tools, so Fare opens on its tab.
     var mouseTab: MouseTab?
 
@@ -258,17 +292,20 @@ struct LaunchDestination: Equatable {
     static let lastNetworkTabKey = "MacPocket.lastNetworkTab"
     static let lastDiskTabKey = "MacPocket.lastDiskTab"
     static let lastPerformanceTabKey = "MacPocket.lastPerformanceTab"
+    static let lastDeveloperTabKey = "MacPocket.lastDeveloperTab"
 
     static func atLaunch(from defaults: UserDefaults = .standard) -> LaunchDestination {
         let setting = defaults.string(forKey: PocketPreferenceKey.launchPage)
         let rememberedDiskTab = defaults.string(forKey: lastDiskTabKey).flatMap(DiskManagerTab.init(stored:))
         let rememberedPerformanceTab = defaults.string(forKey: lastPerformanceTabKey).flatMap(PerformanceTab.init(rawValue:))
+        let rememberedDeveloperTab = defaults.string(forKey: lastDeveloperTabKey).flatMap(DeveloperTab.init(rawValue:))
         guard setting == lastVisitedSetting else {
             // A chosen Sistem İzleme tab opens that tab; a chosen page opens its first tab, so the launch is the same
             // every time instead of depending on where the person last went.
             if let tab = setting.flatMap(PerformanceTab.init(rawValue:)) { return LaunchDestination(page: .performance, performanceTab: tab) }
             let stored = setting.flatMap(PocketPage.stored)
-            return LaunchDestination(page: stored?.page ?? .overview, diskTab: stored?.diskTab ?? rememberedDiskTab)
+            return LaunchDestination(page: stored?.page ?? .overview, diskTab: stored?.diskTab ?? rememberedDiskTab,
+                                     developerTab: rememberedDeveloperTab)
         }
         // Pages and tools removed in later versions fall back to the overview; merged ones open where they went.
         guard let stored = defaults.string(forKey: lastPageKey).flatMap(PocketPage.stored) else {
@@ -286,6 +323,7 @@ struct LaunchDestination: Equatable {
                                  networkTab: defaults.string(forKey: lastNetworkTabKey).flatMap(NetworkTab.init(rawValue:)),
                                  diskTab: stored.diskTab ?? rememberedDiskTab,
                                  performanceTab: rememberedPerformanceTab,
+                                 developerTab: rememberedDeveloperTab,
                                  mouseTab: toolName.flatMap(MouseTab.replacing(tool:)))
     }
 
@@ -295,6 +333,7 @@ struct LaunchDestination: Equatable {
         if let networkTab { defaults.set(networkTab.rawValue, forKey: Self.lastNetworkTabKey) }
         if let diskTab { defaults.set(diskTab.rawValue, forKey: Self.lastDiskTabKey) }
         if let performanceTab { defaults.set(performanceTab.rawValue, forKey: Self.lastPerformanceTabKey) }
+        if let developerTab { defaults.set(developerTab.rawValue, forKey: Self.lastDeveloperTabKey) }
     }
 
     /// Rewrites a launch-page setting that names a page merged into Disk Yöneticisi, so Settings shows it

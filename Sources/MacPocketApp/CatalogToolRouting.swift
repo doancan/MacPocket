@@ -6,6 +6,7 @@ extension PocketModel {
         if let tab = NetworkTab(rawValue: id) { navigation.open(tab); return }
         if let section = ApplicationsSection(rawValue: id) { applications.section = section; navigation.select(.applications); return }
         if let tab = DiskManagerTab(stored: id) { navigation.open(tab); return }
+        if let tab = DeveloperTab(rawValue: id) { navigation.open(tab); return }
         switch id {
         case "keep-awake": navigation.select(.power)
         case "command-bar": navigation.open(.commandBar)
