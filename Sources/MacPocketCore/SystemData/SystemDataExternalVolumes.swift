@@ -1,3 +1,4 @@
+import DiskArbitration
 import Foundation
 
 /// Which mounted volumes the Projects search may look into when the user has switched external drives on.
@@ -14,14 +15,29 @@ public enum SystemDataExternalVolumes {
         public let isReadOnly: Bool
         public let isRootFileSystem: Bool
         public let isTimeMachineDestination: Bool
+        /// The volume's UUID; it stays the same when the volume is renamed or mounted at another path.
+        public let uuid: String?
+        public let name: String
+        /// The file system type as macOS names it: `apfs`, `hfs`, `exfat`, `msdos`, `smbfs`, …
+        public let fileSystem: String
+        /// A mounted disk image (simulator runtimes, installers), not a drive.
+        public let isDiskImage: Bool
+        public let availableBytes: Int64?
 
-        public init(url: URL, isLocal: Bool, isInternal: Bool, isReadOnly: Bool, isRootFileSystem: Bool, isTimeMachineDestination: Bool) {
+        public init(url: URL, isLocal: Bool, isInternal: Bool, isReadOnly: Bool, isRootFileSystem: Bool, isTimeMachineDestination: Bool,
+                    uuid: String? = nil, name: String? = nil, fileSystem: String = "apfs", isDiskImage: Bool = false,
+                    availableBytes: Int64? = nil) {
             self.url = url
             self.isLocal = isLocal
             self.isInternal = isInternal
             self.isReadOnly = isReadOnly
             self.isRootFileSystem = isRootFileSystem
             self.isTimeMachineDestination = isTimeMachineDestination
+            self.uuid = uuid
+            self.name = name ?? url.lastPathComponent
+            self.fileSystem = fileSystem
+            self.isDiskImage = isDiskImage
+            self.availableBytes = availableBytes
         }
     }
 
@@ -35,16 +51,29 @@ public enum SystemDataExternalVolumes {
     /// Mounted volumes read from the system. Reading only asks for resource values; nothing is opened or
     /// walked.
     public static func mounted() -> [Volume] {
-        let keys: [URLResourceKey] = [.volumeIsLocalKey, .volumeIsInternalKey, .volumeIsReadOnlyKey, .volumeIsRootFileSystemKey]
+        let keys: [URLResourceKey] = [.volumeIsLocalKey, .volumeIsInternalKey, .volumeIsReadOnlyKey, .volumeIsRootFileSystemKey,
+                                      .volumeUUIDStringKey, .volumeLocalizedNameKey, .volumeTypeNameKey,
+                                      .volumeAvailableCapacityForImportantUsageKey]
         let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
+        let session = DASessionCreate(kCFAllocatorDefault)
         return urls.compactMap { url in
             guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
             let timeMachine = FileManager.default.fileExists(atPath: url.appending(path: "Backups.backupdb").path)
                 || FileManager.default.fileExists(atPath: url.appending(path: ".com.apple.timemachine.supported").path)
             return Volume(url: url, isLocal: values.volumeIsLocal ?? false, isInternal: values.volumeIsInternal ?? true,
                           isReadOnly: values.volumeIsReadOnly ?? true, isRootFileSystem: values.volumeIsRootFileSystem ?? false,
-                          isTimeMachineDestination: timeMachine)
+                          isTimeMachineDestination: timeMachine, uuid: values.volumeUUIDString, name: values.volumeLocalizedName,
+                          fileSystem: values.volumeTypeName?.lowercased() ?? "", isDiskImage: session.map { isDiskImage(url, session: $0) } ?? false,
+                          availableBytes: values.volumeAvailableCapacityForImportantUsage)
         }
+    }
+
+    /// Disk images report "Disk Image" as their device protocol.
+    private static func isDiskImage(_ url: URL, session: DASession) -> Bool {
+        guard let disk = DADiskCreateFromVolumePath(kCFAllocatorDefault, session, url as CFURL),
+              let description = DADiskCopyDescription(disk) as? [String: Any] else { return false }
+        let deviceProtocol = (description[kDADiskDescriptionDeviceProtocolKey as String] as? String)?.trimmingCharacters(in: .whitespaces)
+        return deviceProtocol == "Disk Image"
     }
 
     public static func eligibleVolumeURLs() -> [URL] { mounted().filter(isEligible).map(\.url) }

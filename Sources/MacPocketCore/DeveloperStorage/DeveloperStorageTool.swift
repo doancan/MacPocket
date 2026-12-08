@@ -1,0 +1,200 @@
+import Foundation
+
+/// Where a tool reads its storage location from. Each tool is moved through its own setting, never a symlink
+/// (ADR 0014).
+public enum DeveloperStorageSetting: Equatable, Sendable {
+    /// A key in another app's preferences (`defaults`); written only while that app is not running.
+    case preference(domain: String, key: String)
+    /// A key in Go's environment file, written with `go env -w` and removed with `go env -u`.
+    case goEnvironment(String)
+    /// A key in `~/.npmrc`.
+    case npmConfig(String)
+    /// An environment variable, delivered through the login job and the managed `~/.zshenv` block.
+    case environment(String)
+    /// No setting MacPocket writes; the page explains the step in the tool's own settings.
+    case guided
+}
+
+/// A developer tool whose data can live on another volume.
+public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Identifiable {
+    case xcodeDerivedData
+    case xcodeArchives
+    case xcodeCompilationCache
+    case goBuildCache
+    case goModuleCache
+    case npmCache
+    case homebrewCache
+    case huggingFaceHub
+    case ollamaModels
+    case playwrightBrowsers
+    case torchHome
+    case gradleUserHome
+    case docker
+
+    public var id: String { rawValue }
+
+    public static let xcodeDomain = "com.apple.dt.Xcode"
+
+    public var title: String {
+        switch self {
+        case .xcodeDerivedData: String(localized: "Xcode DerivedData")
+        case .xcodeArchives: String(localized: "Xcode Arşivleri")
+        case .xcodeCompilationCache: String(localized: "Xcode Derleme Önbelleği")
+        case .goBuildCache: String(localized: "Go derleme önbelleği")
+        case .goModuleCache: String(localized: "Go modülleri")
+        case .npmCache: String(localized: "npm önbelleği")
+        case .homebrewCache: String(localized: "Homebrew indirmeleri")
+        case .huggingFaceHub: String(localized: "Hugging Face modelleri")
+        case .ollamaModels: String(localized: "Ollama modelleri")
+        case .playwrightBrowsers: String(localized: "Playwright tarayıcıları")
+        case .torchHome: String(localized: "PyTorch önbelleği")
+        case .gradleUserHome: String(localized: "Gradle")
+        case .docker: String(localized: "Docker disk görüntüsü")
+        }
+    }
+
+    public var setting: DeveloperStorageSetting {
+        switch self {
+        case .xcodeDerivedData: .preference(domain: Self.xcodeDomain, key: "IDECustomDerivedDataLocation")
+        case .xcodeArchives: .preference(domain: Self.xcodeDomain, key: "IDECustomDistributionArchivesLocation")
+        case .xcodeCompilationCache: .preference(domain: Self.xcodeDomain, key: "IDECustomCompilationCacheLocation")
+        case .goBuildCache: .goEnvironment("GOCACHE")
+        case .goModuleCache: .goEnvironment("GOMODCACHE")
+        case .npmCache: .npmConfig("cache")
+        case .homebrewCache: .environment("HOMEBREW_CACHE")
+        case .huggingFaceHub: .environment("HF_HUB_CACHE")
+        case .ollamaModels: .environment("OLLAMA_MODELS")
+        case .playwrightBrowsers: .environment("PLAYWRIGHT_BROWSERS_PATH")
+        case .torchHome: .environment("TORCH_HOME")
+        case .gradleUserHome: .environment("GRADLE_USER_HOME")
+        case .docker: .guided
+        }
+    }
+
+    /// The folder this tool gets under `<volume>/MacPocket Developer`.
+    public var folderName: String {
+        switch self {
+        case .xcodeDerivedData: "Xcode DerivedData"
+        case .xcodeArchives: "Xcode Archives"
+        case .xcodeCompilationCache: "Xcode Compilation Cache"
+        case .goBuildCache: "Go Build Cache"
+        case .goModuleCache: "Go Modules"
+        case .npmCache: "npm"
+        case .homebrewCache: "Homebrew"
+        case .huggingFaceHub: "Hugging Face Hub"
+        case .ollamaModels: "Ollama Models"
+        case .playwrightBrowsers: "Playwright"
+        case .torchHome: "PyTorch"
+        case .gradleUserHome: "Gradle"
+        case .docker: "Docker"
+        }
+    }
+
+    /// The tool rebuilds or downloads this data again on its own, so it can be switched without copying.
+    public var isRebuildable: Bool {
+        switch self {
+        case .xcodeDerivedData, .xcodeCompilationCache, .goBuildCache, .npmCache, .homebrewCache: true
+        case .xcodeArchives, .goModuleCache, .huggingFaceHub, .ollamaModels, .playwrightBrowsers, .torchHome, .gradleUserHome, .docker: false
+        }
+    }
+
+    /// Read and written on every build step; a slow drive makes every build slower.
+    public var isLatencySensitive: Bool {
+        self == .xcodeDerivedData || self == .xcodeCompilationCache
+    }
+
+    /// Processes that hold this data open or rewrite the setting; nothing moves while one runs.
+    public var ownerProcessNames: Set<String> {
+        switch self {
+        case .xcodeDerivedData, .xcodeArchives, .xcodeCompilationCache:
+            ["Xcode", "xcodebuild", "XCBBuildService", "SWBBuildService"]
+        case .goBuildCache, .goModuleCache: ["go", "gopls"]
+        case .npmCache: ["npm", "npx"]
+        case .homebrewCache: ["brew"]
+        case .ollamaModels: ["ollama", "Ollama"]
+        case .gradleUserHome: ["gradle", "GradleDaemon"]
+        case .huggingFaceHub, .playwrightBrowsers, .torchHome: []
+        case .docker: ["Docker", "com.docker.backend", "com.docker.virtualization"]
+        }
+    }
+
+    /// Changing the setting has no effect on a running copy of the tool; the page says to restart it.
+    public var needsRestartNote: Bool { self == .ollamaModels }
+
+    /// Folders inside the old location that are deleted once the person confirms. Nil means the whole folder.
+    /// Gradle keeps `gradle.properties` and init scripts in the same folder as its caches; those stay.
+    public var oldCopyRemovableSubpaths: [String]? {
+        self == .gradleUserHome ? ["caches", "wrapper", "native", "jdks", "daemon"] : nil
+    }
+
+    /// Moving DerivedData carries the compilation cache along, which lives inside it unless set apart.
+    public var travelsWith: DeveloperStorageTool? {
+        self == .xcodeCompilationCache ? .xcodeDerivedData : nil
+    }
+
+    /// The tool's location when its setting is not set.
+    public func defaultLocation(_ context: DeveloperStorageContext) -> String {
+        let home = context.home
+        let cache = context.environment["XDG_CACHE_HOME"].flatMap(Self.nonEmpty) ?? home + "/.cache"
+        switch self {
+        case .xcodeDerivedData: return home + "/Library/Developer/Xcode/DerivedData"
+        case .xcodeArchives: return home + "/Library/Developer/Xcode/Archives"
+        case .xcodeCompilationCache:
+            let derivedData = context.currentValues[.xcodeDerivedData] ?? Self.xcodeDerivedData.defaultLocation(context)
+            return derivedData + "/CompilationCache.noindex"
+        case .goBuildCache: return home + "/Library/Caches/go-build"
+        case .goModuleCache:
+            let firstPath = context.environment["GOPATH"].flatMap(Self.nonEmpty)?.split(separator: ":").first.map(String.init)
+            return (firstPath ?? home + "/go") + "/pkg/mod"
+        case .npmCache: return home + "/.npm"
+        case .homebrewCache: return home + "/Library/Caches/Homebrew"
+        case .huggingFaceHub:
+            let hfHome = context.environment["HF_HOME"].flatMap(Self.nonEmpty) ?? cache + "/huggingface"
+            return hfHome + "/hub"
+        case .ollamaModels: return home + "/.ollama/models"
+        case .playwrightBrowsers: return home + "/Library/Caches/ms-playwright"
+        case .torchHome: return cache + "/torch"
+        case .gradleUserHome: return home + "/.gradle"
+        case .docker: return home + "/Library/Containers/com.docker.docker/Data/vms/0/data"
+        }
+    }
+
+    /// Paths whose presence shows the tool is installed or has data. Any one of them is enough.
+    public func detectionPaths(_ context: DeveloperStorageContext) -> [String] {
+        let home = context.home
+        let location = defaultLocation(context)
+        switch self {
+        case .xcodeDerivedData, .xcodeArchives, .xcodeCompilationCache:
+            return ["/Applications/Xcode.app", "/Applications/Xcode-beta.app", location]
+        case .goBuildCache, .goModuleCache:
+            return ["/opt/homebrew/bin/go", "/usr/local/bin/go", "/usr/local/go/bin/go", location]
+        case .npmCache: return ["/opt/homebrew/bin/npm", "/usr/local/bin/npm", home + "/.nvm", location]
+        case .homebrewCache: return ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
+        case .ollamaModels: return ["/Applications/Ollama.app", "/opt/homebrew/bin/ollama", "/usr/local/bin/ollama", location]
+        case .docker: return ["/Applications/Docker.app"]
+        case .huggingFaceHub, .playwrightBrowsers, .torchHome, .gradleUserHome: return [location]
+        }
+    }
+
+    private static func nonEmpty(_ value: String) -> String? { value.isEmpty ? nil : value }
+}
+
+/// What the location rules need from the machine, gathered at the edge so the rules stay pure.
+public struct DeveloperStorageContext: Sendable {
+    public let home: String
+    /// The environment MacPocket was started with (launchd's session environment).
+    public let environment: [String: String]
+    /// Explicit values read from each tool's setting; absent when the setting is not set.
+    public let currentValues: [DeveloperStorageTool: String]
+
+    public init(home: String, environment: [String: String] = [:], currentValues: [DeveloperStorageTool: String] = [:]) {
+        self.home = home
+        self.environment = environment
+        self.currentValues = currentValues
+    }
+
+    /// Where the tool writes today: its explicit setting, or its default.
+    public func currentLocation(of tool: DeveloperStorageTool) -> String {
+        currentValues[tool] ?? tool.defaultLocation(self)
+    }
+}

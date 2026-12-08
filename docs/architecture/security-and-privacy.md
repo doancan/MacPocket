@@ -21,6 +21,13 @@ The disk benchmark writes one temporary file (in the user's temporary folder for
 startup disk, in a hidden `.MacPocketBenchmark` folder on other volumes) and deletes
 it when the test ends or is stopped; a file left by a crash is removed by the next run on that volume.
 
+Developer storage location ([ADR 0014](../decisions/0014-developer-storage-location.md)) changes settings of
+other tools only after the person picks tools and a volume: the `com.apple.dt.Xcode` location keys, Go's
+environment file through `go env -w`, the `cache=` line in `~/.npmrc`, a marked block in `~/.zshenv`, a launchd
+login job in `~/Library/LaunchAgents` and the session environment through `launchctl setenv`. Every old value is
+recorded in `~/Library/Application Support/MacPocket/developer-storage.json` and restored by undo. File contents
+are never logged.
+
 ## Permissions
 
 MacPocket asks for a permission only when a feature needs it. Usage strings are in

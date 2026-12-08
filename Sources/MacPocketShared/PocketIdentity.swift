@@ -26,7 +26,7 @@ public enum PocketIdentity {
     /// "MacPocket" or "MacPocket Dev": the Application Support folder and the name people see.
     public static var displayName: String { folderName(development: isDevelopment) }
 
-    static func folderName(development: Bool) -> String { development ? "MacPocket Dev" : "MacPocket" }
+    public static func folderName(development: Bool) -> String { development ? "MacPocket Dev" : "MacPocket" }
 
     /// `~/Library/Application Support/MacPocket` (or `MacPocket Dev`) for the running process.
     public static var supportDirectory: URL {

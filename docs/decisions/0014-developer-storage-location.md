@@ -1,0 +1,105 @@
+# 0014. Developer storage location
+
+Status: Accepted
+
+## Context
+
+Developer tools fill the internal disk with data they can rebuild or that is rarely read: Xcode's DerivedData,
+archives and compilation cache, package and model caches, browser builds for test runners. A fast external drive
+often sits next to the Mac with plenty of room. The App Store solves the same problem for large apps with one
+choice ("download to a separate disk"); developers get nothing comparable and fall back to symlinks, which break
+silently when the drive is unplugged, confuse tools that resolve paths, and are hard to undo.
+
+Each of these tools already has its own documented way to choose where it writes:
+
+- Xcode reads `IDECustomDerivedDataLocation`, `IDECustomDistributionArchivesLocation` and
+  `IDECustomCompilationCacheLocation` from the `com.apple.dt.Xcode` preferences. Xcode rewrites its preferences when
+  it quits, so a value written while it runs is lost.
+- Go reads `GOCACHE` and `GOMODCACHE` from its own environment file, written with `go env -w`.
+- npm reads `cache=` from `~/.npmrc`.
+- Homebrew, Hugging Face, Ollama, Playwright, PyTorch and Gradle read environment variables (`HOMEBREW_CACHE`,
+  `HF_HUB_CACHE`, `OLLAMA_MODELS`, `PLAYWRIGHT_BROWSERS_PATH`, `TORCH_HOME`, `GRADLE_USER_HOME`). Terminal
+  sessions get them from the shell; apps started from the Dock or at login get them only from launchd
+  (`launchctl setenv`).
+- Docker Desktop keeps its disk image location in a settings file without a documented key; the supported way to
+  change it is Settings › Resources › Advanced.
+
+## Decision
+
+MacPocket offers one place to choose an external volume for developer data, and moves each supported tool there
+through **that tool's own setting**. It never creates symlinks.
+
+### What moves and how
+
+| Tool | Setting written |
+| --- | --- |
+| Xcode DerivedData, Archives, Compilation Cache | `defaults` keys above, only while Xcode is not running, read back after writing |
+| Go build cache, module cache | `go env -w GOCACHE=…` / `GOMODCACHE=…`; revert with `go env -u` |
+| npm cache | the `cache=` line in `~/.npmrc`; other lines are kept byte for byte |
+| Homebrew, Hugging Face hub, Ollama models, Playwright browsers, PyTorch, Gradle | environment variables, delivered twice: a launchd login job in `~/Library/LaunchAgents` that runs `launchctl setenv` at login, and a block between marker lines in `~/.zshenv` |
+| Docker Desktop | not written. MacPocket shows the disk image size, opens Docker's settings and explains the step |
+
+Data goes to `<volume>/MacPocket Developer/<tool>`. The environment block and the login job export a variable
+only if that folder exists, so a shell or app started while the drive is away uses the tool's default without
+MacPocket running. A file MacPocket edits that is a symlink (dotfiles) is edited at its target; permissions are kept;
+contents are never logged. A `~/.zshenv` that MacPocket created and that is empty after undo is removed.
+
+The release and development builds keep separate records but write the same global settings. A build refuses to
+change locations while the other build's record has entries, and says which build manages them.
+
+### Not moved
+
+- **pnpm store, uv cache, conda packages.** They hard-link or clone into projects; on another volume every install
+  becomes a full copy, which costs more space than it saves.
+- **Simulator devices and device support files.** No setting exists; only a symlink would work.
+- **Docker's disk image** automatically (see above).
+
+### The volume
+
+Only a local, writable, external APFS volume that is not a Time Machine destination and not a disk image qualifies.
+exFAT, FAT and network volumes are refused with the reason (no hard links, clones or Unix permissions; network
+volumes disappear without notice). The volume is identified by its UUID, never by its name; the mount path is looked
+up from the UUID each time, and a write is refused if the destination is not on that volume (a leftover plain
+folder under `/Volumes`). Before a move, free space must be at least twice the data being copied. A short
+sequential write measurement classifies the drive; below 300 MB/s MacPocket recommends moving only archives and
+download caches, not DerivedData or the compilation cache.
+
+### Moving
+
+1. The owning tools must not be running (Xcode, its build services and `xcodebuild` for Xcode; `go`, `npm`,
+   `brew`, `ollama`, `gradle` for theirs). The check reuses `BuildActivity`'s process listing.
+2. Data the tool cannot rebuild cheaply (Archives, Ollama and Hugging Face models, PyTorch, Playwright, Gradle,
+   Go modules) is copied with `ditto` into a `.partial` folder, verified by file count and logical bytes, and only
+   then renamed into place. Rebuildable caches (DerivedData, Compilation Cache, Go build cache, npm and Homebrew
+   caches) can instead be switched without copying.
+3. The record is written with the old value **before** the setting changes, then marked applied once the setting
+   reads back with the new value. A crash in between is visible on the next launch and resolved by reading the
+   setting.
+4. The old copy is deleted only after the person confirms, through `FileRemoval`. For Gradle only its caches are
+   deleted; `gradle.properties` and init scripts stay in the original folder.
+
+### Unplugging
+
+MacPocket observes mounts. When the volume goes away, each moved tool is switched back to its old value and the
+entry is marked as a temporary fallback; when it comes back, the recorded new value is applied again. A setting
+that cannot be written now (Xcode is open) stays pending and is retried when the owning app quits. A setting that
+someone changed outside MacPocket is never overwritten; the entry is marked as changed elsewhere and left alone.
+The person is notified once per unplug, and the menu bar and Overview show whether the developer disk is connected
+and where builds go meanwhile.
+
+### Undo
+
+The record (`developer-storage.json` in MacPocket's Application Support folder) holds, per tool: the old value or
+its absence, the new value, the volume UUID and timestamps. "Undo all" and per-tool undo restore the old value
+exactly: a key that did not exist is deleted, a variable that was unset is unset, a missing `cache=` line is removed.
+Data on the external volume is never deleted by undo; if the old copy was already deleted, undo offers to copy the
+data back first.
+
+## Consequences
+
+- No symlinks: every tool keeps working with plain paths, and undo is a settings change.
+- Xcode, Go and npm settings fall back on unplug only while MacPocket is running. Shells and apps that were already
+  running keep the environment they started with; Ollama must be restarted to pick up a new models folder.
+- macOS shows a "background item added" notice the first time the login job is written.
+- Docker, simulator devices and the hard-link-based caches stay on the internal disk unless the person moves them
+  with the tools' own means.
