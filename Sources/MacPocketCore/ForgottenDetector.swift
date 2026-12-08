@@ -107,7 +107,7 @@ public struct ForgottenDetector: Sendable {
     /// Counts automatic stops, to notice work that something restarts each time.
     public mutating func recordStop(of finding: ForgottenFinding, automatic: Bool, at now: Date) {
         guard automatic else { return }
-        let key = Self.respawnKey(finding.key, executablePath: finding.executablePath)
+        let key = Self.respawnKey(finding.key, executablePath: finding.executablePath, preset: finding.preset)
         if var streak = automaticStops[key], now.timeIntervalSince(streak.last) <= comeBackLimit {
             streak.count += 1
             streak.last = now
@@ -141,6 +141,7 @@ public struct ForgottenDetector: Sendable {
             case .simulatorUDID(let udid): group.simulator?.udid == udid
             case .bundleID(let bundleID):
                 group.simulator == nil && ForgottenGrouping.bundlePath(of: group.root.command).flatMap(bundleIdentifier) == bundleID
+            case .preset(let preset): group.simulator == nil && group.preset == preset
             }
         }
     }
@@ -164,22 +165,29 @@ public struct ForgottenDetector: Sendable {
         } else {
             actions.insert(.stop)
             let bundle = ForgottenGrouping.bundlePath(of: root.command)
-            exemption = bundle.flatMap(bundleIdentifier).map { .bundleID($0) } ?? .executablePath(root.command)
-            title = bundle.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
+            if let preset = group.preset, preset.isRecognizedByArguments {
+                exemption = .preset(preset)
+            } else {
+                exemption = bundle.flatMap(bundleIdentifier).map { .bundleID($0) } ?? .executablePath(root.command)
+            }
+            title = group.preset?.title ?? bundle.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
                 ?? (root.command.isEmpty ? root.name : URL(fileURLWithPath: root.command).lastPathComponent)
         }
-        let stops = automaticStops[Self.respawnKey(group.key, executablePath: root.command)]?.count ?? 0
+        let stops = automaticStops[Self.respawnKey(group.key, executablePath: root.command, preset: group.preset)]?.count ?? 0
         return ForgottenFinding(
-            key: group.key, category: group.category, title: title, executablePath: root.command,
-            memberCount: group.members.count, cpuPercent: cpu, runningFor: max(0, now.timeIntervalSince(started)),
+            key: group.key, category: group.category, title: title, executablePath: root.command, preset: group.preset,
+            containsVirtualMachine: group.containsVirtualMachine, memberCount: group.members.count,
+            residentBytes: group.residentBytes, cpuPercent: cpu, runningFor: max(0, now.timeIntervalSince(started)),
             highSince: highSince, supervisor: group.supervisor, restartsItself: stops >= Self.respawnLimit,
             allowedActions: actions, members: group.members.map(\.identity), simulator: group.simulator,
             exemptionTarget: exemption)
     }
 
-    /// The same work across restarts: a simulator device, or an executable.
-    private static func respawnKey(_ key: ForgottenGroupKey, executablePath: String) -> String {
-        key.simulatorUDID.map { "simulator:" + $0 } ?? "path:" + executablePath
+    /// The same work across restarts: a simulator device, a preset only the arguments show, or an executable.
+    private static func respawnKey(_ key: ForgottenGroupKey, executablePath: String, preset: ForgottenPreset?) -> String {
+        if let udid = key.simulatorUDID { return "simulator:" + udid }
+        if let preset, preset.isRecognizedByArguments { return "preset:" + preset.rawValue }
+        return "path:" + executablePath
     }
 }
 
@@ -194,6 +202,12 @@ struct ForgottenGroup {
     let supervisor: String?
     /// Sum of the members that have a sample; nil when none has one yet.
     let cpu: Double?
+    /// The root's preset: the title must describe everything Stop ends, so a member never renames the tree.
+    var preset: ForgottenPreset? = nil
+    /// Any member is a container VM, wherever it sits in the tree.
+    var containsVirtualMachine = false
+    /// Sum of the members whose memory could be read; nil when none could.
+    var residentBytes: UInt64? = nil
 }
 
 /// Splits one snapshot into groups. Every walk up the parent chain is memoized and bounded, so a table with a
@@ -254,14 +268,18 @@ struct ForgottenGrouping {
             }
             result.append(ForgottenGroup(key: ForgottenGroupKey(root: root.identity, simulatorUDID: simulator?.udid), root: root,
                                          members: Self.rootFirst(members, root: rootPID), category: .simulator,
-                                         simulator: simulator, supervisor: supervisor, cpu: Self.cpu(of: members)))
+                                         simulator: simulator, supervisor: supervisor, cpu: Self.cpu(of: members),
+                                         residentBytes: Self.residentBytes(of: members)))
         }
         for (rootPID, members) in treeMembers {
             guard let root = byPID[rootPID] else { continue }
             let category = members.map { Self.category(of: $0.command) }.max { $0.priority < $1.priority } ?? .other
             result.append(ForgottenGroup(key: ForgottenGroupKey(root: root.identity), root: root,
                                          members: Self.rootFirst(members, root: rootPID), category: category, simulator: nil,
-                                         supervisor: supervisor(above: root), cpu: Self.cpu(of: members)))
+                                         supervisor: supervisor(above: root), cpu: Self.cpu(of: members),
+                                         preset: preset(of: root),
+                                         containsVirtualMachine: members.contains { preset(of: $0)?.isVirtualMachine == true },
+                                         residentBytes: Self.residentBytes(of: members)))
         }
         return result
     }
@@ -346,6 +364,11 @@ struct ForgottenGrouping {
 
     static func isLaunchdSim(_ path: String) -> Bool { fileName(path) == "launchd_sim" }
 
+    /// What the arguments showed (read only for `java` and `python`), else what the path shows.
+    private func preset(of entry: ProcessEntry) -> ForgottenPreset? {
+        context.argumentPresets[entry.pid] ?? ForgottenPreset.recognize(executablePath: entry.command)
+    }
+
     /// The last path component. `URL(fileURLWithPath:)` costs a file system check per call, which dominated a pass.
     static func fileName(_ path: String) -> Substring {
         path.lastIndex(of: "/").map { path[path.index(after: $0)...] } ?? path[...]
@@ -370,6 +393,11 @@ struct ForgottenGrouping {
 
     private static func rootFirst(_ members: [ProcessEntry], root: Int32) -> [ProcessEntry] {
         members.sorted { ($0.pid == root ? 0 : 1, $0.pid) < ($1.pid == root ? 0 : 1, $1.pid) }
+    }
+
+    private static func residentBytes(of members: [ProcessEntry]) -> UInt64? {
+        let sampled = members.filter(\.memorySampleAvailable)
+        return sampled.isEmpty ? nil : sampled.reduce(0) { $0 &+ $1.residentBytes }
     }
 
     private static func cpu(of members: [ProcessEntry]) -> Double? {

@@ -45,9 +45,39 @@ enum ForgottenText {
         finding.supervisor.map { String(localized: "\($0) içinde") } ?? String(localized: "Sahipsiz")
     }
 
-    /// One line under the title: how long, how busy, whose.
+    /// One line under the title: how long, how busy, whose. A named leftover also says how much memory it holds,
+    /// which is often why it matters (an idle Gradle daemon or a loaded model).
+    @MainActor
     static func summary(_ finding: ForgottenFinding) -> String {
-        String(localized: "\(duration(finding.runningFor)) çalışıyor · ortalama \(pocketPercent(finding.cpuPercent)) işlemci · \(owner(finding))")
+        if let memory = presetMemory(finding) {
+            return String(localized: "\(duration(finding.runningFor)) çalışıyor · ortalama \(pocketPercent(finding.cpuPercent)) işlemci · \(memory) bellek · \(owner(finding))")
+        }
+        return String(localized: "\(duration(finding.runningFor)) çalışıyor · ortalama \(pocketPercent(finding.cpuPercent)) işlemci · \(owner(finding))")
+    }
+
+    /// "1,2 GB" for a named leftover whose memory could be read; nil otherwise.
+    @MainActor
+    static func presetMemory(_ finding: ForgottenFinding) -> String? {
+        guard finding.preset != nil, let bytes = finding.residentBytes else { return nil }
+        return pocketBytes(bytes)
+    }
+
+    /// What Stop does, in the confirmation and the button's help.
+    static func stopExplanation(_ finding: ForgottenFinding) -> String {
+        if case .shutdownSimulator? = finding.stopAction {
+            return String(localized: "Simülatör Xcode’un yaptığı gibi kapatılır; açık uygulamaları kapanır.")
+        }
+        if finding.containsVirtualMachine {
+            return String(localized: "Sanal makine kapanır ve içindeki tüm konteynerler durur; diske yazılmamış veriler kaybolabilir. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz.")
+        }
+        switch finding.preset {
+        case .ollama?, .lmStudio?:
+            return String(localized: "Yüklü model bellekten çıkar; yarım kalan yanıtlar kaybolur. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz.")
+        case .jupyterKernel?:
+            return String(localized: "Çalışan notebook durumu kaybolur: değişkenler ve yüklenen veriler yeniden hesaplanmalı. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz.")
+        default: break
+        }
+        return String(localized: "Süreç ve başlattıkları önce kibarca, yanıt vermezlerse zorla durdurulur. Kaydedilmemiş işler kaybolabilir.")
     }
 
     static func notificationTitle(_ finding: ForgottenFinding, kind: ForgottenNotificationContent.Kind, graceSeconds: Int) -> String {
@@ -58,10 +88,13 @@ enum ForgottenText {
         }
     }
 
+    @MainActor
     static func notificationBody(_ finding: ForgottenFinding, kind: ForgottenNotificationContent.Kind) -> String {
         switch kind {
         case .finding:
-            let base = String(localized: "\(duration(finding.runningFor)) çalışıyor ve ortalama \(pocketPercent(finding.cpuPercent)) işlemci kullanıyor. \(ownerSentence(finding))")
+            let base = presetMemory(finding).map {
+                String(localized: "\(duration(finding.runningFor)) çalışıyor, ortalama \(pocketPercent(finding.cpuPercent)) işlemci ve \($0) bellek kullanıyor. \(ownerSentence(finding))")
+            } ?? String(localized: "\(duration(finding.runningFor)) çalışıyor ve ortalama \(pocketPercent(finding.cpuPercent)) işlemci kullanıyor. \(ownerSentence(finding))")
             return finding.restartsItself ? base + " " + restartsSentence : base
         case .grace:
             return String(localized: "Sahipsiz çalışıyor ve otomatik durdurma açık. Sürsün istiyorsan Çalışmaya devam etsin’i seç.")

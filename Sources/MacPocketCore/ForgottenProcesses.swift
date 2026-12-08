@@ -29,6 +29,8 @@ public struct ForgottenExemption: Codable, Hashable, Identifiable, Sendable {
         case bundleID(String)
         /// A simulator device, whichever run of it.
         case simulatorUDID(String)
+        /// Work told apart by its arguments (a Gradle daemon, a Jupyter kernel), whatever `java` or `python` runs it.
+        case preset(ForgottenPreset)
     }
 
     public let target: Target
@@ -44,7 +46,7 @@ public struct ForgottenExemption: Codable, Hashable, Identifiable, Sendable {
         self.addedAt = addedAt
     }
 
-    private enum CodingKeys: String, CodingKey { case executablePath, bundleID, simulatorUDID, label, addedAt }
+    private enum CodingKeys: String, CodingKey { case executablePath, bundleID, simulatorUDID, preset, label, addedAt }
 
     /// Each exemption names exactly one target. A missing label or date takes a fallback rather than dropping an
     /// exemption the person made; an element with no readable target cannot be matched and fails on its own (the
@@ -57,6 +59,8 @@ public struct ForgottenExemption: Codable, Hashable, Identifiable, Sendable {
             target = .bundleID(bundleID)
         } else if let udid = try container.decodeIfPresent(String.self, forKey: .simulatorUDID), !udid.isEmpty {
             target = .simulatorUDID(udid)
+        } else if let name = try container.decodeIfPresent(String.self, forKey: .preset), let preset = ForgottenPreset(rawValue: name) {
+            target = .preset(preset)
         } else {
             throw DecodingError.dataCorruptedError(forKey: .executablePath, in: container,
                                                    debugDescription: "An exemption needs a target.")
@@ -71,6 +75,7 @@ public struct ForgottenExemption: Codable, Hashable, Identifiable, Sendable {
         case .executablePath(let path): try container.encode(path, forKey: .executablePath)
         case .bundleID(let bundleID): try container.encode(bundleID, forKey: .bundleID)
         case .simulatorUDID(let udid): try container.encode(udid, forKey: .simulatorUDID)
+        case .preset(let preset): try container.encode(preset.rawValue, forKey: .preset)
         }
         try container.encode(label, forKey: .label)
         try container.encode(addedAt, forKey: .addedAt)
@@ -83,6 +88,7 @@ extension ForgottenExemption.Target {
         case .executablePath(let path): URL(fileURLWithPath: path).lastPathComponent
         case .bundleID(let bundleID): bundleID
         case .simulatorUDID(let udid): udid
+        case .preset(let preset): preset.title
         }
     }
 }
@@ -262,7 +268,13 @@ public struct ForgottenFinding: Identifiable, Equatable, Sendable {
     public let title: String
     /// The root's executable. Never a command line: arguments can carry tokens and passwords.
     public let executablePath: String
+    /// The well-known kind of work the root is (it gave the title), or nil.
+    public let preset: ForgottenPreset?
+    /// A member is a container VM (Docker, OrbStack): never stopped automatically, nor from a notification.
+    public let containsVirtualMachine: Bool
     public let memberCount: Int
+    /// Resident memory of the members that could be read, from the last snapshot; nil when none could.
+    public let residentBytes: UInt64?
     /// Average over the sustained window, in percent of one core.
     public let cpuPercent: Double
     /// Since the root started.
@@ -284,15 +296,19 @@ public struct ForgottenFinding: Identifiable, Equatable, Sendable {
 
     public var id: ForgottenGroupKey { key }
 
-    public init(key: ForgottenGroupKey, category: ForgottenCategory, title: String, executablePath: String, memberCount: Int,
-                cpuPercent: Double, runningFor: TimeInterval, highSince: Date, supervisor: String?, restartsItself: Bool,
-                allowedActions: Set<ForgottenAction>, members: [ProcessIdentity], simulator: BootedSimulator?,
+    public init(key: ForgottenGroupKey, category: ForgottenCategory, title: String, executablePath: String,
+                preset: ForgottenPreset? = nil, containsVirtualMachine: Bool = false, memberCount: Int,
+                residentBytes: UInt64? = nil, cpuPercent: Double, runningFor: TimeInterval, highSince: Date, supervisor: String?,
+                restartsItself: Bool, allowedActions: Set<ForgottenAction>, members: [ProcessIdentity], simulator: BootedSimulator?,
                 exemptionTarget: ForgottenExemption.Target) {
         self.key = key
         self.category = category
         self.title = title
         self.executablePath = executablePath
+        self.preset = preset
+        self.containsVirtualMachine = containsVirtualMachine
         self.memberCount = memberCount
+        self.residentBytes = residentBytes
         self.cpuPercent = cpuPercent
         self.runningFor = runningFor
         self.highSince = highSince
@@ -309,11 +325,19 @@ public struct ForgottenFinding: Identifiable, Equatable, Sendable {
         allowedActions.first { if case .shutdownSimulator = $0 { true } else { $0 == .stop } }
     }
 
+    /// A container VM, a model server or a notebook kernel: stopping it loses work, so only a confirmation in the
+    /// app stops it.
+    public var needsExplicitConfirmation: Bool { containsVirtualMachine || preset?.needsExplicitConfirmation == true }
+
     /// True when the guard may stop it without asking: its category is set to automatic, nothing supervises it,
-    /// it has not proven to come back, and it can be stopped at all.
+    /// it has not proven to come back, it holds no container VM or work in memory, and it can be stopped at all.
     public func allowsAutomaticStop(under settings: ForgottenGuardSettings) -> Bool {
-        settings.policy(for: category) == .auto && isOrphan && !restartsItself && stopAction != nil
+        settings.policy(for: category) == .auto && isOrphan && !restartsItself && !needsExplicitConfirmation && stopAction != nil
     }
+
+    /// Whether a notification may offer Stop: it stops without the in-app confirmation, so work that needs that
+    /// confirmation never does.
+    public var canStopFromNotification: Bool { stopAction != nil && !needsExplicitConfirmation }
 }
 
 /// What the detector needs to know about the Mac besides the process table.
@@ -334,10 +358,12 @@ public struct ForgottenContext: Sendable {
     /// Shells that lead a job on a terminal: where a person types (`DarwinProcessTable.interactiveShells`). They cut
     /// a tree whatever hosts them, also a host the guard has no name for.
     public var interactiveShellPIDs: Set<Int32>
+    /// Presets only a process's arguments show (`ForgottenArgumentPresets`), by PID of this snapshot.
+    public var argumentPresets: [Int32: ForgottenPreset]
 
     public init(onBattery: Bool, visibleAppPIDs: Set<Int32>, appNames: [Int32: String], protectedPaths: [String],
                 simulatorAppName: String?, xcodeName: String?, ownPID: Int32, currentUserID: UInt32,
-                interactiveShellPIDs: Set<Int32> = []) {
+                interactiveShellPIDs: Set<Int32> = [], argumentPresets: [Int32: ForgottenPreset] = [:]) {
         self.onBattery = onBattery
         self.visibleAppPIDs = visibleAppPIDs
         self.appNames = appNames
@@ -347,5 +373,6 @@ public struct ForgottenContext: Sendable {
         self.ownPID = ownPID
         self.currentUserID = currentUserID
         self.interactiveShellPIDs = interactiveShellPIDs
+        self.argumentPresets = argumentPresets
     }
 }

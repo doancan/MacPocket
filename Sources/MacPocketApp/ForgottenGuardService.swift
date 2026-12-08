@@ -238,7 +238,7 @@ final class ForgottenGuardService {
         for finding in started { notify(finding, kind: .grace) }
         graceDeadlines = schedule.deadlines
         armGraceTimer()
-        for finding in due { Task { await self.stopWork(finding, automatic: true) } }
+        for finding in due { Task { await self.stopWork(finding, origin: .automatic) } }
     }
 
     /// Wakes up at the next grace deadline instead of waiting for the next minute.
@@ -259,7 +259,7 @@ final class ForgottenGuardService {
     func perform(_ action: ForgottenAction, on finding: ForgottenFinding) async {
         switch action {
         case .stop, .shutdownSimulator:
-            await stopWork(finding, automatic: false)
+            await stopWork(finding, origin: .app)
         case .snooze:
             snooze(finding)
         case .exempt:
@@ -312,21 +312,31 @@ final class ForgottenGuardService {
             return
         }
         switch action {
-        case .stop: await stopWork(finding, automatic: false)
+        case .stop:
+            // A container VM is stopped only from the app, after its own confirmation.
+            guard finding.canStopFromNotification else { showInApp(); return }
+            await stopWork(finding, origin: .notification)
         case .keepRunning: snooze(finding)
         case .exempt: exempt(finding)
         case .pauseOneHour: break
         }
     }
 
-    private func stopWork(_ finding: ForgottenFinding, automatic: Bool) async {
+    /// Who asked for a stop. Only a stop confirmed in the app may reach a container VM.
+    private enum StopOrigin { case automatic, notification, app }
+
+    private func stopWork(_ finding: ForgottenFinding, origin: StopOrigin) async {
+        let automatic = origin == .automatic
         guard !busy.contains(finding.key), finding.stopAction != nil else { return }
         busy.insert(finding.key)
         schedule.cancel(finding.key)
         graceDeadlines = schedule.deadlines
-        let report = await stopper.stop(finding)
+        let report = await stopper.stop(finding, confirmed: origin == .app)
         busy.remove(finding.key)
-        if automatic { detector.recordStop(of: finding, automatic: true, at: now()) }
+        // A stop that signalled nothing (refused, or already gone) is no evidence that something restarts it.
+        if automatic, report.members.contains(where: { $0.outcome == .stopped || $0.outcome == .stillRunning }) {
+            detector.recordStop(of: finding, automatic: true, at: now())
+        }
         appendHistory(finding, kind: automatic ? .stoppedAutomatically : .stopped, outcome: .init(report.summary))
         // Something still running stays listed, so it can be tried again or exempted.
         if report.summary == .stopped || report.summary == .alreadyGone { findings.removeAll { $0.key == finding.key } }
@@ -395,7 +405,7 @@ final class ForgottenGuardService {
                                                    title: ForgottenText.notificationTitle(finding, kind: kind,
                                                                                           graceSeconds: settings.autoGraceSeconds),
                                                    body: ForgottenText.notificationBody(finding, kind: kind),
-                                                   canStop: finding.stopAction != nil))
+                                                   canStop: finding.canStopFromNotification))
     }
 
     private func withdraw(_ key: ForgottenGroupKey) {
