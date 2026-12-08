@@ -11,14 +11,18 @@ extension SystemDataScanner {
         let gradleRoots = SystemDataCatalog.resolve([".gradle/wrapper/dists", ".gradle/caches"], home: env.home)
         let androidRoots = SystemDataCatalog.resolve(androidSdkRoots, home: env.home)
         let flutterSDKs = flutterSDKFolders(env: env, processEnvironment: processEnvironment)
-        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty else { return [] }
-        let needsReferences = !gradleRoots.isEmpty || !flutterSDKs.sdks.isEmpty || androidRoots.contains { androidVersionedComponents.contains(($0 as NSString).lastPathComponent) }
+        let terraformCache = SystemDataCatalog.resolve([terraformPluginCache], home: env.home).first
+        guard !gradleRoots.isEmpty || !androidRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil else { return [] }
+        let needsReferences = !gradleRoots.isEmpty || !flutterSDKs.sdks.isEmpty || terraformCache != nil || androidRoots.contains { androidVersionedComponents.contains(($0 as NSString).lastPathComponent) }
         let references = needsReferences ? await StorageWork.run(control) {
             SystemDataToolchainRules.collectReferences(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
         } : SystemDataToolchainReferences()
         var items = await gradleItems(roots: gradleRoots, references: references, env: env, control: control, links: links, completeness: completeness)
         items += await androidSdkItems(roots: androidRoots, references: references, env: env, control: control, links: links, completeness: completeness)
         items += await flutterItems(flutterSDKs, references: references, env: env, control: control, links: links, completeness: completeness)
+        if let terraformCache {
+            items += await terraformItems(cacheFolder: terraformCache, references: references, env: env, control: control, links: links, completeness: completeness)
+        }
         return items
     }
 
@@ -143,5 +147,27 @@ extension SystemDataScanner {
             }
         }
         return items
+    }
+}
+
+extension SystemDataScanner {
+    // MARK: Terraform
+
+    static let terraformPluginCache = ".terraform.d/plugin-cache"
+
+    /// Provider versions in Terraform's plugin cache that no `.terraform.lock.hcl` pins, as one row. Safe only
+    /// when every lock file was read from a complete walk; otherwise the row waits for confirmation.
+    static func terraformItems(cacheFolder: String, references: SystemDataToolchainReferences, env: SystemDataEnvironment,
+                               control: StorageScanControl, links: HardLinkRegistry, completeness: ScanCompleteness) async -> [SystemDataItem] {
+        let cached = SystemDataToolchainRules.terraformCachedProviders(cacheFolder: cacheFolder, flags: env.fileFlags)
+        let stale = SystemDataToolchainRules.unreferencedTerraformProviders(cached, references: references)
+        let safe = references.isReliable(.terraform)
+        let probe = SystemDataProbe(
+            id: "toolchain.terraform.unreferenced", group: .toolchains, title: String(localized: "Kullanılmayan Terraform sağlayıcı sürümleri"),
+            detail: safe
+                ? String(localized: "Hiçbir projenin .terraform.lock.hcl dosyasında geçmeyen sağlayıcı sürümleri; bir proje isterse “terraform init” yeniden indirir.")
+                : String(localized: "Bulunan hiçbir projenin .terraform.lock.hcl dosyasında geçmeyen sağlayıcı sürümleri; projeler tam taranamadığı için onaylamadan silinmez. Gerekirse “terraform init” yeniden indirir."),
+            safety: safe ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder)
+        return await measure(probe, paths: stale.map(\.path), control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
     }
 }

@@ -5,7 +5,7 @@ import Foundation
 /// possibly referenced.
 struct SystemDataToolchainReferences: Equatable, Sendable {
     /// The kinds of reference a rule depends on, so one unreadable file only holds back its own rule.
-    enum Source: Hashable, Sendable { case gradle, android, flutter }
+    enum Source: Hashable, Sendable { case gradle, android, flutter, terraform }
 
     /// False when the directory limit, the depth limit, a cancel or an unreadable folder cut the walk short.
     var walkComplete = true
@@ -21,6 +21,8 @@ struct SystemDataToolchainReferences: Equatable, Sendable {
     var buildToolsVersions: Set<String> = []
     /// Flutter versions (or channels) pinned by `.fvmrc` and `.fvm/fvm_config.json`, flavors included.
     var flutterVersions: Set<String> = []
+    /// Provider versions in `.terraform.lock.hcl` files, by `host/namespace/type`.
+    var terraformProviderVersions: [String: Set<String>] = [:]
 
     /// At least one Android module was found and each of them names the version, so none falls back to a default.
     var everyAndroidModulePinsNdk: Bool { androidModules > 0 && modulesWithoutNdkVersion == 0 }
@@ -79,6 +81,11 @@ enum SystemDataToolchainRules {
                 if let versions = readFile(directory + "/.fvm/fvm_config.json").flatMap({ flutterVersions(fvmConfig: $0, key: "flutterSdkVersion") }) {
                     references.flutterVersions.formUnion(versions)
                 } else { references.unreadable.insert(.flutter) }
+            }
+            if present.contains(".terraform.lock.hcl") {
+                if let providers = readFile(directory + "/.terraform.lock.hcl").flatMap({ String(data: $0, encoding: .utf8) }).flatMap(terraformLockProviders) {
+                    for (provider, version) in providers { references.terraformProviderVersions[provider, default: []].insert(version) }
+                } else { references.unreadable.insert(.terraform) }
             }
             for scriptName in ["build.gradle", "build.gradle.kts"] where present.contains(scriptName) {
                 guard let text = readFile(directory + "/" + scriptName).flatMap({ String(data: $0, encoding: .utf8) }) else {
@@ -172,6 +179,52 @@ enum SystemDataToolchainRules {
 }
 
 extension SystemDataToolchainRules {
+    // MARK: Terraform
+
+    /// The provider versions a `.terraform.lock.hcl` pins, as `host/namespace/type` and version. Nil when a
+    /// provider block names no version, which means the file is not understood.
+    static func terraformLockProviders(_ lock: String) -> [(provider: String, version: String)]? {
+        var providers: [(provider: String, version: String)] = []
+        var current: String?
+        var currentHasVersion = false
+        for line in lock.split(whereSeparator: \.isNewline) {
+            if let block = line.firstMatch(of: #/^\s*provider\s+"([^"]+)"\s*\{/#) {
+                if current != nil, !currentHasVersion { return nil }
+                current = String(block.output.1)
+                currentHasVersion = false
+            } else if let current, !currentHasVersion, let version = line.firstMatch(of: #/^\s*version\s*=\s*"([^"]+)"/#) {
+                providers.append((current, String(version.output.1)))
+                currentHasVersion = true
+            }
+        }
+        if current != nil, !currentHasVersion { return nil }
+        return providers
+    }
+
+    struct TerraformProviderVersion: Equatable {
+        /// `registry.terraform.io/hashicorp/aws`
+        let provider: String
+        let version: String
+        let path: String
+    }
+
+    /// The provider versions in a plugin cache laid out as `<host>/<namespace>/<type>/<version>`.
+    static func terraformCachedProviders(cacheFolder: String, flags: SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags) -> [TerraformProviderVersion] {
+        func folders(_ path: String) -> [Entry] { entries(in: path, flags: flags).filter { SystemDataProjectFinder.isRealDirectory($0.path) } }
+        return folders(cacheFolder).flatMap { host in
+            folders(host.path).flatMap { namespace in
+                folders(namespace.path).flatMap { type in
+                    folders(type.path).map { TerraformProviderVersion(provider: "\(host.name)/\(namespace.name)/\(type.name)", version: $0.name, path: $0.path) }
+                }
+            }
+        }
+    }
+
+    /// Cached provider versions no lock file pins.
+    static func unreferencedTerraformProviders(_ cached: [TerraformProviderVersion], references: SystemDataToolchainReferences) -> [TerraformProviderVersion] {
+        cached.filter { !(references.terraformProviderVersions[$0.provider]?.contains($0.version) ?? false) }
+    }
+
     // MARK: Flutter (FVM)
 
     /// The Flutter versions an FVM config pins: the main one under `key` (`flutter` in `.fvmrc`,

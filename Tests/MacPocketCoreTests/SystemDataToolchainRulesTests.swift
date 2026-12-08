@@ -363,4 +363,71 @@ import Testing
         let outside = await scan(env, processEnvironment: ["FVM_CACHE_PATH": "/Volumes/x/cache"])
         #expect(flutterRows(outside).isEmpty)
     }
+
+    // MARK: Terraform
+
+    private func lock(_ providers: [(String, String)]) -> String {
+        "# This file is maintained automatically by \"terraform init\".\n\n" + providers.map { provider, version in
+            "provider \"\(provider)\" {\n  version     = \"\(version)\"\n  constraints = \"~> 5.0\"\n  hashes = [\n    \"h1:abc=\",\n  ]\n}\n"
+        }.joined(separator: "\n")
+    }
+
+    @Test func aLockFileNamesEachProviderAndVersion() throws {
+        let text = lock([("registry.terraform.io/hashicorp/aws", "5.31.0"), ("registry.opentofu.org/hashicorp/null", "3.2.1")])
+        let parsed = try #require(Rules.terraformLockProviders(text))
+        #expect(parsed.map { "\($0.provider)@\($0.version)" } == ["registry.terraform.io/hashicorp/aws@5.31.0", "registry.opentofu.org/hashicorp/null@3.2.1"])
+        #expect(try #require(Rules.terraformLockProviders("")).isEmpty)
+        #expect(Rules.terraformLockProviders("provider \"registry.terraform.io/hashicorp/aws\" {\n  constraints = \"1\"\n}\n") == nil)
+    }
+
+    private let awsHost = "registry.terraform.io/hashicorp"
+
+    private func terraformHome(locks: [String: String]? = nil) throws -> URL {
+        let home = try makeRoot()
+        let files = locks ?? ["Projects/infra/.terraform.lock.hcl": lock([("\(awsHost)/aws", "5.31.0")])]
+        for (path, text) in files { try writeText(path, text, in: home) }
+        for version in ["5.31.0", "4.67.0"] { try write(".terraform.d/plugin-cache/\(awsHost)/aws/\(version)/darwin_arm64/terraform-provider-aws", in: home, bytes: 200_000) }
+        try write(".terraform.d/plugin-cache/\(awsHost)/random/3.6.0/darwin_arm64/terraform-provider-random", in: home, bytes: 200_000)
+        try write(".terraform.d/plugin-cache/darwin_arm64/terraform-provider-old_v1.0.0", in: home)
+        return home
+    }
+
+    private func terraformRow(_ items: [SystemDataItem]) -> SystemDataItem? { items.first { $0.id == "toolchain.terraform.unreferenced" } }
+
+    @Test func providerVersionsNoLockFilePinsAreSafe() async throws {
+        let home = try terraformHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let items = await scan(environment(root: home))
+        let row = try #require(terraformRow(items))
+        #expect(row.safety == .safe && row.action == .removeFolder && row.sizeBytes >= 400_000)
+        #expect(row.paths.map { $0.replacingOccurrences(of: home.path + "/.terraform.d/plugin-cache/" + awsHost + "/", with: "") }.sorted()
+                == ["aws/4.67.0", "random/3.6.0"], "the pinned aws 5.31.0 and the old flat layout stay")
+        #expect(eligible(items, root: home) == ["toolchain.terraform.unreferenced"])
+    }
+
+    @Test func aVersionPinnedByAnyProjectStays() async throws {
+        let home = try terraformHome(locks: ["Projects/a/.terraform.lock.hcl": lock([("\(awsHost)/aws", "5.31.0")]),
+                                           "Documents/b/.terraform.lock.hcl": lock([("\(awsHost)/aws", "4.67.0"), ("\(awsHost)/random", "3.6.0")])])
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(terraformRow(await scan(environment(root: home))) == nil)
+    }
+
+    @Test func anUnreadableLockOrACutWalkMakesTheTerraformRowReview() async throws {
+        let home = try terraformHome(locks: ["Projects/infra/.terraform.lock.hcl": lock([("\(awsHost)/aws", "5.31.0")]),
+                                            "Projects/odd/.terraform.lock.hcl": "provider \"\(awsHost)/aws\" {\n}\n"])
+        defer { try? FileManager.default.removeItem(at: home) }
+        let unreadable = await scan(environment(root: home))
+        #expect(try #require(terraformRow(unreadable)).safety == .review && eligible(unreadable, root: home).isEmpty)
+        try FileManager.default.removeItem(at: home.appending(path: "Projects/odd"))
+        try write("Projects/a/b/c/d/e/f/g/x", in: home)
+        let cut = await scan(environment(root: home))
+        #expect(try #require(terraformRow(cut)).safety == .review && eligible(cut, root: home).isEmpty)
+    }
+
+    @Test func withoutAPluginCacheThereIsNoTerraformRule() async throws {
+        let home = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try writeText("Projects/infra/.terraform.lock.hcl", lock([("\(awsHost)/aws", "5.31.0")]), in: home)
+        #expect(await scan(environment(root: home)).isEmpty)
+    }
 }
