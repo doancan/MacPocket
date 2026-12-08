@@ -275,9 +275,10 @@ extension SystemDataScanner {
 
     static let browserCacheLocations = ["Library/Caches/Cypress", "Library/Caches/ms-playwright"]
 
-    /// Playwright browser builds older than the newest of their kind that no project's `playwright-core` wants.
-    /// They are Safe only when every project was read from a complete walk; otherwise they wait for
-    /// confirmation. Cypress and whatever Playwright keeps stay one Review row, listed entry by entry so the
+    /// Playwright browser builds older than the newest of their kind that no installed `playwright-core` in
+    /// Playwright's registry (and no project's top-level copy) wants. They are Safe only when the registry
+    /// names at least one installed package, every one of them was read and the project walk was complete;
+    /// otherwise they wait for confirmation. Cypress and whatever Playwright keeps stay one Review row, listed entry by entry so the
     /// rows never cover the same bytes.
     static func playwrightItems(roots: [String], references: SystemDataToolchainReferences, env: SystemDataEnvironment,
                                 control: StorageScanControl, links: HardLinkRegistry, completeness: ScanCompleteness) async -> [SystemDataItem] {
@@ -287,7 +288,7 @@ extension SystemDataScanner {
         var items: [SystemDataItem] = []
         let oldProbe = SystemDataProbe(
             id: "pkg.browsers.oldPlaywright", group: .packages, title: String(localized: "Eski Playwright tarayıcıları"),
-            detail: doubt.map { unverified(doubtSentence($0, file: "browsers.json"),
+            detail: doubt.map { unverified(playwrightDoubtSentence($0),
                                            String(localized: "Her tarayıcının en yenisi dışındaki Playwright derlemeleri onaylamadan silinmez; bir test isterse “npx playwright install” yeniden indirir.")) }
                 ?? String(localized: "Her tarayıcının en yenisi ve projelerin istediği sürümler dışındaki Playwright tarayıcı derlemeleri; bir test eskisini isterse “npx playwright install” yeniden indirir."),
             safety: doubt == nil ? .safe : .review, regeneration: .downloadsAgain, locations: [], action: .removeFolder,
@@ -373,6 +374,15 @@ extension SystemDataScanner {
 
 extension SystemDataScanner {
     // MARK: What a confirmation says
+
+    /// Playwright's references come from its registry, so its reasons name the registry.
+    static func playwrightDoubtSentence(_ doubt: SystemDataToolchainReferences.Doubt) -> String {
+        switch doubt {
+        case .walkIncomplete: String(localized: "Proje klasörleri tam taranamadı.")
+        case .unreadable: String(localized: "Playwright’ın kayıtlı bir kurulumunun browsers.json dosyası okunamadı.")
+        case .noProject: String(localized: "Playwright’ın kaydında hâlâ var olan hiçbir kurulum bulunamadı.")
+        }
+    }
 
     /// Why a rule that depends on project references could not be verified, as the first sentence of its note.
     static func doubtSentence(_ doubt: SystemDataToolchainReferences.Doubt, file: String) -> String {

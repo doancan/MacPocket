@@ -26,8 +26,9 @@ struct SystemDataToolchainReferences: Equatable, Sendable {
     var flutterVersions: Set<String> = []
     /// Provider versions in `.terraform.lock.hcl` files, by `host/namespace/type`.
     var terraformProviderVersions: [String: Set<String>] = [:]
-    /// Playwright browser builds a project's `playwright-core` wants, as the cache names them
-    /// (`chromium-1155`, `chromium_headless_shell-1155`).
+    /// Playwright browser builds an installed `playwright-core` wants, as the cache names them
+    /// (`chromium-1155`, `chromium_headless_shell-1155`): every package in Playwright's own registry, and
+    /// any project's top-level copy as well.
     var playwrightBrowsers: Set<String> = []
 
     /// At least one Android module was found and each of them names the version, so none falls back to a default.
@@ -108,8 +109,8 @@ enum SystemDataToolchainRules {
                 } else { references.unreadable.insert(.flutter) }
             }
             let browsersFile = directory + "/node_modules/playwright-core/browsers.json"
+            // Only adds what is kept: whether a build is in use is proven by Playwright's registry.
             if present.contains("node_modules"), fm.fileExists(atPath: browsersFile) {
-                references.found.insert(.playwright)
                 if let browsers = readFile(browsersFile).flatMap(playwrightBrowsers) {
                     references.playwrightBrowsers.formUnion(browsers)
                 } else { references.unreadable.insert(.playwright) }
@@ -140,7 +141,39 @@ enum SystemDataToolchainRules {
             let path = home.appending(path: root, directoryHint: .isDirectory).path
             if SystemDataProjectFinder.isRealDirectory(path) { walk(path, depth: 0) }
         }
+        readPlaywrightRegistry(linksFolder: home.appending(path: playwrightLinksFolder).path, into: &references, readFile: readFile)
         return references
+    }
+
+    static let playwrightLinksFolder = "Library/Caches/ms-playwright/.links"
+
+    /// Reads Playwright's own registry the way its install-time cleanup does: each file in `.links` holds the
+    /// path of an installed `playwright-core` package, and that package's `browsers.json` lists the builds it
+    /// uses. A link whose package is gone is skipped, as Playwright skips it; a package that is there but
+    /// whose `browsers.json` cannot be read, or a link that cannot be read, makes the references unreliable.
+    static func readPlaywrightRegistry(linksFolder: String, into references: inout SystemDataToolchainReferences,
+                                       readFile: (String) -> Data?) {
+        let fm = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard fm.fileExists(atPath: linksFolder, isDirectory: &isDirectory) else { return }
+        guard isDirectory.boolValue, let names = try? fm.contentsOfDirectory(atPath: linksFolder) else {
+            references.unreadable.insert(.playwright)
+            return
+        }
+        for name in names.sorted() where !name.hasPrefix(".") {
+            guard let target = readFile(linksFolder + "/" + name).flatMap({ String(data: $0, encoding: .utf8) })?
+                    .trimmingCharacters(in: .whitespacesAndNewlines), target.hasPrefix("/") else {
+                references.unreadable.insert(.playwright)
+                continue
+            }
+            guard fm.fileExists(atPath: target) else { continue }
+            guard let browsers = readFile(target + "/browsers.json").flatMap(playwrightBrowsers) else {
+                references.unreadable.insert(.playwright)
+                continue
+            }
+            references.found.insert(.playwright)
+            references.playwrightBrowsers.formUnion(browsers)
+        }
     }
 
     /// The contents of a regular file up to `maximumReferenceFileBytes`, nil otherwise.
@@ -235,16 +268,25 @@ extension SystemDataToolchainRules {
     // MARK: Playwright
 
     /// The browser builds a `playwright-core/browsers.json` lists, named like the folders in
-    /// `~/Library/Caches/ms-playwright` (`chromium-headless-shell` there is `chromium_headless_shell`). Nil when
-    /// the file lists none.
+    /// `~/Library/Caches/ms-playwright` (`chromium-headless-shell` there is `chromium_headless_shell`). A
+    /// `revisionOverrides` entry for a macOS platform makes Playwright use `<name>_<platform>_special-<revision>`
+    /// instead; every macOS override is kept along with the plain build, since which one this Mac's platform
+    /// picks is not worked out here. Nil when the file lists none or an entry is not understood.
     static func playwrightBrowsers(_ json: Data) -> Set<String>? {
         guard let object = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any],
-              let browsers = object["browsers"] as? [[String: Any]] else { return nil }
-        let names = browsers.compactMap { browser -> String? in
+              let browsers = object["browsers"] as? [[String: Any]], !browsers.isEmpty else { return nil }
+        func folder(_ prefix: String, _ revision: String) -> String { prefix.replacingOccurrences(of: "-", with: "_") + "-" + revision }
+        var names = Set<String>()
+        for browser in browsers {
             guard let name = browser["name"] as? String, let revision = browser["revision"] as? String, !name.isEmpty, !revision.isEmpty else { return nil }
-            return name.replacingOccurrences(of: "-", with: "_") + "-" + revision
+            names.insert(folder(name, revision))
+            guard let overrides = browser["revisionOverrides"] else { continue }
+            guard let byPlatform = overrides as? [String: String] else { return nil }
+            for (platform, override) in byPlatform where platform.hasPrefix("mac") {
+                names.insert(folder("\(name)_\(platform)_special", override))
+            }
         }
-        return names.isEmpty ? nil : Set(names)
+        return names
     }
 
     /// Installed builds that can go: not the newest revision of their browser and not wanted by a project.

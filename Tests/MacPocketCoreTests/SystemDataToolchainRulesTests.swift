@@ -692,11 +692,23 @@ import Testing
 
     private let browserBuilds = ["chromium-1248", "chromium-1255", "chromium_headless_shell-1248", "chromium_headless_shell-1255", "ffmpeg-1013", "webkit-2370"]
 
+    /// Where pnpm and Bun put a package: not the project's top-level `node_modules/playwright-core`.
+    private let playwrightPackage = "Projects/web/node_modules/.pnpm/playwright-core@1.50.0/node_modules/playwright-core"
+
+    /// Registers a Playwright package the way `playwright install` does: a file in `.links` holding its path.
+    private func link(_ relativePackage: String, named name: String = "a1b2", in home: URL) throws {
+        try writeText("Library/Caches/ms-playwright/.links/\(name)", home.path + "/" + relativePackage, in: home)
+    }
+
     private func playwrightHome(projectBrowsers: String? = #"{"browsers": [{"name": "chromium", "revision": "1248"}]}"#) throws -> URL {
         let home = try makeRoot()
-        for name in browserBuilds + ["mcp-chrome-ab12", "b", ".links"] { try write("Library/Caches/ms-playwright/\(name)/x", in: home, bytes: 200_000) }
+        for name in browserBuilds + ["mcp-chrome-ab12", "b"] { try write("Library/Caches/ms-playwright/\(name)/x", in: home, bytes: 200_000) }
         try write("Library/Caches/Cypress/13.0.0/Cypress", in: home, bytes: 200_000)
-        if let projectBrowsers { try writeText("Projects/web/node_modules/playwright-core/browsers.json", projectBrowsers, in: home) }
+        try FileManager.default.createDirectory(at: home.appending(path: "Library/Caches/ms-playwright/.links"), withIntermediateDirectories: true)
+        if let projectBrowsers {
+            try writeText(playwrightPackage + "/browsers.json", projectBrowsers, in: home)
+            try link(playwrightPackage, in: home)
+        }
         return home
     }
 
@@ -734,11 +746,62 @@ import Testing
         let unreadable = await scan(environment(root: home))
         #expect(try #require(unreadable.first { $0.id == "pkg.browsers.oldPlaywright" }).safety == .review)
         #expect(eligible(unreadable, root: home).isEmpty)
+        try link("Projects/odd/node_modules/playwright-core", named: "odd", in: home)
+        try FileManager.default.removeItem(at: home.appending(path: "Projects/odd/node_modules/playwright-core/browsers.json"))
+        let registered = await scan(environment(root: home))
+        let row = try #require(registered.first { $0.id == "pkg.browsers.oldPlaywright" })
+        #expect(row.safety == .review && row.detail.contains("browsers.json"), "a registered package that is there but has no readable browsers.json")
+        try FileManager.default.removeItem(at: home.appending(path: "Library/Caches/ms-playwright/.links/odd"))
         try FileManager.default.removeItem(at: home.appending(path: "Projects/odd"))
         try write("Projects/a/b/c/d/e/f/g/x", in: home)
         let cut = await scan(environment(root: home))
         #expect(try #require(cut.first { $0.id == "pkg.browsers.oldPlaywright" }).safety == .review)
         #expect(eligible(cut, root: home).isEmpty)
+    }
+
+    @Test func theRegistryKeepsWhatAPnpmProjectUsesWithoutATopLevelCopy() async throws {
+        let home = try playwrightHome(projectBrowsers: #"{"browsers": [{"name": "chromium-headless-shell", "revision": "1248"}]}"#)
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(!FileManager.default.fileExists(atPath: home.path + "/Projects/web/node_modules/playwright-core"))
+        let old = try #require(await scan(environment(root: home)).first { $0.id == "pkg.browsers.oldPlaywright" })
+        #expect(old.safety == .safe && names(old) == ["chromium-1248"], "the headless shell 1248 is wanted through the registry")
+    }
+
+    @Test func aPackageOutsideEveryProjectFolderIsStillReadFromTheRegistry() async throws {
+        let home = try playwrightHome(projectBrowsers: nil)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let package = "elsewhere/.cache/tool/node_modules/playwright-core"
+        try writeText(package + "/browsers.json", #"{"browsers": [{"name": "chromium", "revision": "1248"}]}"#, in: home)
+        try link(package, in: home)
+        let old = try #require(await scan(environment(root: home)).first { $0.id == "pkg.browsers.oldPlaywright" })
+        #expect(old.safety == .safe && names(old) == ["chromium_headless_shell-1248"])
+    }
+
+    @Test func aLinkWhosePackageIsGoneIsSkippedLikePlaywrightDoes() async throws {
+        let home = try playwrightHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try link("Projects/deleted/node_modules/playwright-core", named: "gone", in: home)
+        let old = try #require(await scan(environment(root: home)).first { $0.id == "pkg.browsers.oldPlaywright" })
+        #expect(old.safety == .safe && names(old) == ["chromium_headless_shell-1248"])
+    }
+
+    @Test func withoutAnyLivePackageInTheRegistryOldBuildsWaitForConfirmation() async throws {
+        let home = try playwrightHome(projectBrowsers: nil)
+        defer { try? FileManager.default.removeItem(at: home) }
+        try link("Projects/deleted/node_modules/playwright-core", named: "gone", in: home)
+        try writeText("Projects/web/node_modules/playwright-core/browsers.json", #"{"browsers": [{"name": "chromium", "revision": "1248"}]}"#, in: home)
+        let items = await scan(environment(root: home))
+        let old = try #require(items.first { $0.id == "pkg.browsers.oldPlaywright" })
+        #expect(old.safety == .review && old.detail.hasPrefix("Doğrulanamadı:") && old.warning?.contains("playwright install") == true)
+        #expect(names(old) == ["chromium_headless_shell-1248"], "a top-level copy still keeps what it wants")
+        #expect(eligible(items, root: home).isEmpty)
+    }
+
+    @Test func aMacRevisionOverrideIsKeptUnderItsSpecialFolderName() throws {
+        let json = Data(#"{"browsers": [{"name": "webkit", "revision": "2300", "revisionOverrides": {"mac14": "2251", "mac14-arm64": "2251", "ubuntu20.04-x64": "2092"}}]}"#.utf8)
+        #expect(Rules.playwrightBrowsers(json) == ["webkit-2300", "webkit_mac14_special-2251", "webkit_mac14_arm64_special-2251"])
+        #expect(Rules.playwrightBrowsers(Data(#"{"browsers": [{"name": "webkit"}]}"#.utf8)) == nil, "an entry without a revision is not understood")
+        #expect(Rules.playwrightBrowsers(Data(#"{"browsers": [{"name": "webkit", "revision": "1", "revisionOverrides": {"mac14": 5}}]}"#.utf8)) == nil)
     }
 
     @Test func onlyCypressMeansNoPlaywrightRowAndNoWalk() async throws {
@@ -968,8 +1031,11 @@ import Testing
         let browserEnv = environment(root: browsers)
         let old = try #require(await scan(browserEnv).first { $0.id == "pkg.browsers.oldPlaywright" })
         #expect(await Rules.reprove(old, env: browserEnv, references: freshReferences(browsers)) == true)
-        try writeText("Projects/web/node_modules/playwright-core/browsers.json", #"{"browsers": [{"name": "chromium-headless-shell", "revision": "1248"}]}"#, in: browsers)
+        try writeText(playwrightPackage + "/browsers.json", #"{"browsers": [{"name": "chromium-headless-shell", "revision": "1248"}]}"#, in: browsers)
         #expect(await Rules.reprove(old, env: browserEnv, references: freshReferences(browsers)) == false)
+        try writeText(playwrightPackage + "/browsers.json", #"{"browsers": [{"name": "chromium", "revision": "1248"}]}"#, in: browsers)
+        try FileManager.default.removeItem(at: browsers.appending(path: "Library/Caches/ms-playwright/.links/a1b2"))
+        #expect(await Rules.reprove(old, env: browserEnv, references: freshReferences(browsers)) == false, "no registered package left")
 
         let terraform = try terraformHome()
         defer { try? FileManager.default.removeItem(at: terraform) }
