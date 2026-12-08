@@ -6140,3 +6140,7 @@
 "Geliştirici diski takılı değil — build'ler dahili diske gidiyor" = "Developer disk not connected — builds go to the internal disk";
 "Geliştirici diski çıkarıldı" = "Developer disk disconnected";
 "“%@” takılı değil; build'ler ve önbellekler takılana kadar dahili diske gidiyor." = "“%@” isn’t connected; builds and caches go to the internal disk until it’s back.";
+"Ayar okunamadı; bu araca dokunulmadı." = "The setting couldn’t be read, so this tool was left alone.";
+"Ayar plan yapıldıktan sonra değişti; sayfayı yenileyip yeniden dene." = "The setting changed after the plan was made. Refresh the page and try again.";
+"Disk çıkarıldığı sırada araç eski konuma yazdı; oradaki yeni veriler başka yerde yok. Eski kopyayı Finder'da kendin gözden geçir." = "The tool wrote to the old location while the disk was disconnected, and that new data exists nowhere else. Review the old copy in Finder yourself.";
+"Kaynak bir sembolik bağlantı; MacPocket bağlantıları taşımaz: %@" = "The source is a symbolic link; MacPocket doesn’t move links: %@";

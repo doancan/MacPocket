@@ -56,8 +56,9 @@ public struct DeveloperSettings: Sendable {
     public static let liveRunner: CommandRunner = { executable, arguments in
         do {
             let result = try await BoundedProcess.run(executable, arguments, timeout: 30)
+            // Only line ends are trimmed: a path may end in a space.
             let message = result.status == 0 ? result.output : result.errorOutput
-            return (result.status, message.trimmingCharacters(in: .whitespacesAndNewlines))
+            return (result.status, message.trimmingCharacters(in: .newlines))
         } catch { return (1, error.localizedDescription) }
     }
 
@@ -90,10 +91,19 @@ public struct DeveloperSettings: Sendable {
         guard applied else { throw DeveloperSettingError.notApplied(tool) }
     }
 
+    /// Values for display; a setting that cannot be read counts as not set.
     public func readAll(_ tools: [DeveloperStorageTool]) async -> [DeveloperStorageTool: String] {
+        await readChecked(tools).values
+    }
+
+    /// Values for decisions: a setting that cannot be read is reported, never mistaken for "not set".
+    public func readChecked(_ tools: [DeveloperStorageTool]) async -> (values: [DeveloperStorageTool: String], unreadable: Set<DeveloperStorageTool>) {
         var values: [DeveloperStorageTool: String] = [:]
-        for tool in tools { values[tool] = try? await read(tool) }
-        return values
+        var unreadable = Set<DeveloperStorageTool>()
+        for tool in tools {
+            do { values[tool] = try await read(tool) } catch { unreadable.insert(tool) }
+        }
+        return (values, unreadable)
     }
 }
 
@@ -191,8 +201,7 @@ public struct EnvironmentSettingStore: Sendable {
     /// What apps started from now on get: launchd's session environment.
     public func readSession(_ name: String) async -> String? {
         let result = await run(Self.launchctl, ["getenv", name])
-        let value = result.output.trimmingCharacters(in: .newlines)
-        return result.status == 0 && !value.isEmpty ? value : nil
+        return result.status == 0 && !result.output.isEmpty ? result.output : nil
     }
 
     /// What the managed block stores for new shells and the next login.
@@ -202,7 +211,9 @@ public struct EnvironmentSettingStore: Sendable {
     }
 
     public func write(_ name: String, value: String?, scope: DeveloperSettingScope) async throws {
-        guard DeveloperEnvironmentText.isValidName(name) else { throw DeveloperSettingError.commandFailed(name) }
+        guard DeveloperEnvironmentText.isValidName(name), value.map(DeveloperEnvironmentText.isValidValue) ?? true else {
+            throw DeveloperSettingError.commandFailed(name)
+        }
         if scope == .persistent { try persist(name, value: value) }
         let arguments = value.map { ["setenv", name, $0] } ?? ["unsetenv", name]
         let result = await run(Self.launchctl, arguments)
@@ -234,8 +245,11 @@ enum ConfigFile {
     static func read(_ url: URL) throws -> String? {
         let target = url.resolvingSymlinksInPath()
         guard FileManager.default.fileExists(atPath: target.path) else { return nil }
-        guard let data = try? Data(contentsOf: target) else { throw DeveloperSettingError.fileUnwritable(url.lastPathComponent) }
-        return String(decoding: data, as: UTF8.self)
+        // Text that is not UTF-8 is refused rather than rewritten with replacement characters.
+        guard let data = try? Data(contentsOf: target), let text = String(data: data, encoding: .utf8) else {
+            throw DeveloperSettingError.fileUnwritable(url.lastPathComponent)
+        }
+        return text
     }
 
     static func write(_ text: String, to url: URL, removeWhenEmpty: Bool, createMode: Int) throws {

@@ -6,6 +6,7 @@ public enum DeveloperStorageCopyError: Error, LocalizedError, Equatable {
     case verificationFailed
     case sourceChanged
     case notOnVolume(String)
+    case sourceIsLink(String)
 
     public var errorDescription: String? {
         switch self {
@@ -14,6 +15,7 @@ public enum DeveloperStorageCopyError: Error, LocalizedError, Equatable {
         case .verificationFailed: String(localized: "Kopya doğrulanamadı (dosya sayısı ya da boyut tutmuyor); ayar değiştirilmedi.")
         case .sourceChanged: String(localized: "Veri kopyalanırken değişti; ayar değiştirilmedi. Araç kapalıyken yeniden dene.")
         case .notOnVolume(let path): String(localized: "Hedef seçilen diskte değil: \(path)")
+        case .sourceIsLink(let path): String(localized: "Kaynak bir sembolik bağlantı; MacPocket bağlantıları taşımaz: \(path)")
         }
     }
 }
@@ -35,31 +37,43 @@ public struct DeveloperStorageMover: Sendable {
     }
 
     /// Makes `destination` hold a verified copy of `source`. A missing source only creates the folder, so the
-    /// tool starts there. An empty destination folder is reused; anything else in the way is refused.
+    /// tool starts there. An empty destination folder is reused, one that already holds the same data (an
+    /// earlier attempt) is accepted, and anything else in the way is refused.
     public func copy(from source: String, to destination: String) async throws {
+        if (try? FileManager.default.destinationOfSymbolicLink(atPath: source)) != nil { throw DeveloperStorageCopyError.sourceIsLink(source) }
+        let sourceExists = FileManager.default.fileExists(atPath: source)
+        if sourceExists, isNonEmptyFolder(destination), Self.fingerprint(of: destination) == Self.fingerprint(of: source) { return }
         try prepare(destination)
-        guard FileManager.default.fileExists(atPath: source) else {
+        guard sourceExists else {
             try FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
             return
         }
-        let partial = destination + ".partial"
-        try? FileManager.default.removeItem(atPath: partial)
+        // A name of its own, so nothing that happens to sit next to the destination is touched.
+        let partial = destination + ".partial-" + UUID().uuidString.prefix(8)
         let before = Self.fingerprint(of: source)
         let copied = await run("/usr/bin/ditto", [source, partial])
+        func discard() { try? FileManager.default.removeItem(atPath: partial) }
         guard copied.status == 0 else {
-            try? FileManager.default.removeItem(atPath: partial)
+            discard()
             throw DeveloperStorageCopyError.copyFailed(copied.message)
         }
         guard Self.fingerprint(of: source) == before else {
-            try? FileManager.default.removeItem(atPath: partial)
+            discard()
             throw DeveloperStorageCopyError.sourceChanged
         }
         guard Self.fingerprint(of: partial) == before else {
-            try? FileManager.default.removeItem(atPath: partial)
+            discard()
             throw DeveloperStorageCopyError.verificationFailed
         }
-        try? FileManager.default.removeItem(atPath: destination)
-        try FileManager.default.moveItem(atPath: partial, toPath: destination)
+        // rename(2) replaces an empty folder and fails if anything was written there meanwhile.
+        guard rename(partial, destination) == 0 else {
+            discard()
+            throw DeveloperStorageCopyError.destinationNotEmpty(destination)
+        }
+    }
+
+    private func isNonEmptyFolder(_ path: String) -> Bool {
+        !((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).filter { $0 != ".DS_Store" }.isEmpty
     }
 
     /// Creates the folder a switched tool starts filling.
@@ -75,6 +89,8 @@ public struct DeveloperStorageMover: Sendable {
             guard isDirectory.boolValue, contents.allSatisfy({ $0 == ".DS_Store" }) else {
                 throw DeveloperStorageCopyError.destinationNotEmpty(destination)
             }
+            // Finder's view settings would stop the rename that puts the copy in place.
+            try? FileManager.default.removeItem(atPath: destination + "/.DS_Store")
         }
         try FileManager.default.createDirectory(atPath: (destination as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
     }

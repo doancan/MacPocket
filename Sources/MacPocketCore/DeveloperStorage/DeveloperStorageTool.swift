@@ -118,6 +118,15 @@ public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Ident
         }
     }
 
+    /// Environment variables that, set in the person's own shell files, win over the setting MacPocket writes.
+    public var overridingVariables: [String] {
+        switch setting {
+        case .environment(let name), .goEnvironment(let name): [name]
+        case .npmConfig(let key): ["npm_config_\(key)", "NPM_CONFIG_\(key.uppercased())"]
+        case .preference, .guided: []
+        }
+    }
+
     /// Changing the setting has no effect on a running copy of the tool; the page says to restart it.
     public var needsRestartNote: Bool { self == .ollamaModels }
 
@@ -186,11 +195,20 @@ public struct DeveloperStorageContext: Sendable {
     public let environment: [String: String]
     /// Explicit values read from each tool's setting; absent when the setting is not set.
     public let currentValues: [DeveloperStorageTool: String]
+    /// Variables the person's own shell files set, with the file that sets them.
+    public let shellVariables: [String: String]
 
-    public init(home: String, environment: [String: String] = [:], currentValues: [DeveloperStorageTool: String] = [:]) {
+    public init(home: String, environment: [String: String] = [:], currentValues: [DeveloperStorageTool: String] = [:],
+                shellVariables: [String: String] = [:]) {
         self.home = home
         self.environment = environment
         self.currentValues = currentValues
+        self.shellVariables = shellVariables
+    }
+
+    /// The shell file that sets one of the tool's variables, if any.
+    public func shellFile(overriding tool: DeveloperStorageTool) -> String? {
+        tool.overridingVariables.lazy.compactMap { shellVariables[$0] }.first
     }
 
     /// Where the tool writes today: its explicit setting, or its default.

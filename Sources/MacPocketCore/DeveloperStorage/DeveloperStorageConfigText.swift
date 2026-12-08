@@ -21,11 +21,12 @@ public enum NpmrcText {
         if trailingNewline { lines.removeLast() }
         let indices = lines.indices.filter { split(lines[$0])?.key == key }
         if let value {
+            let line = "\(key)=\(quoted(value))"
             if let last = indices.last {
-                lines[last] = "\(key)=\(value)"
+                lines[last] = line
                 for index in indices.dropLast().reversed() { lines.remove(at: index) }
             } else {
-                lines.append("\(key)=\(value)")
+                lines.append(line)
             }
         } else {
             for index in indices.reversed() { lines.remove(at: index) }
@@ -34,12 +35,24 @@ public enum NpmrcText {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    /// Double-quoted, as npm's ini reader parses a quoted value as JSON: `#`, `;` and `${…}` in a path stay
+    /// literal.
+    static func quoted(_ value: String) -> String {
+        // A plain path stays as people write it, so undo gives back the same line.
+        let special = CharacterSet(charactersIn: "#;\"'$\\")
+        guard value.rangeOfCharacter(from: special) != nil || value != value.trimmingCharacters(in: .whitespaces) else { return value }
+        return "\"" + value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    }
+
     private static func split(_ line: String) -> (key: String, value: String)? {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
         guard !trimmed.hasPrefix("#"), !trimmed.hasPrefix(";"), let equals = trimmed.firstIndex(of: "=") else { return nil }
         let key = trimmed[..<equals].trimmingCharacters(in: .whitespaces)
         var value = trimmed[trimmed.index(after: equals)...].trimmingCharacters(in: .whitespaces)
-        if value.count >= 2, let first = value.first, first == "\"" || first == "'", value.last == first {
+        if value.count >= 2, value.first == "\"", value.last == "\"",
+           let decoded = try? JSONDecoder().decode(String.self, from: Data(value.utf8)) {
+            value = decoded
+        } else if value.count >= 2, let first = value.first, first == "\"" || first == "'", value.last == first {
             value = String(value.dropFirst().dropLast())
         }
         return (key, value)
@@ -71,6 +84,9 @@ public enum DeveloperEnvironmentText {
         guard let first = name.unicodeScalars.first, first == "_" || ("A"..."Z").contains(first) else { return false }
         return name.unicodeScalars.allSatisfy { $0 == "_" || ("A"..."Z").contains($0) || ("0"..."9").contains($0) }
     }
+
+    /// Values are written one per line; a line break would split the export.
+    public static func isValidValue(_ value: String) -> Bool { !value.contains("\n") && !value.contains("\r") && !value.isEmpty }
 
     /// A single-quoted shell word; a quote inside is closed, escaped and reopened.
     public static func quoted(_ value: String) -> String {
@@ -111,7 +127,7 @@ public enum DeveloperEnvironmentText {
 
     static func render(_ variables: [(name: String, value: String)]) -> String {
         var lines = [beginMarker, notice]
-        for variable in variables where isValidName(variable.name) {
+        for variable in variables where isValidName(variable.name) && isValidValue(variable.value) {
             let value = quoted(variable.value)
             lines.append("[ -d \(value) ] && export \(variable.name)=\(value)")
         }
@@ -121,7 +137,7 @@ public enum DeveloperEnvironmentText {
 
     /// The command the login job runs: `launchctl setenv` for every variable whose folder exists.
     public static func loginScript(_ variables: [(name: String, value: String)]) -> String {
-        variables.filter { isValidName($0.name) }.map { variable in
+        variables.filter { isValidName($0.name) && isValidValue($0.value) }.map { variable in
             let value = quoted(variable.value)
             return "[ -d \(value) ] && /bin/launchctl setenv \(variable.name) \(value)"
         }.joined(separator: "\n") + "\nexit 0\n"
@@ -158,5 +174,44 @@ public enum DeveloperEnvironmentText {
     static func unquoted(_ word: String) -> String? {
         guard word.hasPrefix("'"), word.hasSuffix("'"), word.count >= 2 else { return nil }
         return String(word.dropFirst().dropLast()).replacingOccurrences(of: "'\\''", with: "'")
+    }
+}
+
+/// The person's own shell start-up files. A variable set there wins over MacPocket's `~/.zshenv` block in
+/// interactive shells, so such a tool is not offered for moving.
+public enum DeveloperShellFiles {
+    public static let names = [".zshenv", ".zprofile", ".zshrc", ".zlogin", ".bash_profile", ".bashrc", ".profile", ".config/fish/config.fish"]
+
+    /// Variables assigned in `text` (outside MacPocket's own block), ignoring comment lines.
+    public static func assignedVariables(in text: String) -> Set<String> {
+        var outside = text
+        if let range = DeveloperEnvironmentText.blockRange(in: text) { outside.removeSubrange(range) }
+        var names = Set<String>()
+        for rawLine in outside.components(separatedBy: "\n") {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            guard !line.hasPrefix("#") else { continue }
+            for word in line.split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == ";" }) {
+                // `NAME=value`, `export NAME=value`, `launchctl setenv NAME …` and fish's `set -x NAME …`.
+                if let equals = word.firstIndex(of: "="), DeveloperEnvironmentText.isValidName(String(word[..<equals]).uppercased()) {
+                    names.insert(String(word[..<equals]))
+                }
+            }
+            let words = line.split(separator: " ").map(String.init)
+            for (index, word) in words.enumerated() where (word == "setenv" || word == "-x" || word == "-gx") && index + 1 < words.count {
+                names.insert(words[index + 1])
+            }
+        }
+        return names
+    }
+
+    /// Reads the start-up files in `home` and maps each variable to the first file that sets it.
+    public static func scan(home: String) -> [String: String] {
+        var result: [String: String] = [:]
+        for name in names {
+            let path = home + "/" + name
+            guard let text = try? ConfigFile.read(URL(fileURLWithPath: path)) else { continue }
+            for variable in assignedVariables(in: text) where result[variable] == nil { result[variable] = "~/" + name }
+        }
+        return result
     }
 }
