@@ -588,6 +588,11 @@ import Testing
                        action: .run(SystemDataCommand("/x/docker", Self.pin + arguments)))
     }
 
+    @Test func theRemoverAsksTheDockerRuleAgainForASafeDockerRow() async {
+        let item = storedRow(SystemDataScanner.dockerOldBuildCacheID, ["builder", "prune", "--all", "--force", "--filter", "until=168h"])
+        #expect(await SystemDataReproof.decide(item, env: reproveEnvironment { _, _ in nil }) == nil, "an engine that does not answer is never a yes")
+    }
+
     @Test func aStoredContainerRowIsReprovedByAskingTheEngineAgain() async {
         let item = storedRow(SystemDataScanner.dockerOldContainersID, ["rm", "aaaaaaaaaaaa", "bbbbbbbbbbbb"])
         let a = Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 100, createdHoursAgo: 200)
