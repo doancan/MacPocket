@@ -23,7 +23,14 @@ import Testing
 
     private func safe(_ runtimes: [SystemDataParsers.SimulatorRuntime], devices: [SystemDataParsers.SimulatorDevice] = [],
                       matched: Set<String>? = ["24B8117"], outdated: Set<String>? = [oldID], unused: Set<String>? = [oldID]) -> Set<String> {
-        Rules.safeRuntimeIdentifiers(runtimes: runtimes, devices: devices, matchedBuilds: matched, outdated: outdated, unused: unused, now: Self.now)
+        Rules.safeRuntimeIdentifiers(runtimes: runtimes, devices: devices, matchedBuilds: matched, outdated: outdated, unused: unused, now: Self.now) ?? []
+    }
+
+    @Test func anUnreadableDeviceListMakesNoRuntimeSafe() {
+        #expect(Rules.safeRuntimeIdentifiers(runtimes: [runtime()], devices: nil, matchedBuilds: ["24B8117"], outdated: [Self.oldID],
+                                             unused: [Self.oldID], now: Self.now) == nil)
+        #expect(SystemDataParsers.readableSimulatorDevices(Data("garbage".utf8)) == nil)
+        #expect(SystemDataParsers.readableSimulatorRuntimes(Data("garbage".utf8)) == nil)
     }
 
     // MARK: Runtimes
@@ -81,6 +88,8 @@ import Testing
         #expect(try #require(SystemDataParsers.pairedDevices(Data(legacy.utf8))) == [.init(productType: "Watch7,1", version: [11, 2], build: "23S100")])
         #expect(SystemDataParsers.pairedDevices(Data("not json".utf8)) == nil)
         #expect(SystemDataParsers.pairedDevices(Data(#"{"result":{}}"#.utf8)) == nil)
+        let unreadable = #"{"result":{"devices":[{"properties":{"hardware":{"reality":"physical","productType":"iPhone19,7"},"software":{}}}]}}"#
+        #expect(SystemDataParsers.pairedDevices(Data(unreadable.utf8)) == nil, "a physical device without a version voids the list")
         #expect(SystemDataParsers.pairedDevices(Data(#"{"result":{"devices":[]}}"#.utf8)) == [])
     }
 
@@ -243,12 +252,37 @@ import Testing
     @Test func aCustomCompilationCacheLocationFromXcodesSettingsIsIncluded() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
-        try write("Caches/XcodeCompilation/a.bin", in: home, megabytes: 2)
+        try write("Caches/XcodeCompilation/builtin/v1.1/a.bin", in: home, megabytes: 2)
+        try write("Caches/XcodeCompilation/generic/v1.1/b.bin", in: home, megabytes: 1)
         let custom = home.path + "/Caches/XcodeCompilation"
         let report = await scan(home: home) { executable, arguments in
             executable == "/usr/bin/defaults" && arguments.last == "IDECustomCompilationCacheLocation" ? custom + "\n" : nil
         }
-        #expect(report.items.first { $0.id == "xcode.compilationCache" }?.paths == [custom])
+        #expect(report.items.first { $0.id == "xcode.compilationCache" }?.paths == [custom + "/builtin", custom + "/generic"],
+                "the stores go, the chosen folder stays")
+    }
+
+    @Test func aCustomLocationHoldingOtherFilesIsNotACache() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Work/Projects/builtin/v1.1/a.bin", in: home, megabytes: 2)
+        try write("Work/Projects/notes.txt", in: home, megabytes: 1)
+        let custom = home.path + "/Work/Projects"
+        let report = await scan(home: home) { executable, arguments in
+            executable == "/usr/bin/defaults" && arguments.last == "IDECustomCompilationCacheLocation" ? custom + "\n" : nil
+        }
+        #expect(report.items.first { $0.id == "xcode.compilationCache" } == nil)
+    }
+
+    @Test func customCacheStoresAreTheKnownFoldersAndNeverDerivedData() {
+        let derived = "/Users/me/Library/Developer/Xcode/DerivedData"
+        #expect(SystemDataXcodeRules.customCompilationCacheStores("/Users/me/C", entries: ["builtin", "generic", ".DS_Store"], derivedData: derived)
+                == ["/Users/me/C/builtin", "/Users/me/C/generic"])
+        #expect(SystemDataXcodeRules.customCompilationCacheStores("/Users/me/C", entries: ["builtin", "src"], derivedData: derived) == nil)
+        #expect(SystemDataXcodeRules.customCompilationCacheStores("/Users/me/C", entries: [".DS_Store"], derivedData: derived) == nil)
+        for overlapping in [derived, derived + "/Sub", "/Users/me/Library/Developer"] {
+            #expect(SystemDataXcodeRules.customCompilationCacheStores(overlapping, entries: ["builtin"], derivedData: derived) == nil, "\(overlapping)")
+        }
     }
 
     @Test func previewDevicesAreRemovedThroughSimctlWhileXcodeIsClosed() async throws {
@@ -279,6 +313,43 @@ import Testing
         #expect(runtime.action == .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "runtime", "delete", id])), "deleted by identifier, never by a filter")
     }
 
+    @Test func aSafeRuntimeIsProvedAgainWithSimctlBeforeItGoes() async throws {
+        let id = "55C87D17-CC93-4CBF-BD1A-E576F74DFC6B"
+        let runtimeJSON = #"{"\#(id)":{"identifier":"\#(id)","deletable":true,"platformIdentifier":"com.apple.platform.iphonesimulator","runtimeIdentifier":"com.apple.CoreSimulator.SimRuntime.iOS-26-0","sizeBytes":8000000000,"state":"Ready","version":"26.0","build":"23A300","lastUsedAt":"2025-01-01T00:00:00Z"}}"#
+        func env(devices: String?, dryRun: String? = "Would delete \(id)") -> SystemDataEnvironment {
+            SystemDataEnvironment(run: { _, arguments in
+                if arguments.contains("--dry-run") { return dryRun }
+                if arguments.starts(with: ["simctl", "runtime", "match"]) { return #"{"iphoneos27.2":{"chosenRuntimeBuild":"24B8117"}}"# }
+                if arguments.starts(with: ["simctl", "runtime", "list"]) { return runtimeJSON }
+                if arguments.starts(with: ["simctl", "list"]) { return devices }
+                return nil
+            })
+        }
+        let item = SystemDataItem(id: "simulator.runtime.\(id)", group: .simulators, title: "r", detail: "", safety: .safe, regeneration: .downloadsAgain,
+                                  paths: [], sizeBytes: 1, action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "runtime", "delete", id])))
+        #expect(await SystemDataReproof.decide(item, env: env(devices: #"{"devices":{}}"#)) == true)
+        let booted = #"{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-0":[{"udid":"\#(UUID().uuidString)","dataPath":"/x","state":"Booted"}]}}"#
+        #expect(await SystemDataReproof.decide(item, env: env(devices: booted)) == false, "a simulator booted since the scan")
+        #expect(await SystemDataReproof.decide(item, env: env(devices: #"{"devices":{}}"#, dryRun: "No matching images")) == false)
+        #expect(await SystemDataReproof.decide(item, env: env(devices: nil)) == nil, "simctl did not answer")
+    }
+
+    @Test func staleDeviceSupportIsProvedAgainAgainstTheDevicesPairedNow() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        for name in ["iPhone19,7 27.0 (24A300)", "iPhone19,7 27.2.1 (24B156)"] {
+            try write("Library/Developer/Xcode/iOS DeviceSupport/\(name)/Symbols/dyld", in: home)
+        }
+        let report = await scan(home: home) { _, arguments in arguments.first == "devicectl" ? Self.devicectl : nil }
+        let stale = try #require(report.items.first { $0.id == "xcode.deviceSupport.stale" })
+        let now = SystemDataEnvironment(home: home, run: { _, arguments in arguments.first == "devicectl" ? Self.devicectl : nil })
+        #expect(await SystemDataReproof.decide(stale, env: now) == true)
+        let oldPhone = Self.devicectl.replacingOccurrences(of: "\"27.1\"", with: "\"27.0\"").replacingOccurrences(of: "24A500", with: "24A300")
+        #expect(await SystemDataReproof.decide(stale, env: SystemDataEnvironment(home: home, run: { _, _ in oldPhone })) == false,
+                "a device on that version was paired since the scan")
+        #expect(await SystemDataReproof.decide(stale, env: SystemDataEnvironment(home: home, run: { _, _ in nil })) == nil)
+    }
+
     @Test func hidingAnOldRowKeepsTheRowsItBecameHidden() {
         #expect(SystemDataScanner.isHidden("xcode.deviceSupport.stale", in: ["xcode.deviceSupport"]))
         #expect(SystemDataScanner.isHidden("xcode.archives.superseded", in: ["xcode.archives"]))
@@ -294,8 +365,16 @@ import Testing
                        paths: [], sizeBytes: size, action: .run(SystemDataCommand("/usr/bin/xcrun", arguments)))
     }
 
+    @Test func anUnknownSimulatorCountRefusesARuntimeDeleteButNotAnErase() async {
+        let remover = SystemDataRemover(runCommand: { _, _ in (0, "") }, bootedSimulatorCount: { nil }, freeSpace: { nil }, reprove: { _ in true })
+        let runtime = await remover.remove([item(["simctl", "runtime", "delete", "ABC"])], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(runtime?.status == .skipped && runtime?.error == SystemDataRemovalError.simulatorsOpenForRuntime.localizedDescription)
+        let erase = await remover.remove([item(["simctl", "erase", "ABC"])], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(erase?.status == .removed)
+    }
+
     @Test func aRuntimeIsNotDeletedUnderABootedSimulator() async {
-        let remover = SystemDataRemover(runCommand: { _, _ in (0, "") }, bootedSimulatorCount: { 1 })
+        let remover = SystemDataRemover(runCommand: { _, _ in (0, "") }, bootedSimulatorCount: { 1 }, reprove: { _ in true })
         let outcome = await remover.remove([item(["simctl", "runtime", "delete", "X"])], mode: .deletePermanently, administratorPrompt: nil).first
         #expect(outcome?.error == SystemDataRemovalError.simulatorsOpenForRuntime.localizedDescription)
     }

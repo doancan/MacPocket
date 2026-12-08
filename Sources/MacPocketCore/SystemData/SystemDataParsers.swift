@@ -53,8 +53,11 @@ enum SystemDataParsers {
 
     // MARK: Simulators
 
-    static func simulatorRuntimes(_ data: Data) -> [SimulatorRuntime] {
-        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: [String: Any]] else { return [] }
+    static func simulatorRuntimes(_ data: Data) -> [SimulatorRuntime] { readableSimulatorRuntimes(data) ?? [] }
+
+    /// Nil when the answer is not simctl's runtime list at all.
+    static func readableSimulatorRuntimes(_ data: Data) -> [SimulatorRuntime]? {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: [String: Any]] else { return nil }
         return root.compactMap { key, value -> SimulatorRuntime? in
             guard let identifier = (value["identifier"] as? String) ?? Optional(key), isUUID(identifier),
                   let runtime = value["runtimeIdentifier"] as? String,
@@ -88,7 +91,9 @@ enum SystemDataParsers {
     static func pairedDevices(_ data: Data) -> [PairedDevice]? {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let devices = (root["result"] as? [String: Any])?["devices"] as? [[String: Any]] else { return nil }
-        return devices.compactMap { device -> PairedDevice? in
+        // A physical device that cannot be read voids the whole list: its device support could otherwise look stale.
+        var paired: [PairedDevice] = []
+        for device in devices {
             // `properties` replaces the deprecated `hardwareProperties`/`deviceProperties`; either may be the one present.
             let current = device["properties"] as? [String: Any] ?? [:]
             let hardware = current["hardware"] as? [String: Any] ?? device["hardwareProperties"] as? [String: Any] ?? [:]
@@ -97,15 +102,20 @@ enum SystemDataParsers {
             let version = ((software["osVersionNumber"] as? [String: Any])?["stringValue"] as? String) ?? legacy["osVersionNumber"] as? String
             let build = (((software["osBuildVersions"] as? [String: Any])?["buildVersion"] as? [String: Any])?["name"] as? String)
                 ?? legacy["osBuildUpdate"] as? String
-            guard (hardware["reality"] as? String) == "physical", let productType = hardware["productType"] as? String,
-                  let version, let build else { return nil }
-            return PairedDevice(productType: productType, version: version.split(separator: ".").compactMap { Int($0) }, build: build)
+            guard (hardware["reality"] as? String) == "physical" else { continue }
+            let numbers = version?.split(separator: ".").map { Int($0) } ?? []
+            guard let productType = hardware["productType"] as? String, let build, !numbers.isEmpty, !numbers.contains(nil) else { return nil }
+            paired.append(PairedDevice(productType: productType, version: numbers.compactMap { $0 }, build: build))
         }
+        return paired
     }
 
-    static func simulatorDevices(_ data: Data) -> [SimulatorDevice] {
+    static func simulatorDevices(_ data: Data) -> [SimulatorDevice] { readableSimulatorDevices(data) ?? [] }
+
+    /// Nil when the answer is not simctl's device list at all.
+    static func readableSimulatorDevices(_ data: Data) -> [SimulatorDevice]? {
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let byRuntime = root["devices"] as? [String: [[String: Any]]] else { return [] }
+              let byRuntime = root["devices"] as? [String: [[String: Any]]] else { return nil }
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let plain = ISO8601DateFormatter()

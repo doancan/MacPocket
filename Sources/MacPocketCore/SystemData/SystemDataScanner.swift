@@ -364,22 +364,12 @@ public actor SystemDataScanner {
 
     static func simulatorItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry) async -> [SystemDataItem] {
         var items: [SystemDataItem] = []
-        // Three independent simctl processes; together they take as long as the slowest instead of the sum.
-        async let runtimeOutput = env.run("/usr/bin/xcrun", ["simctl", "runtime", "list", "-j"])
-        async let deviceOutput = env.run("/usr/bin/xcrun", ["simctl", "list", "devices", "-j"])
-        async let matchOutput = env.run("/usr/bin/xcrun", ["simctl", "runtime", "match", "list", "-j"])
-        // simctl's own verdicts, only previewed: the delete itself names one runtime at a time.
-        async let outdatedOutput = env.run("/usr/bin/xcrun", ["simctl", "runtime", "delete", "--outdated", "--dry-run"])
-        async let unusedOutput = env.run("/usr/bin/xcrun", ["simctl", "runtime", "delete", "--notUsedSinceDays",
-                                                            String(SystemDataXcodeRules.runtimeUnusedDays), "--dry-run"])
-        let (runtimeJSON, deviceJSON, matchJSON, outdatedText, unusedText) = await (runtimeOutput, deviceOutput, matchOutput, outdatedOutput, unusedOutput)
-        let matchedBuilds = matchJSON.flatMap { SystemDataParsers.matchedRuntimeBuilds(Data($0.utf8)) }
-        let devices = deviceJSON.map { SystemDataParsers.simulatorDevices(Data($0.utf8)) } ?? []
-        let runtimes = runtimeJSON.map { SystemDataParsers.simulatorRuntimes(Data($0.utf8)) } ?? []
-        let safeRuntimes = SystemDataXcodeRules.safeRuntimeIdentifiers(
-            runtimes: runtimes, devices: devices, matchedBuilds: matchedBuilds,
-            outdated: SystemDataXcodeRules.listedRuntimeIdentifiers(dryRunOutput: outdatedText, among: runtimes),
-            unused: SystemDataXcodeRules.listedRuntimeIdentifiers(dryRunOutput: unusedText, among: runtimes), now: env.now())
+        let verdicts = await runtimeVerdicts(env: env)
+        let devices = verdicts.devices ?? []
+        let runtimes = verdicts.runtimes
+        let matchedBuilds = verdicts.matchedBuilds
+        let safeRuntimes = verdicts.safe ?? []
+        let downloadCost = { (bytes: Int64) in ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
 
         for runtime in runtimes where runtime.deletable && runtime.sizeBytes > 0 {
             let users = devices.filter { $0.runtimeIdentifier == runtime.runtimeIdentifier }
@@ -390,6 +380,8 @@ public actor SystemDataScanner {
             let isSafe = safeRuntimes.contains(runtime.identifier)
             let detail: String = if isSafe {
                 String(localized: "Aynı türün daha yeni bir sürümü var, \(SystemDataXcodeRules.runtimeUnusedDays) gündür kullanılmadı ve seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; Apple’ın simctl aracıyla kaldırılır.")
+            } else if verdicts.devices == nil {
+                String(localized: "Simülatör aygıtları okunamadı; bu sürümü kullanan aygıt olup olmadığı doğrulanamadı.")
             } else { switch (unmatched, users.isEmpty) {
             case (true, true):
                 String(localized: "Seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor ve bağlı simülatör aygıtı yok. Xcode güncellemeleri bunları geride bırakır.")
@@ -408,7 +400,8 @@ public actor SystemDataScanner {
                 safety: isSafe ? .safe : .review, regeneration: .downloadsAgain, paths: [], sizeBytes: runtime.sizeBytes,
                 lastActivity: lastUsed ?? runtime.lastUsed,
                 action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "runtime", "delete", runtime.identifier])),
-                warning: inUse ? String(localized: "Bu sürümde açık bir simülatör var.") : nil))
+                warning: inUse ? String(localized: "Bu sürümde açık bir simülatör var.")
+                    : String(localized: "Gerekirse \(downloadCost(runtime.sizeBytes)) yeniden indirilir; bu sürümdeki simülatörler açılamaz.")))
         }
 
         let unavailable = devices.filter { !$0.isAvailable }
@@ -432,9 +425,38 @@ public actor SystemDataScanner {
                 safety: .review, regeneration: .doesNotReturn, paths: [], sizeBytes: deviceBytes,
                 lastActivity: available.compactMap(\.lastBooted).max(),
                 action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "erase", "all"])),
-                warning: available.contains(where: \.isBooted) ? String(localized: "Açık bir simülatör var; önce kapat.") : nil))
+                warning: available.contains(where: \.isBooted) ? String(localized: "Açık bir simülatör var; önce kapat.")
+                    : String(localized: "Simülatörlerdeki uygulama verileri ve girişler geri gelmez.")))
         }
         return items
+    }
+
+    /// What simctl says about runtimes now. `safe` is nil when any of its answers is missing.
+    struct RuntimeVerdicts {
+        let runtimes: [SystemDataParsers.SimulatorRuntime]
+        let devices: [SystemDataParsers.SimulatorDevice]?
+        let matchedBuilds: Set<String>?
+        let safe: Set<String>?
+    }
+
+    static func runtimeVerdicts(env: SystemDataEnvironment) async -> RuntimeVerdicts {
+        // Independent simctl processes; together they take as long as the slowest instead of the sum.
+        async let runtimeOutput = env.run("/usr/bin/xcrun", ["simctl", "runtime", "list", "-j"])
+        async let deviceOutput = env.run("/usr/bin/xcrun", ["simctl", "list", "devices", "-j"])
+        async let matchOutput = env.run("/usr/bin/xcrun", ["simctl", "runtime", "match", "list", "-j"])
+        // simctl's own verdicts, only previewed: the delete itself names one runtime at a time.
+        async let outdatedOutput = env.run("/usr/bin/xcrun", ["simctl", "runtime", "delete", "--outdated", "--dry-run"])
+        async let unusedOutput = env.run("/usr/bin/xcrun", ["simctl", "runtime", "delete", "--notUsedSinceDays",
+                                                            String(SystemDataXcodeRules.runtimeUnusedDays), "--dry-run"])
+        let (runtimeJSON, deviceJSON, matchJSON, outdatedText, unusedText) = await (runtimeOutput, deviceOutput, matchOutput, outdatedOutput, unusedOutput)
+        let matchedBuilds = matchJSON.flatMap { SystemDataParsers.matchedRuntimeBuilds(Data($0.utf8)) }
+        let devices = deviceJSON.flatMap { SystemDataParsers.readableSimulatorDevices(Data($0.utf8)) }
+        let runtimes = runtimeJSON.flatMap { SystemDataParsers.readableSimulatorRuntimes(Data($0.utf8)) }
+        let safe = SystemDataXcodeRules.safeRuntimeIdentifiers(
+            runtimes: runtimes, devices: devices, matchedBuilds: matchedBuilds,
+            outdated: SystemDataXcodeRules.listedRuntimeIdentifiers(dryRunOutput: outdatedText, among: runtimes ?? []),
+            unused: SystemDataXcodeRules.listedRuntimeIdentifiers(dryRunOutput: unusedText, among: runtimes ?? []), now: env.now())
+        return RuntimeVerdicts(runtimes: runtimes ?? [], devices: devices, matchedBuilds: matchedBuilds, safe: safe)
     }
 
     // MARK: Docker

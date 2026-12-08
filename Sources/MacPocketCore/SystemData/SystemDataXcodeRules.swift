@@ -20,9 +20,10 @@ enum SystemDataXcodeRules {
     /// runtime as both outdated and unused for 30 days, no SDK of the selected Xcode is matched to its build, it
     /// was last used over 30 days ago (never-used runtimes stay, since that date is unknown), and no simulator on
     /// it is booted or was booted within those days.
-    static func safeRuntimeIdentifiers(runtimes: [SystemDataParsers.SimulatorRuntime], devices: [SystemDataParsers.SimulatorDevice],
-                                       matchedBuilds: Set<String>?, outdated: Set<String>?, unused: Set<String>?, now: Date) -> Set<String> {
-        guard let matchedBuilds, let outdated, let unused else { return [] }
+    /// Nil when any answer is missing: then no runtime can be called Safe or proved Safe again.
+    static func safeRuntimeIdentifiers(runtimes: [SystemDataParsers.SimulatorRuntime]?, devices: [SystemDataParsers.SimulatorDevice]?,
+                                       matchedBuilds: Set<String>?, outdated: Set<String>?, unused: Set<String>?, now: Date) -> Set<String>? {
+        guard let runtimes, let devices, let matchedBuilds, let outdated, let unused else { return nil }
         let cutoff = now.addingTimeInterval(-Double(runtimeUnusedDays) * 86_400)
         return Set(runtimes.filter { runtime in
             guard runtime.deletable, !runtime.build.isEmpty, !matchedBuilds.contains(runtime.build),
@@ -122,6 +123,20 @@ enum SystemDataXcodeRules {
         }
         return nil
     }
+
+    /// The folders Xcode's compilation cache keeps at its top level.
+    static let compilationCacheStores: Set<String> = ["builtin", "generic"]
+    private static let finderMetadata: Set<String> = [".DS_Store"]
+
+    /// The cache stores inside a custom location, removed one by one so the chosen folder itself stays. Nil when
+    /// the folder holds anything else, or overlaps DerivedData, whose rows already cover it: then it is someone's
+    /// folder, not a cache.
+    static func customCompilationCacheStores(_ path: String, entries: [String], derivedData: String) -> [String]? {
+        guard path != derivedData, !path.hasPrefix(derivedData + "/"), !derivedData.hasPrefix(path + "/") else { return nil }
+        let names = Set(entries).subtracting(finderMetadata)
+        guard !names.isEmpty, names.isSubset(of: compilationCacheStores) else { return nil }
+        return names.sorted().map { path + "/" + $0 }
+    }
 }
 
 extension SystemDataScanner {
@@ -150,19 +165,29 @@ extension SystemDataScanner {
     /// Xcode 26's compilation cache, in DerivedData or where Xcode's settings put it, as its own Safe row.
     static func compilationCacheItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                                       completeness: ScanCompleteness) async -> [SystemDataItem] {
-        var paths: [String] = []
-        let inDerivedData = env.home.appending(path: SystemDataDerivedData.rootPath + "/" + compilationCacheFolderName, directoryHint: .isDirectory)
-        if SystemDataCatalog.isUnlinked(inDerivedData, home: env.home), let path = existingCanonicalPath(inDerivedData) { paths.append(path) }
-        let setting = await env.run("/usr/bin/defaults", ["read", xcodeBundleID, "IDECustomCompilationCacheLocation"])
-        if let custom = SystemDataXcodeRules.customCompilationCache(setting, home: env.home.path, canonical: { existingCanonicalPath(URL(fileURLWithPath: $0)) }),
-           SystemDataProjectFinder.isRealDirectory(custom), !paths.contains(custom) {
-            paths.append(custom)
-        }
+        let paths = await compilationCachePaths(env: env)
         let probe = SystemDataProbe(
             id: "xcode.compilationCache", group: .xcode, title: String(localized: "Xcode derleme önbelleği"),
             detail: String(localized: "Xcode’un projeler arasında paylaştığı derlenmiş modül önbelleği; sonraki derlemede yeniden oluşur, ilk derleme biraz uzar."),
             safety: .safe, regeneration: .rebuildsLocally, locations: [], action: .removeFolder, busyBundleIDs: [xcodeBundleID])
         return await measure(probe, paths: paths, control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
+    }
+
+    /// The cache folders as they are now: DerivedData's, and the stores in the location Xcode's settings name.
+    static func compilationCachePaths(env: SystemDataEnvironment) async -> [String] {
+        var paths: [String] = []
+        let inDerivedData = env.home.appending(path: SystemDataDerivedData.rootPath + "/" + compilationCacheFolderName, directoryHint: .isDirectory)
+        if SystemDataCatalog.isUnlinked(inDerivedData, home: env.home), let path = existingCanonicalPath(inDerivedData) { paths.append(path) }
+        let setting = await env.run("/usr/bin/defaults", ["read", xcodeBundleID, "IDECustomCompilationCacheLocation"])
+        let derivedData = env.home.appending(path: SystemDataDerivedData.rootPath, directoryHint: .isDirectory)
+        if let custom = SystemDataXcodeRules.customCompilationCache(setting, home: env.home.path, canonical: { existingCanonicalPath(URL(fileURLWithPath: $0)) }),
+           SystemDataProjectFinder.isRealDirectory(custom),
+           let entries = try? FileManager.default.contentsOfDirectory(atPath: custom),
+           let stores = SystemDataXcodeRules.customCompilationCacheStores(
+               custom, entries: entries, derivedData: existingCanonicalPath(derivedData) ?? derivedData.path) {
+            paths += stores.filter(SystemDataProjectFinder.isRealDirectory)
+        }
+        return paths
     }
 
     // MARK: Device support
@@ -173,18 +198,9 @@ extension SystemDataScanner {
     /// row to pick by hand for the rest.
     static func deviceSupportItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
                                    completeness: ScanCompleteness) async -> [SystemDataItem] {
-        let xcodeFolder = env.home.appending(path: "Library/Developer/Xcode", directoryHint: .isDirectory)
-        var all: [(name: String, path: String, platform: String)] = []
-        for platform in deviceSupportFolders {
-            let url = xcodeFolder.appending(path: platform, directoryHint: .isDirectory)
-            guard SystemDataCatalog.isUnlinked(url, home: env.home) else { continue }
-            all += childFolders(of: url).map { ($0.name, $0.path, platform) }
-        }
+        let (all, knownStale) = await deviceSupport(env: env)
         guard !all.isEmpty else { return [] }
-        let parsed = all.compactMap { SystemDataXcodeRules.deviceSupportFolder(name: $0.name, path: $0.path, platformFolder: $0.platform) }
-        let devices = await env.run("/usr/bin/xcrun", ["devicectl", "list", "devices", "--json-output", "/dev/stdout", "-q"])
-            .flatMap { SystemDataParsers.pairedDevices(Data($0.utf8)) }
-        let stale = Set(SystemDataXcodeRules.staleDeviceSupport(parsed, pairedDevices: devices).map(\.path))
+        let stale = knownStale ?? []
         let staleProbe = SystemDataProbe(
             id: "xcode.deviceSupport.stale", group: .xcode, title: String(localized: "Eski aygıt desteği dosyaları"),
             detail: String(localized: "Aynı aygıt türünün daha yeni bir sürümü olan ve eşlenmiş hiçbir aygıtın kullanmadığı simge dosyaları; o sürümde bir aygıt bağlanırsa yeniden oluşur."),
@@ -192,13 +208,32 @@ extension SystemDataScanner {
         let keptProbe = SystemDataProbe(
             id: "xcode.deviceSupport", group: .xcode, title: String(localized: "Aygıt desteği dosyaları"),
             detail: String(localized: "Bağladığın iPhone, iPad, Watch ve TV aygıtlarının simge dosyaları; her aygıt türünün en yenisi ve eşlenmiş aygıtların sürümleri. Aygıt yeniden bağlanınca oluşur ve ilk bağlanma yavaş olur."),
-            safety: .review, regeneration: .rebuildsLocally, locations: [], action: .removeFolder, busyBundleIDs: [xcodeBundleID])
+            safety: .review, regeneration: .rebuildsLocally, locations: [], action: .removeFolder,
+            warning: String(localized: "Bu aygıtlardan biri yeniden bağlanınca Xcode simge dosyalarını baştan kopyalar; ilk bağlantı uzun sürer."),
+            busyBundleIDs: [xcodeBundleID])
         var items: [SystemDataItem] = []
-        if let item = await measure(staleProbe, paths: all.map(\.path).filter(stale.contains), control: control, links: links,
+        if let item = await measure(staleProbe, paths: all.filter(stale.contains), control: control, links: links,
                                     completeness: completeness, flags: env.fileFlags) { items.append(item) }
-        if let item = await measure(keptProbe, paths: all.map(\.path).filter { !stale.contains($0) }, control: control, links: links,
+        if let item = await measure(keptProbe, paths: all.filter { !stale.contains($0) }, control: control, links: links,
                                     completeness: completeness, flags: env.fileFlags) { items.append(item) }
         return items
+    }
+
+    /// Every device support folder, and the stale ones among them; nil stale when the paired devices cannot be
+    /// read.
+    static func deviceSupport(env: SystemDataEnvironment) async -> (all: [String], stale: Set<String>?) {
+        let xcodeFolder = env.home.appending(path: "Library/Developer/Xcode", directoryHint: .isDirectory)
+        var all: [(name: String, path: String, platform: String)] = []
+        for platform in deviceSupportFolders {
+            let url = xcodeFolder.appending(path: platform, directoryHint: .isDirectory)
+            guard SystemDataCatalog.isUnlinked(url, home: env.home) else { continue }
+            all += childFolders(of: url).map { ($0.name, $0.path, platform) }
+        }
+        guard !all.isEmpty else { return ([], []) }
+        let parsed = all.compactMap { SystemDataXcodeRules.deviceSupportFolder(name: $0.name, path: $0.path, platformFolder: $0.platform) }
+        guard let devices = await env.run("/usr/bin/xcrun", ["devicectl", "list", "devices", "--json-output", "/dev/stdout", "-q"])
+            .flatMap({ SystemDataParsers.pairedDevices(Data($0.utf8)) }) else { return (all.map(\.path), nil) }
+        return (all.map(\.path), Set(SystemDataXcodeRules.staleDeviceSupport(parsed, pairedDevices: devices).map(\.path)))
     }
 
     // MARK: Archives
@@ -221,7 +256,9 @@ extension SystemDataScanner {
         let olderProbe = SystemDataProbe(
             id: "xcode.archives.superseded", group: .xcode, title: String(localized: "Eski Xcode arşivleri"),
             detail: String(localized: "Aynı uygulama sürümünün daha yeni bir arşivi olan eski derlemeler. Her sürümün en yeni arşivi ve dSYM dosyaları korunur; bu derlemelerin hata raporlarını çözmen gerekmiyorsa kaldırabilirsin."),
-            safety: .review, regeneration: .doesNotReturn, locations: [], action: .removeFolder, busyBundleIDs: [xcodeBundleID])
+            safety: .review, regeneration: .doesNotReturn, locations: [], action: .removeFolder,
+            warning: String(localized: "dSYM dosyaları da silinir; bu derlemelerin çökme raporları artık çözülemez."),
+            busyBundleIDs: [xcodeBundleID])
         if let item = await measure(olderProbe, paths: superseded, control: control, links: links, completeness: completeness, flags: env.fileFlags) {
             items.append(item)
         }
@@ -239,5 +276,30 @@ extension SystemDataScanner {
                 busyBundleIDs: [xcodeBundleID]))
         }
         return items
+    }
+}
+
+// MARK: - Removal time
+
+extension SystemDataXcodeRules {
+    static let runtimePrefix = "simulator.runtime."
+
+    /// A Safe runtime row still holds when simctl, asked again, gives the same verdict for the same runtime.
+    static func reproveRuntime(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool? {
+        let identifier = String(item.id.dropFirst(runtimePrefix.count))
+        guard item.action == .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "runtime", "delete", identifier])) else { return false }
+        return await SystemDataScanner.runtimeVerdicts(env: env).safe?.contains(identifier)
+    }
+
+    /// The stale device support row holds while every folder in it is still stale for the devices paired now.
+    static func reproveDeviceSupport(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool? {
+        guard let stale = await SystemDataScanner.deviceSupport(env: env).stale else { return nil }
+        return !item.paths.isEmpty && Set(item.paths).isSubset(of: stale)
+    }
+
+    /// The compilation cache row holds while its folders are still the cache folders Xcode's settings point to.
+    static func reproveCompilationCache(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool? {
+        let current = Set(await SystemDataScanner.compilationCachePaths(env: env))
+        return !item.paths.isEmpty && Set(item.paths).isSubset(of: current)
     }
 }
