@@ -239,6 +239,13 @@ import SwiftUI
             checks["everyControlHasAnAccessibleName"] = unlabeled.isEmpty && controls.count > 10
             details0 = details
 
+            // The settings tabs, for a look at their toggles and captions.
+            for tab in [SystemDataViewModel.Tab.projects, .automation] {
+                model.tab = tab
+                try? await Task.sleep(for: .milliseconds(500))
+                snapshot(window.contentView, to: output.appending(path: "tab-\(tab.rawValue)\(dark ? "-dark" : "").png"))
+            }
+
             // ⌘F lands in the search field from any tab.
             model.tab = .automation
             try? await Task.sleep(for: .milliseconds(300))
