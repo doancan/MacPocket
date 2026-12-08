@@ -90,7 +90,14 @@ final class DeveloperRenderTests: XCTestCase {
         let home = NSHomeDirectory()
         let paths = ["Storefront", "MacApp", "api-server", "legacy-tool"].map { home + "/Projects/" + $0 }
         let footprints = [SystemDataProjectFootprint(path: paths[0], name: "", items: [], bytes: 1_840_000_000, idleDays: 0, isDeleted: false)]
-        let model = ProjectsBoardModel(scanner: GitProjectScanner(runner: FixtureGit()), findRepositories: { paths }, footprints: { footprints })
+        let servers = [
+            LocalServer(owner: PortOwner(pid: 41, command: "node", sockets: [ListeningSocket(transport: .tcp, address: "*", port: 5173, isIPv6: false)]),
+                        workingDirectory: paths[0], kind: .vite),
+            LocalServer(owner: PortOwner(pid: 42, command: "ollama", sockets: [ListeningSocket(transport: .tcp, address: "127.0.0.1", port: 11434, isIPv6: false)]),
+                        workingDirectory: nil, kind: .ollama),
+        ]
+        let model = ProjectsBoardModel(scanner: GitProjectScanner(runner: FixtureGit()), findRepositories: { paths }, footprints: { footprints },
+                                       scanServers: { LocalServerScan(servers: servers, lanAddress: "192.168.1.20") })
         await model.load()
         let selection = Binding.constant(DeveloperTab.projects)
         try PageRenderHarness.render(VStack(alignment: .leading, spacing: PocketSpacing.l) {

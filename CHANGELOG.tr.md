@@ -25,6 +25,10 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Geliştirici:** Projeler hiç push edilmemiş dalları, stash’leri ve varsayılan dala birleşmiş worktree’leri listeler; ilgi isteyenler için filtre vardır.
 - **Geliştirici:** Her proje son Disk Temizleyici taramasındaki build klasörü boyutunu gösterir; Finder’da, terminalde ya da düzenleyicide açılır.
 - **Geliştirici:** Projeler, kendi git ayarları program çalıştıracak ya da başka kullanıcıya ait bir depoyu okumaz ve nedenini gösterir.
+- **Port Yöneticisi:** Dinleyen her süreç proje klasörünü ve çalıştırdığı sunucuyu (Vite, Next.js, Rails, Ollama…) gösterir; Aç düğmesi vardır.
+- **Port Yöneticisi:** Ağdan erişilebilen sunucular yerel ağdaki adreslerini ve telefondan açmak için QR kodunu gösterir.
+- **Port Yöneticisi:** Durdurmadan önce PID’nin hâlâ aynı sürece ait olduğu denetlenir; Ollama ya da LM Studio’da modelin bellekten çıkacağı söylenir.
+- **Geliştirici:** Projeler sekmesi projelerinde çalışan geliştirme sunucularını portu ve Aç düğmesiyle listeler.
 
 ### Fixed
 - **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.
