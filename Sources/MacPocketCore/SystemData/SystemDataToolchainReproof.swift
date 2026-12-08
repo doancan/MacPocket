@@ -51,7 +51,11 @@ extension SystemDataToolchainRules {
     /// cache. A failing or unreadable run is unknown, not "yes". The folder row (brew not installed) needs
     /// its folder.
     private static func reproveHomebrew(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool? {
-        guard case .run(let command) = item.action else { return directoriesExist(item.paths) }
+        guard case .run(let command) = item.action else {
+            // The folder row is only made without brew; once brew is there, its own cleanup is the way.
+            guard SystemDataCatalog.executable(named: "brew", in: env.toolSearchPaths) == nil else { return false }
+            return directoriesExist(item.paths)
+        }
         let cacheFolder = item.paths.first ?? env.home.appending(path: SystemDataScanner.homebrewCacheLocation).path
         guard command.executable == "/usr/bin/env", FileManager.default.isExecutableFile(atPath: command.arguments.dropFirst().first ?? ""),
               let output = await env.run(command.executable, command.arguments + ["--dry-run"]),

@@ -1210,6 +1210,10 @@ import Testing
         #expect(await answer(nil) == nil, "non-zero exit or timeout")
         #expect(await answer("garbage") == nil)
         #expect(await answer(freed + "Would remove: /opt/homebrew/Cellar/node/22.1.0 (80MB)\n") == false, "an old installed version appeared since the scan")
+        let folderRow = try #require(await scan(environment(root: home)).first)
+        #expect(folderRow.action == .removeContents && folderRow.safety == .safe)
+        #expect(await Rules.reprove(folderRow, env: environment(root: home)) == true)
+        #expect(await Rules.reprove(folderRow, env: environment(root: home, toolSearchPaths: [tools])) == false, "brew was installed since the scan")
     }
 
     @Test func aUvRowIsNeverReprovedAsSafe() async throws {
