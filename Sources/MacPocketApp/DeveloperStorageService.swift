@@ -1,0 +1,117 @@
+import AppKit
+import Foundation
+import MacPocketCore
+import UserNotifications
+
+/// Keeps moved developer tools pointing at the right place while MacPocket runs: at the developer disk while it
+/// is mounted, back at their old locations while it is away (ADR 0014). Without a record it observes nothing.
+@MainActor @Observable
+final class DeveloperStorageService {
+    static let shared = DeveloperStorageService()
+
+    /// While a setting waits for its tool to quit, the check repeats this often (`xcodebuild` is no app and
+    /// sends no quit notification).
+    static let waitingRetry: Duration = .seconds(60)
+    static let notificationIdentifier = "MacPocket.developerStorage.unplugged"
+
+    let engine: DeveloperStorageEngine
+    private(set) var record: DeveloperStorageRecord?
+    private(set) var status: DeveloperStorageStatus = .notInUse
+    private(set) var waiting: [DeveloperStorageTool: [String]] = [:]
+    private(set) var failures: [DeveloperStorageTool: String] = [:]
+    private(set) var recordError: String?
+
+    @ObservationIgnored private var stopDiskObservation: (@MainActor () -> Void)?
+    @ObservationIgnored private var quitObserver: NSObjectProtocol?
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private let mountedVolumes: @Sendable () -> [SystemDataExternalVolumes.Volume]
+
+    init(engine: DeveloperStorageEngine = DeveloperStorageEngine(),
+         mountedVolumes: @escaping @Sendable () -> [SystemDataExternalVolumes.Volume] = { SystemDataExternalVolumes.mounted() }) {
+        self.engine = engine
+        self.mountedVolumes = mountedVolumes
+    }
+
+    /// Called at launch and after every change made on the page.
+    func start() {
+        refresh()
+    }
+
+    /// Follows the volume once and starts or stops observing depending on whether anything is recorded.
+    func refresh() {
+        refreshTask?.cancel()
+        refreshTask = Task { await reconcile() }
+    }
+
+    /// Returns once the refresh started last has finished.
+    func waitForRefresh() async { await refreshTask?.value }
+
+    private func reconcile() async {
+        let volumes = await Task.detached(priority: .utility) { [mountedVolumes] in mountedVolumes() }.value
+        let outcome = await engine.reconcile(mounted: volumes)
+        guard !Task.isCancelled else { return }
+        do {
+            record = try await engine.record()
+            recordError = nil
+        } catch {
+            record = nil
+            recordError = error.localizedDescription
+        }
+        waiting = outcome.waiting
+        failures = outcome.failed
+        status = DeveloperStorageStatus(record: record, mountedUUIDs: Set(volumes.compactMap(\.uuid)), waiting: waiting.count)
+        if !outcome.fellBack.isEmpty, case .away(let name, _) = status { await notifyUnplugged(volumeName: name) }
+        if !outcome.reapplied.isEmpty, case .connected = status { withdrawUnplugged() }
+        updateObservation()
+    }
+
+    private func updateObservation() {
+        let inUse = record.map { !$0.isEmpty } ?? false
+        if inUse, stopDiskObservation == nil {
+            // The observer's first callback covers the current state, so a change missed at launch is caught.
+            stopDiskObservation = DiskChangeObservation.observe { [weak self] in self?.refresh() }
+            quitObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification,
+                                                                             object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, !self.waiting.isEmpty else { return }
+                    self.refresh()
+                }
+            }
+        } else if !inUse {
+            stopDiskObservation?()
+            stopDiskObservation = nil
+            if let quitObserver { NSWorkspace.shared.notificationCenter.removeObserver(quitObserver) }
+            quitObserver = nil
+        }
+        retryTask?.cancel()
+        retryTask = nil
+        guard !waiting.isEmpty else { return }
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.waitingRetry)
+            guard !Task.isCancelled else { return }
+            self?.refresh()
+        }
+    }
+
+    // MARK: Notification
+
+    /// Once per unplug: the identifier is fixed, so a second fallback replaces the first notice.
+    private func notifyUnplugged(volumeName: String) async {
+        guard PocketAlertNotifier.isAvailable else { return }
+        let center = UNUserNotificationCenter.current()
+        let delivered = await center.deliveredNotifications().contains { $0.request.identifier == Self.notificationIdentifier }
+        guard !delivered else { return }
+        let status = await center.notificationSettings().authorizationStatus
+        guard status == .authorized || status == .provisional else { return }
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Geliştirici diski çıkarıldı")
+        content.body = String(localized: "“\(volumeName)” takılı değil; build'ler ve önbellekler takılana kadar dahili diske gidiyor.")
+        try? await center.add(UNNotificationRequest(identifier: Self.notificationIdentifier, content: content, trigger: nil))
+    }
+
+    private func withdrawUnplugged() {
+        guard PocketAlertNotifier.isAvailable else { return }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.notificationIdentifier])
+    }
+}
