@@ -33,6 +33,21 @@ enum SystemDataXcodeRules {
         }.map(\.identifier))
     }
 
+    // MARK: Compilation cache
+
+    /// A custom compilation cache location from Xcode's settings, accepted only when it is a real folder of its
+    /// own: an absolute path without links, not the home folder or the disk root, at least two folders below
+    /// the home folder or a drive. Anything else is ignored, because removing it would take the person's files.
+    static func customCompilationCache(_ raw: String?, home: String, canonical: (String) -> String?) -> String? {
+        guard var path = raw?.trimmingCharacters(in: .whitespacesAndNewlines), path.hasPrefix("/"), !path.contains("\0") else { return nil }
+        while path.count > 1 && path.hasSuffix("/") { path.removeLast() }
+        guard !path.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }), canonical(path) == path else { return nil }
+        // A drive's own folder counts as the first level below "/Volumes".
+        for (base, minimumDepth) in [(home, 2), ("/Volumes", 3)] where path.hasPrefix(base + "/") {
+            return path.dropFirst(base.count + 1).split(separator: "/").count >= minimumDepth ? path : nil
+        }
+        return nil
+    }
 }
 
 extension SystemDataScanner {
@@ -52,5 +67,27 @@ extension SystemDataScanner {
             safety: .safe, regeneration: .rebuildsLocally, locations: [],
             action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "--set", "previews", "delete", "all"])), busyBundleIDs: [xcodeBundleID])
         return await measure(probe, paths: [path], control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
+    }
+
+    // MARK: Compilation cache
+
+    static let compilationCacheFolderName = "CompilationCache.noindex"
+
+    /// Xcode 26's compilation cache, in DerivedData or where Xcode's settings put it, as its own Safe row.
+    static func compilationCacheItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
+                                      completeness: ScanCompleteness) async -> [SystemDataItem] {
+        var paths: [String] = []
+        let inDerivedData = env.home.appending(path: SystemDataDerivedData.rootPath + "/" + compilationCacheFolderName, directoryHint: .isDirectory)
+        if SystemDataCatalog.isUnlinked(inDerivedData, home: env.home), let path = existingCanonicalPath(inDerivedData) { paths.append(path) }
+        let setting = await env.run("/usr/bin/defaults", ["read", xcodeBundleID, "IDECustomCompilationCacheLocation"])
+        if let custom = SystemDataXcodeRules.customCompilationCache(setting, home: env.home.path, canonical: { existingCanonicalPath(URL(fileURLWithPath: $0)) }),
+           SystemDataProjectFinder.isRealDirectory(custom), !paths.contains(custom) {
+            paths.append(custom)
+        }
+        let probe = SystemDataProbe(
+            id: "xcode.compilationCache", group: .xcode, title: String(localized: "Xcode derleme önbelleği"),
+            detail: String(localized: "Xcode’un projeler arasında paylaştığı derlenmiş modül önbelleği; sonraki derlemede yeniden oluşur, ilk derleme biraz uzar."),
+            safety: .safe, regeneration: .rebuildsLocally, locations: [], action: .removeFolder, busyBundleIDs: [xcodeBundleID])
+        return await measure(probe, paths: paths, control: control, links: links, completeness: completeness, flags: env.fileFlags).map { [$0] } ?? []
     }
 }

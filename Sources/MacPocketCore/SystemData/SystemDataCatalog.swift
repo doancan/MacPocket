@@ -67,7 +67,7 @@ enum SystemDataCatalog {
     // MARK: Xcode
 
     private static let xcode: [SystemDataProbe] = [
-        // DerivedData and previews are not probes: the scanner
+        // DerivedData, the compilation cache and previews are not probes: the scanner
         // splits them by rule (see derivedDataItems and SystemDataXcodeRules).
         .init(id: "xcode.deviceSupport", group: .xcode, title: String(localized: "Aygıt desteği dosyaları"),
               detail: String(localized: "Bağladığın iPhone, iPad, Watch ve TV aygıtlarının simge dosyaları; aygıt yeniden bağlanınca oluşur ve ilk bağlanma yavaş olur."),

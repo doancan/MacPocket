@@ -72,6 +72,20 @@ import Testing
         #expect(runtimes.first { $0.identifier == Self.newID }?.lastUsed == nil)
     }
 
+    // MARK: Compilation cache
+
+    @Test func aCustomCacheLocationMustBeAFolderOfItsOwn() {
+        let identity: (String) -> String? = { $0 }
+        #expect(Rules.customCompilationCache("/Users/me/Caches/Xcode/", home: "/Users/me", canonical: identity) == "/Users/me/Caches/Xcode")
+        #expect(Rules.customCompilationCache("/Volumes/Fast/Xcode/Cache", home: "/Users/me", canonical: identity) == "/Volumes/Fast/Xcode/Cache")
+        for rejected in ["/", "/Users/me", "/Users/me/Documents", "/Volumes/Fast", "/Volumes/Fast/Cache", "/Library/Caches/X/Y",
+                         "relative/path", "/Users/me/a/../b", ""] {
+            #expect(Rules.customCompilationCache(rejected, home: "/Users/me", canonical: identity) == nil, "\(rejected)")
+        }
+        #expect(Rules.customCompilationCache(nil, home: "/Users/me", canonical: identity) == nil)
+        #expect(Rules.customCompilationCache("/Users/me/link/Cache", home: "/Users/me", canonical: { _ in "/elsewhere/Cache" }) == nil,
+                "a location reached through a link is not removed")
+    }
 }
 
 /// The Xcode rows a scan builds from a fake home and canned tool output.
@@ -98,6 +112,30 @@ import Testing
             if case .finished(let finished) = event { report = finished }
         }
         return report ?? SystemDataReport(scannedAt: Date(), items: [], totalBytes: 0, freeBytes: 0, purgeableBytes: 0, complete: false)
+    }
+
+    @Test func compilationCacheIsItsOwnRowAndLeavesTheSharedDerivedDataRow() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Library/Developer/Xcode/DerivedData/CompilationCache.noindex/a.bin", in: home, megabytes: 3)
+        try write("Library/Developer/Xcode/DerivedData/ModuleCache.noindex/b.bin", in: home, megabytes: 1)
+        let report = await scan(home: home) { _, _ in nil }
+        let cache = try #require(report.items.first { $0.id == "xcode.compilationCache" })
+        #expect(cache.safety == .safe && cache.action == .removeFolder && cache.busyBundleIDs == ["com.apple.dt.Xcode"])
+        #expect(cache.sizeBytes >= 3_000_000)
+        let shared = try #require(report.items.first { $0.id == SystemDataDerivedData.remainderID })
+        #expect(shared.sizeBytes < 3_000_000 && !shared.paths.contains { $0.hasSuffix("CompilationCache.noindex") })
+    }
+
+    @Test func aCustomCompilationCacheLocationFromXcodesSettingsIsIncluded() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Caches/XcodeCompilation/a.bin", in: home, megabytes: 2)
+        let custom = home.path + "/Caches/XcodeCompilation"
+        let report = await scan(home: home) { executable, arguments in
+            executable == "/usr/bin/defaults" && arguments.last == "IDECustomCompilationCacheLocation" ? custom + "\n" : nil
+        }
+        #expect(report.items.first { $0.id == "xcode.compilationCache" }?.paths == [custom])
     }
 
     @Test func previewDevicesAreRemovedThroughSimctlWhileXcodeIsClosed() async throws {
@@ -128,6 +166,10 @@ import Testing
         #expect(runtime.action == .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "runtime", "delete", id])), "deleted by identifier, never by a filter")
     }
 
+    @Test func hidingAnOldRowKeepsTheRowsItBecameHidden() {
+        #expect(SystemDataScanner.isHidden("xcode.compilationCache", in: [SystemDataDerivedData.remainderID]))
+        #expect(!SystemDataScanner.isHidden("xcode.compilationCache", in: ["xcode.deviceSupport"]))
+    }
 }
 
 /// A runtime delete would shut a booted simulator down, so it waits until none runs.

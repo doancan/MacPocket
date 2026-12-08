@@ -183,6 +183,7 @@ public actor SystemDataScanner {
 
         enter(String(localized: "Proje derleme klasörleri aranıyor…"))
         for item in await Self.derivedDataItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.compilationCacheItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.previewItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.jetBrainsItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.inactiveXcodeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
@@ -243,7 +244,10 @@ public actor SystemDataScanner {
     static func isHidden(_ id: String, in hidden: Set<String>) -> Bool {
         if hidden.contains(id) { return true }
         if id == SystemDataDerivedData.remainderID, hidden.contains(SystemDataDerivedData.legacyID) { return true }
-        return ["ai.huggingface", SystemDataDerivedData.legacyID].contains { id.hasPrefix($0 + ".") && hidden.contains($0) }
+        // The compilation cache was part of the shared DerivedData row.
+        if id == "xcode.compilationCache", hidden.contains(SystemDataDerivedData.remainderID) || hidden.contains(SystemDataDerivedData.legacyID) { return true }
+        return ["ai.huggingface", SystemDataDerivedData.legacyID]
+            .contains { id.hasPrefix($0 + ".") && hidden.contains($0) }
     }
 
     /// True when removing the item would reach a kept path: the item is it, holds it or sits inside it.

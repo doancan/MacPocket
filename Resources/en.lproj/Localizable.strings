@@ -6392,3 +6392,5 @@
 "Açık bir simülatör var; çalışma zamanı kaldırılırsa kapanır. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices), sonra tekrar dene." = "A simulator is running and would shut down if its runtime were removed. Shut it down first (Simulator ▸ Device ▸ Shut Down All Devices), then try again.";
 "Aynı türün daha yeni bir sürümü var, %lld gündür kullanılmadı ve seçili Xcode’un hiçbir SDK’sı bu sürümle eşleşmiyor; Apple’ın simctl aracıyla kaldırılır." = "A newer version of this kind is installed, it hasn't been used for %lld days and no SDK of the selected Xcode matches it; removed with Apple's simctl tool.";
 "Canvas önizlemelerinin kullandığı simülatör kopyaları; Apple’ın simctl aracıyla silinir ve önizleme açılınca yeniden oluşur." = "Simulator copies used by canvas previews; removed with Apple's simctl tool and recreated when a preview opens.";
+"Xcode derleme önbelleği" = "Xcode compilation cache";
+"Xcode’un projeler arasında paylaştığı derlenmiş modül önbelleği; sonraki derlemede yeniden oluşur, ilk derleme biraz uzar." = "The compiled module cache Xcode shares between projects; rebuilt by the next build, which takes a little longer.";
