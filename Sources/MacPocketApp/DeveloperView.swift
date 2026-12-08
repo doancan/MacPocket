@@ -1,0 +1,56 @@
+import MacPocketCore
+import SwiftUI
+
+extension DeveloperTab {
+    var subtitle: LocalizedStringKey {
+        switch self {
+        case .storageLocation: "Geliştirici araçlarının büyük klasörleri hangi diskte, gör ve yönet."
+        case .simulators: "iOS simülatörlerini başlat, kapat, sıfırla; uygulama verisini aç, bağlantı ve bildirim gönder."
+        case .projects: "Projelerinin git durumu, build klasörleri ve çalışan yerel sunucuları."
+        }
+    }
+
+    /// One line for search results.
+    var detail: String {
+        switch self {
+        case .storageLocation: String(localized: "Xcode, Docker ve paket önbelleklerinin bulunduğu disk")
+        case .simulators: String(localized: "iOS simülatörleri: başlat, kapat, deep link, push, temiz durum çubuğu")
+        case .projects: String(localized: "Git dalları, push edilmemiş işler, worktree’ler ve build klasörleri")
+        }
+    }
+
+    /// Words people search for, in both languages.
+    var searchKeywords: String {
+        switch self {
+        case .storageLocation: "depolama yeri storage location harici disk external drive derived data xcode docker önbellek cache"
+        case .simulators: "simülatör simulator simctl ios iphone ipad cihaz device deep link openurl push bildirim notification durum çubuğu status bar"
+        case .projects: "proje project git dal branch worktree commit push build klasör folder localhost port"
+        }
+    }
+}
+
+/// Geliştirici: the tools a developer reaches for every day, one tab per job.
+struct DeveloperView: View {
+    let model: PocketModel
+    @ObservedObject private var navigation: PocketNavigation
+
+    init(model: PocketModel) {
+        self.model = model
+        navigation = model.navigation
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.l) {
+            PocketPageHeading(title: "\(PocketPage.developer.localizedTitle)", subtitle: navigation.developerTab.subtitle,
+                              icon: PocketPage.developer.icon)
+            .pocketPageSections(DeveloperTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
+                                selection: Binding(get: { navigation.developerTab }, set: { navigation.open($0) }), label: "Bölüm")
+            switch navigation.developerTab {
+            case .storageLocation: DeveloperStorageLocationView()
+            case .simulators: DeveloperSimulatorsView()
+            case .projects: DeveloperProjectsView()
+            }
+        }
+        .pocketPage()
+    }
+}

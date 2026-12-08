@@ -158,6 +158,7 @@ extension PocketPage {
         case .menuBar: String(localized: "İstatistik Çubuğu")
         // "Performans" alone already means "Performance" elsewhere; the page is "Benchmark" in English.
         case .benchmark: String(localized: "Page.benchmark", defaultValue: "Performans")
+        case .developer: String(localized: "Geliştirici")
         }
     }
 

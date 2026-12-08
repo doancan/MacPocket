@@ -5,6 +5,9 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+### Features
+- **Developer:** A new Developer page in the sidebar gathers developer tools in Storage Location, Simulators and Projects tabs.
+
 ## 1.3.5 — December 8, 2026
 
 ### Features

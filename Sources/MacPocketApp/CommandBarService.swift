@@ -184,6 +184,11 @@ final class CommandBarService: ObservableObject {
                                 keywords: tab.searchKeywords + " " + PocketPage.diskManager.localizedTitle, kind: .tool),
                   symbol: tab.symbol, target: .tool(tab.id))
         }
+        rows += DeveloperTab.allCases.map { tab in
+            Entry(search: .init(id: "tool:\(tab.id)", title: tab.localizedTitle, subtitle: tab.detail,
+                                keywords: tab.searchKeywords + " " + PocketPage.developer.localizedTitle, kind: .tool),
+                  symbol: tab.symbol, target: .tool(tab.id))
+        }
         rows += PracticalTool.allCases.map { tool in
             Entry(search: .init(id: "practical:\(tool.id)", title: tool.localizedTitle, subtitle: tool.detail,
                                 keywords: tool.id, kind: .tool), symbol: tool.symbol, target: .practical(tool))

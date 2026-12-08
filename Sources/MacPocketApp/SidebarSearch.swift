@@ -41,6 +41,11 @@ struct SidebarSearchIndex {
                               keywords: tab.searchKeywords + " " + tab.detail, kind: .tool),
                  symbol: tab.symbol, destination: .tool(tab.id))
         }
+        items += DeveloperTab.allCases.map { tab in
+            Item(entry: .init(id: "tool:" + tab.id, title: tab.localizedTitle, subtitle: PocketPage.developer.localizedTitle,
+                              keywords: tab.searchKeywords + " " + tab.detail, kind: .tool),
+                 symbol: tab.symbol, destination: .tool(tab.id))
+        }
         items += HubTool.catalog.map { tool in
             Item(entry: tool.searchEntry, symbol: tool.icon, destination: .tool(tool.id))
         }

@@ -10,7 +10,7 @@ final class PocketToolbarPolicyTests: XCTestCase {
         for page in [PocketPage.overview, .performance, .power, .menuBar] {
             XCTAssertTrue(PocketToolbarPolicy.showsMonitoringControls(page: page, tool: nil), "\(page)")
         }
-        for page in [PocketPage.diskManager, .applications, .ssh, .benchmark, .network, .tools] {
+        for page in [PocketPage.diskManager, .applications, .ssh, .benchmark, .network, .tools, .developer] {
             XCTAssertFalse(PocketToolbarPolicy.showsMonitoringControls(page: page, tool: nil), "\(page)")
         }
         XCTAssertFalse(PocketToolbarPolicy.showsMonitoringControls(page: .tools, tool: .practical))
