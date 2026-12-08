@@ -1,83 +1,29 @@
 import Foundation
 
-public enum GitCommandError: Error, Equatable, Sendable, LocalizedError {
-    /// No git without a prompt: the command line tools are not installed.
-    case gitMissing
-    case timedOut
-    case failed(String)
-
-    public var errorDescription: String? {
-        switch self {
-        case .gitMissing: String(localized: "git bulunamadı. Xcode’u ya da komut satırı araçlarını kur.")
-        case .timedOut: String(localized: "git zamanında yanıt vermedi.")
-        case .failed(let detail): detail.isEmpty ? String(localized: "git bu klasörü okuyamadı.") : detail
-        }
-    }
-}
-
-/// Runs one read-only git command in a repository. `Sendable`: repositories are read in parallel.
-public protocol GitRunning: Sendable {
-    func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String
-}
-
-/// The git that ships with Xcode or the command line tools, run directly so a missing install never brings up the
-/// "install command line tools" prompt that `/usr/bin/git` shows. Every call is read-only: no optional locks (the
-/// index is never refreshed or written), no file system monitor hook, and no pager.
-public struct SystemGit: GitRunning {
-    private let executable: String?
-
-    public init(developerDirectory: String? = SystemGit.selectedDeveloperDirectory()) {
-        let candidates = [developerDirectory.map { $0 + "/usr/bin/git" }, "/Library/Developer/CommandLineTools/usr/bin/git",
-                          "/opt/homebrew/bin/git", "/usr/local/bin/git"].compactMap { $0 }
-        executable = candidates.first(where: FileManager.default.isExecutableFile(atPath:))
-    }
-
-    /// `xcode-select -p` without running it: the link it reads, or nil.
-    public static func selectedDeveloperDirectory() -> String? {
-        (try? FileManager.default.destinationOfSymbolicLink(atPath: "/var/db/xcode_select_link"))
-            ?? (FileManager.default.fileExists(atPath: "/Applications/Xcode.app/Contents/Developer") ? "/Applications/Xcode.app/Contents/Developer" : nil)
-    }
-
-    /// Options that keep a status read from writing anything or starting a configured helper.
-    static let readOnlyOptions = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
-                                  "-c", "core.pager=cat", "-c", "color.ui=false"]
-
-    public func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String {
-        guard let executable else { throw .gitMissing }
-        let result: BoundedProcess.Result
-        do {
-            result = try await BoundedProcess.run(executable, Self.readOnlyOptions + ["-C", repository] + arguments, timeout: timeout)
-        } catch BoundedProcess.Failure.timedOut {
-            throw .timedOut
-        } catch {
-            throw .failed(error.localizedDescription)
-        }
-        guard result.status == 0 else { throw .failed(result.errorOutput.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        return result.output
-    }
-}
-
 /// One repository's result: its status, or why it could not be read.
 public enum GitProjectResult: Equatable, Sendable, Identifiable {
     case read(GitRepositoryStatus)
     case unreadable(path: String, reason: String)
+    /// Left alone before any git ran in it.
+    case skipped(path: String, reason: SafeGit.Refusal)
 
     public var id: String { path }
     public var path: String {
         switch self {
         case .read(let status): status.path
-        case .unreadable(let path, _): path
+        case .unreadable(let path, _), .skipped(let path, _): path
         }
     }
 }
 
 /// Reads many repositories with a few git processes at a time. A repository whose git metadata did not change since
-/// the last read is answered from memory for a while, so revisiting the tab costs nothing.
+/// the last read is answered from memory for half a minute, so switching tabs back and forth costs nothing; an edit to
+/// a working file changes no metadata, so the memory is kept short.
 public actor GitProjectScanner {
     static let refFormat = "%(refname)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(committerdate:unix)%00%(objectname)"
     /// Enough commits to hold every branch tip that is on no remote; bounded so a long local history stays cheap.
     static let maximumUnpushedCommits = 20_000
-    public static let cacheLifetime: TimeInterval = 300
+    public static let cacheLifetime: TimeInterval = 30
 
     private struct Cached {
         let fingerprint: [Date?]
@@ -91,7 +37,7 @@ public actor GitProjectScanner {
     private let now: @Sendable () -> Date
     private var cache: [String: Cached] = [:]
 
-    public init(runner: any GitRunning = SystemGit(), timeout: TimeInterval = 10, concurrency: Int = 4,
+    public init(runner: any GitRunning = SafeGit(), timeout: TimeInterval = 10, concurrency: Int = 4,
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.runner = runner
         self.timeout = timeout
@@ -113,20 +59,23 @@ public actor GitProjectScanner {
             }
         }
         let runner = runner, timeout = timeout
+        // The fingerprint is taken before reading, so a change made during the read is seen next time.
         let fresh = await SystemDataScanner.concurrentMap(pending, limit: concurrency) { path in
-            (path, await Self.read(path, runner: runner, timeout: timeout))
+            let fingerprint = Self.fingerprint(path)
+            return (path, fingerprint, await Self.read(path, runner: runner, timeout: timeout))
         }
-        for (path, result) in fresh {
+        for (path, fingerprint, result) in fresh {
             results[path] = result
-            cache[path] = Cached(fingerprint: Self.fingerprint(path), readAt: moment, result: result)
+            cache[path] = Cached(fingerprint: fingerprint, readAt: moment, result: result)
         }
         cache = cache.filter { repositories.contains($0.key) }
         return repositories.compactMap { results[$0] }
     }
 
     static func read(_ path: String, runner: any GitRunning, timeout: TimeInterval) async -> GitProjectResult {
+        if let reason = await runner.refusal(for: path) { return .skipped(path: path, reason: reason) }
         do {
-            let status = GitOutputParser.status(try await runner.run(["status", "--porcelain=v2", "--branch"], in: path, timeout: timeout))
+            let status = GitOutputParser.status(try await runner.run(["status", "--porcelain=v2", "--branch", "--ignore-submodules=all"], in: path, timeout: timeout))
             let refs = GitOutputParser.refs(try await runner.run(["for-each-ref", "--format=" + refFormat, "refs/heads", "refs/stash"],
                                                                 in: path, timeout: timeout))
             let worktrees = GitOutputParser.worktrees(try await runner.run(["worktree", "list", "--porcelain"], in: path, timeout: timeout))
@@ -141,7 +90,7 @@ public actor GitProjectScanner {
             var merged: Set<String> = []
             if let defaultBranch {
                 merged = GitOutputParser.branchNames(try await runner.run(["for-each-ref", "--format=%(refname)", "--merged=" + defaultBranch,
-                                                                           "refs/heads"], in: path, timeout: timeout))
+                                                                           "--no-contains=" + defaultBranch, "refs/heads"], in: path, timeout: timeout))
             }
             return .read(GitOutputParser.repository(path: path, status: status, refs: refs, worktrees: worktrees, merged: merged,
                                                     commitsOnNoRemote: commitsOnNoRemote, defaultBranch: defaultBranch, indexChanged: modificationDate(gitPath(path, "index"))))
@@ -161,22 +110,16 @@ public actor GitProjectScanner {
     }
 
     /// The git metadata that changes when the status can change: index, HEAD, refs and the last fetch.
+    /// Branches, the stash and remote refs are shared by every worktree, so they are read from the common folder.
     static func fingerprint(_ path: String) -> [Date?] {
-        ["index", "HEAD", "logs/HEAD", "packed-refs", "FETCH_HEAD", "refs/heads", "refs/stash", "refs/remotes"].map { modificationDate(gitPath(path, $0)) }
+        let gitDirectory = SafeGit.gitDirectory(path)
+        let common = SafeGit.commonDirectory(of: gitDirectory)
+        return ["index", "HEAD", "logs/HEAD"].map { modificationDate(gitDirectory + "/" + $0) }
+            + ["packed-refs", "FETCH_HEAD", "refs/heads", "refs/stash", "refs/remotes"].map { modificationDate(common + "/" + $0) }
     }
 
     /// `.git/<name>`, also for a linked worktree whose `.git` is a file pointing elsewhere.
-    static func gitPath(_ repository: String, _ name: String) -> String {
-        let dotGit = repository + "/.git"
-        var isDirectory: ObjCBool = false
-        if FileManager.default.fileExists(atPath: dotGit, isDirectory: &isDirectory), !isDirectory.boolValue,
-           let pointer = try? String(contentsOfFile: dotGit, encoding: .utf8), pointer.hasPrefix("gitdir: ") {
-            let target = pointer.dropFirst("gitdir: ".count).trimmingCharacters(in: .whitespacesAndNewlines)
-            let absolute = target.hasPrefix("/") ? target : repository + "/" + target
-            return absolute + "/" + name
-        }
-        return dotGit + "/" + name
-    }
+    static func gitPath(_ repository: String, _ name: String) -> String { SafeGit.gitDirectory(repository) + "/" + name }
 
     static func modificationDate(_ path: String) -> Date? {
         var info = stat()

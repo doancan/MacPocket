@@ -6328,6 +6328,8 @@
 "Taşıma bitene kadar beklemelisin. Sonucu Geliştirici › Depolama Yeri’nde görebilirsin." = "Wait until the move finishes. You can see the result in Developer › Storage Location.";
 "%lld değişmiş, %lld izlenmeyen dosya" = "%lld changed, %lld untracked files";
 "%lld proje · %lld değişiklikli · %lld push bekleyen" = "%lld projects · %lld with changes · %lld waiting to push";
+"Değişmiş dosya: %lld · İzlenmeyen dosya: %lld" = "Changed files: %lld · Untracked files: %lld";
+"Proje: %lld · Değişiklikli: %lld · Push bekleyen: %lld" = "Projects: %lld · With changes: %lld · Waiting to push: %lld";
 "Aramayı ya da filtreyi değiştir." = "Change the search or the filter.";
 "Birleşmiş worktree’ler" = "Merged Worktrees";
 "Build %@" = "Build %@";
@@ -6354,3 +6356,7 @@
 "İlgi isteyenler" = "Needs Attention";
 "Uzak depo yok" = "No remote";
 "Bu deponun hiçbir uzak deposu yok; içindeki her şey yalnız bu Mac’te." = "This repository has no remote; everything in it exists only on this Mac.";
+"Depo ayarları program çalıştırıyor (%@)." = "The repository’s settings run programs (%@).";
+"Depo başka bir kullanıcıya ait." = "The repository belongs to another user.";
+"Bu diskte dosya sahipliği yok sayılıyor, depo kimin bilinemiyor." = "This drive ignores file ownership, so who owns the repository can’t be told.";
+"Deponun git ayarları okunamadı." = "The repository’s git settings couldn’t be read.";

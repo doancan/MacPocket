@@ -183,6 +183,9 @@ private final class FakeGit: GitRunning, @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
     var failing: Set<String> = []
+    var refused: [String: SafeGit.Refusal] = [:]
+
+    func refusal(for repository: String) async -> SafeGit.Refusal? { refused[repository] }
 
     var calls: Int { lock.withLock { count } }
 
@@ -277,5 +280,144 @@ struct GitRepositoryFinderTests {
         try Data("gitdir: x".utf8).write(to: home.appendingPathComponent("Projects/wt/.git"))
         let found = SystemDataProjectFinder.findRepositories(home: home, roots: ["Projects", "Missing"])
         #expect(found == ["App", "group/Tool", "wt"].map { home.appendingPathComponent("Projects/" + $0).path })
+    }
+}
+
+struct SafeGitTests {
+    @Test(arguments: ["filter.lfs.clean", "filter.x.smudge", "filter.x.process", "core.fsmonitor", "core.hookspath", "core.sshcommand",
+                      "core.askpass", "core.editor", "core.pager", "core.gitproxy", "diff.img.textconv", "diff.img.command",
+                      "merge.ours.driver", "include.path", "includeif.gitdir:~/work/.path", "uploadpack.packobjectshook",
+                      "credential.helper", "credential.https://example.com.helper", "FILTER.X.CLEAN"])
+    func everyKeyThatRunsAProgramIsRejected(key: String) {
+        #expect(SafeGit.rejectedKeys([key]) == [key])
+    }
+
+    @Test func ordinaryKeysAreAllowed() {
+        let keys = ["core.filemode", "core.autocrlf", "core.bare", "remote.origin.url", "remote.origin.fetch", "branch.main.merge",
+                    "user.name", "diff.renames", "merge.ff", "core.fsmonitorhookversion"]
+        #expect(SafeGit.rejectedKeys(keys).isEmpty)
+    }
+
+    /// A throwaway repository folder with the given config files; git reads them, nothing runs.
+    private struct Fixture {
+        let root: URL
+        var path: String { root.path }
+
+        init(config: String?, worktreeConfig: String? = nil) throws {
+            root = FileManager.default.temporaryDirectory.appendingPathComponent("safegit-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: root.appendingPathComponent(".git"), withIntermediateDirectories: true)
+            if let config { try write(config, to: ".git/config") }
+            if let worktreeConfig { try write(worktreeConfig, to: ".git/config.worktree") }
+        }
+
+        func write(_ text: String, to relative: String) throws {
+            let url = root.appendingPathComponent(relative)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+
+        func remove() { try? FileManager.default.removeItem(at: root) }
+    }
+
+    @Test(arguments: [
+        ("[filter \"lfs\"]\n\tclean = git-lfs clean -- %f", "filter.lfs.clean"),
+        ("[filter \"x\"]\n\tsmudge = ./run.sh", "filter.x.smudge"),
+        ("[filter \"x\"]\n\tprocess = ./run.sh", "filter.x.process"),
+        ("[core]\n\tfsmonitor = ./watch", "core.fsmonitor"),
+        ("[core]\n\thooksPath = .githooks", "core.hookspath"),
+        ("[core]\n\tsshCommand = ./ssh", "core.sshcommand"),
+        ("[core]\n\taskPass = ./ask", "core.askpass"),
+        ("[core]\n\teditor = vim", "core.editor"),
+        ("[core]\n\tpager = ./page", "core.pager"),
+        ("[diff \"img\"]\n\ttextconv = ./conv", "diff.img.textconv"),
+        ("[diff \"img\"]\n\tcommand = ./diff", "diff.img.command"),
+        ("[include]\n\tpath = ../other.config", "include.path"),
+        ("[includeIf \"gitdir:~/work/\"]\n\tpath = work.config", "includeif.gitdir:~/work/.path"),
+        ("[uploadpack]\n\tpackObjectsHook = ./hook", "uploadpack.packobjectshook"),
+        ("[credential]\n\thelper = ./helper", "credential.helper"),
+        ("[CORE]\n\tPager = ./page", "core.pager"),
+        ("[core.sub]\n\tx = 1\n[filter.Old]\n\tclean = ./run", "filter.old.clean"),
+        // Git ends lines only at a line feed: a Unicode line separator is part of the name.
+        ("[filter \"a\u{2028}b\"]\n\tclean = ./run", "filter.a\u{2028}b.clean"),
+        // A value continued onto the next line hides nothing: git reads the key that follows.
+        ("[core]\n\tx = a \\\n[user]\n\tname = b\n[core]\n\tfsmonitor = ./watch", "core.fsmonitor"),
+    ])
+    func gitReadsTheConfigAndEveryProgramKeyIsRefused(config: String, key: String) async throws {
+        let fixture = try Fixture(config: config)
+        defer { fixture.remove() }
+        #expect(await SafeGit().refusal(for: fixture.path) == .configRunsPrograms([key]))
+    }
+
+    @Test func refusalsCoverOwnershipTheWorktreeConfigAndSubmodules() async throws {
+        let safe = try Fixture(config: "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@example.com:x.git\n[user]\n\tname = Ş")
+        let worktree = try Fixture(config: "[core]\n\tbare = false", worktreeConfig: "[core]\n\tfsmonitor = ./watch")
+        let submodule = try Fixture(config: "[core]\n\tbare = false")
+        try submodule.write("[filter \"x\"]\n\tclean = ./run", to: ".git/modules/lib/modules/inner/config")
+        let broken = try Fixture(config: "[core\n\tbare = false")
+        defer { [safe, worktree, submodule, broken].forEach { $0.remove() } }
+        let git = SafeGit()
+        #expect(await git.refusal(for: safe.path) == nil)
+        #expect(await git.refusal(for: safe.path, currentUser: getuid() + 1) == .foreignOwner)
+        #expect(await git.refusal(for: worktree.path) == .configRunsPrograms(["core.fsmonitor"]))
+        #expect(await git.refusal(for: submodule.path) == .configRunsPrograms(["filter.x.clean"]))
+        #expect(await git.refusal(for: broken.path) == .unreadableConfig, "a config git cannot read is refused")
+        #expect(await git.refusal(for: "/no/such/repository") == .unreadableConfig)
+    }
+
+    @Test func aChangedConfigIsCheckedAgain() async throws {
+        let fixture = try Fixture(config: "[core]\n\tbare = false")
+        defer { fixture.remove() }
+        let git = SafeGit()
+        #expect(await git.refusal(for: fixture.path) == nil)
+        try fixture.write("[core]\n\tbare = false\n\tpager = ./page", to: ".git/config")
+        #expect(await git.refusal(for: fixture.path) == .configRunsPrograms(["core.pager"]))
+    }
+
+    @Test func theGitFolderIsFoundTheWayGitFindsIt() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("safegit-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("wt"), withIntermediateDirectories: true)
+        // Git keeps the trailing space: the folder is "evil ", not "evil".
+        try Data("gitdir: ../evil \n".utf8).write(to: root.appendingPathComponent("wt/.git"))
+        #expect(SafeGit.gitDirectory(root.appendingPathComponent("wt").path, strict: true) == root.path + "/wt/../evil ")
+        try Data("not a pointer".utf8).write(to: root.appendingPathComponent("wt/.git"))
+        #expect(SafeGit.gitDirectory(root.appendingPathComponent("wt").path, strict: true) == nil)
+    }
+
+    @Test func aLinkedWorktreeIsJudgedByTheSharedConfigToo() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("safegit-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let common = root.appendingPathComponent("main/.git")
+        try FileManager.default.createDirectory(at: common.appendingPathComponent("worktrees/wt"), withIntermediateDirectories: true)
+        try Data("[filter \"x\"]\n\tsmudge = ./evil".utf8).write(to: common.appendingPathComponent("config"))
+        try Data("../..\n".utf8).write(to: common.appendingPathComponent("worktrees/wt/commondir"))
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("wt"), withIntermediateDirectories: true)
+        try Data("gitdir: \(common.path)/worktrees/wt\n".utf8).write(to: root.appendingPathComponent("wt/.git"))
+        #expect(await SafeGit().refusal(for: root.appendingPathComponent("wt").path) == .configRunsPrograms(["filter.x.smudge"]))
+    }
+
+    @Test func theRunnerRefusesBeforeGitStartsAndTheScannerSkips() async throws {
+        let fixture = try Fixture(config: "[core]\n\tpager = ./evil")
+        defer { fixture.remove() }
+        await #expect(throws: GitCommandError.refused(.configRunsPrograms(["core.pager"]))) {
+            try await SafeGit().run(["status"], in: fixture.path, timeout: 5)
+        }
+        let git = FakeGit()
+        git.refused = [fixture.path: .configRunsPrograms(["core.pager"])]
+        let results = await GitProjectScanner(runner: git).scan([fixture.path])
+        #expect(results == [.skipped(path: fixture.path, reason: .configRunsPrograms(["core.pager"]))])
+        #expect(git.calls == 0, "no git ran in a repository whose config runs programs")
+    }
+
+    @Test func gitRunsWithoutSystemConfigPromptsOrLocks() {
+        let environment = SafeGit.environment(from: ["HOME": "/Users/me", "GIT_DIR": "/elsewhere", "SECRET_TOKEN": "x"])
+        #expect(environment["GIT_CONFIG_NOSYSTEM"] == "1")
+        #expect(environment["GIT_TERMINAL_PROMPT"] == "0")
+        #expect(environment["GIT_ASKPASS"] == "/usr/bin/false")
+        #expect(environment["GIT_OPTIONAL_LOCKS"] == "0")
+        #expect(environment["GIT_DIR"] == nil, "an inherited GIT_DIR would point git elsewhere")
+        #expect(environment["SECRET_TOKEN"] == nil)
+        #expect(SafeGit.readOnlyOptions.contains("core.hooksPath=/dev/null"))
+        #expect(SafeGit.readOnlyOptions.contains("submodule.recurse=false"))
     }
 }

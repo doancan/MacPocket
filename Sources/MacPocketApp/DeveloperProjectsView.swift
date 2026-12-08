@@ -56,7 +56,7 @@ struct DeveloperProjectsView: View {
             .fixedSize()
             Spacer(minLength: PocketSpacing.s)
             if model.reading { ProgressView().controlSize(.small).accessibilityLabel("Okunuyor") }
-            Text("\(summary.projects) proje · \(summary.dirty) değişiklikli · \(summary.unpushed) push bekleyen")
+            Text("Proje: \(summary.projects) · Değişiklikli: \(summary.dirty) · Push bekleyen: \(summary.unpushed)")
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
         }
     }
@@ -122,7 +122,13 @@ private struct ProjectRow: View {
     @ViewBuilder private var badges: some View {
         switch result {
         case .unreadable(_, let reason):
-            PocketStatusBadge(text: "Okunamadı", systemImage: "exclamationmark.triangle", tone: .warning).help(reason)
+            PocketStatusBadge(text: "Okunamadı", systemImage: "exclamationmark.triangle", tone: .warning)
+                .help(reason)
+                .accessibilityValue(Text(verbatim: reason))
+        case .skipped(_, let reason):
+            PocketStatusBadge(text: "Taranmadı", systemImage: "lock.shield", tone: .neutral)
+                .help(reason.localizedDescription)
+                .accessibilityValue(Text(verbatim: reason.localizedDescription))
         case .read(let status):
             HStack(spacing: PocketSpacing.xs) {
                 if status.isClean && status.isPushed && status.mergedWorktrees.isEmpty {
@@ -130,7 +136,7 @@ private struct ProjectRow: View {
                 }
                 if !status.isClean {
                     PocketStatusBadge(text: "\(status.changedFiles + status.untrackedFiles) değişiklik", systemImage: "pencil", tone: .warning)
-                        .help("\(status.changedFiles) değişmiş, \(status.untrackedFiles) izlenmeyen dosya")
+                        .help("Değişmiş dosya: \(status.changedFiles) · İzlenmeyen dosya: \(status.untrackedFiles)")
                 }
                 if !status.hasRemote {
                     PocketStatusBadge(text: "Uzak depo yok", systemImage: "icloud.slash", tone: .warning)

@@ -5,6 +5,8 @@ import XCTest
 
 /// Answers git from fixtures; nothing runs git on this Mac.
 private struct FixtureGit: GitRunning {
+    func refusal(for repository: String) async -> SafeGit.Refusal? { repository.hasSuffix("Foreign") ? .foreignOwner : nil }
+
     func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String {
         if repository.hasSuffix("Broken") { throw .failed("fatal: bad object") }
         let dirty = repository.hasSuffix("Dirty")
@@ -47,6 +49,16 @@ final class ProjectsBoardModelTests: XCTestCase {
         XCTAssertEqual(board.visible.map(\.path), ["/p/Old"])
         board.search = "main"
         XCTAssertEqual(board.visible.count, 2, "the branch name matches")
+    }
+
+    func testARefusedRepositoryIsListedLastAndNeedsALook() async {
+        let board = ProjectsBoardModel(scanner: GitProjectScanner(runner: FixtureGit()),
+                                       findRepositories: { ["/p/Foreign", "/p/New"] }, footprints: { [] })
+        await board.load()
+        XCTAssertEqual(board.results, [board.results[0], .skipped(path: "/p/Foreign", reason: .foreignOwner)])
+        XCTAssertEqual(board.results.first?.path, "/p/New")
+        board.filter = .attention
+        XCTAssertEqual(board.visible.map(\.path), ["/p/Foreign"])
     }
 
     func testBuildFoldersBelongToTheInnermostRepository() {

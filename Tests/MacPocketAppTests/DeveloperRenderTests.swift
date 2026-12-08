@@ -34,6 +34,8 @@ private struct FixtureSimctl: SimctlRunning {
 
 /// Answers git from fixtures for page images; nothing runs git on this Mac.
 private struct FixtureGit: GitRunning {
+    func refusal(for repository: String) async -> SafeGit.Refusal? { nil }
+
     func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String {
         let name = (repository as NSString).lastPathComponent
         if name == "legacy-tool" { throw .failed("fatal: detected dubious ownership in repository") }

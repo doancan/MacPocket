@@ -62,8 +62,8 @@ final class ProjectsBoardModel {
             if left.needsAttention != right.needsAttention { return left.needsAttention }
             let leftDate = left.lastActivity ?? .distantPast, rightDate = right.lastActivity ?? .distantPast
             return leftDate != rightDate ? leftDate > rightDate : left.path < right.path
-        case (.read, .unreadable): return true
-        case (.unreadable, .read): return false
+        case (.read, _): return true
+        case (_, .read): return false
         default: return lhs.path < rhs.path
         }
     }
@@ -73,7 +73,7 @@ final class ProjectsBoardModel {
             let matchesFilter: Bool = switch (filter, result) {
             case (.all, _): true
             case (.attention, .read(let status)): status.needsAttention
-            case (.attention, .unreadable): true
+            case (.attention, .unreadable), (.attention, .skipped): true
             }
             guard matchesFilter else { return false }
             guard !search.isEmpty else { return true }
@@ -134,8 +134,9 @@ enum ProjectOpener: String, CaseIterable, Identifiable {
 
     var applicationURL: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: rawValue) }
 
-    static var installedEditors: [ProjectOpener] { allCases.filter { !$0.isTerminal && $0.applicationURL != nil } }
-    static var installedTerminals: [ProjectOpener] { allCases.filter { $0.isTerminal && $0.applicationURL != nil } }
+    /// Looked up once per launch: a row's menu is built often, and installing an editor while MacPocket runs is rare.
+    static let installedEditors: [ProjectOpener] = allCases.filter { !$0.isTerminal && $0.applicationURL != nil }
+    static let installedTerminals: [ProjectOpener] = allCases.filter { $0.isTerminal && $0.applicationURL != nil }
 
     func open(_ path: String) {
         guard let application = applicationURL else { return }

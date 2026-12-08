@@ -22,6 +22,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Developer:** The Projects tab finds the git repositories in your project folders and shows each one’s branch, changes and ahead/behind count.
 - **Developer:** Projects lists branches never pushed, stashes and worktrees already merged into the default branch, with a filter for what needs attention.
 - **Developer:** Each project shows its build folder size from the last Disk Cleaner scan and opens in Finder, a terminal or an editor.
+- **Developer:** Projects skips a repository whose own git settings would run programs, or that belongs to another user, and says why.
 
 ### Fixed
 - **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.
