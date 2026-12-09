@@ -92,3 +92,51 @@ struct LocalServersTests {
         #expect(LocalServers.project(of: listed[2], among: projects) == nil)
     }
 }
+
+struct LocalServerStopNoticeTests {
+    private func server(_ command: String, directory: String? = nil, kind: DevServerKind? = nil) -> LocalServer {
+        let socket = ListeningSocket(transport: .tcp, address: "*", port: 3000, isIPv6: false)
+        return LocalServer(owner: PortOwner(pid: 1, command: command, sockets: [socket]), workingDirectory: directory, kind: kind)
+    }
+
+    @Test(arguments: [
+        ("com.docker.backend", ContainerHost.dockerDesktop), ("com.docker.back", .dockerDesktop),
+        ("Docker\\x20Desktop", .dockerDesktop), ("Docker Desktop Helper", .dockerDesktop),
+        ("OrbStack Helper", .orbStack), ("vmgr", .orbStack),
+    ])
+    func detectsTheContainerHost(command: String, host: ContainerHost) {
+        #expect(ContainerHost.detect(command: command) == host)
+    }
+
+    @Test(arguments: ["node", "docker", "orb", "postgres", "dockerd-helper"])
+    func otherProcessesAreNoContainerHost(command: String) {
+        #expect(ContainerHost.detect(command: command) == nil)
+    }
+
+    @Test func containerNamesAreOnePerLine() {
+        #expect(LocalServerStopNotice.parseContainerNames("web\n db \n\n  \ncache\n") == ["web", "db", "cache"])
+        #expect(LocalServerStopNotice.parseContainerNames("").isEmpty)
+    }
+
+    @Test func consequenceNamesTheRunningContainers() {
+        #expect(LocalServerStopNotice.consequence(of: .dockerDesktop, containers: ["web", "db"])
+            == "Docker Desktop durur; 2 çalışan konteyner kapanır: web, db.")
+        #expect(LocalServerStopNotice.consequence(of: .orbStack, containers: [])
+            == "OrbStack durur; çalışan konteyner yok.")
+        #expect(LocalServerStopNotice.consequence(of: .dockerDesktop, containers: ["a", "b", "c", "d", "e", "f", "g"])
+            == "Docker Desktop durur; 7 çalışan konteyner kapanır: a, b, c, d, e ve 2 tane daha.")
+    }
+
+    @Test func unknownContainersGetASpecificDockerWarning() {
+        let text = LocalServerStopNotice.consequence(of: .dockerDesktop, containers: nil)
+        #expect(text.hasPrefix("Docker Desktop durur;"))
+        #expect(text.contains("konteynerler kapanır"))
+    }
+
+    @Test func stopSubjectJoinsKindAndProject() {
+        #expect(server("node", directory: "/Users/me/Projects/nextpress", kind: .next).stopSubject == "Next.js · nextpress")
+        #expect(server("node", kind: .vite).stopSubject == "Vite")
+        #expect(server("node", directory: "/Users/me/Projects/api").stopSubject == "api")
+        #expect(server("node").stopSubject == nil)
+    }
+}
