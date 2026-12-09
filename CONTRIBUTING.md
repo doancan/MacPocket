@@ -23,10 +23,10 @@ make verify   # app and package tests + localization check; must pass before you
 6. Use [Conventional Commits](https://www.conventionalcommits.org/), for example
    `fix(clipboard): avoid rewriting unchanged history`. The pull request title is checked the same way,
    because squash merging makes it the commit message.
-7. A change users can notice (`feat`, `fix`, `perf`) adds a line to the `Unreleased` section of
-   `CHANGELOG.md` and its Turkish translation to `CHANGELOG.tr.md`
-   ([format](docs/development/releasing.md#changelog-format)). A change they cannot notice
-   gets the `no-changelog` label instead.
+7. A change users can notice (`feat`, `fix`, `perf`) adds a changelog fragment,
+   `changelog.d/<branch-name>.md`, with its entries in English and Turkish
+   ([how](changelog.d/README.md)), and leaves `CHANGELOG.md` and `CHANGELOG.tr.md` alone. A change they
+   cannot notice gets the `no-changelog` label instead.
 8. Open a pull request describing the user-visible change and how you verified it. `main` accepts only
    squash merges whose **verify** and **PR rules** checks pass.
 
