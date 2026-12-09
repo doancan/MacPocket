@@ -50,7 +50,7 @@ struct DeveloperStorageLocationView: View {
             Button("Hepsini Geri Al") { Task { await model.undo(model.record?.entries.map(\.tool) ?? []) } }
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Ayarlar taşımadan önceki değerlerine döner. Harici diskteki veriler silinmez; eski kopyası silinmiş arşiv ve modeller önce geri kopyalanır.")
+            Text(undoAllMessage)
         }
         .alert(deleteTitle, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { row in
             Button(row.tool.isRebuildable ? "Kalıcı Olarak Sil" : "Çöp Sepetine Taşı", role: .destructive) {
@@ -75,11 +75,47 @@ struct DeveloperStorageLocationView: View {
 
     private func undoMessage(_ row: DeveloperStorageLocationModel.ToolRow) -> String {
         let path = ((row.entry?.originalLocation ?? "") as NSString).abbreviatingWithTildeInPath
-        if let entry = row.entry, entry.oldCopyRemoved, !row.tool.isRebuildable {
-            return String(localized: "Ayar \(path) konumuna döner. Eski kopya silindiği için veri önce harici diskten geri kopyalanır; disk takılı olmalı.")
+        guard let entry = row.entry else { return String(localized: "Ayar \(path) konumuna döner. Harici diskteki veri silinmez.") }
+        if entry.oldCopyRemoved, !row.tool.isRebuildable {
+            let copyBack = String(localized: "Ayar \(path) konumuna döner. Eski kopya silindiği için veri önce harici diskten geri kopyalanır; disk takılı olmalı.")
+            return DeveloperStorageLocationModel.leavesDataOnDrive(entry) ? copyBack + " " + driveOnlyNote(entry) : copyBack
         }
-        return String(localized: "Ayar \(path) konumuna döner. Harici diskteki veri silinmez.")
+        return String(localized: "Ayar \(path) konumuna döner.") + " " + driveOnlyNote(entry) + " "
+            + String(localized: "Harici diskteki veri silinmez.")
     }
+
+    private var undoAllMessage: String {
+        let entries = model.record?.entries ?? []
+        var lines = [String(localized: "Ayarlar taşımadan önceki değerlerine döner. Harici diskteki veriler silinmez; eski kopyası silinmiş arşiv ve modeller önce geri kopyalanır.")]
+        lines += entries.filter(DeveloperStorageLocationModel.leavesDataOnDrive).map { "\($0.tool.title): \(driveOnlyNote($0))" }
+        if entries.contains(where: \.tool.isRebuildable) { lines.append(Self.rebuildableNote) }
+        return lines.joined(separator: "\n\n")
+    }
+
+    private static var rebuildableNote: String {
+        String(localized: "Önbelleklerin taşımadan sonra diske yazılan kısmı orada kalır; araç dahili diskte yeniden oluşturur.")
+    }
+
+    /// Undo points the setting back at the kept old copy and copies nothing back: what the tool wrote to the drive
+    /// since the move stays only there. Said only from a completed comparison; otherwise the check failed.
+    private func driveOnlyNote(_ entry: DeveloperStorageEntry) -> String {
+        if entry.tool.isRebuildable { return Self.rebuildableNote }
+        switch model.driveOnly[entry.tool] {
+        case .checked(let items)? where items.isEmpty:
+            return String(localized: "Taşımadan sonra diske yeni bir şey yazılmamış; araç dahili diskteki kopyayla devam eder.")
+        case .checked(let items)?:
+            let shown = items.prefix(Self.listedDriveOnlyItems).map { "\($0.name) (\(pocketDiskBytes($0.bytes)))" }.joined(separator: ", ")
+            let more = items.count - Self.listedDriveOnlyItems
+            let list = more > 0 ? String(localized: "\(shown) ve \(more) öğe daha") : shown
+            return String(localized: "Geri kopyalanmaz: taşımadan sonra diske yazılanlar yalnız diskte kalır ve araç onları artık görmez: \(list).")
+        case .unknown(let reason)?:
+            return String(localized: "Diskte yalnız orada olan veri olup olmadığı kontrol edilemedi (\(reason.explanation)). Taşımadan sonra diske yazılanlar geri kopyalanmaz; diskte kalır ve araç onları artık görmez.")
+        case nil:
+            return String(localized: "Diskte yalnız orada olan veri olup olmadığı kontrol edilemedi. Taşımadan sonra diske yazılanlar geri kopyalanmaz; diskte kalır ve araç onları artık görmez.")
+        }
+    }
+
+    private static let listedDriveOnlyItems = 5
 
     // MARK: Tools
 
@@ -93,7 +129,12 @@ struct DeveloperStorageLocationView: View {
             VStack(spacing: 0) {
                 let rows = model.rows.filter { $0.tool != .docker }
                 ForEach(rows) { row in
-                    DeveloperStorageToolRow(model: model, row: row, onDeleteOldCopy: { deleting = row }, onUndo: { undoing = row })
+                    DeveloperStorageToolRow(model: model, row: row, onDeleteOldCopy: { deleting = row }, onUndo: {
+                        Task {
+                            await model.checkDriveOnlyData([row.tool])
+                            undoing = row
+                        }
+                    })
                     if row.id != rows.last?.id { Divider() }
                 }
             }
@@ -159,6 +200,7 @@ struct DeveloperStorageLocationView: View {
         case .moving(let tool?): PocketProgressRow(message: String(localized: "Taşınıyor: \(tool.title)…"))
         case .moving(nil): PocketProgressRow(message: "Taşıma hazırlanıyor…")
         case .undoing: PocketProgressRow(message: "Eski konumlar geri yükleniyor…")
+        case .checkingUndo: PocketProgressRow(message: "Diskte yalnız orada olan veriler kontrol ediliyor…")
         case .deleting(let tool): PocketProgressRow(message: String(localized: "Eski kopya siliniyor: \(tool.title)…"))
         case .idle, .loading: EmptyView()
         }
@@ -257,7 +299,12 @@ private struct DeveloperStorageVolumeCard: View {
             PocketStatusBadge(text: connected ? String(localized: "Bağlı") : String(localized: "Takılı değil"),
                               systemImage: connected ? "checkmark.circle" : "exclamationmark.triangle",
                               tone: connected ? .success : .warning)
-            Button("Hepsini Geri Al…") { confirmingUndoAll = true }
+            Button("Hepsini Geri Al…") {
+                Task {
+                    await model.checkDriveOnlyData(record.entries.map(\.tool))
+                    confirmingUndoAll = true
+                }
+            }
                 .disabled(model.isBusy)
         }
         .accessibilityElement(children: .contain)

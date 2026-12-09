@@ -24,6 +24,8 @@ public enum DeveloperStorageSkipReason: Equatable, Sendable {
     case ownerRunning([String])
     /// The person's shell file sets the tool's variable; it would win over the setting in their shells.
     case setInShellFile(String)
+    /// A shell file could not be read; it may set the tool's variable.
+    case shellFileUnreadable(String)
 
     public var explanation: String {
         switch self {
@@ -33,7 +35,9 @@ public enum DeveloperStorageSkipReason: Equatable, Sendable {
         case .alreadyOnVolume: String(localized: "Zaten bu diskte.")
         case .ownerRunning(let owners): String(localized: "Taşımak için önce kapat: \(owners.joined(separator: ", ")).")
         case .setInShellFile(let file):
-            String(localized: "\(file) bu aracın konumunu kendisi ayarlıyor; oradaki satırı kaldırırsan taşınabilir.")
+            String(localized: "Kabuk ayarların yönetiyor: \(file) bu aracın konumunu ayarlıyor; oradaki satırı kaldırırsan taşınabilir.")
+        case .shellFileUnreadable(let file):
+            String(localized: "\(file) okunamadı; bu aracın konumunu ayarlıyor olabilir. Dosya okunabilir olunca taşınabilir.")
         }
     }
 }
@@ -179,6 +183,9 @@ public enum DeveloperStoragePlanner {
         if input.record?.entry(for: tool) != nil { return .alreadyMoved }
         if isInside(input.context.currentLocation(of: tool), mountPath) { return .alreadyOnVolume }
         if let file = input.context.shellFile(overriding: tool) { return .setInShellFile(file) }
+        if let file = input.context.unreadableShellFiles.first, !input.context.shellRelevantVariables(of: tool).isEmpty {
+            return .shellFileUnreadable(file)
+        }
         let owners = tool.ownerProcessNames.intersection(input.runningProcesses)
         if !owners.isEmpty { return .ownerRunning(owners.sorted()) }
         return nil

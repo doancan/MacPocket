@@ -178,40 +178,134 @@ public enum DeveloperEnvironmentText {
 }
 
 /// The person's own shell start-up files. A variable set there wins over MacPocket's `~/.zshenv` block in
-/// interactive shells, so such a tool is not offered for moving.
+/// interactive shells, so such a tool is not offered for moving. Only read, never written.
 public enum DeveloperShellFiles {
     public static let names = [".zshenv", ".zprofile", ".zshrc", ".zlogin", ".bash_profile", ".bashrc", ".profile", ".config/fish/config.fish"]
 
+    /// What the start-up files set.
+    public struct Scan: Equatable, Sendable {
+        /// Each variable with the first file, in start-up order, that sets it.
+        public var files: [String: String] = [:]
+        /// A variable's value where every assignment is a plain one with the same, certain value.
+        public var values: [String: String] = [:]
+        /// Files that exist but could not be read; they may set anything.
+        public var unreadable: [String] = []
+
+        public init() {}
+    }
+
+    public typealias Reader = @Sendable (URL) throws -> String?
+
+    /// Nil for a missing file; throws for one that exists but cannot be read as UTF-8 text.
+    public static let liveReader: Reader = { try ConfigFile.read($0) }
+
     /// Variables assigned in `text` (outside MacPocket's own block), ignoring comment lines.
     public static func assignedVariables(in text: String) -> Set<String> {
+        Set(personalLines(of: text).flatMap(variableNames(inLine:)))
+    }
+
+    /// Every assignment in `text` (outside MacPocket's own block) with its value when certain: a line of the form
+    /// `export NAME=value` or `NAME=value` whose value needs nothing from the shell beyond `$HOME`, `${HOME}` or
+    /// a leading `~`. Anything else (`$(…)`, other variables, a condition before it) gives a nil value.
+    public static func assignments(in text: String, home: String) -> [(name: String, value: String?)] {
+        personalLines(of: text).flatMap { line -> [(name: String, value: String?)] in
+            let plain = plainAssignment(line, home: home)
+            return variableNames(inLine: line).sorted().map { name in (name, plain?.name == name ? plain?.value : nil) }
+        }
+    }
+
+    /// Reads the start-up files in `home`. A file that exists but cannot be read is reported, not skipped.
+    public static func scan(home: String, read: Reader = liveReader) -> Scan {
+        var scan = Scan()
+        var values: [String: Set<String?>] = [:]
+        for name in names {
+            let file = "~/" + name
+            let text: String?
+            do { text = try read(URL(fileURLWithPath: home + "/" + name)) } catch {
+                scan.unreadable.append(file)
+                continue
+            }
+            guard let text else { continue }
+            for (variable, value) in assignments(in: text, home: home) {
+                if scan.files[variable] == nil { scan.files[variable] = file }
+                values[variable, default: []].insert(value)
+            }
+        }
+        for (variable, candidates) in values where candidates.count == 1 {
+            if let value = candidates.first ?? nil { scan.values[variable] = value }
+        }
+        return scan
+    }
+
+    private static func personalLines(of text: String) -> [String] {
         var outside = text
         if let range = DeveloperEnvironmentText.blockRange(in: text) { outside.removeSubrange(range) }
+        return outside.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.hasPrefix("#") }
+    }
+
+    private static func variableNames(inLine line: String) -> Set<String> {
         var names = Set<String>()
-        for rawLine in outside.components(separatedBy: "\n") {
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
-            guard !line.hasPrefix("#") else { continue }
-            for word in line.split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == ";" }) {
-                // `NAME=value`, `export NAME=value`, `launchctl setenv NAME …` and fish's `set -x NAME …`.
-                if let equals = word.firstIndex(of: "="), DeveloperEnvironmentText.isValidName(String(word[..<equals]).uppercased()) {
-                    names.insert(String(word[..<equals]))
-                }
+        for word in line.split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == ";" }) {
+            // `NAME=value`, `export NAME=value`, `launchctl setenv NAME …` and fish's `set -x NAME …`.
+            if let equals = word.firstIndex(of: "="), DeveloperEnvironmentText.isValidName(String(word[..<equals]).uppercased()) {
+                names.insert(String(word[..<equals]))
             }
-            let words = line.split(separator: " ").map(String.init)
-            for (index, word) in words.enumerated() where (word == "setenv" || word == "-x" || word == "-gx") && index + 1 < words.count {
-                names.insert(words[index + 1])
-            }
+        }
+        let words = line.split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == ";" }).map(String.init)
+        for (index, word) in words.enumerated() where word == "setenv" && index + 1 < words.count {
+            names.insert(words[index + 1])
+        }
+        // fish: `set` with an export flag in any spelling (`-x`, `-gx`, `-xg`, `-Ux`, `--export`, `-x -g`).
+        for (index, word) in words.enumerated() where word == "set" {
+            let flags = words[(index + 1)...].prefix { $0.hasPrefix("-") }
+            let exports = flags.contains { $0 == "--export" || (!$0.hasPrefix("--") && $0.contains("x")) }
+            if exports, let name = words[(index + 1)...].first(where: { !$0.hasPrefix("-") }) { names.insert(name) }
         }
         return names
     }
 
-    /// Reads the start-up files in `home` and maps each variable to the first file that sets it.
-    public static func scan(home: String) -> [String: String] {
-        var result: [String: String] = [:]
-        for name in names {
-            let path = home + "/" + name
-            guard let text = try? ConfigFile.read(URL(fileURLWithPath: path)) else { continue }
-            for variable in assignedVariables(in: text) where result[variable] == nil { result[variable] = "~/" + name }
+    /// `export NAME=value` or `NAME=value` at the start of the line, with the value resolved.
+    private static func plainAssignment(_ line: String, home: String) -> (name: String, value: String?)? {
+        var rest = Substring(line)
+        if rest.hasPrefix("export ") { rest = rest.dropFirst("export ".count).drop { $0 == " " } }
+        guard let equals = rest.firstIndex(of: "=") else { return nil }
+        let name = String(rest[..<equals])
+        guard DeveloperEnvironmentText.isValidName(name.uppercased()) else { return nil }
+        return (name, shellWord(rest[rest.index(after: equals)...], home: home))
+    }
+
+    /// The first shell word of `text`, or nil when the shell would compute it. The result must be an absolute path.
+    static func shellWord(_ text: Substring, home: String) -> String? {
+        var rest = text
+        var word = ""
+        while let first = rest.first, first != " ", first != "\t", first != ";" {
+            if first == "'" || first == "\"" {
+                let body = rest.dropFirst()
+                guard let close = body.firstIndex(of: first) else { return nil }
+                let part = String(body[..<close])
+                guard let resolved = first == "'" ? part : expandingHome(part, home: home) else { return nil }
+                word += resolved
+                rest = body[body.index(after: close)...]
+                continue
+            }
+            let end = rest.firstIndex { " \t;'\"".contains($0) } ?? rest.endIndex
+            var part = String(rest[..<end])
+            if word.isEmpty, part.hasPrefix("~") {
+                guard part == "~" || part.hasPrefix("~/") else { return nil }
+                part = home + part.dropFirst()
+            }
+            guard let resolved = expandingHome(part, home: home) else { return nil }
+            word += resolved
+            rest = rest[end...]
         }
-        return result
+        return word.hasPrefix("/") ? word : nil
+    }
+
+    /// Replaces `$HOME` and `${HOME}`; any other expansion, escape or command makes the value uncertain.
+    private static func expandingHome(_ text: String, home: String) -> String? {
+        let placeholder = "\u{0}"
+        let replaced = text.replacing(/\$\{HOME\}|\$HOME(?![A-Za-z0-9_])/, with: placeholder)
+        guard !replaced.contains(where: { $0 == "$" || $0 == "`" || $0 == "\\" }) else { return nil }
+        return replaced.replacingOccurrences(of: placeholder, with: home)
     }
 }

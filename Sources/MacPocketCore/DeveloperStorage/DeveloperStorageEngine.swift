@@ -273,7 +273,7 @@ public actor DeveloperStorageEngine {
     }
 
     /// The mount path of the recorded volume, confirmed by asking the path itself for its UUID.
-    private func mountPath(of record: DeveloperStorageRecord, in volumes: [SystemDataExternalVolumes.Volume]) -> String? {
+    private nonisolated func mountPath(of record: DeveloperStorageRecord, in volumes: [SystemDataExternalVolumes.Volume]) -> String? {
         DeveloperStorageVolumes.mountPath(ofUUID: record.volumeUUID, in: volumes).flatMap { volumeUUID($0) == record.volumeUUID ? $0 : nil }
     }
 
@@ -341,6 +341,21 @@ public actor DeveloperStorageEngine {
             }
         }
         return events()
+    }
+
+    /// What undoing `entry` leaves only on the drive, for the confirmation. Read-only and bounded by `timeout`;
+    /// runs outside the actor so a slow drive does not hold up other work. Unknown while the recorded drive is
+    /// not mounted at a path that confirms its UUID.
+    public nonisolated func driveOnlyData(of entry: DeveloperStorageEntry, in record: DeveloperStorageRecord,
+                                          mounted volumes: [SystemDataExternalVolumes.Volume],
+                                          timeout: TimeInterval = DeveloperStorageDriveOnlyData.defaultTimeout) -> DeveloperStorageDriveOnlyData {
+        guard let mountPath = mountPath(of: record, in: volumes) else { return .unknown(.driveAway) }
+        let started = now()
+        // What the copy-back brings home (Gradle's caches after its old copy was deleted) is not left behind.
+        let copiedBack = entry.oldCopyRemoved ? Set(entry.tool.oldCopyRemovableSubpaths ?? []) : []
+        return DeveloperStorageDriveOnlyData.find(driveFolder: mountPath + "/" + entry.relativePath, keptFolder: entry.originalLocation,
+                                                  movedAt: entry.movedAt, deadline: started.addingTimeInterval(timeout),
+                                                  ignoring: copiedBack, now: now)
     }
 
     private func needsCopyBack(_ entry: DeveloperStorageEntry) -> Bool {

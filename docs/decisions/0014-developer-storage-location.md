@@ -101,7 +101,11 @@ download caches, not DerivedData or the compilation cache.
 Moves, undo, deletions and following the volume run one at a time, so a mount event in the middle of a move
 cannot read a half-changed state. A setting that cannot be read is reported and left alone, never taken for
 "not set". A tool whose variable the person sets in their own shell files (`~/.zshrc` and the like) is not
-offered: that assignment would win over MacPocket's block in their shells.
+offered: that assignment would win over MacPocket's block in their shells. The same holds for the variables that
+move a tool's default location while its setting is unset (`HF_HOME`, `XDG_CACHE_HOME`, `GOPATH`), and a shell file
+that exists but cannot be read blocks every tool it could affect. Shell files are only read, never written. The
+value shown is taken from plain `export NAME=value` lines; an assignment inside a multi-line `if … fi` block is
+read as if it always ran, so the shown folder may be wrong there, while the tool stays blocked either way.
 
 ### Unplugging
 
@@ -119,7 +123,9 @@ The record (`developer-storage.json` in MacPocket's Application Support folder) 
 its absence, the new value, the volume UUID and timestamps. "Undo all" and per-tool undo restore the old value
 exactly: a key that did not exist is deleted, a variable that was unset is unset, a missing `cache=` line is removed.
 Data on the external volume is never deleted by undo; if the old copy was already deleted, undo offers to copy the
-data back first.
+data back first. When the old copy was kept, undo copies nothing back: what the tool wrote to the volume after the
+move stays only there. Before the confirmation, the volume copy is compared read-only with the kept copy and the
+top-level entries it alone holds are listed with sizes; a comparison that cannot finish is reported as not checked.
 
 ## Consequences
 
