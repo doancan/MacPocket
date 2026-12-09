@@ -75,6 +75,13 @@ jobs:
         with:
           path: .build
           key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
+      # A thread parked by a test or by the code it runs ends here as a hang, not as a flaky run. Only on main: it adds
+      # minutes to the longest job, and pull requests wait for it. After the cache is saved, so a failure here does
+      # not cost main its build cache.
+      - name: Swift Testing suites on a single pool thread
+        if: github.event_name == 'push'
+        timeout-minutes: 5
+        run: make verify-app-one-thread
   # The package tests and the localization checks share one macOS runner: together they take less time than the
   # app tests, so the run is not longer, and runners are the scarce resource that pull requests queue for.
   checks:
