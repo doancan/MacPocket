@@ -4,7 +4,11 @@ import SwiftUI
 
 @MainActor
 final class PortManagerModel: ObservableObject {
-    @Published private(set) var owners: [PortOwner] = []
+    @Published private(set) var servers: [LocalServer] = []
+    /// This Mac's address on its main network, for the address other devices open.
+    @Published private(set) var lanAddress: String?
+    /// `ps` could not be run, so no server kind is shown.
+    @Published private(set) var kindsUnknown = false
     @Published private(set) var loading = false
     @Published private(set) var error: String?
     @Published private(set) var updatedAt: Date?
@@ -19,20 +23,13 @@ final class PortManagerModel: ObservableObject {
         guard !loading else { return }
         loading = true
         defer { loading = false }
-        let arguments = ListeningPorts.arguments(includeUDP: includeUDP)
         do {
-            // lsof can block for a long time on a stale network mount, so it runs bounded.
-            let result = try await BoundedProcess.run("/usr/sbin/lsof", arguments, timeout: 15)
-            // lsof exits 1 when nothing matches; that is an empty list, not a failure.
-            guard result.status == 0 || result.status == 1 else {
-                throw NSError(domain: "MacPocket.lsof", code: Int(result.status),
-                              userInfo: [NSLocalizedDescriptionKey: String(localized: "lsof başarısız oldu (\(result.status)).")])
-            }
-            owners = ListeningPorts.parse(result.output)
+            let scan = try await LocalServers.scan(includeUDP: includeUDP)
+            servers = scan.servers
+            lanAddress = scan.lanAddress
+            kindsUnknown = scan.kindsUnknown
             error = nil
             updatedAt = Date()
-        } catch BoundedProcess.Failure.timedOut {
-            self.error = String(localized: "lsof zaman aşımına uğradı.")
         } catch {
             self.error = error.localizedDescription
         }
@@ -46,14 +43,17 @@ struct PortManagerView: View {
     @State private var search = ""
     @State private var exposedOnly = false
     @State private var autoRefresh = true
-    @State private var pending: PortOwner?
+    @State private var pending: LocalServer?
+    @State private var sharing: SharedAddress?
     @FocusState private var searchFocused: Bool
 
-    private var visible: [PortOwner] {
-        ports.owners.filter { owner in
-            (!exposedOnly || owner.isExposed)
-                && (search.isEmpty || "\(owner.command) \(owner.pid) \(owner.ports.map(String.init).joined(separator: " ")) \(owner.sockets.compactMap(\.serviceName).joined(separator: " "))"
-                    .localizedCaseInsensitiveContains(search))
+    private var visible: [LocalServer] {
+        ports.servers.filter { server in
+            let owner = server.owner
+            let words = [owner.command, String(owner.pid), owner.ports.map(String.init).joined(separator: " "),
+                         owner.sockets.compactMap(\.serviceName).joined(separator: " "), server.kind?.displayName ?? "",
+                         server.workingDirectory.map { ($0 as NSString).lastPathComponent } ?? ""]
+            return (!exposedOnly || owner.isExposed) && (search.isEmpty || words.joined(separator: " ").localizedCaseInsensitiveContains(search))
         }
     }
 
@@ -66,6 +66,7 @@ struct PortManagerView: View {
                     .disabled(ports.loading)
             }
             if let error = ports.error { PocketMessage(error, tone: .warning) }
+            if ports.kindsUnknown { PocketMessage(String(localized: "Süreçlerin komut satırı okunamadı; sunucu türleri gösterilmiyor."), tone: .neutral) }
             if let status = model.signalStatus { PocketMessage(status, tone: .neutral) }
             controls
             list
@@ -79,15 +80,17 @@ struct PortManagerView: View {
                 await ports.load()
             }
         }
-        .confirmationDialog(pending.map { String(localized: "\($0.command) durdurulsun mu?") } ?? "", isPresented: Binding(
+        .sheet(item: $sharing) { SharedAddressSheet(address: $0) }
+        .confirmationDialog(pending.map { String(localized: "\($0.owner.command) durdurulsun mu?") } ?? "", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } })) {
-            if let owner = pending {
-                Button("Sonlandır") { stop(owner, force: false) }
-                Button("Zorla sonlandır", role: .destructive) { stop(owner, force: true) }
+            if let server = pending {
+                Button("Sonlandır") { stop(server, force: false) }
+                Button("Zorla sonlandır", role: .destructive) { stop(server, force: true) }
             }
         } message: {
-            if let owner = pending {
-                Text("PID \(owner.pid) · port \(owner.ports.map(String.init).joined(separator: ", ")). Kaydedilmemiş veriler kaybolabilir; sistem için kritik süreçler sonlandırılmaz.")
+            if let server = pending {
+                let owner = server.owner
+                Text("PID \(owner.pid) · port \(owner.ports.map(String.init).joined(separator: ", ")). \(server.kind?.stopConsequence ?? String(localized: "Kaydedilmemiş veriler kaybolabilir.")) Sistem için kritik süreçler sonlandırılmaz.")
             }
         }
     }
@@ -106,7 +109,7 @@ struct PortManagerView: View {
     }
 
     @ViewBuilder private var list: some View {
-        if ports.owners.isEmpty && !ports.loading {
+        if ports.servers.isEmpty && !ports.loading {
             ContentUnavailableView("Dinleyen port yok", systemImage: "network.slash",
                                    description: Text("Kendi kullanıcının süreçlerinden hiçbiri bağlantı beklemiyor."))
                 .frame(maxWidth: .infinity, minHeight: 240)
@@ -114,26 +117,39 @@ struct PortManagerView: View {
         } else {
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, owner in
+                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, server in
                         if index > 0 { Divider() }
-                        PortOwnerRow(owner: owner, stop: { pending = owner })
+                        PortOwnerRow(server: server, lanAddress: ports.lanAddress, stop: { pending = server },
+                                     share: { sharing = $0 })
                     }
                 }
                 .padding(.horizontal, PocketSpacing.l)
                 .padding(.vertical, PocketSpacing.s)
             }
             .pocketCard(padding: 0)
-            Text("\(visible.filter(\.isExposed).count) süreç ağdan gelen bağlantılara açık; diğerleri yalnız bu Mac’ten erişilebilir.")
+            Text("\(visible.filter(\.owner.isExposed).count) süreç ağdan gelen bağlantılara açık; diğerleri yalnız bu Mac’ten erişilebilir.")
                 .font(.subheadline).foregroundStyle(.secondary)
         }
     }
 
-    private func stop(_ owner: PortOwner, force: Bool) {
+    private func stop(_ server: LocalServer, force: Bool) {
         pending = nil
+        let owner = server.owner
         Task {
             await model.refresh(includeProcesses: true)
             guard let entry = model.processes.first(where: { $0.pid == owner.pid }) else {
                 model.signalStatus = String(localized: "PID \(owner.pid) artık çalışmıyor veya başka bir kullanıcıya ait.")
+                await ports.load()
+                return
+            }
+            // The PID must still name the process that was listed: a PID can be reused after a process exits.
+            guard server.stamp != nil else {
+                model.signalStatus = String(localized: "PID \(owner.pid) sürecinin kimliği okunamadı; durdurulmadı.")
+                return
+            }
+            guard LocalServers.isSameProcess(listed: server.stamp, startSeconds: entry.identity.startSeconds,
+                                             startMicroseconds: entry.identity.startMicroseconds) else {
+                model.signalStatus = String(localized: "PID \(owner.pid) artık başka bir süreç; durdurulmadı. Liste yenilendi.")
                 await ports.load()
                 return
             }
@@ -145,9 +161,17 @@ struct PortManagerView: View {
 }
 
 private struct PortOwnerRow: View {
-    let owner: PortOwner
+    let server: LocalServer
+    let lanAddress: String?
     let stop: () -> Void
+    let share: (SharedAddress) -> Void
     @State private var hovering = false
+
+    private var owner: PortOwner { server.owner }
+    private var localURL: URL? { server.webSocket?.localURL }
+    private var networkURL: URL? { owner.sockets.lazy.compactMap { $0.networkURL(lanAddress: lanAddress) }.first }
+    /// Opening a page is offered up front for servers that serve pages; any other TCP port has it in the menu.
+    private var opensPages: Bool { server.kind?.servesPages == true }
 
     var body: some View {
         let application = NSRunningApplication(processIdentifier: owner.pid)
@@ -164,7 +188,15 @@ private struct PortOwnerRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: PocketSpacing.s) {
                     Text(application?.localizedName ?? owner.command).font(.body.weight(.medium))
+                    if let kind = server.kind { DevServerTag(kind: kind) }
                     Text("PID \(owner.pid)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+                if let folder = server.workingDirectory {
+                    Label { Text(verbatim: (folder as NSString).abbreviatingWithTildeInPath) } icon: { Image(systemName: "folder") }
+                        .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                        .help(folder)
+                        .accessibilityLabel(Text("Proje klasörü: \(folder)"))
                 }
                 PocketFlowLayout {
                     ForEach(owner.sockets, id: \.self) { socket in PortChip(socket: socket) }
@@ -177,6 +209,20 @@ private struct PortOwnerRow: View {
             } else {
                 PocketStatusBadge(text: "Yalnız bu Mac", systemImage: "lock", tone: .success)
             }
+            if opensPages, let localURL {
+                Button { NSWorkspace.shared.open(localURL) } label: { Label("Aç", systemImage: "safari") }
+                    .controlSize(.small)
+                    .help(Text(verbatim: localURL.absoluteString))
+                    .accessibilityLabel(Text("\(server.kind?.displayName ?? owner.command) tarayıcıda aç"))
+            }
+            if opensPages, let networkURL {
+                Button { share(SharedAddress(url: networkURL, name: server.kind?.displayName ?? owner.command)) } label: {
+                    Label("Ağ adresini göster", systemImage: "qrcode").labelStyle(.iconOnly)
+                }
+                .controlSize(.small)
+                .help("Ağ adresini ve QR kodunu göster; telefondan açmak için")
+                .accessibilityLabel(Text("\(server.kind?.displayName ?? owner.command) ağ adresini göster"))
+            }
             Button(action: stop) { Label("Durdur", systemImage: "stop.circle") }
                 .controlSize(.small)
                 .opacity(hovering ? 1 : 0.6)
@@ -185,9 +231,18 @@ private struct PortOwnerRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .contextMenu {
+            if let localURL {
+                Button("Tarayıcıda aç (\(localURL.host() ?? ""):\(localURL.port ?? 0))") { NSWorkspace.shared.open(localURL) }
+            }
+            if let networkURL {
+                Button("Ağ adresini göster…") { share(SharedAddress(url: networkURL, name: server.kind?.displayName ?? owner.command)) }
+            }
             Button("Portu kopyala") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(owner.ports.map(String.init).joined(separator: ", "), forType: .string)
+            }
+            if let folder = server.workingDirectory {
+                Button("Proje klasörünü Finder’da göster") { NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: folder)]) }
             }
             if let url = application?.bundleURL {
                 Button("Finder’da göster") { NSWorkspace.shared.activateFileViewerSelecting([url]) }

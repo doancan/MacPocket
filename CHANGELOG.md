@@ -16,6 +16,23 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Developer:** A clean 9:41 status bar for screenshots, turned back off from the same menu.
 - **Developer:** Erase or delete a simulator after a confirmation that shows its size; a running one is never erased.
 - **Developer:** Delete Unavailable removes simulators whose runtime is no longer installed.
+- **Developer:** Storage Location moves Xcode build data, archives and big package and model caches to an external APFS drive.
+- **Developer:** Each tool moves through its own setting, falls back to the Mac when the drive is unplugged and returns when it’s plugged in.
+- **Developer:** Undo All restores every tool’s old setting; old copies are removed only when you confirm.
+- **Developer:** The Projects tab finds the git repositories in your project folders and shows each one’s branch, changes and ahead/behind count.
+- **Developer:** Projects lists branches never pushed, stashes and worktrees already merged into the default branch, with a filter for what needs attention.
+- **Developer:** Each project shows its build folder size from the last Disk Cleaner scan and opens in Finder, a terminal or an editor.
+- **Developer:** Projects skips a repository whose own git settings would run programs, or that belongs to another user, and says why.
+- **Port Manager:** Each listening process shows its project folder and the server it runs (Vite, Next.js, Rails, Ollama…), with an Open button.
+- **Port Manager:** Servers reachable from the network show their address on your network and a QR code to open them on a phone.
+- **Port Manager:** Stopping a process first checks its PID still belongs to the same process; stopping Ollama or LM Studio warns the model unloads.
+- **Developer:** The Projects tab lists the development servers running in your projects, with their port and an Open button.
+- **Disk Cleaner:** Outdated simulator runtimes unused for 30 days, which no installed SDK needs, are safe to remove with simctl.
+- **Disk Cleaner:** Old device support folders are safe to remove; the newest of each device and your paired devices' versions stay.
+- **Disk Cleaner:** SwiftUI preview devices are removed with simctl while Xcode is closed, and the compilation cache has its own row.
+- **Disk Cleaner:** Xcode archives are never removed in one go; only older builds of a version with a newer archive are offered.
+- **Disk Cleaner:** Each removal shows whether it was removed, skipped or failed and why, and Safe rows are checked again right before removal.
+- **Disk Cleaner:** Docker rows clear old build cache, untagged images and old stopped containers, keep images your Compose files use and show the disk file size.
 
 ### Fixed
 - **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.

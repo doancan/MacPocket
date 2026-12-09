@@ -176,7 +176,7 @@ public extension UpdateProblem {
 public enum BusyActivity: CaseIterable, Sendable {
     // Declaration order is the order the guard names them in. An uninstall can run Homebrew inside it, and is
     // named as the larger operation.
-    case benchmark, uninstall, homebrew, diskCleanup, screenRecording
+    case benchmark, uninstall, homebrew, diskCleanup, developerStorageMove, screenRecording
 }
 
 public enum TerminationBlockers {

@@ -142,8 +142,7 @@ enum SystemDataProjectFinder {
     /// Newest change among the project's own top-level files and git index; lockfiles and dotfiles are
     /// ignored because an install or a tool run touches them without anyone having worked on the project.
     static func projectActivity(_ directory: String, names: [String]) -> Date? {
-        let lockfiles: Set<String> = ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock", "Package.resolved",
-                                      "Podfile.lock", "Cargo.lock", "poetry.lock", "uv.lock", "Gemfile.lock"]
+        let lockfiles = ProjectQuietness.lockfileNames
         var newest: Int64 = 0
         var candidates = names.filter { !$0.hasPrefix(".") && !lockfiles.contains($0) }.map { directory + "/" + $0 }
         candidates.append(directory + "/.git/index")

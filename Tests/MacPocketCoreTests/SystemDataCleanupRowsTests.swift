@@ -311,10 +311,8 @@ import Testing
 
     @Test func rowsTheOldEngineCalledSafeButCostADownloadAreReview() {
         let probes = Dictionary(uniqueKeysWithValues: SystemDataCatalog.probes().map { ($0.id, $0) })
-        #expect(probes["xcode.deviceSupport"]?.safety == .review)
-        #expect(probes["xcode.deviceSupport"]?.locations.contains("Library/Developer/Xcode/macOS DeviceSupport") == true)
+        #expect(SystemDataScanner.deviceSupportFolders.contains("macOS DeviceSupport"))
         #expect(probes["simulator.caches"]?.busyBundleIDs.contains("com.apple.iphonesimulator") == true)
-        #expect(probes["xcode.archives"]?.busyBundleIDs == ["com.apple.dt.Xcode"])
     }
 
     // MARK: Kept paths

@@ -14,21 +14,6 @@ import Testing
         #expect(SystemDataParsers.bytes(fromHumanSize: "") == nil)
     }
 
-    @Test func dockerUsageReadsReclaimableBytesAndNeverExceedsTheSize() {
-        let output = """
-        {"Active":"2","Reclaimable":"1.2GB (50%)","Size":"2.4GB","TotalCount":"5","Type":"Images"}
-        {"Active":"1","Reclaimable":"0B (0%)","Size":"10MB","TotalCount":"1","Type":"Containers"}
-        {"Active":"0","Reclaimable":"9GB (100%)","Size":"3GB","TotalCount":"2","Type":"Local Volumes"}
-        {"Active":"0","Reclaimable":"500MB","Size":"500MB","TotalCount":"9","Type":"Build Cache"}
-        not json
-        {"Type":"Unknown","Size":"1GB"}
-        """
-        let usage = SystemDataParsers.dockerUsage(output)
-        #expect(usage.map(\.kind) == [.images, .containers, .volumes, .buildCache])
-        #expect(usage[0].reclaimableBytes == 1_200_000_000)
-        #expect(usage[2].reclaimableBytes == 3_000_000_000)
-    }
-
     @Test func ollamaListSkipsTheHeaderAndRejectsUnsafeNames() {
         let output = """
         NAME              ID              SIZE      MODIFIED
@@ -159,7 +144,7 @@ import Testing
     @Test func garbageInputYieldsNothing() {
         #expect(SystemDataParsers.simulatorRuntimes(Data("garbage".utf8)).isEmpty)
         #expect(SystemDataParsers.simulatorDevices(Data("[]".utf8)).isEmpty)
-        #expect(SystemDataParsers.dockerUsage("Cannot connect to the Docker daemon").isEmpty)
+        #expect(SystemDataDockerRules.usage("Cannot connect to the Docker daemon") == nil)
         #expect(SystemDataParsers.ollamaModels("").isEmpty)
     }
 }

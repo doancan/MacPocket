@@ -146,6 +146,8 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
     case changedSinceScan
     /// The rule that made the row Safe could not be checked again.
     case couldNotVerify
+    /// `simctl runtime delete` would shut a booted simulator down, so it waits until none is running.
+    case simulatorsOpenForRuntime
 
     public var errorDescription: String? {
         switch self {
@@ -159,6 +161,7 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
         case .changedSinceScan: String(localized: "Taramadan sonra durumu değişti; artık güvenli sayılmadığı için silinmedi.")
         case .couldNotVerify: String(localized: "Hâlâ güvenli olduğu doğrulanamadı; silinmedi.")
         case .simulatorsRunning: String(localized: "Açık bir simülatör var, bu yüzden sıfırlanamaz. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices ya da “xcrun simctl shutdown all”), sonra tekrar dene.")
+        case .simulatorsOpenForRuntime: String(localized: "Açık bir simülatör var; çalışma zamanı kaldırılırsa kapanır. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices), sonra tekrar dene.")
         }
     }
 }
@@ -206,10 +209,12 @@ public actor SystemDataRemover {
         return SystemDataParsers.simulatorDevices(Data(result.output.utf8)).filter(\.isBooted).count
     }
 
-    /// True for the commands `simctl` refuses on a booted device.
+    /// True for the commands `simctl` refuses on a booted device, and for a runtime delete, which would shut a
+    /// booted simulator down under the person.
     static func needsSimulatorsShutDown(_ command: SystemDataCommand) -> Bool {
-        command.arguments.starts(with: ["simctl", "erase"])
+        command.arguments.starts(with: ["simctl", "erase"]) || command.arguments.starts(with: ["simctl", "runtime", "delete"])
     }
+
 
     public static let liveRunner: CommandRunner = { command, prompt in
         guard command.executable.hasPrefix("/"), !command.executable.contains("\0"), !command.arguments.contains(where: { $0.contains("\0") }) else {
@@ -300,8 +305,11 @@ public actor SystemDataRemover {
         }
 
         for (item, command) in commandItems {
-            if Self.needsSimulatorsShutDown(command), let booted = await bootedSimulators(), booted > 0 {
-                skip(item, SystemDataRemovalError.simulatorsRunning)
+            let erases = command.arguments.starts(with: ["simctl", "erase"])
+            // simctl refuses to erase a booted device but shuts devices down to delete a runtime, so for that an
+            // unknown count refuses too.
+            if Self.needsSimulatorsShutDown(command), (await bootedSimulators() ?? (erases ? 0 : 1)) > 0 {
+                skip(item, erases ? SystemDataRemovalError.simulatorsRunning : SystemDataRemovalError.simulatorsOpenForRuntime)
                 continue
             }
             // A row of unknown size (local snapshots) frees space after its command returns, so it is not measured.
