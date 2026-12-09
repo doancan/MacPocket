@@ -21,8 +21,9 @@ The rest of the protection of `main` is described in [Releasing](../development/
 gh pr merge <number> --squash --auto
 ```
 
-- If the checks already passed, the pull request merges at once; otherwise it merges when **verify** and
-  **PR rules** pass and every review conversation is resolved.
+- Enable it while the checks are still running: the pull request merges when **verify** and **PR rules** pass
+  and every conversation on it is resolved. When all checks have passed already, GitHub may refuse to enable
+  auto-merge; merge directly with `gh pr merge <number> --squash`.
 - A new push keeps auto-merge on; GitHub waits for the new commit's checks.
 - A failing check does not merge anything. Push a fix and the pull request merges when the new run passes.
 - `gh pr merge <number> --disable-auto` turns it off again, for example to hold a change back.
