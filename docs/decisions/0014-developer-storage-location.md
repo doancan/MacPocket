@@ -95,6 +95,8 @@ download caches, not DerivedData or the compilation cache.
    location must still match the fingerprint verified at the move; anything else keeps both copies and says why.
    The confirmation names what is lost per tool (for Archives: the dSYMs, so old crash reports cannot be
    symbolicated, once the drive is gone).
+   Until then Disk Cleaner shows the old copy's rows without offering them and links here
+   ([ADR 0016](0016-one-removal-path-per-developer-data.md)).
 5. Every operation reports each tool as done, skipped with a reason, or failed with a reason. The page shows
    these, and the last 200 are kept in `developer-storage-history.json` next to the record.
 
