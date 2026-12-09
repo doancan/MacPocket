@@ -7,9 +7,10 @@ Two workflows guard `main`; a third builds releases ([Releasing](releasing.md)).
 | Job | What it runs |
 | --- | --- |
 | **Changes** | Decides whether the pull request touches anything the build reads (`scripts/ci/needs-build.sh`) |
-| **App tests** | `make verify-app` |
+| **App tests** | `make verify-app`; on `main` also `make verify-app-one-thread`, the Swift Testing suites on a single pool thread ([Testing](testing.md#what-runs-by-default)) |
 | **Packages and localizations** | `make verify-localizations` (translations, installer strings, the site, and the self-tests of the repository's scripts), then `make verify-packages`. The second runs even when the first failed |
-| **verify** | The one check name branch protection requires. It passes when both jobs passed, or when `Changes` succeeded and said nothing needs building and both were skipped |
+| **Release build cache** | Only on `main`: the release configuration build, see [Build cache](#build-cache) |
+| **verify** | The one check name branch protection requires. It passes when **App tests** and **Packages and localizations** passed, or when `Changes` succeeded and said nothing needs building and both were skipped |
 
 `make verify` runs the same three parts locally; `make -j3 verify` runs them in parallel. In CI the package tests
 and the localization checks share one macOS runner: together they still finish well before the app tests, and
@@ -39,10 +40,13 @@ configuration on top of the newest release cache and saves it. A release tag poi
 `main`, so the release restores that commit's own build and only packages, signs and notarizes. The job never fails
 the run (`continue-on-error`): without a cache the release only takes longer.
 
-Runs of a pull request are cancelled when a newer commit arrives. Runs on `main` are not, and each commit there has
-its own concurrency group: a group lets only one run wait, so two quick merges into a shared group would cancel the
-first one's queued run. The release workflow looks for a passing run of the tagged commit, and a cancelled one counts
-as missing.
+### Superseded runs
+
+A newer commit cancels the running CI of the same pull request, and on `main` the run of the older commit
+(`concurrency: ci-<ref>` with `cancel-in-progress`). Only the newest commit on `main` is tagged, and superseded runs
+would otherwise hold the macOS runners that pull requests wait for. The release workflow looks for a passing run of
+the tagged commit, and a cancelled one counts as missing: to tag a commit whose run was cancelled, re-run that run
+first (`gh run rerun <run id>`).
 
 ## PR rules (`.github/workflows/pr-rules.yml`)
 

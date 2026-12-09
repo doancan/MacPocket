@@ -19,7 +19,8 @@ Releases are produced by `.github/workflows/release.yml` when a `v*` tag is push
    order; move the ones What's New should lead with to the top of their section, in both files), commit everything
    including the deleted fragments as `chore(release): <version>`, open a pull request and merge it once CI is
    green.
-3. Pull `main` and wait for the **CI** check on the merge commit to pass.
+3. Pull `main` and wait for the **CI** check on the merge commit to pass. A merge that lands after it cancels that
+   run ([Superseded runs](ci.md#superseded-runs)); re-run it, or release from the newer commit.
 4. Tag the commit: `git tag -a v<version> -m "MacPocket <version>" && git push origin v<version>`.
 
 The workflow refuses to run if the tag does not equal `v` + the version in

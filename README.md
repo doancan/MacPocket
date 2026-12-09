@@ -46,8 +46,10 @@
 - **USB & Thunderbolt** — every connected device with its link speed and power, and before you unplug one, the disks, open files, TCP/SSH sessions and display or audio devices that depend on its cable.
 - **Disk Manager** — drives, space and cleanup on one page: every drive's free space, connection, SSD health and safe eject; a cleanup of caches and developer leftovers; a folder map; large, old and duplicate files; and System Data, which opens macOS's "System Data" bucket: simulators, Xcode, package managers, Docker, AI models, logs and project build folders are measured individually, classified Safe / Review / Manual, and the exact command is shown before anything is deleted.
 - **Benchmark and stress test** — CPU (EEMBC CoreMark, compression, hashing), GPU (TFLOPS, bandwidth, matrix multiplication), memory (STREAM, latency) and disk (CrystalDiskMark profiles, internal and external drives, with the connection and its bottleneck explained) in standard units with a MacPocket Score, history and comparison; a stress test with live temperature, fan and power, a stability figure and automatic safety stops.
-- **App maintenance** — app leftovers, Homebrew updates and removal.
+- **App maintenance** — uninstall with leftovers, updates from the App Store, Homebrew and the apps' own feeds.
 - **Window switcher** — Alt+Tab-style cards with live previews, independent filters, appearance and release behavior for nine shortcuts, and customizable window actions.
+- **Developer page** — Storage Location, Simulators and Projects tabs: tool data on an external drive, simulators by runtime with deep links and push notifications, and every git project's branch, changes and running dev servers.
+- **Port manager** — each listening process with its project folder and server kind, an Open button, its network address and a QR code for a phone.
 - **SSH manager** — lossless `ssh_config` editing, connection and ProxyJump tests, Terminal / iTerm2 / Ghostty launchers, keys, known hosts, backups and a quick-connect shortcut.
 - **AI usage tracking** — session and weekly quotas for multiple Claude, Codex/ChatGPT and Grok accounts, with menu bar indicators, a floating panel and threshold alerts.
 - **Internet control** — per-app rules for new connections by signed app identity, using a Network Extension.
@@ -69,10 +71,11 @@ New versions install from inside the app (Sparkle).
 | | Group | Tools |
 | :-: | --- | --- |
 | 🌐 | **Network** | Connection diagnosis · Network traffic · Wi-Fi analysis · Local network · Speed test · Port manager · Hosts file · Internet control |
-| 🖥️ | **System** | USB and Thunderbolt · Hidden settings · Maintenance · Quick actions · Login items |
-| 💽 | **Disk and files** | Disk health · USB eject manager · Disk analysis · Large and old files · Duplicate files · Similar images · App leftovers |
+| 🖥️ | **System** | USB and Thunderbolt · Hidden settings · Maintenance · Quick actions · Startup items · Power schedule · Menu bar organizer |
+| 💽 | **Disk and files** | Drive health and safe eject · Disk Cleaner · Space Map (large, old and duplicate files) · App leftovers · File shelf |
+| 🧑‍💻 | **Developer** | Storage location · Simulators · Projects |
 | 🪟 | **Display** | Display settings (hidden HiDPI modes, refresh rate, mirroring) · Brightness · Screenshot · Screen recording · Grab from screen (text, QR, color) · Screen cleaning |
-| ⚡ | **Productivity** | Window switcher · Window layout · Clipboard history · Close protection · App freezer · Keep awake |
+| ⚡ | **Productivity** | Window switcher · Window layout · Dock previews · Command bar · Clipboard history · Close protection · App freezer · Keep awake |
 | 🎧 | **Audio and devices** | Audio output · Audio mixer · Mouse · Trackpad · Bluetooth batteries in the Stats Bar (including Logitech HID++) |
 | 🧰 | **Utilities** | Case converter (14 formats) · JSON · Base64 and URL encoding · JWT inspector · SHA-256/512 · UUID v4 · Password and token generator · Unix time · Line diff · QR and Wi-Fi QR |
 
@@ -89,26 +92,15 @@ on) is requested only when the feature that needs it is used. Details:
 
 ## Known limits
 
-- Fan control and battery behavior are developed and verified on a desktop Mac and are not validated on MacBooks.
-- Advanced power automation is not finished.
-- Internet control needs system extension approval; end-to-end enforcement on a clean install is not signed off.
-- Saving the hosts file requires administrator approval.
-- No claim of full feature parity with other window switchers, monitors or cleaners is made.
+The modules' known limits (fan control and battery behavior on MacBooks among them) are listed in the
+[feature catalog](docs/features/catalog.md#known-limits). No claim of full feature parity with other window
+switchers, monitors or cleaners is made.
 
 ## Building from source
 
-Requires an Apple Silicon Mac with the macOS and Xcode versions listed in `Package.swift`.
-
-```sh
-make build         # debug build
-make verify        # app and package tests + localization check
-make app           # .build/MacPocket.app (debugger attachable)
-make app-release   # optimized app
-make install-local # install the optimized app to ~/Applications and relaunch
-make dmg           # optimized app and drag-to-install disk image
-```
-
-More in [Getting started](docs/development/getting-started.md). The running app also
+Requires an Apple Silicon Mac with the macOS and Xcode versions listed in `Package.swift`. `make build` builds
+everything and `make verify` runs every check; the other commands and the development build are in
+[Getting started](docs/development/getting-started.md). The running app also
 exposes the window switcher to the terminal, for example
 `.build/MacPocket.app/Contents/MacOS/MacPocket --switcher list --detailed`.
 

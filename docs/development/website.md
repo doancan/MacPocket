@@ -9,17 +9,17 @@ JavaScript. English lives at `/`, Turkish at `/tr/`.
 | `site/style.css` | Shared styles, light and dark |
 | `site/_headers` | Security and cache headers served by Cloudflare Pages. The Content-Security-Policy allows no inline styles or scripts |
 | `site/_redirects` | Redirects for retired URLs. `/assets/overview.png` (an early screenshot that showed a real computer name and address) leads to the current image |
-| `site/changelog/index.html` | **Generated** from `CHANGELOG.md` (see below). English only; the Turkish pages link to it |
+| `site/changelog/index.html`, `site/tr/changelog/index.html` | **Generated** from `CHANGELOG.md` and `CHANGELOG.tr.md` (see below) |
 | `site/sitemap.xml`, `site/robots.txt` | Search engine entry points. The changelog's `lastmod` is generated |
 | `site/404.html` | Not-found page (`noindex`) |
 | `site/assets/` | **Not committed.** Copied from `docs/assets` at build time so each image has one source |
 
 ## What is generated
 
-`scripts/site/build-changelog.py` (`make site-changelog`) turns `CHANGELOG.md` into everything on the site that depends on the
-current release, and the generated files are committed:
+`scripts/site/build-changelog.py` (`make site-changelog`) turns `CHANGELOG.md` and `CHANGELOG.tr.md` into everything on
+the site that depends on the current release, and the generated files are committed:
 
-- the whole changelog page;
+- both changelog pages;
 - on both landing pages, between `<!--release:NAME-->` and `<!--/release:NAME-->` markers: the version, the release date
   (written out in the page's language), the minimum macOS version from `Resources/Info.plist`, the "What's new"
   highlights (the first entry of up to four areas from the release's Features and Improved sections) and the
