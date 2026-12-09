@@ -62,6 +62,14 @@ struct DevServerKindTests {
         #expect(!DevServerKind.ollama.servesPages)
         #expect(!DevServerKind.lmStudio.servesPages)
     }
+
+    @Test func metroHasNoPageButKeepsItsNetworkAddress() {
+        #expect(!DevServerKind.metro.servesPages)
+        #expect(DevServerKind.metro.isReachableFromNetwork)
+        #expect(!DevServerKind.metro.hasBrowserPage)
+        #expect(DevServerKind.ollama.hasBrowserPage, "a model server's root can still be opened by hand")
+        #expect(!DevServerKind.ollama.isReachableFromNetwork)
+    }
 }
 
 struct LocalServersTests {

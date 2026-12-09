@@ -284,8 +284,8 @@ private struct LocalhostRow: View {
                     .help(folder)
             }
             Spacer(minLength: PocketSpacing.s)
-            if let url = server.webSocket?.networkURL(lanAddress: lanAddress), server.servesPages {
-                Button { share(SharedAddress(url: url, name: name)) } label: { Label("Ağ adresini göster", systemImage: "qrcode").labelStyle(.iconOnly) }
+            if let url = server.webSocket?.networkURL(lanAddress: lanAddress), server.kind?.isReachableFromNetwork == true {
+                Button { share(SharedAddress(url: url, name: name, opensInBrowser: server.kind?.hasBrowserPage == true)) } label: { Label("Ağ adresini göster", systemImage: "qrcode").labelStyle(.iconOnly) }
                     .buttonStyle(.borderless)
                     .help("Ağ adresini ve QR kodunu göster; telefondan açmak için")
             }
