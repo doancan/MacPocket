@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import OSLog
 import UserNotifications
 
 /// Runs the opt-in background work of Sistem Verisi: the daily scan, its alerts and the weekly clean of Safe
@@ -14,6 +15,7 @@ final class SystemDataAutomationService {
 
     private let defaults: UserDefaults
     private let store: SystemDataHistoryStore
+    private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "SystemDataAutomation")
     private var running = false
     private var lastCheck = Date.distantPast
 
@@ -84,18 +86,26 @@ final class SystemDataAutomationService {
         guard !items.isEmpty else { return }
         let outcomes = await SystemDataAutoClean.removeUnattended(items, remover: SystemDataViewModel.liveRemover, mode: RemovalModePreference.load())
         let done = outcomes.filter(\.succeeded)
-        guard !done.isEmpty else { return }
-        let freed = done.reduce(Int64(0)) { $0 + $1.sizeBytes }
         if remember {
             let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let now = Date()
-            let records = done.compactMap { outcome in
-                byID[outcome.itemID].map { SystemDataDeletionRecord(date: now, itemID: $0.id, title: $0.title, bytes: $0.sizeBytes, paths: $0.paths) }
+            let records = outcomes.compactMap { outcome in byID[outcome.itemID].map { SystemDataDeletionRecord(outcome: outcome, item: $0, date: now) } }
+            do {
+                _ = try await store.update { history in records.forEach { history.recordDeletion($0) } }
+            } catch {
+                Self.logger.error("Could not save the removal history: \(error.localizedDescription, privacy: .public)")
             }
-            _ = try? await store.update { history in records.forEach { history.recordDeletion($0) } }
         }
-        await notify(id: "autoClean", title: String(localized: "Otomatik temizlik tamamlandı"),
-                     body: String(localized: "\(done.count) güvenli öğe kaldırıldı; \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) boşaldı."))
+        let freed = done.reduce(Int64(0)) { $0 + $1.sizeBytes }
+        var body: [String] = []
+        if !done.isEmpty {
+            body.append(String(localized: "\(done.count) güvenli öğe kaldırıldı; \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) boşaldı."))
+        }
+        // Failures are told; a skipped row (an app open, nothing left to remove) waits for next week and is in
+        // the history.
+        if let problems = SystemDataViewModel.problemSummary(outcomes.filter { $0.status == .failed }) { body.append(problems) }
+        guard !body.isEmpty else { return }
+        await notify(id: "autoClean", title: String(localized: "Otomatik temizlik tamamlandı"), body: body.joined(separator: " "))
     }
 
     private func notify(id: String, title: String, body: String, tab: SystemDataViewModel.Tab = .items) async {

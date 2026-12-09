@@ -699,13 +699,24 @@ private struct SystemDataHistoryTab: View {
                     if model.growthAlerts.isEmpty { Text("Olağandışı büyüyen bir grup yok.").foregroundStyle(Color.readableSecondary) }
                 }
                 section("Sildiklerin") {
-                    ForEach(Array(model.history.deletions.suffix(20).reversed()), id: \.date) { deletion in
-                        HStack {
-                            Text(verbatim: deletion.title)
+                    ForEach(Array(model.history.deletions.suffix(20).reversed().enumerated()), id: \.offset) { _, deletion in
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                                Text(verbatim: deletion.title)
+                                if deletion.status != .removed, let reason = deletion.reason {
+                                    Text(verbatim: reason).font(.caption).foregroundStyle(Color.readableSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
                             Spacer()
-                            Text(verbatim: byteText(deletion.bytes)).monospacedDigit()
+                            switch deletion.status {
+                            case .removed: Text(verbatim: byteText(deletion.bytes)).monospacedDigit()
+                            case .skipped: PocketStatusBadge(text: "Atlandı", tone: .warning)
+                            case .failed: PocketStatusBadge(text: "Başarısız", tone: .critical)
+                            }
                             Text(deletion.date, format: .dateTime.day().month().hour().minute()).foregroundStyle(Color.readableSecondary)
                         }
+                        .accessibilityElement(children: .combine)
                     }
                     if model.history.deletions.isEmpty { Text("Henüz silme yok.").foregroundStyle(Color.readableSecondary) }
                 }
