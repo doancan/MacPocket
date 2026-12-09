@@ -270,7 +270,11 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
            defaults.object(forKey: PocketPreferenceKey.confirmQuitWhileAwake) as? Bool ?? true {
             let alert = NSAlert()
             alert.messageText = String(localized: "Mac’i uyanık tutma etkin")
-            alert.informativeText = String(localized: "MacPocket’tan çıkarsan uyanık tutma sona erer ve Mac yeniden normal şekilde uyuyabilir.")
+            if let session = PocketApplicationState.shared.model.awakeSession {
+                alert.informativeText = AwakeQuitNotice.message(
+                    session: session, isAutomatic: PocketApplicationState.shared.model.awakeIsAutomatic,
+                    resumeEnabled: AwakeResume.isEnabled(in: defaults))
+            }
             alert.addButton(withTitle: String(localized: "Çık"))
             alert.addButton(withTitle: String(localized: "Vazgeç"))
             alert.showsSuppressionButton = true
