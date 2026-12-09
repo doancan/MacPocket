@@ -46,6 +46,8 @@ merge (linear history). Force pushes and deleting the branch are refused, and re
 resolved. No approval is required, so one maintainer can merge their own change, and the release commit
 goes through a pull request like any other change. Administrators are not bound by these rules
 (`enforce_admins` is off) so a broken `main` can still be repaired; do not use that for routine work.
+How a pull request gets merged, and why it need not be up to date with `main`, is in
+[Merging pull requests](../runbooks/merging-pull-requests.md).
 
 ## Changelog format
 
