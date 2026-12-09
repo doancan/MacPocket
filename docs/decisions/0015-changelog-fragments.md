@@ -40,5 +40,8 @@ that holds its entries in both languages in the changelogs' own format: `## en`,
   different entry should come first.
 - The pending notes are spread over several files until the release; `prepare.sh --check` or
   `build-changelog.py --fold` shows them assembled.
+- Two pull requests that each pass on their own can fail together when they give the same new English area two
+  different Turkish labels: that rule can only be checked on the folded files, and `main` does not require a branch
+  to be up to date. The site check then fails on `main` and on every later pull request until one label is fixed.
 - A pull request that still edits `## Unreleased` fails the PR rules and moves its lines into a fragment.
 - Releasing without `prepare.sh` would leave the fragments out of the release; the runbook requires it.

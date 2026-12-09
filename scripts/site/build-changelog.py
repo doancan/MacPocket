@@ -222,6 +222,7 @@ def load_both(english_path=SOURCES["en"], turkish_path=SOURCES["tr"], include_un
 FRAGMENT_DIRECTORY = "changelog.d"
 FRAGMENT_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*\.md$")
 FRAGMENT_README = "README.md"
+FINDER_METADATA = ".DS_Store"
 LANGUAGES = ("en", "tr")
 UNRELEASED_SECTION = re.compile(r"^## Unreleased[ \t]*\n(.*?)(?=^## |\Z)", re.M | re.S)
 
@@ -233,14 +234,14 @@ def fragment_directory(english_path):
 
 def fragment_paths(directory):
     """The fragment files in `directory`, sorted by name: the order their entries are folded in. A missing
-    directory has none. Any other file except README.md and hidden files is an error, so a misnamed fragment
+    directory has none. Any other file except README.md and Finder's .DS_Store is an error, so a misnamed fragment
     cannot be left out of a release without anyone noticing."""
     directory = pathlib.Path(directory)
     if not directory.is_dir():
         return []
     paths = []
     for path in sorted(directory.iterdir(), key=lambda p: p.name):
-        if path.name == FRAGMENT_README or path.name.startswith("."):
+        if path.name in (FRAGMENT_README, FINDER_METADATA):
             continue
         if not path.is_file() or not FRAGMENT_NAME.match(path.name):
             raise ValueError(f"{FRAGMENT_DIRECTORY}/{path.name} is not a fragment; name it like fix-disk-cleaner-trash.md "
@@ -317,7 +318,7 @@ def fold(markdown, fragments, language):
     for _, fragment in fragments:
         for title, items in fragment[language]["sections"]:
             sections.setdefault(title, []).extend(items)
-    blocks = ["\n".join(release["intro"])] if release["intro"] else []
+    blocks = list(release["intro"])
     blocks += ["\n".join([f"### {title}"] + [f"- {item}" for item in sections[title]]) for title in SECTIONS if title in sections]
     body = f"## {UNRELEASED}\n\n" + "\n\n".join(blocks) + "\n\n"
     return markdown[:match.start()] + body + markdown[match.end():]
@@ -766,6 +767,8 @@ def self_test_fragments():
     assert unreleased["sections"] == [("Features", ["**Tray:** A new entry."]), ("Fixed", ["**Tray:** Not released yet.", "**Notes:** A fix."])], unreleased
     assert folded.endswith(SAMPLE_EN[SAMPLE_EN.index("## 2.0.0"):]), "folding changed a released version"
     assert fold(SAMPLE_EN, [], "en") == SAMPLE_EN
+    with_intro = SAMPLE_EN.replace("## Unreleased\n\n", "## Unreleased\n\nPara one.\n\nPara two.\n\n")
+    assert "## Unreleased\n\nPara one.\n\nPara two.\n\n### Features" in fold(with_intro, [("f.md", fragment)], "en"), "fold merged the intro paragraphs"
     empty = SAMPLE_EN.replace("### Fixed\n- **Tray:** Not released yet.\n", "")
     assert parse(fold(empty, [("f.md", fragment)], "en"), include_unreleased=True)[0]["sections"] == fragment["en"]["sections"]
     for bad in (SAMPLE_EN.replace("## Unreleased", "## 3.0.0 — April 1, 2027"), SAMPLE_EN.replace("### Fixed\n- **Tray:**", "### Bugs\n- **Tray:**")):
@@ -815,7 +818,7 @@ def self_test_fragments():
                 continue
             raise AssertionError(f"load_both accepted a fragment with {name}")
         (directory / "c-broken.md").unlink()
-        for name in ("Fix-Upper.md", "fix_underscore.md", "fix.txt"):
+        for name in ("Fix-Upper.md", "fix_underscore.md", "fix.txt", ".fix-hidden.md"):
             (directory / name).write_text(FRAGMENT, encoding="utf-8")
             try:
                 load_both(english_path, turkish_path)
