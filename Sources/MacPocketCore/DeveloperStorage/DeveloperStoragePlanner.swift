@@ -44,6 +44,8 @@ public enum DeveloperStorageMoveProblem: Error, LocalizedError, Equatable, Senda
     case otherVolumeInUse(String)
     case otherBuildManages
     case notEnoughSpace(needed: Int64, available: Int64?)
+    /// These tools' folders are still being measured or could not be measured completely.
+    case sizeUnknown([DeveloperStorageTool])
     case nothingToMove
 
     public var errorDescription: String? {
@@ -55,6 +57,8 @@ public enum DeveloperStorageMoveProblem: Error, LocalizedError, Equatable, Senda
             String(localized: "Bu konumları MacPocket'in diğer kopyası (geliştirme ya da yayın sürümü) yönetiyor. Önce oradan geri al.")
         case .notEnoughSpace(let needed, _):
             String(localized: "Diskte yeterli boş alan yok: taşınacak verinin iki katı (\(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file))) gerekiyor.")
+        case .sizeUnknown(let tools):
+            String(localized: "Boyutu tam ölçülemedi (ölçüm süresi doldu ya da bir kısmı okunamadı): \(tools.map(\.title).joined(separator: ", ")). Boyutu bilinmeyen veri taşınmaz.")
         case .nothingToMove: String(localized: "Taşınacak araç seçilmedi.")
         }
     }
@@ -98,7 +102,8 @@ public enum DeveloperStoragePlanner {
 
     public struct MoveInput: Sendable {
         public var selection: [DeveloperStorageTool: DeveloperStorageMoveItem.Mode?]
-        public var sizes: [DeveloperStorageTool: Int64]
+        /// Each tool's measured size; a missing tool counts as unknown.
+        public var sizes: [DeveloperStorageTool: DeveloperStorageSize]
         public var context: DeveloperStorageContext
         public var volume: SystemDataExternalVolumes.Volume
         public var speed: DeveloperStorageVolumes.Speed
@@ -107,7 +112,7 @@ public enum DeveloperStoragePlanner {
         public var otherBuildManages: Bool
 
         /// - Parameter selection: the tools to move; a nil mode picks the default (switch for rebuildable data).
-        public init(selection: [DeveloperStorageTool: DeveloperStorageMoveItem.Mode?], sizes: [DeveloperStorageTool: Int64],
+        public init(selection: [DeveloperStorageTool: DeveloperStorageMoveItem.Mode?], sizes: [DeveloperStorageTool: DeveloperStorageSize],
                     context: DeveloperStorageContext, volume: SystemDataExternalVolumes.Volume, speed: DeveloperStorageVolumes.Speed = .unmeasured,
                     runningProcesses: Set<String> = [], record: DeveloperStorageRecord? = nil, otherBuildManages: Bool = false) {
             self.selection = selection
@@ -133,6 +138,7 @@ public enum DeveloperStoragePlanner {
         }
         let mountPath = input.volume.url.path
         var items: [DeveloperStorageMoveItem] = []
+        var unmeasured: [DeveloperStorageTool] = []
         var skipped: [DeveloperStorageTool: DeveloperStorageSkipReason] = [:]
         for tool in DeveloperStorageTool.allCases {
             guard let requested = input.selection[tool] else { continue }
@@ -141,11 +147,17 @@ public enum DeveloperStoragePlanner {
                 continue
             }
             let mode: DeveloperStorageMoveItem.Mode = tool.isRebuildable ? (requested ?? .switchOnly) : .copy
+            // The free-space check and the confirmation both need the real size; a lower bound is not enough.
+            guard let bytes = input.sizes[tool]?.knownBytes else {
+                unmeasured.append(tool)
+                continue
+            }
             items.append(DeveloperStorageMoveItem(tool: tool, mode: mode, source: input.context.currentLocation(of: tool),
                                                   destination: DeveloperStorageVolumes.destination(for: tool, mountPath: mountPath),
-                                                  bytes: max(0, input.sizes[tool] ?? 0), originalValue: input.context.currentValues[tool]))
+                                                  bytes: max(0, bytes), originalValue: input.context.currentValues[tool]))
         }
-        guard !items.isEmpty else { throw .nothingToMove }
+        guard !unmeasured.isEmpty || !items.isEmpty else { throw .nothingToMove }
+        guard unmeasured.isEmpty else { throw .sizeUnknown(unmeasured) }
         let bytesToCopy = items.filter { $0.mode == .copy }.reduce(Int64(0)) { $0 + $1.bytes }
         guard DeveloperStorageVolumes.hasRoom(availableBytes: input.volume.availableBytes, toCopy: bytesToCopy) else {
             throw .notEnoughSpace(needed: bytesToCopy * DeveloperStorageVolumes.freeSpaceFactor, available: input.volume.availableBytes)

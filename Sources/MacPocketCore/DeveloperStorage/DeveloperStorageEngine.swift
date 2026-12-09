@@ -13,6 +13,8 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
     case oldCopyUnverified
     case rollbackFailed(String, rollback: String)
     case recordNotSaved(String)
+    case notEnoughSpace(needed: Int64, available: Int64)
+    case freeSpaceUnreadable
 
     public var errorDescription: String? {
         switch self {
@@ -31,6 +33,9 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
         case .rollbackFailed(let reason, let rollback):
             String(localized: "Ayar yeni konuma geçirilemedi (\(reason)) ve eski değeri de geri yazılamadı (\(rollback)). MacPocket kaydı tutuyor; disk takılıyken uygulama yeniden açılınca düzeltilir.")
         case .recordNotSaved(let reason): String(localized: "Ayar eski değerine döndü ama kayıt güncellenemedi: \(reason)")
+        case .notEnoughSpace(let needed, let available):
+            String(localized: "Diskte yeterli boş alan yok: \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) gerekiyor, \(ByteCountFormatter.string(fromByteCount: available, countStyle: .file)) boş. Hiçbir şey kopyalanmadı.")
+        case .freeSpaceUnreadable: String(localized: "Diskteki boş alan okunamadı; hiçbir şey kopyalanmadı.")
         }
     }
 }
@@ -50,6 +55,8 @@ public struct DeveloperStorageReconcileOutcome: Equatable, Sendable {
 public actor DeveloperStorageEngine {
     public typealias VolumeUUIDReader = @Sendable (_ path: String) -> String?
     public typealias ProcessReader = @Sendable (_ names: Set<String>) -> Set<String>
+    /// Free bytes on the volume holding `path`; nil when it cannot be read.
+    public typealias FreeSpaceReader = @Sendable (_ path: String) -> Int64?
 
     private let store: DeveloperStorageRecordStore
     private let history: DeveloperStorageHistoryStore
@@ -58,6 +65,7 @@ public actor DeveloperStorageEngine {
     private let trash: FileTrashService
     private let volumeUUID: VolumeUUIDReader
     private let runningProcesses: ProcessReader
+    private let freeSpace: FreeSpaceReader
     private let makeWritable: DeveloperStorageMover.CommandRunner
     private let removalMode: @Sendable (DeveloperStorageTool) -> RemovalMode
     private let now: @Sendable () -> Date
@@ -67,6 +75,7 @@ public actor DeveloperStorageEngine {
                 mover: DeveloperStorageMover = DeveloperStorageMover(), trash: FileTrashService = FileTrashService(),
                 volumeUUID: @escaping VolumeUUIDReader = DeveloperStorageEngine.liveVolumeUUID,
                 runningProcesses: @escaping ProcessReader = { BuildActivity.runningProcessNames(among: $0) },
+                freeSpace: @escaping FreeSpaceReader = DeveloperStorageEngine.liveFreeSpace,
                 makeWritable: @escaping DeveloperStorageMover.CommandRunner = DeveloperStorageMover.liveRunner,
                 removalMode: @escaping @Sendable (DeveloperStorageTool) -> RemovalMode = DeveloperStorageEngine.oldCopyRemovalMode,
                 now: @escaping @Sendable () -> Date = { Date() }) {
@@ -77,6 +86,7 @@ public actor DeveloperStorageEngine {
         self.trash = trash
         self.volumeUUID = volumeUUID
         self.runningProcesses = runningProcesses
+        self.freeSpace = freeSpace
         self.makeWritable = makeWritable
         self.removalMode = removalMode
         self.now = now
@@ -84,6 +94,12 @@ public actor DeveloperStorageEngine {
 
     public static let liveVolumeUUID: VolumeUUIDReader = { path in
         (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeUUIDStringKey]))?.volumeUUIDString
+    }
+
+    /// The same reading as the volume list's free space, so the plan and the copy agree.
+    public static let liveFreeSpace: FreeSpaceReader = { path in
+        (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            .volumeAvailableCapacityForImportantUsage
     }
 
     static var allOwnerNames: Set<String> { DeveloperStorageTool.allCases.reduce(into: Set()) { $0.formUnion($1.ownerProcessNames) } }
@@ -145,7 +161,13 @@ public actor DeveloperStorageEngine {
         guard DeveloperStoragePlanner.samePath(current, item.originalValue) else { throw DeveloperStorageEngineError.settingChanged }
         var fingerprint: DeveloperStorageFingerprint?
         switch item.mode {
-        case .copy: fingerprint = try await mover.copy(from: item.source, to: item.destination, within: volume.url.path)
+        case .copy:
+            // The plan's size was measured earlier and other copies may have filled the drive since: the source's
+            // exact fingerprint is checked against the free space right before ditto writes anything.
+            let volumePath = volume.url.path
+            fingerprint = try await mover.copy(from: item.source, to: item.destination, within: volumePath) { [freeSpace] source in
+                try Self.ensureRoom(toCopy: source, available: freeSpace(volumePath))
+            }
         case .switchOnly: try mover.createFolder(item.destination, within: volume.url.path)
         }
         // A copy can take hours: the volume, the tools and the setting are checked again right before the switch.
@@ -169,6 +191,12 @@ public actor DeveloperStorageEngine {
             throw error
         }
         try update(item.tool) { $0.phase = .active }
+    }
+
+    static func ensureRoom(toCopy source: DeveloperStorageFingerprint, available: Int64?) throws {
+        guard let available else { throw DeveloperStorageEngineError.freeSpaceUnreadable }
+        let needed = DeveloperStorageVolumes.requiredFreeBytes(toCopy: source)
+        guard available >= needed else { throw DeveloperStorageEngineError.notEnoughSpace(needed: needed, available: available) }
     }
 
     /// Puts the old value back after a failed switch. If that fails too, the `switching` entry stays, so the next

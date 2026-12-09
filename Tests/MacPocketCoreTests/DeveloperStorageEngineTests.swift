@@ -398,7 +398,8 @@ import Testing
     }
 
     private func fixture(ditto: DeveloperStorageMover.CommandRunner? = nil, mounted: Flag = Flag(true),
-                         running: RunningSet = RunningSet()) throws -> Fixture {
+                         running: RunningSet = RunningSet(),
+                         freeSpace: @escaping DeveloperStorageEngine.FreeSpaceReader = { _ in 1_000_000_000_000 }) throws -> Fixture {
         let root = try temporaryRoot()
         let home = root.appending(path: "home").path
         try FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
@@ -423,7 +424,7 @@ import Testing
                                                 guard path == volumePath || path.hasPrefix(volumePath + "/") else { return "INTERNAL" }
                                                 return mounted.value ? "VOL-UUID" : nil
                                             },
-                                            runningProcesses: { running.names.intersection($0) },
+                                            runningProcesses: { running.names.intersection($0) }, freeSpace: freeSpace,
                                             makeWritable: { _, _ in (0, "") }, removalMode: { _ in .deletePermanently }, now: { Date(timeIntervalSince1970: 2_000) })
         // A volume under /Volumes is required by the rules; the fixture's lives in a temporary folder, so the
         // plan is made against a stand-in and the engine against the real folder.
@@ -635,6 +636,57 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.volume.url.path).isEmpty,
                 "the partial copy and the MacPocket Developer folder created for it are removed")
         #expect(try fixture.history.load().last?.outcome == .failed(events.failures[.huggingFaceHub] ?? ""))
+    }
+
+    /// The plan's sizes are older than the copy; the engine checks the drive again with the exact source and
+    /// stops before ditto runs, so neither the source nor the drive is touched.
+    @Test func tooLittleFreeSpaceStopsTheCopyBeforeAnythingIsWritten() async throws {
+        let available: Int64 = 20_000
+        let fixture = try fixture(ditto: { _, _ in
+            Issue.record("ditto must not run")
+            return (1, "")
+        }, freeSpace: { _ in available })
+        defer { fixture.cleanUp() }
+        let source = try makeTree(URL(fileURLWithPath: fixture.home + "/Library/Developer/Xcode/Archives"))
+        let before = try #require(DeveloperStorageMover.fingerprint(of: source.path))
+        let events = await fixture.engine.move(await plan(fixture, [.xcodeArchives]), to: fixture.volume)
+        let needed = DeveloperStorageVolumes.requiredFreeBytes(toCopy: before)
+        #expect(needed > available)
+        #expect(events.failures[.xcodeArchives] == DeveloperStorageEngineError.notEnoughSpace(needed: needed, available: available).localizedDescription)
+        #expect(DeveloperStorageMover.fingerprint(of: source.path) == before, "the source is untouched")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.volume.url.path).isEmpty,
+                "no copy, partial copy or MacPocket Developer folder is left on the drive")
+        #expect(try await fixture.settings.read(.xcodeArchives) == nil)
+        #expect(try fixture.store.load() == nil)
+        #expect(try fixture.history.load().last?.outcome == .failed(events.failures[.xcodeArchives] ?? ""))
+    }
+
+    @Test func freeSpaceThatCannotBeReadStopsTheCopy() async throws {
+        let fixture = try fixture(ditto: { _, _ in
+            Issue.record("ditto must not run")
+            return (1, "")
+        }, freeSpace: { _ in nil })
+        defer { fixture.cleanUp() }
+        let source = try makeTree(URL(fileURLWithPath: fixture.home + "/.ollama/models"))
+        let before = DeveloperStorageMover.fingerprint(of: source.path)
+        let events = await fixture.engine.move(await plan(fixture, [.ollamaModels]), to: fixture.volume)
+        #expect(events.failures[.ollamaModels] == DeveloperStorageEngineError.freeSpaceUnreadable.localizedDescription)
+        #expect(DeveloperStorageMover.fingerprint(of: source.path) == before)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.volume.url.path).isEmpty)
+        #expect(try await fixture.settings.read(.ollamaModels) == nil)
+        #expect(try fixture.store.load() == nil)
+    }
+
+    @Test func exactlyTheRequiredFreeSpaceIsEnough() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = try makeTree(root.appending(path: "source"))
+        let needed = DeveloperStorageVolumes.requiredFreeBytes(toCopy: try #require(DeveloperStorageMover.fingerprint(of: source.path)))
+        #expect(throws: Never.self) { try DeveloperStorageEngine.ensureRoom(toCopy: #require(DeveloperStorageMover.fingerprint(of: source.path)),
+                                                                            available: needed) }
+        #expect(throws: DeveloperStorageEngineError.notEnoughSpace(needed: needed, available: needed - 1)) {
+            try DeveloperStorageEngine.ensureRoom(toCopy: #require(DeveloperStorageMover.fingerprint(of: source.path)), available: needed - 1)
+        }
     }
 
     @Test func aVolumeUnpluggedDuringTheCopyKeepsTheOldSetting() async throws {

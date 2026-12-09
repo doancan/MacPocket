@@ -55,9 +55,11 @@ public struct DeveloperStorageMover: Sendable {
     /// was no source). A missing source only creates the folder, so the tool starts there. An empty destination
     /// folder is reused, one that already holds the same data (an earlier attempt) is accepted, and anything else
     /// in the way is refused. With `volumeRoot`, every folder between it and `destination` must be a real folder
-    /// on that volume (see ``makeFolders(to:within:)``).
+    /// on that volume (see ``makeFolders(to:within:)``). `beforeCopying` gets the source's fingerprint right before
+    /// anything is written for the copy; when it throws, the folders created so far are removed and nothing is copied.
     @discardableResult
-    public func copy(from source: String, to destination: String, within volumeRoot: String? = nil) async throws -> DeveloperStorageFingerprint? {
+    public func copy(from source: String, to destination: String, within volumeRoot: String? = nil,
+                     beforeCopying: (DeveloperStorageFingerprint) throws -> Void = { _ in }) async throws -> DeveloperStorageFingerprint? {
         if (try? FileManager.default.destinationOfSymbolicLink(atPath: source)) != nil { throw DeveloperStorageCopyError.sourceIsLink(source) }
         // ditto would wait forever on a named pipe; refuse before anything is written.
         if let special = TreeWalker.firstSpecialFile(under: source) { throw DeveloperStorageCopyError.specialFile(special) }
@@ -76,6 +78,7 @@ public struct DeveloperStorageMover: Sendable {
             }
             let before = try Self.readableFingerprint(of: source)
             if try isNonEmptyFolder(destination), Self.fingerprint(of: destination) == before { return before }
+            try beforeCopying(before)
             created += try prepare(destination)
             try await copyVerified(source, to: destination, matching: before)
             return before

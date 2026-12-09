@@ -120,12 +120,20 @@ struct DeveloperStorageLocationView: View {
         return true
     }
 
+    /// The plan waits only for sizes still being measured; that is not a problem to show as a warning.
+    private var isWaitingForSizes: Bool {
+        if case .failure(.sizeUnknown(let tools))? = model.plan { return model.isMeasuring(any: tools) }
+        return false
+    }
+
     private var planProblem: String? {
+        if isWaitingForSizes { return nil }
         if case .failure(let problem)? = model.plan, problem != .nothingToMove { return problem.localizedDescription }
         return nil
     }
 
     private var planSummary: String {
+        if isWaitingForSizes { return String(localized: "Seçili araçların boyutu ölçülüyor; ölçüm bitince taşıyabilirsin.") }
         if let planProblem { return planProblem }
         guard case .success(let plan)? = model.plan else {
             if model.hasRecord, model.volume == nil {
@@ -193,7 +201,7 @@ struct DeveloperStorageLocationView: View {
 
     private func deleteMessage(_ row: DeveloperStorageLocationModel.ToolRow) -> String {
         let path = (row.entry?.originalLocation ?? "") as NSString
-        let size = model.oldCopySizes[row.tool].map { " (\(pocketDiskBytes($0)))" } ?? ""
+        let size = model.oldCopySizes[row.tool].flatMap(developerStorageSizeText).map { " (\($0))" } ?? ""
         var text = row.tool.isRebuildable
             ? String(localized: "\(path.abbreviatingWithTildeInPath)\(size) kalıcı olarak silinir; araç gerekirse yeniden oluşturur.")
             : String(localized: "\(path.abbreviatingWithTildeInPath)\(size) Çöp Sepeti’ne taşınır; yer, Çöp boşaltılınca açılır.")
@@ -202,7 +210,7 @@ struct DeveloperStorageLocationView: View {
             text += " " + String(localized: "Sonra geri alırsan veri harici diskten geri kopyalanır; o sırada disk takılı olmalı.")
         }
         // What is lost from then on: the drive holds the only copy.
-        return text + " " + row.tool.oldCopyLossWarning(size: model.oldCopySizes[row.tool].map(pocketDiskBytes) ?? String(localized: "bu veri"))
+        return text + " " + row.tool.oldCopyLossWarning(size: model.oldCopySizes[row.tool].flatMap(developerStorageSizeText) ?? String(localized: "bu veri"))
     }
 }
 
@@ -326,10 +334,10 @@ private struct DeveloperStorageToolRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Group {
-                if row.measuring && row.bytes == nil {
-                    Text("Ölçülüyor…").foregroundStyle(.tertiary)
+                if let text = developerStorageSizeText(row.size) {
+                    Text(verbatim: text)
                 } else {
-                    Text(verbatim: pocketDiskBytes(row.bytes ?? 0))
+                    Text(row.measuring ? "Ölçülüyor…" : "Ölçülemedi").foregroundStyle(.tertiary)
                 }
             }
             .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
@@ -362,7 +370,7 @@ private struct DeveloperStorageToolRow: View {
         if let entry = row.entry {
             Menu {
                 Button("Finder’da Göster") { model.reveal(row.location) }
-                if model.oldCopyBytes(row) != nil {
+                if model.oldCopySize(row) != nil {
                     Button("Eski Kopyayı Sil…", role: .destructive, action: onDeleteOldCopy)
                 }
                 Divider()
@@ -398,7 +406,7 @@ private struct DeveloperStorageToolRow: View {
                 return String(localized: "Disk takılı değilken araç eski konuma yazmış olabilir; eski kopyayı Finder’da kendin gözden geçir.")
             case .changedElsewhere: return String(localized: "Ayar MacPocket dışında değiştirildi; artık dokunulmuyor.")
             case .active where !entry.oldCopyRemoved:
-                return model.oldCopyBytes(row).map { String(localized: "Eski kopya hâlâ dahili diskte: \(pocketDiskBytes($0)).") }
+                return model.oldCopySize(row).flatMap(developerStorageSizeText).map { String(localized: "Eski kopya hâlâ dahili diskte: \($0).") }
             default: return nil
             }
         }
@@ -421,7 +429,7 @@ private struct DeveloperStorageDockerCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             PocketSectionHeader("Docker", icon: "shippingbox") {
-                if let bytes = row.bytes { Text(verbatim: pocketDiskBytes(bytes)).monospacedDigit() }
+                if let text = developerStorageSizeText(row.size) { Text(verbatim: text).monospacedDigit() }
             }
             Text("Docker Desktop disk görüntüsünün yerini yalnızca kendi ayarlarından değiştirir. Docker'ı aç, Settings › Resources › Advanced › Disk image location ile harici diskteki “MacPocket Developer/Docker” klasörünü seç ve Apply & Restart'a bas. Docker görüntüyü kendisi taşır.")
                 .font(.callout).foregroundStyle(.secondary)
@@ -429,5 +437,14 @@ private struct DeveloperStorageDockerCard: View {
             Button("Docker’ı Aç", action: openDocker)
         }
         .pocketCard()
+    }
+}
+
+/// A measured size for display; a partial one reads as a lower bound. Nil when nothing could be measured.
+@MainActor private func developerStorageSizeText(_ size: DeveloperStorageSize) -> String? {
+    switch size {
+    case .known(let bytes): pocketDiskBytes(bytes)
+    case .partial(let bytes): String(localized: "en az \(pocketDiskBytes(bytes))")
+    case .unknown: nil
     }
 }
