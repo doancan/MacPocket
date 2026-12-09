@@ -381,6 +381,14 @@ import Testing
         }
     }
 
+    @Test func editorExtensionsWaitUntilVSCodeAndCursorAreClosed() throws {
+        let probes = Dictionary(uniqueKeysWithValues: SystemDataCatalog.probes().map { ($0.id, $0) })
+        let extensions = try #require(probes["tool.editors"])
+        #expect(extensions.busyBundleIDs.contains("com.microsoft.VSCode"))
+        #expect(extensions.busyBundleIDs.contains("com.todesktop.230313mzl4w4u92"), "Cursor")
+        #expect(extensions.busyBundleIDs == probes["tool.editorCaches"]?.busyBundleIDs)
+    }
+
     @Test func rowsTheOldEngineCalledSafeButCostADownloadAreReview() {
         let probes = Dictionary(uniqueKeysWithValues: SystemDataCatalog.probes().map { ($0.id, $0) })
         #expect(SystemDataScanner.deviceSupportFolders.contains("macOS DeviceSupport"))
