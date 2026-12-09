@@ -6150,6 +6150,10 @@
 "Bu konumları MacPocket'in diğer kopyası (geliştirme ya da yayın sürümü) yönetiyor. Önce oradan geri al." = "The other copy of MacPocket (development or release build) manages these locations. Undo them there first.";
 "Diskte yeterli boş alan yok: taşınacak verinin iki katı (%@) gerekiyor." = "There isn’t enough free space on the disk: twice the data to move (%@) is needed.";
 "Taşınacak araç seçilmedi." = "No tools are selected to move.";
+"Boyutu tam ölçülemedi (ölçüm süresi doldu ya da bir kısmı okunamadı): %@. Boyutu bilinmeyen veri taşınmaz." = "The size couldn’t be fully measured (measuring ran out of time or part of it couldn’t be read): %@. Data of unknown size isn’t moved.";
+"Seçili araçların boyutu ölçülüyor; ölçüm bitince taşıyabilirsin." = "Measuring the selected tools; you can move them once measuring finishes.";
+"Ölçülemedi" = "Not measured";
+"en az %@" = "at least %@";
 "Geliştirici depolama kaydı okunamadı: %@" = "The developer storage record couldn’t be read: %@";
 "Geliştirici depolama kaydı MacPocket'in daha yeni bir sürümüyle yazılmış." = "The developer storage record was written by a newer version of MacPocket.";
 "%@ bulunamadı." = "%@ wasn’t found.";
@@ -6169,6 +6173,9 @@
 "Eski kopya taşımadan sonra değişmiş ya da taşıma doğrulaması kayıtlı değil; başka yerde olmayan veri olabilir, silinmedi." = "The old copy changed after the move, or the move’s verification isn’t recorded; it may hold data found nowhere else, so it wasn’t deleted.";
 "Ayar yeni konuma geçirilemedi (%@) ve eski değeri de geri yazılamadı (%@). MacPocket kaydı tutuyor; disk takılıyken uygulama yeniden açılınca düzeltilir." = "The setting couldn’t be switched to the new location (%1$@), and its old value couldn’t be written back either (%2$@). MacPocket keeps the record and fixes it the next time it opens with the disk connected.";
 "Ayar eski değerine döndü ama kayıt güncellenemedi: %@" = "The setting is back to its old value, but the record couldn’t be updated: %@";
+"Diskte yeterli boş alan yok: %@ gerekiyor, %@ boş. Hiçbir şey kopyalanmadı." = "There isn’t enough free space on the disk: %1$@ is needed, %2$@ is free. Nothing was copied.";
+"Diskteki boş alan okunamadı (%@); hiçbir şey kopyalanmadı." = "The disk’s free space couldn’t be read (%@); nothing was copied.";
+"disk boş alanını bildirmedi" = "the disk didn’t report its free space";
 "Bu araç kendi ayarlarından taşınır." = "This tool is moved from its own settings.";
 "Zaten taşındı." = "Already moved.";
 "Taşımak için önce kapat: %@." = "To move it, first quit: %@.";

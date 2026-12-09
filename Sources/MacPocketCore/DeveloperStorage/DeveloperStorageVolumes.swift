@@ -76,6 +76,19 @@ public enum DeveloperStorageVolumes {
         return bytesPerSecond < slowWriteBytesPerSecond ? .slow : .fast
     }
 
+    /// What one file or folder may take on disk beyond its logical size: the fingerprint counts logical bytes,
+    /// but every entry is stored in whole blocks.
+    static let allocationBlockBytes: Int64 = 4_096
+
+    /// Free space a copy of `fingerprint` needs: its logical bytes plus one block per entry, times
+    /// ``freeSpaceFactor``. Saturates instead of overflowing.
+    public static func requiredFreeBytes(toCopy fingerprint: DeveloperStorageFingerprint) -> Int64 {
+        func saturating(_ result: (partialValue: Int64, overflow: Bool)) -> Int64 { result.overflow ? .max : result.partialValue }
+        let entries = Int64(fingerprint.files + fingerprint.directories)
+        let estimate = saturating(fingerprint.bytes.addingReportingOverflow(saturating(entries.multipliedReportingOverflow(by: allocationBlockBytes))))
+        return saturating(estimate.multipliedReportingOverflow(by: freeSpaceFactor))
+    }
+
     public static func hasRoom(availableBytes: Int64?, toCopy bytes: Int64) -> Bool {
         guard bytes > 0 else { return true }
         guard let availableBytes else { return false }

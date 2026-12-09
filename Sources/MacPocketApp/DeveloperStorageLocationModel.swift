@@ -9,7 +9,7 @@ final class DeveloperStorageLocationModel {
     struct ToolRow: Identifiable, Equatable {
         let tool: DeveloperStorageTool
         let location: String
-        var bytes: Int64?
+        var size: DeveloperStorageSize
         var measuring: Bool
         let isPresent: Bool
         let entry: DeveloperStorageEntry?
@@ -90,13 +90,13 @@ final class DeveloperStorageLocationModel {
         let shellVariables = await Task.detached(priority: .userInitiated) { DeveloperShellFiles.scan(home: home) }.value
         context = DeveloperStorageContext(home: home, environment: ProcessInfo.processInfo.environment, currentValues: values,
                                           shellVariables: shellVariables)
-        let previous = Dictionary(uniqueKeysWithValues: rows.map { ($0.tool, $0.bytes) })
+        let previous = Dictionary(uniqueKeysWithValues: rows.map { ($0.tool, $0.size) })
         rows = DeveloperStorageTool.allCases.compactMap { tool in
             let entry = record?.entry(for: tool)
             let location = context.currentLocation(of: tool)
             let present = entry != nil || tool.detectionPaths(context).contains { FileManager.default.fileExists(atPath: $0) }
             guard present else { return nil }
-            return ToolRow(tool: tool, location: location, bytes: previous[tool] ?? nil, measuring: true, isPresent: present, entry: entry)
+            return ToolRow(tool: tool, location: location, size: previous[tool] ?? .unknown, measuring: true, isPresent: present, entry: entry)
         }
         selection = selection.filter { tool in rows.contains { $0.tool == tool && isSelectable($0) } }
         if activity == .loading { activity = .idle }
@@ -113,16 +113,16 @@ final class DeveloperStorageLocationModel {
         }
         sizeTask = Task { [weak self] in
             for (tool, location) in targets {
-                let bytes = await Task.detached(priority: .utility) { DeveloperStorageMeasurements.size(of: location) }.value
+                let size = await Task.detached(priority: .utility) { DeveloperStorageMeasurements.size(of: location) }.value
                 guard !Task.isCancelled, let self else { return }
-                self.rows = Self.applying(measured: bytes, to: tool, in: self.rows)
+                self.rows = Self.applying(measured: size, to: tool, in: self.rows)
                 self.selection = self.selection.filter { selected in self.rows.contains { $0.tool == selected } }
             }
-            var sizes: [DeveloperStorageTool: Int64] = [:]
+            var sizes: [DeveloperStorageTool: DeveloperStorageSize] = [:]
             for (tool, location) in oldCopies {
-                let bytes = await Task.detached(priority: .utility) { DeveloperStorageMeasurements.size(of: location) }.value
+                let size = await Task.detached(priority: .utility) { DeveloperStorageMeasurements.size(of: location) }.value
                 guard !Task.isCancelled else { return }
-                if let bytes { sizes[tool] = bytes }
+                if let size, size != .unknown { sizes[tool] = size }
             }
             self?.oldCopySizes = sizes
         }
@@ -130,13 +130,14 @@ final class DeveloperStorageLocationModel {
 
     /// A tool that is installed but whose folder is not there has nothing to move: its row (and so the move
     /// confirmation) leaves out instead of showing "0 bytes". A moved tool keeps its row to be undone.
-    static func applying(measured bytes: Int64?, to tool: DeveloperStorageTool, in rows: [ToolRow]) -> [ToolRow] {
+    static func applying(measured size: DeveloperStorageSize?, to tool: DeveloperStorageTool, in rows: [ToolRow]) -> [ToolRow] {
         guard let index = rows.firstIndex(where: { $0.tool == tool }) else { return rows }
         var rows = rows
-        if bytes == nil, rows[index].entry == nil {
+        if size == nil, rows[index].entry == nil {
             rows.remove(at: index)
         } else {
-            rows[index].bytes = bytes ?? 0
+            // A moved tool's folder may be missing only because its drive is away: that is not a measured zero.
+            rows[index].size = size ?? .unknown
             rows[index].measuring = false
         }
         return rows
@@ -178,6 +179,11 @@ final class DeveloperStorageLocationModel {
         if selection.contains(.xcodeDerivedData) { selection.remove(.xcodeCompilationCache) }
     }
 
+    /// Some of `tools` are still being measured, so their size is not known yet.
+    func isMeasuring(any tools: [DeveloperStorageTool]) -> Bool {
+        rows.contains { $0.measuring && tools.contains($0.tool) }
+    }
+
     var plan: Result<DeveloperStorageMovePlan, DeveloperStorageMoveProblem>? {
         guard let volume, !selection.isEmpty else { return nil }
         let input = moveInput(Dictionary(uniqueKeysWithValues: selection.map { ($0, nil) }), volume: volume)
@@ -186,9 +192,14 @@ final class DeveloperStorageLocationModel {
 
     private func moveInput(_ selection: [DeveloperStorageTool: DeveloperStorageMoveItem.Mode?],
                            volume: SystemDataExternalVolumes.Volume) -> DeveloperStoragePlanner.MoveInput {
-        let sizes = Dictionary(uniqueKeysWithValues: rows.compactMap { row in row.bytes.map { (row.tool, $0) } })
-        return .init(selection: selection, sizes: sizes, context: context, volume: volume, speed: speed(of: volume),
+        return .init(selection: selection, sizes: Self.plannedSizes(rows), context: context, volume: volume, speed: speed(of: volume),
                      runningProcesses: running, record: record, otherBuildManages: otherBuildManages)
+    }
+
+    /// The sizes a plan may use. A size from before the last reload is not current: while a row is measured
+    /// again it counts as unknown.
+    static func plannedSizes(_ rows: [ToolRow]) -> [DeveloperStorageTool: DeveloperStorageSize] {
+        Dictionary(uniqueKeysWithValues: rows.map { ($0.tool, $0.measuring ? DeveloperStorageSize.unknown : $0.size) })
     }
 
     // MARK: Actions
@@ -277,11 +288,11 @@ final class DeveloperStorageLocationModel {
     // MARK: Presentation
 
     /// The old location still holds data the person may delete.
-    func oldCopyBytes(_ row: ToolRow) -> Int64? {
+    func oldCopySize(_ row: ToolRow) -> DeveloperStorageSize? {
         // After a fallback the old location may hold the only copy of new data; it is not offered.
         guard let entry = row.entry, !entry.oldCopyRemoved, entry.phase == .active, entry.lastFallbackAt == nil else { return nil }
         return oldCopySizes[row.tool]
     }
 
-    private(set) var oldCopySizes: [DeveloperStorageTool: Int64] = [:]
+    private(set) var oldCopySizes: [DeveloperStorageTool: DeveloperStorageSize] = [:]
 }

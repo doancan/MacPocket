@@ -134,17 +134,20 @@ private func record(_ entries: DeveloperStorageEntry...) -> DeveloperStorageReco
 }
 
 @Suite struct DeveloperStorageMovePlanTests {
-    private func input(_ selection: [DeveloperStorageTool: DeveloperStorageMoveItem.Mode?], sizes: [DeveloperStorageTool: Int64] = [:],
+    /// Tools left out of `sizes` count as measured and empty, so tests that are not about sizes need not list them.
+    private func input(_ selection: [DeveloperStorageTool: DeveloperStorageMoveItem.Mode?], sizes: [DeveloperStorageTool: DeveloperStorageSize] = [:],
                        current: [DeveloperStorageTool: String] = [:], volume target: SystemDataExternalVolumes.Volume = volume(),
                        speed: DeveloperStorageVolumes.Speed = .fast, running: Set<String> = [], record: DeveloperStorageRecord? = nil,
                        otherBuild: Bool = false) -> DeveloperStoragePlanner.MoveInput {
-        .init(selection: selection, sizes: sizes, context: DeveloperStorageContext(home: home, currentValues: current), volume: target,
+        let measured = selection.keys.reduce(into: sizes) { result, tool in if result[tool] == nil { result[tool] = .known(0) } }
+        return .init(selection: selection, sizes: measured, context: DeveloperStorageContext(home: home, currentValues: current), volume: target,
               speed: speed, runningProcesses: running, record: record, otherBuildManages: otherBuild)
     }
 
     @Test func rebuildableCachesSwitchAndEverythingElseCopies() throws {
         let plan = try DeveloperStoragePlanner.planMove(input([.xcodeDerivedData: nil, .xcodeArchives: nil, .ollamaModels: .switchOnly],
-                                                              sizes: [.xcodeDerivedData: 30, .xcodeArchives: 10, .ollamaModels: 5]))
+                                                              sizes: [.xcodeDerivedData: .known(30), .xcodeArchives: .known(10),
+                                                                      .ollamaModels: .known(5)]))
         let modes = Dictionary(uniqueKeysWithValues: plan.items.map { ($0.tool, $0.mode) })
         #expect(modes == [.xcodeDerivedData: .switchOnly, .xcodeArchives: .copy, .ollamaModels: .copy],
                 "models cannot be switched without copying, even when asked")
@@ -154,7 +157,7 @@ private func record(_ entries: DeveloperStorageEntry...) -> DeveloperStorageReco
         #expect(archives.destination == "/Volumes/Work/MacPocket Developer/Xcode Archives")
         #expect(archives.originalValue == nil, "an unset setting is recorded as unset")
         #expect(plan.xcodeBytes == 40, "the confirmation names what stays on the Mac for Xcode")
-        let withoutXcode = try DeveloperStoragePlanner.planMove(input([.ollamaModels: nil], sizes: [.ollamaModels: 5]))
+        let withoutXcode = try DeveloperStoragePlanner.planMove(input([.ollamaModels: nil], sizes: [.ollamaModels: .known(5)]))
         #expect(withoutXcode.xcodeBytes == nil)
     }
 
@@ -193,11 +196,55 @@ private func record(_ entries: DeveloperStorageEntry...) -> DeveloperStorageReco
 
     @Test func needsTwiceTheCopiedBytesFree() {
         #expect(throws: DeveloperStorageMoveProblem.notEnoughSpace(needed: 200, available: 150)) {
-            try DeveloperStoragePlanner.planMove(input([.xcodeArchives: nil], sizes: [.xcodeArchives: 100], volume: volume(available: 150)))
+            try DeveloperStoragePlanner.planMove(input([.xcodeArchives: nil], sizes: [.xcodeArchives: .known(100)], volume: volume(available: 150)))
         }
         #expect(throws: Never.self) {
-            try DeveloperStoragePlanner.planMove(input([.xcodeDerivedData: nil], sizes: [.xcodeDerivedData: 100], volume: volume(available: 150)))
+            try DeveloperStoragePlanner.planMove(input([.xcodeDerivedData: nil], sizes: [.xcodeDerivedData: .known(100)],
+                                                  volume: volume(available: 150)))
         }
+    }
+
+    @Test func aSizeThatIsNotKnownBlocksTheMoveInsteadOfCountingAsZero() {
+        let roomy = volume(available: 1_000_000)
+        for size in [DeveloperStorageSize.unknown, .partial(10)] {
+            #expect(throws: DeveloperStorageMoveProblem.sizeUnknown([.xcodeArchives]), "\(size)") {
+                try DeveloperStoragePlanner.planMove(input([.xcodeArchives: nil, .npmCache: nil], sizes: [.xcodeArchives: size], volume: roomy))
+            }
+        }
+        #expect(throws: DeveloperStorageMoveProblem.sizeUnknown([.xcodeDerivedData]), "a switched cache's size is shown before the move too") {
+            try DeveloperStoragePlanner.planMove(input([.xcodeDerivedData: nil], sizes: [.xcodeDerivedData: .partial(10)], volume: roomy))
+        }
+        let missing = DeveloperStoragePlanner.MoveInput(selection: [.xcodeArchives: nil], sizes: [:],
+                                                        context: DeveloperStorageContext(home: home), volume: roomy)
+        #expect(throws: DeveloperStorageMoveProblem.sizeUnknown([.xcodeArchives]), "a tool without a measurement is unknown") {
+            try DeveloperStoragePlanner.planMove(missing)
+        }
+        #expect(throws: DeveloperStorageMoveProblem.nothingToMove, "a skipped tool's size does not matter") {
+            try DeveloperStoragePlanner.planMove(input([.xcodeArchives: nil], sizes: [.xcodeArchives: .unknown], running: ["Xcode"]))
+        }
+    }
+
+    @Test func onlyAFinishedMeasurementIsAKnownSize() {
+        var finished = StorageMeasurement()
+        finished.allocatedBytes = 4_096
+        #expect(DeveloperStorageMeasurements.size(from: finished) == .known(4_096))
+        var cutOff = finished
+        cutOff.complete = false
+        cutOff.truncated = true
+        #expect(DeveloperStorageMeasurements.size(from: cutOff) == .partial(4_096), "a walk that ran out of time is a lower bound")
+        var unreadable = finished
+        unreadable.complete = false
+        unreadable.inaccessibleCount = 1
+        #expect(DeveloperStorageMeasurements.size(from: unreadable) == .partial(4_096))
+        var nothing = StorageMeasurement()
+        nothing.complete = false
+        #expect(DeveloperStorageMeasurements.size(from: nothing) == .unknown)
+    }
+
+    @Test func theCopyNeedsTwiceItsBytesPlusABlockPerEntry() {
+        #expect(DeveloperStorageVolumes.requiredFreeBytes(toCopy: DeveloperStorageFingerprint(files: 2, directories: 1, bytes: 1_000))
+                == (1_000 + 3 * 4_096) * 2)
+        #expect(DeveloperStorageVolumes.requiredFreeBytes(toCopy: DeveloperStorageFingerprint(files: 1, bytes: .max)) == .max)
     }
 
     @Test func oneVolumeAtATimeAndOneBuildAtATime() {
