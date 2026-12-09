@@ -34,6 +34,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Disk Temizleyici:** SwiftUI önizleme aygıtları Xcode kapalıyken simctl ile silinir; derleme önbelleği ayrı satırda gösterilir.
 - **Disk Temizleyici:** Xcode arşivleri topluca silinmez; yalnız daha yeni arşivi olan sürümlerin eski derlemeleri önerilir.
 - **Disk Temizleyici:** Her silme işlemi silindi, atlandı ya da başarısız olarak nedeniyle gösterilir; Güvenli satırlar silmeden hemen önce yeniden denetlenir.
+- **Disk Temizleyici:** Docker satırları eski önbelleği, etiketsiz imajları ve eski konteynerleri temizler; Compose’un kullandığı imajları korur, disk dosyasını gösterir.
 
 ### Fixed
 - **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.

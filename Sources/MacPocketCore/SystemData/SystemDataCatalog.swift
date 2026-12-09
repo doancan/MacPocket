@@ -50,7 +50,7 @@ enum SystemDataCatalog {
 
     /// Bump when a rule that lives in code changes what a saved row may do (discovered rows, per-app cache
     /// rows, the one-tap rule). Catalog rows change `revision` on their own.
-    private static let rulesVersion = 3
+    private static let rulesVersion = 4
 
     /// The rules a report was made with: every catalog row's safety, action, locations and owning apps, plus
     /// `rulesVersion`. A saved report with another revision is not shown, since its rows would be offered with
