@@ -55,10 +55,12 @@ public struct SafeGit: GitRunning {
     /// global configuration; a repository's own configuration is checked before git starts (`refusal(for:)`).
     static let readOnlyOptions = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
                                   "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat", "-c", "color.ui=false",
-                                  "-c", "submodule.recurse=false"]
+                                  "-c", "submodule.recurse=false", "-c", "protocol.allow=never"]
 
-    /// No system-wide configuration, no prompts and no credential helper: nothing here talks to a network, and
-    /// nothing may wait for an answer.
+    /// No system-wide configuration, no prompts, no credential helper and no transport: nothing here talks to a
+    /// network or another repository, and nothing may wait for an answer. `GIT_NO_LAZY_FETCH` stops git fetching a
+    /// missing object from a promisor remote, which starts the remote's upload-pack command; `GIT_ALLOW_PROTOCOL`,
+    /// set and empty, allows no transport at all and, unlike `protocol.allow`, wins over the repository's config.
     static func environment(from inherited: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
         var environment = inherited.filter { key, _ in ["HOME", "PATH", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL"].contains(key) }
         environment["GIT_CONFIG_NOSYSTEM"] = "1"
@@ -67,6 +69,8 @@ public struct SafeGit: GitRunning {
         environment["SSH_ASKPASS"] = "/usr/bin/false"
         environment["GIT_OPTIONAL_LOCKS"] = "0"
         environment["GIT_PAGER"] = "cat"
+        environment["GIT_NO_LAZY_FETCH"] = "1"
+        environment["GIT_ALLOW_PROTOCOL"] = ""
         return environment
     }
 
@@ -74,11 +78,15 @@ public struct SafeGit: GitRunning {
     /// repository's config files are unchanged, so it costs a few `stat` calls per command.
     public func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String {
         guard let executable else { throw .gitMissing }
-        if let refusal = await refusal(for: repository) { throw .refused(refusal) }
+        let layout: Layout
+        switch await check(repository) {
+        case .allowed(let checked): layout = checked
+        case .refused(let refusal): throw .refused(refusal)
+        }
         let result: BoundedProcess.Result
         do {
-            result = try await BoundedProcess.run(executable, Self.readOnlyOptions + ["-C", repository] + arguments, timeout: timeout,
-                                                  environment: Self.environment())
+            result = try await BoundedProcess.run(executable, Self.commandLine(arguments, in: repository, layout: layout), timeout: timeout,
+                                                  environment: Self.environment(for: layout))
         } catch BoundedProcess.Failure.timedOut {
             throw .timedOut
         } catch {
@@ -110,29 +118,90 @@ public struct SafeGit: GitRunning {
         }
     }
 
-    /// Config keys git reports (section and key lowercased, subsection as written) that make git start a program, or
-    /// pull in another file that could. `(?s)`: a subsection may hold a Unicode line separator, which `.` must match too.
+    /// Config keys git reports (section and key lowercased, subsection as written) that make git start a program,
+    /// pull in another file that could, or let git fetch from another repository on its own (a promisor remote, whose
+    /// upload-pack command runs when an object is missing). Taken from git-config(1): every key whose value is a
+    /// command, a program or a helper, even for commands never run here, so a new read never widens what runs.
+    /// `(?s)`: a subsection may hold a Unicode line separator, which `.` must match too.
     /// `core.hooksPath` is allowed: many projects set it for their own hooks, the read-only commands run here fire no
-    /// hooks, and `-c core.hooksPath=/dev/null` on every command line wins over the repository's value anyway.
-    static let rejectedKeyPattern = #"(?s)^(filter\..*|core\.(fsmonitor|sshcommand|askpass|editor|pager|gitproxy)|diff\..*\.(textconv|command)|merge\..*\.driver|include(if)?\..*|uploadpack\..*|credential\..*)$"#
+    /// hooks, and `-c core.hooksPath=/dev/null` on every command line wins over the repository's value anyway. Hooks
+    /// named in config (`hook.<name>.command`) ignore `core.hooksPath`, so those are refused.
+    static let rejectedKeyPattern = #"(?s)^("#
+        + #"filter\..*|include(if)?\..*|credential\..*|uploadpack\..*|hook\..*|protocol\..*|promisor\..*|pager\..*|sendemail\..*"#
+        + #"|core\.(fsmonitor|sshcommand|askpass|editor|pager|gitproxy|alternaterefscommand)|sequence\.editor"#
+        + #"|remote\..*\.(uploadpack|receivepack|vcs|promisor)|extensions\.partialclone"#
+        + #"|diff\.external|diff\..*\.(textconv|command)|merge\..*\.driver|(diff|merge)tool\..*\.(cmd|path)"#
+        + #"|gpg\.(.*\.)?program|gpg\.ssh\.defaultkeycommand|gc\.recentobjectshook|interactive\.difffilter"#
+        + #"|trailer\..*\.(cmd|command)|submodule\..*\.update|imap\.tunnel|(man|browser)\..*\.(cmd|path)|guitool\..*\.cmd"#
+        + #"|instaweb\..*"#
+        + #")$"#
 
     /// The keys among `names` that make git run a program.
     public static func rejectedKeys(_ names: [String]) -> [String] {
         names.filter { $0.range(of: rejectedKeyPattern, options: [.regularExpression, .caseInsensitive]) != nil }
     }
 
-    /// Checks the repository before any git runs in it: who owns it and its git folders, the volumes they are on,
-    /// and every config file the repository carries (`config`, `config.worktree`, a linked worktree's shared config
-    /// and the configs of its submodules). The config files are read by git itself with includes off, so they are
-    /// understood exactly as git understands them; anything that cannot be read is refused.
+    /// Checks the repository before any git runs in it: where its git folder is, who owns it and its git folders, the
+    /// volumes they are on, and every config file the repository carries (`config`, `config.worktree`, a linked
+    /// worktree's shared config and the configs of its submodules). The config files are read by git itself with
+    /// includes off, so they are understood exactly as git understands them; anything that cannot be read is refused.
     public func refusal(for repository: String) async -> Refusal? {
         await refusal(for: repository, currentUser: getuid())
     }
 
     func refusal(for repository: String, currentUser: uid_t) async -> Refusal? {
-        guard let executable else { return nil }  // `run` reports the missing git.
-        guard let gitDir = Self.gitDirectory(repository, strict: true) else { return .unreadableConfig }
-        let commonDir = Self.commonDirectory(of: gitDir)
+        guard executable != nil else { return nil }  // `run` reports the missing git.
+        if case .refused(let refusal) = await check(repository, currentUser: currentUser) { return refusal }
+        return nil
+    }
+
+    /// The folders git reads a repository from, settled before git starts and named on every command line, so git
+    /// never looks for a repository on its own: left alone, it takes the project folder itself as the git folder when
+    /// `.git` is empty, and would read a `config` that was never checked.
+    struct Layout: Equatable, Sendable {
+        let gitDir: String
+        /// The git folder holding the shared config: a linked worktree's main repository, otherwise `gitDir`.
+        let commonDir: String
+    }
+
+    /// The repository's layout, or nil for one git should not be pointed at: a relative path (git would resolve it
+    /// after `-C`), no usable `.git`, or a git folder without its own `config` file.
+    static func layout(of repository: String) -> Layout? {
+        guard repository.hasPrefix("/"), let gitDir = gitDirectory(repository, strict: true) else { return nil }
+        // A `commondir` this check cannot read exactly as git does is refused rather than taken as absent.
+        if FileManager.default.fileExists(atPath: gitDir + "/commondir"), pointer(in: gitDir + "/commondir", prefix: "") == nil { return nil }
+        let commonDir = commonDirectory(of: gitDir)
+        var info = stat()
+        guard stat(commonDir + "/config", &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        return Layout(gitDir: gitDir, commonDir: commonDir)
+    }
+
+    /// A command's environment: the fixed one, plus the checked shared git folder, so git never reads `commondir`
+    /// itself and lands somewhere the check did not look.
+    static func environment(for layout: Layout) -> [String: String] {
+        environment().merging(["GIT_COMMON_DIR": layout.commonDir]) { _, checked in checked }
+    }
+
+    /// A command's full argument list: the read-only options, then the git folder and work tree named outright.
+    static func commandLine(_ arguments: [String], in repository: String, layout: Layout) -> [String] {
+        readOnlyOptions + ["-C", repository, "--git-dir=" + layout.gitDir, "--work-tree=" + repository] + arguments
+    }
+
+    private enum Check {
+        case allowed(Layout)
+        case refused(Refusal)
+    }
+
+    private func check(_ repository: String, currentUser: uid_t = getuid()) async -> Check {
+        guard let executable, let layout = Self.layout(of: repository) else { return .refused(.unreadableConfig) }
+        if let refusal = await refusal(of: repository, layout: layout, currentUser: currentUser, executable: executable) {
+            return .refused(refusal)
+        }
+        return .allowed(layout)
+    }
+
+    private func refusal(of repository: String, layout: Layout, currentUser: uid_t, executable: String) async -> Refusal? {
+        let gitDir = layout.gitDir, commonDir = layout.commonDir
         for path in [repository, gitDir, commonDir] {
             var info = stat()
             guard stat(path, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else { return .unreadableConfig }
@@ -244,10 +313,11 @@ public struct SafeGit: GitRunning {
     }
 
     /// The path a pointer file holds, read the way git reads it: the prefix, then everything up to trailing line
-    /// breaks. Spaces are part of the path.
+    /// breaks. Spaces are part of the path. Nil for bytes Foundation would read differently from git: a byte order
+    /// mark (Foundation drops it, git keeps it as part of the path), a NUL, or text that is not UTF-8.
     private static func pointer(in file: String, prefix: String) -> String? {
-        guard let data = FileManager.default.contents(atPath: file), var text = String(data: data, encoding: .utf8),
-              text.hasPrefix(prefix) else { return nil }
+        guard let data = FileManager.default.contents(atPath: file), !data.starts(with: [0xEF, 0xBB, 0xBF]), !data.contains(0),
+              var text = String(data: data, encoding: .utf8), text.hasPrefix(prefix) else { return nil }
         text.removeFirst(prefix.count)
         while let last = text.unicodeScalars.last, last == "\n" || last == "\r" { text.unicodeScalars.removeLast() }
         return text.isEmpty ? nil : text
