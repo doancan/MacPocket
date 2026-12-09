@@ -97,23 +97,27 @@ final class SystemDataAutomationService {
         case .lowSpaceClean(let free, let review):
             let result = await autoClean(report: report, state: &state, remember: remember)
             let more = review > 0 ? " " + String(localized: "Onaylarsan \(size(review)) daha boşalabilir.") : ""
+            // Space is short now, so Safe rows that were skipped (changed since the scan, an app open) are told
+            // too, rather than reading as "nothing to remove".
             let body = result.count > 0
                 ? String(localized: "Boş alan \(size(free)) kalmıştı; \(result.count) güvenli öğe kaldırıldı ve \(size(result.freed)) boşaldı.") + more
-                : String(localized: "Boş alan \(size(free)) kaldı; kendiliğinden kaldırılacak güvenli öğe yok.") + more
-            let tail = [result.restart, result.problems].compactMap { $0.map { " " + $0 } }.joined()
+                : result.notRemoved.isEmpty
+                ? String(localized: "Boş alan \(size(free)) kaldı; kendiliğinden kaldırılacak güvenli öğe yok.") + more
+                : String(localized: "Boş alan \(size(free)) kaldı; hiçbir güvenli öğe kaldırılmadı.") + more
+            let tail = [result.restart, SystemDataViewModel.problemSummary(result.notRemoved)].compactMap { $0.map { " " + $0 } }.joined()
             await notify(id: "lowSpaceClean", title: String(localized: "Boş alan azaldı"), body: body + tail)
         }
     }
 
     /// Safe items that need no password, and only while their owning apps are closed. Every attempt goes into
-    /// the history; returns how many went, what they freed, a Docker restart hint when one applies, and a line
-    /// about any that failed.
-    private func autoClean(report: SystemDataReport, state: inout SystemDataAutomationState,
-                           remember: Bool) async -> (count: Int, freed: Int64, restart: String?, problems: String?) {
+    /// the history; returns how many went, what they freed, a Docker restart hint when one applies, a line about
+    /// any that failed, and every row that was skipped or failed.
+    private func autoClean(report: SystemDataReport, state: inout SystemDataAutomationState, remember: Bool) async
+        -> (count: Int, freed: Int64, restart: String?, problems: String?, notRemoved: [SystemDataRemovalOutcome]) {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running)
         state.lastAutoClean = Date()
-        guard !items.isEmpty else { return (0, 0, nil, nil) }
+        guard !items.isEmpty else { return (0, 0, nil, nil, []) }
         let outcomes = await SystemDataAutoClean.removeUnattended(items, remover: SystemDataViewModel.liveRemover, mode: RemovalModePreference.load())
         let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         if remember {
@@ -131,7 +135,7 @@ final class SystemDataAutomationService {
         // Failures are told; a skipped row (an app open, nothing left to remove) waits for the next run and is in
         // the history.
         return (done.count, done.reduce(Int64(0)) { $0 + $1.sizeBytes }, restart,
-                SystemDataViewModel.problemSummary(outcomes.filter { $0.status == .failed }))
+                SystemDataViewModel.problemSummary(outcomes.filter { $0.status == .failed }), outcomes.filter { !$0.succeeded })
     }
 
     private func notify(id: String, title: String, body: String, tab: SystemDataViewModel.Tab = .items) async {
