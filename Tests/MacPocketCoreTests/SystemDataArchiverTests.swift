@@ -310,4 +310,39 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: "dep/index.js").path))
         #expect(!FileManager.default.fileExists(atPath: record.archivePath))
     }
+
+    @Test func aNamedPipeIsRefusedBeforePacking() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeFolder(in: root)
+        let pipe = folder.appending(path: "dep/build.pipe").path
+        #expect(mkfifo(pipe, 0o600) == 0)
+        // ditto would wait on the pipe for a writer until the one-hour limit; it must never be started.
+        let service = archiver(root, run: { _, _ in Issue.record("no tool may run"); return (1, "") })
+        await #expect(throws: SystemDataArchiveError.specialFile(pipe)) { try await service.archive(folder: folder.path, title: "x") }
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "dep/index.js").path))
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "project/\(SystemDataArchiver.folderName)").path))
+    }
+
+    @Test func aSocketIsRefusedBeforePacking() async throws {
+        // A socket path must fit in sockaddr_un (104 bytes), so this folder sits right under the temporary folder.
+        let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
+        let root = URL(fileURLWithPath: base).appending(path: "sk-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "f", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: folder.appending(path: "a.txt"))
+        let socketPath = folder.appending(path: "s").path
+        let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        defer { close(descriptor) }
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        withUnsafeMutableBytes(of: &address.sun_path) { buffer in for (index, byte) in socketPath.utf8.enumerated() { buffer[index] = byte } }
+        let bound = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
+        #expect(bound == 0)
+        let service = SystemDataArchiver(manifest: root.appending(path: "archives.json"),
+                                         run: { _, _ in Issue.record("no tool may run"); return (1, "") }, availableBytes: { _ in 1_000_000_000_000 })
+        await #expect(throws: SystemDataArchiveError.specialFile(socketPath)) { try await service.archive(folder: folder.path, title: "x") }
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "a.txt").path))
+    }
 }

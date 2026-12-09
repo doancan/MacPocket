@@ -301,6 +301,23 @@ import Testing
         #expect(!SystemDataShrinker.copyKeepsAttributes(original: [], copy: nil))
     }
 
+    @Test func aNamedPipeInTheFolderIsNeverOpened() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "target", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let data = text(2)
+        try data.write(to: folder.appending(path: "big.o"))
+        let pipe = folder.appending(path: "daemon.pipe").path
+        #expect(mkfifo(pipe, 0o600) == 0)
+        // Only regular files are handed to ditto, so the pipe cannot make the run wait for a writer.
+        let result = try await shrinker().shrink(folder: try #require(existingCanonicalPath(folder)))
+        #expect(result.filesCompressed == 1)
+        #expect(try Data(contentsOf: folder.appending(path: "big.o")) == data)
+        var info = stat()
+        #expect(lstat(pipe, &info) == 0 && info.st_mode & S_IFMT == S_IFIFO)
+    }
+
     @Test func aFileWithAResourceForkIsLeftAlone() async throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }

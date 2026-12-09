@@ -208,6 +208,23 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: destination))
     }
 
+    @Test func aNamedPipeInTheSourceIsRefusedBeforeAnythingIsCopied() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = try makeTree(root.appending(path: "Models"))
+        let pipe = source.appending(path: "a/b/daemon.pipe").path
+        #expect(mkfifo(pipe, 0o600) == 0)
+        try FileManager.default.createDirectory(at: root.appending(path: "Volume"), withIntermediateDirectories: true)
+        let destination = root.appending(path: "Volume/MacPocket Developer/Models").path
+        // ditto would wait for a writer until the six-hour limit; it must never be started.
+        let mover = DeveloperStorageMover(run: { _, _ in Issue.record("ditto must not run"); return (1, "") })
+        await #expect(throws: DeveloperStorageCopyError.specialFile(pipe)) {
+            try await mover.copy(from: source.path, to: destination, within: root.appending(path: "Volume").path)
+        }
+        #expect(!FileManager.default.fileExists(atPath: destination))
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "Volume/MacPocket Developer").path), "no folder is created on the volume")
+    }
+
     @Test func aFileInPlaceOfAFolderOnTheVolumeIsRefused() async throws {
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }

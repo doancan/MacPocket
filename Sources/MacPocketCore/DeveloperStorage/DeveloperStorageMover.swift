@@ -11,6 +11,7 @@ public enum DeveloperStorageCopyError: Error, LocalizedError, Equatable {
     case unsafeDestination(String)
     case unreadable(String)
     case partialLeft(reason: String, path: String)
+    case specialFile(String)
 
     public var errorDescription: String? {
         switch self {
@@ -25,6 +26,8 @@ public enum DeveloperStorageCopyError: Error, LocalizedError, Equatable {
         case .unreadable(let path): String(localized: "Bir kısmı okunamadığı için kopya doğrulanamaz; hiçbir şey değiştirilmedi: \(path)")
         case .partialLeft(let reason, let path):
             String(localized: "Kopyalama yarıda kaldı ve yarım kopya silinemedi (\(reason)). Kendin silebilirsin: \(path)")
+        case .specialFile(let path):
+            String(localized: "Klasörde kopyalanamayan özel bir öğe var (adlandırılmış kanal, soket ya da aygıt); hiçbir şey değiştirilmedi. Aracı kapatıp yeniden dene: \(path)")
         case .unsafeDestination(let path):
             String(localized: "Hedef yolda bir sembolik bağlantı ya da klasör olmayan bir öğe var; MacPocket oraya yazmaz: \(path)")
         }
@@ -56,6 +59,8 @@ public struct DeveloperStorageMover: Sendable {
     @discardableResult
     public func copy(from source: String, to destination: String, within volumeRoot: String? = nil) async throws -> DeveloperStorageFingerprint? {
         if (try? FileManager.default.destinationOfSymbolicLink(atPath: source)) != nil { throw DeveloperStorageCopyError.sourceIsLink(source) }
+        // ditto would wait forever on a named pipe; refuse before anything is written.
+        if let special = TreeWalker.firstSpecialFile(under: source) { throw DeveloperStorageCopyError.specialFile(special) }
         var created: [String] = []
         do {
             if let volumeRoot {
