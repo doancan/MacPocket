@@ -8,11 +8,12 @@ Two workflows guard `main`; a third builds releases ([Releasing](releasing.md)).
 | --- | --- |
 | **Changes** | Decides whether the pull request touches anything the build reads (`scripts/ci/needs-build.sh`) |
 | **App tests** | `make verify-app` |
-| **Package tests** | `make verify-packages` |
-| **Localizations** | `make verify-localizations`: translations, installer strings, the site, and the self-tests of the repository's scripts |
-| **verify** | The one check name branch protection requires. It passes when the three jobs passed, or when `Changes` succeeded and said nothing needs building and all three were skipped |
+| **Packages and localizations** | `make verify-localizations` (translations, installer strings, the site, and the self-tests of the repository's scripts), then `make verify-packages`. The second runs even when the first failed |
+| **verify** | The one check name branch protection requires. It passes when both jobs passed, or when `Changes` succeeded and said nothing needs building and both were skipped |
 
-`make verify` runs the same three parts locally; `make -j3 verify` runs them in parallel.
+`make verify` runs the same three parts locally; `make -j3 verify` runs them in parallel. In CI the package tests
+and the localization checks share one macOS runner: together they still finish well before the app tests, and
+macOS runners are what pull requests wait for.
 
 ### What a pull request skips
 
