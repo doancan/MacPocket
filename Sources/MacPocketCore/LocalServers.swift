@@ -7,6 +7,14 @@ public enum DevServerKind: String, CaseIterable, Sendable {
     case vite = "Vite"
     case metro = "Metro"
     case storybook = "Storybook"
+    case astro = "Astro"
+    case nuxt = "Nuxt"
+    case remix = "Remix"
+    case angular = "Angular"
+    case svelteKit = "SvelteKit"
+    case webpack = "webpack"
+    case parcel = "Parcel"
+    case bun = "Bun"
     case rails = "Rails"
     case django = "Django"
     case flask = "Flask"
@@ -33,8 +41,13 @@ public enum DevServerKind: String, CaseIterable, Sendable {
         let names = words.map { ($0 as NSString).lastPathComponent.lowercased() }
         let line = commandLine.lowercased()
         let process = command.lowercased()
+        // `node_modules/.bin/ng` and `@angular/cli/bin/ng.js` are the same tool: the extension is dropped from the
+        // word naming the tool only, so a script argument such as `server.js` is not taken for a subcommand.
+        func toolName(_ word: String) -> String {
+            [".js", ".mjs", ".cjs"].first(where: word.hasSuffix).map { String(word.dropLast($0.count)) } ?? word
+        }
         func runs(_ name: String, _ subcommands: Set<String> = []) -> Bool {
-            guard let index = names.firstIndex(of: name) else { return false }
+            guard let index = names.firstIndex(where: { $0 == name || toolName($0) == name }) else { return false }
             return subcommands.isEmpty || names[(index + 1)...].contains(where: subcommands.contains)
         }
         if process.hasPrefix("lm studio") || line.contains("lm studio.app/") || runs("lms", ["server"]) { return .lmStudio }
@@ -45,7 +58,22 @@ public enum DevServerKind: String, CaseIterable, Sendable {
         }
         if runs("storybook") || runs("start-storybook") || line.contains("/storybook/bin/") { return .storybook }
         if runs("react-native", ["start"]) || runs("expo", ["start"]) || runs("metro") || line.contains("/metro/src/") { return .metro }
+        if runs("astro", ["dev", "preview", "start"]) { return .astro }
+        if runs("nuxt", ["dev", "preview"]) || runs("nuxi", ["dev", "preview"]) { return .nuxt }
+        if runs("remix", ["dev", "vite:dev"]) || runs("remix-serve") { return .remix }
+        if runs("ng", ["serve", "s"]) { return .angular }
+        if runs("svelte-kit", ["dev", "preview"]) { return .svelteKit }
+        if runs("webpack", ["serve", "server"]) || runs("webpack-dev-server") || line.contains("/webpack-dev-server/bin/") { return .webpack }
+        // The subcommand is the word right after `parcel`; `build` as a later argument is a folder name.
+        if let index = names.firstIndex(of: "parcel") ?? names.firstIndex(of: "parcel.js"),
+           !["build", "watch"].contains(names.dropFirst(index + 1).first(where: { !$0.hasPrefix("-") }) ?? "") { return .parcel }
         if runs("vite") || line.contains("/vite/bin/") { return .vite }
+        // Bun's own dev servers: `bun run dev`, `bun dev`, or a script under `bun --hot` / `bun --watch`. A tool Bun
+        // runs for a framework is named above and wins.
+        if process == "bun" || names.first == "bun" {
+            let isTest = names.dropFirst().first == "test"
+            if runs("bun", ["dev"]) || (!isTest && (names.contains("--hot") || names.contains("--watch"))) { return .bun }
+        }
         // `bin/rails server` runs Puma in the same process, which retitles itself "puma 6.4.2 (tcp://…) [app]".
         if runs("rails", ["s", "server"]) || line.contains("/bin/rails server") || names.first == "puma" { return .rails }
         if runs("manage.py", ["runserver"]) || runs("django-admin", ["runserver"]) { return .django }
