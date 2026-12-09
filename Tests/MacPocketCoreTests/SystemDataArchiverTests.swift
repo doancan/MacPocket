@@ -273,12 +273,14 @@ import Testing
     @Test func aFolderThatCannotBeFullyRemovedKeepsItsArchive() async throws {
         let root = try makeRoot()
         let folder = try makeFolder(in: root)
-        let locked = folder.appending(path: "zz-locked")
-        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
-        try Data("kept".utf8).write(to: locked.appending(path: "inside.txt"))
-        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
+        // A read-only folder no longer stops removal (its owner is given write access back), but a file with the
+        // user immutable flag does: nothing short of clearing the flag removes it.
+        let locked = folder.appending(path: "zz-locked/inside.txt")
+        try FileManager.default.createDirectory(at: locked.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("kept".utf8).write(to: locked)
+        try #require(chflags(locked.path, UInt32(UF_IMMUTABLE)) == 0)
         defer {
-            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            chflags(locked.path, 0)
             try? FileManager.default.removeItem(at: root)
         }
         let service = archiver(root)
