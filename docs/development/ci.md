@@ -18,8 +18,8 @@ Two workflows guard `main`; a third builds releases ([Releasing](releasing.md)).
 
 Only files that no build, test or check reads: `docs/`, the Markdown files at the repository root except
 `CHANGELOG.md`, the issue templates, the pull request template, `CODEOWNERS` and `LICENSE`. Everything else runs
-everything, including `CHANGELOG.md` (the public changelog page is checked against it), `site/`, `scripts/`,
-`Resources/` and the workflows. An empty or unknown change list runs everything, and so does every push to `main`.
+everything, including `CHANGELOG.md` and the fragments in `changelog.d/` (the public changelog page is checked
+against them), `site/`, `scripts/`, `Resources/` and the workflows. An empty or unknown change list runs everything, and so does every push to `main`.
 
 Do not skip jobs with `paths:` on the workflow: a required check that never starts leaves the pull request
 waiting for it forever.

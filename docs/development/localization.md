@@ -35,11 +35,11 @@ Useful options: `--clean` re-extracts from scratch (drops keys of deleted files)
 
 ## Release notes
 
-The changelog is translated too: every entry in `CHANGELOG.md` has its Turkish twin in `CHANGELOG.tr.md`, added in
-the same pull request. The app's What's New window reads the language's `ReleaseNotes.json`, generated from the two
+The changelog is translated too: every entry in `CHANGELOG.md` has its Turkish twin in `CHANGELOG.tr.md`. A pull
+request writes both in its fragment in `changelog.d/`, which the release folds into the two files. The app's What's New window reads the language's `ReleaseNotes.json`, generated from the two
 files at build time. The build compares only the released versions: `## Unreleased` is not in the JSON, so a local
-build works while the two files' `Unreleased` sections are out of step; the pull request check, `scripts/check/site.sh`
-and the release preflight still require them to mirror each other. See [Turkish release notes](releasing.md#turkish-release-notes) for the format and the checks.
+build works while the two files' `Unreleased` sections or a fragment are out of step; the pull request check,
+`scripts/check/site.sh` and the release preflight still require them to mirror each other. See [Turkish release notes](releasing.md#turkish-release-notes) for the format and the checks.
 
 ## Rules
 

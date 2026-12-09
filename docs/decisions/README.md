@@ -23,6 +23,7 @@ old one and update the old record's status.
 | [0012](0012-trackpad-gesture-slots.md) | Trackpad gesture slots | Accepted |
 | [0013](0013-holding-back-system-trackpad-gestures.md) | Holding back system trackpad gestures | Accepted |
 | [0014](0014-developer-storage-location.md) | Developer storage location | Accepted |
+| [0015](0015-changelog-fragments.md) | Changelog fragments | Accepted |
 
 ## Template
 

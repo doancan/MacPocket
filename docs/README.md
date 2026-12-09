@@ -27,7 +27,7 @@ Each fact has one owner. Link to it instead of copying it.
 | Fact | Owner |
 | --- | --- |
 | App version and build number | `Resources/Info.plist` |
-| Release notes | `CHANGELOG.md` (headings are parsed by the release tooling) |
+| Release notes | `CHANGELOG.md` (headings are parsed by the release tooling); pending entries in `changelog.d/` until a release |
 | Targets and dependencies | `Package.swift` |
 | Build, test and release commands | `Makefile` and `scripts/` |
 | Minimum macOS version | `Package.swift` and `Resources/Info.plist` (`LSMinimumSystemVersion`) |
