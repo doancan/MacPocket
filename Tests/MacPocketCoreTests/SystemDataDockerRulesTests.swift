@@ -121,13 +121,26 @@ import Testing
         var json: String { #"{"ID":"\#(id)\#(String(repeating: "0", count: 52))","Names":"box-\#(id)","Size":"\#(size)","Labels":""}"# }
     }
 
-    /// The same container as `docker inspect` prints it.
+    /// The same container as `docker inspect --format` prints it with the JSON format the scan asks for.
     private struct Inspect {
-        let id: String, status: String, finishedHoursAgo: Double?, createdHoursAgo: Double
+        let id: String, status: String, startedHoursAgo: Double?, createdHoursAgo: Double
         var imageID = "sha256:img"
-        var compose = false
+        var labels: [String: String]? = nil
+        var name: String { "box-" + id }
+        var fullID: String { id + String(repeating: "0", count: 52) }
         var line: String {
-            "\(id)\(String(repeating: "0", count: 52)) \(status) \(SystemDataDockerRulesTests.isoText(finishedHoursAgo.map(SystemDataDockerRulesTests.hoursAgo))) \(SystemDataDockerRulesTests.isoText(SystemDataDockerRulesTests.hoursAgo(createdHoursAgo))) \(imageID) \(compose ? "compose" : "plain")"
+            let labelsJSON = labels.map { String(decoding: try! JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys, .withoutEscapingSlashes]), as: UTF8.self) } ?? "null"
+            let started = SystemDataDockerRulesTests.isoText(startedHoursAgo.map(SystemDataDockerRulesTests.hoursAgo))
+            let created = SystemDataDockerRulesTests.isoText(SystemDataDockerRulesTests.hoursAgo(createdHoursAgo))
+            return #"{"id":"\#(fullID)","name":"/\#(name)","status":"\#(status)","started":"\#(started)","created":"\#(created)","image":"\#(imageID)","labels":\#(labelsJSON)}"#
+        }
+
+        /// A container `docker compose up` made from `files` and never started.
+        static func composeCreated(_ id: String, hoursAgo: Double, files: [String], oneOff: Bool = false) -> Inspect {
+            Inspect(id: id, status: "created", startedHoursAgo: nil, createdHoursAgo: hoursAgo,
+                    labels: ["com.docker.compose.project": "shop", "com.docker.compose.service": "db",
+                             "com.docker.compose.oneoff": oneOff ? "True" : "False",
+                             "com.docker.compose.project.config_files": files.joined(separator: ",")])
         }
     }
 
@@ -137,7 +150,8 @@ import Testing
 
     /// A home with an executable `docker`, and a runner that answers by sub-command (after the pinning flags).
     private func scanEngine(home: URL, contextHost: String? = "\"unix://\(Self.socket)\"", usage: String?, inspect: [Inspect]? = [],
-                            dangling: String? = "", calls: Calls = Calls()) async throws -> [SystemDataItem] {
+                            dangling: String? = "", diff: @escaping @Sendable (String) -> String? = { _ in "" },
+                            calls: Calls = Calls()) async throws -> [SystemDataItem] {
         let bin = home.appending(path: "bin", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
         let docker = bin.appending(path: "docker")
@@ -152,6 +166,7 @@ import Testing
             case "system df": return usage
             case "inspect --type": return inspect.map { $0.map(\.line).joined(separator: "\n") }
             case "image ls": return dangling
+            case "container diff": return command.count == 3 ? diff(command[2]) : nil
             default: return nil
             }
         }
@@ -191,7 +206,7 @@ import Testing
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
         let usage = usageJSON(cache: [Cache(id: "a", hours: 500, bytes: "1GB"), Cache(id: "b", hours: 5, bytes: "2GB")], boxes: [Box(id: "aaaaaaaaaaaa", size: "10kB")])
-        let items = try await scanEngine(home: home, usage: usage, inspect: [Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 100, createdHoursAgo: 200)],
+        let items = try await scanEngine(home: home, usage: usage, inspect: [Inspect(id: "aaaaaaaaaaaa", status: "exited", startedHoursAgo: 100, createdHoursAgo: 200)],
                                          dangling: #"{"ID":"sha256:dd","Size":"5MB"}"#)
         let commands = items.compactMap(command)
         #expect(commands.count >= 4)
@@ -238,26 +253,94 @@ import Testing
 
     // MARK: Containers
 
-    @Test func aContainerIsOldByWhenItStoppedNotWhenItWasCreated() async throws {
+    /// A temporary project folder with a Compose file in it, as a container label names it.
+    private func composeFile(in home: URL, folder: String = "shop") throws -> String {
+        let directory = home.appending(path: "Projects/\(folder)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appending(path: "compose.yaml")
+        try Data("services:\n  db:\n    image: postgres:18\n".utf8).write(to: file)
+        return file.path
+    }
+
+    @Test func onlyANeverStartedUnchangedComposeContainerWhoseFileExistsGoesUnasked() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
-        let boxes = ["aaaaaaaaaaaa", "bbbbbbbbbbbb", "cccccccccccc", "dddddddddddd", "eeeeeeeeeeee", "ffffffffffff"].map { Box(id: $0, size: "1MB") }
+        let file = try composeFile(in: home)
+        let missing = home.path + "/Projects/gone/compose.yaml"
+        let ids = ["aaaaaaaaaaaa", "bbbbbbbbbbbb", "cccccccccccc", "dddddddddddd", "eeeeeeeeeeee", "ffffffffffff", "111111111111", "222222222222", "333333333333"]
         let inspect = [
-            Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 100, createdHoursAgo: 900),
-            Inspect(id: "bbbbbbbbbbbb", status: "exited", finishedHoursAgo: 10, createdHoursAgo: 900),
-            Inspect(id: "cccccccccccc", status: "created", finishedHoursAgo: nil, createdHoursAgo: 100),
-            Inspect(id: "dddddddddddd", status: "running", finishedHoursAgo: 500, createdHoursAgo: 900),
-            Inspect(id: "eeeeeeeeeeee", status: "paused", finishedHoursAgo: 500, createdHoursAgo: 900),
-            Inspect(id: "ffffffffffff", status: "exited", finishedHoursAgo: nil, createdHoursAgo: 900),
+            Inspect.composeCreated("aaaaaaaaaaaa", hoursAgo: 100, files: [file]),
+            Inspect.composeCreated("bbbbbbbbbbbb", hoursAgo: 100, files: [file]),
+            Inspect.composeCreated("cccccccccccc", hoursAgo: 100, files: [missing]),
+            Inspect.composeCreated("dddddddddddd", hoursAgo: 100, files: [file], oneOff: true),
+            Inspect.composeCreated("eeeeeeeeeeee", hoursAgo: 10, files: [file]),
+            Inspect(id: "ffffffffffff", status: "created", startedHoursAgo: nil, createdHoursAgo: 456),
+            Inspect(id: "111111111111", status: "exited", startedHoursAgo: 500, createdHoursAgo: 900),
+            Inspect(id: "222222222222", status: "running", startedHoursAgo: 500, createdHoursAgo: 900),
+            Inspect.composeCreated("333333333333", hoursAgo: 100, files: [file]),
         ]
-        let items = try await scanEngine(home: home, usage: usageJSON(boxes: boxes), inspect: inspect)
-        let old = try #require(items.first { $0.id == SystemDataScanner.dockerOldContainersID })
+        let fullB = inspect[1].fullID, fullC3 = inspect[8].fullID
+        let items = try await scanEngine(home: home, usage: usageJSON(boxes: ids.map { Box(id: $0, size: "1MB") }), inspect: inspect, diff: { id in
+            if id == fullB { return "A /var/lib/postgresql/seed.sql\n" }
+            if id == fullC3 { return nil }
+            return ""
+        })
+        let safe = try #require(items.first { $0.id == SystemDataScanner.dockerOldContainersID })
         let rest = try #require(items.first { $0.id == SystemDataScanner.dockerContainersID })
-        #expect(command(old)?.arguments == Self.pin + ["rm", "aaaaaaaaaaaa", "cccccccccccc"])
-        #expect(command(rest)?.arguments == Self.pin + ["rm", "bbbbbbbbbbbb", "ffffffffffff"], "recently stopped and unknown-date containers stay by hand")
-        #expect(old.safety == .safe && rest.safety == .review)
-        #expect(old.sizeBytes == 2_000_000 && rest.sizeBytes == 2_000_000)
-        for item in [old, rest] { #expect(command(item)?.arguments.contains("-f") == false && command(item)?.arguments.contains("--force") == false) }
+        #expect(command(safe)?.arguments == Self.pin + ["rm", "aaaaaaaaaaaa"])
+        #expect(safe.safety == .safe && safe.regeneration == .rebuildsLocally && safe.warning == nil)
+        #expect(safe.title.contains("Hiç başlatılmamış") && safe.detail.contains("box-aaaaaaaaaaaa"))
+        #expect(command(rest)?.arguments == Self.pin + ["rm", "bbbbbbbbbbbb", "cccccccccccc", "dddddddddddd", "eeeeeeeeeeee", "ffffffffffff", "111111111111", "333333333333"],
+                "written into, file gone, one-off, too new, not Compose, ran, or diff unreadable: each waits for the user")
+        #expect(rest.safety == .review && rest.regeneration == .doesNotReturn)
+        #expect(safe.sizeBytes == 1_000_000 && rest.sizeBytes == 7_000_000)
+        for item in [safe, rest] { #expect(command(item)?.arguments.contains("-f") == false && command(item)?.arguments.contains("--force") == false) }
+    }
+
+    @Test func theConfirmRowNamesTheContainersTheirStateAndWhatIsLost() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = try composeFile(in: home, folder: "my shop, v2")
+        let inspect = [
+            Inspect(id: "aaaaaaaaaaaa", status: "created", startedHoursAgo: nil, createdHoursAgo: 456),
+            Inspect(id: "bbbbbbbbbbbb", status: "exited", startedHoursAgo: 500, createdHoursAgo: 900),
+            Inspect.composeCreated("cccccccccccc", hoursAgo: 100, files: [file]),
+        ]
+        let boxes = inspect.map { Box(id: $0.id, size: "1MB") }
+        let items = try await scanEngine(home: home, usage: usageJSON(boxes: boxes), inspect: inspect)
+        let rest = try #require(items.first { $0.id == SystemDataScanner.dockerContainersID })
+        #expect(rest.detail.contains("Hiç başlatılmamış: box-aaaaaaaaaaaa, box-cccccccccccc."))
+        #expect(rest.detail.contains("Çalışıp durmuş: box-bbbbbbbbbbbb."))
+        let warning = try #require(rest.warning)
+        #expect(warning.contains("Kalıcı olarak silinir: box-aaaaaaaaaaaa, box-bbbbbbbbbbbb, box-cccccccccccc."))
+        #expect(warning.contains("birim bağlantıları): box-aaaaaaaaaaaa, box-bbbbbbbbbbbb, box-cccccccccccc."),
+                "a comma inside the Compose file's path splits it into pieces that do not exist, so nothing is promised back")
+        #expect(!items.contains { $0.id == SystemDataScanner.dockerOldContainersID })
+    }
+
+    @Test func aLongContainerListIsShortened() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let inspect = (1...7).map { Inspect(id: String(repeating: String($0), count: 12), status: "exited", startedHoursAgo: 5, createdHoursAgo: 9) }
+        let items = try await scanEngine(home: home, usage: usageJSON(boxes: inspect.map { Box(id: $0.id, size: "1MB") }), inspect: inspect)
+        let rest = try #require(items.first { $0.id == SystemDataScanner.dockerContainersID })
+        #expect(rest.warning?.contains("box-555555555555 ve 2 tane daha.") == true)
+        #expect(command(rest)?.arguments.count == 2 + 1 + 7, "every container is still in the command")
+    }
+
+    @Test func inspectLinesAreReadWholeAndAnUnreadableStartDateRefuses() throws {
+        let line = #"{"id":"abc","name":"/web 1","status":"created","started":"0001-01-01T00:00:00Z","created":"2026-11-20T19:32:59.07145164Z","image":"sha256:i","labels":{"com.docker.compose.project.config_files":"/a b/compose.yaml,/c/compose.override.yaml","com.docker.compose.project":"p","com.docker.compose.oneoff":"False"}}"#
+        let container = try #require(SystemDataDockerRules.inspectedContainers(line, count: 1)?.first)
+        #expect(container.name == "web 1" && container.isNeverStarted)
+        #expect(container.composeFiles == ["/a b/compose.yaml", "/c/compose.override.yaml"])
+        #expect(SystemDataDockerRules.inspectedContainers(line.replacingOccurrences(of: "0001-01-01T00:00:00Z", with: "soon"), count: 1) == nil)
+        #expect(SystemDataDockerRules.inspectedContainers(line.replacingOccurrences(of: #""labels":{"#, with: #""labels":[{"#).replacingOccurrences(of: "}}", with: "}]}"), count: 1) == nil)
+        #expect(SystemDataDockerRules.inspectedContainers(line.replacingOccurrences(of: #"{"com.docker.compose.project.config_files"#, with: #"{"x":1,"com.docker.compose.project.config_files"#), count: 1) == nil,
+                "a label value that is not text is unreadable")
+        let unlabelled = line.replacingOccurrences(of: #"{"com.docker.compose.project.config_files":"/a b/compose.yaml,/c/compose.override.yaml","com.docker.compose.project":"p","com.docker.compose.oneoff":"False"}"#, with: "null")
+        #expect(SystemDataDockerRules.inspectedContainers(unlabelled, count: 1)?.first?.composeFiles == [])
+        #expect(SystemDataDockerRules.hasNoChanges(diffOutput: "") == true && SystemDataDockerRules.hasNoChanges(diffOutput: "C /etc\n") == false)
+        #expect(SystemDataDockerRules.hasNoChanges(diffOutput: nil) == nil)
     }
 
     @Test func withoutReadableContainerDatesNoContainerRowAppears() async throws {
@@ -266,7 +349,7 @@ import Testing
         let usage = usageJSON(boxes: [Box(id: "aaaaaaaaaaaa", size: "1MB")])
         #expect(try await scanEngine(home: home, usage: usage, inspect: nil).isEmpty)
         let missingLine = try await scanEngine(home: home, usage: usageJSON(boxes: [Box(id: "aaaaaaaaaaaa", size: "1MB"), Box(id: "bbbbbbbbbbbb", size: "1MB")]),
-                                               inspect: [Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 500, createdHoursAgo: 900)])
+                                               inspect: [Inspect(id: "aaaaaaaaaaaa", status: "exited", startedHoursAgo: 500, createdHoursAgo: 900)])
         #expect(missingLine.isEmpty, "a short answer leaves every container unknown")
     }
 
@@ -287,8 +370,8 @@ import Testing
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
         let usage = #"{"Images":[{"ID":"sha256:dd","Repository":"<none>","Tag":"<none>","CreatedAt":"2026-01-01 00:00:00 +0000 UTC","Containers":"0","UniqueSize":"40MB"},{"ID":"sha256:ee","Repository":"web","Tag":"1","CreatedAt":"2020-01-01 00:00:00 +0000 UTC","Containers":"0","UniqueSize":"90MB"}],"Containers":[\#(Box(id: "aaaaaaaaaaaa", size: "1MB").json),\#(Box(id: "bbbbbbbbbbbb", size: "1MB").json)],"Volumes":[{"Name":"v","Links":"0","Size":"9GB"}],"BuildCache":[{"ID":"o","Parent":"","InUse":"false","Shared":"false","LastUsedAt":"2020-01-01 00:00:00.1 +0000 UTC","Size":"1GB"},{"ID":"n","Parent":"","InUse":"false","Shared":"false","LastUsedAt":"2027-01-15 00:00:00.1 +0000 UTC","Size":"1GB"}]}"#
-        let inspect = [Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 500, createdHoursAgo: 900),
-                       Inspect(id: "bbbbbbbbbbbb", status: "exited", finishedHoursAgo: 1, createdHoursAgo: 900)]
+        let inspect = [Inspect.composeCreated("aaaaaaaaaaaa", hoursAgo: 900, files: [try composeFile(in: home)]),
+                       Inspect(id: "bbbbbbbbbbbb", status: "exited", startedHoursAgo: 500, createdHoursAgo: 900)]
         let items = try await scanEngine(home: home, usage: usage, inspect: inspect, dangling: #"{"ID":"sha256:dd","Size":"100MB"}"#)
         let eligible = SystemDataAutoClean.eligible(items, home: home).map(\.id).sorted()
         #expect(eligible == [SystemDataScanner.dockerOldBuildCacheID, SystemDataScanner.dockerOldContainersID, SystemDataScanner.dockerDanglingImagesID].sorted())
@@ -440,7 +523,7 @@ import Testing
         try Data("services:\n  db:\n    image: postgres:16\n".utf8).write(to: elsewhere.appending(path: "compose.yaml"))
         let box = #"{"ID":"\#(String(repeating: "c", count: 64))","Names":"stack-db-1","Size":"1MB","Labels":"com.docker.compose.project=stack,com.docker.compose.project.config_files=\#(elsewhere.path)/compose.yaml"}"#
         let usage = #"{"Images":[\#(imageEntry("a1", "postgres", "16", daysOld: 90)),\#(imageEntry("a2", "other", "1", daysOld: 90))],"Containers":[\#(box)],"Volumes":[],"BuildCache":[]}"#
-        let items = try await scanEngine(home: home, usage: usage, inspect: [Inspect(id: String(repeating: "c", count: 12), status: "running", finishedHoursAgo: nil, createdHoursAgo: 1)])
+        let items = try await scanEngine(home: home, usage: usage, inspect: [Inspect(id: String(repeating: "c", count: 12), status: "running", startedHoursAgo: nil, createdHoursAgo: 1)])
         #expect(command(try #require(items.first { $0.id == SystemDataScanner.dockerImagesID }))?.arguments == Self.pin + ["image", "rm", "other:1"])
     }
 
@@ -469,7 +552,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: home) }
         let box = Box(id: "aaaaaaaaaaaa", size: "1MB")
         let usage = #"{"Images":[\#(imageEntry("a1", "tool", "1", daysOld: 90)),\#(imageEntry("a2", "free", "1", daysOld: 90))],"Containers":[\#(box.json)],"Volumes":[],"BuildCache":[]}"#
-        let stopped = Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 1, createdHoursAgo: 2, imageID: "sha256:a1")
+        let stopped = Inspect(id: "aaaaaaaaaaaa", status: "exited", startedHoursAgo: 1, createdHoursAgo: 2, imageID: "sha256:a1")
         let items = try await scanEngine(home: home, usage: usage, inspect: [stopped])
         #expect(command(try #require(items.first { $0.id == SystemDataScanner.dockerImagesID }))?.arguments == Self.pin + ["image", "rm", "free:1"])
         #expect(!(try await scanEngine(home: home, usage: usage, inspect: nil).contains { $0.id == SystemDataScanner.dockerImagesID }))
@@ -541,18 +624,6 @@ import Testing
 
     // MARK: Review fixes
 
-    @Test func anOldStoppedComposeContainerStaysByHand() async throws {
-        let home = try makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        let boxes = [Box(id: "aaaaaaaaaaaa", size: "1MB"), Box(id: "bbbbbbbbbbbb", size: "1MB")]
-        let inspect = [Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 500, createdHoursAgo: 900, compose: true),
-                       Inspect(id: "bbbbbbbbbbbb", status: "exited", finishedHoursAgo: 500, createdHoursAgo: 900)]
-        let items = try await scanEngine(home: home, usage: usageJSON(boxes: boxes), inspect: inspect)
-        #expect(command(try #require(items.first { $0.id == SystemDataScanner.dockerOldContainersID }))?.arguments == Self.pin + ["rm", "bbbbbbbbbbbb"])
-        let rest = try #require(items.first { $0.id == SystemDataScanner.dockerContainersID })
-        #expect(rest.safety == .review && command(rest)?.arguments == Self.pin + ["rm", "aaaaaaaaaaaa"])
-    }
-
     @Test func theDiskImageRowKeepsOnlyWhatTheDockerRowsDoNotExplain() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
@@ -593,22 +664,34 @@ import Testing
         #expect(await SystemDataReproof.decide(item, env: reproveEnvironment { _, _ in nil }) == nil, "an engine that does not answer is never a yes")
     }
 
-    @Test func aStoredContainerRowIsReprovedByAskingTheEngineAgain() async {
+    @Test func aStoredContainerRowIsReprovedWithTheSameEvidence() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = try composeFile(in: home)
         let item = storedRow(SystemDataScanner.dockerOldContainersID, ["rm", "aaaaaaaaaaaa", "bbbbbbbbbbbb"])
-        let a = Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 100, createdHoursAgo: 200)
-        let b = Inspect(id: "bbbbbbbbbbbb", status: "created", finishedHoursAgo: nil, createdHoursAgo: 100)
-        func verdict(_ lines: [Inspect]) async -> Bool? {
+        let a = Inspect.composeCreated("aaaaaaaaaaaa", hoursAgo: 100, files: [file])
+        let b = Inspect.composeCreated("bbbbbbbbbbbb", hoursAgo: 100, files: [file])
+        func verdict(_ lines: [Inspect], diff: @escaping @Sendable (String) -> String? = { _ in "" }) async -> Bool? {
             let output = lines.map(\.line).joined(separator: "\n")
             return await SystemDataDockerRules.reprove(item, env: reproveEnvironment { _, arguments in
                 #expect(Array(arguments.prefix(2)) == Self.pin, "the re-query is pinned too")
-                return output
+                switch arguments[2] {
+                case "inspect": return output
+                case "container": return diff(arguments[4])
+                default: return nil
+                }
             })
         }
         #expect(await verdict([a, b]) == true)
-        #expect(await verdict([a, Inspect(id: b.id, status: "running", finishedHoursAgo: nil, createdHoursAgo: 100)]) == false, "started again")
-        #expect(await verdict([a, Inspect(id: b.id, status: "exited", finishedHoursAgo: 10, createdHoursAgo: 100)]) == false, "stopped less than 72 hours ago")
-        #expect(await verdict([a, Inspect(id: b.id, status: "exited", finishedHoursAgo: 100, createdHoursAgo: 100, compose: true)]) == false, "a Compose project owns it")
+        #expect(await verdict([a, Inspect(id: b.id, status: "running", startedHoursAgo: 1, createdHoursAgo: 100)]) == false, "started since")
+        #expect(await verdict([a, Inspect(id: b.id, status: "exited", startedHoursAgo: 50, createdHoursAgo: 100, labels: b.labels)]) == false, "ran and stopped since")
+        #expect(await verdict([a, b], diff: { $0 == b.fullID ? "A /tmp/x\n" : "" }) == false, "something was written into it")
+        #expect(await verdict([a, b], diff: { $0 == b.fullID ? nil : "" }) == nil, "an unanswered diff proves nothing")
+        #expect(await verdict([a, b]) == true)
+        try FileManager.default.removeItem(atPath: file)
+        #expect(await verdict([a, b]) == false, "the Compose file is gone, so nothing would make them again")
         #expect(await verdict([a]) == nil, "a short answer proves nothing")
+        #expect(await verdict([b, a]) == nil, "an answer about other containers proves nothing")
     }
 
     @Test func aFailedTimedOutOrGarbledAnswerIsNeverAYes() async {
@@ -639,19 +722,10 @@ import Testing
         defer { try? FileManager.default.removeItem(at: home) }
         try writeSparse("Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw", in: home, apparent: 9_000_000_000, written: 6_000_000)
         let usage = #"{"Images":[\#(imageEntry("a1", "tool", "1", daysOld: 90))],"Containers":[\#(Box(id: "aaaaaaaaaaaa", size: "1MB").json)],"Volumes":[{"Name":"v","Links":"0","Size":"1GB"}],"BuildCache":[\#(Cache(id: "n", hours: 5, bytes: "1GB").json)]}"#
-        let items = try await scanEngine(home: home, usage: usage, inspect: [Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: 5, createdHoursAgo: 9)])
+        let items = try await scanEngine(home: home, usage: usage, inspect: [Inspect(id: "aaaaaaaaaaaa", status: "exited", startedHoursAgo: 5, createdHoursAgo: 9)])
         let notSafe = items.filter { $0.safety != .safe }
         #expect(notSafe.count >= 5)
         #expect(notSafe.allSatisfy { $0.warning?.isEmpty == false }, "\(notSafe.filter { $0.warning == nil }.map(\.id))")
         #expect(items.first { $0.id == SystemDataScanner.dockerVolumesID }?.warning == "Veritabanı verisi kalıcı olarak silinir.")
-    }
-
-    @Test func containersWhoseStopTimeIsUnreadableSayTheyCouldNotBeVerified() async throws {
-        let home = try makeHome()
-        defer { try? FileManager.default.removeItem(at: home) }
-        let items = try await scanEngine(home: home, usage: usageJSON(boxes: [Box(id: "aaaaaaaaaaaa", size: "1MB")]),
-                                         inspect: [Inspect(id: "aaaaaaaaaaaa", status: "exited", finishedHoursAgo: nil, createdHoursAgo: 900)])
-        let row = try #require(items.first { $0.id == SystemDataScanner.dockerContainersID })
-        #expect(row.safety == .review && row.detail.contains("Doğrulanamadı"))
     }
 }

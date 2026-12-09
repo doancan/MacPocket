@@ -175,45 +175,83 @@ extension SystemDataDockerRules {
 // MARK: - Containers
 
 extension SystemDataDockerRules {
+    /// How long a never-started Compose container must have existed before it may go unasked: a project that is
+    /// being created or brought up has its containers in "created" for a moment.
     static let stoppedContainerHours = 72
 
     struct InspectedContainer: Equatable {
         let id: String
+        let name: String
         let status: String
-        let finished: Date?
+        /// False only for Docker's zero start date: the container was never started.
+        let hasStarted: Bool
         let created: Date?
         let imageID: String
-        /// Created by Compose: stopping a project's containers for a while is normal, so they never go unasked.
-        let isComposeManaged: Bool
+        let labels: [String: String]
 
         var isStopped: Bool { status == "exited" || status == "created" }
+        var isNeverStarted: Bool { status == "created" && !hasStarted }
 
-        /// Stopped for longer than `hours`. A container that ran counts from when it stopped, a never-started one
-        /// from when it was created; an unreadable date is not old.
-        func isStopped(forMoreThan hours: Int, now: Date) -> Bool {
-            guard isStopped else { return false }
-            let since = status == "created" ? created : finished
-            return since.map { now.timeIntervalSince($0) > Double(hours) * 3_600 } ?? false
+        /// The files Compose would recreate the container from; empty when it is not Compose's, is a one-off
+        /// `docker compose run` container (which `up` never recreates), or names no file.
+        var composeFiles: [String] {
+            guard labels["com.docker.compose.project"]?.isEmpty == false, labels["com.docker.compose.oneoff"] == "False",
+                  let files = labels["com.docker.compose.project.config_files"], !files.isEmpty else { return [] }
+            return files.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
+        }
+
+        /// Removing it loses nothing that does not come back, apart from what may have been written into it (asked
+        /// separately with `docker container diff`): it never ran, was made over 72 hours ago, and comes from a
+        /// Compose project whose files are all still there, so `docker compose up` makes it again. A file list
+        /// with a comma inside a path splits into pieces that do not exist, which refuses.
+        func isRecreatableByCompose(now: Date, fileExists: (String) -> Bool) -> Bool {
+            guard isNeverStarted, let created, now.timeIntervalSince(created) > Double(stoppedContainerHours) * 3_600 else { return false }
+            return composeCanRecreate(fileExists: fileExists)
+        }
+
+        /// `docker compose up` can make it again: it is a project's service and every file it came from is there.
+        func composeCanRecreate(fileExists: (String) -> Bool) -> Bool {
+            let files = composeFiles
+            return !files.isEmpty && files.allSatisfy { $0.hasPrefix("/") && fileExists($0) }
         }
     }
 
-    static let inspectFormat = "{{.Id}} {{.State.Status}} {{.State.FinishedAt}} {{.Created}} {{.Image}} {{if index .Config.Labels \"com.docker.compose.project\"}}compose{{else}}plain{{end}}"
+    /// One JSON object per container, so names, labels and file paths with spaces or commas read whole.
+    static let inspectFormat = #"{"id":{{json .Id}},"name":{{json .Name}},"status":{{json .State.Status}},"started":{{json .State.StartedAt}},"created":{{json .Created}},"image":{{json .Image}},"labels":{{json .Config.Labels}}}"#
 
-    /// One line per container in the order asked. Nil when a line is missing or malformed: nothing is then
-    /// known about how long any container has been stopped.
+    static func inspectArguments(host: [String], ids: [String]) -> [String] {
+        host + ["inspect", "--type", "container", "--format", inspectFormat] + ids
+    }
+
+    /// One line per container in the order asked. Nil when a line is missing or cannot be read: nothing is then
+    /// known about any container.
     static func inspectedContainers(_ output: String?, count: Int) -> [InspectedContainer]? {
         guard let output else { return nil }
         let lines = output.split(whereSeparator: \.isNewline)
         guard lines.count == count else { return nil }
         var result: [InspectedContainer] = []
         for line in lines {
-            let words = line.split(separator: " ", omittingEmptySubsequences: true)
-            guard words.count == 6, ["compose", "plain"].contains(words[5]) else { return nil }
-            result.append(InspectedContainer(id: String(words[0]), status: String(words[1]), finished: isoDate(String(words[2])),
-                                             created: isoDate(String(words[3])), imageID: String(words[4]), isComposeManaged: words[5] == "compose"))
+            guard let object = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
+                  let id = object["id"] as? String, let name = object["name"] as? String, let status = object["status"] as? String,
+                  let started = object["started"] as? String, let created = object["created"] as? String,
+                  let image = object["image"] as? String else { return nil }
+            // A container without labels prints `null`; labels of any other shape are unreadable.
+            let labels: [String: String]
+            switch object["labels"] {
+            case is NSNull, nil: labels = [:]
+            case let value as [String: String]: labels = value
+            default: return nil
+            }
+            let hasStarted: Bool
+            if started.hasPrefix(zeroDatePrefix) { hasStarted = false } else if isoDate(started) != nil { hasStarted = true } else { return nil }
+            result.append(InspectedContainer(id: id, name: name.hasPrefix("/") ? String(name.dropFirst()) : name, status: status,
+                                             hasStarted: hasStarted, created: isoDate(created), imageID: image, labels: labels))
         }
         return result
     }
+
+    /// Docker's "never" date, as `docker inspect` prints it for a container that has not started.
+    static let zeroDatePrefix = "0001-01-01T00:00:00"
 
     /// An ISO date as `docker inspect` prints it; the zero date of a container that never stopped is no date.
     static func isoDate(_ text: String) -> Date? {
@@ -223,6 +261,20 @@ extension SystemDataDockerRules {
     }
 
     static func shortID(_ id: String) -> String { String(id.prefix(12)) }
+
+    /// `docker container diff` lists every file added, changed or deleted in the container's own layer. True only
+    /// for an answer with nothing in it; nil when there was no answer.
+    static func hasNoChanges(diffOutput: String?) -> Bool? {
+        diffOutput.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    static func diffArguments(host: [String], id: String) -> [String] { host + ["container", "diff", id] }
+
+    /// A path Compose can read as a file now.
+    static func isExistingFile(_ path: String) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && !isDirectory.boolValue
+    }
 }
 
 // MARK: - Engine kind
@@ -245,44 +297,18 @@ extension SystemDataDockerRules {
 // MARK: - Re-proving a stored container list
 
 extension SystemDataDockerRules {
-    /// What to ask the engine again right before a stored `docker rm` of old containers runs: the report may be
-    /// days old, and a project may have stopped (or restarted) containers since.
-    static func containerRecheck(itemID: String, command: SystemDataCommand) -> SystemDataCommand? {
-        guard itemID == SystemDataScanner.dockerOldContainersID, command.arguments.count > 3,
-              Array(command.arguments[2..<3]) == ["rm"] else { return nil }
-        let host = Array(command.arguments[0..<2])
-        let ids = Array(command.arguments[3...])
-        return SystemDataCommand(command.executable, host + ["inspect", "--type", "container", "--format", inspectFormat] + ids)
-    }
-
-    /// Nil when every container is still stopped for over 72 hours and is not Compose's; otherwise why not. A
-    /// missing container (the tool failed) or an unreadable answer refuses too.
-    static func containerRecheckRefusal(status: Int32, output: String, idCount: Int, now: Date) -> SystemDataRemovalError? {
-        guard status == 0 else { return .usedSinceScan }
-        guard let containers = inspectedContainers(output, count: idCount) else { return .couldNotCheck }
-        let allStillOld = containers.allSatisfy { !$0.isComposeManaged && $0.isStopped(forMoreThan: stoppedContainerHours, now: now) }
-        return allStillOld ? nil : .usedSinceScan
-    }
-}
-
-extension SystemDataDockerRules {
     /// Asks the engine again whether a stored Safe Docker row still holds, by querying only (nothing is measured or
-    /// removed). True: the same command is still right to run. False: something changed (a container started, was
-    /// stopped for less than 72 hours, or now belongs to Compose). Nil: not a Safe Docker row, or the engine did
-    /// not answer, which is never a yes.
+    /// removed). True: the same command is still right to run. False: something changed (a container started, had
+    /// something written into it, or its Compose file is gone). Nil: not a Safe Docker row, or the engine did not
+    /// answer, which is never a yes.
     static func reprove(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool? {
         guard item.group == .docker, case .run(let command) = item.action, command.arguments.count > 2,
               command.arguments[0] == "-H", command.arguments[1].hasPrefix("unix://") else { return nil }
         let host = Array(command.arguments[0..<2])
         switch item.id {
         case SystemDataScanner.dockerOldContainersID:
-            guard let recheck = containerRecheck(itemID: item.id, command: command),
-                  let output = await env.run(command.executable, recheck.arguments) else { return nil }
-            switch containerRecheckRefusal(status: 0, output: output, idCount: recheck.arguments.count - 7, now: env.now()) {
-            case nil: return true
-            case .couldNotCheck?: return nil
-            default: return false
-            }
+            guard command.arguments.count > 3, command.arguments[2] == "rm" else { return nil }
+            return await reproveContainers(ids: Array(command.arguments[3...]), docker: command.executable, host: host, env: env)
         case SystemDataScanner.dockerOldBuildCacheID, SystemDataScanner.dockerDanglingImagesID:
             // Their commands only touch what is unused whenever they run; what must hold is that the same engine answers.
             guard usage(await env.run(command.executable, host + ["system", "df", "-v", "--format", "json"])) != nil else { return nil }
@@ -290,6 +316,19 @@ extension SystemDataDockerRules {
         default:
             return nil
         }
+    }
+
+    /// The same evidence the scan used, for the stored ids: each is still the container it was, never started,
+    /// recreatable from Compose files that are still there, and has nothing written into it.
+    private static func reproveContainers(ids: [String], docker: String, host: [String], env: SystemDataEnvironment) async -> Bool? {
+        guard let containers = inspectedContainers(await env.run(docker, inspectArguments(host: host, ids: ids)), count: ids.count),
+              zip(ids, containers).allSatisfy({ $1.id.hasPrefix($0) }) else { return nil }
+        guard containers.allSatisfy({ $0.isRecreatableByCompose(now: env.now(), fileExists: isExistingFile) }) else { return false }
+        for container in containers {
+            guard let unchanged = hasNoChanges(diffOutput: await env.run(docker, diffArguments(host: host, id: container.id))) else { return nil }
+            if !unchanged { return false }
+        }
+        return true
     }
 }
 
@@ -453,14 +492,14 @@ extension SystemDataScanner {
         guard let usage = SystemDataDockerRules.usage(await env.run(docker, host + ["system", "df", "-v", "--format", "json"])) else { return (nil, []) }
         let now = env.now()
         let inspected = usage.containers.isEmpty ? [] : SystemDataDockerRules.inspectedContainers(
-            await env.run(docker, host + ["inspect", "--type", "container", "--format", SystemDataDockerRules.inspectFormat] + usage.containers.map(\.id)),
+            await env.run(docker, SystemDataDockerRules.inspectArguments(host: host, ids: usage.containers.map(\.id))),
             count: usage.containers.count)
         let dangling = SystemDataDockerRules.danglingImages(
             await env.run(docker, host + ["image", "ls", "--filter", "dangling=true", "--no-trunc", "--format", "json"]))
 
         var items: [SystemDataItem] = []
         items += dockerBuildCacheItems(docker: docker, host: host, records: usage.buildCache, now: now)
-        items += dockerContainerItems(docker: docker, host: host, containers: usage.containers, inspected: inspected, now: now)
+        items += await dockerContainerItems(docker: docker, host: host, containers: usage.containers, inspected: inspected, env: env)
         if let dangling, let item = dockerDanglingImagesItem(docker: docker, host: host, dangling: dangling, usage: usage) { items.append(item) }
         if let inspected, let item = await dockerImagesItem(docker: docker, host: host, usage: usage, inspected: inspected, env: env, control: control) { items.append(item) }
         if let item = dockerVolumesItem(volumes: usage.volumes) { items.append(item) }
@@ -489,29 +528,69 @@ extension SystemDataScanner {
         return items
     }
 
+    /// Stopped containers in two rows. Safe only for those whose removal provably loses nothing: never started,
+    /// nothing written into them, and recreated by `docker compose up` from files still on disk. Every other
+    /// stopped container (and any whose evidence could not be read) waits for the user, with what goes named.
     private static func dockerContainerItems(docker: String, host: [String], containers: [SystemDataDockerRules.Container],
-                                             inspected: [SystemDataDockerRules.InspectedContainer]?, now: Date) -> [SystemDataItem] {
+                                             inspected: [SystemDataDockerRules.InspectedContainer]?, env: SystemDataEnvironment) async -> [SystemDataItem] {
         guard let inspected else { return [] }
+        let now = env.now()
         let sizes = Dictionary(containers.map { ($0.id, $0.writableBytes) }, uniquingKeysWith: { first, _ in first })
         let stopped = inspected.filter(\.isStopped)
-        let old = stopped.filter { !$0.isComposeManaged && $0.isStopped(forMoreThan: SystemDataDockerRules.stoppedContainerHours, now: now) }
-        let oldIDs = Set(old.map(\.id))
-        let rest = stopped.filter { !oldIDs.contains($0.id) }
-        func row(_ id: String, _ list: [SystemDataDockerRules.InspectedContainer], title: String, detail: String, safety: SystemDataSafety) -> SystemDataItem? {
+        var recreatable: [SystemDataDockerRules.InspectedContainer] = []
+        for container in stopped where container.isRecreatableByCompose(now: now, fileExists: SystemDataDockerRules.isExistingFile) {
+            let diff = await env.run(docker, SystemDataDockerRules.diffArguments(host: host, id: container.id))
+            if SystemDataDockerRules.hasNoChanges(diffOutput: diff) == true { recreatable.append(container) }
+        }
+        let recreatableIDs = Set(recreatable.map(\.id))
+        let rest = stopped.filter { !recreatableIDs.contains($0.id) }
+
+        func row(_ id: String, _ list: [SystemDataDockerRules.InspectedContainer], title: String, detail: String, safety: SystemDataSafety,
+                 regeneration: SystemDataRegeneration, warning: String?) -> SystemDataItem? {
             guard !list.isEmpty else { return nil }
-            return SystemDataItem(id: id, group: .docker, title: title, detail: detail, safety: safety, regeneration: .doesNotReturn, paths: [],
+            return SystemDataItem(id: id, group: .docker, title: title, detail: detail, safety: safety, regeneration: regeneration, paths: [],
                                   sizeBytes: list.reduce(0) { $0 + (sizes[$1.id] ?? 0) },
                                   action: .run(SystemDataCommand(docker, host + ["rm"] + list.map { SystemDataDockerRules.shortID($0.id) })),
-                                  warning: safety == .safe ? nil : String(localized: "Konteynerlerin içindeki dosyalar kalıcı olarak silinir."))
+                                  warning: warning)
         }
-        let undated = rest.contains { $0.status == "exited" && $0.finished == nil }
-        let unverified = undated ? " " + String(localized: "Doğrulanamadı: bazı konteynerlerin ne zaman durduğu okunamadı.") : ""
-        return [row(dockerOldContainersID, old, title: String(localized: "Eski durmuş Docker konteynerleri"),
-                    detail: String(localized: "3 günden uzun süredir duran konteynerler. Konteynerin kendi içindeki dosyalar da gider; imajlar ve birimler kalır, Compose konteyneri yeniden oluşturur."),
-                    safety: .safe),
+        return [row(dockerOldContainersID, recreatable, title: String(localized: "Hiç başlatılmamış Compose konteynerleri"),
+                    detail: String(localized: "3 günden önce oluşturulmuş, hiç çalışmamış ve içine hiçbir şey yazılmamış konteynerler: \(containerNames(recreatable)). Silinince bir şey kaybolmaz; servisleri Compose dosyasında durdukça “docker compose up” onları yeniden oluşturur."),
+                    safety: .safe, regeneration: .rebuildsLocally, warning: nil),
                 row(dockerContainersID, rest, title: String(localized: "Durmuş Docker konteynerleri"),
-                    detail: String(localized: "Son 3 günde durmuş ya da Compose’un yönettiği konteynerler. Konteynerin kendi içindeki dosyalar da gider; imajlar ve birimler kalır.") + unverified,
-                    safety: .review)].compactMap { $0 }
+                    detail: stoppedContainersDetail(rest), safety: .review, regeneration: .doesNotReturn,
+                    warning: stoppedContainersWarning(rest))].compactMap { $0 }
+    }
+
+    private static let containerNamesShown = 5
+
+    /// Names sorted, at most five, then how many more.
+    private static func containerNames(_ containers: [SystemDataDockerRules.InspectedContainer]) -> String {
+        let names = containers.map(\.name).sorted()
+        let shown = names.prefix(containerNamesShown).joined(separator: ", ")
+        let more = names.count - containerNamesShown
+        return more > 0 ? shown + " " + String(localized: "ve \(more) tane daha") : shown
+    }
+
+    /// Which containers never ran and which ran and stopped.
+    private static func stoppedContainersDetail(_ containers: [SystemDataDockerRules.InspectedContainer]) -> String {
+        let neverStarted = containers.filter(\.isNeverStarted)
+        let ran = containers.filter { !$0.isNeverStarted }
+        var parts: [String] = []
+        if !neverStarted.isEmpty { parts.append(String(localized: "Hiç başlatılmamış: \(containerNames(neverStarted)).")) }
+        if !ran.isEmpty { parts.append(String(localized: "Çalışıp durmuş: \(containerNames(ran)).")) }
+        parts.append(String(localized: "Silinince imajlar ve birimler kalır."))
+        return parts.joined(separator: " ")
+    }
+
+    /// What goes, by name: what was written into the containers and their logs, and the settings of the ones
+    /// Compose cannot make again.
+    private static func stoppedContainersWarning(_ containers: [SystemDataDockerRules.InspectedContainer]) -> String {
+        var text = String(localized: "Kalıcı olarak silinir: \(containerNames(containers)). İçlerine yazılan dosyalar ve günlükleri gider.")
+        let notRecreated = containers.filter { !$0.composeCanRecreate(fileExists: SystemDataDockerRules.isExistingFile) }
+        if !notRecreated.isEmpty {
+            text += " " + String(localized: "Compose’un yeniden oluşturamayacağı konteynerlerin ayarları da gider (ortam değişkenleri, portlar, birim bağlantıları): \(containerNames(notRecreated)).")
+        }
+        return text
     }
 
     private static func dockerDanglingImagesItem(docker: String, host: [String], dangling: [SystemDataDockerRules.DanglingImage],
