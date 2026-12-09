@@ -29,6 +29,9 @@ enum SystemDataCatalog {
         return products + products.map { $0 + "-EAP" }
     }()
 
+    /// VS Code and Cursor, so their extension and cache rows wait until both are closed.
+    static let codeEditorBundleIDs = ["com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92"]
+
     /// Chromium/Electron cache folders: rebuilt by the app, unlike its Local Storage or databases next to
     /// them.
     static let electronCacheNames = ["Cache", "Code Cache", "GPUCache", "DawnCache"]
@@ -135,12 +138,13 @@ enum SystemDataCatalog {
         .init(id: "tool.editors", group: .toolchains, title: String(localized: "Editör eklentileri"),
               detail: String(localized: "VS Code ve Cursor eklentileri; yeniden indirilebilir."),
               safety: .review, regeneration: .downloadsAgain, locations: [".vscode/extensions", ".cursor/extensions"], action: .removeContents,
-              warning: String(localized: "Eklentiler kendiliğinden yeniden kurulmaz (VS Code’da yalnız Ayarlar Eşitleme açıksa kurulur); VSIX dosyasıyla kurulanlar yeniden indirilemez.")),
+              warning: String(localized: "Eklentiler kendiliğinden yeniden kurulmaz (VS Code’da yalnız Ayarlar Eşitleme açıksa kurulur); VSIX dosyasıyla kurulanlar yeniden indirilemez."),
+              busyBundleIDs: codeEditorBundleIDs),
         .init(id: "tool.editorCaches", group: .toolchains, title: String(localized: "Kod düzenleyici önbellekleri"),
               detail: String(localized: "VS Code ve Cursor’ın önbellek klasörleri; eklentiler, ayarlar ve açık çalışma alanları dokunulmaz."),
               safety: .safe, regeneration: .downloadsAgain,
               locations: electronCaches("Code", extra: ["CachedData", "CachedExtensionVSIXs"]) + electronCaches("Cursor", extra: ["CachedData", "CachedExtensionVSIXs"]),
-              action: .removeContents, busyBundleIDs: ["com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92"]),
+              action: .removeContents, busyBundleIDs: codeEditorBundleIDs),
         .init(id: "tool.containerVMs", group: .toolchains, title: String(localized: "OrbStack, Colima ve Lima"),
               detail: String(localized: "Konteyner sanal makinelerinin disk görüntüleri; içindeki imajlar ve veriler de gider."),
               safety: .manual, regeneration: .doesNotReturn, locations: [".orbstack", ".colima", ".lima"],
