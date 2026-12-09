@@ -27,7 +27,9 @@ waiting for it forever.
 
 ### Build cache
 
-Compiling the app from scratch is most of the time. The build directory is cached per compiler and dependency set.
+Compiling the app from scratch is most of the time. The build directory is cached per compiler and dependency set:
+one cache for **App tests**, and one for **Packages and localizations** that holds the localization build and each
+local package's `.build` together.
 Only runs on `main` save a cache; pull requests restore the newest one and compile what changed. A pull request's
 own cache is private to it and never reused, so saving one only crowds out the entries that are.
 
