@@ -88,14 +88,15 @@ final class DeveloperStorageLocationModel {
         let values = await service.engine.currentValues(tools)
         running = await service.engine.running()
         let home = NSHomeDirectory()
-        let shellVariables = await Task.detached(priority: .userInitiated) { DeveloperShellFiles.scan(home: home) }.value
+        let shell = await Task.detached(priority: .userInitiated) { DeveloperShellFiles.scan(home: home) }.value
         context = DeveloperStorageContext(home: home, environment: ProcessInfo.processInfo.environment, currentValues: values,
-                                          shellVariables: shellVariables)
+                                          shellVariables: shell.files, shellValues: shell.values, unreadableShellFiles: shell.unreadable)
         let previous = Dictionary(uniqueKeysWithValues: rows.map { ($0.tool, $0.size) })
         rows = DeveloperStorageTool.allCases.compactMap { tool in
             let entry = record?.entry(for: tool)
             let location = context.currentLocation(of: tool)
-            let present = entry != nil || tool.detectionPaths(context).contains { FileManager.default.fileExists(atPath: $0) }
+            // The location itself counts too: a shell file may point the tool away from where detection looks.
+            let present = entry != nil || ([location] + tool.detectionPaths(context)).contains { FileManager.default.fileExists(atPath: $0) }
             guard present else { return nil }
             return ToolRow(tool: tool, location: location, size: previous[tool] ?? .unknown, measuring: true, isPresent: present, entry: entry)
         }
