@@ -138,6 +138,16 @@ enum SystemDataParsers {
         }, uniquingKeysWith: { first, _ in first })
     }
 
+    /// `simctl list runtimes -j` identifier → build number (`24B8117`), what tells two runtimes of one version apart.
+    static func simulatorRuntimeBuilds(_ data: Data) -> [String: String] {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let runtimes = root["runtimes"] as? [[String: Any]] else { return [:] }
+        return Dictionary(runtimes.compactMap { runtime -> (String, String)? in
+            guard let identifier = runtime["identifier"] as? String, let build = runtime["buildversion"] as? String, !build.isEmpty else { return nil }
+            return (identifier, build)
+        }, uniquingKeysWith: { first, _ in first })
+    }
+
     static func isUUID(_ value: String) -> Bool {
         value.range(of: #"^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$"#, options: .regularExpression) != nil
     }

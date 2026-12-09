@@ -75,6 +75,7 @@ public struct SimulatorInventory: Equatable, Sendable {
     public static func parse(devices deviceJSON: Data, runtimes runtimeJSON: Data?,
                              lastUsedFallback: (String) -> Date? = { _ in nil }) -> SimulatorInventory {
         let names = runtimeJSON.map(SystemDataParsers.simulatorRuntimeNames) ?? [:]
+        let builds = runtimeJSON.map(SystemDataParsers.simulatorRuntimeBuilds) ?? [:]
         let devices = SystemDataParsers.simulatorDevices(deviceJSON).map { parsed in
             SimulatorDevice(udid: parsed.udid, name: parsed.name, family: .init(deviceType: parsed.deviceTypeIdentifier),
                             runtimeIdentifier: parsed.runtimeIdentifier, isBooted: parsed.isBooted, isShutdown: parsed.isShutdown,
@@ -90,11 +91,22 @@ public struct SimulatorInventory: Equatable, Sendable {
                                       return order == .orderedSame ? lhs.udid < rhs.udid : order == .orderedAscending
                                   })
         }
-        return SimulatorInventory(groups: groups.sorted { lhs, rhs in
+        return SimulatorInventory(groups: disambiguated(groups, builds: builds).sorted { lhs, rhs in
             let left = platformRank(lhs.runtimeIdentifier), right = platformRank(rhs.runtimeIdentifier)
             if left != right { return left < right }
             return lhs.name.compare(rhs.name, options: .numeric) == .orderedDescending
         })
+    }
+
+    /// Two runtimes of one version (different builds) would both read "iOS 27.2"; only those headings get the
+    /// build (or, without one, the identifier's own suffix) appended.
+    private static func disambiguated(_ groups: [SimulatorRuntimeGroup], builds: [String: String]) -> [SimulatorRuntimeGroup] {
+        let repeated = Set(Dictionary(grouping: groups, by: \.name).filter { $1.count > 1 }.keys)
+        return groups.map { group in
+            guard repeated.contains(group.name) else { return group }
+            let detail = builds[group.runtimeIdentifier] ?? group.runtimeIdentifier.split(separator: ".").last.map(String.init) ?? group.runtimeIdentifier
+            return SimulatorRuntimeGroup(runtimeIdentifier: group.runtimeIdentifier, name: "\(group.name) (\(detail))", devices: group.devices)
+        }
     }
 
     /// iOS first, then watchOS, tvOS and visionOS; anything else last.
