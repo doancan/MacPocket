@@ -293,8 +293,11 @@ public actor SystemDataScanner {
         let skipProtected = probe.action.removesChildren
         let measured = await StorageWork.run(control) {
             paths.map { path in
-                let protected = skipProtected ? SystemDataProtection.protectedChildren(of: path, flags: flags) : []
-                return DirectorySizer.measure(path, control: control, links: links, excluding: protected)
+                var excluded = skipProtected ? SystemDataProtection.protectedChildren(of: path, flags: flags) : []
+                if case .removeContentsKeepingNested(let name) = probe.action {
+                    excluded.formUnion(SystemDataRemover.keptNestedEntries(of: path, name: name))
+                }
+                return DirectorySizer.measure(path, control: control, links: links, excluding: excluded)
             }
         }
         var total = StorageMeasurement()

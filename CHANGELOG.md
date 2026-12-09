@@ -42,6 +42,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.
 - **Disk Cleaner:** Finds unused Gradle, NDK, Flutter, Playwright and Terraform versions by what your projects use, and cleans Homebrew, uv and Next.js caches.
 - **Disk Cleaner:** A cache folder that holds a browser profile, with its sign-ins and saved logins, is no longer listed as safe to clean.
+- **Disk Cleaner:** Removing coding session logs keeps Claude Code’s memory notes and warns that the sessions can no longer be resumed.
 
 ## 1.3.5 — December 8, 2026
 

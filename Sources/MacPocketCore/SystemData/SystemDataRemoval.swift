@@ -83,6 +83,10 @@ public enum SystemDataRemovalPlanner {
             // and the plan says so rather than show a command that would fail on them.
             let skipsProtected = item.paths.contains(where: needsAdmin) ? ["# " + String(localized: "macOS’un koruduğu öğeler atlanır.")] : []
             return (item.paths.map { remove($0, glob: true) } + skipsProtected, item.paths.contains(where: needsAdmin))
+        case .removeContentsKeepingNested(let name):
+            // No shell line says this without reaching the kept folders, so the plan says it in words.
+            return (item.paths.map { String(localized: "\($0) içindekileri sil; alt klasörlerdeki “\(name)” klasörleri kalır") },
+                    item.paths.contains(where: needsAdmin))
         case .removeContentsOlderThan(let days):
             return (item.paths.map { String(localized: "\($0) içinde \(days) günden eski öğeleri sil") }, item.paths.contains(where: needsAdmin))
         case .removeIfUntouched(let days):
@@ -276,7 +280,7 @@ public actor SystemDataRemover {
             switch item.action {
             case .run(let command): commandItems.append((item, command))
             case .manual: skip(item, SystemDataRemovalError.notRemovable)
-            case .removeFolder, .removeContents, .removeContentsOlderThan, .removeIfUntouched:
+            case .removeFolder, .removeContents, .removeContentsOlderThan, .removeContentsKeepingNested, .removeIfUntouched:
                 fileRequests.append((item, Self.requests(for: item, now: now())))
             }
         }
@@ -378,6 +382,25 @@ public actor SystemDataRemover {
             case .removeFolder, .removeIfUntouched:
                 guard let identity = try? FileIdentity.read(url), !identity.isSymbolicLink else { continue }
                 requests.append(FileTrashRequest(url: url, identity: identity, root: url.deletingLastPathComponent()))
+            case .removeContentsKeepingNested(let keptName):
+                // Decided from the disk at this moment, so a folder that gained the kept entry since the scan
+                // keeps it too.
+                let protected = SystemDataProtection.protectedChildren(of: path, flags: flags)
+                let kept = keptNestedEntries(of: path, name: keptName)
+                for name in ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).sorted() {
+                    let child = url.appending(path: name)
+                    if protected.contains(child.path) { continue }
+                    guard let identity = try? FileIdentity.read(child), !identity.isSymbolicLink else { continue }
+                    guard kept.contains(where: { $0.hasPrefix(child.path + "/") }) else {
+                        requests.append(FileTrashRequest(url: child, identity: identity, root: url))
+                        continue
+                    }
+                    for inner in ((try? FileManager.default.contentsOfDirectory(atPath: child.path)) ?? []).sorted() where !isKept(inner, keptName) {
+                        let entry = child.appending(path: inner)
+                        guard let entryIdentity = try? FileIdentity.read(entry), !entryIdentity.isSymbolicLink else { continue }
+                        requests.append(FileTrashRequest(url: entry, identity: entryIdentity, root: child))
+                    }
+                }
             case .removeContents, .removeContentsOlderThan:
                 var cutoff: TimeInterval?
                 if case .removeContentsOlderThan(let days) = item.action { cutoff = now.timeIntervalSince1970 - Double(days) * 86_400 }
@@ -394,6 +417,22 @@ public actor SystemDataRemover {
         }
         return requests
     }
+
+    /// The `name` entries inside the folder's child folders, which `.removeContentsKeepingNested` keeps: the
+    /// scan leaves them out of the size and the removal leaves them on disk. A child that is a link is not
+    /// looked into.
+    /// Names are matched without regard to case, as the startup volume does, and returned as they are on disk.
+    static func keptNestedEntries(of path: String, name: String) -> Set<String> {
+        let children = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
+        return Set(children.flatMap { child -> [String] in
+            let folder = path + "/" + child
+            guard lstatIdentity(folder)?.isDirectory == true else { return [] }
+            let entries = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+            return entries.filter { isKept($0, name) }.map { folder + "/" + $0 }
+        })
+    }
+
+    static func isKept(_ entry: String, _ name: String) -> Bool { entry.caseInsensitiveCompare(name) == .orderedSame }
 
     /// Newest change inside a child, so a folder with a fresh file inside is never treated as old.
     static func newestModification(of path: String, identity: FileIdentity) -> TimeInterval {

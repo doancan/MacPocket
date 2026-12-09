@@ -131,6 +131,9 @@ public enum SystemDataAction: Codable, Sendable, Equatable {
     case removeContents
     /// Direct children not touched for this many days go.
     case removeContentsOlderThan(days: Int)
+    /// Every direct child goes, except an entry with this name inside a child folder: that entry and the
+    /// folder holding it stay (the notes a coding tool keeps next to its session logs).
+    case removeContentsKeepingNested(String)
     /// The entry itself goes, but only while it is still untouched for this many days when removal runs: a
     /// saved report can be days old, and a file of the same name may have arrived since.
     case removeIfUntouched(days: Int)
@@ -141,7 +144,7 @@ public enum SystemDataAction: Codable, Sendable, Equatable {
     /// Removes a folder's children rather than the folder: those skip what macOS protects.
     public var removesChildren: Bool {
         switch self {
-        case .removeContents, .removeContentsOlderThan: true
+        case .removeContents, .removeContentsOlderThan, .removeContentsKeepingNested: true
         default: false
         }
     }
