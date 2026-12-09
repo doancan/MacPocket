@@ -41,6 +41,9 @@ public enum SystemDataArchiveError: Error, LocalizedError, Equatable {
     case metadataWouldBeLost(String)
     case archiveNotRemoved(path: String, reason: String)
     case folderNotFullyRemoved(String)
+    /// The archive's record could not be written, so the folder was not touched; `leftoverArchive` is the archive
+    /// when it could not be discarded either.
+    case recordNotSaved(reason: String, leftoverArchive: String?)
     case inProgress
     case specialFile(String)
 
@@ -59,6 +62,10 @@ public enum SystemDataArchiveError: Error, LocalizedError, Equatable {
         case .archiveNotRemoved(let path, let reason): String(localized: "Klasör geri yüklendi ama arşiv silinemedi (\(reason)). Kendin silebilirsin: \(path)")
         case .folderNotFullyRemoved(let reason):
             String(localized: "Arşiv doğrulandı ama klasör tamamen silinemedi (\(reason)). Arşiv saklandı; klasörün kalanını silip “Arşivler”den geri yükleyebilirsin.")
+        case .recordNotSaved(let reason, nil):
+            String(localized: "Arşivin kaydı yazılamadı (\(reason)); klasör olduğu gibi duruyor ve arşiv silindi.")
+        case .recordNotSaved(let reason, let archive?):
+            String(localized: "Arşivin kaydı yazılamadı (\(reason)); klasör olduğu gibi duruyor. Kaydı olmayan arşivi kendin silebilirsin: \(archive)")
         case .inProgress: String(localized: "Bu arşivle ilgili bir işlem zaten sürüyor.")
         case .specialFile(let path):
             String(localized: "Klasörde arşivlenemeyen özel bir öğe var (adlandırılmış kanal, soket ya da aygıt); klasör olduğu gibi duruyor: \(path)")
@@ -84,8 +91,8 @@ public actor SystemDataArchiver {
     private let run: CommandRunner
     private let availableBytes: @Sendable (URL) -> Int64?
     private let trash: FileTrashService
-    /// Records being restored or deleted: the actor is re-entered while ditto runs, and a second call on the same
-    /// record must not touch the first one's unpacked copy or archive.
+    /// Records being archived, restored or deleted: the actor is re-entered while ditto runs or a folder is removed,
+    /// and a second call on the same record must not touch the first one's folder, unpacked copy or archive.
     private var busyRecords: Set<String> = []
 
     public init(manifest: URL = SystemDataArchiver.defaultManifest,
@@ -122,7 +129,40 @@ public actor SystemDataArchiver {
 
     private func save(_ records: [SystemDataArchiveRecord]) throws {
         try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Self.encoder.encode(records).write(to: manifest, options: .atomic)
+        try Self.writeDurably(Self.encoder.encode(records), to: manifest)
+    }
+
+    /// Writes beside the file, flushes it to the disk and only then renames it over the old one: an archive's
+    /// record must be on the disk before its folder is removed, and `Data.write(options: .atomic)` does not flush.
+    static func writeDurably(_ data: Data, to url: URL) throws {
+        func failure() -> POSIXError { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let temporary = url.deletingLastPathComponent().appending(path: ".\(url.lastPathComponent)-\(UUID().uuidString.prefix(8))", directoryHint: .notDirectory)
+        let descriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o644)
+        guard descriptor >= 0 else { throw failure() }
+        var opened = true
+        var renamed = false
+        defer {
+            if opened { close(descriptor) }
+            if !renamed { unlink(temporary.path) }
+        }
+        try data.withUnsafeBytes { bytes in
+            var offset = 0
+            while offset < bytes.count {
+                let count = write(descriptor, bytes.baseAddress!.advanced(by: offset), bytes.count - offset)
+                if count < 0, errno == EINTR { continue }
+                guard count > 0 else { throw failure() }
+                offset += count
+            }
+        }
+        // Some file systems (SMB, FAT) do not support F_FULLFSYNC; fsync is the most they offer. Any other failure
+        // is a write that did not reach the disk.
+        if fcntl(descriptor, F_FULLFSYNC) != 0 {
+            guard [ENOTSUP, EINVAL, ENOTTY].contains(errno), fsync(descriptor) == 0 else { throw failure() }
+        }
+        opened = false
+        guard close(descriptor) == 0 else { throw failure() }
+        guard rename(temporary.path, url.path) == 0 else { throw failure() }
+        renamed = true
     }
 
     // MARK: Archive
@@ -161,17 +201,30 @@ public actor SystemDataArchiver {
         guard Self.survey(of: path) == before else { discardPartial(); throw SystemDataArchiveError.changedWhileArchiving }
 
         try FileManager.default.moveItem(at: partial, to: final)
-        let request = FileTrashRequest(url: folder, identity: identity, root: parent)
-        let results = await trash.remove([request], mode: .deletePermanently)
         let size = (try? final.resourceValues(forKeys: [.fileAllocatedSizeKey]))?.fileAllocatedSize.map(Int64.init) ?? 0
         let record = SystemDataArchiveRecord(id: id, title: title, originalPath: path, archivePath: final.path,
                                              originalBytes: before.fingerprint.bytes, archiveBytes: size, createdAt: Date(), format: format)
-        // The verified archive is kept even when removal fails: removal can stop partway (a read-only subfolder),
-        // and then the archive is the only complete copy.
-        try save(records() + [record])
+        // The record is on the disk before the folder is touched: once removal starts the archive may be the only
+        // copy, and a disk short of space is exactly when writing the record afterwards could fail. Until removal
+        // ends the record is busy, so the archive cannot be deleted or restored while the folder is going away.
+        busyRecords.insert(id)
+        defer { busyRecords.remove(id) }
+        do { try save(records() + [record]) } catch { throw Self.discardUnrecorded(final, reason: error.localizedDescription) }
+        // The verified archive is kept even when removal fails: removal can stop partway (a file the person may
+        // not delete), and then the archive is the only complete copy.
+        let request = FileTrashRequest(url: folder, identity: identity, root: parent)
+        let results = await trash.remove([request], mode: .deletePermanently)
         guard let outcome = results.first else { throw SystemDataArchiveError.folderNotFullyRemoved(String(localized: "İşlem durduruldu.")) }
         if let failure = outcome.error { throw SystemDataArchiveError.folderNotFullyRemoved(failure) }
         return record
+    }
+
+    /// The folder is untouched, so an archive without a record is only taking space.
+    private static func discardUnrecorded(_ archive: URL, reason: String) -> SystemDataArchiveError {
+        do { try FileManager.default.removeItem(at: archive) } catch {
+            return .recordNotSaved(reason: reason, leftoverArchive: archive.path)
+        }
+        return .recordNotSaved(reason: reason, leftoverArchive: nil)
     }
 
     // MARK: Restore and delete
