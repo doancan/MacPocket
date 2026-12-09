@@ -42,7 +42,6 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ### Fixed
 - **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.
-- **Uyanık Tut:** Bitiş saati sistem saat ayarından bağımsız olarak her zaman 07:05 gibi 24 saatlik biçimde gösterilir.
 - **Disk Temizleyici:** Kullanılmayan Gradle, NDK, Flutter, Playwright ve Terraform sürümlerini projelerine göre bulur; Homebrew, uv ve Next.js önbelleklerini temizler.
 - **Disk Temizleyici:** Oturumları ve kayıtlı girişleriyle bir tarayıcı profili barındıran önbellek klasörü artık güvenle temizlenebilir görünmez.
 
