@@ -235,7 +235,7 @@ extension SystemDataScanner {
         }
         let (detail, warning): (String, String?) = switch scope {
         case .regenerableOnly:
-            (String(localized: "Homebrew’un eski indirmeleri, önbelleği, kurulum günlükleri ve artık kullanmadığı eski Ruby sürümleri; “brew cleanup” ile silinir ve yüklü paketlere dokunmaz. Gerekenleri Homebrew yeniden indirir ya da oluşturur."), nil)
+            (String(localized: "Homebrew’un tüm indirme önbelleği (yüklü paketlerin indirmeleri dahil), kurulum günlükleri ve artık kullanmadığı eski Ruby sürümleri; “brew cleanup --prune=all” ile silinir ve yüklü paketlere dokunmaz. Paketleri yeniden kurarken Homebrew gerekenleri yeniden indirir."), nil)
         case .beyondCache:
             (String(localized: "“brew cleanup” indirme önbelleğinin yanında Homebrew’un bozuk bağlantılar gibi başka dosyalarını da siler."),
              String(localized: "Önbellek dışındaki Homebrew dosyaları da silinir; bunlar geri gelmez."))
