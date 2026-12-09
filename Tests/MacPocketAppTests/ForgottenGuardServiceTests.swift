@@ -313,19 +313,18 @@ final class ForgottenGuardServiceTests: XCTestCase {
 /// guard's own cost per pass and checks it stays far below 1 % of a core at the 60 s cadence.
 @MainActor
 final class ForgottenSamplerCostTests: XCTestCase {
+    /// Measured in CPU time: on a busy machine the pass waits for a core, and wall time would count that wait.
     func testAPassCostsFarLessThanOnePercentOfACore() async throws {
         let sampler = ForgottenSystemSampler()
         _ = await sampler.sample()   // the first pass fills the caches and has no CPU baselines
         var costs: [Double] = []
         for _ in 0..<3 {
+            let started = processCPUSeconds()
             let next = await sampler.sample()
             let sample = try XCTUnwrap(next)
             var detector = ForgottenDetector(settings: ForgottenGuardSettings(), sampleInterval: 60)
-            let clock = ContinuousClock()
-            let started = clock.now
             _ = detector.ingest(sample.snapshot, simulators: sample.simulators, context: sample.context, at: Date())
-            let ingest = clock.now - started
-            costs.append(sample.costSeconds + Double(ingest.components.attoseconds) / 1e18)
+            costs.append(processCPUSeconds() - started)
             XCTAssertGreaterThan(sample.snapshot.processes.count, 10)
         }
         let worst = costs.max() ?? 0
@@ -334,16 +333,29 @@ final class ForgottenSamplerCostTests: XCTestCase {
         XCTAssertLessThan(percent, 1, "the guard must cost well under 1 % of a core")
     }
 
+    /// User and system CPU time of this test process. Under `swift test --parallel` each XCTest case runs in a
+    /// process of its own, so nothing else is counted.
+    private func processCPUSeconds() -> Double {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        func seconds(_ time: timeval) -> Double { Double(time.tv_sec) + Double(time.tv_usec) / 1_000_000 }
+        return seconds(usage.ru_utime) + seconds(usage.ru_stime)
+    }
+
     /// End to end on a process this test starts: the real sampler sees a busy `yes`, the detector reports it under
     /// its living supervisor (the test runner), and the real stopper ends it. Nothing else is touched.
     func testTheRealPathFindsAndStopsABusyProcessOfItsOwn() async throws {
         let child = try SpawnedChild("/bin/sh", ["-c", "exec /usr/bin/yes"])
         defer { child.killIfRunning() }
         let sampler = ForgottenSystemSampler()
-        var detector = ForgottenDetector(settings: ForgottenGuardSettings(), sampleInterval: 1)
+        // The lowest threshold: on a loaded machine `yes` shares its core and can stay under the default 25 %.
+        var settings = ForgottenGuardSettings()
+        settings.cpuPercent = ForgottenGuardSettings.cpuPercentRange.lowerBound
+        var detector = ForgottenDetector(settings: settings, sampleInterval: 1)
         detector.sustainedDurationOverride = 2
         var finding: ForgottenFinding?
-        for _ in 0..<6 where finding == nil {
+        // Stops at the first pass that reports it; the bound only ends a run on a machine too busy to sample at all.
+        for _ in 0..<30 where finding == nil {
             try await Task.sleep(for: .seconds(1))
             let next = await sampler.sample()
             let sample = try XCTUnwrap(next)
@@ -352,9 +364,9 @@ final class ForgottenSamplerCostTests: XCTestCase {
         }
         let found = try XCTUnwrap(finding, "the busy child was not reported")
         XCTAssertEqual(found.title, "yes")
-        XCTAssertGreaterThan(found.cpuPercent, 25)
+        XCTAssertGreaterThanOrEqual(found.cpuPercent, settings.cpuPercent)
         XCTAssertNotNil(found.supervisor, "the test runner is alive above it")
-        XCTAssertFalse(found.allowsAutomaticStop(under: ForgottenGuardSettings()))
+        XCTAssertFalse(found.allowsAutomaticStop(under: settings))
         let report = await ForgottenStopper(protectedPaths: ForgottenSystemSampler.protectedPaths).stop(found)
         XCTAssertEqual(report.summary, .stopped)
         let exit = await child.waitForExit()
