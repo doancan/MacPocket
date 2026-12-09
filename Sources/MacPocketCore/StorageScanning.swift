@@ -104,6 +104,15 @@ struct WalkEntry {
     /// SF_DATALESS from <sys/stat.h>; not exported to Swift.
     static let datalessFlag: UInt32 = 0x4000_0000
     var isDataless: Bool { flags & Self.datalessFlag != 0 }
+
+    /// A named pipe, socket or device. Copying tools cannot take these: ditto waits forever on a pipe for a
+    /// writer and fails on a socket.
+    var isSpecialFile: Bool {
+        switch mode & S_IFMT {
+        case S_IFIFO, S_IFSOCK, S_IFCHR, S_IFBLK: true
+        default: false
+        }
+    }
 }
 
 extension stat {
@@ -166,6 +175,17 @@ enum TreeWalker {
             }
         }
         return true
+    }
+
+    /// The first named pipe, socket or device under `root`, or nil when there is none.
+    static func firstSpecialFile(under root: String) -> String? {
+        var found: String?
+        walk(root) { entry in
+            guard entry.kind == .other, entry.isSpecialFile else { return .proceed }
+            found = entry.path
+            return .stop
+        }
+        return found
     }
 }
 

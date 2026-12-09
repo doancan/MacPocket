@@ -42,6 +42,7 @@ public enum SystemDataArchiveError: Error, LocalizedError, Equatable {
     case archiveNotRemoved(path: String, reason: String)
     case folderNotFullyRemoved(String)
     case inProgress
+    case specialFile(String)
 
     public var errorDescription: String? {
         switch self {
@@ -59,6 +60,8 @@ public enum SystemDataArchiveError: Error, LocalizedError, Equatable {
         case .folderNotFullyRemoved(let reason):
             String(localized: "Arşiv doğrulandı ama klasör tamamen silinemedi (\(reason)). Arşiv saklandı; klasörün kalanını silip “Arşivler”den geri yükleyebilirsin.")
         case .inProgress: String(localized: "Bu arşivle ilgili bir işlem zaten sürüyor.")
+        case .specialFile(let path):
+            String(localized: "Klasörde arşivlenemeyen özel bir öğe var (adlandırılmış kanal, soket ya da aygıt); klasör olduğu gibi duruyor: \(path)")
         }
     }
 }
@@ -129,6 +132,8 @@ public actor SystemDataArchiver {
         let folder = URL(fileURLWithPath: path, isDirectory: true)
         guard let identity = try? FileIdentity.read(folder), identity.isDirectory, !identity.isSymbolicLink,
               existingCanonicalPath(folder) == path else { throw SystemDataArchiveError.notAFolder }
+        // ditto would wait forever on a named pipe, and a socket or device cannot be restored from a zip.
+        if let special = TreeWalker.firstSpecialFile(under: path) { throw SystemDataArchiveError.specialFile(special) }
         let before = Self.survey(of: path)
         if let unreadable = before.unreadable { throw SystemDataArchiveError.unreadable(unreadable) }
         guard before.fingerprint.hardLinked == 0 else { throw SystemDataArchiveError.sharedFiles }
