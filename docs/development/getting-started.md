@@ -12,12 +12,18 @@
 | --- | --- |
 | `make build` | Debug build of every target |
 | `make test` | Run the unit and integration tests |
-| `make verify` | App tests, the local packages' own tests and the localization completeness check. **Run before every push**. `make -j3 verify` runs the three parts in parallel |
+| `make verify` | `verify-app`, `verify-packages` and `verify-localizations` below. **Run before every push**. `make -j3 verify` runs the three parts in parallel |
+| `make verify-app` | The app and module tests, XCTest classes in parallel processes |
+| `make verify-app-one-thread` | The Swift Testing suites again on a single pool thread ([Testing](testing.md#what-runs-by-default)) |
+| `make verify-packages` | Each local package's own tests |
+| `make verify-localizations` | Translations, installer strings, the site, and the scripts' self-tests ([CI](ci.md#adding-a-script-check)) |
 | `make app` | Build `.build/MacPocket.app` (debug, debugger attachable) |
 | `make app-release` | Optimized app without debugger entitlement |
 | `make install-local` | Install the optimized app to `~/Applications` and relaunch it |
 | `make dmg` | Release app plus the drag-to-install disk image |
 | `make probe` | Run the `macpocket-probe` diagnostics CLI |
+| `make site` | Preview the website ([Website](website.md#preview-locally)) |
+| `make site-changelog` | Regenerate the site's changelog parts ([Website](website.md#what-is-generated)) |
 
 `macpocket-probe` exposes the core services without the UI, for example
 `swift run macpocket-probe system` or `swift run macpocket-probe processes`.
@@ -59,11 +65,8 @@ notarization.
 
 ## Tests
 
-- One XCTest target per module under `Tests/`; shared fixtures live in
-  `Tests/MacPocketTestSupport`.
-- Mock only system boundaries (network, clock, third-party APIs). Tests that need
-  real hardware, a connected trackpad or live network are opt-in and skip by default.
-- Behavior bugs are fixed with a failing regression test first.
+- One test target per module under `Tests/` (XCTest and Swift Testing); shared fixtures live in
+  `Tests/MacPocketTestSupport`. What runs by default, the opt-in tests and how to write one: [Testing](testing.md).
 - `scripts/audit/` drives a debug build against owned fixture apps to exercise
   real AppKit, Accessibility and WindowServer behavior without touching other
   applications. These are manual checks, not part of CI.
@@ -74,9 +77,10 @@ notarization.
 | Directory | Contents |
 | --- | --- |
 | `scripts/build/` | App bundle, disk image, widget and network filter embedding, local install |
-| `scripts/release/` | Appcast generation |
-| `scripts/ci/` | Build cache support for the CI app and localization jobs (pins unchanged files' times so a restored cache is reused) |
-| `scripts/check/` | Localization completeness, installer artwork strings, file-shelf promise check |
+| `scripts/release/` | Release preparation (`prepare.sh`), release checks, appcast generation and feed signature check |
+| `scripts/ci/` | The path classifier that decides whether a pull request needs the build, and build cache support (pins unchanged files' times so a restored cache is reused) |
+| `scripts/check/` | Localization completeness, installer artwork strings, site and search-engine checks, PR rules, file-shelf promise check |
+| `scripts/site/` | Changelog pages and release facts for the site, site images |
 | `scripts/data/` | Refresh of the bundled offline databases |
 | `scripts/audit/` | Manual runtime audits and their fixture apps |
 | `scripts/bench/` | Benchmarks |

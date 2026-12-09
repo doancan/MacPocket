@@ -5,12 +5,8 @@ Thanks for your interest in MacPocket.
 ## Setup
 
 You need an Apple Silicon Mac with the macOS and Xcode versions required by
-`Package.swift`. See [Getting started](docs/development/getting-started.md).
-
-```sh
-make build
-make verify   # app and package tests + localization check; must pass before you push
-```
+`Package.swift`. [Getting started](docs/development/getting-started.md) lists the commands; `make verify` must pass
+before you push.
 
 ## Workflow
 
@@ -23,12 +19,11 @@ make verify   # app and package tests + localization check; must pass before you
 6. Use [Conventional Commits](https://www.conventionalcommits.org/), for example
    `fix(clipboard): avoid rewriting unchanged history`. The pull request title is checked the same way,
    because squash merging makes it the commit message.
-7. A change users can notice (`feat`, `fix`, `perf`) adds a changelog fragment,
-   `changelog.d/<branch-name>.md`, with its entries in English and Turkish
-   ([how](changelog.d/README.md)), and leaves `CHANGELOG.md` and `CHANGELOG.tr.md` alone. A change they
-   cannot notice gets the `no-changelog` label instead.
+7. A change users can notice (`feat`, `fix`, `perf`) adds a [changelog fragment](changelog.d/README.md) instead of
+   editing `CHANGELOG.md`; a change they cannot notice gets the `no-changelog` label.
 8. Open a pull request describing the user-visible change and how you verified it. `main` accepts only
-   squash merges whose **verify** and **PR rules** checks pass.
+   squash merges whose **verify** and **PR rules** checks pass
+   ([Merging pull requests](docs/runbooks/merging-pull-requests.md)).
 
 Read the [conventions](docs/architecture/conventions.md) first. Changes that add a
 dependency, a process or a privileged operation need a
