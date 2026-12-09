@@ -57,10 +57,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld ayar kaydedildi.</string>
 	</dict>
-	<key>%lld aygıtın uygulamaları, verileri ve fotoğrafları. Sıfırlamak aygıtı fabrika durumuna getirir.</key>
+	<key>%lld aygıtın uygulamaları, verileri ve fotoğrafları.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld aygıtın uygulamaları, verileri ve fotoğrafları. Sıfırlamak aygıtı fabrika durumuna getirir.</string>
+		<string>%lld aygıtın uygulamaları, verileri ve fotoğrafları.</string>
 	</dict>
 	<key>%lld açık dosya</key>
 	<dict>
@@ -472,10 +472,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>Son haftanın hızıyla yaklaşık %lld gün içinde dolacak.</string>
 	</dict>
-	<key>Çalışma zamanı kaldırılmış %lld aygıt; hiçbir zaman açılamazlar.</key>
+	<key>Çalışma zamanı kaldırılmış %lld aygıt; o sürüm yeniden kurulmadan açılamazlar.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Çalışma zamanı kaldırılmış %lld aygıt; hiçbir zaman açılamazlar.</string>
+		<string>Çalışma zamanı kaldırılmış %lld aygıt; o sürüm yeniden kurulmadan açılamazlar.</string>
 	</dict>
 	<key>Çentik başına %lld satır</key>
 	<dict>

@@ -144,8 +144,8 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
     case nothingToRemove
     /// The removal was cancelled before it reached every part of the row.
     case interrupted
-    /// `simctl erase` refuses a booted simulator, so the reset is not started while one is running.
-    case simulatorsRunning
+    /// The Developer page removes this data (simulator devices, a moved tool's old copy); ADR 0016.
+    case managedByDeveloper
     /// The rule that made the row Safe no longer holds.
     case changedSinceScan
     /// The rule that made the row Safe could not be checked again.
@@ -164,7 +164,7 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
         case .interrupted: String(localized: "Kaldırma yarıda kesildi; bu öğe tamamen silinmedi.")
         case .changedSinceScan: String(localized: "Taramadan sonra durumu değişti; artık güvenli sayılmadığı için silinmedi.")
         case .couldNotVerify: String(localized: "Hâlâ güvenli olduğu doğrulanamadı; silinmedi.")
-        case .simulatorsRunning: String(localized: "Açık bir simülatör var, bu yüzden sıfırlanamaz. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices ya da “xcrun simctl shutdown all”), sonra tekrar dene.")
+        case .managedByDeveloper: String(localized: "Bu veriyi Geliştirici sayfası kaldırır; orada aç.")
         case .simulatorsOpenForRuntime: String(localized: "Açık bir simülatör var; çalışma zamanı kaldırılırsa kapanır. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices), sonra tekrar dene.")
         }
     }
@@ -181,6 +181,7 @@ public actor SystemDataRemover {
     private let freeSpace: @Sendable () -> Int64?
     private let reprove: @Sendable (SystemDataItem) async -> Bool?
     private let isInstallFolder: @Sendable (String) -> Bool
+    private let keptOldCopies: @Sendable () -> [String]
     private let now: @Sendable () -> Date
 
     /// - Parameters:
@@ -191,6 +192,7 @@ public actor SystemDataRemover {
     ///     when it no longer does, nil when that cannot be told.
     ///   - isInstallFolder: true for a folder software is installed in; a row reaching one is never removed, also
     ///     when it comes from a report saved before such folders were set apart.
+    ///   - keptOldCopies: the old copies the Storage Location keeps right now; a row reaching one is left to it.
     public init(trash: FileTrashService = FileTrashService(),
                 runCommand: @escaping CommandRunner = SystemDataRemover.liveRunner,
                 runningAppName: @escaping @Sendable (String) -> String? = { _ in nil },
@@ -198,6 +200,7 @@ public actor SystemDataRemover {
                 freeSpace: @escaping @Sendable () -> Int64? = { (try? VolumeCapacity.read())?.availableBytes },
                 reprove: @escaping @Sendable (SystemDataItem) async -> Bool? = SystemDataReproof.live,
                 isInstallFolder: @escaping @Sendable (String) -> Bool = SystemDataInstallRoots.live,
+                keptOldCopies: @escaping @Sendable () -> [String] = DeveloperStorageRecordStore.liveKeptOldCopies,
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.trash = trash
         self.runCommand = runCommand
@@ -206,6 +209,7 @@ public actor SystemDataRemover {
         self.freeSpace = freeSpace
         self.reprove = reprove
         self.isInstallFolder = isInstallFolder
+        self.keptOldCopies = keptOldCopies
         self.now = now
     }
 
@@ -218,10 +222,9 @@ public actor SystemDataRemover {
         return SystemDataParsers.simulatorDevices(Data(result.output.utf8)).filter(\.isBooted).count
     }
 
-    /// True for the commands `simctl` refuses on a booted device, and for a runtime delete, which would shut a
-    /// booted simulator down under the person.
+    /// True for a runtime delete, which would shut a booted simulator down under the person.
     static func needsSimulatorsShutDown(_ command: SystemDataCommand) -> Bool {
-        command.arguments.starts(with: ["simctl", "erase"]) || command.arguments.starts(with: ["simctl", "runtime", "delete"])
+        command.arguments.starts(with: ["simctl", "runtime", "delete"])
     }
 
 
@@ -265,7 +268,14 @@ public actor SystemDataRemover {
 
         var fileRequests: [(item: SystemDataItem, requests: [FileTrashRequest])] = []
         var commandItems: [(SystemDataItem, SystemDataCommand)] = []
+        // Read now, not at the scan: a tool may have been moved since, and its old folder is then the Storage
+        // Location's to remove.
+        let oldCopies = items.contains(where: \.isRemovable) ? keptOldCopies() : []
         for item in items {
+            if item.isRemovable, !SystemDataDeveloperManaged.shownOnly(item, keptOldCopies: oldCopies).isRemovable {
+                skip(item, SystemDataRemovalError.managedByDeveloper)
+                continue
+            }
             guard item.isRemovable, !item.paths.contains(where: isInstallFolder) else { skip(item, SystemDataRemovalError.notRemovable); continue }
             if let name = item.busyBundleIDs.lazy.compactMap(isRunning).first {
                 skip(item, SystemDataRemovalError.appRunning(name))
@@ -319,11 +329,9 @@ public actor SystemDataRemover {
         }
 
         for (item, command) in commandItems {
-            let erases = command.arguments.starts(with: ["simctl", "erase"])
-            // simctl refuses to erase a booted device but shuts devices down to delete a runtime, so for that an
-            // unknown count refuses too.
-            if Self.needsSimulatorsShutDown(command), (await bootedSimulators() ?? (erases ? 0 : 1)) > 0 {
-                skip(item, erases ? SystemDataRemovalError.simulatorsRunning : SystemDataRemovalError.simulatorsOpenForRuntime)
+            // simctl shuts devices down to delete a runtime, so an unknown count refuses too.
+            if Self.needsSimulatorsShutDown(command), (await bootedSimulators() ?? 1) > 0 {
+                skip(item, SystemDataRemovalError.simulatorsOpenForRuntime)
                 continue
             }
             // A row of unknown size (local snapshots) frees space after its command returns, so it is not measured.

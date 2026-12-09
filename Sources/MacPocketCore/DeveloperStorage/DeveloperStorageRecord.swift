@@ -82,6 +82,18 @@ public struct DeveloperStorageRecord: Codable, Equatable, Sendable {
     }
 
     public mutating func remove(_ tool: DeveloperStorageTool) { entries.removeAll { $0.tool == tool } }
+
+    /// The old locations this record still manages: the tool was moved and its old copy was not deleted. Only
+    /// the Storage Location page removes them (ADR 0016): undo points the tool back at a kept copy, and after a
+    /// fallback the copy may hold data that exists nowhere else. A setting changed outside MacPocket is no longer
+    /// managed, so its old location is an ordinary folder again.
+    public var keptOldCopies: [String] {
+        entries.filter { entry in
+            // A fallback, now or since the move, may have written data there that exists nowhere else, whether
+            // or not the copy from before the move was deleted.
+            entry.phase != .changedElsewhere && (!entry.oldCopyRemoved || entry.phase == .fallback || entry.lastFallbackAt != nil)
+        }.map(\.originalLocation)
+    }
 }
 
 public enum DeveloperStorageRecordError: Error, LocalizedError, Equatable {
@@ -127,6 +139,26 @@ public struct DeveloperStorageRecordStore: Sendable {
         }
         guard record.version <= DeveloperStorageRecord.currentVersion else { throw DeveloperStorageRecordError.newerVersion(record.version) }
         return record
+    }
+
+    /// The old copies both builds' records keep, as canonical paths where they exist, so they compare with Disk
+    /// Temizleyici's rows.
+    public static let liveKeptOldCopies: @Sendable () -> [String] = {
+        let context = DeveloperStorageContext(home: FileManager.default.homeDirectoryForCurrentUser.path,
+                                              environment: ProcessInfo.processInfo.environment)
+        return keptOldCopies(in: [defaultURL, otherBuildURL].map { url in Result { try DeveloperStorageRecordStore(url: url).load() } },
+                             context: context)
+    }
+
+    /// A record that exists but cannot be read keeps every location a tool can be moved from: without it nobody
+    /// can tell which of them holds an old copy, and the Storage Location page reports the error.
+    static func keptOldCopies(in readings: [Result<DeveloperStorageRecord?, any Error>], context: DeveloperStorageContext) -> [String] {
+        readings.flatMap { reading -> [String] in
+            switch reading {
+            case .success(let record): record?.keptOldCopies ?? []
+            case .failure: DeveloperStorageTool.allCases.filter { $0.setting != .guided }.map { $0.defaultLocation(context) }
+            }
+        }.map { existingCanonicalPath(URL(fileURLWithPath: $0)) ?? $0 }
     }
 
     /// Writes atomically; an empty record removes the file.

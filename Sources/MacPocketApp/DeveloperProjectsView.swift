@@ -193,6 +193,13 @@ private struct ProjectRow: View {
         }
         Divider()
         Button("Yolu Kopyala", systemImage: "doc.on.doc") { copy(result.path) }
+        if buildBytes != nil {
+            // The sizes are Disk Temizleyici's; its Projeler tab removes them (ADR 0016).
+            Button("Build Klasörlerini Disk Temizleyici’de Göster", systemImage: "arrow.up.forward.app") {
+                // The plain path, not with a trailing slash: the project's DerivedData rows match only by project.
+                SystemDataRouting.show(search: result.path, tab: .projects)
+            }
+        }
         if case .read(let status) = result, !status.mergedWorktrees.isEmpty {
             Section("Birleşmiş worktree’ler") {
                 ForEach(status.mergedWorktrees) { tree in

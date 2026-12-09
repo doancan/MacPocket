@@ -243,9 +243,10 @@ struct MacPocketProbe {
     }
 
     static func systemData(_ arguments: [String]) async throws {
-        let environment = SystemDataEnvironment(installedAppName: { id in
+        var environment = SystemDataEnvironment(installedAppName: { id in
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { FileManager.default.displayName(atPath: $0.path) }
         })
+        environment.keptOldCopies = DeveloperStorageRecordStore.liveKeptOldCopies
         var report: SystemDataReport?
         for await event in SystemDataScanner(environment: environment).scan() {
             if case .finished(let finished) = event { report = finished }

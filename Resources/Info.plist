@@ -73,7 +73,7 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>MacPocket, Performans Testi’nde seçtiğin harici diskin hızını ölçmek için o diske geçici bir test dosyası yazar ve test bitince siler.</string>
+	<string>MacPocket, Performans Testi’nde ya da Geliştirici › Depolama Yeri’nde seçtiğin harici diskin hızını ölçmek için o diske geçici bir test dosyası yazar ve ölçüm bitince siler. Depolama Yeri, taşıdığın araç verilerini de bu diske kopyalar.</string>
 	<key>NSSupportsAutomaticTermination</key>
 	<false/>
 	<key>NSSupportsSuddenTermination</key>

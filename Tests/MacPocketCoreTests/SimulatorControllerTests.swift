@@ -219,40 +219,6 @@ struct SimulatorControllerTests {
         }
     }
 
-    @Test func deletingUnavailableDevicesReportsEachOneAndTouchesOnlyWhatIsStillUnavailable() async throws {
-        let booting = "BBBBBBBB-0000-0000-0000-000000000002"
-        let devices = SimulatorFixtures.devices.replacingOccurrences(of: #""availabilityError":"runtime profile not found","state":"Shutdown","#,
-            with: #""availabilityError":"runtime profile not found","state":"Shutdown","dataPathSize":42,"#)
-            .replacingOccurrences(of: "\"com.apple.CoreSimulator.SimRuntime.watchOS-10-0\":[", with: """
-            "com.apple.CoreSimulator.SimRuntime.watchOS-10-0":[
-              {"udid":"\(booting)","name":"Watch 2","dataPath":"/sim/\(booting)/data","isAvailable":false,"state":"Booting"},
-            """)
-        let fake = FakeSimctl(devicesJSON: devices)
-        let results = try await controller(fake).deleteUnavailable([SimulatorFixtures.goneUDID, SimulatorFixtures.shutUDID, booting,
-                                                                    "00000000-0000-0000-0000-000000000000"])
-        #expect(results.map(\.outcome) == [.done, .skipped("yeniden kullanılabilir durumda"),
-                                           .skipped(SimulatorControlError.deviceBusy.localizedDescription), .skipped("artık yok")])
-        #expect(results.map(\.name).prefix(3) == ["Watch", "iPhone Old", "Watch 2"])
-        #expect(fake.calls.filter { $0.first == "delete" } == [["delete", SimulatorFixtures.goneUDID]],
-                "an available, booting or vanished device is never deleted")
-    }
-
-    @Test func aFailedDeletionIsReportedWithSimctlsReason() async throws {
-        let fake = FakeSimctl(devicesJSON: SimulatorFixtures.devices)
-        fake.failure = .failed("Unable to delete: device is in use")
-        let results = try await controller(fake).deleteUnavailable([SimulatorFixtures.goneUDID])
-        #expect(results.map(\.outcome) == [.failed(SimulatorControlError.failed("Unable to delete: device is in use").localizedDescription)])
-    }
-
-    @Test func nothingIsDeletedWhenTheDevicesCannotBeRead() async {
-        let fake = FakeSimctl(devicesJSON: "")
-        fake.listFailure = .timedOut
-        await #expect(throws: SimulatorControlError.timedOut) {
-            _ = try await controller(fake).deleteUnavailable([SimulatorFixtures.goneUDID])
-        }
-        #expect(!fake.calls.contains { $0.first == "delete" })
-    }
-
     @Test func actionsThatNeedARunningDeviceAreRefusedOnAShutDownOne() async {
         let fake = FakeSimctl(devicesJSON: SimulatorFixtures.devices)
         await #expect(throws: SimulatorControlError.deviceNotBooted) {
@@ -288,8 +254,7 @@ struct SimulatorControllerTests {
         try await controller(fake).perform(.overrideStatusBar, on: udid)
         try await controller(fake).perform(.shutdown, on: udid)
         try await controller(fake).perform(.boot, on: SimulatorFixtures.shutUDID)
-        let removed = try await controller(fake).deleteUnavailable([SimulatorFixtures.goneUDID])
-        #expect(removed.map(\.outcome) == [.done])
+        try await controller(fake).perform(.delete, on: SimulatorFixtures.shutUDID)
         let actions = fake.calls.filter { $0.first != "list" }
         #expect(actions[0] == ["openurl", udid, "myapp://a"])
         #expect(actions[1] == ["privacy", udid, "reset", "all", "com.example.Demo"])
@@ -298,7 +263,7 @@ struct SimulatorControllerTests {
         #expect(actions[4].prefix(5) == ["status_bar", udid, "override", "--time", "9:41"])
         #expect(actions[5] == ["shutdown", udid])
         #expect(actions[6] == ["boot", SimulatorFixtures.shutUDID])
-        #expect(actions[7] == ["delete", SimulatorFixtures.goneUDID])
+        #expect(actions[7] == ["delete", SimulatorFixtures.shutUDID])
     }
 
     @Test func aPushWritesThePayloadToATemporaryFileAndRemovesIt() async throws {
