@@ -1,4 +1,4 @@
-.PHONY: build test probe verify verify-app verify-packages verify-localizations site site-changelog app app-release install-local dmg
+.PHONY: build test probe verify verify-app verify-app-one-thread verify-packages verify-localizations site site-changelog app app-release install-local dmg
 
 build:
 	swift build
@@ -13,6 +13,14 @@ verify: verify-app verify-packages verify-localizations
 # XCTest classes run in parallel processes (Swift Testing already runs in parallel): same tests, about half the time.
 verify-app:
 	swift test --parallel
+
+# Swift tasks share a pool of one thread per core. Code or a test that parks one of those threads (a semaphore, a
+# synchronous wait for a process) only starves the others on a loaded runner, as a slow, flaky test; with one thread
+# it hangs every time the wait depends on another Swift task. The Swift Testing suites share one process, so they
+# run once more that way. Only the test process gets the single thread, not the build.
+verify-app-one-thread:
+	swift build --build-tests
+	LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 swift test --skip-build --disable-xctest
 
 verify-packages:
 	for package in Packages/*/; do swift test --package-path "$$package" || exit 1; done

@@ -9,6 +9,11 @@ either opt-in (below) or asserts only what holds on every Mac.
 - **App, core, benchmark, SSH, network-policy, widget and AI-usage tests** (`make verify-app`): unit tests with
   temporary folders, injected clocks and fake command runners. Mocks sit only at the system's edge: processes,
   the network, the clock, third-party services.
+- **Swift Testing suites on one task thread** (`make verify-app-one-thread`, run by CI's app job on main after
+  `verify-app`): the same suites with the shared task pool cut to a single thread. A test or code path that parks a
+  task thread (a semaphore, a synchronous wait for a process) only makes a loaded runner slow and flaky; here a wait
+  that depends on another Swift task hangs every time, and the step's time limit fails the run. Long synchronous
+  waits belong on a dispatch queue, resumed through a continuation as `BoundedProcess` does.
 - **Local package tests** (`make verify-packages`): each vendored package's own suite.
 - **Script self-tests and checks** (`make verify-localizations`): translations, the site, the PR rules, the release
   scripts and the CI path classifier each carry a `--self-test`.
