@@ -295,7 +295,7 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
                          pathExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> SystemDataReport {
         let kept = items.filter { item in
             !SystemDataScanner.isHidden(item, in: hidden) && !SystemDataScanner.touches(item, keptPaths) && item.paths.allSatisfy(pathExists)
-        }
+        }.map { SystemDataInstallRoots.shownOnly($0, kind: SystemDataInstallRoots.liveKind) }
         return SystemDataReport(scannedAt: scannedAt, items: kept, totalBytes: totalBytes, freeBytes: freeBytes,
                                 purgeableBytes: purgeableBytes, complete: complete, unreadablePlaces: unreadablePlaces)
     }

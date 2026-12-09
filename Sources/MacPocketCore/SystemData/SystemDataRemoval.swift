@@ -176,6 +176,7 @@ public actor SystemDataRemover {
     private let bootedSimulators: @Sendable () async -> Int?
     private let freeSpace: @Sendable () -> Int64?
     private let reprove: @Sendable (SystemDataItem) async -> Bool?
+    private let isInstallFolder: @Sendable (String) -> Bool
     private let now: @Sendable () -> Date
 
     /// - Parameters:
@@ -184,12 +185,15 @@ public actor SystemDataRemover {
     ///   - freeSpace: free bytes on the startup disk now, nil when unreadable; measures what a command freed.
     ///   - reprove: decides a Safe row again right before it is removed: true when its rule still holds, false
     ///     when it no longer does, nil when that cannot be told.
+    ///   - isInstallFolder: true for a folder software is installed in; a row reaching one is never removed, also
+    ///     when it comes from a report saved before such folders were set apart.
     public init(trash: FileTrashService = FileTrashService(),
                 runCommand: @escaping CommandRunner = SystemDataRemover.liveRunner,
                 runningAppName: @escaping @Sendable (String) -> String? = { _ in nil },
                 bootedSimulatorCount: @escaping @Sendable () async -> Int? = SystemDataRemover.liveBootedSimulatorCount,
                 freeSpace: @escaping @Sendable () -> Int64? = { (try? VolumeCapacity.read())?.availableBytes },
                 reprove: @escaping @Sendable (SystemDataItem) async -> Bool? = SystemDataReproof.live,
+                isInstallFolder: @escaping @Sendable (String) -> Bool = SystemDataInstallRoots.live,
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.trash = trash
         self.runCommand = runCommand
@@ -197,6 +201,7 @@ public actor SystemDataRemover {
         self.bootedSimulators = bootedSimulatorCount
         self.freeSpace = freeSpace
         self.reprove = reprove
+        self.isInstallFolder = isInstallFolder
         self.now = now
     }
 
@@ -257,7 +262,7 @@ public actor SystemDataRemover {
         var fileRequests: [(item: SystemDataItem, requests: [FileTrashRequest])] = []
         var commandItems: [(SystemDataItem, SystemDataCommand)] = []
         for item in items {
-            guard item.isRemovable else { skip(item, SystemDataRemovalError.notRemovable); continue }
+            guard item.isRemovable, !item.paths.contains(where: isInstallFolder) else { skip(item, SystemDataRemovalError.notRemovable); continue }
             if let name = item.busyBundleIDs.lazy.compactMap(isRunning).first {
                 skip(item, SystemDataRemovalError.appRunning(name))
                 continue
