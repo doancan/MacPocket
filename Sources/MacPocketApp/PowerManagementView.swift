@@ -297,7 +297,7 @@ struct PowerKeepAwakeCard: View {
                         Text(model.awakeIsAutomatic ? "Otomasyon uyanık tutuyor" : "Mac uyanık tutuluyor").font(.headline)
                         if let end = session.endsAt {
                             TimelineView(.periodic(from: .now, by: 1)) { context in
-                                Text("\(remaining(until: end, now: context.date)) kaldı · bitiş \(end.formatted(date: .omitted, time: .shortened))")
+                                Text("\(remaining(until: end, now: context.date)) kaldı · bitiş \(pocketClockTime(end))")
                                     .monospacedDigit()
                             }
                             .font(.callout).foregroundStyle(.secondary)
