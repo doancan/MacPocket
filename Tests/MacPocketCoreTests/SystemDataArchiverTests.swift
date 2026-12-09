@@ -116,4 +116,198 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: record.archivePath))
         #expect(await service.records().isEmpty)
     }
+
+    // MARK: Exact names
+
+    /// Real files whose names ditto's default format reads as AppleDouble metadata, next to and apart from a
+    /// file of the same base name, in a nested bundle, plus symlinks, Turkish names and an empty folder.
+    private func makeAppleDoubleNamedFolder(in root: URL) throws -> (folder: URL, files: [String: Data]) {
+        let folder = root.appending(path: "project/Ollama Models", directoryHint: .isDirectory)
+        let files: [String: Data] = [
+            "model.mlmodelc/x": Data("model".utf8),
+            "model.mlmodelc/._x": Data("paired, not metadata".utf8),
+            "model.mlmodelc/._lone": Data("unpaired".utf8),
+            "model.mlmodelc/Contents/._metadata.json": Data(#"{"k":1}"#.utf8),
+            "._root": Data("top level".utf8),
+            "__MACOSX/._f": Data("not ditto's".utf8),
+            "Türkçe ğüş/dosya ı.txt": Data("ğ".utf8),
+        ]
+        for (path, data) in files {
+            let url = folder.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url)
+        }
+        try FileManager.default.createDirectory(at: folder.appending(path: "empty"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: folder.appending(path: "model.mlmodelc/link").path, withDestinationPath: "._x")
+        try FileManager.default.createSymbolicLink(atPath: folder.appending(path: "dangling").path, withDestinationPath: "../missing")
+        return (folder, files)
+    }
+
+    @Test func filesNamedLikeAppleDoubleMetadataSurviveArchiveAndRestore() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (folder, files) = try makeAppleDoubleNamedFolder(in: root)
+        let before = SystemDataArchiver.survey(of: folder.path)
+        let service = archiver(root)
+
+        let record = try await service.archive(folder: folder.path, title: "models")
+        #expect(record.format == .exactNames)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        try await service.restore(record)
+
+        for (path, data) in files { #expect(try Data(contentsOf: folder.appending(path: path)) == data, "\(path)") }
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: folder.appending(path: "model.mlmodelc/link").path) == "._x")
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: folder.appending(path: "dangling").path) == "../missing")
+        #expect(SystemDataArchiver.survey(of: folder.path).entries == before.entries, "same paths, kinds and sizes")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.appending(path: "project").path).sorted() == [SystemDataArchiver.folderName, "Ollama Models"],
+                "nothing left next to the restored folder")
+        #expect(!FileManager.default.fileExists(atPath: record.archivePath))
+    }
+
+    @Test func aFolderWithoutSuchNamesKeepsItsExtendedAttributes() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeFolder(in: root)
+        let file = folder.appending(path: "dep/index.js").path
+        #expect(setxattr(file, "com.example.tag", "kept", 4, 0, 0) == 0)
+        let service = archiver(root)
+
+        let record = try await service.archive(folder: folder.path, title: "x")
+        #expect(record.format == .appleDouble)
+        try await service.restore(record)
+        var value = [CChar](repeating: 0, count: 8)
+        #expect(getxattr(file, "com.example.tag", &value, value.count, 0, 0) == 4)
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "project/__MACOSX").path))
+    }
+
+    @Test func suchNamesWithExtendedAttributesAreRefusedRatherThanLosingThem() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (folder, _) = try makeAppleDoubleNamedFolder(in: root)
+        let tagged = folder.appending(path: "model.mlmodelc/x").path
+        #expect(setxattr(tagged, "com.apple.quarantine", "0081;0;x;", 9, 0, 0) == 0)
+        await #expect(throws: SystemDataArchiveError.metadataWouldBeLost(tagged)) { try await archiver(root).archive(folder: folder.path, title: "x") }
+        #expect(FileManager.default.fileExists(atPath: tagged))
+    }
+
+    @Test func anArchiveMissingAnEntryNeverRemovesTheFolder() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (folder, _) = try makeAppleDoubleNamedFolder(in: root)
+        // ditto's default format: what 1.3.5 used, which drops `._lone` and merges `._x` away.
+        let service = archiver(root, run: { executable, arguments in
+            let stripped = arguments.filter { !["--norsrc", "--noextattr", "--noacl"].contains($0) }
+            return await SystemDataArchiver.liveRunner(executable, executable.hasSuffix("ditto") ? stripped : arguments)
+        })
+        do {
+            _ = try await service.archive(folder: folder.path, title: "x")
+            Issue.record("a lossy archive must not be accepted")
+        } catch let SystemDataArchiveError.verificationFailed(detail) {
+            #expect(detail.contains("._"), "names the missing entry: \(detail)")
+        }
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "model.mlmodelc/._lone").path))
+        let archives = root.appending(path: "project/\(SystemDataArchiver.folderName)")
+        #expect(((try? FileManager.default.contentsOfDirectory(atPath: archives.path)) ?? []).isEmpty, "the partial archive is gone")
+    }
+
+    @Test func aRestoreThatDoesNotMatchTheArchiveKeepsTheArchiveAndLeavesNothingBehind() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (folder, _) = try makeAppleDoubleNamedFolder(in: root)
+        let record = try await archiver(root).archive(folder: folder.path, title: "x")
+        // Unpacking with ditto's default merges `._x` into `x`: the listing check must catch it.
+        let lossy = archiver(root, run: { executable, arguments in
+            await SystemDataArchiver.liveRunner(executable, arguments.filter { !["--norsrc", "--noextattr", "--noacl"].contains($0) })
+        })
+        await #expect(throws: SystemDataArchiveError.self) { try await lossy.restore(record) }
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        #expect(FileManager.default.fileExists(atPath: record.archivePath))
+        #expect(await lossy.records().map(\.id) == [record.id])
+        let archives = root.appending(path: "project/\(SystemDataArchiver.folderName)").path
+        #expect(try FileManager.default.contentsOfDirectory(atPath: archives) == [(record.archivePath as NSString).lastPathComponent])
+
+        try await archiver(root).restore(record)
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "model.mlmodelc/._x").path))
+    }
+
+    @Test func recordsWrittenBeforeFormatsRestoreTheOldWay() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeFolder(in: root)
+        #expect(setxattr(folder.appending(path: "dep/index.js").path, "com.example.tag", "kept", 4, 0, 0) == 0)
+        let service = archiver(root)
+        _ = try await service.archive(folder: folder.path, title: "x")
+        // Rewrite the manifest the way 1.3.5 stored it: no format key.
+        let manifest = root.appending(path: "archives.json")
+        var objects = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [[String: Any]])
+        objects[0].removeValue(forKey: "format")
+        try JSONSerialization.data(withJSONObject: objects).write(to: manifest)
+        let old = try #require(await service.records().first)
+        #expect(old.format == nil)
+
+        try await service.restore(old)
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "project/__MACOSX").path), "ditto's metadata folder is consumed, not unpacked")
+        var value = [CChar](repeating: 0, count: 8)
+        #expect(getxattr(folder.appending(path: "dep/index.js").path, "com.example.tag", &value, value.count, 0, 0) == 4)
+    }
+
+    @Test func aCorruptedArchiveIsNeverRestoredOrRemoved() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeFolder(in: root)
+        let service = archiver(root)
+        let record = try await service.archive(folder: folder.path, title: "x")
+        // Flip bytes inside the compressed data: the listing still matches, only the checksum can tell.
+        let handle = try FileHandle(forUpdating: URL(fileURLWithPath: record.archivePath))
+        let size = try handle.seekToEnd()
+        try handle.seek(toOffset: size / 3)
+        try handle.write(contentsOf: Data([0xDE, 0xAD, 0xBE, 0xEF]))
+        try handle.close()
+
+        await #expect(throws: SystemDataArchiveError.self) { try await service.restore(record) }
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        #expect(FileManager.default.fileExists(atPath: record.archivePath))
+        #expect(await service.records().map(\.id) == [record.id])
+    }
+
+    @Test func aFolderThatCannotBeFullyRemovedKeepsItsArchive() async throws {
+        let root = try makeRoot()
+        let folder = try makeFolder(in: root)
+        let locked = folder.appending(path: "zz-locked")
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try Data("kept".utf8).write(to: locked.appending(path: "inside.txt"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let service = archiver(root)
+
+        do {
+            _ = try await service.archive(folder: folder.path, title: "x")
+            Issue.record("a partial removal must be reported")
+        } catch let SystemDataArchiveError.folderNotFullyRemoved(reason) {
+            #expect(!reason.isEmpty)
+        }
+        let record = try #require(await service.records().first, "the verified archive is the complete copy and stays listed")
+        #expect(FileManager.default.fileExists(atPath: record.archivePath))
+    }
+
+    @Test func aSecondRestoreOfTheSameArchiveWaitsItsTurn() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeFolder(in: root)
+        let record = try await archiver(root).archive(folder: folder.path, title: "x")
+        let slow = archiver(root, run: { executable, arguments in
+            if executable.hasSuffix("unzip") { try? await Task.sleep(for: .milliseconds(300)) }
+            return await SystemDataArchiver.liveRunner(executable, arguments)
+        })
+        async let first: Void = slow.restore(record)
+        try await Task.sleep(for: .milliseconds(50))
+        await #expect(throws: SystemDataArchiveError.inProgress) { try await slow.restore(record) }
+        await #expect(throws: SystemDataArchiveError.inProgress) { try await slow.deleteArchive(record) }
+        try await first
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "dep/index.js").path))
+        #expect(!FileManager.default.fileExists(atPath: record.archivePath))
+    }
 }

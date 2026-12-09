@@ -6528,3 +6528,11 @@
 "proje bir git deposunda değil." = "the project isn’t in a git repository.";
 "projenin kilit dosyası git deposunda izlenmiyor." = "the project’s lockfile isn’t tracked in its git repository.";
 "git bu projede çalıştırılmadı: %@" = "git wasn’t run in this project: %@";
+"Klasörün bir kısmı okunamadı; arşiv doğrulanamayacağı için hiçbir şey yapılmadı: %@" = "Part of the folder couldn’t be read, so the archive couldn’t be verified; nothing was changed: %@";
+"Klasörde adı ._ ile başlayan dosyalar var ve bir öğe ek bilgi (genişletilmiş öznitelik ya da erişim listesi) taşıyor; arşiv ikisini birlikte saklayamadığı için klasör olduğu gibi duruyor: %@" = "The folder has files whose names start with ._ and an item with extra information (extended attributes or an access list); an archive can’t keep both, so the folder is left as it was: %@";
+"Klasör geri yüklendi ama arşiv silinemedi (%@). Kendin silebilirsin: %@" = "The folder was restored but the archive couldn’t be deleted (%1$@). You can delete it yourself: %2$@";
+"Açılan klasör arşivin listesiyle tutmuyor." = "The unpacked folder doesn’t match the archive’s list of contents.";
+"Arşivin içerik listesi okunamadı." = "The archive’s list of contents couldn’t be read.";
+"Arşivdeki liste klasörle tutmuyor: %@" = "The archive’s list of contents doesn’t match the folder: %@";
+"Arşiv doğrulandı ama klasör tamamen silinemedi (%@). Arşiv saklandı; klasörün kalanını silip “Arşivler”den geri yükleyebilirsin." = "The archive was verified but the folder couldn’t be removed completely (%@). The archive is kept; delete what is left of the folder and restore it from Archives.";
+"Bu arşivle ilgili bir işlem zaten sürüyor." = "Something is already being done with this archive.";
