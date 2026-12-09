@@ -42,6 +42,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Disk Temizleyici:** Kullanılmayan Gradle, NDK, Flutter, Playwright ve Terraform sürümlerini projelerine göre bulur; Homebrew, uv ve Next.js önbelleklerini temizler.
 
 ### Fixed
+- **Disk Temizleyici:** Editör eklentileri, Cargo ve Go önbellekleri onaylamadan önce silmenin neye mal olacağını söyler.
 - **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.
 - **Disk Temizleyici:** Oturumları ve kayıtlı girişleriyle bir tarayıcı profili barındıran önbellek klasörü artık güvenle temizlenebilir görünmez.
 - **Disk Temizleyici:** Adlandırılmış kanal ya da soket içeren bir klasörü arşivlemek, bir saate kadar beklemek yerine nedenini söyleyerek durur.
