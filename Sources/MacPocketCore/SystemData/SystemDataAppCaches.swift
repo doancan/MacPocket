@@ -46,6 +46,70 @@ enum SystemDataAppCaches {
     }
 }
 
+/// Browser profiles some tools keep under `~/Library/Caches` (a test browser's persistent profile, for one). A
+/// profile holds sign-ins and site data, so a cache folder with one in it is never Safe.
+enum SystemDataBrowserProfiles {
+    /// Names Chromium and Firefox profiles keep cookies, saved logins and site storage under. None of them is
+    /// ever a cache: Chromium's own caches are `Cache`, `Code Cache`, `GPUCache` and the like.
+    static let evidenceNames: Set<String> = [
+        "Local State", "Cookies", "Login Data", "Web Data", "Local Storage", "IndexedDB",   // Chromium
+        "cookies.sqlite", "logins.json", "key4.db",                                        // Firefox
+        "Cookies.binarycookies",                                                           // WebKit
+    ]
+    /// Levels below the cache folder that are looked at: `<folder>/<profile>/Default/Network/Cookies` is four.
+    static let maximumDepth = 5
+    /// Entries looked at before giving up; the largest cache folders on a developer Mac stay well below it.
+    static let maximumEntries = 200_000
+    private static let cancellationInterval = 1_000
+    /// How long the check right before a removal may look.
+    static let recheckSeconds: TimeInterval = 60
+
+    enum Evidence: Equatable {
+        case none
+        case found
+        /// The folder could not be looked at in full (unreadable, over the limit, cancelled).
+        case unknown
+    }
+
+    /// Looks for a browser profile in `path`, down to `maximumDepth` levels. Never follows links. Blocking;
+    /// gives up as `.unknown` when `shouldStop` turns true.
+    static func evidence(in path: String, maximumDepth: Int = maximumDepth, maximumEntries: Int = maximumEntries,
+                         shouldStop: () -> Bool = { false }) -> Evidence {
+        var result = Evidence.none
+        var visited = 0
+        let started = TreeWalker.walk(path) { entry in
+            if entry.kind == .directoryPost { return .proceed }
+            // Something removed while the walk runs is not part of the folder any more.
+            if entry.kind == .unreadable && entry.error == ENOENT && entry.level > 0 { return .proceed }
+            if entry.kind == .unreadable { result = .unknown; return .stop }
+            visited += 1
+            if visited > maximumEntries || visited % cancellationInterval == 0 && shouldStop() { result = .unknown; return .stop }
+            if entry.level > 0, evidenceNames.contains((entry.path as NSString).lastPathComponent) { result = .found; return .stop }
+            return entry.kind == .directory && entry.level >= maximumDepth ? .skipDescendants : .proceed
+        }
+        return started ? result : .unknown
+    }
+
+    /// The pre-removal check for per-app cache rows: false once a profile is found in one of the row's folders,
+    /// nil when a folder cannot be looked at.
+    static func reprove(_ item: SystemDataItem, _ env: SystemDataEnvironment) async -> Bool? {
+        let control = StorageScanControl(maximumDuration: recheckSeconds)
+        let deadline = Date().addingTimeInterval(recheckSeconds)
+        let findings = await StorageWork.run(control) {
+            item.paths.map { evidence(in: $0) { control.isCancelled || Date() >= deadline } }
+        }
+        var verdict: Bool? = true
+        for finding in findings {
+            switch finding {
+            case .found: return false
+            case .unknown: verdict = nil
+            case .none: break
+            }
+        }
+        return verdict
+    }
+}
+
 /// Rules for `~/Downloads`. These are the person's own files, so every row is Review, one per entry.
 enum SystemDataDownloads {
     static let ageDays = 90
@@ -113,14 +177,36 @@ extension SystemDataScanner {
             if let owner = SystemDataAppCaches.runningOwner(of: folder.name, running: running)?.bundleID, !busy.contains(owner) {
                 busy.append(owner)
             }
-            let probe = SystemDataProbe(
-                id: "appCache.\(folder.name)", group: .appCaches,
-                title: appName.map { String(localized: "\($0) önbelleği") } ?? folder.name,
-                detail: system
-                    ? String(localized: "macOS bileşenine ait önbellek. Yalnız ne olduğunu biliyorsan sil.")
-                    : String(localized: "Uygulamanın gerektiğinde yeniden oluşturduğu önbellek klasörü."),
-                safety: system ? .review : .safe, regeneration: .rebuildsLocally, locations: [], action: .removeContents,
-                busyBundleIDs: busy)
+            // macOS's own caches are Review anyway; only a row that would be Safe is looked into.
+            let profile = system ? nil : await StorageWork.run(control) {
+                SystemDataBrowserProfiles.evidence(in: folder.path) { control.isCancelled || control.isStopped || control.limitReached }
+            }
+            let title = appName.map { String(localized: "\($0) önbelleği") } ?? folder.name
+            let probe: SystemDataProbe
+            switch profile {
+            case nil:
+                probe = SystemDataProbe(
+                    id: "appCache.\(folder.name)", group: .appCaches, title: title,
+                    detail: String(localized: "macOS bileşenine ait önbellek. Yalnız ne olduğunu biliyorsan sil."),
+                    safety: .review, regeneration: .rebuildsLocally, locations: [], action: .removeContents, busyBundleIDs: busy)
+            case .none?:
+                probe = SystemDataProbe(
+                    id: "appCache.\(folder.name)", group: .appCaches, title: title,
+                    detail: String(localized: "Uygulamanın gerektiğinde yeniden oluşturduğu önbellek klasörü."),
+                    safety: .safe, regeneration: .rebuildsLocally, locations: [], action: .removeContents, busyBundleIDs: busy)
+            case .found?:
+                probe = SystemDataProbe(
+                    id: "appCache.\(folder.name)", group: .appCaches, title: title,
+                    detail: String(localized: "Önbellek klasöründe bir tarayıcı profili var (çerezler, kayıtlı girişler, site verileri); bunlar yeniden oluşmaz."),
+                    safety: .review, regeneration: .doesNotReturn, locations: [], action: .removeContents,
+                    warning: String(localized: "Tarayıcı profili: oturumlar ve kayıtlı girişler silinir."), busyBundleIDs: busy)
+            case .unknown?:
+                probe = SystemDataProbe(
+                    id: "appCache.\(folder.name)", group: .appCaches, title: title,
+                    detail: String(localized: "Uygulamanın önbellek klasörü; içinde tarayıcı profili olup olmadığı denetlenemedi."),
+                    safety: .review, regeneration: .doesNotReturn, locations: [], action: .removeContents,
+                    warning: String(localized: "Denetlenemedi: içinde bir tarayıcı profili varsa oturumlar ve kayıtlı girişler silinir."), busyBundleIDs: busy)
+            }
             guard let item = await measure(probe, paths: [folder.path], control: control, links: links, completeness: completeness, flags: env.fileFlags),
                   item.sizeBytes >= SystemDataAppCaches.minimumBytes else { return nil }
             return item

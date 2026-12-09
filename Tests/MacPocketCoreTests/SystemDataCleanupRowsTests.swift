@@ -132,6 +132,78 @@ import Testing
         #expect(!SystemDataAppCaches.isSystemCache("com.example.app"))
     }
 
+    // MARK: Browser profiles in the caches folder
+
+    @Test func aCacheFolderHoldingABrowserProfileIsReviewWithItsLossSpelledOut() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Library/Caches/ms-playwright-mcp/mcp-chrome-6f91cc0/Default/Network/Cookies", in: home)
+        try write("Library/Caches/ms-playwright-mcp/mcp-chrome-6f91cc0/Default/Login Data", in: home)
+        try write("Library/Caches/com.example.Fox/Profiles/abc.default/cookies.sqlite", in: home)
+        try write("Library/Caches/com.example.Site/Default/Local Storage/leveldb/000003.log", in: home)
+        // A Chromium-style cache and a deep ordinary cache have nothing of a profile and stay Safe.
+        for part in ["Cache/Cache_Data/data_0", "Code Cache/js/index", "GPUCache/data_1", "DawnCache/data_0", "Cache.db"] {
+            try write("Library/Caches/com.example.Chromish/Default/" + part, in: home, megabytes: 1)
+        }
+        try write("Library/Caches/com.example.Deep/a/b/c/d/e/f/g/blob", in: home)
+        let caches = await scan(home).filter { $0.group == .appCaches }
+
+        for id in ["appCache.ms-playwright-mcp", "appCache.com.example.Fox", "appCache.com.example.Site"] {
+            let row = try #require(caches.first { $0.id == id })
+            #expect(row.safety == .review && row.regeneration == .doesNotReturn, "\(id) holds a profile")
+            #expect(row.warning == String(localized: "Tarayıcı profili: oturumlar ve kayıtlı girişler silinir."))
+        }
+        for id in ["appCache.com.example.Chromish", "appCache.com.example.Deep"] {
+            let row = try #require(caches.first { $0.id == id })
+            #expect(row.safety == .safe && row.warning == nil, "\(id) is a plain cache")
+        }
+    }
+
+    @Test func aCacheFolderThatCannotBeLookedIntoIsNeverSafe() async throws {
+        let home = try makeHome()
+        let locked = home.appending(path: "Library/Caches/com.example.Locked/private")
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            try? FileManager.default.removeItem(at: home)
+        }
+        try write("Library/Caches/com.example.Locked/data", in: home)
+        try write("Library/Caches/com.example.Locked/private/inner", in: home)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        let row = try #require(await scan(home).first { $0.id == "appCache.com.example.Locked" })
+        #expect(row.safety == .review)
+        #expect(row.warning == String(localized: "Denetlenemedi: içinde bir tarayıcı profili varsa oturumlar ve kayıtlı girişler silinir."))
+    }
+
+    @Test func theProfileLookStaysWithinItsDepthAndEntryLimits() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let folder = home.appending(path: "Library/Caches/com.example.Tool")
+        try write("Library/Caches/com.example.Tool/p/Default/Network/Cookies", in: home, megabytes: 0)
+        #expect(SystemDataBrowserProfiles.evidence(in: folder.path) == .found)
+        #expect(SystemDataBrowserProfiles.evidence(in: folder.path, maximumDepth: 3) == .none, "deeper than the limit is not looked at")
+        #expect(SystemDataBrowserProfiles.evidence(in: folder.path, maximumEntries: 2) == .unknown, "over the entry limit is not a clean result")
+        #expect(SystemDataBrowserProfiles.evidence(in: folder.path + "/missing") == .unknown)
+        #expect(SystemDataBrowserProfiles.evidence(in: home.appending(path: "Library/Caches").path) == .found)
+        try write("Library/Caches/com.example.Plain/Cookies-journal-not/x", in: home, megabytes: 0)
+        #expect(SystemDataBrowserProfiles.evidence(in: home.appending(path: "Library/Caches/com.example.Plain").path) == .none,
+                "names match exactly")
+    }
+
+    @Test func aProfileThatAppearsAfterTheScanStopsTheRemoval() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Library/Caches/com.example.Agent/blob", in: home)
+        let row = try #require(await scan(home).first { $0.id == "appCache.com.example.Agent" })
+        #expect(row.safety == .safe)
+
+        let cookies = try write("Library/Caches/com.example.Agent/profile/Default/Network/Cookies", in: home, megabytes: 0)
+        let outcome = await SystemDataRemover().remove([row], mode: .deletePermanently, administratorPrompt: nil)
+        #expect(outcome.first?.status == .skipped)
+        #expect(outcome.first?.error == SystemDataRemovalError.changedSinceScan.localizedDescription)
+        #expect(FileManager.default.fileExists(atPath: cookies.path))
+        #expect(FileManager.default.fileExists(atPath: home.appending(path: "Library/Caches/com.example.Agent/blob").path))
+    }
+
     // MARK: Links
 
     @Test func linksAreNeverFollowedForAppCachesCatalogRowsOrDownloads() async throws {
