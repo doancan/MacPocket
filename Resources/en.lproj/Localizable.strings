@@ -604,6 +604,8 @@
 "MacPocket, %@" = "MacPocket, %@";
 "MacPocket’tan çık" = "Quit MacPocket";
 "MacPocket’tan çıkarsan uyanık tutma sona erer ve Mac yeniden normal şekilde uyuyabilir." = "If you quit MacPocket, keep-awake ends and your Mac can sleep normally again.";
+"MacPocket’tan çıkarsan uyanık tutma durur; sonraki açılışta süresiz olarak yeniden başlar." = "If you quit MacPocket, keep-awake stops and starts again at the next launch, until you stop it.";
+"MacPocket’tan çıkarsan uyanık tutma durur; sonraki açılışta kalan %@ ile devam eder." = "If you quit MacPocket, keep-awake stops and resumes at the next launch with %@ left.";
 "MacPocket’ı aç" = "Open MacPocket";
 "MacPocket’ın bildirim izni kapalı." = "Notifications are turned off for MacPocket.";
 "Mac’i uyanık tutma etkin" = "Keep-awake is on";
