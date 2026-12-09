@@ -74,6 +74,10 @@ public struct LocalServer: Identifiable, Hashable, Sendable {
 
     /// The first TCP port: the one a browser opens.
     public var webSocket: ListeningSocket? { owner.sockets.first { $0.transport == .tcp } }
+
+    /// Whether a browser address is offered: only for a recognized server that serves pages. A process of no
+    /// known kind (an agent CLI's local port) is not assumed to answer HTTP.
+    public var servesPages: Bool { kind?.servesPages == true }
 }
 
 extension ListeningSocket {

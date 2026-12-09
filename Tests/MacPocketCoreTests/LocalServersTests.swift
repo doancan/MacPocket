@@ -91,4 +91,14 @@ struct LocalServersTests {
         #expect(LocalServers.project(of: listed[1], among: projects) == "/Users/me/Projects/web", "web-old is a different folder")
         #expect(LocalServers.project(of: listed[2], among: projects) == nil)
     }
+
+    @Test func onlyARecognizedPageServerOffersABrowserAddress() {
+        let owners = [
+            PortOwner(pid: 1, command: "node", sockets: [socket("127.0.0.1", 5173)]),
+            PortOwner(pid: 2, command: "claude", sockets: [socket("127.0.0.1", 43210)]),
+            PortOwner(pid: 3, command: "ollama", sockets: [socket("127.0.0.1", 11434)]),
+        ]
+        let servers = LocalServers.inspect(owners, commandLines: [1: "node node_modules/.bin/vite", 2: "claude", 3: "ollama serve"]) { _ in nil }
+        #expect(servers.map(\.servesPages) == [true, false, false], "an unknown process is not assumed to answer HTTP; a model server answers an API")
+    }
 }
