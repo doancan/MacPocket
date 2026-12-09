@@ -184,7 +184,7 @@ import Testing
     private func scan(home: URL, run: @escaping SystemDataEnvironment.CommandRunner) async -> SystemDataReport {
         let temp = home.appending(path: "tmp", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
-        let environment = SystemDataEnvironment(home: home, temporaryDirectory: temp, run: run, capacity: { nil })
+        let environment = SystemDataEnvironment(home: home, systemRoot: home.appending(path: "system"), temporaryDirectory: temp, run: run, capacity: { nil })
         var report: SystemDataReport?
         for await event in SystemDataScanner(environment: environment, maximumDuration: 60).scan() {
             if case .finished(let finished) = event { report = finished }
