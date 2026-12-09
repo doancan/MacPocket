@@ -318,6 +318,15 @@ extension SystemDataScanner {
             completeness.note(measurement)
             guard measurement.allocatedBytes >= candidate.threshold else { return nil }
             let name = candidate.url.lastPathComponent
+            // Where software is installed (Homebrew, MacPorts, a version manager) is shown, never offered: removing
+            // it takes the tool and everything it installed.
+            if let root = SystemDataInstallRoots.kind(of: path, home: env.home.path, systemRoot: env.systemRoot) {
+                return SystemDataItem(
+                    id: "other.\(path)", group: .other, title: name, detail: root.detail, safety: .manual,
+                    regeneration: .doesNotReturn, paths: [path], sizeBytes: measurement.allocatedBytes,
+                    lastActivity: measurement.newestModification > 0 ? Date(timeIntervalSince1970: Double(measurement.newestModification)) : nil,
+                    action: .manual(hint: root.hint))
+            }
             let (detail, regeneration) = ownerDescription(name: name, env: env)
             // The size leaves out folders other rows explain, but removing the folder would take them too — some of
             // them rows MacPocket deliberately won't delete (chat media, a newer IDE's settings). Such a folder is

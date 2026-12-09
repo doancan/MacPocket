@@ -5307,6 +5307,14 @@
 "Aynı IDE’nin daha yeni bir sürümünün ayar klasörü var; bu sürümün ayarları, eklentileri ve dizinleri kalmış. Eski sürüme dönersen ayarları sıfırlanır." = "A newer version of the same IDE has a settings folder; this version's settings, plugins and indexes are left behind. Going back to this version resets its settings.";
 "Boşta ve Silinmiş Projeleri Seç" = "Select Idle and Deleted Projects";
 "Bu klasörün içindeki bazı parçalar ayrı satırlarda; klasörü bütün olarak silme, o satırları kullan." = "Parts of this folder have their own rows; don't delete the folder as a whole, use those rows.";
+"Homebrew kurulumu: brew ve onunla kurduğun tüm paketler. Silinirse hepsi gider." = "The Homebrew installation: brew and every package you installed with it. Deleting it removes them all.";
+"MacPorts kurulumu: port ve onunla kurduğun tüm paketler. Silinirse hepsi gider." = "The MacPorts installation: port and every package you installed with it. Deleting it removes them all.";
+"Yazılımların kurulu olduğu klasör; silmek bu yazılımları ve onlara bağlı araçları bozar." = "A folder software is installed in; deleting it breaks that software and the tools that rely on it.";
+"%@ kurulumu: araç ve onunla kurduğun sürümler. Silinirse hepsi gider." = "The %@ installation: the tool and the versions you installed with it. Deleting it removes them all.";
+"Paketleri “brew uninstall” ve “brew cleanup” ile kaldır; klasörü bütün olarak silme." = "Remove packages with “brew uninstall” and “brew cleanup”; don't delete the folder as a whole.";
+"Paketleri “port uninstall” ile kaldır; klasörü bütün olarak silme." = "Remove packages with “port uninstall”; don't delete the folder as a whole.";
+"Buradaki yazılımı kendi kaldırıcısıyla ya da onu kuran paket yöneticisiyle kaldır." = "Remove the software here with its own uninstaller or the package manager that installed it.";
+"Sürümleri aracın kendi komutuyla kaldır; klasörü bütün olarak silme." = "Remove versions with the tool's own command; don't delete the folder as a whole.";
 "Bu konumda artık proje yok (silinmiş veya taşınmış). Xcode’un bu yol için tuttuğu derleme çıktıları ve dizinleri; kaldırması güvenli." = "There is no project at this location any more (deleted or moved). Xcode's build products and indexes for this path; safe to remove.";
 "Bu yollarda artık proje yok; geriye kalan derleme çıktıları yer kaplıyor." = "There is no project at these paths any more; leftover build output still takes space.";
 "Her kart bir projenin derleme ve bağımlılık klasörleri ile DerivedData’sının toplam boyutu. Kaynak dosyalara dokunulmaz." = "Each card is one project's total: its build and dependency folders plus its DerivedData. Source files are never touched.";
