@@ -7,7 +7,8 @@ import MacPocketCore
 final class TrackpadFingerMonitor: @unchecked Sendable {
     private let lock = NSLock()
     private var board = TrackpadFingerBoard()
-    private let now: @Sendable () -> Double
+    /// The clock every reading is stamped with; the motion handler reads the same one.
+    let now: @Sendable () -> Double
 
     init(now: @escaping @Sendable () -> Double = TrackpadFingerMonitor.uptime) { self.now = now }
 

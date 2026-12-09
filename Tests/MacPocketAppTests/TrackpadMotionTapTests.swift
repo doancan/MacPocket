@@ -289,9 +289,12 @@ final class TrackpadMotionHandlerTests: XCTestCase {
         var starts = 0
         var refuse = false
         let hub = TrackpadContactHub()
+        // A stopped clock: a reading is current for 0.1 s, which a loaded machine can spend between two lines here.
+        let clock = Clock()
         let service = TrackpadGestureService(defaults: defaults, stream: TrackpadContactStream(driver: StreamDriver(), hub: hub),
                                              executor: RecordingInputActions(defaults: defaults), usesHardware: false,
-                                             frontmostApplication: { "com.example.browser" }, systemPreferences: { [] }, secureInput: { false },
+                                             frontmostApplication: { "com.example.browser" }, systemPreferences: { [] },
+                                             fingers: TrackpadFingerMonitor(now: { clock.value }), secureInput: { false },
                                              startMotionTap: { _ in
                                                  starts += 1
                                                  return refuse ? nil : tap
@@ -342,14 +345,17 @@ final class TrackpadMotionHandlerTests: XCTestCase {
         let defaults = temporaryDefaults()
         let recorder = RecordingInputActions(defaults: defaults)
         let hub = TrackpadContactHub()
+        let clock = Clock()
         let service = TrackpadGestureService(defaults: defaults, stream: TrackpadContactStream(driver: StreamDriver(), hub: hub),
                                              executor: recorder, usesHardware: false, frontmostApplication: { "com.example.browser" },
-                                             systemPreferences: { [] }, secureInput: { false }, startMotionTap: { _ in FakeTap() })
+                                             systemPreferences: { [] }, fingers: TrackpadFingerMonitor(now: { clock.value }),
+                                             secureInput: { false }, startMotionTap: { _ in FakeTap() })
         service.start()
         service.settings.enabled = true
         service.settings.set(.init(.reopenTab), for: .pinchOpen, application: nil)
         service.settings.set(.init(.closeTab), for: .pinchClose, application: nil)
         func spread(_ start: Double, command: Bool) -> (start: CGEvent?, end: CGEvent?) {
+            clock.value = 100 + start   // the finger monitor's time moves with the frames, and stops between them
             hub.deliver(device: 1, contacts: [], timestamp: start)
             hub.deliver(device: 1, contacts: twoFingers(0.1), timestamp: start + 0.01)
             let began = service.diagnosticMotion(gestureType, magnify(1, command: command))
@@ -358,11 +364,14 @@ final class TrackpadMotionHandlerTests: XCTestCase {
             hub.deliver(device: 1, contacts: [], timestamp: start + 0.2)
             return (began, ended)
         }
+        // An action reaches the recorder through the main queue, which can take any time under load, so the checks
+        // below wait for it. Only the check that nothing ran waits a fixed time; an action that arrives later still
+        // shows up in the exact list at the end.
         func settle() async { try? await Task.sleep(for: .milliseconds(120)) }
 
         // Option off: ⌘ changes nothing; macOS zooms and the action runs, as before.
         var result = spread(1, command: true)
-        await settle()
+        await waitUntil { recorder.performed.count == 1 }
         XCTAssertTrue(result.start != nil && result.end != nil)
         XCTAssertEqual(recorder.performed.map(\.action), [.reopenTab])
 
@@ -373,7 +382,7 @@ final class TrackpadMotionHandlerTests: XCTestCase {
         XCTAssertEqual(recorder.performed.count, 1, "and MacPocket's pinch stays silent in that touch")
 
         result = spread(3, command: false)
-        await settle()
+        await waitUntil { recorder.performed.count == 2 }
         XCTAssertTrue(result.start == nil && result.end == nil, "without ⌘ the zoom is held back")
         XCTAssertEqual(recorder.performed.map(\.action), [.reopenTab, .reopenTab], "and the action runs again")
         service.stopForModule()
@@ -444,9 +453,11 @@ final class TrackpadMotionHandlerTests: XCTestCase {
         let hub = TrackpadContactHub()
         @MainActor final class Window { var fullScreen: Bool? = false; var shown: [String] = []; var reads = 0 }
         let window = Window()
+        let clock = Clock()
         let service = TrackpadGestureService(defaults: defaults, stream: TrackpadContactStream(driver: StreamDriver(), hub: hub),
                                              executor: RecordingInputActions(defaults: defaults), usesHardware: false,
-                                             frontmostApplication: { "com.example.video" }, systemPreferences: { [] }, secureInput: { false },
+                                             frontmostApplication: { "com.example.video" }, systemPreferences: { [] },
+                                             fingers: TrackpadFingerMonitor(now: { clock.value }), secureInput: { false },
                                              startMotionTap: { _ in FakeTap() }, frontmostIsFullScreen: { window.reads += 1; return window.fullScreen },
                                              showTip: { window.shown.append($0) })
         service.start()
@@ -456,27 +467,38 @@ final class TrackpadMotionHandlerTests: XCTestCase {
         service.settings.set(.init(.rightSidebar), for: .swipeLeft, application: nil)
         var time = 1.0
         func swipe() async {
-            // The finger monitor's clock is the system's; the throttle reads the same clock, so wait past it.
+            // The motion handler reads the finger monitor's clock, which moves only with the frames.
+            clock.value = 100 + time
             hub.deliver(device: 1, contacts: [], timestamp: time)
             hub.deliver(device: 1, contacts: contacts(4), timestamp: time + 0.01)
             XCTAssertNil(service.diagnosticMotion(dockType, dockSwipe(1)), "held back")
             _ = service.diagnosticMotion(dockType, dockSwipe(4))
             hub.deliver(device: 1, contacts: [], timestamp: time + 0.2)
             time += 1
-            try? await Task.sleep(for: .milliseconds(150))
         }
         await swipe()
+        await waitUntil { window.reads == 1 }
         XCTAssertEqual(window.reads, 1, "the dropped swipe reached the main actor, which read the window once")
         XCTAssertEqual(window.shown, [], "not full screen")
         XCTAssertEqual(TrackpadFullScreenTip.shownCount(in: defaults), 0)
         window.fullScreen = true
         for _ in 0..<5 {
+            // An offer made while the previous check still runs is dropped, so each one waits for its check: the check
+            // reads the window and finishes in the same main-actor turn. Once three were shown, no check starts.
+            let readsBefore = window.reads
             service.diagnosticOfferFullScreenTip()
-            try? await Task.sleep(for: .milliseconds(50))
+            await waitUntil { window.reads > readsBefore || TrackpadFullScreenTip.shownCount(in: defaults) >= 3 }
         }
         XCTAssertEqual(window.shown.count, 3, "at most three, in all")
         XCTAssertEqual(Set(window.shown).count, 1)
         XCTAssertEqual(TrackpadFullScreenTip.shownCount(in: defaults), 3)
         service.stopForModule()
     }
+}
+
+/// Waits until `condition` holds, polling the main actor, for at most 30 s. Under load a hop through the main
+/// queue can take far longer than any fixed pause; the time limit only ends a test that would otherwise hang.
+@MainActor private func waitUntil(_ condition: @MainActor () -> Bool) async {
+    let deadline = ContinuousClock.now + .seconds(30)
+    while !condition(), ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(10)) }
 }
