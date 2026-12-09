@@ -150,6 +150,14 @@ public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Ident
     /// Changing the setting has no effect on a running copy of the tool; the page says to restart it.
     public var needsRestartNote: Bool { self == .ollamaModels }
 
+    /// Xcode's own data: Xcode reads these locations when it opens, so it uses the new folder after a relaunch.
+    public var belongsToXcode: Bool {
+        switch self {
+        case .xcodeDerivedData, .xcodeArchives, .xcodeCompilationCache: true
+        default: false
+        }
+    }
+
     /// Folders inside the old location that are deleted once the person confirms. Nil means the whole folder.
     /// Gradle keeps `gradle.properties` and init scripts in the same folder as its caches; those stay.
     public var oldCopyRemovableSubpaths: [String]? {
