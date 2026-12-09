@@ -665,12 +665,14 @@ import Testing
         let fixture = try fixture(ditto: { _, _ in
             Issue.record("ditto must not run")
             return (1, "")
-        }, freeSpace: { _ in nil })
+        }, freeSpace: { _ in throw CocoaError(.fileReadNoPermission) })
         defer { fixture.cleanUp() }
         let source = try makeTree(URL(fileURLWithPath: fixture.home + "/.ollama/models"))
         let before = DeveloperStorageMover.fingerprint(of: source.path)
         let events = await fixture.engine.move(await plan(fixture, [.ollamaModels]), to: fixture.volume)
-        #expect(events.failures[.ollamaModels] == DeveloperStorageEngineError.freeSpaceUnreadable.localizedDescription)
+        let reason = CocoaError(.fileReadNoPermission).localizedDescription
+        #expect(events.failures[.ollamaModels] == DeveloperStorageEngineError.freeSpaceUnreadable(reason).localizedDescription,
+                "the message says why the free space could not be read")
         #expect(DeveloperStorageMover.fingerprint(of: source.path) == before)
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.volume.url.path).isEmpty)
         #expect(try await fixture.settings.read(.ollamaModels) == nil)

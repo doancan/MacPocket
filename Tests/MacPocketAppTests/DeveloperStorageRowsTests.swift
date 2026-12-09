@@ -35,4 +35,15 @@ final class DeveloperStorageRowsTests: XCTestCase {
         XCTAssertEqual(sizes[.xcodeArchives], .unknown)
         XCTAssertEqual(sizes[.goBuildCache], .known(5))
     }
+
+    func testAMovedToolWithoutItsFolderIsNotShownAsEmpty() {
+        let entry = DeveloperStorageEntry(tool: .xcodeArchives, originalValue: nil, originalLocation: "/x/old",
+                                          relativePath: "MacPocket Developer/Xcode Archives", appliedValue: "/Volumes/W/x",
+                                          phase: .active, dataCopied: true, movedAt: Date(timeIntervalSince1970: 0))
+        let moved = DeveloperStorageLocationModel.ToolRow(tool: .xcodeArchives, location: "/Volumes/W/x", size: .unknown, measuring: true,
+                                                          isPresent: true, entry: entry)
+        let result = DeveloperStorageLocationModel.applying(measured: nil, to: .xcodeArchives, in: [moved])
+        XCTAssertEqual(result.first?.size, .unknown, "a folder missing because the drive is away is not a measured zero")
+        XCTAssertEqual(result.first?.measuring, false)
+    }
 }

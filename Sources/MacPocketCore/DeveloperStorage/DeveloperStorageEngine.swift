@@ -14,7 +14,7 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
     case rollbackFailed(String, rollback: String)
     case recordNotSaved(String)
     case notEnoughSpace(needed: Int64, available: Int64)
-    case freeSpaceUnreadable
+    case freeSpaceUnreadable(String)
 
     public var errorDescription: String? {
         switch self {
@@ -35,7 +35,7 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
         case .recordNotSaved(let reason): String(localized: "Ayar eski değerine döndü ama kayıt güncellenemedi: \(reason)")
         case .notEnoughSpace(let needed, let available):
             String(localized: "Diskte yeterli boş alan yok: \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) gerekiyor, \(ByteCountFormatter.string(fromByteCount: available, countStyle: .file)) boş. Hiçbir şey kopyalanmadı.")
-        case .freeSpaceUnreadable: String(localized: "Diskteki boş alan okunamadı; hiçbir şey kopyalanmadı.")
+        case .freeSpaceUnreadable(let reason): String(localized: "Diskteki boş alan okunamadı (\(reason)); hiçbir şey kopyalanmadı.")
         }
     }
 }
@@ -55,8 +55,8 @@ public struct DeveloperStorageReconcileOutcome: Equatable, Sendable {
 public actor DeveloperStorageEngine {
     public typealias VolumeUUIDReader = @Sendable (_ path: String) -> String?
     public typealias ProcessReader = @Sendable (_ names: Set<String>) -> Set<String>
-    /// Free bytes on the volume holding `path`; nil when it cannot be read.
-    public typealias FreeSpaceReader = @Sendable (_ path: String) -> Int64?
+    /// Free bytes on the volume holding `path`; throws, with the reason, when they cannot be read.
+    public typealias FreeSpaceReader = @Sendable (_ path: String) throws -> Int64
 
     private let store: DeveloperStorageRecordStore
     private let history: DeveloperStorageHistoryStore
@@ -98,8 +98,11 @@ public actor DeveloperStorageEngine {
 
     /// The same reading as the volume list's free space, so the plan and the copy agree.
     public static let liveFreeSpace: FreeSpaceReader = { path in
-        (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
-            .volumeAvailableCapacityForImportantUsage
+        let values = try URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        guard let available = values.volumeAvailableCapacityForImportantUsage else {
+            throw DeveloperStorageEngineError.freeSpaceUnreadable(String(localized: "disk boş alanını bildirmedi"))
+        }
+        return available
     }
 
     static var allOwnerNames: Set<String> { DeveloperStorageTool.allCases.reduce(into: Set()) { $0.formUnion($1.ownerProcessNames) } }
@@ -166,7 +169,7 @@ public actor DeveloperStorageEngine {
             // exact fingerprint is checked against the free space right before ditto writes anything.
             let volumePath = volume.url.path
             fingerprint = try await mover.copy(from: item.source, to: item.destination, within: volumePath) { [freeSpace] source in
-                try Self.ensureRoom(toCopy: source, available: freeSpace(volumePath))
+                try Self.ensureRoom(toCopy: source, available: Self.readFreeSpace(freeSpace, at: volumePath))
             }
         case .switchOnly: try mover.createFolder(item.destination, within: volume.url.path)
         }
@@ -193,8 +196,14 @@ public actor DeveloperStorageEngine {
         try update(item.tool) { $0.phase = .active }
     }
 
-    static func ensureRoom(toCopy source: DeveloperStorageFingerprint, available: Int64?) throws {
-        guard let available else { throw DeveloperStorageEngineError.freeSpaceUnreadable }
+    /// Any failure to read becomes `freeSpaceUnreadable` with its reason, so the copy stops and says why.
+    static func readFreeSpace(_ reader: FreeSpaceReader, at path: String) throws -> Int64 {
+        do { return try reader(path) } catch let error as DeveloperStorageEngineError {
+            throw error
+        } catch { throw DeveloperStorageEngineError.freeSpaceUnreadable(error.localizedDescription) }
+    }
+
+    static func ensureRoom(toCopy source: DeveloperStorageFingerprint, available: Int64) throws {
         let needed = DeveloperStorageVolumes.requiredFreeBytes(toCopy: source)
         guard available >= needed else { throw DeveloperStorageEngineError.notEnoughSpace(needed: needed, available: available) }
     }

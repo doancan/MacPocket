@@ -6174,7 +6174,8 @@
 "Ayar yeni konuma geçirilemedi (%@) ve eski değeri de geri yazılamadı (%@). MacPocket kaydı tutuyor; disk takılıyken uygulama yeniden açılınca düzeltilir." = "The setting couldn’t be switched to the new location (%1$@), and its old value couldn’t be written back either (%2$@). MacPocket keeps the record and fixes it the next time it opens with the disk connected.";
 "Ayar eski değerine döndü ama kayıt güncellenemedi: %@" = "The setting is back to its old value, but the record couldn’t be updated: %@";
 "Diskte yeterli boş alan yok: %@ gerekiyor, %@ boş. Hiçbir şey kopyalanmadı." = "There isn’t enough free space on the disk: %1$@ is needed, %2$@ is free. Nothing was copied.";
-"Diskteki boş alan okunamadı; hiçbir şey kopyalanmadı." = "The disk’s free space couldn’t be read; nothing was copied.";
+"Diskteki boş alan okunamadı (%@); hiçbir şey kopyalanmadı." = "The disk’s free space couldn’t be read (%@); nothing was copied.";
+"disk boş alanını bildirmedi" = "the disk didn’t report its free space";
 "Bu araç kendi ayarlarından taşınır." = "This tool is moved from its own settings.";
 "Zaten taşındı." = "Already moved.";
 "Taşımak için önce kapat: %@." = "To move it, first quit: %@.";

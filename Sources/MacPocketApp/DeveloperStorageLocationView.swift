@@ -120,14 +120,20 @@ struct DeveloperStorageLocationView: View {
         return true
     }
 
-    /// The plan waits only for sizes still being measured; that is not a problem to show as a warning.
-    private var isWaitingForSizes: Bool {
-        if case .failure(.sizeUnknown(let tools))? = model.plan { return model.isMeasuring(any: tools) }
-        return false
+    /// Selected tools whose size is not known, split into those still being measured and those that could not be.
+    private var unknownSizes: (measuring: Bool, failed: [DeveloperStorageTool])? {
+        guard case .failure(.sizeUnknown(let tools))? = model.plan else { return nil }
+        let failed = tools.filter { !model.isMeasuring(any: [$0]) }
+        return (failed.count < tools.count, failed)
     }
+
+    /// The plan waits only for sizes still being measured; that is not a problem to show as a warning.
+    private var isWaitingForSizes: Bool { unknownSizes.map { $0.measuring && $0.failed.isEmpty } ?? false }
 
     private var planProblem: String? {
         if isWaitingForSizes { return nil }
+        // Tools that could not be measured are named even while others are still being measured.
+        if let failed = unknownSizes?.failed, !failed.isEmpty { return DeveloperStorageMoveProblem.sizeUnknown(failed).localizedDescription }
         if case .failure(let problem)? = model.plan, problem != .nothingToMove { return problem.localizedDescription }
         return nil
     }

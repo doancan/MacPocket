@@ -136,8 +136,8 @@ final class DeveloperStorageLocationModel {
         if size == nil, rows[index].entry == nil {
             rows.remove(at: index)
         } else {
-            // A moved tool whose folder is not there holds nothing.
-            rows[index].size = size ?? .known(0)
+            // A moved tool's folder may be missing only because its drive is away: that is not a measured zero.
+            rows[index].size = size ?? .unknown
             rows[index].measuring = false
         }
         return rows
