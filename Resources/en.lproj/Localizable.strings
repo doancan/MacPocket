@@ -4465,7 +4465,6 @@
 "Aygıt desteği dosyaları" = "Device support files";
 "Ayrıntıları Göster" = "Show Details";
 "Ayrıntıları göster" = "Show details";
-"Açık bir simülatör var; önce kapat." = "A simulator is running; shut it down first.";
 "Açıklanamayan büyük klasörler aranıyor…" = "Looking for unexplained large folders…";
 "Bağımlılıklar; proje yeniden kurulunca indirilir." = "Dependencies; downloaded again when the project is reinstalled.";
 "Başka bir kategorinin açıklamadığı büyük klasör. Silmeden önce içine bak." = "A large folder no other category explains. Look inside before deleting.";
@@ -5454,7 +5453,6 @@
 "İçerikler karşılaştırılıyor" = "Comparing contents";
 "Silinecek bir şey kalmadı: klasör yok, korunuyor ya da içindekiler yeni." = "Nothing left to remove: the folder is gone, protected or holds only recent items.";
 "Kaldırma yarıda kesildi; bu öğe tamamen silinmedi." = "Removal was interrupted; this item was not fully removed.";
-"Açık bir simülatör var, bu yüzden sıfırlanamaz. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices ya da “xcrun simctl shutdown all”), sonra tekrar dene." = "A simulator is running, so it cannot be reset. Shut it down first (Simulator ▸ Device ▸ Shut Down All Devices, or “xcrun simctl shutdown all”), then try again.";
 "Çöp Kutusu kalıcı olarak boşaltılır; geri alınamaz." = "The Trash is emptied for good and cannot be undone.";
 "Çöp Kutusu boşaltıldı; %@ boşaldı." = "Trash emptied; %@ freed.";
 "Disk Temizleyici’de incele" = "Investigate in Disk Cleaner";
@@ -6245,8 +6243,6 @@
 "Gönder" = "Send";
 "Hiç açılmadı" = "Never booted";
 "Kayıtlı" = "Saved";
-"Kullanılamayan simülatörler silinsin mi?" = "Delete unavailable simulators?";
-"Kullanılamayanları Sil (%lld)" = "Delete Unavailable (%lld)";
 "Kullanılamaz" = "Unavailable";
 "Push Bildirimi Gönder" = "Send Push Notification";
 "Push Bildirimi Gönder…" = "Send Push Notification…";
@@ -6271,7 +6267,6 @@
 "simctl bulunamadı. Xcode’u kur ve bir kez aç." = "simctl wasn’t found. Install Xcode and open it once.";
 "simctl işlemi tamamlayamadı." = "simctl couldn’t finish the action.";
 "simctl zamanında yanıt vermedi." = "simctl didn’t respond in time.";
-"Çalışma zamanı kaldırılmış, bir daha açılamayacak aygıtları sil" = "Delete devices whose runtime was removed; they can never boot again";
 "Örneği Yükle" = "Load Example";
 "İçerik %lld bayt; en fazla %lld bayt olabilir." = "The payload is %lld bytes; it can be at most %lld bytes.";
 "simctl işlemi tamamlayamadı: %@" = "simctl couldn’t finish the action: %@";
@@ -6293,11 +6288,6 @@
 "“%@” üzerindeki bir uygulamaya test bildirimi gönderir." = "Sends a test notification to an app on “%@”.";
 "“%@” üzerindeki tüm uygulamaların gizlilik izinleri sıfırlandı." = "Reset privacy permissions of every app on “%@”.";
 "Simülatör şu an açılıyor ya da kapanıyor. Kapandığında yeniden dene." = "The simulator is starting up or shutting down. Try again once it’s shut down.";
-"artık yok" = "no longer exists";
-"yeniden kullanılabilir durumda" = "is usable again";
-"%@ silinemedi: %@" = "%1$@ couldn’t be deleted: %2$@";
-"Silinen: %lld · Atlanan: %lld · Başarısız: %lld" = "Deleted: %lld · Skipped: %lld · Failed: %lld";
-"Çalışma zamanı kaldırılmış aygıtlar silinir: %@. Bu aygıtlardaki uygulama verileri ve girişler geri gelmez (%@)." = "Devices whose runtime was removed will be deleted: %1$@. The app data and sign-ins on them can’t be recovered (%2$@).";
 "Bu cihazdaki uygulama verileri ve girişler geri gelmez (%@); aygıt fabrika durumuna döner." = "The app data and sign-ins on this device can’t be recovered (%@); the device returns to its factory state.";
 "Bu cihazdaki uygulama verileri ve girişler geri gelmez (%@); aygıt listeden kalkar." = "The app data and sign-ins on this device can’t be recovered (%@); the device is removed from the list.";
 "Seçili araçlar taşındı. Eski kopyalar sen silene kadar yerinde duruyor." = "The selected tools were moved. Old copies stay where they were until you remove them.";
@@ -6538,7 +6528,6 @@
 "Gerekmeyen arşivleri Xcode’da Window ▸ Organizer ▸ Archives bölümünden sil." = "Delete archives you no longer need in Xcode under Window ▸ Organizer ▸ Archives.";
 "Simülatör aygıtları okunamadı; bu sürümü kullanan aygıt olup olmadığı doğrulanamadı." = "Couldn’t read the simulator devices, so it’s unknown whether any device uses this version.";
 "Gerekirse %@ yeniden indirilir; bu sürümdeki simülatörler açılamaz." = "If needed, %@ downloads again; simulators on this version can’t open until then.";
-"Simülatörlerdeki uygulama verileri ve girişler geri gelmez." = "App data and sign-ins on the simulators don’t come back.";
 "Bu aygıtlardan biri yeniden bağlanınca Xcode simge dosyalarını baştan kopyalar; ilk bağlantı uzun sürer." = "When one of these devices connects again, Xcode copies its symbol files from scratch; the first connection takes a long time.";
 "dSYM dosyaları da silinir; bu derlemelerin çökme raporları artık çözülemez." = "The dSYM files go too; crash reports from these builds can no longer be symbolicated.";
 
@@ -6591,3 +6580,14 @@
 "İlk derlemelerde crate’ler yeniden indirilir; özel kayıt defterlerindeki crate’ler ya da kaynağı silinmiş git bağımlılıkları yeniden alınamazsa ve çevrimdışı çalışırken derleme başarısız olabilir." = "The first builds download crates again; a build can fail if crates from private registries or git dependencies whose source is gone cannot be fetched, or while offline.";
 "Eklentiler kendiliğinden yeniden kurulmaz (VS Code’da yalnız Ayarlar Eşitleme açıksa kurulur); VSIX dosyasıyla kurulanlar yeniden indirilemez." = "Extensions are not reinstalled automatically (in VS Code only when Settings Sync is on); ones installed from a VSIX file cannot be downloaded again.";
 "%@ durdurulmadı: altında bir Jupyter çekirdeği, model ya da sanal makine çalışıyor. Liste güncellenince yeniden dene; MacPocket önce neyin kaybolacağını söyler." = "%@ was not stopped: a Jupyter kernel, model or virtual machine is running under it. Try again once the list updates; MacPocket first says what would be lost.";
+"Build Klasörlerini Disk Temizleyici’de Göster" = "Show Build Folders in Disk Cleaner";
+"Kullanılamayanlar (%lld)" = "Unavailable (%lld)";
+"Çalışma zamanı kaldırılmış aygıtlar Disk Temizleyici’de kaldırılır" = "Devices whose runtime was removed are removed in Disk Cleaner";
+"Disk Temizleyici’de Kaldır" = "Remove in Disk Cleaner";
+"Bu veri orada kaldırılır" = "This data is removed there";
+"Simülatörler’de Aç" = "Open in Simulators";
+"Depolama Yeri’nde Aç" = "Open in Storage Location";
+"Geliştirici › Simülatörler’de aygıtları tek tek sıfırla ya da sil." = "Reset or delete devices one by one in Developer › Simulators.";
+"Bu klasör, harici diske taşınan bir aracın eski kopyası. Geliştirici › Depolama Yeri’nden silinir." = "This folder is the old copy of a tool moved to the external drive. Delete it from Developer › Storage Location.";
+"Bu veriyi Geliştirici sayfası kaldırır; orada aç." = "The Developer page removes this data; open it there.";
+"Silinir: %@. Bu aygıtlardaki uygulama verileri ve girişler geri gelmez." = "Will be deleted: %@. The app data and sign-ins on these devices can’t be recovered.";

@@ -33,21 +33,6 @@ final class SimulatorPanelModelTests: XCTestCase {
         defaults = temporaryDefaults()
     }
 
-    func testARemovalOfSeveralDevicesSaysWhatHappenedToEach() {
-        let notice = SimulatorPanelModel.removalNotice([
-            SimulatorRemovalResult(udid: "a", name: "Watch", outcome: .done),
-            SimulatorRemovalResult(udid: "b", name: "iPhone Old", outcome: .skipped("yeniden kullanılabilir durumda")),
-            SimulatorRemovalResult(udid: "c", name: "Watch 2", outcome: .failed("simctl işlemi tamamlayamadı: in use")),
-        ])
-        XCTAssertEqual(notice.text, """
-        Silinen: 1 · Atlanan: 1 · Başarısız: 1
-        iPhone Old atlandı: yeniden kullanılabilir durumda
-        Watch 2 silinemedi: simctl işlemi tamamlayamadı: in use
-        """)
-        XCTAssertEqual(notice.tone, .warning)
-        XCTAssertEqual(SimulatorPanelModel.removalNotice([SimulatorRemovalResult(udid: "a", name: "Watch", outcome: .done)]).tone, .success)
-    }
-
     func testLoadingReadsDevicesAndTheAppsOfBootedOnes() async throws {
         let model = SimulatorPanelModel(controller: SimulatorController(runner: StubSimctl(), lastUsedFallback: { _ in nil }), defaults: defaults)
         await model.load()

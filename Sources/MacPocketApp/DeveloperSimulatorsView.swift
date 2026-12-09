@@ -18,42 +18,28 @@ extension SimulatorDevice.Family {
 /// Geliştirici › Simülatörler heading buttons.
 struct DeveloperSimulatorsActions: View {
     let model: SimulatorPanelModel
-    /// The devices shown in the confirmation; only these are deleted.
-    @State private var pendingUnavailable: [SimulatorDevice] = []
 
     var body: some View {
         HStack(spacing: PocketSpacing.s) {
             let unavailable = model.inventory.unavailable.count
             if unavailable > 0 {
-                Button(role: .destructive) { pendingUnavailable = model.inventory.unavailable } label: {
-                    Label("Kullanılamayanları Sil (\(unavailable))", systemImage: "trash")
+                // Disk Temizleyici removes these (ADR 0016); this only takes the person to its row.
+                Button(action: Self.showUnavailableInDiskCleaner) {
+                    Label("Kullanılamayanlar (\(unavailable))", systemImage: "arrow.up.forward.app")
                 }
-                .disabled(model.deletingUnavailable)
-                .help("Çalışma zamanı kaldırılmış, bir daha açılamayacak aygıtları sil")
+                .help("Çalışma zamanı kaldırılmış aygıtlar Disk Temizleyici’de kaldırılır")
             }
             Button { Task { await model.load() } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
                 .disabled(model.isLoading)
                 .keyboardShortcut("r", modifiers: .command)
         }
-        .confirmationDialog("Kullanılamayan simülatörler silinsin mi?",
-                            isPresented: Binding(get: { !pendingUnavailable.isEmpty }, set: { if !$0 { pendingUnavailable = [] } })) {
-            Button("Sil", role: .destructive) {
-                let devices = pendingUnavailable
-                Task { await model.deleteUnavailable(devices) }
-            }
-        } message: {
-            Text(Self.unavailableMessage(pendingUnavailable))
-        }
     }
 }
 
 extension DeveloperSimulatorsActions {
-    /// What is lost, in one sentence, with the size simctl reported.
-    static func unavailableMessage(_ devices: [SimulatorDevice]) -> String {
-        let sizes = devices.compactMap(\.dataSizeBytes)
-        let size = sizes.isEmpty ? String(localized: "bilinmeyen boyutta") : pocketDiskBytes(sizes.reduce(0, +))
-        let names = devices.prefix(4).map(\.name).joined(separator: ", ") + (devices.count > 4 ? "…" : "")
-        return String(localized: "Çalışma zamanı kaldırılmış aygıtlar silinir: \(names). Bu aygıtlardaki uygulama verileri ve girişler geri gelmez (\(size)).")
+    /// Disk Temizleyici's row for unavailable devices: the one place MacPocket removes them.
+    static func showUnavailableInDiskCleaner() {
+        SystemDataRouting.show(search: SystemDataScanner.unavailableSimulatorsTitle, expanding: .simulators)
     }
 }
 
@@ -282,8 +268,12 @@ private struct SimulatorDeviceRow: View {
         Section {
             Button("Sil ve Sıfırla…", systemImage: "arrow.counterclockwise", role: .destructive) { remove(.erase) }
                 .disabled(!device.isShutdown || !device.isAvailable)
-            Button("Aygıtı Sil…", systemImage: "trash", role: .destructive) { remove(.delete) }
-                .disabled(!device.isShutdown)
+            if device.isAvailable {
+                Button("Aygıtı Sil…", systemImage: "trash", role: .destructive) { remove(.delete) }
+                    .disabled(!device.isShutdown)
+            } else {
+                Button("Disk Temizleyici’de Kaldır", systemImage: "arrow.up.forward.app", action: DeveloperSimulatorsActions.showUnavailableInDiskCleaner)
+            }
         } footer: {
             if device.isBooted { Text("Silmek ya da sıfırlamak için önce kapat.") }
         }

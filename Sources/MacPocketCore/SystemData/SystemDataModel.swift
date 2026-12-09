@@ -153,6 +153,15 @@ public enum SystemDataAction: Codable, Sendable, Equatable {
     public var manualHint: String? { if case .manual(let hint) = self { hint } else { nil } }
 }
 
+/// The Developer page section that removes a row's data instead of Disk Temizleyici (ADR 0016). Such a row is
+/// shown with its size and a link there, never offered for removal here.
+public enum SystemDataManagingPage: String, Codable, Sendable {
+    /// Geliştirici › Simülatörler: each device is reset or deleted on its own.
+    case developerSimulators
+    /// Geliştirici › Depolama Yeri: the old copy of a tool moved to the developer disk.
+    case developerStorageLocation
+}
+
 public struct SystemDataItem: Codable, Sendable, Identifiable, Equatable {
     public let id: String
     public let group: SystemDataGroup
@@ -174,11 +183,13 @@ public struct SystemDataItem: Codable, Sendable, Identifiable, Equatable {
     public let sizeKnown: Bool
     /// The project folder a build output belongs to, so one project's costs can be grouped.
     public let projectPath: String?
+    /// The Developer page section that removes this data; nil for rows Disk Temizleyici removes or explains.
+    public let managedBy: SystemDataManagingPage?
 
     public init(id: String, group: SystemDataGroup, title: String, detail: String, safety: SystemDataSafety,
                 regeneration: SystemDataRegeneration, paths: [String], sizeBytes: Int64, lastActivity: Date? = nil,
                 action: SystemDataAction, warning: String? = nil, busyBundleIDs: [String] = [],
-                sizeKnown: Bool = true, projectPath: String? = nil) {
+                sizeKnown: Bool = true, projectPath: String? = nil, managedBy: SystemDataManagingPage? = nil) {
         self.id = id
         self.group = group
         self.title = title
@@ -193,6 +204,7 @@ public struct SystemDataItem: Codable, Sendable, Identifiable, Equatable {
         self.busyBundleIDs = busyBundleIDs
         self.sizeKnown = sizeKnown
         self.projectPath = projectPath
+        self.managedBy = managedBy
     }
 
     /// A single folder that is only read and costs something to rebuild can be packed into a verified archive
@@ -217,7 +229,7 @@ public struct SystemDataItem: Codable, Sendable, Identifiable, Equatable {
     public func resized(to bytes: Int64) -> SystemDataItem {
         SystemDataItem(id: id, group: group, title: title, detail: detail, safety: safety, regeneration: regeneration, paths: paths,
                        sizeBytes: bytes, lastActivity: lastActivity, action: action, warning: warning, busyBundleIDs: busyBundleIDs,
-                       sizeKnown: sizeKnown, projectPath: projectPath)
+                       sizeKnown: sizeKnown, projectPath: projectPath, managedBy: managedBy)
     }
 
     public var isRemovable: Bool {
@@ -293,12 +305,15 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
 
     /// A saved report as it can still be shown: rows the person hid or kept since (the same rule as a scan), and
     /// rows whose folders are gone, are dropped. Rows without folders (snapshots, simulators, Docker) stay: their
-    /// command is shown before it runs and fails harmlessly when there is nothing left to remove.
-    public func restored(hidden: Set<String>, keptPaths: Set<String>,
+    /// command is shown before it runs and fails harmlessly when there is nothing left to remove. Rows the
+    /// Developer page removes are shown only, as a scan would show them now.
+    public func restored(hidden: Set<String>, keptPaths: Set<String>, keptOldCopies: [String] = [],
                          pathExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> SystemDataReport {
         let kept = items.filter { item in
             !SystemDataScanner.isHidden(item, in: hidden) && !SystemDataScanner.touches(item, keptPaths) && item.paths.allSatisfy(pathExists)
-        }.map { SystemDataInstallRoots.shownOnly($0, kind: SystemDataInstallRoots.liveKind) }
+        }.map {
+            SystemDataDeveloperManaged.shownOnly(SystemDataInstallRoots.shownOnly($0, kind: SystemDataInstallRoots.liveKind), keptOldCopies: keptOldCopies)
+        }
         return SystemDataReport(scannedAt: scannedAt, items: kept, totalBytes: totalBytes, freeBytes: freeBytes,
                                 purgeableBytes: purgeableBytes, complete: complete, unreadablePlaces: unreadablePlaces)
     }

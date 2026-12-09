@@ -365,12 +365,12 @@ import Testing
                        paths: [], sizeBytes: size, action: .run(SystemDataCommand("/usr/bin/xcrun", arguments)))
     }
 
-    @Test func anUnknownSimulatorCountRefusesARuntimeDeleteButNotAnErase() async {
+    @Test func anUnknownSimulatorCountRefusesARuntimeDeleteButNotOtherCommands() async {
         let remover = SystemDataRemover(runCommand: { _, _ in (0, "") }, bootedSimulatorCount: { nil }, freeSpace: { nil }, reprove: { _ in true })
         let runtime = await remover.remove([item(["simctl", "runtime", "delete", "ABC"])], mode: .deletePermanently, administratorPrompt: nil).first
         #expect(runtime?.status == .skipped && runtime?.error == SystemDataRemovalError.simulatorsOpenForRuntime.localizedDescription)
-        let erase = await remover.remove([item(["simctl", "erase", "ABC"])], mode: .deletePermanently, administratorPrompt: nil).first
-        #expect(erase?.status == .removed)
+        let other = await remover.remove([item(["simctl", "delete", "unavailable"])], mode: .deletePermanently, administratorPrompt: nil).first
+        #expect(other?.status == .removed)
     }
 
     @Test func aRuntimeIsNotDeletedUnderABootedSimulator() async {
