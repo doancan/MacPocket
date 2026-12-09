@@ -6542,4 +6542,5 @@
 "OrbStack’in tüm imajlarını, konteynerlerini ve birimlerini tutan tek dosya. Görünen %@, diskte %@. Docker’dan bir şey silmek yeri dosyanın içinde boşaltır; OrbStack’i yeniden başlatınca dosya küçülebilir. Satırın boyutu, aşağıdaki Docker satırlarının açıkladığı kısım çıkarılınca dosyada kalandır." = "The single file that holds all of OrbStack’s images, containers and volumes. Apparent size %@, %@ on disk. Removing something in Docker frees space inside the file; restarting OrbStack may let the file shrink. The row’s size is what is left in the file after the part the Docker rows below explain.";
 "Son 3 günde durmuş ya da Compose’un yönettiği konteynerler. Konteynerin kendi içindeki dosyalar da gider; imajlar ve birimler kalır." = "Containers stopped in the last 3 days or managed by Compose. Files inside the container go with it; images and volumes stay.";
 "proje bir git deposunda değil." = "the project isn’t in a git repository.";
+"projenin kilit dosyası git deposunda izlenmiyor." = "the project’s lockfile isn’t tracked in its git repository.";
 "git bu projede çalıştırılmadı: %@" = "git wasn’t run in this project: %@";

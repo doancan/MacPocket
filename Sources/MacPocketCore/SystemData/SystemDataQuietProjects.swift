@@ -168,7 +168,22 @@ public enum SystemDataQuietProjects {
     }
 
     static func hasLockfile(project: String, folderName: String) -> Bool {
-        (lockfiles[folderName] ?? []).contains { FileManager.default.fileExists(atPath: project + "/" + $0) }
+        existingLockfile(project: project, folderName: folderName) != nil
+    }
+
+    /// The path of the first lockfile the project has for this kind of build folder.
+    static func existingLockfile(project: String, folderName: String) -> String? {
+        (lockfiles[folderName] ?? []).lazy.map { project + "/" + $0 }.first { FileManager.default.fileExists(atPath: $0) }
+    }
+
+    /// The newest of the dates that are known.
+    static func newest(_ dates: Date?...) -> Date? { dates.compactMap { $0 }.max() }
+
+    /// When the repository's git index last changed: staging, committing, switching branches or pulling.
+    static func indexChange(repository: String) -> Date? {
+        var info = stat()
+        guard lstat(SafeGit.gitDirectory(repository) + "/index", &info) == 0 else { return nil }
+        return Date(timeIntervalSince1970: Double(info.st_mtimespec.tv_sec))
     }
 }
 
@@ -283,13 +298,20 @@ extension SystemDataQuietProjects {
     }
 
     /// Gathers the evidence for one build folder and decides. `mergedWorktrees` are the canonical paths
-    /// `mergedCleanWorktrees` returned.
+    /// `mergedCleanWorktrees` returned. `lastActivity` is the newest change known in the project and its build
+    /// folder, nil when the project's own files tell nothing; the repository's git index is added here, since a
+    /// linked worktree or a project inside a monorepo keeps it elsewhere.
     static func check(project: String, buildFolder: String, folderName: String, lastActivity: Date?,
                       env: SystemDataEnvironment, editors: OpenFolders?, mergedWorktrees: [String]) async -> Verdict {
+        let project = existingCanonicalPath(URL(fileURLWithPath: project)) ?? project
+        let repository = repositoryRoot(of: project)
+        let activity = lastActivity.map { newest($0, repository.flatMap(indexChange)) ?? $0 }
         var evidence = Evidence(hasLockfile: hasLockfile(project: project, folderName: folderName),
-                                idleDays: lastActivity.map { max(0, Int(env.now().timeIntervalSince($0) / 86_400)) },
+                                idleDays: activity.map { max(0, Int(env.now().timeIntervalSince($0) / 86_400)) },
                                 cleanAndPushed: false, buildFolderIgnored: false,
-                                mergedCleanWorktree: mergedWorktrees.contains { project == $0 || project.hasPrefix($0 + "/") },
+                                // Only the worktree's own repository: a separate repository nested inside it has
+                                // to show its own clean, pushed state.
+                                mergedCleanWorktree: repository.map(mergedWorktrees.contains) ?? false,
                                 processInside: !env.processesInside(project).isEmpty,
                                 openInEditor: editors.map { $0.contains(project) })
         // Cheap checks first: git runs only for a folder that could still pass.
@@ -298,11 +320,17 @@ extension SystemDataQuietProjects {
         guard evidence.openInEditor != nil else {
             return .unverified(String(localized: "açık projeleri okunamayan bir düzenleyici çalışıyor."))
         }
-        guard let repository = repositoryRoot(of: project) else {
+        guard let repository else {
             return .unverified(String(localized: "proje bir git deposunda değil."))
         }
         if let refusal = await env.git.refusal(for: repository) {
             return .unverified(String(localized: "git bu projede çalıştırılmadı: \(refusal.localizedDescription)"))
+        }
+        // The repository has to track the project: an outer repository that ignores it (a home folder kept in
+        // git) says nothing about the project's own state.
+        guard let lockfile = existingLockfile(project: project, folderName: folderName),
+              await git(["ls-files", "--error-unmatch", "--", lockfile], in: repository, env: env) != nil else {
+            return .unverified(String(localized: "projenin kilit dosyası git deposunda izlenmiyor."))
         }
         evidence.buildFolderIgnored = await git(["check-ignore", "-q", "--", buildFolder], in: repository, env: env) != nil
         if !evidence.mergedCleanWorktree {
@@ -332,7 +360,7 @@ extension SystemDataQuietProjects {
     /// whose idle cache has its own row, the entries directly inside it; anything else is not this rule's row.
     static func buildFolder(of item: SystemDataItem) -> String? {
         let folder = String(item.id.dropFirst(rowIDPrefix.count))
-        guard !folder.isEmpty, !item.paths.isEmpty else { return nil }
+        guard !folder.isEmpty, !item.paths.isEmpty, let project = item.projectPath, folder.hasPrefix(project + "/") else { return nil }
         let isWhole = item.paths == [folder]
         let isRemainder = URL(fileURLWithPath: folder).lastPathComponent == SystemDataToolchainRules.nextFolderName
             && item.paths.allSatisfy { ($0 as NSString).deletingLastPathComponent == folder && $0 != folder }
@@ -340,14 +368,26 @@ extension SystemDataQuietProjects {
     }
 
     /// Proves again, right before removal, that a Safe project row is still quiet: a saved report can be a day
-    /// old. Anything that cannot be proved now refuses the removal.
-    public static func stillQuiet(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool {
+    /// old. False when it is shown not to be, nil when that cannot be told; either refuses the removal.
+    public static func stillQuiet(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool? {
         guard isQuietProjectRow(item), let project = item.projectPath, let folder = buildFolder(of: item) else { return false }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: project)) ?? []
+        // The build folder's own last change counts as activity too (a build or a run writes into it); a walk
+        // that cannot finish, or a part that is gone, is unknown.
+        let control = StorageScanControl(maximumDuration: SystemDataRemover.recheckSeconds)
+        var buildActivity: Date?
+        for path in item.paths {
+            guard case .at(let used) = SystemDataDownloads.lastUse(path, control: control) else { return nil }
+            buildActivity = newest(buildActivity, used)
+        }
         let merged = await repositoryRoot(of: project).asyncMap { await mergedCleanWorktrees(repository: $0, env: env) } ?? []
-        return await check(project: project, buildFolder: folder, folderName: URL(fileURLWithPath: folder).lastPathComponent,
-                           lastActivity: SystemDataProjectFinder.projectActivity(project, names: names),
-                           env: env, editors: openFolders(env: env), mergedWorktrees: merged) == .quiet
+        switch await check(project: project, buildFolder: folder, folderName: URL(fileURLWithPath: folder).lastPathComponent,
+                           lastActivity: SystemDataProjectFinder.projectActivity(project, names: names).flatMap { newest($0, buildActivity) },
+                           env: env, editors: openFolders(env: env), mergedWorktrees: merged) {
+        case .quiet: return true
+        case .notQuiet: return false
+        case .unverified: return nil
+        }
     }
 }
 

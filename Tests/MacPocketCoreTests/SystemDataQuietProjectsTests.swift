@@ -125,10 +125,21 @@ import Testing
         }
     }
 
-    private func project(_ name: String, in home: URL, lockfile: Bool = true, age: Int = 45) throws {
-        try write("Projects/\(name)/package.json", in: home, age: age)
-        if lockfile { try write("Projects/\(name)/package-lock.json", in: home, age: age) }
+    /// Dates every file and folder in `relative`, the folder too, `days` back.
+    private func age(_ relative: String, in home: URL, days: Int) throws {
+        let root = home.appending(path: relative).path
+        let date = Date().addingTimeInterval(-Double(days) * 86_400)
+        let inside = FileManager.default.enumerator(atPath: root)?.allObjects.compactMap { $0 as? String } ?? []
+        for path in inside.map({ root + "/" + $0 }) + [root] {
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: path)
+        }
+    }
+
+    private func project(_ name: String, in home: URL, lockfile: Bool = true, age days: Int = 45) throws {
+        try write("Projects/\(name)/package.json", in: home, age: days)
+        if lockfile { try write("Projects/\(name)/package-lock.json", in: home, age: days) }
         try write("Projects/\(name)/node_modules/dep/index.js", in: home, megabytes: 25)
+        try age("Projects/\(name)/node_modules", in: home, days: 45)
         try FileManager.default.createDirectory(at: home.appending(path: "Projects/\(name)/.git"), withIntermediateDirectories: true)
         try Data("[core]\n\tbare = false\n".utf8).write(to: home.appending(path: "Projects/\(name)/.git/config"))
     }
@@ -136,7 +147,7 @@ import Testing
     static let pushed = "# branch.oid abc\n# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -0\n"
 
     private func scan(home: URL, git: @escaping @Sendable ([String]) -> String? = { arguments in
-        if arguments.contains("check-ignore") { return "" }
+        if arguments.contains("check-ignore") || arguments.contains("ls-files") { return "" }
         if arguments.contains("status") { return SystemDataQuietProjectScanTests.pushed }
         return nil
     }, processes: @escaping @Sendable (String) -> [String] = { _ in [] }, running: [String] = [], now: Date = Date()) async -> SystemDataReport {
@@ -175,7 +186,7 @@ import Testing
         try project("busy", in: home)
         try project("dirty", in: home)
         let report = await scan(home: home, git: { arguments in
-            if arguments.contains("check-ignore") { return "" }
+            if arguments.contains("check-ignore") || arguments.contains("ls-files") { return "" }
             if arguments.contains("status") {
                 return arguments.contains { $0.hasSuffix("/dirty") } ? SystemDataQuietProjectScanTests.pushed + "? new.txt\n" : SystemDataQuietProjectScanTests.pushed
             }
@@ -233,12 +244,13 @@ import Testing
         try write("Projects/app/.tmp/wt/package.json", in: home, age: 45)
         try write("Projects/app/.tmp/wt/package-lock.json", in: home, age: 45)
         try write("Projects/app/.tmp/wt/node_modules/dep/index.js", in: home, megabytes: 25)
+        try age("Projects/app/.tmp/wt/node_modules", in: home, days: 45)
         let worktree = home.path + "/Projects/app/.tmp/wt"
         let report = await scan(home: home, git: { arguments in
             if arguments.contains("worktree") { return "worktree \(home.path)/Projects/app\nbranch refs/heads/main\n\nworktree \(worktree)\nbranch refs/heads/feat/x\n" }
             if arguments.contains("symbolic-ref") { return "origin/main\n" }
             if arguments.contains("--merged") { return "main\nfeat/x\n" }
-            if arguments.contains("check-ignore") { return "" }
+            if arguments.contains("check-ignore") || arguments.contains("ls-files") { return "" }
             if arguments.contains("--porcelain") && arguments.contains(worktree) { return "" }
             if arguments.contains("status") { return SystemDataQuietProjectScanTests.pushed }
             return nil
@@ -251,8 +263,8 @@ import Testing
     @Test func aSafeProjectRowIsNotRemovedOnceItIsNoLongerQuiet() async {
         let item = SystemDataItem(id: "project./p/web/node_modules", group: .projects, title: "node_modules — web", detail: "", safety: .safe,
                                   regeneration: .downloadsAgain, paths: ["/p/web/node_modules"], sizeBytes: 1, action: .removeFolder, projectPath: "/p/web")
-        #expect(await SystemDataReproof.decide(item, env: SystemDataEnvironment(run: { _, _ in nil })) == false,
-                "the project rule is asked again before removal, and an unanswered git keeps the folder")
+        #expect(await SystemDataReproof.decide(item, env: SystemDataEnvironment(run: { _, _ in nil })) == nil,
+                "the project rule is asked again before removal, and a folder it cannot read is unknown, never Safe")
     }
 
     @Test func aQuietNextProjectWithAnIdleCacheGetsTwoSafeRowsThatNeverOverlap() async throws {
@@ -261,12 +273,13 @@ import Testing
         try project("site", in: home)
         try write("Projects/site/.next/cache/webpack/pack", in: home, megabytes: 25)
         try write("Projects/site/.next/server/app.js", in: home, megabytes: 25)
+        try age("Projects/site/.next/server", in: home, days: 45)
         let old = Date().addingTimeInterval(-30 * 86_400)
         for path in ["cache/webpack/pack", "cache/webpack", "cache"] {
             try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: home.path + "/Projects/site/.next/" + path)
         }
-        // The cache counts as used when it was added to its folder, which is now; two weeks on it is idle.
-        let report = await scan(home: home, now: Date().addingTimeInterval(15 * 86_400))
+        // The cache counts as used when it was added to its folder, which is now; a month on it is idle.
+        let report = await scan(home: home, now: Date().addingTimeInterval(31 * 86_400))
         let next = home.path + "/Projects/site/.next"
         let cache = try #require(report.items.first { $0.id == SystemDataToolchainRules.nextCacheIDPrefix + next })
         let rest = try #require(report.items.first { $0.id == "project." + next })
@@ -289,6 +302,46 @@ import Testing
         #expect(SystemDataQuietProjects.buildFolder(of: item("project./p/web/node_modules", ["/p/web/node_modules/a", "/p/web/node_modules/b"])) == nil)
         #expect(SystemDataQuietProjects.buildFolder(of: item("project./p/web/.next", ["/p/web/.next/server/deep"])) == nil)
         #expect(SystemDataQuietProjects.buildFolder(of: item("project./p/web/.next", [])) == nil)
+        #expect(SystemDataQuietProjects.buildFolder(of: item("project./p/other/node_modules", ["/p/other/node_modules"])) == nil,
+                "the folder lies in the row's own project")
+    }
+
+    @Test func aProjectItsEnclosingRepositoryDoesNotTrackIsNeverQuiet() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("web", in: home)
+        // A home folder kept in git that ignores everything: clean, pushed and ignoring the build folder, but
+        // it tracks nothing of the project.
+        try FileManager.default.removeItem(at: home.appending(path: "Projects/web/.git"))
+        try FileManager.default.createDirectory(at: home.appending(path: ".git"), withIntermediateDirectories: true)
+        try Data("[core]\n\tbare = false\n".utf8).write(to: home.appending(path: ".git/config"))
+        let web = try #require(row(await scan(home: home, git: { arguments in
+            if arguments.contains("check-ignore") { return "" }
+            if arguments.contains("status") { return SystemDataQuietProjectScanTests.pushed }
+            return nil
+        }), "web"))
+        #expect(web.safety == .review && web.detail.contains("Doğrulanamadı"))
+    }
+
+    @Test func aBuildFolderChangedRecentlyKeepsTheProjectFromBeingQuiet() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("web", in: home)
+        try write("Projects/web/node_modules/dep/built.js", in: home)
+        #expect(row(await scan(home: home), "web")?.safety == .review, "a build or a run wrote into it today")
+    }
+
+    @Test func aRecentIndexOfTheEnclosingRepositoryKeepsAMonorepoProjectFromBeingQuiet() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("web", in: home)
+        try FileManager.default.removeItem(at: home.appending(path: "Projects/web/.git"))
+        try FileManager.default.createDirectory(at: home.appending(path: "Projects/.git"), withIntermediateDirectories: true)
+        try Data("[core]\n\tbare = false\n".utf8).write(to: home.appending(path: "Projects/.git/config"))
+        try write("Projects/.git/index", in: home, age: 45)
+        #expect(row(await scan(home: home), "web")?.safety == .safe)
+        try write("Projects/.git/index", in: home)
+        #expect(row(await scan(home: home), "web")?.safety == .review, "something was staged or checked out in the repository today")
     }
 
     @Test func theIdleNextCacheRowIsCheckedAgainByItsOwnRuleNotTheProjectOne() async throws {
@@ -333,7 +386,7 @@ import Testing
         for index in 0..<300 { try write("Projects/web/node_modules/dep/file\(index).js", in: home) }
         var environment = SystemDataEnvironment(home: home, temporaryDirectory: home, run: { _, _ in nil }, capacity: { nil })
         environment.git = ScriptedGit { arguments in
-            if arguments.contains("check-ignore") { return "" }
+            if arguments.contains("check-ignore") || arguments.contains("ls-files") { return "" }
             return arguments.contains("status") ? Self.pushed : nil
         }
         // Enough budget to find the project, not enough to measure its 300 files (the sizer counts in batches of 256).

@@ -203,15 +203,18 @@ extension SystemDataScanner {
         // looked for even when the worktree sits in a hidden folder the search skips.
         var mergedWorktrees: [String] = []
         for repository in Set(found.map(\.project)).sorted() where SystemDataProjectFinder.isRealDirectory(repository + "/.git/worktrees") {
+            // Out of time, no worktree counts as merged; its build folders stay rows to pick by hand.
+            guard Date() < deadline, !control.isStopped else { break }
             mergedWorktrees += await SystemDataQuietProjects.mergedCleanWorktrees(repository: repository, env: env)
         }
-        let known = Set(found.map(\.folder))
+        var known = Set(found.map(\.folder))
         for worktree in mergedWorktrees {
+            guard Date() < deadline, !control.isStopped else { break }
             let url = URL(fileURLWithPath: worktree)
             let more = await StorageWork.run(control) {
                 SystemDataProjectFinder.find(home: url.deletingLastPathComponent(), roots: [url.lastPathComponent], control: control, deadline: deadline).folders
             }
-            found += more.filter { !known.contains($0.folder) }
+            found += more.filter { known.insert($0.folder).inserted }
         }
         let editors = SystemDataQuietProjects.openFolders(env: env)
         let merged = mergedWorktrees
@@ -238,7 +241,9 @@ extension SystemDataScanner {
             let verdict: SystemDataQuietProjects.Verdict = cutShort || Date() >= deadline
                 ? .unverified(String(localized: "proje taraması süre sınırına ulaştı; bu proje denetlenmedi."))
                 : await SystemDataQuietProjects.check(project: entry.project, buildFolder: canonical, folderName: entry.kind.folderName,
-                                                      lastActivity: entry.lastActivity, env: env, editors: editors, mergedWorktrees: merged)
+                                                      lastActivity: entry.lastActivity.flatMap { SystemDataQuietProjects.newest($0, measurement.newestModification > 0
+                                                          ? Date(timeIntervalSince1970: Double(measurement.newestModification)) : nil, cacheSplit?.item.lastActivity) },
+                                                      env: env, editors: editors, mergedWorktrees: merged)
             let quiet = verdict == .quiet
             let downloads = entry.kind.rebuildCost == .downloadsAgain
             var detail = downloads
