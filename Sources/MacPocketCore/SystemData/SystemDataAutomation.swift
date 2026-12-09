@@ -54,6 +54,9 @@ public struct SystemDataAutomationState: DefaultedSettings, Equatable, Sendable 
     /// When a scan last started for low space. A scan that ends partial leaves the clean pending, and this keeps
     /// the retries an hour apart across launches.
     public var lastLowSpaceScan: Date?
+    /// Set once the person was told that a scan which could not finish left the low-space clean undone; kept until
+    /// free space is back above the line, so the hourly retries do not repeat it.
+    public var lowSpaceIncompleteTold = false
 
     public init() {}
 
@@ -82,6 +85,23 @@ public enum SystemDataAutomationPolicy {
     public static func isLowSpaceCleanDue(_ settings: SystemDataAutomationSettings, state: SystemDataAutomationState, freeBytes: Int64?) -> Bool {
         guard settings.lowSpaceClean, !state.lowSpaceCleanFired, let freeBytes, freeBytes > 0 else { return false }
         return freeBytes < settings.lowSpaceCleanBytes
+    }
+
+    /// True once per low-space episode when a scan ended incomplete while the clean was waiting on it, and marks
+    /// that in `state`. The clean itself stays pending and is retried.
+    public static func shouldTellIncompleteLowSpaceScan(_ settings: SystemDataAutomationSettings, state: inout SystemDataAutomationState,
+                                                        freeBytes: Int64?) -> Bool {
+        guard isLowSpaceCleanDue(settings, state: state, freeBytes: freeBytes), !state.lowSpaceIncompleteTold else { return false }
+        state.lowSpaceIncompleteTold = true
+        return true
+    }
+
+    /// Free space is back above the clean line: the next fall below it may clean and speak again.
+    public static func resetLowSpaceCleanIfRecovered(_ settings: SystemDataAutomationSettings, state: inout SystemDataAutomationState,
+                                                     freeBytes: Int64?) {
+        guard let freeBytes, freeBytes >= settings.lowSpaceCleanBytes else { return }
+        state.lowSpaceCleanFired = false
+        state.lowSpaceIncompleteTold = false
     }
 
     public static func isScanDue(_ settings: SystemDataAutomationSettings, state: SystemDataAutomationState, now: Date) -> Bool {
@@ -122,7 +142,7 @@ public enum SystemDataAutomationPolicy {
         var lowSpaceClean = false
         if report.totalBytes > 0 {
             if free >= settings.lowSpaceCleanBytes {
-                state.lowSpaceCleanFired = false
+                resetLowSpaceCleanIfRecovered(settings, state: &state, freeBytes: free)
             } else if settings.lowSpaceClean, !state.lowSpaceCleanFired, !watching {
                 state.lowSpaceCleanFired = true
                 lowSpaceClean = true
