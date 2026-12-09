@@ -287,14 +287,25 @@ struct SafeGitTests {
     @Test(arguments: ["filter.lfs.clean", "filter.x.smudge", "filter.x.process", "core.fsmonitor", "core.sshcommand",
                       "core.askpass", "core.editor", "core.pager", "core.gitproxy", "diff.img.textconv", "diff.img.command",
                       "merge.ours.driver", "include.path", "includeif.gitdir:~/work/.path", "uploadpack.packobjectshook",
-                      "credential.helper", "credential.https://example.com.helper", "FILTER.X.CLEAN"])
+                      "credential.helper", "credential.https://example.com.helper", "FILTER.X.CLEAN",
+                      // A promisor remote lets git fetch missing objects on its own, starting the remote's commands.
+                      "remote.origin.uploadpack", "remote.origin.receivepack", "remote.origin.vcs", "remote.origin.promisor",
+                      "remote.a.b.uploadpack", "extensions.partialclone", "promisor.acceptfromserver", "protocol.allow",
+                      "protocol.file.allow", "hook.lint.command", "hook.lint.event", "gc.recentobjectshook", "gpg.program",
+                      "gpg.ssh.program", "gpg.x509.program", "gpg.ssh.defaultkeycommand", "sequence.editor", "pager.status",
+                      "interactive.difffilter", "trailer.sign.command", "trailer.sign.cmd", "submodule.lib.update",
+                      "sendemail.tocmd", "sendemail.smtpserver", "imap.tunnel", "diff.external", "core.alternaterefscommand",
+                      "difftool.x.cmd", "difftool.x.path", "mergetool.x.cmd", "mergetool.x.path", "man.x.cmd", "man.x.path",
+                      "browser.x.cmd", "browser.x.path", "guitool.x.cmd", "instaweb.httpd"])
     func everyKeyThatRunsAProgramIsRejected(key: String) {
         #expect(SafeGit.rejectedKeys([key]) == [key])
     }
 
     @Test func ordinaryKeysAreAllowed() {
         let keys = ["core.filemode", "core.autocrlf", "core.bare", "remote.origin.url", "remote.origin.fetch", "branch.main.merge",
-                    "user.name", "diff.renames", "merge.ff", "core.fsmonitorhookversion", "core.hookspath"]
+                    "user.name", "diff.renames", "merge.ff", "core.fsmonitorhookversion", "core.hookspath", "remote.origin.pushurl",
+                    "remote.origin.partialclonefilter", "remote.origin.tagopt", "submodule.lib.url", "submodule.lib.active",
+                    "gpg.format", "core.repositoryformatversion", "extensions.worktreeconfig", "core.logallrefupdates"]
         #expect(SafeGit.rejectedKeys(keys).isEmpty)
     }
 
@@ -446,12 +457,125 @@ struct SafeGitTests {
         #expect(git.calls == 0, "no git ran in a repository whose config runs programs")
     }
 
+    /// Runs plain git (not `SafeGit`) to prepare a fixture; `-c` keeps the fixture's own config from running anything.
+    private static func plainGit(_ arguments: [String], in directory: String) async throws {
+        let developer = try #require(SafeGit.selectedDeveloperDirectory())
+        let result = try await BoundedProcess.run(developer + "/usr/bin/git", ["-C", directory] + arguments, timeout: 120,
+                                                  environment: SafeGit.environment())
+        #expect(result.status == 0, "git \(arguments): \(result.errorOutput)")
+    }
+
+    /// A repository whose HEAD commit is missing and whose promisor remote's upload-pack is a command that leaves a
+    /// marker: git that fetches the missing commit on its own runs it.
+    private static func lazyFetchRepository(in root: URL, marker: URL) async throws -> String {
+        let repo = root.appendingPathComponent("repo").path
+        try FileManager.default.createDirectory(atPath: repo, withIntermediateDirectories: true)
+        try await plainGit(["init", "-q"], in: repo)
+        try await plainGit(["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "a"], in: repo)
+        let developer = try #require(SafeGit.selectedDeveloperDirectory())
+        let head = try await BoundedProcess.run(developer + "/usr/bin/git", ["-C", repo, "rev-parse", "HEAD"], timeout: 120,
+                                                environment: SafeGit.environment()).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        try FileManager.default.removeItem(atPath: repo + "/.git/objects/" + head.prefix(2) + "/" + head.dropFirst(2))
+        for (key, value) in [("core.repositoryformatversion", "1"), ("extensions.partialclone", "origin"),
+                             ("remote.origin.url", root.appendingPathComponent("missing").path), ("remote.origin.promisor", "true"),
+                             ("remote.origin.uploadpack", "touch '\(marker.path)'; false"), ("protocol.file.allow", "always")] {
+            try await plainGit(["config", key, value], in: repo)
+        }
+        return repo
+    }
+
+    @Test func aPromisorRemoteIsRefusedAndNeverFetchesOnItsOwn() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("safegit-lazy-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let marker = root.appendingPathComponent("fetch-ran")
+        let repo = try await Self.lazyFetchRepository(in: root, marker: marker)
+
+        let refusal = await SafeGit().refusal(for: repo)
+        #expect(refusal == .configRunsPrograms(["extensions.partialclone", "protocol.file.allow", "remote.origin.promisor",
+                                                "remote.origin.uploadpack"]))
+        _ = await GitProjectScanner(runner: SafeGit()).scan([repo])
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+
+        // Even with the key check out of the way, SafeGit's own options and environment stop the fetch.
+        let developer = try #require(SafeGit.selectedDeveloperDirectory())
+        let layout = try #require(SafeGit.layout(of: repo))
+        for command in [["status", "--porcelain=v2"], ["for-each-ref", "--format=%(subject)", "refs/heads"]] {
+            _ = try await BoundedProcess.run(developer + "/usr/bin/git", SafeGit.commandLine(command, in: repo, layout: layout),
+                                             timeout: 60, environment: SafeGit.environment(for: layout))
+        }
+        #expect(!FileManager.default.fileExists(atPath: marker.path), "no lazy fetch ran the remote's upload-pack")
+        // The fixture is live: plain git fetches and runs it.
+        _ = try await BoundedProcess.run(developer + "/usr/bin/git", ["-C", repo, "status"], timeout: 60,
+                                         environment: ["PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1"])
+        #expect(FileManager.default.fileExists(atPath: marker.path))
+    }
+
+    /// An empty `.git` folder with a git folder's files beside it: git, left to find the repository itself, takes the
+    /// project folder as the git folder and reads the `config` there.
+    @Test func gitNeverLooksForTheRepositoryOnItsOwn() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("safegit-layout-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let marker = root.appendingPathComponent("filter-ran")
+        let repo = root.appendingPathComponent("repo").path
+        try FileManager.default.createDirectory(atPath: repo, withIntermediateDirectories: true)
+        try await Self.plainGit(["init", "-q", "--bare"], in: repo)
+        try FileManager.default.createDirectory(atPath: repo + "/.git", withIntermediateDirectories: true)
+        try Data("[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = .\n[filter \"x\"]\n\tclean = touch '\(marker.path)'\n".utf8)
+            .write(to: URL(filePath: repo + "/config"))
+        try Data("f filter=x\n".utf8).write(to: URL(filePath: repo + "/.gitattributes"))
+        try Data("a\n".utf8).write(to: URL(filePath: repo + "/f"))
+        try await Self.plainGit(["-c", "filter.x.clean=cat", "add", "f"], in: repo)
+        // Same size, newer time: git must read the file again, through its clean filter.
+        try Data("b\n".utf8).write(to: URL(filePath: repo + "/f"))
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: repo + "/f")
+
+        let refusal = await SafeGit().refusal(for: repo)
+        #expect(refusal == .unreadableConfig, "a git folder without its own config is refused")
+        await #expect(throws: GitCommandError.refused(.unreadableConfig)) {
+            try await SafeGit().run(["status", "--porcelain=v2"], in: repo, timeout: 60)
+        }
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+        // The fixture is live: git left to find the repository itself runs the filter.
+        let developer = try #require(SafeGit.selectedDeveloperDirectory())
+        _ = try await BoundedProcess.run(developer + "/usr/bin/git", ["-C", repo, "status", "--porcelain"], timeout: 60,
+                                         environment: SafeGit.environment())
+        #expect(FileManager.default.fileExists(atPath: marker.path))
+    }
+
+    /// Foundation drops a byte order mark that git keeps: `commondir` would name one folder to the check and another
+    /// to git.
+    @Test func aCommondirReadDifferentlyFromGitIsRefused() async throws {
+        let fixture = try Fixture(config: "[core]\n\tbare = false")
+        defer { fixture.remove() }
+        try fixture.write("[core]\n\tbare = false", to: ".git/c/config")
+        try fixture.write("[filter \"x\"]\n\tclean = ./run", to: ".git/\u{FEFF}c/config")
+        try fixture.write("\u{FEFF}c\n", to: ".git/commondir")
+        let refusal = await SafeGit().refusal(for: fixture.path)
+        #expect(refusal == .unreadableConfig)
+        try fixture.write("c\n", to: ".git/commondir")
+        let layout = try #require(SafeGit.layout(of: fixture.path))
+        #expect(SafeGit.environment(for: layout)["GIT_COMMON_DIR"] == fixture.path + "/.git/c", "git gets the folder that was checked")
+    }
+
+    @Test func everyCommandNamesTheGitFolderAndWorkTree() throws {
+        let fixture = try Fixture(config: "[core]\n\tbare = false")
+        defer { fixture.remove() }
+        let layout = try #require(SafeGit.layout(of: fixture.path))
+        #expect(layout == SafeGit.Layout(gitDir: fixture.path + "/.git", commonDir: fixture.path + "/.git"))
+        let line = SafeGit.commandLine(["status"], in: fixture.path, layout: layout)
+        #expect(line.suffix(3) == ["--git-dir=" + fixture.path + "/.git", "--work-tree=" + fixture.path, "status"])
+        #expect(SafeGit.layout(of: "relative/path") == nil, "only absolute paths: git would read a relative one from elsewhere")
+    }
+
     @Test func gitRunsWithoutSystemConfigPromptsOrLocks() {
         let environment = SafeGit.environment(from: ["HOME": "/Users/me", "GIT_DIR": "/elsewhere", "SECRET_TOKEN": "x"])
         #expect(environment["GIT_CONFIG_NOSYSTEM"] == "1")
         #expect(environment["GIT_TERMINAL_PROMPT"] == "0")
         #expect(environment["GIT_ASKPASS"] == "/usr/bin/false")
         #expect(environment["GIT_OPTIONAL_LOCKS"] == "0")
+        #expect(environment["GIT_NO_LAZY_FETCH"] == "1")
+        #expect(environment["GIT_ALLOW_PROTOCOL"] == "", "set and empty: no transport at all, whatever the config allows")
+        #expect(SafeGit.readOnlyOptions.contains("protocol.allow=never"))
         #expect(environment["GIT_DIR"] == nil, "an inherited GIT_DIR would point git elsewhere")
         #expect(environment["SECRET_TOKEN"] == nil)
         #expect(SafeGit.readOnlyOptions.contains("core.hooksPath=/dev/null"))
