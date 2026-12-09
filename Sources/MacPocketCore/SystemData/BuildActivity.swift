@@ -15,12 +15,7 @@ public enum BuildActivity {
         let rootPrefix = root.hasSuffix("/") ? root : root + "/"
         var found = Set<String>()
         forEachProcess { pid, name in
-            guard toolNames.contains(name) else { return }
-            var info = proc_vnodepathinfo()
-            guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, Int32(MemoryLayout<proc_vnodepathinfo>.size)) > 0 else { return }
-            let cwd = withUnsafePointer(to: &info.pvi_cdir.vip_path) {
-                $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
-            }
+            guard toolNames.contains(name), let cwd = workingDirectory(of: pid) else { return }
             if cwd == root || cwd.hasPrefix(rootPrefix) { found.insert(name) }
         }
         return found.sorted()
@@ -34,6 +29,16 @@ public enum BuildActivity {
             if names.contains(name) { found.insert(name) }
         }
         return found
+    }
+
+    /// A process's current working directory, or nil when it is gone or belongs to someone else.
+    public static func workingDirectory(of pid: pid_t) -> String? {
+        var info = proc_vnodepathinfo()
+        guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, Int32(MemoryLayout<proc_vnodepathinfo>.size)) > 0 else { return nil }
+        let path = withUnsafePointer(to: &info.pvi_cdir.vip_path) {
+            $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
+        }
+        return path.isEmpty ? nil : path
     }
 
     private static func forEachProcess(_ visit: (pid_t, String) -> Void) {
