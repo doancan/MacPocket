@@ -6567,6 +6567,12 @@
 "Bu arşivle ilgili bir işlem zaten sürüyor." = "Something is already being done with this archive.";
 "Arşivin kaydı yazılamadı (%@); klasör olduğu gibi duruyor ve arşiv silindi." = "The archive’s record couldn’t be saved (%@); the folder is untouched and the archive was deleted.";
 "Arşivin kaydı yazılamadı (%@); klasör olduğu gibi duruyor. Kaydı olmayan arşivi kendin silebilirsin: %@" = "The archive’s record couldn’t be saved (%1$@); the folder is untouched. You can delete the unrecorded archive yourself: %2$@";
+"Arşiv listesi okunamadı (%@). İçindeki kayıtlar kaybolmasın diye arşivleme, geri yükleme ve silme yapılmıyor: %@" = "The list of archives couldn’t be read (%1$@). So that the records in it aren’t lost, nothing is archived, restored or deleted: %2$@";
+"Arşiv bulunamıyor; bulunduğu disk bağlı değil ya da dosya taşınmış veya silinmiş: %@" = "The archive can’t be found; its disk isn’t connected, or the file was moved or deleted: %@";
+"Arşiv bulunamıyor" = "Archive not found";
+"Bulunduğu disk bağlı değil ya da arşiv taşınmış veya silinmiş." = "Its disk isn’t connected, or the archive was moved or deleted.";
+"Listeden Kaldır" = "Remove from List";
+"Kaydı listeden kaldırır. Arşivin diski bağlı değilse kayıt korunur." = "Removes the record from the list. If the archive’s disk isn’t connected, the record is kept.";
 "Klasörde kopyalanamayan özel bir öğe var (adlandırılmış kanal, soket ya da aygıt); hiçbir şey değiştirilmedi. Aracı kapatıp yeniden dene: %@" = "The folder has a special item that can’t be copied (a named pipe, socket or device); nothing was changed. Quit the tool and try again: %@";
 "Klasörde arşivlenemeyen özel bir öğe var (adlandırılmış kanal, soket ya da aygıt); klasör olduğu gibi duruyor: %@" = "The folder has a special item that can’t be archived (a named pipe, socket or device); the folder is left as it was: %@";
 "İlk derlemelerde crate’ler yeniden indirilir; özel kayıt defterlerindeki crate’ler ya da kaynağı silinmiş git bağımlılıkları yeniden alınamazsa ve çevrimdışı çalışırken derleme başarısız olabilir." = "The first builds download crates again; a build can fail if crates from private registries or git dependencies whose source is gone cannot be fetched, or while offline.";

@@ -26,7 +26,14 @@ public struct SystemDataArchiveRecord: Codable, Sendable, Equatable, Identifiabl
     public let createdAt: Date
     /// Missing in records written before formats existed; those archives are `.appleDouble`.
     public let format: SystemDataArchiveFormat?
+    /// Whether the archive was found when the records were read. One on a disk that is not connected, or moved or
+    /// deleted by hand, stays listed (it may be the only copy of the folder) but cannot be restored. Not stored.
+    public internal(set) var isAvailable = true
     public var savedBytes: Int64 { max(0, originalBytes - archiveBytes) }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, originalPath, archivePath, originalBytes, archiveBytes, createdAt, format
+    }
 }
 
 public enum SystemDataArchiveError: Error, LocalizedError, Equatable {
@@ -46,6 +53,10 @@ public enum SystemDataArchiveError: Error, LocalizedError, Equatable {
     case recordNotSaved(reason: String, leftoverArchive: String?)
     case inProgress
     case specialFile(String)
+    /// The list of archives exists but cannot be read (damaged, or written by a newer version); nothing that
+    /// would rewrite it is done, or the records it holds would be lost.
+    case manifestUnreadable(path: String, reason: String)
+    case archiveUnavailable(String)
 
     public var errorDescription: String? {
         switch self {
@@ -69,6 +80,10 @@ public enum SystemDataArchiveError: Error, LocalizedError, Equatable {
         case .inProgress: String(localized: "Bu arşivle ilgili bir işlem zaten sürüyor.")
         case .specialFile(let path):
             String(localized: "Klasörde arşivlenemeyen özel bir öğe var (adlandırılmış kanal, soket ya da aygıt); klasör olduğu gibi duruyor: \(path)")
+        case .manifestUnreadable(let path, let reason):
+            String(localized: "Arşiv listesi okunamadı (\(reason)). İçindeki kayıtlar kaybolmasın diye arşivleme, geri yükleme ve silme yapılmıyor: \(path)")
+        case .archiveUnavailable(let path):
+            String(localized: "Arşiv bulunamıyor; bulunduğu disk bağlı değil ya da dosya taşınmış veya silinmiş: \(path)")
         }
     }
 }
@@ -120,15 +135,36 @@ public actor SystemDataArchiver {
 
     // MARK: Records
 
-    public func records() -> [SystemDataArchiveRecord] {
-        guard let data = try? Data(contentsOf: manifest) else { return [] }
-        return ((try? Self.decoder.decode([SystemDataArchiveRecord].self, from: data)) ?? []).filter {
-            FileManager.default.fileExists(atPath: $0.archivePath)
+    /// Every record, those whose archive cannot be found included (marked unavailable).
+    /// - Throws: ``SystemDataArchiveError/manifestUnreadable(path:reason:)`` when the list exists but cannot be read.
+    public func records() throws -> [SystemDataArchiveRecord] {
+        try load().map { record in
+            var record = record
+            record.isAvailable = FileManager.default.fileExists(atPath: record.archivePath)
+            return record
         }
     }
 
+    /// What is stored, as it is. Only a missing list is empty; anything else that cannot be read stops the caller
+    /// before it changes anything, since writing a list built from it would drop the records it holds.
+    private func load() throws -> [SystemDataArchiveRecord] {
+        let data: Data
+        do { data = try Data(contentsOf: manifest) } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return []
+        } catch {
+            throw SystemDataArchiveError.manifestUnreadable(path: manifest.path, reason: error.localizedDescription)
+        }
+        do { return try Self.decoder.decode([SystemDataArchiveRecord].self, from: data) } catch {
+            throw SystemDataArchiveError.manifestUnreadable(path: manifest.path, reason: error.localizedDescription)
+        }
+    }
+
+    /// Writes the list, keeping the one it replaces beside it (`<name>.previous.json`) so a bad write can be undone.
     private func save(_ records: [SystemDataArchiveRecord]) throws {
         try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if FileManager.default.fileExists(atPath: manifest.path) {
+            try Data(contentsOf: manifest).write(to: Self.previousManifest(of: manifest), options: .atomic)
+        }
         try Self.writeDurably(Self.encoder.encode(records), to: manifest)
     }
 
@@ -165,6 +201,10 @@ public actor SystemDataArchiver {
         renamed = true
     }
 
+    static func previousManifest(of manifest: URL) -> URL {
+        manifest.deletingPathExtension().appendingPathExtension("previous.json")
+    }
+
     // MARK: Archive
 
     /// - Parameter folder: a canonical absolute folder path measured by the scanner.
@@ -179,6 +219,8 @@ public actor SystemDataArchiver {
         guard before.fingerprint.hardLinked == 0 else { throw SystemDataArchiveError.sharedFiles }
         let format: SystemDataArchiveFormat = before.hasAppleDoubleNames ? .exactNames : .appleDouble
         if format == .exactNames, let item = Self.firstItemWithMetadata(under: path) { throw SystemDataArchiveError.metadataWouldBeLost(item) }
+
+        _ = try load()   // an unreadable list is found before anything is packed or removed
 
         let parent = folder.deletingLastPathComponent()
         let archives = parent.appending(path: Self.folderName, directoryHint: .isDirectory)
@@ -209,7 +251,7 @@ public actor SystemDataArchiver {
         // ends the record is busy, so the archive cannot be deleted or restored while the folder is going away.
         busyRecords.insert(id)
         defer { busyRecords.remove(id) }
-        do { try save(records() + [record]) } catch { throw Self.discardUnrecorded(final, reason: error.localizedDescription) }
+        do { try save(load() + [record]) } catch { throw Self.discardUnrecorded(final, reason: error.localizedDescription) }
         // The verified archive is kept even when removal fails: removal can stop partway (a file the person may
         // not delete), and then the archive is the only complete copy.
         let request = FileTrashRequest(url: folder, identity: identity, root: parent)
@@ -232,9 +274,11 @@ public actor SystemDataArchiver {
     public func restore(_ record: SystemDataArchiveRecord) async throws {
         guard busyRecords.insert(record.id).inserted else { throw SystemDataArchiveError.inProgress }
         defer { busyRecords.remove(record.id) }
+        _ = try load()   // the record is removed from the list at the end; an unreadable list stops it first
         let target = URL(fileURLWithPath: record.originalPath)
         guard lstatIdentity(target.path) == nil else { throw SystemDataArchiveError.targetExists }
         let archive = URL(fileURLWithPath: record.archivePath)
+        guard FileManager.default.fileExists(atPath: archive.path) else { throw SystemDataArchiveError.archiveUnavailable(archive.path) }
         let format = record.format ?? .appleDouble
         // Unpacked next to the archive first (same volume as the target), so a bad result never lands in place.
         let staging = archive.deletingLastPathComponent().appending(path: ".restore-\(record.id.prefix(8))", directoryHint: .isDirectory)
@@ -263,17 +307,37 @@ public actor SystemDataArchiver {
         }
         rmdir(staging.path)   // empty now; a leftover empty hidden folder is harmless and reused next time
 
-        try save(records().filter { $0.id != record.id })
+        try save(load().filter { $0.id != record.id })
         do { try FileManager.default.removeItem(at: archive) } catch {
             throw SystemDataArchiveError.archiveNotRemoved(path: archive.path, reason: error.localizedDescription)
         }
     }
 
-    /// Gives the space up for good: the archive goes and the folder is not coming back.
+    /// Gives the space up for good: the archive goes and the folder is not coming back. A record is only taken off
+    /// the list without its archive when the archive is known to be gone (deleted or moved by hand) from a disk that
+    /// is connected; when that is not certain (a disk that is not connected, a folder that cannot be read) the
+    /// record is kept, since the archive may be the only copy of the folder.
     public func deleteArchive(_ record: SystemDataArchiveRecord) throws {
         guard !busyRecords.contains(record.id) else { throw SystemDataArchiveError.inProgress }
-        try FileManager.default.removeItem(atPath: record.archivePath)
-        try save(records().filter { $0.id != record.id })
+        let stored = try load()
+        var info = stat()
+        if lstat(record.archivePath, &info) == 0 {
+            try FileManager.default.removeItem(atPath: record.archivePath)
+        } else if errno != ENOENT || !Self.volumeIsConnected(record.archivePath) {
+            throw SystemDataArchiveError.archiveUnavailable(record.archivePath)
+        }
+        try save(stored.filter { $0.id != record.id })
+    }
+
+    /// Archive paths are canonical, so one on another disk starts with `/Volumes/<name>`, which is a mount point
+    /// (another device than `/Volumes`) only while that disk is connected; a folder left there after a disk went
+    /// away does not count. Any other path is on the startup disk.
+    static func volumeIsConnected(_ path: String) -> Bool {
+        let components = URL(fileURLWithPath: path).pathComponents
+        guard components.count > 2, components[1] == "Volumes" else { return true }
+        var volume = stat(), volumes = stat()
+        guard stat("/Volumes/\(components[2])", &volume) == 0, stat("/Volumes", &volumes) == 0 else { return false }
+        return volume.st_dev != volumes.st_dev
     }
 
     // MARK: Survey

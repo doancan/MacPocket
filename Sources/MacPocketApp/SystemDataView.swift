@@ -613,9 +613,20 @@ private struct SystemDataProjectsTab: View {
                                     .lineLimit(1).truncationMode(.middle)
                             }
                             Spacer()
+                            if !record.isAvailable {
+                                Label("Arşiv bulunamıyor", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                                    .help("Bulunduğu disk bağlı değil ya da arşiv taşınmış veya silinmiş.")
+                                    .accessibilityHint(Text("Bulunduğu disk bağlı değil ya da arşiv taşınmış veya silinmiş."))
+                            }
                             Text("\(byteText(record.originalBytes)) → \(byteText(record.archiveBytes))").font(.caption).monospacedDigit().foregroundStyle(Color.readableSecondary)
                             Button("Geri Yükle") { Task { await model.restore(record) } }
-                            Button("Arşivi Sil", role: .destructive) { Task { await model.deleteArchive(record) } }
+                                .disabled(!record.isAvailable)
+                            if record.isAvailable {
+                                Button("Arşivi Sil", role: .destructive) { Task { await model.deleteArchive(record) } }
+                            } else {
+                                Button("Listeden Kaldır") { Task { await model.deleteArchive(record) } }
+                                    .help("Kaydı listeden kaldırır. Arşivin diski bağlı değilse kayıt korunur.")
+                            }
                         }
                     }
                 }
