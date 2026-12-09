@@ -32,10 +32,9 @@ final class SystemDataAutomationService {
         var state = SystemDataAutomationState.load(from: defaults)
         let free = settings.lowSpaceClean ? (try? VolumeCapacity.read())?.availableBytes : nil
         // Back above the line: the next fall below it may clean again.
-        if state.lowSpaceCleanFired, let free, free >= settings.lowSpaceCleanBytes {
-            state.lowSpaceCleanFired = false
-            state.save(to: defaults)
-        }
+        let before = state
+        SystemDataAutomationPolicy.resetLowSpaceCleanIfRecovered(settings, state: &state, freeBytes: free)
+        if state != before { state.save(to: defaults) }
         let lowSpace = SystemDataAutomationPolicy.isLowSpaceCleanDue(settings, state: state, freeBytes: free)
             && now.timeIntervalSince(state.lastLowSpaceScan ?? .distantPast) >= Self.lowSpaceRetryInterval
         guard SystemDataAutomationPolicy.isScanDue(settings, state: state, now: now) || lowSpace else { return }
@@ -56,7 +55,10 @@ final class SystemDataAutomationService {
         var finished: SystemDataReport?
         let kept = SystemDataViewModel.keptPaths(in: defaults)
         for await event in scanner.scan(hidden: hidden, keptPaths: kept) { if case .finished(let report) = event { finished = report } }
-        guard let report = finished, report.complete else { return }
+        guard let report = finished, report.complete else {
+            await tellIncompleteLowSpaceScan(settings: settings)
+            return
+        }
         SystemDataSummary(report: report).save(to: defaults, file: SystemDataSummary.fileURL)
 
         let remember = defaults.object(forKey: SystemDataViewModel.rememberChangesKey) as? Bool ?? true
@@ -68,6 +70,27 @@ final class SystemDataAutomationService {
                                                         watching: false, now: Date())
         for action in actions { await perform(action, report: report, state: &state, remember: remember) }
         state.save(to: defaults)
+    }
+
+    /// A low-space clean waits for a complete scan. When the scan could not finish, say so once per episode and
+    /// put it in the history, so the clean not running is never silent.
+    private func tellIncompleteLowSpaceScan(settings: SystemDataAutomationSettings) async {
+        var state = SystemDataAutomationState.load(from: defaults)
+        let free = (try? VolumeCapacity.read())?.availableBytes
+        guard SystemDataAutomationPolicy.shouldTellIncompleteLowSpaceScan(settings, state: &state, freeBytes: free) else { return }
+        state.save(to: defaults)
+        let message = SystemDataLowSpaceNotice.incompleteLowSpaceScan
+        if defaults.object(forKey: SystemDataViewModel.rememberChangesKey) as? Bool ?? true {
+            let record = SystemDataDeletionRecord(date: Date(), itemID: SystemDataLowSpaceNotice.incompleteScanRecordID,
+                                                  title: String(localized: "Otomatik temizlik"), bytes: 0, paths: [],
+                                                  status: .skipped, reason: message)
+            do {
+                _ = try await store.update { $0.recordDeletion(record) }
+            } catch {
+                Self.logger.error("Could not save the removal history: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        await notify(id: "lowSpaceCleanIncomplete", title: String(localized: "Boş alan azaldı"), body: message)
     }
 
     private func perform(_ action: SystemDataAutomationAction, report: SystemDataReport,

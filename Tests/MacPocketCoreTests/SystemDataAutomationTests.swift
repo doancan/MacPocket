@@ -55,6 +55,31 @@ import MacPocketTestSupport
         #expect(SystemDataAutomationPolicy.decide(settings: on, state: &state, report: report(freeGB: 9), history: .init(), watching: false, now: now).count == 1)
     }
 
+    @Test func anIncompleteScanIsToldOncePerLowSpaceEpisode() {
+        let on = settings { $0.lowSpaceClean = true; $0.lowSpaceCleanGigabytes = 20 }
+        var state = SystemDataAutomationState()
+        let low = 8 * Self.gb
+        #expect(SystemDataAutomationPolicy.shouldTellIncompleteLowSpaceScan(on, state: &state, freeBytes: low))
+        // The hourly retries end incomplete again; they stay quiet.
+        #expect(!SystemDataAutomationPolicy.shouldTellIncompleteLowSpaceScan(on, state: &state, freeBytes: low))
+        // Back above the line the episode is over, so the next fall may speak again.
+        SystemDataAutomationPolicy.resetLowSpaceCleanIfRecovered(on, state: &state, freeBytes: 30 * Self.gb)
+        #expect(!state.lowSpaceIncompleteTold)
+        #expect(SystemDataAutomationPolicy.shouldTellIncompleteLowSpaceScan(on, state: &state, freeBytes: low))
+    }
+
+    @Test func anIncompleteScanSaysNothingWhenNoCleanWasWaiting() {
+        var state = SystemDataAutomationState()
+        let off = settings { $0.dailyScan = true }
+        #expect(!SystemDataAutomationPolicy.shouldTellIncompleteLowSpaceScan(off, state: &state, freeBytes: 1 * Self.gb))
+        let on = settings { $0.lowSpaceClean = true; $0.lowSpaceCleanGigabytes = 20 }
+        #expect(!SystemDataAutomationPolicy.shouldTellIncompleteLowSpaceScan(on, state: &state, freeBytes: 50 * Self.gb), "plenty of space")
+        #expect(!SystemDataAutomationPolicy.shouldTellIncompleteLowSpaceScan(on, state: &state, freeBytes: nil), "unreadable capacity")
+        state.lowSpaceCleanFired = true
+        #expect(!SystemDataAutomationPolicy.shouldTellIncompleteLowSpaceScan(on, state: &state, freeBytes: 8 * Self.gb), "the clean already ran")
+        #expect(!state.lowSpaceIncompleteTold)
+    }
+
     @Test func alertsAndCleanNeverRunForAScanTheUserIsWatching() {
         let all = settings { $0.lowSpaceAlert = true; $0.growthAlert = true; $0.weeklySummary = true; $0.autoClean = true }
         var state = SystemDataAutomationState()
