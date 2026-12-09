@@ -75,7 +75,7 @@ enum ForgottenText {
         case .ollama?, .lmStudio?:
             return String(localized: "Yüklü model bellekten çıkar; yarım kalan yanıtlar kaybolur. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz.")
         case .jupyterKernel?:
-            return String(localized: "Jupyter çekirdeği de durur ve kaydedilmemiş notebook durumu kaybolur: değişkenler ve yüklenen veriler yeniden hesaplanmalı. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz.")
+            return String(localized: "Jupyter çekirdeği durur ve kaydedilmemiş notebook durumu kaybolur: değişkenler ve yüklenen veriler yeniden hesaplanmalı. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz.")
         default: break
         }
         return String(localized: "Süreç ve başlattıkları önce kibarca, yanıt vermezlerse zorla durdurulur. Kaydedilmemiş işler kaybolabilir.")

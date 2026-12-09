@@ -140,6 +140,9 @@ public struct ForgottenStopReport: Equatable, Sendable {
 
     public let members: [Member]
     public let simulatorFailure: SimulatorControlFailure?
+    /// Refused as a whole: the live tree reaches a container VM or work held in memory, and the person did not see the
+    /// warning that names the loss.
+    public var needsConfirmation = false
 
     public var summary: Summary {
         if simulatorFailure != nil { return .failed }
@@ -162,7 +165,7 @@ public struct ForgottenStopReport: Equatable, Sendable {
 /// A simulator is shut down with simctl; its daemons are never signalled. A stop the person did not confirm in the app
 /// (an automatic one, or Stop in a notification) that would reach a container VM (Docker, OrbStack) or work held in
 /// memory (a notebook kernel, a model server), recorded or found in the live tree, is refused as a whole. A `python`
-/// whose arguments cannot be read then counts as a kernel.
+/// or `java` whose arguments cannot be read then counts as such work.
 public struct ForgottenStopper: Sendable {
     private let table: any ProcessTableReading
     private let signals: any ProcessSignaling & Sendable
@@ -194,8 +197,8 @@ public struct ForgottenStopper: Sendable {
         self.simulatorGrace = simulatorGrace
     }
 
-    /// - Parameter confirmed: the person confirmed this stop in the app. Only such a stop may reach a container VM or
-    ///   work held in memory.
+    /// - Parameter confirmed: the person confirmed this stop in the app after the warning that names what is lost. Only
+    ///   such a stop may reach a container VM or work held in memory.
     public func stop(_ finding: ForgottenFinding, confirmed: Bool = true) async -> ForgottenStopReport {
         if let simulator = finding.simulator, simulator.launchdPID == finding.key.root.pid,
            finding.allowedActions.contains(.shutdownSimulator(udid: simulator.udid)) {
@@ -263,7 +266,9 @@ public struct ForgottenStopper: Sendable {
         let rootPID = finding.key.root.pid
         if !confirmed && (finding.needsExplicitConfirmation || targets.contains { needsConfirmation($0.row) }) {
             for target in targets { results[target.row.pid] = (target.row.identity, .refused) }
-            return Self.report(results, rootPID: rootPID)
+            var report = Self.report(results, rootPID: rootPID)
+            report.needsConfirmation = true
+            return report
         }
 
         // Leaves first, root last. Recorded orphans have no depth; they go before the root.

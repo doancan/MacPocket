@@ -138,6 +138,15 @@ final class ForgottenPresetTests: XCTestCase {
         XCTAssertEqual(reader.reads.withLock { $0 }.count, 4)
     }
 
+    func testArgumentsThatCouldNotBeReadAreReadAgainNextPass() {
+        let reader = FakeReader([:])
+        let processes = [entry(12, "/opt/homebrew/bin/python3")]
+        var cache = ForgottenArgumentPresets()
+        XCTAssertEqual(cache.presets(for: processes, userID: Self.user, reader: reader) { _ in (1_000, 0) }, [:])
+        XCTAssertEqual(cache.presets(for: processes, userID: Self.user, reader: reader) { _ in (1_000, 0) }, [:])
+        XCTAssertEqual(reader.reads.withLock { $0 }, [12, 12], "a failed read is not remembered as no preset")
+    }
+
     func testAProcessWhosePIDChangedHandsWhileReadIsLeftOutAndReadAgain() {
         let reader = FakeReader([10: ["java", ForgottenPreset.gradleDaemonMainClass]])
         let processes = [entry(10, "/usr/bin/java")]

@@ -6225,7 +6225,7 @@
 "Docker sanal makinesi" = "Docker virtual machine";
 "OrbStack sanal makinesi" = "OrbStack virtual machine";
 "Yüklü model bellekten çıkar; yarım kalan yanıtlar kaybolur. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz." = "The loaded model is unloaded from memory; unfinished responses are lost. MacPocket never stops this on its own.";
-"Jupyter çekirdeği de durur ve kaydedilmemiş notebook durumu kaybolur: değişkenler ve yüklenen veriler yeniden hesaplanmalı. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz." = "The Jupyter kernel stops too, and unsaved notebook state is lost: variables and loaded data must be computed again. MacPocket never stops this on its own.";
+"Jupyter çekirdeği durur ve kaydedilmemiş notebook durumu kaybolur: değişkenler ve yüklenen veriler yeniden hesaplanmalı. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz." = "The Jupyter kernel stops and unsaved notebook state is lost: variables and loaded data must be computed again. MacPocket never stops this on its own.";
 "Aygıt Klasörünü Finder’da Göster" = "Show Device Folder in Finder";
 "Aygıtı Sil…" = "Delete Device…";
 "Açık aygıtta" = "On a running device";
@@ -6590,3 +6590,4 @@
 "Klasörde arşivlenemeyen özel bir öğe var (adlandırılmış kanal, soket ya da aygıt); klasör olduğu gibi duruyor: %@" = "The folder has a special item that can’t be archived (a named pipe, socket or device); the folder is left as it was: %@";
 "İlk derlemelerde crate’ler yeniden indirilir; özel kayıt defterlerindeki crate’ler ya da kaynağı silinmiş git bağımlılıkları yeniden alınamazsa ve çevrimdışı çalışırken derleme başarısız olabilir." = "The first builds download crates again; a build can fail if crates from private registries or git dependencies whose source is gone cannot be fetched, or while offline.";
 "Eklentiler kendiliğinden yeniden kurulmaz (VS Code’da yalnız Ayarlar Eşitleme açıksa kurulur); VSIX dosyasıyla kurulanlar yeniden indirilemez." = "Extensions are not reinstalled automatically (in VS Code only when Settings Sync is on); ones installed from a VSIX file cannot be downloaded again.";
+"%@ durdurulmadı: altında bir Jupyter çekirdeği, model ya da sanal makine çalışıyor. Liste güncellenince yeniden dene; MacPocket önce neyin kaybolacağını söyler." = "%@ was not stopped: a Jupyter kernel, model or virtual machine is running under it. Try again once the list updates; MacPocket first says what would be lost.";

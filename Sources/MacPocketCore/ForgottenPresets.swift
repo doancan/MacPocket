@@ -149,10 +149,10 @@ public struct ForgottenArgumentPresets: Sendable {
             if let cached = known[entry.identity] {
                 preset = cached
             } else {
-                let arguments = reader.arguments(of: entry.pid)
-                guard let start = startTime(entry.pid), start == (entry.identity.startSeconds, entry.identity.startMicroseconds)
-                else { continue }
-                preset = arguments.flatMap(ForgottenPreset.recognize(arguments:))
+                // Arguments that could not be read are not remembered as "no preset": the next pass reads them again.
+                guard let arguments = reader.arguments(of: entry.pid), let start = startTime(entry.pid),
+                      start == (entry.identity.startSeconds, entry.identity.startMicroseconds) else { continue }
+                preset = ForgottenPreset.recognize(arguments: arguments)
             }
             fresh[entry.identity] = preset
             if let preset { result[entry.pid] = preset }
