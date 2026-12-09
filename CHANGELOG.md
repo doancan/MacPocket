@@ -6,38 +6,17 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 ## Unreleased
 
 ### Features
-- **Developer:** A new Developer page in the sidebar gathers developer tools in Storage Location, Simulators and Projects tabs.
-- **Keep Awake:** An optional "Resume after restart" setting turns Keep Awake back on after a quit or restart, with the same settings and the time left.
-- **Forgotten Processes:** Xcode helpers, Gradle and Kotlin daemons, Jupyter kernels, Ollama, LM Studio, Docker and OrbStack appear by name, with their memory.
-- **Forgotten Processes:** Docker and OrbStack virtual machines are never stopped automatically; stopping one asks first every time.
-- **Disk Cleaner:** Build folders of projects untouched for 30 days, with a lockfile, clean pushed git and no open editor, are safe to clean.
-- **Disk Cleaner:** Build folders of git worktrees whose branch is merged and that have no changes are safe to clean.
-- **Disk Cleaner:** When free space drops below a threshold you choose, the safe cleanup can run and say how much more confirming would free.
+- **Developer:** A new Developer page: move Xcode and package caches to an external drive, manage simulators, and see your git projects and dev servers.
+- **Disk Cleaner:** Knows developer data: idle project build folders, merged worktrees, old simulator runtimes, Docker and Gradle.
+- **Disk Cleaner:** An optional safe clean runs on its own when free space drops below a threshold you choose.
+- **Port Manager:** Shows each server's project and type, opens it in the browser and gives a QR code to open it from a phone.
+- **Forgotten Processes:** Names Xcode helpers, Gradle, Jupyter, Ollama and Docker; virtual machines and kernels are never stopped on their own.
+- **Keep Awake:** An optional "Resume after restart" setting turns Keep Awake back on after a quit or restart, with the time left.
+
+### Improved
+- **Disk Cleaner:** Each removal shows whether it was removed, skipped or failed and why; Safe rows are checked again right before removal.
 - **Disk Cleaner:** The Trash of external APFS drives can be listed; exFAT and FAT drives are marked as unsuited to development.
-- **Developer:** The Simulators tab lists simulators by runtime with their size and last use; boot or shut one down in one click.
-- **Developer:** On a running simulator, open a deep link, send a push notification, reset privacy permissions or open an app’s data folder.
-- **Developer:** Recent links and sent push payloads are kept for the next time.
-- **Developer:** A clean 9:41 status bar for screenshots, turned back off from the same menu.
-- **Developer:** Erase or delete a simulator after a confirmation that shows its size; a running one is never erased.
-- **Developer:** Delete Unavailable removes simulators whose runtime is no longer installed.
-- **Developer:** Storage Location moves Xcode build data, archives and big package and model caches to an external APFS drive.
-- **Developer:** Each tool moves through its own setting, falls back to the Mac when the drive is unplugged and returns when it’s plugged in.
-- **Developer:** Undo All restores every tool’s old setting; old copies are removed only when you confirm.
-- **Developer:** The Projects tab finds the git repositories in your project folders and shows each one’s branch, changes and ahead/behind count.
-- **Developer:** Projects lists branches never pushed, stashes and worktrees already merged into the default branch, with a filter for what needs attention.
-- **Developer:** Each project shows its build folder size from the last Disk Cleaner scan and opens in Finder, a terminal or an editor.
-- **Developer:** Projects skips a repository whose own git settings would run programs, or that belongs to another user, and says why.
-- **Port Manager:** Each listening process shows its project folder and the server it runs (Vite, Next.js, Rails, Ollama…), with an Open button.
-- **Port Manager:** Servers reachable from the network show their address on your network and a QR code to open them on a phone.
-- **Port Manager:** Stopping a process first checks its PID still belongs to the same process; stopping Ollama or LM Studio warns the model unloads.
-- **Developer:** The Projects tab lists the development servers running in your projects, with their port and an Open button.
-- **Disk Cleaner:** Outdated simulator runtimes unused for 30 days, which no installed SDK needs, are safe to remove with simctl.
-- **Disk Cleaner:** Old device support folders are safe to remove; the newest of each device and your paired devices' versions stay.
-- **Disk Cleaner:** SwiftUI preview devices are removed with simctl while Xcode is closed, and the compilation cache has its own row.
-- **Disk Cleaner:** Xcode archives are never removed in one go; only older builds of a version with a newer archive are offered.
-- **Disk Cleaner:** Each removal shows whether it was removed, skipped or failed and why, and Safe rows are checked again right before removal.
-- **Disk Cleaner:** Docker rows clear old build cache, untagged images and old stopped containers, keep images your Compose files use and show the disk file size.
-- **Disk Cleaner:** Finds unused Gradle, NDK, Flutter, Playwright and Terraform versions by what your projects use, and cleans Homebrew, uv and Next.js caches.
+- **Port Manager:** Stopping a process first checks it is still the same process; stopping Ollama or LM Studio warns that the model unloads.
 
 ### Fixed
 - **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.
@@ -48,13 +27,11 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Disk Cleaner:** Removing coding session logs keeps Claude Code’s memory notes and warns that the sessions can no longer be resumed.
 - **Disk Cleaner:** Go caches are cleaned with “go clean” and read-only folders are no longer left half-deleted; a partial removal says what is left.
 - **Disk Cleaner:** Homebrew, MacPorts and version manager installations are explained but no longer offered for removal as unexplained folders.
-- **Disk Cleaner:** Editor extensions, Cargo and Go caches now warn what a removal costs before you confirm.
+- **Disk Cleaner:** Editor extensions, Cargo and Go caches warn what a removal costs, and editor extensions stay while VS Code or Cursor is open.
 - **Keep Awake:** The end time is always shown in 24-hour form, such as 07:05, whatever the system clock setting.
 - **Disk Cleaner:** With Move to Trash chosen, the automatic clean now says the files moved to the Trash and the space is freed when it is emptied.
 - **Disk Cleaner:** Archiving saves the archive’s record before the folder is removed, so a nearly full disk can no longer leave an archive unlisted.
-- **Disk Cleaner:** Editor extensions are no longer removed while VS Code or Cursor is open.
 - **Disk Cleaner:** An unreadable archive list stops changes instead of being overwritten, and archives on a disconnected disk stay listed.
-- **Forgotten Processes:** A Jupyter server with a running kernel is never stopped automatically; stopping it asks first and says unsaved notebook state is lost.
 
 ## 1.3.5 — December 8, 2026
 
