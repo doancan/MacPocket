@@ -881,7 +881,7 @@ private struct AwakeMenuDetail: View {
                 if let end = session.endsAt {
                     Text(timerInterval: Date()...max(Date(), end), countsDown: true)
                         .font(.title).monospacedDigit()
-                    Text("Bitiş \(end.formatted(date: .omitted, time: .shortened))").font(.caption).foregroundStyle(.secondary)
+                    Text("Bitiş \(pocketClockTime(end))").font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text("Süresiz").font(.title)
                     Text("Durdurana kadar").font(.caption).foregroundStyle(.secondary)
