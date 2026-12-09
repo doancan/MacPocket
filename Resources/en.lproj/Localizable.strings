@@ -1411,7 +1411,11 @@
 "Kendi kullanıcının süreçlerinden hiçbiri bağlantı beklemiyor." = "None of your processes is waiting for connections.";
 "Otomatik yenile" = "Auto refresh";
 "PID %d artık çalışmıyor veya başka bir kullanıcıya ait." = "PID %d is no longer running or belongs to another user.";
-"PID %d · port %@. %@ Sistem için kritik süreçler sonlandırılmaz." = "PID %1$d · port %2$@. %3$@ Processes critical to the system aren’t stopped.";
+"%@PID %d · port %@. %@ Sistem için kritik süreçler sonlandırılmaz." = "%1$@PID %2$d · port %3$@. %4$@ Processes critical to the system aren’t stopped.";
+"%@ durur; içinde çalışan tüm konteynerler kapanır ve yazılmamış veriler kaybolabilir." = "%@ stops; every container running in it shuts down and unsaved data can be lost.";
+"%@ durur; çalışan konteyner yok." = "%@ stops; no containers are running.";
+"%@ ve %lld tane daha" = "%1$@ and %2$lld more";
+"%@ durur; %lld çalışan konteyner kapanır: %@." = "%1$@ stops; %2$lld running containers shut down: %3$@.";
 "Kaydedilmemiş veriler kaybolabilir." = "Unsaved data may be lost.";
 "Port Yöneticisi" = "Port Manager";
 "Portu kopyala" = "Copy Port";
