@@ -52,6 +52,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Keep Awake:** The end time is always shown in 24-hour form, such as 07:05, whatever the system clock setting.
 - **Disk Cleaner:** With Move to Trash chosen, the automatic clean now says the files moved to the Trash and the space is freed when it is emptied.
 - **Disk Cleaner:** Archiving saves the archive’s record before the folder is removed, so a nearly full disk can no longer leave an archive unlisted.
+- **Disk Cleaner:** Editor extensions are no longer removed while VS Code or Cursor is open.
 
 ## 1.3.5 — December 8, 2026
 
