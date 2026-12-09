@@ -153,7 +153,7 @@ import Testing
     }, processes: @escaping @Sendable (String) -> [String] = { _ in [] }, running: [String] = [], now: Date = Date()) async -> SystemDataReport {
         let temp = home.appending(path: "tmp", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
-        var environment = SystemDataEnvironment(home: home, temporaryDirectory: temp, run: { _, _ in nil },
+        var environment = SystemDataEnvironment(home: home, systemRoot: home.appending(path: "system"), temporaryDirectory: temp, run: { _, _ in nil },
                                                 capacity: { nil }, runningApplications: { running.map { RunningApplicationInfo(bundleID: $0, name: $0) } })
         environment.processesInside = processes
         environment.now = { now }
@@ -440,7 +440,8 @@ import Testing
         }
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         func scan(on: Bool) async -> [SystemDataItem] {
-            var environment = SystemDataEnvironment(home: home, temporaryDirectory: home.appending(path: "tmp"), run: { executable, _ in
+            var environment = SystemDataEnvironment(home: home, systemRoot: root.appending(path: "system"),
+                                                    temporaryDirectory: home.appending(path: "tmp"), run: { executable, _ in
                 executable == "/usr/bin/tmutil"
                     ? #"<plist version="1.0"><dict><key>Destinations</key><array><dict><key>MountPoint</key><string>\#(backup.path)</string></dict></array></dict></plist>"#
                     : nil
