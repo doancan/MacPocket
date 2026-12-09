@@ -195,6 +195,11 @@ private struct PortOwnerRow: View {
     private var networkURL: URL? { owner.sockets.lazy.compactMap { $0.networkURL(lanAddress: lanAddress) }.first }
     /// Opening a page is offered up front for servers that serve pages; any other TCP port has it in the menu.
     private var opensPages: Bool { server.servesPages }
+    private var reachableFromNetwork: Bool { server.kind?.isReachableFromNetwork == true }
+
+    private func sharedAddress(_ url: URL) -> SharedAddress {
+        SharedAddress(url: url, name: server.kind?.displayName ?? owner.command, opensInBrowser: server.servesPages)
+    }
 
     var body: some View {
         let application = NSRunningApplication(processIdentifier: owner.pid)
@@ -238,8 +243,8 @@ private struct PortOwnerRow: View {
                     .help(Text(verbatim: localURL.absoluteString))
                     .accessibilityLabel(Text("\(server.kind?.displayName ?? owner.command) tarayıcıda aç"))
             }
-            if opensPages, let networkURL {
-                Button { share(SharedAddress(url: networkURL, name: server.kind?.displayName ?? owner.command)) } label: {
+            if reachableFromNetwork, let networkURL {
+                Button { share(sharedAddress(networkURL)) } label: {
                     Label("Ağ adresini göster", systemImage: "qrcode").labelStyle(.iconOnly)
                 }
                 .controlSize(.small)
@@ -254,11 +259,11 @@ private struct PortOwnerRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .contextMenu {
-            if let localURL {
+            if let localURL, server.kind?.servesPages != false {
                 Button("Tarayıcıda aç (\(localURL.host() ?? ""):\(localURL.port ?? 0))") { NSWorkspace.shared.open(localURL) }
             }
             if let networkURL {
-                Button("Ağ adresini göster…") { share(SharedAddress(url: networkURL, name: server.kind?.displayName ?? owner.command)) }
+                Button("Ağ adresini göster…") { share(sharedAddress(networkURL)) }
             }
             Button("Portu kopyala") {
                 NSPasteboard.general.clearContents()

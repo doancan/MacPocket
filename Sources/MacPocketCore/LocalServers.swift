@@ -23,8 +23,12 @@ public enum DevServerKind: String, CaseIterable, Sendable {
 
     public var displayName: String { rawValue }
 
-    /// Serves pages a browser shows; model servers answer an API instead.
-    public var servesPages: Bool { !isModelServer }
+    /// Serves pages a browser shows; model servers answer an API and Metro a bundle for the app, so a browser
+    /// has nothing to show for them.
+    public var servesPages: Bool { !isModelServer && self != .metro }
+
+    /// Another device on the network reaches the server: a phone loads the Metro bundle, a browser opens a page.
+    public var isReachableFromNetwork: Bool { !isModelServer }
 
     /// Holds a language model in memory; stopping it unloads the model.
     public var isModelServer: Bool { self == .ollama || self == .lmStudio }

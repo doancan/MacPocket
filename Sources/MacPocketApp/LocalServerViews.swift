@@ -15,6 +15,8 @@ struct DevServerTag: View {
 struct SharedAddress: Identifiable, Hashable {
     let url: URL
     let name: String
+    /// False for a server a browser has no page of (Metro): the address is for an app on another device.
+    var opensInBrowser = true
     var id: URL { url }
 }
 
@@ -61,7 +63,7 @@ struct SharedAddressSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("Tarayıcıda Aç") { NSWorkspace.shared.open(address.url) }
+                if address.opensInBrowser { Button("Tarayıcıda Aç") { NSWorkspace.shared.open(address.url) } }
                 Button("Kapat") { dismiss() }.keyboardShortcut(.defaultAction)
             }
         }
