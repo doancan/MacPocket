@@ -39,11 +39,20 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Disk Temizleyici:** Xcode arşivleri topluca silinmez; yalnız daha yeni arşivi olan sürümlerin eski derlemeleri önerilir.
 - **Disk Temizleyici:** Her silme işlemi silindi, atlandı ya da başarısız olarak nedeniyle gösterilir; Güvenli satırlar silmeden hemen önce yeniden denetlenir.
 - **Disk Temizleyici:** Docker satırları eski önbelleği, etiketsiz imajları ve eski konteynerleri temizler; Compose’un kullandığı imajları korur, disk dosyasını gösterir.
+- **Disk Temizleyici:** Kullanılmayan Gradle, NDK, Flutter, Playwright ve Terraform sürümlerini projelerine göre bulur; Homebrew, uv ve Next.js önbelleklerini temizler.
 
 ### Fixed
 - **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.
-- **Disk Temizleyici:** Kullanılmayan Gradle, NDK, Flutter, Playwright ve Terraform sürümlerini projelerine göre bulur; Homebrew, uv ve Next.js önbelleklerini temizler.
 - **Disk Temizleyici:** Oturumları ve kayıtlı girişleriyle bir tarayıcı profili barındıran önbellek klasörü artık güvenle temizlenebilir görünmez.
+- **Disk Temizleyici:** Adlandırılmış kanal ya da soket içeren bir klasörü arşivlemek, bir saate kadar beklemek yerine nedenini söyleyerek durur.
+- **Disk Temizleyici:** Küçült adı ._ ile başlayan dosyaları da sıkıştırır; kaynak çatalı olan bir dosyaya dokunmaz.
+- **Disk Temizleyici:** Arşivleme adı ._ ile başlayan dosyaları da saklar; arşivleme ve geri yükleme her öğeyi denetlemeden hiçbir şeyi silmez.
+- **Disk Temizleyici:** Kodlama oturum kayıtları silinirken Claude Code’un hafıza notları korunur; oturumların artık sürdürülemeyeceği önceden söylenir.
+- **Disk Temizleyici:** Go modül önbelleği “go clean” ile temizlenir, salt okunur klasörler yarım silinmez; kısmen silinen öğe ne kadarının kaldığını söyler.
+- **Disk Temizleyici:** Homebrew, MacPorts ve sürüm yöneticisi kurulumları açıklanır, ancak artık açıklanmayan klasör olarak silinmek üzere sunulmaz.
+- **Disk Temizleyici:** Editör eklentileri, Cargo ve Go önbellekleri onaylamadan önce silmenin neye mal olacağını söyler.
+- **Uyanık Tut:** Bitiş saati sistem saat ayarından bağımsız olarak her zaman 07:05 gibi 24 saatlik biçimde gösterilir.
+- **Disk Temizleyici:** Çöp’e Taşı seçiliyken otomatik temizlik, dosyaların Çöp’e taşındığını ve alanın Çöp boşaltılınca açıldığını söyler.
 
 ## 1.3.5 — December 8, 2026
 
