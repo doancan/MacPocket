@@ -15,14 +15,17 @@ public enum BuildActivity {
         listedTools(under: root, toolNames: toolNames) ?? []
     }
 
-    /// The same, but nil when the process list itself cannot be read.
+    /// The same, but nil when the process list itself cannot be read. Paths are compared through links and
+    /// without regard to case, as the startup disk does: a folder spelled `dev` is the `Dev` a process reports.
+    /// On a disk that does respect case this can only find more, never less.
     public static func listedTools(under root: String, toolNames: Set<String>?) -> [String]? {
-        let rootPrefix = root.hasSuffix("/") ? root : root + "/"
+        let base = (existingCanonicalPath(URL(fileURLWithPath: root)) ?? root).lowercased()
+        let rootPrefix = base.hasSuffix("/") ? base : base + "/"
         var found = Set<String>()
         let listed = forEachProcess { pid, name in
             if let toolNames, !toolNames.contains(name) { return }
-            guard let cwd = workingDirectory(of: pid) else { return }
-            if cwd == root || cwd.hasPrefix(rootPrefix) { found.insert(name) }
+            guard let cwd = workingDirectory(of: pid)?.lowercased() else { return }
+            if cwd == base || cwd.hasPrefix(rootPrefix) { found.insert(name) }
         }
         return listed ? found.sorted() : nil
     }

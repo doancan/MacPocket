@@ -336,4 +336,22 @@ import Testing
         #expect(BuildActivity.runningTools(under: root.appending(path: "somewhere-else").path).isEmpty)
         #expect(BuildActivity.runningTools(under: root.path) == ["cargo"], "a parent folder covers it")
     }
+
+    @Test func aProcessIsFoundWhenTheFolderIsSpelledInAnotherCase() throws {
+        let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
+        let root = URL(fileURLWithPath: base).appending(path: "system-data-case-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let project = root.appending(path: "DevProject", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["30"]
+        process.currentDirectoryURL = project
+        try process.run()
+        defer { process.terminate(); process.waitUntilExit() }
+        usleep(300_000)
+        // The disk ignores case, so a project root spelled `devproject` is the same folder the process works in.
+        let spelledDifferently = root.appending(path: "devproject").path
+        #expect(BuildActivity.listedTools(under: spelledDifferently, toolNames: nil)?.contains("sleep") == true)
+    }
 }
