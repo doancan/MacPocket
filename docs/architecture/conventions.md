@@ -26,6 +26,8 @@
   ([Security and privacy](security-and-privacy.md#reading-repositories)).
 - Text fields drawn with `.textFieldStyle(.plain)` inside a custom surface add `pocketFocusRing`; a plain
   field draws no focus ring of its own.
+- A floating panel (indicator, shelf, command bar, screenshot chrome) subclasses `OverlayPanel`, which is not
+  hidable: ordering in a hidable window unhides an app the user hid with ⌘H.
 - `FileManager` enumerators: call `skipDescendants()` only on a directory. On a symlink or file it carries
   over to the next directory and silently hides its contents.
 - Prefer extending an existing helper to writing a near-duplicate.
