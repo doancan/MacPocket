@@ -92,7 +92,8 @@ public enum DevServerKind: String, CaseIterable, Sendable {
 /// A listening process with what a developer wants to know about it: the folder it runs in and what it is.
 public struct LocalServer: Identifiable, Hashable, Sendable {
     public let owner: PortOwner
-    /// The process's working directory; nil when it cannot be read or is the file system root.
+    /// The process's working directory; nil when it cannot be read, is the file system root, or is a temporary or
+    /// system location that is no project folder.
     public let workingDirectory: String?
     public let kind: DevServerKind?
     /// The process's start, read with the list: stopping it later checks the PID still names this same process.
@@ -103,7 +104,7 @@ public struct LocalServer: Identifiable, Hashable, Sendable {
     public init(owner: PortOwner, workingDirectory: String?, kind: DevServerKind?, stamp: ProcessStamp? = nil) {
         self.owner = owner
         self.stamp = stamp
-        self.workingDirectory = workingDirectory == "/" ? nil : workingDirectory
+        self.workingDirectory = workingDirectory.flatMap { LocalServers.isProjectFolderCandidate($0) ? $0 : nil }
         self.kind = kind
     }
 
@@ -199,6 +200,21 @@ public enum LocalServers {
             server.webSocket != nil && (server.kind != nil || project(of: server, among: projects) != nil)
         }
         .sorted { ($0.webSocket?.port ?? 0) < ($1.webSocket?.port ?? 0) }
+    }
+
+    /// Folders a process starts in without them being its project: temporary directories and the system's and
+    /// apps' own storage.
+    private static let nonProjectPrefixes = ["/tmp", "/private/tmp", "/var/folders", "/private/var/folders", "/var/tmp", "/private/var/tmp"]
+    private static let nonProjectHomeFolders = ["Library/Containers", "Library/Group Containers", "Library/Application Support",
+                                                "Library/Caches"]
+
+    /// Whether `directory` can be shown as a project folder: not the file system root, a temporary location, or
+    /// app and system storage under the home's Library.
+    public static func isProjectFolderCandidate(_ directory: String, home: String = NSHomeDirectory()) -> Bool {
+        func isInside(_ folder: String) -> Bool { directory == folder || directory.hasPrefix(folder + "/") }
+        guard directory != "/" else { return false }
+        let homeBase = home.hasSuffix("/") ? String(home.dropLast()) : home
+        return !nonProjectPrefixes.contains(where: isInside) && !nonProjectHomeFolders.contains { isInside(homeBase + "/" + $0) }
     }
 
     /// The innermost project folder the server runs in.
