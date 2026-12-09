@@ -85,21 +85,24 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The key extraction compiles the app with its own flags in its own build directory; cached like the app
-      # job's, so only changed files are compiled again.
+      # The key extraction compiles the app with its own flags in its own build directory, and each local package
+      # builds in its own `.build`. One cache holds all of them, like the app job's, so only changed files are
+      # compiled again. One entry, because the record of file contents next to it must describe every build in it.
       - name: Name the build cache
         id: image
         env:
           DEPENDENCIES: ${{ hashFiles('Package.swift', 'Package.resolved', 'Packages/*/Package.swift') }}
         run: |
           compiler="$(swift --version 2>&1 | shasum | cut -c1-12)"
-          echo "compiler=build-loc-v1-${compiler}" >> "$GITHUB_OUTPUT"
-          echo "prefix=build-loc-v1-${compiler}-${DEPENDENCIES}" >> "$GITHUB_OUTPUT"
+          echo "compiler=build-checks-v1-${compiler}" >> "$GITHUB_OUTPUT"
+          echo "prefix=build-checks-v1-${compiler}-${DEPENDENCIES}" >> "$GITHUB_OUTPUT"
       - name: Restore build cache
         id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .build
+          path: |
+            .build
+            Packages/*/.build
           key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
           restore-keys: |
             ${{ steps.image.outputs.prefix }}-
@@ -114,7 +117,9 @@ jobs:
         if: success() && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .build
+          path: |
+            .build
+            Packages/*/.build
           key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
   # One stable check name for branch protection. `always()` matters: without it a failed job would leave this
   # one skipped, and a skipped required check counts as passing. The two jobs may be skipped only when
