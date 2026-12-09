@@ -4494,6 +4494,14 @@
 "Docker derleme önbelleği" = "Docker build cache";
 "Docker, yapay zekâ modelleri ve yedekler…" = "Docker, AI models and backups…";
 "Durmuş Docker konteynerleri" = "Stopped Docker containers";
+"Hiç başlatılmamış Compose konteynerleri" = "Never-started Compose containers";
+"3 günden önce oluşturulmuş, hiç çalışmamış ve içine hiçbir şey yazılmamış konteynerler: %@. Silinince bir şey kaybolmaz; servisleri Compose dosyasında durdukça “docker compose up” onları yeniden oluşturur." = "Containers created over 3 days ago that never ran and have nothing written into them: %@. Nothing is lost; while their services stay in the Compose file, “docker compose up” recreates them.";
+"ve %lld tane daha" = "and %lld more";
+"Hiç başlatılmamış: %@." = "Never started: %@.";
+"Çalışıp durmuş: %@." = "Ran and stopped: %@.";
+"Silinince imajlar ve birimler kalır." = "Images and volumes stay when they are removed.";
+"Kalıcı olarak silinir: %@. İçlerine yazılan dosyalar ve günlükleri gider." = "Removed for good: %@. Files written into them and their logs are lost.";
+"Compose’un yeniden oluşturamayacağı konteynerlerin ayarları da gider (ortam değişkenleri, portlar, birim bağlantıları): %@." = "Containers Compose cannot recreate also lose their settings (environment variables, ports, volume mounts): %@.";
 "Editör eklentileri" = "Editor extensions";
 "Elle" = "Manual";
 "Emülatör sistem imajları; SDK Manager ile yeniden indirilir." = "Emulator system images; downloaded again with SDK Manager.";
@@ -6487,8 +6495,6 @@
 "Eski Docker derleme önbelleği" = "Old Docker build cache";
 "7 günden uzun süredir kullanılmayan BuildKit önbelleği. Aynı adımlar yeniden derlenince oluşur; o derleme bir kez yavaşlar." = "BuildKit cache not used for over 7 days. It is rebuilt the next time those steps run, so that build is slower once.";
 "Son 7 günde kullanılmış BuildKit önbelleği; devam eden derlemelerin önbelleği kalır. Sonraki derlemeler yavaşlar." = "BuildKit cache used in the last 7 days; the cache of a build in progress stays. Later builds are slower.";
-"Eski durmuş Docker konteynerleri" = "Old stopped Docker containers";
-"3 günden uzun süredir duran konteynerler. Konteynerin kendi içindeki dosyalar da gider; imajlar ve birimler kalır, Compose konteyneri yeniden oluşturur." = "Containers stopped for over 3 days. Files inside the container go with it; images and volumes stay, and Compose recreates the container.";
 "Etiketsiz Docker imajları" = "Untagged Docker images";
 "Etiketi ve konteyneri olmayan imajlar, genelde eski derlemelerin kalıntısı. Gerekirse yeniden derlenir." = "Images with no tag and no container, usually left over from earlier builds. They are rebuilt if needed.";
 
@@ -6500,11 +6506,9 @@
 "Diskte yer açılması için Docker Desktop’ı yeniden başlat; disk dosyası o zaman küçülür." = "Restart Docker Desktop to get the space back on disk; the disk file shrinks then.";
 
 "Son 7 günde kullanılan derleme önbelleği de silinir; sonraki derlemeler baştan çalışır." = "Build cache used in the last 7 days is removed too; later builds start from scratch.";
-"Konteynerlerin içindeki dosyalar kalıcı olarak silinir." = "Files inside the containers are deleted permanently.";
 "İmajlar silinir; kullanmak istersen yeniden çekilmeleri ya da derlenmeleri gerekir." = "The images are removed; if you want to use them they must be pulled or built again.";
 "Veritabanı verisi kalıcı olarak silinir." = "Database data is deleted permanently.";
 "Dosya silinirse tüm Docker imajları, konteynerleri ve birimleri kalıcı olarak gider." = "If the file is deleted, all Docker images, containers and volumes are lost for good.";
-"Doğrulanamadı: bazı konteynerlerin ne zaman durduğu okunamadı." = "Could not verify: when some containers stopped could not be read.";
 
 "Docker’ın tüm imajlarını, konteynerlerini ve birimlerini tutan tek dosya. Görünen %@, diskte %@. Docker’dan bir şey silmek yeri dosyanın içinde boşaltır; Docker Desktop’ı yeniden başlatınca dosya küçülür. Satırın boyutu, aşağıdaki Docker satırlarının açıkladığı kısım çıkarılınca dosyada kalandır." = "The single file that holds all of Docker’s images, containers and volumes. Apparent size %@, %@ on disk. Removing something in Docker frees space inside the file; restarting Docker Desktop lets the file shrink. The row’s size is what is left in the file after the part the Docker rows below explain.";
 "OrbStack’in tüm imajlarını, konteynerlerini ve birimlerini tutan tek dosya. Görünen %@, diskte %@. Docker’dan bir şey silmek yeri dosyanın içinde boşaltır; OrbStack’i yeniden başlatınca dosya küçülebilir. Satırın boyutu, aşağıdaki Docker satırlarının açıkladığı kısım çıkarılınca dosyada kalandır." = "The single file that holds all of OrbStack’s images, containers and volumes. Apparent size %@, %@ on disk. Removing something in Docker frees space inside the file; restarting OrbStack may let the file shrink. The row’s size is what is left in the file after the part the Docker rows below explain.";
