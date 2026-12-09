@@ -93,7 +93,7 @@ final class QuickAccessCard {
     }
 }
 
-private final class QuickAccessPanel: NSPanel, ScreenshotChrome {
+private final class QuickAccessPanel: OverlayPanel, ScreenshotChrome {
     override var canBecomeKey: Bool { true }
     init() {
         super.init(contentRect: NSRect(origin: .zero, size: ScreenshotQuickAccess.cardSize), styleMask: [.borderless, .nonactivatingPanel],

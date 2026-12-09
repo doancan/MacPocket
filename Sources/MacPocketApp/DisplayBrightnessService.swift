@@ -603,7 +603,7 @@ private final class BrightnessHUD {
     }
 
     private func makePanel() -> NSPanel {
-        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let panel = BrightnessHUDPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
@@ -614,6 +614,9 @@ private final class BrightnessHUD {
         return panel
     }
 }
+
+/// Its own class so the indicator's panel is found among the app's overlay panels and kept non-hidable.
+private final class BrightnessHUDPanel: OverlayPanel {}
 
 @MainActor
 private final class BrightnessHUDState: ObservableObject {

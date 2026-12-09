@@ -56,7 +56,7 @@ final class ScreenshotSelectionOverlay {
 
     func begin(completion: @escaping (ScreenshotSelection?) -> Void) {
         self.completion = completion
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activateUnlessHidden()
         let pointer = NSEvent.mouseLocation
         for panel in panels {
             panel.selectionView.windowMode = windowMode
@@ -101,7 +101,7 @@ final class ScreenshotSelectionOverlay {
 
 // MARK: - Panel
 
-private final class SelectionPanel: NSPanel, ScreenshotChrome {
+private final class SelectionPanel: OverlayPanel, ScreenshotChrome {
     let selectionView: SelectionView
 
     init(screen: FrozenScreen) {

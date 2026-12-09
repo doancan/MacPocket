@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import MacPocketCore
+import MacPocketShared
 import SwiftUI
 
 actor SwitcherManualFocusCatalog: WindowCatalogServing {
@@ -24,7 +25,7 @@ actor SwitcherManualFocusCatalog: WindowCatalogServing {
         var sawPanel = false,sawThumbnails = false
         func windowWillClose(_ notification: Notification) { cancelled = true }
     }
-    private final class Guide: NSPanel {
+    private final class Guide: OverlayPanel {
         override var canBecomeKey: Bool { false }
         override var canBecomeMain: Bool { false }
     }

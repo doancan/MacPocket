@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import MacPocketCore
+import MacPocketShared
 import SwiftUI
 
 @MainActor
@@ -73,7 +74,7 @@ final class ScreenshotPins: ObservableObject {
     #endif
 }
 
-private final class PinnedScreenshotWindow: NSPanel, ScreenshotChrome {
+private final class PinnedScreenshotWindow: OverlayPanel, ScreenshotChrome {
     var onClose: (() -> Void)?
     private var closing = false
     override var canBecomeKey: Bool { true }

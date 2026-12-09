@@ -4,7 +4,7 @@ import SwiftUI
 import MacPocketShared
 
 /// A key panel that doesn't activate MacPocket, so the app in front keeps focus and receives the paste.
-private final class ClipboardPanelWindow: NSPanel {
+private final class ClipboardPanelWindow: OverlayPanel {
     var onResign: (() -> Void)?
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }

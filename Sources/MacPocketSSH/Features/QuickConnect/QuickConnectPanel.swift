@@ -8,7 +8,7 @@ extension KeyboardShortcuts.Name {
 }
 
 /// A titled panel (title bar hidden) that can take keyboard focus.
-final class QuickConnectPanel: NSPanel {
+final class QuickConnectPanel: OverlayPanel {
     override var canBecomeKey: Bool { true }
 }
 
