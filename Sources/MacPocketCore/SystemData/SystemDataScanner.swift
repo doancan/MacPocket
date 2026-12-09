@@ -177,7 +177,7 @@ public actor SystemDataScanner {
 
         enter(String(localized: "Docker, yapay zekâ modelleri ve yedekler…"))
         for item in await Self.huggingFaceItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
-        for item in await Self.dockerItems(env: env) { await collector.add(item) }
+        for item in await Self.dockerItems(env: env, control: control) { await collector.add(item) }
         for item in await Self.ollamaItems(env: env) { await collector.add(item) }
         for item in await Self.backupItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
@@ -457,39 +457,6 @@ public actor SystemDataScanner {
             outdated: SystemDataXcodeRules.listedRuntimeIdentifiers(dryRunOutput: outdatedText, among: runtimes ?? []),
             unused: SystemDataXcodeRules.listedRuntimeIdentifiers(dryRunOutput: unusedText, among: runtimes ?? []), now: env.now())
         return RuntimeVerdicts(runtimes: runtimes ?? [], devices: devices, matchedBuilds: matchedBuilds, safe: safe)
-    }
-
-    // MARK: Docker
-
-    static func dockerItems(env: SystemDataEnvironment) async -> [SystemDataItem] {
-        guard let docker = SystemDataCatalog.executable(named: "docker", in: env.toolSearchPaths),
-              let output = await env.run(docker, ["system", "df", "--format", "{{json .}}"]) else { return [] }
-        return SystemDataParsers.dockerUsage(output).compactMap { usage in
-            guard usage.reclaimableBytes > 0 else { return nil }
-            switch usage.kind {
-            case .buildCache:
-                return SystemDataItem(id: "docker.buildCache", group: .docker, title: String(localized: "Docker derleme önbelleği"),
-                                      detail: String(localized: "BuildKit’in önbelleği; sonraki derlemeler yavaşlar."),
-                                      safety: .safe, regeneration: .rebuildsLocally, paths: [], sizeBytes: usage.reclaimableBytes,
-                                      action: .run(SystemDataCommand(docker, ["builder", "prune", "--all", "--force"])))
-            case .images:
-                return SystemDataItem(id: "docker.images", group: .docker, title: String(localized: "Kullanılmayan Docker imajları"),
-                                      detail: String(localized: "Hiçbir konteynerin kullanmadığı imajlar; gerekince yeniden çekilir."),
-                                      safety: .review, regeneration: .downloadsAgain, paths: [], sizeBytes: usage.reclaimableBytes,
-                                      action: .run(SystemDataCommand(docker, ["image", "prune", "--all", "--force"])))
-            case .containers:
-                return SystemDataItem(id: "docker.containers", group: .docker, title: String(localized: "Durmuş Docker konteynerleri"),
-                                      detail: String(localized: "Çalışmayan konteynerlerin yazılabilir katmanları."),
-                                      safety: .review, regeneration: .doesNotReturn, paths: [], sizeBytes: usage.reclaimableBytes,
-                                      action: .run(SystemDataCommand(docker, ["container", "prune", "--force"])))
-            case .volumes:
-                return SystemDataItem(id: "docker.volumes", group: .docker, title: String(localized: "Kullanılmayan Docker birimleri"),
-                                      detail: String(localized: "Hiçbir konteynere bağlı olmayan birimler."),
-                                      safety: .review, regeneration: .doesNotReturn, paths: [], sizeBytes: usage.reclaimableBytes,
-                                      action: .run(SystemDataCommand(docker, ["volume", "prune", "--force"])),
-                                      warning: String(localized: "Veritabanları verilerini birimlerde tutar; silinen veri geri gelmez."))
-            }
-        }
     }
 
     // MARK: Ollama

@@ -32,6 +32,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Disk Cleaner:** SwiftUI preview devices are removed with simctl while Xcode is closed, and the compilation cache has its own row.
 - **Disk Cleaner:** Xcode archives are never removed in one go; only older builds of a version with a newer archive are offered.
 - **Disk Cleaner:** Each removal shows whether it was removed, skipped or failed and why, and Safe rows are checked again right before removal.
+- **Disk Cleaner:** Docker rows clear old build cache, untagged images and old stopped containers, keep images your Compose files use and show the disk file size.
 
 ### Fixed
 - **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.

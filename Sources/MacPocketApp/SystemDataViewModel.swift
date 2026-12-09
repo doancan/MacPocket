@@ -589,6 +589,7 @@ final class SystemDataViewModel {
                 ? String(localized: "\(first.title): komut başarılı oldu ama diskte yer açılmadı.")
                 : String(localized: "\(freedNothing.count) komut başarılı oldu ama diskte yer açmadı."))
         }
+        if let hint = SystemDataDockerRestartHint.suggestion(removed: succeeded.compactMap { byID[$0.itemID] }, available: items) { summary.append(hint) }
         statusMessage = summary.isEmpty ? nil : summary.joined(separator: " ")
         if let problems = Self.problemSummary(notRemoved) { errorMessage = problems }
     }

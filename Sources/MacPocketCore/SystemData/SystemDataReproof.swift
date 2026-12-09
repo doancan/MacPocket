@@ -14,6 +14,7 @@ public enum SystemDataReproof {
         (SystemDataXcodeRules.runtimePrefix, SystemDataXcodeRules.reproveRuntime),
         ("xcode.deviceSupport.stale", SystemDataXcodeRules.reproveDeviceSupport),
         ("xcode.compilationCache", SystemDataXcodeRules.reproveCompilationCache),
+        ("docker.", SystemDataDockerRules.reprove),
     ]
 
     /// The verdict for `item`: rows that are not Safe, or whose rule has no check, keep the scan's verdict.

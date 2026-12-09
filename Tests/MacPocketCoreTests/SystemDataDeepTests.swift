@@ -277,7 +277,7 @@ import Testing
             let data = Data(text.utf8)
             _ = SystemDataParsers.simulatorRuntimes(data)
             _ = SystemDataParsers.simulatorDevices(data)
-            _ = SystemDataParsers.dockerUsage(text)
+            _ = SystemDataDockerRules.usage(text)
             _ = SystemDataParsers.ollamaModels(text)
             _ = SystemDataParsers.localSnapshotDates(text)
             _ = SystemDataParsers.bytes(fromHumanSize: text)
@@ -290,7 +290,7 @@ import Testing
             let bytes = Data((0..<Int.random(in: 0...300, using: &generator)).map { _ in UInt8.random(in: 0...255, using: &generator) })
             _ = SystemDataParsers.simulatorRuntimes(bytes)
             _ = SystemDataParsers.ollamaManifestLayers(bytes)
-            _ = SystemDataParsers.dockerUsage(String(decoding: bytes, as: UTF8.self))
+            _ = SystemDataDockerRules.usage(String(decoding: bytes, as: UTF8.self))
         }
     }
 

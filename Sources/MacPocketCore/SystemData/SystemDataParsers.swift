@@ -39,13 +39,6 @@ enum SystemDataParsers {
         var isShutdown = false
     }
 
-    struct DockerUsage: Equatable {
-        enum Kind: String { case images = "Images", containers = "Containers", volumes = "Local Volumes", buildCache = "Build Cache" }
-        let kind: Kind
-        let sizeBytes: Int64
-        let reclaimableBytes: Int64
-    }
-
     struct OllamaModel: Equatable {
         let name: String
         let sizeBytes: Int64
@@ -165,20 +158,6 @@ enum SystemDataParsers {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd-HHmmss"
         return formatter.date(from: stamp)
-    }
-
-    // MARK: Docker
-
-    /// Reads `docker system df --format '{{json .}}'`, one JSON object per line.
-    static func dockerUsage(_ output: String) -> [DockerUsage] {
-        output.split(whereSeparator: \.isNewline).compactMap { line -> DockerUsage? in
-            guard let object = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
-                  let type = (object["Type"] as? String).flatMap(DockerUsage.Kind.init(rawValue:)),
-                  let size = (object["Size"] as? String).flatMap(bytes(fromHumanSize:)) else { return nil }
-            let reclaimable = (object["Reclaimable"] as? String)
-                .flatMap { $0.split(separator: " ").first.map(String.init) }.flatMap(bytes(fromHumanSize:)) ?? 0
-            return DockerUsage(kind: type, sizeBytes: size, reclaimableBytes: min(size, reclaimable))
-        }
     }
 
     /// "1.2GB", "512 MB", "0B", "3.5kB" (decimal units, as Docker and Ollama print them).
