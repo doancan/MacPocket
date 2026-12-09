@@ -25,7 +25,10 @@ public enum DevServerKind: String, CaseIterable, Sendable {
 
     /// Serves pages a browser shows; model servers answer an API and Metro a bundle for the app, so a browser
     /// has nothing to show for them.
-    public var servesPages: Bool { !isModelServer && self != .metro }
+    public var servesPages: Bool { !isModelServer && hasBrowserPage }
+
+    /// A browser has a page to show; false only for Metro. Model servers keep a manual "open" entry for their root.
+    public var hasBrowserPage: Bool { self != .metro }
 
     /// Another device on the network reaches the server: a phone loads the Metro bundle, a browser opens a page.
     public var isReachableFromNetwork: Bool { !isModelServer }

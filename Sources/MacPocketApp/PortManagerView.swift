@@ -198,7 +198,7 @@ private struct PortOwnerRow: View {
     private var reachableFromNetwork: Bool { server.kind?.isReachableFromNetwork == true }
 
     private func sharedAddress(_ url: URL) -> SharedAddress {
-        SharedAddress(url: url, name: server.kind?.displayName ?? owner.command, opensInBrowser: server.servesPages)
+        SharedAddress(url: url, name: server.kind?.displayName ?? owner.command, opensInBrowser: server.kind?.hasBrowserPage == true)
     }
 
     var body: some View {
@@ -259,7 +259,7 @@ private struct PortOwnerRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .contextMenu {
-            if let localURL, server.kind?.servesPages != false {
+            if let localURL, server.kind?.hasBrowserPage != false {
                 Button("Tarayıcıda aç (\(localURL.host() ?? ""):\(localURL.port ?? 0))") { NSWorkspace.shared.open(localURL) }
             }
             if let networkURL {
