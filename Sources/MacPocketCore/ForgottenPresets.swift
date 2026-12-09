@@ -68,14 +68,18 @@ public enum ForgottenPreset: String, CaseIterable, Sendable {
     }
 
     /// The preset an argument vector shows, matched on whole arguments only: a Gradle or Kotlin daemon by its main
-    /// class, a Jupyter kernel by `-m ipykernel_launcher` (or the script path older kernels used).
+    /// class, a Jupyter kernel by `-m ipykernel_launcher` or `-m ipykernel` (or the script path older kernels used),
+    /// and `jupyter kernel`, which runs as the `jupyter-kernel` script.
     public static func recognize(arguments: [String]) -> ForgottenPreset? {
-        for argument in arguments {
+        for (index, argument) in arguments.enumerated() {
             switch argument {
             case gradleDaemonMainClass: return .gradleDaemon
             case kotlinDaemonMainClass: return .kotlinDaemon
             case "ipykernel_launcher": return .jupyterKernel
-            default: if argument.hasSuffix("/ipykernel_launcher.py") { return .jupyterKernel }
+            // Only as the module to run: `pip install ipykernel` names the package too.
+            case "ipykernel" where index > 0 && arguments[index - 1] == "-m": return .jupyterKernel
+            default:
+                if argument.hasSuffix("/ipykernel_launcher.py") || argument.hasSuffix("/jupyter-kernel") { return .jupyterKernel }
             }
         }
         return nil
@@ -145,10 +149,10 @@ public struct ForgottenArgumentPresets: Sendable {
             if let cached = known[entry.identity] {
                 preset = cached
             } else {
-                let arguments = reader.arguments(of: entry.pid)
-                guard let start = startTime(entry.pid), start == (entry.identity.startSeconds, entry.identity.startMicroseconds)
-                else { continue }
-                preset = arguments.flatMap(ForgottenPreset.recognize(arguments:))
+                // Arguments that could not be read are not remembered as "no preset": the next pass reads them again.
+                guard let arguments = reader.arguments(of: entry.pid), let start = startTime(entry.pid),
+                      start == (entry.identity.startSeconds, entry.identity.startMicroseconds) else { continue }
+                preset = ForgottenPreset.recognize(arguments: arguments)
             }
             fresh[entry.identity] = preset
             if let preset { result[entry.pid] = preset }

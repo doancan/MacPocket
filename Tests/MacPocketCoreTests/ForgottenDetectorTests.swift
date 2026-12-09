@@ -559,6 +559,33 @@ final class ForgottenDetectorTests: XCTestCase {
         XCTAssertFalse(finding.containsVirtualMachine)
     }
 
+    func testAKernelAnywhereUnderAJupyterServerIsNeverStoppedWithoutAConfirmation() throws {
+        var table = FakeTable.base()
+        table.add(500, parent: 1, path: Self.python, cpu: 10)    // jupyter lab
+        table.add(501, parent: 500, path: "/bin/sh", cpu: 0)     // a wrapper the kernel spec runs
+        table.add(502, parent: 501, path: Self.python, cpu: 50)  // the kernel, two levels down
+        var detector = detector()
+        let context = context(argumentPresets: [502: .jupyterKernel])
+        let finding = try XCTUnwrap(run(&detector, table, minutes: 30, context: context).last?.first)
+        XCTAssertTrue(finding.isOrphan)
+        XCTAssertNil(finding.preset)
+        XCTAssertEqual(finding.heldWork, .jupyterKernel)
+        XCTAssertTrue(finding.needsExplicitConfirmation)
+        XCTAssertFalse(finding.allowsAutomaticStop(under: autoSettings()))
+        XCTAssertFalse(finding.canStopFromNotification)
+        XCTAssertEqual(finding.stopAction, .stop, "the person can still stop it from the app")
+    }
+
+    func testATreeWithoutWorkInMemoryHoldsNone() throws {
+        var table = FakeTable.base()
+        table.add(500, parent: 1, path: Self.python, cpu: 10)
+        table.add(501, parent: 500, path: Self.java, cpu: 50)
+        var detector = detector()
+        let finding = try XCTUnwrap(run(&detector, table, minutes: 30, context: context(argumentPresets: [501: .gradleDaemon])).last?.first)
+        XCTAssertNil(finding.heldWork)
+        XCTAssertTrue(finding.allowsAutomaticStop(under: autoSettings()))
+    }
+
     func testAContainerVMIsNeverStoppedAutomaticallyNorFromANotification() throws {
         var table = FakeTable.base()
         table.add(500, parent: 1, path: Self.dockerBackend, cpu: 60)

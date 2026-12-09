@@ -54,6 +54,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Disk Cleaner:** Archiving saves the archive’s record before the folder is removed, so a nearly full disk can no longer leave an archive unlisted.
 - **Disk Cleaner:** Editor extensions are no longer removed while VS Code or Cursor is open.
 - **Disk Cleaner:** An unreadable archive list stops changes instead of being overwritten, and archives on a disconnected disk stay listed.
+- **Forgotten Processes:** A Jupyter server with a running kernel is never stopped automatically; stopping it asks first and says unsaved notebook state is lost.
 
 ## 1.3.5 — December 8, 2026
 

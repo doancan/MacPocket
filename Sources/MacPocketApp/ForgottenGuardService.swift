@@ -322,7 +322,8 @@ final class ForgottenGuardService {
         }
     }
 
-    /// Who asked for a stop. Only a stop confirmed in the app may reach a container VM.
+    /// Who asked for a stop. Only a stop confirmed in the app, after the warning that names the loss, may reach a
+    /// container VM or work held in memory.
     private enum StopOrigin { case automatic, notification, app }
 
     private func stopWork(_ finding: ForgottenFinding, origin: StopOrigin) async {
@@ -331,7 +332,9 @@ final class ForgottenGuardService {
         busy.insert(finding.key)
         schedule.cancel(finding.key)
         graceDeadlines = schedule.deadlines
-        let report = await stopper.stop(finding, confirmed: origin == .app)
+        // Only the in-app alert that names the loss counts as a confirmation. A plain finding stopped from the app is
+        // checked like an automatic stop, so a kernel or VM that started since the last pass is not ended unasked.
+        let report = await stopper.stop(finding, confirmed: origin == .app && finding.needsExplicitConfirmation)
         busy.remove(finding.key)
         // A stop that signalled nothing (refused, or already gone) is no evidence that something restarts it.
         if automatic, report.members.contains(where: { $0.outcome == .stopped || $0.outcome == .stillRunning }) {
@@ -459,6 +462,8 @@ final class ForgottenGuardService {
         case .stopped: String(localized: "\(title) durduruldu.")
         case .alreadyGone: String(localized: "\(title) zaten çalışmıyordu.")
         case .partial: String(localized: "\(title) kısmen durduruldu; bazı süreçler hâlâ çalışıyor ya da MacPocket’in durdurmasına izin verilmiyor.")
+        case .failed where report.needsConfirmation:
+            String(localized: "\(title) durdurulmadı: altında bir Jupyter çekirdeği, model ya da sanal makine çalışıyor. Liste güncellenince yeniden dene; MacPocket önce neyin kaybolacağını söyler.")
         case .failed:
             switch report.simulatorFailure {
             case .toolMissing?: String(localized: "\(title) kapatılamadı: Xcode komut satırı araçları bulunamadı.")

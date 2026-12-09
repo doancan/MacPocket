@@ -74,9 +74,15 @@ final class ForgottenStopperTests: XCTestCase {
                                 exemptionTarget: .executablePath(root.identity.executablePath))
     }
 
-    private func stopper(_ world: World, simulators: (any SimulatorControlling)? = nil, ownPID: Int32 = 50) -> ForgottenStopper {
+    private struct FakeArguments: ProcessArgumentsReading {
+        var vectors: [Int32: [String]] = [:]
+        func arguments(of pid: Int32) -> [String]? { vectors[pid] }
+    }
+
+    private func stopper(_ world: World, simulators: (any SimulatorControlling)? = nil, ownPID: Int32 = 50,
+                         arguments: [Int32: [String]] = [:]) -> ForgottenStopper {
         ForgottenStopper(table: world, signals: world, simulators: simulators ?? FakeSimulators(world: world, failure: nil),
-                         ownPID: ownPID, userID: Self.user, protectedPaths: ["/Applications/MacPocket.app/"],
+                         arguments: FakeArguments(vectors: arguments), ownPID: ownPID, userID: Self.user, protectedPaths: ["/Applications/MacPocket.app/"],
                          terminationGrace: .milliseconds(50), pollInterval: .milliseconds(5), simulatorGrace: .milliseconds(50))
     }
 
@@ -116,6 +122,35 @@ final class ForgottenStopperTests: XCTestCase {
             let confirmed = await stopper(world).stop(finding)
             XCTAssertEqual(confirmed.summary, .stopped)
         }
+    }
+
+    func testAnUnconfirmedStopThatWouldReachANotebookKernelIsRefusedButAConfirmedOneRuns() async {
+        let python = "/opt/homebrew/bin/python3.13"
+        let server = Self.row(100, parent: 1, path: python)
+        let kernel = Self.row(101, parent: 100, path: python, start: 2_000)
+        let vectors: [Int32: [String]] = [100: ["python3", "/opt/homebrew/bin/jupyter-lab"],
+                                          101: ["python3", "-m", "ipykernel_launcher", "-f", "k.json"]]
+        let world = World(base() + [server, kernel])
+        // The finding was made before the kernel started: the live tree decides.
+        let unconfirmed = await stopper(world, arguments: vectors).stop(finding(root: server, members: [server]), confirmed: false)
+        XCTAssertTrue(world.sent.isEmpty, "nothing is signalled")
+        XCTAssertEqual(Set(unconfirmed.members.map(\.outcome)), [.refused])
+
+        let manual = await stopper(world, arguments: vectors).stop(finding(root: server, members: [server]))
+        XCTAssertEqual(manual.summary, .stopped)
+        XCTAssertEqual(world.sent.map(\.pid), [101, 100])
+    }
+
+    func testUnreadableArgumentsOfAPythonBlockAnUnconfirmedStopOnly() async {
+        let python = Self.row(100, parent: 1, path: "/opt/homebrew/bin/python3.13")
+        let world = World(base() + [python])
+        let unconfirmed = await stopper(world).stop(finding(root: python, members: [python]), confirmed: false)
+        XCTAssertTrue(world.sent.isEmpty, "a python whose arguments cannot be read may be a kernel")
+        XCTAssertEqual(unconfirmed.members.map(\.outcome), [.refused])
+
+        let script = await stopper(world, arguments: [100: ["python3", "train.py"]]).stop(finding(root: python, members: [python]),
+                                                                                          confirmed: false)
+        XCTAssertEqual(script.summary, .stopped, "a plain script still stops automatically")
     }
 
     func testLeavesGetSIGTERMBeforeTheRootAndEveryoneIsReported() async {
