@@ -104,7 +104,7 @@ final class AIUsageIntegration: NSObject {
     }
 }
 
-private final class AIUsagePanelWindow: NSPanel { override var canBecomeKey: Bool { true } }
+private final class AIUsagePanelWindow: OverlayPanel { override var canBecomeKey: Bool { true } }
 @MainActor
 private final class AIUsageFloatingPanel: NSObject, NSWindowDelegate {
     private let panel: NSPanel

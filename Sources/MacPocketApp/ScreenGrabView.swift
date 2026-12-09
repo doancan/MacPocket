@@ -22,7 +22,7 @@ enum PocketToast {
 
     static func show(_ text: String, symbol: String, duration: Duration = .seconds(1.8), over window: NSWindow? = nil, action: Action? = nil) {
         let panel = self.panel ?? {
-            let created = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            let created = OverlayPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             created.isOpaque = false
             created.backgroundColor = .clear
             created.level = .statusBar

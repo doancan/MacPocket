@@ -1,8 +1,9 @@
 import AppKit
 import MacPocketCore
+import MacPocketShared
 import SwiftUI
 
-private final class ShelfWindow: NSPanel {
+private final class ShelfWindow: OverlayPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }

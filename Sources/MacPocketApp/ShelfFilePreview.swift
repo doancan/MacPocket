@@ -1,4 +1,5 @@
 import AppKit
+import MacPocketShared
 import Quartz
 
 /// Own an embedded Quick Look view instead of taking control of the system's shared preview panel.
@@ -18,8 +19,8 @@ final class ShelfFilePreview: NSObject, NSWindowDelegate {
         if isVisible { close(); return }
         self.urls = urls
         index = 0
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
-                            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        let panel = OverlayPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
+                            styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.title = String(localized: "Raf Önizlemesi")
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
@@ -66,7 +67,7 @@ final class ShelfFilePreview: NSObject, NSWindowDelegate {
             let height = min(panel.frame.height, area.height)
             panel.setFrame(NSRect(x: area.midX - width / 2, y: area.midY - height / 2, width: width, height: height), display: true)
         }
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activateUnlessHidden()
         panel.makeKeyAndOrderFront(nil)
     }
 

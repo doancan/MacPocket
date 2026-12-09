@@ -1,8 +1,9 @@
 import AppKit
 import MacPocketCore
+import MacPocketShared
 import SwiftUI
 
-private final class CommandBarWindow: NSPanel {
+private final class CommandBarWindow: OverlayPanel {
     var onResign: (() -> Void)?
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
