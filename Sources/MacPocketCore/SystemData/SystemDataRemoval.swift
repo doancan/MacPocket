@@ -369,6 +369,13 @@ public actor SystemDataRemover {
         item.group == .trash ? .deletePermanently : chosen
     }
 
+    /// True when a successful removal of `item` under `chosen` leaves its bytes in the Trash: file rows follow the
+    /// chosen mode, while commands and the Trash itself always delete for good.
+    public static func movesToTrash(_ item: SystemDataItem, chosen: RemovalMode) -> Bool {
+        if case .run = item.action { return false }
+        return mode(for: item, chosen: chosen) == .moveToTrash
+    }
+
     static func requests(for item: SystemDataItem, now: Date,
                          flags: SystemDataProtection.FlagReader = SystemDataProtection.lstatFlags) -> [FileTrashRequest] {
         var requests: [FileTrashRequest] = []
