@@ -17,6 +17,7 @@ the [changelog](../CHANGELOG.md).
 | Development | [Localization](development/localization.md) | add or change user-facing text |
 | Development | [Releasing](development/releasing.md) | cut a signed, notarized release |
 | Development | [Website](development/website.md) | change or deploy the public site |
+| Runbooks | [Merging pull requests](runbooks/merging-pull-requests.md) | merge a pull request with auto-merge and know why branches need not be up to date |
 | Features | [Catalog](features/catalog.md) | see what each module does and where its limits are |
 | Decisions | [Architecture decision records](decisions/README.md) | learn why something is built the way it is |
 
