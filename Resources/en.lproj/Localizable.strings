@@ -4522,6 +4522,11 @@
 "Geçici dosyalar, simülatörler ve anlık görüntüler…" = "Temporary files, simulators and snapshots…";
 "Go modülleri ve derleme önbelleği" = "Go modules and build cache";
 "Go’nun indirdiği modüller ve derleme önbelleği." = "Modules Go downloaded and its build cache.";
+"Go’nun indirdiği modüller ve derleme önbelleği; Go’nun kendi “go clean” komutuyla silinir." = "Modules Go downloaded and its build cache; removed with Go’s own “go clean” command.";
+"Tamamı silinemedi; ne kadarının kaldığı ölçülemedi. %@" = "Not everything could be deleted; how much is left could not be measured. %@";
+"Kısmen silindi: %@ kaldı (taramada %@ idi). %@" = "Partly deleted: %@ is left (the scan found %@). %@";
+"Silinemedi: %@ hâlâ duruyor (taramada %@ idi). %@" = "Not deleted: %@ is still there (the scan found %@). %@";
+"İlk derlemelerde modüller yeniden indirilir; özel modüller indirilemezse ve çevrimdışı çalışırken derleme başarısız olabilir." = "The first builds download modules again; a build can fail if private modules cannot be fetched, or while offline.";
 "Gradle önbelleği" = "Gradle cache";
 "Gradle’ın bağımlılık ve derleme önbellekleri ile projelerin kullandığı dağıtımlar; kaldırırsan sonraki derlemede yeniden indirilir." = "Gradle’s dependency and build caches and the distributions projects use; if you remove them they are downloaded again on the next build.";
 "Kullanılmayan Gradle sürümleri" = "Unused Gradle versions";

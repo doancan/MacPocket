@@ -625,7 +625,7 @@ extension SystemDataToolchainRules {
     /// Hiding the old row keeps hiding the rows it became.
     /// Folders that rows made by these rules own (they left the fixed catalog), so the per-app cache and
     /// unexplained-folder rows still treat them as explained.
-    static let dynamicRowLocations = ["Library/Caches/Homebrew", "Library/Caches/Cypress", "Library/Caches/ms-playwright", ".cache/uv", "Library/Caches/uv", ".gradle/caches", ".gradle/wrapper/dists"]
+    static let dynamicRowLocations = SystemDataScanner.goCacheLocations + ["Library/Caches/Homebrew", "Library/Caches/Cypress", "Library/Caches/ms-playwright", ".cache/uv", "Library/Caches/uv", ".gradle/caches", ".gradle/wrapper/dists"]
         + ["platforms", "build-tools", "ndk", "emulator"].map { "Library/Android/sdk/" + $0 }
 
     static let legacyPrefixes = ["pkg.gradle", "android.sdkComponents", "pkg.browsers"]

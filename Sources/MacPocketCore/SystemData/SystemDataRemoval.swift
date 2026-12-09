@@ -305,7 +305,12 @@ public actor SystemDataRemover {
             let itemResults = requests.map { resultsByPath[$0.url.path] }
             if let failure = itemResults.lazy.compactMap({ $0?.error }).first {
                 // A cancelled password dialog is a decision, not a failure.
-                finish(item, failure == FileRemovalError.administratorDeclined.localizedDescription ? .skipped : .failed, failure)
+                if failure == FileRemovalError.administratorDeclined.localizedDescription {
+                    finish(item, .skipped, failure)
+                } else {
+                    let partRemoved = itemResults.contains { $0?.succeeded == true }
+                    finish(item, .failed, await Self.failureReason(failure, item: item, requests: requests, partRemoved: partRemoved))
+                }
             } else if itemResults.contains(where: { $0 == nil }) {
                 finish(item, .failed, SystemDataRemovalError.interrupted.localizedDescription)
             } else {
@@ -371,6 +376,27 @@ public actor SystemDataRemover {
     }
 
     static let recheckSeconds: TimeInterval = 60
+
+    /// A folder that fails partway through may already be partly gone, so what is still on disk is measured
+    /// again and named next to the reason; the scanned size alone would hide that something was deleted.
+    /// "Partly deleted" is said only when a part of the row is known to have gone; the scanned size can be
+    /// stale, so a smaller reading alone is reported as what is still there.
+    static func failureReason(_ failure: String, item: SystemDataItem, requests: [FileTrashRequest], partRemoved: Bool) async -> String {
+        let control = StorageScanControl(maximumDuration: recheckSeconds)
+        let links = HardLinkRegistry()
+        let remaining = await StorageWork.run(control) {
+            requests.filter { lstatIdentity($0.url.path) != nil }.map { DirectorySizer.measure($0.url.path, control: control, links: links) }
+        }
+        var total = StorageMeasurement()
+        remaining.forEach { total.add($0) }
+        guard total.complete else {
+            return String(localized: "Tamamı silinemedi; ne kadarının kaldığı ölçülemedi. \(failure)")
+        }
+        let left = ByteCountFormatter.string(fromByteCount: total.allocatedBytes, countStyle: .file)
+        let scanned = ByteCountFormatter.string(fromByteCount: item.sizeBytes, countStyle: .file)
+        if partRemoved { return String(localized: "Kısmen silindi: \(left) kaldı (taramada \(scanned) idi). \(failure)") }
+        return String(localized: "Silinemedi: \(left) hâlâ duruyor (taramada \(scanned) idi). \(failure)")
+    }
 
     /// Moving what is in the Trash to the Trash frees nothing, so the Trash row is always emptied for good,
     /// as the confirmation shows.

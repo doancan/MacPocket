@@ -204,6 +204,7 @@ public actor SystemDataScanner {
         for item in await Self.projectItems(env: env, control: control, links: links, completeness: completeness, searchBudget: env.projectSearchBudget) { await collector.add(item) }
         for item in await Self.externalVolumeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.toolchainItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.goItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
         enter(String(localized: "Açıklanamayan büyük klasörler aranıyor…"))
         let covered = await collector.coveredPaths + catalogPaths
