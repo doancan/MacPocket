@@ -11,7 +11,7 @@ concurrency:
   # main commits would otherwise wait for the same macOS runners as pull requests and hold them back.
   group: ci-${{ github.ref }}
   cancel-in-progress: true
-# The three parts of `make verify` are independent and compile separately, so they run side by side.
+# The three parts of `make verify` are independent and compile separately; they run in two jobs side by side.
 jobs:
   # Documentation-only pull requests skip the build and test jobs. The decision lives in a script with its own
   # tests; `verify` below still reports, so the required check never goes missing.
@@ -75,21 +75,14 @@ jobs:
         with:
           path: .build
           key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
-  packages:
-    name: Package tests
+  # The package tests and the localization checks share one macOS runner: together they take less time than the
+  # app tests, so the run is not longer, and runners are the scarce resource that pull requests queue for.
+  checks:
+    name: Packages and localizations
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: xcode-27
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: make verify-packages
-  localizations:
-    name: Localizations
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The key extraction compiles the app with its own flags in its own build directory; cached like the app
@@ -114,6 +107,9 @@ jobs:
       - name: Keep unchanged files unchanged for the build system
         run: scripts/ci/restore-source-times.py .build/ci-source-hashes.json
       - run: make verify-localizations
+      # Runs even when the localization checks failed, so one run reports both.
+      - if: ${{ !cancelled() }}
+        run: make verify-packages
       - name: Save build cache
         if: success() && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -121,7 +117,7 @@ jobs:
           path: .build
           key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
   # One stable check name for branch protection. `always()` matters: without it a failed job would leave this
-  # one skipped, and a skipped required check counts as passing. The three jobs may be skipped only when
+  # one skipped, and a skipped required check counts as passing. The two jobs may be skipped only when
   # `changes` succeeded and said nothing needs building; any other combination fails.
   # The release workflow builds the optimized app; from scratch that is most of a release. Tag runs cannot reuse a
   # cache saved by another tag, so main keeps a release-configuration build warm for them. The tagged commit has
@@ -164,7 +160,7 @@ jobs:
           key: ${{ steps.image.outputs.prefix }}-${{ github.sha }}
   verify:
     name: verify
-    needs: [changes, app, packages, localizations]
+    needs: [changes, app, checks]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -173,8 +169,8 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           CODE: ${{ needs.changes.outputs.code }}
-          PARTS: ${{ needs.app.result }} ${{ needs.packages.result }} ${{ needs.localizations.result }}
+          PARTS: ${{ needs.app.result }} ${{ needs.checks.result }}
         run: |
           echo "changes: $CHANGES (code=$CODE); parts: $PARTS"
           [[ "$CHANGES" == success ]]
-          if [[ "$CODE" == true ]]; then [[ "$PARTS" == "success success success" ]]; else [[ "$PARTS" == "skipped skipped skipped" ]]; fi
+          if [[ "$CODE" == true ]]; then [[ "$PARTS" == "success success" ]]; else [[ "$PARTS" == "skipped skipped" ]]; fi
