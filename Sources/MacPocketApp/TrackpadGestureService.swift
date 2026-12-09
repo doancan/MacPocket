@@ -188,8 +188,10 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         self.relay = relay
         let silence: @Sendable (UInt64, TrackpadSystemMotion) -> Void = { device, motion in relay.silence(motion.claim, device: device) }
         let offerTip: @Sendable () -> Void = { performer.offerTip() }
-        motionHandler = usesHardware ? TrackpadMotionHandler(fingers: fingers, secureInput: secureInput, silence: silence, offerTip: offerTip)
-            : TrackpadMotionHandler(fingers: fingers, secureInput: secureInput, commandDown: { false }, silence: silence, offerTip: offerTip)
+        motionHandler = usesHardware
+            ? TrackpadMotionHandler(fingers: fingers, now: fingers.now, secureInput: secureInput, silence: silence, offerTip: offerTip)
+            : TrackpadMotionHandler(fingers: fingers, now: fingers.now, secureInput: secureInput, commandDown: { false }, silence: silence,
+                                    offerTip: offerTip)
         self.startMotionTap = startMotionTap
             ?? (usesHardware ? { TrackpadEventTap.start(handler: $0, events: TrackpadMotionHandler.events, name: "MacPocket trackpad motion tap") } : nil)
         self.defaults = defaults
