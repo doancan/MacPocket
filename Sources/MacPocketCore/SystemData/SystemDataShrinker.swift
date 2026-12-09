@@ -54,8 +54,8 @@ public enum SystemDataShrinkError: Error, LocalizedError, Equatable {
 ///
 /// Works in place, one file at a time, so it needs room for one compressed copy, not for the whole folder.
 /// Each file is compressed to a hidden sibling with `ditto --hfsCompression --noclone` (`--noclone`: without
-/// it ditto clones on APFS and nothing is compressed), compared with the original, checked for changes made
-/// meanwhile and only then put in place. Hard links inside the folder are kept: every name of the file is
+/// it ditto clones on APFS and nothing is compressed), compared with the original (content, attributes and the
+/// names of its extended attributes, all of which the copy must have), checked for changes made meanwhile and only then put in place. Hard links inside the folder are kept: every name of the file is
 /// repointed at the one compressed copy. Files with a link or clone outside the folder are left alone,
 /// because compressing them would only duplicate their blocks.
 public actor SystemDataShrinker {
@@ -68,6 +68,10 @@ public actor SystemDataShrinker {
     static let fullCompareLimit: Int64 = 128_000_000
     static let sampleBytes = 1_000_000
     static let temporaryMarker = ".mpshrink-"
+    /// `--norsrc` with `--extattr --acl --qtn`: by default ditto takes a file named `._name` for an AppleDouble
+    /// companion and writes nothing, so such files could never be compressed. A resource fork is not copied in
+    /// this mode; a file that has one fails the extended-attribute check and is left alone.
+    static let dittoArguments = ["--hfsCompression", "--noclone", "--norsrc", "--extattr", "--acl", "--qtn"]
 
     private let run: CommandRunner
     private let availableBytes: @Sendable (URL) -> Int64?
@@ -188,7 +192,7 @@ public actor SystemDataShrinker {
         var savedSample: Int64 = 0
         for (index, candidate) in sample.enumerated() {
             let destination = scratch.appending(path: "s\(index)").path
-            guard await run("/usr/bin/ditto", ["--hfsCompression", "--noclone", candidate.paths[0], destination]).status == 0 else { continue }
+            guard await run("/usr/bin/ditto", Self.dittoArguments + [candidate.paths[0], destination]).status == 0 else { continue }
             var after = stat()
             if lstat(destination, &after) == 0 { savedSample += max(0, candidate.blocksBytes - Int64(after.st_blocks) * 512) }
         }
@@ -283,7 +287,7 @@ public actor SystemDataShrinker {
         guard lstat(source, &before) == 0, before.st_ino == candidate.inode, Int64(before.st_size) == candidate.size,
               Int64(before.st_mtimespec.tv_sec) == candidate.modified, Int(before.st_nlink) == candidate.paths.count else { return .skipped }
 
-        let copied = await run("/usr/bin/ditto", ["--hfsCompression", "--noclone", source, temporary])
+        let copied = await run("/usr/bin/ditto", Self.dittoArguments + [source, temporary])
         guard copied.status == 0 else { return FileManager.default.fileExists(atPath: source) ? .toolFailed(copied.message) : .skipped }
         var after = stat()
         guard lstat(temporary, &after) == 0, after.st_flags & UInt32(UF_COMPRESSED) != 0 else { return .skipped }   // not compressible
@@ -294,6 +298,9 @@ public actor SystemDataShrinker {
             return .verificationFailed("attributes of \(source)")
         }
         guard Self.contentsMatch(source, temporary, size: candidate.size) else { return .verificationFailed("content of \(source)") }
+        // A file whose resource fork or other attribute the copy did not get stays as it is. The copy may carry
+        // more (macOS adds com.apple.provenance to files the app writes), never less.
+        guard Self.copyKeepsAttributes(original: Self.attributeNames(source), copy: Self.attributeNames(temporary)) else { return .skipped }
 
         var recheck = stat()
         guard lstat(source, &recheck) == 0, recheck.st_ino == before.st_ino, recheck.st_size == before.st_size,
@@ -310,6 +317,23 @@ public actor SystemDataShrinker {
     }
 
     // MARK: Comparison
+
+    /// True when the copy has every extended attribute the original has; unreadable names count as a mismatch.
+    static func copyKeepsAttributes(original: Set<String>?, copy: Set<String>?) -> Bool {
+        guard let original, let copy else { return false }
+        return original.isSubset(of: copy)
+    }
+
+    /// The names of a file's extended attributes (not following a link), or nil when they cannot be read.
+    static func attributeNames(_ path: String) -> Set<String>? {
+        let length = listxattr(path, nil, 0, XATTR_NOFOLLOW)
+        guard length >= 0 else { return nil }
+        guard length > 0 else { return [] }
+        var buffer = [CChar](repeating: 0, count: length)
+        let read = listxattr(path, &buffer, length, XATTR_NOFOLLOW)
+        guard read >= 0 else { return nil }
+        return Set(buffer.prefix(read).split(separator: 0).map { String(decoding: $0.map { UInt8(bitPattern: $0) }, as: UTF8.self) })
+    }
 
     static func contentsMatch(_ a: String, _ b: String, size: Int64) -> Bool {
         guard let left = FileHandle(forReadingAtPath: a), let right = FileHandle(forReadingAtPath: b) else { return false }
