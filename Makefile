@@ -6,8 +6,8 @@ build:
 test:
 	swift test
 
-# Single verification entry point. The three parts are independent, so CI runs them as parallel jobs and
-# `make -j3 verify` does the same locally; plain `make verify` runs them one after another.
+# Single verification entry point. The three parts are independent: `make -j3 verify` runs them in parallel,
+# plain `make verify` one after another. CI runs the app tests in one job and the other two together in another.
 verify: verify-app verify-packages verify-localizations
 
 # XCTest classes run in parallel processes (Swift Testing already runs in parallel): same tests, about half the time.
