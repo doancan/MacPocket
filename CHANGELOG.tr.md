@@ -8,38 +8,17 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 ## Unreleased
 
 ### Features
-- **Geliştirici:** Kenar çubuğundaki yeni Geliştirici sayfası geliştirici araçlarını Depolama Yeri, Simülatörler ve Projeler sekmelerinde toplar.
-- **Uyanık Tut:** İsteğe bağlı "Yeniden başlatınca son durumu sürdür" ayarı, kapanma ya da yeniden başlatma sonrası Uyanık Tut'u aynı ayarlar ve kalan süreyle geri açar.
-- **Unutulan Süreçler:** Xcode yardımcıları, Gradle/Kotlin daemon’ları, Jupyter çekirdekleri, Ollama, LM Studio, Docker ve OrbStack adı ve belleğiyle görünür.
-- **Unutulan Süreçler:** Docker ve OrbStack sanal makineleri hiçbir zaman otomatik durdurulmaz; birini durdurmak her seferinde önce sorar.
-- **Disk Temizleyici:** 30 gündür dokunulmayan, kilit dosyalı, git’i temiz ve gönderilmiş, açık olmayan projelerin derleme klasörleri güvenle temizlenir.
-- **Disk Temizleyici:** Dalı birleştirilmiş ve değişikliği olmayan git worktree’lerinin derleme klasörleri güvenle temizlenir.
-- **Disk Temizleyici:** Boş alan seçtiğin eşiğin altına inince güvenli temizlik çalışabilir ve onaylarsan ne kadar daha boşalacağını söyler.
-- **Disk Temizleyici:** Harici APFS disklerin Çöp Kutusu listelenebilir; exFAT ve FAT diskler geliştirme için uygun değil diye işaretlenir.
-- **Geliştirici:** Simülatörler sekmesi simülatörleri çalışma zamanına göre boyut ve son kullanımla listeler; tek tıkla başlat ya da kapat.
-- **Geliştirici:** Açık bir simülatörde deep link aç, push bildirimi gönder, gizlilik izinlerini sıfırla ya da uygulamanın veri klasörünü aç.
-- **Geliştirici:** Son bağlantılar ve gönderilen push içerikleri sonraki sefer için saklanır.
-- **Geliştirici:** Ekran görüntüleri için 9:41’li temiz durum çubuğu; aynı menüden geri alınır.
-- **Geliştirici:** Bir simülatörü boyutunu gösteren onaydan sonra sıfırla ya da sil; açık bir simülatör asla sıfırlanmaz.
-- **Geliştirici:** Kullanılamayanları Sil, çalışma zamanı artık yüklü olmayan simülatörleri kaldırır.
-- **Geliştirici:** Depolama Yeri, Xcode build verilerini, arşivleri ve büyük paket ve model önbelleklerini harici APFS diske taşır.
-- **Geliştirici:** Her araç kendi ayarıyla taşınır; disk çıkarılınca Mac’e döner, takılınca yeniden diske geçer.
-- **Geliştirici:** Hepsini Geri Al her aracın eski ayarını geri yükler; eski kopyalar yalnızca onayınla kaldırılır.
-- **Geliştirici:** Projeler sekmesi proje klasörlerindeki git depolarını bulur; her birinin dalını, değişikliklerini ve önde/geride sayısını gösterir.
-- **Geliştirici:** Projeler hiç push edilmemiş dalları, stash’leri ve varsayılan dala birleşmiş worktree’leri listeler; ilgi isteyenler için filtre vardır.
-- **Geliştirici:** Her proje son Disk Temizleyici taramasındaki build klasörü boyutunu gösterir; Finder’da, terminalde ya da düzenleyicide açılır.
-- **Geliştirici:** Projeler, kendi git ayarları program çalıştıracak ya da başka kullanıcıya ait bir depoyu okumaz ve nedenini gösterir.
-- **Port Yöneticisi:** Dinleyen her süreç proje klasörünü ve çalıştırdığı sunucuyu (Vite, Next.js, Rails, Ollama…) gösterir; Aç düğmesi vardır.
-- **Port Yöneticisi:** Ağdan erişilebilen sunucular yerel ağdaki adreslerini ve telefondan açmak için QR kodunu gösterir.
-- **Port Yöneticisi:** Durdurmadan önce PID’nin hâlâ aynı sürece ait olduğu denetlenir; Ollama ya da LM Studio’da modelin bellekten çıkacağı söylenir.
-- **Geliştirici:** Projeler sekmesi projelerinde çalışan geliştirme sunucularını portu ve Aç düğmesiyle listeler.
-- **Disk Temizleyici:** Daha yeni sürümü olan, 30 gündür kullanılmayan ve hiçbir SDK’nın gerekmediği simülatör sürümleri simctl ile güvenle kaldırılır.
-- **Disk Temizleyici:** Eski aygıt desteği klasörleri güvenle kaldırılır; her aygıtın en yenisi ve eşlenmiş aygıtların sürümleri kalır.
-- **Disk Temizleyici:** SwiftUI önizleme aygıtları Xcode kapalıyken simctl ile silinir; derleme önbelleği ayrı satırda gösterilir.
-- **Disk Temizleyici:** Xcode arşivleri topluca silinmez; yalnız daha yeni arşivi olan sürümlerin eski derlemeleri önerilir.
+- **Geliştirici:** Yeni Geliştirici sayfası: Xcode ve paket önbelleklerini harici diske taşı, simülatörleri yönet, git projelerini ve sunucularını gör.
+- **Disk Temizleyici:** Geliştirici verilerini tanır: boştaki projelerin derleme klasörleri, birleşmiş worktree'ler, eski simülatör sürümleri, Docker ve Gradle.
+- **Disk Temizleyici:** Boş alan seçtiğin eşiğin altına düşünce güvenli temizlik isteğe bağlı olarak kendiliğinden çalışır.
+- **Port Yöneticisi:** Her sunucunun projesini ve türünü gösterir, tarayıcıda açar ve telefondan açmak için QR kodu verir.
+- **Unutulan Süreçler:** Xcode yardımcıları, Gradle, Jupyter, Ollama ve Docker'ı adıyla gösterir; sanal makineler ve çekirdekler kendiliğinden durdurulmaz.
+- **Uyanık Tut:** İsteğe bağlı "Yeniden başlatınca son durumu sürdür" ayarı, kapanma ya da yeniden başlatma sonrası Uyanık Tut'u kalan süreyle geri açar.
+
+### Improved
 - **Disk Temizleyici:** Her silme işlemi silindi, atlandı ya da başarısız olarak nedeniyle gösterilir; Güvenli satırlar silmeden hemen önce yeniden denetlenir.
-- **Disk Temizleyici:** Docker satırları eski önbelleği, etiketsiz imajları ve eski konteynerleri temizler; Compose’un kullandığı imajları korur, disk dosyasını gösterir.
-- **Disk Temizleyici:** Kullanılmayan Gradle, NDK, Flutter, Playwright ve Terraform sürümlerini projelerine göre bulur; Homebrew, uv ve Next.js önbelleklerini temizler.
+- **Disk Temizleyici:** Harici APFS disklerin Çöp Kutusu listelenebilir; exFAT ve FAT diskler geliştirme için uygun değil diye işaretlenir.
+- **Port Yöneticisi:** Durdurmadan önce sürecin hâlâ aynı süreç olduğu denetlenir; Ollama ya da LM Studio'da modelin bellekten çıkacağı söylenir.
 
 ### Fixed
 - **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.
@@ -50,13 +29,11 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Disk Temizleyici:** Kodlama oturum kayıtları silinirken Claude Code’un hafıza notları korunur; oturumların artık sürdürülemeyeceği önceden söylenir.
 - **Disk Temizleyici:** Go modül önbelleği “go clean” ile temizlenir, salt okunur klasörler yarım silinmez; kısmen silinen öğe ne kadarının kaldığını söyler.
 - **Disk Temizleyici:** Homebrew, MacPorts ve sürüm yöneticisi kurulumları açıklanır, ancak artık açıklanmayan klasör olarak silinmek üzere sunulmaz.
-- **Disk Temizleyici:** Editör eklentileri, Cargo ve Go önbellekleri onaylamadan önce silmenin neye mal olacağını söyler.
+- **Disk Temizleyici:** Editör eklentileri, Cargo ve Go önbellekleri silmenin neye mal olacağını söyler; editör eklentileri VS Code ya da Cursor açıkken silinmez.
 - **Uyanık Tut:** Bitiş saati sistem saat ayarından bağımsız olarak her zaman 07:05 gibi 24 saatlik biçimde gösterilir.
 - **Disk Temizleyici:** Çöp’e Taşı seçiliyken otomatik temizlik, dosyaların Çöp’e taşındığını ve alanın Çöp boşaltılınca açıldığını söyler.
 - **Disk Temizleyici:** Arşivleme, klasörü silmeden önce arşivin kaydını yazar; neredeyse dolu bir disk artık bir arşivi listesiz bırakamaz.
-- **Disk Temizleyici:** Editör eklentileri VS Code ya da Cursor açıkken artık silinmez.
 - **Disk Temizleyici:** Okunamayan arşiv listesinin üzerine yazılmaz, değişiklikler durur; bağlı olmayan diskteki arşivler listede kalır.
-- **Unutulan Süreçler:** Çalışan bir çekirdeği olan Jupyter sunucusu kendiliğinden durdurulmaz; durdurmadan önce sorulur ve kaydedilmemiş notebook durumunun kaybolacağı söylenir.
 
 ## 1.3.5 — December 8, 2026
 
