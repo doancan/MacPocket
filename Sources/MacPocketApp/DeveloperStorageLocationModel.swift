@@ -115,10 +115,8 @@ final class DeveloperStorageLocationModel {
             for (tool, location) in targets {
                 let bytes = await Task.detached(priority: .utility) { DeveloperStorageMeasurements.size(of: location) }.value
                 guard !Task.isCancelled, let self else { return }
-                if let index = self.rows.firstIndex(where: { $0.tool == tool }) {
-                    self.rows[index].bytes = bytes ?? 0
-                    self.rows[index].measuring = false
-                }
+                self.rows = Self.applying(measured: bytes, to: tool, in: self.rows)
+                self.selection = self.selection.filter { selected in self.rows.contains { $0.tool == selected } }
             }
             var sizes: [DeveloperStorageTool: Int64] = [:]
             for (tool, location) in oldCopies {
@@ -128,6 +126,20 @@ final class DeveloperStorageLocationModel {
             }
             self?.oldCopySizes = sizes
         }
+    }
+
+    /// A tool that is installed but whose folder is not there has nothing to move: its row (and so the move
+    /// confirmation) leaves out instead of showing "0 bytes". A moved tool keeps its row to be undone.
+    static func applying(measured bytes: Int64?, to tool: DeveloperStorageTool, in rows: [ToolRow]) -> [ToolRow] {
+        guard let index = rows.firstIndex(where: { $0.tool == tool }) else { return rows }
+        var rows = rows
+        if bytes == nil, rows[index].entry == nil {
+            rows.remove(at: index)
+        } else {
+            rows[index].bytes = bytes ?? 0
+            rows[index].measuring = false
+        }
+        return rows
     }
 
     /// The drive the page shows, recorded or chosen, is measured once per page.
