@@ -122,11 +122,13 @@ final class SystemDataViewModel {
     var hiddenCount: Int { hiddenIDs.count + Self.keptPaths(in: defaults).count }
 
     static var liveEnvironment: SystemDataEnvironment {
-        SystemDataEnvironment(includeExternalProjects: SystemDataExternalVolumes.isEnabled(), installedAppName: { id in
+        var environment = SystemDataEnvironment(includeExternalProjects: SystemDataExternalVolumes.isEnabled(), installedAppName: { id in
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { FileManager.default.displayName(atPath: $0.path) }
         }, runningApplications: {
             NSWorkspace.shared.runningApplications.map { RunningApplicationInfo(bundleID: $0.bundleIdentifier, name: $0.localizedName) }
         })
+        environment.includeExternalCleanup = SystemDataExternalVolumes.isCleanupEnabled()
+        return environment
     }
 
     static var liveRemover: SystemDataRemover {
