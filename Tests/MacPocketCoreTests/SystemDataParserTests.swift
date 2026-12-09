@@ -14,21 +14,6 @@ import Testing
         #expect(SystemDataParsers.bytes(fromHumanSize: "") == nil)
     }
 
-    @Test func dockerUsageReadsReclaimableBytesAndNeverExceedsTheSize() {
-        let output = """
-        {"Active":"2","Reclaimable":"1.2GB (50%)","Size":"2.4GB","TotalCount":"5","Type":"Images"}
-        {"Active":"1","Reclaimable":"0B (0%)","Size":"10MB","TotalCount":"1","Type":"Containers"}
-        {"Active":"0","Reclaimable":"9GB (100%)","Size":"3GB","TotalCount":"2","Type":"Local Volumes"}
-        {"Active":"0","Reclaimable":"500MB","Size":"500MB","TotalCount":"9","Type":"Build Cache"}
-        not json
-        {"Type":"Unknown","Size":"1GB"}
-        """
-        let usage = SystemDataParsers.dockerUsage(output)
-        #expect(usage.map(\.kind) == [.images, .containers, .volumes, .buildCache])
-        #expect(usage[0].reclaimableBytes == 1_200_000_000)
-        #expect(usage[2].reclaimableBytes == 3_000_000_000)
-    }
-
     @Test func ollamaListSkipsTheHeaderAndRejectsUnsafeNames() {
         let output = """
         NAME              ID              SIZE      MODIFIED
@@ -141,10 +126,25 @@ import Testing
         #expect(devices[0].dataPathSize == 18_337_792)
     }
 
+    /// Current Xcode writes `lastUsedAt`; older releases wrote `lastBootedAt`. Either dates the device.
+    @Test func simulatorDevicesReadTheLastUseUnderEitherName() {
+        let json = """
+        {"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2":[
+          {"udid":"4D7835C1-DD1F-4C16-ACA9-42E301C7FDED","name":"A","dataPath":"/d/4D7835C1-DD1F-4C16-ACA9-42E301C7FDED/data",
+           "state":"Shutdown","lastUsedAt":"2026-11-30T00:15:08Z","deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.iPad-Air"},
+          {"udid":"AC3F48EB-2EDE-4471-8EAE-538698A57971","name":"B","dataPath":"/d/AC3F48EB-2EDE-4471-8EAE-538698A57971/data",
+           "state":"Shutdown"}]}}
+        """
+        let devices = SystemDataParsers.simulatorDevices(Data(json.utf8))
+        #expect(devices.count == 2)
+        #expect(devices[0].lastBooted == Date(timeIntervalSince1970: 1_795_997_708))
+        #expect(devices[1].lastBooted == nil)
+    }
+
     @Test func garbageInputYieldsNothing() {
         #expect(SystemDataParsers.simulatorRuntimes(Data("garbage".utf8)).isEmpty)
         #expect(SystemDataParsers.simulatorDevices(Data("[]".utf8)).isEmpty)
-        #expect(SystemDataParsers.dockerUsage("Cannot connect to the Docker daemon").isEmpty)
+        #expect(SystemDataDockerRules.usage("Cannot connect to the Docker daemon") == nil)
         #expect(SystemDataParsers.ollamaModels("").isEmpty)
     }
 }

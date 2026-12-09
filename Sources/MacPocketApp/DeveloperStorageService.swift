@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Foundation
 import MacPocketCore
 import UserNotifications
@@ -113,5 +114,35 @@ final class DeveloperStorageService {
     private func withdrawUnplugged() {
         guard PocketAlertNotifier.isAvailable else { return }
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.notificationIdentifier])
+    }
+}
+
+/// The menu bar panel's warning while the developer disk is away.
+struct DeveloperStoragePanelRow: View {
+    var service: DeveloperStorageService
+    let open: () -> Void
+
+    var body: some View {
+        if case .away(let name, _) = service.status {
+            HStack(spacing: PocketSpacing.s) {
+                Image(systemName: "externaldrive.badge.xmark").font(.title3).foregroundStyle(.orange)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                    Text("Geliştirici diski takılı değil").font(.callout.weight(.semibold))
+                    Text(verbatim: String(localized: "“\(name)” takılana kadar build'ler dahili diske gidiyor."))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: PocketSpacing.s)
+                Button("Göster", action: open).buttonStyle(.pocketSecondary).controlSize(.small)
+            }
+            .padding(.horizontal, PocketSpacing.m)
+            .padding(.vertical, PocketSpacing.s)
+            .background {
+                let shape = RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous)
+                shape.fill(PocketTone.warning.color.opacity(0.10))
+                    .overlay { shape.strokeBorder(PocketTone.warning.color.opacity(0.25), lineWidth: 0.5) }
+            }
+        }
     }
 }

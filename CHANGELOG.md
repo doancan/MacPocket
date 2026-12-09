@@ -14,6 +14,33 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Disk Cleaner:** Build folders of git worktrees whose branch is merged and that have no changes are safe to clean.
 - **Disk Cleaner:** When free space drops below a threshold you choose, the safe cleanup can run and say how much more confirming would free.
 - **Disk Cleaner:** The Trash of external APFS drives can be listed; exFAT and FAT drives are marked as unsuited to development.
+- **Developer:** The Simulators tab lists simulators by runtime with their size and last use; boot or shut one down in one click.
+- **Developer:** On a running simulator, open a deep link, send a push notification, reset privacy permissions or open an app’s data folder.
+- **Developer:** Recent links and sent push payloads are kept for the next time.
+- **Developer:** A clean 9:41 status bar for screenshots, turned back off from the same menu.
+- **Developer:** Erase or delete a simulator after a confirmation that shows its size; a running one is never erased.
+- **Developer:** Delete Unavailable removes simulators whose runtime is no longer installed.
+- **Developer:** Storage Location moves Xcode build data, archives and big package and model caches to an external APFS drive.
+- **Developer:** Each tool moves through its own setting, falls back to the Mac when the drive is unplugged and returns when it’s plugged in.
+- **Developer:** Undo All restores every tool’s old setting; old copies are removed only when you confirm.
+- **Developer:** The Projects tab finds the git repositories in your project folders and shows each one’s branch, changes and ahead/behind count.
+- **Developer:** Projects lists branches never pushed, stashes and worktrees already merged into the default branch, with a filter for what needs attention.
+- **Developer:** Each project shows its build folder size from the last Disk Cleaner scan and opens in Finder, a terminal or an editor.
+- **Developer:** Projects skips a repository whose own git settings would run programs, or that belongs to another user, and says why.
+- **Port Manager:** Each listening process shows its project folder and the server it runs (Vite, Next.js, Rails, Ollama…), with an Open button.
+- **Port Manager:** Servers reachable from the network show their address on your network and a QR code to open them on a phone.
+- **Port Manager:** Stopping a process first checks its PID still belongs to the same process; stopping Ollama or LM Studio warns the model unloads.
+- **Developer:** The Projects tab lists the development servers running in your projects, with their port and an Open button.
+- **Disk Cleaner:** Outdated simulator runtimes unused for 30 days, which no installed SDK needs, are safe to remove with simctl.
+- **Disk Cleaner:** Old device support folders are safe to remove; the newest of each device and your paired devices' versions stay.
+- **Disk Cleaner:** SwiftUI preview devices are removed with simctl while Xcode is closed, and the compilation cache has its own row.
+- **Disk Cleaner:** Xcode archives are never removed in one go; only older builds of a version with a newer archive are offered.
+- **Disk Cleaner:** Each removal shows whether it was removed, skipped or failed and why, and Safe rows are checked again right before removal.
+- **Disk Cleaner:** Docker rows clear old build cache, untagged images and old stopped containers, keep images your Compose files use and show the disk file size.
+
+### Fixed
+- **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.
+- **Disk Cleaner:** Finds unused Gradle, NDK, Flutter, Playwright and Terraform versions by what your projects use, and cleans Homebrew, uv and Next.js caches.
 
 ## 1.3.5 — December 8, 2026
 

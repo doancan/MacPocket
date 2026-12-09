@@ -90,6 +90,7 @@ final class SystemDataAutomationService {
             let result = await autoClean(report: report, state: &state, remember: remember)
             var body: [String] = []
             if result.count > 0 { body.append(String(localized: "\(result.count) güvenli öğe kaldırıldı; \(size(result.freed)) boşaldı.")) }
+            if let restart = result.restart { body.append(restart) }
             if let problems = result.problems { body.append(problems) }
             guard !body.isEmpty else { return }
             await notify(id: "autoClean", title: String(localized: "Otomatik temizlik tamamlandı"), body: body.joined(separator: " "))
@@ -99,22 +100,23 @@ final class SystemDataAutomationService {
             let body = result.count > 0
                 ? String(localized: "Boş alan \(size(free)) kalmıştı; \(result.count) güvenli öğe kaldırıldı ve \(size(result.freed)) boşaldı.") + more
                 : String(localized: "Boş alan \(size(free)) kaldı; kendiliğinden kaldırılacak güvenli öğe yok.") + more
-            let problems = result.problems.map { " " + $0 } ?? ""
-            await notify(id: "lowSpaceClean", title: String(localized: "Boş alan azaldı"), body: body + problems)
+            let tail = [result.restart, result.problems].compactMap { $0.map { " " + $0 } }.joined()
+            await notify(id: "lowSpaceClean", title: String(localized: "Boş alan azaldı"), body: body + tail)
         }
     }
 
     /// Safe items that need no password, and only while their owning apps are closed. Every attempt goes into
-    /// the history; returns how many went, what they freed, and a line about any that were skipped or failed.
+    /// the history; returns how many went, what they freed, a Docker restart hint when one applies, and a line
+    /// about any that failed.
     private func autoClean(report: SystemDataReport, state: inout SystemDataAutomationState,
-                           remember: Bool) async -> (count: Int, freed: Int64, problems: String?) {
+                           remember: Bool) async -> (count: Int, freed: Int64, restart: String?, problems: String?) {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running)
         state.lastAutoClean = Date()
-        guard !items.isEmpty else { return (0, 0, nil) }
+        guard !items.isEmpty else { return (0, 0, nil, nil) }
         let outcomes = await SystemDataAutoClean.removeUnattended(items, remover: SystemDataViewModel.liveRemover, mode: RemovalModePreference.load())
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         if remember {
-            let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let now = Date()
             let records = outcomes.compactMap { outcome in byID[outcome.itemID].map { SystemDataDeletionRecord(outcome: outcome, item: $0, date: now) } }
             do {
@@ -124,9 +126,11 @@ final class SystemDataAutomationService {
             }
         }
         let done = outcomes.filter(\.succeeded)
+        let restart = done.isEmpty ? nil
+            : SystemDataDockerRestartHint.suggestion(removed: done.compactMap { byID[$0.itemID] }, available: report.items)
         // Failures are told; a skipped row (an app open, nothing left to remove) waits for the next run and is in
         // the history.
-        return (done.count, done.reduce(Int64(0)) { $0 + $1.sizeBytes },
+        return (done.count, done.reduce(Int64(0)) { $0 + $1.sizeBytes }, restart,
                 SystemDataViewModel.problemSummary(outcomes.filter { $0.status == .failed }))
     }
 

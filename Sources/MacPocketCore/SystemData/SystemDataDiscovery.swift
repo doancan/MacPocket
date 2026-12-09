@@ -46,7 +46,7 @@ extension SystemDataCatalog {
 
     /// The places developer tools install to; GUI apps do not inherit a shell PATH.
     static func defaultToolSearchPaths(home: URL) -> [String] {
-        ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", home.path + "/.docker/bin", home.path + "/.orbstack/bin",
+        ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", home.path + "/.pub-cache/bin", home.path + "/.local/bin", home.path + "/.cargo/bin", home.path + "/.docker/bin", home.path + "/.orbstack/bin",
          "/Applications/Docker.app/Contents/Resources/bin", "/Applications/Ollama.app/Contents/Resources"]
     }
 
@@ -152,8 +152,7 @@ enum SystemDataProjectFinder {
     /// Newest change among the project's own top-level files and git index; lockfiles and dotfiles are
     /// ignored because an install or a tool run touches them without anyone having worked on the project.
     static func projectActivity(_ directory: String, names: [String]) -> Date? {
-        let lockfiles: Set<String> = ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock", "Package.resolved",
-                                      "Podfile.lock", "Cargo.lock", "poetry.lock", "uv.lock", "Gemfile.lock"]
+        let lockfiles = ProjectQuietness.lockfileNames
         var newest: Int64 = 0
         var candidates = names.filter { !$0.hasPrefix(".") && !lockfiles.contains($0) }.map { directory + "/" + $0 }
         candidates.append(directory + "/.git/index")
@@ -216,16 +215,25 @@ extension SystemDataScanner {
         }
         let editors = SystemDataQuietProjects.openFolders(env: env)
         let merged = mergedWorktrees
-        let items = await concurrentMap(found) { entry -> SystemDataItem? in
+        let items = await concurrentMap(found) { entry -> [SystemDataItem]? in
             guard !control.isCancelled, let canonical = existingCanonicalPath(URL(fileURLWithPath: entry.folder)) else { return nil }
             control.setCurrent(URL(fileURLWithPath: entry.project).lastPathComponent + "/" + entry.kind.folderName)
+            func inTime() -> Bool { Date() < deadline && !control.isStopped }
+            // A Next.js cache nobody touched for two weeks is its own Safe row; the `.next` row then lists only
+            // what is left, so the cache is neither counted nor removed twice. Out of time, `.next` stays whole.
+            let cacheSplit = entry.kind.folderName == SystemDataToolchainRules.nextFolderName && inTime()
+                ? await nextCacheSplit(entry: entry, folder: canonical, env: env, control: control, links: links, completeness: completeness) : nil
+            var rows = cacheSplit.map { [$0.item] } ?? []
+            let paths = cacheSplit?.remainder ?? [canonical]
+            guard !paths.isEmpty else { return rows.isEmpty ? nil : rows }
             // Out of time, a found project is still listed, but as checked by no one: never Safe, size unknown.
-            let measurement = Date() < deadline && !control.isStopped
-                ? await StorageWork.run(control) { DirectorySizer.measure(canonical, control: control, links: links) }
+            let measurements = inTime()
+                ? await StorageWork.run(control) { paths.map { DirectorySizer.measure($0, control: control, links: links) } }
                 : nil
-            if let measurement { completeness.note(measurement) }
-            let cutShort = measurement.map(\.truncated) ?? true
-            guard cutShort || (measurement?.allocatedBytes ?? 0) >= minimumProjectFolderBytes else { return nil }
+            var measurement = StorageMeasurement()
+            for part in measurements ?? [] { measurement.add(part); completeness.note(part) }
+            let cutShort = measurements.map { $0.contains(where: \.truncated) } ?? true
+            guard cutShort || measurement.allocatedBytes >= minimumProjectFolderBytes else { return rows.isEmpty ? nil : rows }
             let projectName = URL(fileURLWithPath: entry.project).lastPathComponent
             let verdict: SystemDataQuietProjects.Verdict = cutShort || Date() >= deadline
                 ? .unverified(String(localized: "proje taraması süre sınırına ulaştı; bu proje denetlenmedi."))
@@ -247,14 +255,15 @@ extension SystemDataScanner {
             let warning = quiet ? nil : downloads
                 ? String(localized: "Bağımlılıklar projenin bir sonraki kurulumunda yeniden indirilir.")
                 : String(localized: "Proje bir sonraki derlemede baştan derlenir; ilk derleme uzun sürer.")
-            return SystemDataItem(
+            rows.append(SystemDataItem(
                 id: "project.\(canonical)", group: .projects, title: "\(entry.kind.folderName) — \(projectName)",
                 detail: detail,
-                safety: quiet ? .safe : .review, regeneration: entry.kind.rebuildCost, paths: [canonical],
-                sizeBytes: cutShort ? 0 : measurement?.allocatedBytes ?? 0,
-                lastActivity: entry.lastActivity ?? measurement.map { Date(timeIntervalSince1970: Double($0.newestModification)) },
-                action: .removeFolder, warning: warning, sizeKnown: !cutShort, projectPath: entry.project)
-        }
+                safety: quiet ? .safe : .review, regeneration: entry.kind.rebuildCost, paths: paths,
+                sizeBytes: cutShort ? 0 : measurement.allocatedBytes,
+                lastActivity: entry.lastActivity ?? (measurements == nil ? nil : Date(timeIntervalSince1970: Double(measurement.newestModification))),
+                action: .removeFolder, warning: warning, sizeKnown: !cutShort, projectPath: entry.project))
+            return rows
+        }.flatMap { $0 }
         return items.sorted { $0.id < $1.id }
     }
 

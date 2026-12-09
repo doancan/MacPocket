@@ -39,8 +39,9 @@ import Testing
     private func environment(_ root: URL, files: Int = 0) throws -> SystemDataEnvironment {
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
+        // No tools: with this Mac's brew found, the Homebrew folder these tests measure would be a brew command row.
         return SystemDataEnvironment(home: home, systemRoot: root.appending(path: "system"), temporaryDirectory: home.appending(path: "tmp"),
-                                     run: { _, _ in nil }, capacity: { nil })
+                                     toolSearchPaths: [], run: { _, _ in nil }, capacity: { nil })
     }
 
     private func scan(_ environment: SystemDataEnvironment) async -> SystemDataReport {
@@ -277,7 +278,7 @@ import Testing
             let data = Data(text.utf8)
             _ = SystemDataParsers.simulatorRuntimes(data)
             _ = SystemDataParsers.simulatorDevices(data)
-            _ = SystemDataParsers.dockerUsage(text)
+            _ = SystemDataDockerRules.usage(text)
             _ = SystemDataParsers.ollamaModels(text)
             _ = SystemDataParsers.localSnapshotDates(text)
             _ = SystemDataParsers.bytes(fromHumanSize: text)
@@ -290,7 +291,7 @@ import Testing
             let bytes = Data((0..<Int.random(in: 0...300, using: &generator)).map { _ in UInt8.random(in: 0...255, using: &generator) })
             _ = SystemDataParsers.simulatorRuntimes(bytes)
             _ = SystemDataParsers.ollamaManifestLayers(bytes)
-            _ = SystemDataParsers.dockerUsage(String(decoding: bytes, as: UTF8.self))
+            _ = SystemDataDockerRules.usage(String(decoding: bytes, as: UTF8.self))
         }
     }
 

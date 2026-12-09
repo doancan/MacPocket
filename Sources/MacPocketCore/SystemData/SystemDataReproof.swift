@@ -11,6 +11,12 @@ public enum SystemDataReproof {
 
     /// Rules with a check, by the id prefix of the rows they make Safe.
     static let checks: [(prefix: String, check: Check)] = [
+        (SystemDataXcodeRules.runtimePrefix, SystemDataXcodeRules.reproveRuntime),
+        ("xcode.deviceSupport.stale", SystemDataXcodeRules.reproveDeviceSupport),
+        ("xcode.compilationCache", SystemDataXcodeRules.reproveCompilationCache),
+        ("docker.", SystemDataDockerRules.reprove),
+    ] + SystemDataToolchainRules.reprovedPrefixes.map { ($0, SystemDataToolchainRules.reproveNow) } + [
+        // After the toolchain prefixes: the idle Next.js cache row (`project.nextCache.`) keeps its own check.
         ("project.", { item, env in await SystemDataQuietProjects.stillQuiet(item, env: env) }),
     ]
 

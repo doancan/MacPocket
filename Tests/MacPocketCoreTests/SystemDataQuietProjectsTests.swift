@@ -153,7 +153,7 @@ import Testing
         if arguments.contains("check-ignore") { return "" }
         if arguments.contains("status") { return SystemDataQuietProjectScanTests.pushed }
         return nil
-    }, processes: @escaping @Sendable (String) -> [String] = { _ in [] }, running: [String] = []) async -> SystemDataReport {
+    }, processes: @escaping @Sendable (String) -> [String] = { _ in [] }, running: [String] = [], now: Date = Date()) async -> SystemDataReport {
         let temp = home.appending(path: "tmp", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
         var environment = SystemDataEnvironment(home: home, temporaryDirectory: temp, run: { executable, arguments in
@@ -161,6 +161,7 @@ import Testing
             return arguments.contains("--absolute-git-dir") ? Self.layout(arguments) : git(arguments)
         }, capacity: { nil }, runningApplications: { running.map { RunningApplicationInfo(bundleID: $0, name: $0) } })
         environment.processesInside = processes
+        environment.now = { now }
         var report: SystemDataReport?
         for await event in SystemDataScanner(environment: environment, maximumDuration: 60).scan() {
             if case .finished(let finished) = event { report = finished }
@@ -264,6 +265,60 @@ import Testing
                                   regeneration: .downloadsAgain, paths: ["/p/web/node_modules"], sizeBytes: 1, action: .removeFolder, projectPath: "/p/web")
         #expect(await SystemDataReproof.decide(item, env: SystemDataEnvironment(run: { _, _ in nil })) == false,
                 "the project rule is asked again before removal, and an unanswered git keeps the folder")
+    }
+
+    @Test func aQuietNextProjectWithAnIdleCacheGetsTwoSafeRowsThatNeverOverlap() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try project("site", in: home)
+        try write("Projects/site/.next/cache/webpack/pack", in: home, megabytes: 25)
+        try write("Projects/site/.next/server/app.js", in: home, megabytes: 25)
+        let old = Date().addingTimeInterval(-30 * 86_400)
+        for path in ["cache/webpack/pack", "cache/webpack", "cache"] {
+            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: home.path + "/Projects/site/.next/" + path)
+        }
+        // The cache counts as used when it was added to its folder, which is now; two weeks on it is idle.
+        let report = await scan(home: home, now: Date().addingTimeInterval(15 * 86_400))
+        let next = home.path + "/Projects/site/.next"
+        let cache = try #require(report.items.first { $0.id == SystemDataToolchainRules.nextCacheIDPrefix + next })
+        let rest = try #require(report.items.first { $0.id == "project." + next })
+        #expect(cache.safety == .safe && cache.paths == [next + "/cache"])
+        #expect(rest.safety == .safe && rest.paths == [next + "/server"], "the quiet `.next` row lists only what the cache row does not")
+        #expect(rest.sizeBytes < 30_000_000 && cache.sizeBytes < 30_000_000, "each row counts its own 25 MB once")
+        #expect(Set(SystemDataAutoClean.eligible(report.items, home: home).map(\.id)).isSuperset(of: [cache.id, rest.id]))
+        #expect(!SystemDataQuietProjects.isQuietProjectRow(cache), "the cache row keeps its own idle check")
+        #expect(SystemDataQuietProjects.buildFolder(of: rest) == next)
+    }
+
+    @Test func onlyTheWholeFolderOrTheEntriesDirectlyInsideANextFolderBelongToAQuietRow() {
+        func item(_ id: String, _ paths: [String]) -> SystemDataItem {
+            SystemDataItem(id: id, group: .projects, title: "t", detail: "", safety: .safe, regeneration: .rebuildsLocally,
+                           paths: paths, sizeBytes: 1, action: .removeFolder, projectPath: "/p/web")
+        }
+        #expect(SystemDataQuietProjects.buildFolder(of: item("project./p/web/node_modules", ["/p/web/node_modules"])) == "/p/web/node_modules")
+        #expect(SystemDataQuietProjects.buildFolder(of: item("project./p/web/.next", ["/p/web/.next/server", "/p/web/.next/BUILD_ID"])) == "/p/web/.next")
+        #expect(SystemDataQuietProjects.buildFolder(of: item("project./p/web/.next", ["/p/web/.next/server", "/p/web/src"])) == nil)
+        #expect(SystemDataQuietProjects.buildFolder(of: item("project./p/web/node_modules", ["/p/web/node_modules/a", "/p/web/node_modules/b"])) == nil)
+        #expect(SystemDataQuietProjects.buildFolder(of: item("project./p/web/.next", ["/p/web/.next/server/deep"])) == nil)
+        #expect(SystemDataQuietProjects.buildFolder(of: item("project./p/web/.next", [])) == nil)
+    }
+
+    @Test func theIdleNextCacheRowIsCheckedAgainByItsOwnRuleNotTheProjectOne() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Projects/site/.next/cache/pack", in: home, megabytes: 1)
+        let old = Date().addingTimeInterval(-30 * 86_400)
+        for path in ["cache/pack", "cache"] {
+            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: home.path + "/Projects/site/.next/" + path)
+        }
+        let next = home.path + "/Projects/site/.next"
+        let cache = SystemDataItem(id: SystemDataToolchainRules.nextCacheIDPrefix + next, group: .projects, title: "t", detail: "", safety: .safe,
+                                   regeneration: .rebuildsLocally, paths: [next + "/cache"], sizeBytes: 1, action: .removeIfUntouched(days: 14),
+                                   projectPath: home.path + "/Projects/site")
+        // No git and no lockfile: the project rule would refuse, the cache rule only looks at the cache.
+        var environment = SystemDataEnvironment(home: home, run: { _, _ in nil })
+        environment.now = { Date().addingTimeInterval(15 * 86_400) }
+        #expect(await SystemDataReproof.decide(cache, env: environment) == true)
     }
 
     // MARK: Budget

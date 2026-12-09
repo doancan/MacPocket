@@ -542,5 +542,25 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld hareket bu uygulamaya özel</string>
 	</dict>
+	<key>%lld aygıt</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld aygıt</string>
+	</dict>
+	<key>%lld birleşmiş worktree</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld birleşmiş worktree</string>
+	</dict>
+	<key>%lld değişiklik</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld değişiklik</string>
+	</dict>
+	<key>%lld push bekleyen dal</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld push bekleyen dal</string>
+	</dict>
 </dict>
 </plist>

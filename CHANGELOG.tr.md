@@ -16,6 +16,33 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Disk Temizleyici:** Dalı birleştirilmiş ve değişikliği olmayan git worktree’lerinin derleme klasörleri güvenle temizlenir.
 - **Disk Temizleyici:** Boş alan seçtiğin eşiğin altına inince güvenli temizlik çalışabilir ve onaylarsan ne kadar daha boşalacağını söyler.
 - **Disk Temizleyici:** Harici APFS disklerin Çöp Kutusu listelenebilir; exFAT ve FAT diskler geliştirme için uygun değil diye işaretlenir.
+- **Geliştirici:** Simülatörler sekmesi simülatörleri çalışma zamanına göre boyut ve son kullanımla listeler; tek tıkla başlat ya da kapat.
+- **Geliştirici:** Açık bir simülatörde deep link aç, push bildirimi gönder, gizlilik izinlerini sıfırla ya da uygulamanın veri klasörünü aç.
+- **Geliştirici:** Son bağlantılar ve gönderilen push içerikleri sonraki sefer için saklanır.
+- **Geliştirici:** Ekran görüntüleri için 9:41’li temiz durum çubuğu; aynı menüden geri alınır.
+- **Geliştirici:** Bir simülatörü boyutunu gösteren onaydan sonra sıfırla ya da sil; açık bir simülatör asla sıfırlanmaz.
+- **Geliştirici:** Kullanılamayanları Sil, çalışma zamanı artık yüklü olmayan simülatörleri kaldırır.
+- **Geliştirici:** Depolama Yeri, Xcode build verilerini, arşivleri ve büyük paket ve model önbelleklerini harici APFS diske taşır.
+- **Geliştirici:** Her araç kendi ayarıyla taşınır; disk çıkarılınca Mac’e döner, takılınca yeniden diske geçer.
+- **Geliştirici:** Hepsini Geri Al her aracın eski ayarını geri yükler; eski kopyalar yalnızca onayınla kaldırılır.
+- **Geliştirici:** Projeler sekmesi proje klasörlerindeki git depolarını bulur; her birinin dalını, değişikliklerini ve önde/geride sayısını gösterir.
+- **Geliştirici:** Projeler hiç push edilmemiş dalları, stash’leri ve varsayılan dala birleşmiş worktree’leri listeler; ilgi isteyenler için filtre vardır.
+- **Geliştirici:** Her proje son Disk Temizleyici taramasındaki build klasörü boyutunu gösterir; Finder’da, terminalde ya da düzenleyicide açılır.
+- **Geliştirici:** Projeler, kendi git ayarları program çalıştıracak ya da başka kullanıcıya ait bir depoyu okumaz ve nedenini gösterir.
+- **Port Yöneticisi:** Dinleyen her süreç proje klasörünü ve çalıştırdığı sunucuyu (Vite, Next.js, Rails, Ollama…) gösterir; Aç düğmesi vardır.
+- **Port Yöneticisi:** Ağdan erişilebilen sunucular yerel ağdaki adreslerini ve telefondan açmak için QR kodunu gösterir.
+- **Port Yöneticisi:** Durdurmadan önce PID’nin hâlâ aynı sürece ait olduğu denetlenir; Ollama ya da LM Studio’da modelin bellekten çıkacağı söylenir.
+- **Geliştirici:** Projeler sekmesi projelerinde çalışan geliştirme sunucularını portu ve Aç düğmesiyle listeler.
+- **Disk Temizleyici:** Daha yeni sürümü olan, 30 gündür kullanılmayan ve hiçbir SDK’nın gerekmediği simülatör sürümleri simctl ile güvenle kaldırılır.
+- **Disk Temizleyici:** Eski aygıt desteği klasörleri güvenle kaldırılır; her aygıtın en yenisi ve eşlenmiş aygıtların sürümleri kalır.
+- **Disk Temizleyici:** SwiftUI önizleme aygıtları Xcode kapalıyken simctl ile silinir; derleme önbelleği ayrı satırda gösterilir.
+- **Disk Temizleyici:** Xcode arşivleri topluca silinmez; yalnız daha yeni arşivi olan sürümlerin eski derlemeleri önerilir.
+- **Disk Temizleyici:** Her silme işlemi silindi, atlandı ya da başarısız olarak nedeniyle gösterilir; Güvenli satırlar silmeden hemen önce yeniden denetlenir.
+- **Disk Temizleyici:** Docker satırları eski önbelleği, etiketsiz imajları ve eski konteynerleri temizler; Compose’un kullandığı imajları korur, disk dosyasını gösterir.
+
+### Fixed
+- **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.
+- **Disk Temizleyici:** Kullanılmayan Gradle, NDK, Flutter, Playwright ve Terraform sürümlerini projelerine göre bulur; Homebrew, uv ve Next.js önbelleklerini temizler.
 
 ## 1.3.5 — December 8, 2026
 

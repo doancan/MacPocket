@@ -1,10 +1,427 @@
+import MacPocketCore
 import SwiftUI
 
-/// Geliştirici › Depolama Yeri: where developer tools keep their large folders. Filled in by the storage
-/// location feature; until then the tab says what it will hold.
+/// Geliştirici › Depolama Yeri: choose an external drive once; build output and large caches go there through
+/// each tool's own setting and come back to the Mac while the drive is away (ADR 0014).
 struct DeveloperStorageLocationView: View {
+    @State private var model = DeveloperStorageLocationModel()
+    @State private var confirmingMove = false
+    @State private var confirmingUndoAll = false
+    @State private var deleting: DeveloperStorageLocationModel.ToolRow?
+    @State private var undoing: DeveloperStorageLocationModel.ToolRow?
+
     var body: some View {
-        PocketEmptyState(title: "Depolama Yeri", systemImage: DeveloperTab.storageLocation.symbol,
-                         detail: "Geliştirici araçlarının büyük klasörlerini harici diske taşıma burada yer alacak.")
+        ScrollView {
+            VStack(alignment: .leading, spacing: PocketSpacing.l) {
+                if model.volumes.isEmpty, !model.hasRecord, model.activity != .loading {
+                    PocketEmptyState(title: "Harici disk takılı değil", systemImage: "externaldrive.badge.xmark",
+                                     detail: "APFS biçimli bir harici SSD tak; burada görünür.")
+                } else {
+                    DeveloperStorageVolumeCard(model: model, confirmingUndoAll: $confirmingUndoAll)
+                }
+                if let notice = model.notice {
+                    PocketMessage(notice.text, tone: notice.tone == .success ? .success : .warning)
+                }
+                activityRow
+                if !model.rows.isEmpty {
+                    toolsCard
+                }
+                if let docker = model.rows.first(where: { $0.tool == .docker }) {
+                    DeveloperStorageDockerCard(row: docker, openDocker: model.openDocker)
+                }
+                notMovedNote
+            }
+            .padding(.bottom, PocketSpacing.l)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollIndicators(.automatic)
+        .task { await model.load() }
+        .onChange(of: model.service.record) { _, _ in Task { await model.load() } }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
+            Task { await model.refreshRunning() }
+        }
+        .alert(moveTitle, isPresented: $confirmingMove) {
+            Button("Taşı") { Task { await model.moveSelected() } }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text(moveMessage)
+        }
+        .alert("Tüm araçlar eski konumlarına dönsün mü?", isPresented: $confirmingUndoAll) {
+            Button("Hepsini Geri Al") { Task { await model.undo(model.record?.entries.map(\.tool) ?? []) } }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text("Ayarlar taşımadan önceki değerlerine döner. Harici diskteki veriler silinmez; eski kopyası silinmiş arşiv ve modeller önce geri kopyalanır.")
+        }
+        .alert(deleteTitle, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { row in
+            Button(row.tool.isRebuildable ? "Kalıcı Olarak Sil" : "Çöp Sepetine Taşı", role: .destructive) {
+                Task { await model.deleteOldCopy(row.tool) }
+            }
+            Button("Vazgeç", role: .cancel) {}
+        } message: { row in
+            Text(deleteMessage(row))
+        }
+        .alert(undoTitle, isPresented: Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } }), presenting: undoing) { row in
+            Button("Geri Al") { Task { await model.undo([row.tool]) } }
+            Button("Vazgeç", role: .cancel) {}
+        } message: { row in
+            Text(undoMessage(row))
+        }
+    }
+
+    private var undoTitle: String {
+        guard let row = undoing else { return "" }
+        return String(localized: "\(row.tool.title) eski konumuna dönsün mü?")
+    }
+
+    private func undoMessage(_ row: DeveloperStorageLocationModel.ToolRow) -> String {
+        let path = ((row.entry?.originalLocation ?? "") as NSString).abbreviatingWithTildeInPath
+        if let entry = row.entry, entry.oldCopyRemoved, !row.tool.isRebuildable {
+            return String(localized: "Ayar \(path) konumuna döner. Eski kopya silindiği için veri önce harici diskten geri kopyalanır; disk takılı olmalı.")
+        }
+        return String(localized: "Ayar \(path) konumuna döner. Harici diskteki veri silinmez.")
+    }
+
+    // MARK: Tools
+
+    private var toolsCard: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
+            PocketSectionHeader("Araçlar", icon: "hammer") {
+                if model.rows.contains(where: \.measuring) {
+                    ProgressView().controlSize(.small).accessibilityLabel("Boyutlar ölçülüyor")
+                }
+            }
+            VStack(spacing: 0) {
+                let rows = model.rows.filter { $0.tool != .docker }
+                ForEach(rows) { row in
+                    DeveloperStorageToolRow(model: model, row: row, onDeleteOldCopy: { deleting = row }, onUndo: { undoing = row })
+                    if row.id != rows.last?.id { Divider() }
+                }
+            }
+            Divider()
+            moveBar
+        }
+        .pocketCard()
+    }
+
+    private var moveBar: some View {
+        HStack(alignment: .center, spacing: PocketSpacing.m) {
+            Text(planSummary).font(.callout).foregroundStyle(planProblem == nil ? .secondary : PocketTone.warning.color)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: PocketSpacing.m)
+            Button("Seçili Araçları Taşı") { confirmingMove = true }
+                .buttonStyle(.borderedProminent)
+                .disabled(!canMove)
+                .keyboardShortcut(.defaultAction)
+        }
+    }
+
+    private var canMove: Bool {
+        guard !model.isBusy, case .success? = model.plan else { return false }
+        return true
+    }
+
+    private var planProblem: String? {
+        if case .failure(let problem)? = model.plan, problem != .nothingToMove { return problem.localizedDescription }
+        return nil
+    }
+
+    private var planSummary: String {
+        if let planProblem { return planProblem }
+        guard case .success(let plan)? = model.plan else {
+            if model.hasRecord, model.volume == nil {
+                return String(localized: "Geliştirici diski takılı değil; başka araç taşımak için diski tak.")
+            }
+            return model.hasRecord || model.volume != nil
+                ? String(localized: "Taşımak istediğin araçları seç.")
+                : String(localized: "Önce uygun bir disk seç.")
+        }
+        let copy = plan.bytesToCopy > 0 ? pocketDiskBytes(plan.bytesToCopy) : nil
+        return copy.map { String(localized: "Seçili araç: \(plan.items.count) · \($0) kopyalanacak") }
+            ?? String(localized: "Seçili araç: \(plan.items.count) · kopyalama yok, araçlar yeniden oluşturur")
+    }
+
+    @ViewBuilder private var activityRow: some View {
+        switch model.activity {
+        case .moving(let tool?): PocketProgressRow(message: String(localized: "Taşınıyor: \(tool.title)…"))
+        case .moving(nil): PocketProgressRow(message: "Taşıma hazırlanıyor…")
+        case .undoing: PocketProgressRow(message: "Eski konumlar geri yükleniyor…")
+        case .deleting(let tool): PocketProgressRow(message: String(localized: "Eski kopya siliniyor: \(tool.title)…"))
+        case .idle, .loading: EmptyView()
+        }
+    }
+
+    private var notMovedNote: some View {
+        Text("Taşınmayanlar: pnpm deposu, uv önbelleği ve conda paketleri dosyaları sabit bağlantıyla paylaşır; başka diskte her kurulum tam kopya olur. Simülatör cihazlarının resmi bir konum ayarı yoktur.")
+            .font(.caption).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: Alerts
+
+    private var moveTitle: String {
+        guard let name = model.volume?.name else { return String(localized: "Seçili araçlar taşınsın mı?") }
+        return String(localized: "Seçili araçlar “\(name)” diskine taşınsın mı?")
+    }
+
+    private var moveMessage: String {
+        guard case .success(let plan)? = model.plan else { return "" }
+        var lines: [String] = []
+        let copied = plan.items.filter { $0.mode == .copy }.map(\.tool.title)
+        let switched = plan.items.filter { $0.mode == .switchOnly }.map(\.tool.title)
+        if !copied.isEmpty { lines.append(String(localized: "Kopyalanıp doğrulanacak: \(copied.joined(separator: ", ")).")) }
+        if !switched.isEmpty { lines.append(String(localized: "Kopyalanmadan geçecek, araç yeniden oluşturacak: \(switched.joined(separator: ", ")).")) }
+        if !plan.slowDriveWarnings.isEmpty {
+            lines.append(String(localized: "Bu disk yavaş ölçüldü; \(plan.slowDriveWarnings.map(\.title).joined(separator: ", ")) burada build'leri yavaşlatabilir."))
+        }
+        if plan.items.contains(where: { $0.tool.needsRestartNote }) {
+            lines.append(String(localized: "Ollama, yeni konumu yeniden başlatılınca kullanır."))
+        }
+        lines.append(String(localized: "Eski kopyalar sen silene kadar yerinde durur. Disk çıkarılınca araçlar geçici olarak dahili diske döner."))
+        return lines.joined(separator: "\n\n")
+    }
+
+    private var deleteTitle: String {
+        guard let deleting else { return "" }
+        return String(localized: "\(deleting.tool.title) eski kopyası silinsin mi?")
+    }
+
+    private func deleteMessage(_ row: DeveloperStorageLocationModel.ToolRow) -> String {
+        let path = (row.entry?.originalLocation ?? "") as NSString
+        let size = model.oldCopySizes[row.tool].map { " (\(pocketDiskBytes($0)))" } ?? ""
+        var text = row.tool.isRebuildable
+            ? String(localized: "\(path.abbreviatingWithTildeInPath)\(size) kalıcı olarak silinir; araç gerekirse yeniden oluşturur.")
+            : String(localized: "\(path.abbreviatingWithTildeInPath)\(size) Çöp Sepeti’ne taşınır; yer, Çöp boşaltılınca açılır.")
+        if row.tool == .gradleUserHome { text += " " + String(localized: "gradle.properties ve init betikleri yerinde kalır.") }
+        if !row.tool.isRebuildable {
+            text += " " + String(localized: "Sonra geri alırsan veri harici diskten geri kopyalanır; o sırada disk takılı olmalı.")
+        }
+        // What is lost from then on: the drive holds the only copy.
+        return text + " " + row.tool.oldCopyLossWarning(size: model.oldCopySizes[row.tool].map(pocketDiskBytes) ?? String(localized: "bu veri"))
+    }
+}
+
+// MARK: - Volume
+
+private struct DeveloperStorageVolumeCard: View {
+    let model: DeveloperStorageLocationModel
+    @Binding var confirmingUndoAll: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
+            if let record = model.record, !record.isEmpty {
+                recorded(record)
+            } else {
+                chooser
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pocketCard()
+    }
+
+    private func recorded(_ record: DeveloperStorageRecord) -> some View {
+        let status = model.service.status
+        let connected = if case .connected = status { true } else { false }
+        return HStack(alignment: .center, spacing: PocketSpacing.m) {
+            Image(systemName: connected ? "externaldrive.fill" : "externaldrive.badge.xmark")
+                .font(.title2).foregroundStyle(connected ? Color.accentColor : PocketTone.warning.color)
+                .frame(width: 32).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                Text(verbatim: record.volumeName).font(.headline)
+                Text(verbatim: status.line ?? "").font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let volume = model.volume, let free = volume.availableBytes {
+                    Text("\(pocketDiskBytes(free)) boş").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            Spacer(minLength: PocketSpacing.m)
+            PocketStatusBadge(text: connected ? String(localized: "Bağlı") : String(localized: "Takılı değil"),
+                              systemImage: connected ? "checkmark.circle" : "exclamationmark.triangle",
+                              tone: connected ? .success : .warning)
+            Button("Hepsini Geri Al…") { confirmingUndoAll = true }
+                .disabled(model.isBusy)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var chooser: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            Picker("Geliştirici diski", selection: Binding(get: { model.chosenVolumeUUID }, set: { model.chosenVolumeUUID = $0 })) {
+                ForEach(model.volumes, id: \.url) { volume in
+                    Text(verbatim: label(for: volume)).tag(volume.uuid)
+                }
+            }
+            .pickerStyle(.menu)
+            .frame(maxWidth: 420, alignment: .leading)
+            .disabled(model.isBusy)
+            if let volume = model.volumes.first(where: { $0.uuid == model.chosenVolumeUUID }) ?? model.volumes.first {
+                volumeDetail(volume)
+            }
+            Text("Seçtiğin araçlar kendi ayarlarıyla bu diske yazar. Disk çıkarılınca dahili diske döner, takınca yeniden bu diske geçer.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func label(for volume: SystemDataExternalVolumes.Volume) -> String {
+        let free = volume.availableBytes.map { " — " + String(localized: "\(pocketDiskBytes($0)) boş") } ?? ""
+        return volume.name + free
+    }
+
+    @ViewBuilder private func volumeDetail(_ volume: SystemDataExternalVolumes.Volume) -> some View {
+        if let problem = DeveloperStorageVolumes.problem(with: volume) {
+            PocketMessage(problem.explanation, tone: .warning)
+        } else if model.measuringSpeed == volume.uuid {
+            HStack(spacing: PocketSpacing.s) {
+                ProgressView().controlSize(.small)
+                Text("Yazma hızı ölçülüyor…").font(.callout).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        } else if let uuid = volume.uuid, let value = model.speedValues[uuid] {
+            let speed = pocketDiskBytes(Int64(value)) + "/s"
+            if model.speed(of: volume) == .slow {
+                PocketMessage(String(localized: "Yazma hızı \(speed): yavaş bir disk. Arşivleri ve indirme önbelleklerini taşı; DerivedData burada build'leri yavaşlatır."),
+                              tone: .warning)
+            } else {
+                Label { Text("Yazma hızı \(speed): build için yeterince hızlı.") } icon: {
+                    Image(systemName: "checkmark.circle").foregroundStyle(PocketTone.success.color)
+                }
+                .font(.callout)
+            }
+        }
+    }
+}
+
+// MARK: - Tool row
+
+private struct DeveloperStorageToolRow: View {
+    let model: DeveloperStorageLocationModel
+    let row: DeveloperStorageLocationModel.ToolRow
+    let onDeleteOldCopy: () -> Void
+    let onUndo: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: PocketSpacing.m) {
+            Toggle(isOn: Binding(get: { model.selection.contains(row.tool) }, set: { _ in model.toggle(row.tool) })) {
+                Text(verbatim: row.tool.title)
+            }
+            .toggleStyle(.checkbox)
+            .labelsHidden()
+            .disabled(!model.isSelectable(row) || model.isBusy)
+            .opacity(row.entry == nil ? 1 : 0)
+            .accessibilityHidden(row.entry != nil)
+            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                Text(verbatim: row.tool.title).font(.body.weight(.medium))
+                Text(verbatim: (row.location as NSString).abbreviatingWithTildeInPath)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+                    .help(row.location)
+                if let note { Text(verbatim: note).font(.caption).foregroundStyle(noteIsWarning ? PocketTone.warning.color : .secondary)
+                    .fixedSize(horizontal: false, vertical: true) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if row.measuring && row.bytes == nil {
+                    Text("Ölçülüyor…").foregroundStyle(.tertiary)
+                } else {
+                    Text(verbatim: pocketDiskBytes(row.bytes ?? 0))
+                }
+            }
+            .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+            .frame(minWidth: 72, alignment: .trailing)
+            badge.frame(minWidth: 110, alignment: .trailing)
+            actions.frame(width: 28)
+        }
+        .padding(.vertical, PocketSpacing.s)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .contain)
+    }
+
+    private var waitingOwners: [String]? { model.service.waiting[row.tool] }
+
+    @ViewBuilder private var badge: some View {
+        if waitingOwners != nil {
+            PocketStatusBadge(text: String(localized: "Bekliyor"), systemImage: "clock", tone: .warning)
+        } else {
+            switch row.entry?.phase {
+            case .active?: PocketStatusBadge(text: String(localized: "Harici disk"), systemImage: "externaldrive", tone: .success)
+            case .fallback?: PocketStatusBadge(text: String(localized: "Geçici: dahili"), systemImage: "arrow.uturn.backward", tone: .warning)
+            case .changedElsewhere?: PocketStatusBadge(text: String(localized: "Elle değiştirildi"), systemImage: "hand.raised", tone: .neutral)
+            case .switching?: PocketStatusBadge(text: String(localized: "Geçiliyor"), tone: .neutral)
+            case nil: PocketStatusBadge(text: String(localized: "Dahili disk"), systemImage: "internaldrive", tone: .neutral)
+            }
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if let entry = row.entry {
+            Menu {
+                Button("Finder’da Göster") { model.reveal(row.location) }
+                if model.oldCopyBytes(row) != nil {
+                    Button("Eski Kopyayı Sil…", role: .destructive, action: onDeleteOldCopy)
+                }
+                Divider()
+                Button("Eski Konuma Geri Al…", action: onUndo)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .disabled(model.isBusy)
+            .help("Diğer işlemler")
+            .accessibilityLabel(String(localized: "\(row.tool.title) işlemleri"))
+            .id(entry.tool)
+        }
+    }
+
+    private var noteIsWarning: Bool {
+        if waitingOwners != nil { return true }
+        if case .ownerRunning? = model.skipReason(for: row.tool), row.entry == nil { return true }
+        if row.entry == nil, row.tool.isLatencySensitive, let volume = model.volume, model.speed(of: volume) == .slow { return true }
+        return false
+    }
+
+    private var note: String? {
+        if let owners = waitingOwners {
+            return String(localized: "\(owners.joined(separator: ", ")) kapanınca ayar güncellenecek.")
+        }
+        if let entry = row.entry {
+            switch entry.phase {
+            case .fallback: return String(localized: "Disk takılınca yeniden harici diske geçer.")
+            case .active where entry.lastFallbackAt != nil && !entry.oldCopyRemoved:
+                return String(localized: "Disk takılı değilken araç eski konuma yazmış olabilir; eski kopyayı Finder’da kendin gözden geçir.")
+            case .changedElsewhere: return String(localized: "Ayar MacPocket dışında değiştirildi; artık dokunulmuyor.")
+            case .active where !entry.oldCopyRemoved:
+                return model.oldCopyBytes(row).map { String(localized: "Eski kopya hâlâ dahili diskte: \(pocketDiskBytes($0)).") }
+            default: return nil
+            }
+        }
+        if let reason = model.skipReason(for: row.tool), reason != .guided, reason != .alreadyMoved { return reason.explanation }
+        if row.tool.isLatencySensitive, let volume = model.volume, model.speed(of: volume) == .slow {
+            return String(localized: "Bu disk yavaş; build'ler yavaşlar. Dahili diskte bırakman önerilir.")
+        }
+        if row.tool.isRebuildable { return String(localized: "Kopyalanmaz; araç yeni yerde yeniden oluşturur.") }
+        if row.tool.needsRestartNote { return String(localized: "Taşıdıktan sonra Ollama'yı yeniden başlat.") }
+        return nil
+    }
+}
+
+// MARK: - Docker
+
+private struct DeveloperStorageDockerCard: View {
+    let row: DeveloperStorageLocationModel.ToolRow
+    let openDocker: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            PocketSectionHeader("Docker", icon: "shippingbox") {
+                if let bytes = row.bytes { Text(verbatim: pocketDiskBytes(bytes)).monospacedDigit() }
+            }
+            Text("Docker Desktop disk görüntüsünün yerini yalnızca kendi ayarlarından değiştirir. Docker'ı aç, Settings › Resources › Advanced › Disk image location ile harici diskteki “MacPocket Developer/Docker” klasörünü seç ve Apply & Restart'a bas. Docker görüntüyü kendisi taşır.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Docker’ı Aç", action: openDocker)
+        }
+        .pocketCard()
     }
 }

@@ -26,6 +26,7 @@ extension BusyActivity {
         case .homebrew: String(localized: "Homebrew işlemi bitince yeniden başlatabilirsin")
         case .uninstall: String(localized: "Kaldırma bitince yeniden başlatabilirsin")
         case .diskCleanup: String(localized: "Silme bitince yeniden başlatabilirsin")
+        case .developerStorageMove: String(localized: "Taşıma bitince yeniden başlatabilirsin")
         case .screenRecording: String(localized: "Ekran kaydı bitince yeniden başlatabilirsin")
         }
     }
@@ -46,6 +47,9 @@ extension BusyActivity {
         case .diskCleanup:
             (String(localized: "Dosyalar siliniyor"),
              String(localized: "Silme bitene kadar beklemelisin. Sonucu Disk Yöneticisi’nde görebilirsin."))
+        case .developerStorageMove:
+            (String(localized: "Geliştirici verileri taşınıyor"),
+             String(localized: "Taşıma bitene kadar beklemelisin. Sonucu Geliştirici › Depolama Yeri’nde görebilirsin."))
         case .screenRecording:
             (String(localized: "Ekran kaydı sürüyor"),
              String(localized: "Şimdi çıkarsan kayıt kaybolabilir. Önce kaydı durdurup dosyanın kaydedilmesini bekle."))

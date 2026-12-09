@@ -293,15 +293,30 @@ extension SystemDataQuietProjects {
 // MARK: - Removal time
 
 extension SystemDataQuietProjects {
-    /// True for a row that was made Safe by this rule.
+    static let rowIDPrefix = "project."
+
+    /// True for a row that was made Safe by this rule. The idle Next.js cache row shares the prefix but has a
+    /// rule of its own.
     static func isQuietProjectRow(_ item: SystemDataItem) -> Bool {
-        item.group == .projects && item.safety == .safe && item.id.hasPrefix("project.")
+        item.group == .projects && item.safety == .safe && item.id.hasPrefix(rowIDPrefix)
+            && !item.id.hasPrefix(SystemDataToolchainRules.nextCacheIDPrefix)
+    }
+
+    /// The build folder a quiet row stands for, from its id. The row lists that folder, or, for a `.next` folder
+    /// whose idle cache has its own row, the entries directly inside it; anything else is not this rule's row.
+    static func buildFolder(of item: SystemDataItem) -> String? {
+        let folder = String(item.id.dropFirst(rowIDPrefix.count))
+        guard !folder.isEmpty, !item.paths.isEmpty else { return nil }
+        let isWhole = item.paths == [folder]
+        let isRemainder = URL(fileURLWithPath: folder).lastPathComponent == SystemDataToolchainRules.nextFolderName
+            && item.paths.allSatisfy { ($0 as NSString).deletingLastPathComponent == folder && $0 != folder }
+        return isWhole || isRemainder ? folder : nil
     }
 
     /// Proves again, right before removal, that a Safe project row is still quiet: a saved report can be a day
     /// old. Anything that cannot be proved now refuses the removal.
     public static func stillQuiet(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool {
-        guard isQuietProjectRow(item), let project = item.projectPath, let folder = item.paths.first, item.paths.count == 1 else { return false }
+        guard isQuietProjectRow(item), let project = item.projectPath, let folder = buildFolder(of: item) else { return false }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: project)) ?? []
         let toplevel = await SystemDataGit.run(["rev-parse", "--show-toplevel"], in: project, runner: env.run)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let merged = await toplevel.asyncMap { await mergedCleanWorktrees(repository: $0, env: env) } ?? []

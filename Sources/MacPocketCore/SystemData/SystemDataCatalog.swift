@@ -38,9 +38,10 @@ enum SystemDataCatalog {
         (electronCacheNames + extra).map { "Library/Application Support/\(app)/\($0)" }
     }
 
-    /// Folders under a project that are build output; a project is any folder holding one of the marker
-    /// files.
-    static let projectRoots = ["Developer", "Projects", "Projeler", "Code", "dev", "Desktop", "Documents", "src", "repos", "workspace"]
+    /// The home folders projects are searched in. Some are created by IDEs (`AndroidStudioProjects`,
+    /// `IdeaProjects`), the rest are common by convention; a project outside all of them is not seen.
+    static let projectRoots = ["Developer", "Projects", "Projeler", "Code", "dev", "Desktop", "Documents", "src", "repos", "workspace",
+                               "AndroidStudioProjects", "StudioProjects", "IdeaProjects", "XcodeProjects", "GitHub", "git", "work", "Sites"]
 
     /// The fixed probes. Dynamic items (simulator runtimes, Docker, Ollama models, snapshots, backups,
     /// project build folders, unexplained large folders) come from the scanner.
@@ -67,20 +68,8 @@ enum SystemDataCatalog {
     // MARK: Xcode
 
     private static let xcode: [SystemDataProbe] = [
-        // DerivedData is not a probe: the scanner lists one row per project folder (see derivedDataItems).
-        .init(id: "xcode.deviceSupport", group: .xcode, title: String(localized: "Aygıt desteği dosyaları"),
-              detail: String(localized: "Bağladığın iPhone, iPad, Watch ve TV aygıtlarının simge dosyaları; aygıt yeniden bağlanınca oluşur ve ilk bağlanma yavaş olur."),
-              safety: .review, regeneration: .rebuildsLocally,
-              locations: ["Library/Developer/Xcode/iOS DeviceSupport", "Library/Developer/Xcode/watchOS DeviceSupport", "Library/Developer/Xcode/tvOS DeviceSupport",
-                          "Library/Developer/Xcode/visionOS DeviceSupport", "Library/Developer/Xcode/macOS DeviceSupport"],
-              action: .removeContents, busyBundleIDs: ["com.apple.dt.Xcode"]),
-        .init(id: "xcode.archives", group: .xcode, title: String(localized: "Xcode arşivleri"),
-              detail: String(localized: "Dağıtım için aldığın arşivler ve dSYM dosyaları; kaldırınca eski sürümlerin hata raporlarını çözemezsin."),
-              safety: .review, regeneration: .doesNotReturn, locations: ["Library/Developer/Xcode/Archives"], action: .removeContents,
-              busyBundleIDs: ["com.apple.dt.Xcode"]),
-        .init(id: "xcode.previews", group: .xcode, title: String(localized: "SwiftUI önizleme aygıtları"),
-              detail: String(localized: "Canvas önizlemelerinin kullandığı simülatör kopyaları; önizleme açılınca yeniden oluşur."),
-              safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Developer/Xcode/UserData/Previews"], action: .removeContents),
+        // DerivedData, the compilation cache, device support, archives and previews are not probes: the scanner
+        // splits them by rule (see derivedDataItems and SystemDataXcodeRules).
         .init(id: "xcode.documentation", group: .xcode, title: String(localized: "Belge önbelleği"),
               detail: String(localized: "Xcode’un oluşturduğu belge dizinleri."),
               safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Developer/Xcode/DocumentationCache"], action: .removeContents),
@@ -98,9 +87,6 @@ enum SystemDataCatalog {
     // MARK: Package managers
 
     private static let packages: [SystemDataProbe] = [
-        .init(id: "pkg.homebrew", group: .packages, title: String(localized: "Homebrew indirmeleri"),
-              detail: String(localized: "Homebrew’un indirdiği paket arşivleri."),
-              safety: .safe, regeneration: .downloadsAgain, locations: ["Library/Caches/Homebrew"], action: .removeContents),
         .init(id: "pkg.npm", group: .packages, title: String(localized: "npm önbelleği"),
               detail: String(localized: "npm’in içerik adresli paket önbelleği ve günlükleri."),
               safety: .safe, regeneration: .downloadsAgain, locations: [".npm/_cacache", ".npm/_logs"], action: .removeContents),
@@ -110,19 +96,15 @@ enum SystemDataCatalog {
         .init(id: "pkg.yarn", group: .packages, title: String(localized: "Yarn önbelleği"),
               detail: String(localized: "Yarn’ın paket önbelleği."),
               safety: .safe, regeneration: .downloadsAgain, locations: ["Library/Caches/Yarn", ".yarn/cache", ".yarn/berry/cache"], action: .removeContents),
-        .init(id: "pkg.pip", group: .packages, title: String(localized: "pip ve uv önbelleği"),
+        .init(id: "pkg.pip", group: .packages, title: String(localized: "pip önbelleği"),
               detail: String(localized: "Python paket indirmeleri ve derlenmiş wheel dosyaları."),
-              safety: .safe, regeneration: .downloadsAgain, locations: ["Library/Caches/pip", ".cache/pip", ".cache/uv", "Library/Caches/uv"], action: .removeContents),
+              safety: .safe, regeneration: .downloadsAgain, locations: ["Library/Caches/pip", ".cache/pip"], action: .removeContents),
         .init(id: "pkg.cocoapods", group: .packages, title: String(localized: "CocoaPods önbelleği"),
               detail: String(localized: "İndirilen pod’lar."),
               safety: .safe, regeneration: .downloadsAgain, locations: ["Library/Caches/CocoaPods"], action: .removeContents),
         .init(id: "pkg.cocoapodsSpecs", group: .packages, title: String(localized: "CocoaPods spec deposu"),
               detail: String(localized: "Pod tanımlarının yerel kopyası; ilk kullanımda yeniden klonlanır ve uzun sürebilir."),
               safety: .review, regeneration: .downloadsAgain, locations: [".cocoapods/repos"], action: .removeContents),
-        .init(id: "pkg.gradle", group: .packages, title: String(localized: "Gradle önbelleği"),
-              detail: String(localized: "Gradle’ın bağımlılık ve derleme önbellekleri ile indirdiği dağıtımlar."),
-              safety: .review, regeneration: .downloadsAgain, locations: [".gradle/caches", ".gradle/wrapper/dists"], action: .removeContents,
-              busyBundleIDs: ["com.google.android.studio"]),
         .init(id: "pkg.cargo", group: .packages, title: String(localized: "Cargo kayıt defteri"),
               detail: String(localized: "İndirilen Rust crate’leri ve git bağımlılıkları."),
               safety: .review, regeneration: .downloadsAgain, locations: [".cargo/registry", ".cargo/git"], action: .removeContents),
@@ -135,9 +117,6 @@ enum SystemDataCatalog {
         .init(id: "pkg.bunDeno", group: .packages, title: String(localized: "Bun ve Deno önbelleği"),
               detail: String(localized: "Bun ve Deno’nun paket önbellekleri."),
               safety: .safe, regeneration: .downloadsAgain, locations: [".bun/install/cache", "Library/Caches/deno"], action: .removeContents),
-        .init(id: "pkg.browsers", group: .packages, title: String(localized: "Cypress ve Playwright tarayıcıları"),
-              detail: String(localized: "Test araçlarının indirdiği tarayıcı sürümleri."),
-              safety: .review, regeneration: .downloadsAgain, locations: ["Library/Caches/Cypress", "Library/Caches/ms-playwright"], action: .removeContents),
     ]
 
     // MARK: Toolchains
@@ -252,11 +231,6 @@ enum SystemDataCatalog {
         .init(id: "android.sdkImages", group: .android, title: String(localized: "Android SDK sistem imajları"),
               detail: String(localized: "Emülatör sistem imajları; SDK Manager ile yeniden indirilir."),
               safety: .review, regeneration: .downloadsAgain, locations: ["Library/Android/sdk/system-images"], action: .removeContents),
-        .init(id: "android.sdkComponents", group: .android, title: String(localized: "Android SDK bileşenleri"),
-              detail: String(localized: "Platformlar, derleme araçları, NDK ve emülatör; SDK Manager ile yeniden indirilir."),
-              safety: .review, regeneration: .downloadsAgain,
-              locations: ["Library/Android/sdk/platforms", "Library/Android/sdk/build-tools", "Library/Android/sdk/ndk", "Library/Android/sdk/emulator"],
-              action: .removeContents),
         .init(id: "android.caches", group: .android, title: String(localized: "Android Studio önbellekleri"),
               detail: String(localized: "Android Studio ve Android araçlarının önbellekleri."),
               safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Caches/Google/AndroidStudio*", ".android/cache"], action: .removeContents),
