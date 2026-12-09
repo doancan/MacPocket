@@ -90,6 +90,24 @@ struct LocalServersTests {
         #expect(socket("*", 5353, .udp).networkURL(lanAddress: "192.168.1.20") == nil)
     }
 
+    @Test(arguments: [
+        ("/", false), ("/tmp", false), ("/tmp/build-1", false), ("/private/tmp/x", false),
+        ("/private/var/folders/ab/cd_ef/T/vite", false), ("/var/folders/ab/T", false),
+        ("/Users/me/Library/Containers/com.app/Data", false), ("/Users/me/Library/Group Containers/g", false),
+        ("/Users/me/Library/Application Support/Code/x", false), ("/Users/me/Library/Caches/pip", false),
+        ("/Users/me/Projects/nextpress", true), ("/Users/me/Library", true), ("/Users/me/tmp/site", true),
+        ("/Users/me/Library/ApplicationSupport", true), ("/tmpfiles/app", true), ("/opt/web", true),
+    ])
+    func projectFolderCandidates(directory: String, isProject: Bool) {
+        #expect(LocalServers.isProjectFolderCandidate(directory, home: "/Users/me") == isProject)
+    }
+
+    @Test func serverInTemporaryFolderHasNoProject() {
+        let owner = PortOwner(pid: 1, command: "node", sockets: [socket("*", 3000)])
+        #expect(LocalServer(owner: owner, workingDirectory: "/private/tmp/scratch", kind: nil).workingDirectory == nil)
+        #expect(LocalServer(owner: owner, workingDirectory: "/Users/me/Projects/web", kind: nil).workingDirectory == "/Users/me/Projects/web")
+    }
+
     @Test func stoppingNeedsTheSameProcessThatWasListed() {
         let stamp = ProcessStamp(pid: 7, startSeconds: 100, startMicroseconds: 5)
         #expect(LocalServers.isSameProcess(listed: stamp, startSeconds: 100, startMicroseconds: 5))
