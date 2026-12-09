@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 import Synchronization
 
 public enum GitCommandError: Error, Equatable, Sendable, LocalizedError {
@@ -204,10 +205,24 @@ public struct SafeGit: GitRunning {
 
     static func keys(inConfigFile file: String, executable: String) async -> [String]? {
         let arguments = ["-C", "/", "config", "--no-includes", "--file", file, "--null", "--name-only", "--list"]
-        guard let result = try? await BoundedProcess.run(executable, arguments, timeout: configReadTimeout, environment: environment()),
-              result.status == 0 else { return nil }
+        let result: BoundedProcess.Result
+        do {
+            result = try await BoundedProcess.run(executable, arguments, timeout: configReadTimeout, environment: environment())
+        } catch BoundedProcess.Failure.timedOut {
+            logger.error("git config read timed out after \(configReadTimeout, privacy: .public) s: \(file, privacy: .private)")
+            return nil
+        } catch {
+            logger.error("git config read failed: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+        guard result.status == 0 else {
+            logger.error("git config read exited with \(result.status, privacy: .public): \(result.errorOutput, privacy: .private)")
+            return nil
+        }
         return result.output.split(separator: "\0").map(String.init).filter { !$0.isEmpty }
     }
+
+    private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "SafeGit")
 
     /// The repository's git folder: `.git`, or where a linked worktree's `.git` file points. `strict` returns nil
     /// for a `.git` file git would not accept.
