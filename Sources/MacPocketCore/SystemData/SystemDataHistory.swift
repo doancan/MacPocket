@@ -22,18 +22,44 @@ public struct SystemDataScanRecord: Codable, Sendable, Equatable {
     }
 }
 
+/// One removal attempt: what went, or what was skipped or failed and why.
 public struct SystemDataDeletionRecord: Codable, Sendable, Equatable {
     public let date: Date
     public let itemID: String
     public let title: String
+    /// What was freed; zero unless removed.
     public let bytes: Int64
     public let paths: [String]
-    public init(date: Date, itemID: String, title: String, bytes: Int64, paths: [String]) {
+    public let status: SystemDataRemovalOutcome.Status
+    /// Why it was skipped or failed.
+    public let reason: String?
+
+    public init(date: Date, itemID: String, title: String, bytes: Int64, paths: [String],
+                status: SystemDataRemovalOutcome.Status = .removed, reason: String? = nil) {
         self.date = date
         self.itemID = itemID
         self.title = title
         self.bytes = bytes
         self.paths = paths
+        self.status = status
+        self.reason = reason
+    }
+
+    public init(outcome: SystemDataRemovalOutcome, item: SystemDataItem, date: Date) {
+        self.init(date: date, itemID: item.id, title: item.title, bytes: outcome.sizeBytes, paths: item.paths,
+                  status: outcome.status, reason: outcome.error)
+    }
+
+    private enum CodingKeys: String, CodingKey { case date, itemID, title, bytes, paths, status, reason }
+
+    /// Records saved before attempts were kept hold only removals.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(date: try container.decode(Date.self, forKey: .date), itemID: try container.decode(String.self, forKey: .itemID),
+                  title: try container.decode(String.self, forKey: .title), bytes: try container.decode(Int64.self, forKey: .bytes),
+                  paths: try container.decode([String].self, forKey: .paths),
+                  status: try container.decodeIfPresent(SystemDataRemovalOutcome.Status.self, forKey: .status) ?? .removed,
+                  reason: try container.decodeIfPresent(String.self, forKey: .reason))
     }
 }
 
@@ -146,7 +172,7 @@ public struct SystemDataHistory: Codable, Sendable, Equatable {
     public func returnedItems(current: [SystemDataItem], now: Date = Date()) -> [SystemDataReturnedItem] {
         let sizes = Dictionary(current.map { ($0.id, $0.sizeBytes) }, uniquingKeysWith: max)
         var latest: [String: SystemDataDeletionRecord] = [:]
-        for deletion in deletions where deletion.date <= now { latest[deletion.itemID] = deletion }
+        for deletion in deletions where deletion.date <= now && deletion.status == .removed && deletion.bytes > 0 { latest[deletion.itemID] = deletion }
         return latest.values.compactMap { deletion -> SystemDataReturnedItem? in
             guard let size = sizes[deletion.itemID], size >= 500_000_000, size * 2 >= deletion.bytes else { return nil }
             return SystemDataReturnedItem(itemID: deletion.itemID, title: deletion.title, deletedBytes: deletion.bytes,

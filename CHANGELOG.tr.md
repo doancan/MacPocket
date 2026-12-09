@@ -29,6 +29,11 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Port Yöneticisi:** Ağdan erişilebilen sunucular yerel ağdaki adreslerini ve telefondan açmak için QR kodunu gösterir.
 - **Port Yöneticisi:** Durdurmadan önce PID’nin hâlâ aynı sürece ait olduğu denetlenir; Ollama ya da LM Studio’da modelin bellekten çıkacağı söylenir.
 - **Geliştirici:** Projeler sekmesi projelerinde çalışan geliştirme sunucularını portu ve Aç düğmesiyle listeler.
+- **Disk Temizleyici:** Daha yeni sürümü olan, 30 gündür kullanılmayan ve hiçbir SDK’nın gerekmediği simülatör sürümleri simctl ile güvenle kaldırılır.
+- **Disk Temizleyici:** Eski aygıt desteği klasörleri güvenle kaldırılır; her aygıtın en yenisi ve eşlenmiş aygıtların sürümleri kalır.
+- **Disk Temizleyici:** SwiftUI önizleme aygıtları Xcode kapalıyken simctl ile silinir; derleme önbelleği ayrı satırda gösterilir.
+- **Disk Temizleyici:** Xcode arşivleri topluca silinmez; yalnız daha yeni arşivi olan sürümlerin eski derlemeleri önerilir.
+- **Disk Temizleyici:** Her silme işlemi silindi, atlandı ya da başarısız olarak nedeniyle gösterilir; Güvenli satırlar silmeden hemen önce yeniden denetlenir.
 
 ### Fixed
 - **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.

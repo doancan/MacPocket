@@ -50,7 +50,7 @@ enum SystemDataCatalog {
 
     /// Bump when a rule that lives in code changes what a saved row may do (discovered rows, per-app cache
     /// rows, the one-tap rule). Catalog rows change `revision` on their own.
-    private static let rulesVersion = 2
+    private static let rulesVersion = 3
 
     /// The rules a report was made with: every catalog row's safety, action, locations and owning apps, plus
     /// `rulesVersion`. A saved report with another revision is not shown, since its rows would be offered with
@@ -67,20 +67,8 @@ enum SystemDataCatalog {
     // MARK: Xcode
 
     private static let xcode: [SystemDataProbe] = [
-        // DerivedData is not a probe: the scanner lists one row per project folder (see derivedDataItems).
-        .init(id: "xcode.deviceSupport", group: .xcode, title: String(localized: "Aygıt desteği dosyaları"),
-              detail: String(localized: "Bağladığın iPhone, iPad, Watch ve TV aygıtlarının simge dosyaları; aygıt yeniden bağlanınca oluşur ve ilk bağlanma yavaş olur."),
-              safety: .review, regeneration: .rebuildsLocally,
-              locations: ["Library/Developer/Xcode/iOS DeviceSupport", "Library/Developer/Xcode/watchOS DeviceSupport", "Library/Developer/Xcode/tvOS DeviceSupport",
-                          "Library/Developer/Xcode/visionOS DeviceSupport", "Library/Developer/Xcode/macOS DeviceSupport"],
-              action: .removeContents, busyBundleIDs: ["com.apple.dt.Xcode"]),
-        .init(id: "xcode.archives", group: .xcode, title: String(localized: "Xcode arşivleri"),
-              detail: String(localized: "Dağıtım için aldığın arşivler ve dSYM dosyaları; kaldırınca eski sürümlerin hata raporlarını çözemezsin."),
-              safety: .review, regeneration: .doesNotReturn, locations: ["Library/Developer/Xcode/Archives"], action: .removeContents,
-              busyBundleIDs: ["com.apple.dt.Xcode"]),
-        .init(id: "xcode.previews", group: .xcode, title: String(localized: "SwiftUI önizleme aygıtları"),
-              detail: String(localized: "Canvas önizlemelerinin kullandığı simülatör kopyaları; önizleme açılınca yeniden oluşur."),
-              safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Developer/Xcode/UserData/Previews"], action: .removeContents),
+        // DerivedData, the compilation cache, device support, archives and previews are not probes: the scanner
+        // splits them by rule (see derivedDataItems and SystemDataXcodeRules).
         .init(id: "xcode.documentation", group: .xcode, title: String(localized: "Belge önbelleği"),
               detail: String(localized: "Xcode’un oluşturduğu belge dizinleri."),
               safety: .safe, regeneration: .rebuildsLocally, locations: ["Library/Developer/Xcode/DocumentationCache"], action: .removeContents),

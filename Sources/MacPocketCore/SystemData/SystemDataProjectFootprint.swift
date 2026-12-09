@@ -66,7 +66,8 @@ extension SystemDataScanner {
             SystemDataDerivedData.projectName(folderName: $0) != nil && SystemDataProjectFinder.isRealDirectory(rootPath + "/" + $0)
         }
         let projectSet = Set(projectFolders)
-        let leftovers = names.filter { !projectSet.contains($0) }.map { rootPath + "/" + $0 }
+        // The compilation cache has its own row (compilationCacheItems).
+        let leftovers = names.filter { !projectSet.contains($0) && $0 != compilationCacheFolderName }.map { rootPath + "/" + $0 }
 
         var items = await concurrentMap(projectFolders) { name -> SystemDataItem? in
             let path = rootPath + "/" + name

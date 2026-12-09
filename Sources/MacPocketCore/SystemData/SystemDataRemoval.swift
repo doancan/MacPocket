@@ -100,12 +100,33 @@ public enum SystemDataRemovalPlanner {
 // MARK: - Execution
 
 public struct SystemDataRemovalOutcome: Sendable, Equatable, Identifiable {
+    /// Removed; skipped because something it depends on was not true at that moment (nothing was attempted);
+    /// or failed while being removed.
+    public enum Status: String, Codable, Sendable { case removed, skipped, failed }
+
     public var id: String { itemID }
     public let itemID: String
     public let title: String
+    public let status: Status
+    /// What the removal freed: for a command what the disk measured around it (the scanned size when free
+    /// space cannot be read), otherwise the scanned size. Zero for an item that was not removed.
     public let sizeBytes: Int64
+    /// Why the item was skipped or failed.
     public let error: String?
-    public var succeeded: Bool { error == nil }
+    /// True when `sizeBytes` was read off the disk around the removal rather than taken from the scan.
+    public let measured: Bool
+    public var succeeded: Bool { status == .removed }
+    /// A command that reported success while the disk, read before and after, did not gain any space.
+    public var freedNothing: Bool { status == .removed && measured && sizeBytes == 0 }
+
+    public init(itemID: String, title: String, status: Status, sizeBytes: Int64, error: String?, measured: Bool = false) {
+        self.itemID = itemID
+        self.title = title
+        self.status = status
+        self.sizeBytes = status == .removed ? max(0, sizeBytes) : 0
+        self.error = error
+        self.measured = measured && status == .removed
+    }
 }
 
 public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
@@ -121,6 +142,12 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
     case interrupted
     /// `simctl erase` refuses a booted simulator, so the reset is not started while one is running.
     case simulatorsRunning
+    /// The rule that made the row Safe no longer holds.
+    case changedSinceScan
+    /// The rule that made the row Safe could not be checked again.
+    case couldNotVerify
+    /// `simctl runtime delete` would shut a booted simulator down, so it waits until none is running.
+    case simulatorsOpenForRuntime
 
     public var errorDescription: String? {
         switch self {
@@ -131,7 +158,10 @@ public enum SystemDataRemovalError: Error, LocalizedError, Equatable {
         case .couldNotCheck: String(localized: "Taramadan sonra kullanılıp kullanılmadığı anlaşılamadı; silinmedi.")
         case .nothingToRemove: String(localized: "Silinecek bir şey kalmadı: klasör yok, korunuyor ya da içindekiler yeni.")
         case .interrupted: String(localized: "Kaldırma yarıda kesildi; bu öğe tamamen silinmedi.")
+        case .changedSinceScan: String(localized: "Taramadan sonra durumu değişti; artık güvenli sayılmadığı için silinmedi.")
+        case .couldNotVerify: String(localized: "Hâlâ güvenli olduğu doğrulanamadı; silinmedi.")
         case .simulatorsRunning: String(localized: "Açık bir simülatör var, bu yüzden sıfırlanamaz. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices ya da “xcrun simctl shutdown all”), sonra tekrar dene.")
+        case .simulatorsOpenForRuntime: String(localized: "Açık bir simülatör var; çalışma zamanı kaldırılırsa kapanır. Önce kapat (Simulator ▸ Device ▸ Shut Down All Devices), sonra tekrar dene.")
         }
     }
 }
@@ -144,20 +174,29 @@ public actor SystemDataRemover {
     private let runCommand: CommandRunner
     private let isRunning: @Sendable (String) -> String?
     private let bootedSimulators: @Sendable () async -> Int?
+    private let freeSpace: @Sendable () -> Int64?
+    private let reprove: @Sendable (SystemDataItem) async -> Bool?
     private let now: @Sendable () -> Date
 
     /// - Parameters:
     ///   - runningAppName: the display name when the app with this bundle identifier is running, otherwise nil.
     ///   - bootedSimulatorCount: how many simulators are booted right now, nil when that cannot be told.
+    ///   - freeSpace: free bytes on the startup disk now, nil when unreadable; measures what a command freed.
+    ///   - reprove: decides a Safe row again right before it is removed: true when its rule still holds, false
+    ///     when it no longer does, nil when that cannot be told.
     public init(trash: FileTrashService = FileTrashService(),
                 runCommand: @escaping CommandRunner = SystemDataRemover.liveRunner,
                 runningAppName: @escaping @Sendable (String) -> String? = { _ in nil },
                 bootedSimulatorCount: @escaping @Sendable () async -> Int? = SystemDataRemover.liveBootedSimulatorCount,
+                freeSpace: @escaping @Sendable () -> Int64? = { (try? VolumeCapacity.read())?.availableBytes },
+                reprove: @escaping @Sendable (SystemDataItem) async -> Bool? = SystemDataReproof.live,
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.trash = trash
         self.runCommand = runCommand
         self.isRunning = runningAppName
         self.bootedSimulators = bootedSimulatorCount
+        self.freeSpace = freeSpace
+        self.reprove = reprove
         self.now = now
     }
 
@@ -170,10 +209,12 @@ public actor SystemDataRemover {
         return SystemDataParsers.simulatorDevices(Data(result.output.utf8)).filter(\.isBooted).count
     }
 
-    /// True for the commands `simctl` refuses on a booted device.
+    /// True for the commands `simctl` refuses on a booted device, and for a runtime delete, which would shut a
+    /// booted simulator down under the person.
     static func needsSimulatorsShutDown(_ command: SystemDataCommand) -> Bool {
-        command.arguments.starts(with: ["simctl", "erase"])
+        command.arguments.starts(with: ["simctl", "erase"]) || command.arguments.starts(with: ["simctl", "runtime", "delete"])
     }
+
 
     public static let liveRunner: CommandRunner = { command, prompt in
         guard command.executable.hasPrefix("/"), !command.executable.contains("\0"), !command.arguments.contains(where: { $0.contains("\0") }) else {
@@ -205,27 +246,36 @@ public actor SystemDataRemover {
     public func remove(_ items: [SystemDataItem], mode: RemovalMode, administratorPrompt: String?,
                        progress: @Sendable (SystemDataRemovalOutcome) -> Void = { _ in }) async -> [SystemDataRemovalOutcome] {
         var outcomes: [String: SystemDataRemovalOutcome] = [:]
-        func finish(_ item: SystemDataItem, error: String?) {
-            let outcome = SystemDataRemovalOutcome(itemID: item.id, title: item.title, sizeBytes: item.sizeBytes, error: error)
+        func finish(_ item: SystemDataItem, _ status: SystemDataRemovalOutcome.Status, _ reason: String? = nil, freedBytes: Int64? = nil) {
+            let outcome = SystemDataRemovalOutcome(itemID: item.id, title: item.title, status: status,
+                                                   sizeBytes: freedBytes ?? item.sizeBytes, error: reason, measured: freedBytes != nil)
             outcomes[item.id] = outcome
             progress(outcome)
         }
+        func skip(_ item: SystemDataItem, _ reason: any Error) { finish(item, .skipped, reason.localizedDescription) }
 
         var fileRequests: [(item: SystemDataItem, requests: [FileTrashRequest])] = []
         var commandItems: [(SystemDataItem, SystemDataCommand)] = []
         for item in items {
-            guard item.isRemovable else { finish(item, error: SystemDataRemovalError.notRemovable.localizedDescription); continue }
+            guard item.isRemovable else { skip(item, SystemDataRemovalError.notRemovable); continue }
             if let name = item.busyBundleIDs.lazy.compactMap(isRunning).first {
-                finish(item, error: SystemDataRemovalError.appRunning(name).localizedDescription)
+                skip(item, SystemDataRemovalError.appRunning(name))
                 continue
             }
             if let refusal = await usedSinceScan(item) {
-                finish(item, error: refusal.localizedDescription)
+                skip(item, refusal)
                 continue
+            }
+            if item.safety == .safe {
+                switch await reprove(item) {
+                case true?: break
+                case false?: skip(item, SystemDataRemovalError.changedSinceScan); continue
+                case nil: skip(item, SystemDataRemovalError.couldNotVerify); continue
+                }
             }
             switch item.action {
             case .run(let command): commandItems.append((item, command))
-            case .manual: finish(item, error: SystemDataRemovalError.notRemovable.localizedDescription)
+            case .manual: skip(item, SystemDataRemovalError.notRemovable)
             case .removeFolder, .removeContents, .removeContentsOlderThan, .removeIfUntouched:
                 fileRequests.append((item, Self.requests(for: item, now: now())))
             }
@@ -242,22 +292,28 @@ public actor SystemDataRemover {
         for (item, requests) in fileRequests {
             // A row only counts as removed when it had something to remove and every part of it went; its size
             // goes into "freed" and the history.
-            guard !requests.isEmpty else { finish(item, error: SystemDataRemovalError.nothingToRemove.localizedDescription); continue }
+            guard !requests.isEmpty else { skip(item, SystemDataRemovalError.nothingToRemove); continue }
             let itemResults = requests.map { resultsByPath[$0.url.path] }
             if let failure = itemResults.lazy.compactMap({ $0?.error }).first {
-                finish(item, error: failure)
+                // A cancelled password dialog is a decision, not a failure.
+                finish(item, failure == FileRemovalError.administratorDeclined.localizedDescription ? .skipped : .failed, failure)
             } else if itemResults.contains(where: { $0 == nil }) {
-                finish(item, error: SystemDataRemovalError.interrupted.localizedDescription)
+                finish(item, .failed, SystemDataRemovalError.interrupted.localizedDescription)
             } else {
-                finish(item, error: nil)
+                finish(item, .removed)
             }
         }
 
         for (item, command) in commandItems {
-            if Self.needsSimulatorsShutDown(command), let booted = await bootedSimulators(), booted > 0 {
-                finish(item, error: SystemDataRemovalError.simulatorsRunning.localizedDescription)
+            let erases = command.arguments.starts(with: ["simctl", "erase"])
+            // simctl refuses to erase a booted device but shuts devices down to delete a runtime, so for that an
+            // unknown count refuses too.
+            if Self.needsSimulatorsShutDown(command), (await bootedSimulators() ?? (erases ? 0 : 1)) > 0 {
+                skip(item, erases ? SystemDataRemovalError.simulatorsRunning : SystemDataRemovalError.simulatorsOpenForRuntime)
                 continue
             }
+            // A row of unknown size (local snapshots) frees space after its command returns, so it is not measured.
+            let freeBefore = item.sizeKnown ? freeSpace() : nil
             var result: CommandResult
             if command.asAdministrator, administratorPrompt == nil {
                 result = (1, "administrator permission is not available")   // never started: nothing may ask for a password
@@ -268,10 +324,16 @@ public actor SystemDataRemover {
                 }
             }
             // A cancelled password dialog is a decision, not a failure of the tool.
-            let declined = result.message.contains(AdministratorRemover.cancelledMarker)
-            finish(item, error: result.status == 0 ? nil
-                : declined ? FileRemovalError.administratorDeclined.localizedDescription
-                : SystemDataRemovalError.commandFailed(result.message.isEmpty ? "exit \(result.status)" : result.message).localizedDescription)
+            if result.status == 0 {
+                // A tool can report success and free nothing; the disk says what it did. Without a reading on
+                // both sides the scanned size stands.
+                let freed = freeBefore.flatMap { before in freeSpace().map { max(0, $0 - before) } }
+                finish(item, .removed, freedBytes: freed)
+            } else if result.message.contains(AdministratorRemover.cancelledMarker) {
+                skip(item, FileRemovalError.administratorDeclined)
+            } else {
+                finish(item, .failed, SystemDataRemovalError.commandFailed(result.message.isEmpty ? "exit \(result.status)" : result.message).localizedDescription)
+            }
         }
         return items.compactMap { outcomes[$0.id] }
     }
