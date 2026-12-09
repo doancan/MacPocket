@@ -164,7 +164,8 @@ public actor SystemDataScanner {
                 if !Task.isCancelled { addNext() }
             }
         }
-        let catalogPaths = catalog.flatMap { SystemDataCatalog.resolve($0.locations, home: env.home, systemRoot: env.systemRoot) }
+        let catalogPaths = (catalog.flatMap(\.locations) + SystemDataToolchainRules.dynamicRowLocations)
+            .flatMap { SystemDataCatalog.resolve([$0], home: env.home, systemRoot: env.systemRoot) }
         for item in await Self.appCacheItems(env: env, control: control, links: links, completeness: completeness, catalogPaths: catalogPaths) {
             await collector.add(item)
         }
@@ -191,6 +192,7 @@ public actor SystemDataScanner {
         for item in await Self.inactiveXcodeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.finalCutItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.projectItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.toolchainItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
         enter(String(localized: "Açıklanamayan büyük klasörler aranıyor…"))
         let covered = await collector.coveredPaths + catalogPaths
@@ -246,6 +248,7 @@ public actor SystemDataScanner {
     static func isHidden(_ id: String, in hidden: Set<String>) -> Bool {
         if hidden.contains(id) { return true }
         if id == SystemDataDerivedData.remainderID, hidden.contains(SystemDataDerivedData.legacyID) { return true }
+        if SystemDataToolchainRules.isHidden(id, in: hidden) { return true }
         // The compilation cache was part of the shared DerivedData row; device support and archives were one row each.
         if id == "xcode.compilationCache", hidden.contains(SystemDataDerivedData.remainderID) || hidden.contains(SystemDataDerivedData.legacyID) { return true }
         return ["ai.huggingface", SystemDataDerivedData.legacyID, "xcode.deviceSupport", "xcode.archives"]
@@ -300,7 +303,7 @@ public actor SystemDataScanner {
                                completeness: ScanCompleteness) async -> [SystemDataItem] {
         guard let path = existingCanonicalPath(env.temporaryDirectory) else { return [] }
         let cutoff = env.now().addingTimeInterval(-Double(temporaryAgeDays) * 86_400)
-        let measurement = await StorageWork.run(control) { measureChildren(of: path, olderThan: cutoff, control: control, links: links) }
+        let measurement = await StorageWork.run(control) { measureChildren(of: path, olderThan: cutoff, control: control, links: links, excluding: SystemDataToolchainRules.isMetroCacheName) }
         completeness.note(measurement)
         guard measurement.allocatedBytes > 0 else { return [] }
         return [SystemDataItem(id: "temp.user", group: .temporary, title: String(localized: "Geçici dosyalar"),
@@ -310,11 +313,12 @@ public actor SystemDataScanner {
                                action: .removeContentsOlderThan(days: Self.temporaryAgeDays))]
     }
 
-    /// Sum of direct children whose newest change is older than `cutoff`.
-    static func measureChildren(of path: String, olderThan cutoff: Date, control: StorageScanControl, links: HardLinkRegistry) -> StorageMeasurement {
+    /// Sum of direct children whose newest change is older than `cutoff`, leaving out the names another row owns.
+    static func measureChildren(of path: String, olderThan cutoff: Date, control: StorageScanControl, links: HardLinkRegistry,
+                                excluding isOwnedElsewhere: (String) -> Bool = { _ in false }) -> StorageMeasurement {
         var total = StorageMeasurement()
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: path) else { return total }
-        for name in names {
+        for name in names where !isOwnedElsewhere(name) {
             let child = path + "/" + name
             var info = stat()
             guard lstat(child, &info) == 0 else { continue }

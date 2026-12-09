@@ -39,8 +39,9 @@ import Testing
     private func environment(_ root: URL, files: Int = 0) throws -> SystemDataEnvironment {
         let home = root.appending(path: "home", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
+        // No tools: with this Mac's brew found, the Homebrew folder these tests measure would be a brew command row.
         return SystemDataEnvironment(home: home, systemRoot: root.appending(path: "system"), temporaryDirectory: home.appending(path: "tmp"),
-                                     run: { _, _ in nil }, capacity: { nil })
+                                     toolSearchPaths: [], run: { _, _ in nil }, capacity: { nil })
     }
 
     private func scan(_ environment: SystemDataEnvironment) async -> SystemDataReport {

@@ -51,7 +51,7 @@ import Testing
     }
 
     private func environment(root: URL, selectedXcode: String? = nil) -> SystemDataEnvironment {
-        SystemDataEnvironment(home: root, systemRoot: root, temporaryDirectory: root.appending(path: "tmp"),
+        SystemDataEnvironment(home: root, systemRoot: root, temporaryDirectory: root.appending(path: "tmp"), toolSearchPaths: [],
                               run: { executable, arguments in
                                   executable == "/usr/bin/xcode-select" && arguments == ["-p"] ? selectedXcode : nil
                               }, capacity: { nil })

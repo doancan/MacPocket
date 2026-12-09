@@ -46,7 +46,7 @@ extension SystemDataCatalog {
 
     /// The places developer tools install to; GUI apps do not inherit a shell PATH.
     static func defaultToolSearchPaths(home: URL) -> [String] {
-        ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", home.path + "/.docker/bin", home.path + "/.orbstack/bin",
+        ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", home.path + "/.pub-cache/bin", home.path + "/.local/bin", home.path + "/.cargo/bin", home.path + "/.docker/bin", home.path + "/.orbstack/bin",
          "/Applications/Docker.app/Contents/Resources/bin", "/Applications/Ollama.app/Contents/Resources"]
     }
 
@@ -184,22 +184,31 @@ extension SystemDataScanner {
             }
             return all
         }
-        let items = await concurrentMap(found) { entry -> SystemDataItem? in
+        let items = await concurrentMap(found) { entry -> [SystemDataItem]? in
             guard let canonical = existingCanonicalPath(URL(fileURLWithPath: entry.folder)) else { return nil }
             control.setCurrent(URL(fileURLWithPath: entry.project).lastPathComponent + "/" + entry.kind.folderName)
-            let measurement = await StorageWork.run(control) { DirectorySizer.measure(canonical, control: control, links: links) }
-            completeness.note(measurement)
-            guard measurement.allocatedBytes >= minimumProjectFolderBytes else { return nil }
-            let projectName = URL(fileURLWithPath: entry.project).lastPathComponent
-            return SystemDataItem(
-                id: "project.\(canonical)", group: .projects, title: "\(entry.kind.folderName) — \(projectName)",
-                detail: entry.kind.rebuildCost == .downloadsAgain
-                    ? String(localized: "Bağımlılıklar; proje yeniden kurulunca indirilir.")
-                    : String(localized: "Derleme çıktısı; proje yeniden derlenince oluşur."),
-                safety: .review, regeneration: entry.kind.rebuildCost, paths: [canonical], sizeBytes: measurement.allocatedBytes,
-                lastActivity: entry.lastActivity ?? Date(timeIntervalSince1970: Double(measurement.newestModification)),
-                action: .removeFolder, projectPath: entry.project)
-        }
+            // A Next.js cache nobody touched for two weeks is its own Safe row; the `.next` row then lists only
+            // what is left, so the cache is neither counted nor removed twice.
+            let cacheSplit = entry.kind.folderName == SystemDataToolchainRules.nextFolderName
+                ? await nextCacheSplit(entry: entry, folder: canonical, env: env, control: control, links: links, completeness: completeness) : nil
+            let paths = cacheSplit?.remainder ?? [canonical]
+            let measurements = await StorageWork.run(control) { paths.map { DirectorySizer.measure($0, control: control, links: links) } }
+            var measurement = StorageMeasurement()
+            for part in measurements { measurement.add(part); completeness.note(part) }
+            var rows = cacheSplit.map { [$0.item] } ?? []
+            if measurement.allocatedBytes >= minimumProjectFolderBytes {
+                let projectName = URL(fileURLWithPath: entry.project).lastPathComponent
+                rows.append(SystemDataItem(
+                    id: "project.\(canonical)", group: .projects, title: "\(entry.kind.folderName) — \(projectName)",
+                    detail: entry.kind.rebuildCost == .downloadsAgain
+                        ? String(localized: "Bağımlılıklar; proje yeniden kurulunca indirilir.")
+                        : String(localized: "Derleme çıktısı; proje yeniden derlenince oluşur."),
+                    safety: .review, regeneration: entry.kind.rebuildCost, paths: paths, sizeBytes: measurement.allocatedBytes,
+                    lastActivity: entry.lastActivity ?? Date(timeIntervalSince1970: Double(measurement.newestModification)),
+                    action: .removeFolder, projectPath: entry.project))
+            }
+            return rows.isEmpty ? nil : rows
+        }.flatMap { $0 }
         return items.sorted { $0.id < $1.id }
     }
 

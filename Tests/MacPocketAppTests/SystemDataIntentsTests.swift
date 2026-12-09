@@ -20,14 +20,14 @@ final class SystemDataIntentsTests: XCTestCase {
         try write("Library/Caches/Homebrew/pkg.tar", megabytes: 10)          // Safe
         try write(".cargo/registry/crate.bin", megabytes: 8)                  // Review
         let environment = SystemDataEnvironment(home: home, systemRoot: root.appending(path: "system"),
-                                                temporaryDirectory: home.appending(path: "tmp"), run: { _, _ in nil }, capacity: { nil })
+                                                temporaryDirectory: home.appending(path: "tmp"), toolSearchPaths: [], run: { _, _ in nil }, capacity: { nil })
         return (root, environment)
     }
 
     func testFreeSafeItemsRemovesOnlySafePasswordFreeItemsAndLeavesReviewItems() async throws {
         let (root, environment) = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }
-        let result = await SystemDataIntentRunner.freeSafeItems(environment: environment, remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }),
+        let result = await SystemDataIntentRunner.freeSafeItems(environment: environment, remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }, reprove: { [environment] in await SystemDataReproof.decide($0, env: environment) }),
                                                                  mode: .deletePermanently, runningBundleIDs: [])
         XCTAssertEqual(result.removedCount, 1)
         XCTAssertGreaterThanOrEqual(result.freedBytes, 10_000_000)
@@ -46,7 +46,7 @@ final class SystemDataIntentsTests: XCTestCase {
                                       administrator: AdministratorRemover { _ in
             prompts.mutate { $0 += 1 }
             return .init(status: 0, output: "", errorOutput: "") })
-        let result = await SystemDataIntentRunner.freeSafeItems(environment: environment, remover: SystemDataRemover(trash: denied, runCommand: { _, _ in (1, "unused") }),
+        let result = await SystemDataIntentRunner.freeSafeItems(environment: environment, remover: SystemDataRemover(trash: denied, runCommand: { _, _ in (1, "unused") }, reprove: { [environment] in await SystemDataReproof.decide($0, env: environment) }),
                                                                  mode: .deletePermanently, runningBundleIDs: [])
         XCTAssertEqual(prompts.value, 0, "no password dialog")
         XCTAssertEqual(result.removedCount, 0)
@@ -58,7 +58,7 @@ final class SystemDataIntentsTests: XCTestCase {
         let browsers = environment.home.appending(path: "Library/Caches/Google/Chrome/Default/data.bin")
         try FileManager.default.createDirectory(at: browsers.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(count: 6_000_000).write(to: browsers)
-        let result = await SystemDataIntentRunner.freeSafeItems(environment: environment, remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }),
+        let result = await SystemDataIntentRunner.freeSafeItems(environment: environment, remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }, reprove: { [environment] in await SystemDataReproof.decide($0, env: environment) }),
                                                                  mode: .deletePermanently, runningBundleIDs: ["com.google.Chrome"])
         XCTAssertTrue(FileManager.default.fileExists(atPath: browsers.path), "Chrome is running, so its cache is left alone")
         XCTAssertEqual(result.removedCount, 1)
@@ -155,13 +155,13 @@ final class SystemDataExperienceTests: XCTestCase {
         try Data(count: 8_000_000).write(to: file)
         let capacity = Capacity(100_000_000_000)
         let environment = SystemDataEnvironment(home: home, systemRoot: root.appending(path: "system"), temporaryDirectory: home.appending(path: "tmp"),
-                                                run: { _, _ in nil }, capacity: { capacity.read() })
+                                                toolSearchPaths: [], run: { _, _ in nil }, capacity: { capacity.read() })
         return (root, environment, capacity)
     }
 
     private func model(_ environment: SystemDataEnvironment, defaults: UserDefaults, root: URL) -> SystemDataViewModel {
         SystemDataViewModel(defaults: defaults, store: SystemDataHistoryStore(url: root.appending(path: "history.json")), environment: environment,
-                            remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }), archiver: SystemDataArchiver(manifest: root.appending(path: "a.json")),
+                            remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }, reprove: { [environment] in await SystemDataReproof.decide($0, env: environment) }), archiver: SystemDataArchiver(manifest: root.appending(path: "a.json")),
                             removalMode: { .deletePermanently }, summaryFile: nil)
     }
 
@@ -186,7 +186,7 @@ final class SystemDataExperienceTests: XCTestCase {
         let moved = Locked<[URL]>([])
         let trash = FileTrashService(move: { url in moved.mutate { $0.append(url) }; return url })
         let page = SystemDataViewModel(defaults: temporaryDefaults(), store: SystemDataHistoryStore(url: root.appending(path: "history.json")),
-                                       environment: environment, remover: SystemDataRemover(trash: trash, runCommand: { _, _ in (1, "unused") }),
+                                       environment: environment, remover: SystemDataRemover(trash: trash, runCommand: { _, _ in (1, "unused") }, reprove: { [environment] in await SystemDataReproof.decide($0, env: environment) }),
                                        archiver: SystemDataArchiver(manifest: root.appending(path: "a.json")), removalMode: { .moveToTrash }, summaryFile: nil)
         try await scanned(page)
         page.requestRemoval(of: page.items.filter { ["pkg.homebrew", "trash.user"].contains($0.id) })
@@ -461,10 +461,10 @@ final class SnapshotNoticeTests: XCTestCase {
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let environment = SystemDataEnvironment(home: home, systemRoot: root.appending(path: "system"), temporaryDirectory: home.appending(path: "tmp"),
-                                                run: { executable, _ in executable.hasSuffix("tmutil") ? "Snapshots for disk /:\ncom.apple.TimeMachine.2026-11-01-120000.local\n" : nil },
+                                                toolSearchPaths: [], run: { executable, _ in executable.hasSuffix("tmutil") ? "Snapshots for disk /:\ncom.apple.TimeMachine.2026-11-01-120000.local\n" : nil },
                                                 capacity: { nil })
         let page = SystemDataViewModel(defaults: temporaryDefaults(), store: SystemDataHistoryStore(url: root.appending(path: "h.json")),
-                                       environment: environment, remover: SystemDataRemover(runCommand: { _, _ in (0, "") }),
+                                       environment: environment, remover: SystemDataRemover(runCommand: { _, _ in (0, "") }, reprove: { [environment] in await SystemDataReproof.decide($0, env: environment) }),
                                        archiver: SystemDataArchiver(manifest: root.appending(path: "a.json")), removalMode: { .deletePermanently }, summaryFile: nil)
         page.startScan()
         for _ in 0..<200 { if page.report != nil, !page.isScanning { break }; try await Task.sleep(for: .milliseconds(50)) }

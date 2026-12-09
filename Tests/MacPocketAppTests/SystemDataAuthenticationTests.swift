@@ -29,12 +29,12 @@ final class SystemDataAuthenticationTests: XCTestCase {
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         try Data(count: 1_000_000).write(to: cacheFile)
         let environment = SystemDataEnvironment(home: home, systemRoot: root.appending(path: "system"), temporaryDirectory: home.appending(path: "tmp"),
-                                                run: { _, _ in nil }, capacity: { nil })
+                                                toolSearchPaths: [], run: { _, _ in nil }, capacity: { nil })
         let defaults = temporaryDefaults()
         defaults.set(requireAuthentication, forKey: SystemDataViewModel.confirmDeleteWithAuthenticationKey)
         let prompts = Prompts()
         let page = SystemDataViewModel(defaults: defaults, store: SystemDataHistoryStore(url: root.appending(path: "history.json")), environment: environment,
-                                       remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }),
+                                       remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }, reprove: { [environment] in await SystemDataReproof.decide($0, env: environment) }),
                                        archiver: SystemDataArchiver(manifest: root.appending(path: "a.json")),
                                        removalMode: { .deletePermanently }, summaryFile: nil,
                                        authenticate: { reason in prompts.record(reason); return outcome })
