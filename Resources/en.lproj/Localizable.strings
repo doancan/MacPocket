@@ -5405,6 +5405,10 @@
 "%@ önbelleği" = "%@ cache";
 "macOS bileşenine ait önbellek. Yalnız ne olduğunu biliyorsan sil." = "A cache of a macOS component. Delete it only if you know what it is.";
 "Uygulamanın gerektiğinde yeniden oluşturduğu önbellek klasörü." = "A cache folder the app rebuilds when it needs to.";
+"Önbellek klasöründe bir tarayıcı profili var (çerezler, kayıtlı girişler, site verileri); bunlar yeniden oluşmaz." = "This cache folder holds a browser profile (cookies, saved logins, site data); these are not rebuilt.";
+"Tarayıcı profili: oturumlar ve kayıtlı girişler silinir." = "Browser profile: sessions and saved logins are deleted.";
+"Uygulamanın önbellek klasörü; içinde tarayıcı profili olup olmadığı denetlenemedi." = "An app's cache folder; it could not be checked for a browser profile.";
+"Denetlenemedi: içinde bir tarayıcı profili varsa oturumlar ve kayıtlı girişler silinir." = "Not checked: if it holds a browser profile, its sessions and saved logins are deleted.";
 "İndirilenler’deki kurulum dosyası; uygulama kurulduysa genellikle gerekmez." = "An installer in Downloads; usually not needed once the app is installed.";
 "İndirilenler’de %lld günden uzun süredir dokunulmamış öğe. Silmeden önce içine bak." = "Untouched in Downloads for more than %lld days. Look inside before deleting.";
 "Kod düzenleyici önbellekleri" = "Code editor caches";
