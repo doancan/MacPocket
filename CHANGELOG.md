@@ -5,6 +5,8 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.4.0 — December 9, 2026
+
 ### Features
 - **Developer:** A new Developer page: move Xcode and package caches to an external drive, manage simulators, and see your git projects and dev servers.
 - **Disk Cleaner:** Knows developer data: idle project build folders, merged worktrees, old simulator runtimes, Docker and Gradle.
@@ -32,6 +34,7 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Disk Cleaner:** With Move to Trash chosen, the automatic clean now says the files moved to the Trash and the space is freed when it is emptied.
 - **Disk Cleaner:** Archiving saves the archive’s record before the folder is removed, so a nearly full disk can no longer leave an archive unlisted.
 - **Disk Cleaner:** An unreadable archive list stops changes instead of being overwritten, and archives on a disconnected disk stay listed.
+- **Interface:** After ⌘H, the brightness indicator, Shelf, Command Bar and other floating panels no longer bring the main window back.
 
 ## 1.3.5 — December 8, 2026
 

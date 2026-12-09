@@ -7,6 +7,8 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.4.0 — December 9, 2026
+
 ### Features
 - **Geliştirici:** Yeni Geliştirici sayfası: Xcode ve paket önbelleklerini harici diske taşı, simülatörleri yönet, git projelerini ve sunucularını gör.
 - **Disk Temizleyici:** Geliştirici verilerini tanır: boştaki projelerin derleme klasörleri, birleşmiş worktree'ler, eski simülatör sürümleri, Docker ve Gradle.
@@ -34,6 +36,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Disk Temizleyici:** Çöp’e Taşı seçiliyken otomatik temizlik, dosyaların Çöp’e taşındığını ve alanın Çöp boşaltılınca açıldığını söyler.
 - **Disk Temizleyici:** Arşivleme, klasörü silmeden önce arşivin kaydını yazar; neredeyse dolu bir disk artık bir arşivi listesiz bırakamaz.
 - **Disk Temizleyici:** Okunamayan arşiv listesinin üzerine yazılmaz, değişiklikler durur; bağlı olmayan diskteki arşivler listede kalır.
+- **Arayüz:** MacPocket ⌘H ile gizlendikten sonra parlaklık göstergesi, Raf, Komut Çubuğu ve diğer kayan paneller ana pencereyi artık geri getirmiyor.
 
 ## 1.3.5 — December 8, 2026
 
