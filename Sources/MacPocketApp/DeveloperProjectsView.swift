@@ -196,6 +196,7 @@ private struct ProjectRow: View {
         if buildBytes != nil {
             // The sizes are Disk Temizleyici's; its Projeler tab removes them (ADR 0016).
             Button("Build Klasörlerini Disk Temizleyici’de Göster", systemImage: "arrow.up.forward.app") {
+                // The plain path, not with a trailing slash: the project's DerivedData rows match only by project.
                 SystemDataRouting.show(search: result.path, tab: .projects)
             }
         }

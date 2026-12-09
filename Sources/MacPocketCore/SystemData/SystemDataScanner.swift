@@ -432,14 +432,17 @@ public actor SystemDataScanner {
                     : String(localized: "Gerekirse \(downloadCost(runtime.sizeBytes)) yeniden indirilir; bu sürümdeki simülatörler açılamaz.")))
         }
 
-        // Shown at any size: this row is the one way MacPocket removes these devices (ADR 0016).
+        // Shown at any size: this row is the one way MacPocket removes these devices (ADR 0016). Confirmed by hand:
+        // installing the runtime again would bring the devices back with their app data.
         let unavailable = devices.filter { !$0.isAvailable }
         if !unavailable.isEmpty {
+            let names = unavailable.prefix(4).map(\.name).joined(separator: ", ") + (unavailable.count > 4 ? "…" : "")
             items.append(SystemDataItem(
                 id: unavailableSimulatorsID, group: .simulators, title: unavailableSimulatorsTitle,
-                detail: String(localized: "Çalışma zamanı kaldırılmış \(unavailable.count) aygıt; hiçbir zaman açılamazlar."),
-                safety: .safe, regeneration: .notNeededAgain, paths: [], sizeBytes: unavailable.reduce(Int64(0)) { $0 + $1.dataPathSize },
-                action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "delete", "unavailable"]))))
+                detail: String(localized: "Çalışma zamanı kaldırılmış \(unavailable.count) aygıt; o sürüm yeniden kurulmadan açılamazlar."),
+                safety: .review, regeneration: .doesNotReturn, paths: [], sizeBytes: unavailable.reduce(Int64(0)) { $0 + $1.dataPathSize },
+                action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "delete", "unavailable"])),
+                warning: String(localized: "Silinir: \(names). Bu aygıtlardaki uygulama verileri ve girişler geri gelmez.")))
         }
 
         // Measured for the totals only; the devices are reset or deleted one by one in Geliştirici › Simülatörler.

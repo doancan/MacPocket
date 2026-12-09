@@ -13,7 +13,7 @@ Before this decision some data could be removed from both pages, each with its o
 
 | Data | Disk Cleaner | Developer | Engine |
 | --- | --- | --- | --- |
-| Unavailable simulator devices (runtime removed) | `simulator.unavailable`, Safe: `simctl delete unavailable` | "Delete Unavailable" button: `simctl delete <udid>` per device | two |
+| Unavailable simulator devices (runtime removed) | `simulator.unavailable`, rated Safe: `simctl delete unavailable` | "Delete Unavailable" button: `simctl delete <udid>` per device | two |
 | Data of available simulator devices | `simulator.devices`: `simctl erase all` | per-device Erase and Delete in the device menu | two |
 | Old copy of a tool moved to the developer disk | the rows at the tool's default location (DerivedData, npm, Homebrew, Go, Gradle, Hugging Face, Playwright, PyTorch caches), some Safe and so open to automation | "Delete Old Copy", after proving the tool uses the drive's copy | two |
 
@@ -37,8 +37,11 @@ and links to that path.
 one engine, with automation and history. This now includes unavailable simulator devices: the Developer page's
 "Delete Unavailable" button is gone. Its place in the Simulators heading is a link, "Unavailable (N)", that opens
 Disk Cleaner searched to that row; an unavailable device's menu offers the same link instead of "Delete Device".
-The row is listed at any size, since it is the only way MacPocket removes these devices. `simctl delete unavailable`
-is Apple's own rule for "can never boot again", so a device that became unavailable after the scan is removed too.
+The row is listed at any size, since it is the only way MacPocket removes these devices. It is confirmed by hand,
+never automated: installing the runtime again would make the devices usable with their app data, so the
+confirmation names the devices whose data is lost. The command is `simctl delete unavailable`, Apple's own rule for
+unavailable devices, so a device that became unavailable after the scan is removed too; the confirmation shows the
+command before it runs.
 
 **The Developer page removes what is state, not cache**:
 
@@ -47,14 +50,16 @@ is Apple's own rule for "can never boot again", so a device that became unavaila
   the row is shown only, with "Open in Simulators". The "erase every simulator" command is removed.
 - *Old copies of moved tools.* Storage Location deletes an old copy only after proving the tool uses the drive's
   copy, and its undo relies on the copy being kept until then; after a fallback the old folder may hold the only
-  copy of new data. While a record entry keeps an old copy (moved, not deleted, setting not changed outside
-  MacPocket), every Disk Cleaner row that is, holds or sits inside it is shown only, with "Open in Storage
-  Location". Both builds' records are read, because both write the same settings.
+  copy of new data. While a record entry keeps an old location (the old copy was not deleted, or the tool fell
+  back to it since the move, and the setting was not changed outside MacPocket), every Disk Cleaner row that is,
+  holds or sits inside it is shown only, with "Open in Storage Location". Both builds' records are read, because
+  both write the same settings. A record that exists but cannot be read keeps every location a tool can be moved
+  from: without it nobody can tell which of them holds an old copy.
 
 The rewrite to "shown only" is one function (`SystemDataDeveloperManaged.shownOnly`) used by the scan and by a
-restored saved report, so a report written before this decision cannot bring back a removable row. The remover
-reads the old copies again at removal and refuses a row that reaches one, because a tool may have been moved
-after the scan.
+restored saved report, so a report written before this decision cannot bring back a removable row. Removing,
+archiving and compressing read the old copies again at that moment and refuse a row that reaches one, because a
+tool may have been moved after the scan.
 
 The Projects tab keeps showing build sizes from Disk Cleaner's scan and links to Disk Cleaner's Projects tab
 searched to that project. Its merged-worktree badge and copied `git worktree remove` command stay: they concern
@@ -65,8 +70,10 @@ the checkout, which MacPocket never removes, not the build folders Disk Cleaner 
 - One sentence answers "where do I free this space?" for every kind of developer data, and no rule exists twice.
 - Disk Cleaner's automation and Free Up never touch simulator device data or a kept old copy; their sizes still
   count in the totals and are shown with the page that removes them.
-- A Storage Location record that cannot be read adds no old copies. The Storage Location page reports it, and each
-  Disk Cleaner row still stands on its own rule.
+- While a Storage Location record cannot be read, Disk Cleaner offers none of the movable tools' default folders;
+  the Storage Location page reports the error.
+- After a fallback, the old location is offered by neither page: Storage Location asks the person to look through
+  it in Finder, because it may hold data that exists nowhere else.
 - Disk Cleaner measures the tools' default locations. After a move it does not follow the new location on the
   drive except for the Xcode compilation cache, which it already reads from Xcode's setting.
 - The Developer page's merged-worktree check and Disk Cleaner's quiet-project check read git separately: the first

@@ -24,7 +24,7 @@ struct DeveloperSimulatorsActions: View {
             let unavailable = model.inventory.unavailable.count
             if unavailable > 0 {
                 // Disk Temizleyici removes these (ADR 0016); this only takes the person to its row.
-                Button(action: showUnavailableInDiskCleaner) {
+                Button(action: Self.showUnavailableInDiskCleaner) {
                     Label("Kullanılamayanlar (\(unavailable))", systemImage: "arrow.up.forward.app")
                 }
                 .help("Çalışma zamanı kaldırılmış aygıtlar Disk Temizleyici’de kaldırılır")
@@ -36,9 +36,11 @@ struct DeveloperSimulatorsActions: View {
     }
 }
 
-/// Disk Temizleyici's row for unavailable devices: the one place MacPocket removes them.
-@MainActor func showUnavailableInDiskCleaner() {
-    SystemDataRouting.show(search: SystemDataScanner.unavailableSimulatorsTitle, expanding: .simulators)
+extension DeveloperSimulatorsActions {
+    /// Disk Temizleyici's row for unavailable devices: the one place MacPocket removes them.
+    static func showUnavailableInDiskCleaner() {
+        SystemDataRouting.show(search: SystemDataScanner.unavailableSimulatorsTitle, expanding: .simulators)
+    }
 }
 
 /// Geliştirici › Simülatörler: the standard device set grouped by runtime, with the everyday simctl actions.
@@ -270,7 +272,7 @@ private struct SimulatorDeviceRow: View {
                 Button("Aygıtı Sil…", systemImage: "trash", role: .destructive) { remove(.delete) }
                     .disabled(!device.isShutdown)
             } else {
-                Button("Disk Temizleyici’de Kaldır", systemImage: "arrow.up.forward.app", action: showUnavailableInDiskCleaner)
+                Button("Disk Temizleyici’de Kaldır", systemImage: "arrow.up.forward.app", action: DeveloperSimulatorsActions.showUnavailableInDiskCleaner)
             }
         } footer: {
             if device.isBooted { Text("Silmek ya da sıfırlamak için önce kapat.") }

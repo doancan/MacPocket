@@ -145,7 +145,27 @@ import Testing
         ])
         #expect(record.keptOldCopies == ["/Users/a/.npm", "/Users/a/Library/Developer/Xcode/DerivedData"])
         let other = DeveloperStorageRecord(volumeUUID: "U", volumeName: "Fast", entries: [entry(.ollamaModels, at: "/Users/a/.ollama/models")])
-        #expect(DeveloperStorageRecordStore.keptOldCopies(in: [record, other]).count == 3, "both builds' records count")
+        let context = DeveloperStorageContext(home: "/Users/a")
+        #expect(DeveloperStorageRecordStore.keptOldCopies(in: [.success(record), .success(other), .success(nil)], context: context).count == 3,
+                "both builds' records count")
+    }
+
+    @Test func aFallbackKeepsTheOldLocationEvenAfterTheOldCopyWasDeleted() {
+        var fellBack = entry(.ollamaModels, at: "/Users/a/.ollama/models", oldCopyRemoved: true)
+        fellBack.lastFallbackAt = Date(timeIntervalSince1970: 10)
+        let record = DeveloperStorageRecord(volumeUUID: "U", volumeName: "Fast", entries: [
+            fellBack, entry(.huggingFaceHub, at: "/Users/a/.cache/huggingface/hub", phase: .fallback, oldCopyRemoved: true),
+        ])
+        #expect(record.keptOldCopies == ["/Users/a/.ollama/models", "/Users/a/.cache/huggingface/hub"],
+                "data written there while the drive was away may exist nowhere else")
+    }
+
+    @Test func anUnreadableRecordKeepsEveryLocationAToolCanBeMovedFrom() {
+        struct Unreadable: Error {}
+        let context = DeveloperStorageContext(home: "/Users/a")
+        let kept = DeveloperStorageRecordStore.keptOldCopies(in: [.success(nil), .failure(Unreadable())], context: context)
+        #expect(kept.contains("/Users/a/Library/Developer/Xcode/DerivedData") && kept.contains("/Users/a/.npm"))
+        #expect(kept.count == DeveloperStorageTool.allCases.count - 1, "Docker is never moved, so its disk image is not held back")
     }
 
     private final class Calls: @unchecked Sendable {

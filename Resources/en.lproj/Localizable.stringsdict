@@ -1517,7 +1517,7 @@
 			<string>At last week’s pace it fills in about %lld days.</string>
 		</dict>
 	</dict>
-	<key>Çalışma zamanı kaldırılmış %lld aygıt; hiçbir zaman açılamazlar.</key>
+	<key>Çalışma zamanı kaldırılmış %lld aygıt; o sürüm yeniden kurulmadan açılamazlar.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@</string>
@@ -1528,9 +1528,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld device whose runtime was removed; it can never boot.</string>
+			<string>%lld device whose runtime was removed; it opens only if that runtime is installed again.</string>
 			<key>other</key>
-			<string>%lld devices whose runtime was removed; they can never boot.</string>
+			<string>%lld devices whose runtime was removed; they open only if that runtime is installed again.</string>
 		</dict>
 	</dict>
 	<key>Çentik başına %lld satır</key>

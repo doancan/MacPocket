@@ -472,10 +472,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>Son haftanın hızıyla yaklaşık %lld gün içinde dolacak.</string>
 	</dict>
-	<key>Çalışma zamanı kaldırılmış %lld aygıt; hiçbir zaman açılamazlar.</key>
+	<key>Çalışma zamanı kaldırılmış %lld aygıt; o sürüm yeniden kurulmadan açılamazlar.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Çalışma zamanı kaldırılmış %lld aygıt; hiçbir zaman açılamazlar.</string>
+		<string>Çalışma zamanı kaldırılmış %lld aygıt; o sürüm yeniden kurulmadan açılamazlar.</string>
 	</dict>
 	<key>Çentik başına %lld satır</key>
 	<dict>

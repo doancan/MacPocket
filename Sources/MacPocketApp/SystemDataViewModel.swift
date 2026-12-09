@@ -630,9 +630,9 @@ final class SystemDataViewModel {
 
     /// Stores the item's folders compressed in place. Nothing is deleted and every path keeps working.
     func shrink(_ subset: [SystemDataItem]) async {
-        let chosen = subset.filter(\.isShrinkable)
-        guard !chosen.isEmpty, shrinkingID == nil, archivingID == nil else { return }
-        errorMessage = nil
+        guard shrinkingID == nil, archivingID == nil else { return }
+        let chosen = await offeredNow(subset.filter(\.isShrinkable))
+        guard !chosen.isEmpty else { return }
         statusMessage = nil
         var saved: Int64 = 0, done = 0
         var firstProblem: String?
@@ -671,10 +671,23 @@ final class SystemDataViewModel {
 
     /// Packs the given folders into verified archives, one after another, and drops them from the list once
     /// safe.
-    func archive(_ subset: [SystemDataItem]) async {
-        let chosen = subset.filter(\.isArchivable)
-        guard !chosen.isEmpty, archivingID == nil else { return }
+    /// The rows still Disk Temizleyici's to act on. A tool moved since the scan makes its old folder the Storage
+    /// Location's (ADR 0016), so the kept old copies are read again now; a row reaching one is named, not touched.
+    private func offeredNow(_ rows: [SystemDataItem]) async -> [SystemDataItem] {
         errorMessage = nil
+        guard !rows.isEmpty else { return [] }
+        let oldCopies = await Task.detached(priority: .userInitiated) { [environment] in environment.keptOldCopies() }.value
+        let refused = rows.filter { !SystemDataDeveloperManaged.shownOnly($0, keptOldCopies: oldCopies).isRemovable }
+        if let first = refused.first {
+            errorMessage = "\(first.title): \(SystemDataRemovalError.managedByDeveloper.localizedDescription)"
+        }
+        return rows.filter { row in !refused.contains { $0.id == row.id } }
+    }
+
+    func archive(_ subset: [SystemDataItem]) async {
+        guard archivingID == nil else { return }
+        let chosen = await offeredNow(subset.filter(\.isArchivable))
+        guard !chosen.isEmpty else { return }
         statusMessage = nil
         var saved: Int64 = 0, done = 0
         for item in chosen {
