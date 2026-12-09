@@ -55,6 +55,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Disk Temizleyici:** Çöp’e Taşı seçiliyken otomatik temizlik, dosyaların Çöp’e taşındığını ve alanın Çöp boşaltılınca açıldığını söyler.
 - **Disk Temizleyici:** Arşivleme, klasörü silmeden önce arşivin kaydını yazar; neredeyse dolu bir disk artık bir arşivi listesiz bırakamaz.
 - **Disk Temizleyici:** Editör eklentileri VS Code ya da Cursor açıkken artık silinmez.
+- **Disk Temizleyici:** Okunamayan arşiv listesinin üzerine yazılmaz, değişiklikler durur; bağlı olmayan diskteki arşivler listede kalır.
 
 ## 1.3.5 — December 8, 2026
 

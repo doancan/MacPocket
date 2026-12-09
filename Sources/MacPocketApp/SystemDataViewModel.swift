@@ -647,7 +647,15 @@ final class SystemDataViewModel {
 
     // MARK: Archives
 
-    func loadArchives() async { archives = await archiver.records() }
+    func loadArchives() async { await reloadArchives(keepingActionError: false) }
+
+    /// An unreadable list keeps the rows already shown and says why. After an action, that action's own error is
+    /// the one shown.
+    private func reloadArchives(keepingActionError: Bool = true) async {
+        do { archives = try await archiver.records() } catch {
+            if !keepingActionError || errorMessage == nil { errorMessage = error.localizedDescription }
+        }
+    }
 
     /// Packs the given folders into verified archives, one after another, and drops them from the list once
     /// safe.
@@ -673,7 +681,7 @@ final class SystemDataViewModel {
         }
         archivingID = nil
         await refreshCapacity()
-        archives = await archiver.records()
+        await reloadArchives()
         if done > 0 {
             statusMessage = String(localized: "\(done) klasör arşivlendi; \(ByteCountFormatter.string(fromByteCount: saved, countStyle: .file)) kazanıldı. Gerektiğinde “Arşivler”den geri yükleyebilirsin.")
         }
@@ -683,13 +691,13 @@ final class SystemDataViewModel {
         errorMessage = nil
         do { try await archiver.restore(record); statusMessage = String(localized: "“\(record.title)” geri yüklendi.") }
         catch { errorMessage = "\(record.title): \(error.localizedDescription)" }
-        archives = await archiver.records()
+        await reloadArchives()
     }
 
     func deleteArchive(_ record: SystemDataArchiveRecord) async {
         errorMessage = nil
         do { try await archiver.deleteArchive(record) } catch { errorMessage = "\(record.title): \(error.localizedDescription)" }
-        archives = await archiver.records()
+        await reloadArchives()
     }
 
     // MARK: History
