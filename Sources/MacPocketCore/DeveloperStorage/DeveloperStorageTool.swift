@@ -147,6 +147,16 @@ public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Ident
         }
     }
 
+    /// Variables that decide the tool's default location; they matter only while its own setting is not set.
+    public var locationVariables: [String] {
+        switch self {
+        case .huggingFaceHub: ["HF_HOME", "XDG_CACHE_HOME"]
+        case .torchHome: ["XDG_CACHE_HOME"]
+        case .goModuleCache: ["GOPATH"]
+        default: []
+        }
+    }
+
     /// Changing the setting has no effect on a running copy of the tool; the page says to restart it.
     public var needsRestartNote: Bool { self == .ollamaModels }
 
@@ -172,7 +182,7 @@ public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Ident
     /// The tool's location when its setting is not set.
     public func defaultLocation(_ context: DeveloperStorageContext) -> String {
         let home = context.home
-        let cache = context.environment["XDG_CACHE_HOME"].flatMap(Self.nonEmpty) ?? home + "/.cache"
+        let cache = context.variable("XDG_CACHE_HOME") ?? home + "/.cache"
         switch self {
         case .xcodeDerivedData: return home + "/Library/Developer/Xcode/DerivedData"
         case .xcodeArchives: return home + "/Library/Developer/Xcode/Archives"
@@ -181,12 +191,12 @@ public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Ident
             return derivedData + "/CompilationCache.noindex"
         case .goBuildCache: return home + "/Library/Caches/go-build"
         case .goModuleCache:
-            let firstPath = context.environment["GOPATH"].flatMap(Self.nonEmpty)?.split(separator: ":").first.map(String.init)
+            let firstPath = context.variable("GOPATH")?.split(separator: ":").first.map(String.init)
             return (firstPath ?? home + "/go") + "/pkg/mod"
         case .npmCache: return home + "/.npm"
         case .homebrewCache: return home + "/Library/Caches/Homebrew"
         case .huggingFaceHub:
-            let hfHome = context.environment["HF_HOME"].flatMap(Self.nonEmpty) ?? cache + "/huggingface"
+            let hfHome = context.variable("HF_HOME") ?? cache + "/huggingface"
             return hfHome + "/hub"
         case .ollamaModels: return home + "/.ollama/models"
         case .playwrightBrowsers: return home + "/Library/Caches/ms-playwright"
@@ -213,7 +223,6 @@ public enum DeveloperStorageTool: String, Codable, CaseIterable, Sendable, Ident
         }
     }
 
-    private static func nonEmpty(_ value: String) -> String? { value.isEmpty ? nil : value }
 }
 
 /// What the location rules need from the machine, gathered at the edge so the rules stay pure.
@@ -225,22 +234,40 @@ public struct DeveloperStorageContext: Sendable {
     public let currentValues: [DeveloperStorageTool: String]
     /// Variables the person's own shell files set, with the file that sets them.
     public let shellVariables: [String: String]
+    /// Values those files give with certainty (see `DeveloperShellFiles.Scan.values`).
+    public let shellValues: [String: String]
+    /// Shell files that exist but could not be read.
+    public let unreadableShellFiles: [String]
 
     public init(home: String, environment: [String: String] = [:], currentValues: [DeveloperStorageTool: String] = [:],
-                shellVariables: [String: String] = [:]) {
+                shellVariables: [String: String] = [:], shellValues: [String: String] = [:], unreadableShellFiles: [String] = []) {
         self.home = home
         self.environment = environment
         self.currentValues = currentValues
         self.shellVariables = shellVariables
+        self.shellValues = shellValues
+        self.unreadableShellFiles = unreadableShellFiles
+    }
+
+    /// A variable as the person's shells see it: their shell files first, then MacPocket's own environment.
+    public func variable(_ name: String) -> String? {
+        [shellValues[name], environment[name]].lazy.compactMap { $0 }.first { !$0.isEmpty }
+    }
+
+    /// The tool's variables that shell files could set: its own, and those that move its default location
+    /// while its setting is not set.
+    func shellRelevantVariables(of tool: DeveloperStorageTool) -> [String] {
+        tool.overridingVariables + (currentValues[tool] == nil ? tool.locationVariables : [])
     }
 
     /// The shell file that sets one of the tool's variables, if any.
     public func shellFile(overriding tool: DeveloperStorageTool) -> String? {
-        tool.overridingVariables.lazy.compactMap { shellVariables[$0] }.first
+        shellRelevantVariables(of: tool).lazy.compactMap { shellVariables[$0] }.first
     }
 
-    /// Where the tool writes today: its explicit setting, or its default.
+    /// Where the tool writes today: a value the shell files set for its own variable, its explicit setting, or
+    /// its default.
     public func currentLocation(of tool: DeveloperStorageTool) -> String {
-        currentValues[tool] ?? tool.defaultLocation(self)
+        tool.overridingVariables.lazy.compactMap { shellValues[$0] }.first ?? currentValues[tool] ?? tool.defaultLocation(self)
     }
 }
