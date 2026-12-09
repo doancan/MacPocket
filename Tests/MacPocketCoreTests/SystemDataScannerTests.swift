@@ -24,7 +24,8 @@ import MacPocketTestSupport
                       appName: @escaping @Sendable (String) -> String? = { _ in nil }) async -> SystemDataReport {
         let temp = home.appending(path: "tmp", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
-        let environment = SystemDataEnvironment(home: home, temporaryDirectory: temp, run: run, installedAppName: appName, capacity: { nil })
+        let environment = SystemDataEnvironment(home: home, systemRoot: home.appending(path: "system"), temporaryDirectory: temp, run: run,
+                                                installedAppName: appName, capacity: { nil })
         var report: SystemDataReport?
         for await event in SystemDataScanner(environment: environment, maximumDuration: 60).scan() {
             if case .finished(let finished) = event { report = finished }
@@ -51,7 +52,8 @@ import MacPocketTestSupport
         try write("Library/Caches/Homebrew/a.bin", in: home, megabytes: 1)
         let temp = home.appending(path: "tmp")
         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
-        let environment = SystemDataEnvironment(home: home, temporaryDirectory: temp, run: { _, _ in nil }, capacity: { nil })
+        let environment = SystemDataEnvironment(home: home, systemRoot: home.appending(path: "system"), temporaryDirectory: temp, run: { _, _ in nil },
+                                                capacity: { nil })
         var ids: [String] = []
         for await event in SystemDataScanner(environment: environment).scan(hidden: ["pkg.homebrew"]) {
             if case .finished(let report) = event { ids = report.items.map(\.id) }
