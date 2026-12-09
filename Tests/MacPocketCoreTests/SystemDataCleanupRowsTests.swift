@@ -311,9 +311,7 @@ import Testing
 
     @Test func rowsTheOldEngineCalledSafeButCostADownloadAreReview() {
         let probes = Dictionary(uniqueKeysWithValues: SystemDataCatalog.probes().map { ($0.id, $0) })
-        #expect(probes["pkg.gradle"]?.safety == .review)
         #expect(SystemDataScanner.deviceSupportFolders.contains("macOS DeviceSupport"))
-        #expect(probes["pkg.gradle"]?.busyBundleIDs == ["com.google.android.studio"])
         #expect(probes["simulator.caches"]?.busyBundleIDs.contains("com.apple.iphonesimulator") == true)
     }
 

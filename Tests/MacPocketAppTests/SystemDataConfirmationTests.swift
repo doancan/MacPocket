@@ -31,12 +31,12 @@ final class SystemDataConfirmationTests: XCTestCase {
         try FileManager.default.createDirectory(at: home.appending(path: "tmp"), withIntermediateDirectories: true)
         try Data(count: 1_000_000).write(to: cacheFile)
         let environment = SystemDataEnvironment(home: home, systemRoot: root.appending(path: "system"), temporaryDirectory: home.appending(path: "tmp"),
-                                                run: { _, _ in nil }, capacity: { nil })
+                                                toolSearchPaths: [], run: { _, _ in nil }, capacity: { nil })
         let defaults = temporaryDefaults()
         defaults.set(true, forKey: SystemDataViewModel.rememberChangesKey)
         let historyURL = try history?(root) ?? root.appending(path: "history.json")
         let page = SystemDataViewModel(defaults: defaults, store: SystemDataHistoryStore(url: historyURL),
-                                       environment: environment, remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }),
+                                       environment: environment, remover: SystemDataRemover(runCommand: { _, _ in (1, "unused") }, reprove: { [environment] in await SystemDataReproof.decide($0, env: environment) }),
                                        archiver: SystemDataArchiver(manifest: root.appending(path: "a.json")),
                                        removalMode: { mode.mode }, summaryFile: nil, authenticate: { _ in .approved })
         page.startScan()

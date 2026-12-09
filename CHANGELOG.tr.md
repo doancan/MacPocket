@@ -38,6 +38,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ### Fixed
 - **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.
+- **Disk Temizleyici:** Kullanılmayan Gradle, NDK, Flutter, Playwright ve Terraform sürümlerini projelerine göre bulur; Homebrew, uv ve Next.js önbelleklerini temizler.
 
 ## 1.3.5 — December 8, 2026
 

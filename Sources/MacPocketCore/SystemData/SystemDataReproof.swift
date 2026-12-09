@@ -15,7 +15,7 @@ public enum SystemDataReproof {
         ("xcode.deviceSupport.stale", SystemDataXcodeRules.reproveDeviceSupport),
         ("xcode.compilationCache", SystemDataXcodeRules.reproveCompilationCache),
         ("docker.", SystemDataDockerRules.reprove),
-    ]
+    ] + SystemDataToolchainRules.reprovedPrefixes.map { ($0, SystemDataToolchainRules.reproveNow) }
 
     /// The verdict for `item`: rows that are not Safe, or whose rule has no check, keep the scan's verdict.
     public static func decide(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool? {
