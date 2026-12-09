@@ -98,6 +98,25 @@ struct SimulatorInventoryTests {
         #expect(inventory.device(SimulatorFixtures.bootedUDID)?.deviceFolder == "/sim/\(SimulatorFixtures.bootedUDID)")
     }
 
+    @Test func runtimesWithTheSameNameAreToldApartByBuild() {
+        let devices = """
+        {"devices":{
+          "com.apple.CoreSimulator.SimRuntime.iOS-27-2":[{"udid":"AAAAAAAA-0000-0000-0000-000000000001","name":"iPhone A","dataPath":"/s/A1/data","isAvailable":true,"state":"Shutdown",
+            "deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"}],
+          "com.apple.CoreSimulator.SimRuntime.iOS-27-2-24B8117":[{"udid":"BBBBBBBB-0000-0000-0000-000000000002","name":"iPhone B","dataPath":"/s/B1/data","isAvailable":true,"state":"Shutdown",
+            "deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"}],
+          "com.apple.CoreSimulator.SimRuntime.iOS-26-4":[{"udid":"CCCCCCCC-0000-0000-0000-000000000003","name":"iPhone C","dataPath":"/s/C1/data","isAvailable":true,"state":"Shutdown",
+            "deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-16"}]}}
+        """
+        let runtimes = """
+        {"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-2","name":"iOS 27.2","buildversion":"24B8100"},
+                     {"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-2-24B8117","name":"iOS 27.2","buildversion":"24B8117"},
+                     {"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-26-4","name":"iOS 26.4","buildversion":"23E1"}]}
+        """
+        let names = SimulatorInventory.parse(devices: Data(devices.utf8), runtimes: Data(runtimes.utf8)).groups.map(\.name)
+        #expect(Set(names) == ["iOS 27.2 (24B8100)", "iOS 27.2 (24B8117)", "iOS 26.4"], "a unique heading stays as it was")
+    }
+
     @Test func runtimeNamesFallBackToTheIdentifier() {
         #expect(SimulatorInventory.runtimeName(fromIdentifier: "com.apple.CoreSimulator.SimRuntime.iOS-27-2") == "iOS 27.2")
         #expect(SimulatorInventory.runtimeName(fromIdentifier: "com.apple.CoreSimulator.SimRuntime.xrOS-3-0") == "xrOS 3.0")
