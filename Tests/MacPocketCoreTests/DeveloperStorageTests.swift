@@ -153,6 +153,9 @@ private func record(_ entries: DeveloperStorageEntry...) -> DeveloperStorageReco
         #expect(archives.source == "/Users/person/Library/Developer/Xcode/Archives")
         #expect(archives.destination == "/Volumes/Work/MacPocket Developer/Xcode Archives")
         #expect(archives.originalValue == nil, "an unset setting is recorded as unset")
+        #expect(plan.xcodeBytes == 40, "the confirmation names what stays on the Mac for Xcode")
+        let withoutXcode = try DeveloperStoragePlanner.planMove(input([.ollamaModels: nil], sizes: [.ollamaModels: 5]))
+        #expect(withoutXcode.xcodeBytes == nil)
     }
 
     @Test func aCustomLocationIsRecordedForUndo() throws {

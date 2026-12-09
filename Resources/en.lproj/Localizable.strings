@@ -6285,6 +6285,8 @@
 "Kopyalanmadan geçecek, araç yeniden oluşturacak: %@." = "Switched without copying; the tool rebuilds its data: %@.";
 "Bu disk yavaş ölçüldü; %@ burada build'leri yavaşlatabilir." = "This disk measured slow; %@ here can slow down builds.";
 "Ollama, yeni konumu yeniden başlatılınca kullanır." = "Ollama uses the new location after it restarts.";
+"Taşıma için Xcode kapalı olmalı; Xcode yeni konumu yeniden açıldığında kullanır." = "Xcode must be closed for the move; it uses the new location the next time it opens.";
+"Xcode verisinin eski kopyası (%@) dahili diskte kalır; sen silene kadar yer açılmaz." = "The old copy of the Xcode data (%@) stays on the internal disk; no space is freed until you delete it.";
 "Eski kopyalar sen silene kadar yerinde durur. Disk çıkarılınca araçlar geçici olarak dahili diske döner." = "Old copies stay where they are until you remove them. When the disk is disconnected, the tools temporarily return to the internal disk.";
 "%@ eski kopyası silinsin mi?" = "Remove the old copy of %@?";
 "%@%@ kalıcı olarak silinir; araç gerekirse yeniden oluşturur." = "%1$@%2$@ is deleted permanently; the tool rebuilds it if needed.";

@@ -83,6 +83,12 @@ public struct DeveloperStorageMovePlan: Equatable, Sendable {
     public let bytesToCopy: Int64
     /// Latency-sensitive tools on a drive measured as slow; the page recommends leaving them on the Mac.
     public let slowDriveWarnings: [DeveloperStorageTool]
+
+    /// Size of the Xcode data in the plan, which stays on the Mac until its old copy is deleted; nil without Xcode.
+    public var xcodeBytes: Int64? {
+        let xcode = items.filter(\.tool.belongsToXcode)
+        return xcode.isEmpty ? nil : xcode.reduce(Int64(0)) { $0 + $1.bytes }
+    }
 }
 
 /// The pure rules of the developer storage location: what to move, how, and how to follow the volume as it
