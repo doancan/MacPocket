@@ -1,15 +1,42 @@
 import Darwin
 import Foundation
 
+/// How much a tool's folder holds, as far as it could be measured. Only a known size may be planned with: a
+/// partial or unknown one would understate what the copy needs.
+public enum DeveloperStorageSize: Equatable, Sendable {
+    /// Not measured yet, or the measurement could not read anything.
+    case unknown
+    case known(Int64)
+    /// A lower bound: the time or entry budget ran out, or parts of the folder could not be read.
+    case partial(Int64)
+
+    public var knownBytes: Int64? {
+        if case .known(let bytes) = self { return bytes }
+        return nil
+    }
+
+    public var lowerBound: Int64? {
+        switch self {
+        case .known(let bytes), .partial(let bytes): bytes
+        case .unknown: nil
+        }
+    }
+}
+
 /// Reads sizes and drive speed for the developer storage page. Both run synchronously; call them off the main
 /// actor.
 public enum DeveloperStorageMeasurements {
-    /// The allocated size of a folder, or nil when it does not exist. Bounded in time; a partial result is
-    /// still a useful lower bound.
-    public static func size(of path: String, maximumDuration: TimeInterval = 60) -> Int64? {
+    /// The allocated size of a folder, or nil when it does not exist. Bounded in time; a walk that does not
+    /// finish gives a partial size, never a known one.
+    public static func size(of path: String, maximumDuration: TimeInterval = 60) -> DeveloperStorageSize? {
         guard FileManager.default.fileExists(atPath: path) else { return nil }
         let control = StorageScanControl(maximumDuration: maximumDuration)
-        return DirectorySizer.measure(path, control: control, links: HardLinkRegistry()).allocatedBytes
+        return size(from: DirectorySizer.measure(path, control: control, links: HardLinkRegistry()))
+    }
+
+    static func size(from measurement: StorageMeasurement) -> DeveloperStorageSize {
+        if measurement.complete { return .known(measurement.allocatedBytes) }
+        return measurement.allocatedBytes > 0 ? .partial(measurement.allocatedBytes) : .unknown
     }
 
     public static let speedTestBytes = 256 << 20
