@@ -44,6 +44,10 @@ struct PortManagerView: View {
     @State private var exposedOnly = false
     @State private var autoRefresh = true
     @State private var pending: LocalServer?
+    /// What stopping a container engine ends, read before the confirmation opens.
+    @State private var pendingConsequence: String?
+    /// The lookup behind the latest Stop click; a newer click replaces it.
+    @State private var stopRequest: Task<Void, Never>?
     @State private var sharing: SharedAddress?
     @FocusState private var searchFocused: Bool
 
@@ -90,7 +94,9 @@ struct PortManagerView: View {
         } message: {
             if let server = pending {
                 let owner = server.owner
-                Text("PID \(owner.pid) · port \(owner.ports.map(String.init).joined(separator: ", ")). \(server.kind?.stopConsequence ?? String(localized: "Kaydedilmemiş veriler kaybolabilir.")) Sistem için kritik süreçler sonlandırılmaz.")
+                let consequence = pendingConsequence ?? server.kind?.stopConsequence ?? String(localized: "Kaydedilmemiş veriler kaybolabilir.")
+                let subject = server.stopSubject.map { "\($0) · " } ?? ""
+                Text("\(subject)PID \(owner.pid) · port \(owner.ports.map(String.init).joined(separator: ", ")). \(consequence) Sistem için kritik süreçler sonlandırılmaz.")
             }
         }
     }
@@ -119,7 +125,7 @@ struct PortManagerView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, server in
                         if index > 0 { Divider() }
-                        PortOwnerRow(server: server, lanAddress: ports.lanAddress, stop: { pending = server },
+                        PortOwnerRow(server: server, lanAddress: ports.lanAddress, stop: { requestStop(server) },
                                      share: { sharing = $0 })
                     }
                 }
@@ -129,6 +135,23 @@ struct PortManagerView: View {
             .pocketCard(padding: 0)
             Text("\(visible.filter(\.owner.isExposed).count) süreç ağdan gelen bağlantılara açık; diğerleri yalnız bu Mac’ten erişilebilir.")
                 .font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+
+    /// Opens the confirmation. A container engine's own list of running containers is read first (a few seconds at
+    /// most) so the dialog can say what stops with it.
+    private func requestStop(_ server: LocalServer) {
+        stopRequest?.cancel()
+        guard let host = server.containerHost else {
+            pendingConsequence = nil
+            pending = server
+            return
+        }
+        stopRequest = Task {
+            let containers = await LocalServerStopNotice.runningContainers()
+            guard !Task.isCancelled else { return }
+            pendingConsequence = LocalServerStopNotice.consequence(of: host, containers: containers)
+            pending = server
         }
     }
 
