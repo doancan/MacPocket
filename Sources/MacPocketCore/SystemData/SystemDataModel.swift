@@ -302,4 +302,6 @@ public struct SystemDataReport: Codable, Sendable, Equatable {
 
     public var systemDataBytes: Int64 { items.reduce(0) { $0 + $1.sizeBytes } }
     public var safeBytes: Int64 { items.filter { $0.safety == .safe && $0.isRemovable }.reduce(0) { $0 + $1.sizeBytes } }
+    /// What the rows to confirm by hand would free: removable, of known size, not Safe.
+    public var reviewBytes: Int64 { items.filter { $0.safety == .review && $0.isRemovable && $0.sizeKnown }.reduce(0) { $0 + $1.sizeBytes } }
 }

@@ -100,14 +100,24 @@ enum SystemDataProjectFinder {
     static let maximumDepth = 5
     static let maximumDirectories = 60_000
 
-    /// Searches the usual project folders under `home` for build folders next to a project marker file.
-    static func find(home: URL, roots: [String], control: StorageScanControl) -> [ProjectBuildFolder] {
+    /// What one search found, and whether it looked in every folder it meant to.
+    struct Search {
+        var folders: [ProjectBuildFolder]
+        /// False when the scan's budget, `deadline`, a stop or the folder cap ended the walk early.
+        var complete: Bool
+    }
+
+    /// Searches the usual project folders under `home` for build folders next to a project marker file. Each
+    /// folder counts against the scan's budget, so a huge or slow tree ends the walk instead of the scan.
+    static func find(home: URL, roots: [String], control: StorageScanControl, deadline: Date = .distantFuture) -> Search {
         let fm = FileManager.default
         var results: [ProjectBuildFolder] = []
         var visited = 0
+        var complete = true
         func walk(_ directory: String, depth: Int) {
-            guard depth <= maximumDepth, visited < maximumDirectories, !control.isCancelled,
-                  let names = try? fm.contentsOfDirectory(atPath: directory) else { return }
+            guard complete, depth <= maximumDepth else { return }
+            guard visited < maximumDirectories, Date() < deadline, control.record(entries: 1, bytes: 0) else { complete = false; return }
+            guard let names = try? fm.contentsOfDirectory(atPath: directory) else { return }
             visited += 1
             let nameSet = Set(names)
             var claimed = Set<String>()
@@ -131,7 +141,7 @@ enum SystemDataProjectFinder {
             let path = home.appending(path: root, directoryHint: .isDirectory).path
             if isRealDirectory(path) { walk(path, depth: 0) }
         }
-        return results
+        return Search(folders: results, complete: complete)
     }
 
     static func isRealDirectory(_ path: String) -> Bool {
@@ -173,41 +183,91 @@ extension SystemDataScanner {
     }
 
     static let minimumProjectFolderBytes: Int64 = 20_000_000
+    /// The most the project search and its checks may take of the scan's own budget; the rest of the scan
+    /// still runs when a disk holds more projects than can be checked.
+    static let projectSearchBudget: TimeInterval = 45
 
     static func projectItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry,
-                             completeness: ScanCompleteness) async -> [SystemDataItem] {
-        let volumes = env.includeExternalProjects ? env.externalVolumes() : []
-        let found = await StorageWork.run(control) {
-            var all = SystemDataProjectFinder.find(home: env.home, roots: SystemDataCatalog.projectRoots, control: control)
+                             completeness: ScanCompleteness, searchBudget: TimeInterval = projectSearchBudget) async -> [SystemDataItem] {
+        let deadline = min(control.deadline, Date().addingTimeInterval(searchBudget))
+        let volumes = Array(Set((env.includeExternalProjects ? env.externalVolumes() : []) + (env.includeExternalCleanup ? await externalCleanupVolumes(env: env) : [])))
+            .sorted { $0.path < $1.path }
+        var found = await StorageWork.run(control) {
+            var all = SystemDataProjectFinder.find(home: env.home, roots: SystemDataCatalog.projectRoots, control: control, deadline: deadline).folders
             for volume in volumes {
-                all += SystemDataProjectFinder.find(home: volume, roots: SystemDataExternalVolumes.projectFolderNames, control: control)
+                all += SystemDataProjectFinder.find(home: volume, roots: SystemDataExternalVolumes.projectFolderNames, control: control, deadline: deadline).folders
             }
             return all
         }
-        let items = await concurrentMap(found) { entry -> [SystemDataItem]? in
-            guard let canonical = existingCanonicalPath(URL(fileURLWithPath: entry.folder)) else { return nil }
-            control.setCurrent(URL(fileURLWithPath: entry.project).lastPathComponent + "/" + entry.kind.folderName)
-            // A Next.js cache nobody touched for two weeks is its own Safe row; the `.next` row then lists only
-            // what is left, so the cache is neither counted nor removed twice.
-            let cacheSplit = entry.kind.folderName == SystemDataToolchainRules.nextFolderName
-                ? await nextCacheSplit(entry: entry, folder: canonical, env: env, control: control, links: links, completeness: completeness) : nil
-            let paths = cacheSplit?.remainder ?? [canonical]
-            let measurements = await StorageWork.run(control) { paths.map { DirectorySizer.measure($0, control: control, links: links) } }
-            var measurement = StorageMeasurement()
-            for part in measurements { measurement.add(part); completeness.note(part) }
-            var rows = cacheSplit.map { [$0.item] } ?? []
-            if measurement.allocatedBytes >= minimumProjectFolderBytes {
-                let projectName = URL(fileURLWithPath: entry.project).lastPathComponent
-                rows.append(SystemDataItem(
-                    id: "project.\(canonical)", group: .projects, title: "\(entry.kind.folderName) — \(projectName)",
-                    detail: entry.kind.rebuildCost == .downloadsAgain
-                        ? String(localized: "Bağımlılıklar; proje yeniden kurulunca indirilir.")
-                        : String(localized: "Derleme çıktısı; proje yeniden derlenince oluşur."),
-                    safety: .review, regeneration: entry.kind.rebuildCost, paths: paths, sizeBytes: measurement.allocatedBytes,
-                    lastActivity: entry.lastActivity ?? Date(timeIntervalSince1970: Double(measurement.newestModification)),
-                    action: .removeFolder, projectPath: entry.project))
+        // Worktrees of a repository with a build folder, merged and without changes; their build folders are
+        // looked for even when the worktree sits in a hidden folder the search skips.
+        var mergedWorktrees: [String] = []
+        for repository in Set(found.map(\.project)).sorted() where SystemDataProjectFinder.isRealDirectory(repository + "/.git/worktrees") {
+            // Out of time, no worktree counts as merged; its build folders stay rows to pick by hand.
+            guard Date() < deadline, !control.isStopped else { break }
+            mergedWorktrees += await SystemDataQuietProjects.mergedCleanWorktrees(repository: repository, env: env)
+        }
+        var known = Set(found.map(\.folder))
+        for worktree in mergedWorktrees {
+            guard Date() < deadline, !control.isStopped else { break }
+            let url = URL(fileURLWithPath: worktree)
+            let more = await StorageWork.run(control) {
+                SystemDataProjectFinder.find(home: url.deletingLastPathComponent(), roots: [url.lastPathComponent], control: control, deadline: deadline).folders
             }
-            return rows.isEmpty ? nil : rows
+            found += more.filter { known.insert($0.folder).inserted }
+        }
+        let editors = SystemDataQuietProjects.openFolders(env: env)
+        let merged = mergedWorktrees
+        let items = await concurrentMap(found) { entry -> [SystemDataItem]? in
+            guard !control.isCancelled, let canonical = existingCanonicalPath(URL(fileURLWithPath: entry.folder)) else { return nil }
+            control.setCurrent(URL(fileURLWithPath: entry.project).lastPathComponent + "/" + entry.kind.folderName)
+            func inTime() -> Bool { Date() < deadline && !control.isStopped }
+            // A Next.js cache nobody touched for two weeks is its own Safe row; the `.next` row then lists only
+            // what is left, so the cache is neither counted nor removed twice. Out of time, `.next` stays whole.
+            let cacheSplit = entry.kind.folderName == SystemDataToolchainRules.nextFolderName && inTime()
+                ? await nextCacheSplit(entry: entry, folder: canonical, env: env, control: control, links: links, completeness: completeness) : nil
+            var rows = cacheSplit.map { [$0.item] } ?? []
+            let paths = cacheSplit?.remainder ?? [canonical]
+            guard !paths.isEmpty else { return rows.isEmpty ? nil : rows }
+            // Out of time, a found project is still listed, but as checked by no one: never Safe, size unknown.
+            let measurements = inTime()
+                ? await StorageWork.run(control) { paths.map { DirectorySizer.measure($0, control: control, links: links) } }
+                : nil
+            var measurement = StorageMeasurement()
+            for part in measurements ?? [] { measurement.add(part); completeness.note(part) }
+            let cutShort = measurements.map { $0.contains(where: \.truncated) } ?? true
+            guard cutShort || measurement.allocatedBytes >= minimumProjectFolderBytes else { return rows.isEmpty ? nil : rows }
+            let projectName = URL(fileURLWithPath: entry.project).lastPathComponent
+            let verdict: SystemDataQuietProjects.Verdict = cutShort || Date() >= deadline
+                ? .unverified(String(localized: "proje taraması süre sınırına ulaştı; bu proje denetlenmedi."))
+                : await SystemDataQuietProjects.check(project: entry.project, buildFolder: canonical, folderName: entry.kind.folderName,
+                                                      lastActivity: entry.lastActivity.flatMap { SystemDataQuietProjects.newest($0, measurement.newestModification > 0
+                                                          ? Date(timeIntervalSince1970: Double(measurement.newestModification)) : nil, cacheSplit?.item.lastActivity) },
+                                                      env: env, editors: editors, mergedWorktrees: merged)
+            let quiet = verdict == .quiet
+            let downloads = entry.kind.rebuildCost == .downloadsAgain
+            var detail = downloads
+                ? String(localized: "Bağımlılıklar; proje yeniden kurulunca indirilir.")
+                : String(localized: "Derleme çıktısı; proje yeniden derlenince oluşur.")
+            switch verdict {
+            case .quiet:
+                detail += " " + String(localized: "Proje dokunulmadan duruyor: kilit dosyası var, git temiz ve gönderilmiş (ya da dalı birleştirilmiş), içinde çalışan bir şey ya da onu açık tutan bir düzenleyici yok.")
+            case .unverified(let reason):
+                detail += " " + String(localized: "Doğrulanamadı: \(reason)")
+            case .notQuiet:
+                break
+            }
+            let warning = quiet ? nil : downloads
+                ? String(localized: "Bağımlılıklar projenin bir sonraki kurulumunda yeniden indirilir.")
+                : String(localized: "Proje bir sonraki derlemede baştan derlenir; ilk derleme uzun sürer.")
+            rows.append(SystemDataItem(
+                id: "project.\(canonical)", group: .projects, title: "\(entry.kind.folderName) — \(projectName)",
+                detail: detail,
+                safety: quiet ? .safe : .review, regeneration: entry.kind.rebuildCost, paths: paths,
+                sizeBytes: cutShort ? 0 : measurement.allocatedBytes,
+                lastActivity: entry.lastActivity ?? (measurements == nil ? nil : Date(timeIntervalSince1970: Double(measurement.newestModification))),
+                action: .removeFolder, warning: warning, sizeKnown: !cutShort, projectPath: entry.project))
+            return rows
         }.flatMap { $0 }
         return items.sorted { $0.id < $1.id }
     }

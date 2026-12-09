@@ -5,6 +5,8 @@ import Foundation
 public struct SystemDataAutomationSettings: DefaultedSettings, Equatable, Sendable {
     public static let key = "MacPocket.systemData.automation"
     public static let allowedLowSpaceGigabytes = [5, 10, 20, 50]
+    public static let allowedLowSpaceCleanGigabytes = [10, 20, 30, 50, 100]
+    public static let defaultLowSpaceCleanGigabytes = 20
 
     /// A scan in the background once a day, feeding the history the other alerts rely on.
     public var dailyScan = false
@@ -12,8 +14,12 @@ public struct SystemDataAutomationSettings: DefaultedSettings, Equatable, Sendab
     public var lowSpaceGigabytes = 10
     public var growthAlert = false
     public var weeklySummary = false
-    /// Once a week, removes Safe items that need no password. The only thing MacPocket ever does on its own.
+    /// Once a week, removes Safe items that need no password.
     public var autoClean = false
+    /// When free space falls below `lowSpaceCleanGigabytes`, removes the same Safe items at once and says how
+    /// much more the rows to confirm by hand would free.
+    public var lowSpaceClean = false
+    public var lowSpaceCleanGigabytes = SystemDataAutomationSettings.defaultLowSpaceCleanGigabytes
 
     public init() {}
 
@@ -23,9 +29,13 @@ public struct SystemDataAutomationSettings: DefaultedSettings, Equatable, Sendab
     public func save(to defaults: UserDefaults) { if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) } }
 
     /// Any alert or the clean needs fresh numbers, so they imply the daily scan.
-    public var needsBackgroundScan: Bool { dailyScan || lowSpaceAlert || growthAlert || weeklySummary || autoClean }
+    public var needsBackgroundScan: Bool { dailyScan || lowSpaceAlert || growthAlert || weeklySummary || autoClean || lowSpaceClean }
     public var lowSpaceBytes: Int64 {
         Int64(Self.allowedLowSpaceGigabytes.contains(lowSpaceGigabytes) ? lowSpaceGigabytes : 10) * 1_000_000_000
+    }
+    public var lowSpaceCleanBytes: Int64 {
+        let gigabytes = Self.allowedLowSpaceCleanGigabytes.contains(lowSpaceCleanGigabytes) ? lowSpaceCleanGigabytes : Self.defaultLowSpaceCleanGigabytes
+        return Int64(gigabytes) * 1_000_000_000
     }
 }
 
@@ -38,6 +48,12 @@ public struct SystemDataAutomationState: DefaultedSettings, Equatable, Sendable 
     /// The low-space alert fires on the way down and stays quiet until free space has been back above the
     /// line.
     public var lowSpaceFired = false
+    /// The low-space clean runs once on the way down, like the alert, and again only after free space was back
+    /// above its line.
+    public var lowSpaceCleanFired = false
+    /// When a scan last started for low space. A scan that ends partial leaves the clean pending, and this keeps
+    /// the retries an hour apart across launches.
+    public var lastLowSpaceScan: Date?
 
     public init() {}
 
@@ -52,11 +68,21 @@ public enum SystemDataAutomationAction: Equatable, Sendable {
     case growth(SystemDataGrowthAlert)
     case weeklySummary(changeBytes: Int64, topGroup: SystemDataGroup?)
     case autoClean
+    /// Free space fell below the line: run the Safe clean now. `reviewBytes` is what the rows to confirm by hand
+    /// would free on top.
+    case lowSpaceClean(freeBytes: Int64, reviewBytes: Int64)
 }
 
 public enum SystemDataAutomationPolicy {
     public static let scanInterval: TimeInterval = 86_400
     public static let weeklyThresholdBytes: Int64 = 2_000_000_000
+
+    /// True when free space is below the low-space clean line and the clean has not run on this way down. Read
+    /// with a cheap capacity check between daily scans.
+    public static func isLowSpaceCleanDue(_ settings: SystemDataAutomationSettings, state: SystemDataAutomationState, freeBytes: Int64?) -> Bool {
+        guard settings.lowSpaceClean, !state.lowSpaceCleanFired, let freeBytes, freeBytes > 0 else { return false }
+        return freeBytes < settings.lowSpaceCleanBytes
+    }
 
     public static func isScanDue(_ settings: SystemDataAutomationSettings, state: SystemDataAutomationState, now: Date) -> Bool {
         guard settings.needsBackgroundScan else { return false }
@@ -93,7 +119,19 @@ public enum SystemDataAutomationPolicy {
             }
         }
 
-        if settings.autoClean, !watching, SystemDataAutoClean.isDue(lastRun: state.lastAutoClean, now: now) {
+        var lowSpaceClean = false
+        if report.totalBytes > 0 {
+            if free >= settings.lowSpaceCleanBytes {
+                state.lowSpaceCleanFired = false
+            } else if settings.lowSpaceClean, !state.lowSpaceCleanFired, !watching {
+                state.lowSpaceCleanFired = true
+                lowSpaceClean = true
+                actions.append(.lowSpaceClean(freeBytes: free, reviewBytes: report.reviewBytes))
+            }
+        }
+
+        // The low-space clean is the same clean; it does not run twice in one go.
+        if settings.autoClean, !watching, !lowSpaceClean, SystemDataAutoClean.isDue(lastRun: state.lastAutoClean, now: now) {
             actions.append(.autoClean)
         }
         return actions

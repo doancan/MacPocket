@@ -18,6 +18,7 @@ final class SystemDataAutomationService {
     private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "SystemDataAutomation")
     private var running = false
     private var lastCheck = Date.distantPast
+    private static let lowSpaceRetryInterval: TimeInterval = 3_600
 
     init(defaults: UserDefaults = .standard, store: SystemDataHistoryStore = SystemDataHistoryStore()) {
         self.defaults = defaults
@@ -28,8 +29,20 @@ final class SystemDataAutomationService {
         guard !running, now.timeIntervalSince(lastCheck) >= Self.checkInterval else { return }
         lastCheck = now
         let settings = SystemDataAutomationSettings.load(from: defaults)
-        let state = SystemDataAutomationState.load(from: defaults)
-        guard SystemDataAutomationPolicy.isScanDue(settings, state: state, now: now) else { return }
+        var state = SystemDataAutomationState.load(from: defaults)
+        let free = settings.lowSpaceClean ? (try? VolumeCapacity.read())?.availableBytes : nil
+        // Back above the line: the next fall below it may clean again.
+        if state.lowSpaceCleanFired, let free, free >= settings.lowSpaceCleanBytes {
+            state.lowSpaceCleanFired = false
+            state.save(to: defaults)
+        }
+        let lowSpace = SystemDataAutomationPolicy.isLowSpaceCleanDue(settings, state: state, freeBytes: free)
+            && now.timeIntervalSince(state.lastLowSpaceScan ?? .distantPast) >= Self.lowSpaceRetryInterval
+        guard SystemDataAutomationPolicy.isScanDue(settings, state: state, now: now) || lowSpace else { return }
+        if lowSpace {
+            state.lastLowSpaceScan = now
+            state.save(to: defaults)
+        }
         running = true
         Task { [weak self] in
             await self?.runScan(settings: settings)
@@ -74,20 +87,40 @@ final class SystemDataAutomationService {
             await notify(id: "weekly", title: String(localized: "Haftalık Sistem Verisi özeti"),
                          body: String(localized: "Sistem Verisi bu hafta \(size(change)) büyüdü. \(detail)"), tab: .history)
         case .autoClean:
-            await autoClean(report: report, state: &state, remember: remember)
+            let result = await autoClean(report: report, state: &state, remember: remember)
+            var body: [String] = []
+            if result.count > 0 { body.append(String(localized: "\(result.count) güvenli öğe kaldırıldı; \(size(result.freed)) boşaldı.")) }
+            if let restart = result.restart { body.append(restart) }
+            if let problems = result.problems { body.append(problems) }
+            guard !body.isEmpty else { return }
+            await notify(id: "autoClean", title: String(localized: "Otomatik temizlik tamamlandı"), body: body.joined(separator: " "))
+        case .lowSpaceClean(let free, let review):
+            let result = await autoClean(report: report, state: &state, remember: remember)
+            let more = review > 0 ? " " + String(localized: "Onaylarsan \(size(review)) daha boşalabilir.") : ""
+            // Space is short now, so Safe rows that were skipped (changed since the scan, an app open) are told
+            // too, rather than reading as "nothing to remove".
+            let body = result.count > 0
+                ? String(localized: "Boş alan \(size(free)) kalmıştı; \(result.count) güvenli öğe kaldırıldı ve \(size(result.freed)) boşaldı.") + more
+                : result.notRemoved.isEmpty
+                ? String(localized: "Boş alan \(size(free)) kaldı; kendiliğinden kaldırılacak güvenli öğe yok.") + more
+                : String(localized: "Boş alan \(size(free)) kaldı; hiçbir güvenli öğe kaldırılmadı.") + more
+            let tail = [result.restart, SystemDataViewModel.problemSummary(result.notRemoved)].compactMap { $0.map { " " + $0 } }.joined()
+            await notify(id: "lowSpaceClean", title: String(localized: "Boş alan azaldı"), body: body + tail)
         }
     }
 
-    /// Safe items that need no password, and only while their owning apps are closed.
-    private func autoClean(report: SystemDataReport, state: inout SystemDataAutomationState, remember: Bool) async {
+    /// Safe items that need no password, and only while their owning apps are closed. Every attempt goes into
+    /// the history; returns how many went, what they freed, a Docker restart hint when one applies, a line about
+    /// any that failed, and every row that was skipped or failed.
+    private func autoClean(report: SystemDataReport, state: inout SystemDataAutomationState, remember: Bool) async
+        -> (count: Int, freed: Int64, restart: String?, problems: String?, notRemoved: [SystemDataRemovalOutcome]) {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         let items = SystemDataAutoClean.eligible(report.items, runningBundleIDs: running)
         state.lastAutoClean = Date()
-        guard !items.isEmpty else { return }
+        guard !items.isEmpty else { return (0, 0, nil, nil, []) }
         let outcomes = await SystemDataAutoClean.removeUnattended(items, remover: SystemDataViewModel.liveRemover, mode: RemovalModePreference.load())
-        let done = outcomes.filter(\.succeeded)
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         if remember {
-            let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let now = Date()
             let records = outcomes.compactMap { outcome in byID[outcome.itemID].map { SystemDataDeletionRecord(outcome: outcome, item: $0, date: now) } }
             do {
@@ -96,20 +129,13 @@ final class SystemDataAutomationService {
                 Self.logger.error("Could not save the removal history: \(error.localizedDescription, privacy: .public)")
             }
         }
-        let freed = done.reduce(Int64(0)) { $0 + $1.sizeBytes }
-        var body: [String] = []
-        if !done.isEmpty {
-            body.append(String(localized: "\(done.count) güvenli öğe kaldırıldı; \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) boşaldı."))
-            let byDoneID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            if let restart = SystemDataDockerRestartHint.suggestion(removed: done.compactMap { byDoneID[$0.itemID] }, available: report.items) {
-                body.append(restart)
-            }
-        }
-        // Failures are told; a skipped row (an app open, nothing left to remove) waits for next week and is in
+        let done = outcomes.filter(\.succeeded)
+        let restart = done.isEmpty ? nil
+            : SystemDataDockerRestartHint.suggestion(removed: done.compactMap { byID[$0.itemID] }, available: report.items)
+        // Failures are told; a skipped row (an app open, nothing left to remove) waits for the next run and is in
         // the history.
-        if let problems = SystemDataViewModel.problemSummary(outcomes.filter { $0.status == .failed }) { body.append(problems) }
-        guard !body.isEmpty else { return }
-        await notify(id: "autoClean", title: String(localized: "Otomatik temizlik tamamlandı"), body: body.joined(separator: " "))
+        return (done.count, done.reduce(Int64(0)) { $0 + $1.sizeBytes }, restart,
+                SystemDataViewModel.problemSummary(outcomes.filter { $0.status == .failed }), outcomes.filter { !$0.succeeded })
     }
 
     private func notify(id: String, title: String, body: String, tab: SystemDataViewModel.Tab = .items) async {
