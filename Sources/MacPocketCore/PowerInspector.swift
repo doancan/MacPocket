@@ -283,7 +283,7 @@ public enum PowerCommandReader {
         let runner = SystemDiagnosticCommandRunner(executable: PMSetCommand.executable, arguments: command.arguments,
                                                    separateErrorOutput: true)
         let result = try await withTaskCancellationHandler {
-            try await Task.detached(priority: .utility) { try runner.execute() }.value
+            try await BlockingWork.run { try runner.execute() }
         } onCancel: { runner.cancel() }
         guard result.exitCode == 0 else {
             let message = result.errorOutput.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -307,7 +307,7 @@ public enum PowerCommandReader {
     public static func recentLogEvents(limit: Int = 150, timeout: TimeInterval = 40) async throws -> [PMLogEvent] {
         let reader = PMLogStreamReader(limit: max(1, limit), timeout: timeout)
         return try await withTaskCancellationHandler {
-            try await Task.detached(priority: .utility) { try reader.run() }.value
+            try await BlockingWork.run { try reader.run() }
         } onCancel: { reader.cancel() }
     }
 }
@@ -342,6 +342,7 @@ final class PMLogStreamReader: @unchecked Sendable {
         if process.isRunning, process.processIdentifier > 1 { Darwin.kill(process.processIdentifier, SIGKILL) }
     }
 
+    /// Blocks until the log is read or the reader is stopped; async callers run it through `BlockingWork`.
     func run() throws -> [PMLogEvent] {
         lock.lock()
         let early = cancelled

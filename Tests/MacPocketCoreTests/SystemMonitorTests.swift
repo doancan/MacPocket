@@ -93,6 +93,32 @@ final class SystemMonitorTests: XCTestCase {
         } catch is CancellationError { }
     }
 
+    /// A diagnostic waits for its tool to exit. That wait must not hold one of the shared threads Swift tasks run on:
+    /// with one slow tool per core, other work still has to run at once.
+    func testSlowDiagnosticsLeaveTheSharedThreadsFree() async throws {
+        let runners = (0..<ProcessInfo.processInfo.activeProcessorCount).map { _ in
+            SystemDiagnosticCommandRunner(executable: "/bin/sleep", arguments: ["60"], timeout: 120)
+        }
+        let diagnostics = runners.map { runner in
+            Task.detached(priority: .utility) { try await SystemDiagnostics.run(.openFiles, runner: runner) }
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        let probe = Flag()
+        Task.detached(priority: .utility) { probe.set() }
+        // Checked on a dispatch thread, so the answer does not depend on a shared thread becoming free. The 30 s are
+        // only a limit for the failure: a free thread runs the probe at once, and parked ones not before the tools exit.
+        let ranInTime = await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                let deadline = Date().addingTimeInterval(30)
+                while !probe.isSet, Date() < deadline { usleep(10_000) }
+                continuation.resume(returning: probe.isSet)
+            }
+        }
+        diagnostics.forEach { $0.cancel() }
+        for diagnostic in diagnostics { _ = await diagnostic.result }
+        XCTAssertTrue(ranInTime, "a task started while the diagnostics wait must run without waiting for them")
+    }
+
     func testServiceRetainsStructuredPartialOutputWhenLimitIsReached() async throws {
         let runner = SystemDiagnosticCommandRunner(executable: "/usr/bin/yes", arguments: [], outputLimit: 512)
         let report = try await SystemDiagnostics.run(.openFiles, runner: runner)
@@ -132,4 +158,11 @@ final class SystemMonitorTests: XCTestCase {
         XCTAssertThrowsError(try SystemDiagnostic.openFiles.command(processID: -1))
         XCTAssertThrowsError(try SystemDiagnostic.swap.command(processID: 123))
     }
+}
+
+private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    func set() { lock.withLock { value = true } }
+    var isSet: Bool { lock.withLock { value } }
 }

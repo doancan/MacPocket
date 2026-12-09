@@ -478,7 +478,7 @@ public actor HomebrewApplications {
                           "HOMEBREW_NO_AUTO_UPDATE": "1", "HOMEBREW_NO_ANALYTICS": "1", "HOMEBREW_NO_ENV_HINTS": "1"],
             separateErrorOutput: true, stopOnOutputLimit: false, interruptGracePeriod: 10)
         let result = try await withTaskCancellationHandler {
-            try await Task.detached(priority: .utility) { try runner.execute() }.value
+            try await BlockingWork.run { try runner.execute() }
         } onCancel: { runner.cancel() }
         guard result.exitCode == 0 else {
             throw HomebrewError.failed([result.errorOutput, result.output].filter { !$0.isEmpty }.joined(separator: "\n"))
