@@ -40,7 +40,6 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Disk Cleaner:** Finds unused Gradle, NDK, Flutter, Playwright and Terraform versions by what your projects use, and cleans Homebrew, uv and Next.js caches.
 
 ### Fixed
-- **Disk Cleaner:** Editor extensions, Cargo and Go caches now warn what a removal costs before you confirm.
 - **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.
 - **Disk Cleaner:** A cache folder that holds a browser profile, with its sign-ins and saved logins, is no longer listed as safe to clean.
 - **Disk Cleaner:** Archiving a folder that holds a named pipe or socket stops with the reason instead of waiting up to an hour.
