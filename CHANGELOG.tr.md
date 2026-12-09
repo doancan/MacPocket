@@ -56,6 +56,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Disk Temizleyici:** Arşivleme, klasörü silmeden önce arşivin kaydını yazar; neredeyse dolu bir disk artık bir arşivi listesiz bırakamaz.
 - **Disk Temizleyici:** Editör eklentileri VS Code ya da Cursor açıkken artık silinmez.
 - **Disk Temizleyici:** Okunamayan arşiv listesinin üzerine yazılmaz, değişiklikler durur; bağlı olmayan diskteki arşivler listede kalır.
+- **Unutulan Süreçler:** Çalışan bir çekirdeği olan Jupyter sunucusu kendiliğinden durdurulmaz; durdurmadan önce sorulur ve kaydedilmemiş notebook durumunun kaybolacağı söylenir.
 
 ## 1.3.5 — December 8, 2026
 

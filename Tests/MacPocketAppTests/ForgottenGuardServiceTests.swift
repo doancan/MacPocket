@@ -247,6 +247,19 @@ final class ForgottenGuardServiceTests: XCTestCase {
         XCTAssertEqual(service.history.count, 1)
     }
 
+    func testAPlainStopFromTheAppIsRefusedWhenWorkThatNeedsTheWarningStartedSince() async throws {
+        world.add(500, parent: 1, path: "/usr/local/bin/worker", cpu: 90)
+        let service = service()
+        await ticks(service, 5)
+        let finding = try XCTUnwrap(service.findings.first)
+        XCTAssertFalse(finding.needsExplicitConfirmation)
+        // Started after the last pass, so the finding and its plain confirmation do not mention it.
+        world.add(501, parent: 500, path: "/opt/homebrew/bin/ollama", start: 2_000)
+        await service.perform(.stop, on: finding)
+        XCTAssertTrue(world.sent.isEmpty, "nothing is signalled without the warning that names the loss")
+        XCTAssertEqual(service.notice, String(localized: "\(finding.title) durdurulmadı: altında bir Jupyter çekirdeği, model ya da sanal makine çalışıyor. Liste güncellenince yeniden dene; MacPocket önce neyin kaybolacağını söyler."))
+    }
+
     func testHistoryKeepsTheLastFiftyAndClears() async {
         let service = service()
         for index in 0..<55 {
