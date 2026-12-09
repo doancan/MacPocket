@@ -37,11 +37,20 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Disk Cleaner:** Xcode archives are never removed in one go; only older builds of a version with a newer archive are offered.
 - **Disk Cleaner:** Each removal shows whether it was removed, skipped or failed and why, and Safe rows are checked again right before removal.
 - **Disk Cleaner:** Docker rows clear old build cache, untagged images and old stopped containers, keep images your Compose files use and show the disk file size.
+- **Disk Cleaner:** Finds unused Gradle, NDK, Flutter, Playwright and Terraform versions by what your projects use, and cleans Homebrew, uv and Next.js caches.
 
 ### Fixed
 - **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.
-- **Disk Cleaner:** Finds unused Gradle, NDK, Flutter, Playwright and Terraform versions by what your projects use, and cleans Homebrew, uv and Next.js caches.
 - **Disk Cleaner:** A cache folder that holds a browser profile, with its sign-ins and saved logins, is no longer listed as safe to clean.
+- **Disk Cleaner:** Archiving a folder that holds a named pipe or socket stops with the reason instead of waiting up to an hour.
+- **Disk Cleaner:** Shrink also compresses files whose names start with ._ and leaves a file with a resource fork as it is.
+- **Disk Cleaner:** Archiving keeps files whose names start with ._, and archive and restore check every entry before anything is removed.
+- **Disk Cleaner:** Removing coding session logs keeps Claude Code’s memory notes and warns that the sessions can no longer be resumed.
+- **Disk Cleaner:** Go caches are cleaned with “go clean” and read-only folders are no longer left half-deleted; a partial removal says what is left.
+- **Disk Cleaner:** Homebrew, MacPorts and version manager installations are explained but no longer offered for removal as unexplained folders.
+- **Disk Cleaner:** Editor extensions, Cargo and Go caches now warn what a removal costs before you confirm.
+- **Keep Awake:** The end time is always shown in 24-hour form, such as 07:05, whatever the system clock setting.
+- **Disk Cleaner:** With Move to Trash chosen, the automatic clean now says the files moved to the Trash and the space is freed when it is emptied.
 
 ## 1.3.5 — December 8, 2026
 
