@@ -171,7 +171,7 @@ private struct PortOwnerRow: View {
     private var localURL: URL? { server.webSocket?.localURL }
     private var networkURL: URL? { owner.sockets.lazy.compactMap { $0.networkURL(lanAddress: lanAddress) }.first }
     /// Opening a page is offered up front for servers that serve pages; any other TCP port has it in the menu.
-    private var opensPages: Bool { server.kind?.servesPages == true }
+    private var opensPages: Bool { server.servesPages }
 
     var body: some View {
         let application = NSRunningApplication(processIdentifier: owner.pid)
