@@ -29,10 +29,10 @@ MacPocket keeps what it writes for itself in its support folder (`PocketIdentity
 | --- | --- |
 | Settings, Keep Awake's state for resuming after a restart, the simulator panel's recent links and push payloads | Preferences |
 | Clipboard history, file shelf | `Clipboard/`, `Shelf/` |
-| Benchmark, power and storage history | `benchmark-history.json`, `power-history.json`, `storage-overview.json` |
+| Metric history and system events, benchmark, power, storage and screenshot history | `metric-history.json`, `system-events.json`, `benchmark-history.json`, `power-history.json`, `storage-overview.json`, `screenshot-history.json` |
 | Disk Cleaner history, last report, archive list and the widget's summary | `system-data-*.json` |
 | Developer storage location: every old setting it changed, and its moves | `developer-storage.json`, `developer-storage-history.json` |
-| AI usage: last quota readings (no tokens), per-profile Claude configuration folders and sign-in scripts | `AIUsage/` (folders `0700`, files `0600`) |
+| AI usage: last quota readings (no tokens), per-profile Claude configuration folders and sign-in scripts | `AIUsage/accounts.json`, `AIUsage/ClaudeProfiles/`, `AIUsage/Login/` (folders `0700`) |
 | SSH manager backups | `SSH/Backups/` |
 
 The widget is sandboxed and may read only `system-data-summary.json`.
@@ -80,8 +80,9 @@ The helper (`MacPocketFanHelper`, launch daemon `com.doancan.MacPocket.FanHelper
 narrow XPC interface (`MacPocketHelperProtocol`): fan status, fan targets, release to macOS, a heartbeat and LAN MAC
 discovery. Rules:
 
-- The helper accepts only a caller signed as MacPocket by the same Apple team (`HelperClientRequirement`), and
-  refuses to serve without a team ([ADR 0007](../decisions/0007-release-helper-requires-a-signing-team.md)). It
+- The release helper accepts only a caller signed as MacPocket by the same Apple team (`HelperClientRequirement`),
+  and refuses to serve without a team ([ADR 0007](../decisions/0007-release-helper-requires-a-signing-team.md)).
+  Only the development build's helper, when built without a team, falls back to the bundle identifier. The helper
   validates each request's arguments.
 - It never executes arbitrary commands; each privileged operation is a typed method.
 - Fan control has a watchdog: if the app stops sending heartbeats, or the machine
@@ -89,9 +90,10 @@ discovery. Rules:
 - New privileged features must validate their own input and add tests.
 
 Everything else that needs root asks for the administrator password through macOS's own prompt, for one fixed
-operation at a time: saving `/etc/hosts`, power settings through `pmset`, the Maintenance tasks marked as needing
-an administrator (one prompt per run), removing an application item in `/Library` or owned by root, and a Disk
-Cleaner command shown with an administrator fallback, which asks only if the normal attempt fails.
+operation at a time: saving `/etc/hosts`, power settings and the Power Schedule through `pmset`, the Maintenance
+tasks marked as needing an administrator (one prompt per run), removing an application item in `/Library` or owned
+by root, and Disk Cleaner removals of items that need root: a command marked to run as administrator, files the user
+cannot remove, and a command shown with an administrator fallback, which asks only if the normal attempt fails.
 
 ## Credentials
 
@@ -107,7 +109,8 @@ Cleaner command shown with an administrator fallback, which asks only if the nor
 Cleanup, uninstall and file removal show exactly what will be deleted and require
 confirmation. Items are classified (safe, review, manual) and anything that cannot
 be regenerated is called out. Deletion goes through `FileRemoval` so every path is
-checked against protected locations first. A row Disk Cleaner rated Safe is decided again right before it is
+checked against protected locations first. A Disk Cleaner row that is Safe because of evidence beyond its own files
+(a tool's "unused" answer, a project left alone, a device no longer attached) is decided again right before it is
 removed (`SystemDataReproof`): a saved report can be days old, so the row is skipped when its rule no longer holds
 or when that cannot be told.
 

@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Security fixes ship in a new release of the newest minor version. The app updates itself through Sparkle, so
-users normally run the latest version.
+Security fixes ship as a patch release of the versions marked supported. The app updates itself through Sparkle,
+so users normally run the latest version.
 
 | Version | Supported |
 | --- | --- |
