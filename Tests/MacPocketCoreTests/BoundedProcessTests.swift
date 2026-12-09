@@ -52,6 +52,21 @@ final class BoundedProcessTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(start), 3, "\(count) concurrent timeouts must finish promptly")
     }
 
+    /// On a busy machine the task waiting for a tool can resume long after the tool exited, past its time limit,
+    /// and the watchdog wakes then too. A tool that exited in time is a result, not a timeout.
+    func testAToolThatExitedInTimeIsNotATimeoutWhenTheCallerResumesLate() async throws {
+        let run = Task { try await BoundedProcess.run("/bin/zsh", ["-c", "sleep 0.5; echo ok"], timeout: 2) }
+        try await Task.sleep(for: .milliseconds(100))
+        // Every cooperative thread busy well past the limit, the way long synchronous work in other tasks keeps it.
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<ProcessInfo.processInfo.activeProcessorCount {
+                group.addTask { usleep(3_000_000) }
+            }
+        }
+        let result = try await run.value
+        XCTAssertEqual(result.output, "ok\n")
+    }
+
     func testCancellationIsReportedAsCancellationNotTimeout() async throws {
         let task = Task { try await BoundedProcess.run("/bin/zsh", ["-c", "sleep 30"], timeout: 60) }
         try await Task.sleep(for: .milliseconds(300))

@@ -34,6 +34,24 @@ public enum BoundedProcess {
         var isSet: Bool { lock.withLock { value } }
     }
 
+    /// Whether the time limit ended a run. Only a tool still running when the limit passes counts: on a busy
+    /// machine the watchdog can wake long after the tool exited, and a run that finished in time is a result.
+    private final class Deadline: @unchecked Sendable {
+        private let lock = NSLock()
+        private var exited = false
+        private var expired = false
+        func markExited() { lock.withLock { exited = true } }
+        /// True when the tool had not exited yet; from then on the run reports a timeout.
+        func expire() -> Bool {
+            lock.withLock {
+                guard !exited else { return false }
+                expired = true
+                return true
+            }
+        }
+        var didExpire: Bool { lock.withLock { expired } }
+    }
+
     public static let killGrace: TimeInterval = 2
     /// How long to wait for the output pipes to close once the process has exited.
     static let drainGrace: TimeInterval = 1
@@ -49,18 +67,20 @@ public enum BoundedProcess {
         process.standardOutput = output
         process.standardError = errors
         process.standardInput = FileHandle.nullDevice
-        let timedOut = Flag(), cancelled = Flag()
+        let deadline = Deadline(), cancelled = Flag()
         let outputReader = PipeReader(output.fileHandleForReading)
         let errorReader = PipeReader(errors.fileHandleForReading)
         let watchdog = Task.detached {
             try await Task.sleep(for: .seconds(timeout))
-            timedOut.set()
-            stop(process)
+            if deadline.expire() { stop(process) }
         }
         defer { watchdog.cancel() }
         let status: Int32 = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
+                process.terminationHandler = {
+                    deadline.markExited()
+                    continuation.resume(returning: $0.terminationStatus)
+                }
                 do {
                     try process.run()
                 } catch {
@@ -77,7 +97,7 @@ public enum BoundedProcess {
         }
         let stdout = await outputReader.collect(limit: drainGrace), stderr = await errorReader.collect(limit: drainGrace)
         if cancelled.isSet { throw Failure.cancelled }
-        if timedOut.isSet { throw Failure.timedOut }
+        if deadline.didExpire { throw Failure.timedOut }
         return Result(status: status, output: String(decoding: stdout, as: UTF8.self), errorOutput: String(decoding: stderr, as: UTF8.self))
     }
 
