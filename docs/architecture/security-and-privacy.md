@@ -65,7 +65,7 @@ MacPocket asks for a permission only when a feature needs it. Usage strings are 
 | Audio capture | Per-app volume mixer (audio is not stored) |
 | Location | Sunrise and sunset for night mode (stays on the Mac) |
 | Local Network | Discovering devices in the Local Network tool |
-| Removable Volumes | Writing the disk benchmark's temporary test file to an external drive |
+| Removable Volumes | Writing a temporary test file to an external drive (Benchmark's disk test, Storage Location's write speed check) and copying moved developer data to it |
 | Automation (Apple Events) | Quick actions via Finder and System Events; opening SSH sessions in the chosen terminal |
 
 Release entitlements are in `Resources/MacPocketRelease.entitlements`: Apple events, audio input and location.
