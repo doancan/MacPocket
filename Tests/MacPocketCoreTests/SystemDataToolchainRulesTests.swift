@@ -1267,3 +1267,11 @@ import Testing
         }
     }
 }
+
+@Suite struct SystemDataCacheWarningTests {
+    @Test(arguments: [("tool.editors", "VSIX"), ("pkg.cargo", "git bağımlılıkları")])
+    func reviewRowsThatNeedTheNetworkSayWhatARemovalCosts(id: String, mention: String) throws {
+        let probe = try #require(SystemDataCatalog.probes().first { $0.id == id })
+        #expect(try #require(probe.warning).contains(mention))
+    }
+}
