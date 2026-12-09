@@ -133,20 +133,6 @@ import Testing
         try Data("[core]\n\tbare = false\n".utf8).write(to: home.appending(path: "Projects/\(name)/.git/config"))
     }
 
-    /// What `git rev-parse` reports: the nearest folder above `-C` that holds a `.git` folder.
-    static func layout(_ arguments: [String]) -> String? {
-        guard let index = arguments.firstIndex(of: "-C"), arguments.indices.contains(index + 1) else { return nil }
-        var folder = URL(fileURLWithPath: arguments[index + 1])
-        while folder.path != "/" {
-            var isDirectory: ObjCBool = false
-            if FileManager.default.fileExists(atPath: folder.path + "/.git", isDirectory: &isDirectory), isDirectory.boolValue {
-                return "\(folder.path)\n\(folder.path)/.git\n\(folder.path)/.git\n"
-            }
-            folder.deleteLastPathComponent()
-        }
-        return nil
-    }
-
     static let pushed = "# branch.oid abc\n# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -0\n"
 
     private func scan(home: URL, git: @escaping @Sendable ([String]) -> String? = { arguments in
@@ -156,12 +142,11 @@ import Testing
     }, processes: @escaping @Sendable (String) -> [String] = { _ in [] }, running: [String] = [], now: Date = Date()) async -> SystemDataReport {
         let temp = home.appending(path: "tmp", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
-        var environment = SystemDataEnvironment(home: home, temporaryDirectory: temp, run: { executable, arguments in
-            guard executable == "/usr/bin/env", arguments.contains("/usr/bin/git") else { return nil }
-            return arguments.contains("--absolute-git-dir") ? Self.layout(arguments) : git(arguments)
-        }, capacity: { nil }, runningApplications: { running.map { RunningApplicationInfo(bundleID: $0, name: $0) } })
+        var environment = SystemDataEnvironment(home: home, temporaryDirectory: temp, run: { _, _ in nil },
+                                                capacity: { nil }, runningApplications: { running.map { RunningApplicationInfo(bundleID: $0, name: $0) } })
         environment.processesInside = processes
         environment.now = { now }
+        environment.git = ScriptedGit(answer: git)
         var report: SystemDataReport?
         for await event in SystemDataScanner(environment: environment, maximumDuration: 60).scan() {
             if case .finished(let finished) = event { report = finished }
@@ -242,6 +227,9 @@ import Testing
         defer { try? FileManager.default.removeItem(at: home) }
         try project("app", in: home, age: 1)
         try FileManager.default.createDirectory(at: home.appending(path: "Projects/app/.git/worktrees/wt"), withIntermediateDirectories: true)
+        try Data("../..\n".utf8).write(to: home.appending(path: "Projects/app/.git/worktrees/wt/commondir"))
+        try write("Projects/app/.tmp/wt/.git", in: home)
+        try Data("gitdir: \(home.path)/Projects/app/.git/worktrees/wt\n".utf8).write(to: home.appending(path: "Projects/app/.tmp/wt/.git"))
         try write("Projects/app/.tmp/wt/package.json", in: home, age: 45)
         try write("Projects/app/.tmp/wt/package-lock.json", in: home, age: 45)
         try write("Projects/app/.tmp/wt/node_modules/dep/index.js", in: home, megabytes: 25)
@@ -343,12 +331,11 @@ import Testing
         defer { try? FileManager.default.removeItem(at: home) }
         try project("web", in: home)
         for index in 0..<300 { try write("Projects/web/node_modules/dep/file\(index).js", in: home) }
-        let environment = SystemDataEnvironment(home: home, temporaryDirectory: home, run: { executable, arguments in
-            guard executable == "/usr/bin/env", arguments.contains("/usr/bin/git") else { return nil }
-            if arguments.contains("--absolute-git-dir") { return Self.layout(arguments) }
+        var environment = SystemDataEnvironment(home: home, temporaryDirectory: home, run: { _, _ in nil }, capacity: { nil })
+        environment.git = ScriptedGit { arguments in
             if arguments.contains("check-ignore") { return "" }
             return arguments.contains("status") ? Self.pushed : nil
-        }, capacity: { nil })
+        }
         // Enough budget to find the project, not enough to measure its 300 files (the sizer counts in batches of 256).
         let control = StorageScanControl(maximumEntries: 20)
         let items = await SystemDataScanner.projectItems(env: environment, control: control, links: HardLinkRegistry(), completeness: ScanCompleteness())
@@ -487,5 +474,20 @@ import Testing
         let decoded = try #require(SystemDataAutomationSettings.decodeKeepingStoredValues(from: old))
         #expect(decoded.dailyScan && decoded.lowSpaceAlert && decoded.lowSpaceGigabytes == 50 && decoded.autoClean)
         #expect(!decoded.lowSpaceClean && decoded.lowSpaceCleanGigabytes == 20 && decoded.lowSpaceCleanBytes == 20 * Self.gb)
+    }
+}
+
+/// Answers git commands from a script, after the real `SafeGit` check of the repository: a hostile config in a
+/// fixture is refused the way it would be on a Mac.
+struct ScriptedGit: GitRunning {
+    let answer: @Sendable ([String]) -> String?
+
+    func refusal(for repository: String) async -> SafeGit.Refusal? { await SafeGit().refusal(for: repository) }
+
+    /// The script sees `-C <repository>` followed by the arguments, as git would.
+    func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String {
+        if let refusal = await refusal(for: repository) { throw .refused(refusal) }
+        guard let output = answer(["-C", repository] + arguments) else { throw .failed("no scripted answer") }
+        return output
     }
 }

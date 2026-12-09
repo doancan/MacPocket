@@ -3,10 +3,8 @@ import Foundation
 /// Decides when a project's build folder may be removed without asking: when the project is provably left
 /// alone. Every check fails closed: an unreadable git answer, a missing upstream, an editor whose open folders
 /// cannot be read, or a process working inside the project keeps the folder a row to pick by hand. Git runs
-/// through `SystemDataGit`, so a repository whose config can start a program is never called quiet.
-///
-/// This is MacPocket's own `isProjectQuiet`; a Projects board helper of the same name may replace it once it
-/// lands on main.
+/// through `SafeGit`, so a repository whose config can start a program is never called quiet. The age, lockfile
+/// and git conditions are `ProjectQuietness.isProjectQuiet`, shared with the Projects board.
 public enum SystemDataQuietProjects {
     public static let idleDays = 30
 
@@ -160,10 +158,13 @@ public enum SystemDataQuietProjects {
     /// runs inside, no editor has it open and it is untouched for `idleDays`, with everything pushed or, for a
     /// worktree, its branch merged and clean. A branch made a minute ago also counts as merged, so a worktree
     /// waits out the idle days too.
-    static func isQuiet(_ evidence: Evidence) -> Bool {
-        guard evidence.hasLockfile, evidence.buildFolderIgnored, !evidence.processInside, evidence.openInEditor == false,
-              let idle = evidence.idleDays, idle >= idleDays else { return false }
-        return evidence.mergedCleanWorktree || evidence.cleanAndPushed
+    static func isQuiet(_ evidence: Evidence, now: Date = Date()) -> Bool {
+        guard evidence.buildFolderIgnored, !evidence.processInside, evidence.openInEditor == false else { return false }
+        // A merged, clean worktree counts as clean and pushed: its commits are on the default branch.
+        let pushed = evidence.mergedCleanWorktree || evidence.cleanAndPushed
+        return ProjectQuietness.isProjectQuiet(hasLockfile: evidence.hasLockfile, isGitClean: pushed, isGitPushed: pushed,
+                                               lastActivity: evidence.idleDays.map { now.addingTimeInterval(-Double($0) * 86_400) },
+                                               idleDays: idleDays, now: now)
     }
 
     static func hasLockfile(project: String, folderName: String) -> Bool {
@@ -234,19 +235,40 @@ extension SystemDataQuietProjects {
         return recent
     }
 
+    /// How long one read-only git command may take.
+    static let gitTimeout: TimeInterval = 10
+
+    /// The output of one read-only git command, or nil when git refused the repository, failed or timed out:
+    /// every caller treats a missing answer as "cannot prove", never as "quiet".
+    static func git(_ arguments: [String], in repository: String, env: SystemDataEnvironment) async -> String? {
+        do { return try await env.git.run(arguments, in: repository, timeout: gitTimeout) } catch { return nil }
+    }
+
+    /// The nearest folder at or above `project` that holds a `.git` folder or file: a project inside a monorepo
+    /// is checked through its repository.
+    static func repositoryRoot(of project: String) -> String? {
+        var folder = URL(fileURLWithPath: project)
+        while true {
+            if FileManager.default.fileExists(atPath: folder.path + "/.git") { return folder.path }
+            let parent = folder.deletingLastPathComponent()
+            guard parent.path != folder.path, folder.path != "/" else { return nil }
+            folder = parent
+        }
+    }
+
     /// Worktrees of the repository at `repository` whose branch is merged into the default branch and that have
     /// no changes. Squash merges are not detected as merged, so their worktrees stay.
     static func mergedCleanWorktrees(repository: String, env: SystemDataEnvironment) async -> [String] {
-        guard let list = await SystemDataGit.run(["worktree", "list", "--porcelain"], in: repository, runner: env.run) else { return [] }
+        guard let list = await git(["worktree", "list", "--porcelain"], in: repository, env: env) else { return [] }
         let others = worktrees(list).dropFirst().filter { $0.branch != nil }
         guard !others.isEmpty,
-              let base = await SystemDataGit.run(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], in: repository, runner: env.run)?
+              let base = await git(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], in: repository, env: env)?
                 .trimmingCharacters(in: .whitespacesAndNewlines), !base.isEmpty,
-              let mergedOutput = await SystemDataGit.run(["branch", "--merged", base, "--format=%(refname:short)"], in: repository, runner: env.run) else { return [] }
+              let mergedOutput = await git(["branch", "--merged", base, "--format=%(refname:short)"], in: repository, env: env) else { return [] }
         let merged = Set(mergedOutput.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) })
         var result: [String] = []
         for worktree in others where merged.contains(worktree.branch ?? "") {
-            guard let status = await SystemDataGit.run(["status", "--porcelain"], in: worktree.path, runner: env.run), status.isEmpty,
+            guard let status = await git(["status", "--porcelain", "--ignore-submodules=all"], in: worktree.path, env: env), status.isEmpty,
                   let canonical = existingCanonicalPath(URL(fileURLWithPath: worktree.path)) else { continue }
             result.append(canonical)
         }
@@ -276,17 +298,21 @@ extension SystemDataQuietProjects {
         guard evidence.openInEditor != nil else {
             return .unverified(String(localized: "açık projeleri okunamayan bir düzenleyici çalışıyor."))
         }
-        guard await SystemDataGit.isRunnable(in: project, runner: env.run) else {
-            return .unverified(String(localized: "git bu projede çalıştırılmadı; depo ayarları bir program başlatabiliyor ya da depo sana ait değil."))
+        guard let repository = repositoryRoot(of: project) else {
+            return .unverified(String(localized: "proje bir git deposunda değil."))
         }
-        evidence.buildFolderIgnored = await SystemDataGit.run(["check-ignore", "-q", "--", buildFolder], in: project, runner: env.run) != nil
+        if let refusal = await env.git.refusal(for: repository) {
+            return .unverified(String(localized: "git bu projede çalıştırılmadı: \(refusal.localizedDescription)"))
+        }
+        evidence.buildFolderIgnored = await git(["check-ignore", "-q", "--", buildFolder], in: repository, env: env) != nil
         if !evidence.mergedCleanWorktree {
-            guard let status = await SystemDataGit.run(["status", "--porcelain=v2", "--branch"], in: project, runner: env.run).flatMap(gitStatus) else {
+            guard let status = await git(["status", "--porcelain=v2", "--branch", "--ignore-submodules=all"], in: repository, env: env)
+                .flatMap(gitStatus) else {
                 return .unverified(String(localized: "git durumu okunamadı."))
             }
             evidence.cleanAndPushed = isCleanAndPushed(status)
         }
-        return isQuiet(evidence) ? .quiet : .notQuiet
+        return isQuiet(evidence, now: env.now()) ? .quiet : .notQuiet
     }
 }
 
@@ -318,8 +344,7 @@ extension SystemDataQuietProjects {
     public static func stillQuiet(_ item: SystemDataItem, env: SystemDataEnvironment) async -> Bool {
         guard isQuietProjectRow(item), let project = item.projectPath, let folder = buildFolder(of: item) else { return false }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: project)) ?? []
-        let toplevel = await SystemDataGit.run(["rev-parse", "--show-toplevel"], in: project, runner: env.run)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let merged = await toplevel.asyncMap { await mergedCleanWorktrees(repository: $0, env: env) } ?? []
+        let merged = await repositoryRoot(of: project).asyncMap { await mergedCleanWorktrees(repository: $0, env: env) } ?? []
         return await check(project: project, buildFolder: folder, folderName: URL(fileURLWithPath: folder).lastPathComponent,
                            lastActivity: SystemDataProjectFinder.projectActivity(project, names: names),
                            env: env, editors: openFolders(env: env), mergedWorktrees: merged) == .quiet
