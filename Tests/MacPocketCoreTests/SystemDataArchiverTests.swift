@@ -326,7 +326,9 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: state.path) == ["archives.json"], "no temporary file is left")
     }
 
-    @Test(.timeLimit(.minutes(1))) func theRecordIsSavedBeforeRemovalAndStaysBusyUntilItEnds() async throws {
+    // The limit only guards against a hang: packing and verifying the archive with ditto and unzip takes over a
+    // minute on a loaded CI runner that runs the whole suite in parallel.
+    @Test(.timeLimit(.minutes(5))) func theRecordIsSavedBeforeRemovalAndStaysBusyUntilItEnds() async throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let folder = try makeFolder(in: root)
@@ -340,9 +342,20 @@ import Testing
         })
         let service = SystemDataArchiver(manifest: root.appending(path: "archives.json"), availableBytes: { _ in 1_000_000_000_000 }, trash: trash)
 
-        async let archived = service.archive(folder: folder.path, title: "x")
+        // Ends the stream if archiving stops before removal, so the wait below cannot hang on a failed archive.
+        @Sendable func archive() async throws -> SystemDataArchiveRecord {
+            defer { removalStarts.finish() }
+            return try await service.archive(folder: folder.path, title: "x")
+        }
+        async let archived = archive()
         defer { removalMayFinish.signal() }   // declared after the archive call, so a failed check never leaves it waiting
-        for await _ in removalStarted { break }
+        var removalBegan = false
+        for await _ in removalStarted { removalBegan = true; break }
+        guard removalBegan else {
+            _ = try await archived
+            Issue.record("the archive finished without removing the folder")
+            return
+        }
         let record = try #require(try await service.records().first, "the record is written before the folder is removed")
         await #expect(throws: SystemDataArchiveError.inProgress) { try await service.deleteArchive(record) }
         await #expect(throws: SystemDataArchiveError.inProgress) { try await service.restore(record) }

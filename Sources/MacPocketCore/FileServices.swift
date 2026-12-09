@@ -120,6 +120,9 @@ public actor FileTrashService {
     private let move: @Sendable (URL) throws -> URL
     private let delete: @Sendable (URL) throws -> Void
     private let administrator: AdministratorRemover
+    /// Moving or deleting a large folder can block for minutes. That work runs here, one item at a time, so it never
+    /// holds one of the few shared threads every Swift task runs on.
+    private let fileSystemQueue = DispatchQueue(label: "MacPocket.file-removal", qos: .userInitiated)
 
     public init() {
         move = { try OwnedTreeAccess.trashOwned($0) }
@@ -149,14 +152,8 @@ public actor FileTrashService {
         for request in requests {
             if Task.isCancelled { break }
             do {
-                try request.validate()
-                switch mode {
-                case .moveToTrash:
-                    results.append(.init(source: request.url, trashURL: try move(request.url), error: nil, mode: mode))
-                case .deletePermanently:
-                    try delete(request.url)
-                    results.append(.init(source: request.url, trashURL: nil, error: nil, mode: mode))
-                }
+                let trashURL = try await removeOnFileSystemQueue(request, mode: mode)
+                results.append(.init(source: request.url, trashURL: trashURL, error: nil, mode: mode))
             } catch {
                 let denied = FileRemovalClassifier.isPermissionFailure(error)
                 if administratorPrompt != nil, mode == .deletePermanently, denied {
@@ -170,12 +167,27 @@ public actor FileTrashService {
                                          permissionDenied: denied))
                 }
             }
-            await Task.yield()
         }
         if let administratorPrompt, !needsAdministrator.isEmpty {
             results += await removeAsAdministrator(needsAdministrator, prompt: administratorPrompt, launchdLabels: launchdLabels)
         }
         return results
+    }
+
+    /// Revalidates the item and removes it; returns where it went in the Trash, or nil when it was deleted.
+    private func removeOnFileSystemQueue(_ request: FileTrashRequest, mode: RemovalMode) async throws -> URL? {
+        let move = move, delete = delete
+        return try await withCheckedThrowingContinuation { continuation in
+            fileSystemQueue.async {
+                continuation.resume(with: Result {
+                    try request.validate()
+                    switch mode {
+                    case .moveToTrash: return try move(request.url)
+                    case .deletePermanently: try delete(request.url); return nil
+                    }
+                })
+            }
+        }
     }
 
     private func removeAsAdministrator(_ requests: [FileTrashRequest], prompt: String, launchdLabels: [String]) async -> [FileTrashResult] {
