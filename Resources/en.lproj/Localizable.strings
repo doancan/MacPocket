@@ -4482,7 +4482,9 @@
 "Cargo kayıt defteri" = "Cargo registry";
 "Chrome cihaz içi model" = "Chrome on-device model";
 "Chrome’un cihaz içi yapay zekâ modeli; gerekince yeniden indirilir." = "Chrome’s on-device AI model; downloaded again when needed.";
-"Claude Code, Codex ve benzeri araçların yerel konuşma kayıtları; silinen oturumlar geri gelmez." = "Local conversation records of Claude Code, Codex and similar tools; deleted sessions do not come back.";
+"Claude Code, Codex ve benzeri araçların yerel konuşma kayıtları; silinen oturumlar geri gelmez. Claude Code’un proje başına tuttuğu “memory” notları silinmez." = "Local conversation records of Claude Code, Codex and similar tools; deleted sessions do not come back. The “memory” notes Claude Code keeps for each project are not deleted.";
+"Kayıtlı konuşmalar silinir; bu oturumlar artık kaldığı yerden sürdürülemez (“--resume”)." = "Saved conversations are deleted; these sessions can no longer be resumed where they left off (“--resume”).";
+"%@ içindekileri sil; alt klasörlerdeki “%@” klasörleri kalır" = "Delete what is in %@; the “%@” folders in its subfolders stay";
 "Claude masaüstü uygulamasının yerel çalışma ortamı; ihtiyaç olunca yeniden indirilir." = "The Claude desktop app’s local runtime; downloaded again when needed.";
 "Claude sanal makine paketleri" = "Claude virtual machine bundles";
 "CocoaPods spec deposu" = "CocoaPods spec repository";

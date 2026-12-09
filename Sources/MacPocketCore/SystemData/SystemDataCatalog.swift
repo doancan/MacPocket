@@ -178,8 +178,10 @@ enum SystemDataCatalog {
               safety: .safe, regeneration: .downloadsAgain, locations: ["Library/Application Support/Google/Chrome/OptGuideOnDeviceModel"],
               action: .removeContents, busyBundleIDs: ["com.google.Chrome"]),
         .init(id: "ai.codingSessions", group: .aiModels, title: String(localized: "Yapay zekâ kodlama oturum kayıtları"),
-              detail: String(localized: "Claude Code, Codex ve benzeri araçların yerel konuşma kayıtları; silinen oturumlar geri gelmez."),
-              safety: .review, regeneration: .doesNotReturn, locations: [".claude/projects", ".codex/sessions", ".gemini/tmp"], action: .removeContents),
+              detail: String(localized: "Claude Code, Codex ve benzeri araçların yerel konuşma kayıtları; silinen oturumlar geri gelmez. Claude Code’un proje başına tuttuğu “memory” notları silinmez."),
+              safety: .review, regeneration: .doesNotReturn, locations: [".claude/projects", ".codex/sessions", ".gemini/tmp"],
+              action: .removeContentsKeepingNested("memory"),
+              warning: String(localized: "Kayıtlı konuşmalar silinir; bu oturumlar artık kaldığı yerden sürdürülemez (“--resume”).")),
     ]
 
     // MARK: Logs

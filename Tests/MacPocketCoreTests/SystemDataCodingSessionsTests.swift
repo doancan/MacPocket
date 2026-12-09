@@ -1,0 +1,104 @@
+import Foundation
+import Testing
+@testable import MacPocketCore
+
+/// Coding session logs go, the memory notes Claude Code keeps next to them never do.
+@Suite struct SystemDataCodingSessionsTests {
+    private func makeHome() throws -> URL {
+        let base = try #require(existingCanonicalPath(FileManager.default.temporaryDirectory))
+        let url = URL(fileURLWithPath: base).appending(path: "system-data-sessions-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func write(_ relative: String, in root: URL, bytes: Int = 40_000) throws {
+        let file = root.appending(path: relative)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 7, count: bytes).write(to: file)
+    }
+
+    private func exists(_ relative: String, in root: URL) -> Bool { lstatIdentity(root.appending(path: relative).path) != nil }
+
+    private var probe: SystemDataProbe { SystemDataCatalog.probes().first { $0.id == "ai.codingSessions" }! }
+
+    private func measure(home: URL) async -> SystemDataItem? {
+        let env = SystemDataEnvironment(home: home, systemRoot: home, temporaryDirectory: home.appending(path: "tmp"),
+                                        toolSearchPaths: [], run: { _, _ in nil }, capacity: { nil })
+        return await SystemDataScanner.measure(probe, env: env, control: StorageScanControl(maximumDuration: 30), links: HardLinkRegistry(),
+                                               completeness: ScanCompleteness())
+    }
+
+    /// Two projects, one with memory notes; a Codex session; notes elsewhere reached only through a link.
+    private func sessions(in home: URL, outside: URL) throws {
+        try write(".claude/projects/-Users-me-app/1111.jsonl", in: home)
+        try write(".claude/projects/-Users-me-app/1111/subagents/a.jsonl", in: home)
+        try write(".claude/projects/-Users-me-app/memory/MEMORY.md", in: home, bytes: 300_000)
+        try write(".claude/projects/-Users-me-app/memory/rules.md", in: home, bytes: 2_000)
+        try write(".claude/projects/-Users-me-old/2222.jsonl", in: home)
+        try write(".claude/projects/-Users-me-caps/4444.jsonl", in: home)
+        try write(".claude/projects/-Users-me-caps/Memory/notes.md", in: home, bytes: 2_000)
+        try write(".codex/sessions/2026/12/01/rollout.jsonl", in: home)
+        try write("notes/MEMORY.md", in: outside)
+        try FileManager.default.createDirectory(at: home.appending(path: ".claude/projects/-Users-me-linked"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: home.appending(path: ".claude/projects/-Users-me-linked/memory"),
+                                                   withDestinationURL: outside.appending(path: "notes"))
+    }
+
+    @Test func theRowWarnsThatSessionsCannotBeResumedAndKeepsMemory() {
+        #expect(probe.action == .removeContentsKeepingNested("memory"))
+        #expect(probe.warning?.contains("--resume") == true)
+    }
+
+    @Test func memoryNotesAreLeftOutOfTheSize() async throws {
+        let home = try makeHome(), outside = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home); try? FileManager.default.removeItem(at: outside) }
+        try sessions(in: home, outside: outside)
+        let item = try #require(await measure(home: home))
+        // Five 40 kB logs; the 300 kB memory note would dominate the total if it were counted.
+        #expect(item.sizeBytes >= 200_000)
+        #expect(item.sizeBytes < 300_000)
+    }
+
+    @Test func removalDeletesSessionsAndKeepsEveryMemoryFolderByteForByte() async throws {
+        let home = try makeHome(), outside = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home); try? FileManager.default.removeItem(at: outside) }
+        try sessions(in: home, outside: outside)
+        let note = try Data(contentsOf: home.appending(path: ".claude/projects/-Users-me-app/memory/MEMORY.md"))
+        let item = try #require(await measure(home: home))
+        let outcomes = await SystemDataRemover(runCommand: { _, _ in (0, "") })
+            .remove([item], mode: .deletePermanently, administratorPrompt: nil)
+        #expect(outcomes.first?.status == .removed, "\(outcomes.first?.error ?? "")")
+
+        #expect(!exists(".claude/projects/-Users-me-app/1111.jsonl", in: home))
+        #expect(!exists(".claude/projects/-Users-me-app/1111", in: home))
+        #expect(!exists(".claude/projects/-Users-me-old", in: home))
+        #expect(!exists(".codex/sessions/2026", in: home))
+        #expect(try Data(contentsOf: home.appending(path: ".claude/projects/-Users-me-app/memory/MEMORY.md")) == note)
+        #expect(exists(".claude/projects/-Users-me-app/memory/rules.md", in: home))
+        #expect(!exists(".claude/projects/-Users-me-caps/4444.jsonl", in: home))
+        #expect(exists(".claude/projects/-Users-me-caps/Memory/notes.md", in: home))
+        // The linked notes folder stays a link, and what it points to is untouched.
+        #expect(lstatIdentity(home.appending(path: ".claude/projects/-Users-me-linked/memory").path)?.isSymbolicLink == true)
+        #expect(exists("notes/MEMORY.md", in: outside))
+    }
+
+    @Test func aMemoryFolderCreatedAfterTheScanIsKeptToo() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write(".claude/projects/-Users-me-new/3333.jsonl", in: home)
+        let item = try #require(await measure(home: home))
+        try write(".claude/projects/-Users-me-new/memory/MEMORY.md", in: home, bytes: 100)
+        _ = await SystemDataRemover(runCommand: { _, _ in (0, "") }).remove([item], mode: .deletePermanently, administratorPrompt: nil)
+        #expect(!exists(".claude/projects/-Users-me-new/3333.jsonl", in: home))
+        #expect(exists(".claude/projects/-Users-me-new/memory/MEMORY.md", in: home))
+    }
+
+    @Test func thePlanSaysTheMemoryFoldersStay() throws {
+        let item = SystemDataItem(id: "ai.codingSessions", group: .aiModels, title: "t", detail: "", safety: .review, regeneration: .doesNotReturn,
+                                  paths: ["/Users/me/.claude/projects"], sizeBytes: 1, action: .removeContentsKeepingNested("memory"))
+        let line = try #require(SystemDataRemovalPlanner.preview(items: [item], mode: .deletePermanently, home: URL(fileURLWithPath: "/Users/me")).lines.first)
+        #expect(line.operations.count == 1)
+        #expect(line.operations[0].contains("memory"))
+        #expect(!line.operations[0].contains("rm -rf"))
+    }
+}
