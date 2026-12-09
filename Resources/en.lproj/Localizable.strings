@@ -6363,6 +6363,10 @@
 "Boş alan azaldı" = "Free space is low";
 "Disk dolmak üzere; tarama tamamlanamadığı için otomatik temizlik yapılmadı." = "The disk is almost full; the automatic clean did not run because the scan could not finish.";
 "Otomatik temizlik" = "Automatic clean";
+"%lld güvenli öğe kaldırıldı; %@ boşaldı." = "%1$lld safe items were removed, freeing %2$@.";
+"%@ Çöp’e taşındı; Çöp boşaltılınca yer açılır." = "%@ moved to the Trash; the space is freed when the Trash is emptied.";
+"Boş alan %@ kalmıştı; %@ Çöp’e taşındı ama henüz yer açılmadı. Çöp boşaltılınca yer açılır." = "Only %1$@ was free; %2$@ moved to the Trash but no space is freed yet. Emptying the Trash frees it.";
+"Çöp’e taşındı" = "Moved to the Trash";
 "Harici APFS disklerin Çöp Kutusu’nu da göster" = "Also show the Trash of external APFS drives";
 "Açıksa APFS biçimli harici disklerin Çöp Kutusu ve Spotlight dizini de listelenir ve bu disklerin projeleri de aranır. Hiçbiri kendiliğinden silinmez; Time Machine diskleri hiç taranmaz." = "When on, the Trash and Spotlight index of external APFS drives are listed and their projects are searched too. None of it is removed automatically; Time Machine drives are never scanned.";
 "%@ exFAT veya FAT biçimli; bağlantı ve izin desteği olmadığı için geliştirme için uygun değil ve taranmaz." = "%@ is formatted exFAT or FAT; without links and permissions it is not suited to development and is not scanned.";

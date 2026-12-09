@@ -724,6 +724,8 @@ private struct SystemDataHistoryTab: View {
                                 if deletion.status != .removed, let reason = deletion.reason {
                                     Text(verbatim: reason).font(.caption).foregroundStyle(Color.readableSecondary)
                                         .fixedSize(horizontal: false, vertical: true)
+                                } else if deletion.movedToTrash {
+                                    Text("Çöp’e taşındı").font(.caption).foregroundStyle(Color.readableSecondary)
                                 }
                             }
                             Spacer()

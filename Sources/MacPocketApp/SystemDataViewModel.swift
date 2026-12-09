@@ -555,7 +555,7 @@ final class SystemDataViewModel {
         let byID = Dictionary(chosen.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         if rememberChanges, !outcomes.isEmpty {
             let records = outcomes.compactMap { outcome in
-                byID[outcome.itemID].map { SystemDataDeletionRecord(outcome: outcome, item: $0, date: now) }
+                byID[outcome.itemID].map { SystemDataDeletionRecord(outcome: outcome, item: $0, date: now, mode: preview.mode) }
             }
             do {
                 history = try await store.update { history in records.forEach { history.recordDeletion($0) } }
