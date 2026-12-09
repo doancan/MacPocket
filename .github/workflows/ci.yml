@@ -6,11 +6,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  # A newer push cancels the older run of the same pull request. Every commit on main gets a group of its own:
-  # a group lets only one run wait, so a second merge would cancel the first one's queued run, and the release
-  # gate looks for a passing run of the tagged commit (a cancelled one counts as missing).
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A newer push cancels the older run of the same pull request, and on main the run of an older commit: only the
+  # newest commit on main is ever tagged, and the release gate checks that commit's own run. Runs of superseded
+  # main commits would otherwise wait for the same macOS runners as pull requests and hold them back.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 # The three parts of `make verify` are independent and compile separately, so they run side by side.
 jobs:
   # Documentation-only pull requests skip the build and test jobs. The decision lives in a script with its own
