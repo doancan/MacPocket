@@ -6556,3 +6556,5 @@
 "Arşivdeki liste klasörle tutmuyor: %@" = "The archive’s list of contents doesn’t match the folder: %@";
 "Arşiv doğrulandı ama klasör tamamen silinemedi (%@). Arşiv saklandı; klasörün kalanını silip “Arşivler”den geri yükleyebilirsin." = "The archive was verified but the folder couldn’t be removed completely (%@). The archive is kept; delete what is left of the folder and restore it from Archives.";
 "Bu arşivle ilgili bir işlem zaten sürüyor." = "Something is already being done with this archive.";
+"Klasörde kopyalanamayan özel bir öğe var (adlandırılmış kanal, soket ya da aygıt); hiçbir şey değiştirilmedi. Aracı kapatıp yeniden dene: %@" = "The folder has a special item that can’t be copied (a named pipe, socket or device); nothing was changed. Quit the tool and try again: %@";
+"Klasörde arşivlenemeyen özel bir öğe var (adlandırılmış kanal, soket ya da aygıt); klasör olduğu gibi duruyor: %@" = "The folder has a special item that can’t be archived (a named pipe, socket or device); the folder is left as it was: %@";
