@@ -122,17 +122,12 @@ public actor FileTrashService {
     private let administrator: AdministratorRemover
 
     public init() {
-        move = { url in
-            var destination: NSURL?
-            try FileManager.default.trashItem(at: url, resultingItemURL: &destination)
-            guard let destination else { throw FileServiceError.unreadable }
-            return destination as URL
-        }
-        delete = { try FileManager.default.removeItem(at: $0) }
+        move = { try OwnedTreeAccess.trashOwned($0) }
+        delete = { try OwnedTreeAccess.deleteOwned($0) }
         administrator = AdministratorRemover()
     }
     init(move: @escaping @Sendable (URL) throws -> URL,
-         delete: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) },
+         delete: @escaping @Sendable (URL) throws -> Void = { try OwnedTreeAccess.deleteOwned($0) },
          administrator: AdministratorRemover = AdministratorRemover()) {
         self.move = move
         self.delete = delete
@@ -165,7 +160,11 @@ public actor FileTrashService {
             } catch {
                 let denied = FileRemovalClassifier.isPermissionFailure(error)
                 if administratorPrompt != nil, mode == .deletePermanently, denied {
-                    needsAdministrator.append(request)
+                    // The item was validated just before this attempt, and a refused delete may still have removed
+                    // part of it, which changes its folder's dates. The retry checks against what this attempt left.
+                    let left = (try? FileIdentity.read(request.url)) ?? request.identity
+                    needsAdministrator.append(FileTrashRequest(url: request.url, identity: left, root: request.root,
+                                                               applicationBundle: request.applicationBundle))
                 } else {
                     results.append(.init(source: request.url, trashURL: nil, error: error.localizedDescription, mode: mode,
                                          permissionDenied: denied))
