@@ -1,5 +1,20 @@
+import Darwin
 import Foundation
 import MacPocketShared
+
+/// How an archive stores its folder, so it is unpacked the same way.
+public enum SystemDataArchiveFormat: String, Codable, Sendable {
+    /// ditto's default: extended attributes and resource forks travel as AppleDouble entries under `__MACOSX/`.
+    case appleDouble
+    /// Every name stored as it is, for folders that hold real files named `._*`: the default would take such a
+    /// file for another file's AppleDouble companion and merge it away or drop it. Extended attributes, resource
+    /// forks and ACLs are not stored, so this is only used when the folder has none to lose.
+    case exactNames
+
+    var packOptions: [String] { self == .exactNames ? Self.exactOptions : ["--sequesterRsrc"] }
+    var unpackOptions: [String] { self == .exactNames ? Self.exactOptions : [] }
+    private static let exactOptions = ["--norsrc", "--noextattr", "--noacl"]
+}
 
 public struct SystemDataArchiveRecord: Codable, Sendable, Equatable, Identifiable {
     public let id: String
@@ -9,6 +24,8 @@ public struct SystemDataArchiveRecord: Codable, Sendable, Equatable, Identifiabl
     public let originalBytes: Int64
     public let archiveBytes: Int64
     public let createdAt: Date
+    /// Missing in records written before formats existed; those archives are `.appleDouble`.
+    public let format: SystemDataArchiveFormat?
     public var savedBytes: Int64 { max(0, originalBytes - archiveBytes) }
 }
 
@@ -20,6 +37,11 @@ public enum SystemDataArchiveError: Error, LocalizedError, Equatable {
     case verificationFailed(String)
     case targetExists
     case toolFailed(String)
+    case unreadable(String)
+    case metadataWouldBeLost(String)
+    case archiveNotRemoved(path: String, reason: String)
+    case folderNotFullyRemoved(String)
+    case inProgress
 
     public var errorDescription: String? {
         switch self {
@@ -30,14 +52,23 @@ public enum SystemDataArchiveError: Error, LocalizedError, Equatable {
         case .verificationFailed(let detail): String(localized: "Arşiv doğrulanamadı; klasör olduğu gibi duruyor. \(detail)")
         case .targetExists: String(localized: "Geri yüklenecek yerde aynı adlı bir öğe var.")
         case .toolFailed(let detail): String(localized: "Arşivleme aracı başarısız oldu: \(detail)")
+        case .unreadable(let path): String(localized: "Klasörün bir kısmı okunamadı; arşiv doğrulanamayacağı için hiçbir şey yapılmadı: \(path)")
+        case .metadataWouldBeLost(let path):
+            String(localized: "Klasörde adı ._ ile başlayan dosyalar var ve bir öğe ek bilgi (genişletilmiş öznitelik ya da erişim listesi) taşıyor; arşiv ikisini birlikte saklayamadığı için klasör olduğu gibi duruyor: \(path)")
+        case .archiveNotRemoved(let path, let reason): String(localized: "Klasör geri yüklendi ama arşiv silinemedi (\(reason)). Kendin silebilirsin: \(path)")
+        case .folderNotFullyRemoved(let reason):
+            String(localized: "Arşiv doğrulandı ama klasör tamamen silinemedi (\(reason)). Arşiv saklandı; klasörün kalanını silip “Arşivler”den geri yükleyebilirsin.")
+        case .inProgress: String(localized: "Bu arşivle ilgili bir işlem zaten sürüyor.")
         }
     }
 }
 
 /// "Shrink instead of delete" for folders that are only ever read: build output, old toolchains, archives.
 ///
-/// The folder is packed into a compressed zip next to it, the zip is verified, the folder is checked for
-/// changes made meanwhile and only then removed. Restoring unpacks it where it was. Transparent filesystem
+/// The folder is packed into a compressed zip next to it, the zip is verified (every entry's checksum, and its
+/// listing against the folder: same paths, kinds and sizes), the folder is checked for changes made meanwhile and
+/// only then removed. Restoring unpacks it into a hidden folder, checks the result against the listing the same
+/// way and only then moves it where it was. Transparent filesystem
 /// compression is not available through public APIs on this macOS (`ditto --hfsCompression` clones instead of
 /// compressing), so this trades a restore step for the space.
 public actor SystemDataArchiver {
@@ -50,6 +81,9 @@ public actor SystemDataArchiver {
     private let run: CommandRunner
     private let availableBytes: @Sendable (URL) -> Int64?
     private let trash: FileTrashService
+    /// Records being restored or deleted: the actor is re-entered while ditto runs, and a second call on the same
+    /// record must not touch the first one's unpacked copy or archive.
+    private var busyRecords: Set<String> = []
 
     public init(manifest: URL = SystemDataArchiver.defaultManifest,
                 run: @escaping CommandRunner = SystemDataArchiver.liveRunner,
@@ -95,12 +129,15 @@ public actor SystemDataArchiver {
         let folder = URL(fileURLWithPath: path, isDirectory: true)
         guard let identity = try? FileIdentity.read(folder), identity.isDirectory, !identity.isSymbolicLink,
               existingCanonicalPath(folder) == path else { throw SystemDataArchiveError.notAFolder }
-        let before = Self.fingerprint(of: path)
-        guard before.hardLinked == 0 else { throw SystemDataArchiveError.sharedFiles }
+        let before = Self.survey(of: path)
+        if let unreadable = before.unreadable { throw SystemDataArchiveError.unreadable(unreadable) }
+        guard before.fingerprint.hardLinked == 0 else { throw SystemDataArchiveError.sharedFiles }
+        let format: SystemDataArchiveFormat = before.hasAppleDoubleNames ? .exactNames : .appleDouble
+        if format == .exactNames, let item = Self.firstItemWithMetadata(under: path) { throw SystemDataArchiveError.metadataWouldBeLost(item) }
 
         let parent = folder.deletingLastPathComponent()
         let archives = parent.appending(path: Self.folderName, directoryHint: .isDirectory)
-        if let available = availableBytes(parent), available < before.bytes / 2 + Self.spaceMargin { throw SystemDataArchiveError.notEnoughSpace }
+        if let available = availableBytes(parent), available < before.fingerprint.bytes / 2 + Self.spaceMargin { throw SystemDataArchiveError.notEnoughSpace }
         try FileManager.default.createDirectory(at: archives, withIntermediateDirectories: true)
 
         let id = UUID().uuidString
@@ -108,44 +145,80 @@ public actor SystemDataArchiver {
         let partial = final.appendingPathExtension("partial")
         func discardPartial() { try? FileManager.default.removeItem(at: partial) }
 
-        let packed = await run("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", path, partial.path])
+        let packed = await run("/usr/bin/ditto", ["-c", "-k"] + format.packOptions + ["--keepParent", path, partial.path])
         guard packed.status == 0 else { discardPartial(); throw SystemDataArchiveError.toolFailed(packed.message) }
         let verified = await run("/usr/bin/unzip", ["-tq", partial.path])
         guard verified.status == 0 else { discardPartial(); throw SystemDataArchiveError.verificationFailed(verified.message) }
-        guard Self.fingerprint(of: path) == before else { discardPartial(); throw SystemDataArchiveError.changedWhileArchiving }
+        if let problem = Self.listingProblem(archive: partial, format: format, expected: before.entries) {
+            discardPartial()
+            throw SystemDataArchiveError.verificationFailed(problem)
+        }
+        guard Self.survey(of: path) == before else { discardPartial(); throw SystemDataArchiveError.changedWhileArchiving }
 
         try FileManager.default.moveItem(at: partial, to: final)
         let request = FileTrashRequest(url: folder, identity: identity, root: parent)
         let results = await trash.remove([request], mode: .deletePermanently)
-        if let failure = results.first?.error {
-            try? FileManager.default.removeItem(at: final)
-            throw SystemDataArchiveError.toolFailed(failure)
-        }
         let size = (try? final.resourceValues(forKeys: [.fileAllocatedSizeKey]))?.fileAllocatedSize.map(Int64.init) ?? 0
         let record = SystemDataArchiveRecord(id: id, title: title, originalPath: path, archivePath: final.path,
-                                             originalBytes: before.bytes, archiveBytes: size, createdAt: Date())
+                                             originalBytes: before.fingerprint.bytes, archiveBytes: size, createdAt: Date(), format: format)
+        // The verified archive is kept even when removal fails: removal can stop partway (a read-only subfolder),
+        // and then the archive is the only complete copy.
         try save(records() + [record])
+        guard let outcome = results.first else { throw SystemDataArchiveError.folderNotFullyRemoved(String(localized: "İşlem durduruldu.")) }
+        if let failure = outcome.error { throw SystemDataArchiveError.folderNotFullyRemoved(failure) }
         return record
     }
 
     // MARK: Restore and delete
 
     public func restore(_ record: SystemDataArchiveRecord) async throws {
+        guard busyRecords.insert(record.id).inserted else { throw SystemDataArchiveError.inProgress }
+        defer { busyRecords.remove(record.id) }
         let target = URL(fileURLWithPath: record.originalPath)
         guard lstatIdentity(target.path) == nil else { throw SystemDataArchiveError.targetExists }
-        let result = await run("/usr/bin/ditto", ["-x", "-k", record.archivePath, target.deletingLastPathComponent().path])
-        guard result.status == 0, lstatIdentity(target.path) != nil else { throw SystemDataArchiveError.toolFailed(result.message) }
-        try? FileManager.default.removeItem(atPath: record.archivePath)
+        let archive = URL(fileURLWithPath: record.archivePath)
+        let format = record.format ?? .appleDouble
+        // Unpacked next to the archive first (same volume as the target), so a bad result never lands in place.
+        let staging = archive.deletingLastPathComponent().appending(path: ".restore-\(record.id.prefix(8))", directoryHint: .isDirectory)
+        if lstatIdentity(staging.path) != nil { try FileManager.default.removeItem(at: staging) }   // an earlier attempt's
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false)
+        func failing(_ error: SystemDataArchiveError) -> SystemDataArchiveError {
+            try? FileManager.default.removeItem(at: staging)   // only the unpacked copy; the archive stays
+            return error
+        }
+
+        // Every entry's checksum first: ditto unpacks a corrupted entry without complaint.
+        let checked = await run("/usr/bin/unzip", ["-tq", archive.path])
+        guard checked.status == 0 else { throw failing(.verificationFailed(checked.message)) }
+        let result = await run("/usr/bin/ditto", ["-x", "-k"] + format.unpackOptions + [archive.path, staging.path])
+        guard result.status == 0 else { throw failing(.toolFailed(result.message)) }
+        let name = target.lastPathComponent
+        let unpacked = staging.appending(path: name, directoryHint: .isDirectory)
+        let survey = Self.survey(of: unpacked.path)
+        guard (try? FileManager.default.contentsOfDirectory(atPath: staging.path)) == [name], survey.unreadable == nil else {
+            throw failing(.verificationFailed(String(localized: "Açılan klasör arşivin listesiyle tutmuyor.")))
+        }
+        if let problem = Self.listingProblem(archive: archive, format: format, expected: survey.entries) { throw failing(.verificationFailed(problem)) }
+        guard renamex_np(unpacked.path, target.path, UInt32(RENAME_EXCL)) == 0 else {
+            let error = errno
+            throw failing(error == EEXIST ? .targetExists : .toolFailed(String(cString: strerror(error))))
+        }
+        rmdir(staging.path)   // empty now; a leftover empty hidden folder is harmless and reused next time
+
         try save(records().filter { $0.id != record.id })
+        do { try FileManager.default.removeItem(at: archive) } catch {
+            throw SystemDataArchiveError.archiveNotRemoved(path: archive.path, reason: error.localizedDescription)
+        }
     }
 
     /// Gives the space up for good: the archive goes and the folder is not coming back.
     public func deleteArchive(_ record: SystemDataArchiveRecord) throws {
+        guard !busyRecords.contains(record.id) else { throw SystemDataArchiveError.inProgress }
         try FileManager.default.removeItem(atPath: record.archivePath)
         try save(records().filter { $0.id != record.id })
     }
 
-    // MARK: Fingerprint
+    // MARK: Survey
 
     struct Fingerprint: Equatable {
         var files = 0
@@ -154,22 +227,94 @@ public actor SystemDataArchiver {
         var hardLinked = 0
     }
 
-    /// What must not change between packing and removing: file count, bytes and the newest modification time.
-    static func fingerprint(of path: String) -> Fingerprint {
-        var result = Fingerprint()
-        TreeWalker.walk(path) { entry in
+    struct Listed: Equatable {
+        let kind: ZipDirectoryEntry.Kind
+        let size: Int64
+    }
+
+    /// What must not change between packing and removing, and what the archive must list.
+    struct Survey: Equatable {
+        var fingerprint = Fingerprint()
+        /// Every item by its path relative to the folder's parent, the way `ditto --keepParent` stores it.
+        var entries: [String: Listed] = [:]
+        /// A name ditto's default format would read as AppleDouble metadata: `._*` or `__MACOSX`.
+        var hasAppleDoubleNames = false
+        /// The first part that could not be read; nothing can be verified then.
+        var unreadable: String?
+    }
+
+    static func survey(of path: String) -> Survey {
+        var result = Survey()
+        let name = (path as NSString).lastPathComponent
+        let started = TreeWalker.walk(path) { entry in
+            let key = name + entry.path.dropFirst(path.count)
+            if entry.level > 0, let last = entry.path.split(separator: "/").last, last.hasPrefix("._") || last == "__MACOSX" {
+                result.hasAppleDoubleNames = true
+            }
             switch entry.kind {
             case .file:
-                result.files += 1
-                result.bytes += entry.allocatedBytes
-                result.newestModification = max(result.newestModification, entry.modified)
-                if entry.links > 1 { result.hardLinked += 1 }
-            case .symlink: result.files += 1
-            default: break
+                result.fingerprint.files += 1
+                result.fingerprint.bytes += entry.allocatedBytes
+                result.fingerprint.newestModification = max(result.fingerprint.newestModification, entry.modified)
+                if entry.links > 1 { result.fingerprint.hardLinked += 1 }
+                result.entries[key] = Listed(kind: .file, size: entry.logicalBytes)
+            case .symlink:
+                result.fingerprint.files += 1
+                result.entries[key] = Listed(kind: .symlink, size: entry.logicalBytes)
+            case .directory: result.entries[key] = Listed(kind: .directory, size: 0)
+            case .other: result.entries[key] = Listed(kind: .other, size: 0)
+            case .unreadable: result.unreadable = result.unreadable ?? entry.path
+            case .directoryPost: break
             }
             return .proceed
         }
+        if !started { result.unreadable = path }
         return result
+    }
+
+    /// Why the archive's listing does not match `expected`, or nil when it does. In `.appleDouble` archives the
+    /// `__MACOSX/` entries are ditto's metadata, not part of the folder.
+    static func listingProblem(archive: URL, format: SystemDataArchiveFormat, expected: [String: Listed]) -> String? {
+        guard let entries = try? ZipDirectory.entries(of: archive) else { return String(localized: "Arşivin içerik listesi okunamadı.") }
+        var listed: [String: Listed] = [:]
+        for entry in entries {
+            if format == .appleDouble, entry.path == "__MACOSX" || entry.path.hasPrefix("__MACOSX/") { continue }
+            guard listed.updateValue(Listed(kind: entry.kind, size: entry.kind == .directory ? 0 : entry.size), forKey: entry.path) == nil else {
+                return String(localized: "Arşivdeki liste klasörle tutmuyor: \(entry.path)")
+            }
+        }
+        guard let first = Set(listed.keys).union(expected.keys).sorted().first(where: { listed[$0] != expected[$0] }) else { return nil }
+        return String(localized: "Arşivdeki liste klasörle tutmuyor: \(first)")
+    }
+
+    /// Extended attributes a restored folder can do without: set by macOS itself and rewritten as files are used.
+    static let disposableAttributes: Set<String> = ["com.apple.provenance", "com.apple.lastuseddate#PS"]
+
+    /// The first item carrying an extended attribute (other than ``disposableAttributes``), a resource fork or an
+    /// ACL: what `.exactNames` would not keep.
+    static func firstItemWithMetadata(under path: String) -> String? {
+        var found: String?
+        TreeWalker.walk(path) { entry in
+            guard entry.kind == .file || entry.kind == .symlink || entry.kind == .directory else { return .proceed }
+            if hasMetadata(entry.path) { found = entry.path; return .stop }
+            return .proceed
+        }
+        return found
+    }
+
+    private static func hasMetadata(_ path: String) -> Bool {
+        let length = listxattr(path, nil, 0, XATTR_NOFOLLOW)
+        if length < 0 { return true }   // unknown counts as present: fail closed
+        if length > 0 {
+            var buffer = [CChar](repeating: 0, count: length)
+            let read = listxattr(path, &buffer, length, XATTR_NOFOLLOW)
+            guard read >= 0 else { return true }
+            let names = buffer.prefix(read).split(separator: 0).map { String(decoding: $0.map { UInt8(bitPattern: $0) }, as: UTF8.self) }
+            if names.contains(where: { !disposableAttributes.contains($0) }) { return true }
+        }
+        guard let acl = acl_get_link_np(path, ACL_TYPE_EXTENDED) else { return errno != ENOENT }   // ENOENT: no ACL
+        acl_free(UnsafeMutableRawPointer(acl))
+        return true
     }
 
     private static let encoder: JSONEncoder = { let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; return e }()
