@@ -38,6 +38,7 @@ struct DeveloperProjectsView: View {
         case .loaded:
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
                 controls
+                LocalhostCard(model: model)
                 list
             }
         }
@@ -230,5 +231,75 @@ private struct BranchChip: View {
         .help(status.upstream.map { String(localized: "Uzak dal: \($0)") } ?? String(localized: "Uzak dalı yok"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Dal \(status.branch ?? String(localized: "ayrık HEAD")), \(status.ahead) önde, \(status.behind) geride"))
+    }
+}
+
+/// Development servers running now, one compact line each: what it is, its port, the project, and a way to open it.
+private struct LocalhostCard: View {
+    let model: ProjectsBoardModel
+    @State private var sharing: SharedAddress?
+
+    var body: some View {
+        if let error = model.serverError {
+            PocketMessage(String(localized: "Çalışan sunucular listelenemedi: \(error)"), tone: .warning)
+        } else if !model.localServers.isEmpty {
+            VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                HStack {
+                    Label("Localhost", systemImage: "network").font(.headline)
+                    Spacer()
+                    Button { Task { await model.loadServers() } } label: {
+                        Label("Sunucuları Yenile", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Çalışan sunucuları yeniden listele")
+                }
+                ForEach(model.localServers) { server in
+                    LocalhostRow(server: server, project: LocalServers.project(of: server, among: model.results.map(\.path)),
+                                 lanAddress: model.lanAddress, share: { sharing = $0 })
+                }
+            }
+            .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
+            .sheet(item: $sharing) { SharedAddressSheet(address: $0) }
+        }
+    }
+}
+
+private struct LocalhostRow: View {
+    let server: LocalServer
+    let project: String?
+    let lanAddress: String?
+    let share: (SharedAddress) -> Void
+
+    private var name: String { server.kind?.displayName ?? server.owner.command }
+
+    var body: some View {
+        HStack(spacing: PocketSpacing.s) {
+            if let kind = server.kind { DevServerTag(kind: kind) } else { Text(verbatim: server.owner.command).font(.callout) }
+            if let socket = server.webSocket {
+                Text(verbatim: "localhost:\(socket.port)").font(.system(.callout, design: .monospaced)).fontWeight(.medium)
+            }
+            if let folder = project ?? server.workingDirectory {
+                Text(verbatim: (folder as NSString).lastPathComponent)
+                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .help(folder)
+            }
+            Spacer(minLength: PocketSpacing.s)
+            if let url = server.webSocket?.networkURL(lanAddress: lanAddress), server.kind?.servesPages != false {
+                Button { share(SharedAddress(url: url, name: name)) } label: { Label("Ağ adresini göster", systemImage: "qrcode").labelStyle(.iconOnly) }
+                    .buttonStyle(.borderless)
+                    .help("Ağ adresini ve QR kodunu göster; telefondan açmak için")
+            }
+            if server.kind?.servesPages != false, let url = server.webSocket?.localURL {
+                Button("Aç") { NSWorkspace.shared.open(url) }
+                    .controlSize(.small)
+                    .help(Text(verbatim: url.absoluteString))
+                    .accessibilityLabel(Text("\(name) tarayıcıda aç"))
+            }
+        }
+        .contextMenu {
+            if let folder = project ?? server.workingDirectory {
+                Button("Proje klasörünü Finder’da göster") { NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: folder)]) }
+            }
+        }
     }
 }

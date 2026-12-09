@@ -20,19 +20,30 @@ final class ProjectsBoardModel {
     private(set) var buildBytes: [String: Int64] = [:]
     var filter = Filter.all
     var search = ""
+    /// Development servers running now: a known kind, or running inside one of the projects.
+    private(set) var localServers: [LocalServer] = []
+    /// Why the running servers could not be listed; the projects still show.
+    private(set) var serverError: String?
+    private(set) var lanAddress: String?
 
     private let scanner: GitProjectScanner
     private let findRepositories: @Sendable () async -> [String]
     /// Build-folder sizes come from Disk Temizleyici's last scan; nothing is measured again here.
     private let footprints: @MainActor () -> [SystemDataProjectFootprint]
+    private let scanServers: @Sendable () async throws(LocalServerScanError) -> LocalServerScan
     private var generation = 0
+    private var serverGeneration = 0
 
     init(scanner: GitProjectScanner = GitProjectScanner(),
          findRepositories: @escaping @Sendable () async -> [String] = ProjectsBoardModel.searchProjectFolders,
-         footprints: @escaping @MainActor () -> [SystemDataProjectFootprint] = { SystemDataViewModel.shared.projects }) {
+         footprints: @escaping @MainActor () -> [SystemDataProjectFootprint] = { SystemDataViewModel.shared.projects },
+         scanServers: @escaping @Sendable () async throws(LocalServerScanError) -> LocalServerScan = { () async throws(LocalServerScanError) in
+             try await LocalServers.scan(includeUDP: false)
+         }) {
         self.scanner = scanner
         self.findRepositories = findRepositories
         self.footprints = footprints
+        self.scanServers = scanServers
     }
 
     /// The usual project folders in the home folder, and those of external drives when Disk Temizleyici may look there.
@@ -53,6 +64,23 @@ final class ProjectsBoardModel {
         results = scanned.sorted(by: Self.order)
         buildBytes = Self.buildBytes(of: paths, footprints: footprints())
         phase = .loaded
+        await loadServers()
+    }
+
+    /// Lists the running development servers; also used on its own by the Localhost card's refresh.
+    func loadServers() async {
+        serverGeneration += 1
+        let current = serverGeneration
+        do {
+            let scan = try await scanServers()
+            guard current == serverGeneration else { return }
+            localServers = LocalServers.developmentServers(scan.servers, projects: results.map(\.path))
+            lanAddress = scan.lanAddress
+            serverError = nil
+        } catch {
+            guard current == serverGeneration else { return }
+            serverError = error.localizedDescription
+        }
     }
 
     /// Projects that need something first, then the most recently worked on.

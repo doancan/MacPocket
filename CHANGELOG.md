@@ -23,6 +23,10 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 - **Developer:** Projects lists branches never pushed, stashes and worktrees already merged into the default branch, with a filter for what needs attention.
 - **Developer:** Each project shows its build folder size from the last Disk Cleaner scan and opens in Finder, a terminal or an editor.
 - **Developer:** Projects skips a repository whose own git settings would run programs, or that belongs to another user, and says why.
+- **Port Manager:** Each listening process shows its project folder and the server it runs (Vite, Next.js, Rails, Ollama…), with an Open button.
+- **Port Manager:** Servers reachable from the network show their address on your network and a QR code to open them on a phone.
+- **Port Manager:** Stopping a process first checks its PID still belongs to the same process; stopping Ollama or LM Studio warns the model unloads.
+- **Developer:** The Projects tab lists the development servers running in your projects, with their port and an Open button.
 
 ### Fixed
 - **Disk Cleaner:** Simulator data and runtimes show when they were last used again with current Xcode releases.

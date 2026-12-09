@@ -27,7 +27,7 @@ private struct FixtureGit: GitRunning {
 @MainActor
 final class ProjectsBoardModelTests: XCTestCase {
     private func model(_ paths: [String]) -> ProjectsBoardModel {
-        ProjectsBoardModel(scanner: GitProjectScanner(runner: FixtureGit()), findRepositories: { paths }, footprints: { [] })
+        ProjectsBoardModel(scanner: GitProjectScanner(runner: FixtureGit()), findRepositories: { paths }, footprints: { [] }, scanServers: { LocalServerScan(servers: [], lanAddress: nil) })
     }
 
     func testProjectsThatNeedSomethingComeFirstThenTheRecentOnesAndUnreadableLast() async {
@@ -53,12 +53,30 @@ final class ProjectsBoardModelTests: XCTestCase {
 
     func testARefusedRepositoryIsListedLastAndNeedsALook() async {
         let board = ProjectsBoardModel(scanner: GitProjectScanner(runner: FixtureGit()),
-                                       findRepositories: { ["/p/Foreign", "/p/New"] }, footprints: { [] })
+                                       findRepositories: { ["/p/Foreign", "/p/New"] }, footprints: { [] }, scanServers: { LocalServerScan(servers: [], lanAddress: nil) })
         await board.load()
         XCTAssertEqual(board.results, [board.results[0], .skipped(path: "/p/Foreign", reason: .foreignOwner)])
         XCTAssertEqual(board.results.first?.path, "/p/New")
         board.filter = .attention
         XCTAssertEqual(board.visible.map(\.path), ["/p/Foreign"])
+    }
+
+    func testRunningServersOfTheProjectsAreListedAndAFailedListingSaysWhy() async {
+        let servers = [(Int32(1), 4000, "/p/New/web"), (Int32(2), 9000, "/elsewhere")].map { pid, port, folder in
+            LocalServer(owner: PortOwner(pid: pid, command: "node", sockets: [ListeningSocket(transport: .tcp, address: "127.0.0.1", port: port, isIPv6: false)]),
+                        workingDirectory: folder, kind: nil)
+        }
+        let board = ProjectsBoardModel(scanner: GitProjectScanner(runner: FixtureGit()), findRepositories: { ["/p/New"] }, footprints: { [] },
+                                       scanServers: { LocalServerScan(servers: servers, lanAddress: "192.168.1.20") })
+        await board.load()
+        XCTAssertEqual(board.localServers.map(\.id), [1], "only a server inside a project, or of a known kind")
+        XCTAssertNil(board.serverError)
+
+        let failing = ProjectsBoardModel(scanner: GitProjectScanner(runner: FixtureGit()), findRepositories: { ["/p/New"] }, footprints: { [] },
+                                         scanServers: { () async throws(LocalServerScanError) -> LocalServerScan in throw .timedOut })
+        await failing.load()
+        XCTAssertEqual(failing.phase, .loaded, "the projects still show")
+        XCTAssertEqual(failing.serverError, LocalServerScanError.timedOut.localizedDescription)
     }
 
     func testBuildFoldersBelongToTheInnermostRepository() {

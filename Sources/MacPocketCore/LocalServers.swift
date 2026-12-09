@@ -1,0 +1,200 @@
+import Darwin
+import Foundation
+
+/// The development server or local model server a listening process is, told from its command line.
+public enum DevServerKind: String, CaseIterable, Sendable {
+    case next = "Next.js"
+    case vite = "Vite"
+    case metro = "Metro"
+    case storybook = "Storybook"
+    case rails = "Rails"
+    case django = "Django"
+    case flask = "Flask"
+    case ollama = "Ollama"
+    case lmStudio = "LM Studio"
+
+    public var displayName: String { rawValue }
+
+    /// Serves pages a browser shows; model servers answer an API instead.
+    public var servesPages: Bool { !isModelServer }
+
+    /// Holds a language model in memory; stopping it unloads the model.
+    public var isModelServer: Bool { self == .ollama || self == .lmStudio }
+
+    /// What stopping the server loses, in one sentence; nil when nothing beyond the running process is lost.
+    public var stopConsequence: String? {
+        isModelServer ? String(localized: "Yüklü model bellekten çıkar; yarım kalan yanıtlar kaybolur.") : nil
+    }
+
+    /// Detects the kind from the process name (`lsof` keeps 15 characters of it) and its full command line. Only
+    /// the result is kept: a command line can carry tokens or passwords and is never stored or shown.
+    public static func detect(command: String, commandLine: String) -> DevServerKind? {
+        let words = commandLine.split(whereSeparator: \.isWhitespace).map { String($0) }
+        let names = words.map { ($0 as NSString).lastPathComponent.lowercased() }
+        let line = commandLine.lowercased()
+        let process = command.lowercased()
+        func runs(_ name: String, _ subcommands: Set<String> = []) -> Bool {
+            guard let index = names.firstIndex(of: name) else { return false }
+            return subcommands.isEmpty || names[(index + 1)...].contains(where: subcommands.contains)
+        }
+        if process.hasPrefix("lm studio") || line.contains("lm studio.app/") || runs("lms", ["server"]) { return .lmStudio }
+        if process == "ollama" || runs("ollama", ["serve"]) { return .ollama }
+        // A Next.js server renames itself "next-server (v14.2.3)", which replaces the command line `ps` reads.
+        if process.hasPrefix("next-server") || line.hasPrefix("next-server") || line.contains("/next/dist/") || runs("next", ["dev", "start"]) {
+            return .next
+        }
+        if runs("storybook") || runs("start-storybook") || line.contains("/storybook/bin/") { return .storybook }
+        if runs("react-native", ["start"]) || runs("expo", ["start"]) || runs("metro") || line.contains("/metro/src/") { return .metro }
+        if runs("vite") || line.contains("/vite/bin/") { return .vite }
+        // `bin/rails server` runs Puma in the same process, which retitles itself "puma 6.4.2 (tcp://…) [app]".
+        if runs("rails", ["s", "server"]) || line.contains("/bin/rails server") || names.first == "puma" { return .rails }
+        if runs("manage.py", ["runserver"]) || runs("django-admin", ["runserver"]) { return .django }
+        if runs("flask", ["run"]) { return .flask }
+        return nil
+    }
+}
+
+/// A listening process with what a developer wants to know about it: the folder it runs in and what it is.
+public struct LocalServer: Identifiable, Hashable, Sendable {
+    public let owner: PortOwner
+    /// The process's working directory; nil when it cannot be read or is the file system root.
+    public let workingDirectory: String?
+    public let kind: DevServerKind?
+    /// The process's start, read with the list: stopping it later checks the PID still names this same process.
+    public let stamp: ProcessStamp?
+
+    public var id: Int32 { owner.pid }
+
+    public init(owner: PortOwner, workingDirectory: String?, kind: DevServerKind?, stamp: ProcessStamp? = nil) {
+        self.owner = owner
+        self.stamp = stamp
+        self.workingDirectory = workingDirectory == "/" ? nil : workingDirectory
+        self.kind = kind
+    }
+
+    /// The first TCP port: the one a browser opens.
+    public var webSocket: ListeningSocket? { owner.sockets.first { $0.transport == .tcp } }
+}
+
+extension ListeningSocket {
+    /// `http://localhost:PORT` for a TCP listener.
+    public var localURL: URL? { transport == .tcp ? URL(string: "http://localhost:\(port)") : nil }
+
+    /// The address another device on the network opens: the listener's own address, or `lanAddress` (this Mac's
+    /// address on its main network) for a listener on every interface. Nil for loopback-only and UDP sockets.
+    public func networkURL(lanAddress: String?) -> URL? {
+        guard transport == .tcp, !isLocalOnly else { return nil }
+        let host = ["*", "0.0.0.0", "::", ""].contains(address) ? lanAddress : address
+        // A link-local IPv6 address needs a zone, which another device's browser cannot use. `lsof -nP` may print it
+        // with the zone folded into the address (`fe80:4::1`) rather than after a `%`.
+        guard let host, !host.isEmpty, !host.contains("%"), !host.lowercased().hasPrefix("fe80:") else { return nil }
+        return URL(string: "http://\(host.contains(":") ? "[\(host)]" : host):\(port)")
+    }
+}
+
+/// One look at the listening processes.
+public struct LocalServerScan: Sendable {
+    public let servers: [LocalServer]
+    /// This Mac's address on its main network; nil when it has none.
+    public let lanAddress: String?
+    /// `ps` could not be run, so no server kind could be told.
+    public let kindsUnknown: Bool
+
+    public init(servers: [LocalServer], lanAddress: String?, kindsUnknown: Bool = false) {
+        self.servers = servers
+        self.lanAddress = lanAddress
+        self.kindsUnknown = kindsUnknown
+    }
+}
+
+public enum LocalServerScanError: Error, Equatable, LocalizedError {
+    case timedOut
+    case failed(Int32)
+    case couldNotRun(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .timedOut: String(localized: "lsof zaman aşımına uğradı.")
+        case .failed(let status): String(localized: "lsof başarısız oldu (\(status)).")
+        case .couldNotRun(let detail): detail
+        }
+    }
+}
+
+public enum LocalServers {
+    /// Lists the current user's listening processes with their folder and kind, and this Mac's network address.
+    /// `lsof` can block on a stale network mount and `ps` is one call for every process, so both run bounded.
+    public static func scan(includeUDP: Bool) async throws(LocalServerScanError) -> LocalServerScan {
+        let result: BoundedProcess.Result
+        do {
+            result = try await BoundedProcess.run("/usr/sbin/lsof", ListeningPorts.arguments(includeUDP: includeUDP), timeout: 15)
+        } catch BoundedProcess.Failure.timedOut {
+            throw .timedOut
+        } catch {
+            throw .couldNotRun(error.localizedDescription)
+        }
+        // lsof exits 1 when nothing matches; that is an empty list, not a failure.
+        guard result.status == 0 || result.status == 1 else { throw .failed(result.status) }
+        let owners = ListeningPorts.parse(result.output)
+        // Start stamps first, right after lsof, so a PID reused later does not lend its start to the listed process.
+        let stamps = Dictionary(owners.map { ($0.pid, DarwinProcessLineageReader.stamp(of: $0.pid)) }, uniquingKeysWith: { first, _ in first })
+        let commandLines = await readCommandLines(of: owners.map(\.pid))
+        let servers = inspect(owners, commandLines: commandLines ?? [:], workingDirectory: BuildActivity.workingDirectory(of:),
+                              stamp: { stamps[$0] ?? nil })
+        return LocalServerScan(servers: servers, lanAddress: LocalNetwork.ipv4Address(), kindsUnknown: commandLines == nil && !owners.isEmpty)
+    }
+
+    public static func inspect(_ owners: [PortOwner], commandLines: [Int32: String],
+                               workingDirectory: (pid_t) -> String?, stamp: (pid_t) -> ProcessStamp? = { _ in nil }) -> [LocalServer] {
+        owners.map { owner in
+            LocalServer(owner: owner, workingDirectory: workingDirectory(owner.pid),
+                        kind: DevServerKind.detect(command: owner.command, commandLine: commandLines[owner.pid] ?? ""),
+                        stamp: stamp(owner.pid))
+        }
+    }
+
+    /// Development servers worth listing next to projects: TCP listeners that are a known kind or run inside
+    /// one of `projects`, ordered by port.
+    public static func developmentServers(_ servers: [LocalServer], projects: [String]) -> [LocalServer] {
+        servers.filter { server in
+            server.webSocket != nil && (server.kind != nil || project(of: server, among: projects) != nil)
+        }
+        .sorted { ($0.webSocket?.port ?? 0) < ($1.webSocket?.port ?? 0) }
+    }
+
+    /// The innermost project folder the server runs in.
+    public static func project(of server: LocalServer, among projects: [String]) -> String? {
+        guard let directory = server.workingDirectory else { return nil }
+        return projects.filter { directory == $0 || directory.hasPrefix($0.hasSuffix("/") ? $0 : $0 + "/") }.max { $0.count < $1.count }
+    }
+
+    /// `ps -o pid=,args=` lines: "  123 /usr/bin/node vite".
+    public static func parseCommandLines(_ output: String) -> [Int32: String] {
+        var lines: [Int32: String] = [:]
+        for line in output.split(whereSeparator: \.isNewline) {
+            let trimmed = line.drop { $0 == " " }
+            guard let space = trimmed.firstIndex(of: " "), let pid = Int32(trimmed[..<space]) else { continue }
+            lines[pid] = trimmed[space...].trimmingCharacters(in: .whitespaces)
+        }
+        return lines
+    }
+
+    /// The command lines of `pids`, or nil when `ps` could not run; the list then shows without the kinds and says
+    /// so. Its exit status is not checked: `ps -p` exits 1 when one of the processes has exited meanwhile.
+    static func readCommandLines(of pids: [Int32]) async -> [Int32: String]? {
+        guard !pids.isEmpty else { return [:] }
+        let list = pids.map(String.init).joined(separator: ",")
+        do {
+            return parseCommandLines(try await BoundedProcess.run("/bin/ps", ["-ww", "-o", "pid=,args=", "-p", list], timeout: 5).output)
+        } catch {
+            return nil
+        }
+    }
+
+    /// Whether `stamp`, read when the server was listed, still names the process now found at its PID. Without a
+    /// stamp nothing can be confirmed, so the answer is no.
+    public static func isSameProcess(listed stamp: ProcessStamp?, startSeconds: UInt64, startMicroseconds: UInt64) -> Bool {
+        guard let stamp else { return false }
+        return stamp.startSeconds == startSeconds && stamp.startMicroseconds == startMicroseconds
+    }
+}
