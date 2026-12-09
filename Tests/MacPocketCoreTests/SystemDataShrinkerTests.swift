@@ -268,6 +268,58 @@ import Testing
         #expect(try Data(contentsOf: folder.appending(path: "ığüşöç İĞÜŞÖÇ/büyük dosya 'tırnaklı'.txt")) == data)
     }
 
+    @Test func filesNamedLikeAppleDoubleMetadataAreCompressedAndKeepTheirAttributes() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "target", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder.appending(path: "Model.mlmodelc"), withIntermediateDirectories: true)
+        let lone = text(2, "unpaired dot-underscore file\n"), paired = text(2, "paired with weights.bin\n"), weights = text(2)
+        try lone.write(to: folder.appending(path: "Model.mlmodelc/._metadata.json"))
+        try paired.write(to: folder.appending(path: "Model.mlmodelc/._weights.bin"))
+        try weights.write(to: folder.appending(path: "Model.mlmodelc/weights.bin"))
+        let tagged = folder.appending(path: "Model.mlmodelc/weights.bin").path
+        #expect(setxattr(tagged, "com.example.tag", "kept", 4, 0, 0) == 0)
+
+        let result = try await shrinker().shrink(folder: try #require(existingCanonicalPath(folder)))
+
+        #expect(result.filesCompressed == 3)
+        #expect(isCompressed(folder.appending(path: "Model.mlmodelc/._metadata.json").path))
+        #expect(try Data(contentsOf: folder.appending(path: "Model.mlmodelc/._metadata.json")) == lone)
+        #expect(try Data(contentsOf: folder.appending(path: "Model.mlmodelc/._weights.bin")) == paired)
+        #expect(try Data(contentsOf: folder.appending(path: "Model.mlmodelc/weights.bin")) == weights)
+        var value = [CChar](repeating: 0, count: 8)
+        #expect(getxattr(tagged, "com.example.tag", &value, value.count, 0, 0) == 4)
+        #expect(leftovers(root).isEmpty)
+    }
+
+    @Test func aCopyMayGainAttributesButNeverLoseOne() {
+        // Files written by build tools often carry no provenance attribute; the copy MacPocket writes gets one.
+        #expect(SystemDataShrinker.copyKeepsAttributes(original: [], copy: ["com.apple.provenance"]))
+        #expect(SystemDataShrinker.copyKeepsAttributes(original: ["com.example.tag"], copy: ["com.example.tag", "com.apple.provenance"]))
+        #expect(!SystemDataShrinker.copyKeepsAttributes(original: [XATTR_RESOURCEFORK_NAME, "com.apple.provenance"], copy: ["com.apple.provenance"]))
+        #expect(!SystemDataShrinker.copyKeepsAttributes(original: nil, copy: []))
+        #expect(!SystemDataShrinker.copyKeepsAttributes(original: [], copy: nil))
+    }
+
+    @Test func aFileWithAResourceForkIsLeftAlone() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "target", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: "legacy.rsrc").path
+        try text(2).write(to: URL(fileURLWithPath: file))
+        #expect(setxattr(file, XATTR_RESOURCEFORK_NAME, "RSRC", 4, 0, 0) == 0)
+        let before = inode(file)
+
+        let result = try await shrinker().shrink(folder: try #require(existingCanonicalPath(folder)))
+
+        #expect(result.filesCompressed == 0)
+        #expect(inode(file) == before && !isCompressed(file))
+        var fork = [CChar](repeating: 0, count: 8)
+        #expect(getxattr(file, XATTR_RESOURCEFORK_NAME, &fork, fork.count, 0, 0) == 4, "the resource fork is still there")
+        #expect(leftovers(root).isEmpty)
+    }
+
     @Test func nonFoldersAndSymlinksAreRefused() async throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
