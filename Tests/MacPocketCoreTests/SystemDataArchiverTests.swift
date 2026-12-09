@@ -326,7 +326,9 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: state.path) == ["archives.json"], "no temporary file is left")
     }
 
-    @Test(.timeLimit(.minutes(1))) func theRecordIsSavedBeforeRemovalAndStaysBusyUntilItEnds() async throws {
+    // The limit only guards against a hang: packing and verifying the archive with ditto and unzip takes over a
+    // minute on a loaded CI runner that runs the whole suite in parallel.
+    @Test(.timeLimit(.minutes(5))) func theRecordIsSavedBeforeRemovalAndStaysBusyUntilItEnds() async throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let folder = try makeFolder(in: root)
