@@ -7,15 +7,18 @@ Releases are produced by `.github/workflows/release.yml` when a `v*` tag is push
 
 1. On a clean checkout of `main`, run `scripts/release/prepare.sh <version>` (add `--check` first to validate
    without changing anything). It raises `CFBundleShortVersionString` to the version and `CFBundleVersion` by
-   one, turns the `## Unreleased` sections of `CHANGELOG.md` and `CHANGELOG.tr.md` into
+   one, folds the [changelog fragments](#changelog-in-pull-requests) of `changelog.d/` into the `## Unreleased`
+   sections of `CHANGELOG.md` and `CHANGELOG.tr.md` and deletes them, turns those sections into
    `## <version> — <Month D, YYYY>` (leaving a fresh empty `Unreleased` above each) and regenerates what the public
    site shows of the release: both changelog pages, and the version, date and highlights on the landing pages. It
-   stops, before changing anything, if there is nothing to release, if a subheading or entry does not follow the
+   stops, before changing anything, if there is nothing to release, if a fragment or entry does not follow the
    [Changelog format](#changelog-format), if `CHANGELOG.tr.md` does not [mirror](#turkish-release-notes)
    `CHANGELOG.md`, if the version is not newer than the current one, if the tag exists, or if the working tree is
    dirty. It never commits, pushes or tags.
-2. On a `chore/release-<version>` branch run `make verify`, commit as `chore(release): <version>`, open a pull
-   request and merge it once CI is green.
+2. On a `chore/release-<version>` branch run `make verify`, read the new section (entries come in fragment name
+   order; move the ones What's New should lead with to the top of their section, in both files), commit everything
+   including the deleted fragments as `chore(release): <version>`, open a pull request and merge it once CI is
+   green.
 3. Pull `main` and wait for the **CI** check on the merge commit to pass.
 4. Tag the commit: `git tag -a v<version> -m "MacPocket <version>" && git push origin v<version>`.
 
@@ -25,19 +28,24 @@ If you tagged before CI finished, wait for it and re-run the workflow.
 
 ## Changelog in pull requests
 
-A change users can notice adds its line to the `## Unreleased` section at the top of `CHANGELOG.md`, and the
-same line in Turkish to `CHANGELOG.tr.md`, in the same pull request, so release day only renames those headings to
-the version. Use the subheadings below.
+A change users can notice adds one file, `changelog.d/<branch-name>.md`, with its entries in English under `## en`
+and in Turkish under `## tr`, in the [format](#changelog-format) below (example in `changelog.d/README.md`). It
+does not edit `CHANGELOG.md` or `CHANGELOG.tr.md`: every pull request would change the same lines there, and each
+merge would put the others in conflict and restart their CI ([0015](../decisions/0015-changelog-fragments.md)).
+`prepare.sh` folds the fragments into both files on release day.
 
 The **PR rules** check (`.github/workflows/pr-rules.yml`, rules in `scripts/check/pr-rules.sh`) enforces it:
 
 - the PR title is a Conventional Commit (`type(scope): summary`), because squash merging makes it the commit message;
 - the title does not use project-management words (task, sprint, story, epic, ticket, issue);
-- a `feat`, `fix` or `perf` PR touches both `CHANGELOG.md` and `CHANGELOG.tr.md`. A change users cannot notice
-  (a CI fix, an internal correction) carries the `no-changelog` label instead.
+- a `feat`, `fix` or `perf` PR adds a fragment in `changelog.d/`. A change users cannot notice (a CI fix, an
+  internal correction) carries the `no-changelog` label instead;
+- only the release commit (`chore(release): …`) and a correction of published notes (`docs(changelog): …`) edit
+  `CHANGELOG.md` or `CHANGELOG.tr.md`.
 
-`make verify` runs the script's self-test, and its site check (`build-changelog.py --check`) fails when the two
-changelogs do not mirror each other, so a line added to one file only is caught on the pull request.
+`make verify` runs the script's self-test, and its site check (`build-changelog.py --check`) folds the fragments
+into the changelogs and fails when a fragment is malformed or its Turkish part does not mirror the English one, so
+the mistake is caught on the pull request.
 
 ## Protection of `main`
 
@@ -86,8 +94,9 @@ update dialog and the app's What's New window, so write them for users, not for 
 Write in a calm tone, address the reader as *sen*, keep product names (Finder, Liquid Glass, Thunderbolt) and
 symbols (⌘, ⇧) as they are, quote buttons with the app's Turkish text, and use no exclamation marks.
 
-`scripts/site/build-changelog.py --parity` checks the structure; the site check, `prepare.sh` and the release
-preflight run it, so neither a pull request nor a release can leave the files out of step.
+`scripts/site/build-changelog.py --parity` checks the structure, with the pending fragments folded in; the site
+check, `prepare.sh` and the release preflight run it, so neither a pull request nor a release can leave the files
+out of step.
 
 ### What is generated from the changelogs
 

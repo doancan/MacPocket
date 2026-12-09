@@ -5,9 +5,9 @@
 #   scripts/ci/needs-build.sh --self-test
 #
 # Only files that no build, test or check reads are skipped: documentation, contributor and issue templates,
-# the licence. Everything else counts as code, including CHANGELOG.md and CHANGELOG.tr.md (the public changelog
-# pages and the app's release notes are built from them), the site, scripts, resources and the workflows
-# themselves, so a change to CI always runs on CI.
+# the licence. Everything else counts as code, including CHANGELOG.md, CHANGELOG.tr.md and the changelog
+# fragments in changelog.d/ (the public changelog pages and the app's release notes are built from them), the
+# site, scripts, resources and the workflows themselves, so a change to CI always runs on CI.
 # An empty list also prints `true`: not knowing what changed is not a reason to skip.
 set -euo pipefail
 
@@ -45,6 +45,8 @@ self_test() {
     expect true CHANGELOG.md
     expect true CHANGELOG.tr.md
     expect true docs/README.md CHANGELOG.md
+    expect true changelog.d/fix-disk-cleaner-trash.md
+    expect true docs/README.md changelog.d/README.md
     expect true Sources/MacPocketCore/StorageScanning.swift docs/a.md
     expect true Resources/en.lproj/Localizable.strings
     expect true site/index.html
