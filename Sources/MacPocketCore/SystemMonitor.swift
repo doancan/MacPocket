@@ -428,7 +428,7 @@ public enum SystemDiagnostics {
     static func run(_ diagnostic: SystemDiagnostic, runner: SystemDiagnosticCommandRunner) async throws -> DiagnosticReport {
         do {
             let result = try await withTaskCancellationHandler {
-                try await Task.detached(priority: .utility) { try runner.execute() }.value
+                try await BlockingWork.run { try runner.execute() }
             } onCancel: { runner.cancel() }
             return DiagnosticReport(id: diagnostic.rawValue, title: diagnostic.title, capturedAt: Date(),
                                     output: result.output, exitCode: result.exitCode, completion: .complete,
@@ -489,6 +489,7 @@ final class SystemDiagnosticCommandRunner: @unchecked Sendable {
         lock.unlock()
     }
 
+    /// Blocks until the tool exits or is stopped; async callers run it through `BlockingWork`.
     func execute() throws -> Result {
         lock.lock()
         let wasCancelled = cancelled
