@@ -38,10 +38,13 @@ public enum BoundedProcess {
     /// How long to wait for the output pipes to close once the process has exited.
     static let drainGrace: TimeInterval = 1
 
-    public static func run(_ path: String, _ arguments: [String], timeout: TimeInterval) async throws -> Result {
+    /// - Parameter environment: replaces the inherited environment when given.
+    public static func run(_ path: String, _ arguments: [String], timeout: TimeInterval,
+                           environment: [String: String]? = nil) async throws -> Result {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
+        if let environment { process.environment = environment }
         let output = Pipe(), errors = Pipe()
         process.standardOutput = output
         process.standardError = errors

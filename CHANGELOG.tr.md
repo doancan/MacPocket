@@ -21,6 +21,10 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Geliştirici:** Depolama Yeri, Xcode build verilerini, arşivleri ve büyük paket ve model önbelleklerini harici APFS diske taşır.
 - **Geliştirici:** Her araç kendi ayarıyla taşınır; disk çıkarılınca Mac’e döner, takılınca yeniden diske geçer.
 - **Geliştirici:** Hepsini Geri Al her aracın eski ayarını geri yükler; eski kopyalar yalnızca onayınla kaldırılır.
+- **Geliştirici:** Projeler sekmesi proje klasörlerindeki git depolarını bulur; her birinin dalını, değişikliklerini ve önde/geride sayısını gösterir.
+- **Geliştirici:** Projeler hiç push edilmemiş dalları, stash’leri ve varsayılan dala birleşmiş worktree’leri listeler; ilgi isteyenler için filtre vardır.
+- **Geliştirici:** Her proje son Disk Temizleyici taramasındaki build klasörü boyutunu gösterir; Finder’da, terminalde ya da düzenleyicide açılır.
+- **Geliştirici:** Projeler, kendi git ayarları program çalıştıracak ya da başka kullanıcıya ait bir depoyu okumaz ve nedenini gösterir.
 
 ### Fixed
 - **Disk Temizleyici:** Simülatör verileri ve çalışma zamanları güncel Xcode sürümlerinde yine son kullanım tarihini gösterir.

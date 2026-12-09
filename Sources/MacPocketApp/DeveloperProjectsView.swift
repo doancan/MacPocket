@@ -1,9 +1,234 @@
+import AppKit
+import MacPocketCore
 import SwiftUI
 
-/// Geliştirici › Projeler.
-struct DeveloperProjectsView: View {
+/// Geliştirici › Projeler heading button.
+struct DeveloperProjectsActions: View {
+    let model: ProjectsBoardModel
+
     var body: some View {
-        PocketEmptyState(title: "Projeler", systemImage: DeveloperTab.projects.symbol,
-                         detail: "Projelerinin git durumu burada listelenecek.")
+        Button { Task { await model.load(force: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
+            .disabled(model.reading)
+            .keyboardShortcut("r", modifiers: .command)
+    }
+}
+
+/// Geliştirici › Projeler: every git repository under the project folders, read-only, with what each still needs.
+struct DeveloperProjectsView: View {
+    let model: ProjectsBoardModel
+    @FocusState private var searchFocused: Bool
+
+    var body: some View {
+        content
+            .task { await model.load() }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.phase {
+        case .idle, .searching:
+            HStack(spacing: PocketSpacing.s) {
+                ProgressView().controlSize(.small)
+                Text("Projeler aranıyor…").foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
+        case .loaded where model.results.isEmpty:
+            PocketEmptyState(title: "Git projesi bulunamadı", systemImage: "folder.badge.questionmark",
+                             detail: "Ev klasöründeki Developer, Projects, Code, src ve benzeri klasörlerde arandı.")
+        case .loaded:
+            VStack(alignment: .leading, spacing: PocketSpacing.m) {
+                controls
+                list
+            }
+        }
+    }
+
+    private var controls: some View {
+        let summary = model.summary
+        return HStack(spacing: PocketSpacing.m) {
+            PocketSearchField("Proje, yol veya dal ara…", text: Bindable(model).search, focus: $searchFocused).frame(maxWidth: 260)
+            Picker("Göster", selection: Bindable(model).filter) {
+                Text("Tümü").tag(ProjectsBoardModel.Filter.all)
+                Text("İlgi isteyenler").tag(ProjectsBoardModel.Filter.attention)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            Spacer(minLength: PocketSpacing.s)
+            if model.reading { ProgressView().controlSize(.small).accessibilityLabel("Okunuyor") }
+            Text("Proje: \(summary.projects) · Değişiklikli: \(summary.dirty) · Push bekleyen: \(summary.unpushed)")
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        }
+    }
+
+    @ViewBuilder private var list: some View {
+        let visible = model.visible
+        if visible.isEmpty {
+            PocketEmptyState(title: "Eşleşen proje yok", systemImage: "line.3.horizontal.decrease.circle",
+                             detail: "Aramayı ya da filtreyi değiştir.")
+        } else {
+            // The card hugs its rows; only the page scrolls.
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, result in
+                        if index > 0 { Divider() }
+                        ProjectRow(result: result, buildBytes: model.buildBytes[result.path])
+                    }
+                }
+                .padding(.horizontal, PocketSpacing.l)
+                .padding(.vertical, PocketSpacing.xs)
+                .pocketCard(padding: 0)
+                .padding(.bottom, PocketSpacing.l)
+            }
+        }
+    }
+}
+
+private struct ProjectRow: View {
+    let result: GitProjectResult
+    let buildBytes: Int64?
+
+    private var name: String { (result.path as NSString).lastPathComponent }
+    private var displayPath: String { (result.path as NSString).abbreviatingWithTildeInPath }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: PocketSpacing.m) {
+            Image(systemName: "folder.fill")
+                .font(.system(size: 18))
+                .foregroundStyle(.tint)
+                .frame(width: 28, height: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: PocketSpacing.s) {
+                    Text(verbatim: name).font(.body.weight(.medium)).lineLimit(1)
+                    if case .read(let status) = result { BranchChip(status: status) }
+                }
+                Text(verbatim: displayPath).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            }
+            .layoutPriority(1)
+            Spacer(minLength: PocketSpacing.m)
+            badges
+            Text(trailingDetail).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+                .frame(minWidth: 90, alignment: .trailing)
+            openMenu
+        }
+        .padding(.vertical, PocketSpacing.s)
+        .contentShape(Rectangle())
+        .contextMenu { menuItems }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(verbatim: name))
+    }
+
+    @ViewBuilder private var badges: some View {
+        switch result {
+        case .unreadable(_, let reason):
+            PocketStatusBadge(text: "Okunamadı", systemImage: "exclamationmark.triangle", tone: .warning)
+                .help(reason)
+                .accessibilityValue(Text(verbatim: reason))
+        case .skipped(_, let reason):
+            PocketStatusBadge(text: "Taranmadı", systemImage: "lock.shield", tone: .neutral)
+                .help(reason.localizedDescription)
+                .accessibilityValue(Text(verbatim: reason.localizedDescription))
+        case .read(let status):
+            HStack(spacing: PocketSpacing.xs) {
+                if status.isClean && status.isPushed && status.mergedWorktrees.isEmpty {
+                    PocketStatusBadge(text: "Temiz", systemImage: "checkmark", tone: .success)
+                }
+                if !status.isClean {
+                    PocketStatusBadge(text: "\(status.changedFiles + status.untrackedFiles) değişiklik", systemImage: "pencil", tone: .warning)
+                        .help("Değişmiş dosya: \(status.changedFiles) · İzlenmeyen dosya: \(status.untrackedFiles)")
+                }
+                if !status.hasRemote {
+                    PocketStatusBadge(text: "Uzak depo yok", systemImage: "icloud.slash", tone: .warning)
+                        .help("Bu deponun hiçbir uzak deposu yok; içindeki her şey yalnız bu Mac’te.")
+                }
+                if !status.unpushedBranches.isEmpty {
+                    PocketStatusBadge(text: "\(status.unpushedBranches.count) push bekleyen dal", systemImage: "arrow.up.circle", tone: .warning)
+                        .help(status.unpushedBranches.joined(separator: ", "))
+                }
+                if status.hasStash {
+                    PocketStatusBadge(text: "Stash", systemImage: "tray.full", tone: .neutral)
+                        .help("Kaydedilmiş bir stash var; yalnız bu Mac’te duruyor.")
+                }
+                if !status.mergedWorktrees.isEmpty {
+                    PocketStatusBadge(text: "\(status.mergedWorktrees.count) birleşmiş worktree", systemImage: "arrow.triangle.merge", tone: .accent)
+                        .help(status.mergedWorktrees.map { ($0.path as NSString).abbreviatingWithTildeInPath }.joined(separator: "\n"))
+                }
+            }
+        }
+    }
+
+    private var trailingDetail: String {
+        guard case .read(let status) = result else { return "" }
+        var parts: [String] = []
+        if let buildBytes { parts.append(String(localized: "Build \(pocketDiskBytes(buildBytes))")) }
+        if let last = status.lastActivity { parts.append(last.formatted(.relative(presentation: .named))) }
+        return parts.joined(separator: " · ")
+    }
+
+    private var openMenu: some View {
+        Menu { menuItems } label: { Label("Aç", systemImage: "arrow.up.forward.app") }
+            .menuStyle(.button)
+            .controlSize(.small)
+            .fixedSize()
+            .help("Finder’da, terminalde ya da düzenleyicide aç")
+    }
+
+    @ViewBuilder private var menuItems: some View {
+        Button("Finder’da Göster", systemImage: "folder") {
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: result.path, isDirectory: true)])
+        }
+        let terminals = ProjectOpener.installedTerminals
+        if !terminals.isEmpty {
+            Section("Terminalde Aç") {
+                ForEach(terminals) { opener in Button(opener.name) { opener.open(result.path) } }
+            }
+        }
+        let editors = ProjectOpener.installedEditors
+        if !editors.isEmpty {
+            Section("Düzenleyicide Aç") {
+                ForEach(editors) { opener in Button(opener.name) { opener.open(result.path) } }
+            }
+        }
+        Divider()
+        Button("Yolu Kopyala", systemImage: "doc.on.doc") { copy(result.path) }
+        if case .read(let status) = result, !status.mergedWorktrees.isEmpty {
+            Section("Birleşmiş worktree’ler") {
+                ForEach(status.mergedWorktrees) { tree in
+                    Button(String(localized: "Kaldırma komutunu kopyala: \(tree.branch ?? (tree.path as NSString).lastPathComponent)")) {
+                        copy("git -C \(shellQuoted(result.path)) worktree remove \(shellQuoted(tree.path))")
+                    }
+                }
+            }
+        }
+    }
+
+    private func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    /// A path as one shell word, for the commands copied to the clipboard.
+    private func shellQuoted(_ path: String) -> String { "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+}
+
+private struct BranchChip: View {
+    let status: GitRepositoryStatus
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "arrow.triangle.branch").accessibilityHidden(true)
+            Text(verbatim: status.branch ?? String(localized: "ayrık HEAD")).lineLimit(1).truncationMode(.middle)
+            if status.ahead > 0 { Text(verbatim: "↑\(status.ahead)").monospacedDigit() }
+            if status.behind > 0 { Text(verbatim: "↓\(status.behind)").monospacedDigit() }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 7).padding(.vertical, 2)
+        .background(Color.primary.opacity(0.07), in: Capsule())
+        .frame(maxWidth: 220, alignment: .leading)
+        .help(status.upstream.map { String(localized: "Uzak dal: \($0)") } ?? String(localized: "Uzak dalı yok"))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(String(localized: "Dal \(status.branch ?? String(localized: "ayrık HEAD")), \(status.ahead) önde, \(status.behind) geride"))
     }
 }
