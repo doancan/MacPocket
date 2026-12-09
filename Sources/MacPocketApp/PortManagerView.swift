@@ -46,6 +46,8 @@ struct PortManagerView: View {
     @State private var pending: LocalServer?
     /// What stopping a container engine ends, read before the confirmation opens.
     @State private var pendingConsequence: String?
+    /// The lookup behind the latest Stop click; a newer click replaces it.
+    @State private var stopRequest: Task<Void, Never>?
     @State private var sharing: SharedAddress?
     @FocusState private var searchFocused: Bool
 
@@ -139,13 +141,15 @@ struct PortManagerView: View {
     /// Opens the confirmation. A container engine's own list of running containers is read first (a few seconds at
     /// most) so the dialog can say what stops with it.
     private func requestStop(_ server: LocalServer) {
+        stopRequest?.cancel()
         guard let host = server.containerHost else {
             pendingConsequence = nil
             pending = server
             return
         }
-        Task {
+        stopRequest = Task {
             let containers = await LocalServerStopNotice.runningContainers()
+            guard !Task.isCancelled else { return }
             pendingConsequence = LocalServerStopNotice.consequence(of: host, containers: containers)
             pending = server
         }
