@@ -4,10 +4,11 @@
 #   scripts/release/prepare.sh <version> --check                    validate only, change nothing
 #   scripts/release/prepare.sh --self-test                          check the script itself
 #
-# It sets CFBundleShortVersionString to <version> and raises CFBundleVersion by one, turns the `## Unreleased`
-# sections of CHANGELOG.md and CHANGELOG.tr.md into `## <version> — <date>` (leaving a fresh empty Unreleased above
-# each) and regenerates the public changelog pages. Both files are validated, and must mirror each other, before
-# either is changed. It stops before anything is committed, pushed or tagged: those stay a person's
+# It sets CFBundleShortVersionString to <version> and raises CFBundleVersion by one, folds the pending fragments of
+# changelog.d/ into the `## Unreleased` sections of CHANGELOG.md and CHANGELOG.tr.md and deletes them, turns those
+# sections into `## <version> — <date>` (leaving a fresh empty Unreleased above each) and regenerates the public
+# changelog pages. Both files, with the fragments folded in, are validated, and must mirror each other, before
+# anything is changed. It stops before anything is committed, pushed or tagged: those stay a person's
 # decision (docs/development/releasing.md).
 set -euo pipefail
 
@@ -60,6 +61,8 @@ if write:
 PY
 }
 
+count_lines() { [[ -z "$1" ]] && echo 0 || wc -l <<<"$1" | tr -d ' '; }
+
 # "June 5, 2027" for today, in English whatever the locale (the release tooling parses this shape).
 today() {
     python3 -I -c 'import datetime; d = datetime.date.today(); m = ["January","February","March","April","May","June","July","August","September","October","November","December"][d.month - 1]; print(f"{m} {d.day}, {d.year}")'
@@ -80,15 +83,26 @@ prepare() { # <version> <date> <check:0|1>
             die "the working tree has uncommitted changes; commit or stash them first so the release commit holds only the release"
         fi
     fi
-    local changelog
-    for changelog in "${changelogs[@]}"; do rewrite_changelog "$root/$changelog" "$version" "$date" 0; done
-    python3 -I "$root/scripts/site/build-changelog.py" --parity "$root/CHANGELOG.md" "$root/CHANGELOG.tr.md" >/dev/null \
+    # The release is prepared on copies with the fragments folded in; the repository changes only once all of it
+    # is valid.
+    local fragments changelog
+    folded="$(mktemp -d)"  # global: the exit trap runs after this function has returned
+    trap 'rm -rf "$folded"' EXIT
+    fragments="$(python3 -I "$root/scripts/site/build-changelog.py" --fold "$root/CHANGELOG.md" "$root/CHANGELOG.tr.md" "$folded")" \
+        || die "the changelog fragments cannot be folded into the changelogs (the reason is printed above)"
+    for changelog in "${changelogs[@]}"; do rewrite_changelog "$folded/$changelog" "$version" "$date" 0; done
+    python3 -I "$root/scripts/site/build-changelog.py" --parity "$folded/CHANGELOG.md" "$folded/CHANGELOG.tr.md" >/dev/null \
         || die "CHANGELOG.tr.md must mirror CHANGELOG.md before a release (the reason is printed above)"
     if [[ "$check" == 1 ]]; then
-        echo "prepare: ok to release $version (build $((build + 1))) dated $date; nothing was changed"
+        echo "prepare: ok to release $version (build $((build + 1))) dated $date with $(count_lines "$fragments") changelog fragments; nothing was changed"
         return 0
     fi
-    for changelog in "${changelogs[@]}"; do rewrite_changelog "$root/$changelog" "$version" "$date" 1; done
+    for changelog in "${changelogs[@]}"; do rewrite_changelog "$folded/$changelog" "$version" "$date" 1; done
+    for changelog in "${changelogs[@]}"; do cp "$folded/$changelog" "$root/$changelog"; done
+    local fragment
+    while IFS= read -r fragment; do
+        [[ -z "$fragment" ]] || rm -- "$fragment"
+    done <<<"$fragments"
     "$plist_buddy" -c "Set :CFBundleShortVersionString $version" "$root/Resources/Info.plist"
     "$plist_buddy" -c "Set :CFBundleVersion $((build + 1))" "$root/Resources/Info.plist"
     python3 -I "$root/scripts/site/build-changelog.py"
@@ -96,7 +110,8 @@ prepare() { # <version> <date> <check:0|1>
 prepare: $current (build $build) -> $version (build $((build + 1))), dated $date
 next:
   1. git switch -c chore/release-$version && make verify
-  2. commit "chore(release): $version", open a pull request and merge it once CI is green
+  2. git add -A (the folded changelog fragments are deleted), commit "chore(release): $version", open a pull
+     request and merge it once CI is green
   3. on main: git tag -a v$version -m "MacPocket $version" && git push origin v$version
 EOF
 }
@@ -178,6 +193,40 @@ PLIST
     expect fail "Turkish entries differ" "$dir" 1.2.0
     expect fail "Turkish entries differ (check)" "$dir" 1.2.0 --check
     same "Turkish entries differ" "$dir" "$hash"
+    [[ "$(read_versions "$dir")" == "1.1.0 18" ]] || { echo "self-test: a refused release changed the plist" >&2; failures=$((failures + 1)); }
+
+    # Fragments: folded after the entries already in Unreleased, in name order, then deleted; README.md stays.
+    fragment() { # <dir> <name> <English bullet> <Turkish bullet>
+        mkdir -p "$1/changelog.d"
+        printf '## en\n\n### Fixed\n- %s\n\n## tr\n\n### Fixed\n- %s\n' "$3" "$4" >"$1/changelog.d/$2"
+    }
+    dir="$scratch/fragments"; fixture "$dir" "$good"
+    fragment "$dir" b-second.md "**Disk Cleaner:** Second." "**Disk Cleaner:** İkinci."
+    fragment "$dir" a-first.md "**Disk Cleaner:** First." "**Disk Cleaner:** Birinci."
+    echo "how to write one" >"$dir/changelog.d/README.md"
+    hash="$(hashes "$dir")"
+    expect pass "check with fragments" "$dir" 1.2.0 --check
+    same "check with fragments leaves the changelogs" "$dir" "$hash"
+    [[ -f "$dir/changelog.d/a-first.md" && -f "$dir/changelog.d/b-second.md" ]] || { echo "self-test: --check deleted a fragment" >&2; failures=$((failures + 1)); }
+    expect pass "release with fragments" "$dir" 1.2.0 --date "June 5, 2027"
+    local section
+    section="$(sed -n '/^## 1.2.0 /,/^## 1.1.0 /p' "$dir/CHANGELOG.md" | grep '^- ' | tr '\n' '|')"
+    [[ "$section" == "- **Disk Cleaner:** A fix.|- **Disk Cleaner:** First.|- **Disk Cleaner:** Second.|" ]] || { echo "self-test: folded English entries: $section" >&2; failures=$((failures + 1)); }
+    section="$(sed -n '/^## 1.2.0 /,/^## 1.1.0 /p' "$dir/CHANGELOG.tr.md" | grep '^- ' | tr '\n' '|')"
+    [[ "$section" == "- **Disk Cleaner:** A fix.|- **Disk Cleaner:** Birinci.|- **Disk Cleaner:** İkinci.|" ]] || { echo "self-test: folded Turkish entries: $section" >&2; failures=$((failures + 1)); }
+    [[ "$(ls "$dir/changelog.d")" == "README.md" ]] || { echo "self-test: fragments left after the release: $(ls "$dir/changelog.d")" >&2; failures=$((failures + 1)); }
+
+    dir="$scratch/only-fragments"; fixture "$dir" $'\n'
+    fragment "$dir" fix-one.md "**Disk Cleaner:** Only." "**Disk Cleaner:** Tek."
+    expect pass "empty Unreleased with a fragment" "$dir" 1.2.0 --check
+
+    dir="$scratch/bad-fragment"; fixture "$dir" "$good"
+    fragment "$dir" fix-one.md "**Disk Cleaner:** One." "**Disk Cleaner:** Bir."
+    printf '## en\n\n### Fixed\n- **Disk Cleaner:** Untranslated.\n\n## tr\n' >"$dir/changelog.d/fix-two.md"
+    hash="$(hashes "$dir")"
+    expect fail "untranslated fragment" "$dir" 1.2.0
+    same "untranslated fragment" "$dir" "$hash"
+    [[ -f "$dir/changelog.d/fix-one.md" && -f "$dir/changelog.d/fix-two.md" ]] || { echo "self-test: a refused release deleted a fragment" >&2; failures=$((failures + 1)); }
     [[ "$(read_versions "$dir")" == "1.1.0 18" ]] || { echo "self-test: a refused release changed the plist" >&2; failures=$((failures + 1)); }
 
     dir="$scratch/old"; fixture "$dir" "$good"

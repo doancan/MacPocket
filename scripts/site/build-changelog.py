@@ -19,9 +19,15 @@ Generated:
   - with --appcast-notes, one release's notes as HTML in both languages, as JSON {"en": …, "tr": …}, for the
     Sparkle feed that scripts/release/make-appcast.sh writes.
 
+Pending entries live in changelog.d/ fragments until a release (see "changelog fragments" below). Every check
+that reads `## Unreleased` folds them in first; `--fold` writes the folded changelogs for scripts/release/prepare.sh.
+
 usage: build-changelog.py                                 write the site files
        build-changelog.py --check                         fail when a site file is out of date
-       build-changelog.py --parity [<en.md> <tr.md>]      fail when the Turkish changelog does not mirror the English one
+       build-changelog.py --parity [<en.md> <tr.md>]      fail when the Turkish changelog (with the fragments next to
+                                                          the English one) does not mirror the English one
+       build-changelog.py --fold <en.md> <tr.md> <dir>    write both changelogs with the fragments folded in into <dir>
+                                                          and print the fragment paths, one per line
        build-changelog.py --release-notes <dir>           write the app's release notes files
        build-changelog.py --appcast-notes <version> <repository URL>   print one release's notes for the feed
        build-changelog.py --self-test
@@ -34,6 +40,7 @@ import pathlib
 import plistlib
 import re
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCES = {"en": ROOT / "CHANGELOG.md", "tr": ROOT / "CHANGELOG.tr.md"}
@@ -178,14 +185,158 @@ def parity(english, turkish):
 
 
 def load_both(english_path=SOURCES["en"], turkish_path=SOURCES["tr"], include_unreleased=True):
-    """Both changelogs parsed, after the parity check (ValueError when it fails). Without include_unreleased the
-    `## Unreleased` sections are neither returned nor compared: a local build only needs the released versions."""
-    english = parse(pathlib.Path(english_path).read_text(encoding="utf-8"), include_unreleased)
-    turkish = parse(pathlib.Path(turkish_path).read_text(encoding="utf-8"), include_unreleased)
+    """Both changelogs parsed, after the parity check (ValueError when it fails). With include_unreleased the
+    pending fragments next to the English changelog are folded into the `## Unreleased` sections first, so they are
+    checked like any entry. Without it the `## Unreleased` sections and the fragments are neither returned nor
+    compared: a local build only needs the released versions."""
+    english_text = pathlib.Path(english_path).read_text(encoding="utf-8")
+    turkish_text = pathlib.Path(turkish_path).read_text(encoding="utf-8")
+    if include_unreleased:
+        fragments = load_fragments(fragment_directory(english_path))
+        english_text, turkish_text = fold(english_text, fragments, "en"), fold(turkish_text, fragments, "tr")
+    english = parse(english_text, include_unreleased)
+    turkish = parse(turkish_text, include_unreleased)
     problems = parity(english, turkish)
     if problems:
         raise ValueError("the changelogs are not in step:\n  " + "\n  ".join(problems))
     return english, turkish
+
+
+# --- changelog fragments --------------------------------------------------------------------------------------
+# A pull request does not edit the changelogs: it adds one fragment, changelog.d/<name>.md, so two open pull
+# requests never change the same lines (docs/decisions/0015-changelog-fragments.md). A fragment holds the entries
+# in both languages, in the changelogs' own format:
+#
+#   ## en
+#
+#   ### Fixed
+#   - **Disk Cleaner:** One sentence.
+#
+#   ## tr
+#
+#   ### Fixed
+#   - **Disk Temizleyici:** Bir cümle.
+#
+# scripts/release/prepare.sh folds the fragments into the release's section and deletes them.
+
+FRAGMENT_DIRECTORY = "changelog.d"
+FRAGMENT_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*\.md$")
+FRAGMENT_README = "README.md"
+LANGUAGES = ("en", "tr")
+UNRELEASED_SECTION = re.compile(r"^## Unreleased[ \t]*\n(.*?)(?=^## |\Z)", re.M | re.S)
+
+
+def fragment_directory(english_path):
+    """The fragments belong to the changelogs next to them, so a check of other changelogs never reads these."""
+    return pathlib.Path(english_path).resolve().parent / FRAGMENT_DIRECTORY
+
+
+def fragment_paths(directory):
+    """The fragment files in `directory`, sorted by name: the order their entries are folded in. A missing
+    directory has none. Any other file except README.md and hidden files is an error, so a misnamed fragment
+    cannot be left out of a release without anyone noticing."""
+    directory = pathlib.Path(directory)
+    if not directory.is_dir():
+        return []
+    paths = []
+    for path in sorted(directory.iterdir(), key=lambda p: p.name):
+        if path.name == FRAGMENT_README or path.name.startswith("."):
+            continue
+        if not path.is_file() or not FRAGMENT_NAME.match(path.name):
+            raise ValueError(f"{FRAGMENT_DIRECTORY}/{path.name} is not a fragment; name it like fix-disk-cleaner-trash.md "
+                             "(lower-case letters, digits and dashes)")
+        paths.append(path)
+    return paths
+
+
+def parse_fragment(text, name):
+    """{"en": release, "tr": release} of one fragment, each release as parse() returns it. ValueError when the
+    fragment is not "## en" then "## tr", each with at least one section of `- **Area:** text` bullets."""
+    lines = {}
+    current = None
+    for number, line in enumerate(text.splitlines(), start=1):
+        if line.startswith("## "):
+            language = line[3:].strip()
+            expected = LANGUAGES[len(lines)] if len(lines) < len(LANGUAGES) else None
+            if language != expected:
+                raise ValueError(f'{name} line {number}: {line.strip()!r}; a fragment has "## en" and then "## tr", each once')
+            current = lines[language] = []
+        elif current is not None:
+            current.append(line)
+        elif line.strip():
+            raise ValueError(f'{name} line {number}: {line.strip()[:50]!r} comes before "## en"')
+    if tuple(lines) != LANGUAGES:
+        raise ValueError(f'{name}: a fragment has "## en" and then "## tr", each once')
+    fragment = {}
+    for language, body in lines.items():
+        try:
+            [release] = parse(f"## {UNRELEASED}\n" + "\n".join(body), include_unreleased=True)
+        except ValueError as error:
+            raise ValueError(f"{name} ({language}): {error}") from None
+        if release["intro"]:
+            raise ValueError(f"{name} ({language}): {release['intro'][0][:50]!r} is not under a \"### Section\" heading")
+        if not release["sections"] or any(not items for _, items in release["sections"]):
+            raise ValueError(f"{name} ({language}): every \"### Section\" needs at least one '- **Area:** text' bullet")
+        fragment[language] = release
+    return fragment
+
+
+def load_fragments(directory):
+    """The fragments in `directory` as (path, fragment) pairs, in folding order, each checked on its own: its
+    Turkish part must mirror its English part (ValueError listing every problem)."""
+    fragments, problems = [], []
+    for path in fragment_paths(directory):
+        name = f"{FRAGMENT_DIRECTORY}/{path.name}"
+        try:
+            fragment = parse_fragment(path.read_text(encoding="utf-8"), name)
+        except ValueError as error:
+            problems.append(str(error))
+            continue
+        problems += [f"{name}: {problem}" for problem in parity([fragment["en"]], [fragment["tr"]])]
+        fragments.append((path, fragment))
+    if problems:
+        raise ValueError("the changelog fragments are not valid:\n  " + "\n  ".join(problems))
+    return fragments
+
+
+def fold(markdown, fragments, language):
+    """`markdown` with the `language` entries of `fragments` added to its `## Unreleased` section: in each section
+    after the entries already there, in the fragments' order, and the sections in SECTIONS order. Unchanged when
+    there are no fragments."""
+    if not fragments:
+        return markdown
+    match = UNRELEASED_SECTION.search(markdown)
+    if not match:
+        raise ValueError(f'the changelog has no "## {UNRELEASED}" section to add the fragments to')
+    [release] = parse(f"## {UNRELEASED}\n" + match.group(1), include_unreleased=True)
+    titles = [title for title, _ in release["sections"]]
+    unknown = [title for title in titles if title not in SECTIONS]
+    if unknown or len(set(titles)) != len(titles):
+        raise ValueError(f"the {UNRELEASED} section must use each of {', '.join(SECTIONS)} at most once")
+    sections = {title: list(items) for title, items in release["sections"]}
+    for _, fragment in fragments:
+        for title, items in fragment[language]["sections"]:
+            sections.setdefault(title, []).extend(items)
+    blocks = ["\n".join(release["intro"])] if release["intro"] else []
+    blocks += ["\n".join([f"### {title}"] + [f"- {item}" for item in sections[title]]) for title in SECTIONS if title in sections]
+    body = f"## {UNRELEASED}\n\n" + "\n\n".join(blocks) + "\n\n"
+    return markdown[:match.start()] + body + markdown[match.end():]
+
+
+def write_folded(english_path, turkish_path, directory):
+    """Writes both changelogs, with the pending fragments folded in, into `directory` under their own names, after
+    the parity check, and returns the fragment paths. The sources and the fragments are left as they are."""
+    fragments = load_fragments(fragment_directory(english_path))
+    folded = {}
+    for path, language in ((english_path, "en"), (turkish_path, "tr")):
+        folded[pathlib.Path(path).name] = fold(pathlib.Path(path).read_text(encoding="utf-8"), fragments, language)
+    texts = list(folded.values())
+    problems = parity(parse(texts[0], include_unreleased=True), parse(texts[1], include_unreleased=True))
+    if problems:
+        raise ValueError("the changelogs are not in step:\n  " + "\n  ".join(problems))
+    for name, text in folded.items():
+        (pathlib.Path(directory) / name).write_text(text, encoding="utf-8")
+    return [path for path, _ in fragments]
 
 
 # --- release notes for the app --------------------------------------------------------------------------------
@@ -585,6 +736,95 @@ def self_test_parse_strict():
         raise AssertionError(f"parse accepted {line!r} in an intro")
 
 
+FRAGMENT = ("## en\n\n### Features\n- **Tray:** A new entry.\n\n### Fixed\n- **Notes:** A fix.\n\n"
+            "## tr\n\n### Features\n- **Tepsi:** Yeni bir girdi.\n\n### Fixed\n- **Notlar:** Bir düzeltme.\n")
+
+
+def self_test_fragments():
+    fragment = parse_fragment(FRAGMENT, "f.md")
+    assert fragment["tr"]["sections"] == [("Features", ["**Tepsi:** Yeni bir girdi."]), ("Fixed", ["**Notlar:** Bir düzeltme."])], fragment
+    broken = {
+        "no Turkish part": FRAGMENT.split("## tr")[0],
+        "Turkish first": "## tr\n### Fixed\n- **Notlar:** x.\n## en\n### Fixed\n- **Notes:** x.\n",
+        "a language twice": FRAGMENT + "\n## en\n### Fixed\n- **Notes:** x.\n",
+        "another language": FRAGMENT.replace("## tr", "## de"),
+        "text before the English part": "note\n" + FRAGMENT,
+        "text outside a section": FRAGMENT.replace("## tr\n\n", "## tr\n\nnot a bullet\n\n"),
+        "a section without bullets": FRAGMENT.replace("### Fixed\n- **Notes:** A fix.\n", "### Fixed\n"),
+        "no section": "## en\n\n## tr\n",
+        "a wrapped bullet": FRAGMENT.replace("- **Notes:** A fix.\n", "- **Notes:** A fix\n  that wraps.\n"),
+    }
+    for name, text in broken.items():
+        try:
+            parse_fragment(text, "f.md")
+        except ValueError:
+            continue
+        raise AssertionError(f"parse_fragment accepted {name}")
+
+    folded = fold(SAMPLE_EN, [("f.md", fragment)], "en")
+    unreleased = parse(folded, include_unreleased=True)[0]
+    assert unreleased["sections"] == [("Features", ["**Tray:** A new entry."]), ("Fixed", ["**Tray:** Not released yet.", "**Notes:** A fix."])], unreleased
+    assert folded.endswith(SAMPLE_EN[SAMPLE_EN.index("## 2.0.0"):]), "folding changed a released version"
+    assert fold(SAMPLE_EN, [], "en") == SAMPLE_EN
+    empty = SAMPLE_EN.replace("### Fixed\n- **Tray:** Not released yet.\n", "")
+    assert parse(fold(empty, [("f.md", fragment)], "en"), include_unreleased=True)[0]["sections"] == fragment["en"]["sections"]
+    for bad in (SAMPLE_EN.replace("## Unreleased", "## 3.0.0 — April 1, 2027"), SAMPLE_EN.replace("### Fixed\n- **Tray:**", "### Bugs\n- **Tray:**")):
+        try:
+            fold(bad, [("f.md", fragment)], "en")
+        except ValueError:
+            continue
+        raise AssertionError("fold accepted a changelog it cannot fold into")
+
+    with tempfile.TemporaryDirectory() as scratch:
+        root = pathlib.Path(scratch)
+        (root / "CHANGELOG.md").write_text(SAMPLE_EN, encoding="utf-8")
+        (root / "CHANGELOG.tr.md").write_text(SAMPLE_TR, encoding="utf-8")
+        english_path, turkish_path = root / "CHANGELOG.md", root / "CHANGELOG.tr.md"
+        assert fragment_paths(root / FRAGMENT_DIRECTORY) == [], "a missing directory holds no fragments"
+        directory = root / FRAGMENT_DIRECTORY
+        directory.mkdir()
+        (directory / FRAGMENT_README).write_text("how to write one", encoding="utf-8")
+        (directory / ".DS_Store").write_text("", encoding="utf-8")
+        (directory / "b-second.md").write_text(FRAGMENT.replace("A fix.", "Another fix.").replace("Bir düzeltme.", "Başka bir düzeltme."), encoding="utf-8")
+        (directory / "a-first.md").write_text(FRAGMENT, encoding="utf-8")
+        assert [path.name for path in fragment_paths(directory)] == ["a-first.md", "b-second.md"]
+        english, turkish = load_both(english_path, turkish_path)
+        assert english[0]["sections"][1] == ("Fixed", ["**Tray:** Not released yet.", "**Notes:** A fix.", "**Notes:** Another fix."]), english[0]
+        assert turkish[0]["sections"][1][1][-1] == "**Notlar:** Başka bir düzeltme."
+        assert len(load_both(english_path, turkish_path, include_unreleased=False)[0]) == 2, "a local build reads no fragments"
+
+        out = root / "out"
+        out.mkdir()
+        assert [path.name for path in write_folded(english_path, turkish_path, out)] == ["a-first.md", "b-second.md"]
+        assert english_path.read_text(encoding="utf-8") == SAMPLE_EN and (directory / "a-first.md").exists(), "--fold changed a source"
+        assert parse((out / "CHANGELOG.tr.md").read_text(encoding="utf-8"), include_unreleased=True)[0] == turkish[0]
+
+        not_in_step = {
+            "an untranslated entry": FRAGMENT.replace("- **Notlar:** Bir düzeltme.\n", ""),
+            "a missing Turkish section": FRAGMENT.replace("### Fixed\n- **Notlar:** Bir düzeltme.\n", ""),
+            "an unknown section": FRAGMENT.replace("### Fixed", "### Bugs"),
+            "an entry that is too long": FRAGMENT.replace("Bir düzeltme.", "uzun " * 40),
+            "an area translated twice": FRAGMENT.replace("**Notlar:** Bir", "**Notlarım:** Bir"),
+            "an entry without an area": FRAGMENT.replace("- **Notlar:** Bir düzeltme.", "- Bir düzeltme."),
+        }
+        for name, text in not_in_step.items():
+            (directory / "c-broken.md").write_text(text, encoding="utf-8")
+            try:
+                load_both(english_path, turkish_path)
+            except ValueError:
+                continue
+            raise AssertionError(f"load_both accepted a fragment with {name}")
+        (directory / "c-broken.md").unlink()
+        for name in ("Fix-Upper.md", "fix_underscore.md", "fix.txt"):
+            (directory / name).write_text(FRAGMENT, encoding="utf-8")
+            try:
+                load_both(english_path, turkish_path)
+            except ValueError:
+                (directory / name).unlink()
+                continue
+            raise AssertionError(f"accepted the misnamed fragment {name}")
+
+
 def self_test_release_notes():
     english, turkish = parse(SAMPLE_EN, include_unreleased=True), parse(SAMPLE_TR, include_unreleased=True)
     notes = release_notes(english, turkish)
@@ -671,6 +911,7 @@ def self_test():
         raise AssertionError(f"accepted a malformed heading: {bad!r}")
     self_test_parity()
     self_test_parse_strict()
+    self_test_fragments()
     self_test_release_notes()
     print("build-changelog: self-test passed")
 
@@ -692,6 +933,13 @@ def main():
                 sys.exit("usage: build-changelog.py --parity [<en.md> <tr.md>]")
             english, _ = load_both(*paths)
             print(f"build-changelog: CHANGELOG.tr.md mirrors CHANGELOG.md ({len(released(english))} releases)")
+            return
+        if "--fold" in sys.argv:
+            paths = arguments_after("--fold", 3)
+            if len(paths) != 3:
+                sys.exit("usage: build-changelog.py --fold <en.md> <tr.md> <dir>")
+            for path in write_folded(*paths):
+                print(path)
             return
         english, turkish = load_both(include_unreleased="--release-notes" not in sys.argv)
         if not released(english):
