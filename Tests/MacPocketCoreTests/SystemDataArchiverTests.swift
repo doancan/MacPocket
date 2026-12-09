@@ -37,7 +37,7 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: folder.path), "the folder is gone once the archive is verified")
         #expect(FileManager.default.fileExists(atPath: record.archivePath))
         #expect(record.archiveBytes < record.originalBytes, "text must compress")
-        #expect(await service.records().map(\.id) == [record.id])
+        #expect(try await service.records().map(\.id) == [record.id])
 
         try await service.restore(record)
         #expect(try Data(contentsOf: folder.appending(path: "dep/index.js")) == original)
@@ -45,7 +45,7 @@ import Testing
         #expect(mode == 0o755)
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: folder.appending(path: "dep/link").path) == "bin/run.sh")
         #expect(!FileManager.default.fileExists(atPath: record.archivePath))
-        #expect(await service.records().isEmpty)
+        #expect(try await service.records().isEmpty)
     }
 
     @Test func aFailedPackingLeavesTheFolderAndNoPartialFile() async throws {
@@ -114,7 +114,7 @@ import Testing
         await #expect(throws: SystemDataArchiveError.targetExists) { try await service.restore(record) }
         try await service.deleteArchive(record)
         #expect(!FileManager.default.fileExists(atPath: record.archivePath))
-        #expect(await service.records().isEmpty)
+        #expect(try await service.records().isEmpty)
     }
 
     // MARK: Exact names
@@ -222,7 +222,7 @@ import Testing
         await #expect(throws: SystemDataArchiveError.self) { try await lossy.restore(record) }
         #expect(!FileManager.default.fileExists(atPath: folder.path))
         #expect(FileManager.default.fileExists(atPath: record.archivePath))
-        #expect(await lossy.records().map(\.id) == [record.id])
+        #expect(try await lossy.records().map(\.id) == [record.id])
         let archives = root.appending(path: "project/\(SystemDataArchiver.folderName)").path
         #expect(try FileManager.default.contentsOfDirectory(atPath: archives) == [(record.archivePath as NSString).lastPathComponent])
 
@@ -242,7 +242,7 @@ import Testing
         var objects = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [[String: Any]])
         objects[0].removeValue(forKey: "format")
         try JSONSerialization.data(withJSONObject: objects).write(to: manifest)
-        let old = try #require(await service.records().first)
+        let old = try #require(try await service.records().first)
         #expect(old.format == nil)
 
         try await service.restore(old)
@@ -267,7 +267,7 @@ import Testing
         await #expect(throws: SystemDataArchiveError.self) { try await service.restore(record) }
         #expect(!FileManager.default.fileExists(atPath: folder.path))
         #expect(FileManager.default.fileExists(atPath: record.archivePath))
-        #expect(await service.records().map(\.id) == [record.id])
+        #expect(try await service.records().map(\.id) == [record.id])
     }
 
     @Test func aFolderThatCannotBeFullyRemovedKeepsItsArchive() async throws {
@@ -291,7 +291,7 @@ import Testing
         } catch let SystemDataArchiveError.folderNotFullyRemoved(reason) {
             #expect(!reason.isEmpty)
         }
-        let record = try #require(await service.records().first, "the verified archive is the complete copy and stays listed")
+        let record = try #require(try await service.records().first, "the verified archive is the complete copy and stays listed")
         #expect(FileManager.default.fileExists(atPath: record.archivePath))
     }
 
@@ -343,7 +343,7 @@ import Testing
         async let archived = service.archive(folder: folder.path, title: "x")
         defer { removalMayFinish.signal() }   // declared after the archive call, so a failed check never leaves it waiting
         for await _ in removalStarted { break }
-        let record = try #require(await service.records().first, "the record is written before the folder is removed")
+        let record = try #require(try await service.records().first, "the record is written before the folder is removed")
         await #expect(throws: SystemDataArchiveError.inProgress) { try await service.deleteArchive(record) }
         await #expect(throws: SystemDataArchiveError.inProgress) { try await service.restore(record) }
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: "dep/index.js").path))
@@ -351,7 +351,165 @@ import Testing
         #expect(try await archived.id == record.id)
         #expect(!FileManager.default.fileExists(atPath: folder.path))
         #expect(FileManager.default.fileExists(atPath: record.archivePath))
-        #expect(await service.records().map(\.id) == [record.id])
+        #expect(try await service.records().map(\.id) == [record.id])
+    }
+
+    private func storedRecord(archivePath: String, id: String = UUID().uuidString) -> SystemDataArchiveRecord {
+        SystemDataArchiveRecord(id: id, title: "elsewhere", originalPath: "/Users/nobody/project/node_modules", archivePath: archivePath,
+                                originalBytes: 10_000, archiveBytes: 1_000, createdAt: Date(timeIntervalSince1970: 1_800_000_000), format: .appleDouble)
+    }
+
+    private func writeManifest(_ records: [SystemDataArchiveRecord], to manifest: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(records).write(to: manifest)
+    }
+
+    @Test func anUnreadableListStopsEveryChangeAndIsLeftAsItIs() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeFolder(in: root)
+        let manifest = root.appending(path: "archives.json")
+        let damaged = Data("[{\"id\": \"cut off".utf8)
+        try damaged.write(to: manifest)
+        let service = archiver(root, run: { _, _ in Issue.record("nothing may be packed"); return (1, "") })
+        let elsewhere = storedRecord(archivePath: root.appending(path: "other.zip").path)
+        try Data("zip".utf8).write(to: URL(fileURLWithPath: elsewhere.archivePath))
+
+        await #expect(throws: SystemDataArchiveError.self) { try await service.records() }
+        for attempt in 0..<3 {
+            do {
+                switch attempt {
+                case 0: _ = try await service.archive(folder: folder.path, title: "x")
+                case 1: try await service.restore(elsewhere)
+                default: try await service.deleteArchive(elsewhere)
+                }
+                Issue.record("attempt \(attempt) must stop")
+            } catch let SystemDataArchiveError.manifestUnreadable(path, reason) {
+                #expect(path == manifest.path)
+                #expect(!reason.isEmpty)
+            }
+        }
+        #expect(try Data(contentsOf: manifest) == damaged)
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "dep/index.js").path))
+        #expect(FileManager.default.fileExists(atPath: elsewhere.archivePath), "no archive is deleted")
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "project/\(SystemDataArchiver.folderName)").path))
+    }
+
+    @Test func aListDamagedWhilePackingLeavesTheFolderAndNoArchive() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeFolder(in: root)
+        let before = SystemDataArchiver.survey(of: folder.path)
+        let manifest = root.appending(path: "archives.json")
+        let damaged = Data("not a list".utf8)
+        let service = archiver(root, run: { executable, arguments in
+            let result = await SystemDataArchiver.liveRunner(executable, arguments)
+            if executable.hasSuffix("unzip") { try? damaged.write(to: manifest) }   // after the first read, before the record is written
+            return result
+        })
+
+        do {
+            _ = try await service.archive(folder: folder.path, title: "x")
+            Issue.record("an archive whose record cannot be written must not replace the folder")
+        } catch let SystemDataArchiveError.recordNotSaved(_, leftover) {
+            #expect(leftover == nil)
+        }
+        #expect(SystemDataArchiver.survey(of: folder.path) == before)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.appending(path: "project/\(SystemDataArchiver.folderName)").path).isEmpty)
+        #expect(try Data(contentsOf: manifest) == damaged)
+    }
+
+    @Test func aRecordWhoseDiskIsNotConnectedIsKeptThroughLaterChanges() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let manifest = root.appending(path: "archives.json")
+        let offline = storedRecord(archivePath: "/Volumes/MacPocket-Test-\(UUID().uuidString)/project/\(SystemDataArchiver.folderName)/node_modules.zip")
+        try writeManifest([offline], to: manifest)
+        let service = archiver(root)
+
+        let listed = try await service.records()
+        #expect(listed.map(\.id) == [offline.id])
+        #expect(listed.first?.isAvailable == false)
+        await #expect(throws: SystemDataArchiveError.archiveUnavailable(offline.archivePath)) { try await service.restore(offline) }
+        await #expect(throws: SystemDataArchiveError.archiveUnavailable(offline.archivePath)) { try await service.deleteArchive(offline) }
+
+        let record = try await service.archive(folder: try makeFolder(in: root).path, title: "x")
+        #expect(try await service.records().map(\.id) == [offline.id, record.id])
+        try await service.restore(record)
+        let stored = try JSONDecoder.iso8601.decode([SystemDataArchiveRecord].self, from: Data(contentsOf: manifest))
+        #expect(stored.map(\.id) == [offline.id], "the stored list still has the record whose disk is away")
+    }
+
+    @Test func aRecordWhoseArchiveWasDeletedByHandCanBeTakenOffTheList() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let service = archiver(root)
+        let record = try await service.archive(folder: try makeFolder(in: root).path, title: "x")
+        try FileManager.default.removeItem(atPath: record.archivePath)
+
+        let listed = try #require(try await service.records().first)
+        #expect(!listed.isAvailable)
+        try await service.deleteArchive(listed)
+        #expect(try await service.records().isEmpty)
+    }
+
+    @Test func aRecordIsNotTakenOffTheListWhenItsFolderCannotBeRead() async throws {
+        let root = try makeRoot()
+        let locked = root.appending(path: "locked", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        let record = storedRecord(archivePath: locked.appending(path: "node_modules.zip").path)
+        try Data("zip".utf8).write(to: URL(fileURLWithPath: record.archivePath))
+        let manifest = root.appending(path: "archives.json")
+        try writeManifest([record], to: manifest)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let service = archiver(root)
+
+        #expect(try await service.records().first?.isAvailable == false)
+        // Not finding the archive is no proof that it is gone.
+        await #expect(throws: SystemDataArchiveError.archiveUnavailable(record.archivePath)) { try await service.deleteArchive(record) }
+        #expect(try await service.records().map(\.id) == [record.id])
+    }
+
+    @Test func onlyAMountedDiskCountsAsConnected() {
+        #expect(!SystemDataArchiver.volumeIsConnected("/Volumes/MacPocket-Test-\(UUID().uuidString)/project/a.zip"))
+        #expect(SystemDataArchiver.volumeIsConnected("/Users/nobody/project/a.zip"))
+    }
+
+    @Test func aMissingListReadsAsEmpty() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        #expect(try await archiver(root).records().isEmpty)
+    }
+
+    @Test func eachWriteKeepsTheListItReplaces() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let manifest = root.appending(path: "archives.json")
+        let service = archiver(root)
+        let first = try await service.archive(folder: try makeFolder(in: root, named: "dist").path, title: "dist")
+        let afterFirst = try Data(contentsOf: manifest)
+        _ = try await service.archive(folder: try makeFolder(in: root).path, title: "node_modules")
+
+        #expect(try Data(contentsOf: SystemDataArchiver.previousManifest(of: manifest)) == afterFirst)
+        #expect(SystemDataArchiver.previousManifest(of: manifest).lastPathComponent == "archives.previous.json")
+        #expect(try await service.records().count == 2)
+        #expect(try await service.records().first?.id == first.id)
+    }
+
+    @Test func aListWithFieldsFromANewerVersionIsStillRead() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let manifest = root.appending(path: "archives.json")
+        try writeManifest([storedRecord(archivePath: root.appending(path: "a.zip").path)], to: manifest)
+        var objects = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [[String: Any]])
+        objects[0]["addedLater"] = true
+        try JSONSerialization.data(withJSONObject: objects).write(to: manifest)
+        #expect(try await archiver(root).records().count == 1)
     }
 
     @Test func aSecondRestoreOfTheSameArchiveWaitsItsTurn() async throws {
@@ -405,5 +563,13 @@ import Testing
                                          run: { _, _ in Issue.record("no tool may run"); return (1, "") }, availableBytes: { _ in 1_000_000_000_000 })
         await #expect(throws: SystemDataArchiveError.specialFile(socketPath)) { try await service.archive(folder: folder.path, title: "x") }
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: "a.txt").path))
+    }
+}
+
+private extension JSONDecoder {
+    static var iso8601: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
     }
 }
