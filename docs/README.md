@@ -28,11 +28,14 @@ Each fact has one owner. Link to it instead of copying it.
 | Fact | Owner |
 | --- | --- |
 | App version and build number | `Resources/Info.plist` |
-| Release notes | `CHANGELOG.md` (headings are parsed by the release tooling); pending entries in `changelog.d/` until a release |
+| Release notes | `CHANGELOG.md` and `CHANGELOG.tr.md` (headings are parsed by the release tooling); pending entries in `changelog.d/` until a release ([format](../changelog.d/README.md)) |
 | Targets and dependencies | `Package.swift` |
 | Build, test and release commands | `Makefile` and `scripts/` |
 | Minimum macOS version | `Package.swift` and `Resources/Info.plist` (`LSMinimumSystemVersion`) |
 | Entitlements and usage strings | `Resources/*.entitlements`, `Resources/Info.plist` |
+| Network destinations, data stored on the Mac, administrator operations | [Security and privacy](architecture/security-and-privacy.md) |
+| Supported versions and how to report a vulnerability | [SECURITY.md](../SECURITY.md) |
+| Known limits of each module | [Feature catalog](features/catalog.md#known-limits) |
 | User-facing strings | `Resources/*.lproj` |
 | Test counts | the test run itself; they are deliberately not written in prose |
 

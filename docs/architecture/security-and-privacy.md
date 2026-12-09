@@ -7,26 +7,48 @@ is limited to the features listed below.
 
 | Feature | Destination | Data sent |
 | --- | --- | --- |
-| Updates | GitHub Releases (`appcast.xml`) via Sparkle | Standard update check; system profiling is disabled. The feed and the archive must carry the project's EdDSA signature ([ADR 0009](../decisions/0009-require-a-signed-update-feed.md)) |
-| Connection diagnostics, speed test | Public resolvers and test endpoints | Probe traffic only |
+| Updates | `SUFeedURL` in `Resources/Info.plist`: the latest GitHub release's `appcast.xml`, checked daily by Sparkle | Standard update check; system profiling is disabled. The feed and the archive must carry the project's EdDSA signature ([ADR 0009](../decisions/0009-require-a-signed-update-feed.md)) |
+| Connection diagnosis, menu bar ping | The router and `1.1.1.1`; the system resolver, asked for a random name that does not exist | Ping and DNS probe traffic only |
+| Speed test | Apple's test servers, through macOS's `networkQuality` | Probe traffic only |
+| Local network | Devices on the local network | Port probes and a request for each device's web page title; nothing goes to the internet |
 | Weather (menu bar) | The forecast provider the user picks: Visual Crossing, MET Norway or Open-Meteo without a key, or WeatherAPI.com, Pirate Weather, OpenWeather or Tomorrow.io with the user's own free API key | Coordinates of the selected city; the user's key goes only to that provider |
 | AI usage tracking | Provider usage endpoints (Claude, OpenAI/Codex, xAI/Grok) | The user's own access token, sent to that provider only |
-| Application update sources | GitHub releases of apps the user opts to track | Public API requests |
+| Applications › Updater | The App Store lookup service (`itunes.apple.com`), the update feed each installed app declares (`SUFeedURL`), and Homebrew | Bundle identifiers of installed App Store apps and the chosen country; plain requests for the other apps' feeds; Homebrew contacts its own servers |
 
 Nothing else leaves the Mac. Clipboard history, window titles, file listings and
 network device names stay on the machine.
 
-Benchmark results are stored in `~/Library/Application Support/MacPocket/benchmark-history.json`.
-The disk benchmark writes one temporary file (in the user's temporary folder for the
-startup disk, in a hidden `.MacPocketBenchmark` folder on other volumes) and deletes
-it when the test ends or is stopped; a file left by a crash is removed by the next run on that volume.
+## Data on this Mac
+
+MacPocket keeps what it writes for itself in its support folder (`PocketIdentity.supportDirectory`:
+`~/Library/Application Support/MacPocket`, or `MacPocket Dev` for the
+[development build](../development/getting-started.md#development-build-macpocket-dev)) and in its preferences
+(`UserDefaults`). Nothing in either is sent anywhere.
+
+| Data | Where |
+| --- | --- |
+| Settings, Keep Awake's state for resuming after a restart, the simulator panel's recent links and push payloads | Preferences |
+| Clipboard history, file shelf | `Clipboard/`, `Shelf/` |
+| Benchmark, power and storage history | `benchmark-history.json`, `power-history.json`, `storage-overview.json` |
+| Disk Cleaner history, last report, archive list and the widget's summary | `system-data-*.json` |
+| Developer storage location: every old setting it changed, and its moves | `developer-storage.json`, `developer-storage-history.json` |
+| AI usage: last quota readings (no tokens), per-profile Claude configuration folders and sign-in scripts | `AIUsage/` (folders `0700`, files `0600`) |
+| SSH manager backups | `SSH/Backups/` |
+
+The widget is sandboxed and may read only `system-data-summary.json`.
+
+The disk benchmark writes one temporary file (in the user's temporary folder for the startup disk, in a hidden
+`.MacPocketBenchmark` folder on other volumes) and deletes it when the test ends or is stopped; a file left by a
+crash is removed by the next run on that volume. A simulator push payload is written to a temporary file and
+deleted after `simctl push` reads it.
+
+### Settings of other tools
 
 Developer storage location ([ADR 0014](../decisions/0014-developer-storage-location.md)) changes settings of
 other tools only after the person picks tools and a volume: the `com.apple.dt.Xcode` location keys, Go's
 environment file through `go env -w`, the `cache=` line in `~/.npmrc`, a marked block in `~/.zshenv`, a launchd
 login job in `~/Library/LaunchAgents` and the session environment through `launchctl setenv`. Every old value is
-recorded in `~/Library/Application Support/MacPocket/developer-storage.json` and restored by undo. File contents
-are never logged.
+recorded in `developer-storage.json` and restored by undo. File contents are never logged.
 
 ## Permissions
 
@@ -46,18 +68,30 @@ MacPocket asks for a permission only when a feature needs it. Usage strings are 
 | Removable Volumes | Writing the disk benchmark's temporary test file to an external drive |
 | Automation (Apple Events) | Quick actions via Finder and System Events; opening SSH sessions in the chosen terminal |
 
-Release entitlements are in `Resources/MacPocketRelease.entitlements`. The debug
-build adds debugger access (`get-task-allow`); release builds do not.
+Release entitlements are in `Resources/MacPocketRelease.entitlements`: Apple events, audio input and location.
+The debug build adds debugger access (`get-task-allow`); release builds do not. When the network filter is
+embedded, `scripts/build/embed-network-filter.sh` adds the content-filter and system-extension install entitlements
+that its provisioning profiles grant. The filter (`Resources/NetworkFilter/Provider.entitlements`) and the widget
+(`Resources/Widget/MacPocketWidget.entitlements`) run sandboxed.
 
-## Privileged helper
+## Privileged helper and administrator prompts
 
-The helper runs as root and exposes a narrow XPC interface. Rules:
+The helper (`MacPocketFanHelper`, launch daemon `com.doancan.MacPocket.FanHelper`) runs as root and exposes a
+narrow XPC interface (`MacPocketHelperProtocol`): fan status, fan targets, release to macOS, a heartbeat and LAN MAC
+discovery. Rules:
 
-- The helper validates the caller's code signature and each request's arguments.
+- The helper accepts only a caller signed as MacPocket by the same Apple team (`HelperClientRequirement`), and
+  refuses to serve without a team ([ADR 0007](../decisions/0007-release-helper-requires-a-signing-team.md)). It
+  validates each request's arguments.
 - It never executes arbitrary commands; each privileged operation is a typed method.
 - Fan control has a watchdog: if the app stops sending heartbeats, or the machine
   gets hot, the helper hands control back to macOS.
 - New privileged features must validate their own input and add tests.
+
+Everything else that needs root asks for the administrator password through macOS's own prompt, for one fixed
+operation at a time: saving `/etc/hosts`, power settings through `pmset`, the Maintenance tasks marked as needing
+an administrator (one prompt per run), removing an application item in `/Library` or owned by root, and a Disk
+Cleaner command shown with an administrator fallback, which asks only if the normal attempt fails.
 
 ## Credentials
 
@@ -73,7 +107,9 @@ The helper runs as root and exposes a narrow XPC interface. Rules:
 Cleanup, uninstall and file removal show exactly what will be deleted and require
 confirmation. Items are classified (safe, review, manual) and anything that cannot
 be regenerated is called out. Deletion goes through `FileRemoval` so every path is
-checked against protected locations first.
+checked against protected locations first. A row Disk Cleaner rated Safe is decided again right before it is
+removed (`SystemDataReproof`): a saved report can be days old, so the row is skipped when its rule no longer holds
+or when that cannot be told.
 
 The Applications page deletes permanently ([ADR 0008](../decisions/0008-uninstall-deletes-permanently.md));
 an item that needs an administrator is deleted as root after one password prompt. Apps that ship
@@ -83,6 +119,15 @@ and must lie inside an application folder or a Library (`UninstallScope`), so a 
 path cannot widen the reach. To show sizes, last use and signatures, the Applications page reads Spotlight's
 last-used date and checks each bundle's code signature locally; it lists disk images and installer packages in
 Downloads and on the Desktop (two levels deep), which macOS may ask the user to allow the first time.
+
+### Reading repositories
+
+Features that look inside a person's git repositories (the Developer page's Projects tab, Disk Cleaner's project
+rules) use `SafeGit`. A repository's own configuration can name programs git starts, so `SafeGit` refuses, before
+git runs, a repository whose configuration sets such a key (filters, hooks named in config, an fsmonitor, a pager,
+credential helpers, includes, promisor remotes and the like), one that belongs to another user, one on a volume
+that ignores ownership, and one whose configuration cannot be read. Allowed commands run read-only, with no
+system configuration, hooks, prompts, optional locks, transports or lazy fetches.
 
 ## Reporting a vulnerability
 

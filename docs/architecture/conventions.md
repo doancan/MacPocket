@@ -21,6 +21,9 @@
   Force-quitting and other unrecoverable-without-warning steps keep a plain alert.
 - Removal and uninstall paths go through the protected-path checks in `FileRemoval`; uninstall candidates
   also pass `UninstallScope` (realpath containment).
+- Reading a person's git repositories goes through `SafeGit` (`GitRunning` for tests), never a plain `git` process:
+  it refuses repositories whose configuration would make git run a program
+  ([Security and privacy](security-and-privacy.md#reading-repositories)).
 - Text fields drawn with `.textFieldStyle(.plain)` inside a custom surface add `pocketFocusRing`; a plain
   field draws no focus ring of its own.
 - `FileManager` enumerators: call `skipDescendants()` only on a directory. On a symlink or file it carries

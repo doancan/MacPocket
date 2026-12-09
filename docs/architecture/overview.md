@@ -12,7 +12,7 @@ in `Package.swift`.
 | `MacPocketBenchmark` | library | Benchmarks (CPU, GPU, memory, disk), drive connection analysis, stress test, scores and history. Kept out of Core so the privileged helper doesn't carry it |
 | `CCoreMark` | C library | EEMBC CoreMark, vendored unmodified, with MacPocket's porting files (always `-O3`) |
 | `CBenchKernels` | C library | Memory, latency and stress loops for the benchmarks (always `-O3`) |
-| `MacPocketCore` | library | Domain and system services: sampling, disk, network, power, cleanup, clipboard, window logic. No UI |
+| `MacPocketCore` | library | Domain and system services: sampling, disk, network, power, cleanup, clipboard, window logic, developer tools (simulators, git projects through `SafeGit`, storage location). No UI |
 | `MacPocketNetworkPolicy` | library | Rule model and matching for per-app internet control |
 | `MacPocketAIUsage` | library | AI subscription quota tracking (accounts, credentials, refresh) on top of `UsageCore` |
 | `MacPocketSSH` | library | SSH manager UI and runtime on top of `SSHConfigKit` |
@@ -38,15 +38,15 @@ in-app updates.
 ## Dependency direction
 
 ```
-MacPocketApp ──► MacPocketCore ──► MacPocketShared
-      │                              ▲
-      ├──► MacPocketBenchmark ──► MacPocketCore, CCoreMark, CBenchKernels
-      ├──► MacPocketSSH ──► SSHConfigKit, KeyboardShortcuts
-      ├──► MacPocketAIUsage ──► MacPocketCore, UsageCore
-      └──► MacPocketNetworkPolicy ◄── MacPocketNetworkFilter
-MacPocketHelper ──► MacPocketCore
-MacPocketProbe ──► MacPocketCore, MacPocketBenchmark
-MacPocketWidget ──► MacPocketWidgetUI ──► MacPocketShared
+MacPocketApp           ──► MacPocketCore, MacPocketBenchmark, MacPocketNetworkPolicy, MacPocketSSH, MacPocketAIUsage, Sparkle
+MacPocketCore          ──► MacPocketShared
+MacPocketBenchmark     ──► MacPocketShared, MacPocketCore, CCoreMark, CBenchKernels
+MacPocketAIUsage       ──► MacPocketShared, MacPocketCore, UsageCore (AIUsageKit)
+MacPocketSSH           ──► MacPocketShared, SSHConfigKit, KeyboardShortcuts
+MacPocketNetworkFilter ──► MacPocketNetworkPolicy
+MacPocketHelper        ──► MacPocketShared, MacPocketCore
+MacPocketProbe         ──► MacPocketCore, MacPocketBenchmark
+MacPocketWidget        ──► MacPocketWidgetUI ──► MacPocketShared
 ```
 
 - Domain code in `MacPocketCore` does not import SwiftUI. Views live in
@@ -65,9 +65,9 @@ MacPocketWidget ──► MacPocketWidgetUI ──► MacPocketShared
 | Network filter | system extension | Allows or blocks new connections by signed app identity |
 | Widget | sandboxed extension | Shows disk usage on the desktop |
 
-State that outlives a process (preferences, clipboard history, metric history) is
-stored in the user's Application Support and `UserDefaults`; the helper holds no
-persistent state and restores safe defaults when it restarts.
+State that outlives a process is stored in the app's support folder and `UserDefaults`
+([Data on this Mac](security-and-privacy.md#data-on-this-mac)); the helper holds no persistent state and restores
+safe defaults when it restarts.
 
 ## Repository layout
 
@@ -79,5 +79,6 @@ Tests/            Unit and integration tests, one test target per module
 scripts/          Build, release, check, data, audit and benchmark scripts
 site/             Public website (static HTML and CSS)
 docs/             Documentation and README images
-.github/          CI workflows
+changelog.d/      Release notes of merged changes until the next release
+.github/          CI workflows, issue and pull request templates
 ```
