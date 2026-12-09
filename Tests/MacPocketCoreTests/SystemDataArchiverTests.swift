@@ -295,6 +295,65 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: record.archivePath))
     }
 
+    @Test func aRecordThatCannotBeSavedLeavesTheFolderAndNoArchive() async throws {
+        let root = try makeRoot()
+        let state = root.appending(path: "state", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: state.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let manifest = state.appending(path: "archives.json")
+        let service = SystemDataArchiver(manifest: manifest, availableBytes: { _ in 1_000_000_000_000 })
+        let earlier = try await service.archive(folder: try makeFolder(in: root, named: "dist").path, title: "dist")
+        let savedManifest = try Data(contentsOf: manifest)
+        let folder = try makeFolder(in: root)
+        let before = SystemDataArchiver.survey(of: folder.path)
+        // The record's folder refuses new files, as a full disk refuses the write.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: state.path)
+
+        do {
+            _ = try await service.archive(folder: folder.path, title: "x")
+            Issue.record("an archive without a record must not replace the folder")
+        } catch let SystemDataArchiveError.recordNotSaved(reason, leftover) {
+            #expect(!reason.isEmpty)
+            #expect(leftover == nil, "the unrecorded archive is discarded")
+        }
+        #expect(SystemDataArchiver.survey(of: folder.path) == before, "the folder is untouched")
+        let archives = root.appending(path: "project/\(SystemDataArchiver.folderName)")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: archives.path) == [URL(fileURLWithPath: earlier.archivePath).lastPathComponent])
+        #expect(try Data(contentsOf: manifest) == savedManifest)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: state.path) == ["archives.json"], "no temporary file is left")
+    }
+
+    @Test(.timeLimit(.minutes(1))) func theRecordIsSavedBeforeRemovalAndStaysBusyUntilItEnds() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try makeFolder(in: root)
+        // Removal waits until the checks below are done, as a large folder takes a while to remove.
+        let removalMayFinish = DispatchSemaphore(value: 0)
+        let (removalStarted, removalStarts) = AsyncStream<Void>.makeStream()
+        let trash = FileTrashService(move: { _ in throw CocoaError(.featureUnsupported) }, delete: { url in
+            removalStarts.yield()
+            removalMayFinish.wait()
+            try OwnedTreeAccess.deleteOwned(url)
+        })
+        let service = SystemDataArchiver(manifest: root.appending(path: "archives.json"), availableBytes: { _ in 1_000_000_000_000 }, trash: trash)
+
+        async let archived = service.archive(folder: folder.path, title: "x")
+        defer { removalMayFinish.signal() }   // declared after the archive call, so a failed check never leaves it waiting
+        for await _ in removalStarted { break }
+        let record = try #require(await service.records().first, "the record is written before the folder is removed")
+        await #expect(throws: SystemDataArchiveError.inProgress) { try await service.deleteArchive(record) }
+        await #expect(throws: SystemDataArchiveError.inProgress) { try await service.restore(record) }
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "dep/index.js").path))
+        removalMayFinish.signal()
+        #expect(try await archived.id == record.id)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        #expect(FileManager.default.fileExists(atPath: record.archivePath))
+        #expect(await service.records().map(\.id) == [record.id])
+    }
+
     @Test func aSecondRestoreOfTheSameArchiveWaitsItsTurn() async throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }

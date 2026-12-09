@@ -53,6 +53,7 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 - **Disk Temizleyici:** Editör eklentileri, Cargo ve Go önbellekleri onaylamadan önce silmenin neye mal olacağını söyler.
 - **Uyanık Tut:** Bitiş saati sistem saat ayarından bağımsız olarak her zaman 07:05 gibi 24 saatlik biçimde gösterilir.
 - **Disk Temizleyici:** Çöp’e Taşı seçiliyken otomatik temizlik, dosyaların Çöp’e taşındığını ve alanın Çöp boşaltılınca açıldığını söyler.
+- **Disk Temizleyici:** Arşivleme, klasörü silmeden önce arşivin kaydını yazar; neredeyse dolu bir disk artık bir arşivi listesiz bırakamaz.
 
 ## 1.3.5 — December 8, 2026
 
