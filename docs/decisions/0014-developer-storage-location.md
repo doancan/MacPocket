@@ -72,9 +72,14 @@ download caches, not DerivedData or the compilation cache.
    counted: Xcode Service keeps them alive long after Xcode quits, and a build they run mid-copy changes the
    source, which the copy check catches. The check runs again right before the switch and before a deletion.
 2. Data the tool cannot rebuild cheaply (Archives, Ollama and Hugging Face models, PyTorch, Playwright, Gradle,
-   Go modules) is copied with `ditto` into a `.partial` folder, verified by file count and logical bytes, and only
-   then renamed into place. Rebuildable caches (DerivedData, Compilation Cache, Go build cache, npm and Homebrew
-   caches) can instead be switched without copying. A source with any part that cannot be read is not copied.
+   Go modules) is copied with `ditto --norsrc --extattr --acl --qtn` into a `.partial` folder, verified by file
+   count and logical bytes, and only then renamed into place. Plain `ditto` would merge regular files named `._*`
+   (Playwright's Core ML bundles ship `._metadata.json`) into their neighbours as AppleDouble metadata; this mode
+   copies every name and keeps hard links, permissions, ACLs and extended attributes, leaving out only resource
+   forks and Finder info. A failed verification names the first differing path, and a failed copy removes the
+   partial copy and the folders it created on the volume. Rebuildable caches (DerivedData, Compilation Cache, Go
+   build cache, npm and Homebrew caches) can instead be switched without copying. A source with any part that
+   cannot be read is not copied.
    On the volume no link is followed: each folder down to the tool's folder is created one at a time and must be
    a real folder on that volume; the speed measurement uses a uniquely named file opened with `O_EXCL` and
    `O_NOFOLLOW` and checked to be a regular file on the volume.
