@@ -160,12 +160,14 @@ public struct ForgottenStopReport: Equatable, Sendable {
 /// - SIGTERM goes to the leaves first and the root last, so a supervisor does not restart what was just stopped;
 ///   after `terminationGrace` whatever still has its identity gets SIGKILL.
 /// A simulator is shut down with simctl; its daemons are never signalled. A stop the person did not confirm in the app
-/// (an automatic one, or Stop in a notification) that would reach a container VM (Docker, OrbStack), recorded or found
-/// in the live tree, is refused as a whole.
+/// (an automatic one, or Stop in a notification) that would reach a container VM (Docker, OrbStack) or work held in
+/// memory (a notebook kernel, a model server), recorded or found in the live tree, is refused as a whole. A `python`
+/// whose arguments cannot be read then counts as a kernel.
 public struct ForgottenStopper: Sendable {
     private let table: any ProcessTableReading
     private let signals: any ProcessSignaling & Sendable
     private let simulators: any SimulatorControlling
+    private let arguments: any ProcessArgumentsReading
     private let ownPID: Int32
     private let userID: UInt32
     private let protectedPaths: [String]
@@ -176,12 +178,14 @@ public struct ForgottenStopper: Sendable {
     public init(table: any ProcessTableReading = DarwinProcessTable(),
                 signals: any ProcessSignaling & Sendable = DarwinProcessSignaler(),
                 simulators: any SimulatorControlling = DarwinSimulatorControl(),
+                arguments: any ProcessArgumentsReading = DarwinProcessArguments(),
                 ownPID: Int32 = getpid(), userID: UInt32 = getuid(), protectedPaths: [String],
                 terminationGrace: Duration = .seconds(5), pollInterval: Duration = .milliseconds(100),
                 simulatorGrace: Duration = .seconds(15)) {
         self.table = table
         self.signals = signals
         self.simulators = simulators
+        self.arguments = arguments
         self.ownPID = ownPID
         self.userID = userID
         self.protectedPaths = protectedPaths
@@ -190,7 +194,8 @@ public struct ForgottenStopper: Sendable {
         self.simulatorGrace = simulatorGrace
     }
 
-    /// - Parameter confirmed: the person confirmed this stop in the app. Only such a stop may reach a container VM.
+    /// - Parameter confirmed: the person confirmed this stop in the app. Only such a stop may reach a container VM or
+    ///   work held in memory.
     public func stop(_ finding: ForgottenFinding, confirmed: Bool = true) async -> ForgottenStopReport {
         if let simulator = finding.simulator, simulator.launchdPID == finding.key.root.pid,
            finding.allowedActions.contains(.shutdownSimulator(udid: simulator.udid)) {
@@ -256,7 +261,7 @@ public struct ForgottenStopper: Sendable {
         }
         if results[finding.key.root.pid] == nil { results[finding.key.root.pid] = (finding.key.root, .alreadyGone) }
         let rootPID = finding.key.root.pid
-        if !confirmed && (finding.needsExplicitConfirmation || targets.contains { Self.isVirtualMachine($0.row) }) {
+        if !confirmed && (finding.needsExplicitConfirmation || targets.contains { needsConfirmation($0.row) }) {
             for target in targets { results[target.row.pid] = (target.row.identity, .refused) }
             return Self.report(results, rootPID: rootPID)
         }
@@ -323,8 +328,14 @@ public struct ForgottenStopper: Sendable {
 
     private static func isAppBundle(_ path: String) -> Bool { path.contains(".app/Contents/MacOS/") }
 
-    private static func isVirtualMachine(_ row: ProcessTableRow) -> Bool {
-        ForgottenPreset.recognize(executablePath: row.identity.executablePath)?.isVirtualMachine == true
+    /// A container VM or work held in memory, read again now: the finding may predate it (a kernel started since).
+    /// Arguments that cannot be read count as such work, so an unconfirmed stop never guesses.
+    private func needsConfirmation(_ row: ProcessTableRow) -> Bool {
+        let path = row.identity.executablePath
+        if ForgottenPreset.recognize(executablePath: path)?.needsExplicitConfirmation == true { return true }
+        guard ForgottenPreset.needsArguments(executablePath: path) else { return false }
+        guard let vector = arguments.arguments(of: row.pid) else { return true }
+        return ForgottenPreset.recognize(arguments: vector)?.needsExplicitConfirmation == true
     }
 
     /// launchd, MacPocket and every ancestor of MacPocket: stopping one would take MacPocket (or the session) down.

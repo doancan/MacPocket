@@ -83,6 +83,11 @@ daemons, Jupyter kernels, local model servers (Ollama, LM Studio) and container 
   automatically, whatever its category's policy, and its notification offers no Stop. The app asks with a plain alert
   (no "Don't ask again") that names the data loss. The stopper refuses any stop not confirmed in the app whose live
   tree reaches such a process.
+- **Work held in memory is stopped only by the person, wherever it sits.** A notebook kernel or a model server as any
+  member of a group (a kernel under `jupyter lab` included) makes the whole group need the in-app confirmation, which
+  names the loss. The kernel is recognised by `-m ipykernel_launcher`, `-m ipykernel`, the `ipykernel_launcher.py`
+  path or the `jupyter-kernel` script. Before an unconfirmed stop the stopper reads the live tree's `python` and `java`
+  arguments again and refuses when one is a kernel or cannot be read.
 
 Consequences: the argument read costs one `sysctl` per new `java`/`python` run, inside the guard's measured pass.
 Docker's and OrbStack's guests run in Apple's `com.apple.Virtualization.VirtualMachine` service under `/System`, which

@@ -272,6 +272,9 @@ public struct ForgottenFinding: Identifiable, Equatable, Sendable {
     public let preset: ForgottenPreset?
     /// A member is a container VM (Docker, OrbStack): never stopped automatically, nor from a notification.
     public let containsVirtualMachine: Bool
+    /// The first member, root included, that holds work in memory (a notebook kernel under a Jupyter server, a model
+    /// server under a script), wherever it sits in the tree; nil when none does.
+    public let heldWork: ForgottenPreset?
     public let memberCount: Int
     /// Resident memory of the members that could be read, from the last snapshot; nil when none could.
     public let residentBytes: UInt64?
@@ -297,7 +300,8 @@ public struct ForgottenFinding: Identifiable, Equatable, Sendable {
     public var id: ForgottenGroupKey { key }
 
     public init(key: ForgottenGroupKey, category: ForgottenCategory, title: String, executablePath: String,
-                preset: ForgottenPreset? = nil, containsVirtualMachine: Bool = false, memberCount: Int,
+                preset: ForgottenPreset? = nil, containsVirtualMachine: Bool = false, heldWork: ForgottenPreset? = nil,
+                memberCount: Int,
                 residentBytes: UInt64? = nil, cpuPercent: Double, runningFor: TimeInterval, highSince: Date, supervisor: String?,
                 restartsItself: Bool, allowedActions: Set<ForgottenAction>, members: [ProcessIdentity], simulator: BootedSimulator?,
                 exemptionTarget: ForgottenExemption.Target) {
@@ -307,6 +311,7 @@ public struct ForgottenFinding: Identifiable, Equatable, Sendable {
         self.executablePath = executablePath
         self.preset = preset
         self.containsVirtualMachine = containsVirtualMachine
+        self.heldWork = heldWork
         self.memberCount = memberCount
         self.residentBytes = residentBytes
         self.cpuPercent = cpuPercent
@@ -325,9 +330,11 @@ public struct ForgottenFinding: Identifiable, Equatable, Sendable {
         allowedActions.first { if case .shutdownSimulator = $0 { true } else { $0 == .stop } }
     }
 
-    /// A container VM, a model server or a notebook kernel: stopping it loses work, so only a confirmation in the
-    /// app stops it.
-    public var needsExplicitConfirmation: Bool { containsVirtualMachine || preset?.needsExplicitConfirmation == true }
+    /// A container VM, a model server or a notebook kernel, as the root or anywhere below it: stopping it loses work,
+    /// so only a confirmation in the app stops it.
+    public var needsExplicitConfirmation: Bool {
+        containsVirtualMachine || heldWork != nil || preset?.needsExplicitConfirmation == true
+    }
 
     /// True when the guard may stop it without asking: its category is set to automatic, nothing supervises it,
     /// it has not proven to come back, it holds no container VM or work in memory, and it can be stopped at all.

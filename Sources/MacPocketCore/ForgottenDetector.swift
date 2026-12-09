@@ -176,7 +176,7 @@ public struct ForgottenDetector: Sendable {
         let stops = automaticStops[Self.respawnKey(group.key, executablePath: root.command, preset: group.preset)]?.count ?? 0
         return ForgottenFinding(
             key: group.key, category: group.category, title: title, executablePath: root.command, preset: group.preset,
-            containsVirtualMachine: group.containsVirtualMachine, memberCount: group.members.count,
+            containsVirtualMachine: group.containsVirtualMachine, heldWork: group.heldWork, memberCount: group.members.count,
             residentBytes: group.residentBytes, cpuPercent: cpu, runningFor: max(0, now.timeIntervalSince(started)),
             highSince: highSince, supervisor: group.supervisor, restartsItself: stops >= Self.respawnLimit,
             allowedActions: actions, members: group.members.map(\.identity), simulator: group.simulator,
@@ -206,6 +206,8 @@ struct ForgottenGroup {
     var preset: ForgottenPreset? = nil
     /// Any member is a container VM, wherever it sits in the tree.
     var containsVirtualMachine = false
+    /// The first member, root first, that holds work in memory, wherever it sits in the tree.
+    var heldWork: ForgottenPreset? = nil
     /// Sum of the members whose memory could be read; nil when none could.
     var residentBytes: UInt64? = nil
 }
@@ -274,11 +276,14 @@ struct ForgottenGrouping {
         for (rootPID, members) in treeMembers {
             guard let root = byPID[rootPID] else { continue }
             let category = members.map { Self.category(of: $0.command) }.max { $0.priority < $1.priority } ?? .other
+            let ordered = Self.rootFirst(members, root: rootPID)
+            let presets = ordered.compactMap { preset(of: $0) }
             result.append(ForgottenGroup(key: ForgottenGroupKey(root: root.identity), root: root,
-                                         members: Self.rootFirst(members, root: rootPID), category: category, simulator: nil,
+                                         members: ordered, category: category, simulator: nil,
                                          supervisor: supervisor(above: root), cpu: Self.cpu(of: members),
                                          preset: preset(of: root),
-                                         containsVirtualMachine: members.contains { preset(of: $0)?.isVirtualMachine == true },
+                                         containsVirtualMachine: presets.contains { $0.isVirtualMachine },
+                                         heldWork: presets.first { $0.holdsWorkInMemory },
                                          residentBytes: Self.residentBytes(of: members)))
         }
         return result

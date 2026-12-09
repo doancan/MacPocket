@@ -6225,7 +6225,7 @@
 "Docker sanal makinesi" = "Docker virtual machine";
 "OrbStack sanal makinesi" = "OrbStack virtual machine";
 "Yüklü model bellekten çıkar; yarım kalan yanıtlar kaybolur. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz." = "The loaded model is unloaded from memory; unfinished responses are lost. MacPocket never stops this on its own.";
-"Çalışan notebook durumu kaybolur: değişkenler ve yüklenen veriler yeniden hesaplanmalı. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz." = "The running notebook’s state is lost: variables and loaded data must be computed again. MacPocket never stops this on its own.";
+"Jupyter çekirdeği de durur ve kaydedilmemiş notebook durumu kaybolur: değişkenler ve yüklenen veriler yeniden hesaplanmalı. MacPocket bunu hiçbir zaman kendiliğinden durdurmaz." = "The Jupyter kernel stops too, and unsaved notebook state is lost: variables and loaded data must be computed again. MacPocket never stops this on its own.";
 "Aygıt Klasörünü Finder’da Göster" = "Show Device Folder in Finder";
 "Aygıtı Sil…" = "Delete Device…";
 "Açık aygıtta" = "On a running device";

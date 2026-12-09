@@ -51,6 +51,12 @@ final class ForgottenPresetTests: XCTestCase {
         XCTAssertNil(ForgottenPreset.recognize(arguments: ["java", "-Dmain=org.gradle.launcher.daemon.bootstrap.GradleDaemon", "App"]),
                      "part of another argument is not the main class")
         XCTAssertNil(ForgottenPreset.recognize(arguments: ["python3", "notes_about_ipykernel_launcher.txt"]))
+        XCTAssertEqual(ForgottenPreset.recognize(arguments: ["python3", "-m", "ipykernel", "-f", "k.json"]), .jupyterKernel)
+        XCTAssertEqual(ForgottenPreset.recognize(arguments: ["python3", "/opt/homebrew/bin/jupyter-kernel", "--kernel=python3"]),
+                       .jupyterKernel, "`jupyter kernel` runs as the jupyter-kernel script")
+        XCTAssertNil(ForgottenPreset.recognize(arguments: ["python3", "-m", "pip", "install", "ipykernel"]),
+                     "installing the package is not a kernel")
+        XCTAssertNil(ForgottenPreset.recognize(arguments: ["python3", "/opt/homebrew/bin/jupyter-lab"]), "the server itself")
         XCTAssertNil(ForgottenPreset.recognize(arguments: []))
     }
 
