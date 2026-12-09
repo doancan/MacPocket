@@ -7,6 +7,14 @@ public enum DevServerKind: String, CaseIterable, Sendable {
     case vite = "Vite"
     case metro = "Metro"
     case storybook = "Storybook"
+    case astro = "Astro"
+    case nuxt = "Nuxt"
+    case remix = "Remix"
+    case angular = "Angular"
+    case svelteKit = "SvelteKit"
+    case webpack = "webpack"
+    case parcel = "Parcel"
+    case bun = "Bun"
     case rails = "Rails"
     case django = "Django"
     case flask = "Flask"
@@ -30,7 +38,11 @@ public enum DevServerKind: String, CaseIterable, Sendable {
     /// the result is kept: a command line can carry tokens or passwords and is never stored or shown.
     public static func detect(command: String, commandLine: String) -> DevServerKind? {
         let words = commandLine.split(whereSeparator: \.isWhitespace).map { String($0) }
-        let names = words.map { ($0 as NSString).lastPathComponent.lowercased() }
+        // `node_modules/.bin/ng` and `@angular/cli/bin/ng.js` are the same tool.
+        let names = words.map { word -> String in
+            let name = (word as NSString).lastPathComponent.lowercased()
+            return [".js", ".mjs", ".cjs"].first(where: name.hasSuffix).map { String(name.dropLast($0.count)) } ?? name
+        }
         let line = commandLine.lowercased()
         let process = command.lowercased()
         func runs(_ name: String, _ subcommands: Set<String> = []) -> Bool {
@@ -45,7 +57,19 @@ public enum DevServerKind: String, CaseIterable, Sendable {
         }
         if runs("storybook") || runs("start-storybook") || line.contains("/storybook/bin/") { return .storybook }
         if runs("react-native", ["start"]) || runs("expo", ["start"]) || runs("metro") || line.contains("/metro/src/") { return .metro }
+        if runs("astro", ["dev", "preview", "start"]) { return .astro }
+        if runs("nuxt", ["dev", "preview"]) || runs("nuxi", ["dev", "preview"]) { return .nuxt }
+        if runs("remix", ["dev", "vite:dev"]) || runs("remix-serve") { return .remix }
+        if runs("ng", ["serve", "s"]) { return .angular }
+        if runs("svelte-kit", ["dev", "preview"]) { return .svelteKit }
+        if runs("webpack", ["serve", "server"]) || runs("webpack-dev-server") || line.contains("/webpack-dev-server/bin/") { return .webpack }
+        if runs("parcel") && !runs("parcel", ["build", "watch"]) { return .parcel }
         if runs("vite") || line.contains("/vite/bin/") { return .vite }
+        // Bun's own dev servers: `bun run dev`, `bun dev`, or a script under `bun --hot` / `bun --watch`. A tool Bun
+        // runs for a framework is named above and wins.
+        if process == "bun" || names.first == "bun" {
+            if runs("bun", ["dev"]) || names.contains("--hot") || names.contains("--watch") { return .bun }
+        }
         // `bin/rails server` runs Puma in the same process, which retitles itself "puma 6.4.2 (tcp://…) [app]".
         if runs("rails", ["s", "server"]) || line.contains("/bin/rails server") || names.first == "puma" { return .rails }
         if runs("manage.py", ["runserver"]) || runs("django-admin", ["runserver"]) { return .django }
