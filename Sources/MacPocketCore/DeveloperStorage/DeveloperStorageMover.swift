@@ -3,7 +3,8 @@ import Foundation
 public enum DeveloperStorageCopyError: Error, LocalizedError, Equatable {
     case destinationNotEmpty(String)
     case copyFailed(String)
-    case verificationFailed
+    /// `firstDifference`: the first path, relative to the copied folder, that differs between source and copy.
+    case verificationFailed(firstDifference: String?)
     case sourceChanged
     case notOnVolume(String)
     case sourceIsLink(String)
@@ -15,7 +16,9 @@ public enum DeveloperStorageCopyError: Error, LocalizedError, Equatable {
         switch self {
         case .destinationNotEmpty(let path): String(localized: "Hedef klasör boş değil: \(path)")
         case .copyFailed(let detail): String(localized: "Kopyalama başarısız oldu: \(detail)")
-        case .verificationFailed: String(localized: "Kopya doğrulanamadı (dosya sayısı ya da boyut tutmuyor); ayar değiştirilmedi.")
+        case .verificationFailed(let path?):
+            String(localized: "Kopya doğrulanamadı: \(path) kopyada kaynaktakiyle aynı değil; ayar değiştirilmedi.")
+        case .verificationFailed(nil): String(localized: "Kopya doğrulanamadı (dosya sayısı ya da boyut tutmuyor); ayar değiştirilmedi.")
         case .sourceChanged: String(localized: "Veri kopyalanırken değişti; ayar değiştirilmedi. Araç kapalıyken yeniden dene.")
         case .notOnVolume(let path): String(localized: "Hedef seçilen diskte değil: \(path)")
         case .sourceIsLink(let path): String(localized: "Kaynak bir sembolik bağlantı; MacPocket bağlantıları taşımaz: \(path)")
@@ -29,7 +32,8 @@ public enum DeveloperStorageCopyError: Error, LocalizedError, Equatable {
 }
 
 /// Copies a tool's data to the volume: into a `.partial` folder first, verified by file count and logical
-/// bytes against the source before and after, and only then renamed into place. The source is never changed.
+/// bytes against the source before and after, and only then renamed into place. The source is never changed, and
+/// a copy that fails removes the folders it created on the way.
 public struct DeveloperStorageMover: Sendable {
     public typealias CommandRunner = @Sendable (_ executable: String, _ arguments: [String]) async -> (status: Int32, message: String)
 
@@ -52,29 +56,48 @@ public struct DeveloperStorageMover: Sendable {
     @discardableResult
     public func copy(from source: String, to destination: String, within volumeRoot: String? = nil) async throws -> DeveloperStorageFingerprint? {
         if (try? FileManager.default.destinationOfSymbolicLink(atPath: source)) != nil { throw DeveloperStorageCopyError.sourceIsLink(source) }
-        if let volumeRoot {
-            // The destination itself appears only when the verified copy is renamed into place.
-            try Self.makeFolders(to: (destination as NSString).deletingLastPathComponent, within: volumeRoot)
-            var info = stat()
-            if lstat(destination, &info) == 0, info.st_mode & S_IFMT != S_IFDIR { throw DeveloperStorageCopyError.unsafeDestination(destination) }
+        var created: [String] = []
+        do {
+            if let volumeRoot {
+                // The destination itself appears only when the verified copy is renamed into place.
+                created = try Self.makeFolders(to: (destination as NSString).deletingLastPathComponent, within: volumeRoot)
+                var info = stat()
+                if lstat(destination, &info) == 0, info.st_mode & S_IFMT != S_IFDIR { throw DeveloperStorageCopyError.unsafeDestination(destination) }
+            }
+            guard FileManager.default.fileExists(atPath: source) else {
+                created += try prepare(destination)
+                try FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
+                return nil
+            }
+            let before = try Self.readableFingerprint(of: source)
+            if try isNonEmptyFolder(destination), Self.fingerprint(of: destination) == before { return before }
+            created += try prepare(destination)
+            try await copyVerified(source, to: destination, matching: before)
+            return before
+        } catch {
+            Self.removeEmptyFolders(created)
+            throw error
         }
-        guard FileManager.default.fileExists(atPath: source) else {
-            try prepare(destination)
-            try FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
-            return nil
-        }
-        let before = try Self.readableFingerprint(of: source)
-        if try isNonEmptyFolder(destination), Self.fingerprint(of: destination) == before { return before }
-        try prepare(destination)
+    }
+
+    /// `--norsrc` with `--extattr --acl --qtn`: by default ditto takes a regular file named `._name` for an
+    /// AppleDouble companion and merges it into `name`'s metadata, so files with such names (Core ML bundles in
+    /// Playwright's browsers ship `._metadata.json`) would vanish from the copy. This mode copies every name as
+    /// it is and keeps hard links, permissions, ACLs and extended attributes; only the legacy resource fork and
+    /// Finder info, which developer tools do not use, are not copied.
+    static let dittoArguments = ["--norsrc", "--extattr", "--acl", "--qtn"]
+
+    private func copyVerified(_ source: String, to destination: String, matching before: DeveloperStorageFingerprint) async throws {
         // A name of its own, so nothing that happens to sit next to the destination is touched.
         let partial = destination + ".partial-" + UUID().uuidString.prefix(8)
-        let copied = await run("/usr/bin/ditto", [source, partial])
+        let copied = await run("/usr/bin/ditto", Self.dittoArguments + [source, partial])
         guard copied.status == 0 else { throw discarding(partial, after: .copyFailed(copied.message)) }
         guard Self.fingerprint(of: source) == before else { throw discarding(partial, after: .sourceChanged) }
-        guard Self.fingerprint(of: partial) == before else { throw discarding(partial, after: .verificationFailed) }
+        guard Self.fingerprint(of: partial) == before else {
+            throw discarding(partial, after: .verificationFailed(firstDifference: Self.firstDifference(between: source, and: partial)))
+        }
         // rename(2) replaces an empty folder and fails if anything was written there meanwhile.
         guard rename(partial, destination) == 0 else { throw discarding(partial, after: .destinationNotEmpty(destination)) }
-        return before
     }
 
     /// Removes an unfinished copy. When even that fails, the error says where the leftover is.
@@ -94,12 +117,19 @@ public struct DeveloperStorageMover: Sendable {
 
     /// Creates the folder a switched tool starts filling.
     public func createFolder(_ destination: String, within volumeRoot: String? = nil) throws {
-        if let volumeRoot { try Self.makeFolders(to: destination, within: volumeRoot) }
-        try prepare(destination)
-        try FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
+        var created: [String] = []
+        do {
+            if let volumeRoot { created = try Self.makeFolders(to: destination, within: volumeRoot) }
+            created += try prepare(destination)
+            try FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
+        } catch {
+            Self.removeEmptyFolders(created)
+            throw error
+        }
     }
 
-    private func prepare(_ destination: String) throws {
+    /// Checks that `destination` is free and creates its missing parent folders; returns the ones it created.
+    private func prepare(_ destination: String) throws -> [String] {
         var isDirectory: ObjCBool = false
         if FileManager.default.fileExists(atPath: destination, isDirectory: &isDirectory) {
             guard isDirectory.boolValue, try FileManager.default.contentsOfDirectory(atPath: destination).allSatisfy({ $0 == ".DS_Store" }) else {
@@ -108,13 +138,43 @@ public struct DeveloperStorageMover: Sendable {
             // Finder's view settings would stop the rename that puts the copy in place.
             try? FileManager.default.removeItem(atPath: destination + "/.DS_Store")
         }
-        try FileManager.default.createDirectory(atPath: (destination as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        return try Self.createMissingFolders((destination as NSString).deletingLastPathComponent)
+    }
+
+    /// Creates `path` with its missing parents and returns the folders created, outermost first.
+    private static func createMissingFolders(_ path: String) throws -> [String] {
+        var missing: [String] = []
+        var current = path
+        while !current.isEmpty, current != "/", !FileManager.default.fileExists(atPath: current) {
+            missing.insert(current, at: 0)
+            current = (current as NSString).deletingLastPathComponent
+        }
+        // One mkdir(2) at a time, so only folders this call made are reported, also when it stops partway.
+        var created: [String] = []
+        for folder in missing {
+            if mkdir(folder, 0o755) == 0 {
+                created.append(folder)
+            } else if errno != EEXIST {
+                let reason = String(cString: strerror(errno))
+                removeEmptyFolders(created)
+                throw DeveloperStorageCopyError.copyFailed(reason + ": " + folder)
+            }
+        }
+        return created
+    }
+
+    /// Removes folders this copy created, innermost first, with rmdir(2): a folder that holds anything (another
+    /// tool's data, a partial copy that could not be removed) stays.
+    private static func removeEmptyFolders(_ folders: [String]) {
+        for folder in folders.reversed() { rmdir(folder) }
     }
 
     /// Creates the folders from `volumeRoot` down to `path` one at a time, never following a link: each one
     /// must be a real folder on the same device as `volumeRoot`, so a link planted on the volume (say, the
     /// "MacPocket Developer" folder pointing into the home folder) cannot redirect what MacPocket writes.
-    static func makeFolders(to path: String, within volumeRoot: String) throws {
+    /// Returns the folders it created, outermost first; when it fails, it removes them again.
+    @discardableResult
+    static func makeFolders(to path: String, within volumeRoot: String) throws -> [String] {
         // Plain string comparison: standardizingPath drops "/private" only from paths that exist.
         let root = volumeRoot.hasSuffix("/") ? String(volumeRoot.dropLast()) : volumeRoot
         let components = path.hasPrefix(root + "/") ? path.dropFirst(root.count + 1).split(separator: "/") : []
@@ -124,17 +184,30 @@ public struct DeveloperStorageMover: Sendable {
         var rootInfo = stat()
         guard stat(root, &rootInfo) == 0 else { throw DeveloperStorageCopyError.notOnVolume(path) }
         var current = root
-        for component in components {
-            current += "/" + component
-            var info = stat()
-            if lstat(current, &info) != 0 {
-                guard errno == ENOENT, mkdir(current, 0o755) == 0 || errno == EEXIST, lstat(current, &info) == 0 else {
-                    throw DeveloperStorageCopyError.copyFailed(String(cString: strerror(errno)) + ": " + current)
+        var created: [String] = []
+        do {
+            for component in components {
+                current += "/" + component
+                var info = stat()
+                if lstat(current, &info) != 0 {
+                    guard errno == ENOENT else { throw DeveloperStorageCopyError.copyFailed(String(cString: strerror(errno)) + ": " + current) }
+                    if mkdir(current, 0o755) == 0 {
+                        created.append(current)
+                    } else if errno != EEXIST {
+                        throw DeveloperStorageCopyError.copyFailed(String(cString: strerror(errno)) + ": " + current)
+                    }
+                    guard lstat(current, &info) == 0 else {
+                        throw DeveloperStorageCopyError.copyFailed(String(cString: strerror(errno)) + ": " + current)
+                    }
                 }
+                guard info.st_mode & S_IFMT == S_IFDIR else { throw DeveloperStorageCopyError.unsafeDestination(current) }
+                guard info.st_dev == rootInfo.st_dev else { throw DeveloperStorageCopyError.notOnVolume(current) }
             }
-            guard info.st_mode & S_IFMT == S_IFDIR else { throw DeveloperStorageCopyError.unsafeDestination(current) }
-            guard info.st_dev == rootInfo.st_dev else { throw DeveloperStorageCopyError.notOnVolume(current) }
+        } catch {
+            removeEmptyFolders(created)
+            throw error
         }
+        return created
     }
 
     // MARK: Fingerprint
@@ -159,6 +232,40 @@ public struct DeveloperStorageMover: Sendable {
             return .proceed
         }
         return started && complete ? result : nil
+    }
+
+    /// The first path, relative to the compared folders and in sorted order, that is missing on one side or differs
+    /// in kind or logical size: what a failed verification names. Nil when either side cannot be walked completely
+    /// or no single path differs.
+    static func firstDifference(between source: String, and copy: String) -> String? {
+        guard let original = inventory(of: source), let copied = inventory(of: copy) else { return nil }
+        return Set(original.keys).union(copied.keys).sorted().first { original[$0] != copied[$0] }
+    }
+
+    private struct InventoryItem: Equatable {
+        let kind: WalkEntry.Kind
+        let bytes: Int64
+    }
+
+    /// Relative path to kind and logical size, walked the same way as ``fingerprint(of:)``.
+    private static func inventory(of folder: String) -> [String: InventoryItem]? {
+        let root = folder.hasSuffix("/") && folder.count > 1 ? String(folder.dropLast()) : folder
+        var items: [String: InventoryItem] = [:]
+        var complete = true
+        let started = TreeWalker.walk(root) { entry in
+            switch entry.kind {
+            case .unreadable:
+                complete = false
+                return .stop
+            case .directoryPost: return .proceed
+            default: break
+            }
+            guard entry.level > 0 else { return .proceed }
+            let relative = String(entry.path.dropFirst(root.count + 1))
+            items[relative] = InventoryItem(kind: entry.kind, bytes: entry.kind == .file ? entry.logicalBytes : 0)
+            return .proceed
+        }
+        return started && complete ? items : nil
     }
 
     static func readableFingerprint(of path: String) throws -> DeveloperStorageFingerprint {

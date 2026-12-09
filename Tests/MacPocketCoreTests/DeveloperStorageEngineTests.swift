@@ -236,18 +236,85 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: destination + ".partial"))
     }
 
+    @Test func copiesEveryNameExactlyIncludingDotUnderscoreFilesLinksAndHardLinks() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appending(path: "ms-playwright")
+        let bundle = source.appending(path: "webkit-1/Filter.mlmodelc")
+        try FileManager.default.createDirectory(at: bundle.appending(path: "model/weights"), withIntermediateDirectories: true)
+        // Regular files whose names only look like AppleDouble companions; ditto's default mode merges them away.
+        let files = ["Filter.mlmodelc/metadata.json": "{}", "Filter.mlmodelc/._metadata.json": "real data, not AppleDouble",
+                     "Filter.mlmodelc/._lonely": "no companion", "Filter.mlmodelc/model/weights/._w.bin": "weights",
+                     "Filter.mlmodelc/model/._weights": "beside a folder"]
+        for (path, text) in files { try Data(text.utf8).write(to: source.appending(path: "webkit-1/" + path)) }
+        try FileManager.default.createSymbolicLink(atPath: bundle.appending(path: "current").path, withDestinationPath: "metadata.json")
+        try FileManager.default.createSymbolicLink(atPath: bundle.appending(path: "dangling").path, withDestinationPath: "/nonexistent/x")
+        try FileManager.default.createSymbolicLink(atPath: source.appending(path: "home").path, withDestinationPath: root.path)
+        try FileManager.default.linkItem(atPath: bundle.appending(path: "metadata.json").path, toPath: bundle.appending(path: "hard.json").path)
+        let attribute = Array("kept".utf8)
+        #expect(setxattr(bundle.appending(path: "metadata.json").path, "com.macpocket.test", attribute, attribute.count, 0, 0) == 0)
+        let destination = root.appending(path: "Volume/MacPocket Developer/Playwright").path
+
+        try await DeveloperStorageMover().copy(from: source.path, to: destination)
+
+        #expect(DeveloperStorageMover.fingerprint(of: destination) == DeveloperStorageMover.fingerprint(of: source.path))
+        for (path, text) in files {
+            #expect(try String(contentsOfFile: destination + "/webkit-1/" + path, encoding: .utf8) == text, "\(path)")
+        }
+        let copiedBundle = destination + "/webkit-1/Filter.mlmodelc"
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: copiedBundle + "/current") == "metadata.json")
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: copiedBundle + "/dangling") == "/nonexistent/x")
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: destination + "/home") == root.path, "a link is not followed")
+        var original = stat(), linked = stat()
+        #expect(lstat(copiedBundle + "/metadata.json", &original) == 0 && lstat(copiedBundle + "/hard.json", &linked) == 0)
+        #expect(original.st_ino == linked.st_ino, "hard links stay hard links")
+        var copiedAttribute = [UInt8](repeating: 0, count: 16)
+        let length = getxattr(copiedBundle + "/metadata.json", "com.macpocket.test", &copiedAttribute, copiedAttribute.count, 0, 0)
+        #expect(length == attribute.count && Array(copiedAttribute.prefix(max(0, length))) == attribute, "extended attributes are kept")
+    }
+
     @Test func aCopyThatDoesNotMatchIsDiscarded() async throws {
         let root = try temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let source = try makeTree(root.appending(path: "Archives"))
         let destination = root.appending(path: "Volume/Archives").path
         let lossy = DeveloperStorageMover { _, arguments in
-            try? FileManager.default.createDirectory(atPath: arguments[1], withIntermediateDirectories: true)
+            try? FileManager.default.createDirectory(atPath: arguments[arguments.count - 1], withIntermediateDirectories: true)
             return (0, "")
         }
-        await #expect(throws: DeveloperStorageCopyError.verificationFailed) { try await lossy.copy(from: source.path, to: destination) }
-        #expect(!FileManager.default.fileExists(atPath: destination))
-        #expect(!FileManager.default.fileExists(atPath: destination + ".partial"))
+        await #expect(throws: DeveloperStorageCopyError.verificationFailed(firstDifference: "a")) {
+            try await lossy.copy(from: source.path, to: destination)
+        }
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "Volume").path), "the folders it created are gone")
+    }
+
+    @Test func aFailedVerificationNamesTheFirstDifferenceAndRemovesOnlyWhatItCreated() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = try makeTree(root.appending(path: "ms-playwright"))
+        let volume = root.appending(path: "Volume")
+        try FileManager.default.createDirectory(at: volume, withIntermediateDirectories: true)
+        // Copies everything, then loses one nested file, the way ditto merged `._metadata.json` away.
+        let dropsOne = DeveloperStorageMover { executable, arguments in
+            let result = await DeveloperStorageMover.liveRunner(executable, arguments)
+            try? FileManager.default.removeItem(atPath: arguments[arguments.count - 1] + "/a/b/two.txt")
+            return result
+        }
+        let destination = volume.appending(path: "MacPocket Developer/Playwright").path
+        await #expect(throws: DeveloperStorageCopyError.verificationFailed(firstDifference: "a/b/two.txt")) {
+            try await dropsOne.copy(from: source.path, to: destination, within: volume.path)
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: volume.path).isEmpty,
+                "the partial copy and the MacPocket Developer folder it created are removed")
+        #expect(FileManager.default.fileExists(atPath: source.appending(path: "a/b/two.txt").path))
+
+        // A folder that was already there, with another tool's data, is left as it was.
+        let other = volume.appending(path: "MacPocket Developer/npm")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        await #expect(throws: DeveloperStorageCopyError.verificationFailed(firstDifference: "a/b/two.txt")) {
+            try await dropsOne.copy(from: source.path, to: destination, within: volume.path)
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: volume.appending(path: "MacPocket Developer").path) == ["npm"])
     }
 
     @Test func aFailedCopyLeavesNothingBehindAndARepeatedOneIsAccepted() async throws {
@@ -256,12 +323,12 @@ import Testing
         let source = try makeTree(root.appending(path: "Models"))
         let destination = root.appending(path: "Volume/Models").path
         let failing = DeveloperStorageMover { _, arguments in
-            try? FileManager.default.createDirectory(atPath: arguments[1], withIntermediateDirectories: true)
+            try? FileManager.default.createDirectory(atPath: arguments[arguments.count - 1], withIntermediateDirectories: true)
             return (1, "disk full")
         }
         await #expect(throws: DeveloperStorageCopyError.copyFailed("disk full")) { try await failing.copy(from: source.path, to: destination) }
-        let leftovers = try FileManager.default.contentsOfDirectory(atPath: root.appending(path: "Volume").path)
-        #expect(leftovers.isEmpty, "no .partial folder stays")
+        #expect(!FileManager.default.fileExists(atPath: root.appending(path: "Volume").path),
+                "neither the .partial folder nor the folder created for it stays")
         try await DeveloperStorageMover().copy(from: source.path, to: destination)
         try await DeveloperStorageMover().copy(from: source.path, to: destination)
         #expect(DeveloperStorageMover.fingerprint(of: destination) == DeveloperStorageMover.fingerprint(of: source.path),
@@ -539,7 +606,7 @@ import Testing
 
     @Test func aCopyThatFailsMidwayChangesNoSettingAndIsReported() async throws {
         let fixture = try fixture(ditto: { _, arguments in
-            try? FileManager.default.createDirectory(atPath: arguments[1] + "/half", withIntermediateDirectories: true)
+            try? FileManager.default.createDirectory(atPath: arguments[arguments.count - 1] + "/half", withIntermediateDirectories: true)
             return (1, "ditto: No space left on device")
         })
         defer { fixture.cleanUp() }
@@ -548,8 +615,8 @@ import Testing
         #expect(events.failures[.huggingFaceHub]?.contains("No space left") == true)
         #expect(try await fixture.settings.read(.huggingFaceHub) == nil)
         #expect(try fixture.store.load() == nil)
-        let leftovers = try FileManager.default.contentsOfDirectory(atPath: fixture.volume.url.path + "/MacPocket Developer")
-        #expect(leftovers.isEmpty, "the partial copy is removed: \(leftovers)")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.volume.url.path).isEmpty,
+                "the partial copy and the MacPocket Developer folder created for it are removed")
         #expect(try fixture.history.load().last?.outcome == .failed(events.failures[.huggingFaceHub] ?? ""))
     }
 

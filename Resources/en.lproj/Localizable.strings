@@ -6142,6 +6142,7 @@
 "Hedef klasör boş değil: %@" = "The destination folder isn’t empty: %@";
 "Kopyalama başarısız oldu: %@" = "Copying failed: %@";
 "Kopya doğrulanamadı (dosya sayısı ya da boyut tutmuyor); ayar değiştirilmedi." = "The copy couldn’t be verified (file count or size differs), so the setting wasn’t changed.";
+"Kopya doğrulanamadı: %@ kopyada kaynaktakiyle aynı değil; ayar değiştirilmedi." = "The copy couldn’t be verified: %@ differs from the original, so the setting wasn’t changed.";
 "Veri kopyalanırken değişti; ayar değiştirilmedi. Araç kapalıyken yeniden dene." = "The data changed while it was being copied, so the setting wasn’t changed. Try again while the tool is closed.";
 "Hedef seçilen diskte değil: %@" = "The destination isn’t on the chosen disk: %@";
 "Hedef yolda bir sembolik bağlantı ya da klasör olmayan bir öğe var; MacPocket oraya yazmaz: %@" = "The destination path has a symbolic link or an item that isn’t a folder; MacPocket won’t write there: %@";
