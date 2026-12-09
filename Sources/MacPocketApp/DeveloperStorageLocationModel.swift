@@ -21,6 +21,7 @@ final class DeveloperStorageLocationModel {
         case loading
         case moving(DeveloperStorageTool?)
         case undoing
+        case checkingUndo
         case deleting(DeveloperStorageTool)
     }
 
@@ -228,6 +229,35 @@ final class DeveloperStorageLocationModel {
         // Data whose old copy is gone and that the tool cannot rebuild is copied back before switching.
         let events = await service.engine.undo(tools, copyBack: true, mounted: volumes)
         await finish(events, success: String(localized: "Eski konumlar geri yüklendi. Harici diskteki veriler silinmedi."))
+    }
+
+    /// What undoing each tool would leave only on the drive, read before the undo confirmation opens.
+    private(set) var driveOnly: [DeveloperStorageTool: DeveloperStorageDriveOnlyData] = [:]
+
+    /// Compares the drive copy with the kept old copy for every tool undo would point back at it. Tools the
+    /// undo copies back whole, and caches the tool rebuilds, need no comparison.
+    func checkDriveOnlyData(_ tools: [DeveloperStorageTool]) async {
+        // A result from an earlier check must never stand in for this one; a missing result reads as unknown.
+        driveOnly = [:]
+        guard activity == .idle, let record else { return }
+        activity = .checkingUndo
+        defer { activity = .idle }
+        let entries = record.entries.filter { tools.contains($0.tool) && Self.leavesDataOnDrive($0) }
+        let engine = service.engine
+        let volumes = volumes
+        driveOnly = await withTaskGroup(of: (DeveloperStorageTool, DeveloperStorageDriveOnlyData).self) { group in
+            for entry in entries {
+                group.addTask(priority: .userInitiated) { (entry.tool, engine.driveOnlyData(of: entry, in: record, mounted: volumes)) }
+            }
+            var results: [DeveloperStorageTool: DeveloperStorageDriveOnlyData] = [:]
+            for await (tool, data) in group { results[tool] = data }
+            return results
+        }
+    }
+
+    /// Undo copies back only what was deleted, and nothing for data the tool cannot rebuild whose old copy was kept.
+    static func leavesDataOnDrive(_ entry: DeveloperStorageEntry) -> Bool {
+        !entry.tool.isRebuildable && (!entry.oldCopyRemoved || entry.tool.oldCopyRemovableSubpaths != nil)
     }
 
     func deleteOldCopy(_ tool: DeveloperStorageTool) async {
