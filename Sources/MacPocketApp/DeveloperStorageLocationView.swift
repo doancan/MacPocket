@@ -108,7 +108,9 @@ struct DeveloperStorageLocationView: View {
             let more = items.count - Self.listedDriveOnlyItems
             let list = more > 0 ? String(localized: "\(shown) ve \(more) öğe daha") : shown
             return String(localized: "Geri kopyalanmaz: taşımadan sonra diske yazılanlar yalnız diskte kalır ve araç onları artık görmez: \(list).")
-        case .unknown?, nil:
+        case .unknown(let reason)?:
+            return String(localized: "Diskte yalnız orada olan veri olup olmadığı kontrol edilemedi (\(reason.explanation)). Taşımadan sonra diske yazılanlar geri kopyalanmaz; diskte kalır ve araç onları artık görmez.")
+        case nil:
             return String(localized: "Diskte yalnız orada olan veri olup olmadığı kontrol edilemedi. Taşımadan sonra diske yazılanlar geri kopyalanmaz; diskte kalır ve araç onları artık görmez.")
         }
     }

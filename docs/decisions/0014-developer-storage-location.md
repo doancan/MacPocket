@@ -103,7 +103,9 @@ cannot read a half-changed state. A setting that cannot be read is reported and 
 "not set". A tool whose variable the person sets in their own shell files (`~/.zshrc` and the like) is not
 offered: that assignment would win over MacPocket's block in their shells. The same holds for the variables that
 move a tool's default location while its setting is unset (`HF_HOME`, `XDG_CACHE_HOME`, `GOPATH`), and a shell file
-that exists but cannot be read blocks every tool it could affect. Shell files are only read, never written.
+that exists but cannot be read blocks every tool it could affect. Shell files are only read, never written. The
+value shown is taken from plain `export NAME=value` lines; an assignment inside a multi-line `if … fi` block is
+read as if it always ran, so the shown folder may be wrong there, while the tool stays blocked either way.
 
 ### Unplugging
 

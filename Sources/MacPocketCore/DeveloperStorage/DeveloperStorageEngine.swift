@@ -349,7 +349,7 @@ public actor DeveloperStorageEngine {
     public nonisolated func driveOnlyData(of entry: DeveloperStorageEntry, in record: DeveloperStorageRecord,
                                           mounted volumes: [SystemDataExternalVolumes.Volume],
                                           timeout: TimeInterval = DeveloperStorageDriveOnlyData.defaultTimeout) -> DeveloperStorageDriveOnlyData {
-        guard let mountPath = mountPath(of: record, in: volumes) else { return .unknown }
+        guard let mountPath = mountPath(of: record, in: volumes) else { return .unknown(.driveAway) }
         let started = now()
         // What the copy-back brings home (Gradle's caches after its old copy was deleted) is not left behind.
         let copiedBack = entry.oldCopyRemoved ? Set(entry.tool.oldCopyRemovableSubpaths ?? []) : []

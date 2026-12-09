@@ -6361,6 +6361,10 @@
 "Geri kopyalanmaz: taşımadan sonra diske yazılanlar yalnız diskte kalır ve araç onları artık görmez: %@." = "Nothing is copied back: what was written to the disk after the move stays only on the disk, and the tool no longer sees it: %@.";
 "Diskte yalnız orada olan veri olup olmadığı kontrol edilemedi. Taşımadan sonra diske yazılanlar geri kopyalanmaz; diskte kalır ve araç onları artık görmez." = "Couldn’t check whether the disk holds data that exists only there. Nothing written to the disk after the move is copied back; it stays on the disk, and the tool no longer sees it.";
 "Diskte yalnız orada olan veriler kontrol ediliyor…" = "Checking for data that exists only on the disk…";
+"Diskte yalnız orada olan veri olup olmadığı kontrol edilemedi (%@). Taşımadan sonra diske yazılanlar geri kopyalanmaz; diskte kalır ve araç onları artık görmez." = "Couldn’t check whether the disk holds data that exists only there (%@). Nothing written to the disk after the move is copied back; it stays on the disk, and the tool no longer sees it.";
+"disk takılı değil" = "the disk isn’t connected";
+"süre doldu" = "it took too long";
+"%@ okunamadı" = "couldn’t read %@";
 "Geliştirici diski takılı değil; başka araç taşımak için diski tak." = "The developer disk isn’t connected; connect it to move more tools.";
 "bu veri" = "this data";
 "Eski Konuma Geri Al…" = "Return to Old Location…";

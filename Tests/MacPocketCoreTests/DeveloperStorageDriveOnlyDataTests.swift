@@ -68,7 +68,7 @@ import Testing
         let trees = try Trees()
         defer { trees.cleanUp() }
         try FileManager.default.removeItem(at: trees.drive)
-        #expect(trees.find() == .unknown)
+        #expect(trees.find() == .unknown(.unreadable(trees.drive.path)))
     }
 
     @Test func runningOutOfTimeIsUnknown() throws {
@@ -78,7 +78,7 @@ import Testing
         let deadline = Date(timeIntervalSince1970: 10)
         let result = DeveloperStorageDriveOnlyData.find(driveFolder: trees.drive.path, keptFolder: trees.kept.path, movedAt: Self.movedAt,
                                                         deadline: deadline, now: { Date(timeIntervalSince1970: 11) })
-        #expect(result == .unknown)
+        #expect(result == .unknown(.timedOut))
     }
 
     @Test func anUnreadableFolderInsideTheDriveCopyIsUnknown() throws {
@@ -89,7 +89,19 @@ import Testing
         let locked = trees.drive.appending(path: "a/locked").path
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
-        #expect(trees.find() == .unknown)
+        guard case .unknown(.unreadable(let path)) = trees.find() else {
+            Issue.record("an unreadable folder must make the result unknown")
+            return
+        }
+        #expect(path.hasSuffix("/drive/a/locked"))
+    }
+
+    @Test func aFileWhoseSizeCannotBeReadIsNeverCountedAsEmpty() throws {
+        #expect(throws: DeveloperStorageDriveOnlyData.UnknownReason.unreadable("/d/f")) {
+            try DeveloperStorageDriveOnlyData.allocatedBytes(isRegularFile: true, allocated: nil, path: "/d/f")
+        }
+        #expect(try DeveloperStorageDriveOnlyData.allocatedBytes(isRegularFile: false, allocated: nil, path: "/d") == 0)
+        #expect(try DeveloperStorageDriveOnlyData.allocatedBytes(isRegularFile: true, allocated: 4_096, path: "/d/f") == 4_096)
     }
 
     @Test func theEngineSaysUnknownWhileTheRecordedDriveIsAwayOrAnotherDiskIsAtItsPath() throws {
@@ -110,9 +122,9 @@ import Testing
         let volume = SystemDataExternalVolumes.Volume(url: volumeRoot, isLocal: true, isInternal: false, isReadOnly: false, isRootFileSystem: false,
                                                       isTimeMachineDestination: false, uuid: "VOL", name: "Work", availableBytes: nil)
         #expect(engine.driveOnlyData(of: entry, in: record, mounted: [volume]).itemNames == ["models--a"])
-        #expect(engine.driveOnlyData(of: entry, in: record, mounted: []) == .unknown)
+        #expect(engine.driveOnlyData(of: entry, in: record, mounted: []) == .unknown(.driveAway))
         uuid.value = "OTHER"
-        #expect(engine.driveOnlyData(of: entry, in: record, mounted: [volume]) == .unknown, "the path must confirm the drive's UUID")
+        #expect(engine.driveOnlyData(of: entry, in: record, mounted: [volume]) == .unknown(.driveAway), "the path must confirm the drive's UUID")
     }
 }
 
