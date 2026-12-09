@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketCore
 @preconcurrency import ScreenCaptureKit
+import MacPocketShared
 import SwiftUI
 
 private actor ScrollImageAssembler {
@@ -150,7 +151,7 @@ final class ScrollingScreenshotSession: ObservableObject {
     #endif
 }
 
-private final class ScrollCaptureWindow: NSPanel, ScreenshotChrome { override var canBecomeKey: Bool { true } }
+private final class ScrollCaptureWindow: OverlayPanel, ScreenshotChrome { override var canBecomeKey: Bool { true } }
 private struct ScrollCaptureHUD: View {
     @ObservedObject var session: ScrollingScreenshotSession
     var body: some View {

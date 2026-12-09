@@ -1,8 +1,9 @@
 import AppKit
 import MacPocketCore
+import MacPocketShared
 import SwiftUI
 
-private final class DockPreviewWindow: NSPanel {
+private final class DockPreviewWindow: OverlayPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }

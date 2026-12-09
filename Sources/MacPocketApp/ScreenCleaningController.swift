@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Combine
 import MacPocketCore
+import MacPocketShared
 import SwiftUI
 
 extension CleaningColor {
@@ -205,7 +206,7 @@ extension ScreenCleaningController {
 }
 
 @MainActor
-private final class CleaningPanel: NSPanel {
+private final class CleaningPanel: OverlayPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }

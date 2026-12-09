@@ -215,8 +215,8 @@ final class PermissionDragHelper {
     }
 
     private func makePanel() -> NSPanel {
-        let panel = NSPanel(contentRect: CGRect(origin: .zero, size: Self.size),
-                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        let panel = OverlayPanel(contentRect: CGRect(origin: .zero, size: Self.size),
+                                 styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.backgroundColor = .clear

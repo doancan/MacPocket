@@ -2,6 +2,7 @@ import AppKit
 @preconcurrency import Carbon
 import Combine
 import MacPocketCore
+import MacPocketShared
 import SwiftUI
 
 /// Opt-in, reversible Carbon hotkey registrations; no passive key logging. Up to nine shortcuts, each with
@@ -1217,14 +1218,14 @@ struct WindowSwitcherPanelRoot: View {
 }
 
 @MainActor
-private final class SwitcherCardPanel: NSPanel {
+private final class SwitcherCardPanel: OverlayPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }
 
 /// Click-through, borderless window that draws the selected window's image over its real frame.
 @MainActor
-final class SwitcherPreviewPanel: NSPanel {
+final class SwitcherPreviewPanel: OverlayPanel {
     private let imageView = NSImageView()
 
     init() {

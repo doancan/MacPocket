@@ -242,7 +242,7 @@ private final class DisplayConfirmationPanel {
 
     func hide() { panel?.orderOut(nil) }
 
-    private final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
+    private final class KeyPanel: OverlayPanel { override var canBecomeKey: Bool { true } }
 }
 
 private struct DisplayConfirmationView: View {
