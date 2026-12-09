@@ -152,3 +152,112 @@ public enum LaunchdJobs {
         _ = try? await BoundedProcess.run("/bin/launchctl", ["bootout", "gui/\(uid)/\(label)"], timeout: 10)
     }
 }
+
+/// Go and some other tools write their caches read-only. A folder without write permission keeps its entries,
+/// so deleting such a tree stops halfway with a permission error although the person owns every file in it.
+/// This gives the owner read, write and search permission back on the folders they own, inside the item only.
+enum OwnedTreeAccess {
+    /// Adds `u+rwx` to the item's folder (and, with `recursive`, to every folder below it) where the person owns
+    /// the folder and lacks one of those bits. Works on descriptors from the parent down and never follows a
+    /// symbolic link: a link is never changed nor entered, and neither is a folder of another user or on another
+    /// volume. Files keep their modes; deleting a file needs only its folder to be writable.
+    /// - Returns: how many folders were changed.
+    @discardableResult
+    static func grantOwnerAccess(to url: URL, recursive: Bool, owner: uid_t = getuid()) throws -> Int {
+        let parent = open(url.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard parent >= 0 else { throw posixError() }
+        defer { close(parent) }
+        var info = stat()
+        guard fstatat(parent, url.lastPathComponent, &info, AT_SYMLINK_NOFOLLOW) == 0 else { throw posixError() }
+        guard info.st_mode & S_IFMT == S_IFDIR else { return 0 }
+        return try grant(parent: parent, name: url.lastPathComponent, device: info.st_dev, owner: owner, recursive: recursive)
+    }
+
+    private static let ownerAccess = mode_t(S_IRWXU)
+
+    private static func grant(parent: Int32, name: String, device: dev_t, owner: uid_t, recursive: Bool) throws -> Int {
+        var info = stat()
+        guard fstatat(parent, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { throw posixError() }
+        guard info.st_mode & S_IFMT == S_IFDIR, info.st_dev == device else { return 0 }
+        var changed = 0
+        let owned = info.st_uid == owner
+        if owned, info.st_mode & ownerAccess != ownerAccess {
+            // AT_SYMLINK_NOFOLLOW: had the folder been swapped for a link since fstatat, only the link would change.
+            guard fchmodat(parent, name, (info.st_mode & 0o7777) | ownerAccess, AT_SYMLINK_NOFOLLOW) == 0 else { throw posixError() }
+            changed += 1
+        }
+        guard recursive else { return changed }
+        let descriptor = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard descriptor >= 0 else {
+            // Another user's folder stays as it is; its removal fails and says so.
+            if !owned, errno == EACCES { return changed }
+            throw posixError()
+        }
+        var opened = stat()
+        guard fstat(descriptor, &opened) == 0, opened.st_dev == info.st_dev, opened.st_ino == info.st_ino else {
+            close(descriptor)
+            throw POSIXError(.EAGAIN)
+        }
+        guard let directory = fdopendir(descriptor) else {
+            close(descriptor)
+            throw posixError()
+        }
+        defer { closedir(directory) }
+        while true {
+            errno = 0
+            guard let entry = readdir(directory) else {
+                if errno != 0 { throw posixError() }
+                break
+            }
+            let child = withUnsafeBytes(of: entry.pointee.d_name) { String(decoding: $0.prefix(Int(entry.pointee.d_namlen)), as: UTF8.self) }
+            guard child != ".", child != "..", entry.pointee.d_type == DT_DIR || entry.pointee.d_type == DT_UNKNOWN else { continue }
+            changed += try grant(parent: dirfd(directory), name: child, device: device, owner: owner, recursive: true)
+        }
+        return changed
+    }
+
+    private static func posixError() -> POSIXError { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+
+    /// Deletes the item for good; when a folder the person owns refuses for lack of permission, gives the owner
+    /// access to the folders in the item and tries once more. A second failure is reported as it is, with the
+    /// item's own mode put back: the administrator retry checks the item is unchanged since the scan.
+    static func deleteOwned(_ url: URL, owner: uid_t = getuid()) throws {
+        do { try FileManager.default.removeItem(at: url) } catch where FileRemovalClassifier.isPermissionFailure(error) {
+            let original = try FileIdentity.read(url).mode
+            guard try grantOwnerAccess(to: url, recursive: true, owner: owner) > 0 else { throw error }
+            do { try FileManager.default.removeItem(at: url) } catch {
+                restoreMode(of: url, to: original)
+                throw error
+            }
+        }
+    }
+
+    /// Best effort: the item may be partly or wholly gone by now, and the failure being reported matters more.
+    private static func restoreMode(of url: URL, to mode: UInt16) {
+        let parent = open(url.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard parent >= 0 else { return }
+        defer { close(parent) }
+        var info = stat()
+        guard fstatat(parent, url.lastPathComponent, &info, AT_SYMLINK_NOFOLLOW) == 0, info.st_mode & S_IFMT == S_IFDIR else { return }
+        _ = fchmodat(parent, url.lastPathComponent, mode_t(mode) & 0o7777, AT_SYMLINK_NOFOLLOW)
+    }
+
+    /// Moves the item to the Trash. Moving a folder rewrites its `..` entry, which macOS refuses for a folder
+    /// without write permission; only that folder is given its owner access back, nothing inside it.
+    static func trashOwned(_ url: URL, owner: uid_t = getuid()) throws -> URL {
+        func trash() throws -> URL {
+            var destination: NSURL?
+            try FileManager.default.trashItem(at: url, resultingItemURL: &destination)
+            guard let destination else { throw FileServiceError.unreadable }
+            return destination as URL
+        }
+        do { return try trash() } catch where FileRemovalClassifier.isPermissionFailure(error) {
+            let original = try FileIdentity.read(url).mode
+            guard try grantOwnerAccess(to: url, recursive: false, owner: owner) > 0 else { throw error }
+            do { return try trash() } catch {
+                restoreMode(of: url, to: original)
+                throw error
+            }
+        }
+    }
+}
