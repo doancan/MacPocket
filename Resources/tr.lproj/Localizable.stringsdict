@@ -57,10 +57,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld ayar kaydedildi.</string>
 	</dict>
-	<key>%lld aygıtın uygulamaları, verileri ve fotoğrafları. Sıfırlamak aygıtı fabrika durumuna getirir.</key>
+	<key>%lld aygıtın uygulamaları, verileri ve fotoğrafları.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld aygıtın uygulamaları, verileri ve fotoğrafları. Sıfırlamak aygıtı fabrika durumuna getirir.</string>
+		<string>%lld aygıtın uygulamaları, verileri ve fotoğrafları.</string>
 	</dict>
 	<key>%lld açık dosya</key>
 	<dict>

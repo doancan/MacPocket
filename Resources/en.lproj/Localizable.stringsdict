@@ -178,7 +178,7 @@
 			<string>%lld settings saved.</string>
 		</dict>
 	</dict>
-	<key>%lld aygıtın uygulamaları, verileri ve fotoğrafları. Sıfırlamak aygıtı fabrika durumuna getirir.</key>
+	<key>%lld aygıtın uygulamaları, verileri ve fotoğrafları.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%#@count@</string>
@@ -189,9 +189,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Apps, data and photos of %lld device. Erasing resets it to factory state.</string>
+			<string>Apps, data and photos of %lld device.</string>
 			<key>other</key>
-			<string>Apps, data and photos of %lld devices. Erasing resets a device to factory state.</string>
+			<string>Apps, data and photos of %lld devices.</string>
 		</dict>
 	</dict>
 	<key>%lld açık dosya</key>

@@ -485,6 +485,11 @@ private struct SystemDataRow: View {
             }
             // Faint at rest, full on hover: always visible, so keyboard and VoiceOver users find them too.
             .opacity(hovering || expanded ? 1 : 0.4)
+            if let page = item.managedBy {
+                Button(page.openTitle) { page.open() }
+                    .controlSize(.small)
+                    .help("Bu veri orada kaldırılır")
+            }
             Text(verbatim: item.sizeKnown ? byteText(item.sizeBytes) : "—")
                 .font(.body.weight(.semibold)).monospacedDigit().frame(minWidth: 72, alignment: .trailing)
             if model.shrinkingID == item.id {
@@ -544,6 +549,7 @@ private struct SystemDataRow: View {
 
     @ViewBuilder private var actions: some View {
         if item.isRemovable { Button("Sil…") { model.requestRemoval(of: [item]) } }
+        if let page = item.managedBy { Button(page.openTitle) { page.open() } }
         if item.isShrinkable { Button("Küçült (Sil Yerine Sıkıştır)") { Task { await model.shrink([item]) } } }
         if item.isArchivable { Button("Arşivle (Tek Dosyaya Al)") { Task { await model.archive([item]) } } }
         if !item.paths.isEmpty { Button("Finder’da Göster") { model.reveal(item) } }
@@ -993,4 +999,22 @@ struct SystemDataConfirmation: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Silme onayı"))
     }
+}
+
+extension SystemDataManagingPage {
+    var developerTab: DeveloperTab {
+        switch self {
+        case .developerSimulators: .simulators
+        case .developerStorageLocation: .storageLocation
+        }
+    }
+
+    var openTitle: LocalizedStringKey {
+        switch self {
+        case .developerSimulators: "Simülatörler’de Aç"
+        case .developerStorageLocation: "Depolama Yeri’nde Aç"
+        }
+    }
+
+    @MainActor func open() { PocketApplicationState.shared.model.navigation.open(developerTab) }
 }

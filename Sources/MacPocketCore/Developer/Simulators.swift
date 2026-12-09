@@ -399,57 +399,6 @@ public struct SimulatorController: Sendable {
         defer { try? FileManager.default.removeItem(at: file) }
         _ = try await runner.run(action.arguments(udid: udid, payloadPath: file.path), timeout: action.timeout)
     }
-
-    /// Deletes the chosen devices that simctl, read again now, still reports unavailable and shut down; each is
-    /// deleted on its own so every one gets its own result. Throws only when the devices cannot be read, before
-    /// anything is deleted.
-    public func deleteUnavailable(_ udids: [String]) async throws(SimulatorControlError) -> [SimulatorRemovalResult] {
-        let current = try await inventory(runtimeNames: false)
-        var results: [SimulatorRemovalResult] = []
-        for udid in udids {
-            guard let device = current.device(udid) else {
-                results.append(SimulatorRemovalResult(udid: udid, name: udid, outcome: .skipped(String(localized: "artık yok"))))
-                continue
-            }
-            func record(_ outcome: SimulatorRemovalResult.Outcome) {
-                results.append(SimulatorRemovalResult(udid: udid, name: device.name, outcome: outcome))
-            }
-            guard SimulatorInput.isUDID(udid) else { record(.skipped(SimulatorControlError.invalidInput.localizedDescription)); continue }
-            guard !Task.isCancelled else { record(.skipped(SimulatorControlError.cancelled.localizedDescription)); continue }
-            guard !device.isAvailable else {
-                record(.skipped(String(localized: "yeniden kullanılabilir durumda"))); continue
-            }
-            guard device.isShutdown else {
-                record(.skipped((device.isBooted ? SimulatorControlError.deviceBooted : .deviceBusy).localizedDescription)); continue
-            }
-            do {
-                _ = try await runner.run(SimulatorAction.delete.arguments(udid: udid), timeout: SimulatorAction.delete.timeout)
-                record(.done)
-            } catch {
-                record(.failed(error.localizedDescription))
-            }
-        }
-        return results
-    }
-}
-
-/// What happened to one device of a removal that acts on several.
-public struct SimulatorRemovalResult: Equatable, Sendable {
-    public enum Outcome: Equatable, Sendable {
-        case done
-        case skipped(String)
-        case failed(String)
-    }
-
-    public let udid: String
-    public let name: String
-    public let outcome: Outcome
-
-    public init(udid: String, name: String, outcome: Outcome) {
-        self.udid = udid
-        self.name = name
-        self.outcome = outcome
-    }
 }
 
 /// Most recent first, without repeats, at most `limit`; for the URLs and push payloads the tab remembers.

@@ -17,6 +17,16 @@ enum SystemDataRouting {
         model.navigation.open(DiskManagerTab.systemData)
     }
 
+    /// Opens Disk Temizleyici on the rows a search finds: how another page links to data it does not remove
+    /// itself (ADR 0016). The search is left in the field, so the person sees why the list is short.
+    static func show(search: String, tab: SystemDataViewModel.Tab = .items, expanding group: SystemDataGroup? = nil) {
+        let page = SystemDataViewModel.shared
+        page.filter = search
+        page.tab = tab
+        if let group { page.expandedGroups.insert(group) }
+        PocketApplicationState.shared.model.navigation.open(DiskManagerTab.systemData)
+    }
+
     /// The tab a notification asked for, once; nil when the page was opened normally.
     static func consumeRequestedTab() -> SystemDataViewModel.Tab? {
         defer { requestedTab = nil }
@@ -128,6 +138,7 @@ final class SystemDataViewModel {
             NSWorkspace.shared.runningApplications.map { RunningApplicationInfo(bundleID: $0.bundleIdentifier, name: $0.localizedName) }
         })
         environment.includeExternalCleanup = SystemDataExternalVolumes.isCleanupEnabled()
+        environment.keptOldCopies = DeveloperStorageRecordStore.liveKeptOldCopies
         return environment
     }
 
@@ -198,7 +209,8 @@ final class SystemDataViewModel {
         guard report == nil, !isScanning, items.isEmpty, rememberChanges else { return }
         history = await store.load()
         guard let saved = await store.loadLastReport(), report == nil, !isScanning else { return }
-        let restored = saved.restored(hidden: hiddenIDs, keptPaths: Self.keptPaths(in: defaults))
+        let oldCopies = await Task.detached(priority: .userInitiated) { [environment] in environment.keptOldCopies() }.value
+        let restored = saved.restored(hidden: hiddenIDs, keptPaths: Self.keptPaths(in: defaults), keptOldCopies: oldCopies)
         report = restored
         items = restored.items
         phase = .ready

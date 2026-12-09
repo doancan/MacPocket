@@ -82,6 +82,14 @@ public struct DeveloperStorageRecord: Codable, Equatable, Sendable {
     }
 
     public mutating func remove(_ tool: DeveloperStorageTool) { entries.removeAll { $0.tool == tool } }
+
+    /// The old locations this record still manages: the tool was moved and its old copy was not deleted. Only
+    /// the Storage Location page removes them (ADR 0016): undo points the tool back at a kept copy, and after a
+    /// fallback the copy may hold data that exists nowhere else. A setting changed outside MacPocket is no longer
+    /// managed, so its old location is an ordinary folder again.
+    public var keptOldCopies: [String] {
+        entries.filter { !$0.oldCopyRemoved && $0.phase != .changedElsewhere }.map(\.originalLocation)
+    }
 }
 
 public enum DeveloperStorageRecordError: Error, LocalizedError, Equatable {
@@ -127,6 +135,17 @@ public struct DeveloperStorageRecordStore: Sendable {
         }
         guard record.version <= DeveloperStorageRecord.currentVersion else { throw DeveloperStorageRecordError.newerVersion(record.version) }
         return record
+    }
+
+    /// The old copies both builds' records keep, as canonical paths where they exist, so they compare with Disk
+    /// Temizleyici's rows. A record that cannot be read adds nothing: the Storage Location page reports it, and
+    /// every Disk Temizleyici row still stands on its own rule.
+    public static let liveKeptOldCopies: @Sendable () -> [String] = {
+        keptOldCopies(in: [defaultURL, otherBuildURL].compactMap { try? DeveloperStorageRecordStore(url: $0).load() })
+    }
+
+    static func keptOldCopies(in records: [DeveloperStorageRecord]) -> [String] {
+        records.flatMap(\.keptOldCopies).map { existingCanonicalPath(URL(fileURLWithPath: $0)) ?? $0 }
     }
 
     /// Writes atomically; an empty record removes the file.

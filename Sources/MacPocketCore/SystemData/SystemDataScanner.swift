@@ -36,6 +36,9 @@ public struct SystemDataEnvironment: Sendable {
     public var includeExternalCleanup = false
     /// The most the project search and its checks may take of the scan's own budget.
     public var projectSearchBudget: TimeInterval = SystemDataScanner.projectSearchBudget
+    /// Old copies of tools moved to the developer disk; Geliştirici › Depolama Yeri removes them, so their rows
+    /// are shown, not offered (ADR 0016). The app reads them from the Storage Location records.
+    public var keptOldCopies: @Sendable () -> [String] = { [] }
 
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
                 systemRoot: URL = URL(fileURLWithPath: "/"),
@@ -144,7 +147,7 @@ public actor SystemDataScanner {
         let links = HardLinkRegistry()
         let completeness = ScanCompleteness()
         let env = environment
-        let collector = Collector(hidden: hidden, keptPaths: keptPaths, emit: emit)
+        let collector = Collector(hidden: hidden, keptPaths: keptPaths, keptOldCopies: env.keptOldCopies(), emit: emit)
         let phases = ScanPhaseBox()
         func enter(_ text: String) { _ = phases.advance(); emit(.phase(text)) }
         let ticker = Task {
@@ -226,19 +229,21 @@ public actor SystemDataScanner {
     private actor Collector {
         private let hidden: Set<String>
         private let keptPaths: Set<String>
+        private let keptOldCopies: [String]
         private let emit: @Sendable (SystemDataScanEvent) -> Void
         private(set) var items: [SystemDataItem] = []
         private var ids = Set<String>()
         /// Paths of rows the person hid: still explained, so a folder holding them is not offered whole.
         private var hiddenPaths: [String] = []
-        init(hidden: Set<String>, keptPaths: Set<String>, emit: @escaping @Sendable (SystemDataScanEvent) -> Void) {
+        init(hidden: Set<String>, keptPaths: Set<String>, keptOldCopies: [String], emit: @escaping @Sendable (SystemDataScanEvent) -> Void) {
             self.hidden = hidden
             self.keptPaths = keptPaths
+            self.keptOldCopies = keptOldCopies
             self.emit = emit
         }
         var coveredPaths: [String] { items.flatMap(\.paths) + hiddenPaths }
         func add(_ item: SystemDataItem?) {
-            guard let item else { return }
+            guard let item = item.map({ SystemDataDeveloperManaged.shownOnly($0, keptOldCopies: keptOldCopies) }) else { return }
             if SystemDataScanner.isHidden(item, in: hidden) || SystemDataScanner.touches(item, keptPaths) { hiddenPaths += item.paths; return }
             guard ids.insert(item.id).inserted else { return }
             items.append(item)
@@ -381,6 +386,10 @@ public actor SystemDataScanner {
         return [platform, runtime.version, runtime.build.isEmpty ? "" : "(\(runtime.build))"].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
+    public static let unavailableSimulatorsID = "simulator.unavailable"
+    /// Also what Geliştirici › Simülatörler searches for when it links to this row.
+    public static var unavailableSimulatorsTitle: String { String(localized: "Kullanılamayan simülatör aygıtları") }
+
     static func simulatorItems(env: SystemDataEnvironment, control: StorageScanControl, links: HardLinkRegistry) async -> [SystemDataItem] {
         var items: [SystemDataItem] = []
         let verdicts = await runtimeVerdicts(env: env)
@@ -423,29 +432,26 @@ public actor SystemDataScanner {
                     : String(localized: "Gerekirse \(downloadCost(runtime.sizeBytes)) yeniden indirilir; bu sürümdeki simülatörler açılamaz.")))
         }
 
+        // Shown at any size: this row is the one way MacPocket removes these devices (ADR 0016).
         let unavailable = devices.filter { !$0.isAvailable }
         if !unavailable.isEmpty {
-            let size = unavailable.reduce(Int64(0)) { $0 + $1.dataPathSize }
-            if size > 0 {
-                items.append(SystemDataItem(
-                    id: "simulator.unavailable", group: .simulators, title: String(localized: "Kullanılamayan simülatör aygıtları"),
-                    detail: String(localized: "Çalışma zamanı kaldırılmış \(unavailable.count) aygıt; hiçbir zaman açılamazlar."),
-                    safety: .safe, regeneration: .notNeededAgain, paths: [], sizeBytes: size,
-                    action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "delete", "unavailable"]))))
-            }
+            items.append(SystemDataItem(
+                id: unavailableSimulatorsID, group: .simulators, title: unavailableSimulatorsTitle,
+                detail: String(localized: "Çalışma zamanı kaldırılmış \(unavailable.count) aygıt; hiçbir zaman açılamazlar."),
+                safety: .safe, regeneration: .notNeededAgain, paths: [], sizeBytes: unavailable.reduce(Int64(0)) { $0 + $1.dataPathSize },
+                action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "delete", "unavailable"]))))
         }
 
+        // Measured for the totals only; the devices are reset or deleted one by one in Geliştirici › Simülatörler.
         let available = devices.filter(\.isAvailable)
         let deviceBytes = available.reduce(Int64(0)) { $0 + $1.dataPathSize }
         if deviceBytes > 0 {
             items.append(SystemDataItem(
-                id: "simulator.devices", group: .simulators, title: String(localized: "Simülatör aygıt verileri"),
-                detail: String(localized: "\(available.count) aygıtın uygulamaları, verileri ve fotoğrafları. Sıfırlamak aygıtı fabrika durumuna getirir."),
-                safety: .review, regeneration: .doesNotReturn, paths: [], sizeBytes: deviceBytes,
+                id: SystemDataDeveloperManaged.simulatorDevicesID, group: .simulators, title: String(localized: "Simülatör aygıt verileri"),
+                detail: String(localized: "\(available.count) aygıtın uygulamaları, verileri ve fotoğrafları."),
+                safety: .manual, regeneration: .doesNotReturn, paths: [], sizeBytes: deviceBytes,
                 lastActivity: available.compactMap(\.lastBooted).max(),
-                action: .run(SystemDataCommand("/usr/bin/xcrun", ["simctl", "erase", "all"])),
-                warning: available.contains(where: \.isBooted) ? String(localized: "Açık bir simülatör var; önce kapat.")
-                    : String(localized: "Simülatörlerdeki uygulama verileri ve girişler geri gelmez.")))
+                action: .manual(hint: SystemDataDeveloperManaged.simulatorsHint), managedBy: .developerSimulators))
         }
         return items
     }
