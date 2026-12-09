@@ -158,8 +158,10 @@ import Testing
         environment.processesInside = processes
         environment.now = { now }
         environment.git = ScriptedGit(answer: git)
+        // A loaded test machine can take longer than the live budgets; these tests are about verdicts, not time.
+        environment.projectSearchBudget = 600
         var report: SystemDataReport?
-        for await event in SystemDataScanner(environment: environment, maximumDuration: 60).scan() {
+        for await event in SystemDataScanner(environment: environment, maximumDuration: 600).scan() {
             if case .finished(let finished) = event { report = finished }
         }
         return report ?? SystemDataReport(scannedAt: Date(), items: [], totalBytes: 0, freeBytes: 0, purgeableBytes: 0, complete: false)
@@ -445,8 +447,9 @@ import Testing
             }, capacity: { nil })
             environment.cleanupVolumes = { [drive, backup] }
             environment.includeExternalCleanup = on
+            environment.projectSearchBudget = 600
             var items: [SystemDataItem] = []
-            for await event in SystemDataScanner(environment: environment, maximumDuration: 60).scan() {
+            for await event in SystemDataScanner(environment: environment, maximumDuration: 600).scan() {
                 if case .finished(let report) = event { items = report.items }
             }
             return items

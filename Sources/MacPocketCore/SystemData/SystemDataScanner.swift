@@ -34,6 +34,8 @@ public struct SystemDataEnvironment: Sendable {
     /// APFS drives whose Trash and project build folders are looked at, when `includeExternalCleanup` is on.
     public var cleanupVolumes: @Sendable () -> [URL] = SystemDataExternalVolumes.cleanupVolumeURLs
     public var includeExternalCleanup = false
+    /// The most the project search and its checks may take of the scan's own budget.
+    public var projectSearchBudget: TimeInterval = SystemDataScanner.projectSearchBudget
 
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
                 systemRoot: URL = URL(fileURLWithPath: "/"),
@@ -199,7 +201,7 @@ public actor SystemDataScanner {
         for item in await Self.jetBrainsItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.inactiveXcodeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.finalCutItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
-        for item in await Self.projectItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
+        for item in await Self.projectItems(env: env, control: control, links: links, completeness: completeness, searchBudget: env.projectSearchBudget) { await collector.add(item) }
         for item in await Self.externalVolumeItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
         for item in await Self.toolchainItems(env: env, control: control, links: links, completeness: completeness) { await collector.add(item) }
 
