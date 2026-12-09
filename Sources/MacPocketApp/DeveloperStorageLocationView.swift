@@ -176,6 +176,12 @@ struct DeveloperStorageLocationView: View {
         if plan.items.contains(where: { $0.tool.needsRestartNote }) {
             lines.append(String(localized: "Ollama, yeni konumu yeniden başlatılınca kullanır."))
         }
+        if let xcodeBytes = plan.xcodeBytes {
+            lines.append(String(localized: "Taşıma için Xcode kapalı olmalı; Xcode yeni konumu yeniden açıldığında kullanır."))
+            if xcodeBytes > 0 {
+                lines.append(String(localized: "Xcode verisinin eski kopyası (\(pocketDiskBytes(xcodeBytes))) dahili diskte kalır; sen silene kadar yer açılmaz."))
+            }
+        }
         lines.append(String(localized: "Eski kopyalar sen silene kadar yerinde durur. Disk çıkarılınca araçlar geçici olarak dahili diske döner."))
         return lines.joined(separator: "\n\n")
     }
