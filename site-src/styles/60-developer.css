@@ -17,7 +17,7 @@
 .dv-btn--blue { background: var(--blue); color: #fff; }
 .dv-kind {
   display: inline-flex; align-items: center; padding: 1px 10px; border-radius: 980px; font-size: 12px; font-weight: 600;
-  letter-spacing: 0; color: var(--link); background: color-mix(in srgb, var(--art-blue) 12%, transparent);
+  letter-spacing: 0; color: var(--link); background: color-mix(in srgb, var(--art-blue) 7%, transparent);
 }
 .dv-tag {
   display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 980px; font-size: 12px; font-weight: 600;

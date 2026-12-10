@@ -34,15 +34,15 @@
    --art-* tokens colour drawings (SVG scenes, the HTML Mac); --win-* and --mb-* the drawn macOS window and menu bar. */
 :root {
   --bg: #fff; --bg-alt: #f5f5f7; --surface: #f5f5f7; --surface-alt: #fff; --surface-2: #e8e8ed;
-  --fg: #1d1d1f; --fg-2: #6e6e73; --fg-3: #6e6e73; --line: rgba(0, 0, 0, .1); --link: #0066cc; --focus: #0066cc;
-  --safe: #1a7f37; --review: #b35400; --manual: #6e6e73; --danger: #d70015; --accent: #0071e3;
-  --art-bg: #f5f5f7; --art-1: #e8e8ed; --art-2: #d2d2d7; --art-3: #aeaeb2; --art-ink: #1d1d1f; --art-ink-2: #6e6e73;
+  --fg: #1d1d1f; --fg-2: #636366; --fg-3: #636366; --line: rgba(0, 0, 0, .1); --link: #0066cc; --focus: #0066cc;
+  --safe: #1a7f37; --review: #9a4700; --manual: #636366; --danger: #d70015; --accent: #0071e3;
+  --art-bg: #f5f5f7; --art-1: #e8e8ed; --art-2: #d2d2d7; --art-3: #aeaeb2; --art-ink: #1d1d1f; --art-ink-2: #636366;
   --art-safe: #34c759; --art-review: #ff9500; --art-manual: #aeaeb2; --art-blue: #007aff;
   --nav-bg: rgba(250, 250, 252, .86); --nav-fg: #1d1d1f; --nav-fg-2: #424245; --nav-menu-bg: rgba(250, 250, 252, .98);
   --ribbon-bg: rgba(255, 255, 255, .72); --ribbon-line: rgba(0, 0, 0, .12);
-  --footer-bg: #f5f5f7; --footer-fg: #6e6e73; --footer-link: #424245; --footer-strong: #1d1d1f; --footer-line: #d2d2d7;
+  --footer-bg: #f5f5f7; --footer-fg: #636366; --footer-link: #424245; --footer-strong: #1d1d1f; --footer-line: #d2d2d7;
   --paddle-bg: rgba(210, 210, 215, .64); --paddle-bg-hover: rgba(223, 223, 227, .8); --paddle-fg: #1d1d1f;
-  --win-bg: #fff; --win-sidebar: rgba(240, 240, 243, .96); --win-tile: #f5f5f7; --win-fg: #1d1d1f; --win-fg-2: #6e6e73;
+  --win-bg: #fff; --win-sidebar: rgba(240, 240, 243, .96); --win-tile: #f5f5f7; --win-fg: #1d1d1f; --win-fg-2: #636366;
   --win-fill: rgba(0, 0, 0, .06); --win-edge: rgba(0, 0, 0, .1); --win-good: #1a7f37;
   --mb-bg: rgba(255, 255, 255, .5); --mb-fg: #1d1d1f;
   --wallpaper: radial-gradient(70% 80% at 20% 85%, rgba(120, 170, 230, .55), transparent 70%), linear-gradient(165deg, #e9eef5, #d5dfeb 60%, #c4d1e1);
@@ -81,6 +81,9 @@ img, svg { display: block; max-width: 100%; }
 img { height: auto; }
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
+/* A link inside running text needs more than colour to stand out (WCAG 1.4.1); standalone links (.more, buttons,
+   navigation) keep the plain look. */
+main :where(p, li, dd, td) > a:not([class]) { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
 p, h1, h2, h3, h4, ul, ol, figure, dl, dd { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 button { font: inherit; letter-spacing: inherit; color: inherit; }
@@ -2015,7 +2018,7 @@ html:not(.js) .tl-mixer__row { grid-template-columns: 32px 7em minmax(0, 1fr) 4.
 .dv-btn--blue { background: var(--blue); color: #fff; }
 .dv-kind {
   display: inline-flex; align-items: center; padding: 1px 10px; border-radius: 980px; font-size: 12px; font-weight: 600;
-  letter-spacing: 0; color: var(--link); background: color-mix(in srgb, var(--art-blue) 12%, transparent);
+  letter-spacing: 0; color: var(--link); background: color-mix(in srgb, var(--art-blue) 7%, transparent);
 }
 .dv-tag {
   display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 980px; font-size: 12px; font-weight: 600;
