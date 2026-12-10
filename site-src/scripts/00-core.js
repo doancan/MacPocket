@@ -361,12 +361,24 @@
       if (menu.hidden) return;
       menu.hidden = true;
       root.classList.remove("menu-open");
+      setOutsideInert(false);
       buttons.forEach(function (button) { button.setAttribute("aria-expanded", "false"); });
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", onOutside, true);
       if (returnFocus && opener) opener.focus();
       opener = null;
     };
+    // While the panel is open the rest of the page is inert, so a screen reader's cursor stays in it as Tab does.
+    function setOutsideInert(on) {
+      Array.prototype.forEach.call(document.body.children, function (el) {
+        if (el === bar || el.tagName === "SCRIPT") return;
+        if (on) el.setAttribute("inert", ""); else el.removeAttribute("inert");
+      });
+      all(".bar__in > *").forEach(function (el) {
+        if (el.querySelector("[data-menu], .bar__menu, .bar__features") || el.matches(".bar__menu")) return;
+        if (on) el.setAttribute("inert", ""); else el.removeAttribute("inert");
+      });
+    }
     function focusables() {
       return all("a[href], button", menu).filter(function (el) { return el.offsetParent !== null || el === document.activeElement; });
     }
@@ -374,6 +386,7 @@
       opener = button;
       menu.hidden = false;
       root.classList.add("menu-open");
+      setOutsideInert(true);
       button.setAttribute("aria-expanded", "true");
       document.addEventListener("keydown", onKey, true);
       document.addEventListener("pointerdown", onOutside, true);

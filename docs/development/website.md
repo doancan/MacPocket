@@ -1,21 +1,28 @@
 # Website
 
-The public site is static HTML and CSS in `site/`, with no build step on the server, plus one first-party script,
-`site/main.js`, that drives the scroll scenes and demos. Every page is complete without it, and with reduced motion
+The public site is static HTML and CSS in `site/`, with no build step on the server, plus first-party scripts that
+drive the Features menu, the scroll scenes and the demos. Every page is complete without them, and with reduced motion
 every scene shows its finished state. English lives at `/`, Turkish at `/tr/`.
+
+The site looks like the app: its Overview canvas and card greys (`PocketPlatform.swift`) in light and dark, the brand
+blue as the only colour of the shared chrome, and each feature page in the app's colour for that page, with the app's
+icon tile in its header. The pages follow the app's sidebar: **Your Mac** (System Monitor, Benchmark, Power, Stats
+Bar), **Maintenance** (Disk Manager, Disk Cleaner, Space Map, Applications, Tools and its four group pages,
+Developer) and **Connection** (Network, SSH Manager), plus Home, Privacy & Trust, Download and the changelog.
 
 The pages are **generated and committed**: their sources are in `site-src/`, which is not served.
 
 | Path | Purpose |
 | --- | --- |
-| `site-src/site.json` | The registry: every page's id and URL per language, which source renders it, the navigation order, and the shared chrome text (navigation, footer) per language. A page without a `source` in a language is planned: the navigation and footer leave it out and nothing links to it |
-| `site-src/pages/<language>/<id>.html` | The body of each page (what goes inside `<main>`). It starts with a `<!--page {json} -->` block holding the page's own `title`, `description`, `ribbon` links and release `markers`. Directives: `{{url:PAGE}}`, `{{download}}` (the Download page once published), `{{dmg}}` (the disk image itself), `{{repository}}` and `<!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->` (the first part only when that page is published) |
-| `site-src/styles/NN-<name>.css` | The stylesheet sources: `00-foundation.css` (colour tokens for light and dark, type, layout, chrome and the shared components), then `NN-<page id>.css` per page. The foundation becomes `site/style.css`, loaded by every page and cached across them; a page's own file becomes `site/styles/<page id>.css`, loaded by that page only |
-| `site-src/scripts/NN-<name>.js` | The script sources: `00-core.js` (helpers and the shared modules: scenes, flip, reveal, counts, live readings, galleries, ribbon, filters, disclosures), one file per page that needs its own module, and `99-start.js`; concatenated into one function in `site/main.js` |
+| `site-src/site.json` | The registry: every page's id, URL per language and source; its name (`label`), colour (`tint`, the app's page colour) and one line (`blurb`); `parent` for a Tools group page; the sidebar `groups` the feature pages sit in, in the app's order; `families` (pages that are tabs of one app screen); and the shared chrome text per language. A page without a `source` in a language is planned: menus and footers leave it out and nothing links to it |
+| `site-src/pages/<language>/<id>.html` | The body of each page (what goes inside `<main>`, after the page header). It starts with a `<!--page {json} -->` block: `title`, `description`, `headline` and `intro` (the page header), `sections` (the strip's links, `[["#id", "Label"], …]`) and release `markers`. Directives: `{{url:PAGE}}`, `{{download}}` (the Download page once published), `{{dmg}}` (the disk image itself), `{{repository}}`, `{{crop:NAME\|ALT}}` (see [Images](#images)) and `<!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->` (the first part only when that page is published) |
+| `site-src/styles/NN-<name>.css` | The stylesheet sources: `00-foundation.css` (colour tokens for light and dark, type, layout, the chrome and the shared components), then `NN-<page id>.css` per page, loaded by that page only. The page colours (`.t-<page>`: `--tint` for fills, `--tint-ink` for text) are generated from `site.json` into the shared stylesheet; `--tint-ink` is the page colour moved in lightness until it reads as text (AA) on every surface of its scheme |
+| `site-src/scripts/NN-<name>.js` | The script sources: `00-core.js` (helpers and the shared modules: Features menu, scenes, flip, reveal, counts, live readings, galleries, section strip, filters, disclosures), then `NN-<page id>.js` for a page that needs its own module. A page script runs after the core (both are deferred) and registers with `window.MacPocket.register(name, setup)` |
+| `site-src/icons.svg` | The glyphs of the page icon tiles and the chrome, drawn for the site after the app's SF Symbols. A page id is its icon's name; each page carries only the symbols it uses |
 | `site-src/crops/*.tsv` | The crops of app renders the pages show, one file per page (see [Images](#images)) |
-| `scripts/site/pages.py` | Renders a page (head, global navigation, the page's ribbon, its body, the footer), the stylesheet, the script and `sitemap.xml` |
-| `site/style.css`, `site/styles/`, `site/main.js` | Generated: the shared stylesheet, each page's own stylesheet, and the one script of every page |
-| `site/_headers` | Security and cache headers served by Cloudflare Pages. The Content-Security-Policy allows the site's own script and stylesheet and nothing inline |
+| `scripts/site/pages.py` | Renders a page (head, the bar with its Features menu, the section strip, the page header, the body, the "Next in {group}" card, the footer), the styles, the scripts and `sitemap.xml` |
+| `site/build/` | Generated: the shared stylesheet, each page's stylesheet and script, the core script and a one-line marker script, each named by a hash of its content (`style.<hash>.css`) so it can be cached for good. The build deletes names it no longer writes, and `--check` fails on any file there it did not write |
+| `site/_headers` | Security and cache headers served by Cloudflare Pages: `/build/*` is cached for a year as `immutable`. The Content-Security-Policy allows the site's own scripts and stylesheets and nothing inline |
 | `site/_redirects` | Redirects for retired URLs. `/assets/overview.png` (an early screenshot that showed a real computer name and address) leads to the current image |
 | `site/robots.txt` | Names the sitemap |
 | `site/assets/` | **Not committed.** Copied from `docs/assets` at build time so each image has one source |
@@ -40,11 +47,26 @@ fails when a committed page differs from what the sources produce. Only released
 never reaches the site, so the site can be updated and deployed without cutting a release. `scripts/release/prepare.sh`
 runs the same script, so a release commit updates the site too.
 
-To add a page: give it a `source` in `site.json`, write `site-src/pages/<language>/<id>.html` (with its front-matter
-block), its styles in `site-src/styles/NN-<id>.css` (classes prefixed with the page's own short prefix; anything two pages share belongs in the foundation) and, only if
-the shared modules cannot do it, a module in `site-src/scripts/NN-<id>.js` that registers itself with
-`modules.push([name, setup])`; then run the script. The navigation, footers, chapter links and sitemap pick it up;
-`scripts/check/site-seo.py` takes the list of indexable pages from the same registry.
+To add a page: give it an entry in `site.json` (paths, `label`, `tint`, `blurb`, a place in `groups`) and a `source`,
+an icon in `icons.svg` named after its id, `site-src/pages/<language>/<id>.html` (with its front-matter block), its
+styles in `site-src/styles/NN-<id>.css` (classes prefixed with the page's own short prefix; anything two pages share
+belongs in the foundation) and, only if the shared modules cannot do it, `site-src/scripts/NN-<id>.js`; then run the
+script. The Features menu, the Next cards, the footer and the sitemap pick it up; `scripts/check/site-seo.py` takes
+the list of indexable pages from the same registry.
+
+How the chrome behaves:
+
+- **Bar.** Logo, *Features*, Privacy, Changelog, the language switch and Download; sticky, 56 px (48 on phones).
+- **Features menu.** A card under the bar with the three sidebar groups, each page as the app's sidebar row (tile,
+  name, one line), Tools' group pages indented under Tools; on phones a sheet over the screen that also holds the
+  bar's links, with Download pinned. Without JavaScript the button is a link to the same list on the home page
+  (`#features`). With it, the panel opens in place, keeps keyboard focus inside (Tab wraps, arrow keys move between
+  rows), and Escape, the close button or a click outside close it and return focus to the button.
+- **Section strip.** Under the bar on pages with `sections` or sibling tabs (the Disk Manager and Tools families): the
+  page's anchors, the one in view marked in the page colour. Pinned scenes start below the bar and strip
+  (`--chrome-h`). Short windows (under 560 px tall) keep only the bar sticky.
+- **Page header and Next card.** From `headline` and `intro`; Home and the Tools hub, whose first section is a pinned
+  scene, write their own. Each feature page ends with the next page in the app's order.
 
 ## Images
 
@@ -66,6 +88,9 @@ name, a render, a rectangle in render pixels and the width the page shows it at.
 (light, dark) in the name and render expand to every combination, so one row yields all four variants.
 `scripts/site/crop-images.sh [<renders dir>]` writes `docs/assets/<name>-<width>.avif` at that width and twice it
 (even heights) plus `<name>.png` at 1x. If the render scale changes, adjust the rectangles; each tsv states its scale.
+A page shows a crop with `{{crop:<name>|<alt text>}}` (the name without `-{lang}-{theme}`): the generator writes the
+`<picture>` with the dark and light sources and the image's width and height read from the cut file, and fails when
+a variant is missing. On phones a crop keeps the app's text size and scrolls sideways inside itself.
 
 The script runs the test once per language, with the process language and locale set so that the text, numbers and
 units follow it, and scales the images to 2000 px wide. The test runner has no app bundle, so the test swaps
@@ -127,12 +152,13 @@ What the site does for Google Search, following [Google Search Central](https://
 
 - Keep both languages in step: a change to a section in one language's source belongs in the other. The Turkish pages
   keep the English pages' structure, classes and anchors, take every app label from `Resources/tr.lproj`, and write
-  numbers the Turkish way (21,4 GB, %52); `main.js` formats numbers by the page's `lang`.
+  numbers the Turkish way (21,4 GB, %52); the scripts format numbers by the page's `lang`. Turkish copy addresses the reader as *sen*, as the app does, and calls System Data *Sistem Verisi*.
 - Colour: both schemes are first class. The site follows `prefers-color-scheme`; use only the tokens in
   `00-foundation.css` (`--bg`, `--surface`, `--fg`, `--line`, `--art-*`, `--win-*`, …), `.alt` for a section on the
   second background, and `<picture>` with a `(prefers-color-scheme: dark)` source for app crops. Check contrast in both.
-- Motion: scenes animate only `transform` and `opacity`, driven by one `--p` (0..1) that `main.js` writes; the CSS maps it. Styles never go inline (the CSP forbids it), and every scene must read correctly at `--p: 1`, which is what visitors without JavaScript or with reduced motion get.
-- `scripts/check/site.sh` (part of `make verify`) fails when a generated part is stale, a page breaks the Content-Security-Policy (inline styles, scripts or event handlers, `data:` URLs), a page's download link stops matching the release
+- Motion: scenes animate only `transform` and `opacity`, driven by one `--p` (0..1) that the core script writes; the CSS maps it. Styles never go inline (the CSP forbids it), and every scene must read correctly at `--p: 1`, which is what visitors without JavaScript or with reduced motion get. A scene pins only in a window at least 735 px wide and 720 px tall.
+- `scripts/check/site.sh` (part of `make verify`) fails when a generated part is stale or left over, a page uses a class
+  that only another page's stylesheet styles (`scripts/check/site-classes.py`), a page breaks the Content-Security-Policy (inline styles, scripts or event handlers, `data:` URLs), a page's download link stops matching the release
   workflow's asset name, or a search-engine essential breaks: `scripts/check/site-seo.py` checks title and description
   length, one `<h1>`, canonical and `hreflang` links, that no indexable page carries `noindex`, social tags (the
   `og:image` size against the file), that every image and local link resolves, the structured data (see
