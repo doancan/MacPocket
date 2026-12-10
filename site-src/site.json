@@ -1,0 +1,121 @@
+{
+  "origin": "https://macpocket.app",
+  "download": "https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg",
+  "repository": "https://github.com/doancan/MacPocket",
+  "nav": ["monitor", "disk-cleanup", "network", "tools", "developer", "privacy"],
+  "text": {
+    "en": {
+      "skip": "Skip to content",
+      "nav_label": "Main",
+      "menu": "Menu",
+      "home_label": "MacPocket home",
+      "download": "Download",
+      "other_language": "Türkçe",
+      "soon": "Soon",
+      "footer_label": "Footer",
+      "footer_columns": [
+        ["Explore", "pages"],
+        ["Get MacPocket", [["page:download", "Download"], ["github:/releases", "All releases"], ["page:changelog", "Changelog"]]],
+        ["Trust", [["page:privacy", "Privacy & Trust"], ["github:/blob/main/SECURITY.md", "Security policy"], ["github:/blob/main/docs/features/catalog.md", "Feature catalog"], ["github:/blob/main/THIRD_PARTY_NOTICES.md", "Third-party notices"]]],
+        ["Open source", [["github:", "Source code"], ["github:/issues", "Issues"], ["github:/blob/main/LICENSE", "MIT License"]]]
+      ],
+      "footer_version": "Version {version}",
+      "footer_legal": "© 2026 MacPocket contributors. Free and open source under the MIT License.",
+      "social_image": "/assets/overview-en-light.png",
+      "social_image_alt": "The MacPocket overview page with twelve live tiles for CPU, memory, disk, network, power and more",
+      "locale": "en_US",
+      "feed_title": "MacPocket releases"
+    },
+    "tr": {
+      "skip": "İçeriğe geç",
+      "nav_label": "Ana menü",
+      "menu": "Menü",
+      "home_label": "MacPocket ana sayfa",
+      "download": "İndir",
+      "other_language": "English",
+      "soon": "Yakında",
+      "footer_label": "Alt menü",
+      "footer_columns": [
+        ["Keşfet", "pages"],
+        ["MacPocket’i edin", [["page:download", "İndir"], ["github:/releases", "Tüm sürümler"], ["page:changelog", "Değişiklik günlüğü"]]],
+        ["Güven", [["page:privacy", "Gizlilik ve Güven"], ["github:/blob/main/SECURITY.md", "Güvenlik politikası"], ["github:/blob/main/docs/features/catalog.md", "Özellik kataloğu"], ["github:/blob/main/THIRD_PARTY_NOTICES.md", "Üçüncü taraf bildirimleri"]]],
+        ["Açık kaynak", [["github:", "Kaynak kodu"], ["github:/issues", "Sorunlar"], ["github:/blob/main/LICENSE", "MIT Lisansı"]]]
+      ],
+      "footer_version": "Sürüm {version}",
+      "footer_legal": "© 2026 MacPocket katkıda bulunanlar. MIT Lisansı ile ücretsiz ve açık kaynak.",
+      "social_image": "/assets/overview-tr-light.png",
+      "social_image_alt": "MacPocket genel bakış sayfası: CPU, bellek, disk, ağ ve güç için on iki canlı kutucuk",
+      "locale": "tr_TR",
+      "feed_title": "MacPocket sürümleri"
+    }
+  },
+  "pages": {
+    "home": {
+      "label": {"en": "Overview", "tr": "Genel bakış"},
+      "en": {
+        "path": "/",
+        "source": "en/home.html",
+        "title": "MacPocket – Mac monitor, disk cleaner and tools for macOS",
+        "description": "MacPocket is a native app for Apple Silicon: live system readings, disk cleanup, network diagnosis and everyday tools in one window. Open source, no account.",
+        "social_description": "A native macOS app for Apple Silicon: live system readings, disk cleanup, network diagnosis and everyday tools in one window. Open source and local-first.",
+        "feed": true,
+        "ribbon": {"title": "MacPocket", "links": [["#chapters", "Chapters"], ["#trust", "Trust"], ["#new", "What’s new"]]},
+        "markers": ["version", "date", "macos", "highlights", "jsonld"]
+      },
+      "tr": {"path": "/tr/", "legacy": "tr/index.html", "markers": ["version", "date", "macos", "highlights", "jsonld"]}
+    },
+    "monitor": {"label": {"en": "Monitor", "tr": "Sistem İzleme"}, "en": {"path": "/monitor/"}, "tr": {"path": "/tr/sistem-izleme/"}},
+    "disk-cleanup": {
+      "label": {"en": "Disk & Cleanup", "tr": "Disk ve Temizlik"},
+      "en": {
+        "path": "/disk-cleanup/",
+        "source": "en/disk-cleanup.html",
+        "title": "Free Mac cleaner that explains System Data · MacPocket",
+        "description": "See what fills System Data on your Mac, item by item, sorted Safe, Review or Manual, with the exact command shown before anything is deleted.",
+        "ribbon": {"title": "Disk & Cleanup", "links": [["#system-data", "System Data"], ["#space-map", "Space Map"], ["#drives", "Drives"], ["#cables", "Cables"], ["#applications", "Applications"]]},
+        "markers": ["version"]
+      },
+      "tr": {"path": "/tr/disk-temizleme/"}
+    },
+    "network": {"label": {"en": "Network", "tr": "Ağ"}, "en": {"path": "/network/"}, "tr": {"path": "/tr/ag/"}},
+    "tools": {"label": {"en": "Tools", "tr": "Araçlar"}, "en": {"path": "/tools/"}, "tr": {"path": "/tr/araclar/"}},
+    "developer": {"label": {"en": "Developer", "tr": "Geliştirici"}, "en": {"path": "/developer/"}, "tr": {"path": "/tr/gelistirici/"}},
+    "privacy": {"label": {"en": "Privacy", "tr": "Gizlilik"}, "en": {"path": "/privacy/"}, "tr": {"path": "/tr/gizlilik/"}},
+    "download": {"label": {"en": "Download", "tr": "İndir"}, "en": {"path": "/download/"}, "tr": {"path": "/tr/indir/"}},
+    "changelog": {
+      "label": {"en": "Changelog", "tr": "Değişiklik günlüğü"},
+      "en": {
+        "path": "/changelog/",
+        "source": "en/changelog.html",
+        "title": "MacPocket changelog – release notes for every version",
+        "description": "Release notes for every MacPocket version: new features, improvements, changes, fixes and security updates.",
+        "social_description": "New features, improvements, changes, fixes and security updates in every MacPocket release.",
+        "feed": true,
+        "ribbon": {"title": "Changelog", "links": []},
+        "lastmod": true,
+        "markers": ["version", "versions", "releases"]
+      },
+      "tr": {
+        "path": "/tr/changelog/",
+        "source": "tr/changelog.html",
+        "title": "MacPocket değişiklik günlüğü – her sürümün notları",
+        "description": "Her MacPocket sürümünün notları: yeni özellikler, iyileştirmeler, değişiklikler, düzeltmeler ve güvenlik güncellemeleri.",
+        "social_description": "Her MacPocket sürümündeki yeni özellikler, iyileştirmeler, değişiklikler, düzeltmeler ve güvenlik güncellemeleri.",
+        "feed": true,
+        "ribbon": {"title": "Değişiklik günlüğü", "links": []},
+        "lastmod": true,
+        "markers": ["version", "versions", "releases"]
+      }
+    },
+    "not-found": {
+      "label": {"en": "Page not found"},
+      "en": {
+        "path": "/404.html",
+        "source": "en/404.html",
+        "title": "Page not found – MacPocket",
+        "noindex": true,
+        "markers": ["version"]
+      }
+    }
+  }
+}

@@ -228,7 +228,7 @@ struct NetworkTrafficView: View {
     }
 }
 
-private struct TrafficStat: View {
+struct TrafficStat: View {
     let title: LocalizedStringKey
     let value: String
     let symbol: String
@@ -256,7 +256,7 @@ private enum TrafficColumns {
     static let action: CGFloat = 28
 }
 
-private struct TrafficHeaderRow: View {
+struct TrafficHeaderRow: View {
     var body: some View {
         HStack(spacing: PocketSpacing.m) {
             Text("Uygulama").frame(maxWidth: .infinity, alignment: .leading)
@@ -271,7 +271,7 @@ private struct TrafficHeaderRow: View {
     }
 }
 
-private struct TrafficGroupRow: View {
+struct TrafficGroupRow: View {
     let group: NetworkTrafficGroup
     let icon: NSImage?
     let canQuit: Bool

@@ -10,10 +10,11 @@ CHANGELOG.md: the same headings (in English, they are machine keys), the same su
 bullets in each, with translated text; the parity check below enforces it.
 
 Generated:
-  - site/changelog/index.html and site/tr/changelog/index.html, the whole pages;
-  - the version, the release date, the minimum macOS version and the release highlights on the landing pages,
-    between `<!--release:NAME-->` and `<!--/release:NAME-->` markers (NAME: version, date, macos, highlights,
-    jsonld), and the `lastmod` elements of the changelogs in site/sitemap.xml (marker: lastmod);
+  - every page of the site and site/sitemap.xml: scripts/site/pages.py assembles them from site-src/ (the page
+    registry site-src/site.json and one source per page and language), and this script fills what depends on the
+    release between `<!--release:NAME-->` and `<!--/release:NAME-->` markers: version, date, macos (the minimum
+    macOS version), highlights, jsonld, releases and versions (the changelog pages' list and index) and lastmod
+    (the changelogs' sitemap date). Each page's registry entry names the markers it must carry;
   - with --release-notes, <dir>/en.lproj/ReleaseNotes.json and <dir>/tr.lproj/ReleaseNotes.json, which
     scripts/build/build-app.sh copies into the app bundle (schema: release_notes below);
   - with --appcast-notes, one release's notes as HTML in both languages, as JSON {"en": …, "tr": …}, for the
@@ -35,6 +36,7 @@ usage: build-changelog.py                                 write the site files
 import collections
 import datetime
 import html
+import importlib.util
 import json
 import pathlib
 import plistlib
@@ -44,10 +46,8 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCES = {"en": ROOT / "CHANGELOG.md", "tr": ROOT / "CHANGELOG.tr.md"}
-PAGES = {"en": ROOT / "site" / "changelog" / "index.html", "tr": ROOT / "site" / "tr" / "changelog" / "index.html"}
 INFO_PLIST = ROOT / "Resources" / "Info.plist"
-LANDING = {"en": ROOT / "site" / "index.html", "tr": ROOT / "site" / "tr" / "index.html"}
-SITEMAP = ROOT / "site" / "sitemap.xml"
+ORIGIN = "https://macpocket.app"
 HEADING = re.compile(r"^## (\d+\.\d+\.\d+) — (\w+ \d{1,2}, \d{4})$")
 # A line that reads like a bullet or its continuation: another list marker, "-" without a space, indentation.
 BULLET_LOOKALIKE = re.compile(r"^(\s|[-*+•])")
@@ -382,7 +382,7 @@ def appcast_html(release, lang, repository):
         text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
         return re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
 
-    titles = PAGE_TEXT[lang]["sections"]
+    titles = CHANGELOG_TEXT[lang]["sections"]
     parts = []
     for title, items in release["sections"]:
         parts.append(f"<h3>{html.escape(titles.get(title, title))}</h3>")
@@ -462,28 +462,36 @@ def highlights_html(release):
 
 
 STRUCTURED = {
-    "en": {"url": "https://macpocket.app/", "os": "macOS {macos} or later, Apple Silicon",
+    "en": {"url": f"{ORIGIN}/", "os": "macOS {macos} or later, Apple Silicon", "image": f"{ORIGIN}/assets/overview-en-light.png",
            "description": "A native macOS app for Apple Silicon: live system readings, disk cleanup, network diagnosis and everyday "
                           "tools in one window. Open source and local-first."},
-    "tr": {"url": "https://macpocket.app/tr/", "os": "macOS {macos} veya üstü, Apple Silicon",
+    "tr": {"url": f"{ORIGIN}/tr/", "os": "macOS {macos} veya üstü, Apple Silicon", "image": f"{ORIGIN}/assets/overview-tr-light.png",
            "description": "Apple Silicon için yerel bir macOS uygulaması: canlı sistem ölçümleri, disk temizliği, ağ tanılama ve günlük "
                           "araçlar tek pencerede. Açık kaynak, verilerin Mac'inde kalır."},
 }
+# Google reads the site name from WebSite data on the root home page only (a /tr/ home page is a subdirectory, which
+# it ignores), so only the English page, which is the root, carries it.
+SITE_NAME = {"@type": "WebSite", "name": "MacPocket", "url": f"{ORIGIN}/"}
 
 
 def structured_data(release, lang, macos):
     """The schema.org description of the app as a whole <script> element. It is generated, not marked up in place:
-    an HTML comment inside the JSON would become part of its text."""
+    an HTML comment inside the JSON would become part of its text.
+
+    No rating or review is published: the app has none to quote, so the data describes the app without asking for
+    a software rich result, which Google shows only with one of them."""
     text = STRUCTURED[lang]
-    data = {
-        "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MacPocket",
+    app = {
+        "@type": "SoftwareApplication", "name": "MacPocket",
         "applicationCategory": "UtilitiesApplication", "operatingSystem": text["os"].format(macos=macos),
         "softwareVersion": release["version"], "description": text["description"], "url": text["url"],
-        "downloadUrl": DOWNLOAD, "image": "https://macpocket.app/assets/overview-en-light.png",
+        "downloadUrl": DOWNLOAD, "image": text["image"],
         "license": "https://github.com/doancan/MacPocket/blob/main/LICENSE", "isAccessibleForFree": True,
         "inLanguage": ["en", "tr"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
         "sameAs": ["https://github.com/doancan/MacPocket"],
     }
+    graph = [SITE_NAME, app] if text["url"] == SITE_NAME["url"] else [app]
+    data = {"@context": "https://schema.org", "@graph": graph}
     body = json.dumps(data, indent=2, ensure_ascii=False).replace("</", "<\\/")
     return '\n  <script type="application/ld+json">\n' + body + "\n  </script>\n  "
 
@@ -514,40 +522,14 @@ def fill(markup, values, name="page", required=("version", "date", "jsonld")):
 
 # --- changelog pages ------------------------------------------------------------------------------------------
 
-PAGE_TEXT = {
-    "en": {
-        "source": "CHANGELOG.md", "home": "/", "path": "/changelog/",
-        "title": "MacPocket changelog – release notes for every version",
-        "description": "Release notes for every MacPocket version: new features, improvements, changes, fixes and security updates.",
-        "og_description": "New features, improvements, changes, fixes and security updates in every MacPocket release.",
-        "image": "https://macpocket.app/assets/overview-en-light.png", "feed_title": "MacPocket releases",
-        "skip": "Skip to content", "nav_label": "Main", "footer_label": "Footer",
-        "nav": [("/#inside", "What's inside"), ("/#new", "What's new"), ("/#trust", "Trust"), ("/#faq", "FAQ")],
-        "changelog": "Changelog", "other": ("/tr/changelog/", "tr", "Türkçe"),
-        "intro": "What changed in each release. The latest version is {latest}; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.",
-        "download_latest": "Download {latest}", "versions": "Versions", "latest_badge": "Latest",
-        "sections": {title: title for title in SECTIONS},
-        "footer": {"version": "Version {version} · MIT License · © 2026 MacPocket contributors", "download": "Download",
-                   "releases": "Releases", "source": "Source code", "issues": "Issues", "security": "Security policy",
-                   "catalog": "Feature catalog", "notices": "Third-party notices"},
-    },
-    "tr": {
-        "source": "CHANGELOG.tr.md", "home": "/tr/", "path": "/tr/changelog/",
-        "title": "MacPocket değişiklik günlüğü – her sürümün notları",
-        "description": "Her MacPocket sürümünün notları: yeni özellikler, iyileştirmeler, değişiklikler, düzeltmeler ve güvenlik güncellemeleri.",
-        "og_description": "Her MacPocket sürümündeki yeni özellikler, iyileştirmeler, değişiklikler, düzeltmeler ve güvenlik güncellemeleri.",
-        "image": "https://macpocket.app/assets/overview-tr-light.png", "feed_title": "MacPocket sürümleri",
-        "skip": "İçeriğe geç", "nav_label": "Ana menü", "footer_label": "Alt menü",
-        "nav": [("/tr/#icerik", "İçinde neler var"), ("/tr/#yenilikler", "Yenilikler"), ("/tr/#guven", "Güven"), ("/tr/#sss", "Sık sorulanlar")],
-        "changelog": "Değişiklik günlüğü", "other": ("/changelog/", "en", "English"),
-        "intro": "Her sürümde neyin değiştiği. En yeni sürüm {latest}; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.",
-        "download_latest": "{latest} sürümünü indir", "versions": "Sürümler", "latest_badge": "En yeni",
-        "sections": {"Features": "Yeni özellikler", "Improved": "İyileştirmeler", "Changed": "Değişiklikler",
-                     "Fixed": "Düzeltmeler", "Removed": "Kaldırılanlar", "Security": "Güvenlik"},
-        "footer": {"version": "Sürüm {version} · MIT Lisansı · © 2026 MacPocket katkıda bulunanlar", "download": "İndir",
-                   "releases": "Sürümler", "source": "Kaynak kodu", "issues": "Sorunlar", "security": "Güvenlik politikası",
-                   "catalog": "Özellik kataloğu", "notices": "Üçüncü taraf bildirimleri"},
-    },
+# The page around the release list (head, navigation, intro, footer) is assembled by scripts/site/pages.py from
+# site-src/pages/<lang>/changelog.html; this script fills in the list (marker: releases) and the version index
+# (marker: versions).
+CHANGELOG_TEXT = {
+    "en": {"latest_badge": "Latest", "sections": {title: title for title in SECTIONS}},
+    "tr": {"latest_badge": "En yeni",
+           "sections": {"Features": "Yeni özellikler", "Improved": "İyileştirmeler", "Changed": "Değişiklikler",
+                        "Fixed": "Düzeltmeler", "Removed": "Kaldırılanlar", "Security": "Güvenlik"}},
 }
 
 
@@ -555,130 +537,53 @@ def anchor(version):
     return "v" + version.replace(".", "-")
 
 
-def footer(text, latest):
-    words = text["footer"]
-    other_href, other_lang, other_name = text["other"]
-    return f"""  <footer>
-    <div class="wrap">
-      <div class="foot-brand">
-        <a class="brand" href="{text['home']}"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>{words['version'].format(version=latest)}</p>
-      </div>
-      <nav class="foot-links" aria-label="{text['footer_label']}">
-        <ul>
-          <li><a href="{DOWNLOAD}">{words['download']}</a></li>
-          <li><a href="{text['path']}">{text['changelog']}</a></li>
-          <li><a href="https://github.com/doancan/MacPocket/releases">{words['releases']}</a></li>
-        </ul>
-        <ul>
-          <li><a href="https://github.com/doancan/MacPocket">{words['source']}</a></li>
-          <li><a href="https://github.com/doancan/MacPocket/issues">{words['issues']}</a></li>
-          <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">{words['security']}</a></li>
-        </ul>
-        <ul>
-          <li><a href="https://github.com/doancan/MacPocket/blob/main/docs/features/catalog.md">{words['catalog']}</a></li>
-          <li><a href="https://github.com/doancan/MacPocket/blob/main/THIRD_PARTY_NOTICES.md">{words['notices']}</a></li>
-          <li><a href="{other_href}" hreflang="{other_lang}" lang="{other_lang}">{other_name}</a></li>
-        </ul>
-      </nav>
-    </div>
-  </footer>"""
+def versions_html(releases):
+    rows = [f'          <li><a href="#{anchor(r["version"])}">{r["version"]}</a></li>' for r in releases]
+    return "\n" + "\n".join(rows) + "\n        "
 
 
-def render(releases, lang="en"):
-    """The whole changelog page of one language from its released versions."""
-    text = PAGE_TEXT[lang]
-    latest = releases[0]["version"]
-    url = "https://macpocket.app" + text["path"]
-    other_href, other_lang, other_name = text["other"]
-    alternates = "\n".join(f'  <link rel="alternate" hreflang="{code}" href="https://macpocket.app{PAGE_TEXT[target]["path"]}">'
-                           for code, target in (("en", "en"), ("tr", "tr"), ("x-default", "en")))
-    nav = "\n".join(f'        <a href="{href}">{html.escape(label, quote=False)}</a>' for href, label in text["nav"])
-    versions = "\n".join(f'        <li><a href="#{anchor(r["version"])}">{r["version"]}</a></li>' for r in releases)
+def releases_html(releases, lang="en"):
+    """Every released version of one language, newest first, as <section> elements."""
+    text = CHANGELOG_TEXT[lang]
     blocks = []
     for number, release in enumerate(releases):
         version = release["version"]
         badge = f' <span class="badge-latest">{text["latest_badge"]}</span>' if number == 0 else ""
-        parts = [f'      <section class="release" id="{anchor(version)}">',
-                 f'        <h2>{version}{badge} <time datetime="{iso(release["date"])}">{localized_date(release["date"], lang)}</time></h2>']
-        parts += [f"        <p>{inline(paragraph)}</p>" for paragraph in release["intro"]]
+        parts = [f'        <section class="release" id="{anchor(version)}">',
+                 f'          <h2>{version}{badge} <time datetime="{iso(release["date"])}">{localized_date(release["date"], lang)}</time></h2>']
+        parts += [f"          <p>{inline(paragraph)}</p>" for paragraph in release["intro"]]
         for title, items in release["sections"]:
-            parts.append(f'        <h3 class="kind-{html.escape(title.lower())}">{html.escape(text["sections"].get(title, title))}</h3>')
-            parts.append("        <ul>")
-            parts += [f"          <li>{inline(item)}</li>" for item in items]
-            parts.append("        </ul>")
-        parts.append("      </section>")
+            parts.append(f'          <h3 class="kind-{html.escape(title.lower())}">{html.escape(text["sections"].get(title, title))}</h3>')
+            parts.append("          <ul>")
+            parts += [f"            <li>{inline(item)}</li>" for item in items]
+            parts.append("          </ul>")
+        parts.append("        </section>")
         blocks.append("\n".join(parts))
-    body = "\n".join(blocks)
-    return f"""<!doctype html>
-<!-- Generated from {text['source']} by scripts/site/build-changelog.py. Do not edit by hand. -->
-<html lang="{lang}">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{text['title']}</title>
-  <meta name="description" content="{text['description']}">
-  <meta name="theme-color" content="#0a5cff">
-  <link rel="icon" href="/assets/logo-96.png" type="image/png" sizes="96x96">
-  <link rel="apple-touch-icon" href="/assets/logo-180.png">
-  <link rel="canonical" href="{url}">
-{alternates}
-  <link rel="alternate" type="application/atom+xml" title="{text['feed_title']}" href="https://github.com/doancan/MacPocket/releases.atom">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="MacPocket">
-  <meta property="og:title" content="{text['title']}">
-  <meta property="og:description" content="{text['og_description']}">
-  <meta property="og:url" content="{url}">
-  <meta property="og:image" content="{text['image']}">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="/style.css">
-</head>
-<body>
-  <a class="skip" href="#main">{text['skip']}</a>
-  <header class="top">
-    <div class="wrap">
-      <a class="brand" href="{text['home']}"><img src="/assets/logo-96.png" alt="" width="32" height="32">MacPocket</a>
-      <nav class="top-nav" aria-label="{text['nav_label']}">
-{nav}
-        <a href="{text['path']}" aria-current="page">{text['changelog']}</a>
-        <a href="https://github.com/doancan/MacPocket">GitHub</a>
-        <a href="{other_href}" hreflang="{other_lang}" lang="{other_lang}">{other_name}</a>
-      </nav>
-    </div>
-  </header>
-
-  <main id="main" class="wrap changelog">
-    <div class="intro">
-      <h1>{text['changelog']}</h1>
-      <p>{text['intro'].format(latest=latest)}</p>
-      <p><a class="button primary" href="{DOWNLOAD}">{text['download_latest'].format(latest=latest)}</a></p>
-    </div>
-    <nav class="versions" aria-label="{text['versions']}">
-      <h2>{text['versions']}</h2>
-      <ol>
-{versions}
-      </ol>
-    </nav>
-    <div class="releases">
-{body}
-    </div>
-  </main>
-
-{footer(text, latest)}
-</body>
-</html>
-"""
+    return "\n" + "\n".join(blocks) + "\n        "
 
 
 # --- driver ---------------------------------------------------------------------------------------------------
 
+def site_pages():
+    """scripts/site/pages.py, loaded by path: python3 -I keeps this script's directory off sys.path."""
+    spec = importlib.util.spec_from_file_location("site_pages", ROOT / "scripts" / "site" / "pages.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def expected(english, turkish):
-    """Every generated site file and what it must contain, from the released versions of both changelogs."""
+    """Every generated site file and what it must contain: the pages assembled from site-src/ (and the legacy
+    pages as they are) with their release markers filled from the released versions of both changelogs."""
     releases = {"en": released(english), "tr": released(turkish)}
-    files = {PAGES[lang]: render(releases[lang], lang) for lang in PAGES}
-    for lang, path in LANDING.items():
-        files[path] = fill(path.read_text(encoding="utf-8"), landing_values(releases[lang][0], lang), str(path.relative_to(ROOT)))
-    files[SITEMAP] = fill(SITEMAP.read_text(encoding="utf-8"), landing_values(releases["en"][0], "en"), "site/sitemap.xml", required=("lastmod",))
+    values = {}
+    for lang in releases:
+        values[lang] = landing_values(releases[lang][0], lang)
+        values[lang]["releases"] = releases_html(releases[lang], lang)
+        values[lang]["versions"] = versions_html(releases[lang])
+    files = {}
+    for path, (lang, markup, required) in site_pages().outputs(ROOT).items():
+        files[path] = fill(markup, values[lang], str(path.relative_to(ROOT)), required=required)
     return files
 
 
@@ -882,8 +787,15 @@ def self_test():
     assert len(highlights(releases[0], limit=2)) == 2
     values = {"version": "2.0.0", "date": "March 5, 2027", "lastmod": "<lastmod>2027-03-05</lastmod>", "macos": "27", "highlights": "<li>x</li>", "jsonld": "<s/>"}
     data = structured_data(releases[0], "tr", "27")
-    parsed = json.loads(re.search(r"<script[^>]*>(.*)</script>", data, re.S)[1])
+    graph = json.loads(re.search(r"<script[^>]*>(.*?)</script>", data, re.S)[1])["@graph"]
+    assert [node["@type"] for node in graph] == ["SoftwareApplication"], "the site name belongs on the root home page only"
+    parsed = graph[0]
     assert parsed["softwareVersion"] == "2.0.0" and parsed["operatingSystem"] == "macOS 27 veya üstü, Apple Silicon", parsed
+    assert parsed["image"].endswith("/overview-tr-light.png") and parsed["url"] == f"{ORIGIN}/tr/", parsed
+    assert not {"aggregateRating", "review"} & parsed.keys(), "never publish a rating or review the app does not have"
+    english_graph = json.loads(re.search(r"<script[^>]*>(.*?)</script>", structured_data(releases[0], "en", "27"), re.S)[1])["@graph"]
+    assert english_graph[0] == {"@type": "WebSite", "name": "MacPocket", "url": f"{ORIGIN}/"}, english_graph
+    assert english_graph[1]["image"].endswith("/overview-en-light.png"), english_graph
     assert "<!--" not in data, "an HTML comment inside JSON-LD would become part of its text"
     assert landing_values(releases[0], "en", plist_path=INFO_PLIST)["lastmod"] == "<lastmod>2027-03-05</lastmod>"
     assert fill("<url><!--release:lastmod--><lastmod>x</lastmod><!--/release:lastmod--></url>", values, required=("lastmod",)) == \
@@ -897,14 +809,15 @@ def self_test():
         except ValueError:
             continue
         raise AssertionError(f"accepted {broken!r}")
-    page = render(releases)
+    page = releases_html(releases)
     assert 'class="badge-latest">Latest' in page and page.count("badge-latest") == 1
     assert 'id="v2-0-0"' in page and 'id="v1-0-0"' in page and "Not released yet" not in page
-    assert 'class="kind-features">Features' in page and '<html lang="en">' in page
-    turkish_page = render(parse(SAMPLE_TR), "tr")
-    assert '<html lang="tr">' in turkish_page and 'class="kind-features">Yeni özellikler' in turkish_page
+    assert 'class="kind-features">Features' in page
+    assert versions_html(releases).count("<li>") == 2 and 'href="#v2-0-0"' in versions_html(releases)
+    turkish_page = releases_html(parse(SAMPLE_TR), "tr")
+    assert 'class="kind-features">Yeni özellikler' in turkish_page
     assert '<time datetime="2027-03-05">5 Mart 2027</time>' in turkish_page and "En yeni" in turkish_page
-    assert '<link rel="canonical" href="https://macpocket.app/tr/changelog/">' in turkish_page
+    site_pages().self_test()
     assert [a for a, _ in highlights(parse(SAMPLE_TR)[0])] == ["Performans", "Disk Yöneticisi", "Menü çubuğu"]
     for bad in ("## 1.0 — January 9, 2026", "## 1.0.0 - January 9, 2026", "## Soon"):
         try:

@@ -183,7 +183,7 @@ struct PortManagerView: View {
     }
 }
 
-private struct PortOwnerRow: View {
+struct PortOwnerRow: View {
     let server: LocalServer
     let lanAddress: String?
     let stop: () -> Void

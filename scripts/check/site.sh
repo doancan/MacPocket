@@ -12,7 +12,8 @@ python3 -I scripts/check/site-seo.py
 
 asset="MacPocket-macOS-arm64.dmg"
 grep -q "$asset" .github/workflows/release.yml || { echo "site: release workflow no longer attaches $asset" >&2; exit 1; }
-for page in site/index.html site/tr/index.html site/changelog/index.html site/tr/changelog/index.html; do
+# Every page carries a download button in its ribbon (and the home pages in their hero), so every page is checked.
+while IFS= read -r page; do
     grep -q "releases/latest/download/$asset" "$page" || { echo "site: $page does not link the latest $asset" >&2; exit 1; }
-done
+done < <(find site -name "*.html" ! -name "404.html" ! -path "site/assets/*" | sort)
 echo "site: download link and changelog consistent"

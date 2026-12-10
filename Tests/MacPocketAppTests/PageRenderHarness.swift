@@ -12,6 +12,8 @@ enum PageRenderHarness {
         let width: CGFloat
         let height: CGFloat
         let dark: Bool
+        /// Pixels per point; nil keeps the window's own backing scale.
+        var scale: CGFloat? = nil
 
         static let standard = [
             Variant(name: "narrow", width: 720, height: 900, dark: false),
@@ -56,7 +58,17 @@ enum PageRenderHarness {
             host.layoutSubtreeIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.4))
             host.layoutSubtreeIfNeeded()
-            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            let bitmap: NSBitmapImageRep
+            if let scale = variant.scale {
+                // A bitmap with more pixels per point than the window's backing store; the view draws into it
+                // at that resolution.
+                bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(variant.width * scale), pixelsHigh: Int(variant.height * scale),
+                                                        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+                bitmap.size = host.bounds.size
+            } else {
+                bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            }
             host.cacheDisplay(in: host.bounds, to: bitmap)
             let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
             let file = directory.appendingPathComponent("\(name)-\(variant.name).png")

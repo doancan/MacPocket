@@ -1,0 +1,532 @@
+<!doctype html>
+<!-- Generated from site-src/pages/en/disk-cleanup.html by scripts/site/build-changelog.py. Do not edit by hand. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Free Mac cleaner that explains System Data · MacPocket</title>
+  <meta name="description" content="See what fills System Data on your Mac, item by item, sorted Safe, Review or Manual, with the exact command shown before anything is deleted.">
+  <meta name="robots" content="max-image-preview:large">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" href="/assets/logo-96.png" type="image/png" sizes="96x96">
+  <link rel="apple-touch-icon" href="/assets/logo-180.png">
+  <link rel="canonical" href="https://macpocket.app/disk-cleanup/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MacPocket">
+  <meta property="og:title" content="Free Mac cleaner that explains System Data · MacPocket">
+  <meta property="og:description" content="See what fills System Data on your Mac, item by item, sorted Safe, Review or Manual, with the exact command shown before anything is deleted.">
+  <meta property="og:url" content="https://macpocket.app/disk-cleanup/">
+  <meta property="og:image" content="https://macpocket.app/assets/overview-en-light.png">
+  <meta property="og:image:width" content="2000">
+  <meta property="og:image:height" content="1066">
+  <meta property="og:image:alt" content="The MacPocket overview page with twelve live tiles for CPU, memory, disk, network, power and more">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Free Mac cleaner that explains System Data · MacPocket">
+  <meta name="twitter:description" content="See what fills System Data on your Mac, item by item, sorted Safe, Review or Manual, with the exact command shown before anything is deleted.">
+  <meta name="twitter:image" content="https://macpocket.app/assets/overview-en-light.png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/main.js"></script>
+</head>
+<body class="page-disk-cleanup">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="gnav">
+    <nav class="gnav__bar" aria-label="Main">
+      <a class="gnav__brand" href="/" aria-label="MacPocket home"><img src="/assets/logo-96.png" alt="" width="22" height="22"><span>MacPocket</span></a>
+      <ul class="gnav__list">
+        <li><a href="/disk-cleanup/" aria-current="page">Disk &amp; Cleanup</a></li>
+      </ul>
+      <details class="gnav__menu">
+        <summary>Menu</summary>
+        <ul>
+        <li><a href="/disk-cleanup/" aria-current="page">Disk &amp; Cleanup</a></li>
+        </ul>
+      </details>
+      <a class="gnav__lang" href="/tr/" hreflang="tr" lang="tr">Türkçe</a>
+    </nav>
+  </header>
+  <nav class="ribbon" aria-label="Disk &amp; Cleanup">
+    <div class="ribbon__bar">
+      <a class="ribbon__title" href="#main">Disk &amp; Cleanup</a>
+      <ul class="ribbon__links">
+        <li><a href="#system-data">System Data</a></li>
+        <li><a href="#space-map">Space Map</a></li>
+        <li><a href="#drives">Drives</a></li>
+        <li><a href="#cables">Cables</a></li>
+        <li><a href="#applications">Applications</a></li>
+      </ul>
+      <a class="button button--small ribbon__download" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download</a>
+    </div>
+  </nav>
+  <main id="main">
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="g-chevron-left" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></symbol>
+      <symbol id="g-chevron-right" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></symbol>
+      <symbol id="g-drive" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="10" rx="2.5"/><path d="M7 13.5h.01M10 13.5h.01M13 13.5h.01M16 13.5h.01"/></symbol>
+      <symbol id="g-eject" viewBox="0 0 24 24"><path d="M12 5 5 13h14zM5 18h14"/></symbol>
+      <symbol id="g-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="g-skip" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
+      <symbol id="g-recheck" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="g-profile" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/></symbol>
+      <symbol id="g-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="g-widget" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="16" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/></symbol>
+    </svg>
+
+    <section class="scene sd theme-dark" id="system-data" data-scene data-past="0.2" aria-labelledby="sd-title">
+      <div class="scene__stage">
+        <div class="layer sd-intro">
+          <h1 class="display" id="sd-title">System Data, explained</h1>
+          <p class="intro">macOS shows one number. MacPocket shows what is inside it, what each part costs to remove, and the exact command before anything is deleted.</p>
+        </div>
+
+        <div class="layer sd-chart" aria-hidden="true">
+          <p class="sd-chart__label"><span class="sd-chart__name">System Data</span><span class="sd-chart__measured">Measured by Disk Cleaner: 56.7 GB in eight groups</span></p>
+          <div class="sd-track">
+            <span class="sd-seg sd-seg--1"></span><span class="sd-seg sd-seg--2"></span><span class="sd-seg sd-seg--3"></span><span class="sd-seg sd-seg--4"></span>
+            <span class="sd-seg sd-seg--5"></span><span class="sd-seg sd-seg--6"></span><span class="sd-seg sd-seg--7"></span><span class="sd-seg sd-seg--8"></span>
+            <p class="sd-row sd-row--1" data-flip-anchor="g1"><span class="sd-row__name">AI models and tools</span><span class="sd-row__size">14.2 GB</span></p>
+            <p class="sd-row sd-row--2" data-flip-anchor="g2"><span class="sd-row__name">Package managers</span><span class="sd-row__size">13.9 GB</span></p>
+            <p class="sd-row sd-row--3" data-flip-anchor="g3"><span class="sd-row__name">Developer tools</span><span class="sd-row__size">11.5 GB</span></p>
+            <p class="sd-row sd-row--4" data-flip-anchor="g4"><span class="sd-row__name">Xcode</span><span class="sd-row__size">6.8 GB</span></p>
+            <p class="sd-row sd-row--5" data-flip-anchor="g5"><span class="sd-row__name">App data and caches</span><span class="sd-row__size">4.8 GB</span></p>
+            <p class="sd-row sd-row--6" data-flip-anchor="g6"><span class="sd-row__name">Android</span><span class="sd-row__size">2.4 GB</span></p>
+            <p class="sd-row sd-row--7" data-flip-anchor="g7"><span class="sd-row__name">Simulators</span><span class="sd-row__size">1.9 GB</span></p>
+            <p class="sd-row sd-row--8" data-flip-anchor="g8"><span class="sd-row__name">Logs and diagnostics</span><span class="sd-row__size">1.2 GB</span></p>
+          </div>
+        </div>
+
+        <div class="layer sd-sorted">
+          <h2 class="headline sd-sorted__title">Every item sorted into Safe, Review or Manual</h2>
+          <div class="sd-columns">
+            <section class="sd-col sd-col--safe" aria-labelledby="sd-safe">
+              <h3 class="sd-col__head" id="sd-safe"><span class="tone-dot"></span>Safe <span class="sd-col__total"><span data-scrub-count="21.4" data-decimals="1" data-from="0.6" data-to="0.8">21.4</span> GB</span></h3>
+              <p class="sd-col__rule">The owning tool rebuilds it; only time is lost.</p>
+              <ul class="sd-cards">
+                <li class="sd-card" data-flip="g4"><span>Xcode caches</span><span>6.8 GB</span></li>
+                <li class="sd-card" data-flip="g2"><span>npm cache</span><span>4.3 GB</span></li>
+                <li class="sd-card" data-flip="g5"><span>Browser caches</span><span>3.7 GB</span></li>
+                <li class="sd-card" data-flip="g6"><span>Android Studio caches</span><span>2.4 GB</span></li>
+                <li class="sd-card" data-flip="g7"><span>Simulator caches</span><span>1.9 GB</span></li>
+                <li class="sd-card" data-flip="g8"><span>User logs</span><span>1.2 GB</span></li>
+                <li class="sd-card" data-flip="g5"><span>Slack cache</span><span>1.1 GB</span></li>
+              </ul>
+            </section>
+            <section class="sd-col sd-col--review" aria-labelledby="sd-review">
+              <h3 class="sd-col__head" id="sd-review"><span class="tone-dot"></span>Review <span class="sd-col__total"><span data-scrub-count="23.8" data-decimals="1" data-from="0.6" data-to="0.8">23.8</span> GB</span></h3>
+              <p class="sd-col__rule">Getting it back costs something, a download or a sign-in, or it is your own file. Never selected for you.</p>
+              <ul class="sd-cards">
+                <li class="sd-card" data-flip="g1"><span>LM Studio models</span><span>14.2 GB</span></li>
+                <li class="sd-card" data-flip="g2"><span>pnpm store</span><span>9.6 GB</span></li>
+              </ul>
+            </section>
+            <section class="sd-col sd-col--manual" aria-labelledby="sd-manual">
+              <h3 class="sd-col__head" id="sd-manual"><span class="tone-dot"></span>Manual <span class="sd-col__total"><span data-scrub-count="11.5" data-decimals="1" data-from="0.6" data-to="0.8">11.5</span> GB</span></h3>
+              <p class="sd-col__rule">MacPocket does not delete it; the row tells you how to.</p>
+              <ul class="sd-cards">
+                <li class="sd-card" data-flip="g3"><span>OrbStack, Colima and Lima</span><span>11.5 GB</span></li>
+              </ul>
+            </section>
+          </div>
+          <p class="note sd-sorted__note">An example breakdown from a developer’s Mac. Sizes differ on every Mac; figures on this page are samples.</p>
+        </div>
+      </div>
+      <p class="visually-hidden">Animation: one grey System Data bar splits into eight groups measured by Disk Cleaner: AI models and tools 14.2 GB, Package managers 13.9 GB, Developer tools 11.5 GB, Xcode 6.8 GB, App data and caches 4.8 GB, Android 2.4 GB, Simulators 1.9 GB, Logs and diagnostics 1.2 GB. Their items then move into three columns, listed below.</p>
+    </section>
+
+    <section class="section theme-dark cleaner-section" id="explorer" aria-labelledby="explorer-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="explorer-title">Each row says what removing it costs</h2>
+        <p class="intro">Disk Cleaner names every item, says how it comes back and shows the command it will run. <strong>Safe rows are checked again right before removal.</strong></p>
+      </div>
+      <figure class="app-crop app-crop--wide" data-reveal>
+        <picture>
+          <source type="image/avif" srcset="/assets/disk-summary-en-dark-980.avif 980w, /assets/disk-summary-en-dark-1960.avif 1960w" sizes="(max-width: 1120px) 87.5vw, 980px">
+          <img src="/assets/disk-summary-en-dark.png" width="980" height="94" alt="Disk Cleaner in MacPocket: measured 56.7 GB, 21.4 GB can be cleaned now, 428 GB free, and a bar split into Safe 21.4 GB, Review 23.8 GB and Manual 11.5 GB" loading="lazy" decoding="async">
+        </picture>
+        <figcaption class="note">Disk Cleaner, the same sample</figcaption>
+      </figure>
+
+      <div class="cleaner">
+        <div class="cleaner__bar">
+          <div class="segmented needs-js" role="group" aria-label="Show items" data-filter-group="cleaner-list" data-filter-status="cleaner-status">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="safe" aria-pressed="false">Safe</button>
+            <button type="button" data-filter="review" aria-pressed="false">Review</button>
+            <button type="button" data-filter="manual" aria-pressed="false">Manual</button>
+          </div>
+          <p class="small" id="cleaner-status" role="status" data-template="{count} items shown" data-template-one="{count} item shown">10 items shown</p>
+        </div>
+        <div class="cleaner__list" id="cleaner-list">
+          <section class="cleaner__group" data-filter-section aria-label="AI models and tools">
+            <h3 class="cleaner__group-head"><span>AI models and tools</span><span class="num">14.2 GB</span></h3>
+            <div class="cleaner__row" data-tone="review">
+              <div class="cleaner__text">
+                <p class="cleaner__name">LM Studio models <span class="badge badge--review">Review</span></p>
+                <p class="cleaner__desc">Local models LM Studio downloaded.</p>
+                <p class="cleaner__meta">Downloads again. Untouched for 90 days.</p>
+              </div>
+              <p class="cleaner__size num">14.2 GB</p>
+              <button class="cleaner__more needs-js" type="button" aria-expanded="false" aria-controls="row-lmstudio">Show command</button>
+              <div class="cleaner__detail" id="row-lmstudio"><p>Never selected for you: getting the models back means downloading them again.</p><pre><code>rm -rf -- /Users/demo/.lmstudio/models/*</code></pre></div>
+            </div>
+          </section>
+          <section class="cleaner__group" data-filter-section aria-label="Package managers">
+            <h3 class="cleaner__group-head"><span>Package managers</span><span class="num">13.9 GB</span></h3>
+            <div class="cleaner__row" data-tone="review">
+              <div class="cleaner__text">
+                <p class="cleaner__name">pnpm store <span class="badge badge--review">Review</span></p>
+                <p class="cleaner__desc">pnpm’s shared package store; projects’ node_modules folders are hard-linked to these files.</p>
+                <p class="cleaner__meta">Downloads again.</p>
+              </div>
+              <p class="cleaner__size num">9.6 GB</p>
+              <button class="cleaner__more needs-js" type="button" aria-expanded="false" aria-controls="row-pnpm">Show command</button>
+              <div class="cleaner__detail" id="row-pnpm"><p>Never selected for you: every project installs its packages again.</p><pre><code>rm -rf -- /Users/demo/Library/pnpm/store</code></pre></div>
+            </div>
+            <div class="cleaner__row" data-tone="safe">
+              <div class="cleaner__text">
+                <p class="cleaner__name">npm cache <span class="badge badge--safe">Safe</span></p>
+                <p class="cleaner__desc">npm’s content-addressed package cache and logs.</p>
+                <p class="cleaner__meta">Downloads again. Untouched for 34 days.</p>
+              </div>
+              <p class="cleaner__size num">4.3 GB</p>
+              <button class="cleaner__more needs-js" type="button" aria-expanded="false" aria-controls="row-npm">Show command</button>
+              <div class="cleaner__detail" id="row-npm"><p>npm fetches what it needs again; only time is lost.</p><pre><code>rm -rf -- /Users/demo/.npm/_cacache/*
+rm -rf -- /Users/demo/.npm/_logs/*</code></pre></div>
+            </div>
+          </section>
+          <section class="cleaner__group" data-filter-section aria-label="Developer tools">
+            <h3 class="cleaner__group-head"><span>Developer tools</span><span class="num">11.5 GB</span></h3>
+            <div class="cleaner__row" data-tone="manual">
+              <div class="cleaner__text">
+                <p class="cleaner__name">OrbStack, Colima and Lima <span class="badge badge--manual">Manual</span></p>
+                <p class="cleaner__desc">Disk images of container virtual machines; the images and data inside go too.</p>
+                <p class="cleaner__meta">Remove it from the tool’s own interface or command (for example “orb delete”, “colima delete”).</p>
+              </div>
+              <p class="cleaner__size num">11.5 GB</p>
+            </div>
+          </section>
+          <section class="cleaner__group" data-filter-section aria-label="Xcode">
+            <h3 class="cleaner__group-head"><span>Xcode</span><span class="num">6.8 GB</span></h3>
+            <div class="cleaner__row" data-tone="safe">
+              <div class="cleaner__text">
+                <p class="cleaner__name">Xcode caches <span class="badge badge--safe">Safe</span></p>
+                <p class="cleaner__desc">Xcode’s own cache and the Swift package cache.</p>
+                <p class="cleaner__meta">Downloads again.</p>
+              </div>
+              <p class="cleaner__size num">6.8 GB</p>
+              <button class="cleaner__more needs-js" type="button" aria-expanded="false" aria-controls="row-xcode">Show command</button>
+              <div class="cleaner__detail" id="row-xcode"><p>Xcode and Swift Package Manager rebuild them on the next build.</p><pre><code>rm -rf -- /Users/demo/Library/Caches/com.apple.dt.Xcode/*
+rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
+            </div>
+          </section>
+          <section class="cleaner__group" data-filter-section aria-label="App data and caches">
+            <h3 class="cleaner__group-head"><span>App data and caches</span><span class="num">4.8 GB</span></h3>
+            <div class="cleaner__row" data-tone="safe">
+              <div class="cleaner__text">
+                <p class="cleaner__name">Browser caches <span class="badge badge--safe">Safe</span></p>
+                <p class="cleaner__desc">Page caches of Safari, Chrome, Edge and Firefox; sessions and history are kept.</p>
+                <p class="cleaner__meta">Downloads again.</p>
+              </div>
+              <p class="cleaner__size num">3.7 GB</p>
+            </div>
+            <div class="cleaner__row" data-tone="safe">
+              <div class="cleaner__text">
+                <p class="cleaner__name">Slack cache <span class="badge badge--safe">Safe</span></p>
+                <p class="cleaner__desc">Cache folders Slack recreates.</p>
+                <p class="cleaner__meta">Downloads again.</p>
+              </div>
+              <p class="cleaner__size num">1.1 GB</p>
+            </div>
+          </section>
+          <section class="cleaner__group" data-filter-section aria-label="Android">
+            <h3 class="cleaner__group-head"><span>Android</span><span class="num">2.4 GB</span></h3>
+            <div class="cleaner__row" data-tone="safe">
+              <div class="cleaner__text">
+                <p class="cleaner__name">Android Studio caches <span class="badge badge--safe">Safe</span></p>
+                <p class="cleaner__desc">Caches of Android Studio and Android tools.</p>
+                <p class="cleaner__meta">Rebuilds on this Mac. Untouched for 61 days.</p>
+              </div>
+              <p class="cleaner__size num">2.4 GB</p>
+            </div>
+          </section>
+          <section class="cleaner__group" data-filter-section aria-label="Simulators">
+            <h3 class="cleaner__group-head"><span>Simulators</span><span class="num">1.9 GB</span></h3>
+            <div class="cleaner__row" data-tone="safe">
+              <div class="cleaner__text">
+                <p class="cleaner__name">Simulator caches <span class="badge badge--safe">Safe</span></p>
+                <p class="cleaner__desc">Simulators’ dyld caches; recreated when a device boots.</p>
+                <p class="cleaner__meta">Rebuilds on this Mac.</p>
+              </div>
+              <p class="cleaner__size num">1.9 GB</p>
+              <button class="cleaner__more needs-js" type="button" aria-expanded="false" aria-controls="row-simulator">Show command</button>
+              <div class="cleaner__detail" id="row-simulator"><p>Each simulator recreates its cache the next time it boots.</p><pre><code>rm -rf -- /Users/demo/Library/Developer/CoreSimulator/Caches/*</code></pre></div>
+            </div>
+          </section>
+          <section class="cleaner__group" data-filter-section aria-label="Logs and diagnostics">
+            <h3 class="cleaner__group-head"><span>Logs and diagnostics</span><span class="num">1.2 GB</span></h3>
+            <div class="cleaner__row" data-tone="safe">
+              <div class="cleaner__text">
+                <p class="cleaner__name">User logs <span class="badge badge--safe">Safe</span></p>
+                <p class="cleaner__desc">Log files apps write to your Library.</p>
+                <p class="cleaner__meta">Rebuilds on this Mac.</p>
+              </div>
+              <p class="cleaner__size num">1.2 GB</p>
+              <button class="cleaner__more needs-js" type="button" aria-expanded="false" aria-controls="row-logs">Show command</button>
+              <div class="cleaner__detail" id="row-logs"><p>Apps start new log files as they run.</p><pre><code>rm -rf -- /Users/demo/Library/Logs/*</code></pre></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--tight-top theme-dark" id="safety" aria-labelledby="safety-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="safety-title">Cleaning that tells you what happened</h2>
+          <p class="intro">Each removal reports what was removed, skipped or failed, and why. A browser profile hiding in a cache folder is never marked Safe.</p>
+        </div>
+        <div class="report" data-reveal>
+          <p class="report__title">After Clean Safe Items</p>
+          <p class="report__row"><svg aria-hidden="true"><use href="#g-check"/></svg><span>Xcode caches</span><span class="report__state">Removed, 6.8 GB</span></p>
+          <p class="report__row"><svg aria-hidden="true"><use href="#g-check"/></svg><span>npm cache</span><span class="report__state">Removed, 4.3 GB</span></p>
+          <p class="report__row report__row--skip"><svg aria-hidden="true"><use href="#g-skip"/></svg><span>Simulator caches</span><span class="report__state">Used after the scan; not deleted.</span></p>
+          <p class="report__row"><svg aria-hidden="true"><use href="#g-check"/></svg><span>User logs</span><span class="report__state">Removed, 1.2 GB</span></p>
+        </div>
+      </div>
+      <ul class="points wrap" data-reveal>
+        <li><svg aria-hidden="true"><use href="#g-recheck"/></svg><h3>Checked again first</h3><p>Safe rows are checked again right before removal, so something used since the scan is left alone.</p></li>
+        <li><svg aria-hidden="true"><use href="#g-profile"/></svg><h3>Profiles stay</h3><p>A cache folder that holds a browser profile, with its sessions and saved logins, is never Safe.</p></li>
+        <li><svg aria-hidden="true"><use href="#g-clock"/></svg><h3>Optional safe clean</h3><p>Runs on its own when free space drops below the threshold you set, and removes Safe items only.</p></li>
+        <li><svg aria-hidden="true"><use href="#g-widget"/></svg><h3>Widget and Shortcuts</h3><p>The System Data widget comes in small and medium, and Shortcuts can run Clean Safe System Data.</p></li>
+      </ul>
+    </section>
+
+    <section class="scene sm theme-dark" id="space-map" data-scene aria-labelledby="sm-title">
+      <div class="scene__stage">
+        <div class="layer sm-layout" data-link-scope>
+          <div class="sm-text">
+            <h2 class="headline" id="sm-title">A map of every folder, and the files worth a look</h2>
+            <p class="intro">One scan draws a treemap and lists large, old and duplicate files, matched by SHA-256, with one place for everything you choose to remove.</p>
+            <ul class="sm-contents" aria-label="Contents of the Archive folder">
+              <li tabindex="0" data-link="videos"><span>Videos</span><span class="num">268.4 MB</span><i class="sm-bar sm-bar--1"></i></li>
+              <li tabindex="0" data-link="projects"><span>Projects</span><span class="num">151 MB</span><i class="sm-bar sm-bar--2"></i></li>
+              <li tabindex="0" data-link="photos"><span>Photos</span><span class="num">100.7 MB</span><i class="sm-bar sm-bar--3"></i></li>
+              <li tabindex="0" data-link="downloads"><span>Downloads</span><span class="num">86 MB</span><i class="sm-bar sm-bar--4"></i></li>
+              <li tabindex="0" data-link="music"><span>Music</span><span class="num">29.4 MB</span><i class="sm-bar sm-bar--5"></i></li>
+              <li tabindex="0" data-link="documents"><span>Documents</span><span class="num">12.6 MB</span><i class="sm-bar sm-bar--6"></i></li>
+            </ul>
+          </div>
+          <div class="sm-visual">
+            <picture class="sm-crop">
+              <source type="image/avif" srcset="/assets/space-map-tabs-en-dark-720.avif 720w, /assets/space-map-tabs-en-dark-1440.avif 1440w" sizes="(max-width: 1068px) 87.5vw, 640px">
+              <img src="/assets/space-map-tabs-en-dark.png" width="720" height="70" alt="Space Map in MacPocket: 648 MB in 12 files, with the views Map, Large Files, Folders, Old Files and Duplicate Files 1" loading="lazy" decoding="async">
+            </picture>
+            <svg class="sm-svg" viewBox="0 0 640 540" role="img" aria-labelledby="sm-svg-title">
+              <title id="sm-svg-title">Treemap of an Archive folder: Videos, Projects, Photos, Downloads, Music and Documents. A file in Downloads duplicates one in Videos, and three files are chosen for removal.</title>
+              <g class="sm-l0"><rect x="0" y="0" width="640" height="400" rx="10"/><text class="sm-label" x="14" y="28">Archive <tspan class="sm-size">648 MB</tspan></text></g>
+              <g class="sm-l1 sm-l1--1" data-link="videos"><rect class="sm-folder" x="1" y="1" width="262" height="397" rx="8"/><text class="sm-label" x="10" y="17">Videos <tspan class="sm-size">268.4 MB</tspan></text>
+                <g class="sm-l2"><rect class="k-video" x="5" y="24" width="255" height="181" rx="5"/><text class="sm-file" x="12" y="40">Holiday 2025.mov</text>
+                <rect class="k-video sm-dup-a" x="5" y="208" width="137" height="187" rx="5"/><text class="sm-file" x="12" y="224">Drone flight.mov</text>
+                <rect class="k-video sm-src-3" x="145" y="208" width="115" height="187" rx="5"/><text class="sm-file" x="152" y="224">Screen recording.mov</text></g></g>
+              <g class="sm-l1 sm-l1--2" data-link="projects"><rect class="sm-folder" x="266" y="1" width="222" height="262" rx="8"/><text class="sm-label" x="275" y="17">Projects <tspan class="sm-size">151 MB</tspan></text>
+                <g class="sm-l2"><rect class="k-archive" x="270" y="24" width="214" height="125" rx="5"/><text class="sm-file" x="277" y="40">app-build.zip</text>
+                <rect class="k-folder" x="270" y="152" width="128" height="107" rx="5"/><text class="sm-file" x="277" y="168">design-assets</text>
+                <rect class="k-document" x="401" y="152" width="83" height="107" rx="5"/><text class="sm-file" x="408" y="168">notes</text></g></g>
+              <g class="sm-l1 sm-l1--3" data-link="photos"><rect class="sm-folder" x="491" y="1" width="148" height="262" rx="8"/><text class="sm-label" x="500" y="17">Photos <tspan class="sm-size">100.7 MB</tspan></text>
+                <g class="sm-l2"><rect class="k-image" x="495" y="24" width="140" height="149" rx="5"/><text class="sm-file" x="502" y="40">Trip 2024</text>
+                <rect class="k-image" x="495" y="176" width="140" height="83" rx="5"/><text class="sm-file" x="502" y="192">Scans</text></g></g>
+              <g class="sm-l1 sm-l1--4" data-link="downloads"><rect class="sm-folder" x="266" y="266" width="249" height="132" rx="8"/><text class="sm-label" x="275" y="282">Downloads <tspan class="sm-size">86 MB</tspan></text>
+                <g class="sm-l2"><rect class="k-video sm-dup-b sm-src-1" x="270" y="289" width="207" height="105" rx="5"/><text class="sm-file" x="277" y="305">Drone flight.mov</text>
+                <rect class="k-other sm-src-2" x="480" y="289" width="31" height="105" rx="5"/></g></g>
+              <g class="sm-l1 sm-l1--5" data-link="music"><rect class="sm-folder" x="518" y="266" width="121" height="91" rx="8"/><text class="sm-label" x="527" y="282">Music <tspan class="sm-size">29.4 MB</tspan></text>
+                <g class="sm-l2"><rect class="k-other" x="522" y="289" width="113" height="64" rx="5"/><text class="sm-file" x="529" y="305">Live set.aiff</text></g></g>
+              <g class="sm-l1 sm-l1--6" data-link="documents"><rect class="sm-folder" x="518" y="360" width="121" height="38" rx="8"/><text class="sm-label" x="527" y="384">Documents <tspan class="sm-size">12.6 MB</tspan></text></g>
+
+              <g class="sm-dup">
+                <rect class="sm-dup-ring" x="5" y="208" width="137" height="187" rx="5"/>
+                <rect class="sm-dup-ring" x="270" y="289" width="207" height="105" rx="5"/>
+                <path class="sm-dup-link" pathLength="1" d="M142 330C200 330 215 342 270 342"/>
+                <g class="sm-dup-tag"><rect x="150" y="352" width="128" height="26" rx="13"/><text x="214" y="369" text-anchor="middle">Duplicate, SHA-256</text></g>
+              </g>
+
+              <g class="sm-tray">
+                <rect class="sm-tray__box" x="0" y="430" width="640" height="104" rx="14"/>
+                <text class="sm-tray__label" x="20" y="462">Chosen to remove</text>
+                <text class="sm-tray__count" x="20" y="490"><tspan class="sm-count sm-count--0">No files yet</tspan></text>
+                <text class="sm-tray__count" x="20" y="490"><tspan class="sm-count sm-count--1">1 file, 74 MB</tspan></text>
+                <text class="sm-tray__count" x="20" y="490"><tspan class="sm-count sm-count--2">2 files, 86 MB</tspan></text>
+                <text class="sm-tray__count" x="20" y="490"><tspan class="sm-count sm-count--3">3 files, 148.4 MB</tspan></text>
+                <rect class="sm-slot" x="218" y="452" width="130" height="60" rx="10"/><rect class="sm-slot" x="356" y="452" width="130" height="60" rx="10"/><rect class="sm-slot" x="494" y="452" width="130" height="60" rx="10"/>
+                <g class="sm-chip sm-chip--1"><rect x="222" y="456" width="122" height="52" rx="8"/><text x="234" y="478">Drone flight.mov</text><text class="sm-chip__why" x="234" y="497">Duplicate</text></g>
+                <g class="sm-chip sm-chip--2"><rect x="360" y="456" width="122" height="52" rx="8"/><text x="372" y="478">Installer.dmg</text><text class="sm-chip__why" x="372" y="497">Old file</text></g>
+                <g class="sm-chip sm-chip--3"><rect x="498" y="456" width="122" height="52" rx="8"/><text x="510" y="478">Screen recor…</text><text class="sm-chip__why" x="510" y="497">Large file</text></g>
+              </g>
+            </svg>
+            <ul class="sm-legend" aria-label="Colours">
+              <li class="k-folder">Folder</li><li class="k-image">Image</li><li class="k-video">Video</li><li class="k-archive">Archive</li><li class="k-document">Document</li><li class="k-other">Other file</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section theme-dark" id="drives" aria-labelledby="drives-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="drives-title">Every drive’s health, and who is holding it</h2>
+          <p class="intro">Free space, connection and NVMe SMART health, with wear, data written and temperature, for each drive. A safe eject names the app that keeps a drive busy.</p>
+        </div>
+        <ul class="drives" data-reveal>
+          <li class="drive">
+            <p class="drive__head"><svg aria-hidden="true"><use href="#g-drive"/></svg><span class="drive__name">Macintosh HD</span><span class="drive__link">Internal</span></p>
+            <div class="drive__bar" aria-hidden="true"><i class="drive__fill drive__fill--57"></i></div>
+            <p class="drive__free"><span class="num">428 GB</span> free of 994 GB</p>
+            <dl class="drive__health">
+              <div><dt>Health</dt><dd>Healthy, 98% life</dd></div>
+              <div><dt>Data written</dt><dd class="num">41.2 TB</dd></div>
+              <div><dt>Temperature</dt><dd class="num">38 °C</dd></div>
+            </dl>
+          </li>
+          <li class="drive">
+            <p class="drive__head"><svg aria-hidden="true"><use href="#g-drive"/></svg><span class="drive__name">Backup SSD</span><span class="drive__link">Thunderbolt, 40 Gb/s</span></p>
+            <div class="drive__bar" aria-hidden="true"><i class="drive__fill drive__fill--40"></i></div>
+            <p class="drive__free"><span class="num">1.2 TB</span> free of 2 TB</p>
+            <dl class="drive__health">
+              <div><dt>Health</dt><dd>Healthy, 99% life</dd></div>
+              <div><dt>Data written</dt><dd class="num">6.3 TB</dd></div>
+              <div><dt>Temperature</dt><dd class="num">34 °C</dd></div>
+            </dl>
+            <div class="drive__eject">
+              <button class="button button--quiet button--compact needs-js" type="button" data-answer="eject-answer"><svg aria-hidden="true"><use href="#g-eject"/></svg>Eject</button>
+              <p class="drive__busy" id="eject-answer"><span class="badge badge--review">in use by Pixel Editor</span> Save your work there, then eject.</p>
+            </div>
+          </li>
+          <li class="drive">
+            <p class="drive__head"><svg aria-hidden="true"><use href="#g-drive"/></svg><span class="drive__name">Archive</span><span class="drive__link">USB 3, 5 Gb/s</span></p>
+            <div class="drive__bar" aria-hidden="true"><i class="drive__fill drive__fill--76"></i></div>
+            <p class="drive__free"><span class="num">240 GB</span> free of 1 TB</p>
+            <p class="drive__none"><strong>No health data.</strong> This drive doesn’t publish SMART health data. USB enclosures usually don’t pass it through; internal and directly attached NVMe drives do.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section section--tight-top theme-dark" id="cables" aria-labelledby="cables-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="cables-title">Know what a cable takes with it</h2>
+        <p class="intro">Select a USB device or Thunderbolt port and see the disks, open files, network and SSH sessions, displays and audio devices that depend on it. <strong>It only looks; nothing is ejected or closed.</strong></p>
+      </div>
+      <div class="cables" data-scrub>
+        <svg class="cables__svg" viewBox="0 0 1000 400" aria-hidden="true">
+          <g class="cb-mac"><rect x="40" y="130" width="190" height="122" rx="10"/><rect class="cb-screen" x="52" y="142" width="166" height="98" rx="4"/><path d="M20 262h230l-14 12H34z"/></g>
+          <path class="cb-cable" d="M250 230C300 230 300 200 350 200"/>
+          <g class="cb-dock"><rect x="350" y="170" width="150" height="60" rx="14"/><text x="425" y="206" text-anchor="middle">Thunderbolt dock</text></g>
+          <path class="cb-line cb-line--1" pathLength="1" d="M500 200C570 200 560 56 640 56"/>
+          <path class="cb-line cb-line--2" pathLength="1" d="M500 200C570 200 570 128 640 128"/>
+          <path class="cb-line cb-line--3" pathLength="1" d="M500 200H640"/>
+          <path class="cb-line cb-line--4" pathLength="1" d="M500 200C570 200 570 272 640 272"/>
+          <path class="cb-line cb-line--5" pathLength="1" d="M500 200C570 200 560 344 640 344"/>
+          <g class="cb-node cb-node--1 cb-node--busy"><rect x="640" y="32" width="320" height="48" rx="12"/><text x="660" y="62">Backup SSD</text><text class="cb-node__state" x="940" y="62" text-anchor="end">In use</text></g>
+          <g class="cb-node cb-node--2 cb-node--busy"><rect x="640" y="104" width="320" height="48" rx="12"/><text x="660" y="134">2 open files</text><text class="cb-node__state" x="940" y="134" text-anchor="end">Pixel Editor</text></g>
+          <g class="cb-node cb-node--3"><rect x="640" y="176" width="320" height="48" rx="12"/><text x="660" y="206">SSH session to build-server</text></g>
+          <g class="cb-node cb-node--4"><rect x="640" y="248" width="320" height="48" rx="12"/><text x="660" y="278">Studio Display</text></g>
+          <g class="cb-node cb-node--5"><rect x="640" y="320" width="320" height="48" rx="12"/><text x="660" y="350">Default audio output</text></g>
+        </svg>
+        <div class="unplug" role="group" aria-labelledby="unplug-title">
+          <p class="unplug__title" id="unplug-title">What happens if I unplug it?</p>
+          <p class="unplug__device">Thunderbolt dock, Thunderbolt connection</p>
+          <p class="unplug__alert">Eject the disk first: 2 files are open. Unplugging now can lose unsaved data.</p>
+          <ul class="unplug__list">
+            <li>Backup SSD, in use</li><li>2 open files in Pixel Editor</li><li>SSH session to build-server</li><li>Studio Display</li><li>Default audio output</li>
+          </ul>
+          <p><a class="button button--quiet button--compact" href="#drives">Eject in Disk Manager…</a></p>
+          <p class="note">Read-only: nothing is ejected or closed. Also shows each device’s link speed and power, and warns when a drive runs at USB 2 speed.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section theme-light" id="applications" aria-labelledby="apps-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="apps-title">Remove apps completely, keep the rest current</h2>
+          <p class="intro">The <strong>Uninstaller</strong> finds each app’s leftovers. The <strong>Updater</strong> checks the App Store, Homebrew and the apps’ own update feeds. The summary points at apps not opened for more than 90 days and installers left in Downloads.</p>
+          <p class="note">Removal is permanent; MacPocket does not move apps to the Trash.</p>
+        </div>
+        <div class="plan" data-scrub>
+          <picture class="plan__crop">
+            <source type="image/avif" srcset="/assets/uninstall-plan-en-light-720.avif 720w, /assets/uninstall-plan-en-light-1440.avif 1440w" sizes="(max-width: 1068px) 87.5vw, 640px">
+            <img src="/assets/uninstall-plan-en-light.png" width="720" height="136" alt="The Uninstaller’s removal plan for Pixel Editor, version 4.2.1: no running processes found, checked again before removal starts" loading="lazy" decoding="async">
+          </picture>
+          <div class="plan__body">
+            <p class="plan__group">Cache and logs <span>Temporary and diagnostic files belonging to this application.</span></p>
+            <p class="plan__row plan__row--1"><span>Caches<small>~/Library/Caches/com.example.PixelEditor</small></span><span class="num">412 MB</span></p>
+            <p class="plan__row plan__row--2"><span>Logs<small>~/Library/Logs/Pixel Editor</small></span><span class="num">18 MB</span></p>
+            <p class="plan__row plan__row--3"><span>Saved Application State<small>~/Library/Saved Application State/com.example.PixelEditor.savedState</small></span><span class="num">2 MB</span></p>
+            <p class="plan__group">User data <span>Preferences and personal content. These items are not selected by default.</span></p>
+            <p class="plan__row plan__row--4"><span>Preferences<small>~/Library/Preferences/com.example.PixelEditor.plist</small></span><span class="num">4 KB</span></p>
+            <p class="plan__row plan__row--5"><span>Application Support<small>~/Library/Application Support/Pixel Editor</small></span><span class="num">1.3 GB</span></p>
+            <p class="plan__total">Leftovers found <span class="num">1.7 GB</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--tight-top theme-light closing" id="get" aria-labelledby="get-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="get-title">See what fills your own Mac</h2>
+        <p class="intro">MacPocket is free for every Apple Silicon Mac and open source.</p>
+        <div class="actions">
+          <a class="button" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download for macOS</a>
+          <a class="more" href="/">Back to the overview</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <nav class="footer__grid" aria-label="Footer">
+      <div class="footer__column">
+        <h2>Explore</h2>
+        <ul>
+          <li><span class="footer__pending">Monitor <span class="footer__soon">Soon</span></span></li>
+          <li><a href="/disk-cleanup/" aria-current="page">Disk &amp; Cleanup</a></li>
+          <li><span class="footer__pending">Network <span class="footer__soon">Soon</span></span></li>
+          <li><span class="footer__pending">Tools <span class="footer__soon">Soon</span></span></li>
+          <li><span class="footer__pending">Developer <span class="footer__soon">Soon</span></span></li>
+          <li><span class="footer__pending">Privacy <span class="footer__soon">Soon</span></span></li>
+        </ul>
+      </div>
+      <div class="footer__column">
+        <h2>Get MacPocket</h2>
+        <ul>
+          <li><a href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/releases">All releases</a></li>
+          <li><a href="/changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div class="footer__column">
+        <h2>Trust</h2>
+        <ul>
+          <li><span class="footer__pending">Privacy &amp; Trust <span class="footer__soon">Soon</span></span></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">Security policy</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/docs/features/catalog.md">Feature catalog</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li>
+        </ul>
+      </div>
+      <div class="footer__column">
+        <h2>Open source</h2>
+        <ul>
+          <li><a href="https://github.com/doancan/MacPocket">Source code</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/issues">Issues</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/LICENSE">MIT License</a></li>
+        </ul>
+      </div>
+    </nav>
+    <div class="footer__base">
+      <p><a href="/changelog/">Version <!--release:version-->1.4.0<!--/release:version--></a></p>
+      <p>© 2026 MacPocket contributors. Free and open source under the MIT License.</p>
+      <p><a href="/tr/" hreflang="tr" lang="tr">Türkçe</a></p>
+    </div>
+  </footer>
+</body>
+</html>

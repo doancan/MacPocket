@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Generated from site-src/site.json by scripts/site/build-changelog.py. Do not edit by hand. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://macpocket.app/</loc>
@@ -9,6 +10,9 @@
     <loc>https://macpocket.app/tr/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/"/>
     <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/"/>
+  </url>
+  <url>
+    <loc>https://macpocket.app/disk-cleanup/</loc>
   </url>
   <url>
     <loc>https://macpocket.app/changelog/</loc>

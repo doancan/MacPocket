@@ -1,0 +1,9 @@
+# Cropped parts of the app renders that the pages use to introduce a feature (scripts/site/crop-images.sh).
+# name	render (in the renders directory)	x	y	width	height	display width (CSS px; also written at 2x)
+# Disk Cleaner summary: measured, cleanable now, free space and the Safe/Review/Manual bar. Stops above the item list
+# and below the header, whose "Last scan" line does not match the Space Map render.
+disk-summary-en-dark	disk-cleaner-en-dark.png	60	408	3184	304	980
+# Space Map: folder size, file count and the view tabs; cut left of the "Last scan" line.
+space-map-tabs-en-dark	space-map-en-dark.png	70	520	1830	180	720
+# Uninstaller removal plan: the app and the running-process check, above the item checkboxes.
+uninstall-plan-en-light	applications-uninstall-en-light.png	64	64	2486	470	720
