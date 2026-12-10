@@ -837,7 +837,7 @@
 "Taşınmış veya başka diskteki uygulamaların verileri de aday olarak görünebilir." = "Data from apps that were moved or live on another disk may also appear as candidates.";
 "Tek renk" = "Monochrome";
 "Tema" = "Theme";
-"Temizle" = "Clean";
+"Temizle" = "Clear";
 "Temizleme Modunu Kapat" = "End Cleaning Mode";
 "Temizlik" = "Cleanup";
 "Tercihler" = "Preferences";
@@ -6591,3 +6591,14 @@
 "Bu klasör, harici diske taşınan bir aracın eski kopyası. Geliştirici › Depolama Yeri’nden silinir." = "This folder is the old copy of a tool moved to the external drive. Delete it from Developer › Storage Location.";
 "Bu veriyi Geliştirici sayfası kaldırır; orada aç." = "The Developer page removes this data; open it there.";
 "Silinir: %@. Bu aygıtlardaki uygulama verileri ve girişler geri gelmez." = "Will be deleted: %@. The app data and sign-ins on these devices can’t be recovered.";
+
+/* One Turkish label, several English meanings: these call sites need a different word than the shared key. */
+"Benchmark.diskVideoFit.recording" = "Recording";
+"Tools.encoding.decode" = "Decode";
+"Tools.json.minify" = "Minify";
+"SystemData.shrink" = "Compress";
+"Developer.storage.waiting" = "Waiting";
+"LAN.device.vendor" = "Manufacturer";
+"Memory.legend.free" = "Free";
+"Schedule.time" = "Time";
+"PortManager.stop.confirm" = "Stop";

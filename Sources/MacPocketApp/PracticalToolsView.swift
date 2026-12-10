@@ -365,12 +365,12 @@ struct PracticalToolsView: View {
         case .json:
             Picker("İşlem", selection: binding(\.compact)) {
                 Text("Okunabilir biçim").tag(false)
-                Text("Küçült").tag(true)
+                Text(String(localized: "Tools.json.minify", defaultValue: "Küçült")).tag(true)
             }.pickerStyle(.segmented)
         case .base64, .url:
             Picker("İşlem", selection: binding(\.reverse)) {
                 Text("Kodla").tag(false)
-                Text("Çöz").tag(true)
+                Text(String(localized: "Tools.encoding.decode", defaultValue: "Çöz")).tag(true)
             }.pickerStyle(.segmented)
             if tool == .base64 { Toggle("URL uyumlu Base64", isOn: binding(\.urlSafe)).toggleStyle(.checkbox) }
             if tool == .url {

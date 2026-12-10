@@ -205,7 +205,7 @@ struct PowerScheduleView: View {
                     }
                     .fixedSize()
                         .pocketMenuPicker()
-                    DatePicker("Saat", selection: time, displayedComponents: .hourAndMinute).labelsHidden().fixedSize()
+                    DatePicker(String(localized: "Schedule.time", defaultValue: "Saat"), selection: time, displayedComponents: .hourAndMinute).labelsHidden().fixedSize()
                     Spacer(minLength: PocketSpacing.s)
                     DayChips(days: days)
                 }

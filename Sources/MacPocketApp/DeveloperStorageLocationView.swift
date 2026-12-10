@@ -407,7 +407,7 @@ private struct DeveloperStorageToolRow: View {
 
     @ViewBuilder private var badge: some View {
         if waitingOwners != nil {
-            PocketStatusBadge(text: String(localized: "Bekliyor"), systemImage: "clock", tone: .warning)
+            PocketStatusBadge(text: String(localized: "Developer.storage.waiting", defaultValue: "Bekliyor"), systemImage: "clock", tone: .warning)
         } else {
             switch row.entry?.phase {
             case .active?: PocketStatusBadge(text: String(localized: "Harici disk"), systemImage: "externaldrive", tone: .success)

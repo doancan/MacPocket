@@ -88,7 +88,7 @@ struct PortManagerView: View {
         .confirmationDialog(pending.map { String(localized: "\($0.owner.command) durdurulsun mu?") } ?? "", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } })) {
             if let server = pending {
-                Button("Sonlandır") { stop(server, force: false) }
+                Button(String(localized: "PortManager.stop.confirm", defaultValue: "Sonlandır")) { stop(server, force: false) }
                 Button("Zorla sonlandır", role: .destructive) { stop(server, force: true) }
             }
         } message: {

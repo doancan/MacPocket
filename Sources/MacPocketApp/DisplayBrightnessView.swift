@@ -428,12 +428,12 @@ private struct BrightnessScheduleCard: View {
     @ViewBuilder private func manualPoints(_ schedule: BrightnessSchedule) -> some View {
         Chart {
             ForEach(Array(stride(from: 0, through: 1440, by: 20)), id: \.self) { minute in
-                LineMark(x: .value(Text("Saat"), Double(minute) / 60), y: .value(Text("Parlaklık"), (schedule.level(at: minute % 1440) ?? 1) * 100))
+                LineMark(x: .value(Text(String(localized: "Schedule.time", defaultValue: "Saat")), Double(minute) / 60), y: .value(Text("Parlaklık"), (schedule.level(at: minute % 1440) ?? 1) * 100))
                     .interpolationMethod(.linear)
                     .foregroundStyle(PocketTheme.brand)
             }
             ForEach(schedule.points) { point in
-                PointMark(x: .value(Text("Saat"), Double(point.minute) / 60), y: .value(Text("Parlaklık"), point.level * 100))
+                PointMark(x: .value(Text(String(localized: "Schedule.time", defaultValue: "Saat")), Double(point.minute) / 60), y: .value(Text("Parlaklık"), point.level * 100))
                     .foregroundStyle(PocketTheme.brand)
             }
             RuleMark(x: .value(Text("Şimdi"), Double(DisplayBrightnessService.currentMinute) / 60))
@@ -447,7 +447,7 @@ private struct BrightnessScheduleCard: View {
         .accessibilityLabel("Günlük parlaklık eğrisi")
         ForEach(schedule.points.indices, id: \.self) { index in
             HStack(spacing: PocketSpacing.m) {
-                DatePicker("Saat", selection: Binding(get: { Self.date(minute: schedule.points[index].minute) },
+                DatePicker(String(localized: "Schedule.time", defaultValue: "Saat"), selection: Binding(get: { Self.date(minute: schedule.points[index].minute) },
                                                      set: { service.schedule.points[index].minute = Self.minute(of: $0) }),
                            displayedComponents: .hourAndMinute)
                     .labelsHidden()
@@ -761,30 +761,30 @@ private struct NightCurveChart: View {
         let hour = { (date: Date) in date.timeIntervalSince(start) / 3600 }
         Chart {
             if settings.warmColor {
-                RectangleMark(xStart: .value(Text("Saat"), 0), xEnd: .value(Text("Saat"), 24),
+                RectangleMark(xStart: .value(Text(String(localized: "Schedule.time", defaultValue: "Saat")), 0), xEnd: .value(Text(String(localized: "Schedule.time", defaultValue: "Saat")), 24),
                               yStart: .value(Text("Renk"), Self.stripBottom), yEnd: .value(Text("Renk"), Self.stripTop))
                     .foregroundStyle(Color.primary.opacity(0.07))
                 ForEach(samples.dropLast()) { sample in
-                    RectangleMark(xStart: .value(Text("Saat"), sample.hour), xEnd: .value(Text("Saat"), sample.hour + 1.0 / 6),
+                    RectangleMark(xStart: .value(Text(String(localized: "Schedule.time", defaultValue: "Saat")), sample.hour), xEnd: .value(Text(String(localized: "Schedule.time", defaultValue: "Saat")), sample.hour + 1.0 / 6),
                                   yStart: .value(Text("Renk"), Self.stripBottom), yEnd: .value(Text("Renk"), Self.stripTop))
                         .foregroundStyle(Color.orange.opacity(sample.warmth))
                 }
             }
             ForEach(samples) { sample in
-                AreaMark(x: .value(Text("Saat"), sample.hour), yStart: .value(Text("Parlaklık"), 0), yEnd: .value(Text("Parlaklık"), sample.brightness))
+                AreaMark(x: .value(Text(String(localized: "Schedule.time", defaultValue: "Saat")), sample.hour), yStart: .value(Text("Parlaklık"), 0), yEnd: .value(Text("Parlaklık"), sample.brightness))
                     .interpolationMethod(.linear)
                     .foregroundStyle(LinearGradient(colors: [PocketTheme.brand.opacity(0.28), PocketTheme.brand.opacity(0.02)],
                                                     startPoint: .top, endPoint: .bottom))
             }
             ForEach(samples) { sample in
-                LineMark(x: .value(Text("Saat"), sample.hour), y: .value(Text("Parlaklık"), sample.brightness))
+                LineMark(x: .value(Text(String(localized: "Schedule.time", defaultValue: "Saat")), sample.hour), y: .value(Text("Parlaklık"), sample.brightness))
                     .interpolationMethod(.linear)
                     .foregroundStyle(PocketTheme.brand)
             }
             if case let .normal(sunrise, sunset) = day {
                 ForEach([(sunrise, "sunrise.fill"), (sunset, "sunset.fill")], id: \.1) { date, symbol in
                     if (0...24).contains(hour(date)) {
-                        RuleMark(x: .value(Text("Saat"), hour(date)))
+                        RuleMark(x: .value(Text(String(localized: "Schedule.time", defaultValue: "Saat")), hour(date)))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                             .foregroundStyle(Color.secondary.opacity(0.6))
                             .annotation(position: .top, spacing: 2) {

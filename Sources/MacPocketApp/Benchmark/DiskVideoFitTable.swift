@@ -72,14 +72,14 @@ struct DiskVideoFitTable: View {
                     .accessibilityElement(children: .combine)
                     HStack(alignment: .top, spacing: PocketSpacing.l) {
                         labeled("Oynatma") { verdict(format, measured: playback, column: String(localized: "oynatma ve düzenleme")) }
-                        labeled("Kayıt") { verdict(format, measured: recording, column: String(localized: "kayıt ve dışa aktarma")) }
+                        labeled(LocalizedStringResource("Benchmark.diskVideoFit.recording", defaultValue: "Kayıt")) { verdict(format, measured: recording, column: String(localized: "kayıt ve dışa aktarma")) }
                     }
                 }
             }
         }
     }
 
-    private func labeled(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
+    private func labeled(_ title: LocalizedStringResource, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
             Text(title).font(.caption).foregroundStyle(quiet).accessibilityHidden(true)
             content()

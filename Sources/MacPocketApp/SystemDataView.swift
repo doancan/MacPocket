@@ -496,7 +496,7 @@ private struct SystemDataRow: View {
                 ProgressView().controlSize(.small).help("Sıkıştırılıyor…")
             } else if item.isShrinkable {
                 Button { Task { await model.shrink([item]) } } label: { Image(systemName: "arrow.down.right.and.arrow.up.left") }
-                    .help("Sil yerine sıkıştırılmış olarak sakla; hiçbir yol değişmez").accessibilityLabel(Text("Küçült"))
+                    .help("Sil yerine sıkıştırılmış olarak sakla; hiçbir yol değişmez").accessibilityLabel(Text(String(localized: "SystemData.shrink", defaultValue: "Küçült")))
                     .opacity(hovering ? 1 : 0.4)
             }
             if model.archivingID == item.id {
@@ -670,7 +670,7 @@ private struct SystemDataProjectsTab: View {
                 }
                 Text(verbatim: byteText(project.bytes)).font(.headline).monospacedDigit()
                 if project.items.contains(where: \.isShrinkable) {
-                    Button { Task { await model.shrink(project.items) } } label: { Label("Küçült", systemImage: "arrow.down.right.and.arrow.up.left") }
+                    Button { Task { await model.shrink(project.items) } } label: { Label(String(localized: "SystemData.shrink", defaultValue: "Küçült"), systemImage: "arrow.down.right.and.arrow.up.left") }
                         .disabled(model.shrinkingID != nil || model.archivingID != nil)
                         .help("Bu projenin derleme klasörlerini sıkıştırılmış olarak sakla; yollar ve kaynak dosyalar değişmez")
                 }
