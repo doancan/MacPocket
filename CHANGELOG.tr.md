@@ -7,6 +7,50 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.4.1 — December 10, 2026
+
+### Fixed
+- **Disk Temizleyici:** Küçült ve Arşivle, bir uygulamanın kendi klasörü ve her an yazılabilen Android emülatör aygıtları için artık sunulmaz.
+- **Disk Temizleyici:** Küçült, bir dosyanın adı çok uzun olduğunda klasördeki öbür dosyaları sıkıştırır; yarıda durursa o ana kadar kazandığı yeri gösterir.
+- **Disk Temizleyici:** Eski sistem günlükleri, hiçbir zaman başaramayacak bir silme yerine ne yapılacağıyla gösterilir.
+- **Geliştirici:** Geri almadan sonra yeniden taşıma diskte kalan eski kopyayı hiç kullanmaz; eski kopyayı silmek yeni dosyaları artık silemez.
+- **Geliştirici:** Geri kopyalayarak geri alma, diskteki kopya yoksa hiçbir şey geri kopyalanmadan başarılı demek yerine hata bildirir.
+- **Geliştirici:** MacPocket bloğunun başlangıç ya da bitiş satırı silinmiş `~/.zshenv` dosyasına dokunulmaz ve bildirilir; aradaki satırlar artık kaybolmaz.
+- **Geliştirici:** Yarıda durdurulan eski kopya silme artık tamamlanmış sayılmaz.
+- **Fan kontrolü:** macOS bir fanı geri aldıysa sabit veya sıcaklığa göre fan profili yeniden uygulanır.
+- **Fan kontrolü:** Fanlar macOS’te kalırsa, örneğin Mac çok ısındığında, nedeni düz yazıyla gösterilir.
+- **Uyanık Tut:** Pil sınırı, izleme duraklatılmışken veya karşılaştırma testi çalışırken de oturumu sonlandırır.
+- **Güç Merkezi:** Pencere simge durumundayken ya da örtülüyken ölçüm yapmayı bırakır.
+- **Güç Merkezi:** Sıcaklık, gerilim ve fan değerleri uygulama diline uyar; Maksimum kapasite Sistem Ayarları’ndakiyle aynıdır.
+- **Pano:** Hariç tuttuğun uygulamalardan kopyalanan görseller artık diske kaydedilmez ve bellekte tutulmaz.
+- **Hava Durumu:** Bozuk bir hava durumu yanıtı artık uygulamanın kapanmasına yol açmaz.
+- **Bağlantı Tanılama:** Kesinti geçmişi, MacPocket’in kapalı olduğu saatleri artık kesinti olarak kaydetmez.
+- **Ağ Trafiği:** Bir uygulama kapandığında oturum toplamı artık düşmez.
+- **Wi-Fi:** macOS boş bir sinyal değeri döndürdüğünde sayfa artık kısa süreliğine "bağlı değil" göstermez.
+- **Wi-Fi:** Başarısız bir tarama 2 saniyede bir değil, 30 saniyede bir yeniden denenir.
+- **Yerel Ağ:** Bir cihazın web sayfası başlığını okuma birkaç saniye sonra durur; görüntü akıtan bir kamera onu meşgul edemez.
+- **Wi-Fi:** Kanal sütunu, değeri ve grafiği İngilizcede “Source” yerine “Channel” olarak adlandırılır.
+- **Sistem İzleme:** Bellek dağılımı Türkçede İngilizce “Wired” yerine “Kalıcı bellek” gösterir.
+- **Araçlar:** Base64 ve URL aracı İngilizcede “Resume” yerine “Decode”, JSON aracı “Minimize” yerine “Minify” der.
+- **Arayüz:** Pano, Raf, Hız Testi ve diğer sayfalardaki Temizle düğmeleri İngilizcede “Clean” yerine “Clear” der.
+- **Performans:** Disk video uyumu tablosunda kayıt sütunu İngilizcede “Storage” yerine “Recording” olarak görünür.
+- **Disk Temizleyici:** Sistem Verisi’nde dosyaları sıkıştırarak saklayan eylem İngilizcede “Minimize” yerine “Shrink” der.
+- **Geliştirici:** Bekliyor rozeti İngilizcede “Sleeping” yerine “Waiting” der.
+- **Yerel Ağ:** Cihazın üreticisi İngilizcede “Developer” yerine “Manufacturer” olarak görünür.
+- **Sistem İzleme:** Boş bellek göstergesi İngilizcede “Empty” yerine “Free” der.
+- **Ekran Parlaklığı:** Saat seçicileri ve grafik eksenleri İngilizcede “Clock” yerine “Time” der.
+- **Güç Zamanlaması:** Saat seçicisi İngilizcede “Clock” yerine “Time” der.
+- **Port Yöneticisi:** Durdurma penceresindeki düğme İngilizcede “Quit” yerine “Stop” der.
+
+### Security
+- **Yerel Ağ:** VPN ya da başka bir bağlantı üzerinden ulaşılan eklenmiş bir aralığı taramak, trafiğini artık yerel ağ üzerinden korumasız göndermiyor.
+- **Disk Yöneticisi:** Yönetici yetkisiyle kaldırılan bir öğe, parola penceresi açıkken yolu değişse bile yalnızca denetlenen klasörden silinir.
+- **Uygulamalar:** Yönetici yetkisiyle kaldırılan bir uygulama ya da artık dosya, yolu bu arada değişse bile yalnızca denetlenen klasörden silinir.
+- **Hosts Dosyası:** Parola penceresi açıkken geçici kopya değiştirilse bile dosyaya yalnızca MacPocket’in hazırladığı metin yazılır.
+- **Hosts Dosyası:** Bir kaydın adresi dosyaya artık fazladan alan ya da satır ekleyemiyor.
+- **Hava Durumu:** Hava durumu alınırken konumun ve API anahtarların artık uygulamanın disk önbelleğine ya da çerezlerine kaydedilmez.
+- **Pano:** Önceki sürümlerin hariç tuttuğun uygulamalardan kaydettiği görseller geçmiş yüklenirken silinir.
+
 ## 1.4.0 — December 9, 2026
 
 ### Features

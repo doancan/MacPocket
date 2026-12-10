@@ -43,12 +43,13 @@
   <main id="main" class="wrap changelog">
     <div class="intro">
       <h1>Changelog</h1>
-      <p>What changed in each release. The latest version is 1.4.0; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
-      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.4.0</a></p>
+      <p>What changed in each release. The latest version is 1.4.1; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.4.1</a></p>
     </div>
     <nav class="versions" aria-label="Versions">
       <h2>Versions</h2>
       <ol>
+        <li><a href="#v1-4-1">1.4.1</a></li>
         <li><a href="#v1-4-0">1.4.0</a></li>
         <li><a href="#v1-3-5">1.3.5</a></li>
         <li><a href="#v1-3-4">1.3.4</a></li>
@@ -76,8 +77,55 @@
       </ol>
     </nav>
     <div class="releases">
+      <section class="release" id="v1-4-1">
+        <h2>1.4.1 <span class="badge-latest">Latest</span> <time datetime="2026-12-10">December 10, 2026</time></h2>
+        <h3 class="kind-fixed">Fixed</h3>
+        <ul>
+          <li><strong>Disk Cleaner:</strong> Shrink and Archive are no longer offered for an app's own folder or for Android emulator devices, which may be written to at any time.</li>
+          <li><strong>Disk Cleaner:</strong> Shrink compresses the other files in a folder when one file's name is too long, and when it stops partway it shows what it already saved.</li>
+          <li><strong>Disk Cleaner:</strong> Old system logs are shown with what to do instead of a removal that could never succeed.</li>
+          <li><strong>Developer:</strong> Moving a tool again after an undo never uses an older copy left on the drive, so deleting the old copy can no longer remove newer files.</li>
+          <li><strong>Developer:</strong> Undo with copy back reports an error when the drive’s copy is missing, instead of reporting success with nothing copied back.</li>
+          <li><strong>Developer:</strong> A <code>~/.zshenv</code> whose MacPocket block lost its begin or end line is left untouched and reported, instead of losing the lines in between on the next change.</li>
+          <li><strong>Developer:</strong> Deleting an old copy that is stopped partway is no longer recorded as done.</li>
+          <li><strong>Fan control:</strong> A fixed or temperature-based fan profile is applied again if macOS took a fan back.</li>
+          <li><strong>Fan control:</strong> When the fans stay with macOS, for example after the Mac got too hot, the reason is shown in words.</li>
+          <li><strong>Keep Awake:</strong> The battery limit still ends the session while monitoring is paused or a benchmark runs.</li>
+          <li><strong>Power Center:</strong> It stops polling while the window is minimized or covered.</li>
+          <li><strong>Power Center:</strong> Temperature, voltage and fan values follow the app language, and Maximum capacity matches System Settings.</li>
+          <li><strong>Clipboard:</strong> Images copied from apps you excluded are no longer saved to disk or kept in memory.</li>
+          <li><strong>Weather:</strong> A malformed weather response no longer makes the app quit.</li>
+          <li><strong>Connection Diagnostics:</strong> The outage history no longer logs the hours MacPocket was closed as an outage.</li>
+          <li><strong>Network Traffic:</strong> The session total no longer drops when an app quits.</li>
+          <li><strong>Wi-Fi:</strong> The page no longer flashes "not connected" when macOS returns an empty signal reading.</li>
+          <li><strong>Wi-Fi:</strong> A failed scan is retried every 30 seconds instead of every 2.</li>
+          <li><strong>Local Network:</strong> Reading a device's web page title stops after a few seconds, so a streaming camera cannot keep it busy.</li>
+          <li><strong>Wi-Fi:</strong> The channel column, figure and chart are labelled “Channel” in English instead of “Source”.</li>
+          <li><strong>System Monitoring:</strong> The memory breakdown shows “Kalıcı bellek” in Turkish instead of the English “Wired”.</li>
+          <li><strong>Tools:</strong> The Base64 and URL tool reads “Decode” instead of “Resume” and the JSON tool “Minify” instead of “Minimize”.</li>
+          <li><strong>Interface:</strong> The Clear buttons in Clipboard, Shelf, Speed Test and other pages read “Clear” instead of “Clean”.</li>
+          <li><strong>Benchmark:</strong> The disk video fit table labels the recording column “Recording” instead of “Storage”.</li>
+          <li><strong>Disk Cleaner:</strong> The System Data action that stores files compressed reads “Shrink” instead of “Minimize”.</li>
+          <li><strong>Developer:</strong> The waiting badge reads “Waiting” instead of “Sleeping”.</li>
+          <li><strong>Local Network:</strong> A device’s vendor reads “Manufacturer” instead of “Developer”.</li>
+          <li><strong>System Monitoring:</strong> The free memory legend reads “Free” instead of “Empty”.</li>
+          <li><strong>Display Brightness:</strong> Time pickers and chart axes read “Time” instead of “Clock”.</li>
+          <li><strong>Power Schedule:</strong> The time picker reads “Time” instead of “Clock”.</li>
+          <li><strong>Port Manager:</strong> The stop dialog’s button reads “Stop” instead of “Quit”.</li>
+        </ul>
+        <h3 class="kind-security">Security</h3>
+        <ul>
+          <li><strong>Local Network:</strong> Scanning an added range that is reached through a VPN or another connection no longer sends its traffic unprotected over the local network.</li>
+          <li><strong>Disk Manager:</strong> An item removed with administrator rights is deleted only from the checked folder, even if its path changes while the password prompt is open.</li>
+          <li><strong>Applications:</strong> An app or leftover removed with administrator rights is deleted only from the checked folder, even if its path changes meanwhile.</li>
+          <li><strong>Hosts File:</strong> The file is written only with the exact text MacPocket prepared, even if the temporary copy is changed while the password prompt is open.</li>
+          <li><strong>Hosts File:</strong> An entry’s address can no longer add extra fields or lines to the file.</li>
+          <li><strong>Weather:</strong> Your location and API keys are no longer saved in the app's disk cache or cookies when weather is fetched.</li>
+          <li><strong>Clipboard:</strong> Images that earlier versions saved from apps you excluded are removed when the history loads.</li>
+        </ul>
+      </section>
       <section class="release" id="v1-4-0">
-        <h2>1.4.0 <span class="badge-latest">Latest</span> <time datetime="2026-12-09">December 9, 2026</time></h2>
+        <h2>1.4.0 <time datetime="2026-12-09">December 9, 2026</time></h2>
         <h3 class="kind-features">Features</h3>
         <ul>
           <li><strong>Developer:</strong> A new Developer page: move Xcode and package caches to an external drive, manage simulators, and see your git projects and dev servers.</li>
@@ -1116,7 +1164,7 @@
     <div class="wrap">
       <div class="foot-brand">
         <a class="brand" href="/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>Version 1.4.0 · MIT License · © 2026 MacPocket contributors</p>
+        <p>Version 1.4.1 · MIT License · © 2026 MacPocket contributors</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
         <ul>

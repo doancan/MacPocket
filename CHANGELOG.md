@@ -5,6 +5,50 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.4.1 — December 10, 2026
+
+### Fixed
+- **Disk Cleaner:** Shrink and Archive are no longer offered for an app's own folder or for Android emulator devices, which may be written to at any time.
+- **Disk Cleaner:** Shrink compresses the other files in a folder when one file's name is too long, and when it stops partway it shows what it already saved.
+- **Disk Cleaner:** Old system logs are shown with what to do instead of a removal that could never succeed.
+- **Developer:** Moving a tool again after an undo never uses an older copy left on the drive, so deleting the old copy can no longer remove newer files.
+- **Developer:** Undo with copy back reports an error when the drive’s copy is missing, instead of reporting success with nothing copied back.
+- **Developer:** A `~/.zshenv` whose MacPocket block lost its begin or end line is left untouched and reported, instead of losing the lines in between on the next change.
+- **Developer:** Deleting an old copy that is stopped partway is no longer recorded as done.
+- **Fan control:** A fixed or temperature-based fan profile is applied again if macOS took a fan back.
+- **Fan control:** When the fans stay with macOS, for example after the Mac got too hot, the reason is shown in words.
+- **Keep Awake:** The battery limit still ends the session while monitoring is paused or a benchmark runs.
+- **Power Center:** It stops polling while the window is minimized or covered.
+- **Power Center:** Temperature, voltage and fan values follow the app language, and Maximum capacity matches System Settings.
+- **Clipboard:** Images copied from apps you excluded are no longer saved to disk or kept in memory.
+- **Weather:** A malformed weather response no longer makes the app quit.
+- **Connection Diagnostics:** The outage history no longer logs the hours MacPocket was closed as an outage.
+- **Network Traffic:** The session total no longer drops when an app quits.
+- **Wi-Fi:** The page no longer flashes "not connected" when macOS returns an empty signal reading.
+- **Wi-Fi:** A failed scan is retried every 30 seconds instead of every 2.
+- **Local Network:** Reading a device's web page title stops after a few seconds, so a streaming camera cannot keep it busy.
+- **Wi-Fi:** The channel column, figure and chart are labelled “Channel” in English instead of “Source”.
+- **System Monitoring:** The memory breakdown shows “Kalıcı bellek” in Turkish instead of the English “Wired”.
+- **Tools:** The Base64 and URL tool reads “Decode” instead of “Resume” and the JSON tool “Minify” instead of “Minimize”.
+- **Interface:** The Clear buttons in Clipboard, Shelf, Speed Test and other pages read “Clear” instead of “Clean”.
+- **Benchmark:** The disk video fit table labels the recording column “Recording” instead of “Storage”.
+- **Disk Cleaner:** The System Data action that stores files compressed reads “Shrink” instead of “Minimize”.
+- **Developer:** The waiting badge reads “Waiting” instead of “Sleeping”.
+- **Local Network:** A device’s vendor reads “Manufacturer” instead of “Developer”.
+- **System Monitoring:** The free memory legend reads “Free” instead of “Empty”.
+- **Display Brightness:** Time pickers and chart axes read “Time” instead of “Clock”.
+- **Power Schedule:** The time picker reads “Time” instead of “Clock”.
+- **Port Manager:** The stop dialog’s button reads “Stop” instead of “Quit”.
+
+### Security
+- **Local Network:** Scanning an added range that is reached through a VPN or another connection no longer sends its traffic unprotected over the local network.
+- **Disk Manager:** An item removed with administrator rights is deleted only from the checked folder, even if its path changes while the password prompt is open.
+- **Applications:** An app or leftover removed with administrator rights is deleted only from the checked folder, even if its path changes meanwhile.
+- **Hosts File:** The file is written only with the exact text MacPocket prepared, even if the temporary copy is changed while the password prompt is open.
+- **Hosts File:** An entry’s address can no longer add extra fields or lines to the file.
+- **Weather:** Your location and API keys are no longer saved in the app's disk cache or cookies when weather is fetched.
+- **Clipboard:** Images that earlier versions saved from apps you excluded are removed when the history loads.
+
 ## 1.4.0 — December 9, 2026
 
 ### Features
