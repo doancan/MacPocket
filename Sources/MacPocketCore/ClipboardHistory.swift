@@ -158,6 +158,11 @@ public struct ClipboardSettings: Codable, Equatable, Sendable {
     /// false: history lives only in memory and is gone when MacPocket quits.
     public var saveToDisk = true
     public var excludedBundleIDs: [String] = ClipboardSettings.defaultExcludedBundleIDs
+
+    /// Copies from this app are never kept. Callers check it before writing any image to disk or memory.
+    public func excludes(sourceBundleID: String?) -> Bool {
+        sourceBundleID.map(excludedBundleIDs.contains) ?? false
+    }
     /// Strip tracking parameters from copied links on the pasteboard itself.
     public var cleanCopiedLinks = false
     public var extraTrackingParameters: [String] = []
@@ -260,7 +265,7 @@ public struct ClipboardHistory: Codable, Equatable, Sendable {
     public mutating func record(_ capture: ClipboardCapture, at date: Date, settings: ClipboardSettings)
         -> (result: RecordResult, orphanedImages: [String]) {
         if capture.isConcealed { return (.ignored(.concealed), []) }
-        if let source = capture.sourceBundleID, settings.excludedBundleIDs.contains(source) { return (.ignored(.excludedApplication), []) }
+        if settings.excludes(sourceBundleID: capture.sourceBundleID) { return (.ignored(.excludedApplication), []) }
         switch capture.content {
         case let .text(text):
             if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return (.ignored(.empty), []) }
