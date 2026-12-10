@@ -230,6 +230,19 @@ struct ForgottenGrouping {
     /// Places a person works in without a regular app: their descendants are supervised.
     static let supervisors: Set<Substring> = ["tmux", "screen", "zellij", "dtach", "abduco", "wezterm-mux-server", "sshd",
                                            "sshd-session", "mosh-server", "etserver", "xctest", "swiftpm-testing-helper"]
+    /// Coding agent sessions someone works in from a terminal. Like a shell, the build or test run one starts can be
+    /// forgotten; the session never is (stopping the tree once ended a Claude Code session and closed its tab).
+    static let agentSessions: Set<Substring> = ["claude", "codex", "opencode", "cursor-agent", "crush", "goose"]
+
+    /// The place a person works in that `path` is (a multiplexer, ssh, a test runner, a coding agent session), by the
+    /// name the finding shows; nil for anything else.
+    static func workplaceName(of path: String) -> Substring? {
+        let name = fileName(path)
+        if supervisors.contains(name) || agentSessions.contains(name) { return name }
+        // Claude Code's native installer names its executable after the version.
+        if path.contains("/.local/share/claude/versions/") { return "claude" }
+        return nil
+    }
     static let buildTools: Set<Substring> = [
         "swift-frontend", "swift-build", "swift-driver", "swiftc", "xcodebuild", "XCBBuildService", "SWBBuildService",
         "clang", "clang++", "cc1", "cc1plus", "ld", "ld64", "ld-prime", "cargo", "rustc", "make", "gmake", "ninja", "cmake",
@@ -313,7 +326,7 @@ struct ForgottenGrouping {
         memo[pid] = false   // a cycle through this PID ends here
         guard let entry = byPID[pid], isEligible(entry) else { return false }
         let name = Self.fileName(entry.command)
-        var verdict = !Self.supervisors.contains(name)
+        var verdict = Self.workplaceName(of: entry.command) == nil
         if verdict && Self.shells.contains(name) {
             let parentName = byPID[entry.parentPID].map { Self.fileName($0.command) } ?? ""
             verdict = !context.interactiveShellPIDs.contains(pid) && !Self.shells.contains(parentName)
@@ -345,8 +358,7 @@ struct ForgottenGrouping {
         var visited: Set<Int32> = [root.pid]
         while current > 1, visited.insert(current).inserted, visited.count < Self.maximumDepth, let entry = byPID[current] {
             if let app = context.appNames[current] { return app }
-            let name = Self.fileName(entry.command)
-            if Self.supervisors.contains(name) { return String(name) }
+            if let name = Self.workplaceName(of: entry.command) { return String(name) }
             current = entry.parentPID
         }
         return nil
