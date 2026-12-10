@@ -33,7 +33,7 @@ struct PowerManagementView: View {
             .padding(PocketSpacing.page)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .task { await center.run() }
+        .task { await center.run(isVisible: { model.mainWindowVisible }) }
         .onChange(of: center.hasBattery) { _, hasBattery in
             if !hasBattery, center.tab == .battery { center.tab = .overview }
         }
@@ -44,6 +44,10 @@ struct PowerManagementView: View {
 }
 
 // MARK: - Formatting helpers
+
+func powerVolts(_ volts: Double) -> String {
+    "\(volts.formatted(.number.precision(.fractionLength(2)).locale(pocketLocale))) V"
+}
 
 func powerWatts(_ watts: Double) -> String {
     "\(watts.formatted(.number.precision(.fractionLength(watts < 10 ? 2 : 1)).locale(pocketLocale))) W"
@@ -186,7 +190,7 @@ struct PowerHeroCard: View {
                                  help: "Mac’in güç girişinden çektiği anlık güç (PowerTelemetry)")
                 }
                 if let volts = battery.systemVoltageInMillivolts {
-                    PowerFactRow(title: "Giriş gerilimi", value: "\(String(format: "%.2f V", Double(volts) / 1000))")
+                    PowerFactRow(title: "Giriş gerilimi", value: "\(powerVolts(Double(volts) / 1000))")
                 }
             }
             PowerFactRow(title: "Düşük Güç Modu", value: overview.lowPowerMode ? "Açık" : "Kapalı",
@@ -479,7 +483,7 @@ private struct PowerLiveSensors: View {
 
     var body: some View {
         PocketSensorsCard(system: model.system)
-        if model.system?.fans?.isEmpty == false { FanControlCard() }
+        if model.system?.fans?.isEmpty == false { FanControlCard(isWindowVisible: { model.mainWindowVisible }) }
     }
 }
 
@@ -510,7 +514,7 @@ struct PowerBatteryPanel: View {
     private func healthCard(_ overview: PowerOverview) -> some View {
         let source = overview.internalBattery
         let registry = overview.battery
-        let health = registry?.healthPercent ?? source?.maximumCapacityPercent.map(Double.init)
+        let health = source?.maximumCapacityPercent.map(Double.init) ?? registry?.healthPercent
         return VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Pil sağlığı", icon: "heart.text.square")
             HStack(spacing: PocketSpacing.l) {
@@ -557,10 +561,10 @@ struct PowerBatteryPanel: View {
             }
             if let current = registry?.currentCapacity { PowerFactRow(title: "Mevcut kapasite", value: "\(current) mAh") }
             if let temperature = registry?.temperatureCelsius {
-                PowerFactRow(title: "Sıcaklık", value: "\(String(format: "%.1f °C", temperature))",
+                PowerFactRow(title: "Sıcaklık", value: "\(pocketCelsius(temperature))",
                              tone: temperature > 40 ? .warning : nil)
             }
-            if let volts = registry?.voltageMillivolts { PowerFactRow(title: "Gerilim", value: "\(String(format: "%.2f V", Double(volts) / 1000))") }
+            if let volts = registry?.voltageMillivolts { PowerFactRow(title: "Gerilim", value: "\(powerVolts(Double(volts) / 1000))") }
             if let amps = registry?.amperageMilliamps { PowerFactRow(title: "Akım", value: "\(amps) mA") }
             if let watts = registry?.batteryWatts {
                 PowerFactRow(title: watts >= 0 ? "Pile giren güç" : "Pilden çekilen güç", value: "\(powerWatts(abs(watts)))")

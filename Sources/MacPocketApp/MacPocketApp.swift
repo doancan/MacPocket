@@ -389,12 +389,16 @@ final class PocketModel {
     private let readSystemSnapshot: (@Sendable () async throws -> SystemSnapshot)?
     private let readProcessSnapshot: (@Sendable () async throws -> ProcessSnapshot)?
     private let readSleepHolders: @Sendable () -> [SleepHolder]
+    /// The cheap power-source read the battery floor uses while the sampled snapshot is stale.
+    private let readPower: @Sendable () -> PowerSnapshot
 
     init(sleepController: any SleepControlling = SleepController(), startMonitoring: Bool = true,
          readSystemSnapshot: (@Sendable () async throws -> SystemSnapshot)? = nil,
          readProcessSnapshot: (@Sendable () async throws -> ProcessSnapshot)? = nil,
          readSleepHolders: @escaping @Sendable () -> [SleepHolder] = { SleepHolders.current() },
-         historyStore: PowerHistoryStore? = nil, awakePreferences: UserDefaults = .standard) {
+         historyStore: PowerHistoryStore? = nil, awakePreferences: UserDefaults = .standard,
+         readPower: @escaping @Sendable () -> PowerSnapshot = { SystemMonitor.power() }) {
+        self.readPower = readPower
         self.sleepController = sleepController
         self.awakePreferences = awakePreferences
         self.readSystemSnapshot = readSystemSnapshot
@@ -501,7 +505,9 @@ final class PocketModel {
     /// Battery protection (Power › Keep Awake): ends the session when the charge falls to the chosen floor
     /// on battery, and says why.
     func stopAwakeIfBatteryLow(power: PowerSnapshot? = nil, defaults: UserDefaults = .standard) async {
-        guard awakeSession?.active == true, let power = power ?? system?.power, power.batteryPresent else { return }
+        guard awakeSession?.active == true else { return }
+        // While monitoring is paused `system` is stale, but the floor must still hold.
+        guard let power = power ?? (paused ? readPower() : system?.power), power.batteryPresent else { return }
         let floor = AwakeBatteryGuard.floor(from: defaults)
         let discharging = power.source == "Battery Power" && power.isCharging != true
         guard AwakeBatteryGuard.shouldStop(chargePercent: power.chargePercent, discharging: discharging, floor: floor) else { return }

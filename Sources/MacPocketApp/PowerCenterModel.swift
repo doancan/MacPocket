@@ -93,18 +93,21 @@ final class PowerCenterModel {
 
     /// Runs while the page is visible. Cheap IOKit reads every 2 s, pmset reads every 6 s,
     /// energy sampling every 3 s only on the tabs that show it.
-    func run() async {
+    /// `isVisible` is false while the window is minimized or covered; the loop then idles instead of reading.
+    func run(isVisible: @MainActor () -> Bool = { true }) async {
         sampler = ProcessEnergySampler()
         async let settings: Void = loadSettings()
         async let schedule: Void = loadSchedule()
         _ = await (settings, schedule)
         var tick = 0
         while !Task.isCancelled {
-            refreshOverview()
-            if tick % 3 == 0 { await refreshAssertionsAndThermal() }
-            if tab == .energy || tab == .overview, tick % 3 == 1 || energy == nil { await refreshEnergy() }
-            if tab == .history, logEvents == nil, !logLoading { loadLog() }
-            tick += 1
+            if isVisible() {
+                refreshOverview()
+                if tick % 3 == 0 { await refreshAssertionsAndThermal() }
+                if tab == .energy || tab == .overview, tick % 3 == 1 || energy == nil { await refreshEnergy() }
+                if tab == .history, logEvents == nil, !logLoading { loadLog() }
+                tick += 1
+            }
             do { try await Task.sleep(for: .seconds(2)) } catch { break }
         }
         logTask?.cancel()

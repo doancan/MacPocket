@@ -24,15 +24,18 @@ private final class FanHelperFixture: NSObject, MacPocketHelperXPC, @unchecked S
     private var counts = (status: 0, targets: [Double](), heartbeats: 0, releases: 0)
     var snapshot: (status: Int, targets: [Double], heartbeats: Int, releases: Int) { lock.withLock { counts } }
     var holdTarget = false
+    /// What the helper answers to `setTarget` instead of success.
+    var rejection: String?
+    var reportedRPM = 3000.0
     private var targetReply: (@Sendable (String?) -> Void)?
     func finishTarget() { let reply = lock.withLock { let reply = targetReply; targetReply = nil; return reply }; reply?(nil) }
     func status(reply: @escaping @Sendable ([[NSNumber]], String?) -> Void) {
         lock.withLock { counts.status += 1 }
-        reply([[2000, 1000, 5000]], nil)
+        reply([[NSNumber(value: reportedRPM), 1000, 5000]], nil)
     }
     func setTarget(fan: Int, rpm: Double, reply: @escaping @Sendable (String?) -> Void) {
         let held = lock.withLock { counts.targets.append(rpm); if holdTarget { targetReply = reply }; return holdTarget }
-        if !held { reply(nil) }
+        if !held { reply(rejection) }
     }
     func heartbeat(reply: @escaping @Sendable () -> Void) { lock.withLock { counts.heartbeats += 1 }; reply() }
     func releaseAll(reply: @escaping @Sendable () -> Void) { lock.withLock { counts.releases += 1 }; reply() }
@@ -85,6 +88,54 @@ private final class SilentHelperFixture: NSObject, MacPocketHelperXPC, Sendable 
         service.viewDisappeared()
         let stopped = await wait { !service.isPolling }
         XCTAssertTrue(stopped)
+    }
+
+    func testFixedProfileResendsItsTargetWhenAFanDriftedAwayFromIt() async {
+        let helper = FanHelperFixture()
+        helper.reportedRPM = 1500 // 3000 requested: macOS took the fan back
+        let service = FanControlService(defaults: temporaryDefaults(), temperatures: FanTemperatureFixture(), helper: helper,
+                                        tickInterval: .milliseconds(10))
+        service.profile = .fixed(percent: 50)
+        let resent = await wait { helper.snapshot.targets.count >= 2 }
+        XCTAssertTrue(resent)
+        await stop(service, helper: helper)
+    }
+
+    func testFixedProfileDoesNotResendForAFanThatSettledNearItsTarget() async {
+        let helper = FanHelperFixture()
+        helper.reportedRPM = 2920 // 80 RPM short of 3000: within tolerance
+        let service = FanControlService(defaults: temporaryDefaults(), temperatures: FanTemperatureFixture(), helper: helper,
+                                        tickInterval: .milliseconds(10))
+        service.profile = .fixed(percent: 50)
+        let beating = await wait { helper.snapshot.heartbeats >= 5 }
+        XCTAssertTrue(beating)
+        XCTAssertEqual(helper.snapshot.targets, [3000])
+        await stop(service, helper: helper)
+    }
+
+    func testRejectedTargetShowsReadableReasonNotSwiftErrorText() async {
+        let helper = FanHelperFixture()
+        helper.rejection = "writeRefused(\"thermal\")"
+        let service = FanControlService(defaults: temporaryDefaults(), temperatures: FanTemperatureFixture(), helper: helper)
+        service.profile = .fixed(percent: 50)
+        let shown = await wait { service.message != nil }
+        XCTAssertTrue(shown)
+        let text = service.message ?? ""
+        XCTAssertFalse(text.contains("writeRefused"), text)
+        XCTAssertEqual(service.profile, .system)
+        XCTAssertEqual(FanControlService.failureReason("keyMissing(\"temperature\")"),
+                       String(localized: "Sıcaklık okunamıyor."))
+        XCTAssertEqual(FanControlService.failureReason("noSuchFan"), String(localized: "Fan bulunamadı."))
+        await stop(service, helper: helper)
+    }
+
+    func testHiddenWindowStopsReadingFanStatusUnderTheSystemProfile() async {
+        let (service, _, helper) = fixture()
+        service.isWindowVisible = { false }
+        service.viewAppeared()
+        try? await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(helper.snapshot.status, 0)
+        service.viewDisappeared()
     }
 
     func testSystemProfileReadsFanStatusWithoutReadingTemperature() async {

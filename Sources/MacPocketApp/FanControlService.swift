@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import MacPocketCore
+import os
 import ServiceManagement
 import Synchronization
 
@@ -43,8 +44,8 @@ final class FanControlService: ObservableObject {
         CurvePoint(celsius: 75, percent: 75), CurvePoint(celsius: 85, percent: 100),
     ])
 
+    private static let logger = Logger(subsystem: "com.doancan.MacPocket", category: "FanControl")
     private static let profileKey = "MacPocket.fan.profile"
-    private static let tickSeconds = 2.0
     /// A new target is only sent when it differs this much from the last one, so the fans don't chase noise.
     private static let minimumStepRPM = 50.0
 
@@ -70,6 +71,7 @@ final class FanControlService: ObservableObject {
     private let openLoginItems: () -> Void
     /// launchd queues messages for a helper it can't start, so without a limit a request would wait forever.
     private let requestTimeout: Duration
+    private let tickInterval: Duration
     private let defaults: UserDefaults
     private let temperatures: any FanTemperatureReading
     private let helperOverride: (any MacPocketHelperXPC)?
@@ -87,7 +89,8 @@ final class FanControlService: ObservableObject {
          helper: (any MacPocketHelperXPC)? = nil, connector: HelperConnector? = nil,
          registration: any HelperRegistration = SMAppService.daemon(plistName: MacPocketHelperConstants.daemonPlistName),
          openLoginItems: @escaping () -> Void = SMAppService.openSystemSettingsLoginItems,
-         requestTimeout: Duration = .seconds(10)) {
+         requestTimeout: Duration = .seconds(10), tickInterval: Duration = .seconds(2)) {
+        self.tickInterval = tickInterval
         self.requestTimeout = requestTimeout
         self.defaults = defaults
         daemon = registration
@@ -100,6 +103,10 @@ final class FanControlService: ObservableObject {
         refreshAvailability()
         if profile != .system { start() }
     }
+
+    /// Whether the window showing the fan status is visible; a hidden window only needs the loop while a manual
+    /// profile is active. Set by the card.
+    var isWindowVisible: @MainActor () -> Bool = { true }
 
     /// True when this Mac has fans the helper can see; the card hides itself otherwise.
     var hasFans: Bool { !fans.isEmpty }
@@ -198,7 +205,7 @@ final class FanControlService: ObservableObject {
                 guard let self else { return }
                 await self.tick()
                 guard self.pollingWanted else { break }
-                do { try await Task.sleep(for: .seconds(Self.tickSeconds)) } catch { break }
+                do { try await Task.sleep(for: self.tickInterval) } catch { break }
             }
             if let self, self.loopGeneration == generation { self.loop = nil }
         }
@@ -208,6 +215,7 @@ final class FanControlService: ObservableObject {
         refreshAvailability()
         guard availability == .ready else { fans = []; message = nil; return }
         await releaseIfPending()
+        guard profile != .system || isWindowVisible() else { return }
         guard !Task.isCancelled, pollingWanted else { return }
         let reading: [Fan]? = await request(failure: nil) { helper, done in
             helper.status { values, error in
@@ -249,7 +257,10 @@ final class FanControlService: ObservableObject {
                 message = nil
                 return
             }
-            if let last = lastTargets[fan.id], abs(last - target) < Self.minimumStepRPM {
+            // The helper hands the fans back to macOS on its own (missed heartbeat, thermal trip) without telling
+            // the app; a fan that has drifted away from the target we set is the sign of that.
+            if let last = lastTargets[fan.id], abs(last - target) < Self.minimumStepRPM,
+               abs(fan.rpm - last) <= FanController.reachedTolerance {
                 await heartbeat()
                 continue
             }
@@ -263,7 +274,7 @@ final class FanControlService: ObservableObject {
                 lastTargets[fan.id] = target
                 message = nil
             case .rejected(let failure):
-                message = String(localized: "Fan hızı ayarlanamadı; sistem denetimine bırakıldı. (\(failure))")
+                message = String(localized: "Fan hızı ayarlanamadı; sistem denetimine bırakıldı. (\(Self.failureReason(failure)))")
                 profile = .system
                 return
             case .unreachable:
@@ -272,6 +283,16 @@ final class FanControlService: ObservableObject {
                 return
             }
         }
+    }
+
+    /// The helper replies with the Swift description of its error; show it in words.
+    static func failureReason(_ reply: String) -> String {
+        logger.notice("Fan helper refused a target: \(reply, privacy: .public)")
+        if reply.hasPrefix("writeRefused(\"thermal\")") { return String(localized: "Mac çok ısındı.") }
+        if reply.hasPrefix("keyMissing(\"temperature\")") { return String(localized: "Sıcaklık okunamıyor.") }
+        if reply.hasPrefix("noSuchFan") { return String(localized: "Fan bulunamadı.") }
+        if reply.hasPrefix("noMovement") { return String(localized: "Fan hedef hıza ulaşmadı.") }
+        return String(localized: "Yardımcı isteği reddetti.")
     }
 
     private func heartbeat() async {
