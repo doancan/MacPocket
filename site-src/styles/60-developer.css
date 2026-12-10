@@ -76,7 +76,9 @@
 .dv-slots li:nth-child(8) { --n: 7; } .dv-slots li:nth-child(9) { --n: 8; } .dv-slots li:nth-child(10) { --n: 9; }
 .dv-slots li:nth-child(11) { --n: 10; } .dv-slots li:nth-child(12) { --n: 11; }
 
-/* Pinned: the tools cross (6-34 %), the drive is unplugged (40-58 %), plugged in again, Undo All. */
+/* Pinned: the tools cross (6-34 %), the drive is unplugged (40-58 %), plugged in again, Undo All. Until a tool
+   lands, its slot on the external drive is drawn as an empty dashed place: the chip's ::before, moved back against
+   the chip's own travel so it stays put. */
 @media (prefers-reduced-motion: no-preference) and (min-width: 1240px) and (min-height: 760px) {
   .js .dv-st .scene__stage { padding: var(--chrome-h) 0 0; }
   .js .dv-move { --u: calc(clamp(0, (var(--p) - .4) / .05, 1) * (1 - clamp(0, (var(--p) - .58) / .05, 1))); }
@@ -88,9 +90,14 @@
   .js .dv-ghost__path, .js .dv-chip__set { font-size: 10px; }
   .js .dv-chip {
     --k: clamp(0, (var(--p) - .06 - var(--n, 0) * .014) / .1, 1);
+    overflow: visible;
     transform: translate(calc((1 - var(--k)) * var(--dx, 0) * 1px), calc((1 - var(--k)) * var(--dy, 0) * 1px));
   }
-  .js .dv-docker { opacity: clamp(0, (var(--p) - .3) / .05, 1); }
+  .js .dv-chip::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border: 1px dashed var(--art-3); border-radius: inherit;
+    background: var(--surface); opacity: calc(1 - var(--k));
+    transform: translate(calc((var(--k) - 1) * var(--dx, 0) * 1px), calc((var(--k) - 1) * var(--dy, 0) * 1px));
+  }
   .js .dv-drive--external { opacity: calc(1 - .62 * var(--u)); transform: translateX(calc(var(--u) * 28px)); }
   .js .dv-cable__line { opacity: calc(1 - var(--u)); }
   .js .dv-ghost__tag { opacity: var(--u); }
@@ -172,7 +179,7 @@
 
 /* ==== Projects: the dev servers running now, then every repository ============================================ */
 
-.dv-proj { --scene-length: 280vh; }
+.dv-proj { --scene-length: 200vh; }
 .dv-proj__layout {
   display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center;
   width: var(--content); margin-inline: auto; padding-block: var(--section-pad);
@@ -209,12 +216,15 @@
 .dv-board__note { margin-top: 12px; }
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 760px) {
-  .js .dv-proj .scene__stage { padding-top: var(--chrome-h); }
+  .js .dv-proj .scene__stage { padding-top: calc(var(--chrome-h) + 48px); }
   .js .dv-proj__layout { padding-block: 0; }
-  .js .dv-local { --k: clamp(0, (var(--p) - .04) / .1, 1); opacity: var(--k); transform: translateY(calc((1 - var(--k)) * 16px)); }
-  .js .dv-repo > * { --k: clamp(0, (var(--p) - .16 - var(--n, 0) * .08) / .1, 1); opacity: var(--k); transform: translateY(calc((1 - var(--k)) * 12px)); }
+  /* The list is there from the first frame; the projects that need attention are marked one after another. */
+  .js .dv-proj__layout { align-items: start; }
   .js .dv-repo::before { opacity: 0; }
-  .js .dv-repo[data-tone="attention"]::before { opacity: clamp(0, (var(--p) - .66) / .1, 1); }
+  .js .dv-repo[data-tone="attention"]::before {
+    --k: clamp(0, (var(--p) - .12 - var(--n, 0) * .14) / .12, 1);
+    opacity: var(--k); transform: scaleY(var(--k));
+  }
 }
 .dv-repo:nth-child(2) { --n: 1; } .dv-repo:nth-child(3) { --n: 2; } .dv-repo:nth-child(4) { --n: 3; } .dv-repo:nth-child(5) { --n: 4; }
 @media (max-width: 1068px), (max-height: 759px) {
