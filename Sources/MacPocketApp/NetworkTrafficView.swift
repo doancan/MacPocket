@@ -30,7 +30,9 @@ final class NetworkTrafficModel: ObservableObject {
 
     var downloadRate: Double { groups.reduce(0) { $0 + $1.downloadRate } }
     var uploadRate: Double { groups.reduce(0) { $0 + $1.uploadRate } }
-    var sessionTotal: UInt64 { groups.reduce(0) { $0 &+ $1.sessionTotal } }
+    var sessionTotal: UInt64 { groups.reduce(retiredTotal) { $0 &+ $1.sessionTotal } }
+    /// Traffic of processes that have exited since the session began.
+    private var retiredTotal: UInt64 { tracker.retiredDownload &+ tracker.retiredUpload }
 
     func run() async {
         while !Task.isCancelled {

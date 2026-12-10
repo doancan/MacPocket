@@ -1,3 +1,4 @@
+import Network
 import XCTest
 @testable import MacPocketCore
 
@@ -460,5 +461,79 @@ final class OnLinkProbeTests: XCTestCase {
             if addStatus != 0 { XCTAssertTrue(result.output.isEmpty, "Do not probe when the route could not be added") }
             if expectedStatus == 0 { XCTAssertEqual(result.output, "arp-result") }
         }
+    }
+}
+
+final class LANWebTitleTests: XCTestCase {
+    private enum Reply { case endlessStream, redirect(String) }
+
+    /// A one-shot loopback HTTP server; returns its port.
+    private func serve(_ reply: Reply, queue: DispatchQueue) throws -> (NWListener, UInt16) {
+        let listener = try NWListener(using: .tcp, on: .any)
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 4_096) { _, _, _, _ in
+                switch reply {
+                case .redirect(let location):
+                    connection.send(content: Data("HTTP/1.1 302 Found\r\nLocation: \(location)\r\nContent-Length: 0\r\n\r\n".utf8),
+                                    completion: .contentProcessed { _ in connection.cancel() })
+                case .endlessStream:
+                    connection.send(content: Data("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><title>Camera</title>".utf8),
+                                    completion: .contentProcessed { _ in })
+                    Self.pump(connection)
+                }
+            }
+        }
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+        listener.start(queue: queue)
+        XCTAssertEqual(ready.wait(timeout: .now() + 5), .success)
+        return (listener, try XCTUnwrap(listener.port?.rawValue))
+    }
+
+    private static func pump(_ connection: NWConnection) {
+        connection.send(content: Data(repeating: 0x20, count: 16_384), completion: .contentProcessed { error in
+            if error == nil { DispatchQueue.global().asyncAfter(deadline: .now() + 0.01) { pump(connection) } }
+        })
+    }
+
+    func testAStreamingDeviceStillYieldsItsTitleAndTheReadEnds() async throws {
+        let queue = DispatchQueue(label: "webTitle.test")
+        let (listener, port) = try serve(.endlessStream, queue: queue)
+        defer { listener.cancel() }
+        let started = Date()
+        let title = await LANPortScanner.webTitle("127.0.0.1", port: .init(number: port, name: "test", risk: nil))
+        XCTAssertEqual(title, "Camera")
+        XCTAssertLessThan(Date().timeIntervalSince(started), 10, "an endless body is cut off")
+    }
+
+    func testASameHostRedirectIsFollowedToTheLoginPage() async throws {
+        let queue = DispatchQueue(label: "webTitle.test.redirect.same")
+        let (target, targetPort) = try serve(.endlessStream, queue: queue)
+        defer { target.cancel() }
+        let (listener, port) = try serve(.redirect("http://127.0.0.1:\(targetPort)/login"), queue: queue)
+        defer { listener.cancel() }
+        let title = await LANPortScanner.webTitle("127.0.0.1", port: .init(number: port, name: "test", risk: nil))
+        XCTAssertEqual(title, "Camera")
+    }
+
+    func testARedirectToAnotherHostIsRefused() async throws {
+        let queue = DispatchQueue(label: "webTitle.test.redirect.other")
+        let (target, targetPort) = try serve(.endlessStream, queue: queue)
+        defer { target.cancel() }
+        let (listener, port) = try serve(.redirect("http://localhost:\(targetPort)/"), queue: queue)
+        defer { listener.cancel() }
+        let title = await LANPortScanner.webTitle("127.0.0.1", port: .init(number: port, name: "test", risk: nil))
+        XCTAssertNil(title)
+    }
+
+    func testARedirectLoopStopsAfterAFewHops() async throws {
+        let queue = DispatchQueue(label: "webTitle.test.redirect.loop")
+        let (listener, port) = try serve(.redirect("/again"), queue: queue)
+        defer { listener.cancel() }
+        let started = Date()
+        let title = await LANPortScanner.webTitle("127.0.0.1", port: .init(number: port, name: "test", risk: nil))
+        XCTAssertNil(title)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 4)
     }
 }

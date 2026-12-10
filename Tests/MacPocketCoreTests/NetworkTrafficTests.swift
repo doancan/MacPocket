@@ -52,6 +52,25 @@ final class NetworkTrafficTests: XCTestCase {
         _ = tracker.update([.init(pid: 10, name: "a", bytesIn: 1, bytesOut: 1)], at: start)
         XCTAssertTrue(tracker.update([], at: start.addingTimeInterval(2)).isEmpty)
     }
+
+    /// The page total is what flowed during the session; an app quitting must not take its share away.
+    func testExitedAndReusedProcessesKeepTheirTrafficInTheSession() {
+        var tracker = NetworkTrafficTracker()
+        let start = Date(timeIntervalSince1970: 0)
+        _ = tracker.update([.init(pid: 10, name: "a", bytesIn: 100, bytesOut: 10), .init(pid: 20, name: "b", bytesIn: 0, bytesOut: 0)], at: start)
+        _ = tracker.update([.init(pid: 10, name: "a", bytesIn: 600, bytesOut: 60), .init(pid: 20, name: "b", bytesIn: 5, bytesOut: 5)],
+                           at: start.addingTimeInterval(2))
+        XCTAssertEqual(tracker.retiredDownload, 0)
+        _ = tracker.update([.init(pid: 20, name: "b", bytesIn: 5, bytesOut: 5)], at: start.addingTimeInterval(4))
+        XCTAssertEqual(tracker.retiredDownload, 500)
+        XCTAssertEqual(tracker.retiredUpload, 50)
+        // PID 20 comes back as a different process with a lower counter.
+        _ = tracker.update([.init(pid: 20, name: "c", bytesIn: 1, bytesOut: 1)], at: start.addingTimeInterval(6))
+        XCTAssertEqual(tracker.retiredDownload, 505)
+        XCTAssertEqual(tracker.retiredUpload, 55)
+        tracker.reset()
+        XCTAssertEqual(tracker.retiredDownload + tracker.retiredUpload, 0)
+    }
 }
 
 final class NetworkTrafficGroupingTests: XCTestCase {

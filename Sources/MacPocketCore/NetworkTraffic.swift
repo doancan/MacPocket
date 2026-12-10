@@ -123,6 +123,11 @@ public struct NetworkTrafficTracker: Sendable {
     private var entries: [Int32: Entry] = [:]
     private var lastTime: Date?
 
+    /// Traffic of processes that have since exited (or whose PID was reused). It stays in the session total, so
+    /// the total never goes down when a process ends.
+    public private(set) var retiredDownload: UInt64 = 0
+    public private(set) var retiredUpload: UInt64 = 0
+
     public init() {}
 
     /// A process seen for the first time starts at zero: its earlier traffic happened before we were
@@ -145,6 +150,7 @@ public struct NetworkTrafficTracker: Sendable {
                 known.name = sample.name
                 entry = known
             } else {
+                if let reused = entries[sample.pid] { retire(reused) }
                 entry = Entry(name: sample.name, baselineIn: sample.bytesIn, baselineOut: sample.bytesOut,
                               lastIn: sample.bytesIn, lastOut: sample.bytesOut)
             }
@@ -152,6 +158,7 @@ public struct NetworkTrafficTracker: Sendable {
             rows.append(NetworkTrafficRow(pid: sample.pid, name: entry.name, downloadRate: downloadRate, uploadRate: uploadRate,
                                           sessionDownload: entry.lastIn - entry.baselineIn, sessionUpload: entry.lastOut - entry.baselineOut))
         }
+        for (pid, gone) in entries where next[pid] == nil { retire(gone) }
         entries = next
         return rows.sorted {
             $0.totalRate != $1.totalRate ? $0.totalRate > $1.totalRate
@@ -159,8 +166,15 @@ public struct NetworkTrafficTracker: Sendable {
         }
     }
 
+    private mutating func retire(_ entry: Entry) {
+        retiredDownload &+= entry.lastIn - entry.baselineIn
+        retiredUpload &+= entry.lastOut - entry.baselineOut
+    }
+
     public mutating func reset() {
         entries = [:]
+        retiredDownload = 0
+        retiredUpload = 0
         lastTime = nil
     }
 }

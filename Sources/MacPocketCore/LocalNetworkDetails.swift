@@ -176,15 +176,30 @@ public enum LANPortScanner {
         }
     }
 
+    /// How much of a page is read for its title, and how long the whole fetch may take: a device that streams
+    /// (a camera's MJPEG feed) never ends the body on its own.
+    static let titleByteLimit = 64_000
+    static let titleResourceTimeout: TimeInterval = 5
+
     /// The `<title>` of a device's web interface, read once with a short timeout.
     public static func webTitle(_ ip: String, port: LANPort) async -> String? {
         guard let url = URL(string: "\(port.scheme)://\(ip):\(port.number)/") else { return nil }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 3
+        configuration.timeoutIntervalForResource = titleResourceTimeout
         let session = URLSession(configuration: configuration, delegate: TrustingDelegate(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
-        guard let (data, _) = try? await session.data(from: url) else { return nil }
-        return title(in: String(decoding: data.prefix(64_000), as: UTF8.self))
+        guard let (bytes, _) = try? await session.bytes(from: url) else { return nil }
+        var page = Data()
+        do {
+            for try await byte in bytes {
+                page.append(byte)
+                if page.count >= titleByteLimit { break }
+            }
+        } catch {
+            // A body that stops early still may hold the title.
+        }
+        return title(in: String(decoding: page, as: UTF8.self))
     }
 
     public static func title(in html: String) -> String? {
@@ -199,8 +214,19 @@ public enum LANPortScanner {
 }
 
 /// Local devices use self-signed certificates; the title is read-only information, so any certificate is
-/// accepted.
-private final class TrustingDelegate: NSObject, URLSessionDelegate {
+/// accepted. Routers and NAS boxes redirect `/` to a login page, so redirects are followed, but only on the same
+/// host and only a few times.
+private final class TrustingDelegate: NSObject, URLSessionTaskDelegate {
+    static let redirectLimit = 3
+    private var redirects = 0
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        redirects += 1
+        guard redirects <= Self.redirectLimit, request.url?.host == task.originalRequest?.url?.host else { return nil }
+        return request
+    }
+
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge) async
         -> (URLSession.AuthChallengeDisposition, URLCredential?) {
         if let trust = challenge.protectionSpace.serverTrust { return (.useCredential, URLCredential(trust: trust)) }

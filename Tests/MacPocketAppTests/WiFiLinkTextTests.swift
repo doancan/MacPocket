@@ -50,6 +50,31 @@ final class WiFiLinkTextTests: XCTestCase {
         XCTAssertEqual(WiFiLink.settled(placeholder, previous: nil), placeholder, "with nothing better it is shown, as unknown")
         XCTAssertNil(WiFiLink.settled(nil, previous: real), "a lost interface is not hidden")
     }
+
+    /// The other documented placeholder is 0 dBm; it must not read as "not connected" for a moment.
+    func testAZeroDecibelPlaceholderKeepsTheLastRealReading() {
+        let real = link(rate: 195, bssid: nil)
+        var placeholder = real
+        placeholder.rssi = 0
+        placeholder.noise = 0
+        XCTAssertTrue(placeholder.isAssociated)
+        XCTAssertEqual(WiFiLink.settled(placeholder, previous: real), real)
+        XCTAssertEqual(WiFiLink.settled(real, previous: placeholder), real)
+        XCTAssertEqual(placeholder.signalText, "—", "with no earlier reading the signal is unknown, not 0 dBm")
+        XCTAssertNil(placeholder.signalQuality, "and it is not rated Excellent")
+        XCTAssertEqual(real.signalText, "-60 dBm")
+        XCTAssertNotNil(real.signalQuality)
+        var disconnected = placeholder
+        disconnected.channel = nil
+        XCTAssertFalse(disconnected.isAssociated)
+    }
+
+    func testAFailedScanIsRetriedOnTheAutoScanCadence() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        XCTAssertTrue(WiFiModel.autoScanIsDue(lastAttempt: nil, now: now))
+        XCTAssertFalse(WiFiModel.autoScanIsDue(lastAttempt: now - 2, now: now))
+        XCTAssertTrue(WiFiModel.autoScanIsDue(lastAttempt: now - WiFiModel.autoScanInterval, now: now))
+    }
 }
 
 /// The English column header, metric and chart axis for the Wi-Fi channel read "Channel", not another word.

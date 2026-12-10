@@ -238,6 +238,10 @@ public struct ConnectionOutageLog: Codable, Sendable, Equatable {
     public private(set) var ongoingSince: Date?
     private var online: Bool?
 
+    /// Only finished outages are saved. An offline spell that began before a quit says nothing about the time
+    /// MacPocket was not running, so the state is rebuilt from the first reading after launch.
+    private enum CodingKeys: String, CodingKey { case outages }
+
     public init() {}
 
     /// Returns what changed, or nil when the reading repeats the known state.
