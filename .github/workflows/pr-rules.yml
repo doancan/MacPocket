@@ -18,14 +18,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # The title and labels come from the PR, so they travel through the environment and are never pasted into
-      # the script text.
-      - name: Check the title and the changelog
+      # The title, labels and description come from the PR, so they travel through the environment and are never
+      # pasted into the script text.
+      - name: Check the title, the changelog and the attribution
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
           mapfile -t files < <(git diff --name-only "origin/$BASE_REF"...HEAD)
+          PR_TEXT="${PR_BODY:-}"$'\n'"$(git log --format=%B "origin/$BASE_REF"..HEAD^2 2>/dev/null || git log --format=%B "origin/$BASE_REF"..HEAD)"
+          export PR_TEXT
           ./scripts/check/pr-rules.sh "$PR_TITLE" "${files[@]}"
