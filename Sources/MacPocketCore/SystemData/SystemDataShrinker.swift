@@ -16,6 +16,8 @@ public struct SystemDataShrinkResult: Sendable, Equatable {
     /// fresh, not compressible.
     public let filesSkipped: Int
     public let cancelled: Bool
+    /// Why the run stopped after some files were already compressed; those stay compressed and are counted here.
+    public let stoppedBy: SystemDataShrinkError?
     public var savedBytes: Int64 { max(0, beforeBytes - afterBytes) }
 }
 
@@ -43,7 +45,7 @@ public enum SystemDataShrinkError: Error, LocalizedError, Equatable {
         case .busy(let tools): String(localized: "\(tools.joined(separator: ", ")) bu klasörde çalışıyor; iş bitince tekrar dene.")
         case .notEnoughSpace: String(localized: "En büyük dosyanın sıkıştırılmış kopyası için bile yeterli boş alan yok.")
         case .nothingToShrink: String(localized: "Bu klasörde sıkıştırılabilecek uygun dosya bulunmadı (hepsi küçük, zaten sıkıştırılmış, başka yerlerle paylaşımlı veya çok yeni).")
-        case .verificationFailed(let detail): String(localized: "Sıkıştırılmış kopya doğrulanamadı; işlem durduruldu ve dosyalar olduğu gibi duruyor. \(detail)")
+        case .verificationFailed(let detail): String(localized: "Sıkıştırılmış kopya doğrulanamadı; işlem durduruldu ve o dosya olduğu gibi duruyor. \(detail)")
         case .toolFailed(let detail): String(localized: "Sıkıştırma aracı başarısız oldu: \(detail)")
         }
     }
@@ -68,6 +70,10 @@ public actor SystemDataShrinker {
     static let fullCompareLimit: Int64 = 128_000_000
     static let sampleBytes = 1_000_000
     static let temporaryMarker = ".mpshrink-"
+    static let temporaryTokenLength = 8
+    /// The longest name the hidden copy adds to a file's name: "." before it, then the marker, "l" (for a hard
+    /// link's copy) and the token after it.
+    static let temporaryNameOverhead = 1 + temporaryMarker.utf8.count + 1 + temporaryTokenLength
     /// `--norsrc` with `--extattr --acl --qtn`: by default ditto takes a file named `._name` for an AppleDouble
     /// companion and writes nothing, so such files could never be compressed. A resource fork is not copied in
     /// this mode; a file that has one fails the extended-attribute check and is left alone.
@@ -147,6 +153,8 @@ public actor SystemDataShrinker {
             guard group.size >= minimumFileBytes else { plan.skipped += 1; continue }
             guard group.paths.count == Int(group.links) else { plan.shared += group.paths.count; plan.skipped += 1; continue }
             guard Double(group.modified) < quietCutoff else { plan.skipped += 1; continue }
+            // No room for the hidden copy's longer name next to the file.
+            guard group.paths.allSatisfy(leavesRoomForCopyName) else { plan.skipped += 1; continue }
             var info = stat()
             guard lstat(group.paths[0], &info) == 0,
                   info.st_flags & (UInt32(UF_COMPRESSED) | UInt32(UF_IMMUTABLE) | UInt32(SF_IMMUTABLE)) == 0 else { plan.skipped += 1; continue }
@@ -155,6 +163,12 @@ public actor SystemDataShrinker {
         }
         plan.candidates.sort { $0.blocksBytes != $1.blocksBytes ? $0.blocksBytes > $1.blocksBytes : $0.paths[0] < $1.paths[0] }
         return plan
+    }
+
+    /// APFS and ditto take a name of at most 255 UTF-16 units, counted in the form the name is stored in (a
+    /// decomposed "ş" is two), not in bytes.
+    static func leavesRoomForCopyName(_ path: String) -> Bool {
+        (path as NSString).lastPathComponent.utf16.count + temporaryNameOverhead <= Int(NAME_MAX)
     }
 
     /// How many files share this file's data blocks through APFS cloning (1 means only this one).
@@ -251,11 +265,13 @@ public actor SystemDataShrinker {
             tally.cancelled = Task.isCancelled
             return tally
         }
-        if let problem = tally.problem {
-            throw problem.hasPrefix("tool: ") ? SystemDataShrinkError.toolFailed(String(problem.dropFirst(6))) : SystemDataShrinkError.verificationFailed(problem)
+        let stoppedBy = tally.problem.map {
+            $0.hasPrefix("tool: ") ? SystemDataShrinkError.toolFailed(String($0.dropFirst(6))) : SystemDataShrinkError.verificationFailed($0)
         }
+        // Nothing compressed yet: the folder is as it was, so the failure is the whole answer.
+        if let stoppedBy, tally.compressed == 0 { throw stoppedBy }
         return SystemDataShrinkResult(beforeBytes: plan.totalAllocated, afterBytes: max(0, plan.totalAllocated - tally.saved), filesCompressed: tally.compressed,
-                                      filesSkipped: tally.skipped, cancelled: tally.cancelled)
+                                      filesSkipped: tally.skipped, cancelled: tally.cancelled, stoppedBy: stoppedBy)
     }
 
     private struct Tally: Sendable {
@@ -279,7 +295,7 @@ public actor SystemDataShrinker {
         let source = candidate.paths[0]
         let directory = (source as NSString).deletingLastPathComponent
         let name = (source as NSString).lastPathComponent
-        let token = UUID().uuidString.prefix(8)
+        let token = UUID().uuidString.prefix(Self.temporaryTokenLength)
         let temporary = directory + "/." + name + Self.temporaryMarker + token
         defer { try? FileManager.default.removeItem(atPath: temporary) }
 

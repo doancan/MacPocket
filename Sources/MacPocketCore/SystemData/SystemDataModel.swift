@@ -208,21 +208,22 @@ public struct SystemDataItem: Codable, Sendable, Identifiable, Equatable {
     }
 
     /// A single folder that is only read and costs something to rebuild can be packed into a verified archive
-    /// instead of being deleted.
+    /// instead of being deleted. An app's own folder (`.other`) is never one: the app may be writing to it, and
+    /// nothing tells whether it is running.
     public var isArchivable: Bool {
         guard case .removeFolder = action, paths.count == 1, safety == .review, sizeKnown, busyBundleIDs.isEmpty else { return false }
-        return group == .projects || group == .xcode || group == .toolchains || group == .android || group == .other
+        return group == .projects || group == .xcode || group == .toolchains || group == .android
     }
 
     /// Folders that are only ever read can be stored compressed instead of deleted, so every path keeps
-    /// working.
+    /// working. Not an app's own folder or an emulator's disk images: files there may be written at any time.
     public var isShrinkable: Bool {
-        guard safety == .review, sizeKnown, !paths.isEmpty, busyBundleIDs.isEmpty else { return false }
+        guard safety == .review, sizeKnown, !paths.isEmpty, busyBundleIDs.isEmpty, id != SystemDataCatalog.androidDevicesID else { return false }
         switch action {
         case .removeFolder, .removeContents: break
         default: return false
         }
-        return [.projects, .xcode, .toolchains, .android, .packages, .other].contains(group)
+        return [.projects, .xcode, .toolchains, .android, .packages].contains(group)
     }
 
     /// The same item after its size changed (for example once it was shrunk).
