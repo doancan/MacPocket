@@ -2,6 +2,8 @@
 {
   "title": "Privacy and trust: what leaves your Mac · MacPocket",
   "description": "No account, no analytics, public source. See what leaves your Mac, when each permission is asked, and how to verify a MacPocket download yourself.",
+  "headline": "Proof, not promises",
+  "intro": "How to check the download yourself, what each feature sends and where, and every permission with the reason it is asked.",
   "sections": [
     [
       "#chain",
@@ -13,7 +15,7 @@
     ],
     [
       "#network-access",
-      "Network"
+      "What is sent"
     ],
     [
       "#permissions",
@@ -26,13 +28,6 @@
   ]
 }
 -->
-    <section class="section pv-hero" aria-labelledby="pv-title">
-      <div class="lockup">
-        <h1 class="display" id="pv-title">Don’t take our word for it</h1>
-        <p class="intro">No account, no analytics, and the whole source is public. Here is what leaves your Mac, and how to check every download yourself.</p>
-      </div>
-    </section>
-
     <section class="scene pv-chain" id="chain" data-scene aria-labelledby="pv-chain-title">
       <div class="scene__stage">
         <div class="layer pv-chain__layer">
@@ -44,10 +39,10 @@
           <ol class="pv-links">
             <li class="pv-link pv-link--1"><span class="pv-link__dot" aria-hidden="true">1</span><h3 class="pv-link__name">Public source</h3><p class="pv-link__text">The code and the release workflow are in the repository, under the MIT License.</p></li>
             <li class="pv-link pv-link--2"><span class="pv-link__dot" aria-hidden="true">2</span><h3 class="pv-link__name">Developer ID signature</h3><p class="pv-link__text">The app and every component inside it are signed by one Apple team, with the hardened runtime on.</p></li>
-            <li class="pv-link pv-link--3"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple notarization</h3><p class="pv-link__text">Apple scans the app and the disk image, and the notarization ticket is stapled to the disk image.</p></li>
+            <li class="pv-link pv-link--3"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple notarization</h3><p class="pv-link__text">Apple scans the app and the disk image, and the notarization ticket is stapled to both.</p></li>
             <li class="pv-link pv-link--4"><span class="pv-link__dot" aria-hidden="true">4</span><h3 class="pv-link__name">SHA-256 checksums</h3><p class="pv-link__text">A <code>SHA256SUMS</code> file is published next to the disk image and the archive.</p></li>
             <li class="pv-link pv-link--5"><span class="pv-link__dot" aria-hidden="true">5</span><h3 class="pv-link__name">Signed update feed</h3><p class="pv-link__text">The update feed and the archive carry an EdDSA signature. The app refuses an unsigned feed.</p></li>
-            <li class="pv-link pv-link--6"><span class="pv-link__dot" aria-hidden="true">6</span><h3 class="pv-link__name">Installed only after verifying</h3><p class="pv-link__text">The signature is checked before the update is unpacked, and again before it replaces the app.</p></li>
+            <li class="pv-link pv-link--6"><span class="pv-link__dot" aria-hidden="true">6</span><h3 class="pv-link__name">Verified before it is unpacked</h3><p class="pv-link__text">The archive’s signature is checked before the update is unpacked.</p></li>
           </ol>
           <span class="pv-rail" aria-hidden="true"><i class="pv-rail__fill"></i></span>
           </div>
@@ -66,11 +61,11 @@
           <div class="pv-block">
             <div class="pv-block__bar"><h3 class="pv-block__title">The disk image</h3><button class="button button--quiet button--small needs-js" type="button" data-copy="pv-cmd-dmg" data-copied="Copied" data-failed="Select the text to copy it">Copy</button></div>
             <pre class="pv-pre" tabindex="0"><code id="pv-cmd-dmg">shasum -a 256 -c --ignore-missing SHA256SUMS
-codesign --verify --strict --verbose=2 MacPocket-*-macOS-arm64.dmg
-xcrun stapler validate MacPocket-*-macOS-arm64.dmg
+codesign --verify --strict --verbose=2 MacPocket*-macOS-arm64.dmg
+xcrun stapler validate MacPocket*-macOS-arm64.dmg
 spctl --assess --type open \
   --context context:primary-signature -v \
-  MacPocket-*-macOS-arm64.dmg</code></pre>
+  MacPocket*-macOS-arm64.dmg</code></pre>
           </div>
           <div class="pv-block">
             <div class="pv-block__bar"><h3 class="pv-block__title">The installed app</h3><button class="button button--quiet button--small needs-js" type="button" data-copy="pv-cmd-app" data-copied="Copied" data-failed="Select the text to copy it">Copy</button></div>
@@ -116,8 +111,8 @@ spctl --assess --type execute --verbose=2 /Applications/MacPocket.app</code></pr
 
     <section class="section alt" id="permissions" aria-labelledby="pv-perm-title">
       <div class="lockup" data-reveal>
-        <h2 class="headline" id="pv-perm-title">Asked when you use the feature, not before</h2>
-        <p class="intro">MacPocket opens without asking for anything. Each permission is requested when a feature needs it, and you can say no and keep using the rest.</p>
+        <h2 class="headline" id="pv-perm-title">Every permission is optional</h2>
+        <p class="intro">A short setup on first launch lists six permissions, and macOS asks for one only when you press its button. The rest are requested when a feature needs them. Say no to any of them and keep using everything else.</p>
       </div>
       <ul class="wrap pv-perms" data-reveal>
         <li class="pv-perm"><h3 class="pv-perm__name">Accessibility</h3><p class="pv-perm__text">Window Switcher, Window Layout, Menu Bar Organizer and Mouse buttons</p></li>
@@ -154,8 +149,7 @@ spctl --assess --type execute --verbose=2 /Applications/MacPocket.app</code></pr
         <p class="intro">Found a security problem? Report it privately through the repository, not in a public issue.</p>
         <div class="actions">
           <a class="button" href="{{repository}}">Read the source</a>
-          <a class="button button--quiet" href="{{repository}}/security/policy">Security policy</a>
-          <a class="more" href="{{download}}">Download for macOS</a>
+          <a class="button button--quiet" href="{{repository}}/blob/main/SECURITY.md">Security policy</a>
         </div>
       </div>
     </section>

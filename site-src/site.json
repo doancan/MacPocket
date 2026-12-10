@@ -79,7 +79,8 @@
       "features_label": "Features",
       "next_in": "Next in {group}",
       "on_this_page": "On this page",
-      "all_features": "All features"
+      "all_features": "All features",
+      "tool_groups": "Groups of tools"
     },
     "tr": {
       "skip": "İçeriğe geç",
@@ -157,7 +158,8 @@
       "features_label": "Özellikler",
       "next_in": "Sıradaki: {group}",
       "on_this_page": "Bu sayfada",
-      "all_features": "Tüm özellikler"
+      "all_features": "Tüm özellikler",
+      "tool_groups": "Araç grupları"
     }
   },
   "pages": {

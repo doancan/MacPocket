@@ -2,6 +2,8 @@
 {
   "title": "Download MacPocket for Mac: free, signed and notarized",
   "description": "Download MacPocket for Apple Silicon Macs. Free under the MIT License, signed and notarized, with signed updates from inside the app and no account.",
+  "headline": "Free for every Apple Silicon Mac",
+  "intro": "Signed and notarized, MIT licensed, macOS 27 or later. Install, then grant each permission only when a feature needs it.",
   "markers": [
     "version",
     "date",
@@ -37,11 +39,8 @@
       <symbol id="g-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
     </svg>
 
-    <section class="section dl-hero" id="download" aria-labelledby="download-title">
+    <section class="section dl-hero" id="download" aria-label="Download MacPocket">
       <div class="lockup">
-        <img class="dl-hero__icon" src="/assets/logo-180.png" alt="" width="96" height="96">
-        <h1 class="display" id="download-title">Download MacPocket</h1>
-        <p class="intro">Free for every Apple Silicon Mac, under the MIT License. No account, no analytics.</p>
         <div class="actions">
           <a class="button" href="{{dmg}}">Download for macOS</a>
           <a class="more" href="{{repository}}/releases">All releases and checksums</a>
@@ -156,7 +155,7 @@
         </div>
         <div class="dl-qa" data-reveal>
           <h3>Is fan control safe?</h3>
-          <p>The helper hands the fans back to macOS when the app stops talking to it or the Mac runs hot. Fan control and battery behavior are developed and verified on a desktop Mac and are not yet validated on MacBooks. <a href="{{url:monitor}}">System monitoring</a></p>
+          <p>The helper hands the fans back to macOS when the app stops talking to it or the Mac runs hot. Fan control has been verified on a desktop Mac, not on MacBooks. <a href="{{url:power}}">Power and fans</a></p>
         </div>
         <div class="dl-qa" data-reveal>
           <h3>Why does it ask for so many permissions?</h3>
@@ -168,7 +167,7 @@
         </div>
         <div class="dl-qa" data-reveal>
           <h3>Is it free?</h3>
-          <p>Yes, under the MIT License. Found a bug or have an idea? <a href="{{repository}}/issues">Open an issue</a>. Security reports follow the <a href="{{repository}}/security/policy">security policy</a>.</p>
+          <p>Yes, under the MIT License. Found a bug or have an idea? <a href="{{repository}}/issues">Open an issue</a>. Security reports follow the <a href="{{repository}}/blob/main/SECURITY.md">security policy</a>.</p>
         </div>
         <div class="dl-qa" data-reveal>
           <h3>How is it different from Activity Monitor?</h3>
@@ -184,7 +183,7 @@
         </div>
         <div class="dl-qa" data-reveal>
           <h3>How do AI quotas work without my password?</h3>
-          <p>MacPocket reads the sign-ins that the Claude, Codex and Grok command-line tools already created and sends the token only to that provider’s usage endpoint. It doesn’t create accounts or copy tokens anywhere. Subscription quotas are shown; API spending may differ. <a href="{{url:developer}}">For developers</a></p>
+          <p>MacPocket reads the Claude Code, Codex and Grok sign-ins already on your Mac, from the Keychain or the tools’ own credential files, and sends the token only to that provider’s usage endpoint. It doesn’t create accounts or copy tokens elsewhere. Subscription quotas are shown; API spending may differ. <a href="{{url:stats-bar}}">Stats Bar</a></p>
         </div>
         <div class="dl-qa" data-reveal>
           <h3>Is it in Turkish?</h3>

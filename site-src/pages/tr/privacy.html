@@ -2,6 +2,8 @@
 {
   "title": "Gizlilik ve güven: Mac’inden ne çıkar · MacPocket",
   "description": "Hesap yok, analitik yok, kaynak kod açık. Mac’inden ne çıktığını, izinlerin ne zaman istendiğini ve bir MacPocket indirmesini nasıl doğrulayacağını gör.",
+  "headline": "Söz değil, kanıt",
+  "intro": "İndirdiğini kendin nasıl doğrularsın, her özellik neyi nereye gönderir ve her izin neden istenir.",
   "sections": [
     [
       "#chain",
@@ -13,7 +15,7 @@
     ],
     [
       "#network-access",
-      "Ağ"
+      "Gönderilenler"
     ],
     [
       "#permissions",
@@ -26,13 +28,6 @@
   ]
 }
 -->
-    <section class="section pv-hero" aria-labelledby="pv-title">
-      <div class="lockup">
-        <h1 class="display" id="pv-title">Sözümüze güvenmek zorunda değilsin</h1>
-        <p class="intro">Hesap yok, analitik yok ve kaynak kodun tamamı açık. Mac’inden neyin çıktığı ve her indirmeyi kendin nasıl doğrulayacağın burada.</p>
-      </div>
-    </section>
-
     <section class="scene pv-chain" id="chain" data-scene aria-labelledby="pv-chain-title">
       <div class="scene__stage">
         <div class="layer pv-chain__layer">
@@ -44,10 +39,10 @@
           <ol class="pv-links">
             <li class="pv-link pv-link--1"><span class="pv-link__dot" aria-hidden="true">1</span><h3 class="pv-link__name">Açık kaynak</h3><p class="pv-link__text">Kod ve sürüm iş akışı, MIT Lisansı ile depoda durur.</p></li>
             <li class="pv-link pv-link--2"><span class="pv-link__dot" aria-hidden="true">2</span><h3 class="pv-link__name">Developer ID imzası</h3><p class="pv-link__text">Uygulama ve içindeki her bileşen tek bir Apple ekibi tarafından, sertleştirilmiş çalışma zamanı açık olarak imzalanır.</p></li>
-            <li class="pv-link pv-link--3"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple noter onayı</h3><p class="pv-link__text">Apple uygulamayı ve disk görüntüsünü tarar; noter onayı bileti disk görüntüsüne eklenir.</p></li>
+            <li class="pv-link pv-link--3"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple noter onayı</h3><p class="pv-link__text">Apple uygulamayı ve disk görüntüsünü tarar; noter onayı bileti ikisine de eklenir.</p></li>
             <li class="pv-link pv-link--4"><span class="pv-link__dot" aria-hidden="true">4</span><h3 class="pv-link__name">SHA-256 sağlama toplamları</h3><p class="pv-link__text">Disk görüntüsünün ve arşivin yanında bir <code>SHA256SUMS</code> dosyası yayımlanır.</p></li>
             <li class="pv-link pv-link--5"><span class="pv-link__dot" aria-hidden="true">5</span><h3 class="pv-link__name">İmzalı güncelleme kaynağı</h3><p class="pv-link__text">Güncelleme kaynağı ve arşiv EdDSA imzası taşır. Uygulama imzasız bir kaynağı reddeder.</p></li>
-            <li class="pv-link pv-link--6"><span class="pv-link__dot" aria-hidden="true">6</span><h3 class="pv-link__name">Yalnızca doğrulandıktan sonra kurulur</h3><p class="pv-link__text">İmza, güncelleme açılmadan önce ve uygulamanın yerine geçmeden önce olmak üzere iki kez denetlenir.</p></li>
+            <li class="pv-link pv-link--6"><span class="pv-link__dot" aria-hidden="true">6</span><h3 class="pv-link__name">Açılmadan önce doğrulanır</h3><p class="pv-link__text">Arşivin imzası, güncelleme açılmadan önce denetlenir.</p></li>
           </ol>
           <span class="pv-rail" aria-hidden="true"><i class="pv-rail__fill"></i></span>
           </div>
@@ -66,11 +61,11 @@
           <div class="pv-block">
             <div class="pv-block__bar"><h3 class="pv-block__title">Disk görüntüsü</h3><button class="button button--quiet button--small needs-js" type="button" data-copy="pv-cmd-dmg" data-copied="Kopyalandı" data-failed="Kopyalamak için metni seç">Kopyala</button></div>
             <pre class="pv-pre" tabindex="0"><code id="pv-cmd-dmg">shasum -a 256 -c --ignore-missing SHA256SUMS
-codesign --verify --strict --verbose=2 MacPocket-*-macOS-arm64.dmg
-xcrun stapler validate MacPocket-*-macOS-arm64.dmg
+codesign --verify --strict --verbose=2 MacPocket*-macOS-arm64.dmg
+xcrun stapler validate MacPocket*-macOS-arm64.dmg
 spctl --assess --type open \
   --context context:primary-signature -v \
-  MacPocket-*-macOS-arm64.dmg</code></pre>
+  MacPocket*-macOS-arm64.dmg</code></pre>
           </div>
           <div class="pv-block">
             <div class="pv-block__bar"><h3 class="pv-block__title">Kurulu uygulama</h3><button class="button button--quiet button--small needs-js" type="button" data-copy="pv-cmd-app" data-copied="Kopyalandı" data-failed="Kopyalamak için metni seç">Kopyala</button></div>
@@ -116,8 +111,8 @@ spctl --assess --type execute --verbose=2 /Applications/MacPocket.app</code></pr
 
     <section class="section alt" id="permissions" aria-labelledby="pv-perm-title">
       <div class="lockup" data-reveal>
-        <h2 class="headline" id="pv-perm-title">Özelliği kullandığında istenir, öncesinde değil</h2>
-        <p class="intro">MacPocket hiçbir şey istemeden açılır. Her izin, bir özellik ona ihtiyaç duyduğunda istenir; hayır diyebilir ve gerisini kullanmaya devam edebilirsin.</p>
+        <h2 class="headline" id="pv-perm-title">Her izin isteğe bağlıdır</h2>
+        <p class="intro">İlk açılıştaki kısa kurulum altı izni listeler; macOS bir izni yalnızca düğmesine bastığında sorar. Geri kalanlar bir özellik gerektirdiğinde istenir. Hangisine hayır dersen de gerisini kullanmaya devam edebilirsin.</p>
       </div>
       <ul class="wrap pv-perms" data-reveal>
         <li class="pv-perm"><h3 class="pv-perm__name">Erişilebilirlik</h3><p class="pv-perm__text">Pencere Geçişi, Pencere Yerleşimi, Menü Çubuğu Düzenleyici ve Fare düğmeleri</p></li>
@@ -154,8 +149,7 @@ spctl --assess --type execute --verbose=2 /Applications/MacPocket.app</code></pr
         <p class="intro">Bir güvenlik sorunu mu buldun? Herkese açık bir issue yerine depo üzerinden gizlice bildir.</p>
         <div class="actions">
           <a class="button" href="{{repository}}">Kaynak kodu oku</a>
-          <a class="button button--quiet" href="{{repository}}/security/policy">Güvenlik politikası</a>
-          <a class="more" href="{{download}}">macOS için indir</a>
+          <a class="button button--quiet" href="{{repository}}/blob/main/SECURITY.md">Güvenlik politikası</a>
         </div>
       </div>
     </section>

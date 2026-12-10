@@ -15,6 +15,7 @@ Sources may use these directives, resolved per language:
   {{url:PAGE}}                                the page's URL; an error when it is not published in that language
   {{download}}, {{repository}}                the download link (the Download page once published) and the source
   {{dmg}}                                     the disk image of the latest release itself, for the Download page
+  {{features}}                                every feature page in the Features menu's groups, as content (home page)
   {{crop:NAME|ALT}}                           a crop of an app render (site-src/crops/*.tsv) as a light/dark <picture>
   <!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->   the first part when PAGE is published, else the second (optional)
 Release markers (<!--release:NAME-->…<!--/release:NAME-->) pass through; scripts/site/build-changelog.py fills them,
@@ -123,6 +124,8 @@ def resolve(site, markup, lang, name, crops=None):
     markup = CONDITIONAL.sub(lambda m: m[2] if is_published(site, m[1], lang) else (m[3] or ""), markup)
     markup = URL_DIRECTIVE.sub(lambda m: url(site, m[1], lang), markup)
     markup = markup.replace("{{download}}", download_link(site, lang)).replace("{{repository}}", site["repository"]).replace("{{dmg}}", site["download"])
+    if "{{features}}" in markup:
+        markup = markup.replace("{{features}}", feature_bands(site, lang))
     if crops is not None:
         markup = CROP_DIRECTIVE.sub(lambda m: crops.picture(m[1], m[2], lang), markup)
     leftover = LEFTOVER.search(markup)
@@ -331,6 +334,33 @@ def features_menu(site, page, lang):
       <div class="menu__foot"><a class="button" href="{download_link(site, lang)}">{esc(text['download'])}</a></div>
     </nav>
   </div>"""
+
+
+def feature_bands(site, lang):
+    """{{features}}: every feature page as content, in the Features menu's groups and order (the home page's list, and
+    where the Features button leads without JavaScript)."""
+    text = site["text"][lang]
+    bands = []
+    for group in site["groups"]:
+        top = [p for p in group["pages"] if is_published(site, p, lang) and not site["pages"][p].get("parent")]
+        if not top:
+            continue
+        items = []
+        for target in top:
+            info = site["pages"][target]
+            subs = [p for p in group["pages"] if site["pages"][p].get("parent") == target and is_published(site, p, lang)]
+            sub_list = ""
+            if subs:
+                rows = "".join(f'<li><a class="fx__sub t-{s}" href="{url(site, s, lang)}">{tile(site, s, "xs")}<span>{esc(site["pages"][s]["label"][lang])}</span></a></li>'
+                               for s in subs)
+                sub_list = f'<ul class="fx__subs" aria-label="{esc(text["tool_groups"])}">{rows}</ul>'
+            items.append(f'<li class="fx__item"><a class="fx__row t-{target}" href="{url(site, target, lang)}">{tile(site, target, "md")}'
+                         f'<span class="fx__text"><span class="fx__name">{esc(info["label"][lang])}</span>'
+                         f'<span class="fx__blurb">{esc(info["blurb"][lang])}</span></span></a>{sub_list}</li>')
+        heading = f"fx-{group['id']}"
+        bands.append(f'<div class="fx__band card"><h3 class="fx__group" id="{heading}">{esc(group["label"][lang])}</h3>'
+                     f'<ul class="fx__list" aria-labelledby="{heading}">{"".join(items)}</ul></div>')
+    return "\n".join(bands)
 
 
 def global_nav(site, page, lang):
@@ -702,7 +732,7 @@ def self_test():
                         "footer_label": "f", "footer_columns": [["Get", [["page:download", "D"], ["github:/issues", "I"]]]],
                         "footer_version": "Version {version}", "footer_legal": "l", "social_image": "/i.png", "social_image_alt": "a",
                         "locale": "x", "feed_title": "t", "features": "Features", "features_label": "Features", "close": "c",
-                        "next_in": "Next in {group}", "on_this_page": "On this page"} for lang in ("en", "tr")},
+                        "next_in": "Next in {group}", "on_this_page": "On this page", "tool_groups": "g"} for lang in ("en", "tr")},
         "pages": {
             "home": {"label": {"en": "Home", "tr": "Ana"}, "tint": "#0A5CFF", "en": {"path": "/", "source": "x"}, "tr": {"path": "/tr/", "source": "x"}},
             "feature": {"label": {"en": "Feature", "tr": "Özellik"}, "tint": "#00A6C8", "blurb": {"en": "Does a thing", "tr": "b"},
@@ -760,6 +790,10 @@ def self_test():
     assert 'href="/tool/"' in card and "Next in Group B" in card, "the next page skips unpublished ones and crosses groups"
     assert 'href="/feature/"' in next_card(site, "tool-part", "en"), "the last page wraps to the first"
     assert next_card(site, "privacy", "en") == ""
+
+    bands = feature_bands(site, "en")
+    assert bands.count('class="fx__row') == 2 and 'class="fx__sub t-tool-part" href="/tool/part/"' in bands and "/later/" not in bands
+    assert resolve(site, "{{features}}", "en", "t") == bands
 
     end = footer(site, "home", "en")
     assert "<h2>Group A</h2>" in end and ">Later<" not in end and ">Part<" not in end, "footer: published top-level pages only"
