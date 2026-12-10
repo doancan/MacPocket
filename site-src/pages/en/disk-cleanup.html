@@ -1,3 +1,37 @@
+<!--page
+{
+  "title": "Free Mac cleaner that explains System Data · MacPocket",
+  "description": "See what fills System Data on your Mac, item by item, sorted Safe, Review or Manual, with the exact command shown before anything is deleted.",
+  "ribbon": {
+    "title": "Disk & Cleanup",
+    "links": [
+      [
+        "#system-data",
+        "System Data"
+      ],
+      [
+        "#space-map",
+        "Space Map"
+      ],
+      [
+        "#drives",
+        "Drives"
+      ],
+      [
+        "#cables",
+        "Cables"
+      ],
+      [
+        "#applications",
+        "Applications"
+      ]
+    ]
+  },
+  "markers": [
+    "version"
+  ]
+}
+-->
     <svg class="visually-hidden" aria-hidden="true" focusable="false">
       <symbol id="g-chevron-left" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></symbol>
       <symbol id="g-chevron-right" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></symbol>
@@ -11,7 +45,7 @@
       <symbol id="g-widget" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="16" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/></symbol>
     </svg>
 
-    <section class="scene sd theme-dark" id="system-data" data-scene data-past="0.2" aria-labelledby="sd-title">
+    <section class="scene sd" id="system-data" data-scene data-past="0.2" aria-labelledby="sd-title">
       <div class="scene__stage">
         <div class="layer sd-intro">
           <h1 class="display" id="sd-title">System Data, explained</h1>
@@ -72,7 +106,7 @@
       <p class="visually-hidden">Animation: one grey System Data bar splits into eight groups measured by Disk Cleaner: AI models and tools 14.2 GB, Package managers 13.9 GB, Developer tools 11.5 GB, Xcode 6.8 GB, App data and caches 4.8 GB, Android 2.4 GB, Simulators 1.9 GB, Logs and diagnostics 1.2 GB. Their items then move into three columns, listed below.</p>
     </section>
 
-    <section class="section theme-dark cleaner-section" id="explorer" aria-labelledby="explorer-title">
+    <section class="section section--tight-top cleaner-section" id="explorer" aria-labelledby="explorer-title">
       <div class="lockup" data-reveal>
         <h2 class="headline" id="explorer-title">Each row says what removing it costs</h2>
         <p class="intro">Disk Cleaner names every item, says how it comes back and shows the command it will run. <strong>Safe rows are checked again right before removal.</strong></p>
@@ -218,7 +252,7 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
       </div>
     </section>
 
-    <section class="section section--tight-top theme-dark" id="safety" aria-labelledby="safety-title">
+    <section class="section section--tight-top" id="safety" aria-labelledby="safety-title">
       <div class="split wrap">
         <div class="lockup" data-reveal>
           <h2 class="headline" id="safety-title">Cleaning that tells you what happened</h2>
@@ -240,7 +274,7 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
       </ul>
     </section>
 
-    <section class="scene sm theme-dark" id="space-map" data-scene aria-labelledby="sm-title">
+    <section class="scene sm alt" id="space-map" data-scene aria-labelledby="sm-title">
       <div class="scene__stage">
         <div class="layer sm-layout" data-link-scope>
           <div class="sm-text">
@@ -256,10 +290,10 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
             </ul>
           </div>
           <div class="sm-visual">
-            <picture class="sm-crop">
-              <source type="image/avif" srcset="/assets/space-map-tabs-en-dark-720.avif 720w, /assets/space-map-tabs-en-dark-1440.avif 1440w" sizes="(max-width: 1068px) 87.5vw, 640px">
-              <img src="/assets/space-map-tabs-en-dark.png" width="720" height="70" alt="Space Map in MacPocket: 648 MB in 12 files, with the views Map, Large Files, Folders, Old Files and Duplicate Files 1" loading="lazy" decoding="async">
-            </picture>
+            <div class="sm-tabs">
+              <p class="sm-tabs__total"><b>648 MB</b>12 files</p>
+              <p class="sm-tabs__seg" aria-label="Space Map views"><span class="is-on">Map</span><span>Large Files</span><span>Folders</span><span>Old Files</span><span>Duplicate Files 1</span></p>
+            </div>
             <svg class="sm-svg" viewBox="0 0 640 540" role="img" aria-labelledby="sm-svg-title">
               <title id="sm-svg-title">Treemap of an Archive folder: Videos, Projects, Photos, Downloads, Music and Documents. A file in Downloads duplicates one in Videos, and three files are chosen for removal.</title>
               <g class="sm-l0"><rect x="0" y="0" width="640" height="400" rx="10"/><text class="sm-label" x="14" y="28">Archive <tspan class="sm-size">648 MB</tspan></text></g>
@@ -309,7 +343,7 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
       </div>
     </section>
 
-    <section class="section theme-dark" id="drives" aria-labelledby="drives-title">
+    <section class="section" id="drives" aria-labelledby="drives-title">
       <div class="split wrap">
         <div class="lockup" data-reveal>
           <h2 class="headline" id="drives-title">Every drive’s health, and who is holding it</h2>
@@ -350,7 +384,7 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
       </div>
     </section>
 
-    <section class="section section--tight-top theme-dark" id="cables" aria-labelledby="cables-title">
+    <section class="section section--tight-top" id="cables" aria-labelledby="cables-title">
       <div class="lockup" data-reveal>
         <h2 class="headline headline--xl" id="cables-title">Know what a cable takes with it</h2>
         <p class="intro">Select a USB device or Thunderbolt port and see the disks, open files, network and SSH sessions, displays and audio devices that depend on it. <strong>It only looks; nothing is ejected or closed.</strong></p>
@@ -384,7 +418,7 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
       </div>
     </section>
 
-    <section class="section theme-light" id="applications" aria-labelledby="apps-title">
+    <section class="section alt" id="applications" aria-labelledby="apps-title">
       <div class="split wrap">
         <div class="lockup" data-reveal>
           <h2 class="headline" id="apps-title">Remove apps completely, keep the rest current</h2>
@@ -410,7 +444,7 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
       </div>
     </section>
 
-    <section class="section section--tight-top theme-light closing" id="get" aria-labelledby="get-title">
+    <section class="section closing" id="get" aria-labelledby="get-title">
       <div class="lockup" data-reveal>
         <h2 class="headline headline--xl" id="get-title">See what fills your own Mac</h2>
         <p class="intro">MacPocket is free for every Apple Silicon Mac and open source.</p>

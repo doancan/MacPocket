@@ -28,8 +28,37 @@ URL_DIRECTIVE = re.compile(r"\{\{url:([\w-]+)\}\}")
 LEFTOVER = re.compile(r"\{\{[^}]*\}\}|<!--(?:if|else|/if):")
 
 
+FRONT_MATTER = re.compile(r"\A<!--page\s*(\{.*?\})\s*-->\n?", re.S)
+# What a page's own source may say about itself; where it lives (path, source, legacy) stays in site.json.
+PAGE_KEYS = {"title", "description", "social_description", "ribbon", "markers", "noindex", "lastmod"}
+
+
+def split_source(text, name):
+    """(front matter, body) of a page source: an optional leading <!--page {json} --> block, then the body."""
+    match = FRONT_MATTER.match(text)
+    if not match:
+        return {}, text
+    meta = json.loads(match[1])
+    unknown = set(meta) - PAGE_KEYS
+    if unknown:
+        raise ValueError(f"site-src/pages/{name}: unknown front matter {sorted(unknown)}")
+    return meta, text[match.end():]
+
+
 def registry(root):
-    return json.loads((root / "site-src" / "site.json").read_text(encoding="utf-8"))
+    """site-src/site.json, with each page's front matter merged into its entry. A key may be set in one place only."""
+    site = json.loads((root / "site-src" / "site.json").read_text(encoding="utf-8"))
+    for info in site["pages"].values():
+        for lang in site["text"]:
+            entry = info.get(lang)
+            if not entry or "source" not in entry:
+                continue
+            meta, _ = split_source((root / "site-src" / "pages" / entry["source"]).read_text(encoding="utf-8"), entry["source"])
+            twice = set(meta) & set(entry)
+            if twice:
+                raise ValueError(f"site-src/pages/{entry['source']}: {sorted(twice)} also set in site.json")
+            entry.update(meta)
+    return site
 
 
 def published(entry):
@@ -94,17 +123,11 @@ def esc(text):
     return html.escape(text, quote=True)
 
 
-def pending_item(site, lang, label):
-    """A planned page in the footer: plain text marked "Soon", never a link and never a look-alike of one."""
-    return f'<li><span class="footer__pending">{label} <span class="footer__soon">{esc(site["text"][lang]["soon"])}</span></span></li>'
-
-
 def nav_item(site, page, lang, current, css):
-    """A page in the global navigation or the footer. The global navigation lists published pages only (None for a
-    planned one); the footer names planned pages too, marked as coming."""
+    """A page in the global navigation or the footer; None for a page not yet published, which is left out until it is."""
     label = esc(site["pages"][page]["label"][lang])
     if not is_published(site, page, lang):
-        return pending_item(site, lang, label) if css == "footer" else None
+        return None
     here = ' aria-current="page"' if page == current else ""
     return f'<li><a href="{url(site, page, lang)}"{here}>{label}</a></li>'
 
@@ -161,7 +184,7 @@ def footer_link(site, lang, target, label):
     if rest == "download":
         return f'<li><a href="{download_link(site, lang)}">{esc(label)}</a></li>'
     if not is_published(site, rest, lang):
-        return pending_item(site, lang, esc(label))
+        return None
     return f'<li><a href="{url(site, rest, lang)}">{esc(label)}</a></li>'
 
 
@@ -173,6 +196,7 @@ def footer(site, page, lang):
             items = [nav_item(site, p, lang, page, "footer") for p in site["nav"]]
         else:
             items = [footer_link(site, lang, target, label) for target, label in links]
+        items = [item for item in items if item]
         body = "\n".join(f"          {item}" for item in items)
         columns.append(f'      <div class="footer__column">\n        <h2>{esc(title)}</h2>\n        <ul>\n{body}\n        </ul>\n      </div>')
     href, code, name = other_language(site, page, lang)
@@ -207,8 +231,9 @@ def head(site, page, lang, entry, source_name):
         lines.append(f'  <meta name="description" content="{description}">')
         lines.append('  <meta name="robots" content="max-image-preview:large">')
     lines += [
-        '  <meta name="theme-color" content="#000000">',
-        '  <meta name="color-scheme" content="dark light">',
+        '  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">',
+        '  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">',
+        '  <meta name="color-scheme" content="light dark">',
         '  <link rel="icon" href="/assets/logo-96.png" type="image/png" sizes="96x96">',
         '  <link rel="apple-touch-icon" href="/assets/logo-180.png">',
     ]
@@ -248,7 +273,7 @@ def head(site, page, lang, entry, source_name):
 def render_page(root, site, page, lang):
     entry = site["pages"][page][lang]
     source_name = entry["source"]
-    source = (root / "site-src" / "pages" / source_name).read_text(encoding="utf-8")
+    _, source = split_source((root / "site-src" / "pages" / source_name).read_text(encoding="utf-8"), source_name)
     body = resolve(site, source, lang, f"site-src/pages/{source_name}").strip("\n")
     text = site["text"][lang]
     return f"""{head(site, page, lang, entry, source_name)}
@@ -285,6 +310,15 @@ def render_sitemap(site):
     return "\n".join(rows) + "\n"
 
 
+def render_stylesheet(root):
+    """site/style.css: every file in site-src/styles/, in file-name order (foundation first, then each page)."""
+    parts = sorted((root / "site-src" / "styles").glob("*.css"))
+    if not parts:
+        raise ValueError("site-src/styles/ holds no stylesheet")
+    header = "/* Generated from site-src/styles/ by scripts/site/build-changelog.py; edit those files, not this one. */\n"
+    return header + "\n".join(f"/* ---- {part.name} */\n" + part.read_text(encoding="utf-8") for part in parts)
+
+
 def outputs(root):
     """{site file: (language, its markup before the release markers are filled, the markers it must carry)}.
 
@@ -302,6 +336,7 @@ def outputs(root):
                 files[path] = (lang, path.read_text(encoding="utf-8"), required)
             else:
                 files[root / "site" / output_file(entry["path"])] = (lang, render_page(root, site, page, lang), required)
+    files[root / "site" / "style.css"] = ("en", render_stylesheet(root), ())
     needs_date = any(entry.get("lastmod") for info in site["pages"].values() for entry in info.values() if isinstance(entry, dict))
     files[root / "site" / "sitemap.xml"] = ("en", render_sitemap(site), ("lastmod",) if needs_date else ())
     return files
@@ -312,7 +347,7 @@ def self_test():
         "origin": "https://example.test", "download": "https://example.test/app.dmg", "repository": "https://example.test/repo",
         "nav": ["feature", "later"],
         "text": {lang: {"skip": "s", "nav_label": "n", "menu": "m", "home_label": "h", "download": "Download", "other_language": "o",
-                        "soon": "Soon", "footer_label": "f", "footer_columns": [["Explore", "pages"], ["Get", [["page:download", "D"], ["github:/issues", "I"]]]],
+                        "footer_label": "f", "footer_columns": [["Explore", "pages"], ["Get", [["page:download", "D"], ["github:/issues", "I"]]]],
                         "footer_version": "Version {version}", "footer_legal": "l", "social_image": "/i.png", "social_image_alt": "a",
                         "locale": "x", "feed_title": "t"} for lang in ("en", "tr")},
         "pages": {
@@ -323,6 +358,15 @@ def self_test():
             "changelog": {"label": {"en": "Changelog", "tr": "Günlük"}, "en": {"path": "/changelog/", "source": "c", "lastmod": True}, "tr": {"path": "/tr/changelog/", "source": "c"}},
         },
     }
+    meta, body = split_source('<!--page {"title": "T"} -->\n<p>x</p>', "t.html")
+    assert meta == {"title": "T"} and body == "<p>x</p>", (meta, body)
+    assert split_source("<p>x</p>", "t.html") == ({}, "<p>x</p>")
+    try:
+        split_source('<!--page {"path": "/x/"} -->', "t.html")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("front matter may not move a page")
     assert output_file("/") == "index.html" and output_file("/a/") == "a/index.html" and output_file("/404.html") == "404.html"
     assert alternates(site, "home") == {"en": "https://example.test/", "tr": "https://example.test/tr/", "x-default": "https://example.test/"}
     assert alternates(site, "feature") == {}, "a page in one language has no alternates"
@@ -337,7 +381,7 @@ def self_test():
         raise AssertionError(f"accepted {broken!r}")
     nav = global_nav(site, "feature", "en")
     assert '<a href="/feature/" aria-current="page">Feature</a>' in nav and '>Later<' not in nav and 'href="/later/"' not in nav
-    assert '<span class="footer__pending">Later <span class="footer__soon">Soon</span></span>' in footer(site, "home", "en")
+    assert ">Later<" not in footer(site, "home", "en"), "a page not yet published is left out of the footer too"
     assert 'href="/tr/" hreflang="tr"' in nav, "the switch falls back to the other language's home page"
     assert footer_link(site, "en", "page:download", "D") == '<li><a href="https://example.test/app.dmg">D</a></li>', "download falls back to the file"
     assert "<!--release:version-->" in footer(site, "home", "en")

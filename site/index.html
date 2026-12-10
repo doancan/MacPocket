@@ -7,8 +7,9 @@
   <title>MacPocket – Mac monitor, disk cleaner and tools for macOS</title>
   <meta name="description" content="MacPocket is a native app for Apple Silicon: live system readings, disk cleanup, network diagnosis and everyday tools in one window. Open source, no account.">
   <meta name="robots" content="max-image-preview:large">
-  <meta name="theme-color" content="#000000">
-  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   <link rel="icon" href="/assets/logo-96.png" type="image/png" sizes="96x96">
   <link rel="apple-touch-icon" href="/assets/logo-180.png">
   <link rel="canonical" href="https://macpocket.app/">
@@ -132,7 +133,7 @@
       <symbol id="g-play" viewBox="0 0 16 16"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5z"/></symbol>
     </svg>
 
-    <section class="scene hero theme-dark" id="overview" data-scene data-past="0.24" data-live-group aria-labelledby="hero-title">
+    <section class="scene hero" id="overview" data-scene data-past="0.24" data-live-group aria-labelledby="hero-title">
       <div class="scene__stage">
         <div class="layer hero__copy">
           <p class="hero__eyebrow"><a href="/changelog/">Version <!--release:version-->1.4.0<!--/release:version-->, released <!--release:date-->December 9, 2026<!--/release:date--></a></p>
@@ -163,7 +164,7 @@
                 <span class="mb-item"><span class="mb-item__label" data-flip-anchor="cpu-label">CPU</span><span class="mb-item__value" data-flip-anchor="cpu-value" data-live="cpu">15%</span></span>
                 <span class="mb-item"><span class="mb-item__label" data-flip-anchor="ram-label">RAM</span><span class="mb-item__value" data-flip-anchor="ram-value" data-live="ram">52%</span></span>
                 <span class="mb-item mb-item--net"><span class="mb-item__value" data-flip-anchor="net-up" data-live="up">↑ 301 KB/s</span><span class="mb-item__value" data-flip-anchor="net-down" data-live="down">↓ 3.8 MB/s</span></span>
-                <span class="mb-battery"><svg viewBox="0 0 26 13"><rect x=".75" y=".75" width="21.5" height="11.5" rx="3" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.2"/><rect x="2.5" y="2.5" width="16" height="8" rx="1.6" fill="#fff"/><path d="M24 4.5v4" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/></svg>87%</span>
+                <span class="mb-battery"><svg viewBox="0 0 26 13"><rect x=".75" y=".75" width="21.5" height="11.5" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-width="1.2"/><rect x="2.5" y="2.5" width="16" height="8" rx="1.6" fill="currentColor"/><path d="M24 4.5v4" stroke="currentColor" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/></svg>87%</span>
                 <span class="mb-clock">Tue 10:25</span>
               </span>
             </div>
@@ -226,7 +227,7 @@
       <p class="visually-hidden">Animation: MacPocket’s readings, CPU 15%, memory 52%, network up 301 KB/s and down 3.8 MB/s, shrink into the menu bar of a Mac. The Overview window then opens below it, tile by tile: CPU, Memory, Disk with 428 GB free, Network, Power and Heat at 87%, System, Keep Awake, Clipboard History, Network Speed, Cleanup, Applications and Quick Settings.</p>
     </section>
 
-    <section class="section theme-dark" id="one-window" aria-labelledby="one-window-title">
+    <section class="section" id="one-window" aria-labelledby="one-window-title">
       <div class="lockup" data-reveal>
         <h2 class="headline headline--xl" id="one-window-title">One window instead of a folder of utilities</h2>
         <p class="intro">Every tile on the Overview opens its page. Everything else is one search away, and the readings you care about stay in the menu bar.</p>
@@ -240,7 +241,7 @@
       </dl>
     </section>
 
-    <section class="section section--tight-top theme-dark chapters" id="chapters" aria-labelledby="chapters-title">
+    <section class="section alt chapters" id="chapters" aria-labelledby="chapters-title">
       <div class="chapters__head" data-reveal>
         <h2 class="headline" id="chapters-title">Answers macOS doesn’t give you</h2>
         <p class="intro">Questions every Mac leaves open, and the part of MacPocket that answers each one.</p>
@@ -266,11 +267,11 @@
           <li class="chapter">
             <div class="chapter__visual" aria-hidden="true">
               <svg class="loop" viewBox="0 0 400 260">
-                <path d="M70 110H330" stroke="#3a3a3c" stroke-width="2"/>
-                <g class="mini-node"><circle cx="70" cy="110" r="14" fill="#30d158"/><text class="mini-text mini-text--strong" x="70" y="152" text-anchor="middle">Mac</text></g>
-                <g class="mini-node mini-node--2"><circle cx="157" cy="110" r="14" fill="#30d158"/><text class="mini-text mini-text--strong" x="157" y="152" text-anchor="middle">Router</text><text class="mini-text" x="157" y="174" text-anchor="middle">3 ms</text></g>
-                <g class="mini-node mini-node--3"><circle cx="244" cy="110" r="14" fill="#30d158"/><text class="mini-text mini-text--strong" x="244" y="152" text-anchor="middle">Internet</text><text class="mini-text" x="244" y="174" text-anchor="middle">14 ms</text></g>
-                <g class="mini-node mini-node--4"><circle cx="330" cy="110" r="14" fill="#30d158"/><text class="mini-text mini-text--strong" x="330" y="152" text-anchor="middle">DNS</text><text class="mini-text" x="330" y="174" text-anchor="middle">21 ms</text></g>
+                <path class="art-line" d="M70 110H330" stroke-width="2"/>
+                <g class="mini-node"><circle class="art-good" cx="70" cy="110" r="14"/><text class="mini-text mini-text--strong" x="70" y="152" text-anchor="middle">Mac</text></g>
+                <g class="mini-node mini-node--2"><circle class="art-good" cx="157" cy="110" r="14"/><text class="mini-text mini-text--strong" x="157" y="152" text-anchor="middle">Router</text><text class="mini-text" x="157" y="174" text-anchor="middle">3 ms</text></g>
+                <g class="mini-node mini-node--3"><circle class="art-good" cx="244" cy="110" r="14"/><text class="mini-text mini-text--strong" x="244" y="152" text-anchor="middle">Internet</text><text class="mini-text" x="244" y="174" text-anchor="middle">14 ms</text></g>
+                <g class="mini-node mini-node--4"><circle class="art-good" cx="330" cy="110" r="14"/><text class="mini-text mini-text--strong" x="330" y="152" text-anchor="middle">DNS</text><text class="mini-text" x="330" y="174" text-anchor="middle">21 ms</text></g>
                 <g class="mini-flash"><text class="mini-text mini-text--strong" x="200" y="62" text-anchor="middle">Connection is healthy</text></g>
               </svg>
             </div>
@@ -283,14 +284,14 @@
           <li class="chapter">
             <div class="chapter__visual" aria-hidden="true">
               <svg class="loop" viewBox="0 0 400 260">
-                <rect x="34" y="96" width="92" height="64" rx="12" fill="#2c2c2e"/>
+                <rect class="art-2" x="34" y="96" width="92" height="64" rx="12"/>
                 <text class="mini-text mini-text--strong" x="80" y="133" text-anchor="middle">Dock</text>
-                <g class="mini-plug"><path d="M126 128h40" stroke="#8e8e93" stroke-width="5" stroke-linecap="round"/><rect x="166" y="119" width="22" height="18" rx="4" fill="#8e8e93"/></g>
-                <path d="M200 128C230 128 230 70 262 70M200 128H262M200 128C230 128 230 186 262 186" fill="none" stroke="#3a3a3c" stroke-width="2"/>
-                <g><rect x="262" y="52" width="112" height="36" rx="10" fill="#2c2c2e"/><text class="mini-text mini-text--strong" x="318" y="75" text-anchor="middle">Backup SSD</text></g>
-                <g><rect x="262" y="110" width="112" height="36" rx="10" fill="#2c2c2e"/><text class="mini-text mini-text--strong" x="318" y="133" text-anchor="middle">SSH session</text></g>
-                <g><rect x="262" y="168" width="112" height="36" rx="10" fill="#2c2c2e"/><text class="mini-text mini-text--strong" x="318" y="191" text-anchor="middle">Studio Display</text></g>
-                <g class="mini-flash"><rect x="262" y="52" width="112" height="36" rx="10" fill="none" stroke="#ff9f0a" stroke-width="2.5"/><rect x="262" y="110" width="112" height="36" rx="10" fill="none" stroke="#ff9f0a" stroke-width="2.5"/><rect x="262" y="168" width="112" height="36" rx="10" fill="none" stroke="#ff9f0a" stroke-width="2.5"/></g>
+                <g class="mini-plug"><path class="art-line" d="M126 128h40" stroke-width="5" stroke-linecap="round"/><rect class="art-3" x="166" y="119" width="22" height="18" rx="4"/></g>
+                <path class="art-line" d="M200 128C230 128 230 70 262 70M200 128H262M200 128C230 128 230 186 262 186" fill="none" stroke-width="2"/>
+                <g><rect class="art-2" x="262" y="52" width="112" height="36" rx="10"/><text class="mini-text mini-text--strong" x="318" y="75" text-anchor="middle">Backup SSD</text></g>
+                <g><rect class="art-2" x="262" y="110" width="112" height="36" rx="10"/><text class="mini-text mini-text--strong" x="318" y="133" text-anchor="middle">SSH session</text></g>
+                <g><rect class="art-2" x="262" y="168" width="112" height="36" rx="10"/><text class="mini-text mini-text--strong" x="318" y="191" text-anchor="middle">Studio Display</text></g>
+                <g class="mini-flash"><rect class="art-warn" x="262" y="52" width="112" height="36" rx="10" fill="none" stroke-width="2.5"/><rect class="art-warn" x="262" y="110" width="112" height="36" rx="10" fill="none" stroke-width="2.5"/><rect class="art-warn" x="262" y="168" width="112" height="36" rx="10" fill="none" stroke-width="2.5"/></g>
               </svg>
             </div>
             <div class="chapter__text">
@@ -303,10 +304,10 @@
             <div class="chapter__visual" aria-hidden="true">
               <svg class="loop" viewBox="0 0 400 260">
                 <text class="mini-text mini-text--strong" x="40" y="88">Safari</text>
-                <rect x="40" y="98" width="320" height="14" rx="7" fill="#2c2c2e"/>
-                <rect class="mini-race-a" x="40" y="98" width="320" height="14" rx="7" fill="#0a84ff"/>
+                <rect class="art-2" x="40" y="98" width="320" height="14" rx="7"/>
+                <rect class="art-blue mini-race-a" x="40" y="98" width="320" height="14" rx="7"/>
                 <text class="mini-text mini-text--strong" x="40" y="160">Photos</text>
-                <rect x="40" y="170" width="320" height="14" rx="7" fill="#2c2c2e"/>
+                <rect class="art-2" x="40" y="170" width="320" height="14" rx="7"/>
                 <rect class="mini-race-b" x="40" y="170" width="320" height="14" rx="7" fill="#64d2ff"/>
               </svg>
             </div>
@@ -319,10 +320,10 @@
           <li class="chapter">
             <div class="chapter__visual" aria-hidden="true">
               <svg class="loop" viewBox="0 0 400 260">
-                <g><rect x="40" y="120" width="320" height="34" rx="8" fill="#232326"/><text class="mini-text mini-text--strong" x="56" y="142">Simulator</text><text class="mini-text" x="344" y="142" text-anchor="end">38%</text></g>
-                <g><rect x="40" y="160" width="320" height="34" rx="8" fill="#1c1c1e"/><text class="mini-text" x="56" y="182">Xcode</text><text class="mini-text" x="344" y="182" text-anchor="end">2%</text></g>
-                <g><rect x="40" y="200" width="320" height="34" rx="8" fill="#1c1c1e"/><text class="mini-text" x="56" y="222">Safari</text><text class="mini-text" x="344" y="222" text-anchor="end">1%</text></g>
-                <g class="mini-slide"><rect x="40" y="30" width="320" height="74" rx="14" fill="#3a3a3c"/><text class="mini-text mini-text--strong" x="58" y="58">Possibly forgotten: Simulator</text><rect x="58" y="70" width="112" height="24" rx="7" fill="#48484a"/><text class="mini-text mini-text--strong" x="114" y="87" text-anchor="middle">Keep Running</text><rect x="178" y="70" width="70" height="24" rx="7" fill="#48484a"/><text class="mini-text mini-text--strong" x="213" y="87" text-anchor="middle">Ignore</text></g>
+                <g><rect class="art-2" x="40" y="120" width="320" height="34" rx="8"/><text class="mini-text mini-text--strong" x="56" y="142">Simulator</text><text class="mini-text" x="344" y="142" text-anchor="end">38%</text></g>
+                <g><rect class="art-1" x="40" y="160" width="320" height="34" rx="8"/><text class="mini-text" x="56" y="182">Xcode</text><text class="mini-text" x="344" y="182" text-anchor="end">2%</text></g>
+                <g><rect class="art-1" x="40" y="200" width="320" height="34" rx="8"/><text class="mini-text" x="56" y="222">Safari</text><text class="mini-text" x="344" y="222" text-anchor="end">1%</text></g>
+                <g class="mini-slide"><rect class="art-3" x="40" y="30" width="320" height="74" rx="14"/><text class="mini-text mini-text--strong" x="58" y="58">Possibly forgotten: Simulator</text><rect class="art-3" x="58" y="70" width="112" height="24" rx="7"/><text class="mini-text mini-text--strong" x="114" y="87" text-anchor="middle">Keep Running</text><rect class="art-3" x="178" y="70" width="70" height="24" rx="7"/><text class="mini-text mini-text--strong" x="213" y="87" text-anchor="middle">Ignore</text></g>
               </svg>
             </div>
             <div class="chapter__text">
@@ -334,11 +335,11 @@
           <li class="chapter">
             <div class="chapter__visual" aria-hidden="true">
               <svg class="loop" viewBox="0 0 400 260">
-                <rect x="30" y="70" width="150" height="130" rx="16" fill="none" stroke="#48484a" stroke-width="2" stroke-dasharray="5 6"/>
-                <rect x="220" y="70" width="150" height="130" rx="16" fill="none" stroke="#48484a" stroke-width="2"/>
+                <rect class="art-line" x="30" y="70" width="150" height="130" rx="16" fill="none" stroke-width="2" stroke-dasharray="5 6"/>
+                <rect class="art-line" x="220" y="70" width="150" height="130" rx="16" fill="none" stroke-width="2"/>
                 <text class="mini-text" x="105" y="226" text-anchor="middle">Internal disk</text>
                 <text class="mini-text" x="295" y="226" text-anchor="middle">External drive</text>
-                <g class="mini-move"><rect x="45" y="118" width="120" height="34" rx="9" fill="#0a84ff"/><text class="mini-text mini-text--strong" x="105" y="140" text-anchor="middle">DerivedData</text></g>
+                <g class="mini-move"><rect class="art-blue" x="45" y="118" width="120" height="34" rx="9"/><text class="mini-text mini-text--strong" x="105" y="140" text-anchor="middle">DerivedData</text></g>
               </svg>
             </div>
             <div class="chapter__text">
@@ -350,15 +351,15 @@
           <li class="chapter">
             <div class="chapter__visual" aria-hidden="true">
               <svg class="loop mini-tools" viewBox="0 0 400 260">
-                <g class="mini-snap s1"><rect x="112" y="40" width="50" height="50" rx="12" fill="#0a84ff"/></g>
+                <g class="mini-snap s1"><rect class="art-blue" x="112" y="40" width="50" height="50" rx="12"/></g>
                 <g class="mini-snap s2"><rect x="175" y="40" width="50" height="50" rx="12" fill="#5e5ce6"/></g>
                 <g class="mini-snap s3"><rect x="238" y="40" width="50" height="50" rx="12" fill="#64d2ff"/></g>
-                <g class="mini-snap s4"><rect x="112" y="103" width="50" height="50" rx="12" fill="#30d158"/></g>
+                <g class="mini-snap s4"><rect class="art-good" x="112" y="103" width="50" height="50" rx="12"/></g>
                 <g class="mini-snap s5"><rect x="175" y="103" width="50" height="50" rx="12" fill="#ff9f0a"/></g>
                 <g class="mini-snap s6"><rect x="238" y="103" width="50" height="50" rx="12" fill="#bf5af2"/></g>
-                <g class="mini-snap s7"><rect x="112" y="166" width="50" height="50" rx="12" fill="#8e8e93"/></g>
+                <g class="mini-snap s7"><rect class="art-3" x="112" y="166" width="50" height="50" rx="12"/></g>
                 <g class="mini-snap s8"><rect x="175" y="166" width="50" height="50" rx="12" fill="#ff375f"/></g>
-                <g class="mini-snap s9"><rect x="238" y="166" width="50" height="50" rx="12" fill="#0a84ff"/></g>
+                <g class="mini-snap s9"><rect class="art-blue" x="238" y="166" width="50" height="50" rx="12"/></g>
               </svg>
             </div>
             <div class="chapter__text">
@@ -379,7 +380,7 @@
       </div>
     </section>
 
-    <section class="section theme-light" id="trust" aria-labelledby="trust-title">
+    <section class="section" id="trust" aria-labelledby="trust-title">
       <div class="lockup" data-reveal>
         <h2 class="headline headline--xl" id="trust-title">Signed, notarized, open source</h2>
         <p class="intro">Every release is signed with a Developer ID, notarized by Apple and published with SHA-256 checksums. There is no account and no analytics.</p>
@@ -393,7 +394,7 @@
       </ul>
     </section>
 
-    <section class="section section--tight-top theme-light" id="new" aria-labelledby="new-title">
+    <section class="section alt" id="new" aria-labelledby="new-title">
       <div class="lockup" data-reveal>
         <h2 class="headline" id="new-title">What’s new in <!--release:version-->1.4.0<!--/release:version--></h2>
         <p class="intro">Released <!--release:date-->December 9, 2026<!--/release:date-->. Every release lists what changed, so you can read the notes before you update.</p>
@@ -407,7 +408,7 @@
 <!--/release:highlights--></ul>
     </section>
 
-    <section class="section theme-light theme-white closing" id="download" aria-labelledby="download-title">
+    <section class="section closing" id="download" aria-labelledby="download-title">
       <div class="lockup" data-reveal>
         <img class="closing__icon" src="/assets/logo-180.png" alt="" width="96" height="96">
         <h2 class="headline headline--xl" id="download-title">Free for every Apple Silicon Mac</h2>
@@ -424,12 +425,7 @@
       <div class="footer__column">
         <h2>Explore</h2>
         <ul>
-          <li><span class="footer__pending">Monitor <span class="footer__soon">Soon</span></span></li>
           <li><a href="/disk-cleanup/">Disk &amp; Cleanup</a></li>
-          <li><span class="footer__pending">Network <span class="footer__soon">Soon</span></span></li>
-          <li><span class="footer__pending">Tools <span class="footer__soon">Soon</span></span></li>
-          <li><span class="footer__pending">Developer <span class="footer__soon">Soon</span></span></li>
-          <li><span class="footer__pending">Privacy <span class="footer__soon">Soon</span></span></li>
         </ul>
       </div>
       <div class="footer__column">
@@ -443,7 +439,6 @@
       <div class="footer__column">
         <h2>Trust</h2>
         <ul>
-          <li><span class="footer__pending">Privacy &amp; Trust <span class="footer__soon">Soon</span></span></li>
           <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">Security policy</a></li>
           <li><a href="https://github.com/doancan/MacPocket/blob/main/docs/features/catalog.md">Feature catalog</a></li>
           <li><a href="https://github.com/doancan/MacPocket/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li>
