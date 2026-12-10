@@ -18,17 +18,17 @@ import XCTest
     func testTheTilesWhoseTitleDoesNotMatchTheirPageSayWhereTheyGo() {
         XCTAssertEqual(OverviewDestination.cpu.pageName, PocketPage.performance.localizedTitle, "İşlemci opens Sistem İzleme")
         XCTAssertNotEqual(OverviewDestination.cpu.pageName, "İşlemci")
-        XCTAssertEqual(OverviewDestination.cleanup.pageName, PocketPage.diskManager.localizedTitle)
-        XCTAssertEqual(OverviewDestination.quickSettings.pageName, PocketTool.quickActions.localizedTitle)
+        XCTAssertEqual(OverviewDestination.connection.pageName, PocketPage.network.localizedTitle, "Bağlantı opens Ağ Yönetimi")
+        XCTAssertEqual(OverviewDestination.quickSettings.pageName, PocketPage.menuBar.localizedTitle, "Hızlı Ayarlar opens İstatistik Çubuğu")
     }
 
     func testTabsAreSelectedNotJustPages() {
-        let cleanup = navigation()
-        OverviewDestination.cleanup.open(in: cleanup)
-        XCTAssertEqual(cleanup.diskTab, .systemData)
-        let speed = navigation()
-        OverviewDestination.speedTest.open(in: speed)
-        XCTAssertEqual(speed.networkTab, .speedTest)
+        let gpu = navigation()
+        OverviewDestination.gpu.open(in: gpu)
+        XCTAssertEqual(gpu.performanceTab, .cpu, "the GPU card sits on the CPU tab")
+        let connection = navigation()
+        OverviewDestination.connection.open(in: connection)
+        XCTAssertEqual(connection.networkTab, .diagnosis)
         let disk = navigation()
         OverviewDestination.disk.open(in: disk)
         XCTAssertEqual(disk.diskTab, .overview)

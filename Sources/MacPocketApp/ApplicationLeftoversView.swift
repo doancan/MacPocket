@@ -142,7 +142,7 @@ struct ApplicationLeftoversSection: View {
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Tarama kapsamı hakkında")
                     .help("Tarama kapsamı ve güvenlik notları")
-                    .popover(isPresented: $showInfo, arrowEdge: .bottom) { infoPopover }
+                    .popover(isPresented: $showInfo, arrowEdge: .bottom) { infoPopover.onGlassSurface() }
                 Spacer(minLength: 0)
             }
             FullDiskAccessBanner(consequence: "Korunan klasörlerdeki kalıntılar taramaya girmez.")

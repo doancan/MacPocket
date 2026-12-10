@@ -15,14 +15,25 @@ struct OverviewVerdict: Equatable {
         guard let report else {
             return OverviewVerdict(title: String(localized: "İnceleniyor"), symbol: "hourglass", tone: .neutral, details: [])
         }
-        guard let worst = report.issues.first else {
-            return OverviewVerdict(title: String(localized: "Mac’in iyi durumda"), symbol: "checkmark.seal.fill", tone: .success, details: [])
+        let shown = badgeIssues(report.issues)
+        guard let worst = shown.first else {
+            return OverviewVerdict(title: String(localized: "Her şey yolunda"), symbol: "checkmark.seal.fill", tone: .success, details: [])
         }
-        let others = report.issues.count - 1
+        let others = shown.count - 1
         return OverviewVerdict(title: others > 0 ? "\(worst.title) +\(others)" : worst.title,
                                symbol: "exclamationmark.triangle.fill",
                                tone: worst.severity == .critical ? .critical : .warning,
-                               details: report.issues.map(\.title))
+                               details: shown.map(\.title))
+    }
+
+    /// Which of the report's issues (already sorted most serious first) earn a place in the header badge.
+    /// The badge is the first thing on the page: it should speak only when something needs the user now,
+    /// and otherwise say all is well. The menu bar's Health item still lists every issue.
+    static func badgeIssues(_ issues: [HealthIssue]) -> [HealthIssue] {
+        // The fill forecast is a trend line through hours of free-space readings: a big build or download that is
+        // deleted again bends it sharply. It stays in the menu bar's Health item; a disk that really is nearly
+        // full shows here as `.diskLow`.
+        issues.filter { $0.severity == .critical && $0.kind != .diskFillingSoon }
     }
 }
 

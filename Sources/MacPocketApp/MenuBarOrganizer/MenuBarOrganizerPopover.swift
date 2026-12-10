@@ -49,6 +49,8 @@ struct MenuBarOrganizerPopover: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Menü çubuğu simgeleri")
+        // Shown in a popover (system glass): its search field and buttons use fills, not a second glass layer.
+        .onGlassSurface()
         .onAppear { searchFocused = service.items.count > Self.searchThreshold }
     }
 

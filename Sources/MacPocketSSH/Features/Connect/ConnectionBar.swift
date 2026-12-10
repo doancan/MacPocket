@@ -56,12 +56,13 @@ struct ConnectionBar: View {
     }
 
     private var buttons: some View {
-        // One container so neighbouring glass shapes blend and morph together.
-        GlassEffectContainer(spacing: 8) {
+        // One container for the neighbouring glass buttons, so they render together. Its spacing stays below
+        // the row's 8 pt gap so the buttons don't merge at rest.
+        GlassEffectContainer(spacing: 4) {
             row
         }
-        // The status capsule materializes when a test starts and re-tints when the result arrives.
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: statusPhase)
+        // The status chip fades in when a test starts and re-tints when the result arrives.
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.3), value: statusPhase)
     }
 
     private enum StatusPhase: Equatable {
@@ -86,8 +87,9 @@ struct ConnectionBar: View {
                     ConnectionStatusBadge(model: tests, alias: alias, showsTitle: true, showsDetailInHelp: false)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
-                        .adaptiveGlass(.regular.tint(tint.opacity(0.18)), in: .capsule)
-                        .glassEffectTransition(.materialize)
+                        // A status chip, not a control: a tinted fill rather than glass.
+                        .background(tint == .clear ? Color.primary.opacity(0.06) : tint.opacity(0.15), in: .capsule)
+                        .transition(.opacity)
                 }
                 if let detail = model.connectionTests.results[alias]?.detail, !detail.isEmpty {
                     Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).textSelection(.enabled)
@@ -97,7 +99,6 @@ struct ConnectionBar: View {
                         model.startHostKeyRemoval(alias: alias)
                     }
                     .buttonStyle(.adaptiveGlass)
-                    .tint(.red)
                 }
             }
             Spacer()
@@ -105,7 +106,7 @@ struct ConnectionBar: View {
                 let isFavorite = model.memory.isFavorite(alias)
                 let title = isFavorite ? String(localized: "SSH.favorite.remove", defaultValue: "Favorilerden Çıkar") : String(localized: "SSH.favorite.add", defaultValue: "Favorilere Ekle")
                 Button { model.toggleFavorite(alias) } label: {
-                    Image(systemName: isFavorite ? "star.fill" : "star").foregroundStyle(isFavorite ? .yellow : .secondary)
+                    Image(systemName: isFavorite ? "star.fill" : "star").foregroundStyle(isFavorite ? .yellow : .primary)
                 }
                 .buttonStyle(.adaptiveGlass)
                 .buttonBorderShape(.circle)

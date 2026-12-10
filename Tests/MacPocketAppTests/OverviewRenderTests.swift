@@ -10,10 +10,13 @@ final class OverviewRenderTests: XCTestCase {
         let directory = try PageRenderHarness.outputDirectory()
         PageRenderHarness.withPlainChrome(self)
         let model = PocketModel(startMonitoring: false)
-        // CPU and network are rates: they need two samples.
-        await model.refresh(includeProcesses: true)
-        try await Task.sleep(for: .seconds(2))
-        await model.refresh(includeProcesses: true)
+        // CPU, disk and network are rates: they need two samples, and the graphs a few more. The app's status item
+        // controller feeds the menu bar history from every snapshot; here the test does it.
+        for index in 0..<8 {
+            if index > 0 { try await Task.sleep(for: .seconds(1)) }
+            await model.refresh(includeProcesses: index == 0)
+            if let snapshot = model.system { MenuBarHistory.shared.record(snapshot) }
+        }
         let files = try PageRenderHarness.render(
             OverviewView(model: model, applications: model.applications, navigation: model.navigation),
             name: "overview", into: directory)

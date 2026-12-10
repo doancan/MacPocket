@@ -72,13 +72,15 @@
     <section class="section alt changelog">
       <div class="changelog__intro">
         <h1 class="headline">Değişiklik günlüğü</h1>
-        <p class="intro">Her sürümde neyin değiştiği. En yeni sürüm <!--release:version-->1.4.0<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
-        <p><a class="button" href="/tr/indir/"><!--release:version-->1.4.0<!--/release:version--> sürümünü indir</a></p>
+        <p class="intro">Her sürümde neyin değiştiği. En yeni sürüm <!--release:version-->1.4.2<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p><a class="button" href="/tr/indir/"><!--release:version-->1.4.2<!--/release:version--> sürümünü indir</a></p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-4-2">1.4.2</a></li>
+          <li><a href="#v1-4-1">1.4.1</a></li>
           <li><a href="#v1-4-0">1.4.0</a></li>
           <li><a href="#v1-3-5">1.3.5</a></li>
           <li><a href="#v1-3-4">1.3.4</a></li>
@@ -106,8 +108,97 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-4-2">
+          <h2>1.4.2 <span class="badge-latest">En yeni</span> <time datetime="2026-12-10">10 Aralık 2026</time></h2>
+          <h3 class="kind-features">Yeni özellikler</h3>
+          <ul>
+            <li><strong>Genel Bakış:</strong> İşlemci kutusu grafiğin altında her çekirdek için bir çubuk gösterir: performans ve verimlilik çekirdekleri kendi renkleriyle, P ve E etiketleriyle.</li>
+            <li><strong>Genel Bakış:</strong> Sıcaklıkların tek yeri olan Güç ve Isı en sıcak sensörü ve son eğrisini öne çıkarır; ardından fan hızı, pil ve güç tüketimi gelir.</li>
+            <li><strong>Genel Bakış:</strong> Disk kutusu doluluğu, yer azaldıkça turuncuya, sonra kırmızıya dönen bir halkayla gösterir; altında anlık okuma ve yazma hızı yer alır.</li>
+            <li><strong>Genel Bakış:</strong> Yeni GPU ve Bağlantı kutuları GPU yükünü, ağ bağlantısını, internet erişimini, VPN’i ve Wi-Fi sinyalini gösterir.</li>
+            <li><strong>Genel Bakış:</strong> Hızlı Ayarlar istatistik çubuğu modüllerini onay kutularıyla açıp kapatır; gizli dosyalar ve pencere yerleşimi menüsünde kalır.</li>
+          </ul>
+          <h3 class="kind-improved">İyileştirmeler</h3>
+          <ul>
+            <li><strong>Genel Bakış:</strong> Bellek baskıyı ve takası adıyla söyler; Sistem üç yük ortalamasını ve Mac’in son açılışını gösterir.</li>
+            <li><strong>Genel Bakış:</strong> Her kutunun kendi rengi var; Ağ indirmeyi yeşil, yüklemeyi kırmızı olarak okuyla yan yana, oturum toplamlarının üstünde gösterir.</li>
+            <li><strong>Genel Bakış:</strong> Uyarı düzeyleri renklerinin yanında sözcükle de yazılır; her kutu sağ tıklamayla kendi sayfasını açar.</li>
+            <li><strong>Liquid Glass:</strong> Açılır pencerelerdeki ve cam panellerdeki arama alanları ile düğmeler düz dolgu kullanır; cam artık camın üstüne binmez.</li>
+            <li><strong>Liquid Glass:</strong> Yüzen paneller ve göstergelerdeki yazılar tam kontrastlı renkler kullanır, parlak arka planlarda da okunur kalır.</li>
+            <li><strong>Liquid Glass:</strong> Yüzen paneller ve göstergeler aynı köşe yarıçapını kullanır, ekran görüntüsü küçük resminin köşeleri kartına uyar.</li>
+            <li><strong>Liquid Glass:</strong> Şeffaflığı Azalt açıkken sekme seçimi ve pencere geçişi düzleşmek yerine macOS’un buzlu gösterdiği camı korur.</li>
+            <li><strong>Liquid Glass:</strong> Gizli Ayarlar’daki uygulama çubuğu, Hareketi Azalt açıkken de camın belirme efektiyle görünür ve kaybolur.</li>
+            <li><strong>Komut Çubuğu:</strong> Panel, diğer yüzen paneller gibi Liquid Glass ile çizilir ve Liquid Glass ayarını izler.</li>
+            <li><strong>Dock Önizlemeleri:</strong> Panel, diğer yüzen paneller gibi Liquid Glass ile çizilir ve Liquid Glass ayarını izler.</li>
+            <li><strong>Uygulamalar:</strong> Kaldır…, Kalıcı Olarak Sil… ve Tamamen Kaldır… düğmeleri öne çıkan değil kırmızı, sade düğmelerdir; silen bir işlem asıl işlem gibi görünmez.</li>
+            <li><strong>SSH Yöneticisi:</strong> Host formunun üstündeki dosya uyarıları cam yerine renkli kartlardır.</li>
+          </ul>
+          <h3 class="kind-changed">Değişiklikler</h3>
+          <ul>
+            <li><strong>Genel Bakış:</strong> Başlıktaki rozet yalnızca neredeyse dolu disk ya da aşırı ısınma gibi kritik sorunlarda uyarır; aksi halde her şeyin yolunda olduğunu söyler.</li>
+          </ul>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li><strong>Unutulan Süreçler:</strong> Terminaldeki bir Claude Code ya da Codex oturumu, başlattığı derleme ve testlerle birlikte durdurulmaz; yalnızca o işler durdurulur.</li>
+            <li><strong>Unutulan Süreçler:</strong> Yoğun çalıştığı sürede yazdığın bir terminal sekmesindeki iş artık unutulmuş diye listelenmez.</li>
+            <li><strong>Unutulan Süreçler:</strong> Bulunan iş, işlemciyi kullanan sürecin adıyla gösterilir; nerede çalıştığı ve terminaline son ne zaman yazdığın da yazar.</li>
+            <li><strong>Unutulan Süreçler:</strong> Durdurma onayı kaç sürecin duracağını ve başlıcalarını söyler; bir terminal sekmesindeki işin duracağını açıkça belirtir.</li>
+            <li><strong>Unutulan Süreçler:</strong> Terminalde, ajan oturumunda ya da bir uygulamada çalışan işi durdurmak her zaman onay ister; bildirimler artık Durdur sunmaz.</li>
+          </ul>
+          <h3 class="kind-removed">Kaldırılanlar</h3>
+          <ul>
+            <li><strong>Genel Bakış:</strong> Ağ Hızı ve Temizlik kutuları kaldırıldı; hız testi ve Disk Temizleyici kendi sayfalarında duruyor.</li>
+          </ul>
+        </section>
+        <section class="release" id="v1-4-1">
+          <h2>1.4.1 <time datetime="2026-12-10">10 Aralık 2026</time></h2>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li><strong>Disk Temizleyici:</strong> Küçült ve Arşivle, bir uygulamanın kendi klasörü ve her an yazılabilen Android emülatör aygıtları için artık sunulmaz.</li>
+            <li><strong>Disk Temizleyici:</strong> Küçült, bir dosyanın adı çok uzun olduğunda klasördeki öbür dosyaları sıkıştırır; yarıda durursa o ana kadar kazandığı yeri gösterir.</li>
+            <li><strong>Disk Temizleyici:</strong> Eski sistem günlükleri, hiçbir zaman başaramayacak bir silme yerine ne yapılacağıyla gösterilir.</li>
+            <li><strong>Geliştirici:</strong> Geri almadan sonra yeniden taşıma diskte kalan eski kopyayı hiç kullanmaz; eski kopyayı silmek yeni dosyaları artık silemez.</li>
+            <li><strong>Geliştirici:</strong> Geri kopyalayarak geri alma, diskteki kopya yoksa hiçbir şey geri kopyalanmadan başarılı demek yerine hata bildirir.</li>
+            <li><strong>Geliştirici:</strong> MacPocket bloğunun başlangıç ya da bitiş satırı silinmiş <code>~/.zshenv</code> dosyasına dokunulmaz ve bildirilir; aradaki satırlar artık kaybolmaz.</li>
+            <li><strong>Geliştirici:</strong> Yarıda durdurulan eski kopya silme artık tamamlanmış sayılmaz.</li>
+            <li><strong>Fan kontrolü:</strong> macOS bir fanı geri aldıysa sabit veya sıcaklığa göre fan profili yeniden uygulanır.</li>
+            <li><strong>Fan kontrolü:</strong> Fanlar macOS’te kalırsa, örneğin Mac çok ısındığında, nedeni düz yazıyla gösterilir.</li>
+            <li><strong>Uyanık Tut:</strong> Pil sınırı, izleme duraklatılmışken veya karşılaştırma testi çalışırken de oturumu sonlandırır.</li>
+            <li><strong>Güç Merkezi:</strong> Pencere simge durumundayken ya da örtülüyken ölçüm yapmayı bırakır.</li>
+            <li><strong>Güç Merkezi:</strong> Sıcaklık, gerilim ve fan değerleri uygulama diline uyar; Maksimum kapasite Sistem Ayarları’ndakiyle aynıdır.</li>
+            <li><strong>Pano:</strong> Hariç tuttuğun uygulamalardan kopyalanan görseller artık diske kaydedilmez ve bellekte tutulmaz.</li>
+            <li><strong>Hava Durumu:</strong> Bozuk bir hava durumu yanıtı artık uygulamanın kapanmasına yol açmaz.</li>
+            <li><strong>Bağlantı Tanılama:</strong> Kesinti geçmişi, MacPocket’in kapalı olduğu saatleri artık kesinti olarak kaydetmez.</li>
+            <li><strong>Ağ Trafiği:</strong> Bir uygulama kapandığında oturum toplamı artık düşmez.</li>
+            <li><strong>Wi-Fi:</strong> macOS boş bir sinyal değeri döndürdüğünde sayfa artık kısa süreliğine "bağlı değil" göstermez.</li>
+            <li><strong>Wi-Fi:</strong> Başarısız bir tarama 2 saniyede bir değil, 30 saniyede bir yeniden denenir.</li>
+            <li><strong>Yerel Ağ:</strong> Bir cihazın web sayfası başlığını okuma birkaç saniye sonra durur; görüntü akıtan bir kamera onu meşgul edemez.</li>
+            <li><strong>Wi-Fi:</strong> Kanal sütunu, değeri ve grafiği İngilizcede “Source” yerine “Channel” olarak adlandırılır.</li>
+            <li><strong>Sistem İzleme:</strong> Bellek dağılımı Türkçede İngilizce “Wired” yerine “Kalıcı bellek” gösterir.</li>
+            <li><strong>Araçlar:</strong> Base64 ve URL aracı İngilizcede “Resume” yerine “Decode”, JSON aracı “Minimize” yerine “Minify” der.</li>
+            <li><strong>Arayüz:</strong> Pano, Raf, Hız Testi ve diğer sayfalardaki Temizle düğmeleri İngilizcede “Clean” yerine “Clear” der.</li>
+            <li><strong>Performans:</strong> Disk video uyumu tablosunda kayıt sütunu İngilizcede “Storage” yerine “Recording” olarak görünür.</li>
+            <li><strong>Disk Temizleyici:</strong> Sistem Verisi’nde dosyaları sıkıştırarak saklayan eylem İngilizcede “Minimize” yerine “Shrink” der.</li>
+            <li><strong>Geliştirici:</strong> Bekliyor rozeti İngilizcede “Sleeping” yerine “Waiting” der.</li>
+            <li><strong>Yerel Ağ:</strong> Cihazın üreticisi İngilizcede “Developer” yerine “Manufacturer” olarak görünür.</li>
+            <li><strong>Sistem İzleme:</strong> Boş bellek göstergesi İngilizcede “Empty” yerine “Free” der.</li>
+            <li><strong>Ekran Parlaklığı:</strong> Saat seçicileri ve grafik eksenleri İngilizcede “Clock” yerine “Time” der.</li>
+            <li><strong>Güç Zamanlaması:</strong> Saat seçicisi İngilizcede “Clock” yerine “Time” der.</li>
+            <li><strong>Port Yöneticisi:</strong> Durdurma penceresindeki düğme İngilizcede “Quit” yerine “Stop” der.</li>
+          </ul>
+          <h3 class="kind-security">Güvenlik</h3>
+          <ul>
+            <li><strong>Yerel Ağ:</strong> VPN ya da başka bir bağlantı üzerinden ulaşılan eklenmiş bir aralığı taramak, trafiğini artık yerel ağ üzerinden korumasız göndermiyor.</li>
+            <li><strong>Disk Yöneticisi:</strong> Yönetici yetkisiyle kaldırılan bir öğe, parola penceresi açıkken yolu değişse bile yalnızca denetlenen klasörden silinir.</li>
+            <li><strong>Uygulamalar:</strong> Yönetici yetkisiyle kaldırılan bir uygulama ya da artık dosya, yolu bu arada değişse bile yalnızca denetlenen klasörden silinir.</li>
+            <li><strong>Hosts Dosyası:</strong> Parola penceresi açıkken geçici kopya değiştirilse bile dosyaya yalnızca MacPocket’in hazırladığı metin yazılır.</li>
+            <li><strong>Hosts Dosyası:</strong> Bir kaydın adresi dosyaya artık fazladan alan ya da satır ekleyemiyor.</li>
+            <li><strong>Hava Durumu:</strong> Hava durumu alınırken konumun ve API anahtarların artık uygulamanın disk önbelleğine ya da çerezlerine kaydedilmez.</li>
+            <li><strong>Pano:</strong> Önceki sürümlerin hariç tuttuğun uygulamalardan kaydettiği görseller geçmiş yüklenirken silinir.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-4-0">
-          <h2>1.4.0 <span class="badge-latest">En yeni</span> <time datetime="2026-12-09">9 Aralık 2026</time></h2>
+          <h2>1.4.0 <time datetime="2026-12-09">9 Aralık 2026</time></h2>
           <h3 class="kind-features">Yeni özellikler</h3>
           <ul>
             <li><strong>Geliştirici:</strong> Yeni Geliştirici sayfası: Xcode ve paket önbelleklerini harici diske taşı, simülatörleri yönet, git projelerini ve sunucularını gör.</li>
@@ -1183,7 +1274,7 @@
       </div>
     </nav>
     <div class="footer__base">
-      <p><a href="/tr/changelog/">Sürüm <!--release:version-->1.4.0<!--/release:version--></a></p>
+      <p><a href="/tr/changelog/">Sürüm <!--release:version-->1.4.2<!--/release:version--></a></p>
       <p>© 2026 MacPocket katkıda bulunanlar. MIT Lisansı ile ücretsiz ve açık kaynak.</p>
       <p><a href="/changelog/" hreflang="en" lang="en">English</a></p>
     </div>

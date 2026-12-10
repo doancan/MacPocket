@@ -252,26 +252,6 @@ struct PocketIconTile: View {
     }
 }
 
-private struct PocketGlass: ViewModifier {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @AppStorage(LiquidGlass.preferenceKey) private var liquidGlass = LiquidGlass.enabledByDefault
-    var radius: CGFloat
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if reduceTransparency || !liquidGlass {
-            content.background(PocketTheme.panel, in: RoundedRectangle(cornerRadius: radius))
-                .overlay { RoundedRectangle(cornerRadius: radius).stroke(PocketTheme.line) }
-        } else {
-            content.glassEffect(.regular, in: .rect(cornerRadius: radius))
-        }
-    }
-}
-
-extension View {
-    func pocketGlass(radius: CGFloat = 12) -> some View { modifier(PocketGlass(radius: radius)) }
-}
-
 extension Notification.Name {
     static let pocketFind = Notification.Name("MacPocket.find")
     /// Focuses the sidebar's page and tool search.

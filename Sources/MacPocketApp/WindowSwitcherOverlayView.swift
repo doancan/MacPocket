@@ -16,9 +16,13 @@ struct WindowSwitcherOverlayView: View {
     var reduceTransparencyOverride: Bool? = nil
     @PocketReduceMotion private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
-    @AppStorage(LiquidGlass.preferenceKey) private var liquidGlass = LiquidGlass.enabledByDefault
-    /// Solid instead of glass: Reduce Transparency, or Liquid Glass turned off in Settings (audits pin it).
-    private var reduceTransparency: Bool { reduceTransparencyOverride ?? (systemReduceTransparency || !liquidGlass) }
+    /// Opaque card and button backgrounds: Reduce Transparency, or Liquid Glass turned off (audits pin it).
+    private var reduceTransparency: Bool {
+        reduceTransparencyOverride ?? (systemReduceTransparency || !LiquidGlass.Preference.shared.isEnabled)
+    }
+    /// A solid panel instead of glass: only when Liquid Glass is off (audits pin it). Under Reduce
+    /// Transparency the panel stays glass, which the system frosts itself.
+    private var solidSurface: Bool { reduceTransparencyOverride ?? !LiquidGlass.Preference.shared.isEnabled }
 
     private static let radius: CGFloat = 20
 
@@ -34,13 +38,14 @@ struct WindowSwitcherOverlayView: View {
     /// Reduced transparency uses an opaque native window color, including action buttons.
     @ViewBuilder private func surface(_ layout: SwitcherLayout) -> some View {
         let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-        if reduceTransparency {
+        if solidSurface {
             panel(layout).background(Color(nsColor: .windowBackgroundColor), in: shape)
                 .overlay { shape.strokeBorder(.primary.opacity(0.18), lineWidth: 1) }
         } else {
-            GlassEffectContainer {
-                panel(layout).glassEffect(.regular, in: shape)
-            }
+            // A single glass shape: no container needed. Content on it is marked as on glass.
+            panel(layout)
+                .glassEffect(.regular, in: shape)
+                .environment(\.isOnGlassSurface, true)
         }
     }
 
@@ -98,18 +103,18 @@ struct WindowSwitcherOverlayView: View {
                 .font(.caption).foregroundStyle(.red).lineLimit(1).help(failure)
         } else if !model.trusted {
             Label("Pencere başlıkları için Erişilebilirlik izni gerekli", systemImage: "lock.fill")
-                .font(.caption).foregroundStyle(.secondary).frame(height: 16)
+                .font(.caption).glassLegibleSecondary().frame(height: 16)
         } else if !WindowPreviewProvider.permitted {
             Label("Canlı önizleme için Ekran Kaydı izni gerekli", systemImage: "lock.fill")
-                .font(.caption).foregroundStyle(.secondary).frame(height: 16)
+                .font(.caption).glassLegibleSecondary().frame(height: 16)
         } else {
-            Text(controller.sessionHint).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(controller.sessionHint).font(.caption).glassLegibleSecondary().lineLimit(1)
         }
     }
 
     private var emptyState: some View {
         VStack(spacing: PocketSpacing.s) {
-            Image(systemName: model.sessionSearch.isEmpty ? "macwindow" : "magnifyingglass").font(.largeTitle).foregroundStyle(.secondary)
+            Image(systemName: model.sessionSearch.isEmpty ? "macwindow" : "magnifyingglass").font(.largeTitle).glassLegibleSecondary()
             Text(model.busy ? "Pencereler okunuyor…" as LocalizedStringKey
                  : model.sessionSearch.isEmpty ? "Açık pencere yok" : "Eşleşen pencere yok")
                 .font(.headline)
@@ -273,10 +278,10 @@ private struct SwitcherItem: View, Equatable {
             }
             .disabled(actionBusy)
             .padding(3)
-            .background {
-                if reduceTransparency { RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .windowBackgroundColor)) }
-                else { RoundedRectangle(cornerRadius: 8).fill(.regularMaterial) }
-            }
+            // A fill, not a material: these are controls on the glass panel, and a blur would fake a second
+            // glass layer.
+            .background(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : 0.9),
+                        in: RoundedRectangle(cornerRadius: 8))
             .padding(style == .titles ? 4 : style == .icons ? 1 : 6)
             .transition(.opacity)
         }
@@ -305,14 +310,14 @@ private struct SwitcherItem: View, Equatable {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(labels.primary).font(.system(size: 12, weight: selected ? .semibold : .regular))
                         .lineLimit(1).truncationMode(truncation)
-                    if let secondary = labels.secondary { Text(secondary).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(truncation) }
+                    if let secondary = labels.secondary { Text(secondary).font(.caption2).glassLegibleSecondary().lineLimit(1).truncationMode(truncation) }
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 0)
                 notificationBadge
                 tabLabel
                 if let symbol = stateSymbol {
-                    Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                    Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).glassLegibleSecondary()
                 }
             }
             ZStack {
@@ -328,11 +333,11 @@ private struct SwitcherItem: View, Equatable {
                             .opacity(window.minimized || window.hidden ? 0.55 : 1)
                         if selected && window.isRealWindow {
                             if window.minimized {
-                                Text("Küçültülmüş").font(.caption2).foregroundStyle(.secondary)
+                                Text("Küçültülmüş").font(.caption2).glassLegibleSecondary()
                             } else if window.nativeTab?.selected == false {
-                                Text("Henüz sekme görüntüsü yok").font(.caption2).foregroundStyle(.secondary)
+                                Text("Henüz sekme görüntüsü yok").font(.caption2).glassLegibleSecondary()
                             } else if thumbnailUnavailable {
-                                Text("Önizleme alınamadı").font(.caption2).foregroundStyle(.secondary)
+                                Text("Önizleme alınamadı").font(.caption2).glassLegibleSecondary()
                             }
                         }
                     }
@@ -343,7 +348,7 @@ private struct SwitcherItem: View, Equatable {
             .overlay(alignment: .bottomTrailing) { spaceBadge.padding(4) }
             .overlay(alignment: .bottomLeading) {
                 if thumbnail != nil && (window.minimized || thumbnailUnavailable) {
-                    Label("Son görüntü", systemImage: "clock").font(.caption2).foregroundStyle(.secondary)
+                    Label("Son görüntü", systemImage: "clock").font(.caption2).glassLegibleSecondary()
                         .padding(4).background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 4))
                         .padding(4)
                 }
@@ -373,7 +378,7 @@ private struct SwitcherItem: View, Equatable {
             .overlay(alignment: .bottomLeading) { if !showsActions { spaceBadge } }
             Text(labels.primary).font(.caption).fontWeight(selected ? .semibold : .regular)
                 .lineLimit(1).truncationMode(truncation)
-            if let secondary = labels.secondary { Text(secondary).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(truncation) }
+            if let secondary = labels.secondary { Text(secondary).font(.caption2).glassLegibleSecondary().lineLimit(1).truncationMode(truncation) }
         }
         .padding(8)
     }
@@ -384,11 +389,11 @@ private struct SwitcherItem: View, Equatable {
             Text(labels.primary).font(.callout).fontWeight(selected ? .semibold : .regular)
                 .lineLimit(1).truncationMode(truncation).layoutPriority(1)
             Spacer(minLength: PocketSpacing.s)
-            if let secondary = labels.secondary { Text(secondary).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(truncation) }
+            if let secondary = labels.secondary { Text(secondary).font(.caption).glassLegibleSecondary().lineLimit(1).truncationMode(truncation) }
             notificationBadge
             tabLabel
             spaceBadge
-            if let symbol = stateSymbol { Image(systemName: symbol).font(.caption).foregroundStyle(.secondary) }
+            if let symbol = stateSymbol { Image(systemName: symbol).font(.caption).glassLegibleSecondary() }
         }
         .padding(.horizontal, PocketSpacing.s)
         .padding(.trailing, showsActions ? 88 : 0)
@@ -402,7 +407,7 @@ private struct SwitcherItem: View, Equatable {
     @ViewBuilder private var tabLabel: some View {
         if let tab = window.nativeTab {
             Text(size.width < 220 && style != .titles ? String(localized: "\(tab.ordinal)/\(tab.count)") : tab.localizedDescription)
-                .font(.caption2).foregroundStyle(.secondary).fixedSize()
+                .font(.caption2).glassLegibleSecondary().fixedSize()
                 .help(tab.localizedDescription).accessibilityHidden(true)
         }
     }

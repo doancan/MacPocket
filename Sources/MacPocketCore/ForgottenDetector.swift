@@ -89,6 +89,10 @@ public struct ForgottenDetector: Sendable {
             history.highSince = sustained ? (history.highSince ?? now - window) : nil
             histories[group.key] = history
 
+            // Someone typed in the work's terminal within the window: attended. Only the report is held back; the
+            // measurement goes on, so the work is reported once nobody has typed for a whole window, with the busy
+            // stretch it really had. The attention window is the busy window, so this is when a reset would report too.
+            if let input = group.terminalLastInput, input > now - window { continue }
             guard sustained, let highSince = history.highSince, !settings.isPaused(at: now), !snoozed.contains(group.key),
                   settings.policy(for: group.category) != .off, !isExempt(group) else { continue }
             let average = history.samples.filter { $0.at > now - window }.compactMap(\.cpu)
@@ -174,13 +178,33 @@ public struct ForgottenDetector: Sendable {
                 ?? (root.command.isEmpty ? root.name : URL(fileURLWithPath: root.command).lastPathComponent)
         }
         let stops = automaticStops[Self.respawnKey(group.key, executablePath: root.command, preset: group.preset)]?.count ?? 0
-        return ForgottenFinding(
+        var finding = ForgottenFinding(
             key: group.key, category: group.category, title: title, executablePath: root.command, preset: group.preset,
             containsVirtualMachine: group.containsVirtualMachine, heldWork: group.heldWork, memberCount: group.members.count,
             residentBytes: group.residentBytes, cpuPercent: cpu, runningFor: max(0, now.timeIntervalSince(started)),
             highSince: highSince, supervisor: group.supervisor, restartsItself: stops >= Self.respawnLimit,
             allowedActions: actions, members: group.members.map(\.identity), simulator: group.simulator,
             exemptionTarget: exemption)
+        finding.supervisorHost = group.supervisorHost
+        finding.runsInTerminal = group.runsInTerminal
+        finding.terminalIdleFor = group.terminalLastInput.map { max(0, now.timeIntervalSince($0)) }
+        // Only a title the root's executable name gave is replaced: a preset or an app names the work people know.
+        if group.category != .simulator, group.preset == nil, ForgottenGrouping.bundlePath(of: root.command) == nil,
+           let busiest = Self.busiestName(of: group.members),
+           busiest != ForgottenGrouping.fileName(root.command) {
+            finding.busiestName = String(busiest)
+        }
+        return finding
+    }
+
+    /// The executable name with the most CPU in this sample, summed over its processes: forty compilers at 10% each
+    /// outweigh their driver at 50%. Nil when nothing used any.
+    private static func busiestName(of members: [ProcessEntry]) -> Substring? {
+        var totals: [Substring: Double] = [:]
+        for member in members where member.cpuSampleAvailable && !member.command.isEmpty {
+            totals[ForgottenGrouping.fileName(member.command), default: 0] += member.cpuPercent
+        }
+        return totals.filter { $0.value > 0 }.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
     }
 
     /// The same work across restarts: a simulator device, a preset only the arguments show, or an executable.
@@ -210,6 +234,12 @@ struct ForgottenGroup {
     var heldWork: ForgottenPreset? = nil
     /// Sum of the members whose memory could be read; nil when none could.
     var residentBytes: UInt64? = nil
+    /// The app a non-app supervisor runs in.
+    var supervisorHost: String? = nil
+    /// A member or the nearest ancestor with one has a controlling terminal.
+    var runsInTerminal = false
+    /// The latest input on those terminals whose time could be read.
+    var terminalLastInput: Date? = nil
 }
 
 /// Splits one snapshot into groups. Every walk up the parent chain is memoized and bounded, so a table with a
@@ -230,6 +260,19 @@ struct ForgottenGrouping {
     /// Places a person works in without a regular app: their descendants are supervised.
     static let supervisors: Set<Substring> = ["tmux", "screen", "zellij", "dtach", "abduco", "wezterm-mux-server", "sshd",
                                            "sshd-session", "mosh-server", "etserver", "xctest", "swiftpm-testing-helper"]
+    /// Coding agent sessions someone works in from a terminal. Like a shell, the build or test run one starts can be
+    /// forgotten; the session never is (stopping the tree once ended a Claude Code session and closed its tab).
+    static let agentSessions: Set<Substring> = ["claude", "codex", "opencode", "cursor-agent", "crush", "goose", "antigravity"]
+
+    /// The place a person works in that `path` is (a multiplexer, ssh, a test runner, a coding agent session), by the
+    /// name the finding shows; nil for anything else.
+    static func workplaceName(of path: String) -> Substring? {
+        let name = fileName(path)
+        if supervisors.contains(name) || agentSessions.contains(name) { return name }
+        // Claude Code's native installer names its executable after the version.
+        if path.contains("/.local/share/claude/versions/") { return "claude" }
+        return nil
+    }
     static let buildTools: Set<Substring> = [
         "swift-frontend", "swift-build", "swift-driver", "swiftc", "xcodebuild", "XCBBuildService", "SWBBuildService",
         "clang", "clang++", "cc1", "cc1plus", "ld", "ld64", "ld-prime", "cargo", "rustc", "make", "gmake", "ninja", "cmake",
@@ -278,13 +321,17 @@ struct ForgottenGrouping {
             let category = members.map { Self.category(of: $0.command) }.max { $0.priority < $1.priority } ?? .other
             let ordered = Self.rootFirst(members, root: rootPID)
             let presets = ordered.compactMap { preset(of: $0) }
+            let (supervisor, host) = supervisor(above: root)
+            let terminals = terminals(of: ordered, root: root)
             result.append(ForgottenGroup(key: ForgottenGroupKey(root: root.identity), root: root,
                                          members: ordered, category: category, simulator: nil,
-                                         supervisor: supervisor(above: root), cpu: Self.cpu(of: members),
+                                         supervisor: supervisor, cpu: Self.cpu(of: members),
                                          preset: preset(of: root),
                                          containsVirtualMachine: presets.contains { $0.isVirtualMachine },
                                          heldWork: presets.first { $0.holdsWorkInMemory },
-                                         residentBytes: Self.residentBytes(of: members)))
+                                         residentBytes: Self.residentBytes(of: members), supervisorHost: host,
+                                         runsInTerminal: !terminals.isEmpty,
+                                         terminalLastInput: terminals.compactMap { context.terminalLastInput[$0] }.max()))
         }
         return result
     }
@@ -313,7 +360,7 @@ struct ForgottenGrouping {
         memo[pid] = false   // a cycle through this PID ends here
         guard let entry = byPID[pid], isEligible(entry) else { return false }
         let name = Self.fileName(entry.command)
-        var verdict = !Self.supervisors.contains(name)
+        var verdict = Self.workplaceName(of: entry.command) == nil
         if verdict && Self.shells.contains(name) {
             let parentName = byPID[entry.parentPID].map { Self.fileName($0.command) } ?? ""
             verdict = !context.interactiveShellPIDs.contains(pid) && !Self.shells.contains(parentName)
@@ -339,17 +386,36 @@ struct ForgottenGrouping {
         return root
     }
 
-    /// The nearest living ancestor a person works in: a regular app or a terminal multiplexer, ssh or test runner.
-    private func supervisor(above root: ProcessEntry) -> String? {
+    /// The nearest living ancestor a person works in (a regular app, or a terminal multiplexer, ssh, test runner or
+    /// coding agent session) and, when that is not an app, the app further up that hosts it (the terminal app).
+    private func supervisor(above root: ProcessEntry) -> (name: String?, host: String?) {
+        var current = root.parentPID
+        var visited: Set<Int32> = [root.pid]
+        var workplace: String?
+        while current > 1, visited.insert(current).inserted, visited.count < Self.maximumDepth, let entry = byPID[current] {
+            if let app = context.appNames[current] { return workplace.map { ($0, app) } ?? (app, nil) }
+            if workplace == nil, let name = Self.workplaceName(of: entry.command) { workplace = String(name) }
+            current = entry.parentPID
+        }
+        return (workplace, nil)
+    }
+
+    /// The terminals the work runs on: its members' and the nearest ancestor's that has one (what an agent session
+    /// starts has no terminal of its own, the session does). A tree reparented to launchd has none: its terminal is
+    /// gone, and the device number its members remember may be a new tab's now.
+    private func terminals(of members: [ProcessEntry], root: ProcessEntry) -> Set<UInt32> {
+        guard root.parentPID > 1 else { return [] }
+        var found = Set(members.compactMap { context.controllingTerminals[$0.pid] })
         var current = root.parentPID
         var visited: Set<Int32> = [root.pid]
         while current > 1, visited.insert(current).inserted, visited.count < Self.maximumDepth, let entry = byPID[current] {
-            if let app = context.appNames[current] { return app }
-            let name = Self.fileName(entry.command)
-            if Self.supervisors.contains(name) { return String(name) }
+            if let device = context.controllingTerminals[current] {
+                found.insert(device)
+                break
+            }
             current = entry.parentPID
         }
-        return nil
+        return found
     }
 
     private func isOwnedByUser(_ entry: ProcessEntry) -> Bool {

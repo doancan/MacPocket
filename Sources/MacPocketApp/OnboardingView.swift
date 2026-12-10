@@ -281,18 +281,18 @@ private struct PermissionDragCard: View {
                     Text(permission.title).font(.headline)
                     Spacer(minLength: 0)
                     Button(action: close) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                        .buttonStyle(.plain).help("Kapat")
+                        .buttonStyle(.plain).help("Kapat").accessibilityLabel("Kapat")
                 }
                 Text("Simgeyi Sistem Ayarları’ndaki listeye sürükle, ardından MacPocket’ın anahtarını aç.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).glassLegibleSecondary()
                     .fixedSize(horizontal: false, vertical: true)
                 Label("İzin verilince bu kart kendiliğinden kapanır.", systemImage: "arrow.left.and.right")
-                    .font(.caption).foregroundStyle(.tertiary)
+                    .font(.caption).glassLegibleSecondary()
             }
         }
         .padding(PocketSpacing.l)
         .frame(width: 340, height: 132)
-        .adaptiveGlass(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .adaptiveGlass(.regular, in: RoundedRectangle(cornerRadius: LiquidGlass.panelRadius, style: .continuous))
         .onAppear {
             guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { nudge = true }
@@ -477,7 +477,7 @@ private struct OnboardingWelcome: View {
                     .font(.callout.weight(.semibold)).tracking(0.6)
                     .foregroundStyle(.white.opacity(0.9))
                     .padding(.horizontal, PocketSpacing.m).padding(.vertical, 5)
-                    .adaptiveGlass(.regular.tint(.white.opacity(0.08)), in: .capsule)
+                    .modifier(OnboardingChipSurface())
                 Text(verbatim: "MacPocket")
                     .font(.system(size: 54, weight: .heavy, design: .rounded))
                     .foregroundStyle(LinearGradient(colors: [.white, Color(hex: 0xD8E2FF)], startPoint: .top, endPoint: .bottom))
@@ -529,7 +529,17 @@ private struct OnboardingWelcome: View {
         Label(title, systemImage: symbol)
             .font(.callout.weight(.medium)).foregroundStyle(.white)
             .padding(.horizontal, PocketSpacing.m).padding(.vertical, 7)
-            .adaptiveGlass(.regular.tint(.white.opacity(0.06)), in: .capsule)
+            .modifier(OnboardingChipSurface())
+    }
+}
+
+/// The welcome page's chips are content over the aurora, not controls: a translucent fill rather than Liquid
+/// Glass, which would also re-sample the animating backdrop on every frame.
+private struct OnboardingChipSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(.white.opacity(0.12), in: Capsule())
+            .overlay { Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 0.5) }
     }
 }
 

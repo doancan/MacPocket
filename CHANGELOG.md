@@ -5,6 +5,86 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.4.2 — December 10, 2026
+
+### Features
+- **Overview:** The CPU tile shows a bar for each core under its graph: performance and efficiency cores in their own colors, labeled P and E.
+- **Overview:** Power and Heat, the one place for temperatures, leads with the hottest sensor and its recent curve, followed by fan speed, battery and power draw.
+- **Overview:** The Disk tile shows how full the disk is as a ring that turns orange, then red, as space runs low, with live read and write speeds beneath.
+- **Overview:** New GPU and Connection tiles show GPU load, the network link, internet access, VPN and Wi-Fi signal.
+- **Overview:** Quick Settings turns stats bar modules on or off with checkboxes, and keeps hidden files and window layout in its menu.
+
+### Improved
+- **Overview:** Memory names its pressure and swap, and System shows all three load averages and when the Mac last started.
+- **Overview:** Each tile has its own color, and Network shows download in green and upload in red side by side, each with its arrow, above the session totals.
+- **Overview:** Warning levels are spelled out in words beside their colors, and each tile offers its page from a secondary click.
+- **Liquid Glass:** Search fields and buttons inside popovers and glass panels use plain fills, so glass no longer sits on glass.
+- **Liquid Glass:** Text on floating panels and HUDs uses full-contrast colors, so it stays readable over bright backgrounds.
+- **Liquid Glass:** Floating panels and HUDs share one corner radius, and the screenshot thumbnail's corners follow its card.
+- **Liquid Glass:** With Reduce Transparency on, the tab selection and the window switcher keep their glass, which macOS frosts, instead of turning flat.
+- **Liquid Glass:** The Hidden Settings apply bar appears and disappears with the glass materialize effect, also when Reduce Motion is on.
+- **Command Bar:** The panel is drawn with Liquid Glass like the other floating panels, and follows the Liquid Glass setting.
+- **Dock Previews:** The panel is drawn with Liquid Glass like the other floating panels, and follows the Liquid Glass setting.
+- **Applications:** Remove…, Delete Permanently… and Remove Completely… are red, plain buttons rather than prominent ones, so a destructive action never looks like the main one.
+- **SSH Manager:** File banners above the host form are tinted cards rather than glass.
+
+### Changed
+- **Overview:** The header badge speaks up only for critical problems, such as a nearly full disk or overheating, and otherwise says everything looks good.
+
+### Fixed
+- **Forgotten Processes:** A Claude Code or Codex session in a terminal is never stopped with the builds and tests it started; only that work is.
+- **Forgotten Processes:** Work in a terminal tab you typed in during the busy window is no longer listed as forgotten.
+- **Forgotten Processes:** A finding is named after what uses the CPU and says where it runs and when you last typed in its terminal.
+- **Forgotten Processes:** The Stop confirmation says how many processes stop, names the main ones, and says when work in a terminal tab ends.
+- **Forgotten Processes:** Stopping work in a terminal, an agent session or an app always asks first; notifications no longer offer Stop for it.
+
+### Removed
+- **Overview:** The Network Speed and Cleanup tiles are gone; the speed test and Disk Cleaner stay on their own pages.
+
+## 1.4.1 — December 10, 2026
+
+### Fixed
+- **Disk Cleaner:** Shrink and Archive are no longer offered for an app's own folder or for Android emulator devices, which may be written to at any time.
+- **Disk Cleaner:** Shrink compresses the other files in a folder when one file's name is too long, and when it stops partway it shows what it already saved.
+- **Disk Cleaner:** Old system logs are shown with what to do instead of a removal that could never succeed.
+- **Developer:** Moving a tool again after an undo never uses an older copy left on the drive, so deleting the old copy can no longer remove newer files.
+- **Developer:** Undo with copy back reports an error when the drive’s copy is missing, instead of reporting success with nothing copied back.
+- **Developer:** A `~/.zshenv` whose MacPocket block lost its begin or end line is left untouched and reported, instead of losing the lines in between on the next change.
+- **Developer:** Deleting an old copy that is stopped partway is no longer recorded as done.
+- **Fan control:** A fixed or temperature-based fan profile is applied again if macOS took a fan back.
+- **Fan control:** When the fans stay with macOS, for example after the Mac got too hot, the reason is shown in words.
+- **Keep Awake:** The battery limit still ends the session while monitoring is paused or a benchmark runs.
+- **Power Center:** It stops polling while the window is minimized or covered.
+- **Power Center:** Temperature, voltage and fan values follow the app language, and Maximum capacity matches System Settings.
+- **Clipboard:** Images copied from apps you excluded are no longer saved to disk or kept in memory.
+- **Weather:** A malformed weather response no longer makes the app quit.
+- **Connection Diagnostics:** The outage history no longer logs the hours MacPocket was closed as an outage.
+- **Network Traffic:** The session total no longer drops when an app quits.
+- **Wi-Fi:** The page no longer flashes "not connected" when macOS returns an empty signal reading.
+- **Wi-Fi:** A failed scan is retried every 30 seconds instead of every 2.
+- **Local Network:** Reading a device's web page title stops after a few seconds, so a streaming camera cannot keep it busy.
+- **Wi-Fi:** The channel column, figure and chart are labelled “Channel” in English instead of “Source”.
+- **System Monitoring:** The memory breakdown shows “Kalıcı bellek” in Turkish instead of the English “Wired”.
+- **Tools:** The Base64 and URL tool reads “Decode” instead of “Resume” and the JSON tool “Minify” instead of “Minimize”.
+- **Interface:** The Clear buttons in Clipboard, Shelf, Speed Test and other pages read “Clear” instead of “Clean”.
+- **Benchmark:** The disk video fit table labels the recording column “Recording” instead of “Storage”.
+- **Disk Cleaner:** The System Data action that stores files compressed reads “Shrink” instead of “Minimize”.
+- **Developer:** The waiting badge reads “Waiting” instead of “Sleeping”.
+- **Local Network:** A device’s vendor reads “Manufacturer” instead of “Developer”.
+- **System Monitoring:** The free memory legend reads “Free” instead of “Empty”.
+- **Display Brightness:** Time pickers and chart axes read “Time” instead of “Clock”.
+- **Power Schedule:** The time picker reads “Time” instead of “Clock”.
+- **Port Manager:** The stop dialog’s button reads “Stop” instead of “Quit”.
+
+### Security
+- **Local Network:** Scanning an added range that is reached through a VPN or another connection no longer sends its traffic unprotected over the local network.
+- **Disk Manager:** An item removed with administrator rights is deleted only from the checked folder, even if its path changes while the password prompt is open.
+- **Applications:** An app or leftover removed with administrator rights is deleted only from the checked folder, even if its path changes meanwhile.
+- **Hosts File:** The file is written only with the exact text MacPocket prepared, even if the temporary copy is changed while the password prompt is open.
+- **Hosts File:** An entry’s address can no longer add extra fields or lines to the file.
+- **Weather:** Your location and API keys are no longer saved in the app's disk cache or cookies when weather is fetched.
+- **Clipboard:** Images that earlier versions saved from apps you excluded are removed when the history loads.
+
 ## 1.4.0 — December 9, 2026
 
 ### Features

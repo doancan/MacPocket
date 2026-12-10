@@ -286,8 +286,20 @@ public struct ForgottenFinding: Identifiable, Equatable, Sendable {
     public let highSince: Date
     /// Nothing that a person works in (a terminal, an IDE, tmux, another app) is its ancestor.
     public var isOrphan: Bool { supervisor == nil }
-    /// The living ancestor that owns it, such as "Terminal" or "tmux".
+    /// It runs where a person works: under an app, a terminal session or a coding agent, or on a terminal. Stopping it
+    /// ends work they may be looking at, so it is stopped only after the app's warning, never automatically.
+    public var runsWherePersonWorks: Bool { supervisor != nil || runsInTerminal }
+    /// The living ancestor that owns it, such as "Terminal", "tmux" or "claude".
     public let supervisor: String?
+    /// The app a non-app supervisor runs in ("Ghostty" for a Claude Code session in a Ghostty tab), or nil.
+    public var supervisorHost: String? = nil
+    /// It runs on a terminal (its own, or the one of the shell or session that started it): someone can see it there.
+    public var runsInTerminal = false
+    /// How long nobody has typed in that terminal, when its input time could be read.
+    public var terminalIdleFor: TimeInterval? = nil
+    /// The executable name that used the most CPU in the last sample, summed over its processes, when it is not the
+    /// root's ("swift-frontend" under "swift-build"); nil when the root is the busiest.
+    public var busiestName: String? = nil
     /// It came back each time it was stopped automatically; something (a login item) restarts it.
     public let restartsItself: Bool
     public let allowedActions: Set<ForgottenAction>
@@ -339,12 +351,20 @@ public struct ForgottenFinding: Identifiable, Equatable, Sendable {
     /// True when the guard may stop it without asking: its category is set to automatic, nothing supervises it,
     /// it has not proven to come back, it holds no container VM or work in memory, and it can be stopped at all.
     public func allowsAutomaticStop(under settings: ForgottenGuardSettings) -> Bool {
-        settings.policy(for: category) == .auto && isOrphan && !restartsItself && !needsExplicitConfirmation && stopAction != nil
+        settings.policy(for: category) == .auto && !runsWherePersonWorks && !restartsItself && !needsExplicitConfirmation
+            && stopAction != nil
     }
 
     /// Whether a notification may offer Stop: it stops without the in-app confirmation, so work that needs that
-    /// confirmation never does.
-    public var canStopFromNotification: Bool { stopAction != nil && !needsExplicitConfirmation }
+    /// confirmation, or a process tree that runs where a person works, never does. (Shutting a simulator down is what
+    /// Xcode does too, and keeps its offer.)
+    public var canStopFromNotification: Bool {
+        stopAction != nil && !needsExplicitConfirmation && !stopsWorkWhereAPersonWorks
+    }
+
+    /// Stop would end a process tree in a terminal tab, an agent session or an app someone uses. The app asks every
+    /// time, with no "Don't ask again": a stop like that once ended a Claude Code session someone was working in.
+    public var stopsWorkWhereAPersonWorks: Bool { stopAction == .stop && runsWherePersonWorks }
 }
 
 /// What the detector needs to know about the Mac besides the process table.
@@ -367,10 +387,16 @@ public struct ForgottenContext: Sendable {
     public var interactiveShellPIDs: Set<Int32>
     /// Presets only a process's arguments show (`ForgottenArgumentPresets`), by PID of this snapshot.
     public var argumentPresets: [Int32: ForgottenPreset]
+    /// The controlling terminal device of each process that has one, by PID of this snapshot
+    /// (`ForgottenTerminals.controllingTerminals`).
+    public var controllingTerminals: [Int32: UInt32]
+    /// When someone last typed in each terminal device (its node's access time; output does not count).
+    public var terminalLastInput: [UInt32: Date]
 
     public init(onBattery: Bool, visibleAppPIDs: Set<Int32>, appNames: [Int32: String], protectedPaths: [String],
                 simulatorAppName: String?, xcodeName: String?, ownPID: Int32, currentUserID: UInt32,
-                interactiveShellPIDs: Set<Int32> = [], argumentPresets: [Int32: ForgottenPreset] = [:]) {
+                interactiveShellPIDs: Set<Int32> = [], argumentPresets: [Int32: ForgottenPreset] = [:],
+                controllingTerminals: [Int32: UInt32] = [:], terminalLastInput: [UInt32: Date] = [:]) {
         self.onBattery = onBattery
         self.visibleAppPIDs = visibleAppPIDs
         self.appNames = appNames
@@ -381,5 +407,7 @@ public struct ForgottenContext: Sendable {
         self.currentUserID = currentUserID
         self.interactiveShellPIDs = interactiveShellPIDs
         self.argumentPresets = argumentPresets
+        self.controllingTerminals = controllingTerminals
+        self.terminalLastInput = terminalLastInput
     }
 }

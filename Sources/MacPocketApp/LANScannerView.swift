@@ -415,7 +415,7 @@ struct LANScannerView: View {
                 Button { rangeText = ""; rangeName = ""; rangeError = nil; addingRange = true } label: {
                     Label("Aralık ekle", systemImage: "plus")
                 }
-                .popover(isPresented: $addingRange, arrowEdge: .bottom) { rangePopover }
+                .popover(isPresented: $addingRange, arrowEdge: .bottom) { rangePopover.onGlassSurface() }
             }
             .padding(.vertical, 2)
         }.scrollIndicators(.hidden)
