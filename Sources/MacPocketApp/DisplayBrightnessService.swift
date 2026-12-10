@@ -735,7 +735,7 @@ private struct ModernBrightnessHUD: View {
                 Spacer(minLength: PocketSpacing.s)
                 Text(state.level, format: .percent.precision(.fractionLength(0)))
                     .font(.subheadline.weight(.medium).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .glassLegibleSecondary()
                     .contentTransition(.numericText(value: state.level))
             }
             track
@@ -770,7 +770,7 @@ private struct ModernBrightnessHUD: View {
 
 /// Liquid Glass panel behind the modern indicator.
 private struct BrightnessHUDSurface: ViewModifier {
-    private let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+    private let shape = RoundedRectangle(cornerRadius: LiquidGlass.panelRadius, style: .continuous)
 
     @ViewBuilder
     func body(content: Content) -> some View {

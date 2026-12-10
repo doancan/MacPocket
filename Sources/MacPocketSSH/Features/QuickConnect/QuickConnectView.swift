@@ -42,7 +42,7 @@ struct QuickConnectView: View {
             Divider()
             if entries.isEmpty {
                 Text(String(localized: "SSH.quick.empty", defaultValue: "Eşleşen host yok."))
-                    .foregroundStyle(.secondary)
+                    .glassLegibleSecondary()
                     .frame(maxWidth: .infinity, minHeight: 60)
             } else {
                 ScrollViewReader { proxy in
@@ -52,7 +52,7 @@ struct QuickConnectView: View {
                                 if let header = item.header {
                                     Text(header)
                                         .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.secondary)
+                                        .glassLegibleSecondary()
                                         .padding(.horizontal, 12)
                                         .padding(.top, 6)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,14 +72,14 @@ struct QuickConnectView: View {
             if let entry = selectedEntry, let preview = model.previewText(for: entry) {
                 Text(verbatim: preview)
                     .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
+                    .glassLegibleSecondary()
                     .lineLimit(1)
                     .padding(.horizontal, 12)
                     .padding(.top, 6)
             }
             Text(String(localized: "SSH.quick.hint.more", defaultValue: "↩ Bağlan · ⌘↩ Test · ⌥↩ Komutu kopyala · ⌘S Favori"))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .glassLegibleSecondary()
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
             if showsFooter {
@@ -137,7 +137,7 @@ struct QuickConnectView: View {
                     .accessibilityLabel(String(localized: "SSH.quick.favorite.accessibility", defaultValue: "Favori")) }
             if entry.isIncluded { Image(systemName: "lock").foregroundStyle(.secondary).accessibilityHidden(true) }
             Spacer()
-            Text(verbatim: entry.group.map { "\($0) · \(entry.subtitle)" } ?? entry.subtitle).foregroundStyle(.secondary).lineLimit(1)
+            Text(verbatim: entry.group.map { "\($0) · \(entry.subtitle)" } ?? entry.subtitle).glassLegibleSecondary().lineLimit(1)
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 6)

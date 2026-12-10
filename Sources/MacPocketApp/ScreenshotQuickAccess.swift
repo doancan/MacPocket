@@ -194,12 +194,15 @@ private struct QuickAccessCardView: View {
     @ObservedObject var model: QuickAccessModel
     @State private var hovering = false
 
+    /// The thumbnail's corners follow the glass card's, inset by the 4 pt padding.
+    private var thumbnailShape: ConcentricRectangle { ConcentricRectangle(corners: .concentric(minimum: .fixed(8)), isUniform: true) }
+
     var body: some View {
         ZStack {
             QuickAccessDragArea(model: model, image: model.thumbnail)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(thumbnailShape)
             if hovering {
-                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.35)).allowsHitTesting(false)
+                thumbnailShape.fill(.black.opacity(0.35)).allowsHitTesting(false)
                 VStack(spacing: 8) {
                     HStack(spacing: 8) {
                         action("Kopyala", symbol: "doc.on.doc") { model.copy() }
@@ -230,7 +233,8 @@ private struct QuickAccessCardView: View {
             }
         }
         .padding(4)
-        .adaptiveGlass(.regular, in: .rect(cornerRadius: 16))
+        .containerShape(.rect(cornerRadius: LiquidGlass.compactRadius))
+        .adaptiveGlass(.regular, in: .rect(cornerRadius: LiquidGlass.compactRadius))
         .onHover { hovering = $0; model.hoverChanged?($0) }
         .onChange(of: model.working) { model.hoverChanged?(model.working || hovering) }
         .animation(.easeOut(duration: 0.15), value: hovering)
@@ -240,7 +244,7 @@ private struct QuickAccessCardView: View {
             Button("Düzenle") { model.edit() }
             Button("Kapat") { model.close?() }
         }
-        .overlay { if model.working { ProgressView().padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) } }
+        .overlay { if model.working { ProgressView().padding(12).background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 12)) } }
         .accessibilityAction(named: Text("Ekranda sabitle")) { model.pin() }
     }
 

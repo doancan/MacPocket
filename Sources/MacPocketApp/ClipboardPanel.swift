@@ -150,7 +150,7 @@ struct ClipboardPanelView: View {
         self.choose = choose
     }
 
-    private static let radius: CGFloat = 22
+    private static let radius = LiquidGlass.panelRadius
 
     var body: some View {
         let items = state.items
@@ -257,6 +257,8 @@ struct ClipboardItemRow: View {
     @ObservedObject var service: ClipboardService
     var shortcutNumber: Int?
     var selected = false
+    /// On the glass panel, secondary text measures too low in contrast; the hierarchy comes from size instead.
+    @Environment(\.isOnGlassSurface) private var onGlass
 
     var body: some View {
         HStack(spacing: PocketSpacing.m) {
@@ -267,7 +269,7 @@ struct ClipboardItemRow: View {
                     .font(.body)
                     .lineLimit(item.content.kind == .text ? 2 : 1)
                     .truncationMode(item.content.kind == .link ? .middle : .tail)
-                Text(subtitle).font(.caption).foregroundStyle(selected ? .primary : .secondary).lineLimit(1)
+                Text(subtitle).font(.caption).foregroundStyle(selected || onGlass ? .primary : .secondary).lineLimit(1)
             }
             Spacer(minLength: PocketSpacing.s)
             if service.canClean(item) {
@@ -279,7 +281,7 @@ struct ClipboardItemRow: View {
                 Image(systemName: "pin.fill").foregroundStyle(Color.accentColor).accessibilityLabel("Sabitlenmiş")
             }
             if let shortcutNumber {
-                Text(verbatim: "⌘\(shortcutNumber)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text(verbatim: "⌘\(shortcutNumber)").font(.caption.monospacedDigit()).glassLegibleSecondary()
                     .accessibilityHidden(true)
             }
         }
