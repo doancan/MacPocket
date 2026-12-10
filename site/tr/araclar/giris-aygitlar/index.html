@@ -31,8 +31,8 @@
   <meta name="twitter:description" content="Bir USB ya da Thunderbolt kablosunu çekmeden önce ona nelerin bağlı olduğunu gör; fareye ve trackpad’e uygulama uygulama daha fazla iş ver.">
   <meta name="twitter:image" content="https://macpocket.app/assets/overview-tr-light.png">
   <script src="/build/boot.bbd957413f.js"></script>
-  <link rel="stylesheet" href="/build/style.c66c7215d4.css">
-  <link rel="stylesheet" href="/build/tools-input-devices.1a93996c98.css">
+  <link rel="stylesheet" href="/build/style.fbc999f1c2.css">
+  <link rel="stylesheet" href="/build/tools-input-devices.cca14b6ab5.css">
   <script src="/build/core.e2e3067d5f.js" defer></script>
 </head>
 <body class="page-tools-input-devices t-tools-input-devices">
@@ -111,21 +111,21 @@
     </header>
     <section class="section tl-cab" id="usb-thunderbolt" aria-labelledby="cables-title">
       <div class="wrap">
-        <div class="tl-head">
+        <div class="lockup">
           <h2 class="headline" id="cables-title">Kabloyu çekmeden önce sor</h2>
           <p class="intro"><strong>USB ve Thunderbolt</strong>’ta bir USB aygıtı ya da Thunderbolt portu seç; ona bağlı diskleri, açık dosyaları, ağ ve SSH oturumlarını, ekranları ve ses aygıtlarını gör. <strong>Yalnızca bakar; hiçbir şey çıkarılmaz ya da kapatılmaz.</strong></p>
         </div>
       </div>
       <div class="cables" data-scrub>
-        <svg class="cables__svg" viewBox="0 0 1000 400" aria-hidden="true">
+        <svg class="cables__svg" viewBox="12 24 960 352" aria-hidden="true">
           <g class="cb-mac"><rect x="40" y="130" width="190" height="122" rx="10"/><rect class="cb-screen" x="52" y="142" width="166" height="98" rx="4"/><path d="M20 262h230l-14 12H34z"/></g>
-          <path class="cb-cable" d="M250 230C300 230 300 200 350 200"/>
-          <g class="cb-dock"><rect x="350" y="170" width="150" height="60" rx="14"/><text x="425" y="206" text-anchor="middle">Thunderbolt dock</text></g>
-          <path class="cb-line cb-line--1" pathLength="1" d="M500 200C570 200 560 56 640 56"/>
-          <path class="cb-line cb-line--2" pathLength="1" d="M500 200C570 200 570 128 640 128"/>
-          <path class="cb-line cb-line--3" pathLength="1" d="M500 200H640"/>
-          <path class="cb-line cb-line--4" pathLength="1" d="M500 200C570 200 570 272 640 272"/>
-          <path class="cb-line cb-line--5" pathLength="1" d="M500 200C570 200 560 344 640 344"/>
+          <path class="cb-cable" d="M250 230C290 230 290 200 320 200"/>
+          <g class="cb-dock"><rect x="320" y="170" width="210" height="60" rx="14"/><text x="425" y="206" text-anchor="middle">Thunderbolt dock</text></g>
+          <path class="cb-line cb-line--1" pathLength="1" d="M530 200C585 200 560 56 640 56"/>
+          <path class="cb-line cb-line--2" pathLength="1" d="M530 200C585 200 570 128 640 128"/>
+          <path class="cb-line cb-line--3" pathLength="1" d="M530 200H640"/>
+          <path class="cb-line cb-line--4" pathLength="1" d="M530 200C585 200 570 272 640 272"/>
+          <path class="cb-line cb-line--5" pathLength="1" d="M530 200C585 200 560 344 640 344"/>
           <g class="cb-node cb-node--1 cb-node--busy"><rect x="640" y="32" width="320" height="48" rx="12"/><text x="660" y="62">Backup SSD</text><text class="cb-node__state" x="940" y="62" text-anchor="end">Kullanılıyor</text></g>
           <g class="cb-node cb-node--2 cb-node--busy"><rect x="640" y="104" width="320" height="48" rx="12"/><text x="660" y="134">2 açık dosya</text><text class="cb-node__state" x="940" y="134" text-anchor="end">Pixel Editor</text></g>
           <g class="cb-node cb-node--3"><rect x="640" y="176" width="320" height="48" rx="12"/><text x="660" y="206">build-server SSH oturumu</text></g>
@@ -143,15 +143,18 @@
           <p class="note">Salt okunur: hiçbir şey çıkarılmaz veya kapatılmaz.</p>
         </div>
       </div>
-      <div class="wrap tl-cab__ports">
-        <p class="tl-cab__caption">Her port ve aygıt bağlantı hızını ve macOS’un ona ayırdığı gücü de gösterir; bir disk USB 2 hızında çalışıyorsa uyarır.</p>
+      <div class="split wrap tl-cab__ports">
+        <div class="tl-cab__text">
+          <h3 class="title">Port port hız ve güç</h3>
+          <p class="tl-cab__caption">Her port ve aygıt bağlantı hızını ve macOS’un ona ayırdığı gücü de gösterir; bir disk USB 2 hızında çalışıyorsa uyarır.</p>
+        </div>
         <div class="tl-crop"><picture data-crop data-scheme="light"><source type="image/avif" srcset="/assets/usb-ports-tr-light-1200.avif 1200w, /assets/usb-ports-tr-light-2400.avif 2400w" sizes="(max-width: 734px) 1200px, (max-width: 1120px) 87.5vw, 1200px"><img src="/assets/usb-ports-tr-light.png" width="1200" height="520" alt="MacPocket’te USB ve Thunderbolt: en fazla 40 Gb/s hızında dört Thunderbolt / USB4 portu, 3. portta 40 Gb/s ile Backup SSD ve USB 2 · 480 Mb/s hızında, 1.600 mA ayrılmış bir tablet." loading="lazy" decoding="async"></picture><picture data-crop data-scheme="dark"><source type="image/avif" srcset="/assets/usb-ports-tr-dark-1200.avif 1200w, /assets/usb-ports-tr-dark-2400.avif 2400w" sizes="(max-width: 734px) 1200px, (max-width: 1120px) 87.5vw, 1200px"><img src="/assets/usb-ports-tr-dark.png" width="1200" height="520" alt="MacPocket’te USB ve Thunderbolt: en fazla 40 Gb/s hızında dört Thunderbolt / USB4 portu, 3. portta 40 Gb/s ile Backup SSD ve USB 2 · 480 Mb/s hızında, 1.600 mA ayrılmış bir tablet." loading="lazy" decoding="async"></picture></div>
       </div>
     </section>
 
     <section class="section alt tl-pad" id="trackpad" aria-labelledby="tl-pad-title">
       <div class="wrap">
-        <div class="tl-head">
+        <div class="lockup">
           <h2 class="headline" id="tl-pad-title">Gün boyu yaptığın işler için hareketler</h2>
           <p class="intro"><strong>Trackpad</strong> dokunma, döndürme, kıstırma ve kaydırmayı sekmelere, kenar çubuklarına, orta tıklamaya ya da kendi kısayoluna çevirir. Her hareket sen açana kadar kapalı kalır, bir uygulamanın kendi profili olabilir ve Kestirmeler hareketleri duraklatıp sürdürebilir.</p>
         </div>
@@ -187,7 +190,7 @@
 
     <section class="section tl-in" id="mouse" aria-labelledby="tl-in-title">
       <div class="wrap">
-        <div class="tl-head">
+        <div class="lockup">
           <h2 class="headline" id="tl-in-title">Fare ve ⌘Q için bir emniyet</h2>
         </div>
         <div class="tl-in__grid">

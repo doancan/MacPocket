@@ -76,7 +76,7 @@
 .ej-holders li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 500; }
 .ej-pop {
   padding: 18px; border-radius: var(--radius-m); background: var(--surface); font-size: 13px; line-height: 1.45;
-  box-shadow: 0 0 0 1px var(--line-strong), 0 18px 48px rgba(10, 14, 30, .16);
+  box-shadow: 0 0 0 1px var(--line-strong), var(--glass-shadow);
 }
 .ej-pop__title { font-size: 15px; font-weight: 600; }
 .ej-user { margin-top: 12px; }

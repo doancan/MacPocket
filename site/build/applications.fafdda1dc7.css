@@ -5,6 +5,9 @@
 @media (prefers-reduced-motion: no-preference) { .js [data-scrub] { --p: 0; } }
 
 /* Applications: the Uninstaller's plan, leftovers arriving row by row. */
+/* The plan is much taller than its copy: the copy starts level with the plan and stays beside it while it is read. */
+#uninstall .split { align-items: start; }
+@media (min-width: 1069px) { #uninstall .lockup { position: sticky; top: calc(var(--chrome-h) + 40px); } }
 .plan { min-width: 0; border-radius: var(--radius-m); background: var(--surface); padding: 12px 12px 24px; box-shadow: 0 0 0 1px var(--line); }
 .plan__crop { min-width: 0; }
 .plan__crop img { width: 100%; border-radius: var(--radius-s); }

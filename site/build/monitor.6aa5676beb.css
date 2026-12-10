@@ -33,7 +33,7 @@
    static one; the pinned version scrubs towards it and lays the question over the window. */
 .mn-proc { --scene-length: 360vh; }
 .mn-proc .scene__stage { padding: var(--section-pad) 0; }
-.mn-proc__layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; width: var(--content); margin-inline: auto; }
+.mn-proc__layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; width: var(--content); margin-inline: auto; }
 .mn-proc__text > * + * { margin-top: 20px; }
 .mn-proc__foot { max-width: 34em; color: var(--fg-2); }
 .mn-tm {

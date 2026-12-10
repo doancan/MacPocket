@@ -6,25 +6,20 @@
   "intro": "How to check the download yourself, what each feature sends and where, and every permission with the reason it is asked."
 }
 -->
-    <section class="scene pv-chain" id="chain" data-scene aria-labelledby="pv-chain-title">
-      <div class="scene__stage">
-        <div class="layer pv-chain__layer">
-          <div class="lockup">
-            <h2 class="headline" id="pv-chain-title">From source to your Mac, signed at every step</h2>
-            <p class="intro">A release is built from the public repository by a workflow you can read, and checked again after it is published.</p>
-          </div>
-          <div class="pv-track">
-          <ol class="pv-links">
-            <li class="pv-link pv-link--1"><span class="pv-link__dot" aria-hidden="true">1</span><h3 class="pv-link__name">Public source</h3><p class="pv-link__text">The code and the release workflow are in the repository, under the MIT License.</p></li>
-            <li class="pv-link pv-link--2"><span class="pv-link__dot" aria-hidden="true">2</span><h3 class="pv-link__name">Developer ID signature</h3><p class="pv-link__text">The app and every component inside it are signed by one Apple team, with the hardened runtime on.</p></li>
-            <li class="pv-link pv-link--3"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple notarization</h3><p class="pv-link__text">Apple scans the app and the disk image, and the notarization ticket is stapled to both.</p></li>
-            <li class="pv-link pv-link--4"><span class="pv-link__dot" aria-hidden="true">4</span><h3 class="pv-link__name">SHA-256 checksums</h3><p class="pv-link__text">A <code>SHA256SUMS</code> file is published next to the disk image and the archive.</p></li>
-            <li class="pv-link pv-link--5"><span class="pv-link__dot" aria-hidden="true">5</span><h3 class="pv-link__name">Signed update feed</h3><p class="pv-link__text">The update feed and the archive carry an EdDSA signature. The app refuses an unsigned feed.</p></li>
-            <li class="pv-link pv-link--6"><span class="pv-link__dot" aria-hidden="true">6</span><h3 class="pv-link__name">Verified before it is unpacked</h3><p class="pv-link__text">The archive’s signature is checked before the update is unpacked.</p></li>
-          </ol>
-          <span class="pv-rail" aria-hidden="true"><i class="pv-rail__fill"></i></span>
-          </div>
+    <section class="section" id="chain" aria-labelledby="pv-chain-title">
+      <div class="wrap">
+        <div class="lockup">
+          <h2 class="headline" id="pv-chain-title">From source to your Mac, signed at every step</h2>
+          <p class="intro">A release is built from the public repository by a workflow you can read, and checked again after it is published.</p>
         </div>
+        <ol class="pv-links">
+          <li class="pv-link"><span class="pv-link__dot" aria-hidden="true">1</span><h3 class="pv-link__name">Public source</h3><p class="pv-link__text">The code and the release workflow are in the repository, under the MIT License.</p></li>
+          <li class="pv-link"><span class="pv-link__dot" aria-hidden="true">2</span><h3 class="pv-link__name">Developer ID signature</h3><p class="pv-link__text">The app and every component inside it are signed by one Apple team, with the hardened runtime on.</p></li>
+          <li class="pv-link"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple notarization</h3><p class="pv-link__text">Apple scans the app and the disk image, and the notarization ticket is stapled to both.</p></li>
+          <li class="pv-link"><span class="pv-link__dot" aria-hidden="true">4</span><h3 class="pv-link__name">SHA-256 checksums</h3><p class="pv-link__text">A <code>SHA256SUMS</code> file is published next to the disk image and the archive.</p></li>
+          <li class="pv-link"><span class="pv-link__dot" aria-hidden="true">5</span><h3 class="pv-link__name">Signed update feed</h3><p class="pv-link__text">The update feed and the archive carry an EdDSA signature. The app refuses an unsigned feed.</p></li>
+          <li class="pv-link"><span class="pv-link__dot" aria-hidden="true">6</span><h3 class="pv-link__name">Verified before it is unpacked</h3><p class="pv-link__text">The archive’s signature is checked before the update is unpacked.</p></li>
+        </ol>
       </div>
     </section>
 

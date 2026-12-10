@@ -3,8 +3,6 @@
 /* The cable scene (.cables, .cb-*, .unplug) came from Disk & Cleanup, the rest (tl-) from the Tools page. The cable
    and the gesture map are scrubbed as they pass; the mouse cards are static. */
 
-.tl-head { max-width: 760px; }
-.tl-head .intro { margin-top: 18px; }
 .tl-crop { margin-top: 24px; }
 .tl-crop [data-crop], .tl-crop picture { display: block; }
 .tl-crop img { display: block; max-width: 100%; height: auto; border-radius: var(--radius-m); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
@@ -15,21 +13,23 @@
 .cables { --p: 1; width: var(--content); margin: 56px auto 0; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; align-items: center; }
 @media (prefers-reduced-motion: no-preference) { .js .cables { --p: 0; } }
 .cables__svg { width: 100%; height: auto; font-family: var(--font); }
-.cables__svg text { fill: var(--art-ink); font-size: 19px; letter-spacing: -.01em; }
+.cables__svg text { fill: var(--art-ink); font-size: 21px; letter-spacing: -.01em; }
 .cb-mac rect, .cb-mac path { fill: var(--art-2); }
 .cb-mac .cb-screen { fill: var(--art-bg); }
 .cb-cable { fill: none; stroke: var(--art-3); stroke-width: 4; stroke-linecap: round; }
 .cb-dock rect { fill: var(--art-2); stroke: var(--art-3); }
 .cb-line { fill: none; stroke: var(--art-3); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--k)); }
-.cb-line--1, .cb-node--1 { --k: clamp(0, (var(--p) - .1) / .2, 1); }
-.cb-line--2, .cb-node--2 { --k: clamp(0, (var(--p) - .16) / .2, 1); }
-.cb-line--3, .cb-node--3 { --k: clamp(0, (var(--p) - .22) / .2, 1); }
-.cb-line--4, .cb-node--4 { --k: clamp(0, (var(--p) - .28) / .2, 1); }
-.cb-line--5, .cb-node--5 { --k: clamp(0, (var(--p) - .34) / .2, 1); }
+/* The drawing sits in the first screen, where the scrub can begin part-way through: the lines are drawn early, so
+   the first frame is never a dock with half its devices missing. */
+.cb-line--1, .cb-node--1 { --k: clamp(0, (var(--p) - .02) / .15, 1); }
+.cb-line--2, .cb-node--2 { --k: clamp(0, (var(--p) - .07) / .15, 1); }
+.cb-line--3, .cb-node--3 { --k: clamp(0, (var(--p) - .12) / .15, 1); }
+.cb-line--4, .cb-node--4 { --k: clamp(0, (var(--p) - .17) / .15, 1); }
+.cb-line--5, .cb-node--5 { --k: clamp(0, (var(--p) - .22) / .15, 1); }
 .cb-node { opacity: var(--k); transform: translateX(calc((1 - var(--k)) * -24px)); }
 .cb-node rect { fill: var(--art-1); stroke: var(--art-2); }
-.cb-node__state { fill: var(--art-ink-2) !important; font-size: 15px !important; }
-.cb-node--busy rect { stroke: var(--art-review); stroke-opacity: clamp(0, (var(--p) - .6) / .1, 1); stroke-width: 2; }
+.cb-node__state { fill: var(--art-ink-2) !important; font-size: 17px !important; }
+.cb-node--busy rect { stroke: var(--art-review); stroke-opacity: clamp(0, (var(--p) - .4) / .1, 1); stroke-width: 2; }
 .cb-node--busy .cb-node__state { fill: var(--review) !important; }
 .unplug { padding: 28px; }
 .unplug > * + * { margin-top: 12px; }
@@ -38,8 +38,11 @@
 .unplug__alert { padding: 12px 14px; border-radius: var(--radius-s); background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--fg); font-size: 15px; box-shadow: inset 3px 0 0 var(--danger); }
 .unplug__list { font-size: 15px; }
 .unplug__list li { padding: 7px 0; border-top: 1px solid var(--line); }
+/* The port list beside its caption: in the column the crop shows at about the app's own size, not blown up. */
 .tl-cab__ports { margin-top: 72px; }
-.tl-cab__caption { max-width: 40em; color: var(--fg-2); font-size: 17px; line-height: 1.5; }
+.tl-cab__ports .tl-crop { margin-top: 0; }
+.tl-cab__caption { margin-top: 10px; color: var(--fg-2); font-size: 17px; line-height: 1.5; }
+.tl-cab__text { max-width: 30em; }
 @media (max-width: 1068px) { .cables { grid-template-columns: minmax(0, 1fr); } }
 /* On a phone the drawing would be too small to read; the panel beside it says the same. */
 @media (max-width: 734px) { .cables__svg { display: none; } .unplug { padding: 22px; } }
@@ -70,7 +73,8 @@
 .tl-in__card { display: flex; flex-direction: column; padding: 28px; }
 .tl-in__card h3 { margin-top: 20px; font-size: 21px; font-weight: 600; }
 .tl-in__card p { margin-top: 8px; color: var(--fg-2); font-size: 16px; line-height: 1.55; }
-.tl-in__icon { width: 64px; height: 64px; fill: none; stroke: var(--tint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* As tall as the Close Protection ring beside it, so both cards' headings start on one line. */
+.tl-in__icon { width: 64px; height: 120px; fill: none; stroke: var(--tint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .tl-guard { position: relative; display: grid; place-items: center; width: 120px; height: 120px; }
 .tl-guard__ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .tl-guard__base, .tl-guard__fill { fill: none; stroke-width: 8; }
