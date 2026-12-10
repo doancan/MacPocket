@@ -50,8 +50,19 @@ public enum WeatherProviderClient {
         }
     }
 
+    /// Ephemeral, no URL cache and no cookie jar: request URLs carry the user's coordinates and, for keyed providers, the API key,
+    /// so neither the requests nor their responses may reach disk.
+    public static let privateSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
+    }()
+
     public static func fetch(source: WeatherSource, location: WeatherLocation, language: String, apiKey: String? = nil,
-                             session: URLSession = .shared, at date: Date = Date()) async throws -> WeatherSnapshot {
+                             session: URLSession = privateSession, at date: Date = Date()) async throws -> WeatherSnapshot {
         let requests = try requests(source: source, location: location, language: language, apiKey: apiKey)
         var bodies: [Data] = [], nextRefresh = date.addingTimeInterval(source.refreshInterval)
         for request in requests {
@@ -100,6 +111,11 @@ private struct WeatherProviderDecoder {
         guard let value = value as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(), value.doubleValue.isFinite else { return nil }
         return value.doubleValue
     }
+    /// Provider condition codes are small integers; anything non-integral or out of range is unknown rather than a trap in `Int(_:)`.
+    private func code(_ value: Any?) -> Int? {
+        guard let value = number(value), abs(value) <= 1_000_000 else { return nil }
+        return Int(value)
+    }
     private func instant(_ value: Any?) -> Double? {
         if let value = number(value) { return (946_684_800...4_102_444_800).contains(value) ? value : nil }
         guard let text = value as? String else { return nil }
@@ -133,9 +149,9 @@ private struct WeatherProviderDecoder {
         return .init(icon: value, name: nil)
     }
     private func wmo(_ value: Any?, night: Bool = false) -> WeatherIcon? {
-        guard let code = number(value) else { return nil }
+        guard let code = code(value) else { return nil }
         let token: String
-        switch Int(code) {
+        switch code {
         case 0: token = "clear"
         case 1, 2: token = "partlycloudy"
         case 3: token = "cloudy"
@@ -267,9 +283,9 @@ private struct WeatherProviderDecoder {
             zone = object(root["location"])["tz_id"] as? String ?? zone
             let c = object(root["current"])
             func symbol(_ c: Object) -> WeatherIcon? {
-                guard let code = number(object(c["condition"])["code"]) else { return nil }
+                guard let code = code(object(c["condition"])["code"]) else { return nil }
                 let token: String
-                switch Int(code) {
+                switch code {
                 case 1000: token = "clear"
                 case 1003: token = "partlycloudy"
                 case 1006, 1009: token = "cloudy"
@@ -343,9 +359,9 @@ private struct WeatherProviderDecoder {
             let series = object(root["timelines"]), values = objects(series["hourly"])
             guard let nearest = values.last(where: { (instant($0["time"]) ?? .infinity) <= now.timeIntervalSince1970 }) ?? values.first else { throw WeatherSourceError.invalidResponse }
             func symbol(_ values: Object, daily: Bool = false) -> WeatherIcon? {
-                guard let code = number(values[daily ? "weatherCodeMax" : "weatherCode"]) else { return nil }
+                guard let code = code(values[daily ? "weatherCodeMax" : "weatherCode"]) else { return nil }
                 let token: String
-                switch Int(code) {
+                switch code {
                 case 1000: token = "clear"
                 case 1100, 1101: token = "partlycloudy"
                 case 1001, 1102: token = "cloudy"

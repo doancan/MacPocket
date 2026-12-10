@@ -134,6 +134,20 @@ final class WeatherProviderTests: XCTestCase {
         XCTAssertTrue(zero.forecast.isEmpty)
         XCTAssertThrowsError(try decode(#"{"main":{"temp":10}}"#, .openWeather))
     }
+    func testOutOfRangeConditionCodesAreUnknownInsteadOfCrashing() throws {
+        let openMeteo = try decode(#"{"current":{"temperature_2m":12,"weather_code":1e300},"hourly":{"time":["2026-11-09T21:00"],"temperature_2m":[11],"weather_code":[1e300]},"daily":{"time":["2026-11-09"],"weather_code":[-1e300]}}"#, .openMeteo)
+        XCTAssertEqual(openMeteo.current.temperature, 12)
+        let weatherAPI = try decode(#"{"current":{"temp_c":10,"condition":{"code":1e300},"is_day":1},"forecast":{"forecastday":[{"date":"2026-11-09","day":{"condition":{"code":1e300}},"hour":[]}]}}"#, .weatherAPI)
+        XCTAssertEqual(weatherAPI.current.temperature, 10)
+        let tomorrow = try decode(#"{"timelines":{"hourly":[{"time":"2026-11-09T07:00:00Z","values":{"temperature":10,"weatherCode":1e300}}],"daily":[{"time":"2026-11-10T00:00:00Z","values":{"weatherCodeMax":1e300}}]}}"#, .tomorrow)
+        XCTAssertEqual(tomorrow.current.temperature, 10)
+    }
+    func testDefaultSessionKeepsRequestsAndResponsesOffDisk() {
+        let configuration = WeatherProviderClient.privateSession.configuration
+        XCTAssertNil(configuration.urlCache)
+        XCTAssertNil(configuration.httpCookieStorage)
+        XCTAssertFalse(configuration.httpShouldSetCookies)
+    }
     func testTransportSanitizesAuthAndRateErrorsAndHonorsExpiry() async throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [WeatherHTTPFixture.self]
