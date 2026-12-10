@@ -108,10 +108,14 @@ public enum BoundedProcess {
         let pid = process.processIdentifier
         guard pid > 1 else { return }
         let children = childPIDs(of: pid)
+        // A child that exits during the grace period may hand its PID to an unrelated process, which in the root
+        // helper could be anyone's: the late SIGKILL goes only to the process started at the recorded time.
+        let stamps = children.compactMap(DarwinProcessLineageReader.stamp(of:))
         for child in children { kill(child, SIGTERM) }
         kill(pid, SIGTERM)
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + killGrace) {
-            for child in children where kill(child, 0) == 0 { kill(child, SIGKILL) }
+            let signaler = DarwinProcessSignaler()
+            for stamp in stamps { signaler.send(SIGKILL, to: stamp) }
             if process.isRunning { kill(pid, SIGKILL) }
         }
     }

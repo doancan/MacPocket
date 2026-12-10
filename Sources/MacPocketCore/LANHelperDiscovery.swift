@@ -19,6 +19,8 @@ public struct LANHelperScanRequest: Sendable {
         guard geteuid() == 0 else { throw LANHelperError.notPrivileged }
         let attached = await LANScanner.availableNetworks()
         guard attached.contains(where: { $0.interface == interface }) else { throw LANHelperError.invalidRequest }
+        // A range reached another way (a VPN tunnel) keeps its route; the scan keeps what ping found.
+        guard await LANOnLinkProbe.mayRouteOnLink(subnet: subnet, interface: interface) else { return [:] }
         let hosts = subnet.hosts.map(IPv4.text)
         guard let command = LANOnLinkProbe.command(subnet: subnet, interface: interface, hosts: hosts) else {
             throw LANHelperError.invalidRequest

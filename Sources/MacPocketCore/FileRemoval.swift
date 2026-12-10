@@ -90,8 +90,12 @@ public struct AdministratorRemover: Sendable {
     /// - Parameter launchdLabels: system-domain jobs stopped before their files go away.
     public func remove(_ urls: [URL], launchdLabels: [String] = [], prompt: String) async throws -> Outcome {
         guard !urls.isEmpty else { return Outcome(remaining: [], diagnostic: nil) }
-        for url in urls where !Self.isSafeTarget(url) { throw FileServiceError.protectedItem }
-        let arguments = ["-e", Self.script(paths: urls.map(\.path), launchdLabels: launchdLabels, prompt: prompt)]
+        // The resolved path as the file system spells it: root compares its parent byte for byte with `pwd -P`.
+        let paths = try urls.map { url in
+            guard Self.isSafeTarget(url), let canonical = existingCanonicalPath(url) else { throw FileServiceError.protectedItem }
+            return canonical
+        }
+        let arguments = ["-e", Self.script(paths: paths, launchdLabels: launchdLabels, prompt: prompt)]
         let result: BoundedProcess.Result
         do { result = try await run(arguments) }
         catch {
@@ -136,8 +140,25 @@ public struct AdministratorRemover: Sendable {
         var commands = launchdLabels.filter(Self.isValidLaunchdLabel).map {
             "/bin/launchctl bootout \(shellQuoted("system/" + $0)) >/dev/null 2>&1 || true"
         }
-        commands.append("/bin/rm -rf -- " + paths.map(shellQuoted).joined(separator: " "))
+        commands.append(removalCommand(paths: paths))
         return "do shell script \(appleScriptQuoted(commands.joined(separator: "; "))) with prompt \(appleScriptQuoted(prompt)) with administrator privileges"
+    }
+
+    /// The paths were checked before the password prompt, which can stay open for minutes; meanwhile a process of
+    /// the user could replace a folder on the way with a link to somewhere only root may delete. So root enters
+    /// each parent folder, removes the item only when that folder still resolves to the checked path, and
+    /// deletes by name inside it: a later swap of the path no longer changes which folder it works in. Each item
+    /// runs in its own subshell, so a refused one leaves the others to go ahead; the exit status reports it.
+    /// `paths` are canonical absolute paths.
+    static func removalCommand(paths: [String]) -> String {
+        let removals = paths.map { path -> String in
+            let slash = path.lastIndex(of: "/") ?? path.startIndex
+            let parent = slash == path.startIndex ? "/" : String(path[..<slash])
+            let name = String(path[path.index(after: slash)...])
+            let quotedParent = shellQuoted(parent)
+            return "(cd -P -- \(quotedParent) && [ \"$(pwd -P)\" = \(quotedParent) ] && /bin/rm -rf -- \(shellQuoted("./" + name))) || status=1"
+        }
+        return (["status=0"] + removals + ["exit $status"]).joined(separator: "; ")
     }
 
     static func isValidLaunchdLabel(_ label: String) -> Bool {
