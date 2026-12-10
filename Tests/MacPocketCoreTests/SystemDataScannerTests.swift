@@ -195,6 +195,20 @@ import MacPocketTestSupport
         if case .manual = signal.action {} else { Issue.record("expected a manual row, got \(signal.action)") }
     }
 
+    /// An app may be writing to its own folder (a database and its journal) or to an emulator's disk image, and
+    /// nothing tells whether it is running; replacing files there, or packing the folder away, can lose its writes.
+    @Test func appFoldersAndEmulatorDevicesAreNeitherShrunkNorArchived() async throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try write("Library/Containers/com.here.app/Data/db.sqlite", in: home, megabytes: 220)
+        try write(".android/avd/Pixel.avd/userdata-qemu.img", in: home, megabytes: 2)
+        let report = await scan(home: home, appName: { $0 == "com.here.app" ? "Here" : nil })
+        let app = try #require(report.items.first { $0.group == .other && $0.title == "com.here.app" })
+        let devices = try #require(report.items.first { $0.id == SystemDataCatalog.androidDevicesID })
+        #expect(app.isRemovable && !app.isShrinkable && !app.isArchivable)
+        #expect(devices.isRemovable && !devices.isShrinkable && !devices.isArchivable)
+    }
+
     @Test func foldersExplainedByAProbeAreNotReportedTwice() async throws {
         let home = try makeHome()
         defer { try? FileManager.default.removeItem(at: home) }
@@ -231,6 +245,18 @@ import MacPocketTestSupport
             }
             if case .manual = probe.action { #expect(probe.safety != .safe, "\(probe.id)") }
             if probe.safety == .manual { if case .manual = probe.action {} else { Issue.record("manual probe \(probe.id) must carry a hint") } }
+        }
+    }
+
+    /// Removal refuses these system trees whatever the row says, so a row offering to remove something there
+    /// could never do it.
+    @Test func noRemovableProbePointsIntoATreeRemovalRefuses() {
+        let refused = ["/System", "/usr", "/bin", "/sbin", "/private", "/dev", "/var", "/etc", "/tmp"]
+        for probe in SystemDataCatalog.probes() where probe.safety != .manual {
+            if case .manual = probe.action { continue }
+            for location in probe.locations {
+                #expect(!refused.contains { location == $0 || location.hasPrefix($0 + "/") }, "\(probe.id): \(location)")
+            }
         }
     }
 }
