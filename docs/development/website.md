@@ -14,14 +14,14 @@ The pages are **generated and committed**: their sources are in `site-src/`, whi
 
 | Path | Purpose |
 | --- | --- |
-| `site-src/site.json` | The registry: every page's id, URL per language and source; its name (`label`), colour (`tint`, the app's page colour) and one line (`blurb`); `parent` for a Tools group page; the sidebar `groups` the feature pages sit in, in the app's order; `families` (pages that are tabs of one app screen); and the shared chrome text per language. A page without a `source` in a language is planned: menus and footers leave it out and nothing links to it |
-| `site-src/pages/<language>/<id>.html` | The body of each page (what goes inside `<main>`, after the page header). It starts with a `<!--page {json} -->` block: `title`, `description`, `headline` and `intro` (the page header), `sections` (the strip's links, `[["#id", "Label"], …]`) and release `markers`. Directives: `{{url:PAGE}}`, `{{download}}` (the Download page once published), `{{dmg}}` (the disk image itself), `{{repository}}`, `{{crop:NAME\|ALT}}` (see [Images](#images)) and `<!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->` (the first part only when that page is published) |
+| `site-src/site.json` | The registry: every page's id, URL per language and source; its name (`label`), colour (`tint`, the app's page colour) and one line (`blurb`); `parent` for a Tools group page; `bar_label` for a shorter name in the bar; the sidebar `groups` the feature pages sit in, in the app's order; and the shared chrome text per language. A page without a `source` in a language is planned: menus and footers leave it out and nothing links to it |
+| `site-src/pages/<language>/<id>.html` | The body of each page (what goes inside `<main>`, after the page header). It starts with a `<!--page {json} -->` block: `title`, `description`, `headline` and `intro` (the page header) and release `markers`. Directives: `{{url:PAGE}}`, `{{download}}` (the Download page once published), `{{dmg}}` (the disk image itself), `{{repository}}`, `{{crop:NAME\|ALT}}` (see [Images](#images)) and `<!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->` (the first part only when that page is published) |
 | `site-src/styles/NN-<name>.css` | The stylesheet sources: `00-foundation.css` (colour tokens for light and dark, type, layout, the chrome and the shared components), then `NN-<page id>.css` per page, loaded by that page only. The page colours (`.t-<page>`: `--tint` for fills, `--tint-ink` for text) are generated from `site.json` into the shared stylesheet; `--tint-ink` is the page colour moved in lightness until it reads as text (AA) on every surface of its scheme |
-| `site-src/scripts/NN-<name>.js` | The script sources: `00-core.js` (helpers and the shared modules: Features menu, scenes, flip, reveal, counts, live readings, galleries, section strip, filters, disclosures), then `NN-<page id>.js` for a page that needs its own module. A page script runs after the core (both are deferred) and registers with `window.MacPocket.register(name, setup)` |
+| `site-src/scripts/NN-<name>.js` | The script sources: `00-core.js` (helpers and the shared modules: Features menu, scenes, flip, reveal, counts, live readings, galleries, the Light / Dark switch, filters, disclosures), `00-boot.js` (the one script in `<head>`, described under the chrome below), then `NN-<page id>.js` for a page that needs its own module. A page script runs after the core (both are deferred) and registers with `window.MacPocket.register(name, setup)` |
 | `site-src/icons.svg` | The glyphs of the page icon tiles and the chrome, drawn for the site after the app's SF Symbols. A page id is its icon's name; each page carries only the symbols it uses |
 | `site-src/crops/*.tsv` | The crops of app renders the pages show, one file per page (see [Images](#images)) |
-| `scripts/site/pages.py` | Renders a page (head, the bar with its Features menu, the section strip, the page header, the body, the "Next in {group}" card, the footer), the styles, the scripts and `sitemap.xml` |
-| `site/build/` | Generated: the shared stylesheet, each page's stylesheet and script, the core script and a one-line marker script, each named by a hash of its content (`style.<hash>.css`) so it can be cached for good. The build deletes names it no longer writes there (and generated pages that left the registry; HTML it did not generate is left alone), and `--check` fails on any such leftover |
+| `scripts/site/pages.py` | Renders a page (head, the bar with its Features menu, the page header, the body, the "Next in {group}" card, the footer), the styles, the scripts and `sitemap.xml` |
+| `site/build/` | Generated: the shared stylesheet, each page's stylesheet and script, the core script and the boot script, each named by a hash of its content (`style.<hash>.css`) so it can be cached for good. The build deletes names it no longer writes there (and generated pages that left the registry; HTML it did not generate is left alone), and `--check` fails on any such leftover |
 | `site/_headers` | Security and cache headers served by Cloudflare Pages: `/build/*` is cached for a year as `immutable`. The Content-Security-Policy allows the site's own scripts and stylesheets and nothing inline |
 | `site/_redirects` | Redirects for retired URLs. `/assets/overview.png` (an early screenshot that showed a real computer name and address) leads to the current image |
 | `site/robots.txt` | Names the sitemap |
@@ -56,15 +56,31 @@ the list of indexable pages from the same registry.
 
 How the chrome behaves:
 
-- **Bar.** Logo, *Features*, Privacy, Changelog, the language switch and Download; sticky, 56 px (48 on phones).
+- **Bar.** The only navigation bar; no page has a second one (in-page anchors still work as links). Logo; *Features*,
+  Privacy and Changelog as one segmented control, each with its icon tile (grey, blue where you are or for the open
+  panel); the language switch (TR | EN, links to the same page in each language); the Light / Dark switch; Download.
+  Sticky, 56 px (48 on phones). Narrower windows drop the tiles (under 1069 px) and the brand's name (under 901 px);
+  phones keep the logo, Download and the menu button, and the sheet carries the links and both switches.
+- **Boot script** (`00-boot.js`, the only script without `defer`, placed after the `theme-color` and `hreflang` links
+  it reads). Before the first paint it marks `<html>` as scripted, applies a stored colour scheme
+  (`<html data-theme>`, both `theme-color` metas) and, on a first visit, sends the visitor to the same page in their
+  language: Turkish when any of `navigator.languages` starts with `tr`, else English, by `location.replace` to the
+  `hreflang` alternate's path. It does not redirect when a language was chosen with a switch (any `a[data-lang]`
+  link stores it in `localStorage` as `macpocket.lang`; the redirect then never happens again), when the visit comes
+  from this site, for a crawler's user agent, when the page has no alternate, or without JavaScript. Blocked storage
+  means no choice, never an error.
+- **Colour scheme.** The site follows the system until the visitor picks Light or Dark (stored as `macpocket.theme`;
+  the switch is hidden without JavaScript). Sources write colour-scheme rules only as whole
+  `@media (prefers-color-scheme: dark|light) { selector { … } }` blocks of flat rules; the build writes each block
+  twice, for the system scheme unless a choice overrides it and for the matching choice (`themed()` in `pages.py`),
+  and fails on any other use of the query, in styles or page sources.
 - **Features menu.** A card under the bar with the three sidebar groups, each page as the app's sidebar row (tile,
   name, one line), Tools' group pages indented under Tools; on phones a sheet over the screen that also holds the
   bar's links, with Download pinned. Without JavaScript the button is a link to the same list on the home page
   (`#features`). With it, the panel opens in place, keeps keyboard focus inside (Tab wraps, arrow keys move between
   rows), and Escape, the close button or a click outside close it and return focus to the button.
-- **Section strip.** Under the bar on pages with `sections` or sibling tabs (the Disk Manager and Tools families): the
-  page's anchors, the one in view marked in the page colour. Pinned scenes start below the bar and strip
-  (`--chrome-h`). Short windows (under 560 px tall) keep only the bar sticky.
+  The panel grows out of the bar and fades (transform and opacity, reversible mid-way; a short fade with reduced
+  motion). Pinned scenes start below the bar (`--chrome-h`).
 - **Page header and Next card.** From `headline` and `intro`; Home and the Tools hub, whose first section is a pinned
   scene, write their own. Each feature page ends with the next page in the app's order.
 
@@ -89,8 +105,10 @@ name, a render, a rectangle in render pixels and the width the page shows it at.
 `scripts/site/crop-images.sh [<renders dir>]` writes `docs/assets/<name>-<width>.avif` at that width and twice it
 (even heights) plus `<name>.png` at 1x. If the render scale changes, adjust the rectangles; each tsv states its scale.
 A page shows a crop with `{{crop:<name>|<alt text>}}` (the name without `-{lang}-{theme}`): the generator writes the
-`<picture>` with the dark and light sources and the image's width and height read from the cut file, and fails when
-a variant is missing. `{{crop:<name>|<alt text>|eager}}` is for a crop in the first screen, which must not load lazily. On phones a crop keeps the app's text size and scrolls sideways inside itself.
+markup and the image's width and height read from the cut file, and fails when a variant is missing. The markup is
+one lazy `<picture data-scheme="light|dark">` per scheme; the stylesheet hides the other scheme's, and a hidden lazy
+image is never fetched, so a page downloads one scheme's files whichever way the scheme was set.
+`{{crop:<name>|<alt text>|eager}}` is for a crop in the first screen: it is fetched at high priority. On phones a crop keeps the app's text size and scrolls sideways inside itself.
 
 The script runs the test once per language, with the process language and locale set so that the text, numbers and
 units follow it, and scales the images to 2000 px wide. The test runner has no app bundle, so the test swaps
@@ -153,9 +171,10 @@ What the site does for Google Search, following [Google Search Central](https://
 - Keep both languages in step: a change to a section in one language's source belongs in the other. The Turkish pages
   keep the English pages' structure, classes and anchors, take every app label from `Resources/tr.lproj`, and write
   numbers the Turkish way (21,4 GB, %52); the scripts format numbers by the page's `lang`. Turkish copy addresses the reader as *sen*, as the app does, and calls System Data *Sistem Verisi*.
-- Colour: both schemes are first class. The site follows `prefers-color-scheme`; use only the tokens in
+- Colour: both schemes are first class, set by the system or the bar's switch. Use only the tokens in
   `00-foundation.css` (`--bg`, `--surface`, `--fg`, `--line`, `--art-*`, `--win-*`, …), `.alt` for a section on the
-  second background, and `<picture>` with a `(prefers-color-scheme: dark)` source for app crops. Check contrast in both.
+  second background, `{{crop:…}}` for app renders, and whole colour-scheme blocks for anything else (see the chrome).
+  Check contrast in both.
 - Motion: scenes animate only `transform` and `opacity`, driven by one `--p` (0..1) that the core script writes; the CSS maps it. Styles never go inline (the CSP forbids it), and every scene must read correctly at `--p: 1`, which is what visitors without JavaScript or with reduced motion get. A scene pins only in a window at least 735 px wide and 720 px tall.
 - `scripts/check/site.sh` (part of `make verify`) fails when a generated part is stale or left over, a page uses a class
   that only another page's stylesheet styles (`scripts/check/site-classes.py`), a page breaks the Content-Security-Policy (inline styles, scripts or event handlers, `data:` URLs), a page's download link stops matching the release

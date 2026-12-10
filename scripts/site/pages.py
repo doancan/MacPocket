@@ -5,9 +5,9 @@ from the app's page colours) and one line about it (`blurb`), and the app's side
 A page in a language is
   - generated when its entry names a `source` (site-src/pages/<lang>/<page>.html, the contents of <main>);
   - planned otherwise: it has a URL but is not published, so nothing links to it yet.
-A source starts with front matter (<!--page {json} -->): title, description, the page header (headline, intro), the
-section links of its strip (sections), release markers. Every generated page gets the same head, bar, Features menu,
-section strip, page header, "Next in" card and footer, all drawn from the registry, so a change to them is one change.
+A source starts with front matter (<!--page {json} -->): title, description, the page header (headline, intro), release
+markers. Every generated page gets the same head, bar, Features menu, page header, "Next in" card and footer, all
+drawn from the registry, so a change to them is one change.
 sitemap.xml is generated from the same registry, and scripts/check/site-seo.py reads it to know which pages exist.
 Styles and scripts are written to site/build/ under content-hashed names (see Assets).
 
@@ -17,7 +17,7 @@ Sources may use these directives, resolved per language:
   {{dmg}}                                     the disk image of the latest release itself, for the Download page
   {{features}}                                every feature page in the Features menu's groups, as content (home page)
   {{crop:NAME|ALT}}                           a crop of an app render (site-src/crops/*.tsv) as a light/dark <picture>;
-                                              {{crop:NAME|ALT|eager}} for one in the first screen (not lazy-loaded)
+                                              {{crop:NAME|ALT|eager}} for one in the first screen (fetched first)
   <!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->   the first part when PAGE is published, else the second (optional)
 Release markers (<!--release:NAME-->…<!--/release:NAME-->) pass through; scripts/site/build-changelog.py fills them,
 which is also the script that writes everything this module renders.
@@ -41,7 +41,7 @@ LEFTOVER = re.compile(r"\{\{[^}]*\}\}|<!--(?:if|else|/if):")
 
 FRONT_MATTER = re.compile(r"\A<!--page\s*(\{.*?\})\s*-->\n?", re.S)
 # What a page's own source may say about itself; where it lives (path, source) stays in site.json.
-PAGE_KEYS = {"title", "description", "social_description", "headline", "intro", "sections", "markers", "noindex", "lastmod"}
+PAGE_KEYS = {"title", "description", "social_description", "headline", "intro", "markers", "noindex", "lastmod"}
 
 
 def split_source(text, name):
@@ -156,8 +156,8 @@ def png_size(path):
 
 class Crops:
     """The crops of the app renders (site-src/crops/*.tsv, cut by scripts/site/crop-images.sh into docs/assets/), and
-    the <picture> markup for {{crop:NAME|ALT}}: a dark <source> and a light one, AVIF at the display width and twice it,
-    PNG fallback. Width and height come from the cut file itself, so the markup cannot drift from the image."""
+    the markup for {{crop:NAME|ALT}}: a <picture> per colour scheme, AVIF at the display width and twice it, PNG
+    fallback. Width and height come from the cut file itself, so the markup cannot drift from the image."""
 
     def __init__(self, root):
         self.assets = root / "docs" / "assets"
@@ -188,18 +188,20 @@ class Crops:
         # Phones show the crop at its natural size and let it scroll sideways (style.css), so it never shrinks to
         # unreadable; wider screens fit it to the column.
         sizes = f"(max-width: 734px) {width}px, (max-width: 1120px) 87.5vw, {width}px"
-        loading = "" if eager else ' loading="lazy"'
         # The alt text is written in HTML in the source (its entities stay as they are); only a quote would end it.
         alt_text = alt.strip().replace('"', "&quot;")
 
         def srcset(stem):
             return f"/assets/{stem}-{width}.avif {width}w, /assets/{stem}-{width * 2}.avif {width * 2}w"
-        return (f'<picture data-crop>'
-                f'<source media="(prefers-color-scheme: dark)" type="image/avif" srcset="{srcset(files["dark"])}" sizes="{sizes}">'
-                f'<source type="image/avif" srcset="{srcset(files["light"])}" sizes="{sizes}">'
-                f'<source media="(prefers-color-scheme: dark)" srcset="/assets/{files["dark"]}.png">'
-                f'<img src="/assets/{files["light"]}.png" width="{width}" height="{height}" alt="{alt_text}"{loading} decoding="async">'
-                f'</picture>')
+
+        # One picture per scheme, the other hidden by the stylesheet ([data-scheme], which follows the bar's switch as
+        # well as the system). Both are lazy: a hidden lazy image is never fetched, an eager one would be. A crop in
+        # the first screen asks for high priority instead.
+        priority = ' fetchpriority="high"' if eager else ""
+        return "".join(f'<picture data-crop data-scheme="{theme}">'
+                       f'<source type="image/avif" srcset="{srcset(files[theme])}" sizes="{sizes}">'
+                       f'<img src="/assets/{files[theme]}.png" width="{width}" height="{height}" alt="{alt_text}" loading="lazy"{priority} decoding="async">'
+                       f'</picture>' for theme in THEMES)
 
 
 # --- icons and page colours -------------------------------------------------------------------------------------
@@ -286,11 +288,39 @@ def feature_order(site):
     return [(page, group) for group in site["groups"] for page in group["pages"]]
 
 
-def other_language(site, page, lang):
-    """(href, code, name) of the language switch: the same page in the other language, else its home page."""
-    other = next(code for code in site["text"] if code != lang)
-    target = page if is_published(site, page, other) else "home"
-    return url(site, target, other), other, site["text"][lang]["other_language"]
+# The language switch lists the languages in this order (the owner's: TR | EN).
+SWITCH_ORDER = ("tr", "en")
+
+
+def language_href(site, page, code):
+    """The same page in language `code`, else that language's home page."""
+    return url(site, page if is_published(site, page, code) else "home", code)
+
+
+def language_link(site, page, lang, code, css, label=None):
+    """A link to the page in `code`; data-lang lets the boot script remember the choice when it is followed."""
+    name = site["text"][code]["language_name"]
+    here = ' aria-current="true"' if code == lang else ""
+    text = esc(label or name)
+    named = f' aria-label="{esc(label)}, {esc(name)}"' if label else ""
+    return f'<a class="{css}" href="{language_href(site, page, code)}" hreflang="{code}" lang="{code}" data-lang="{code}"{named}{here}>{text}</a>'
+
+
+def language_switch(site, page, lang):
+    """TR | EN: a link per language, the current one marked; the visible code is part of each accessible name."""
+    text = site["text"][lang]
+    items = "".join(language_link(site, page, lang, code, "seg__item", code.upper()) for code in SWITCH_ORDER if code in site["text"])
+    return f'<div class="seg seg--lang" role="group" aria-label="{esc(text["language_label"])}">{items}</div>'
+
+
+def theme_switch(site, lang):
+    """Light | Dark: buttons the core script runs (aria-pressed); hidden without JavaScript, where the page simply
+    follows the system. The stylesheet marks the scheme in use before the script runs."""
+    text = site["text"][lang]
+    items = "".join(f'<button class="seg__item seg__item--icon" type="button" data-theme-set="{scheme}" aria-pressed="false" '
+                    f'aria-label="{esc(text[scheme])}" title="{esc(text[scheme])}">{icon(glyph)}</button>'
+                    for scheme, glyph in (("light", "sun"), ("dark", "moon")))
+    return f'<div class="seg seg--theme" role="group" aria-label="{esc(text["theme_label"])}">{items}</div>'
 
 
 def current(page, target):
@@ -322,10 +352,14 @@ def features_menu(site, page, lang):
         body = "\n".join(f"          {row}" for row in rows)
         groups.append(f'      <div class="menu__group">\n        <p class="menu__title" id="{heading}">{esc(group["label"][lang])}</p>\n'
                       f'        <ul aria-labelledby="{heading}">\n{body}\n        </ul>\n      </div>')
-    href, code, name = other_language(site, page, lang)
-    extra = [f'<li><a href="{url(site, target, lang)}"{current(page, target)}>{esc(site["pages"][target]["label"][lang])}</a></li>'
+    extra = [f'<li><a href="{url(site, target, lang)}"{current(page, target)}>{tile(site, target, "sm")}'
+             f'<span class="menu__name">{esc(site["pages"][target]["label"][lang])}</span></a></li>'
              for target in ("privacy", "changelog") if is_published(site, target, lang)]
-    extra.append(f'<li><a href="{href}" hreflang="{code}" lang="{code}">{esc(name)}</a></li>')
+    rows = "\n".join(f"        {item}" for item in extra)
+    # Phones only: the bar has no room for the language and scheme switches, so the sheet carries them.
+    prefs = "".join(f'<div class="menu__pref"><span class="menu__pref-name" aria-hidden="true">{esc(label)}</span>{control}</div>'
+                    for label, control in ((text["language_label"], language_switch(site, page, lang)),
+                                           (text["theme_label"], theme_switch(site, lang))))
     return f"""  <div class="menu" id="menu" hidden>
     <nav class="menu__panel" aria-label="{esc(text['features_label'])}">
       <div class="menu__head"><p class="menu__heading">{esc(text['features'])}</p><button class="menu__close" type="button" aria-label="{esc(text['close'])}">{icon('close')}</button></div>
@@ -333,8 +367,9 @@ def features_menu(site, page, lang):
 {chr(10).join(groups)}
       </div>
       <ul class="menu__extra">
-        {chr(10).join('        ' + item for item in extra).lstrip()}
+{rows}
       </ul>
+      <div class="menu__prefs">{prefs}</div>
       <div class="menu__foot"><a class="button" href="{download_link(site, lang)}">{esc(text['download'])}</a></div>
     </nav>
   </div>"""
@@ -367,58 +402,42 @@ def feature_bands(site, lang):
     return "\n".join(bands)
 
 
+def bar_item(site, page, lang, target):
+    info = site["pages"][target]
+    label = info.get("bar_label", info["label"])[lang]
+    return (f'<li><a class="bar__item" href="{url(site, target, lang)}"{current(page, target)}>'
+            f'<span class="bar__tile" aria-hidden="true">{icon(icon_name(site, target))}</span><span>{esc(label)}</span></a></li>')
+
+
 def global_nav(site, page, lang):
+    """The one bar: brand, the Features trigger with Privacy and Changelog as one segmented control, then the
+    language and scheme switches and Download. Phones keep brand, Download and the menu button; the sheet has the rest."""
     text = site["text"][lang]
     home = url(site, "home", lang)
     features = f"{home}#features"
-    links = [f'<li><a class="bar__link" href="{url(site, target, lang)}"{current(page, target)}>{esc(site["pages"][target]["label"][lang])}</a></li>'
-             for target in ("privacy", "changelog") if is_published(site, target, lang)]
-    href, code, name = other_language(site, page, lang)
-    in_features = page in dict(feature_order(site))
-    here = ' data-current="true"' if in_features else ""
+    links = [bar_item(site, page, lang, target) for target in ("privacy", "changelog") if is_published(site, target, lang)]
+    here = ' data-current="true"' if page in dict(feature_order(site)) else ""
+    trigger = (f'<li><a class="bar__item bar__features" href="{features}" data-menu aria-controls="menu"{here}>'
+               f'<span class="bar__tile" aria-hidden="true">{icon("home")}</span><span>{esc(text["features"])}</span>'
+               f'{icon("chevron", "bar__chevron")}</a></li>')
+    items = "\n".join(f"          {item}" for item in [trigger] + links)
     return f"""  <header class="bar">
     <div class="bar__in">
       <a class="bar__brand" href="{home}" aria-label="{esc(text['home_label'])}"><img src="/assets/logo-44.png" srcset="/assets/logo-44.png 2x, /assets/logo-66.png 3x" alt="" width="22" height="22"><span>MacPocket</span></a>
       <nav class="bar__nav" aria-label="{esc(text['nav_label'])}">
-        <ul>
-          <li><a class="bar__link bar__features" href="{features}" data-menu aria-controls="menu"{here}>{esc(text['features'])}{icon('chevron', 'bar__chevron')}</a></li>
-          {chr(10).join('          ' + link for link in links).lstrip()}
+        <ul class="seg seg--nav">
+{items}
         </ul>
       </nav>
       <div class="bar__end">
-        <a class="bar__lang" href="{href}" hreflang="{code}" lang="{code}">{esc(name)}</a>
+        {language_switch(site, page, lang)}
+        {theme_switch(site, lang)}
         <a class="button button--small bar__download" href="{download_link(site, lang)}">{esc(text['download'])}</a>
         <a class="bar__menu" href="{features}" data-menu aria-controls="menu" aria-label="{esc(text['menu'])}">{icon('menu')}</a>
       </div>
     </div>
 {features_menu(site, page, lang)}
   </header>"""
-
-
-def family_of(site, page):
-    return next((members for members in site.get("families", {}).values() if page in members), None)
-
-
-def strip(site, page, lang, entry):
-    """The page's section links, in a slim strip under the bar (an "On this page" navigation), led by the sibling
-    tabs when the page is one tab of an app screen (Disk Manager, Tools)."""
-    sections = entry.get("sections") or []
-    family = family_of(site, page)
-    if not sections and not family:
-        return ""
-    text = site["text"][lang]
-    parts = []
-    if family:
-        tabs = "".join(f'<li><a href="{url(site, member, lang)}"{current(page, member)}>{esc(site["pages"][member]["label"][lang])}</a></li>'
-                       for member in family if is_published(site, member, lang))
-        parts.append(f'<ul class="strip__tabs">{tabs}</ul>')
-    if sections:
-        links = "".join(f'<li><a href="{esc(href)}">{esc(label)}</a></li>' for href, label in sections)
-        parts.append(f'<ul class="strip__links">{links}</ul>')
-    return f"""
-  <nav class="strip t-{page}" aria-label="{esc(text['on_this_page'])}">
-    <div class="strip__in">{''.join(parts)}</div>
-  </nav>"""
 
 
 def page_head(site, page, lang, entry):
@@ -484,7 +503,7 @@ def footer(site, page, lang):
             columns.append(footer_column(group["label"][lang], items))
     for title, links in text["footer_columns"]:
         columns.append(footer_column(title, [footer_link(site, lang, target, label) for target, label in links]))
-    href, code, name = other_language(site, page, lang)
+    other = next(code for code in SWITCH_ORDER if code != lang and code in site["text"])
     version = esc(text["footer_version"]).replace("{version}", "<!--release:version-->0<!--/release:version-->")
     return f"""  <footer class="foot">
     <div class="foot__card">
@@ -498,7 +517,7 @@ def footer(site, page, lang):
       </nav>
       <div class="foot__base">
         <p>{esc(text['footer_legal'])}</p>
-        <p><a href="{href}" hreflang="{code}" lang="{code}">{esc(name)}</a></p>
+        <p>{language_link(site, page, lang, other, "foot__lang")}</p>
       </div>
     </div>
   </footer>"""
@@ -506,13 +525,13 @@ def footer(site, page, lang):
 
 # --- head and page ----------------------------------------------------------------------------------------------
 
-def head(site, page, lang, entry, source_name, assets, has_strip=False):
+def head(site, page, lang, entry, source_name, assets):
     text = site["text"][lang]
     title, description = esc(entry["title"]), esc(entry.get("description", ""))
     lines = [
         "<!doctype html>",
         f"<!-- Generated from site-src/pages/{source_name} by scripts/site/build-changelog.py. Do not edit by hand. -->",
-        f'<html lang="{lang}"' + (' class="has-strip"' if has_strip else "") + ">",
+        f'<html lang="{lang}">',
         "<head>",
         '  <meta charset="utf-8">',
         '  <meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -554,9 +573,10 @@ def head(site, page, lang, entry, source_name, assets, has_strip=False):
             f'  <meta name="twitter:description" content="{social}">',
             f'  <meta name="twitter:image" content="{image}">',
         ]
-    # The marker script is the only one loaded without defer: it marks <html> as scripted before the first paint, so
-    # animated scenes never flash their end state and snap back. Everything else waits for the parsed page.
-    lines.append(f'  <script src="{assets.urls["marker"]}"></script>')
+    # The boot script is the only one loaded without defer, after the theme-color and alternate links it reads: it marks
+    # <html> as scripted (animated scenes never flash their end state), applies a chosen colour scheme and may send a
+    # first visit to the page in the visitor's language, all before the first paint. Everything else waits.
+    lines.append(f'  <script src="{assets.urls["boot"]}"></script>')
     lines.append(f'  <link rel="stylesheet" href="{assets.urls["style"]}">')
     if page in assets.page_styles:
         lines.append(f'  <link rel="stylesheet" href="{assets.page_styles[page]}">')
@@ -577,12 +597,13 @@ def render_page(root, site, page, lang, assets, crops, library):
     source_name = entry["source"]
     _, source = split_source((root / "site-src" / "pages" / source_name).read_text(encoding="utf-8"), source_name)
     body = resolve(site, source, lang, f"site-src/pages/{source_name}", crops).strip("\n")
+    if "prefers-color-scheme" in body:
+        raise ValueError(f"site-src/pages/{source_name}: a media query on the colour scheme would ignore the bar's switch")
     text = site["text"][lang]
-    section_strip = strip(site, page, lang, entry)
-    chrome = f"{global_nav(site, page, lang)}{section_strip}"
+    chrome = global_nav(site, page, lang)
     main = f"{page_head(site, page, lang, entry)}{body}{next_card(site, page, lang)}"
     end = footer(site, page, lang)
-    return f"""{head(site, page, lang, entry, source_name, assets, bool(section_strip))}
+    return f"""{head(site, page, lang, entry, source_name, assets)}
 <body class="page-{page} t-{page}">
 {sprite(library, chrome + main + end)}  <a class="skip" href="#main">{esc(text['skip'])}</a>
 {chrome}
@@ -622,17 +643,66 @@ def render_sitemap(site):
 
 FOUNDATION = "00-foundation.css"
 CORE = "00-core.js"
+BOOT = "00-boot.js"
 BUILD = "build"
 GENERATED = "/* Generated from site-src/{} by scripts/site/build-changelog.py; edit that, not this. */\n"
-MARKER = 'document.documentElement.classList.add("js");\n'
+
+
+# --- colour schemes ---------------------------------------------------------------------------------------------
+# The site follows the system's scheme until the visitor picks one with the bar's switch; the boot script then sets
+# <html data-theme="light|dark"> before the first paint. Sources keep writing plain
+#   @media (prefers-color-scheme: dark) { selector { declarations } ... }
+# and the build turns each such block into the system rule (unless a choice overrides it) plus the chosen rule, so a
+# stylesheet cannot follow one and forget the other. A block may hold only flat rules: nothing nested.
+
+SCHEME_BLOCK = re.compile(r"@media \(prefers-color-scheme: (light|dark)\) \{")
+FLAT_RULE = re.compile(r"\s*([^{}@]+?)\s*\{([^{}]*)\}\s*")
+
+
+def scoped(selectors, scope):
+    """Each selector of a list, under `scope` (a compound on :root): `:root` itself is extended, others nest in it."""
+    parts = []
+    for selector in selectors.split(","):
+        selector = " ".join(selector.split())
+        parts.append(scope + selector[5:] if selector.startswith(":root") else f"{scope} {selector}")
+    return ", ".join(parts)
+
+
+def themed(css, name):
+    """`css` with every prefers-color-scheme block written twice: for the system scheme when no choice overrides it,
+    and for the matching choice."""
+    if css.count("prefers-color-scheme") != len(SCHEME_BLOCK.findall(css)):
+        raise ValueError(f"{name}: prefers-color-scheme only as a whole block, `@media (prefers-color-scheme: dark) {{`")
+    out, at = [], 0
+    for match in SCHEME_BLOCK.finditer(css):
+        if match.start() < at:
+            raise ValueError(f"{name}: a colour-scheme block inside another")
+        depth, end = 1, match.end()
+        while depth:
+            if end >= len(css):
+                raise ValueError(f"{name}: unbalanced colour-scheme block")
+            depth += {"{": 1, "}": -1}.get(css[end], 0)
+            end += 1
+        inner = css[match.end():end - 1]
+        rules = FLAT_RULE.findall(inner)
+        if "".join(FLAT_RULE.sub("", inner).split()):
+            raise ValueError(f"{name}: a colour-scheme block may hold only flat rules")
+        scheme = match[1]
+        other = "light" if scheme == "dark" else "dark"
+        system = " ".join(f"{scoped(selectors, f':root:not([data-theme={chr(34)}{other}{chr(34)}])')} {{{body}}}" for selectors, body in rules)
+        chosen = "\n".join(f"{scoped(selectors, f':root[data-theme={chr(34)}{scheme}{chr(34)}]')} {{{body}}}" for selectors, body in rules)
+        out += [css[at:match.start()], f"@media (prefers-color-scheme: {scheme}) {{ {system} }}\n{chosen}"]
+        at = end
+    out.append(css[at:])
+    return "".join(out)
 
 
 def per_page(root, site, folder, suffix, shared):
     """{page id: source}: site-src/<folder>/NN-<page id><suffix>, every file but the shared one. A stray or misnamed
-    file fails the build instead of silently doing nothing."""
+    file fails the build instead of silently doing nothing. `shared` names the files every page loads."""
     found = {}
     for path in sorted((root / "site-src" / folder).glob(f"*{suffix}")):
-        if path.name == shared:
+        if path.name in shared:
             continue
         number, _, page = path.name[: -len(suffix)].partition("-")
         if not number.isdigit() or page not in site["pages"]:
@@ -653,19 +723,23 @@ class Assets:
     """The site's styles and scripts under site/build/, named by content so they are cached immutably:
       style      site-src/styles/00-foundation.css plus the page colours, loaded by every page
       <page>     site-src/styles/NN-<page>.css and site-src/scripts/NN-<page>.js, loaded by that page only
-      marker     one line that marks <html> as scripted, the only script loaded before the first paint
-      core       site-src/scripts/00-core.js, deferred; page scripts register with it (window.MacPocket)."""
+      boot       site-src/scripts/00-boot.js, the only script loaded before the first paint: marks <html> as scripted,
+                 applies a chosen colour scheme and picks the visitor's language
+      core       site-src/scripts/00-core.js, deferred; page scripts register with it (window.MacPocket).
+    Every stylesheet goes through themed(), so its colour-scheme blocks also answer the bar's switch."""
 
     def __init__(self, root, site):
         self.files, self.urls, self.page_styles, self.page_scripts = {}, {}, {}, {}
         styles = root / "site-src" / "styles"
         scripts = root / "site-src" / "scripts"
-        self.add("style", "style", ".css", GENERATED.format(f"styles/{FOUNDATION}") + (styles / FOUNDATION).read_text(encoding="utf-8") + tint_css(site))
-        self.add("marker", "js", ".js", MARKER)
+        foundation = (styles / FOUNDATION).read_text(encoding="utf-8") + tint_css(site)
+        self.add("style", "style", ".css", GENERATED.format(f"styles/{FOUNDATION}") + themed(foundation, FOUNDATION))
+        self.add("boot", "boot", ".js", GENERATED.format(f"scripts/{BOOT}") + (scripts / BOOT).read_text(encoding="utf-8"))
         self.add("core", "core", ".js", GENERATED.format(f"scripts/{CORE}") + (scripts / CORE).read_text(encoding="utf-8"))
-        for page, path in per_page(root, site, "styles", ".css", FOUNDATION).items():
-            self.page_styles[page] = self.add(None, page, ".css", GENERATED.format(f"styles/{path.name}") + path.read_text(encoding="utf-8"))
-        for page, path in per_page(root, site, "scripts", ".js", CORE).items():
+        for page, path in per_page(root, site, "styles", ".css", {FOUNDATION}).items():
+            css = themed(path.read_text(encoding="utf-8"), path.name)
+            self.page_styles[page] = self.add(None, page, ".css", GENERATED.format(f"styles/{path.name}") + css)
+        for page, path in per_page(root, site, "scripts", ".js", {CORE, BOOT}).items():
             self.page_scripts[page] = self.add(None, page, ".js", GENERATED.format(f"scripts/{path.name}") + path.read_text(encoding="utf-8"))
 
     def add(self, key, name, suffix, content):
@@ -726,9 +800,6 @@ def check_registry(site):
     for page, info in site["pages"].items():
         if not re.fullmatch(r"#[0-9A-Fa-f]{6}", info.get("tint", "")):
             raise ValueError(f"site.json: {page} needs a tint (#RRGGBB)")
-    for members in site.get("families", {}).values():
-        if any(member not in site["pages"] for member in members):
-            raise ValueError(f"site.json families: unknown page in {members}")
 
 
 def self_test():
@@ -736,17 +807,16 @@ def self_test():
         "origin": "https://example.test", "download": "https://example.test/app.dmg", "repository": "https://example.test/repo",
         "groups": [{"id": "a", "label": {"en": "Group A", "tr": "A"}, "pages": ["feature", "later"]},
                    {"id": "b", "label": {"en": "Group B", "tr": "B"}, "pages": ["tool", "tool-part"]}],
-        "families": {"tools": ["tool", "tool-part"]},
-        "text": {lang: {"skip": "s", "nav_label": "n", "menu": "m", "home_label": "h", "download": "Download", "other_language": "o",
+        "text": {lang: {"skip": "s", "nav_label": "n", "menu": "m", "home_label": "h", "download": "Download", "language_name": {"en": "English", "tr": "Türkçe"}[lang],
+                        "language_label": "L", "theme_label": "A", "light": "Light", "dark": "Dark",
                         "footer_label": "f", "footer_columns": [["Get", [["page:download", "D"], ["github:/issues", "I"]]]],
                         "footer_version": "Version {version}", "footer_legal": "l", "social_image": "/i.png", "social_image_alt": "a",
                         "locale": "x", "feed_title": "t", "features": "Features", "features_label": "Features", "close": "c",
-                        "next_in": "Next in {group}", "on_this_page": "On this page", "tool_groups": "g"} for lang in ("en", "tr")},
+                        "next_in": "Next in {group}", "tool_groups": "g"} for lang in ("en", "tr")},
         "pages": {
             "home": {"label": {"en": "Home", "tr": "Ana"}, "tint": "#0A5CFF", "en": {"path": "/", "source": "x"}, "tr": {"path": "/tr/", "source": "x"}},
             "feature": {"label": {"en": "Feature", "tr": "Özellik"}, "tint": "#00A6C8", "blurb": {"en": "Does a thing", "tr": "b"},
-                        "en": {"path": "/feature/", "source": "y", "title": "T", "description": "D", "headline": "H & co", "intro": "I",
-                               "sections": [["#one", "One"]]}, "tr": {"path": "/tr/ozellik/"}},
+                        "en": {"path": "/feature/", "source": "y", "title": "T", "description": "D", "headline": "H & co", "intro": "I"}, "tr": {"path": "/tr/ozellik/"}},
             "later": {"label": {"en": "Later", "tr": "Sonra"}, "tint": "#22A55B", "blurb": {"en": "b", "tr": "b"}, "en": {"path": "/later/"}},
             "tool": {"label": {"en": "Tool", "tr": "Araç"}, "tint": "#5F6B7E", "blurb": {"en": "b", "tr": "b"}, "en": {"path": "/tool/", "source": "t"}},
             "tool-part": {"label": {"en": "Part", "tr": "Parça"}, "tint": "#2563EB", "blurb": {"en": "b", "tr": "b"}, "parent": "tool",
@@ -785,13 +855,13 @@ def self_test():
     assert 'href="/feature/" aria-current="page"' in nav and 'href="/later/"' not in nav, "unpublished pages stay out of the menu"
     assert 'class="menu__sub"><a href="/tool/part/"' in nav, "a tool group is indented under its parent"
     assert nav.count('data-menu aria-controls="menu"') == 2 and 'href="/#features"' in nav, "without JS the triggers lead to the home list"
-    assert 'href="/tr/" hreflang="tr"' in nav, "the switch falls back to the other language's home page"
+    assert 'href="/tr/" hreflang="tr" lang="tr" data-lang="tr" aria-label="TR, Türkçe">TR</a>' in nav, "the switch falls back to the other language's home page"
+    assert 'data-lang="en" aria-label="EN, English" aria-current="true">EN</a>' in nav, "the current language is marked"
+    assert nav.index('data-lang="tr"') < nav.index('data-lang="en"'), "TR | EN"
+    assert nav.count('data-theme-set="dark" aria-pressed="false"') == 2, "the scheme switch is in the bar and the sheet"
     assert 'href="https://example.test/app.dmg">Download<' in nav, "download falls back to the file"
 
-    assert 'aria-label="On this page"' in strip(site, "feature", "en", site["pages"]["feature"]["en"])
-    tabs = strip(site, "tool-part", "en", site["pages"]["tool-part"]["en"])
-    assert '<ul class="strip__tabs"><li><a href="/tool/">Tool</a></li><li><a href="/tool/part/" aria-current="page">Part</a>' in tabs, tabs
-    assert strip(site, "privacy", "en", site["pages"]["privacy"]["en"]) == ""
+    assert "strip" not in nav, "one bar only: no section strip"
 
     head_markup = page_head(site, "feature", "en", site["pages"]["feature"]["en"])
     assert "<h1 class=\"phead__title\">H &amp; co</h1>" in head_markup and "#i-feature" in head_markup
@@ -824,6 +894,19 @@ def self_test():
     assert readable("#5F6B7E", LIGHT_SURFACE, True) == "#5F6B7E", "a colour that already reads is kept"
     assert ".t-feature { --tint: #00A6C8; --tint-ink: #" in tint_css(site)
 
+    css = themed("a { b: c; }\n@media (prefers-color-scheme: dark) { :root { --x: 1; } .b, .c d { --y: 2; } }\nz {}", "t")
+    assert ':root:not([data-theme="light"]) { --x: 1; }' in css and ':root:not([data-theme="light"]) .c d { --y: 2; }' in css, css
+    assert ':root[data-theme="dark"] { --x: 1; }' in css and ':root[data-theme="dark"] .b, :root[data-theme="dark"] .c d' in css, css
+    assert css.startswith("a { b: c; }") and css.endswith("z {}") and css.count("prefers-color-scheme") == 1
+    assert ':root[data-theme="light"] .e' in themed("@media (prefers-color-scheme: light) { .e { f: g; } }", "t")
+    for broken in ("@media (prefers-color-scheme: dark) { @media (x) { a { b: c; } } }", "@media (prefers-color-scheme: dark) { a { b: c; }",
+                   "@media (prefers-color-scheme: dark) and (min-width: 1px) { a { b: c; } }"):
+        try:
+            themed(broken, "t")
+        except ValueError:
+            continue
+        raise AssertionError(f"themed accepted {broken!r}")
+
     assert hashed("core", ".js", "a") != hashed("core", ".js", "b") and hashed("core", ".js", "a").startswith("/build/core.")
 
     sitemap = render_sitemap(site)
@@ -843,7 +926,8 @@ def self_test():
         crops = Crops(root)
         markup = resolve(site, "{{crop:shot|A “quoted” card}}", "en", "t", crops)
         assert 'width="300" height="100"' in markup and 'alt="A “quoted” card"' in markup and "&amp;amp;" not in resolve(site, "{{crop:shot|A &amp; B}}", "en", "t", crops) and "shot-en-dark-600.avif 600w" in markup, markup
-        assert 'loading="lazy"' in markup and 'loading=' not in resolve(site, "{{crop:shot|A|eager}}", "en", "t", crops)
+        assert markup.count('loading="lazy"') == 2 and 'data-scheme="dark"' in markup and "prefers-color-scheme" not in markup
+        assert resolve(site, "{{crop:shot|A|eager}}", "en", "t", crops).count('fetchpriority="high"') == 2
         (root / "site" / "build").mkdir(parents=True)
         for name, text in (("build/old.1.css", ""), ("old/index.html", GENERATED_PAGE + "x -->"), ("google1.html", "verify")):
             (root / "site" / name).parent.mkdir(parents=True, exist_ok=True)

@@ -8,7 +8,11 @@
       "nav_label": "Main",
       "home_label": "MacPocket home",
       "download": "Download",
-      "other_language": "Türkçe",
+      "language_name": "English",
+      "language_label": "Language",
+      "theme_label": "Appearance",
+      "light": "Light",
+      "dark": "Dark",
       "footer_label": "Footer",
       "footer_columns": [
         [
@@ -78,7 +82,6 @@
       "close": "Close",
       "features_label": "Features",
       "next_in": "Next in {group}",
-      "on_this_page": "On this page",
       "all_features": "All features",
       "tool_groups": "Groups of tools"
     },
@@ -87,7 +90,11 @@
       "nav_label": "Ana menü",
       "home_label": "MacPocket ana sayfa",
       "download": "İndir",
-      "other_language": "English",
+      "language_name": "Türkçe",
+      "language_label": "Dil",
+      "theme_label": "Görünüm",
+      "light": "Açık",
+      "dark": "Koyu",
       "footer_label": "Alt menü",
       "footer_columns": [
         [
@@ -157,7 +164,6 @@
       "close": "Kapat",
       "features_label": "Özellikler",
       "next_in": "Sıradaki: {group}",
-      "on_this_page": "Bu sayfada",
       "all_features": "Tüm özellikler",
       "tool_groups": "Araç grupları"
     }
@@ -492,6 +498,10 @@
         "en": "Privacy & Trust",
         "tr": "Gizlilik ve Güven"
       },
+      "bar_label": {
+        "en": "Privacy",
+        "tr": "Gizlilik"
+      },
       "en": {
         "path": "/privacy/",
         "source": "en/privacy.html"
@@ -521,6 +531,10 @@
       "label": {
         "en": "Changelog",
         "tr": "Değişiklik günlüğü"
+      },
+      "bar_label": {
+        "en": "Changelog",
+        "tr": "Değişiklikler"
       },
       "en": {
         "path": "/changelog/",
@@ -589,19 +603,5 @@
         "ssh"
       ]
     }
-  ],
-  "families": {
-    "disk": [
-      "disk-manager",
-      "disk-cleaner",
-      "space-map"
-    ],
-    "tools": [
-      "tools",
-      "tools-desktop",
-      "tools-display-sound",
-      "tools-input-devices",
-      "tools-system"
-    ]
-  }
+  ]
 }

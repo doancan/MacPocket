@@ -1,0 +1,78 @@
+/* MacPocket boot script: the only script in <head> without defer, so it runs before the first paint. It
+     - marks <html> as scripted (.js), so animated states are hidden by the stylesheet only when the core script runs;
+     - applies the colour scheme the visitor chose with the bar's switch (<html data-theme>, theme-color), else the
+       stylesheet follows the system;
+     - sends a first visit to the same page in the visitor's language (any tr* language: Turkish, else English), once
+       and only when nothing says otherwise: no language chosen with the switch yet, not arriving from this site, not
+       a crawler, and the page has that language (its <link rel="alternate" hreflang>, read from the head above).
+   Choices live in localStorage; storage that is blocked or full means no choice and no redirect, never an error.
+   The core script uses window.MacPocketPrefs to apply and save a new scheme. */
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  root.classList.add("js");
+
+  var THEME_KEY = "macpocket.theme";
+  var LANG_KEY = "macpocket.lang";
+  var THEMES = { light: true, dark: true };
+  var LANGS = { en: true, tr: true };
+  // Search engines render pages with scripts; a language redirect there would hide one language from the index.
+  var CRAWLER = /bot|crawl|spider|slurp|preview|facebookexternalhit|lighthouse/i;
+
+  function read(key) {
+    try { return window.localStorage.getItem(key); } catch (error) { return null; }
+  }
+  function save(key, value) {
+    try { window.localStorage.setItem(key, value); return true; } catch (error) { return false; }
+  }
+
+  // The theme-color metas carry each scheme's canvas for their media query; a choice paints both with its own.
+  var metas = Array.prototype.slice.call(document.querySelectorAll('meta[name="theme-color"]'));
+  var canvas = {};
+  metas.forEach(function (meta) {
+    var scheme = /dark/.test(meta.media) ? "dark" : "light";
+    canvas[scheme] = meta.content;
+  });
+  function applyTheme(theme) {
+    if (!THEMES[theme]) return;
+    root.setAttribute("data-theme", theme);
+    metas.forEach(function (meta) { if (canvas[theme]) meta.content = canvas[theme]; });
+  }
+  applyTheme(read(THEME_KEY));
+
+  // A language link (bar, menu sheet, footer) records the choice before the browser follows it.
+  function onLanguageLink(event) {
+    var link = event.target && event.target.closest ? event.target.closest("a[data-lang]") : null;
+    if (link && LANGS[link.getAttribute("data-lang")]) save(LANG_KEY, link.getAttribute("data-lang"));
+  }
+  document.addEventListener("click", onLanguageLink, true);
+  document.addEventListener("auxclick", onLanguageLink, true);
+
+  function fromThisSite() {
+    if (!document.referrer) return false;
+    try { return new URL(document.referrer).origin === location.origin; } catch (error) { return false; }
+  }
+  function preferred() {
+    var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+    for (var i = 0; i < list.length; i += 1) if (/^tr\b/i.test(list[i])) return "tr";
+    return "en";
+  }
+  function redirect() {
+    if (read(LANG_KEY) || fromThisSite() || CRAWLER.test(navigator.userAgent)) return;
+    var wanted = preferred();
+    if (wanted === root.lang) return;
+    var link = document.querySelector('link[rel="alternate"][hreflang="' + wanted + '"]');
+    if (!link) return;
+    // The alternates are absolute production URLs; only their path is used, so a preview or local copy stays put.
+    var path = new URL(link.href, location.href).pathname;
+    if (path === location.pathname) return;
+    root.classList.add("is-leaving");
+    location.replace(path + location.search + location.hash);
+  }
+  redirect();
+
+  window.MacPocketPrefs = {
+    theme: function () { return root.getAttribute("data-theme"); },
+    setTheme: function (theme) { applyTheme(theme); save(THEME_KEY, theme); }
+  };
+})();
