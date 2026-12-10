@@ -3,7 +3,7 @@
    window would be: headline on the left, the sentence and the buttons beside it, so the first screen holds the copy,
    the readings and the top of the screen with no empty band between them. */
 /* The hero starts under the translucent bar, so a pinned stage is pinned from the first frame. */
-.hero { --scene-length: 220vh; margin-top: calc(-1 * var(--bar-h)); }
+.hero { --scene-length: 190vh; margin-top: calc(-1 * var(--bar-h)); }
 .hero .scene__stage { padding: calc(var(--chrome-h) + 36px) 0 64px; gap: 40px; justify-items: center; }
 .hero__lead { display: grid; gap: 40px; width: var(--content); position: relative; z-index: 3; }
 .hero__copy {
@@ -146,15 +146,16 @@ main .hero__eyebrow a:hover { color: var(--fg); }
   .js .hero .scene__stage { position: relative; height: auto; overflow: visible; }
   .js .hero .scene__stage > .layer { grid-area: auto; }
 }
-/* The timeline, in scroll progress --p: the copy leaves (.03 to .2) while the screen rises from right under the
-   readings (0 to .32), which fly into its menu bar on the same beat; the window opens (.3 to .42), its tiles follow
-   row by row (to about .63), the caption last (.62 to .7). The rest of the pinned length is the finished screen, held
-   briefly before the page moves on; the stage itself starts right under the bar. */
+/* The timeline, in scroll progress --p: the copy leaves first (.02 to .12) while the screen rises from right under
+   the readings (0 to .4), which fly into its menu bar on the same beat, so they land together. The window is open
+   from the start, its first row already in place, so the screen is never an empty desktop; the other rows follow
+   (to about .32), the caption last (.34 to .42). The rest of the pinned length is the finished screen, held briefly before the
+   page moves on; the stage itself starts right under the bar. */
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
   .js .hero .scene__stage { padding: 0; gap: 0; }
   .js .hero__lead { align-self: start; margin-top: calc(var(--chrome-h) + clamp(32px, 7vh, 72px)); pointer-events: none; }
   .js .hero__copy {
-    --k: clamp(0, (var(--p) - .03) / .17, 1);
+    --k: clamp(0, (var(--p) - .02) / .1, 1);
     opacity: calc(1 - var(--k)); transform: translateY(calc(var(--k) * -48px)); pointer-events: auto;
   }
   .js .hero.is-past .hero__copy { visibility: hidden; }
@@ -162,10 +163,10 @@ main .hero__eyebrow a:hover { color: var(--fg); }
   /* The readings, large, right under the copy. Each label and value flies to its twin in the menu bar. */
   .js .slab {
     display: flex; align-items: end; gap: clamp(28px, 4.4vw, 72px); font-size: clamp(40px, 5.4vw, 84px); color: var(--fg);
-    opacity: calc(1 - clamp(0, (var(--p) - .31) / .04, 1));
+    opacity: calc(1 - clamp(0, (var(--p) - .39) / .03, 1));
   }
   .js .slab [data-flip] {
-    --k: clamp(0, (var(--p) - .02) / .30, 1);
+    --k: clamp(0, var(--p) / .4, 1);
     transform-origin: 0 0;
     transform: translate(calc(var(--k) * var(--dx, 0) * 1px), calc(var(--k) * var(--dy, 0) * 1px)) scale(calc(1 + var(--k) * (var(--s, 1) - 1)));
   }
@@ -175,20 +176,20 @@ main .hero__eyebrow a:hover { color: var(--fg); }
 
   /* The screen starts with its top edge right under the readings (the dock, measured) and rises into place. */
   .js .hero .screen {
-    --k: clamp(0, var(--p) / .32, 1);
+    --k: clamp(0, var(--p) / .4, 1);
     align-self: center; margin-top: calc(var(--chrome-h) * .5);
     transform: translateY(calc((1 - var(--k)) * var(--dy, 0) * 1px)) scale(calc(.94 + .06 * var(--k)));
   }
-  .js .menubar__status > * { opacity: clamp(0, (var(--p) - .3) / .04, 1); }
+  .js .menubar__status > * { opacity: clamp(0, (var(--p) - .38) / .03, 1); }
   .js .window {
-    --k: clamp(0, (var(--p) - .3) / .12, 1);
-    opacity: var(--k); transform: translateY(calc((1 - var(--k)) * 22%)) scale(calc(.94 + .06 * var(--k)));
+    --k: clamp(0, var(--p) / .14, 1);
+    transform: translateY(calc((1 - var(--k)) * 22%)) scale(calc(.94 + .06 * var(--k)));
   }
   .js .tile {
-    --k: clamp(0, (var(--p) - .38 - var(--row, 0) * .06 - var(--col, 0) * .016) / .08, 1);
+    --k: clamp(0, (var(--p) + .16 - var(--row, 0) * .16 - var(--col, 0) * .02) / .1, 1);
     opacity: var(--k); transform: translateY(calc((1 - var(--k)) * 1.6em)) scale(calc(.95 + .05 * var(--k)));
   }
-  .js .hero__caption { align-self: end; margin-bottom: 3vh; z-index: 3; opacity: clamp(0, (var(--p) - .62) / .08, 1); }
+  .js .hero__caption { align-self: end; margin-bottom: 3vh; z-index: 3; opacity: clamp(0, (var(--p) - .34) / .08, 1); }
 }
 
 /* Cascade order of the tiles: row by row, left to right. */

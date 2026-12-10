@@ -53,7 +53,7 @@
   --ctl-bg: #fff; --ctl-hover: #f6f7f9; --ctl-press: #e9ebef; --ctl-ink: #1b1c20; --ctl-ink-2: #4a505c;
   --ctl-ring: 0 0 0 .5px rgba(0, 0, 0, .14), 0 .5px 1.5px rgba(0, 0, 0, .1);
   --ctl-on-bg: #e6edfd; --ctl-on-ink: #0047cc; --ctl-on-ring: 0 0 0 1px rgba(10, 92, 255, .32);
-  --glass: rgba(255, 255, 255, .84); --glass-solid: #fff; --glass-ring: 0 0 0 .5px rgba(0, 0, 0, .16);
+  --glass: rgba(255, 255, 255, .94); --glass-solid: #fff; --glass-ring: 0 0 0 .5px rgba(0, 0, 0, .16);
   --glass-shadow: 0 2px 6px rgba(15, 20, 40, .06), 0 14px 40px rgba(15, 20, 40, .16);
   --win-bg: #f4f5f8; --win-sidebar: #eff1f5; --win-tile: #fff; --win-fg: #1b1c20; --win-fg-2: #5c6270;
   --win-fill: rgba(0, 0, 0, .06); --win-edge: rgba(0, 0, 0, .1); --win-good: #1a7f37;
@@ -75,7 +75,7 @@
     --ctl-bg: #2a2c33; --ctl-hover: #31333b; --ctl-press: #383a43; --ctl-ink: #f2f3f5; --ctl-ink-2: #c3c6cf;
     --ctl-ring: 0 0 0 .5px rgba(255, 255, 255, .1), inset 0 .5px 0 rgba(255, 255, 255, .08), 0 1px 2px rgba(0, 0, 0, .4);
     --ctl-on-bg: #233357; --ctl-on-ink: #a9c6ff; --ctl-on-ring: 0 0 0 1px rgba(107, 158, 255, .42);
-    --glass: rgba(37, 39, 46, .86); --glass-solid: #25272e; --glass-ring: 0 0 0 .5px rgba(255, 255, 255, .14);
+    --glass: rgba(37, 39, 46, .95); --glass-solid: #25272e; --glass-ring: 0 0 0 .5px rgba(255, 255, 255, .14);
     --glass-shadow: 0 2px 6px rgba(0, 0, 0, .3), 0 18px 48px rgba(0, 0, 0, .5);
     --win-bg: #121317; --win-sidebar: #16171c; --win-tile: #1c1d23; --win-fg: #f2f3f5; --win-fg-2: #a3a7b3;
     --win-fill: rgba(255, 255, 255, .08); --win-edge: rgba(255, 255, 255, .1); --win-good: #30d158;
