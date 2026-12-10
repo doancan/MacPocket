@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// One address line of `/etc/hosts`. A line commented out with `#` that still parses as an entry is a
@@ -211,10 +212,20 @@ public struct HostsFile: Equatable, Sendable {
     }
 
     public static func isValidAddress(_ text: String) -> Bool {
+        // inet_pton stops at a NUL, so a space, line break or other control character after it would pass.
+        guard text.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else { return false }
         var v4 = in_addr(), v6 = in6_addr()
-        // IPv6 zone ids (fe80::1%lo0) are allowed in hosts.
-        let bare = text.split(separator: "%", maxSplits: 1).first.map(String.init) ?? text
-        return inet_pton(AF_INET, text, &v4) == 1 || inet_pton(AF_INET6, bare, &v6) == 1
+        if inet_pton(AF_INET, text, &v4) == 1 { return true }
+        // IPv6 zone ids (fe80::1%lo0) are allowed in hosts. The zone is an interface name: anything else after
+        // the `%` (a space, a `#`, a line break) would add fields or lines to the file.
+        let parts = text.split(separator: "%", maxSplits: 1, omittingEmptySubsequences: false)
+        if parts.count == 2, !isValidZone(parts[1]) { return false }
+        return inet_pton(AF_INET6, String(parts[0]), &v6) == 1
+    }
+
+    private static func isValidZone(_ zone: Substring) -> Bool {
+        (1...15).contains(zone.utf8.count)
+            && zone.utf8.allSatisfy { (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) }
     }
 
     public static func isValidHostname(_ text: String) -> Bool {
@@ -241,13 +252,29 @@ public enum HostsWriteError: Error, LocalizedError, Equatable, Sendable {
 public enum HostsWriter {
     public static let backupPath = "/etc/hosts.macpocket-backup"
 
-    /// The shell command run as root. `cat >` keeps the file's owner and mode; the previous file is backed up
-    /// first and the DNS cache flushed so the change applies at once. `source` is a path MacPocket created.
-    public static func command(source: String) throws -> String {
+    /// Where root keeps its own copy of the new file until it is checked; a folder only root can write to.
+    static let rootTemporaryTemplate = "/private/etc/macpocket-hosts.XXXXXX"
+
+    /// The shell command run as root. `source` is a file MacPocket wrote, but in the user's temporary folder,
+    /// where any of the user's processes could change it while the password prompt is open. Root therefore
+    /// copies it into a file of its own (refusing a link), writes nothing unless that copy has the digest
+    /// MacPocket computed before the prompt, and then writes only the copy. `cat >` keeps the file's owner and
+    /// mode; the previous file is backed up first and the DNS cache flushed so the change applies at once.
+    /// The command holds no double quotes or backslashes, as `AdministratorShell` requires.
+    public static func command(source: String, sha256: String) throws -> String {
         guard source.range(of: #"^/[A-Za-z0-9/._-]+$"#, options: .regularExpression) != nil
         else { throw HostsWriteError.failed(code: -1, message: source) }
-        return "/bin/cp -p /etc/hosts \(backupPath) && /bin/cat \(source) > /etc/hosts"
+        guard sha256.utf8.count == 64, sha256.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
+        else { throw HostsWriteError.failed(code: -1, message: sha256) }
+        return "copy=$(/usr/bin/mktemp \(rootTemporaryTemplate)) || exit 1; trap '/bin/rm -f $copy' EXIT; "
+            + "[ ! -L \(source) ] && [ -f \(source) ] && /bin/cat \(source) > $copy"
+            + " && [ $(/usr/bin/openssl dgst -sha256 -r < $copy | /usr/bin/cut -c 1-64) = \(sha256) ]"
+            + " && /bin/cp -p /etc/hosts \(backupPath) && /bin/cat $copy > /etc/hosts"
             + " && /usr/bin/dscacheutil -flushcache && /usr/bin/killall -HUP mDNSResponder"
+    }
+
+    static func sha256(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     /// Writes `text` to `/etc/hosts` after the system administrator prompt.
@@ -256,7 +283,7 @@ public enum HostsWriter {
             .appendingPathComponent("macpocket-hosts-\(UUID().uuidString).txt")
         try text.write(to: source, atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: source) }
-        try await run(try command(source: source.path))
+        try await run(try command(source: source.path, sha256: sha256(text)))
     }
 
     public static var backupText: String? { try? String(contentsOfFile: backupPath, encoding: .utf8) }

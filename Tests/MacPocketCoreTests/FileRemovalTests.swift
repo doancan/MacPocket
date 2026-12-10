@@ -87,8 +87,8 @@ final class FileRemovalTests: XCTestCase {
         XCTAssertTrue(results.allSatisfy(\.succeeded))
         let recorded = await calls.all
         XCTAssertEqual(recorded.count, 1, "One password prompt for every denied item")
-        XCTAssertTrue(recorded[0].joined().contains(a.path) && recorded[0].joined().contains(b.path))
-        XCTAssertFalse(recorded[0].joined().contains(c.path))
+        XCTAssertTrue(recorded[0].joined().contains("'./a'") && recorded[0].joined().contains("'./b'"))
+        XCTAssertFalse(recorded[0].joined().contains("'./c'"))
     }
 
     func testDeclinedAdministratorPromptReportsFailureAndKeepsFile() async throws {
@@ -114,6 +114,38 @@ final class FileRemovalTests: XCTestCase {
         XCTAssertEqual(AdministratorRemover.shellQuoted("a'b"), "'a'\\''b'")
         XCTAssertEqual(AdministratorRemover.appleScriptQuoted("a\"b\\"), "\"a\\\"b\\\\\"")
         XCTAssertTrue(script.contains("with prompt \"Say \\\"hi\\\"\""))
+    }
+
+    /// The password prompt can stay open for minutes; a folder on the way to the item may be swapped for a link
+    /// meanwhile. Root removes the item only from inside the parent folder it validated.
+    func testRootRemovalStaysInTheValidatedFolder() async throws {
+        let root = try fixture()
+        func run(_ paths: [String]) async throws -> BoundedProcess.Result {
+            try await BoundedProcess.run("/bin/sh", ["-c", AdministratorRemover.removalCommand(paths: paths)], timeout: 10)
+        }
+        let parent = root.appendingPathComponent("parent")
+        let names = ["plain", "-it's a \"name\"", "Çöp ğüşı", "Cafe\u{301}"]
+        for name in names {
+            try FileManager.default.createDirectory(at: parent.appendingPathComponent(name + "/nested"), withIntermediateDirectories: true)
+        }
+        let paths = try names.map { try XCTUnwrap(existingCanonicalPath(parent.appendingPathComponent($0))) }
+        let removed = try await run(paths)
+        XCTAssertEqual(removed.status, 0, removed.errorOutput)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: parent.path), [])
+
+        let victim = root.appendingPathComponent("victim")
+        try FileManager.default.createDirectory(at: victim.appendingPathComponent("item"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: parent.appendingPathComponent("item"), withIntermediateDirectories: true)
+        let other = root.appendingPathComponent("other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        let validated = try XCTUnwrap(existingCanonicalPath(parent.appendingPathComponent("item")))
+        let untouched = try XCTUnwrap(existingCanonicalPath(other))
+        try FileManager.default.removeItem(at: parent)
+        try FileManager.default.createSymbolicLink(at: parent, withDestinationURL: victim)
+        let refused = try await run([validated, untouched])
+        XCTAssertNotEqual(refused.status, 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: victim.appendingPathComponent("item").path), "The link target survives")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: other.path), "One refused item does not stop the others")
     }
 
     func testTrashModeNeverFallsBackToAnAdministratorDelete() async throws {
