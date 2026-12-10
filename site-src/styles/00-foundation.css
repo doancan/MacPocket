@@ -280,6 +280,8 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 
 .bar__end { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .bar__menu { display: none; }
+/* Narrow windows: the mark is the way home, so the Home button gives its room to the other links (Turkish needs it). */
+@media (max-width: 819px) { .bar__list > li:first-child { display: none; } }
 /* Phones: the mark, which leads home, and the menu button; the sheet carries the links, GitHub, the language, the
    appearance and Download. */
 @media (max-width: 734px) {

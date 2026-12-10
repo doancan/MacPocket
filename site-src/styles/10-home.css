@@ -159,9 +159,10 @@ main .hero__version:hover { color: var(--fg); text-decoration: underline; }
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
   .js .hero .scene__stage { padding: 0; gap: 0; }
   .js .hero__lead { align-self: start; margin-top: calc(var(--chrome-h) + clamp(14px, 2.6vh, 28px)); pointer-events: none; }
+  /* The copy rides up ahead of the rising screen and fades on the way, so no empty band opens between them. */
   .js .hero__copy {
-    --k: clamp(0, (var(--p) - .02) / .1, 1);
-    opacity: calc(1 - var(--k)); transform: translateY(calc(var(--k) * -48px)); pointer-events: auto;
+    --k: clamp(0, (var(--p) - .04) / .2, 1);
+    opacity: calc(1 - var(--k)); transform: translateY(calc(clamp(0, var(--p) / .3, 1) * -34vh)); pointer-events: auto;
   }
   .js .hero.is-past .hero__copy { visibility: hidden; }
 

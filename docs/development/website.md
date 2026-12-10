@@ -5,7 +5,7 @@ drive the Features menu, the scroll scenes and the demos. Every page is complete
 every scene shows its finished state. English lives at `/`, Turkish at `/tr/`.
 
 The site looks like a precise Mac utility: the app's greys (`PocketPlatform.swift`) in a measured surface ramp in light
-and dark, a toolbar of push buttons, menus of one translucent material, the brand blue as the only colour of the shared
+and dark, a flat toolbar, menus of one translucent material, the brand blue as the only colour of the shared
 chrome, and each feature page in the app's colour for that page, with the app's icon tile in its header. The pages follow the app's sidebar: **Your Mac** (System Monitor, Benchmark, Power, Stats
 Bar), **Maintenance** (Disk Manager, Disk Cleaner, Space Map, Applications, Tools and its four group pages,
 Developer) and **Connection** (Network, SSH Manager), plus Home, Privacy & Trust, Download and the changelog.
@@ -58,14 +58,17 @@ How the chrome behaves:
 
 - **Bar.** The only navigation bar; no page has a second one (in-page anchors still work as links). Drawn as a Mac
   window's toolbar: a translucent strip (the material is the bar's `::before`, so the menus inside it can blur what is
-  under them and the phone sheet is not cut to the bar's height) with macOS push buttons, all 32 px tall (44 on touch
-  screens), each a faint top-lit fill with a hairline and an inner highlight, one 16 px glyph size throughout. In
-  order: Home (a house), *Features* ▾, Privacy and Changelog, each with its glyph, where you are (and Features on a
-  feature page) in the brand's tint; then the GitHub mark, the Language menu (a globe) and the Appearance menu (a sun
-  or a moon, after the scheme in use, chosen by the stylesheet so it is right before any script). There is no logo and
-  no Download in the bar: the app's icon leads Home's hero, and Download is the hero's button, the footer's, the
-  sheet's and /download/. Sticky, 52 px. Phones keep Home and the menu button, and the sheet (titled Menu) carries
-  the links, GitHub, the language, the appearance and Download.
+  under them and the phone sheet is not cut to the bar's height). It opens with the MacPocket mark on the page's
+  left edge: the app icon at 22 px and the name, a signature rather than a button, linking to Home in the page's
+  language (`aria-label` "MacPocket home" / "MacPocket ana sayfa"). Then flat toolbar buttons, all 32 px tall (44 on
+  touch screens) with one 16 px glyph size: nothing at rest, a grey fill under the pointer and when pressed or open,
+  and where you are (and Features on a feature page) a flat brand-blue tint with blue text and a heavier weight, so the
+  state is not colour alone. In order: Home (`i-home`, a house), *Features* ▾ (`i-grid`), Privacy and Changelog;
+  then the GitHub mark, the Language menu (a globe) and the Appearance menu (a sun or a moon, after the scheme in
+  use, chosen by the stylesheet so it is right before any script). No Download in the bar: it is the hero's button,
+  the footer's, the sheet's and /download/. Sticky, 52 px. Under 820 px the Home button gives way (the mark leads
+  home); phones keep the mark and the menu button, and the sheet (titled Menu) carries the links, GitHub, the
+  language, the appearance and Download.
 - **Language and Appearance menus.** Each opens under its button as a Mac menu: a title, then rows with a check on the
   current choice; the row under the pointer or the keyboard takes the brand blue. Language lists English and Türkçe
   (links to this page in each language, `aria-current` on the one shown); Appearance offers Light, Dark and System
@@ -95,9 +98,18 @@ How the chrome behaves:
   with reduced transparency) and grow from their button (transform and opacity as a class, so a reversal half-way
   turns back from where it is; they leave faster than they arrive; a short fade with reduced motion). On phones each
   sidebar group is an inset list on a card. Pinned scenes start below the bar (`--chrome-h`); a scene right under
-  the page header starts at the top of its stage rather than in its middle.
-- **Page header and Next card.** From `headline` and `intro`; Home and the Tools hub, whose first section is a pinned
-  scene, write their own. Each feature page ends with the next page in the app's order.
+  the page header starts at the top of its stage rather than in its middle, and the header then drops its bottom
+  space, so the first content sits about 80 px under the intro, as it does under a header followed by a section.
+- **Page header and Next card.** From `headline` and `intro`: the page's icon tile, its name in the page colour, the
+  headline and one sentence, centred on the same axis as Home's hero and starting 40 px under the bar (28 on phones).
+  Home and the Tools hub, whose first section is a pinned scene, write their own on the same grid.
+- **Home hero.** One centred column: the app icon (112 px, 72 on phones), the headline, one sentence, Download with
+  "Version x.y.z" under it, then a strip of six Stats Bar readings drawn as the app's menu bar items draw them
+  (`MenuBarConfiguration.swift`, `AIUsageMenuBarImage`): CPU, RAM, DISK free, the weather glyph with the temperature,
+  Keep Awake's cup with the time left, and AI quotas as each provider's mark followed by the quota left (`62%`, the
+  app's default "remaining" mode), accounts parted by a dot; sample values only, no account names. On scroll the
+  copy rides up and fades as the drawn Mac rises, and each reading flies to its own slot in the drawn menu bar (phones
+  keep four: the disk and AI items are left out). Each feature page ends with the next page in the app's order.
 
 ## Images
 
