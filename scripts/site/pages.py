@@ -251,10 +251,10 @@ def contrast(a, b):
     return (high + 0.05) / (low + 0.05)
 
 
-# The darkest surface text sits on in light mode (--bg-alt, the second section background) and the lightest in dark
+# The darkest surface text sits on in light mode (--surface, a card on the page) and the lightest in dark
 # mode (--surface-2, a raised part on a card). A page's text colour clears AA on both, so it is safe on every surface
 # in between. Keep these equal to those tokens in 00-foundation.css.
-LIGHT_SURFACE, DARK_SURFACE = "#E3E6EB", "#2C2E36"
+LIGHT_SURFACE, DARK_SURFACE = "#EBEBEE", "#393A42"
 TEXT_CONTRAST = 4.6
 
 
@@ -630,7 +630,7 @@ def head(site, page, lang, entry, source_name, assets, preload=""):
     return "\n".join(lines)
 
 
-LIGHT_CANVAS, DARK_CANVAS = "#ECEDF1", "#121317"
+LIGHT_CANVAS, DARK_CANVAS = "#FFFFFF", "#202126"
 
 
 EAGER_CROP = re.compile(r'<picture data-crop data-scheme="(light|dark)"><source type="image/avif" srcset="([^"]+)" sizes="([^"]+)">'

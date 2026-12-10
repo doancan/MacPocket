@@ -35,26 +35,26 @@
 @media (max-width: 734px) { :root { --section-pad: 88px; --text: 89vw; } }
 
 /* Colour follows the visitor's system setting, or the scheme chosen in the bar's Appearance menu. The surfaces are a
-   measured ramp, so a card always stands off what it sits on (each step at least 1.15:1 in luminance, plus a 9 %
-   hairline, plus a soft shadow on light cards):
-     light  page #ECEDF1, second sections #E3E6EB, cards white, raised parts #F1F2F5
-     dark   the app's greys: page #121317, second sections #18191E, cards #25272E, raised parts #2C2E36 (never black)
-   .alt marks a section on the second background, to separate neighbours; its cards keep the card colour. --art-*
+   measured ramp, so a card always stands off what it sits on (at least 1.15:1 in luminance, plus a 9 % hairline, plus
+   a soft shadow on light cards):
+     light  neutral, no blue cast: page white, cards #EBEBEE; second sections #EDEDF0 with white cards; raised #F6F6F8
+     dark   a soft mid-dark grey, not charcoal: page #202126, second sections #26272D, cards #303138, raised #393A42
+   .alt marks a section on the second background, to separate neighbours; --surface-alt is the card colour there. --art-*
    colour drawings (SVG scenes, the HTML Mac); --win-* and --mb-* the drawn app window and menu bar, which use the app's
    own surfaces. --ctl-* are the bar's buttons, drawn as macOS push buttons; --glass-* the menus' material. */
 :root {
-  --bg: #ecedf1; --bg-alt: #e3e6eb; --surface: #fff; --surface-alt: #fff; --surface-2: #f1f2f5;
-  --fg: #1b1c20; --fg-2: #5c6270; --fg-3: #5c6270; --line: rgba(0, 0, 0, .09); --line-strong: rgba(0, 0, 0, .16);
+  --bg: #fff; --bg-alt: #ededf0; --surface: #ebebee; --surface-alt: #fff; --surface-2: #f6f6f8;
+  --fg: #1b1c20; --fg-2: #5b5c64; --fg-3: #5b5c64; --line: rgba(0, 0, 0, .09); --line-strong: rgba(0, 0, 0, .16);
   --link: #0050e0; --focus: var(--brand); --brand-ink: #0047cc;
   --safe: #1a7f37; --review: #9a4700; --manual: #5c6270; --danger: #d70015;
   --card-shadow: 0 1px 1px rgba(20, 24, 40, .04), 0 2px 10px rgba(20, 24, 40, .06);
-  --art-bg: #f1f2f5; --art-1: #e3e6ec; --art-2: #cdd2db; --art-3: #a9b0bc; --art-ink: #1b1c20; --art-ink-2: #5c6270;
+  --art-bg: #f4f4f6; --art-1: #e6e6e9; --art-2: #d1d1d6; --art-3: #aeaeb5; --art-ink: #1b1c20; --art-ink-2: #5b5c64;
   --art-safe: #34c759; --art-review: #ff9500; --art-manual: #a9b0bc; --art-blue: #0a5cff;
-  --bar-bg: rgba(236, 237, 241, .8); --bar-solid: #ecedf1;
-  --ctl-bg: #fff; --ctl-hover: #f6f7f9; --ctl-press: #e9ebef; --ctl-ink: #1b1c20; --ctl-ink-2: #4a505c;
+  --bar-bg: rgba(255, 255, 255, .82); --bar-solid: #fff;
+  --ctl-bg: #fff; --ctl-hover: #f5f5f7; --ctl-press: #ebebee; --ctl-ink: #1b1c20; --ctl-ink-2: #4a505c;
   --ctl-ring: 0 0 0 .5px rgba(0, 0, 0, .14), 0 .5px 1.5px rgba(0, 0, 0, .1);
   --ctl-on-bg: #e6edfd; --ctl-on-ink: #0047cc; --ctl-on-ring: 0 0 0 1px rgba(10, 92, 255, .32);
-  --glass: rgba(255, 255, 255, .94); --glass-solid: #fff; --glass-ring: 0 0 0 .5px rgba(0, 0, 0, .16);
+  --glass: rgba(255, 255, 255, .985); --glass-solid: #fff; --glass-ring: 0 0 0 .5px rgba(0, 0, 0, .16);
   --glass-shadow: 0 2px 6px rgba(15, 20, 40, .06), 0 14px 40px rgba(15, 20, 40, .16);
   --win-bg: #f4f5f8; --win-sidebar: #eff1f5; --win-tile: #fff; --win-fg: #1b1c20; --win-fg-2: #5c6270;
   --win-fill: rgba(0, 0, 0, .06); --win-edge: rgba(0, 0, 0, .1); --win-good: #1a7f37;
@@ -64,18 +64,18 @@
 }
 @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) {
     --brand-hover: #2a72ff; --brand-press: #0a5cff;
-    --bg: #121317; --bg-alt: #18191e; --surface: #25272e; --surface-alt: #25272e; --surface-2: #2c2e36;
+    --bg: #202126; --bg-alt: #26272d; --surface: #303138; --surface-alt: #303138; --surface-2: #393a42;
     --fg: #f2f3f5; --fg-2: #a3a7b3; --fg-3: #a3a7b3; --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .18);
-    --link: #6b9eff; --focus: #6b9eff; --brand-ink: #a9c6ff;
+    --link: #7aa8ff; --focus: #7aa8ff; --brand-ink: #a9c6ff;
     --safe: #30d158; --review: #ff9f0a; --manual: #a3a7b3; --danger: #ff6961;
-    --card-shadow: 0 1px 2px rgba(0, 0, 0, .3);
-    --art-bg: #1c1d23; --art-1: #25272e; --art-2: #30323a; --art-3: #4a4d57; --art-ink: #f2f3f5; --art-ink-2: #a3a7b3;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, .22);
+    --art-bg: #26272d; --art-1: #303138; --art-2: #3a3b43; --art-3: #52545d; --art-ink: #f2f3f5; --art-ink-2: #a3a7b3;
     --art-safe: #30d158; --art-review: #ff9f0a; --art-manual: #6e727d; --art-blue: #3b7bff;
-    --bar-bg: rgba(18, 19, 23, .78); --bar-solid: #121317;
-    --ctl-bg: #2a2c33; --ctl-hover: #31333b; --ctl-press: #383a43; --ctl-ink: #f2f3f5; --ctl-ink-2: #c3c6cf;
+    --bar-bg: rgba(32, 33, 38, .82); --bar-solid: #202126;
+    --ctl-bg: #2f3037; --ctl-hover: #363740; --ctl-press: #3d3e47; --ctl-ink: #f2f3f5; --ctl-ink-2: #c3c6cf;
     --ctl-ring: 0 0 0 .5px rgba(255, 255, 255, .1), inset 0 .5px 0 rgba(255, 255, 255, .08), 0 1px 2px rgba(0, 0, 0, .4);
     --ctl-on-bg: #233357; --ctl-on-ink: #a9c6ff; --ctl-on-ring: 0 0 0 1px rgba(107, 158, 255, .42);
-    --glass: rgba(37, 39, 46, .95); --glass-solid: #25272e; --glass-ring: 0 0 0 .5px rgba(255, 255, 255, .14);
+    --glass: rgba(48, 49, 56, .985); --glass-solid: #303138; --glass-ring: 0 0 0 .5px rgba(255, 255, 255, .14);
     --glass-shadow: 0 2px 6px rgba(0, 0, 0, .3), 0 18px 48px rgba(0, 0, 0, .5);
     --win-bg: #121317; --win-sidebar: #16171c; --win-tile: #1c1d23; --win-fg: #f2f3f5; --win-fg-2: #a3a7b3;
     --win-fill: rgba(255, 255, 255, .08); --win-edge: rgba(255, 255, 255, .1); --win-good: #30d158;
@@ -84,18 +84,18 @@
   } }
 :root:where([data-theme="dark"]) {
     --brand-hover: #2a72ff; --brand-press: #0a5cff;
-    --bg: #121317; --bg-alt: #18191e; --surface: #25272e; --surface-alt: #25272e; --surface-2: #2c2e36;
+    --bg: #202126; --bg-alt: #26272d; --surface: #303138; --surface-alt: #303138; --surface-2: #393a42;
     --fg: #f2f3f5; --fg-2: #a3a7b3; --fg-3: #a3a7b3; --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .18);
-    --link: #6b9eff; --focus: #6b9eff; --brand-ink: #a9c6ff;
+    --link: #7aa8ff; --focus: #7aa8ff; --brand-ink: #a9c6ff;
     --safe: #30d158; --review: #ff9f0a; --manual: #a3a7b3; --danger: #ff6961;
-    --card-shadow: 0 1px 2px rgba(0, 0, 0, .3);
-    --art-bg: #1c1d23; --art-1: #25272e; --art-2: #30323a; --art-3: #4a4d57; --art-ink: #f2f3f5; --art-ink-2: #a3a7b3;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, .22);
+    --art-bg: #26272d; --art-1: #303138; --art-2: #3a3b43; --art-3: #52545d; --art-ink: #f2f3f5; --art-ink-2: #a3a7b3;
     --art-safe: #30d158; --art-review: #ff9f0a; --art-manual: #6e727d; --art-blue: #3b7bff;
-    --bar-bg: rgba(18, 19, 23, .78); --bar-solid: #121317;
-    --ctl-bg: #2a2c33; --ctl-hover: #31333b; --ctl-press: #383a43; --ctl-ink: #f2f3f5; --ctl-ink-2: #c3c6cf;
+    --bar-bg: rgba(32, 33, 38, .82); --bar-solid: #202126;
+    --ctl-bg: #2f3037; --ctl-hover: #363740; --ctl-press: #3d3e47; --ctl-ink: #f2f3f5; --ctl-ink-2: #c3c6cf;
     --ctl-ring: 0 0 0 .5px rgba(255, 255, 255, .1), inset 0 .5px 0 rgba(255, 255, 255, .08), 0 1px 2px rgba(0, 0, 0, .4);
     --ctl-on-bg: #233357; --ctl-on-ink: #a9c6ff; --ctl-on-ring: 0 0 0 1px rgba(107, 158, 255, .42);
-    --glass: rgba(37, 39, 46, .95); --glass-solid: #25272e; --glass-ring: 0 0 0 .5px rgba(255, 255, 255, .14);
+    --glass: rgba(48, 49, 56, .985); --glass-solid: #303138; --glass-ring: 0 0 0 .5px rgba(255, 255, 255, .14);
     --glass-shadow: 0 2px 6px rgba(0, 0, 0, .3), 0 18px 48px rgba(0, 0, 0, .5);
     --win-bg: #121317; --win-sidebar: #16171c; --win-tile: #1c1d23; --win-fg: #f2f3f5; --win-fg-2: #a3a7b3;
     --win-fill: rgba(255, 255, 255, .08); --win-edge: rgba(255, 255, 255, .1); --win-good: #30d158;
@@ -602,46 +602,46 @@ a.pop__item { grid-template-columns: 16px 1fr; }
 }
 
 /* Page colours, generated from site-src/site.json (tint) by scripts/site/pages.py. */
-.t-home { --tint: #0A5CFF; --tint-ink: #0054FA; }
-.t-monitor { --tint: #00A6C8; --tint-ink: #006F86; }
-.t-benchmark { --tint: #E5484D; --tint-ink: #C71C22; }
-.t-power { --tint: #FF8A00; --tint-ink: #995300; }
-.t-stats-bar { --tint: #3B7BFF; --tint-ink: #0052FA; }
-.t-disk-manager { --tint: #22A55B; --tint-ink: #187440; }
-.t-disk-cleaner { --tint: #22A55B; --tint-ink: #187440; }
-.t-space-map { --tint: #22A55B; --tint-ink: #187440; }
-.t-applications { --tint: #7B5CFF; --tint-ink: #623DFF; }
-.t-tools { --tint: #5F6B7E; --tint-ink: #5B6678; }
-.t-tools-desktop { --tint: #2563EB; --tint-ink: #1558E9; }
-.t-tools-display-sound { --tint: #D9467A; --tint-ink: #BD275C; }
-.t-tools-input-devices { --tint: #7A5AF8; --tint-ink: #643FF7; }
-.t-tools-system { --tint: #0087A8; --tint-ink: #006E89; }
-.t-developer { --tint: #D6457F; --tint-ink: #BC2964; }
-.t-network { --tint: #5E5CE6; --tint-ink: #514FE4; }
-.t-ssh { --tint: #22A55B; --tint-ink: #187440; }
-.t-privacy { --tint: #0A5CFF; --tint-ink: #0054FA; }
-.t-download { --tint: #0A5CFF; --tint-ink: #0054FA; }
-.t-changelog { --tint: #0A5CFF; --tint-ink: #0054FA; }
-.t-not-found { --tint: #0A5CFF; --tint-ink: #0054FA; }
-@media (prefers-color-scheme: dark) { :where(:root:not([data-theme="light"])) .t-home { --tint-ink: #5E94FF; } :where(:root:not([data-theme="light"])) .t-monitor { --tint-ink: #00A6C8; } :where(:root:not([data-theme="light"])) .t-benchmark { --tint-ink: #EB7276; } :where(:root:not([data-theme="light"])) .t-power { --tint-ink: #FF8A00; } :where(:root:not([data-theme="light"])) .t-stats-bar { --tint-ink: #6195FF; } :where(:root:not([data-theme="light"])) .t-disk-manager { --tint-ink: #24AD60; } :where(:root:not([data-theme="light"])) .t-disk-cleaner { --tint-ink: #24AD60; } :where(:root:not([data-theme="light"])) .t-space-map { --tint-ink: #24AD60; } :where(:root:not([data-theme="light"])) .t-applications { --tint-ink: #9C85FF; } :where(:root:not([data-theme="light"])) .t-tools { --tint-ink: #8D98A9; } :where(:root:not([data-theme="light"])) .t-tools-desktop { --tint-ink: #6B95F1; } :where(:root:not([data-theme="light"])) .t-tools-display-sound { --tint-ink: #E3759B; } :where(:root:not([data-theme="light"])) .t-tools-input-devices { --tint-ink: #9D86FA; } :where(:root:not([data-theme="light"])) .t-tools-system { --tint-ink: #00A4CC; } :where(:root:not([data-theme="light"])) .t-developer { --tint-ink: #E175A0; } :where(:root:not([data-theme="light"])) .t-network { --tint-ink: #8E8DED; } :where(:root:not([data-theme="light"])) .t-ssh { --tint-ink: #24AD60; } :where(:root:not([data-theme="light"])) .t-privacy { --tint-ink: #5E94FF; } :where(:root:not([data-theme="light"])) .t-download { --tint-ink: #5E94FF; } :where(:root:not([data-theme="light"])) .t-changelog { --tint-ink: #5E94FF; } :where(:root:not([data-theme="light"])) .t-not-found { --tint-ink: #5E94FF; } }
-:where(:root[data-theme="dark"]) .t-home { --tint-ink: #5E94FF; }
-:where(:root[data-theme="dark"]) .t-monitor { --tint-ink: #00A6C8; }
-:where(:root[data-theme="dark"]) .t-benchmark { --tint-ink: #EB7276; }
+.t-home { --tint: #0A5CFF; --tint-ink: #0257FF; }
+.t-monitor { --tint: #00A6C8; --tint-ink: #00738B; }
+.t-benchmark { --tint: #E5484D; --tint-ink: #CE1D23; }
+.t-power { --tint: #FF8A00; --tint-ink: #9E5600; }
+.t-stats-bar { --tint: #3B7BFF; --tint-ink: #0557FF; }
+.t-disk-manager { --tint: #22A55B; --tint-ink: #187641; }
+.t-disk-cleaner { --tint: #22A55B; --tint-ink: #187641; }
+.t-space-map { --tint: #22A55B; --tint-ink: #187641; }
+.t-applications { --tint: #7B5CFF; --tint-ink: #6642FF; }
+.t-tools { --tint: #5F6B7E; --tint-ink: #5E6A7D; }
+.t-tools-desktop { --tint: #2563EB; --tint-ink: #1C5CEA; }
+.t-tools-display-sound { --tint: #D9467A; --tint-ink: #C4285F; }
+.t-tools-input-devices { --tint: #7A5AF8; --tint-ink: #6A46F7; }
+.t-tools-system { --tint: #0087A8; --tint-ink: #00708C; }
+.t-developer { --tint: #D6457F; --tint-ink: #C22B67; }
+.t-network { --tint: #5E5CE6; --tint-ink: #5755E5; }
+.t-ssh { --tint: #22A55B; --tint-ink: #187641; }
+.t-privacy { --tint: #0A5CFF; --tint-ink: #0257FF; }
+.t-download { --tint: #0A5CFF; --tint-ink: #0257FF; }
+.t-changelog { --tint: #0A5CFF; --tint-ink: #0257FF; }
+.t-not-found { --tint: #0A5CFF; --tint-ink: #0257FF; }
+@media (prefers-color-scheme: dark) { :where(:root:not([data-theme="light"])) .t-home { --tint-ink: #78A5FF; } :where(:root:not([data-theme="light"])) .t-monitor { --tint-ink: #00B5DA; } :where(:root:not([data-theme="light"])) .t-benchmark { --tint-ink: #EE898C; } :where(:root:not([data-theme="light"])) .t-power { --tint-ink: #FF8A00; } :where(:root:not([data-theme="light"])) .t-stats-bar { --tint-ink: #78A4FF; } :where(:root:not([data-theme="light"])) .t-disk-manager { --tint-ink: #27BE69; } :where(:root:not([data-theme="light"])) .t-disk-cleaner { --tint-ink: #27BE69; } :where(:root:not([data-theme="light"])) .t-space-map { --tint-ink: #27BE69; } :where(:root:not([data-theme="light"])) .t-applications { --tint-ink: #AA97FF; } :where(:root:not([data-theme="light"])) .t-tools { --tint-ink: #9DA6B5; } :where(:root:not([data-theme="light"])) .t-tools-desktop { --tint-ink: #82A6F4; } :where(:root:not([data-theme="light"])) .t-tools-display-sound { --tint-ink: #E78AAB; } :where(:root:not([data-theme="light"])) .t-tools-input-devices { --tint-ink: #AB97FB; } :where(:root:not([data-theme="light"])) .t-tools-system { --tint-ink: #00B4E0; } :where(:root:not([data-theme="light"])) .t-developer { --tint-ink: #E58AAE; } :where(:root:not([data-theme="light"])) .t-network { --tint-ink: #A09EF0; } :where(:root:not([data-theme="light"])) .t-ssh { --tint-ink: #27BE69; } :where(:root:not([data-theme="light"])) .t-privacy { --tint-ink: #78A5FF; } :where(:root:not([data-theme="light"])) .t-download { --tint-ink: #78A5FF; } :where(:root:not([data-theme="light"])) .t-changelog { --tint-ink: #78A5FF; } :where(:root:not([data-theme="light"])) .t-not-found { --tint-ink: #78A5FF; } }
+:where(:root[data-theme="dark"]) .t-home { --tint-ink: #78A5FF; }
+:where(:root[data-theme="dark"]) .t-monitor { --tint-ink: #00B5DA; }
+:where(:root[data-theme="dark"]) .t-benchmark { --tint-ink: #EE898C; }
 :where(:root[data-theme="dark"]) .t-power { --tint-ink: #FF8A00; }
-:where(:root[data-theme="dark"]) .t-stats-bar { --tint-ink: #6195FF; }
-:where(:root[data-theme="dark"]) .t-disk-manager { --tint-ink: #24AD60; }
-:where(:root[data-theme="dark"]) .t-disk-cleaner { --tint-ink: #24AD60; }
-:where(:root[data-theme="dark"]) .t-space-map { --tint-ink: #24AD60; }
-:where(:root[data-theme="dark"]) .t-applications { --tint-ink: #9C85FF; }
-:where(:root[data-theme="dark"]) .t-tools { --tint-ink: #8D98A9; }
-:where(:root[data-theme="dark"]) .t-tools-desktop { --tint-ink: #6B95F1; }
-:where(:root[data-theme="dark"]) .t-tools-display-sound { --tint-ink: #E3759B; }
-:where(:root[data-theme="dark"]) .t-tools-input-devices { --tint-ink: #9D86FA; }
-:where(:root[data-theme="dark"]) .t-tools-system { --tint-ink: #00A4CC; }
-:where(:root[data-theme="dark"]) .t-developer { --tint-ink: #E175A0; }
-:where(:root[data-theme="dark"]) .t-network { --tint-ink: #8E8DED; }
-:where(:root[data-theme="dark"]) .t-ssh { --tint-ink: #24AD60; }
-:where(:root[data-theme="dark"]) .t-privacy { --tint-ink: #5E94FF; }
-:where(:root[data-theme="dark"]) .t-download { --tint-ink: #5E94FF; }
-:where(:root[data-theme="dark"]) .t-changelog { --tint-ink: #5E94FF; }
-:where(:root[data-theme="dark"]) .t-not-found { --tint-ink: #5E94FF; }
+:where(:root[data-theme="dark"]) .t-stats-bar { --tint-ink: #78A4FF; }
+:where(:root[data-theme="dark"]) .t-disk-manager { --tint-ink: #27BE69; }
+:where(:root[data-theme="dark"]) .t-disk-cleaner { --tint-ink: #27BE69; }
+:where(:root[data-theme="dark"]) .t-space-map { --tint-ink: #27BE69; }
+:where(:root[data-theme="dark"]) .t-applications { --tint-ink: #AA97FF; }
+:where(:root[data-theme="dark"]) .t-tools { --tint-ink: #9DA6B5; }
+:where(:root[data-theme="dark"]) .t-tools-desktop { --tint-ink: #82A6F4; }
+:where(:root[data-theme="dark"]) .t-tools-display-sound { --tint-ink: #E78AAB; }
+:where(:root[data-theme="dark"]) .t-tools-input-devices { --tint-ink: #AB97FB; }
+:where(:root[data-theme="dark"]) .t-tools-system { --tint-ink: #00B4E0; }
+:where(:root[data-theme="dark"]) .t-developer { --tint-ink: #E58AAE; }
+:where(:root[data-theme="dark"]) .t-network { --tint-ink: #A09EF0; }
+:where(:root[data-theme="dark"]) .t-ssh { --tint-ink: #27BE69; }
+:where(:root[data-theme="dark"]) .t-privacy { --tint-ink: #78A5FF; }
+:where(:root[data-theme="dark"]) .t-download { --tint-ink: #78A5FF; }
+:where(:root[data-theme="dark"]) .t-changelog { --tint-ink: #78A5FF; }
+:where(:root[data-theme="dark"]) .t-not-found { --tint-ink: #78A5FF; }
