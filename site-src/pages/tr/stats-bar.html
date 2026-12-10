@@ -1,11 +1,185 @@
 <!--page
 {
-  "title": "İstatistik Çubuğu · MacPocket",
-  "description": "On yedi modül, birleşik ya da ayrı, sürükle-bırakla dizilir; AI kotaları, hava durumu ve Bluetooth pilleri dahil.",
+  "title": "Mac menü çubuğu: CPU, bellek, AI kotaları · MacPocket",
+  "description": "On yedi modül, birleşik ya da ayrı, sürükle-bırakla dizilir; AI kotaları, hava durumu ve Bluetooth pilleri dahil, her biri kendi eşikleriyle.",
   "headline": "Seçtiğin değerler menü çubuğunda",
-  "intro": "On yedi modül, birleşik ya da ayrı, sürükle-bırakla dizilir; AI kotaları, hava durumu ve Bluetooth pilleri dahil."
+  "intro": "On yedi modül, birleşik ya da ayrı, sürükle-bırakla dizilir; AI kotaları, hava durumu ve Bluetooth pilleri dahil.",
+  "sections": [
+    ["#stats-bar", "Menü çubuğu"],
+    ["#editor", "Düzenleyici"],
+    ["#modules", "Modüller"],
+    ["#ai-quotas", "AI Kotaları"]
+  ]
 }
 -->
-    <section class="section">
-      <div class="wrap"><p class="body">Taslak.</p></div>
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="sb-g-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
+      <symbol id="sb-g-spark" viewBox="0 0 24 24"><path d="M12 3.5c.8 4.2 2.3 5.7 6.5 6.5-4.2.8-5.7 2.3-6.5 6.5-.8-4.2-2.3-5.7-6.5-6.5 4.2-.8 5.7-2.3 6.5-6.5z"/></symbol>
+    </svg>
+
+    <section class="scene sb-hero" id="stats-bar" data-scene aria-labelledby="sb-hero-title">
+      <div class="scene__stage">
+        <div class="layer sb-hero__layout">
+          <div class="sb-hero__text">
+            <h2 class="headline" id="sb-hero-title">Her değer ayrı bir öğe ya da hepsi tek simgenin ardında</h2>
+            <p class="intro">İstediğin modülleri aç, menü çubuğunda sıralansınlar. Düzeni Gruplu yaptığında sistem ölçümleri tek bir küçük simgede toplanır; hava durumu, AI kotaları ve saat kendi öğelerini korur.</p>
+          </div>
+          <div class="sb-desk" aria-hidden="true">
+            <div class="sb-desk__bar">
+              <span class="sb-desk__app">Finder</span>
+              <span class="sb-desk__items">
+                <span class="sb-desk__system">
+                  <span class="sb-desk__separate">
+                    <span class="sb-mb sb-i1"><small>CPU</small><b class="num">%15</b></span>
+                    <span class="sb-mb sb-i2"><small>RAM</small><b class="num">%52</b></span>
+                    <span class="sb-mb sb-mb--net sb-i3"><b class="num">↑ 301 KB/sn</b><b class="num">↓ 3,8 MB/sn</b></span>
+                    <span class="sb-mb sb-i4"><small>DİSK</small><b class="num">399 GB</b></span>
+                    <span class="sb-mb sb-i5"><small>°C</small><b class="num">47</b></span>
+                  </span>
+                  <svg class="sb-dial" viewBox="0 0 28 18"><path class="sb-dial__arc" d="M3 16a11 11 0 0 1 22 0"/><path class="sb-dial__needle" d="M14 16 18 7.5"/><circle cx="14" cy="16" r="1.8"/></svg>
+                </span>
+                <span class="sb-mb sb-mb--icon sb-i6"><svg><use href="#sb-g-sun"/></svg><b class="num">18°</b></span>
+                <span class="sb-mb sb-mb--icon sb-i7"><svg><use href="#sb-g-spark"/></svg><b class="num">%42</b></span>
+                <span class="sb-mb sb-mb--clock sb-i8"><b>Sal 10:25</b></span>
+              </span>
+            </div>
+            <ol class="sb-steps">
+              <li class="sb-step sb-step--1">Modüller açık</li>
+              <li class="sb-step sb-step--2">Gruplu</li>
+              <li class="sb-step sb-step--3">Ayrı</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animasyon: menü çubuğu öğe öğe dolar: CPU %15, RAM %52, ağ yükleme ve indirme hızları, 399 GB boş disk alanı, 47 °C sıcaklık, hava durumu 18°, AI kotaları %42 ve saat. Gruplu düzene geçince beş sistem ölçümü tek bir kadran simgesinde toplanır; hava durumu, AI kotaları ve saat yerinde kalır. Yeniden Ayrı düzene geçince her değer yine kendi öğesine sahip olur. Değerler örnektir.</p>
+    </section>
+
+    <section class="section alt sb-editor" id="editor" aria-labelledby="sb-editor-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="sb-editor-title">Sürükle-bırakla diz, her öğeye kendi görünümünü ver</h2>
+          <p class="intro">İstatistik Çubuğu sayfası menü çubuğunun canlı önizlemesini gösterir. Modülleri istediğin sıraya sürükle; her birine değerini, görünümünü, etiketini, simgesini, renk kuralını ve ondalıklarını seç.</p>
+          <ul class="sb-facts">
+            <li><b>Tüm öğeler</b>, yazı boyutunu, etiketi, simgeyi, rengi, vurgu rengini ve ondalıkları tüm öğeler için bir kerede ayarlar.</li>
+            <li><b>Yalnız simgeler</b>, her öğeyi ve açtığı panelin sekmelerini yalnızca simgesiyle gösterir.</li>
+            <li><b>Panel ayarları</b> sekme stilini, yüksekliğini, açılış sekmesini ve hangi sekmelerin görüneceğini seçer.</li>
+          </ul>
+        </div>
+        <figure class="sb-crop">
+          {{crop:stats-bar-styles|İstatistik Çubuğu düzenleyicisinde CPU öğesinin Görünüm kartı, sekiz stil: Değer (seçili), Mini grafik, Dikey çubuk, Yatay çubuk, Pasta, Halka, Çekirdekler ve Yalnız simge; her biri CPU %15 önizlemesiyle.}}
+          <figcaption class="note">İstatistik Çubuğu › CPU, Görünüm kartı</figcaption>
+        </figure>
+      </div>
+
+      <div class="mn-try wrap" data-mn-statsbar>
+        <h3 class="title mn-try__title">Gözle görülen eşikler</h3>
+        <p class="body mn-try__lead">Her modülün kendi uyarı ve kritik eşiği vardır. Birini aşınca öğe turuncu ya da kırmızı olur. CPU ile dene.</p>
+        <div class="mn-bar mn-level--warning" data-mn-bar>
+          <div class="mn-bar__strip">
+            <span class="mn-bar__items mn-bar__items--separate" data-mn-separate>
+              <span class="mn-mb mn-mb--cpu"><span class="mn-mb__label">CPU</span><span class="mn-mb__value num" data-mn-cpu-text>%82</span></span>
+              <span class="mn-mb"><span class="mn-mb__label">RAM</span><span class="mn-mb__value num">%52</span></span>
+              <span class="mn-mb mn-mb--net"><span class="num">↑ 301 KB/sn</span><span class="num">↓ 3,8 MB/sn</span></span>
+              <span class="mn-mb mn-mb--plain num">47 °C</span>
+            </span>
+            <span class="mn-bar__items mn-bar__items--grouped" data-mn-grouped>
+              <svg class="mn-dial" viewBox="0 0 28 18" aria-hidden="true"><path class="mn-dial__arc" d="M3 16a11 11 0 0 1 22 0"/><path class="mn-dial__needle" d="M14 16 14 6.5"/><circle cx="14" cy="16" r="1.8"/></svg>
+            </span>
+            <span class="mn-mb mn-mb--plain mn-mb--clock">Sal 10:25</span>
+          </div>
+        </div>
+
+        <div class="mn-controls mn-needs-js">
+          <div class="segmented" role="group" aria-label="Düzen">
+            <button type="button" data-mn-layout="separate" aria-pressed="true">Ayrı</button>
+            <button type="button" data-mn-layout="grouped" aria-pressed="false">Gruplu</button>
+          </div>
+          <div class="mn-slider">
+            <label for="mn-cpu-load">CPU yükü</label>
+            <input id="mn-cpu-load" type="range" min="0" max="100" step="1" value="82" aria-describedby="mn-cpu-status" data-mn-cpu>
+            <output aria-live="off" class="num" for="mn-cpu-load" data-mn-cpu-output>%82</output>
+          </div>
+        </div>
+
+        <div class="mn-scale" aria-hidden="true">
+          <div class="mn-scale__track"><i class="mn-scale__zone mn-scale__zone--warn"></i><i class="mn-scale__zone mn-scale__zone--crit"></i><i class="mn-scale__marker"></i></div>
+          <div class="mn-scale__ticks"><span class="mn-scale__tick mn-scale__tick--warn">Uyarı %70</span><span class="mn-scale__tick mn-scale__tick--crit">Kritik %90</span></div>
+        </div>
+        <p class="small mn-try__status" id="mn-cpu-status" role="status" data-mn-cpu-status data-normal="CPU {value} değerinde, uyarı eşiğinin altında; öğe menü çubuğunun rengini korur." data-warning="CPU {value} değerinde, uyarı eşiğinde ya da üstünde; öğe turuncu olur." data-critical="CPU {value} değerinde, kritik eşiğinde ya da üstünde; öğe kırmızı olur.">CPU %82 değerinde, uyarı eşiğinde ya da üstünde; öğe turuncu olur.</p>
+        <p class="note mn-try__note">CPU’nun varsayılan eşikleri %70 ve %90’dır; her modülün kendi eşiği vardır. Gruplu düzende sistem ölçümleri tek simgeyi paylaşır (burada bir kadran); saat gibi modüller kendi öğesini korur.</p>
+      </div>
+    </section>
+
+    <section class="section sb-modules" id="modules" aria-labelledby="sb-modules-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="sb-modules-title">On yedi modül</h2>
+        <p class="intro">Altısı Mac’in kendisini ölçer ve gruplu simgeyi paylaşabilir. Gerisi her zaman kendi öğesini korur ve her biri kendi panelini açar.</p>
+      </div>
+      <div class="sb-panels wrap">
+        <figure class="sb-panel">
+          {{crop:stats-bar-weather|Sample City için Hava durumu paneli: 17 °C ve parçalı bulutlu; nem, rüzgâr ve basınç; 08’den 14’e saatlik tahmin ve beş günlük tahmin; altta seçili kaynak.}}
+          <figcaption class="note">Hava durumu paneli</figcaption>
+        </figure>
+        <figure class="sb-panel">
+          {{crop:stats-bar-bluetooth|Bluetooth pilleri paneli: Studio Earbuds sol %82, sağ %31, kutu düşük pil işaretiyle %12; trackpad %14, şarj olan kablosuz fare %57, klavye %73.}}
+          <figcaption class="note">Bluetooth pilleri paneli. Aksesuar adları örnektir.</figcaption>
+        </figure>
+      </div>
+      <div class="sb-groups wrap">
+        <div class="sb-group">
+          <h3 class="title">Mac’in kendisi</h3>
+          <ul class="sb-list">
+            <li><b>CPU</b><span>Toplam, kullanıcı ya da sistem kullanımı veya bir dakikalık yük ortalaması.</span></li>
+            <li><b>GPU</b><span>Kullanım, işleyici yükü ya da GPU belleği.</span></li>
+            <li><b>Bellek</b><span>Kullanılan ya da boş bellek, baskı veya swap.</span></li>
+            <li><b>Disk</b><span>Boş alan, kullanılan oran, etkinlik ya da okuma ve yazma hızı.</span></li>
+            <li><b>Ağ</b><span>Yükleme ve indirme hızı, ping ya da Wi-Fi sinyali.</span></li>
+            <li><b>Güç ve Fan</b><span>Pil, kalan süre, çekilen güç, fan hızı, termal durum ya da bir sensörün sıcaklığı.</span></li>
+          </ul>
+        </div>
+        <div class="sb-group">
+          <h3 class="title">Kendi öğesiyle</h3>
+          <ul class="sb-list">
+            <li><b>Genel Bakış</b><span>Çubukta sağlık puanı, panelinde Mac’in ölçümleri.</span></li>
+            <li><b>Sağlık</b><span>Tek bir sağlık değerlendirmesi; Genel Bakış’ınkiyle aynı.</span></li>
+            <li><b>Hava durumu</b><span>Saatlik ayrıntılı tahmin paneli ve kaynak seçimi; birkaç kaynak API anahtarı istemez.</span></li>
+            <li><b>AI Kotaları</b><span>Claude, Codex ve Grok hesapları için oturum ve haftalık kotalar.</span></li>
+            <li><b>Bluetooth pilleri</b><span>AirPods sol, sağ ve kutu, Logitech aygıtları ve düşük pil uyarısı.</span></li>
+            <li><b>Uyanık tut</b><span>Menü çubuğundan başlat ve durdur. <!--if:power--><a href="{{url:power}}#keep-awake">Güç Merkezi sayfasında Uyanık Tut</a><!--/if:power--></span></li>
+            <li><b>Parlaklık ve gece modu</b><span>Ekran parlaklığı ve gün doğumu ile gün batımına göre gece modu.</span></li>
+            <li><b>Saat</b><span>Seçtiğin biçimde tarih ve saat.</span></li>
+            <li><b>Pano</b><span>Pano Geçmişi’ni açar. <!--if:tools-desktop--><a href="{{url:tools-desktop}}">Masaüstü ve Verimlilik sayfasında Pano Geçmişi</a><!--/if:tools-desktop--></span></li>
+            <li><b>Olaylar</b><span>Uyku ve uyanma, ağ kopmaları, ısınma, bellek baskısı ve disk takılıp çıkarılması, sırasıyla.</span></li>
+            <li><b>Başlatıcı</b><span>Favori uygulamalar, klasörler, dosyalar ve web adresleri bir tık uzakta.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt dv-ai" id="ai-quotas" aria-labelledby="dv-ai-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="dv-ai-title">Claude, Codex ve Grok limitleri menü çubuğunda</h2>
+          <p class="intro">Sağlayıcı başına birden çok hesap için oturum ve haftalık kotalar; yüzen bir panel ve belirlediğin eşiklerde uyarılarla. <strong>MacPocket, sağlayıcıların komut satırı araçlarının zaten açtığı oturumları kullanır ve her token’ı yalnızca o sağlayıcıya gönderir.</strong></p>
+          <p class="note">Abonelik kotaları gösterilir; API harcaması farklı olabilir.</p>
+        </div>
+        <div class="card dv-quota" data-scrub>
+          <div class="dv-acct dv-acct--low">
+            <p class="dv-acct__head"><span class="dv-acct__name">Kişisel<span>Claude</span></span><span class="dv-acct__alert">Kota azalıyor</span></p>
+            <div class="dv-meters">
+              <div class="dv-meter dv-meter--a"><p class="dv-meter__top"><span>Oturum</span><b class="num">%<span data-scrub-count="28" data-from="0.2" data-to="0.7">28</span></b></p><span class="dv-meter__track"><i class="dv-meter__fill"></i><i class="dv-meter__fill dv-meter__fill--warn"></i></span><p class="dv-meter__reset">Yenilenme: 2 sa 13 dk</p></div>
+              <div class="dv-meter dv-meter--b"><p class="dv-meter__top"><span>Haftalık</span><b class="num">%<span data-scrub-count="59" data-from="0.2" data-to="0.7">59</span></b></p><span class="dv-meter__track"><i class="dv-meter__fill"></i></span><p class="dv-meter__reset">Yenilenme: 3 gün</p></div>
+            </div>
+          </div>
+          <div class="dv-acct">
+            <p class="dv-acct__head"><span class="dv-acct__name">İş<span>Codex / ChatGPT</span></span></p>
+            <div class="dv-meters">
+              <div class="dv-meter dv-meter--c"><p class="dv-meter__top"><span>Oturum</span><b class="num">%<span data-scrub-count="82" data-from="0.2" data-to="0.7">82</span></b></p><span class="dv-meter__track"><i class="dv-meter__fill"></i></span><p class="dv-meter__reset">Yenilenme: 4 sa 40 dk</p></div>
+              <div class="dv-meter dv-meter--d"><p class="dv-meter__top"><span>Haftalık</span><b class="num">%<span data-scrub-count="91" data-from="0.2" data-to="0.7">91</span></b></p><span class="dv-meter__track"><i class="dv-meter__fill"></i></span><p class="dv-meter__reset">Yenilenme: 5 gün</p></div>
+            </div>
+          </div>
+          <p class="dv-quota__foot small">Yüzdeler kalan kotayı gösterir; kullanılan kotaya geçebilirsin. İşaretlenen ilk üç hesap menü çubuğunda görünür, tüm hesaplar panelde yer alır.</p>
+          <p class="visually-hidden">Animasyon: iki hesabın kalan kotası güncel değerine dolar. Kişisel Claude oturumu eşiğinin altında, %28’e düşer ve Kota azalıyor etiketiyle turuncuya döner.</p>
+        </div>
+      </div>
     </section>

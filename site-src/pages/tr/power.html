@@ -1,11 +1,154 @@
 <!--page
 {
-  "title": "Güç Merkezi · MacPocket",
-  "description": "Pil sağlığı, Mac’i uyanık tutan şeyler, uygulama başına enerji kullanımı, Uyanık Tut kuralları ve güç zamanlaması.",
+  "title": "Mac pil sağlığı, Uyanık Tut ve uyku engelleri · MacPocket",
+  "description": "Pil sağlığı, Mac’i uyanık tutan şeyler, uygulama başına enerji kullanımı, belirli bir saate kadar Uyanık Tut, fan profilleri ve güç zamanlaması tek yerde.",
   "headline": "Pil, uyku ve fanlar tek yerde",
-  "intro": "Pil sağlığı, Mac’i uyanık tutan şeyler, uygulama başına enerji kullanımı, Uyanık Tut kuralları ve güç zamanlaması."
+  "intro": "Pil sağlığı, Mac’i uyanık tutan şeyler, uygulama başına enerji kullanımı, Uyanık Tut kuralları ve güç zamanlaması.",
+  "sections": [
+    ["#keep-awake", "Uyanık Tut"],
+    ["#sleep", "Uyku ve enerji"],
+    ["#battery", "Pil"],
+    ["#fans", "Fanlar ve zamanlama"]
+  ]
 }
 -->
-    <section class="section">
-      <div class="wrap"><p class="body">Taslak.</p></div>
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="pw-g-cup" viewBox="0 0 24 24"><path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v2.5M11.5 3.5v2.5"/></symbol>
+      <symbol id="pw-g-battery" viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="17" height="9" rx="2.5"/><path d="M21.5 10.5v3M5.5 10.5v3"/></symbol>
+      <symbol id="pw-g-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></symbol>
+      <symbol id="pw-g-bolt" viewBox="0 0 24 24"><path d="M13 3.5 5.5 13.5H12l-1 7 7.5-10H12z"/></symbol>
+      <symbol id="pw-g-fan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.8"/><path d="M12 10.2c-1-3.2-.4-6.2 2-6.7 2.6-.5 3.4 3.3-2 6.7zM13.8 12c3.2-1 6.2-.4 6.7 2 .5 2.6-3.3 3.4-6.7-2zM12 13.8c1 3.2.4 6.2-2 6.7-2.6.5-3.4-3.3 2-6.7zM10.2 12c-3.2 1-6.2.4-6.7-2-.5-2.6 3.3-3.4 6.7 2z"/></symbol>
+      <symbol id="pw-g-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    </svg>
+
+    <section class="scene pw-awake" id="keep-awake" data-scene aria-labelledby="pw-awake-title">
+      <div class="scene__stage">
+        <div class="layer pw-awake__layout">
+          <div class="pw-awake__text">
+            <h2 class="headline" id="pw-awake-title">Belirli bir saate kadar uyanık, pil bitene kadar asla</h2>
+            <p class="intro">Uyanık Tut, boşta uykuyu 15 dakikadan 8 saate kadar, sen durdurana kadar ya da 07:05 gibi bir saate kadar erteler. <strong>Pil koruması</strong>, pille çalışırken şarj %10, %20 ya da %30’a inince oturumu bitirir ve nedenini söyler.</p>
+            <p class="small pw-awake__foot">Boşta uyku yalnızca oturum boyunca engellenir; süre dolunca veya MacPocket kapanınca geri gelir. Kalıcı bir ayar değişmez.</p>
+          </div>
+          <div class="card pw-line" aria-hidden="true">
+            <div class="pw-line__head">
+              <span class="pw-line__icon"><svg class="pw-icon"><use href="#pw-g-cup"/></svg></span>
+              <p class="pw-line__state"><b>Mac uyanık tutuluyor</b><span>07:05’e kadar · pille · Pil koruması %20</span></p>
+            </div>
+            <div class="pw-line__chart">
+              <div class="pw-line__plot">
+                <svg class="pw-line__svg" viewBox="0 0 545 120" preserveAspectRatio="none">
+                  <path class="pw-line__grid" d="M0 0.5H545M0 60.5H545M0 119.5H545"/>
+                  <path class="pw-line__limit" d="M0 96H545"/>
+                  <path class="pw-line__charge" d="M0 43 L40 47 L80 50 L120 55 L160 61 L200 66 L240 72 L280 80 L320 88 L340 96"/>
+                </svg>
+                <i class="pw-line__cover"></i>
+                <span class="pw-line__limit-label">Pil koruması %20</span>
+              </div>
+              <ul class="pw-line__axis"><li>%100</li><li>%50</li><li>%0</li></ul>
+            </div>
+            <div class="pw-line__session">
+              <span class="pw-line__planned"></span>
+              <span class="pw-line__held"></span>
+              <span class="pw-line__cut"></span>
+            </div>
+            <ol class="pw-line__times num"><li>22:00</li><li>00:00</li><li>02:00</li><li class="pw-line__time-cut">03:40</li><li>07:05</li></ol>
+            <p class="pw-line__note"><svg class="pw-icon"><use href="#pw-g-battery"/></svg><span><b>Pil %20 seviyesine indiği için uyanık tutma durduruldu.</b>Mac yeniden uyuyabilir; oturumun 07:05’e kadarki kalanı iptal edilir.</span></p>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animasyon: pille çalışan bir Mac’te 22:00’de bir Uyanık Tut oturumu başlar; 07:05’e kadar sürecek, Pil koruması yüzde 20’de. Gece boyunca şarj yaklaşık yüzde 64’ten düşer; 03:40’ta yüzde 20’ye ulaşınca oturum erken biter ve şu mesaj çıkar: “Pil %20 seviyesine indiği için uyanık tutma durduruldu.” Saatler ve değerler örnektir.</p>
+    </section>
+
+    <section class="section alt pw-rules" id="keep-awake-rules" aria-labelledby="pw-rules-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="pw-rules-title">Elle başlat ya da koşullar başlatsın</h2>
+          <p class="intro">Güç Merkezi’nde ya da menü çubuğunda bir süre seç ve Başlat’a bas; menü çubuğu öğesine sağ tıklamak, son seçtiğin süreyle başlatır ya da durdurur.</p>
+          <ul class="pw-facts">
+            <li><b>Koşullu uyanık tutma</b>, seçtiğin uygulamalardan biri açıkken, harici ekran bağlıyken ya da Mac şebeke gücüne bağlıyken başlar: tüm koşullar ya da en az bir koşul.</li>
+            <li><b>Ekranı da açık tut</b> çalışan oturuma hemen uygulanır.</li>
+            <li><b>Yeniden başlatınca son durumu sürdür</b>, MacPocket kapanır ya da Mac yeniden başlarsa Uyanık Tut’u kalan süresiyle yeniden açar.</li>
+          </ul>
+          <!--if:stats-bar--><p class="small pw-rules__link"><a class="more" href="{{url:stats-bar}}">İstatistik Çubuğu’ndaki Uyanık Tut öğesi</a></p><!--/if:stats-bar-->
+        </div>
+        <figure class="pw-crop pw-crop--awake">
+          {{crop:power-awake|Oturum sürerken Uyanık Tut kartı: Mac uyanık tutuluyor, bir saat kaldı; Uyanık Tutmayı Durdur düğmesi ve Ekranı da açık tut, Pil koruması, Yeniden başlatınca son durumu sürdür, Boşta kalınca ekranı kapat ve Koşullu uyanık tutma ayarları.}}
+          <figcaption class="note">Güç Merkezi, Uyanık Tut kartı</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section pw-sleep" id="sleep" aria-labelledby="pw-sleep-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="pw-sleep-title">Mac’im neden uyumadı?</h2>
+        <p class="intro">Uyku Engelleyiciler, macOS’in tuttuğu her güç onayını, kimin tuttuğunu ve ne kadar süredir tuttuğunu listeler. Enerji Kullanımı o uygulamanın bu sırada neye mal olduğunu gösterir: ortalama güç, işlemci ve saniyedeki uyanma.</p>
+      </div>
+      <div class="pw-pair wrap" data-reveal>
+        <figure class="card pw-table pw-table--blockers">
+          <figcaption class="pw-table__title"><svg class="pw-icon"><use href="#pw-g-moon"/></svg>Uyku Engelleyiciler</figcaption>
+          <table>
+            <thead><tr><th scope="col">Süreç</th><th scope="col">Tür</th><th scope="col" class="pw-hide-s">Ad</th><th scope="col" class="pw-num">Süre</th></tr></thead>
+            <tbody>
+              <tr class="pw-row pw-row--hit"><th scope="row">Photos<small>Sistem uykusunu engelliyor</small></th><td>Boşta sistem uykusunu engelle</td><td class="pw-hide-s">1.240 öge dışa aktarılıyor</td><td class="pw-num num">1 sa 12 dk</td></tr>
+              <tr class="pw-row"><th scope="row">Safari<small>Ekran uykusunu engelliyor</small></th><td>Boşta ekran uykusunu engelle</td><td class="pw-hide-s">Video oynatılıyor</td><td class="pw-num num">4 dk</td></tr>
+            </tbody>
+          </table>
+        </figure>
+        <figure class="card pw-table pw-table--energy">
+          <figcaption class="pw-table__title"><svg class="pw-icon"><use href="#pw-g-bolt"/></svg>En çok enerji kullananlar</figcaption>
+          <table>
+            <thead><tr><th scope="col">Süreç</th><th scope="col" class="pw-num">İşlemci</th><th scope="col" class="pw-num">Uyanma/sn</th><th scope="col" class="pw-num">Güç</th></tr></thead>
+            <tbody>
+              <tr class="pw-row pw-row--hit"><th scope="row">Photos</th><td class="pw-num num">%38,2</td><td class="pw-num num">120</td><td class="pw-num num"><b>4,6 W</b></td></tr>
+              <tr class="pw-row"><th scope="row">Safari</th><td class="pw-num num">%6,1</td><td class="pw-num num">85</td><td class="pw-num num"><b>1,2 W</b></td></tr>
+              <tr class="pw-row"><th scope="row">WindowServer</th><td class="pw-num num">%4,3</td><td class="pw-num num">60</td><td class="pw-num num"><b>0,9 W</b></td></tr>
+              <tr class="pw-row"><th scope="row">Mail</th><td class="pw-num num">%1,2</td><td class="pw-num num">22</td><td class="pw-num num"><b>0,3 W</b></td></tr>
+            </tbody>
+          </table>
+        </figure>
+      </div>
+      <p class="note pw-sleep__note wrap">Güç Merkezi’nin Uyku Engelleyiciler ve Enerji Kullanımı sekmelerinden yeniden çizildi; süreçler ve değerler örnektir. Buradaki yanıt: Photos dışa aktarıyor, sistem uykusunu engelliyor ve en çok gücü o çekiyor.</p>
+    </section>
+
+    <section class="section alt pw-battery" id="battery" aria-labelledby="pw-battery-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="pw-battery-title">Pil sağlığı, Sistem Ayarları’nın bildirdiği gibi</h2>
+          <p class="intro">Maksimum kapasite Sistem Ayarları ile aynıdır; yanında döngü sayısı, tasarım kapasitesine göre tam şarj ve güç kaynağı. Geçmiş; şarjı, güç kaynağını ve termal durumu dakikada bir, her uyku ve uyanmayı da nedeniyle birlikte yerel olarak kaydeder.</p>
+        </div>
+        <figure class="pw-crop">
+          {{crop:power-battery|Pil sağlığı kartı: maksimum kapasite yüzde 92, durum Normal, döngü sayısı 214 / 1000, tam şarj 5.012 / 5.450 mAh tasarım kapasitesi, optimize şarj beklemede.}}
+          <figcaption class="note">Güç Merkezi › Pil. Değerler örnektir.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section pw-fans" id="fans" aria-labelledby="pw-fans-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="pw-fans-title">Denetimi macOS’e geri veren fanlar</h2>
+        <p class="intro">Fanları sabit bir seviyede tut ya da hızı sıcaklığa bırak. MacPocket kapanırsa ya da Mac çok ısınırsa fanlar sistem denetimine döner; macOS bir fanı geri aldıysa profil yeniden uygulanır.</p>
+      </div>
+      <div class="pw-cards wrap">
+        <figure class="card pw-fan">
+          <figcaption class="pw-table__title"><svg class="pw-icon"><use href="#pw-g-fan"/></svg>Fanlar</figcaption>
+          <p class="pw-fan__modes" aria-hidden="true"><span>Sistem</span><span>Sabit</span><span class="is-on">Sıcaklığa göre</span></p>
+          <svg class="pw-fan__curve" viewBox="0 0 320 140" role="img" aria-label="Sıcaklık eğrisi: fanlar yaklaşık 60 °C’ye kadar düşük kalır, sonra 95 °C civarında tam hıza çıkar.">
+            <path class="pw-fan__grid" d="M30 10.5H310M30 70.5H310M30 120.5H310"/>
+            <path class="pw-fan__line" d="M30 112 L150 108 L230 70 L290 16 L310 12"/>
+            <circle cx="150" cy="108" r="4"/><circle cx="230" cy="70" r="4"/><circle cx="290" cy="16" r="4"/>
+            <text x="30" y="137">40 °C</text><text x="270" y="137">100 °C</text>
+          </svg>
+          <p class="pw-fan__status">Hız sıcaklığa göre ayarlanır; MacPocket kapanırsa ya da Mac çok ısınırsa sistem denetimine döner.</p>
+          <p class="pw-fan__caveat"><b>Masaüstü bir Mac’te doğrulandı, MacBook’larda henüz doğrulanmadı.</b> Fanlar macOS’te kaldığında, örneğin Mac çok ısındıktan sonra, nedeni yazıyla gösterilir.</p>
+        </figure>
+        <figure class="card pw-sched">
+          <figcaption class="pw-table__title"><svg class="pw-icon"><use href="#pw-g-clock"/></svg>Güç Zamanlaması</figcaption>
+          <dl class="pw-sched__list">
+            <div><dt>Tekrarlayan program</dt><dd>Hafta içi 07:30 uyandır veya aç</dd><dd>Her gün 23:30 uyut</dd></div>
+            <div><dt>Tek seferlik olaylar</dt><dd>Cmt 09:00 uyandır</dd></div>
+          </dl>
+          <p class="pw-fan__status">Uyandırma ya da açma için bir olay ve uyutma ya da kapatma için bir olay seçtiğin günlerde tekrarlanır; yanında tek seferlik olaylar. Kaydetmek yönetici parolası ister.</p>
+        </figure>
+      </div>
+      <p class="note pw-fans__note wrap">Örnek ayarlar.</p>
     </section>

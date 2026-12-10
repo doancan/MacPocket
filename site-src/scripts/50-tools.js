@@ -1,8 +1,8 @@
 (function (mp) {
   "use strict";
-  var all = mp.all, formatPercent = mp.formatPercent;
+  var all = mp.all;
 
-  /* ---- page: Tools ---------------------------------------------------------------------------------------- */
+  /* ---- page: Tools (the hub) ------------------------------------------------------------------------------ */
 
   // Lower case without diacritics, with Turkish dotted and dotless i folded together, so "pano", "PANO" and
   // "pâno" match, and "ses mikseri" finds Volume Mixer from its Turkish name.
@@ -61,50 +61,5 @@
     });
   }
 
-  // Volume Mixer demo: each slider's value, boost past 100 % and mute.
-  function setupMixer() {
-    all("[data-mixer] .tl-mixer__row").forEach(function (row) {
-      var mutedText = row.closest("[data-mixer]").getAttribute("data-muted-text");
-      var slider = row.querySelector("input[type=range]");
-      var output = row.querySelector("output");
-      var mute = row.querySelector(".tl-mixer__mute");
-      if (!slider || !output) return;
-      function render() {
-        var muted = mute && mute.getAttribute("aria-pressed") === "true";
-        var value = parseInt(slider.value, 10);
-        output.textContent = muted ? mutedText : formatPercent(value);
-        row.classList.toggle("is-muted", !!muted);
-        row.classList.toggle("is-boost", !muted && value > 100);
-        slider.setAttribute("aria-valuetext", muted ? mutedText + ", " + formatPercent(value) : formatPercent(value));
-      }
-      slider.addEventListener("input", function () {
-        if (mute && mute.getAttribute("aria-pressed") === "true") mute.setAttribute("aria-pressed", "false");
-        render();
-      });
-      if (mute) {
-        mute.addEventListener("click", function () {
-          mute.setAttribute("aria-pressed", String(mute.getAttribute("aria-pressed") !== "true"));
-          render();
-        });
-      }
-      render();
-    });
-  }
-
-  // Case Converter demo: the same words under Turkish or English casing rules.
-  function setupCaseDemo() {
-    all("[data-case-demo]").forEach(function (demo) {
-      var buttons = all("button[data-case-lang]", demo);
-      buttons.forEach(function (button) {
-        button.addEventListener("click", function () {
-          demo.setAttribute("data-lang", button.getAttribute("data-case-lang"));
-          buttons.forEach(function (other) { other.setAttribute("aria-pressed", String(other === button)); });
-        });
-      });
-    });
-  }
-
   mp.register("tool index", setupToolIndex);
-  mp.register("mixer", setupMixer);
-  mp.register("case demo", setupCaseDemo);
 })(window.MacPocket);

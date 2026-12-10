@@ -1,0 +1,8 @@
+# Crops of the app renders for the Power page (scripts/site/crop-images.sh).
+# Coordinates are in render pixels; the renders are 3x (SiteFeatureScreenshotTests), so 3 px = 1 pt of the app window.
+# name and render may use {lang} (en, tr) and {theme} (light, dark); each row is cut for every combination.
+# name	render	x	y	width	height	display width (CSS px; also written at 2x)
+# Power Center > Battery: the Battery health card, inside its rounded edge.
+power-battery-{lang}-{theme}	power-battery-health-{lang}-{theme}.png	90	90	2100	600	700
+# Power Center: the Keep Awake card during a session, inside its rounded edge.
+power-awake-{lang}-{theme}	power-keep-awake-{lang}-{theme}.png	90	90	1500	1290	500

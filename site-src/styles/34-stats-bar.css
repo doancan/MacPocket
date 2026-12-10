@@ -1,0 +1,177 @@
+/* ---- page: Stats Bar ---------------------------------------------------------------------------------------- */
+/* The page's own parts are sb-. Two sections came from other pages and keep their classes: the thresholds demo
+   (mn-, from System Monitor) and AI Quotas (dv-, from Developer). One pinned scene (#stats-bar), drawn finished
+   first; it pins only in wide, tall windows with motion welcome. */
+
+/* Hero: items arrive in the menu bar one by one, the system readings fold into the grouped icon, then split again.
+   The end state is the separate layout, the one a visitor without the scene sees. */
+.sb-hero { --scene-length: 280vh; }
+.sb-hero .scene__stage { padding: var(--section-pad) 0; }
+.sb-hero__layout { display: grid; gap: 48px; width: var(--content); margin-inline: auto; }
+.sb-hero__text { max-width: 44em; }
+.sb-hero__text .intro { margin-top: 20px; }
+.sb-desk {
+  --c: clamp(0, (var(--p) - .42) / .14, 1); --s: clamp(0, (var(--p) - .66) / .14, 1); --g: calc(var(--c) - var(--s));
+  min-width: 0; padding-bottom: 96px; border-radius: var(--radius-m); overflow: hidden; background: var(--wallpaper);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.sb-desk__bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 76px; padding: 0 28px;
+  background: var(--mb-bg); color: var(--mb-fg);
+}
+.sb-desk__app { font-size: 20px; font-weight: 700; }
+.sb-desk__items { display: flex; align-items: center; gap: 28px; min-width: 0; }
+.sb-desk__system { display: grid; align-items: center; justify-items: end; }
+.sb-desk__separate, .sb-dial { grid-area: 1 / 1; }
+.sb-desk__separate { display: flex; align-items: center; gap: 28px; }
+.sb-mb { --a: clamp(0, (var(--p) - var(--at)) / .06, 1); display: inline-grid; justify-items: end; line-height: 1.05; opacity: var(--a); transform: translateY(calc((1 - var(--a)) * 10px)); }
+.sb-mb small { font-size: 12px; font-weight: 700; }
+.sb-mb b { font-size: 22px; font-weight: 600; white-space: nowrap; }
+.sb-mb--net b { font-size: 14px; line-height: 1.2; }
+.sb-mb--icon { display: inline-flex; align-items: center; gap: 7px; }
+.sb-mb--icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sb-mb--clock b { font-weight: 500; }
+.sb-desk__separate .sb-mb { opacity: calc(var(--a) * (1 - var(--g))); transform: translate(calc(var(--g) * var(--n, 0) * var(--fold)), calc((1 - var(--a)) * 10px)) scale(calc(1 - var(--g) * .4)); }
+/* While grouping, each system reading slides right towards the dial by its distance from it. */
+.sb-desk { --fold: 80px; }
+.sb-i1 { --n: 4; } .sb-i2 { --n: 3; } .sb-i3 { --n: 2; } .sb-i4 { --n: 1; }
+@media (max-width: 1068px) { .sb-desk { --fold: 56px; } }
+.sb-dial {
+  width: 60px; height: 38px; fill: currentColor; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round;
+  opacity: var(--g); transform: scale(calc(.6 + var(--g) * .4));
+}
+.sb-dial__arc, .sb-dial__needle { fill: none; }
+.sb-i1 { --at: .04; } .sb-i2 { --at: .08; } .sb-i3 { --at: .12; } .sb-i4 { --at: .16; }
+.sb-i5 { --at: .2; } .sb-i6 { --at: .24; } .sb-i7 { --at: .28; } .sb-i8 { --at: .32; }
+.sb-steps { display: flex; gap: 8px; padding: 0 28px; margin-top: 28px; }
+.sb-step { position: relative; padding: 6px 12px; border-radius: var(--radius-xs); background: var(--surface); color: var(--fg); font-size: 13px; font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.sb-step::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 3px; height: 2px; border-radius: 1px; background: var(--tint); opacity: var(--on); }
+.sb-step--1 { --on: calc(clamp(0, (var(--p) - .04) / .06, 1) * (1 - var(--c))); }
+.sb-step--2 { --on: var(--g); }
+.sb-step--3 { --on: var(--s); }
+@media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 720px) {
+  .js .sb-hero .scene__stage { padding: var(--chrome-h) 0 0; }
+}
+@media (max-width: 1068px), (max-height: 719px) {
+  .js .sb-hero { --p: 1 !important; height: auto; }
+  .js .sb-hero .scene__stage { position: relative; height: auto; overflow: visible; padding: var(--section-pad) 0; }
+  .js .sb-hero .scene__stage > .layer { grid-area: auto; }
+}
+@media (max-width: 1068px) {
+  .sb-hero__layout { gap: 40px; }
+  .sb-desk__bar { height: 60px; padding: 0 18px; }
+  .sb-desk__items, .sb-desk__separate { gap: 18px; }
+  .sb-mb b { font-size: 17px; } .sb-mb small { font-size: 10px; } .sb-mb--net b { font-size: 11px; }
+  .sb-desk__app { font-size: 16px; } .sb-mb--icon svg { width: 18px; height: 18px; }
+}
+@media (max-width: 734px) {
+  .sb-desk { padding-bottom: 80px; }
+  .sb-desk__bar { padding: 0 12px; }
+  .sb-desk__app, .sb-mb--net, .sb-i4, .sb-mb--clock { display: none; }
+  .sb-desk__items, .sb-desk__separate { gap: 12px; }
+  .sb-steps { flex-wrap: wrap; padding: 0 12px; }
+  .sb-desk__bar { height: 48px; }
+}
+
+/* Editor: text beside a crop of the app's Appearance card. */
+.sb-facts { display: grid; gap: 14px; margin-top: 24px; font-size: 16px; line-height: 1.5; color: var(--fg-2); }
+.sb-facts li { padding-left: 16px; box-shadow: inset 3px 0 0 var(--tint); }
+.sb-facts b { color: var(--fg); }
+.sb-crop { min-width: 0; }
+.sb-crop img, .sb-panel img { width: 100%; height: auto; border-radius: var(--radius-s); box-shadow: 0 0 0 1px var(--line); }
+.sb-crop figcaption, .sb-panel figcaption { margin-top: 12px; text-align: center; }
+
+/* Thresholds: a drawn menu bar that answers a layout switch and a CPU slider with the app's thresholds. */
+.mn-needs-js { display: none; }
+.js .mn-needs-js { display: flex; }
+.mn-try { --v: 82; margin-top: 96px; }
+.mn-try__lead { margin: 8px 0 24px; max-width: 40em; color: var(--fg-2); }
+.mn-bar { position: relative; height: 112px; border-radius: var(--radius-m); overflow: hidden; background: var(--wallpaper); box-shadow: 0 0 0 1px var(--line); }
+.mn-bar__strip { display: flex; align-items: center; justify-content: flex-end; gap: 28px; height: 56px; padding: 0 28px; background: var(--mb-bg); color: var(--mb-fg); }
+.mn-bar__items { display: flex; align-items: center; gap: 28px; }
+.mn-bar__items--grouped { display: none; }
+.mn-bar--grouped .mn-bar__items--separate { display: none; }
+.mn-bar--grouped .mn-bar__items--grouped { display: flex; }
+.mn-mb { display: inline-grid; justify-items: end; font-size: 19px; line-height: 1.05; font-weight: 600; letter-spacing: 0; }
+.mn-mb__label { font-size: 12px; font-weight: 600; }
+.mn-mb--net { font-size: 14px; line-height: 1.15; }
+.mn-mb--plain { font-size: 18px; font-weight: 500; }
+.mn-level--warning .mn-mb--cpu, .mn-level--warning .mn-dial { color: var(--review); }
+.mn-level--critical .mn-mb--cpu, .mn-level--critical .mn-dial { color: var(--danger); }
+.mn-dial { width: 46px; height: 30px; fill: currentColor; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.mn-dial__arc { fill: none; }
+.mn-dial__needle {
+  fill: none; transform-box: view-box; transform-origin: 14px 16px; transform: rotate(calc((var(--v) * 1.8 - 90) * 1deg));
+  transition: transform .2s var(--ease-ui);
+}
+.mn-controls { flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; margin-top: 28px; }
+.mn-slider { display: flex; align-items: center; gap: 14px; flex: 1 1 320px; max-width: 520px; font-size: 15px; }
+.mn-slider label { color: var(--fg); font-weight: 600; white-space: nowrap; }
+.mn-slider input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--tint); cursor: pointer; }
+.mn-slider output { min-width: 3.2em; text-align: right; font-weight: 600; }
+.mn-scale { margin-top: 24px; }
+.mn-scale__track { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); }
+.mn-scale__zone { position: absolute; top: 0; bottom: 0; }
+.mn-scale__zone--warn { left: 70%; width: 20%; background: var(--review); opacity: .7; }
+.mn-scale__zone--crit { left: 90%; right: 0; border-radius: 0 4px 4px 0; background: var(--danger); opacity: .55; }
+.mn-scale__marker { position: absolute; inset: -5px 0; transform: translateX(calc((var(--v) - 100) * 1%)); transition: transform .2s var(--ease-ui); }
+.mn-scale__marker::after {
+  content: ""; position: absolute; right: -9px; top: 0; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--bg); box-shadow: inset 0 0 0 4px var(--fg);
+}
+.mn-scale__ticks { position: relative; height: 22px; margin-top: 10px; font-size: 12px; color: var(--fg-2); }
+.mn-scale__tick { position: absolute; top: 0; white-space: nowrap; }
+.mn-scale__tick::before { content: ""; position: absolute; left: 0; top: -14px; width: 1px; height: 10px; background: var(--fg-3); }
+.mn-scale__tick--warn { left: 70%; } .mn-scale__tick--crit { left: 90%; transform: translateX(-100%); }
+.mn-scale__tick--crit::before { left: auto; right: 0; }
+.mn-try__status { margin-top: 16px; color: var(--fg); }
+.mn-try__note { margin-top: 8px; max-width: 46em; }
+@media (prefers-reduced-motion: reduce) { .mn-dial__needle, .mn-scale__marker { transition: none; } }
+@media (max-width: 734px) {
+  .mn-try { margin-top: 64px; }
+  .mn-bar__strip { gap: 14px; padding: 0 14px; }
+  .mn-bar__items { gap: 14px; }
+  .mn-mb--net, .mn-mb--clock { display: none; }
+  .mn-scale__tick::before { display: none; }
+  .mn-scale__tick--warn { transform: translateX(-100%); }
+  .mn-scale__tick--crit { left: auto; right: 0; transform: none; }
+}
+
+/* Modules: two panels of the app, then the seventeen in two groups. */
+.sb-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 320px)); justify-content: center; gap: 40px; margin-top: 64px; }
+.sb-panel { min-width: 0; }
+.sb-groups { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 56px; margin-top: 72px; }
+.sb-list { display: grid; margin-top: 16px; }
+.sb-list li { display: grid; gap: 2px; padding: 14px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.45; }
+.sb-list b { font-weight: 600; }
+.sb-list span { color: var(--fg-2); }
+.sb-list span > a { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
+@media (max-width: 1068px) { .sb-groups { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 734px) { .sb-panels { grid-template-columns: minmax(0, 1fr); gap: 32px; } .sb-groups { margin-top: 56px; } }
+
+/* ==== AI Quotas (from Developer): remaining quota counts down; one session crosses its threshold ============= */
+.dv-quota { --p: 1; padding: 28px; }
+@media (prefers-reduced-motion: no-preference) { .js .dv-quota { --p: 0; } }
+.dv-acct + .dv-acct { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }
+.dv-acct__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.dv-acct__name { font-size: 19px; font-weight: 600; }
+.dv-acct__name span { display: block; font-size: 13px; font-weight: 400; color: var(--fg-2); }
+.dv-acct__alert {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--review);
+  opacity: clamp(0, (var(--p) - .6) / .06, 1);
+}
+.dv-acct__alert::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.dv-meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin-top: 14px; }
+.dv-meter__top { display: flex; justify-content: space-between; align-items: baseline; }
+.dv-meter__top > span { font-size: 14px; color: var(--fg-2); }
+.dv-meter__top b { font-size: 32px; line-height: 1.1; font-weight: 600; }
+.dv-meter__track { position: relative; display: block; height: 8px; margin: 8px 0 6px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.dv-meter__fill {
+  position: absolute; inset: 0; border-radius: 4px; background: var(--art-blue); transform-origin: 0 50%;
+  transform: scaleX(calc(var(--v) * clamp(0, (var(--p) - .2) / .5, 1)));
+}
+.dv-meter__fill--warn { background: var(--art-review); opacity: clamp(0, (var(--p) - .6) / .06, 1); }
+.dv-meter__reset { font-size: 12px; color: var(--fg-2); }
+.dv-meter--a { --v: .28; } .dv-meter--b { --v: .59; } .dv-meter--c { --v: .82; } .dv-meter--d { --v: .91; }
+.dv-quota__foot { margin-top: 24px; }
+@media (max-width: 734px) { .dv-meters { gap: 18px; } .dv-meter__top b { font-size: 26px; } .dv-quota { padding: 22px; } }

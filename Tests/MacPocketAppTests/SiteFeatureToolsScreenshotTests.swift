@@ -229,7 +229,7 @@ final class SiteWeatherShotTests: SiteFeatureShotCase {
         }
         let snapshot = WeatherSnapshot(location: location,
                                        current: WeatherConditions(temperature: 17, apparent: 16, humidity: 58, pressure: 1_016, windSpeed: 4,
-                                                                  conditions: "Partly cloudy", icon: icons[1]),
+                                                                  conditions: icons[1].localizedDescription ?? "Partly cloudy", icon: icons[1]),
                                        hourly: hours, forecast: days, attributions: [], fetchedAt: start, serverTimeZone: "UTC")
         let service = WeatherService(defaults: temporaryDefaults(), credentials: NoWeatherKeys(), now: { start }, client: { _, _, _, _ in snapshot })
         service.select(location)
