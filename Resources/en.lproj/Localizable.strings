@@ -6598,7 +6598,7 @@
 "Benchmark.diskVideoFit.recording" = "Recording";
 "Tools.encoding.decode" = "Decode";
 "Tools.json.minify" = "Minify";
-"SystemData.shrink" = "Compress";
+"SystemData.shrink" = "Shrink";
 "Developer.storage.waiting" = "Waiting";
 "LAN.device.vendor" = "Manufacturer";
 "Memory.legend.free" = "Free";

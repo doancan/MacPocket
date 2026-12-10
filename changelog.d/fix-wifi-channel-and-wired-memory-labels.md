@@ -2,7 +2,7 @@
 
 ### Fixed
 - **Wi-Fi:** The channel column, figure and chart are labelled “Channel” in English instead of “Source”.
-- **System Monitor:** The memory breakdown shows “Kalıcı bellek” in Turkish instead of the English “Wired”.
+- **System Monitoring:** The memory breakdown shows “Kalıcı bellek” in Turkish instead of the English “Wired”.
 
 ## tr
 
