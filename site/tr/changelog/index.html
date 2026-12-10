@@ -43,12 +43,13 @@
   <main id="main" class="wrap changelog">
     <div class="intro">
       <h1>Değişiklik günlüğü</h1>
-      <p>Her sürümde neyin değiştiği. En yeni sürüm 1.4.0; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
-      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">1.4.0 sürümünü indir</a></p>
+      <p>Her sürümde neyin değiştiği. En yeni sürüm 1.4.1; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">1.4.1 sürümünü indir</a></p>
     </div>
     <nav class="versions" aria-label="Sürümler">
       <h2>Sürümler</h2>
       <ol>
+        <li><a href="#v1-4-1">1.4.1</a></li>
         <li><a href="#v1-4-0">1.4.0</a></li>
         <li><a href="#v1-3-5">1.3.5</a></li>
         <li><a href="#v1-3-4">1.3.4</a></li>
@@ -76,8 +77,55 @@
       </ol>
     </nav>
     <div class="releases">
+      <section class="release" id="v1-4-1">
+        <h2>1.4.1 <span class="badge-latest">En yeni</span> <time datetime="2026-12-10">10 Aralık 2026</time></h2>
+        <h3 class="kind-fixed">Düzeltmeler</h3>
+        <ul>
+          <li><strong>Disk Temizleyici:</strong> Küçült ve Arşivle, bir uygulamanın kendi klasörü ve her an yazılabilen Android emülatör aygıtları için artık sunulmaz.</li>
+          <li><strong>Disk Temizleyici:</strong> Küçült, bir dosyanın adı çok uzun olduğunda klasördeki öbür dosyaları sıkıştırır; yarıda durursa o ana kadar kazandığı yeri gösterir.</li>
+          <li><strong>Disk Temizleyici:</strong> Eski sistem günlükleri, hiçbir zaman başaramayacak bir silme yerine ne yapılacağıyla gösterilir.</li>
+          <li><strong>Geliştirici:</strong> Geri almadan sonra yeniden taşıma diskte kalan eski kopyayı hiç kullanmaz; eski kopyayı silmek yeni dosyaları artık silemez.</li>
+          <li><strong>Geliştirici:</strong> Geri kopyalayarak geri alma, diskteki kopya yoksa hiçbir şey geri kopyalanmadan başarılı demek yerine hata bildirir.</li>
+          <li><strong>Geliştirici:</strong> MacPocket bloğunun başlangıç ya da bitiş satırı silinmiş <code>~/.zshenv</code> dosyasına dokunulmaz ve bildirilir; aradaki satırlar artık kaybolmaz.</li>
+          <li><strong>Geliştirici:</strong> Yarıda durdurulan eski kopya silme artık tamamlanmış sayılmaz.</li>
+          <li><strong>Fan kontrolü:</strong> macOS bir fanı geri aldıysa sabit veya sıcaklığa göre fan profili yeniden uygulanır.</li>
+          <li><strong>Fan kontrolü:</strong> Fanlar macOS’te kalırsa, örneğin Mac çok ısındığında, nedeni düz yazıyla gösterilir.</li>
+          <li><strong>Uyanık Tut:</strong> Pil sınırı, izleme duraklatılmışken veya karşılaştırma testi çalışırken de oturumu sonlandırır.</li>
+          <li><strong>Güç Merkezi:</strong> Pencere simge durumundayken ya da örtülüyken ölçüm yapmayı bırakır.</li>
+          <li><strong>Güç Merkezi:</strong> Sıcaklık, gerilim ve fan değerleri uygulama diline uyar; Maksimum kapasite Sistem Ayarları’ndakiyle aynıdır.</li>
+          <li><strong>Pano:</strong> Hariç tuttuğun uygulamalardan kopyalanan görseller artık diske kaydedilmez ve bellekte tutulmaz.</li>
+          <li><strong>Hava Durumu:</strong> Bozuk bir hava durumu yanıtı artık uygulamanın kapanmasına yol açmaz.</li>
+          <li><strong>Bağlantı Tanılama:</strong> Kesinti geçmişi, MacPocket’in kapalı olduğu saatleri artık kesinti olarak kaydetmez.</li>
+          <li><strong>Ağ Trafiği:</strong> Bir uygulama kapandığında oturum toplamı artık düşmez.</li>
+          <li><strong>Wi-Fi:</strong> macOS boş bir sinyal değeri döndürdüğünde sayfa artık kısa süreliğine "bağlı değil" göstermez.</li>
+          <li><strong>Wi-Fi:</strong> Başarısız bir tarama 2 saniyede bir değil, 30 saniyede bir yeniden denenir.</li>
+          <li><strong>Yerel Ağ:</strong> Bir cihazın web sayfası başlığını okuma birkaç saniye sonra durur; görüntü akıtan bir kamera onu meşgul edemez.</li>
+          <li><strong>Wi-Fi:</strong> Kanal sütunu, değeri ve grafiği İngilizcede “Source” yerine “Channel” olarak adlandırılır.</li>
+          <li><strong>Sistem İzleme:</strong> Bellek dağılımı Türkçede İngilizce “Wired” yerine “Kalıcı bellek” gösterir.</li>
+          <li><strong>Araçlar:</strong> Base64 ve URL aracı İngilizcede “Resume” yerine “Decode”, JSON aracı “Minimize” yerine “Minify” der.</li>
+          <li><strong>Arayüz:</strong> Pano, Raf, Hız Testi ve diğer sayfalardaki Temizle düğmeleri İngilizcede “Clean” yerine “Clear” der.</li>
+          <li><strong>Performans:</strong> Disk video uyumu tablosunda kayıt sütunu İngilizcede “Storage” yerine “Recording” olarak görünür.</li>
+          <li><strong>Disk Temizleyici:</strong> Sistem Verisi’nde dosyaları sıkıştırarak saklayan eylem İngilizcede “Minimize” yerine “Shrink” der.</li>
+          <li><strong>Geliştirici:</strong> Bekliyor rozeti İngilizcede “Sleeping” yerine “Waiting” der.</li>
+          <li><strong>Yerel Ağ:</strong> Cihazın üreticisi İngilizcede “Developer” yerine “Manufacturer” olarak görünür.</li>
+          <li><strong>Sistem İzleme:</strong> Boş bellek göstergesi İngilizcede “Empty” yerine “Free” der.</li>
+          <li><strong>Ekran Parlaklığı:</strong> Saat seçicileri ve grafik eksenleri İngilizcede “Clock” yerine “Time” der.</li>
+          <li><strong>Güç Zamanlaması:</strong> Saat seçicisi İngilizcede “Clock” yerine “Time” der.</li>
+          <li><strong>Port Yöneticisi:</strong> Durdurma penceresindeki düğme İngilizcede “Quit” yerine “Stop” der.</li>
+        </ul>
+        <h3 class="kind-security">Güvenlik</h3>
+        <ul>
+          <li><strong>Yerel Ağ:</strong> VPN ya da başka bir bağlantı üzerinden ulaşılan eklenmiş bir aralığı taramak, trafiğini artık yerel ağ üzerinden korumasız göndermiyor.</li>
+          <li><strong>Disk Yöneticisi:</strong> Yönetici yetkisiyle kaldırılan bir öğe, parola penceresi açıkken yolu değişse bile yalnızca denetlenen klasörden silinir.</li>
+          <li><strong>Uygulamalar:</strong> Yönetici yetkisiyle kaldırılan bir uygulama ya da artık dosya, yolu bu arada değişse bile yalnızca denetlenen klasörden silinir.</li>
+          <li><strong>Hosts Dosyası:</strong> Parola penceresi açıkken geçici kopya değiştirilse bile dosyaya yalnızca MacPocket’in hazırladığı metin yazılır.</li>
+          <li><strong>Hosts Dosyası:</strong> Bir kaydın adresi dosyaya artık fazladan alan ya da satır ekleyemiyor.</li>
+          <li><strong>Hava Durumu:</strong> Hava durumu alınırken konumun ve API anahtarların artık uygulamanın disk önbelleğine ya da çerezlerine kaydedilmez.</li>
+          <li><strong>Pano:</strong> Önceki sürümlerin hariç tuttuğun uygulamalardan kaydettiği görseller geçmiş yüklenirken silinir.</li>
+        </ul>
+      </section>
       <section class="release" id="v1-4-0">
-        <h2>1.4.0 <span class="badge-latest">En yeni</span> <time datetime="2026-12-09">9 Aralık 2026</time></h2>
+        <h2>1.4.0 <time datetime="2026-12-09">9 Aralık 2026</time></h2>
         <h3 class="kind-features">Yeni özellikler</h3>
         <ul>
           <li><strong>Geliştirici:</strong> Yeni Geliştirici sayfası: Xcode ve paket önbelleklerini harici diske taşı, simülatörleri yönet, git projelerini ve sunucularını gör.</li>
@@ -1116,7 +1164,7 @@
     <div class="wrap">
       <div class="foot-brand">
         <a class="brand" href="/tr/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>Sürüm 1.4.0 · MIT Lisansı · © 2026 MacPocket katkıda bulunanlar</p>
+        <p>Sürüm 1.4.1 · MIT Lisansı · © 2026 MacPocket katkıda bulunanlar</p>
       </div>
       <nav class="foot-links" aria-label="Alt menü">
         <ul>
