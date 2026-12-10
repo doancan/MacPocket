@@ -1,11 +1,147 @@
 <!--page
 {
-  "title": "Disk Manager · MacPocket",
+  "title": "Disk Manager: drives, SSD health and safe eject · MacPocket",
   "description": "Free space, connection and SSD health for each drive, and a safe eject that names the apps keeping a disk busy.",
   "headline": "Every drive, its health, and who is holding it",
-  "intro": "Free space, connection and SSD health for each drive, and a safe eject that names the apps keeping a disk busy."
+  "intro": "Free space, connection and SSD health for each drive, and a safe eject that names the apps keeping a disk busy.",
+  "sections": [
+    ["#drives", "Drives"],
+    ["#eject", "Safe eject"],
+    ["#health", "SSD health"]
+  ]
 }
 -->
-    <section class="section">
-      <div class="wrap"><p class="body">Draft.</p></div>
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="g-drive" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="10" rx="2.5"/><path d="M7 13.5h.01M10 13.5h.01M13 13.5h.01M16 13.5h.01"/></symbol>
+      <symbol id="g-eject" viewBox="0 0 24 24"><path d="M12 5 5 13h14zM5 18h14"/></symbol>
+      <symbol id="g-warn" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 17h.01"/></symbol>
+      <symbol id="g-mount" viewBox="0 0 24 24"><rect x="3.5" y="11" width="17" height="8" rx="2.5"/><path d="M12 3v5.5M9 6l3 3 3-3"/></symbol>
+      <symbol id="g-map" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M11 3.5v17M11 12h9.5"/></symbol>
+      <symbol id="g-all" viewBox="0 0 24 24"><path d="M8 4 3 10h10zM3 13.5h10M16 8l5 6M21 8l-5 6M3 19h18"/></symbol>
+    </svg>
+
+    <section class="section section--tight-top" id="drives" aria-labelledby="drives-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="drives-title">Every drive on one page</h2>
+        <p class="intro">The startup disk and each external drive, with free space, the link it runs on, and what an NVMe drive reports about its own health. A badge says when the link, not the drive, sets the speed.</p>
+      </div>
+      <ul class="dm-grid wrap" data-reveal>
+        <li class="dm-card">
+          <div class="dm-card__head">
+            <span class="dm-tile dm-tile--internal" aria-hidden="true"><svg><use href="#g-drive"/></svg></span>
+            <p class="dm-card__title"><span class="dm-card__name">Macintosh HD</span><span class="dm-card__sub">Internal drive</span></p>
+            <span class="dm-badge dm-badge--good">Healthy · 98% life</span>
+          </div>
+          <p class="dm-chips"><span class="dm-chip">Apple internal SSD</span><span class="dm-chip">38 °C</span></p>
+          <div class="dm-cap"><p><strong class="num">428 GB free</strong><span class="num">566 GB / 994 GB</span></p><span class="dm-bar" aria-hidden="true"><i class="dm-bar__fill dm-bar__fill--57"></i></span></div>
+        </li>
+        <li class="dm-card">
+          <div class="dm-card__head">
+            <span class="dm-tile dm-tile--external" aria-hidden="true"><svg><use href="#g-drive"/></svg></span>
+            <p class="dm-card__title"><span class="dm-card__name">Backup SSD</span><span class="dm-card__sub">Example NVMe X1 · 2 TB</span></p>
+            <span class="dm-badge dm-badge--good">Healthy · 99% life</span>
+          </div>
+          <p class="dm-chips"><span class="dm-chip">Thunderbolt 3</span><span class="dm-chip dm-chip--limit">Bottleneck: PCIe 3.0 ×2</span><span class="dm-chip">34 °C</span></p>
+          <div class="dm-cap"><p><strong class="num">1.2 TB free</strong><span class="num">0.8 TB / 2 TB</span></p><span class="dm-bar" aria-hidden="true"><i class="dm-bar__fill dm-bar__fill--40"></i></span></div>
+          <p class="dm-actions" aria-hidden="true"><span class="dm-btn dm-btn--primary"><svg><use href="#g-eject"/></svg>Eject</span></p>
+        </li>
+        <li class="dm-card">
+          <div class="dm-card__head">
+            <span class="dm-tile dm-tile--external" aria-hidden="true"><svg><use href="#g-drive"/></svg></span>
+            <p class="dm-card__title"><span class="dm-card__name">Archive</span><span class="dm-card__sub">USB enclosure · 1 TB</span></p>
+          </div>
+          <p class="dm-chips"><span class="dm-chip">USB 3.2 Gen 1 (5 Gb/s)</span><span class="dm-chip dm-chip--muted">No health data</span></p>
+          <div class="dm-cap"><p><strong class="num">240 GB free</strong><span class="num">760 GB / 1 TB</span></p><span class="dm-bar" aria-hidden="true"><i class="dm-bar__fill dm-bar__fill--76"></i></span></div>
+          <p class="dm-unmounted"><span>Photos 2019</span><span class="dm-unmounted__state">Not mounted</span><span class="dm-btn" aria-hidden="true">Mount</span></p>
+          <p class="dm-actions" aria-hidden="true"><span class="dm-btn dm-btn--primary"><svg><use href="#g-eject"/></svg>Eject</span></p>
+        </li>
+      </ul>
+      <p class="note dm-sample wrap">Drive names and figures are samples.</p>
+      <ul class="dm-points wrap" data-reveal>
+        <li><svg aria-hidden="true"><use href="#g-mount"/></svg><h3>Mount what macOS skipped</h3><p>A volume macOS knows but did not mount is listed, dimmed, with a Mount button.</p></li>
+        <li><svg aria-hidden="true"><use href="#g-map"/></svg><h3>Open in Map</h3><p>An external drive opens straight into <a href="{{url:space-map}}">Space Map</a>; when the startup disk runs low, the card points to <a href="{{url:disk-cleaner}}">Disk Cleaner</a>.</p></li>
+        <li><svg aria-hidden="true"><use href="#g-all"/></svg><h3>Eject All</h3><p>With more than one external drive plugged in, one button ejects them all, after it lists them.</p></li>
+      </ul>
+    </section>
+
+    <section class="scene ej alt" id="eject" data-scene aria-labelledby="ej-title">
+      <div class="scene__stage">
+        <div class="layer ej-layout">
+          <div class="ej-text">
+            <h2 class="headline" id="ej-title">A drive that will not eject says who is holding it</h2>
+            <p class="intro">macOS only says the disk is in use. Disk Manager names the apps that have files open on it, so you know which window to save and close.</p>
+            <ol class="ej-steps">
+              <li><b>Eject</b> asks macOS to eject every volume on the drive.</li>
+              <li>When macOS refuses, the card shows <b>Couldn’t eject</b> and names up to three apps.</li>
+              <li><b>Applications using this disk</b> lists each app with its open files. Go to App brings it forward.</li>
+            </ol>
+            <p class="small ej-limit">MacPocket names the apps; it does not quit them. Only processes this user can see are listed.</p>
+          </div>
+          <div class="ej-visual">
+            <div class="dm-card ej-card">
+              <div class="dm-card__head">
+                <span class="dm-tile dm-tile--external" aria-hidden="true"><svg><use href="#g-drive"/></svg></span>
+                <p class="dm-card__title"><span class="dm-card__name">Backup SSD</span><span class="dm-card__sub">Example NVMe X1 · 2 TB</span></p>
+                <span class="dm-badge dm-badge--good">Healthy · 99% life</span>
+              </div>
+              <div class="dm-cap"><p><strong class="num">1.2 TB free</strong><span class="num">0.8 TB / 2 TB</span></p><span class="dm-bar" aria-hidden="true"><i class="dm-bar__fill dm-bar__fill--40"></i></span></div>
+              <div class="ej-fail">
+                <p class="ej-notice"><svg aria-hidden="true"><use href="#g-warn"/></svg><span><b>Couldn’t eject</b> macOS reported that the disk is in use. Save open files and try again.</span></p>
+                <ul class="ej-holders">
+                  <li><span>Pixel Editor</span><span class="dm-btn" aria-hidden="true">Go to App</span></li>
+                  <li><span>Sound Lab</span><span class="dm-btn" aria-hidden="true">Go to App</span></li>
+                </ul>
+              </div>
+              <p class="dm-actions" aria-hidden="true"><span class="dm-btn dm-btn--primary ej-press"><svg><use href="#g-eject"/></svg>Eject</span></p>
+            </div>
+            <div class="ej-pop">
+              <p class="ej-pop__title">Applications using this disk</p>
+              <div class="ej-user">
+                <p class="ej-user__head"><b>Pixel Editor</b><span class="num">PID 812</span></p>
+                <p class="ej-user__count">3 open files</p>
+                <p class="ej-user__path">/Volumes/Backup SSD/Shoot/cover.psd</p>
+                <p class="ej-user__path">/Volumes/Backup SSD/Shoot/cover-2.psd</p>
+                <p class="ej-user__path">/Volumes/Backup SSD/Shoot/brushes.abr</p>
+              </div>
+              <div class="ej-user">
+                <p class="ej-user__head"><b>Sound Lab</b><span class="num">PID 1044</span></p>
+                <p class="ej-user__count">1 open file</p>
+                <p class="ej-user__path">/Volumes/Backup SSD/Sessions/mix.wav</p>
+              </div>
+              <p class="ej-pop__note">Only processes accessible in this session are shown. Save open files and close the relevant app before trying again.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="health" aria-labelledby="health-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="health-title">SSD health, as the drive reports it</h2>
+          <p class="intro">For an NVMe drive, the Health button opens every SMART value it publishes: life remaining, data written and read, uptime, power cycles, unsafe shutdowns, available spare and data errors.</p>
+          <p class="small">The card’s corner shows the verdict and life left. Temperature is read again every 10 seconds; the other counters move slowly. USB enclosures usually don’t pass SMART data through, and the card says so.</p>
+        </div>
+        <div class="dm-health" data-scrub>
+          <div class="dm-health__head">
+            <p class="dm-card__title"><span class="dm-card__name">Example NVMe X1</span><span class="dm-card__sub">2 TB · Firmware 1.2</span></p>
+            <span class="dm-badge dm-badge--good">Healthy</span>
+          </div>
+          <div class="dm-life">
+            <p><span>Life remaining</span><strong class="num">99%</strong></p>
+            <span class="dm-life__bar" aria-hidden="true"><i></i></span>
+            <p class="dm-life__note">1% of the manufacturer’s rated write endurance is used. Drives usually keep working past it, but keep your backup current.</p>
+          </div>
+          <dl class="dm-metrics">
+            <div><dt>Temperature</dt><dd class="num">34°C</dd></div>
+            <div><dt>Data written</dt><dd class="num"><span data-scrub-count="6.3" data-decimals="1" data-from="0.2" data-to="0.7">6.3</span> TB</dd></div>
+            <div><dt>Data read</dt><dd class="num"><span data-scrub-count="9.8" data-decimals="1" data-from="0.2" data-to="0.7">9.8</span> TB</dd></div>
+            <div><dt>Uptime</dt><dd class="num">1,240 hours</dd></div>
+            <div><dt>Power cycles</dt><dd class="num">412</dd></div>
+            <div><dt>Unsafe shutdowns</dt><dd class="num">3</dd></div>
+            <div><dt>Available spare</dt><dd class="num">100%</dd></div>
+            <div><dt>Data errors</dt><dd class="num">0</dd></div>
+          </dl>
+        </div>
+      </div>
     </section>

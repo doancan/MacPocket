@@ -319,8 +319,8 @@
       },
       "tint": "#7B5CFF",
       "blurb": {
-        "en": "Uninstall completely, keep the rest current",
-        "tr": "Tamamen kaldır, gerisini güncel tut"
+        "en": "Uninstall completely, see every update in one list",
+        "tr": "Tamamen kaldır, güncellemeleri tek listede gör"
       },
       "en": {
         "path": "/applications/",

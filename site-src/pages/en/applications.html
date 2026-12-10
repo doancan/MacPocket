@@ -1,11 +1,78 @@
 <!--page
 {
-  "title": "Applications · MacPocket",
-  "description": "Uninstall with every leftover, update from the App Store, Homebrew and the apps’ own feeds, and find apps you no longer open.",
+  "title": "Applications: uninstall completely, update the rest · MacPocket",
+  "description": "Remove Mac apps with every leftover file, check the App Store, Homebrew and the apps’ own feeds for updates, and find apps you no longer open.",
   "headline": "Remove apps completely, keep the rest current",
-  "intro": "Uninstall with every leftover, update from the App Store, Homebrew and the apps’ own feeds, and find apps you no longer open."
+  "intro": "Uninstall with every leftover, see updates from the App Store, Homebrew and the apps’ own feeds in one list, and find apps you no longer open.",
+  "sections": [
+    ["#uninstall", "Uninstaller"],
+    ["#updates", "Updater"],
+    ["#summary", "Summary"]
+  ]
 }
 -->
-    <section class="section">
-      <div class="wrap"><p class="body">Draft.</p></div>
+    <section class="section section--tight-top" id="uninstall" aria-labelledby="uninstall-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="uninstall-title">An app, and every file it left in your Library</h2>
+          <p class="intro">Pick an app and the <strong>Removal Plan</strong> lists its caches, logs, saved state, preferences and support files, matched by its bundle identifier and name. User data is never selected for you.</p>
+          <p class="small">Running processes are checked, and checked again before removal starts. System files ask for an administrator password. Removal is permanent; nothing goes to the Trash.</p>
+        </div>
+        <div class="plan" data-scrub>
+          <div class="plan__crop">{{crop:uninstall-plan|The Uninstaller’s removal plan for Pixel Editor, version 4.2.1: no running processes found, checked again before removal starts}}</div>
+          <div class="plan__body">
+            <p class="plan__group">Cache and logs <span>Temporary and diagnostic files belonging to this application.</span></p>
+            <p class="plan__row plan__row--1"><span>Caches<small>~/Library/Caches/com.example.PixelEditor</small></span><span class="num">412 MB</span></p>
+            <p class="plan__row plan__row--2"><span>Logs<small>~/Library/Logs/Pixel Editor</small></span><span class="num">18 MB</span></p>
+            <p class="plan__row plan__row--3"><span>Saved Application State<small>~/Library/Saved Application State/com.example.PixelEditor.savedState</small></span><span class="num">2 MB</span></p>
+            <p class="plan__group">User data <span>Preferences and personal content. These items are not selected by default.</span></p>
+            <p class="plan__row plan__row--4"><span>Preferences<small>~/Library/Preferences/com.example.PixelEditor.plist</small></span><span class="num">4 KB</span></p>
+            <p class="plan__row plan__row--5"><span>Application Support<small>~/Library/Application Support/Pixel Editor</small></span><span class="num">1.3 GB</span></p>
+            <p class="plan__total">Leftovers found <span class="num">1.7 GB</span></p>
+          </div>
+        </div>
+      </div>
+      <ul class="ap-points wrap" data-reveal>
+        <li><h3>Still running?</h3><p>The plan lists the app’s processes and turns its button into Quit and Uninstall. Shared services outside the app are not stopped.</p></li>
+        <li><h3>Homebrew apps</h3><p>An app installed with Homebrew is removed with Homebrew, which also runs the package’s own uninstall steps.</p></li>
+        <li><h3>A filter for doubts</h3><p>The Suspicious filter shows only the apps whose code signature does not check out.</p></li>
+      </ul>
+    </section>
+
+    <section class="section alt" id="updates" aria-labelledby="updates-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="updates-title">Three places to look, one list of updates</h2>
+        <p class="intro">Turn on the sources you want and press Check for Updates. Every app with a newer version lands in one list, wherever the version came from.</p>
+      </div>
+      <div class="up" data-scrub>
+        <ul class="up-sources">
+          <li class="up-source up-source--1"><h3>App Store</h3><p>Sends the apps’ identifiers to Apple. A result opens in the store.</p></li>
+          <li class="up-source up-source--2"><h3>Homebrew</h3><p>Reads the local catalog. The update runs from MacPocket, with Homebrew.</p></li>
+          <li class="up-source up-source--3"><h3>In-app</h3><p>Reads the publisher’s own update feed. Open the app and use its Check for Updates.</p></li>
+        </ul>
+        <svg class="up-lines" viewBox="0 0 120 300" preserveAspectRatio="none" aria-hidden="true">
+          <path class="up-line up-line--1" pathLength="1" d="M0 50C60 50 60 150 120 150"/>
+          <path class="up-line up-line--2" pathLength="1" d="M0 150H120"/>
+          <path class="up-line up-line--3" pathLength="1" d="M0 250C60 250 60 150 120 150"/>
+        </svg>
+        <figure class="up-list">
+          {{crop:update-list|MacPocket’s Updater list: Pixel Editor 4.2.1 to 4.3.0, Sound Lab 2.9.0 to 3.0.2, Note Garden 1.14 to 1.15.1 with its version pinned, and Port Scout 0.8.3 to 0.9.0, each with an Update button}}
+          <figcaption class="note">Four updates from three sources, sample apps. A version pinned in Homebrew stays where it is.</figcaption>
+        </figure>
+      </div>
+      <p class="small up-note wrap--text">Checks start only when you ask. Setapp and other publisher channels keep using their own tools.</p>
+    </section>
+
+    <section class="section" id="summary" aria-labelledby="summary-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="summary-title">A summary that points at what to look at</h2>
+        <p class="intro">Every app on the Mac with its size, apps that come with macOS left out, and four cards that each open their list.</p>
+      </div>
+      <ul class="ap-summary wrap" data-reveal>
+        <li class="ap-tile"><p class="ap-tile__name">Unused apps</p><p class="ap-tile__value num">7 apps</p><p class="ap-tile__detail">Not opened for more than 90 days · 6.4 GB</p></li>
+        <li class="ap-tile"><p class="ap-tile__name">Updates</p><p class="ap-tile__value num">4 updates</p><p class="ap-tile__detail">Review the new versions and update.</p></li>
+        <li class="ap-tile"><p class="ap-tile__name">App leftovers</p><p class="ap-tile__value num">2.1 GB</p><p class="ap-tile__detail">23 items left behind by apps you already removed.</p></li>
+        <li class="ap-tile"><p class="ap-tile__name">Installer files</p><p class="ap-tile__value num">3.8 GB</p><p class="ap-tile__detail">5 disk images or installer packages in Downloads and on the Desktop.</p></li>
+      </ul>
+      <p class="note ap-sample wrap">Figures are samples.</p>
     </section>

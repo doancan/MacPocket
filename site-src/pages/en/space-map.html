@@ -1,11 +1,113 @@
 <!--page
 {
-  "title": "Space Map · MacPocket",
-  "description": "One scan feeds a treemap and lists of large, old and duplicate files, with one tray for what you remove.",
+  "title": "Space Map: see what fills a folder or drive · MacPocket",
+  "description": "A treemap of any folder or drive, with lists of large, old and duplicate files from the same scan and one tray for everything you remove.",
   "headline": "A map of every folder, and the files worth a look",
-  "intro": "One scan feeds a treemap and lists of large, old and duplicate files, with one tray for what you remove."
+  "intro": "One scan feeds a treemap and lists of large, old and duplicate files, with one tray for what you remove.",
+  "sections": [
+    ["#space-map", "Map"],
+    ["#views", "Five views"],
+    ["#duplicates", "Duplicates"]
+  ]
 }
 -->
-    <section class="section">
-      <div class="wrap"><p class="body">Draft.</p></div>
+    <section class="scene sm" id="space-map" data-scene aria-labelledby="sm-title">
+      <div class="scene__stage">
+        <div class="layer sm-layout" data-link-scope>
+          <div class="sm-text">
+            <h2 class="headline" id="sm-title">Folders first, then the files inside them</h2>
+            <p class="intro">Each block is as large as what it holds. Pick a folder, a drive or your home folder; the map shows where the space went, and what you pick from any view lands in one tray.</p>
+            <ul class="sm-contents" aria-label="Contents of the Archive folder">
+              <li data-link="videos"><span>Videos</span><span class="num">268.4 MB</span><i class="sm-bar sm-bar--1"></i></li>
+              <li data-link="projects"><span>Projects</span><span class="num">151 MB</span><i class="sm-bar sm-bar--2"></i></li>
+              <li data-link="photos"><span>Photos</span><span class="num">100.7 MB</span><i class="sm-bar sm-bar--3"></i></li>
+              <li data-link="downloads"><span>Downloads</span><span class="num">86 MB</span><i class="sm-bar sm-bar--4"></i></li>
+              <li data-link="music"><span>Music</span><span class="num">29.4 MB</span><i class="sm-bar sm-bar--5"></i></li>
+              <li data-link="documents"><span>Documents</span><span class="num">12.6 MB</span><i class="sm-bar sm-bar--6"></i></li>
+            </ul>
+          </div>
+          <div class="sm-visual">
+            <div class="sm-tabs">
+              <p class="sm-tabs__total"><b>648 MB</b>12 files</p>
+              <p class="sm-tabs__seg" aria-label="Space Map views"><span class="is-on">Map</span><span>Large Files</span><span>Folders</span><span>Old Files</span><span>Duplicate Files 1</span></p>
+            </div>
+            <svg class="sm-svg" viewBox="0 0 640 540" role="img" aria-labelledby="sm-svg-title">
+              <title id="sm-svg-title">Treemap of an Archive folder: Videos, Projects, Photos, Downloads, Music and Documents. A file in Downloads duplicates one in Videos, and three files are chosen for removal.</title>
+              <g class="sm-l0"><rect x="0" y="0" width="640" height="400" rx="10"/><text class="sm-label" x="14" y="28">Archive <tspan class="sm-size">648 MB</tspan></text></g>
+              <g class="sm-l1 sm-l1--1" data-link="videos"><rect class="sm-folder" x="1" y="1" width="262" height="397" rx="8"/><text class="sm-label" x="10" y="17">Videos <tspan class="sm-size">268.4 MB</tspan></text>
+                <g class="sm-l2"><rect class="k-video" x="5" y="24" width="255" height="181" rx="5"/><text class="sm-file" x="12" y="40">Holiday 2025.mov</text>
+                <rect class="k-video sm-dup-a" x="5" y="208" width="137" height="187" rx="5"/><text class="sm-file" x="12" y="224">Drone flight.mov</text>
+                <rect class="k-video sm-src-3" x="145" y="208" width="115" height="187" rx="5"/><text class="sm-file" x="152" y="224">Screen rec…mov</text></g></g>
+              <g class="sm-l1 sm-l1--2" data-link="projects"><rect class="sm-folder" x="266" y="1" width="222" height="262" rx="8"/><text class="sm-label" x="275" y="17">Projects <tspan class="sm-size">151 MB</tspan></text>
+                <g class="sm-l2"><rect class="k-archive" x="270" y="24" width="214" height="125" rx="5"/><text class="sm-file" x="277" y="40">app-build.zip</text>
+                <rect class="k-folder" x="270" y="152" width="128" height="107" rx="5"/><text class="sm-file" x="277" y="168">design-assets</text>
+                <rect class="k-document" x="401" y="152" width="83" height="107" rx="5"/><text class="sm-file" x="408" y="168">notes</text></g></g>
+              <g class="sm-l1 sm-l1--3" data-link="photos"><rect class="sm-folder" x="491" y="1" width="148" height="262" rx="8"/><text class="sm-label" x="500" y="17">Photos <tspan class="sm-size">100.7 MB</tspan></text>
+                <g class="sm-l2"><rect class="k-image" x="495" y="24" width="140" height="149" rx="5"/><text class="sm-file" x="502" y="40">Trip 2024</text>
+                <rect class="k-image" x="495" y="176" width="140" height="83" rx="5"/><text class="sm-file" x="502" y="192">Scans</text></g></g>
+              <g class="sm-l1 sm-l1--4" data-link="downloads"><rect class="sm-folder" x="266" y="266" width="249" height="132" rx="8"/><text class="sm-label" x="275" y="282">Downloads <tspan class="sm-size">86 MB</tspan></text>
+                <g class="sm-l2"><rect class="k-video sm-dup-b sm-src-1" x="270" y="289" width="207" height="105" rx="5"/><text class="sm-file" x="277" y="305">Drone flight.mov</text>
+                <rect class="k-other sm-src-2" x="480" y="289" width="31" height="105" rx="5"/></g></g>
+              <g class="sm-l1 sm-l1--5" data-link="music"><rect class="sm-folder" x="518" y="266" width="121" height="91" rx="8"/><text class="sm-label" x="527" y="282">Music <tspan class="sm-size">29.4 MB</tspan></text>
+                <g class="sm-l2"><rect class="k-other" x="522" y="289" width="113" height="64" rx="5"/><text class="sm-file" x="529" y="305">Live set.aiff</text></g></g>
+              <g class="sm-l1 sm-l1--6" data-link="documents"><rect class="sm-folder" x="518" y="360" width="121" height="38" rx="8"/><text class="sm-label" x="527" y="384">Documents</text></g>
+
+              <g class="sm-dup">
+                <rect class="sm-dup-ring" x="5" y="208" width="137" height="187" rx="5"/>
+                <rect class="sm-dup-ring" x="270" y="289" width="207" height="105" rx="5"/>
+                <path class="sm-dup-link" pathLength="1" d="M142 330C200 330 215 342 270 342"/>
+                <g class="sm-dup-tag"><rect x="150" y="352" width="128" height="26" rx="6"/><text x="214" y="369" text-anchor="middle">Duplicate, SHA-256</text></g>
+              </g>
+
+              <g class="sm-tray">
+                <rect class="sm-tray__box" x="0" y="430" width="640" height="104" rx="14"/>
+                <text class="sm-tray__label" x="20" y="462">Chosen to remove</text>
+                <text class="sm-tray__count" x="20" y="490"><tspan class="sm-count sm-count--0">No files yet</tspan></text>
+                <text class="sm-tray__count" x="20" y="490"><tspan class="sm-count sm-count--1">1 file, 74 MB</tspan></text>
+                <text class="sm-tray__count" x="20" y="490"><tspan class="sm-count sm-count--2">2 files, 86 MB</tspan></text>
+                <text class="sm-tray__count" x="20" y="490"><tspan class="sm-count sm-count--3">3 files, 148.4 MB</tspan></text>
+                <rect class="sm-slot" x="218" y="452" width="130" height="60" rx="10"/><rect class="sm-slot" x="356" y="452" width="130" height="60" rx="10"/><rect class="sm-slot" x="494" y="452" width="130" height="60" rx="10"/>
+                <g class="sm-chip sm-chip--1"><rect x="222" y="456" width="122" height="52" rx="8"/><text x="234" y="478">Drone flight.mov</text><text class="sm-chip__why" x="234" y="497">Duplicate</text></g>
+                <g class="sm-chip sm-chip--2"><rect x="360" y="456" width="122" height="52" rx="8"/><text x="372" y="478">Installer.dmg</text><text class="sm-chip__why" x="372" y="497">Old file</text></g>
+                <g class="sm-chip sm-chip--3"><rect x="498" y="456" width="122" height="52" rx="8"/><text x="510" y="478">Screen recor…</text><text class="sm-chip__why" x="510" y="497">Large file</text></g>
+              </g>
+            </svg>
+            <ul class="sm-legend" aria-label="Colours">
+              <li class="k-folder">Folder</li><li class="k-image">Image</li><li class="k-video">Video</li><li class="k-archive">Archive</li><li class="k-document">Document</li><li class="k-other">Other file</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <section class="section alt" id="views" aria-labelledby="views-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="views-title">One scan, five ways to look at it</h2>
+        <p class="intro">All five come from the same scan; Duplicate Files adds a comparison of contents. A file you pick in one view stays picked in the others, and a filter narrows the lists by kind, size or age.</p>
+      </div>
+      <ol class="smv wrap" data-reveal>
+        <li class="smv__item"><h3 class="smv__name">Map</h3><p>A treemap: folders hold their files, and every block is as large as what it holds. Double-click a folder to go into it.</p></li>
+        <li class="smv__item"><h3 class="smv__name">Large Files</h3><p>The biggest files anywhere under the folder, largest first, wherever they sit.</p></li>
+        <li class="smv__item"><h3 class="smv__name">Folders</h3><p>Folders ranked by size, to see which branch of the tree grew.</p></li>
+        <li class="smv__item"><h3 class="smv__name">Old Files</h3><p>Files nobody has changed for a long time, largest first.</p></li>
+        <li class="smv__item"><h3 class="smv__name">Duplicate Files</h3><p>Files with the same content, compared by SHA-256, grouped with one copy kept.</p></li>
+      </ol>
+      <p class="smv__tray wrap" data-reveal><span>When you are done, the tray says how many files and how much space you picked, and removes them with <strong>Move to Trash</strong> or <strong>Delete Permanently</strong>, after you confirm.</span></p>
+    </section>
+
+    <section class="section" id="duplicates" aria-labelledby="dup-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="dup-title">Duplicates, with one copy always kept</h2>
+        <p class="intro">Files of 1 MB and larger are compared by content. In each group the oldest copy is kept; star another row to keep that one instead. <strong>Select Extra Copies</strong> picks the rest in one click.</p>
+      </div>
+      <figure class="app-crop" data-reveal>
+        {{crop:space-map-duplicates|Space Map’s Duplicate Files view: 3 groups, up to 302 MB reclaimable. holiday-clip.mov has three copies in Videos and Downloads, archive.zip and album.flac two each; one copy in every group is marked Kept.}}
+        <figcaption class="note">Space Map in MacPocket, sample files</figcaption>
+      </figure>
+      <ul class="smd wrap" data-reveal>
+        <li><h3>At least one copy stays</h3><p>The tray refuses a removal that would leave a group with no copy.</p></li>
+        <li><h3>Clones are flagged</h3><p>Cloned copies on APFS may share their space, so removing them may free nothing; the app says so.</p></li>
+        <li><h3>From a drive card</h3><p>Open in Map on an external drive in <a href="{{url:disk-manager}}">Disk Manager</a> scans that drive.</p></li>
+      </ul>
     </section>

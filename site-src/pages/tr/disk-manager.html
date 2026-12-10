@@ -1,11 +1,147 @@
 <!--page
 {
-  "title": "Disk Yöneticisi · MacPocket",
+  "title": "Disk Yöneticisi: SSD sağlığı ve güvenli çıkarma · MacPocket",
   "description": "Her sürücünün boş alanı, bağlantısı ve SSD sağlığı; diski meşgul eden uygulamaları adıyla söyleyen güvenli çıkarma.",
   "headline": "Her sürücü, sağlığı ve onu kimin tuttuğu",
-  "intro": "Her sürücünün boş alanı, bağlantısı ve SSD sağlığı; diski meşgul eden uygulamaları adıyla söyleyen güvenli çıkarma."
+  "intro": "Her sürücünün boş alanı, bağlantısı ve SSD sağlığı; diski meşgul eden uygulamaları adıyla söyleyen güvenli çıkarma.",
+  "sections": [
+    ["#drives", "Sürücüler"],
+    ["#eject", "Güvenli çıkarma"],
+    ["#health", "SSD sağlığı"]
+  ]
 }
 -->
-    <section class="section">
-      <div class="wrap"><p class="body">Taslak.</p></div>
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="g-drive" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="10" rx="2.5"/><path d="M7 13.5h.01M10 13.5h.01M13 13.5h.01M16 13.5h.01"/></symbol>
+      <symbol id="g-eject" viewBox="0 0 24 24"><path d="M12 5 5 13h14zM5 18h14"/></symbol>
+      <symbol id="g-warn" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 17h.01"/></symbol>
+      <symbol id="g-mount" viewBox="0 0 24 24"><rect x="3.5" y="11" width="17" height="8" rx="2.5"/><path d="M12 3v5.5M9 6l3 3 3-3"/></symbol>
+      <symbol id="g-map" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M11 3.5v17M11 12h9.5"/></symbol>
+      <symbol id="g-all" viewBox="0 0 24 24"><path d="M8 4 3 10h10zM3 13.5h10M16 8l5 6M21 8l-5 6M3 19h18"/></symbol>
+    </svg>
+
+    <section class="section section--tight-top" id="drives" aria-labelledby="drives-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="drives-title">Her sürücü tek sayfada</h2>
+        <p class="intro">Başlangıç diski ve her harici sürücü; boş alanı, çalıştığı bağlantı ve bir NVMe diskin kendi sağlığı hakkında bildirdikleriyle. Hızı disk değil bağlantı belirliyorsa bir rozet bunu söyler.</p>
+      </div>
+      <ul class="dm-grid wrap" data-reveal>
+        <li class="dm-card">
+          <div class="dm-card__head">
+            <span class="dm-tile dm-tile--internal" aria-hidden="true"><svg><use href="#g-drive"/></svg></span>
+            <p class="dm-card__title"><span class="dm-card__name">Macintosh HD</span><span class="dm-card__sub">Dahili disk</span></p>
+            <span class="dm-badge dm-badge--good">Sağlıklı · Ömür %98</span>
+          </div>
+          <p class="dm-chips"><span class="dm-chip">Apple dahili SSD</span><span class="dm-chip">38 °C</span></p>
+          <div class="dm-cap"><p><strong class="num">428 GB boş</strong><span class="num">566 GB / 994 GB</span></p><span class="dm-bar" aria-hidden="true"><i class="dm-bar__fill dm-bar__fill--57"></i></span></div>
+        </li>
+        <li class="dm-card">
+          <div class="dm-card__head">
+            <span class="dm-tile dm-tile--external" aria-hidden="true"><svg><use href="#g-drive"/></svg></span>
+            <p class="dm-card__title"><span class="dm-card__name">Yedek SSD</span><span class="dm-card__sub">Example NVMe X1 · 2 TB</span></p>
+            <span class="dm-badge dm-badge--good">Sağlıklı · Ömür %99</span>
+          </div>
+          <p class="dm-chips"><span class="dm-chip">Thunderbolt 3</span><span class="dm-chip dm-chip--limit">Darboğaz: PCIe 3.0 ×2</span><span class="dm-chip">34 °C</span></p>
+          <div class="dm-cap"><p><strong class="num">1,2 TB boş</strong><span class="num">0,8 TB / 2 TB</span></p><span class="dm-bar" aria-hidden="true"><i class="dm-bar__fill dm-bar__fill--40"></i></span></div>
+          <p class="dm-actions" aria-hidden="true"><span class="dm-btn dm-btn--primary"><svg><use href="#g-eject"/></svg>Çıkar</span></p>
+        </li>
+        <li class="dm-card">
+          <div class="dm-card__head">
+            <span class="dm-tile dm-tile--external" aria-hidden="true"><svg><use href="#g-drive"/></svg></span>
+            <p class="dm-card__title"><span class="dm-card__name">Arşiv</span><span class="dm-card__sub">USB kutusu · 1 TB</span></p>
+          </div>
+          <p class="dm-chips"><span class="dm-chip">USB 3.2 Gen 1 (5 Gb/s)</span><span class="dm-chip dm-chip--muted">Sağlık verisi yok</span></p>
+          <div class="dm-cap"><p><strong class="num">240 GB boş</strong><span class="num">760 GB / 1 TB</span></p><span class="dm-bar" aria-hidden="true"><i class="dm-bar__fill dm-bar__fill--76"></i></span></div>
+          <p class="dm-unmounted"><span>Fotoğraflar 2019</span><span class="dm-unmounted__state">Bağlı değil</span><span class="dm-btn" aria-hidden="true">Bağla</span></p>
+          <p class="dm-actions" aria-hidden="true"><span class="dm-btn dm-btn--primary"><svg><use href="#g-eject"/></svg>Çıkar</span></p>
+        </li>
+      </ul>
+      <p class="note dm-sample wrap">Sürücü adları ve rakamlar örnektir.</p>
+      <ul class="dm-points wrap" data-reveal>
+        <li><svg aria-hidden="true"><use href="#g-mount"/></svg><h3>macOS’un bağlamadığını bağla</h3><p>macOS’un tanıyıp bağlamadığı bir bölüm soluk olarak, yanında Bağla düğmesiyle listelenir.</p></li>
+        <li><svg aria-hidden="true"><use href="#g-map"/></svg><h3>Haritada Aç</h3><p>Harici bir disk doğrudan <a href="{{url:space-map}}">Alan Haritası</a>’nda açılır; başlangıç diskinde yer azalınca kart <a href="{{url:disk-cleaner}}">Disk Temizleyici</a>’yi önerir.</p></li>
+        <li><svg aria-hidden="true"><use href="#g-all"/></svg><h3>Tümünü Çıkar</h3><p>Birden fazla harici disk takılıysa tek düğme hepsini, önce adlarını listeleyerek çıkarır.</p></li>
+      </ul>
+    </section>
+
+    <section class="scene ej alt" id="eject" data-scene aria-labelledby="ej-title">
+      <div class="scene__stage">
+        <div class="layer ej-layout">
+          <div class="ej-text">
+            <h2 class="headline" id="ej-title">Çıkmayan disk, onu kimin tuttuğunu söyler</h2>
+            <p class="intro">macOS yalnızca diskin kullanımda olduğunu söyler. Disk Yöneticisi üzerinde açık dosyası olan uygulamaları adıyla gösterir; hangi pencereyi kaydedip kapatacağını bilirsin.</p>
+            <ol class="ej-steps">
+              <li><b>Çıkar</b>, macOS’tan diskin bütün bölümlerini güvenle çıkarmasını ister.</li>
+              <li>macOS reddederse kart <b>Çıkarılamadı</b> der ve en fazla üç uygulamanın adını verir.</li>
+              <li><b>Diski kullanan uygulamalar</b> her uygulamayı açık dosyalarıyla listeler. Uygulamaya Git onu öne getirir.</li>
+            </ol>
+            <p class="small ej-limit">MacPocket uygulamaların adını verir; onları kapatmaz. Yalnızca bu kullanıcının görebildiği süreçler listelenir.</p>
+          </div>
+          <div class="ej-visual">
+            <div class="dm-card ej-card">
+              <div class="dm-card__head">
+                <span class="dm-tile dm-tile--external" aria-hidden="true"><svg><use href="#g-drive"/></svg></span>
+                <p class="dm-card__title"><span class="dm-card__name">Yedek SSD</span><span class="dm-card__sub">Example NVMe X1 · 2 TB</span></p>
+                <span class="dm-badge dm-badge--good">Sağlıklı · Ömür %99</span>
+              </div>
+              <div class="dm-cap"><p><strong class="num">1,2 TB boş</strong><span class="num">0,8 TB / 2 TB</span></p><span class="dm-bar" aria-hidden="true"><i class="dm-bar__fill dm-bar__fill--40"></i></span></div>
+              <div class="ej-fail">
+                <p class="ej-notice"><svg aria-hidden="true"><use href="#g-warn"/></svg><span><b>Çıkarılamadı</b> macOS diskin kullanımda olduğunu bildirdi. Açık dosyaları kaydedip yeniden dene.</span></p>
+                <ul class="ej-holders">
+                  <li><span>Pixel Editor</span><span class="dm-btn" aria-hidden="true">Uygulamaya Git</span></li>
+                  <li><span>Sound Lab</span><span class="dm-btn" aria-hidden="true">Uygulamaya Git</span></li>
+                </ul>
+              </div>
+              <p class="dm-actions" aria-hidden="true"><span class="dm-btn dm-btn--primary ej-press"><svg><use href="#g-eject"/></svg>Çıkar</span></p>
+            </div>
+            <div class="ej-pop">
+              <p class="ej-pop__title">Diski kullanan uygulamalar</p>
+              <div class="ej-user">
+                <p class="ej-user__head"><b>Pixel Editor</b><span class="num">PID 812</span></p>
+                <p class="ej-user__count">3 açık dosya</p>
+                <p class="ej-user__path">/Volumes/Yedek SSD/Shoot/cover.psd</p>
+                <p class="ej-user__path">/Volumes/Yedek SSD/Shoot/cover-2.psd</p>
+                <p class="ej-user__path">/Volumes/Yedek SSD/Shoot/brushes.abr</p>
+              </div>
+              <div class="ej-user">
+                <p class="ej-user__head"><b>Sound Lab</b><span class="num">PID 1044</span></p>
+                <p class="ej-user__count">1 açık dosya</p>
+                <p class="ej-user__path">/Volumes/Yedek SSD/Sessions/mix.wav</p>
+              </div>
+              <p class="ej-pop__note">Yalnız bu oturumda erişilebilen süreçler gösterilir. Açık dosyaları kaydedip ilgili uygulamayı kapatarak yeniden deneyebilirsin.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="health" aria-labelledby="health-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="health-title">SSD sağlığı, diskin bildirdiği gibi</h2>
+          <p class="intro">NVMe bir diskte Sağlık düğmesi diskin yayınladığı her SMART değerini açar: kalan ömür, yazılan ve okunan veri, açık kalma süresi, açılış sayısı, beklenmedik kapanmalar, yedek blok ve veri hataları.</p>
+          <p class="small">Kartın köşesi sonucu ve kalan ömrü gösterir. Sıcaklık 10 saniyede bir yeniden okunur; diğer sayaçlar yavaş değişir. USB kutuları SMART bilgisini genellikle iletmez; kart bunu da söyler.</p>
+        </div>
+        <div class="dm-health" data-scrub>
+          <div class="dm-health__head">
+            <p class="dm-card__title"><span class="dm-card__name">Example NVMe X1</span><span class="dm-card__sub">2 TB · Yazılım 1.2</span></p>
+            <span class="dm-badge dm-badge--good">Sağlıklı</span>
+          </div>
+          <div class="dm-life">
+            <p><span>Kalan ömür</span><strong class="num">%99</strong></p>
+            <span class="dm-life__bar" aria-hidden="true"><i></i></span>
+            <p class="dm-life__note">Üreticinin öngördüğü yazma ömrünün %1 kadarı kullanıldı. Bu değer dolduktan sonra da disk genellikle çalışmaya devam eder, ama yedeğini güncel tut.</p>
+          </div>
+          <dl class="dm-metrics">
+            <div><dt>Sıcaklık</dt><dd class="num">34°C</dd></div>
+            <div><dt>Yazılan veri</dt><dd class="num"><span data-scrub-count="6.3" data-decimals="1" data-from="0.2" data-to="0.7">6,3</span> TB</dd></div>
+            <div><dt>Okunan veri</dt><dd class="num"><span data-scrub-count="9.8" data-decimals="1" data-from="0.2" data-to="0.7">9,8</span> TB</dd></div>
+            <div><dt>Açık kalma süresi</dt><dd class="num">1.240 saat</dd></div>
+            <div><dt>Açılış sayısı</dt><dd class="num">412</dd></div>
+            <div><dt>Beklenmedik kapanma</dt><dd class="num">3</dd></div>
+            <div><dt>Yedek blok</dt><dd class="num">%100</dd></div>
+            <div><dt>Veri hatası</dt><dd class="num">0</dd></div>
+          </dl>
+        </div>
+      </div>
     </section>

@@ -2,51 +2,29 @@
 {
   "title": "Free Mac cleaner that explains System Data · MacPocket",
   "description": "See what fills System Data on your Mac, item by item, sorted Safe, Review or Manual, with the exact command shown before anything is deleted.",
-  "markers": [
-    "version"
-  ],
+  "headline": "System Data, item by item",
+  "intro": "Disk Cleaner names what fills “System Data”, sorts each item into Safe, Review or Manual, and shows the command before anything is removed.",
   "sections": [
-    [
-      "#system-data",
-      "System Data"
-    ],
-    [
-      "#space-map",
-      "Space Map"
-    ],
-    [
-      "#drives",
-      "Drives"
-    ],
-    [
-      "#cables",
-      "Cables"
-    ],
-    [
-      "#applications",
-      "Applications"
-    ]
+    ["#system-data", "System Data"],
+    ["#explorer", "Each item"],
+    ["#safety", "Safe cleaning"]
   ]
 }
 -->
-    <svg class="visually-hidden" aria-hidden="true" focusable="false">
-      <symbol id="g-chevron-left" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></symbol>
-      <symbol id="g-chevron-right" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></symbol>
-      <symbol id="g-drive" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="10" rx="2.5"/><path d="M7 13.5h.01M10 13.5h.01M13 13.5h.01M16 13.5h.01"/></symbol>
-      <symbol id="g-eject" viewBox="0 0 24 24"><path d="M12 5 5 13h14zM5 18h14"/></symbol>
+    <svg class="sprite" aria-hidden="true" focusable="false">
       <symbol id="g-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
       <symbol id="g-skip" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
       <symbol id="g-recheck" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/><path d="m9 12 2 2 4-4"/></symbol>
       <symbol id="g-profile" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/></symbol>
-      <symbol id="g-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="g-archive" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="5" rx="1.5"/><path d="M5 9.5v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8M10 13h4"/></symbol>
       <symbol id="g-widget" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="16" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/></symbol>
     </svg>
 
     <section class="scene sd" id="system-data" data-scene data-past="0.2" aria-labelledby="sd-title">
       <div class="scene__stage">
         <div class="layer sd-intro">
-          <h1 class="display" id="sd-title">System Data, explained</h1>
-          <p class="intro">macOS shows one number. MacPocket shows what is inside it, what each part costs to remove, and the exact command before anything is deleted.</p>
+          <h2 class="headline" id="sd-title">macOS shows one number</h2>
+          <p class="intro">Disk Cleaner shows what is inside it, what each part costs to remove, and the exact command before anything is deleted.</p>
         </div>
 
         <div class="layer sd-chart" aria-hidden="true">
@@ -109,11 +87,7 @@
         <p class="intro">Disk Cleaner names every item, says how it comes back and shows the command it will run. <strong>Safe rows are checked again right before removal.</strong></p>
       </div>
       <figure class="app-crop app-crop--wide" data-reveal>
-        <picture data-crop>
-          <source type="image/avif" media="(prefers-color-scheme: dark)" srcset="/assets/disk-summary-en-dark-980.avif 980w, /assets/disk-summary-en-dark-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px">
-          <source type="image/avif" srcset="/assets/disk-summary-en-light-980.avif 980w, /assets/disk-summary-en-light-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px">
-          <img src="/assets/disk-summary-en-light.png" width="980" height="94" alt="Disk Cleaner in MacPocket: measured 56.7 GB, 21.4 GB can be cleaned now, 428 GB free, and a bar split into Safe 21.4 GB, Review 23.8 GB and Manual 11.5 GB" loading="lazy" decoding="async">
-        </picture>
+        {{crop:disk-summary|Disk Cleaner in MacPocket: measured 56.7 GB, 21.4 GB can be cleaned now, 428 GB free, and a bar split into Safe 21.4 GB, Review 23.8 GB and Manual 11.5 GB}}
         <figcaption class="note">Disk Cleaner, the same sample</figcaption>
       </figure>
 
@@ -253,8 +227,38 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
     <section class="section section--tight-top" id="safety" aria-labelledby="safety-title">
       <div class="split wrap">
         <div class="lockup" data-reveal>
-          <h2 class="headline" id="safety-title">Cleaning that tells you what happened</h2>
-          <p class="intro">Each removal reports what was removed, skipped or failed, and why. A browser profile hiding in a cache folder is never marked Safe.</p>
+          <h2 class="headline" id="safety-title">When space runs low, the safe items go first</h2>
+          <p class="intro">Turn on <strong>Clean Safe items as soon as free space runs low</strong> and pick a threshold from 10 to 100 GB. When free space drops below it, the same safe cleanup runs once, and a notification says how much more the other items would free.</p>
+          <p class="small">Everything in Automation is optional and starts off. Only Safe items that need no password and whose app is closed are removed; Review items are never touched.</p>
+        </div>
+        <figure class="auto" data-scrub>
+          <svg class="auto__svg" viewBox="0 0 640 300" role="img" aria-labelledby="auto-svg-title">
+            <title id="auto-svg-title">Free space on the startup disk falls from 38 GB to 18.6 GB, below the 20 GB cleanup threshold. The safe cleanup runs at that moment and free space rises to 30.9 GB.</title>
+            <g class="auto__grid"><path d="M48 40H624M48 110H624M48 180H624M48 250H624"/></g>
+            <text class="auto__axis" x="40" y="44" text-anchor="end">40 GB</text>
+            <text class="auto__axis" x="40" y="114" text-anchor="end">30 GB</text>
+            <text class="auto__axis" x="40" y="184" text-anchor="end">20 GB</text>
+            <text class="auto__axis" x="40" y="254" text-anchor="end">10 GB</text>
+            <path class="auto__threshold" d="M48 180H624"/>
+            <text class="auto__threshold-label" x="620" y="172" text-anchor="end">Cleanup threshold, 20 GB</text>
+            <path class="auto__fall" pathLength="1" d="M48 54C120 60 170 82 230 104S330 150 380 170S420 186 432 190"/>
+            <path class="auto__rise" pathLength="1" d="M432 190V104"/>
+            <path class="auto__after" pathLength="1" d="M432 104C480 108 540 112 624 118"/>
+            <g class="auto__mark"><circle cx="432" cy="190" r="7"/><circle class="auto__mark-ring" cx="432" cy="190" r="14"/></g>
+            <text class="auto__value auto__value--low" x="420" y="218" text-anchor="end">18.6 GB free</text>
+            <text class="auto__value auto__value--high" x="444" y="94">30.9 GB free</text>
+          </svg>
+          <figcaption class="auto__note">
+            <span class="auto__note-title">Automatic clean finished</span>
+            <span>Only 18.6 GB was free; 4 safe items were removed, freeing 12.3 GB.</span>
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="split wrap cleaner-report">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="report-title">Every removal says what happened</h2>
+          <p class="intro">Each item reports whether it was removed, skipped or failed, and why. Something used since the scan is left where it is.</p>
         </div>
         <div class="report" data-reveal>
           <p class="report__title">After Clean Safe Items</p>
@@ -267,189 +271,7 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
       <ul class="points wrap" data-reveal>
         <li><svg aria-hidden="true"><use href="#g-recheck"/></svg><h3>Checked again first</h3><p>Safe rows are checked again right before removal, so something used since the scan is left alone.</p></li>
         <li><svg aria-hidden="true"><use href="#g-profile"/></svg><h3>Profiles stay</h3><p>A cache folder that holds a browser profile, with its sessions and saved logins, is never Safe.</p></li>
-        <li><svg aria-hidden="true"><use href="#g-clock"/></svg><h3>Optional safe clean</h3><p>Runs on its own when free space drops below the threshold you set, and removes Safe items only.</p></li>
-        <li><svg aria-hidden="true"><use href="#g-widget"/></svg><h3>Widget and Shortcuts</h3><p>The System Data widget comes in small and medium, and Shortcuts can run Clean Safe System Data.</p></li>
+        <li><svg aria-hidden="true"><use href="#g-archive"/></svg><h3>Archive or shrink</h3><p>A project’s build folders can be packed into one file or stored compressed instead of deleted, and restored later.</p></li>
+        <li><svg aria-hidden="true"><use href="#g-widget"/></svg><h3>Widget and Shortcuts</h3><p>The System Data widget comes in small and medium. Shortcuts can run Get System Data Size and Clean Safe System Data.</p></li>
       </ul>
-    </section>
-
-    <section class="scene sm alt" id="space-map" data-scene aria-labelledby="sm-title">
-      <div class="scene__stage">
-        <div class="layer sm-layout" data-link-scope>
-          <div class="sm-text">
-            <h2 class="headline" id="sm-title">A map of every folder, and the files worth a look</h2>
-            <p class="intro">One scan draws a treemap and lists large, old and duplicate files, matched by SHA-256, with one place for everything you choose to remove.</p>
-            <ul class="sm-contents" aria-label="Contents of the Archive folder">
-              <li data-link="videos"><span>Videos</span><span class="num">268.4 MB</span><i class="sm-bar sm-bar--1"></i></li>
-              <li data-link="projects"><span>Projects</span><span class="num">151 MB</span><i class="sm-bar sm-bar--2"></i></li>
-              <li data-link="photos"><span>Photos</span><span class="num">100.7 MB</span><i class="sm-bar sm-bar--3"></i></li>
-              <li data-link="downloads"><span>Downloads</span><span class="num">86 MB</span><i class="sm-bar sm-bar--4"></i></li>
-              <li data-link="music"><span>Music</span><span class="num">29.4 MB</span><i class="sm-bar sm-bar--5"></i></li>
-              <li data-link="documents"><span>Documents</span><span class="num">12.6 MB</span><i class="sm-bar sm-bar--6"></i></li>
-            </ul>
-          </div>
-          <div class="sm-visual">
-            <div class="sm-tabs">
-              <p class="sm-tabs__total"><b>648 MB</b>12 files</p>
-              <p class="sm-tabs__seg" aria-label="Space Map views"><span class="is-on">Map</span><span>Large Files</span><span>Folders</span><span>Old Files</span><span>Duplicate Files 1</span></p>
-            </div>
-            <svg class="sm-svg" viewBox="0 0 640 540" role="img" aria-labelledby="sm-svg-title">
-              <title id="sm-svg-title">Treemap of an Archive folder: Videos, Projects, Photos, Downloads, Music and Documents. A file in Downloads duplicates one in Videos, and three files are chosen for removal.</title>
-              <g class="sm-l0"><rect x="0" y="0" width="640" height="400" rx="10"/><text class="sm-label" x="14" y="28">Archive <tspan class="sm-size">648 MB</tspan></text></g>
-              <g class="sm-l1 sm-l1--1" data-link="videos"><rect class="sm-folder" x="1" y="1" width="262" height="397" rx="8"/><text class="sm-label" x="10" y="17">Videos <tspan class="sm-size">268.4 MB</tspan></text>
-                <g class="sm-l2"><rect class="k-video" x="5" y="24" width="255" height="181" rx="5"/><text class="sm-file" x="12" y="40">Holiday 2025.mov</text>
-                <rect class="k-video sm-dup-a" x="5" y="208" width="137" height="187" rx="5"/><text class="sm-file" x="12" y="224">Drone flight.mov</text>
-                <rect class="k-video sm-src-3" x="145" y="208" width="115" height="187" rx="5"/><text class="sm-file" x="152" y="224">Screen rec…mov</text></g></g>
-              <g class="sm-l1 sm-l1--2" data-link="projects"><rect class="sm-folder" x="266" y="1" width="222" height="262" rx="8"/><text class="sm-label" x="275" y="17">Projects <tspan class="sm-size">151 MB</tspan></text>
-                <g class="sm-l2"><rect class="k-archive" x="270" y="24" width="214" height="125" rx="5"/><text class="sm-file" x="277" y="40">app-build.zip</text>
-                <rect class="k-folder" x="270" y="152" width="128" height="107" rx="5"/><text class="sm-file" x="277" y="168">design-assets</text>
-                <rect class="k-document" x="401" y="152" width="83" height="107" rx="5"/><text class="sm-file" x="408" y="168">notes</text></g></g>
-              <g class="sm-l1 sm-l1--3" data-link="photos"><rect class="sm-folder" x="491" y="1" width="148" height="262" rx="8"/><text class="sm-label" x="500" y="17">Photos <tspan class="sm-size">100.7 MB</tspan></text>
-                <g class="sm-l2"><rect class="k-image" x="495" y="24" width="140" height="149" rx="5"/><text class="sm-file" x="502" y="40">Trip 2024</text>
-                <rect class="k-image" x="495" y="176" width="140" height="83" rx="5"/><text class="sm-file" x="502" y="192">Scans</text></g></g>
-              <g class="sm-l1 sm-l1--4" data-link="downloads"><rect class="sm-folder" x="266" y="266" width="249" height="132" rx="8"/><text class="sm-label" x="275" y="282">Downloads <tspan class="sm-size">86 MB</tspan></text>
-                <g class="sm-l2"><rect class="k-video sm-dup-b sm-src-1" x="270" y="289" width="207" height="105" rx="5"/><text class="sm-file" x="277" y="305">Drone flight.mov</text>
-                <rect class="k-other sm-src-2" x="480" y="289" width="31" height="105" rx="5"/></g></g>
-              <g class="sm-l1 sm-l1--5" data-link="music"><rect class="sm-folder" x="518" y="266" width="121" height="91" rx="8"/><text class="sm-label" x="527" y="282">Music <tspan class="sm-size">29.4 MB</tspan></text>
-                <g class="sm-l2"><rect class="k-other" x="522" y="289" width="113" height="64" rx="5"/><text class="sm-file" x="529" y="305">Live set.aiff</text></g></g>
-              <g class="sm-l1 sm-l1--6" data-link="documents"><rect class="sm-folder" x="518" y="360" width="121" height="38" rx="8"/><text class="sm-label" x="527" y="384">Documents</text></g>
-
-              <g class="sm-dup">
-                <rect class="sm-dup-ring" x="5" y="208" width="137" height="187" rx="5"/>
-                <rect class="sm-dup-ring" x="270" y="289" width="207" height="105" rx="5"/>
-                <path class="sm-dup-link" pathLength="1" d="M142 330C200 330 215 342 270 342"/>
-                <g class="sm-dup-tag"><rect x="150" y="352" width="128" height="26" rx="13"/><text x="214" y="369" text-anchor="middle">Duplicate, SHA-256</text></g>
-              </g>
-
-              <g class="sm-tray">
-                <rect class="sm-tray__box" x="0" y="430" width="640" height="104" rx="14"/>
-                <text class="sm-tray__label" x="20" y="462">Chosen to remove</text>
-                <text class="sm-tray__count" x="20" y="490"><tspan class="sm-count sm-count--0">No files yet</tspan></text>
-                <text class="sm-tray__count" x="20" y="490"><tspan class="sm-count sm-count--1">1 file, 74 MB</tspan></text>
-                <text class="sm-tray__count" x="20" y="490"><tspan class="sm-count sm-count--2">2 files, 86 MB</tspan></text>
-                <text class="sm-tray__count" x="20" y="490"><tspan class="sm-count sm-count--3">3 files, 148.4 MB</tspan></text>
-                <rect class="sm-slot" x="218" y="452" width="130" height="60" rx="10"/><rect class="sm-slot" x="356" y="452" width="130" height="60" rx="10"/><rect class="sm-slot" x="494" y="452" width="130" height="60" rx="10"/>
-                <g class="sm-chip sm-chip--1"><rect x="222" y="456" width="122" height="52" rx="8"/><text x="234" y="478">Drone flight.mov</text><text class="sm-chip__why" x="234" y="497">Duplicate</text></g>
-                <g class="sm-chip sm-chip--2"><rect x="360" y="456" width="122" height="52" rx="8"/><text x="372" y="478">Installer.dmg</text><text class="sm-chip__why" x="372" y="497">Old file</text></g>
-                <g class="sm-chip sm-chip--3"><rect x="498" y="456" width="122" height="52" rx="8"/><text x="510" y="478">Screen recor…</text><text class="sm-chip__why" x="510" y="497">Large file</text></g>
-              </g>
-            </svg>
-            <ul class="sm-legend" aria-label="Colours">
-              <li class="k-folder">Folder</li><li class="k-image">Image</li><li class="k-video">Video</li><li class="k-archive">Archive</li><li class="k-document">Document</li><li class="k-other">Other file</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="drives" aria-labelledby="drives-title">
-      <div class="split wrap">
-        <div class="lockup" data-reveal>
-          <h2 class="headline" id="drives-title">Every drive’s health, and who is holding it</h2>
-          <p class="intro">Free space, connection and NVMe SMART health, with wear, data written and temperature, for each drive. A safe eject names the app that keeps a drive busy.</p>
-        </div>
-        <ul class="drives" data-reveal>
-          <li class="drive">
-            <p class="drive__head"><svg aria-hidden="true"><use href="#g-drive"/></svg><span class="drive__name">Macintosh HD</span><span class="drive__link">Internal</span></p>
-            <div class="drive__bar" aria-hidden="true"><i class="drive__fill drive__fill--57"></i></div>
-            <p class="drive__free"><span class="num">428 GB</span> free of 994 GB</p>
-            <dl class="drive__health">
-              <div><dt>Health</dt><dd>Healthy, 98% life</dd></div>
-              <div><dt>Data written</dt><dd class="num">41.2 TB</dd></div>
-              <div><dt>Temperature</dt><dd class="num">38 °C</dd></div>
-            </dl>
-          </li>
-          <li class="drive">
-            <p class="drive__head"><svg aria-hidden="true"><use href="#g-drive"/></svg><span class="drive__name">Backup SSD</span><span class="drive__link">Thunderbolt, 40 Gb/s</span></p>
-            <div class="drive__bar" aria-hidden="true"><i class="drive__fill drive__fill--40"></i></div>
-            <p class="drive__free"><span class="num">1.2 TB</span> free of 2 TB</p>
-            <dl class="drive__health">
-              <div><dt>Health</dt><dd>Healthy, 99% life</dd></div>
-              <div><dt>Data written</dt><dd class="num">6.3 TB</dd></div>
-              <div><dt>Temperature</dt><dd class="num">34 °C</dd></div>
-            </dl>
-            <div class="drive__eject">
-              <button class="button button--quiet button--compact needs-js" type="button" data-answer="eject-answer"><svg aria-hidden="true"><use href="#g-eject"/></svg>Eject</button>
-              <p class="drive__busy" id="eject-answer"><span class="badge badge--review">in use by Pixel Editor</span> Save your work there, then eject.</p>
-            </div>
-          </li>
-          <li class="drive">
-            <p class="drive__head"><svg aria-hidden="true"><use href="#g-drive"/></svg><span class="drive__name">Archive</span><span class="drive__link">USB 3, 5 Gb/s</span></p>
-            <div class="drive__bar" aria-hidden="true"><i class="drive__fill drive__fill--76"></i></div>
-            <p class="drive__free"><span class="num">240 GB</span> free of 1 TB</p>
-            <p class="drive__none"><strong>No health data.</strong> This drive doesn’t publish SMART health data. USB enclosures usually don’t pass it through; internal and directly attached NVMe drives do.</p>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="section section--tight-top" id="cables" aria-labelledby="cables-title">
-      <div class="lockup" data-reveal>
-        <h2 class="headline headline--xl" id="cables-title">Know what a cable takes with it</h2>
-        <p class="intro">Select a USB device or Thunderbolt port and see the disks, open files, network and SSH sessions, displays and audio devices that depend on it. <strong>It only looks; nothing is ejected or closed.</strong></p>
-      </div>
-      <div class="cables" data-scrub>
-        <svg class="cables__svg" viewBox="0 0 1000 400" aria-hidden="true">
-          <g class="cb-mac"><rect x="40" y="130" width="190" height="122" rx="10"/><rect class="cb-screen" x="52" y="142" width="166" height="98" rx="4"/><path d="M20 262h230l-14 12H34z"/></g>
-          <path class="cb-cable" d="M250 230C300 230 300 200 350 200"/>
-          <g class="cb-dock"><rect x="350" y="170" width="150" height="60" rx="14"/><text x="425" y="206" text-anchor="middle">Thunderbolt dock</text></g>
-          <path class="cb-line cb-line--1" pathLength="1" d="M500 200C570 200 560 56 640 56"/>
-          <path class="cb-line cb-line--2" pathLength="1" d="M500 200C570 200 570 128 640 128"/>
-          <path class="cb-line cb-line--3" pathLength="1" d="M500 200H640"/>
-          <path class="cb-line cb-line--4" pathLength="1" d="M500 200C570 200 570 272 640 272"/>
-          <path class="cb-line cb-line--5" pathLength="1" d="M500 200C570 200 560 344 640 344"/>
-          <g class="cb-node cb-node--1 cb-node--busy"><rect x="640" y="32" width="320" height="48" rx="12"/><text x="660" y="62">Backup SSD</text><text class="cb-node__state" x="940" y="62" text-anchor="end">In use</text></g>
-          <g class="cb-node cb-node--2 cb-node--busy"><rect x="640" y="104" width="320" height="48" rx="12"/><text x="660" y="134">2 open files</text><text class="cb-node__state" x="940" y="134" text-anchor="end">Pixel Editor</text></g>
-          <g class="cb-node cb-node--3"><rect x="640" y="176" width="320" height="48" rx="12"/><text x="660" y="206">SSH session to build-server</text></g>
-          <g class="cb-node cb-node--4"><rect x="640" y="248" width="320" height="48" rx="12"/><text x="660" y="278">Studio Display</text></g>
-          <g class="cb-node cb-node--5"><rect x="640" y="320" width="320" height="48" rx="12"/><text x="660" y="350">Default audio output</text></g>
-        </svg>
-        <div class="unplug" role="group" aria-labelledby="unplug-title">
-          <p class="unplug__title" id="unplug-title">What happens if I unplug it?</p>
-          <p class="unplug__device">Thunderbolt dock, Thunderbolt connection</p>
-          <p class="unplug__alert">Eject the disk first: 2 files are open. Unplugging now can lose unsaved data.</p>
-          <ul class="unplug__list">
-            <li>Backup SSD, in use</li><li>2 open files in Pixel Editor</li><li>SSH session to build-server</li><li>Studio Display</li><li>Default audio output</li>
-          </ul>
-          <p><a class="button button--quiet button--compact" href="#drives">Eject in Disk Manager…</a></p>
-          <p class="note">Read-only: nothing is ejected or closed. Also shows each device’s link speed and power, and warns when a drive runs at USB 2 speed.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section alt" id="applications" aria-labelledby="apps-title">
-      <div class="split wrap">
-        <div class="lockup" data-reveal>
-          <h2 class="headline" id="apps-title">Remove apps completely, keep the rest current</h2>
-          <p class="intro">The <strong>Uninstaller</strong> finds each app’s leftovers. The <strong>Updater</strong> checks the App Store, Homebrew and the apps’ own update feeds. The summary points at apps not opened for more than 90 days and installers left in Downloads.</p>
-          <p class="note">Removal is permanent; MacPocket does not move apps to the Trash.</p>
-        </div>
-        <div class="plan" data-scrub>
-          <picture class="plan__crop" data-crop>
-            <source type="image/avif" media="(prefers-color-scheme: dark)" srcset="/assets/uninstall-plan-en-dark-720.avif 720w, /assets/uninstall-plan-en-dark-1440.avif 1440w" sizes="(max-width: 734px) 720px, (max-width: 1068px) 87.5vw, 640px">
-            <source type="image/avif" srcset="/assets/uninstall-plan-en-light-720.avif 720w, /assets/uninstall-plan-en-light-1440.avif 1440w" sizes="(max-width: 734px) 720px, (max-width: 1068px) 87.5vw, 640px">
-            <img src="/assets/uninstall-plan-en-light.png" width="720" height="146" alt="The Uninstaller’s removal plan for Pixel Editor, version 4.2.1: no running processes found, checked again before removal starts" loading="lazy" decoding="async">
-          </picture>
-          <div class="plan__body">
-            <p class="plan__group">Cache and logs <span>Temporary and diagnostic files belonging to this application.</span></p>
-            <p class="plan__row plan__row--1"><span>Caches<small>~/Library/Caches/com.example.PixelEditor</small></span><span class="num">412 MB</span></p>
-            <p class="plan__row plan__row--2"><span>Logs<small>~/Library/Logs/Pixel Editor</small></span><span class="num">18 MB</span></p>
-            <p class="plan__row plan__row--3"><span>Saved Application State<small>~/Library/Saved Application State/com.example.PixelEditor.savedState</small></span><span class="num">2 MB</span></p>
-            <p class="plan__group">User data <span>Preferences and personal content. These items are not selected by default.</span></p>
-            <p class="plan__row plan__row--4"><span>Preferences<small>~/Library/Preferences/com.example.PixelEditor.plist</small></span><span class="num">4 KB</span></p>
-            <p class="plan__row plan__row--5"><span>Application Support<small>~/Library/Application Support/Pixel Editor</small></span><span class="num">1.3 GB</span></p>
-            <p class="plan__total">Leftovers found <span class="num">1.7 GB</span></p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section closing" id="get" aria-labelledby="get-title">
-      <div class="lockup" data-reveal>
-        <h2 class="headline headline--xl" id="get-title">See what fills your own Mac</h2>
-        <p class="intro">MacPocket is free for every Apple Silicon Mac and open source.</p>
-        <div class="actions">
-          <a class="button" href="{{download}}">Download for macOS</a>
-          <!--if:network--><a class="more" href="{{url:network}}">Next: Network</a><!--else:network--><a class="more" href="{{url:home}}">Back to the overview</a><!--/if:network-->
-        </div>
-      </div>
     </section>
