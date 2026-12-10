@@ -21,9 +21,9 @@ struct WiFiLink: Equatable, Sendable {
     var countryCode: String?
     var hardwareAddress: String?
 
-    var isAssociated: Bool { powerOn && channel != nil && rssi != 0 }
+    var isAssociated: Bool { powerOn && channel != nil }
 
-    /// CoreWLAN sometimes returns a placeholder sample (−128 dBm, noise 0) between real ones; it is not a reading.
+    /// CoreWLAN sometimes returns a placeholder sample (0 or −128 dBm, noise 0) between real ones; it is not a reading.
     var hasValidSignal: Bool { WiFiSignal.isPlausible(rssi) }
     var hasValidNoise: Bool { WiFiSignal.isPlausible(noise) }
     var noiseText: String { hasValidNoise ? "\(noise) dBm" : "—" }
@@ -39,6 +39,9 @@ struct WiFiLink: Equatable, Sendable {
         if new.transmitRate <= 0, previous.transmitRate > 0 { shown.transmitRate = previous.transmitRate }
         return shown
     }
+    /// The signal as shown; a placeholder with no earlier real reading to keep is "unknown", not 0 dBm.
+    var signalText: String { hasValidSignal ? "\(rssi) dBm" : "—" }
+    var signalQuality: WiFiSignalQuality? { hasValidSignal ? WiFiSignalQuality(rssi: rssi) : nil }
     var snrText: String { hasValidSignal && hasValidNoise ? "\(rssi - noise) dB" : "—" }
 
     /// CoreWLAN reports 0 when it has no rate for the link; that is "unknown", not a dead connection.
@@ -160,10 +163,12 @@ final class WiFiModel: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     static let interval = Duration.seconds(2)
     static let historyLength = 90
-    static let autoScanInterval: TimeInterval = 30
+    nonisolated static let autoScanInterval: TimeInterval = 30
     @Published var autoScan = false {
         didSet { UserDefaults.standard.set(autoScan, forKey: "MacPocket.wifi.autoScan") }
     }
+    /// The last scan start, successful or not: a failing scan is retried on the same cadence, not every tick.
+    private var lastScanAttempt: Date?
     private let location = CLLocationManager()
 
     override init() {
@@ -185,11 +190,16 @@ final class WiFiModel: NSObject, ObservableObject, CLLocationManagerDelegate {
                 if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
             }
             loaded = true
-            if autoScan, !scanning, Date().timeIntervalSince(scannedAt ?? .distantPast) >= Self.autoScanInterval {
+            if autoScan, !scanning, Self.autoScanIsDue(lastAttempt: lastScanAttempt, now: Date()) {
                 Task { await scan() }
             }
             try? await Task.sleep(for: Self.interval)
         }
+    }
+
+    nonisolated static func autoScanIsDue(lastAttempt: Date?, now: Date) -> Bool {
+        guard let lastAttempt else { return true }
+        return now.timeIntervalSince(lastAttempt) >= autoScanInterval
     }
 
     /// Relation of a scanned network to the joined one.
@@ -202,6 +212,7 @@ final class WiFiModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     func scan() async {
         guard !scanning else { return }
         scanning = true
+        lastScanAttempt = Date()
         defer { scanning = false }
         do {
             networks = try await Task.detached(priority: .userInitiated) { try WiFiReader.scan() }.value
@@ -303,22 +314,24 @@ struct WiFiView: View {
     }
 
     private func connection(_ link: WiFiLink) -> some View {
-        let quality = WiFiSignalQuality(rssi: link.rssi)
+        let quality = link.signalQuality
         return VStack(alignment: .leading, spacing: PocketSpacing.l) {
             HStack(alignment: .center, spacing: PocketSpacing.m) {
-                Image(systemName: "wifi").font(.title2).foregroundStyle(color(quality))
+                Image(systemName: "wifi").font(.title2).foregroundStyle(quality.map(color) ?? .secondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: link.ssid ?? String(localized: "Bağlı ağ")).font(.headline)
                     Text(verbatim: [link.interfaceName, link.standard, link.security].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                PocketStatusBadge(text: quality.title, systemImage: "cellularbars", tone: tone(quality))
+                if let quality {
+                    PocketStatusBadge(text: quality.title, systemImage: "cellularbars", tone: tone(quality))
+                }
             }
             HStack(alignment: .center, spacing: PocketSpacing.xl) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Sinyal").font(.caption).foregroundStyle(.secondary)
-                    Text(verbatim: "\(link.rssi) dBm").font(.largeTitle.weight(.semibold)).monospacedDigit()
+                    Text(verbatim: link.signalText).font(.largeTitle.weight(.semibold)).monospacedDigit()
                         .contentTransition(.numericText())
                     if let stats = historyStats {
                         Text(String(localized: "Son \(stats.minutes) dk · en düşük \(stats.min) · ort. \(stats.average) · en yüksek \(stats.max) dBm"))
@@ -326,7 +339,7 @@ struct WiFiView: View {
                     }
                 }
                 .fixedSize()
-                PocketSparkline(values: model.history, color: color(quality), ceiling: -20, floor: -100)
+                PocketSparkline(values: model.history, color: quality.map(color) ?? .secondary, ceiling: -20, floor: -100)
                     .frame(height: 70)
             }
             Divider()
