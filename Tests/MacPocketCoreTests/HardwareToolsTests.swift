@@ -287,10 +287,68 @@ final class HostsFileTests: XCTestCase {
         XCTAssertTrue(file.text.hasSuffix("\n\n## Work - Start ##\nfe80::1%lo0\tlink.local\n## Work - End ##\n"))
     }
 
-    func testWriterCommandRejectsUnsafePaths() throws {
-        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a b"))
-        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a;rm"))
-        XCTAssertTrue(try HostsWriter.command(source: "/var/folders/x/T/macpocket-hosts-1.txt").contains("> /etc/hosts"))
+    func testAddressesHostnamesAndGroupsCannotCarryExtraFieldsOrLines() throws {
+        XCTAssertTrue(HostsFile.isValidAddress("fe80::1%lo0"))
+        XCTAssertTrue(HostsFile.isValidAddress("fe80::1%en10"))
+        for address in ["fe80::1%lo0 evil.test # x", "fe80::1%lo0\n1.2.3.4", "fe80::1%lo0\n", "fe80::1%", "fe80::1%a%b",
+                        "fe80::1%abcdefghijklmnop", "fe80::1%lo\u{0}", "fe80::1%l-o", "10.0.0.1%en0",
+                        "1.2.3.4\u{0}\n0.0.0.0 bank.example", "::1\u{0} evil.test", "1.2.3.4\n"] {
+            XCTAssertFalse(HostsFile.isValidAddress(address), address.debugDescription)
+        }
+        XCTAssertFalse(HostsFile.isValidHostname("evil.test\n"))
+        var file = HostsFile(parsing: sample)
+        let before = file.text
+        XCTAssertThrowsError(try file.add(address: "fe80::1%lo0 evil.test # x", hostnames: "link.local"))
+        XCTAssertThrowsError(try file.add(address: "1.2.3.4\u{0}\n0.0.0.0 bank.example", hostnames: "x.com"))
+        XCTAssertThrowsError(try file.add(address: "0.0.0.0", hostnames: "x.com\n 1.2.3.4 bank.example"))
+        XCTAssertThrowsError(try file.add(address: "0.0.0.0", hostnames: "x.com", group: "Work\n"))
+        XCTAssertEqual(file.text, before)
+    }
+
+    func testWriterCommandRejectsUnsafePathsAndDigests() throws {
+        let digest = String(repeating: "ab", count: 32)
+        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a b", sha256: digest))
+        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a;rm", sha256: digest))
+        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a", sha256: "ab; rm -rf /"))
+        XCTAssertThrowsError(try HostsWriter.command(source: "/tmp/a", sha256: String(repeating: "AB", count: 32)))
+        let command = try HostsWriter.command(source: "/var/folders/x/T/macpocket-hosts-1.txt", sha256: digest)
+        XCTAssertFalse(command.contains("\""))
+        XCTAssertFalse(command.contains("\\"))
+        XCTAssertTrue(command.contains("[ ! -L /var/folders/x/T/macpocket-hosts-1.txt ]"), "A link in place of the file is refused")
+        XCTAssertTrue(command.contains("= \(digest) ]"), "The root copy must match what MacPocket wrote")
+    }
+
+    /// The user's temporary file can be changed during the password prompt: root copies it to a file of its own,
+    /// checks the copy against the digest taken in the app and writes only that copy.
+    func testWriterCommandWritesOnlyTheCheckedRootCopy() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("MacPocket-hosts-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("source.txt"), hosts = directory.appendingPathComponent("hosts")
+        let backup = directory.appendingPathComponent("backup"), target = directory.appendingPathComponent("target")
+        let text = "127.0.0.1\tlocalhost\n10.0.0.1\tnas.local\n"
+        for (written, link, expectWrite) in [(text, false, true), ("0.0.0.0\tbank.example\n", false, false), (text, true, false)] {
+            try? FileManager.default.removeItem(at: source)
+            try "old\n".write(to: hosts, atomically: true, encoding: .utf8)
+            try? FileManager.default.removeItem(at: backup)
+            if link {
+                try written.write(to: target, atomically: true, encoding: .utf8)
+                try FileManager.default.createSymbolicLink(at: source, withDestinationURL: target)
+            } else {
+                try written.write(to: source, atomically: true, encoding: .utf8)
+            }
+            let command = try HostsWriter.command(source: source.path, sha256: HostsWriter.sha256(text))
+                .replacingOccurrences(of: HostsWriter.backupPath, with: backup.path)
+                .replacingOccurrences(of: "/etc/hosts", with: hosts.path)
+                .replacingOccurrences(of: HostsWriter.rootTemporaryTemplate, with: directory.path + "/root.XXXXXX")
+                .replacingOccurrences(of: "/usr/bin/dscacheutil -flushcache && /usr/bin/killall -HUP mDNSResponder", with: ":")
+            let result = try await BoundedProcess.run("/bin/sh", ["-c", command], timeout: 10)
+            XCTAssertEqual(result.status == 0, expectWrite, result.errorOutput)
+            XCTAssertEqual(try String(contentsOf: hosts, encoding: .utf8), expectWrite ? text : "old\n")
+            XCTAssertEqual(FileManager.default.fileExists(atPath: backup.path), expectWrite, "A refused write keeps the backup")
+            let leftovers = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasPrefix("root.") }
+            XCTAssertEqual(leftovers, [], "The root copy is removed")
+        }
     }
 }
 

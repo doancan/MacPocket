@@ -370,16 +370,20 @@ public enum LANScanner {
 
     public static func currentNetwork() async -> LANNetworkInfo? {
         let route = try? await BoundedProcess.run("/sbin/route", ["-n", "get", "default"], timeout: 3)
-        var interface: String?, gateway: String?
-        for line in route?.output.split(separator: "\n") ?? [] {
-            let parts = line.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
-            guard parts.count == 2 else { continue }
-            if parts[0] == "interface" { interface = parts[1] }
-            if parts[0] == "gateway", IPv4.parse(parts[1]) != nil { gateway = parts[1] }
-        }
-        guard let interface, let (address, mask) = ipv4(of: interface) else { return nil }
+        let output = route?.output ?? ""
+        let gateway = routeField("gateway", in: output).flatMap { IPv4.parse($0) != nil ? $0 : nil }
+        guard let interface = routeField("interface", in: output), let (address, mask) = ipv4(of: interface) else { return nil }
         return LANNetworkInfo(interface: interface, address: IPv4.text(address), subnet: LANSubnet(address: address, mask: mask),
                               gateway: gateway)
+    }
+
+    /// One `name: value` line of `route -n get` output.
+    static func routeField(_ name: String, in output: String) -> String? {
+        for line in output.split(separator: "\n") {
+            let parts = line.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            if parts.count == 2, parts[0] == name { return parts[1] }
+        }
+        return nil
     }
 
     /// Every attached IPv4 network: Wi-Fi, Ethernet, Thunderbolt bridge, adapters. Loopback and tunnels are

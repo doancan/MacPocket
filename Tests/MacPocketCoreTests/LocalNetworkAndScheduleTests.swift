@@ -430,6 +430,33 @@ final class OnLinkProbeTests: XCTestCase {
         XCTAssertNil(LANOnLinkProbe.command(subnet: subnet, interface: "en1", hosts: ["10.0.0.1"]))
     }
 
+    /// Marking a range on-link moves its traffic to the scan interface. A range that today goes through a VPN
+    /// tunnel or another interface must keep its route, or its packets would leave unprotected on the LAN.
+    func testOnLinkRouteOnlyForRangesThatAlreadyLeaveThroughTheScanInterface() {
+        func route(_ interface: String, gateway: String = "192.168.50.1") -> String {
+            """
+               route to: 10.99.20.0
+            destination: default
+                   mask: default
+                gateway: \(gateway)
+              interface: \(interface)
+                  flags: <UP,GATEWAY,DONE,STATIC,PRCLONING,GLOBAL>
+             recvpipe  sendpipe  ssthresh  rtt,msec    rttvar  hopcount      mtu     expire
+                   0         0         0         0         0         0      1500         0
+            """
+        }
+        XCTAssertTrue(LANOnLinkProbe.mayRouteOnLink(routeStatus: 0, routeOutput: route("en1"), interface: "en1"),
+                      "The same wire through the router: the probe only skips the router hop")
+        XCTAssertFalse(LANOnLinkProbe.mayRouteOnLink(routeStatus: 0, routeOutput: route("utun4", gateway: "10.8.0.1"), interface: "en1"))
+        XCTAssertFalse(LANOnLinkProbe.mayRouteOnLink(routeStatus: 0, routeOutput: route("ipsec0"), interface: "en1"))
+        XCTAssertFalse(LANOnLinkProbe.mayRouteOnLink(routeStatus: 0, routeOutput: route("en0"), interface: "en1"))
+        XCTAssertFalse(LANOnLinkProbe.mayRouteOnLink(routeStatus: 0, routeOutput: route("en10"), interface: "en1"))
+        XCTAssertFalse(LANOnLinkProbe.mayRouteOnLink(routeStatus: 1, routeOutput: route("en1"), interface: "en1"))
+        XCTAssertFalse(LANOnLinkProbe.mayRouteOnLink(routeStatus: 0,
+                                                     routeOutput: "route: writing to routing socket: not in table", interface: "en1"))
+        XCTAssertFalse(LANOnLinkProbe.mayRouteOnLink(routeStatus: 0, routeOutput: route("en1"), interface: ""))
+    }
+
     func testRouteOwnershipAndCleanupOnSuccessFailureAndSignal() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

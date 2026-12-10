@@ -624,8 +624,25 @@ public enum LANOnLinkProbe {
             + "trap '\(cleanup)' EXIT; trap 'exit 1' HUP INT TERM; \(pings) wait; sleep 2; /usr/sbin/arp -an"
     }
 
+    /// Whether the range's current route, as `route -n get -net` reports it, already leaves through `interface`.
+    /// Only then is the on-link route harmless: it changes the next hop on the same wire, not the way out. A
+    /// range that now goes through a VPN tunnel or another interface keeps its route, or its packets would
+    /// leave unprotected on the local network.
+    static func mayRouteOnLink(routeStatus: Int32, routeOutput: String, interface: String) -> Bool {
+        routeStatus == 0 && !interface.isEmpty && LANScanner.routeField("interface", in: routeOutput) == interface
+    }
+
+    /// Looks the range up as a network, the way the on-link route would replace it. Narrower routes inside the
+    /// range are not replaced by it.
+    public static func mayRouteOnLink(subnet: LANSubnet, interface: String) async -> Bool {
+        guard let route = try? await BoundedProcess.run("/sbin/route", ["-n", "get", "-net", subnet.description], timeout: 3)
+        else { return false }
+        return mayRouteOnLink(routeStatus: route.status, routeOutput: route.output, interface: interface)
+    }
+
     public static func run(subnet: LANSubnet, interface: String, hosts: [String]) async throws -> [ARPEntry] {
-        guard let command = command(subnet: subnet, interface: interface, hosts: hosts) else { return [] }
+        guard await mayRouteOnLink(subnet: subnet, interface: interface),
+              let command = command(subnet: subnet, interface: interface, hosts: hosts) else { return [] }
         let output = try await AdministratorShell.runInSeparateProcess(command)
         let normalized = output.replacingOccurrences(of: "\r", with: "\n")
         return entries(in: normalized, subnet: subnet, interface: interface, hosts: hosts)
