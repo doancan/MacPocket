@@ -36,12 +36,22 @@
     <nav class="gnav__bar" aria-label="Main">
       <a class="gnav__brand" href="/" aria-label="MacPocket home"><img src="/assets/logo-96.png" alt="" width="22" height="22"><span>MacPocket</span></a>
       <ul class="gnav__list">
+        <li><a href="/monitor/">Monitor</a></li>
         <li><a href="/disk-cleanup/" aria-current="page">Disk &amp; Cleanup</a></li>
+        <li><a href="/network/">Network</a></li>
+        <li><a href="/tools/">Tools</a></li>
+        <li><a href="/developer/">Developer</a></li>
+        <li><a href="/privacy/">Privacy</a></li>
       </ul>
       <details class="gnav__menu">
         <summary>Menu</summary>
         <ul>
+        <li><a href="/monitor/">Monitor</a></li>
         <li><a href="/disk-cleanup/" aria-current="page">Disk &amp; Cleanup</a></li>
+        <li><a href="/network/">Network</a></li>
+        <li><a href="/tools/">Tools</a></li>
+        <li><a href="/developer/">Developer</a></li>
+        <li><a href="/privacy/">Privacy</a></li>
         </ul>
       </details>
       <a class="gnav__lang" href="/tr/" hreflang="tr" lang="tr">Türkçe</a>
@@ -57,7 +67,7 @@
         <li><a href="#cables">Cables</a></li>
         <li><a href="#applications">Applications</a></li>
       </ul>
-      <a class="button button--small ribbon__download" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download</a>
+      <a class="button button--small ribbon__download" href="/download/">Download</a>
     </div>
   </nav>
   <main id="main">
@@ -142,8 +152,9 @@
       </div>
       <figure class="app-crop app-crop--wide" data-reveal>
         <picture>
-          <source type="image/avif" srcset="/assets/disk-summary-en-dark-980.avif 980w, /assets/disk-summary-en-dark-1960.avif 1960w" sizes="(max-width: 1120px) 87.5vw, 980px">
-          <img src="/assets/disk-summary-en-dark.png" width="980" height="94" alt="Disk Cleaner in MacPocket: measured 56.7 GB, 21.4 GB can be cleaned now, 428 GB free, and a bar split into Safe 21.4 GB, Review 23.8 GB and Manual 11.5 GB" loading="lazy" decoding="async">
+          <source type="image/avif" media="(prefers-color-scheme: dark)" srcset="/assets/disk-summary-en-dark-980.avif 980w, /assets/disk-summary-en-dark-1960.avif 1960w" sizes="(max-width: 1120px) 87.5vw, 980px">
+          <source type="image/avif" srcset="/assets/disk-summary-en-light-980.avif 980w, /assets/disk-summary-en-light-1960.avif 1960w" sizes="(max-width: 1120px) 87.5vw, 980px">
+          <img src="/assets/disk-summary-en-light.png" width="980" height="94" alt="Disk Cleaner in MacPocket: measured 56.7 GB, 21.4 GB can be cleaned now, 428 GB free, and a bar split into Safe 21.4 GB, Review 23.8 GB and Manual 11.5 GB" loading="lazy" decoding="async">
         </picture>
         <figcaption class="note">Disk Cleaner, the same sample</figcaption>
       </figure>
@@ -456,8 +467,9 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
         </div>
         <div class="plan" data-scrub>
           <picture class="plan__crop">
+            <source type="image/avif" media="(prefers-color-scheme: dark)" srcset="/assets/uninstall-plan-en-dark-720.avif 720w, /assets/uninstall-plan-en-dark-1440.avif 1440w" sizes="(max-width: 1068px) 87.5vw, 640px">
             <source type="image/avif" srcset="/assets/uninstall-plan-en-light-720.avif 720w, /assets/uninstall-plan-en-light-1440.avif 1440w" sizes="(max-width: 1068px) 87.5vw, 640px">
-            <img src="/assets/uninstall-plan-en-light.png" width="720" height="136" alt="The Uninstaller’s removal plan for Pixel Editor, version 4.2.1: no running processes found, checked again before removal starts" loading="lazy" decoding="async">
+            <img src="/assets/uninstall-plan-en-light.png" width="720" height="146" alt="The Uninstaller’s removal plan for Pixel Editor, version 4.2.1: no running processes found, checked again before removal starts" loading="lazy" decoding="async">
           </picture>
           <div class="plan__body">
             <p class="plan__group">Cache and logs <span>Temporary and diagnostic files belonging to this application.</span></p>
@@ -478,8 +490,8 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
         <h2 class="headline headline--xl" id="get-title">See what fills your own Mac</h2>
         <p class="intro">MacPocket is free for every Apple Silicon Mac and open source.</p>
         <div class="actions">
-          <a class="button" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download for macOS</a>
-          <a class="more" href="/">Back to the overview</a>
+          <a class="button" href="/download/">Download for macOS</a>
+          <a class="more" href="/network/">Next: Network</a>
         </div>
       </div>
     </section>
@@ -489,13 +501,18 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
       <div class="footer__column">
         <h2>Explore</h2>
         <ul>
+          <li><a href="/monitor/">Monitor</a></li>
           <li><a href="/disk-cleanup/" aria-current="page">Disk &amp; Cleanup</a></li>
+          <li><a href="/network/">Network</a></li>
+          <li><a href="/tools/">Tools</a></li>
+          <li><a href="/developer/">Developer</a></li>
+          <li><a href="/privacy/">Privacy</a></li>
         </ul>
       </div>
       <div class="footer__column">
         <h2>Get MacPocket</h2>
         <ul>
-          <li><a href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download</a></li>
+          <li><a href="/download/">Download</a></li>
           <li><a href="https://github.com/doancan/MacPocket/releases">All releases</a></li>
           <li><a href="/changelog/">Changelog</a></li>
         </ul>
@@ -503,6 +520,7 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
       <div class="footer__column">
         <h2>Trust</h2>
         <ul>
+          <li><a href="/privacy/">Privacy &amp; Trust</a></li>
           <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">Security policy</a></li>
           <li><a href="https://github.com/doancan/MacPocket/blob/main/docs/features/catalog.md">Feature catalog</a></li>
           <li><a href="https://github.com/doancan/MacPocket/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li>

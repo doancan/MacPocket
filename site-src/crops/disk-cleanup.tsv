@@ -1,0 +1,9 @@
+# Crops of the app renders for the Disk & Cleanup page (scripts/site/crop-images.sh).
+# Coordinates are in render pixels; the renders are 3x (SiteFeatureScreenshotTests), so 3 px = 1 pt of the app window.
+# name and render may use {lang} (en, tr) and {theme} (light, dark); each row is cut for every combination.
+# name	render	x	y	width	height	display width (CSS px; also written at 2x)
+# Disk Cleaner summary: measured, cleanable now, free space and the Safe/Review/Manual bar. Stops above the item list
+# and below the header, whose "Last scan" line does not match the other renders.
+disk-summary-{lang}-{theme}	disk-cleaner-{lang}-{theme}.png	60	408	3184	304	980
+# Uninstaller removal plan: the app and the running-process check, above the item checkboxes.
+uninstall-plan-{lang}-{theme}	applications-uninstall-{lang}-{theme}.png	24	24	2532	510	720

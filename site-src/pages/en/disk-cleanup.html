@@ -113,8 +113,9 @@
       </div>
       <figure class="app-crop app-crop--wide" data-reveal>
         <picture>
-          <source type="image/avif" srcset="/assets/disk-summary-en-dark-980.avif 980w, /assets/disk-summary-en-dark-1960.avif 1960w" sizes="(max-width: 1120px) 87.5vw, 980px">
-          <img src="/assets/disk-summary-en-dark.png" width="980" height="94" alt="Disk Cleaner in MacPocket: measured 56.7 GB, 21.4 GB can be cleaned now, 428 GB free, and a bar split into Safe 21.4 GB, Review 23.8 GB and Manual 11.5 GB" loading="lazy" decoding="async">
+          <source type="image/avif" media="(prefers-color-scheme: dark)" srcset="/assets/disk-summary-en-dark-980.avif 980w, /assets/disk-summary-en-dark-1960.avif 1960w" sizes="(max-width: 1120px) 87.5vw, 980px">
+          <source type="image/avif" srcset="/assets/disk-summary-en-light-980.avif 980w, /assets/disk-summary-en-light-1960.avif 1960w" sizes="(max-width: 1120px) 87.5vw, 980px">
+          <img src="/assets/disk-summary-en-light.png" width="980" height="94" alt="Disk Cleaner in MacPocket: measured 56.7 GB, 21.4 GB can be cleaned now, 428 GB free, and a bar split into Safe 21.4 GB, Review 23.8 GB and Manual 11.5 GB" loading="lazy" decoding="async">
         </picture>
         <figcaption class="note">Disk Cleaner, the same sample</figcaption>
       </figure>
@@ -427,8 +428,9 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
         </div>
         <div class="plan" data-scrub>
           <picture class="plan__crop">
+            <source type="image/avif" media="(prefers-color-scheme: dark)" srcset="/assets/uninstall-plan-en-dark-720.avif 720w, /assets/uninstall-plan-en-dark-1440.avif 1440w" sizes="(max-width: 1068px) 87.5vw, 640px">
             <source type="image/avif" srcset="/assets/uninstall-plan-en-light-720.avif 720w, /assets/uninstall-plan-en-light-1440.avif 1440w" sizes="(max-width: 1068px) 87.5vw, 640px">
-            <img src="/assets/uninstall-plan-en-light.png" width="720" height="136" alt="The Uninstaller’s removal plan for Pixel Editor, version 4.2.1: no running processes found, checked again before removal starts" loading="lazy" decoding="async">
+            <img src="/assets/uninstall-plan-en-light.png" width="720" height="146" alt="The Uninstaller’s removal plan for Pixel Editor, version 4.2.1: no running processes found, checked again before removal starts" loading="lazy" decoding="async">
           </picture>
           <div class="plan__body">
             <p class="plan__group">Cache and logs <span>Temporary and diagnostic files belonging to this application.</span></p>

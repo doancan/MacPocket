@@ -10,7 +10,7 @@ The pages are **generated and committed**: their sources are in `site-src/`, whi
 | --- | --- |
 | `site-src/site.json` | The registry: every page's id, URL per language, title, description, ribbon links and release markers, plus the shared chrome text (navigation, footer) per language. A page without a `source` in a language is planned: the global navigation leaves it out, the footer names it marked "Soon", and nothing links to it |
 | `site-src/pages/<language>/*.html` | The body of each page (what goes inside `<main>`), with `{{url:PAGE}}`, `{{download}}`, `{{repository}}` and `<!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->` (the first part only when that page is published) |
-| `site-src/crops.tsv` | The crops of app renders the pages show (see [Images](#images)) |
+| `site-src/crops/*.tsv` | The crops of app renders the pages show, one file per page (see [Images](#images)) |
 | `scripts/site/pages.py` | Renders a page: head, global navigation, the page's ribbon, its body and the footer; and `sitemap.xml` |
 | `site/style.css`, `site/main.js` | The one stylesheet and the one script of every generated page |
 | `site/tr/index.html`, `site/legacy.css` | The Turkish home page, still hand-written with its old stylesheet until its redesign; filled in place |
@@ -57,9 +57,12 @@ fallback and the social preview. Regenerate all of them with
 scripts/site/render-images.sh
 ```
 
-The pages also show **crops** of these renders, never the whole window: each line of `site-src/crops.tsv` names a
-render, a rectangle in its pixels and the width the page shows it at. `scripts/site/crop-images.sh [<renders dir>]`
-cuts them into `docs/assets/<name>-<width>.avif` at that width and twice it (even heights) plus a PNG fallback.
+The pages also show **crops** of the feature renders (`SiteFeatureScreenshotTests`, drawn at 3x into
+`.tmp/site-redesign/shots/`), never the whole window. Each page has a file `site-src/crops/<page>.tsv`; a row is a
+name, a render, a rectangle in render pixels and the width the page shows it at. `{lang}` (en, tr) and `{theme}`
+(light, dark) in the name and render expand to every combination, so one row yields all four variants.
+`scripts/site/crop-images.sh [<renders dir>]` writes `docs/assets/<name>-<width>.avif` at that width and twice it
+(even heights) plus `<name>.png` at 1x. If the render scale changes, adjust the rectangles; each tsv states its scale.
 
 The script runs the test once per language, with the process language and locale set so that the text, numbers and
 units follow it, and scales the images to 2000 px wide. The test runner has no app bundle, so the test swaps
