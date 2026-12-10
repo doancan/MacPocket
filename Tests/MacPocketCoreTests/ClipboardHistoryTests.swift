@@ -40,6 +40,17 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertTrue(history.items.isEmpty)
     }
 
+    func testExcludedSourceIsReportedBeforeAnyImageIsStored() {
+        XCTAssertTrue(settings.excludes(sourceBundleID: "com.1password.1password"))
+        XCTAssertFalse(settings.excludes(sourceBundleID: "com.apple.Preview"))
+        XCTAssertFalse(settings.excludes(sourceBundleID: nil))
+        var history = ClipboardHistory()
+        let outcome = history.record(ClipboardCapture(content: image("ab12cd34ef56ab78"), sourceBundleID: "com.1password.1password"),
+                                     at: start, settings: settings)
+        XCTAssertEqual(outcome.result, .ignored(.excludedApplication))
+        XCTAssertTrue(history.items.isEmpty)
+    }
+
     func testCapacityDropsOldestUnpinnedAndReportsOrphanedImages() {
         var history = ClipboardHistory()
         settings.capacity = 2
