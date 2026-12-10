@@ -26,14 +26,14 @@ import Testing
         #expect(NpmrcText.value(of: "cache", in: text) == path)
     }
 
-    @Test func shellFilesThatSetAVariableAreRecognised() {
+    @Test func shellFilesThatSetAVariableAreRecognised() throws {
         let text = """
         # export HOMEBREW_CACHE=/commented
         export HF_HUB_CACHE="$HOME/hf"
         GOCACHE=/tmp/go; export GOCACHE
         launchctl setenv OLLAMA_MODELS /models
         set -gx TORCH_HOME /torch
-        \(DeveloperEnvironmentText.replacingBlock(in: "", with: [(name: "GRADLE_USER_HOME", value: "/g")]))
+        \(try #require(DeveloperEnvironmentText.replacingBlock(in: "", with: [(name: "GRADLE_USER_HOME", value: "/g")])))
         """
         let names = DeveloperShellFiles.assignedVariables(in: text)
         #expect(names.isSuperset(of: ["HF_HUB_CACHE", "GOCACHE", "OLLAMA_MODELS", "TORCH_HOME"]))
@@ -51,25 +51,61 @@ import Testing
         #expect(GoEnvironmentText.value(of: "GO", in: text) == nil)
     }
 
-    @Test func shellBlockRoundTripsAndLeavesTheRestOfTheFileAlone() {
+    @Test func shellBlockRoundTripsAndLeavesTheRestOfTheFileAlone() throws {
         let original = "export PATH=\"$HOME/bin:$PATH\"\n"
         let variables = [(name: "HOMEBREW_CACHE", value: "/Volumes/Work Drive/MacPocket Developer/Homebrew"),
                          (name: "OLLAMA_MODELS", value: "/Volumes/It's/models")]
-        let withBlock = DeveloperEnvironmentText.replacingBlock(in: original, with: variables)
+        let withBlock = try #require(DeveloperEnvironmentText.replacingBlock(in: original, with: variables))
         #expect(withBlock.hasPrefix(original))
         #expect(DeveloperEnvironmentText.variables(in: withBlock).map(\.value) == variables.map(\.value))
-        let updated = DeveloperEnvironmentText.replacingBlock(in: withBlock + "alias ll='ls -l'\n", with: [variables[0]])
+        let updated = try #require(DeveloperEnvironmentText.replacingBlock(in: withBlock + "alias ll='ls -l'\n", with: [variables[0]]))
         #expect(updated.contains("alias ll='ls -l'"))
         #expect(DeveloperEnvironmentText.variables(in: updated).map(\.name) == ["HOMEBREW_CACHE"])
         #expect(DeveloperEnvironmentText.replacingBlock(in: withBlock, with: []) == original, "undo leaves the file as it was")
         #expect(DeveloperEnvironmentText.replacingBlock(in: "", with: []) == "")
     }
 
-    @Test func invalidNamesAreNeverWritten() {
+    /// A block whose end (or begin) line the person deleted, or that appears twice, has no safe extent:
+    /// rewriting it would take the person's own lines along.
+    @Test func aBlockWithAMissingOrRepeatedMarkerIsNeverRewritten() throws {
+        let homebrew = (name: "HOMEBREW_CACHE", value: "/Volumes/W/Homebrew")
+        let block = try #require(DeveloperEnvironmentText.replacingBlock(in: "export A=1\n", with: [homebrew]))
+        let mine = "alias ll='ls -l'\n"
+        let withoutEnd = block.replacingOccurrences(of: DeveloperEnvironmentText.endMarker + "\n", with: "") + mine
+        let withoutBegin = block.replacingOccurrences(of: DeveloperEnvironmentText.beginMarker + "\n", with: "") + mine
+        let twice = block + mine + block
+        for damaged in [withoutEnd, withoutBegin, twice] {
+            #expect(DeveloperEnvironmentText.replacingBlock(in: damaged, with: [homebrew]) == nil)
+            #expect(DeveloperEnvironmentText.replacingBlock(in: damaged, with: []) == nil)
+        }
+        let quoted = "# see \(DeveloperEnvironmentText.beginMarker) in the docs\n"
+        let afterQuote = try #require(DeveloperEnvironmentText.replacingBlock(in: quoted, with: [homebrew]))
+        #expect(DeveloperEnvironmentText.replacingBlock(in: afterQuote, with: []) == quoted, "a marker inside another line is not a marker")
+    }
+
+    @Test func aDamagedShellBlockIsReportedAndTheFileStaysByteForByte() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = EnvironmentSettingStore(shellFile: root.appending(path: ".zshenv"), loginJob: root.appending(path: "LaunchAgents/job.plist"),
+                                            label: "job", run: FakeLaunchd().run)
+        try await store.write("HOMEBREW_CACHE", value: "/Volumes/W/Homebrew", scope: .persistent)
+        var text = try String(contentsOf: store.shellFile, encoding: .utf8)
+        text = text.replacingOccurrences(of: DeveloperEnvironmentText.endMarker + "\n", with: "") + "export PATH=\"$HOME/bin:$PATH\"\n"
+        try Data(text.utf8).write(to: store.shellFile)
+        for value in ["/Volumes/W/Other", nil] as [String?] {
+            await #expect(throws: DeveloperSettingError.managedBlockDamaged(".zshenv")) {
+                try await store.write("TORCH_HOME", value: value, scope: .persistent)
+            }
+            #expect(try String(contentsOf: store.shellFile, encoding: .utf8) == text)
+        }
+        #expect(throws: DeveloperSettingError.managedBlockDamaged(".zshenv")) { try store.readPersisted("HOMEBREW_CACHE") }
+    }
+
+    @Test func invalidNamesAreNeverWritten() throws {
         #expect(DeveloperEnvironmentText.isValidName("HF_HUB_CACHE"))
         #expect(!DeveloperEnvironmentText.isValidName("PATH; rm"))
         #expect(!DeveloperEnvironmentText.isValidName("1ABC"))
-        let text = DeveloperEnvironmentText.replacingBlock(in: "", with: [(name: "BAD NAME", value: "/x")])
+        let text = try #require(DeveloperEnvironmentText.replacingBlock(in: "", with: [(name: "BAD NAME", value: "/x")]))
         #expect(DeveloperEnvironmentText.variables(in: text).isEmpty)
     }
 
@@ -79,8 +115,8 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let present = root.appending(path: "Work Drive/it's here").path
         try FileManager.default.createDirectory(atPath: present, withIntermediateDirectories: true)
-        let block = DeveloperEnvironmentText.replacingBlock(in: "", with: [(name: "MP_PRESENT", value: present),
-                                                                           (name: "MP_ABSENT", value: root.path + "/gone")])
+        let block = try #require(DeveloperEnvironmentText.replacingBlock(in: "", with: [(name: "MP_PRESENT", value: present),
+                                                                                        (name: "MP_ABSENT", value: root.path + "/gone")]))
         let file = root.appending(path: "zshenv")
         try Data(block.utf8).write(to: file)
         let result = try await BoundedProcess.run("/bin/zsh", ["-f", "-c", "source \"$1\"; print -r -- \"${MP_PRESENT}|${MP_ABSENT-unset}\"", "zsh", file.path],
@@ -354,6 +390,31 @@ import Testing
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: source)
         await #expect(throws: DeveloperStorageCopyError.sourceIsLink(link.path)) {
             try await DeveloperStorageMover().copy(from: link.path, to: root.appending(path: "Volume/L").path)
+        }
+    }
+
+    /// A copy left on the volume (say, by an undo) is taken as the finished copy only when every file holds the
+    /// same bytes: counts, sizes and dates can all match data that was edited since.
+    @Test func aCopyLeftOnTheVolumeIsReusedOnlyWhenItHoldsTheSameBytes() async throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = try makeTree(root.appending(path: "Models"))
+        let destination = root.appending(path: "Volume/Models")
+        try await DeveloperStorageMover().copy(from: source.path, to: destination.path)
+        let edited = source.appending(path: "a/b/two.txt")
+        let modified = try #require(try FileManager.default.attributesOfItem(atPath: edited.path)[.modificationDate] as? Date)
+        try Data("owt".utf8).write(to: edited)
+        try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: edited.path)
+        #expect(DeveloperStorageMover.fingerprint(of: destination.path) == DeveloperStorageMover.fingerprint(of: source.path))
+        await #expect(throws: DeveloperStorageCopyError.destinationNotEmpty(destination.path)) {
+            try await DeveloperStorageMover().copy(from: source.path, to: destination.path)
+        }
+        #expect(try String(contentsOf: destination.appending(path: "a/b/two.txt"), encoding: .utf8) == "two", "the copy on the volume stays")
+        try FileManager.default.removeItem(at: source.appending(path: "link"))
+        try FileManager.default.createSymbolicLink(atPath: source.appending(path: "link").path, withDestinationPath: "a/b/two.txt")
+        try Data("two".utf8).write(to: edited)
+        await #expect(throws: DeveloperStorageCopyError.destinationNotEmpty(destination.path), "a link that points elsewhere differs too") {
+            try await DeveloperStorageMover().copy(from: source.path, to: destination.path)
         }
     }
 
@@ -766,6 +827,68 @@ import Testing
         for tool in DeveloperStorageTool.allCases where tool != .docker {
             #expect(tool.oldCopyLossWarning(size: "12 GB").contains("12 GB"), "\(tool)")
         }
+    }
+
+    /// Move, undo (the copy stays on the drive), edit the data in place, move again: the drive's older copy must
+    /// not become the tool's data, or deleting the old copy afterwards would throw the newer one away.
+    @Test func aStaleCopyLeftOnTheDriveByAnUndoIsNeverUsed() async throws {
+        let fixture = try fixture()
+        defer { fixture.cleanUp() }
+        let archives = try makeTree(URL(fileURLWithPath: fixture.home + "/Library/Developer/Xcode/Archives"))
+        let drive = DeveloperStorageVolumes.destination(for: .xcodeArchives, mountPath: fixture.volume.url.path)
+        #expect(await fixture.engine.move(await plan(fixture, [.xcodeArchives]), to: fixture.volume).failures.isEmpty)
+        #expect(await fixture.engine.undo([.xcodeArchives], copyBack: false, mounted: [fixture.volume]).failures.isEmpty)
+        try Data("owt".utf8).write(to: archives.appending(path: "a/b/two.txt"))
+
+        let failures = await fixture.engine.move(await plan(fixture, [.xcodeArchives]), to: fixture.volume).failures
+        #expect(failures[.xcodeArchives] == DeveloperStorageCopyError.destinationNotEmpty(drive).localizedDescription)
+        #expect(try await fixture.settings.read(.xcodeArchives) == nil)
+        #expect(try fixture.store.load() == nil)
+        #expect(try String(contentsOfFile: drive + "/a/b/two.txt", encoding: .utf8) == "two")
+        #expect(try String(contentsOf: archives.appending(path: "a/b/two.txt"), encoding: .utf8) == "owt")
+    }
+
+    @Test func aDamagedShellBlockStopsTheMoveBeforeAnythingIsCopied() async throws {
+        let fixture = try fixture()
+        defer { fixture.cleanUp() }
+        let text = DeveloperEnvironmentText.beginMarker + "\nexport PATH=\"$HOME/bin:$PATH\"\n"
+        let zshenv = URL(fileURLWithPath: fixture.home + "/.zshenv")
+        try Data(text.utf8).write(to: zshenv)
+        let failures = await fixture.engine.move(await plan(fixture, [.homebrewCache]), to: fixture.volume).failures
+        #expect(failures[.homebrewCache] == DeveloperSettingError.managedBlockDamaged(".zshenv").localizedDescription)
+        #expect(try String(contentsOf: zshenv, encoding: .utf8) == text)
+        #expect(!FileManager.default.fileExists(atPath: DeveloperStorageVolumes.destination(for: .homebrewCache, mountPath: fixture.volume.url.path)))
+        #expect(try fixture.store.load() == nil)
+    }
+
+    @Test func copyingBackFromAMissingDriveFolderFailsAndKeepsTheSetting() async throws {
+        let fixture = try fixture()
+        defer { fixture.cleanUp() }
+        let gradle = URL(fileURLWithPath: fixture.home + "/.gradle")
+        try FileManager.default.createDirectory(at: gradle.appending(path: "caches/modules-2"), withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: gradle.appending(path: "caches/modules-2/a.jar"))
+        #expect(await fixture.engine.move(await plan(fixture, [.gradleUserHome]), to: fixture.volume).failures.isEmpty)
+        try await fixture.engine.deleteOldCopy(of: .gradleUserHome, mounted: [fixture.volume])
+        let drive = DeveloperStorageVolumes.destination(for: .gradleUserHome, mountPath: fixture.volume.url.path)
+        try FileManager.default.removeItem(atPath: drive)
+
+        let failures = await fixture.engine.undo([.gradleUserHome], copyBack: true, mounted: [fixture.volume]).failures
+        #expect(failures[.gradleUserHome] == DeveloperStorageEngineError.driveCopyMissing(drive).localizedDescription)
+        #expect(try fixture.store.load()?.entry(for: .gradleUserHome)?.oldCopyRemoved == true, "the record still says what is missing")
+        #expect(try await fixture.settings.read(.gradleUserHome) == drive)
+        #expect(!FileManager.default.fileExists(atPath: gradle.appending(path: "caches").path))
+    }
+
+    @Test func aStoppedRemovalDoesNotCountAsDone() async throws {
+        let fixture = try fixture()
+        defer { fixture.cleanUp() }
+        _ = try makeTree(URL(fileURLWithPath: fixture.home + "/Library/Developer/Xcode/Archives"))
+        #expect(await fixture.engine.move(await plan(fixture, [.xcodeArchives]), to: fixture.volume).failures.isEmpty)
+        let removal = Task { try await fixture.engine.deleteOldCopy(of: .xcodeArchives, mounted: [fixture.volume]) }
+        removal.cancel()
+        await #expect(throws: DeveloperStorageEngineError.removalStopped) { try await removal.value }
+        #expect(try fixture.store.load()?.entry(for: .xcodeArchives)?.oldCopyRemoved == false)
+        #expect(FileManager.default.fileExists(atPath: fixture.home + "/Library/Developer/Xcode/Archives/a/one.txt"))
     }
 
     @Test func withoutARecordFollowingTheVolumeReadsNothing() async throws {

@@ -6,6 +6,7 @@ public enum DeveloperSettingError: Error, LocalizedError, Equatable {
     case commandFailed(String)
     case fileUnwritable(String)
     case notApplied(DeveloperStorageTool)
+    case managedBlockDamaged(String)
 
     public var errorDescription: String? {
         switch self {
@@ -13,6 +14,8 @@ public enum DeveloperSettingError: Error, LocalizedError, Equatable {
         case .commandFailed(let detail): String(localized: "Ayar yazılamadı: \(detail)")
         case .fileUnwritable(let name): String(localized: "\(name) dosyası yazılamadı.")
         case .notApplied(let tool): String(localized: "\(tool.title) ayarı yazıldı ama geri okunduğunda değişmemişti; eski ayar korundu.")
+        case .managedBlockDamaged(let name):
+            String(localized: "\(name) dosyasındaki MacPocket bloğunun başlangıç ya da bitiş satırı eksik veya birden fazla; dosya değiştirilmedi. Bloğu dosyadan sil ya da iki satırı da geri ekle, sonra yeniden dene.")
         }
     }
 }
@@ -206,9 +209,13 @@ public struct EnvironmentSettingStore: Sendable {
         return result.status == 0 && !result.output.isEmpty ? result.output : nil
     }
 
-    /// What the managed block stores for new shells and the next login.
+    /// What the managed block stores for new shells and the next login. Throws for a damaged block, which no
+    /// write would touch.
     public func readPersisted(_ name: String) throws -> String? {
         guard let text = try ConfigFile.read(shellFile) else { return nil }
+        guard DeveloperEnvironmentText.locateBlock(in: text) != .damaged else {
+            throw DeveloperSettingError.managedBlockDamaged(shellFile.lastPathComponent)
+        }
         return DeveloperEnvironmentText.variables(in: text).last { $0.name == name }?.value
     }
 
@@ -229,8 +236,10 @@ public struct EnvironmentSettingStore: Sendable {
         let text = try ConfigFile.read(shellFile) ?? ""
         var variables = DeveloperEnvironmentText.variables(in: text).filter { $0.name != name }
         if let value { variables.append((name, value)) }
-        try ConfigFile.write(DeveloperEnvironmentText.replacingBlock(in: text, with: variables), to: shellFile, removeWhenEmpty: true,
-                             createMode: 0o644)
+        guard let updated = DeveloperEnvironmentText.replacingBlock(in: text, with: variables) else {
+            throw DeveloperSettingError.managedBlockDamaged(shellFile.lastPathComponent)
+        }
+        try ConfigFile.write(updated, to: shellFile, removeWhenEmpty: true, createMode: 0o644)
         if variables.isEmpty {
             do { try FileManager.default.removeItem(at: loginJob) } catch let error as CocoaError where error.code == .fileNoSuchFile {}
         } else {
