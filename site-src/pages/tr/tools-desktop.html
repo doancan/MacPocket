@@ -1,11 +1,164 @@
 <!--page
 {
   "title": "Masaüstü ve Verimlilik · MacPocket",
-  "description": "Canlı önizlemeli pencere geçişi, kısayolla yerleşim, aranabilir pano, düzenli bir menü çubuğu ve çevrimdışı on bir pratik araç.",
+  "description": "Canlı önizlemeli pencere geçişi, kısayolla yerleşim, aranabilir pano, düzenli bir menü çubuğu ve çevrimdışı çalışan on bir pratik araç.",
   "headline": "Pencereler, pano ve masaüstü klavyeden",
-  "intro": "Canlı önizlemeli pencere geçişi, kısayolla yerleşim, aranabilir pano, düzenli bir menü çubuğu ve çevrimdışı on bir pratik araç."
+  "intro": "Canlı önizlemeli pencere geçişi, kısayolla yerleşim, aranabilir pano, düzenli bir menü çubuğu ve çevrimdışı on bir pratik araç.",
+  "sections": [["#windows", "Pencere Geçişi"], ["#menu-bar-organizer", "Menü çubuğu"], ["#desktop", "Pano ve pencereler"], ["#everyday", "Pratik Araçlar"]]
 }
 -->
-    <section class="section">
-      <div class="wrap"><p class="body">Taslak.</p></div>
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="t-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
+      <symbol id="t-pin" viewBox="0 0 24 24"><path d="M9 4.5h6M10 4.5v5l-3 3.5h10l-3-3.5v-5M12 13v6.5"/></symbol>
+      <symbol id="t-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+      <symbol id="t-text" viewBox="0 0 24 24"><path d="M5 6.5h14M5 11h14M5 15.5h9"/></symbol>
+      <symbol id="t-chev" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></symbol>
+    </svg>
+
+    <section class="scene tl-sw" id="windows" aria-labelledby="window-switcher" data-scene>
+      <div class="scene__stage">
+        <div class="layer tl-sw__layout">
+          <div class="tl-sw__copy">
+            <h2 class="headline" id="window-switcher">Uygulamalar arasında değil, pencereler arasında geç</h2>
+            <p class="intro"><strong>Pencere Geçişi</strong> ⌥⇥ ile açılır ve açık her pencere için önizlemeli bir kart gösterir; iki Safari penceresi iki ayrı seçenektir. ⌥ tuşunu basılı tut, ilerlemek için ⇥ tuşuna bas, geçmek için bırak.</p>
+          </div>
+          <div class="tl-desk" aria-hidden="true">
+            <div class="tl-desk__menubar"><span class="tl-desk__apple"></span><b>Safari</b><span>Dosya</span><span>Düzen</span><span>Görüntü</span><span>Pencere</span></div>
+            <div class="tl-win tl-win--1"><p class="tl-win__bar"><i></i><i></i><i></i><span>İndirilenler</span></p><div class="tl-win__body tl-win__body--side"><span></span><span></span><span></span><span></span></div></div>
+            <div class="tl-win tl-win--2"><p class="tl-win__bar"><i></i><i></i><i></i><span>Sürüm notları</span></p><div class="tl-win__body"><span></span><span></span><span></span><span></span></div></div>
+            <div class="tl-win tl-win--3"><p class="tl-win__bar"><i></i><i></i><i></i><span>Gelen Kutusu</span></p><div class="tl-win__body tl-win__body--side"><span></span><span></span><span></span></div></div>
+            <div class="tl-win tl-win--4"><p class="tl-win__bar"><i></i><i></i><i></i><span>Gezi fikirleri</span></p><div class="tl-win__body"><span></span><span></span><span></span></div></div>
+            <div class="tl-win tl-win--5"><p class="tl-win__bar"><i></i><i></i><i></i><span>Hava Durumu</span></p><div class="tl-win__body tl-win__body--hero"><span></span><span></span><span></span></div></div>
+            <div class="tl-desk__dim"></div>
+            <div class="tl-strip">
+              <div class="tl-strip__cards">
+                <div class="tl-card"><div class="tl-card__thumb tl-card__thumb--hero"><span></span><span></span></div><p class="tl-card__app"><i class="i-blue"></i>Safari</p><p class="tl-card__title">Hava Durumu</p></div>
+                <div class="tl-card tl-card--other"><div class="tl-card__thumb"><span></span><span></span></div><p class="tl-card__app"><i class="i-orange"></i>Notlar</p><p class="tl-card__title">Gezi fikirleri</p></div>
+                <div class="tl-card tl-card--other"><div class="tl-card__thumb tl-card__thumb--side"><span></span><span></span></div><p class="tl-card__app"><i class="i-sky"></i>Mail</p><p class="tl-card__title">Gelen Kutusu</p></div>
+                <div class="tl-card tl-card--move"><div class="tl-card__thumb"><span></span><span></span></div><p class="tl-card__app"><i class="i-blue"></i>Safari</p><p class="tl-card__title">Sürüm notları</p></div>
+                <div class="tl-card tl-card--other"><div class="tl-card__thumb tl-card__thumb--side"><span></span><span></span></div><p class="tl-card__app"><i class="i-cyan"></i>Finder</p><p class="tl-card__title">İndirilenler</p></div>
+                <span class="tl-strip__ring"></span>
+              </div>
+            </div>
+            <div class="tl-keys">
+              <kbd class="tl-key tl-key--opt">⌥ option</kbd><kbd class="tl-key tl-key--tab">⇥ tab</kbd>
+              <span class="tl-keys__hint"><span class="tl-keys__one">Seçili pencereye geçmek için bırak</span><span class="tl-keys__two">İkinci kısayol, ⌥`, yalnız Safari’nin pencerelerini gösterir</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animasyon: Safari, Mail, Notlar ve Finder’dan beş pencerenin üst üste durduğu bir masaüstü. ⌥ ve ⇥ tuşlarına basılınca her pencere için bir kart dizilir; Safari’nin iki penceresi iki ayrı karttır. Seçim Safari’nin Sürüm notları penceresine ilerler, bırakınca ona geçilir. Sonra senin eklediğin ikinci kısayol, ⌥`, diziyi Safari’nin iki penceresine indirir.</p>
+    </section>
+
+    <section class="section section--tight-top tl-sw-more" aria-label="Pencere Geçişi ayarları">
+      <ul class="tl-points wrap">
+        <li><p class="tl-points__big">⌥⇥</p><h3>Varsayılan kısayol ya da kendi kısayolun</h3><p>Kartlar arasında ilerlemek için ⌥ tuşunu basılı tutup ⇥ tuşuna bas; geri gitmek için ⇧ ekle.</p></li>
+        <li><p class="tl-points__big">9</p><h3>Kısayol, her birinin kendi filtreleriyle</h3><p>Biri yalnız geçerli uygulamanın pencerelerini, bir diğeri yalnız bu Space’i ya da bu ekranı gösterebilir. Küçültülmüş, gizli ve tam ekran pencerelerin sayılıp sayılmayacağını sen seçersin.</p></li>
+        <li><p class="tl-points__big">3</p><h3>Tuşu bırakınca yapılabilecek iş</h3><p>Seçili pencereye geç, Paneli açık tut ya da bir pencereyi adıyla bulmak için Aramaya geç.</p></li>
+      </ul>
+    </section>
+
+    <section class="section alt tl-mbo" id="menu-bar-organizer" aria-labelledby="tl-mbo-title">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="tl-mbo-title">Nefes alan bir menü çubuğu</h2>
+          <p class="intro"><strong>Menü Çubuğu Düzenleyici</strong> diğer uygulamaların menü çubuğu simgelerini görünür, gizli ve hep gizli diye ayırır. Gizli simgeler düğmeye tıklayınca, kısayola basınca ya da listeden açınca görünür ve kendiliğinden yeniden gizlenebilir.</p>
+        </div>
+        <div class="tl-mbo__stage" data-scrub aria-hidden="true">
+          <div class="tl-mbo__bar">
+            <span class="tl-mbo__menus"><span class="tl-mbo__apple"></span><b>Finder</b><span>Dosya</span><span>Düzen</span><span>Görüntü</span></span>
+            <span class="tl-mbo__icons">
+              <i class="tl-mbo__i tl-mbo__i--h1 i-orange"></i><i class="tl-mbo__i tl-mbo__i--h2 i-green"></i><i class="tl-mbo__i tl-mbo__i--h3 i-purple"></i><i class="tl-mbo__i tl-mbo__i--h4 i-pink"></i><i class="tl-mbo__i tl-mbo__i--h5 i-teal"></i>
+              <span class="tl-mbo__ctl"><svg><use href="#t-chev"/></svg><b>5</b><span class="tl-mbo__label">Gizli simgeler düğmesi</span></span>
+              <i class="tl-mbo__i i-blue"></i><i class="tl-mbo__i i-grey"></i>
+              <span class="tl-mbo__sys"></span><span class="tl-mbo__clock">9:41</span>
+            </span>
+          </div>
+        </div>
+        <p class="visually-hidden">Animasyon: yedi uygulama simgesiyle dolu bir menü çubuğu. Beşi gizli simgeler düğmesinin arkasına kayıp kaybolur; düğme 5 sayısını gösterir, geriye iki görünür simge, sistem simgeleri ve saat kalır.</p>
+        <div class="tl-crop">{{crop:mbo-groups|MacPocket’te Menü Çubuğu Düzenleyici: Görünür grubunda Note Garden, World Clock ve gizlenemeyen Control Center; Gizli grubunda Sound Lab; Hep gizli grubunda Sky Watch.}}</div>
+      </div>
+    </section>
+
+    <section class="section tl-clip" id="desktop" aria-labelledby="clipboard-history">
+      <div class="split wrap">
+        <div class="lockup">
+          <h2 class="headline" id="clipboard-history">Kopyaladığın her şey, bir aramayla elinin altında</h2>
+          <p class="intro"><strong>Pano Geçmişi</strong> kopyaladıklarını saklar. İçinde ara, sık kullandıklarını sabitle, düz metin olarak yapıştır ve bağlantılardaki <code>utm_source</code> ile <code>fbclid</code> gibi izleme parametrelerini temizle. Bağlantının geri kalanı olduğu gibi, aynı sırayla kalır. Hariç tuttuğun uygulamalardan kopyalananlar hiç kaydedilmez.</p>
+        </div>
+        <div class="card tl-clip__panel" aria-hidden="true">
+          <p class="tl-clip__search"><svg><use href="#t-search"/></svg><span>makale</span></p>
+          <p class="tl-clip__group">Sabitlenmiş</p>
+          <div class="tl-clip__row tl-clip__row--pinned"><svg class="tl-clip__kind"><use href="#t-text"/></svg><span class="tl-clip__text">Makale taslağı: giriş, üç örnek, özet</span><svg class="tl-clip__pin"><use href="#t-pin"/></svg></div>
+          <p class="tl-clip__group">Bugün</p>
+          <div class="tl-clip__row tl-clip__row--on"><svg class="tl-clip__kind"><use href="#t-link"/></svg>
+            <span class="tl-clip__text tl-clip__url">example.com/makale?id=42<del class="tl-clip__track">&amp;utm_source=newsletter&amp;utm_medium=email</del></span>
+            <span class="tl-clip__clean">İzleme temizlendi</span>
+          </div>
+          <div class="tl-clip__row"><svg class="tl-clip__kind"><use href="#t-text"/></svg><span class="tl-clip__text">Makalenin başlığı daha kısa olmalı</span></div>
+          <p class="tl-clip__menu"><span>Sabitle</span><span class="is-on">Düz metin olarak yapıştır</span></p>
+        </div>
+      </div>
+      <p class="visually-hidden">Çizim: Pano Geçmişi’nde “makale” aranıyor. En üstte sabitlenmiş bir not var; altında kopyalanan bir bağlantı utm_source ve utm_medium parametrelerinden arınıyor ve Düz metin olarak yapıştır seçili.</p>
+
+      <ul class="tl-cards wrap">
+        <li class="card tl-tc" id="window-layout">
+          <svg class="tl-tc__art" viewBox="0 0 400 220" aria-hidden="true">
+            <rect class="tl-a-screen" x="70" y="20" width="260" height="170" rx="10"/>
+            <rect class="tl-a-win tl-a-win--sel" x="78" y="28" width="122" height="154" rx="6"/><rect class="tl-a-bar" x="78" y="28" width="122" height="14" rx="6"/>
+            <text class="tl-a-text" x="200" y="212" text-anchor="middle">⌃⌥←  Sol yarı</text>
+          </svg>
+          <h3>Pencere Yerleşimi</h3>
+          <p>Pencereleri kısayollarla yarıya, çeyreğe, üçte bire ya da başka bir ekrana yerleştir; aralıkları sen belirlersin.</p>
+        </li>
+        <li class="card tl-tc" id="dock-previews">
+          <svg class="tl-tc__art" viewBox="0 0 400 220" aria-hidden="true">
+            <rect class="tl-a-win" x="96" y="30" width="96" height="70" rx="6"/><rect class="tl-a-bar" x="96" y="30" width="96" height="11" rx="5"/><rect class="tl-a-win tl-a-win--sel" x="208" y="30" width="96" height="70" rx="6"/><rect class="tl-a-bar" x="208" y="30" width="96" height="11" rx="5"/>
+            <rect class="tl-a-dock" x="80" y="146" width="240" height="50" rx="14"/>
+            <rect class="tl-a-app i-blue" x="96" y="154" width="34" height="34" rx="9"/><rect class="tl-a-app i-orange" x="140" y="154" width="34" height="34" rx="9"/><rect class="tl-a-app i-sky" x="184" y="154" width="34" height="34" rx="9"/><rect class="tl-a-app i-green" x="228" y="154" width="34" height="34" rx="9"/><rect class="tl-a-app i-purple" x="272" y="154" width="34" height="34" rx="9"/>
+            <path class="tl-a-caret" d="M195 118l6 6 6-6"/>
+          </svg>
+          <h3>Dock Önizlemeleri</h3>
+          <p>Dock simgesinin üzerinde bekle, uygulamanın pencerelerini gör; birini seç ya da hepsini yerleştir.</p>
+        </li>
+        <li class="card tl-tc" id="command-bar">
+          <svg class="tl-tc__art" viewBox="0 0 400 220" aria-hidden="true">
+            <rect class="tl-a-panel" x="60" y="20" width="280" height="180" rx="14"/>
+            <text class="tl-a-text tl-a-text--strong" x="80" y="52">pe</text><rect class="tl-a-cursor" x="96" y="38" width="2" height="18"/>
+            <line class="tl-a-rule" x1="60" y1="68" x2="340" y2="68"/>
+            <rect class="tl-a-sel" x="70" y="78" width="260" height="30" rx="7"/>
+            <text class="tl-a-text tl-a-text--strong" x="84" y="98">Pencere Geçişi</text><text class="tl-a-text" x="316" y="98" text-anchor="end">Araç</text>
+            <text class="tl-a-text" x="84" y="132">Pencere Yerleşimi</text><text class="tl-a-text" x="316" y="132" text-anchor="end">Araç</text>
+            <text class="tl-a-text" x="84" y="166">Hava Durumu, Safari</text><text class="tl-a-text" x="316" y="166" text-anchor="end">Pencere</text>
+          </svg>
+          <h3>Komut Çubuğu</h3>
+          <p>Araçlar, uygulamalar, pencereler ve pano tek aramada; kısayolla her yerden açılır.</p>
+        </li>
+        <li class="card tl-tc" id="file-shelf">
+          <svg class="tl-tc__art" viewBox="0 0 400 220" aria-hidden="true">
+            <rect class="tl-a-panel" x="90" y="40" width="220" height="104" rx="14"/>
+            <rect class="tl-a-item" x="108" y="66" width="52" height="52" rx="8"/><text class="tl-a-text tl-a-text--strong" x="134" y="97" text-anchor="middle">PDF</text>
+            <rect class="tl-a-item" x="174" y="66" width="52" height="52" rx="8"/><text class="tl-a-text tl-a-text--strong" x="200" y="97" text-anchor="middle">Aa</text>
+            <rect class="tl-a-item" x="240" y="66" width="52" height="52" rx="8"/><text class="tl-a-text tl-a-text--strong" x="266" y="97" text-anchor="middle">URL</text>
+            <text class="tl-a-text" x="200" y="180" text-anchor="middle">3 öğe, birlikte sürükle</text>
+          </svg>
+          <h3>Dosya Rafı</h3>
+          <p>Dosya, metin ve bağlantıları tek yerde topla, sonra birlikte başka bir uygulamaya sürükle.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="section alt tl-every" id="everyday" aria-labelledby="everyday-tools">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="everyday-tools">Çevrimdışı çalışan on bir küçük araç</h2>
+          <p class="intro"><strong>Pratik Araçlar</strong>, normalde bir web sitesine yapıştıracağın dönüştürücüleri bir araya getirir ve bu Mac’te çalıştırır. Harf Biçimleri Türkçe büyük-küçük harf kurallarını bilir; noktalı i noktalı, noktasız ı noktasız kalır.</p>
+        </div>
+        <ul class="tl-chips" aria-label="On bir pratik araç">
+          <li>Harf Biçimleri, 14 biçim</li><li>JSON Düzenleyici</li><li>Base64 Dönüştürücü</li><li>URL Kodlayıcı</li><li>JWT İnceleyici</li>
+          <li>Hash Hesaplayıcı, SHA-256 ve SHA-512</li><li>UUID Üretici, v4</li><li>Parola ve Token</li><li>Unix Zaman Dönüştürücü</li>
+          <li>Metin Karşılaştırma</li><li>QR Oluşturucu, Wi-Fi kodlarıyla</li>
+        </ul>
+        <div class="tl-crop">{{crop:everyday|MacPocket’te Pratik Araçlar: Veri ve Kodlama, İnceleme ve Güvenlik, Üreticiler, Tarih ve Saat diye gruplu araç listesi; açık JSON Düzenleyici tek satırlık örnek JSON’u girintili bir sonuca çeviriyor.}}</div>
+      </div>
     </section>

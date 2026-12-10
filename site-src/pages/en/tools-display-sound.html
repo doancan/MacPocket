@@ -1,11 +1,92 @@
 <!--page
 {
   "title": "Display and Sound · MacPocket",
-  "description": "Display modes macOS hides, brightness keys for external monitors, screenshots, recording, and a volume for every app.",
+  "description": "Display modes macOS hides, brightness keys for external monitors, screenshots, recording, grabbing text from the screen and a volume for every app.",
   "headline": "Screens and sound, handled from the keyboard",
-  "intro": "Display modes macOS hides, brightness keys for external monitors, screenshots, recording, and a volume for every app."
+  "intro": "Display modes macOS hides, brightness keys for external monitors, screenshots, recording, and a volume for every app.",
+  "sections": [["#volume-mixer", "Volume Mixer"], ["#grab-from-screen", "Grab from Screen"], ["#displays", "Displays and capture"]]
 }
 -->
-    <section class="section">
-      <div class="wrap"><p class="body">Draft.</p></div>
+    <section class="section tl-mix" id="volume-mixer" aria-labelledby="tl-mix-title">
+      <div class="wrap tl-mix__in">
+        <div class="tl-head">
+          <h2 class="headline" id="tl-mix-title">A volume for every app</h2>
+          <p class="intro"><strong>Volume Mixer</strong> gives each app its own volume and its own output device. Mute one, or boost a quiet one up to 150%. There is no audio driver to install, and the audio is processed in memory, never recorded.</p>
+        </div>
+        <div class="tl-crop tl-mix__crop">{{crop:mixer-apps|Volume Mixer in MacPocket: Sound Lab at 65% on the system default output, Podcast Player boosted to 130% on headphones, Video Call muted at 100%, and Media Viewer, silent, at 100%.}}</div>
+      </div>
+    </section>
+
+    <section class="section alt tl-grab" id="grab-from-screen" aria-labelledby="tl-grab-title">
+      <div class="split wrap">
+        <div class="lockup">
+          <h2 class="headline" id="tl-grab-title">Select it once, take what you need</h2>
+          <p class="intro"><strong>Grab from Screen</strong> reads the text inside an area you pick, in Turkish and English, decodes QR codes and barcodes, and takes a color as HEX, RGB, HSL or SwiftUI. Everything happens on this Mac, each with its own shortcut.</p>
+        </div>
+        <div class="tl-grab__stage" data-scrub aria-hidden="true">
+          <div class="card tl-grab__screen">
+            <p class="tl-grab__kicker">Spring concert</p>
+            <p class="tl-grab__line">Saturday 19:30, Hall B</p>
+            <div class="tl-grab__row">
+              <svg class="tl-grab__qr" viewBox="-1 -1 19 19"><path fill-rule="evenodd" d="M0 0h7v7h-7zM1 1v5h5v-5zM2 2h3v3h-3zM10 0h7v7h-7zM11 1v5h5v-5zM12 2h3v3h-3zM0 10h7v7h-7zM1 11v5h5v-5zM2 12h3v3h-3zM7 0h1v1h-1zM8 0h1v1h-1zM7 1h1v1h-1zM9 1h1v1h-1zM7 2h1v1h-1zM9 2h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM7 4h1v1h-1zM9 4h1v1h-1zM7 5h1v1h-1zM8 6h1v1h-1zM0 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1zM10 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM14 7h1v1h-1zM16 7h1v1h-1zM0 8h1v1h-1zM3 8h1v1h-1zM6 8h1v1h-1zM11 8h1v1h-1zM13 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM1 9h1v1h-1zM6 9h1v1h-1zM15 9h1v1h-1zM10 10h1v1h-1zM11 10h1v1h-1zM13 10h1v1h-1zM15 10h1v1h-1zM16 10h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM13 11h1v1h-1zM14 11h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM14 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM7 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM13 13h1v1h-1zM10 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM7 15h1v1h-1zM9 15h1v1h-1zM10 15h1v1h-1zM11 15h1v1h-1zM12 15h1v1h-1zM13 15h1v1h-1zM14 15h1v1h-1zM15 15h1v1h-1zM16 15h1v1h-1zM7 16h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM12 16h1v1h-1zM13 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1z"/></svg>
+              <span class="tl-grab__swatch"></span>
+            </div>
+            <span class="tl-grab__sel"></span>
+          </div>
+          <ul class="tl-grab__out">
+            <li class="tl-grab__res tl-grab__res--1"><b>Read Text</b><span>Spring concert. Saturday 19:30, Hall B</span></li>
+            <li class="tl-grab__res tl-grab__res--2"><b>Read QR Code</b><span>https://example.com/tickets</span></li>
+            <li class="tl-grab__res tl-grab__res--3"><b>Take Color</b><span><i class="tl-grab__dot"></i>HEX #D9467A</span></li>
+          </ul>
+        </div>
+        <p class="visually-hidden">Animation: a selection frame is drawn over a poster on the screen. Three results appear: the text read from it, “Spring concert. Saturday 19:30, Hall B”; the link decoded from its QR code, https://example.com/tickets; and its pink color as HEX #D9467A.</p>
+      </div>
+    </section>
+
+    <section class="section tl-disp" id="displays" aria-labelledby="tl-disp-title">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="tl-disp-title">Displays, captures and outputs</h2>
+          <p class="intro">Six more tools for the screens on your desk and the sound coming out of them.</p>
+        </div>
+      </div>
+      <ul class="tl-bento wrap">
+        <li class="card tl-bt tl-bt--wide" id="display-settings">
+          <div class="tl-bt__art tl-res" aria-hidden="true">
+            <p class="tl-res__row"><span>2560 × 1440</span><span class="tl-res__tag">HiDPI</span></p>
+            <p class="tl-res__row is-on"><span>2304 × 1296</span><span class="tl-res__tag">HiDPI</span></p>
+            <p class="tl-res__row"><span>1920 × 1080</span></p>
+            <p class="tl-res__confirm">Reverts to the previous setting unless confirmed within <b>15 s</b></p>
+          </div>
+          <h3>Display Settings</h3>
+          <p>Resolution, refresh rate, main display and mirroring, with hidden sharp HiDPI modes. A new mode is undone in 15 seconds unless you keep it.</p>
+        </li>
+        <li class="card tl-bt" id="display-brightness">
+          <div class="tl-bt__art tl-bright" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/></svg><span class="tl-bright__bar"><i></i></span></div>
+          <h3>Display Brightness</h3>
+          <p>The brightness keys work on external monitors: the real backlight over DDC, software dimming where a display lacks it.</p>
+        </li>
+        <li class="card tl-bt" id="screenshot">
+          <div class="tl-bt__art tl-shot" aria-hidden="true"><span class="tl-shot__frame"><span class="tl-shot__arrow"></span><span class="tl-shot__pix"></span></span></div>
+          <h3>Screenshot</h3>
+          <p>An area, a window or the full screen. Copy, save or drag from the preview, mark up with arrows, a highlighter, pixelation and text, or pin it to the screen.</p>
+        </li>
+        <li class="card tl-bt" id="screen-recording">
+          <div class="tl-bt__art tl-rec" aria-hidden="true"><span class="tl-rec__pill"><i></i>0:42</span><span class="tl-rec__src">System audio · Microphone</span></div>
+          <h3>Screen Recording</h3>
+          <p>Record the screen with system audio and the microphone. Start with a shortcut, stop from the indicator.</p>
+        </li>
+        <li class="card tl-bt" id="sound-output">
+          <div class="tl-bt__art tl-out" aria-hidden="true">
+            <p class="tl-out__row">MacBook Pro Speakers</p><p class="tl-out__row is-on">Headphones</p><p class="tl-out__row">Studio Display</p>
+          </div>
+          <h3>Sound Output</h3>
+          <p>Switch between speakers, headphones and a monitor with a shortcut. The volume drops by itself when headphones disconnect.</p>
+        </li>
+        <li class="card tl-bt tl-bt--full" id="screen-cleaning-mode">
+          <div class="tl-bt__art tl-clean" aria-hidden="true"><span>Press Escape, or hold for 2 seconds, to exit</span></div>
+          <h3>Screen Cleaning Mode</h3>
+          <p>Black out the displays for a moment and wipe them; stray input inside MacPocket is blocked until you exit.</p>
+        </li>
+      </ul>
     </section>

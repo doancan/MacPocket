@@ -1,11 +1,107 @@
 <!--page
 {
   "title": "Giriş ve Aygıtlar · MacPocket",
-  "description": "Bir USB ya da Thunderbolt kablosunu çekmeden önce ona nelerin bağlı olduğunu gör; fareye ve trackpad’e daha fazla iş ver.",
+  "description": "Bir USB ya da Thunderbolt kablosunu çekmeden önce ona nelerin bağlı olduğunu gör; fareye ve trackpad’e uygulama uygulama daha fazla iş ver.",
   "headline": "Kablonun neyi götüreceğini bil",
-  "intro": "Bir USB ya da Thunderbolt kablosunu çekmeden önce ona nelerin bağlı olduğunu gör; fareye ve trackpad’e daha fazla iş ver."
+  "intro": "Bir USB ya da Thunderbolt kablosunu çekmeden önce ona nelerin bağlı olduğunu gör; fareye ve trackpad’e daha fazla iş ver.",
+  "sections": [["#usb-thunderbolt", "USB ve Thunderbolt"], ["#trackpad", "Trackpad"], ["#mouse", "Fare ve Kapatma Koruması"]]
 }
 -->
-    <section class="section">
-      <div class="wrap"><p class="body">Taslak.</p></div>
+    <section class="section tl-cab" id="usb-thunderbolt" aria-labelledby="cables-title">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="cables-title">Kabloyu çekmeden önce sor</h2>
+          <p class="intro"><strong>USB ve Thunderbolt</strong>’ta bir USB aygıtı ya da Thunderbolt portu seç; ona bağlı diskleri, açık dosyaları, ağ ve SSH oturumlarını, ekranları ve ses aygıtlarını gör. <strong>Yalnızca bakar; hiçbir şey çıkarılmaz ya da kapatılmaz.</strong></p>
+        </div>
+      </div>
+      <div class="cables" data-scrub>
+        <svg class="cables__svg" viewBox="0 0 1000 400" aria-hidden="true">
+          <g class="cb-mac"><rect x="40" y="130" width="190" height="122" rx="10"/><rect class="cb-screen" x="52" y="142" width="166" height="98" rx="4"/><path d="M20 262h230l-14 12H34z"/></g>
+          <path class="cb-cable" d="M250 230C300 230 300 200 350 200"/>
+          <g class="cb-dock"><rect x="350" y="170" width="150" height="60" rx="14"/><text x="425" y="206" text-anchor="middle">Thunderbolt dock</text></g>
+          <path class="cb-line cb-line--1" pathLength="1" d="M500 200C570 200 560 56 640 56"/>
+          <path class="cb-line cb-line--2" pathLength="1" d="M500 200C570 200 570 128 640 128"/>
+          <path class="cb-line cb-line--3" pathLength="1" d="M500 200H640"/>
+          <path class="cb-line cb-line--4" pathLength="1" d="M500 200C570 200 570 272 640 272"/>
+          <path class="cb-line cb-line--5" pathLength="1" d="M500 200C570 200 560 344 640 344"/>
+          <g class="cb-node cb-node--1 cb-node--busy"><rect x="640" y="32" width="320" height="48" rx="12"/><text x="660" y="62">Backup SSD</text><text class="cb-node__state" x="940" y="62" text-anchor="end">Kullanılıyor</text></g>
+          <g class="cb-node cb-node--2 cb-node--busy"><rect x="640" y="104" width="320" height="48" rx="12"/><text x="660" y="134">2 açık dosya</text><text class="cb-node__state" x="940" y="134" text-anchor="end">Pixel Editor</text></g>
+          <g class="cb-node cb-node--3"><rect x="640" y="176" width="320" height="48" rx="12"/><text x="660" y="206">build-server SSH oturumu</text></g>
+          <g class="cb-node cb-node--4"><rect x="640" y="248" width="320" height="48" rx="12"/><text x="660" y="278">Studio Display</text></g>
+          <g class="cb-node cb-node--5"><rect x="640" y="320" width="320" height="48" rx="12"/><text x="660" y="350">Varsayılan ses çıkışı</text></g>
+        </svg>
+        <div class="card unplug" role="group" aria-labelledby="unplug-title">
+          <p class="unplug__title" id="unplug-title">Çıkarırsam ne olur?</p>
+          <p class="unplug__device">Thunderbolt dock, Thunderbolt bağlantısı</p>
+          <p class="unplug__alert">Önce diski çıkar: 2 açık dosya var. Çekersen kaydedilmemiş veri kaybolabilir.</p>
+          <ul class="unplug__list">
+            <li>Backup SSD, kullanılıyor</li><li>Pixel Editor’da 2 açık dosya</li><li>build-server SSH oturumu</li><li>Studio Display</li><li>Varsayılan ses çıkışı</li>
+          </ul>
+          <!--if:disk-manager--><p><a class="button button--quiet button--small" href="{{url:disk-manager}}#eject">Disk Yöneticisi’nde çıkar…</a></p><!--else:disk-manager--><!--/if:disk-manager-->
+          <p class="note">Salt okunur: hiçbir şey çıkarılmaz veya kapatılmaz.</p>
+        </div>
+      </div>
+      <div class="wrap tl-cab__ports">
+        <p class="tl-cab__caption">Her port ve aygıt bağlantı hızını ve macOS’un ona ayırdığı gücü de gösterir; bir disk USB 2 hızında çalışıyorsa uyarır.</p>
+        <div class="tl-crop">{{crop:usb-ports|MacPocket’te USB ve Thunderbolt: en fazla 40 Gb/s hızında dört Thunderbolt / USB4 portu, 3. portta 40 Gb/s ile Backup SSD ve USB 2 · 480 Mb/s hızında, 1.600 mA ayrılmış bir tablet.}}</div>
+      </div>
+    </section>
+
+    <section class="section alt tl-pad" id="trackpad" aria-labelledby="tl-pad-title">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="tl-pad-title">Gün boyu yaptığın işler için hareketler</h2>
+          <p class="intro"><strong>Trackpad</strong> dokunma, döndürme, kıstırma ve kaydırmayı sekmelere, kenar çubuklarına, orta tıklamaya ya da kendi kısayoluna çevirir. Her hareket sen açana kadar kapalı kalır, bir uygulamanın kendi profili olabilir ve Kestirmeler hareketleri duraklatıp sürdürebilir.</p>
+        </div>
+        <ul class="tl-gmap" data-scrub>
+          <li class="card tl-gm tl-gm--1">
+            <svg class="tl-gm__art" viewBox="0 0 120 84" aria-hidden="true"><rect class="tl-gm__pad" x="2" y="2" width="116" height="80" rx="12"/><circle class="tl-gm__f" cx="44" cy="44" r="7"/><circle class="tl-gm__f" cx="60" cy="38" r="7"/><circle class="tl-gm__f" cx="76" cy="44" r="7"/><path class="tl-gm__m" d="M36 60h48"/></svg>
+            <p class="tl-gm__name">Üç parmakla dokun</p><p class="tl-gm__act">Orta tıklama</p>
+          </li>
+          <li class="card tl-gm tl-gm--2">
+            <svg class="tl-gm__art" viewBox="0 0 120 84" aria-hidden="true"><rect class="tl-gm__pad" x="2" y="2" width="116" height="80" rx="12"/><circle class="tl-gm__f" cx="48" cy="54" r="7"/><circle class="tl-gm__f" cx="72" cy="30" r="7"/><path class="tl-gm__m" d="M86 44a26 26 0 0 1-30 24M86 44l-6 6M86 44l4 7"/></svg>
+            <p class="tl-gm__name">Saat yönünde döndür</p><p class="tl-gm__act">Sonraki sekme</p>
+          </li>
+          <li class="card tl-gm tl-gm--3">
+            <svg class="tl-gm__art" viewBox="0 0 120 84" aria-hidden="true"><rect class="tl-gm__pad" x="2" y="2" width="116" height="80" rx="12"/><circle class="tl-gm__f" cx="48" cy="30" r="7"/><circle class="tl-gm__f" cx="72" cy="54" r="7"/><path class="tl-gm__m" d="M34 44a26 26 0 0 0 30 24M34 44l6 6M34 44l-4 7"/></svg>
+            <p class="tl-gm__name">Saatin tersine döndür</p><p class="tl-gm__act">Önceki sekme</p>
+          </li>
+          <li class="card tl-gm tl-gm--4">
+            <svg class="tl-gm__art" viewBox="0 0 120 84" aria-hidden="true"><rect class="tl-gm__pad" x="2" y="2" width="116" height="80" rx="12"/><circle class="tl-gm__f" cx="30" cy="26" r="7"/><circle class="tl-gm__f" cx="90" cy="58" r="7"/><path class="tl-gm__m" d="M40 32l12 8M80 52l-12-8M52 40l-6 1M52 40l-2-6M68 44l6-1M68 44l2 6"/></svg>
+            <p class="tl-gm__name">Parmakları birleştir</p><p class="tl-gm__act">Sekmeyi kapat ⌘W</p>
+          </li>
+          <li class="card tl-gm tl-gm--5">
+            <svg class="tl-gm__art" viewBox="0 0 120 84" aria-hidden="true"><rect class="tl-gm__pad" x="2" y="2" width="116" height="80" rx="12"/><circle class="tl-gm__f" cx="52" cy="38" r="7"/><circle class="tl-gm__f" cx="68" cy="48" r="7"/><path class="tl-gm__m" d="M42 32l-14-8M28 24l7 0M28 24l3 6M78 54l14 8M92 62l-7 0M92 62l-3-6"/></svg>
+            <p class="tl-gm__name">Parmakları ayır</p><p class="tl-gm__act">Kapatılanı aç, yoksa yeni sekme</p>
+          </li>
+          <li class="card tl-gm tl-gm--6">
+            <svg class="tl-gm__art" viewBox="0 0 120 84" aria-hidden="true"><rect class="tl-gm__pad" x="2" y="2" width="116" height="80" rx="12"/><circle class="tl-gm__f" cx="30" cy="34" r="6"/><circle class="tl-gm__f" cx="44" cy="30" r="6"/><circle class="tl-gm__f" cx="58" cy="32" r="6"/><circle class="tl-gm__f" cx="70" cy="38" r="6"/><path class="tl-gm__m" d="M36 58h52M88 58l-7-6M88 58l-7 6"/></svg>
+            <p class="tl-gm__name">Sağa kaydır</p><p class="tl-gm__act">Sol kenar çubuğu</p>
+          </li>
+        </ul>
+        <p class="note tl-pad__note">MacPocket’in önerilen atamaları. Her hareket başka bir eylemi ya da kaydettiğin bir kısayolu da çalıştırabilir.</p>
+      </div>
+    </section>
+
+    <section class="section tl-in" id="mouse" aria-labelledby="tl-in-title">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="tl-in-title">Fare ve ⌘Q için bir emniyet</h2>
+        </div>
+        <div class="tl-in__grid">
+          <div class="card tl-in__card">
+            <svg class="tl-in__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="3.5" width="11" height="17" rx="5.5"/><path d="M12 7v3"/></svg>
+            <h3>Fare</h3>
+            <p>Üç sekme: Tuşlar, Kaydırma ve İmleç. Yan tuşlara ve tekerleğe Mission Control, sekmeler, kenar çubukları, medya tuşları ya da orta tıklama ver; kaydırma yönünü ve hızını trackpad’den bağımsız ayarla; imleç hızını ve ivmesini değiştir.</p>
+          </div>
+          <div class="card tl-in__card" id="close-protection">
+            <div class="tl-guard" aria-hidden="true">
+              <svg class="tl-guard__ring" viewBox="0 0 120 120"><circle class="tl-guard__base" cx="60" cy="60" r="52"/><circle class="tl-guard__fill" cx="60" cy="60" r="52" pathLength="1"/></svg>
+              <kbd class="tl-guard__cap">⌘Q</kbd>
+            </div>
+            <h3>Kapatma Koruması</h3>
+            <p>Yanlışlıkla basılan ⌘Q ya da ⌘W artık bir uygulamayı kapatmaz. Önce basılı tutmayı ya da ikinci bir basışı iste; tüm uygulamalar için ya da yalnız seçtiklerin için.</p>
+          </div>
+        </div>
+      </div>
     </section>

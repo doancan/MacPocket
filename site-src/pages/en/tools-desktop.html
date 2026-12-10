@@ -3,9 +3,162 @@
   "title": "Desktop and Productivity · MacPocket",
   "description": "A window switcher with live previews, layouts by shortcut, a searchable clipboard, a tidy menu bar and eleven offline utilities.",
   "headline": "Windows, clipboard and desktop, by keyboard",
-  "intro": "A window switcher with live previews, layouts by shortcut, a searchable clipboard, a tidy menu bar and eleven offline utilities."
+  "intro": "A window switcher with live previews, layouts by shortcut, a searchable clipboard, a tidy menu bar and eleven offline utilities.",
+  "sections": [["#windows", "Window Switcher"], ["#menu-bar-organizer", "Menu bar"], ["#desktop", "Clipboard and windows"], ["#everyday", "Everyday Tools"]]
 }
 -->
-    <section class="section">
-      <div class="wrap"><p class="body">Draft.</p></div>
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="t-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
+      <symbol id="t-pin" viewBox="0 0 24 24"><path d="M9 4.5h6M10 4.5v5l-3 3.5h10l-3-3.5v-5M12 13v6.5"/></symbol>
+      <symbol id="t-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+      <symbol id="t-text" viewBox="0 0 24 24"><path d="M5 6.5h14M5 11h14M5 15.5h9"/></symbol>
+      <symbol id="t-chev" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></symbol>
+    </svg>
+
+    <section class="scene tl-sw" id="windows" aria-labelledby="window-switcher" data-scene>
+      <div class="scene__stage">
+        <div class="layer tl-sw__layout">
+          <div class="tl-sw__copy">
+            <h2 class="headline" id="window-switcher">Switch windows, not just apps</h2>
+            <p class="intro"><strong>Window Switcher</strong> opens with ⌥⇥ and shows a card with a preview for every open window, so two Safari windows are two choices. Keep ⌥ down, press ⇥ to move along, let go to switch.</p>
+          </div>
+          <div class="tl-desk" aria-hidden="true">
+            <div class="tl-desk__menubar"><span class="tl-desk__apple"></span><b>Safari</b><span>File</span><span>Edit</span><span>View</span><span>Window</span></div>
+            <div class="tl-win tl-win--1"><p class="tl-win__bar"><i></i><i></i><i></i><span>Downloads</span></p><div class="tl-win__body tl-win__body--side"><span></span><span></span><span></span><span></span></div></div>
+            <div class="tl-win tl-win--2"><p class="tl-win__bar"><i></i><i></i><i></i><span>Release notes</span></p><div class="tl-win__body"><span></span><span></span><span></span><span></span></div></div>
+            <div class="tl-win tl-win--3"><p class="tl-win__bar"><i></i><i></i><i></i><span>Inbox</span></p><div class="tl-win__body tl-win__body--side"><span></span><span></span><span></span></div></div>
+            <div class="tl-win tl-win--4"><p class="tl-win__bar"><i></i><i></i><i></i><span>Trip ideas</span></p><div class="tl-win__body"><span></span><span></span><span></span></div></div>
+            <div class="tl-win tl-win--5"><p class="tl-win__bar"><i></i><i></i><i></i><span>Weather</span></p><div class="tl-win__body tl-win__body--hero"><span></span><span></span><span></span></div></div>
+            <div class="tl-desk__dim"></div>
+            <div class="tl-strip">
+              <div class="tl-strip__cards">
+                <div class="tl-card"><div class="tl-card__thumb tl-card__thumb--hero"><span></span><span></span></div><p class="tl-card__app"><i class="i-blue"></i>Safari</p><p class="tl-card__title">Weather</p></div>
+                <div class="tl-card tl-card--other"><div class="tl-card__thumb"><span></span><span></span></div><p class="tl-card__app"><i class="i-orange"></i>Notes</p><p class="tl-card__title">Trip ideas</p></div>
+                <div class="tl-card tl-card--other"><div class="tl-card__thumb tl-card__thumb--side"><span></span><span></span></div><p class="tl-card__app"><i class="i-sky"></i>Mail</p><p class="tl-card__title">Inbox</p></div>
+                <div class="tl-card tl-card--move"><div class="tl-card__thumb"><span></span><span></span></div><p class="tl-card__app"><i class="i-blue"></i>Safari</p><p class="tl-card__title">Release notes</p></div>
+                <div class="tl-card tl-card--other"><div class="tl-card__thumb tl-card__thumb--side"><span></span><span></span></div><p class="tl-card__app"><i class="i-cyan"></i>Finder</p><p class="tl-card__title">Downloads</p></div>
+                <span class="tl-strip__ring"></span>
+              </div>
+            </div>
+            <div class="tl-keys">
+              <kbd class="tl-key tl-key--opt">⌥ option</kbd><kbd class="tl-key tl-key--tab">⇥ tab</kbd>
+              <span class="tl-keys__hint"><span class="tl-keys__one">Release to switch to the selected window</span><span class="tl-keys__two">A second shortcut, ⌥`, shows only Safari’s windows</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animation: a desktop with five overlapping windows from Safari, Mail, Notes and Finder. The ⌥ and ⇥ keys are pressed and a row of five window cards appears, one per window, including two separate cards for Safari. The selection moves along to Safari’s Release notes window, ready to switch on release. Then a second shortcut you have added, ⌥`, narrows the row to Safari’s two windows.</p>
+    </section>
+
+    <section class="section section--tight-top tl-sw-more" aria-label="Window Switcher settings">
+      <ul class="tl-points wrap">
+        <li><p class="tl-points__big">⌥⇥</p><h3>The default shortcut, or your own</h3><p>Hold ⌥ and press ⇥ to step through the cards; add ⇧ to go back.</p></li>
+        <li><p class="tl-points__big">9</p><h3>Shortcuts, each with its own filters</h3><p>One can show only the current app’s windows, another only this Space or this screen. Choose whether minimized, hidden and full-screen windows count.</p></li>
+        <li><p class="tl-points__big">3</p><h3>Things letting go can do</h3><p>Switch to Selected Window, Keep Switcher Open, or Start Search to find a window by name.</p></li>
+      </ul>
+    </section>
+
+    <section class="section alt tl-mbo" id="menu-bar-organizer" aria-labelledby="tl-mbo-title">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="tl-mbo-title">A menu bar with room to breathe</h2>
+          <p class="intro"><strong>Menu Bar Organizer</strong> sorts other apps’ menu bar icons into visible, hidden and always hidden. Hidden icons come back when you click the button, press a shortcut or open one from the list, and can hide again by themselves.</p>
+        </div>
+        <div class="tl-mbo__stage" data-scrub aria-hidden="true">
+          <div class="tl-mbo__bar">
+            <span class="tl-mbo__menus"><span class="tl-mbo__apple"></span><b>Finder</b><span>File</span><span>Edit</span><span>View</span></span>
+            <span class="tl-mbo__icons">
+              <i class="tl-mbo__i tl-mbo__i--h1 i-orange"></i><i class="tl-mbo__i tl-mbo__i--h2 i-green"></i><i class="tl-mbo__i tl-mbo__i--h3 i-purple"></i><i class="tl-mbo__i tl-mbo__i--h4 i-pink"></i><i class="tl-mbo__i tl-mbo__i--h5 i-teal"></i>
+              <span class="tl-mbo__ctl"><svg><use href="#t-chev"/></svg><b>5</b><span class="tl-mbo__label">Hidden icons button</span></span>
+              <i class="tl-mbo__i i-blue"></i><i class="tl-mbo__i i-grey"></i>
+              <span class="tl-mbo__sys"></span><span class="tl-mbo__clock">9:41</span>
+            </span>
+          </div>
+        </div>
+        <p class="visually-hidden">Animation: a menu bar crowded with seven app icons. Five of them slide behind the hidden icons button and disappear; the button shows the number 5, and two visible icons, the system icons and the clock remain.</p>
+        <div class="tl-crop">{{crop:mbo-groups|Menu Bar Organizer in MacPocket: Visible holds Note Garden, World Clock and Control Center, which can’t be hidden; Hidden holds Sound Lab; Always hidden holds Sky Watch.}}</div>
+      </div>
+    </section>
+
+    <section class="section tl-clip" id="desktop" aria-labelledby="clipboard-history">
+      <div class="split wrap">
+        <div class="lockup">
+          <h2 class="headline" id="clipboard-history">Everything you copied, a search away</h2>
+          <p class="intro"><strong>Clipboard History</strong> keeps what you copy. Search it, pin what you reuse, paste as plain text, and strip tracking parameters such as <code>utm_source</code> and <code>fbclid</code> from links. The rest of the link stays as it was, in the same order. Apps you exclude are never recorded.</p>
+        </div>
+        <div class="card tl-clip__panel" aria-hidden="true">
+          <p class="tl-clip__search"><svg><use href="#t-search"/></svg><span>article</span></p>
+          <p class="tl-clip__group">Pinned</p>
+          <div class="tl-clip__row tl-clip__row--pinned"><svg class="tl-clip__kind"><use href="#t-text"/></svg><span class="tl-clip__text">Article outline: intro, three examples, summary</span><svg class="tl-clip__pin"><use href="#t-pin"/></svg></div>
+          <p class="tl-clip__group">Today</p>
+          <div class="tl-clip__row tl-clip__row--on"><svg class="tl-clip__kind"><use href="#t-link"/></svg>
+            <span class="tl-clip__text tl-clip__url">example.com/article?id=42<del class="tl-clip__track">&amp;utm_source=newsletter&amp;utm_medium=email</del></span>
+            <span class="tl-clip__clean">Tracking removed</span>
+          </div>
+          <div class="tl-clip__row"><svg class="tl-clip__kind"><use href="#t-text"/></svg><span class="tl-clip__text">The article needs a shorter title</span></div>
+          <p class="tl-clip__menu"><span>Pin</span><span class="is-on">Paste as Plain Text</span></p>
+        </div>
+      </div>
+      <p class="visually-hidden">Drawing: Clipboard History searched for “article”. A pinned note sits on top; below it a copied link loses its utm_source and utm_medium parameters, and Paste as Plain Text is chosen.</p>
+
+      <ul class="tl-cards wrap">
+        <li class="card tl-tc" id="window-layout">
+          <svg class="tl-tc__art" viewBox="0 0 400 220" aria-hidden="true">
+            <rect class="tl-a-screen" x="70" y="20" width="260" height="170" rx="10"/>
+            <rect class="tl-a-win tl-a-win--sel" x="78" y="28" width="122" height="154" rx="6"/><rect class="tl-a-bar" x="78" y="28" width="122" height="14" rx="6"/>
+            <text class="tl-a-text" x="200" y="212" text-anchor="middle">⌃⌥←  Left half</text>
+          </svg>
+          <h3>Window Layout</h3>
+          <p>Snap windows to halves, quarters, thirds or another display with shortcuts, with gaps you choose.</p>
+        </li>
+        <li class="card tl-tc" id="dock-previews">
+          <svg class="tl-tc__art" viewBox="0 0 400 220" aria-hidden="true">
+            <rect class="tl-a-win" x="96" y="30" width="96" height="70" rx="6"/><rect class="tl-a-bar" x="96" y="30" width="96" height="11" rx="5"/><rect class="tl-a-win tl-a-win--sel" x="208" y="30" width="96" height="70" rx="6"/><rect class="tl-a-bar" x="208" y="30" width="96" height="11" rx="5"/>
+            <rect class="tl-a-dock" x="80" y="146" width="240" height="50" rx="14"/>
+            <rect class="tl-a-app i-blue" x="96" y="154" width="34" height="34" rx="9"/><rect class="tl-a-app i-orange" x="140" y="154" width="34" height="34" rx="9"/><rect class="tl-a-app i-sky" x="184" y="154" width="34" height="34" rx="9"/><rect class="tl-a-app i-green" x="228" y="154" width="34" height="34" rx="9"/><rect class="tl-a-app i-purple" x="272" y="154" width="34" height="34" rx="9"/>
+            <path class="tl-a-caret" d="M195 118l6 6 6-6"/>
+          </svg>
+          <h3>Dock Previews</h3>
+          <p>Hover over a Dock icon to see the app’s windows, then pick one or arrange them.</p>
+        </li>
+        <li class="card tl-tc" id="command-bar">
+          <svg class="tl-tc__art" viewBox="0 0 400 220" aria-hidden="true">
+            <rect class="tl-a-panel" x="60" y="20" width="280" height="180" rx="14"/>
+            <text class="tl-a-text tl-a-text--strong" x="80" y="52">wi</text><rect class="tl-a-cursor" x="96" y="38" width="2" height="18"/>
+            <line class="tl-a-rule" x1="60" y1="68" x2="340" y2="68"/>
+            <rect class="tl-a-sel" x="70" y="78" width="260" height="30" rx="7"/>
+            <text class="tl-a-text tl-a-text--strong" x="84" y="98">Window Switcher</text><text class="tl-a-text" x="316" y="98" text-anchor="end">Tool</text>
+            <text class="tl-a-text" x="84" y="132">Window Layout</text><text class="tl-a-text" x="316" y="132" text-anchor="end">Tool</text>
+            <text class="tl-a-text" x="84" y="166">Weather, Safari</text><text class="tl-a-text" x="316" y="166" text-anchor="end">Window</text>
+          </svg>
+          <h3>Command Bar</h3>
+          <p>Tools, apps, windows and the clipboard in one search, opened from anywhere with a shortcut.</p>
+        </li>
+        <li class="card tl-tc" id="file-shelf">
+          <svg class="tl-tc__art" viewBox="0 0 400 220" aria-hidden="true">
+            <rect class="tl-a-panel" x="90" y="40" width="220" height="104" rx="14"/>
+            <rect class="tl-a-item" x="108" y="66" width="52" height="52" rx="8"/><text class="tl-a-text tl-a-text--strong" x="134" y="97" text-anchor="middle">PDF</text>
+            <rect class="tl-a-item" x="174" y="66" width="52" height="52" rx="8"/><text class="tl-a-text tl-a-text--strong" x="200" y="97" text-anchor="middle">Aa</text>
+            <rect class="tl-a-item" x="240" y="66" width="52" height="52" rx="8"/><text class="tl-a-text tl-a-text--strong" x="266" y="97" text-anchor="middle">URL</text>
+            <text class="tl-a-text" x="200" y="180" text-anchor="middle">3 items, drag them on together</text>
+          </svg>
+          <h3>File Shelf</h3>
+          <p>Collect files, text and links in one place, then drag them together to another app.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="section alt tl-every" id="everyday" aria-labelledby="everyday-tools">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="everyday-tools">Eleven small tools that stay offline</h2>
+          <p class="intro"><strong>Everyday Tools</strong> collects the converters you would otherwise paste into a website, and runs them on this Mac. The Case Converter knows Turkish casing, so a dotted <span lang="tr">i</span> stays dotted.</p>
+        </div>
+        <ul class="tl-chips" aria-label="The eleven Everyday Tools">
+          <li>Case Converter, 14 formats</li><li>JSON Formatter</li><li>Base64 Converter</li><li>URL Encoder</li><li>JWT Inspector</li>
+          <li>Hash Calculator, SHA-256 and SHA-512</li><li>UUID Generator, v4</li><li>Passwords and Tokens</li><li>Unix Time Converter</li>
+          <li>Text Comparison</li><li>QR Generator, with Wi-Fi codes</li>
+        </ul>
+        <div class="tl-crop">{{crop:everyday|Everyday Tools in MacPocket: the tool list grouped into Data and Encoding, Inspection and Security, Generators, and Date and Time, with the JSON Formatter open, turning one line of sample JSON into an indented result.}}</div>
+      </div>
     </section>

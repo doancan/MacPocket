@@ -1,0 +1,7 @@
+# Crops of the app renders for the Desktop and Productivity page (scripts/site/crop-images.sh).
+# Coordinates are in render pixels; the renders are 3x (SiteFeatureScreenshotTests), so 3 px = 1 pt of the app window.
+# name	render	x	y	width	height	display width (CSS px; also written at 2x)
+# Menu Bar Organizer: the Visible, Hidden and Always hidden groups.
+mbo-groups-{lang}-{theme}	menu-bar-organizer-{lang}-{theme}.png	73	900	2855	1436	1200
+# Everyday Tools: the tool list and the JSON Formatter with its result.
+everyday-{lang}-{theme}	everyday-tools-{lang}-{theme}.png	71	264	3158	1857	1200
