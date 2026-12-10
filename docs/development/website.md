@@ -59,11 +59,13 @@ How the chrome behaves:
 - **Bar.** The only navigation bar; no page has a second one (in-page anchors still work as links). Drawn as a Mac
   window's toolbar: a translucent strip (the material is the bar's `::before`, so the menus inside it can blur what is
   under them and the phone sheet is not cut to the bar's height) with macOS push buttons, all 32 px tall (44 on touch
-  screens). In order: logo and name; *Features* ▾, Privacy and Changelog, each with its glyph, where you are (and
-  Features on a feature page) in the brand's tint; then the GitHub mark, the Language menu (a globe), the Appearance
-  menu (a sun or a moon, after the scheme in use, chosen by the stylesheet so it is right before any script) and
-  Download, the only filled button. Sticky, 52 px. Under 1000 px the brand's name goes; phones keep the logo, the menu
-  button and Download, and the sheet (titled Menu) carries the links, GitHub, the language and the appearance.
+  screens), each a faint top-lit fill with a hairline and an inner highlight, one 16 px glyph size throughout. In
+  order: Home (a house), *Features* ▾, Privacy and Changelog, each with its glyph, where you are (and Features on a
+  feature page) in the brand's tint; then the GitHub mark, the Language menu (a globe) and the Appearance menu (a sun
+  or a moon, after the scheme in use, chosen by the stylesheet so it is right before any script). There is no logo and
+  no Download in the bar: the app's icon leads Home's hero, and Download is the hero's button, the footer's, the
+  sheet's and /download/. Sticky, 52 px. Phones keep Home and the menu button, and the sheet (titled Menu) carries
+  the links, GitHub, the language, the appearance and Download.
 - **Language and Appearance menus.** Each opens under its button as a Mac menu: a title, then rows with a check on the
   current choice; the row under the pointer or the keyboard takes the brand blue. Language lists English and Türkçe
   (links to this page in each language, `aria-current` on the one shown); Appearance offers Light, Dark and System
@@ -186,10 +188,10 @@ What the site does for Google Search, following [Google Search Central](https://
 - Keep both languages in step: a change to a section in one language's source belongs in the other. The Turkish pages
   keep the English pages' structure, classes and anchors, take every app label from `Resources/tr.lproj`, and write
   numbers the Turkish way (21,4 GB, %52); the scripts format numbers by the page's `lang`. Turkish copy addresses the reader as *sen*, as the app does, and calls System Data *Sistem Verisi*.
-- Surfaces: page, second sections (`.alt`), cards and raised parts form a ramp in which a card stands at least 1.15:1
-  in luminance off what it sits on, in both schemes, with a 9 % hairline and, in light, a soft shadow. Light is
-  neutral white and grey with no blue cast: a white page with `#EBEBEE` cards, second sections `#EDEDF0` with white
-  cards, raised parts `#F6F6F8`. Dark is a soft mid-dark grey, not charcoal: page `#202126`, second sections
+- Surfaces: page, second sections (`.alt`), cards and raised parts form a ramp in which a card stands off what it sits
+  on by at least 1.12:1 in luminance in light and 1.15:1 in dark, with a 9 % hairline and, in light, a soft shadow.
+  Light is neutral white and grey with no blue cast: a white page with `#F0F0F2` cards, second sections `#F1F1F3`
+  with white cards, raised parts `#F8F8FA`. Dark is a soft mid-dark grey, not charcoal: page `#202126`, second sections
   `#26272D`, cards `#303138`, raised parts `#393A42`. The drawn app keeps the app's own colours. `LIGHT_SURFACE` and
   `DARK_SURFACE` in `pages.py` (what page colours are made readable against) and the `theme-color` canvases follow
   these tokens; change them together.
@@ -197,7 +199,7 @@ What the site does for Google Search, following [Google Search Central](https://
   `00-foundation.css` (`--bg`, `--surface`, `--fg`, `--line`, `--art-*`, `--win-*`, …), `.alt` for a section on the
   second background, `{{crop:…}}` for app renders, and whole colour-scheme blocks for anything else (see the chrome).
   Check contrast in both.
-- Motion: scenes animate only `transform` and `opacity`, driven by one `--p` (0..1) that the core script writes; the CSS maps it. Styles never go inline (the CSP forbids it), and every scene must read correctly at `--p: 1`, which is what visitors without JavaScript or with reduced motion get. A scene pins only in a window at least 735 px wide and 720 px tall. Nothing loops and nothing needs a pause button (WCAG 2.2.2): a small drawing (`[data-play-once]` around `[data-play]` items) plays once, in under five seconds, when it comes into view and rests on its last frame, which is also its unanimated state, so without JavaScript or with reduced motion it simply shows its answer; hovering or focusing it plays it again. Home's hero shows six Stats Bar modules as the app draws them (CPU, RAM, Disk free, Weather, Keep Awake, AI Quotas; `MenuBarConfiguration.swift`, `AIUsageService.menuBarReading`) on a strip under the copy, each of which flies into its own slot in the drawn menu bar (phones show CPU, RAM, Weather and Keep Awake there); the weather symbol draws itself once on arrival. Behind the drawn screen is a still blue desktop; its scroll assembly starts right under the copy and ends well before the pin does, so no scroll position shows an empty screen.
+- Motion: scenes animate only `transform` and `opacity`, driven by one `--p` (0..1) that the core script writes; the CSS maps it. Styles never go inline (the CSP forbids it), and every scene must read correctly at `--p: 1`, which is what visitors without JavaScript or with reduced motion get. A scene pins only in a window at least 735 px wide and 720 px tall. Nothing loops and nothing needs a pause button (WCAG 2.2.2): a small drawing (`[data-play-once]` around `[data-play]` items) plays once, in under five seconds, when it comes into view and rests on its last frame, which is also its unanimated state, so without JavaScript or with reduced motion it simply shows its answer; hovering or focusing it plays it again. Home's hero is one centred column: the app's icon (112 px, 72 on phones), the headline, the sentence, Download with the version under it (from the changelog, no date), then six Stats Bar modules as the app draws them (CPU, RAM, Disk free, Weather, Keep Awake, AI Quotas; `MenuBarConfiguration.swift`, `AIUsageService.menuBarReading`) on a strip under the copy, each of which flies into its own slot in the drawn menu bar (phones show CPU, RAM, Weather and Keep Awake there); the weather symbol draws itself once on arrival. Behind the drawn screen is a still blue desktop; its scroll assembly starts right under the copy and ends well before the pin does, so no scroll position shows an empty screen.
 - `scripts/check/site.sh` (part of `make verify`) fails when a generated part is stale or left over, a page uses a class
   that only another page's stylesheet styles (`scripts/check/site-classes.py`), a page breaks the Content-Security-Policy (inline styles, scripts or event handlers, `data:` URLs), a page's download link stops matching the release
   workflow's asset name, or a search-engine essential breaks: `scripts/check/site-seo.py` checks title and description

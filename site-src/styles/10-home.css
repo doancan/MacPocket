@@ -4,23 +4,22 @@
    the readings and the top of the screen with no empty band between them. */
 /* The hero starts under the translucent bar, so a pinned stage is pinned from the first frame. */
 .hero { --scene-length: 190vh; margin-top: calc(-1 * var(--bar-h)); }
-.hero .scene__stage { padding: calc(var(--chrome-h) + 36px) 0 64px; gap: 40px; justify-items: center; }
-.hero__lead { display: grid; gap: 40px; width: var(--content); position: relative; z-index: 3; }
-.hero__copy {
-  display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 64px; align-items: end; text-align: left;
-}
-.hero__eyebrow { grid-column: 1 / -1; margin-bottom: 18px; font-size: 15px; font-weight: 600; color: var(--fg-2); }
-main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, so no underline */
-main .hero__eyebrow a:hover { color: var(--fg); }
-.hero__title { grid-column: 1; grid-row: 2 / span 2; max-width: 15ch; font-size: clamp(38px, 4.6vw, 66px); line-height: 1.04; letter-spacing: -.022em; }
+.hero .scene__stage { padding: calc(var(--chrome-h) + 20px) 0 64px; gap: 36px; justify-items: center; }
+/* One centred column: the app's icon, the headline, the sentence, Download with the version under it, then the
+   readings. Everything shares the page's centre line, as the screen below does. */
+.hero__lead { display: grid; justify-items: center; gap: 28px; width: var(--content); position: relative; z-index: 3; }
+.hero__copy { display: grid; justify-items: center; text-align: center; }
+.hero__logo { width: 112px; height: 112px; margin-bottom: 16px; }
+.hero__title { max-width: 24ch; font-size: clamp(36px, 4.1vw, 58px); line-height: 1.05; letter-spacing: -.022em; text-wrap: balance; }
 :lang(tr) .hero__title { line-height: 1.1; }
-.hero__intro { grid-column: 2; grid-row: 2; max-width: 30em; font-size: clamp(17px, 1.3vw, 19px); }
-.hero__copy .actions { grid-column: 2; grid-row: 3; justify-content: flex-start; margin-top: 24px; }
-@media (max-width: 1068px) {
-  .hero__copy { grid-template-columns: minmax(0, 1fr); }
-  .hero__title, .hero__intro, .hero__copy .actions { grid-column: 1; grid-row: auto; }
-  .hero__title { max-width: 18ch; }
-  .hero__intro { margin-top: 20px; }
+.hero__intro { max-width: 40em; margin-top: 14px; font-size: clamp(17px, 1.3vw, 19px); text-wrap: balance; }
+.hero__cta { display: grid; justify-items: center; gap: 10px; margin-top: 24px; }
+.hero__cta .button { min-height: 46px; padding-inline: 26px; font-size: 17px; }
+main .hero__version { color: var(--fg-2); font-size: 13px; font-weight: 500; text-decoration: none; font-variant-numeric: tabular-nums; }
+main .hero__version:hover { color: var(--fg); text-decoration: underline; }
+@media (max-width: 734px) {
+  .hero__logo { width: 72px; height: 72px; margin-bottom: 14px; }
+  .hero__lead { gap: 24px; }
 }
 .hero__dock { height: 0; }
 
@@ -148,13 +147,13 @@ main .hero__eyebrow a:hover { color: var(--fg); }
   .js .hero .scene__stage > .layer { grid-area: auto; }
 }
 /* The timeline, in scroll progress --p: the copy leaves first (.02 to .12) while the screen rises from right under
-   the readings (0 to .4), which fly into its menu bar on the same beat, so they land together. The window is open
+   the readings (0 to .3), which fly into its menu bar on the same beat, so they land together. The window is open
    from the start, its first row already in place, so the screen is never an empty desktop; the other rows follow
    (to about .32), the caption last (.34 to .42). The rest of the pinned length is the finished screen, held briefly before the
    page moves on; the stage itself starts right under the bar. */
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
   .js .hero .scene__stage { padding: 0; gap: 0; }
-  .js .hero__lead { align-self: start; margin-top: calc(var(--chrome-h) + clamp(32px, 7vh, 72px)); pointer-events: none; }
+  .js .hero__lead { align-self: start; margin-top: calc(var(--chrome-h) + clamp(14px, 2.6vh, 28px)); pointer-events: none; }
   .js .hero__copy {
     --k: clamp(0, (var(--p) - .02) / .1, 1);
     opacity: calc(1 - var(--k)); transform: translateY(calc(var(--k) * -48px)); pointer-events: auto;
@@ -165,9 +164,9 @@ main .hero__eyebrow a:hover { color: var(--fg); }
      its twin in the menu bar. */
   .js .slab {
     --mb-bg: color-mix(in srgb, var(--surface) 50%, var(--bg));
-    position: relative; justify-self: start; display: flex; align-items: center; gap: 1.1em; padding: .5em .8em;
+    position: relative; justify-self: center; display: flex; align-items: center; gap: 1.1em; padding: .5em .8em;
     font-size: clamp(20px, 2vw, 29px); font-weight: 500; color: var(--fg);
-    opacity: calc(1 - clamp(0, (var(--p) - .39) / .03, 1));
+    opacity: calc(1 - clamp(0, (var(--p) - .29) / .03, 1));
   }
   .js .slab::before {
     content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 14px; background: var(--mb-bg);
@@ -176,18 +175,18 @@ main .hero__eyebrow a:hover { color: var(--fg); }
   }
   .js .slab .mb-item__label { color: var(--fg-2); opacity: 1; }
   .js .slab [data-flip] {
-    --k: clamp(0, var(--p) / .4, 1);
+    --k: clamp(0, var(--p) / .3, 1);
     transform-origin: 0 0;
     transform: translate(calc(var(--k) * var(--dx, 0) * 1px), calc(var(--k) * var(--dy, 0) * 1px)) scale(calc(1 + var(--k) * (var(--s, 1) - 1)));
   }
 
   /* The screen starts with its top edge right under the readings (the dock, measured) and rises into place. */
   .js .hero .screen {
-    --k: clamp(0, var(--p) / .4, 1);
+    --k: clamp(0, var(--p) / .3, 1);
     align-self: center; margin-top: calc(var(--chrome-h) * .5);
     transform: translateY(calc((1 - var(--k)) * var(--dy, 0) * 1px)) scale(calc(.94 + .06 * var(--k)));
   }
-  .js .menubar__status > * { opacity: clamp(0, (var(--p) - .38) / .03, 1); }
+  .js .menubar__status > * { opacity: clamp(0, (var(--p) - .28) / .03, 1); }
   .js .window {
     --k: clamp(0, var(--p) / .14, 1);
     transform: translateY(calc((1 - var(--k)) * 22%)) scale(calc(.94 + .06 * var(--k)));

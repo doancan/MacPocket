@@ -6,7 +6,7 @@
     "en": {
       "skip": "Skip to content",
       "nav_label": "Main",
-      "home_label": "MacPocket home",
+      "home_label": "Home",
       "download": "Download",
       "language_name": "English",
       "language_label": "Language",
@@ -90,7 +90,7 @@
     "tr": {
       "skip": "İçeriğe geç",
       "nav_label": "Ana menü",
-      "home_label": "MacPocket ana sayfa",
+      "home_label": "Ana Sayfa",
       "download": "İndir",
       "language_name": "Türkçe",
       "language_label": "Dil",

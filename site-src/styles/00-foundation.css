@@ -34,15 +34,15 @@
 @media (max-width: 734px) { :root { --section-pad: 88px; --text: 89vw; } }
 
 /* Colour follows the visitor's system setting, or the scheme chosen in the bar's Appearance menu. The surfaces are a
-   measured ramp, so a card always stands off what it sits on (at least 1.15:1 in luminance, plus a 9 % hairline, plus
-   a soft shadow on light cards); a raised part inside a card is a smaller step (about 1.1:1) with its own hairline:
-     light  neutral, no blue cast: page white, cards #EBEBEE; second sections #EDEDF0 with white cards; raised #F6F6F8
+   measured ramp, so a card always stands off what it sits on (at least 1.12:1 in luminance in light, 1.15:1 in dark, plus a 9 % hairline, plus
+   a soft shadow on light cards); a raised part inside a card is a smaller step (about 1.05:1) with its own hairline:
+     light  neutral, no blue cast: page white, cards #F0F0F2; second sections #F1F1F3 with white cards; raised #F8F8FA
      dark   a soft mid-dark grey, not charcoal: page #202126, second sections #26272D, cards #303138, raised #393A42
    .alt marks a section on the second background, to separate neighbours; --surface-alt is the card colour there. --art-*
    colour drawings (SVG scenes, the HTML Mac); --win-* and --mb-* the drawn app window and menu bar, which use the app's
    own surfaces. --ctl-* are the bar's buttons, drawn as macOS push buttons; --glass-* the menus' material. */
 :root {
-  --bg: #fff; --bg-alt: #ededf0; --surface: #ebebee; --surface-alt: #fff; --surface-2: #f6f6f8;
+  --bg: #fff; --bg-alt: #f1f1f3; --surface: #f0f0f2; --surface-alt: #fff; --surface-2: #f8f8fa;
   --fg: #1b1c20; --fg-2: #5b5c64; --fg-3: #5b5c64; --line: rgba(0, 0, 0, .09); --line-strong: rgba(0, 0, 0, .16);
   --link: #0050e0; --focus: var(--brand); --brand-ink: #0047cc;
   --safe: #18773a; --review: #9a4700; --manual: #5b5c64; --danger: #c80013;
@@ -50,9 +50,12 @@
   --art-bg: #f4f4f6; --art-1: #e6e6e9; --art-2: #d1d1d6; --art-3: #aeaeb5; --art-ink: #1b1c20; --art-ink-2: #5b5c64;
   --art-safe: #34c759; --art-review: #ff9500; --art-manual: #aeaeb5; --art-blue: #0a5cff;
   --bar-bg: rgba(255, 255, 255, .82); --bar-solid: #fff;
-  --ctl-bg: #fff; --ctl-hover: #f5f5f7; --ctl-press: #ebebee; --ctl-ink: #1b1c20; --ctl-ink-2: #4b4c54;
-  --ctl-ring: 0 0 0 .5px rgba(0, 0, 0, .14), 0 .5px 1.5px rgba(0, 0, 0, .1);
-  --ctl-on-bg: #e6edfd; --ctl-on-ink: #0047cc; --ctl-on-ring: 0 0 0 1px rgba(10, 92, 255, .32);
+  --ctl-bg: linear-gradient(#fff, #f4f4f6); --ctl-hover: linear-gradient(#fbfbfc, #ececef); --ctl-press: #e4e4e8;
+  --ctl-ink: #1b1c20; --ctl-ink-2: #4b4c54;
+  --ctl-ring: 0 0 0 .5px rgba(0, 0, 0, .17), 0 1px 1.5px rgba(0, 0, 0, .07), inset 0 1px 0 rgba(255, 255, 255, .9);
+  --ctl-press-ring: 0 0 0 .5px rgba(0, 0, 0, .2), inset 0 1px 2px rgba(0, 0, 0, .1);
+  --ctl-on-bg: linear-gradient(#eef3ff, #e0e9fd); --ctl-on-ink: #0047cc;
+  --ctl-on-ring: 0 0 0 .5px rgba(10, 92, 255, .5), 0 1px 1.5px rgba(10, 92, 255, .12), inset 0 1px 0 rgba(255, 255, 255, .85);
   --glass: rgba(255, 255, 255, .985); --glass-solid: #fff; --glass-ring: 0 0 0 .5px rgba(0, 0, 0, .16);
   --glass-shadow: 0 2px 6px rgba(15, 20, 40, .06), 0 14px 40px rgba(15, 20, 40, .16);
   --win-bg: #f4f5f8; --win-sidebar: #eff1f5; --win-tile: #fff; --win-fg: #1b1c20; --win-fg-2: #5c6270;
@@ -72,9 +75,12 @@
     --art-bg: #26272d; --art-1: #303138; --art-2: #3a3b43; --art-3: #52545d; --art-ink: #f2f3f5; --art-ink-2: #a3a7b3;
     --art-safe: #30d158; --art-review: #ff9f0a; --art-manual: #6e727d; --art-blue: #3b7bff;
     --bar-bg: rgba(32, 33, 38, .82); --bar-solid: #202126;
-    --ctl-bg: #2f3037; --ctl-hover: #363740; --ctl-press: #3d3e47; --ctl-ink: #f2f3f5; --ctl-ink-2: #c3c6cf;
-    --ctl-ring: 0 0 0 .5px rgba(255, 255, 255, .1), inset 0 .5px 0 rgba(255, 255, 255, .08), 0 1px 2px rgba(0, 0, 0, .4);
-    --ctl-on-bg: #233357; --ctl-on-ink: #a9c6ff; --ctl-on-ring: 0 0 0 1px rgba(107, 158, 255, .42);
+    --ctl-bg: linear-gradient(#3b3c44, #33343b); --ctl-hover: linear-gradient(#43444d, #3a3b43); --ctl-press: #2b2c32;
+    --ctl-ink: #f2f3f5; --ctl-ink-2: #c3c6cf;
+    --ctl-ring: 0 0 0 .5px rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .3), inset 0 .5px 0 rgba(255, 255, 255, .13);
+    --ctl-press-ring: 0 0 0 .5px rgba(0, 0, 0, .6), inset 0 1px 2px rgba(0, 0, 0, .35);
+    --ctl-on-bg: linear-gradient(#2c4170, #253862); --ctl-on-ink: #b4ceff;
+    --ctl-on-ring: 0 0 0 .5px rgba(122, 168, 255, .55), 0 1px 2px rgba(0, 0, 0, .3), inset 0 .5px 0 rgba(255, 255, 255, .12);
     --glass: rgba(48, 49, 56, .985); --glass-solid: #303138; --glass-ring: 0 0 0 .5px rgba(255, 255, 255, .14);
     --glass-shadow: 0 2px 6px rgba(0, 0, 0, .3), 0 18px 48px rgba(0, 0, 0, .5);
     --win-bg: #121317; --win-sidebar: #16171c; --win-tile: #1c1d23; --win-fg: #f2f3f5; --win-fg-2: #a3a7b3;
@@ -244,12 +250,6 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
   }
 }
 .bar__in { display: flex; align-items: center; gap: 6px; width: var(--content); height: var(--bar-h); margin-inline: auto; font-size: 14px; }
-.bar__brand {
-  display: inline-flex; align-items: center; gap: 9px; min-height: 40px; margin-right: 18px; color: var(--ctl-ink);
-  font-size: 15px; font-weight: 600; letter-spacing: -.012em;
-}
-.bar__brand img { width: 22px; height: 22px; }
-.bar__brand:hover { text-decoration: none; }
 .bar__list { display: flex; align-items: center; gap: 6px; }
 .bar__list > li { display: flex; }
 
@@ -259,16 +259,18 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
   color: var(--ctl-ink); font: inherit; font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap;
   cursor: pointer; text-decoration: none; transition: background-color .12s linear, box-shadow .12s linear;
 }
-.bar__item .icon { width: 16px; height: 16px; color: var(--ctl-ink-2); stroke-width: 1.9; }
+/* One glyph size and stroke across the bar, text buttons and icon buttons alike. */
+.bar__item .icon, .bar__icon .icon { width: 16px; height: 16px; color: var(--ctl-ink-2); stroke-width: 1.9; }
 .bar__icon { width: 32px; padding: 0; }
-.bar__icon .icon { width: 17px; height: 17px; stroke-width: 1.8; }
-.bar__github .icon { width: 16px; height: 16px; }
 .bar__item:hover, .bar__icon:hover { background: var(--ctl-hover); text-decoration: none; }
-/* Feedback on the press itself, not on release. */
-.bar__item:active, .bar__icon:active, .bar__item[aria-expanded="true"], .bar__icon[aria-expanded="true"] { background: var(--ctl-press); }
+/* Feedback on the press itself, not on release; an open menu's button stays pressed. */
+.bar__item:active, .bar__icon:active, .bar__item[aria-expanded="true"], .bar__icon[aria-expanded="true"] {
+  background: var(--ctl-press); box-shadow: var(--ctl-press-ring);
+}
 /* Where you are: the page's own button, and Features on a feature page, in the brand's tint. */
 .bar__item[aria-current] { background: var(--ctl-on-bg); box-shadow: var(--ctl-on-ring); color: var(--ctl-on-ink); font-weight: 600; }
 .bar__item[aria-current] .icon { color: var(--ctl-on-ink); }
+.bar__item[aria-current]:active, .bar__item[aria-current][aria-expanded="true"] { background: var(--ctl-on-bg); box-shadow: var(--ctl-press-ring); }
 .bar__chevron { width: 12px !important; height: 12px !important; margin: 1px -3px 0 -1px; transition: transform .24s cubic-bezier(.2, .9, .25, 1); }
 .bar__features[aria-expanded="true"] .bar__chevron { transform: rotate(180deg); }
 /* The appearance button shows the scheme in use: the stylesheet decides, so it is right before any script runs. */
@@ -276,27 +278,22 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 @media (prefers-color-scheme: dark) { .bar__scheme--light { display: none; } .bar__scheme--dark { display: block; } }
 
 .bar__end { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.bar__download { min-height: 32px; margin-left: 6px; padding: 0 14px; border-radius: 8px; font-size: 14px; }
 .bar__menu {
   display: none; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 8px; background: none;
   color: var(--ctl-ink); cursor: pointer;
 }
 .bar__menu .icon { width: 22px; height: 22px; stroke-width: 1.8; }
 .bar__menu:hover { background: var(--ctl-hover); }
-/* Narrower windows drop the brand's name first. */
-@media (max-width: 999px) { .bar__brand span { display: none; } .bar__brand { margin-right: 8px; } }
-/* Phones: brand, the menu button and Download; the sheet carries the links, GitHub, the language and the appearance. */
+/* Phones: Home and the menu button; the sheet carries the links, GitHub, the language, the appearance and Download. */
 @media (max-width: 734px) {
-  .bar__nav, .bar__github, .bar__end > .pop, .js .bar__end > .pop { display: none; }
-  .bar__brand span { display: inline; }
-  .bar__menu { display: inline-grid; order: 1; }
-  .bar__download { order: 2; margin-left: 2px; }
+  .bar__list > li:not(:first-child), .bar__github, .bar__end > .pop, .js .bar__end > .pop { display: none; }
+  .bar__menu { display: inline-grid; }
 }
 /* Touch screens get 44 px targets in the bar. */
 @media (pointer: coarse) {
   .bar__item, .bar__icon { height: 44px; }
   .bar__icon { width: 44px; }
-  .bar__download, .bar__menu { min-height: 44px; height: 44px; }
+  .bar__menu { min-height: 44px; height: 44px; }
   .bar__menu { width: 44px; }
 }
 @media (forced-colors: active) {

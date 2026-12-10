@@ -254,7 +254,7 @@ def contrast(a, b):
 # The darkest surface text sits on in light mode (--surface, a card on the page) and the lightest in dark
 # mode (--surface-2, a raised part on a card). A page's text colour clears AA on both, so it is safe on every surface
 # in between. Keep these equal to those tokens in 00-foundation.css.
-LIGHT_SURFACE, DARK_SURFACE = "#EBEBEE", "#393A42"
+LIGHT_SURFACE, DARK_SURFACE = "#F0F0F2", "#393A42"
 TEXT_CONTRAST = 4.6
 
 
@@ -448,8 +448,8 @@ def bar_item(site, page, lang, target):
 
 
 def global_nav(site, page, lang):
-    """The one bar: brand; Features, Privacy and Changelog as toolbar buttons; then GitHub, the language and appearance
-    menus and Download. Phones keep brand, the menu button and Download; the sheet has the rest."""
+    """The one bar: Home, Features, Privacy and Changelog as toolbar buttons; then GitHub and the language and
+    appearance menus. Phones keep Home and the menu button; the sheet has the rest, Download included."""
     text = site["text"][lang]
     home = url(site, "home", lang)
     features = f"{home}#features"
@@ -458,10 +458,11 @@ def global_nav(site, page, lang):
     here = ' aria-current="true"' if page in dict(feature_order(site)) else ""
     trigger = (f'<li><a class="bar__item bar__features" href="{features}" data-menu aria-controls="menu"{here}>'
                f'{icon("home")}<span>{esc(text["features"])}</span>{icon("chevron", "bar__chevron")}</a></li>')
-    items = "\n".join(f"          {item}" for item in [trigger] + links)
+    start = (f'<li><a class="bar__item bar__home" href="{home}"{current(page, "home")}>'
+             f'{icon("house")}<span>{esc(text["home_label"])}</span></a></li>')
+    items = "\n".join(f"          {item}" for item in [start, trigger] + links)
     return f"""  <header class="bar">
     <div class="bar__in">
-      <a class="bar__brand" href="{home}" aria-label="{esc(text['home_label'])}"><img src="/assets/logo-44.png" srcset="/assets/logo-44.png 2x, /assets/logo-66.png 3x" alt="" width="22" height="22"><span>MacPocket</span></a>
       <nav class="bar__nav" aria-label="{esc(text['nav_label'])}">
         <ul class="bar__list">
 {items}
@@ -471,7 +472,6 @@ def global_nav(site, page, lang):
         <a class="bar__icon bar__github" href="{site['repository']}" aria-label="{esc(text['github_label'])}">{icon('github')}</a>
         {language_menu(site, page, lang)}
         {theme_menu(site, lang)}
-        <a class="button bar__download" href="{download_link(site, lang)}">{esc(text['download'])}</a>
         <a class="bar__menu" href="{features}" data-menu aria-controls="menu" aria-label="{esc(text['menu'])}">{icon('menu')}</a>
       </div>
     </div>
@@ -943,7 +943,8 @@ def self_test():
         assert f'role="menuitemradio" aria-checked="false" data-theme-set="{choice}"' in nav, f"{choice} is in the appearance menu"
         assert f'data-theme-set="{choice}" aria-pressed="false"' in nav, f"{choice} is in the sheet"
     assert nav.count('href="https://example.test/repo"') == 2, "GitHub is in the bar and the sheet"
-    assert nav.index("bar__github") < nav.index("pop--lang") < nav.index("pop--theme") < nav.index("bar__download"), "GitHub, language, appearance, Download"
+    assert nav.index("bar__github") < nav.index("pop--lang") < nav.index("pop--theme") < nav.index("bar__menu"), "GitHub, language, appearance, menu"
+    assert "bar__download" not in nav, "the bar has no Download button; the sheet, the hero, the footer and /download/ do"
     assert 'href="https://example.test/app.dmg">Download<' in nav, "download falls back to the file"
 
     assert "strip" not in nav, "one bar only: no section strip"
