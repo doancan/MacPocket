@@ -43,12 +43,13 @@
   <main id="main" class="wrap changelog">
     <div class="intro">
       <h1>Değişiklik günlüğü</h1>
-      <p>Her sürümde neyin değiştiği. En yeni sürüm 1.4.1; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
-      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">1.4.1 sürümünü indir</a></p>
+      <p>Her sürümde neyin değiştiği. En yeni sürüm 1.4.2; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">1.4.2 sürümünü indir</a></p>
     </div>
     <nav class="versions" aria-label="Sürümler">
       <h2>Sürümler</h2>
       <ol>
+        <li><a href="#v1-4-2">1.4.2</a></li>
         <li><a href="#v1-4-1">1.4.1</a></li>
         <li><a href="#v1-4-0">1.4.0</a></li>
         <li><a href="#v1-3-5">1.3.5</a></li>
@@ -77,8 +78,50 @@
       </ol>
     </nav>
     <div class="releases">
+      <section class="release" id="v1-4-2">
+        <h2>1.4.2 <span class="badge-latest">En yeni</span> <time datetime="2026-12-10">10 Aralık 2026</time></h2>
+        <h3 class="kind-features">Yeni özellikler</h3>
+        <ul>
+          <li><strong>Genel Bakış:</strong> İşlemci kutusu grafiğin altında her çekirdek için bir çubuk gösterir: performans ve verimlilik çekirdekleri kendi renkleriyle, P ve E etiketleriyle.</li>
+          <li><strong>Genel Bakış:</strong> Sıcaklıkların tek yeri olan Güç ve Isı en sıcak sensörü ve son eğrisini öne çıkarır; ardından fan hızı, pil ve güç tüketimi gelir.</li>
+          <li><strong>Genel Bakış:</strong> Disk kutusu doluluğu, yer azaldıkça turuncuya, sonra kırmızıya dönen bir halkayla gösterir; altında anlık okuma ve yazma hızı yer alır.</li>
+          <li><strong>Genel Bakış:</strong> Yeni GPU ve Bağlantı kutuları GPU yükünü, ağ bağlantısını, internet erişimini, VPN’i ve Wi-Fi sinyalini gösterir.</li>
+          <li><strong>Genel Bakış:</strong> Hızlı Ayarlar istatistik çubuğu modüllerini onay kutularıyla açıp kapatır; gizli dosyalar ve pencere yerleşimi menüsünde kalır.</li>
+        </ul>
+        <h3 class="kind-improved">İyileştirmeler</h3>
+        <ul>
+          <li><strong>Genel Bakış:</strong> Bellek baskıyı ve takası adıyla söyler; Sistem üç yük ortalamasını ve Mac’in son açılışını gösterir.</li>
+          <li><strong>Genel Bakış:</strong> Her kutunun kendi rengi var; Ağ indirmeyi yeşil, yüklemeyi kırmızı olarak okuyla yan yana, oturum toplamlarının üstünde gösterir.</li>
+          <li><strong>Genel Bakış:</strong> Uyarı düzeyleri renklerinin yanında sözcükle de yazılır; her kutu sağ tıklamayla kendi sayfasını açar.</li>
+          <li><strong>Liquid Glass:</strong> Açılır pencerelerdeki ve cam panellerdeki arama alanları ile düğmeler düz dolgu kullanır; cam artık camın üstüne binmez.</li>
+          <li><strong>Liquid Glass:</strong> Yüzen paneller ve göstergelerdeki yazılar tam kontrastlı renkler kullanır, parlak arka planlarda da okunur kalır.</li>
+          <li><strong>Liquid Glass:</strong> Yüzen paneller ve göstergeler aynı köşe yarıçapını kullanır, ekran görüntüsü küçük resminin köşeleri kartına uyar.</li>
+          <li><strong>Liquid Glass:</strong> Şeffaflığı Azalt açıkken sekme seçimi ve pencere geçişi düzleşmek yerine macOS’un buzlu gösterdiği camı korur.</li>
+          <li><strong>Liquid Glass:</strong> Gizli Ayarlar’daki uygulama çubuğu, Hareketi Azalt açıkken de camın belirme efektiyle görünür ve kaybolur.</li>
+          <li><strong>Komut Çubuğu:</strong> Panel, diğer yüzen paneller gibi Liquid Glass ile çizilir ve Liquid Glass ayarını izler.</li>
+          <li><strong>Dock Önizlemeleri:</strong> Panel, diğer yüzen paneller gibi Liquid Glass ile çizilir ve Liquid Glass ayarını izler.</li>
+          <li><strong>Uygulamalar:</strong> Kaldır…, Kalıcı Olarak Sil… ve Tamamen Kaldır… düğmeleri öne çıkan değil kırmızı, sade düğmelerdir; silen bir işlem asıl işlem gibi görünmez.</li>
+          <li><strong>SSH Yöneticisi:</strong> Host formunun üstündeki dosya uyarıları cam yerine renkli kartlardır.</li>
+        </ul>
+        <h3 class="kind-changed">Değişiklikler</h3>
+        <ul>
+          <li><strong>Genel Bakış:</strong> Başlıktaki rozet yalnızca neredeyse dolu disk ya da aşırı ısınma gibi kritik sorunlarda uyarır; aksi halde her şeyin yolunda olduğunu söyler.</li>
+        </ul>
+        <h3 class="kind-fixed">Düzeltmeler</h3>
+        <ul>
+          <li><strong>Unutulan Süreçler:</strong> Terminaldeki bir Claude Code ya da Codex oturumu, başlattığı derleme ve testlerle birlikte durdurulmaz; yalnızca o işler durdurulur.</li>
+          <li><strong>Unutulan Süreçler:</strong> Yoğun çalıştığı sürede yazdığın bir terminal sekmesindeki iş artık unutulmuş diye listelenmez.</li>
+          <li><strong>Unutulan Süreçler:</strong> Bulunan iş, işlemciyi kullanan sürecin adıyla gösterilir; nerede çalıştığı ve terminaline son ne zaman yazdığın da yazar.</li>
+          <li><strong>Unutulan Süreçler:</strong> Durdurma onayı kaç sürecin duracağını ve başlıcalarını söyler; bir terminal sekmesindeki işin duracağını açıkça belirtir.</li>
+          <li><strong>Unutulan Süreçler:</strong> Terminalde, ajan oturumunda ya da bir uygulamada çalışan işi durdurmak her zaman onay ister; bildirimler artık Durdur sunmaz.</li>
+        </ul>
+        <h3 class="kind-removed">Kaldırılanlar</h3>
+        <ul>
+          <li><strong>Genel Bakış:</strong> Ağ Hızı ve Temizlik kutuları kaldırıldı; hız testi ve Disk Temizleyici kendi sayfalarında duruyor.</li>
+        </ul>
+      </section>
       <section class="release" id="v1-4-1">
-        <h2>1.4.1 <span class="badge-latest">En yeni</span> <time datetime="2026-12-10">10 Aralık 2026</time></h2>
+        <h2>1.4.1 <time datetime="2026-12-10">10 Aralık 2026</time></h2>
         <h3 class="kind-fixed">Düzeltmeler</h3>
         <ul>
           <li><strong>Disk Temizleyici:</strong> Küçült ve Arşivle, bir uygulamanın kendi klasörü ve her an yazılabilen Android emülatör aygıtları için artık sunulmaz.</li>
@@ -1164,7 +1207,7 @@
     <div class="wrap">
       <div class="foot-brand">
         <a class="brand" href="/tr/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>Sürüm 1.4.1 · MIT Lisansı · © 2026 MacPocket katkıda bulunanlar</p>
+        <p>Sürüm 1.4.2 · MIT Lisansı · © 2026 MacPocket katkıda bulunanlar</p>
       </div>
       <nav class="foot-links" aria-label="Alt menü">
         <ul>
