@@ -17,7 +17,7 @@ Sources may use these directives, resolved per language:
   {{dmg}}                                     the disk image of the latest release itself, for the Download page
   {{features}}                                every feature page in the Features menu's groups, as content (home page)
   {{crop:NAME|ALT}}                           a crop of an app render (site-src/crops/*.tsv) as a light/dark <picture>;
-                                              {{crop:NAME|ALT|eager}} for one in the first screen (fetched first)
+                                              {{crop:NAME|ALT|eager}} for one in the first screen (preloaded, see first_screen_crop)
   <!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->   the first part when PAGE is published, else the second (optional)
 Release markers (<!--release:NAME-->…<!--/release:NAME-->) pass through; scripts/site/build-changelog.py fills them,
 which is also the script that writes everything this module renders.
@@ -353,16 +353,18 @@ def features_menu(site, page, lang):
         groups.append(f'      <div class="menu__group">\n        <p class="menu__title" id="{heading}">{esc(group["label"][lang])}</p>\n'
                       f'        <ul aria-labelledby="{heading}">\n{body}\n        </ul>\n      </div>')
     extra = [f'<li><a href="{url(site, target, lang)}"{current(page, target)}>{tile(site, target, "sm")}'
-             f'<span class="menu__name">{esc(site["pages"][target]["label"][lang])}</span></a></li>'
+             f'<span class="menu__name">{esc(bar_label(site, target, lang))}</span></a></li>'
              for target in ("privacy", "changelog") if is_published(site, target, lang)]
     rows = "\n".join(f"        {item}" for item in extra)
     # Phones only: the bar has no room for the language and scheme switches, so the sheet carries them.
     prefs = "".join(f'<div class="menu__pref"><span class="menu__pref-name" aria-hidden="true">{esc(label)}</span>{control}</div>'
                     for label, control in ((text["language_label"], language_switch(site, page, lang)),
                                            (text["theme_label"], theme_switch(site, lang))))
-    return f"""  <div class="menu" id="menu" hidden>
+    # While open the rest of the page is inert (core script), so the panel is a modal dialog, named like the button
+    # that opens it on phones.
+    return f"""  <div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="{esc(text['menu'])}" hidden>
     <nav class="menu__panel" aria-label="{esc(text['features_label'])}">
-      <div class="menu__head"><p class="menu__heading">{esc(text['features'])}</p><button class="menu__close" type="button" aria-label="{esc(text['close'])}">{icon('close')}</button></div>
+      <div class="menu__head"><p class="menu__heading">{esc(text['menu'])}</p><button class="menu__close" type="button" aria-label="{esc(text['close'])}">{icon('close')}</button></div>
       <div class="menu__groups">
 {chr(10).join(groups)}
       </div>
@@ -402,9 +404,14 @@ def feature_bands(site, lang):
     return "\n".join(bands)
 
 
-def bar_item(site, page, lang, target):
+def bar_label(site, target, lang):
+    """The name the bar and the menu sheet use: `bar_label` where the page's name is long."""
     info = site["pages"][target]
-    label = info.get("bar_label", info["label"])[lang]
+    return info.get("bar_label", info["label"])[lang]
+
+
+def bar_item(site, page, lang, target):
+    label = bar_label(site, target, lang)
     return (f'<li><a class="bar__item" href="{url(site, target, lang)}"{current(page, target)}>'
             f'<span class="bar__tile" aria-hidden="true">{icon(icon_name(site, target))}</span><span>{esc(label)}</span></a></li>')
 
@@ -416,7 +423,8 @@ def global_nav(site, page, lang):
     home = url(site, "home", lang)
     features = f"{home}#features"
     links = [bar_item(site, page, lang, target) for target in ("privacy", "changelog") if is_published(site, target, lang)]
-    here = ' data-current="true"' if page in dict(feature_order(site)) else ""
+    # On a feature page the trigger is "where you are" too (the page is in its panel).
+    here = ' aria-current="true"' if page in dict(feature_order(site)) else ""
     trigger = (f'<li><a class="bar__item bar__features" href="{features}" data-menu aria-controls="menu"{here}>'
                f'<span class="bar__tile" aria-hidden="true">{icon("home")}</span><span>{esc(text["features"])}</span>'
                f'{icon("chevron", "bar__chevron")}</a></li>')
@@ -525,7 +533,7 @@ def footer(site, page, lang):
 
 # --- head and page ----------------------------------------------------------------------------------------------
 
-def head(site, page, lang, entry, source_name, assets):
+def head(site, page, lang, entry, source_name, assets, preload=""):
     text = site["text"][lang]
     title, description = esc(entry["title"]), esc(entry.get("description", ""))
     lines = [
@@ -576,6 +584,8 @@ def head(site, page, lang, entry, source_name, assets):
     # The boot script is the only one loaded without defer, after the theme-color and alternate links it reads: it marks
     # <html> as scripted (animated scenes never flash their end state), applies a chosen colour scheme and may send a
     # first visit to the page in the visitor's language, all before the first paint. Everything else waits.
+    if preload:
+        lines.append(preload)
     lines.append(f'  <script src="{assets.urls["boot"]}"></script>')
     lines.append(f'  <link rel="stylesheet" href="{assets.urls["style"]}">')
     if page in assets.page_styles:
@@ -592,6 +602,22 @@ def head(site, page, lang, entry, source_name, assets):
 LIGHT_CANVAS, DARK_CANVAS = "#F4F5F8", "#121317"
 
 
+EAGER_CROP = re.compile(r'<picture data-crop data-scheme="(light|dark)"><source type="image/avif" srcset="([^"]+)" sizes="([^"]+)">'
+                        r'<img [^>]*fetchpriority="high"')
+
+
+def first_screen_crop(body):
+    """A crop in the first screen is lazy like every crop (one picture per scheme), so the browser finds it late. This
+    meta hands its two srcsets to the boot script, which preloads the one for the scheme in use."""
+    found = {}
+    for scheme, srcset, sizes in EAGER_CROP.findall(body):
+        found.setdefault(scheme, (srcset, sizes))
+    if set(found) != set(THEMES):
+        return ""
+    return (f'  <meta name="macpocket-preload" data-light="{found["light"][0]}" data-dark="{found["dark"][0]}" '
+            f'data-sizes="{found["light"][1]}">')
+
+
 def render_page(root, site, page, lang, assets, crops, library):
     entry = site["pages"][page][lang]
     source_name = entry["source"]
@@ -600,10 +626,11 @@ def render_page(root, site, page, lang, assets, crops, library):
     if "prefers-color-scheme" in body:
         raise ValueError(f"site-src/pages/{source_name}: a media query on the colour scheme would ignore the bar's switch")
     text = site["text"][lang]
+    preload = first_screen_crop(body)
     chrome = global_nav(site, page, lang)
     main = f"{page_head(site, page, lang, entry)}{body}{next_card(site, page, lang)}"
     end = footer(site, page, lang)
-    return f"""{head(site, page, lang, entry, source_name, assets)}
+    return f"""{head(site, page, lang, entry, source_name, assets, preload)}
 <body class="page-{page} t-{page}">
 {sprite(library, chrome + main + end)}  <a class="skip" href="#main">{esc(text['skip'])}</a>
 {chrome}
@@ -659,12 +686,33 @@ SCHEME_BLOCK = re.compile(r"@media \(prefers-color-scheme: (light|dark)\) \{")
 FLAT_RULE = re.compile(r"\s*([^{}@]+?)\s*\{([^{}]*)\}\s*")
 
 
-def scoped(selectors, scope):
-    """Each selector of a list, under `scope` (a compound on :root): `:root` itself is extended, others nest in it."""
+def top_level(selectors):
+    """A selector list split at its own commas, not those inside :is(…) and the like."""
+    parts, depth, start = [], 0, 0
+    for at, char in enumerate(selectors):
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if char == "," and depth == 0:
+            parts.append(selectors[start:at])
+            start = at + 1
+    parts.append(selectors[start:])
+    return [" ".join(part.split()) for part in parts]
+
+
+# Classes on <html> itself: a scope that nests a selector inside :root could never match them.
+ROOT_ONLY = re.compile(r"^(html|\.js|\.is-leaving|\.menu-open)\b")
+
+
+def scoped(selectors, condition, name):
+    """Each selector of a list under a condition on <html> (`:not([data-theme="light"])`, say). The condition sits in
+    :where(), so a rule keeps the specificity it was written with and the cascade order decides, as before."""
     parts = []
-    for selector in selectors.split(","):
-        selector = " ".join(selector.split())
-        parts.append(scope + selector[5:] if selector.startswith(":root") else f"{scope} {selector}")
+    for selector in top_level(selectors):
+        if "/*" in selector or ROOT_ONLY.match(selector):
+            raise ValueError(f"{name}: colour-scheme selector {selector!r}: start it at :root or below <html>, without comments")
+        if selector.startswith(":root"):
+            parts.append(f":root:where({condition}){selector[5:]}")
+        else:
+            parts.append(f":where(:root{condition}) {selector}")
     return ", ".join(parts)
 
 
@@ -689,8 +737,10 @@ def themed(css, name):
             raise ValueError(f"{name}: a colour-scheme block may hold only flat rules")
         scheme = match[1]
         other = "light" if scheme == "dark" else "dark"
-        system = " ".join(f"{scoped(selectors, f':root:not([data-theme={chr(34)}{other}{chr(34)}])')} {{{body}}}" for selectors, body in rules)
-        chosen = "\n".join(f"{scoped(selectors, f':root[data-theme={chr(34)}{scheme}{chr(34)}]')} {{{body}}}" for selectors, body in rules)
+        unless = f':not([data-theme="{other}"])'
+        chosen_scheme = f'[data-theme="{scheme}"]'
+        system = " ".join(f"{scoped(selectors, unless, name)} {{{body}}}" for selectors, body in rules)
+        chosen = "\n".join(f"{scoped(selectors, chosen_scheme, name)} {{{body}}}" for selectors, body in rules)
         out += [css[at:match.start()], f"@media (prefers-color-scheme: {scheme}) {{ {system} }}\n{chosen}"]
         at = end
     out.append(css[at:])
@@ -895,12 +945,14 @@ def self_test():
     assert ".t-feature { --tint: #00A6C8; --tint-ink: #" in tint_css(site)
 
     css = themed("a { b: c; }\n@media (prefers-color-scheme: dark) { :root { --x: 1; } .b, .c d { --y: 2; } }\nz {}", "t")
-    assert ':root:not([data-theme="light"]) { --x: 1; }' in css and ':root:not([data-theme="light"]) .c d { --y: 2; }' in css, css
-    assert ':root[data-theme="dark"] { --x: 1; }' in css and ':root[data-theme="dark"] .b, :root[data-theme="dark"] .c d' in css, css
+    assert ':root:where(:not([data-theme="light"])) { --x: 1; }' in css and ':where(:root:not([data-theme="light"])) .c d { --y: 2; }' in css, css
+    assert ':root:where([data-theme="dark"]) { --x: 1; }' in css and ':where(:root[data-theme="dark"]) .b, :where(:root[data-theme="dark"]) .c d' in css, css
+    assert scoped(".x:is(.a, .b), .y", "[c]", "t") == ":where(:root[c]) .x:is(.a, .b), :where(:root[c]) .y"
     assert css.startswith("a { b: c; }") and css.endswith("z {}") and css.count("prefers-color-scheme") == 1
-    assert ':root[data-theme="light"] .e' in themed("@media (prefers-color-scheme: light) { .e { f: g; } }", "t")
+    assert ':where(:root[data-theme="light"]) .e' in themed("@media (prefers-color-scheme: light) { .e { f: g; } }", "t")
     for broken in ("@media (prefers-color-scheme: dark) { @media (x) { a { b: c; } } }", "@media (prefers-color-scheme: dark) { a { b: c; }",
-                   "@media (prefers-color-scheme: dark) and (min-width: 1px) { a { b: c; } }"):
+                   "@media (prefers-color-scheme: dark) and (min-width: 1px) { a { b: c; } }",
+                   "@media (prefers-color-scheme: dark) { .js .a { b: c; } }"):
         try:
             themed(broken, "t")
         except ValueError:
@@ -927,7 +979,10 @@ def self_test():
         markup = resolve(site, "{{crop:shot|A “quoted” card}}", "en", "t", crops)
         assert 'width="300" height="100"' in markup and 'alt="A “quoted” card"' in markup and "&amp;amp;" not in resolve(site, "{{crop:shot|A &amp; B}}", "en", "t", crops) and "shot-en-dark-600.avif 600w" in markup, markup
         assert markup.count('loading="lazy"') == 2 and 'data-scheme="dark"' in markup and "prefers-color-scheme" not in markup
-        assert resolve(site, "{{crop:shot|A|eager}}", "en", "t", crops).count('fetchpriority="high"') == 2
+        eager = resolve(site, "{{crop:shot|A|eager}}", "en", "t", crops)
+        assert eager.count('fetchpriority="high"') == 2
+        assert 'data-dark="/assets/shot-en-dark-300.avif 300w, /assets/shot-en-dark-600.avif 600w"' in first_screen_crop(eager)
+        assert first_screen_crop(markup) == "", "only a first-screen crop is preloaded"
         (root / "site" / "build").mkdir(parents=True)
         for name, text in (("build/old.1.css", ""), ("old/index.html", GENERATED_PAGE + "x -->"), ("google1.html", "verify")):
             (root / "site" / name).parent.mkdir(parents=True, exist_ok=True)

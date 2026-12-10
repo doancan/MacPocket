@@ -1,11 +1,11 @@
 /* MacPocket boot script: the only script in <head> without defer, so it runs before the first paint. It
      - marks <html> as scripted (.js), so animated states are hidden by the stylesheet only when the core script runs;
      - applies the colour scheme the visitor chose with the bar's switch (<html data-theme>, theme-color), else the
-       stylesheet follows the system;
+       stylesheet follows the system, and preloads a first-screen app render in that scheme;
      - sends a first visit to the same page in the visitor's language (any tr* language: Turkish, else English), once
        and only when nothing says otherwise: no language chosen with the switch yet, not arriving from this site, not
        a crawler, and the page has that language (its <link rel="alternate" hreflang>, read from the head above).
-   Choices live in localStorage; storage that is blocked or full means no choice and no redirect, never an error.
+   Choices live in localStorage. Where it is blocked a choice could not be kept, so there is no redirect at all.
    The core script uses window.MacPocketPrefs to apply and save a new scheme. */
 (function () {
   "use strict";
@@ -17,7 +17,8 @@
   var THEMES = { light: true, dark: true };
   var LANGS = { en: true, tr: true };
   // Search engines render pages with scripts; a language redirect there would hide one language from the index.
-  var CRAWLER = /bot|crawl|spider|slurp|preview|facebookexternalhit|lighthouse/i;
+  // Also Google's test tools (InspectionTool, GoogleOther) and headless browsers, which tools drive.
+  var CRAWLER = /bot|crawl|spider|slurp|preview|facebookexternalhit|lighthouse|google|inspectiontool|headless/i;
 
   function read(key) {
     try { return window.localStorage.getItem(key); } catch (error) { return null; }
@@ -25,6 +26,10 @@
   function save(key, value) {
     try { window.localStorage.setItem(key, value); return true; } catch (error) { return false; }
   }
+  var storable = (function () {
+    try { window.localStorage.setItem("macpocket.probe", "1"); window.localStorage.removeItem("macpocket.probe"); return true; }
+    catch (error) { return false; }
+  })();
 
   // The theme-color metas carry each scheme's canvas for their media query; a choice paints both with its own.
   var metas = Array.prototype.slice.call(document.querySelectorAll('meta[name="theme-color"]'));
@@ -39,6 +44,21 @@
     metas.forEach(function (meta) { if (canvas[theme]) meta.content = canvas[theme]; });
   }
   applyTheme(read(THEME_KEY));
+
+  // A first-screen app render: preload the scheme in use only (both pictures are lazy, so the browser would find it
+  // late), from the srcsets the build put in the head.
+  var hint = document.querySelector('meta[name="macpocket-preload"]');
+  if (hint) {
+    var scheme = root.getAttribute("data-theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    var preload = document.createElement("link");
+    preload.rel = "preload";
+    preload.as = "image";
+    preload.type = "image/avif";
+    preload.setAttribute("imagesrcset", hint.getAttribute("data-" + scheme));
+    preload.setAttribute("imagesizes", hint.getAttribute("data-sizes"));
+    preload.setAttribute("fetchpriority", "high");
+    document.head.appendChild(preload);
+  }
 
   // A language link (bar, menu sheet, footer) records the choice before the browser follows it.
   function onLanguageLink(event) {
@@ -58,7 +78,7 @@
     return "en";
   }
   function redirect() {
-    if (read(LANG_KEY) || fromThisSite() || CRAWLER.test(navigator.userAgent)) return;
+    if (!storable || read(LANG_KEY) || fromThisSite() || CRAWLER.test(navigator.userAgent)) return;
     var wanted = preferred();
     if (wanted === root.lang) return;
     var link = document.querySelector('link[rel="alternate"][hreflang="' + wanted + '"]');
@@ -67,6 +87,10 @@
     var path = new URL(link.href, location.href).pathname;
     if (path === location.pathname) return;
     root.classList.add("is-leaving");
+    // Shown again if the navigation is stopped, or the page comes back from the back-forward cache.
+    var show = function () { root.classList.remove("is-leaving"); };
+    window.setTimeout(show, 3000);
+    window.addEventListener("pageshow", show);
     location.replace(path + location.search + location.hash);
   }
   redirect();

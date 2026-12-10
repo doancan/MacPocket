@@ -201,8 +201,9 @@ main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, 
   }
   .js .hero__caption { align-self: end; margin-bottom: 4vh; z-index: 3; opacity: clamp(0, (var(--p) - .74) / .08, 1); }
   .js .hero .screen { align-self: center; margin-top: calc(var(--chrome-h) * .5); }
-  /* The readings move from the first frame, so their pause button is visible (and reachable) for the whole scene. */
-  .js .hero__pause { align-self: end; justify-self: end; margin: 0 calc((100vw - var(--content)) / 2) 4vh 0; z-index: 5; }
+  /* The readings move from the first frame, so their pause button is visible (and reachable) for the whole scene,
+     the first screen included, where the stage still sits a bar's height lower than when it is pinned. */
+  .js .hero__pause { align-self: end; justify-self: end; margin: 0 calc((100vw - var(--content)) / 2) calc(4vh + var(--chrome-h)) 0; z-index: 5; }
 }
 /* Cascade order of the tiles: row by row, left to right. */
 .tile:nth-child(4n+2) { --col: 1; } .tile:nth-child(4n+3) { --col: 2; } .tile:nth-child(4n+4) { --col: 3; }

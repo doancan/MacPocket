@@ -59,16 +59,17 @@ How the chrome behaves:
 - **Bar.** The only navigation bar; no page has a second one (in-page anchors still work as links). Logo; *Features*,
   Privacy and Changelog as one segmented control, each with its icon tile (grey, blue where you are or for the open
   panel); the language switch (TR | EN, links to the same page in each language); the Light / Dark switch; Download.
-  Sticky, 56 px (48 on phones). Narrower windows drop the tiles (under 1069 px) and the brand's name (under 901 px);
-  phones keep the logo, Download and the menu button, and the sheet carries the links and both switches.
+  Sticky, 56 px (48 on phones). Narrower windows drop the brand's name (under 1000 px), then the tiles (under 900 px,
+  where each item keeps a faint fill and the current one a short blue line); phones keep the logo, Download and the
+  menu button, and the sheet (titled Menu) carries the links and both switches.
 - **Boot script** (`00-boot.js`, the only script without `defer`, placed after the `theme-color` and `hreflang` links
   it reads). Before the first paint it marks `<html>` as scripted, applies a stored colour scheme
-  (`<html data-theme>`, both `theme-color` metas) and, on a first visit, sends the visitor to the same page in their
+  (`<html data-theme>`, both `theme-color` metas), preloads a first-screen app render in the scheme in use, and, on a first visit, sends the visitor to the same page in their
   language: Turkish when any of `navigator.languages` starts with `tr`, else English, by `location.replace` to the
   `hreflang` alternate's path. It does not redirect when a language was chosen with a switch (any `a[data-lang]`
   link stores it in `localStorage` as `macpocket.lang`; the redirect then never happens again), when the visit comes
-  from this site, for a crawler's user agent, when the page has no alternate, or without JavaScript. Blocked storage
-  means no choice, never an error.
+  from this site, for a crawler's or a headless browser's user agent (Google's test tools included), when the page
+  has no alternate, without JavaScript, or where storage is blocked (a choice could not be kept there).
 - **Colour scheme.** The site follows the system until the visitor picks Light or Dark (stored as `macpocket.theme`;
   the switch is hidden without JavaScript). Sources write colour-scheme rules only as whole
   `@media (prefers-color-scheme: dark|light) { selector { … } }` blocks of flat rules; the build writes each block
@@ -77,10 +78,11 @@ How the chrome behaves:
 - **Features menu.** A card under the bar with the three sidebar groups, each page as the app's sidebar row (tile,
   name, one line), Tools' group pages indented under Tools; on phones a sheet over the screen that also holds the
   bar's links, with Download pinned. Without JavaScript the button is a link to the same list on the home page
-  (`#features`). With it, the panel opens in place, keeps keyboard focus inside (Tab wraps, arrow keys move between
-  rows), and Escape, the close button or a click outside close it and return focus to the button.
-  The panel grows out of the bar and fades (transform and opacity, reversible mid-way; a short fade with reduced
-  motion). Pinned scenes start below the bar (`--chrome-h`).
+  (`#features`). With it, the panel opens in place as a modal dialog (the rest of the page is inert), keeps keyboard
+  focus inside (Tab wraps, arrow keys move between rows), and Escape, the close button or a click outside close it
+  and return focus to the button. The panel grows out of the bar and fades (transform and opacity, reversible
+  mid-way; a short fade with reduced motion). Pinned scenes start below the bar (`--chrome-h`); a scene right under
+  the page header starts at the top of its stage rather than in its middle.
 - **Page header and Next card.** From `headline` and `intro`; Home and the Tools hub, whose first section is a pinned
   scene, write their own. Each feature page ends with the next page in the app's order.
 
@@ -108,7 +110,9 @@ A page shows a crop with `{{crop:<name>|<alt text>}}` (the name without `-{lang}
 markup and the image's width and height read from the cut file, and fails when a variant is missing. The markup is
 one lazy `<picture data-scheme="light|dark">` per scheme; the stylesheet hides the other scheme's, and a hidden lazy
 image is never fetched, so a page downloads one scheme's files whichever way the scheme was set.
-`{{crop:<name>|<alt text>|eager}}` is for a crop in the first screen: it is fetched at high priority. On phones a crop keeps the app's text size and scrolls sideways inside itself.
+`{{crop:<name>|<alt text>|eager}}` is for a crop in the first screen: the head carries its two srcsets
+(`<meta name="macpocket-preload">`) and the boot script preloads the one for the scheme in use, which brings its
+fetch back to the first screen (about 40 ms behind a plain eager image on a slow line, without a second download). On phones a crop keeps the app's text size and scrolls sideways inside itself.
 
 The script runs the test once per language, with the process language and locale set so that the text, numbers and
 units follow it, and scales the images to 2000 px wide. The test runner has no app bundle, so the test swaps

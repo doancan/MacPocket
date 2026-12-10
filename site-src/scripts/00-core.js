@@ -105,6 +105,8 @@
     tracked.forEach(function (item) { observer.observe(item.el); });
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", function () { readPins(); schedule(); });
+    // Read again once everything has loaded: an early read can see a layout that is not final yet (seen in WebKit).
+    window.addEventListener("load", function () { readPins(); schedule(); });
   }
   function onProgress(el, hook) {
     tracked.forEach(function (item) { if (item.el === el) item.hooks.push(hook); });
@@ -331,7 +333,7 @@
       button.setAttribute("aria-expanded", "false");
       button.setAttribute("aria-controls", "menu");
       if (link.hasAttribute("aria-label")) button.setAttribute("aria-label", link.getAttribute("aria-label"));
-      if (link.hasAttribute("data-current")) button.setAttribute("data-current", "true");
+      if (link.hasAttribute("aria-current")) button.setAttribute("aria-current", link.getAttribute("aria-current"));
       while (link.firstChild) button.appendChild(link.firstChild);
       link.parentNode.replaceChild(button, link);
       button.addEventListener("click", function () { if (isOpen()) close(true); else open(button); });

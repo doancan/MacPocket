@@ -45,13 +45,13 @@
   --art-bg: #eef0f4; --art-1: #e3e6ec; --art-2: #cdd2db; --art-3: #a9b0bc; --art-ink: #1b1c20; --art-ink-2: #5c6270;
   --art-safe: #34c759; --art-review: #ff9500; --art-manual: #a9b0bc; --art-blue: #0a5cff;
   --bar-bg: #f4f5f8; --bar-fg: #1b1c20; --bar-fg-2: #4a505c;
-  --seg-bg: rgba(20, 24, 40, .055); --seg-hover: rgba(20, 24, 40, .06); --seg-on: #fff; --seg-ink-on: #0a5cff; --tile-off: #8a91a0;
+  --seg-bg: rgba(20, 24, 40, .055); --seg-hover: rgba(20, 24, 40, .06); --seg-on: #fff; --seg-ink-on: #0a5cff; --seg-rest: rgba(20, 24, 40, .04); --tile-off: #8a91a0;
   --seg-on-shadow: 0 1px 2px rgba(20, 24, 40, .14), 0 0 0 .5px rgba(20, 24, 40, .1);
   --paddle-bg: #e3e6ec; --paddle-bg-hover: #d6dae2; --paddle-fg: #1b1c20;
   --win-bg: #f4f5f8; --win-sidebar: #eff1f5; --win-tile: #fff; --win-fg: #1b1c20; --win-fg-2: #5c6270;
   --win-fill: rgba(0, 0, 0, .06); --win-edge: rgba(0, 0, 0, .1); --win-good: #1a7f37;
   --mb-bg: rgba(255, 255, 255, .5); --mb-fg: #1b1c20;
-  --wallpaper: radial-gradient(70% 80% at 20% 85%, rgba(120, 150, 255, .45), transparent 70%), linear-gradient(165deg, #e9edf7, #d6def0 60%, #c6d0e6);
+  --wallpaper: radial-gradient(70% 80% at 20% 85%, rgba(70, 130, 255, .4), transparent 70%), linear-gradient(165deg, #e9edf7, #d6def0 60%, #c6d0e6);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -65,13 +65,13 @@
     --art-bg: #16171c; --art-1: #1c1d23; --art-2: #25272e; --art-3: #4a4d57; --art-ink: #f2f3f5; --art-ink-2: #a3a7b3;
     --art-safe: #30d158; --art-review: #ff9f0a; --art-manual: #6e727d; --art-blue: #3b7bff;
     --bar-bg: #121317; --bar-fg: #f2f3f5; --bar-fg-2: #c3c6cf;
-    --seg-bg: rgba(255, 255, 255, .055); --seg-hover: rgba(255, 255, 255, .07); --seg-on: #2e3038; --seg-ink-on: #7aa7ff; --tile-off: #5d626e;
-    --seg-on-shadow: 0 1px 2px rgba(0, 0, 0, .45), inset 0 .5px 0 rgba(255, 255, 255, .1);
+    --seg-bg: rgba(255, 255, 255, .055); --seg-hover: rgba(255, 255, 255, .07); --seg-on: #3a3d46; --seg-ink-on: #8cb3ff; --seg-rest: rgba(255, 255, 255, .04); --tile-off: #5d626e;
+    --seg-on-shadow: 0 1px 2px rgba(0, 0, 0, .45), inset 0 0 0 .5px rgba(255, 255, 255, .12);
     --paddle-bg: #25272e; --paddle-bg-hover: #30323a; --paddle-fg: #f2f3f5;
     --win-bg: #121317; --win-sidebar: #16171c; --win-tile: #1c1d23; --win-fg: #f2f3f5; --win-fg-2: #a3a7b3;
     --win-fill: rgba(255, 255, 255, .08); --win-edge: rgba(255, 255, 255, .1); --win-good: #30d158;
     --mb-bg: rgba(12, 14, 30, .45); --mb-fg: #fff;
-    --wallpaper: radial-gradient(70% 80% at 20% 85%, rgba(50, 80, 190, .5), transparent 70%), linear-gradient(165deg, #1b2032, #141826 60%, #0e111b);
+    --wallpaper: radial-gradient(70% 80% at 20% 85%, rgba(20, 80, 200, .5), transparent 70%), linear-gradient(165deg, #1a2234, #131a28 60%, #0d121c);
   }
 }
 /* A scheme chosen with the bar's switch (the boot script sets data-theme before the first paint) wins over the
@@ -249,7 +249,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 .seg__item:hover, .bar__item:hover { background: var(--seg-hover); color: var(--bar-fg); text-decoration: none; }
 .seg__item:active, .bar__item:active { transform: scale(.97); }
 /* Where you are: the raised segment. Open (the Features panel): the tile turns blue and the chevron flips. */
-.seg__item[aria-current], .bar__item[aria-current="page"], .bar__item[data-current] {
+.seg__item[aria-current], .bar__item[aria-current] {
   background: var(--seg-on); color: var(--bar-fg); box-shadow: var(--seg-on-shadow); font-weight: 600;
 }
 /* A switch's chosen segment also takes the brand ink, so the choice is not told by a light card alone. */
@@ -263,7 +263,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
   box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .16); transition: background-color .15s var(--ease-ui);
 }
 .bar__tile .icon { width: 14px; height: 14px; stroke-width: 2.3; }
-.bar__item[aria-current="page"] .bar__tile, .bar__item[data-current] .bar__tile, .bar__features[aria-expanded="true"] .bar__tile,
+.bar__item[aria-current] .bar__tile, .bar__features[aria-expanded="true"] .bar__tile,
 .bar__item:hover .bar__tile { background-color: var(--brand); background-image: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0)); }
 .bar__features[aria-expanded="true"] { background: var(--seg-hover); color: var(--bar-fg); }
 .bar__chevron { width: 14px; height: 14px; margin-left: -2px; color: var(--bar-fg-2); transition: transform .2s var(--ease-ui); }
@@ -276,20 +276,20 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 .js .seg--theme { display: inline-flex; }
 
 .bar__end { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.bar__download { min-height: 34px; margin-left: 4px; padding: 0 16px; border-radius: 9px; }
+.bar__download { min-height: 40px; margin-left: 4px; padding: 0 18px; border-radius: 11px; }
 .bar__download::after { inset: -5px -4px; }
 .bar__menu {
-  display: none; place-items: center; width: 44px; height: 44px; margin-right: -10px; border: 0; border-radius: 10px; background: none;
+  display: none; place-items: center; width: 44px; height: 44px; margin-right: -4px; border: 0; border-radius: 10px; background: none;
   color: var(--bar-fg); font-size: 22px; cursor: pointer;
 }
 .bar__menu:hover { background: var(--seg-hover); }
-/* Narrower windows: the bar keeps every control and drops the tiles, then the brand's name. */
-@media (max-width: 1068px) {
+/* Narrower windows: the bar keeps every control and drops the brand's name, then the tiles; without tiles each item
+   keeps a faint fill of its own, so it still reads as a button. */
+@media (max-width: 999px) { .bar__brand span { display: none; } .bar__brand { margin-right: 4px; } .bar__in { gap: 8px; } }
+@media (max-width: 899px) {
   .bar__tile { display: none; }
-  .bar__item { padding-left: 11px; }
-  .bar__in { gap: 8px; }
+  .bar__item { padding-left: 11px; background: var(--seg-rest); }
 }
-@media (max-width: 900px) { .bar__brand span { display: none; } .bar__brand { margin-right: 4px; } }
 /* Phones: brand, Download and the menu button; the sheet carries the links and both switches. */
 @media (max-width: 734px) {
   .bar__nav, .bar__end > .seg { display: none; }
@@ -297,9 +297,24 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
   .bar__menu { display: inline-grid; }
   .bar__end { gap: 6px; }
 }
+/* Touch screens wider than a phone (tablets) get the phone's 44 px targets in the bar too. */
+@media (pointer: coarse) and (min-width: 735px) {
+  .seg__item, .bar__item { height: 44px; }
+  .seg__item--icon { width: 44px; }
+  .bar__download { min-height: 44px; }
+}
+/* Without the tiles, a short brand line under the label also marks where you are, not the raised card alone. */
+@media (max-width: 899px) and (min-width: 735px) {
+  .bar__item[aria-current]::after {
+    content: ""; position: absolute; left: 50%; bottom: 4px; width: 14px; height: 2px; margin-left: -7px; border-radius: 1px; background: var(--brand);
+  }
+}
 @media (forced-colors: active) {
+  /* The bar's edge and the chosen segments, which the page draws with shadows and colours forced colours drop. Equal or
+     higher specificity than the scheme rules the build writes (:root[data-theme] …), and later, so these win. */
+  .bar { outline: 1px solid CanvasText; }
   .seg, .seg__item, .bar__item { forced-color-adjust: auto; }
-  .seg__item[aria-current], .bar__item[aria-current="page"], .bar__item[data-current] {
+  :root .seg .seg__item[aria-current], :root .bar .bar__item[aria-current], :root .seg .seg__item[aria-pressed="true"] {
     forced-color-adjust: none; background: Highlight; color: HighlightText;
   }
   .bar__features[aria-expanded="true"] { outline: 1px solid CanvasText; }
@@ -314,6 +329,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 .menu__panel {
   width: var(--content); margin: 8px auto 0; padding: 20px; border-radius: var(--radius-m); background: var(--surface);
   box-shadow: 0 0 0 1px var(--line-strong), 0 18px 48px rgba(10, 14, 30, .18); color: var(--fg);
+  border: 1px solid transparent; /* invisible, except in forced colours, where the shadow that draws the edge is gone */
 }
 /* A short window: the panel scrolls inside itself instead of running off the screen. */
 @media (min-width: 735px) { .menu__panel { max-height: calc(100vh - var(--bar-h) - 16px); max-height: calc(100dvh - var(--bar-h) - 16px); overflow-y: auto; overscroll-behavior: contain; } }
@@ -327,6 +343,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
   .menu:not(.is-open) .menu__panel { transform: none; }
 }
 .menu__groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 24px; }
+@media (max-width: 900px) { .menu__groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .menu__title { padding: 4px 10px 8px; color: var(--fg-2); font-size: 12px; font-weight: 600; }
 .menu__groups a {
   display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 10px; border-radius: var(--radius-s);
@@ -338,6 +355,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 .menu__name { font-size: 14px; font-weight: 600; line-height: 1.3; }
 .menu__blurb { color: var(--fg-2); font-size: 13px; line-height: 1.35; }
 .menu__sub a { min-height: 36px; padding-block: 4px; padding-left: 46px; gap: 10px; }
+@media (pointer: coarse) { .menu__sub a { min-height: 44px; } }
 .menu__sub .menu__name { font-weight: 500; }
 @media (forced-colors: active) {
   .menu__groups a[aria-current="page"], .menu__extra a[aria-current="page"] { border-left: 3px solid Highlight; }
@@ -362,7 +380,6 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
   .menu__extra a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 10px; border-radius: var(--radius-s); color: var(--fg); font-size: 16px; }
   .menu__extra a:hover { background: var(--surface-2); text-decoration: none; }
   .menu__extra a[aria-current="page"] { font-weight: 600; background: var(--surface-2); box-shadow: inset 3px 0 0 var(--brand); }
-  .menu__extra .menu__name { font-size: 16px; }
   /* The two switches, each on its own row, at full phone target size. */
   .menu__prefs { display: grid; gap: 12px; margin-top: 16px; padding: 16px 10px 4px; border-top: 1px solid var(--line); }
   .menu__pref { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -374,6 +391,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
   .menu__foot .button { width: 100%; }
   .menu-open body { overflow: hidden; }
 }
+@media (max-width: 734px) and (prefers-reduced-motion: reduce) { .menu:not(.is-open) .menu__panel { transform: none; } }
 /* A very short phone screen (landscape, zoom): nothing pinned but the head. */
 @media (max-width: 734px) and (max-height: 500px) {
   .menu { scroll-padding-block: calc(var(--bar-h) + 8px) 8px; }
@@ -432,6 +450,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 .foot a[aria-current="page"] { color: var(--fg); text-decoration: underline; text-underline-offset: .2em; }
 .foot__base { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 24px; padding-top: 16px; border-top: 1px solid var(--line); }
 .foot__base p:last-child { margin-left: auto; }
+.foot__lang { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width: 1068px) {
   .foot__card { grid-template-columns: minmax(0, 1fr); }
   .foot__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -462,6 +481,9 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
     position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; align-items: center; justify-items: center;
   }
   .js .scene__stage > .layer { grid-area: 1 / 1; }
+  /* A scene right under the page header starts at the top of its stage, so the first screen does not open with the
+     empty half of a centred stage between the header and the scene. */
+  .js main > :is(.phead + .scene, .phead + svg + .scene) > .scene__stage { align-items: start; padding-top: calc(var(--chrome-h) + clamp(24px, 5vh, 56px)); }
   /* While main.js measures where things end up, every scrubbed transform is switched off. */
   .js .scene.is-measuring * { transform: none !important; transition: none !important; }
 }
