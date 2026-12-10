@@ -22,6 +22,11 @@ final class ForgottenSystemSampler: ForgottenSampling {
     /// MacPocket's own bundle (the development build runs from its build folder).
     static var protectedPaths: [String] { [Bundle.main.bundlePath + "/"] }
 
+    private struct Terminals: Sendable {
+        let byPID: [Int32: UInt32]
+        let lastInput: [UInt32: Date]
+    }
+
     private struct App: Sendable {
         let pid: pid_t
         let name: String
@@ -41,17 +46,21 @@ final class ForgottenSystemSampler: ForgottenSampling {
         let started = clock.now
         let knownPresets = argumentPresets
         let userID = getuid()
-        let read: (ProcessSnapshot, [ProcessLineage], Set<Int32>, ForgottenArgumentPresets, [Int32: ForgottenPreset])? =
+        let read: (ProcessSnapshot, [ProcessLineage], Set<Int32>, ForgottenArgumentPresets, [Int32: ForgottenPreset],
+                   Terminals)? =
             await Task.detached(priority: .utility) {
                 guard let snapshot = try? await monitor.snapshot() else { return nil }
                 var argumentPresets = knownPresets
                 let presets = argumentPresets.presets(for: snapshot.processes, userID: userID, reader: DarwinProcessArguments()) {
                     ProcessMonitor.startTime(of: $0).map { ($0.seconds, $0.microseconds) }
                 }
+                // Each device is stat'ed once per pass, however many processes share it.
+                let terminals = ForgottenTerminals.controllingTerminals(among: snapshot.processes, userID: userID)
                 return (snapshot, DarwinProcessLineageReader().lineages(),
-                        DarwinProcessTable.interactiveShells(among: snapshot.processes), argumentPresets, presets)
+                        DarwinProcessTable.interactiveShells(among: snapshot.processes), argumentPresets, presets,
+                        Terminals(byPID: terminals, lastInput: ForgottenTerminals.lastInputs(of: terminals.values)))
             }.value
-        guard let (snapshot, lineages, interactiveShells, updatedPresets, presets) = read else { return nil }
+        guard let (snapshot, lineages, interactiveShells, updatedPresets, presets, terminals) = read else { return nil }
         self.argumentPresets = updatedPresets
         let simulators = await simulators(in: snapshot)
         let ownPID = getpid()
@@ -69,7 +78,8 @@ final class ForgottenSystemSampler: ForgottenSampling {
             protectedPaths: Self.protectedPaths,
             simulatorAppName: apps.first { $0.bundleID == Self.simulatorBundleID }?.name,
             xcodeName: apps.first { $0.bundleID == Self.xcodeBundleID }?.name,
-            ownPID: ownPID, currentUserID: userID, interactiveShellPIDs: interactiveShells, argumentPresets: presets)
+            ownPID: ownPID, currentUserID: userID, interactiveShellPIDs: interactiveShells, argumentPresets: presets,
+            controllingTerminals: terminals.byPID, terminalLastInput: terminals.lastInput)
         return ForgottenSample(snapshot: snapshot, simulators: simulators, context: context,
                                costSeconds: Double(cost.components.seconds) + Double(cost.components.attoseconds) / 1e18)
     }

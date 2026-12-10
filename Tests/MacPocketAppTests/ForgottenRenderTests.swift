@@ -19,8 +19,19 @@ final class ForgottenRenderTests: XCTestCase {
         world.add(300, parent: 1, path: "/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal")
         world.add(302, parent: 300, path: "/bin/zsh")
         world.add(600, parent: 302, path: "/opt/homebrew/bin/node", cpu: 41, start: UInt64(clock.now.timeIntervalSince1970) - 3 * 3_600)
+        // A build Claude Code started in a Ghostty tab nobody has typed in for two hours.
+        world.add(400, parent: 1, path: "/Applications/Ghostty.app/Contents/MacOS/ghostty")
+        world.add(402, parent: 400, path: "/bin/zsh")
+        world.add(410, parent: 402, path: "/opt/homebrew/bin/claude", cpu: 2)
+        world.add(411, parent: 410, path: "/bin/zsh")
+        world.add(412, parent: 411, path: "/usr/bin/swift-build", cpu: 12, start: UInt64(clock.now.timeIntervalSince1970) - 2_400)
+        for pid: Int32 in 413...420 {
+            world.add(pid, parent: 412, path: "/usr/bin/swift-frontend", cpu: 45, start: UInt64(clock.now.timeIntervalSince1970) - 600)
+        }
         let sampler = ForgottenFakeSampler(world: world, clock: clock)
-        sampler.apps = [300: "Terminal"]
+        sampler.apps = [300: "Terminal", 400: "Ghostty"]
+        sampler.terminals = [402: 3, 410: 3]
+        sampler.terminalInput = [3: clock.now - 2 * 3_600]
         let defaults = temporaryDefaults()
         var settings = ForgottenGuardSettings()
         settings.sustainedMinutes = 5
@@ -40,7 +51,10 @@ final class ForgottenRenderTests: XCTestCase {
         let directory = try PageRenderHarness.outputDirectory()
         PageRenderHarness.withPlainChrome(self)
         let service = await populatedService()
-        XCTAssertEqual(service.findings.count, 2)
+        XCTAssertEqual(service.findings.count, 3)
+        let build = try XCTUnwrap(service.findings.first { $0.supervisor == "claude" })
+        XCTAssertEqual(ForgottenText.displayTitle(build), "swift-frontend")
+        XCTAssertTrue(ForgottenText.stopExplanation(build).contains("9 süreç durur: swift-frontend ×8, swift-build."))
         let variants = [PageRenderHarness.Variant(name: "light", width: 900, height: 420, dark: false),
                         PageRenderHarness.Variant(name: "dark", width: 900, height: 420, dark: true)]
         try PageRenderHarness.render(VStack(alignment: .leading, spacing: PocketSpacing.l) {

@@ -13,7 +13,7 @@ struct ForgottenFindingsSection: View {
                     PocketSectionHeader("Unutulan süreçler", icon: "hourglass.badge.eye") {
                         ForgottenPauseMenu(service: service)
                     }
-                    Text("Uzun süredir işlemci kullanan ve önünde açık bir pencere olmayan işler.")
+                    Text("Uzun süredir işlemci kullanan ve bu sürede terminaline bir şey yazılmamış işler. Hâlâ gerekli olabilirler.")
                         .font(.callout).foregroundStyle(.secondary)
                     VStack(spacing: 0) {
                         ForEach(service.findings) { finding in
@@ -40,8 +40,11 @@ struct ForgottenFindingRow: View {
     let finding: ForgottenFinding
     var service: ForgottenGuardService
     @State private var confirmStop = false
-    /// A container VM always asks, with a plain alert: "Don't ask again" must not cover losing container data.
-    @State private var confirmVirtualMachineStop = false
+    /// Some stops always ask, with a plain alert: "Don't ask again" must not cover losing container data, a model or a
+    /// kernel, nor ending work in a terminal tab, an agent session or an app someone uses.
+    @State private var confirmPlainStop = false
+
+    private var needsPlainConfirmation: Bool { finding.needsExplicitConfirmation || finding.stopsWorkWhereAPersonWorks }
 
     private var isBusy: Bool { service.busy.contains(finding.key) }
 
@@ -50,7 +53,7 @@ struct ForgottenFindingRow: View {
             PocketIconTile(symbol: ForgottenText.symbol(finding.category), tint: .orange, size: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                Text(verbatim: finding.title).font(.body.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: ForgottenText.displayTitle(finding)).font(.body.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                 Text(verbatim: ForgottenText.summary(finding))
                     .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
@@ -73,8 +76,8 @@ struct ForgottenFindingRow: View {
             ignoreMenu
             if let stop = finding.stopAction {
                 Button(stopTitle(stop)) {
-                    if finding.needsExplicitConfirmation {
-                        confirmVirtualMachineStop = true
+                    if needsPlainConfirmation {
+                        confirmPlainStop = true
                     } else if PocketConfirmation.stopForgottenProcess.isSkipped {
                         Task { await service.perform(stop, on: finding) }
                     } else {
@@ -85,7 +88,7 @@ struct ForgottenFindingRow: View {
                     .disabled(isBusy)
                     .help(ForgottenText.stopExplanation(finding))
                     .accessibilityHint(ForgottenText.stopExplanation(finding))
-                    .alert(Text(String(localized: "\(finding.title) durdurulsun mu?")), isPresented: $confirmVirtualMachineStop) {
+                    .alert(Text(String(localized: "\(finding.title) durdurulsun mu?")), isPresented: $confirmPlainStop) {
                         Button(finding.containsVirtualMachine ? String(localized: "Sanal makineyi durdur") : stopTitle(stop), role: .destructive) {
                             Task { await service.perform(stop, on: finding) }
                         }
@@ -171,7 +174,7 @@ struct ForgottenOverviewCard: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     Text(verbatim: ForgottenText.headline(count: service.findings.count)).font(.headline)
-                    Text(verbatim: "\(first.title) · \(ForgottenText.summary(first))")
+                    Text(verbatim: "\(ForgottenText.displayTitle(first)) · \(ForgottenText.summary(first))")
                         .font(.callout).foregroundStyle(.secondary).lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -196,7 +199,7 @@ struct ForgottenPanelRow: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     Text(verbatim: ForgottenText.headline(count: service.findings.count)).font(.callout.weight(.semibold))
-                    Text(verbatim: first.title).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    Text(verbatim: ForgottenText.displayTitle(first)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: PocketSpacing.s)

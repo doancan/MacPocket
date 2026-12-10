@@ -188,3 +188,28 @@ final class ForgottenGraceScheduleTests: XCTestCase {
         XCTAssertNil(schedule.deadlines[finding(11).key], "11 ended on its own")
     }
 }
+
+final class ForgottenTerminalsTests: XCTestCase {
+    func testTheDevicesOfThisMacAreReadOncePerDevice() {
+        var reads: [UInt32] = []
+        let now = Date()
+        let inputs = ForgottenTerminals.lastInputs(of: [7, 7, 7, 9, 11]) { device in
+            reads.append(device)
+            return device == 11 ? nil : ForgottenTerminalTimes(device: device, lastInput: now - 60, lastOutput: now)
+        }
+        XCTAssertEqual(reads.sorted(), [7, 9, 11], "one stat per device")
+        XCTAssertEqual(inputs, [7: now - 60, 9: now - 60])
+    }
+
+    /// The live table: the whole read (one proc_pidinfo per process, one stat per device) stays small next to the minute
+    /// between passes. 821 processes on three terminals took under 3 ms in a debug build.
+    func testReadingTheLiveTableIsCheap() async throws {
+        let snapshot = try await ProcessMonitor().snapshot()
+        let clock = ContinuousClock()
+        let elapsed = clock.measure {
+            let terminals = ForgottenTerminals.controllingTerminals(among: snapshot.processes, userID: getuid())
+            _ = ForgottenTerminals.lastInputs(of: terminals.values)
+        }
+        XCTAssertLessThan(elapsed, .milliseconds(100))
+    }
+}
