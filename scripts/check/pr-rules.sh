@@ -17,8 +17,9 @@ set -euo pipefail
 types="feat|fix|perf|refactor|docs|test|build|ci|chore|revert"
 visible="feat|fix|perf"
 banned='task|sprint|story|epic|ticket|issue'
-# AI attribution the owner never wants in the history: session links, AI co-author trailers, "Generated with" footers.
-attribution='Claude-Session:|Co-authored-by:.*(claude|anthropic|openai|copilot|gpt)|Generated with .*(Claude|AI)|claude\.(ai|com)/'
+# AI attribution the owner never wants in the history: session trailers and AI co-author trailers (at the start of a
+# line, so prose that names them passes), "Generated with Claude" footers and links to Claude Code sessions.
+attribution='^[[:space:]]*(Claude-Session:|Co-authored-by:.*(claude|anthropic|openai|copilot|gpt))|Generated with \[?Claude|https?://(claude\.ai/code|claude\.com/claude-code)'
 
 # Prints the reason and returns 1 when the PR breaks a rule.
 check() {
@@ -92,6 +93,8 @@ self_test() {
     PR_TEXT=$'Body\n\nClaude-Session: https://claude.ai/code/session_x' expect fail "" "docs: explain the release steps" docs/a.md
     PR_TEXT=$'🤖 Generated with [Claude Code](https://claude.com/claude-code)' expect fail "" "docs: explain the release steps" docs/a.md
     PR_TEXT=$'A Claude Code session in a terminal is no longer stopped.' expect pass "" "docs: explain the release steps" docs/a.md
+    PR_TEXT=$'The check fails on a `Claude-Session:` trailer or an AI `Co-authored-by:` trailer.' expect pass "" "docs: explain the release steps" docs/a.md
+    PR_TEXT=$'Body\n\nco-authored-by: GitHub Copilot <copilot@github.com>' expect fail "" "docs: explain the release steps" docs/a.md
     [[ $failures -eq 0 ]] && echo "pr-rules: self-test passed"
     return $((failures > 0))
 }
