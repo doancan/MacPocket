@@ -228,6 +228,17 @@ final class ForgottenStopperTests: XCTestCase {
         XCTAssertEqual(report.summary, .stopped)
     }
 
+    func testAnAgentSessionIsNeverSignalledEvenWhenAFindingIsRootedAtIt() async {
+        // A finding recorded by an earlier version, rooted at the Claude Code session that ran the build.
+        let agent = Self.row(100, parent: 1, path: "/opt/homebrew/Caskroom/claude-code@latest/2.1.341/claude")
+        let shell = Self.row(101, parent: 100, path: "/bin/zsh")
+        let build = Self.row(102, parent: 101, path: "/usr/bin/swift-build")
+        let world = World(base() + [agent, shell, build])
+        let report = await stopper(world).stop(finding(root: agent, members: [agent, shell, build]))
+        XCTAssertFalse(world.sent.map(\.pid).contains(100), "the session someone works in stays")
+        XCTAssertEqual(report.members.first { $0.identity.pid == 100 }?.outcome, .refused)
+    }
+
     func testARecordedMemberThatIsNowAPlaceSomeoneWorksInIsRefused() async {
         let root = Self.row(100, parent: 1)
         let shell = Self.row(101, parent: 100, path: "/bin/bash", terminalJob: true)

@@ -325,10 +325,12 @@ public struct ForgottenStopper: Sendable {
             && !Self.isWorkplace(row)
     }
 
-    /// A shell someone types in, or a multiplexer, ssh or test runner: never stopped, whatever the finding recorded.
+    /// A shell someone types in, a multiplexer, ssh, a test runner or a coding agent session: never stopped, whatever
+    /// the finding recorded.
     private static func isWorkplace(_ row: ProcessTableRow) -> Bool {
-        let name = ForgottenGrouping.fileName(row.identity.executablePath)
-        return ForgottenGrouping.supervisors.contains(name) || (row.leadsTerminalJob && ForgottenGrouping.shells.contains(name))
+        let path = row.identity.executablePath
+        return ForgottenGrouping.workplaceName(of: path) != nil
+            || (row.leadsTerminalJob && ForgottenGrouping.shells.contains(ForgottenGrouping.fileName(path)))
     }
 
     private static func isAppBundle(_ path: String) -> Bool { path.contains(".app/Contents/MacOS/") }

@@ -230,6 +230,23 @@ final class ForgottenDetectorTests: XCTestCase {
         }
     }
 
+    /// A coding agent session (Claude Code, Codex…) is a place the person works in, like a shell: a build or test run it
+    /// started can be forgotten, the session itself never is. Stopping the tree once ended the session and its tab.
+    func testAnAgentSessionInATerminalSupervisesItsWorkAndIsNeverPartOfIt() throws {
+        for path in ["/opt/homebrew/Caskroom/claude-code@latest/2.1.341/claude", "/Users/me/.local/share/claude/versions/2.1.341",
+                     "/opt/homebrew/bin/codex"] {
+            var detector = detector()
+            var table = FakeTable.base()
+            table.add(600, parent: 302, path: path, cpu: 5)
+            table.add(601, parent: 600, path: "/bin/zsh")
+            table.add(602, parent: 601, path: "/usr/bin/swift-build", cpu: 90)
+            let finding = try XCTUnwrap(run(&detector, table, minutes: 30).last?.first, path)
+            XCTAssertEqual(finding.key.root.pid, 602, "the cut is below the session: \(path)")
+            XCTAssertFalse(finding.members.map(\.pid).contains(600), path)
+            XCTAssertEqual(finding.supervisor, path.contains("codex") ? "codex" : "claude", path)
+        }
+    }
+
     func testAShellSomeoneTypesInUnderAnUnknownHostIsNeverPartOfTheWork() throws {
         // A host the guard has no name for (a mux server reparented to launchd) with a terminal shell and a build in it.
         var table = FakeTable.base()
