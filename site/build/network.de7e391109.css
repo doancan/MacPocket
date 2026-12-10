@@ -56,7 +56,7 @@
 
 /* ---- Connection Diagnosis: the lead scene ---- */
 
-.nw-dx__layout { display: grid; justify-items: center; gap: 48px; padding: 48px 0 96px; }
+.nw-dx__layout { display: grid; justify-items: center; gap: 48px; padding: 0 0 96px; }
 .nw-panel { width: min(980px, 87.5vw); padding: 28px 32px 32px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
 .nw-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .nw-panel__title { font-size: 21px; font-weight: 600; line-height: 1.2; }
@@ -99,6 +99,19 @@
   .js .nw-dx .nw-link__runner { display: block; opacity: clamp(0, min(var(--k), 1 - var(--k)) * 25, 1); }
   .nw-at-1 { --at: .14; } .nw-at-2 { --at: .29; } .nw-at-3 { --at: .47; } .nw-at-4 { --at: .65; }
   .nw-at-l1 { --from: .16; --to: .29; } .nw-at-l2 { --from: .31; --to: .47; } .nw-at-l3 { --from: .49; --to: .65; }
+}
+/* Pinned in a tall window, the panel is drawn larger so it holds the screen instead of its top half. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 860px) {
+  .js .nw-dx .nw-panel { width: min(1080px, 87.5vw); padding: 40px 44px 44px; }
+  .js .nw-dx .nw-panel__title { font-size: 24px; }
+  .js .nw-dx .nw-status { margin-top: 28px; padding: 26px 28px; }
+  .js .nw-dx .nw-status__step p b { font-size: 21px; }
+  .js .nw-dx .nw-path__title { margin: 36px 0 16px; }
+  .js .nw-dx .nw-path { padding: 40px 20px 36px; }
+  .js .nw-dx .nw-hop { gap: 8px; }
+  .js .nw-dx .nw-hop__tile { width: 72px; height: 72px; border-radius: 18px; }
+  .js .nw-dx .nw-hop__tile > svg { width: 36px; height: 36px; }
+  .js .nw-dx .nw-link { margin-top: 31px; }
 }
 /* Phones and short windows: no pin, the finished diagnosis. */
 @media (max-width: 734px), (max-height: 759px) {

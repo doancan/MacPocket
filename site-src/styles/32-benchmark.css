@@ -6,17 +6,19 @@
 .mn-card__title { display: flex; align-items: center; gap: 10px; font-size: 19px; line-height: 1.2; font-weight: 600; }
 .mn-icon { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--icon, var(--tint)); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Score: four groups fill against the reference line, their mean appears, then the disk's own score. */
+/* Score: every group starts at the reference Mac's 1,000 and grows to its own figure, the Score (their mean) with
+   them; the disk, scored on its own, settles last. Each bar's --k is the same linear window as its number's data-from/data-to
+   (the count shows --k x the score), so bar and number always agree: --k = 1000 / score at p = 0. */
 .mn-bench { --scene-length: 300vh; }
 .mn-bench .scene__stage { padding: var(--section-pad) 0; }
-.mn-bench__layout { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 64px; align-items: center; width: var(--content); margin-inline: auto; }
+.mn-bench__layout { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 64px; align-items: start; width: var(--content); margin-inline: auto; }
 .mn-bench__text .intro { margin-top: 20px; }
 .mn-bench__foot { margin-top: 20px; max-width: 34em; color: var(--fg-2); }
 .mn-score { padding: 28px; }
 .mn-score__head { display: grid; gap: 14px; }
-.mn-score__total { --t: clamp(0, (var(--p) - .56) / .08, 1); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; opacity: var(--t); transform: translateY(calc((1 - var(--t)) * 12px)); }
+.mn-score__total { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 .mn-score__number { font-size: clamp(56px, 6vw, 84px); line-height: 1; font-weight: 700; letter-spacing: -.02em; color: var(--tint-ink); }
-.mn-score__ref { display: grid; gap: 2px; font-size: 15px; color: var(--fg-2); }
+.mn-score__ref { --t: clamp(0, (var(--p) - .56) / .08, 1); display: grid; gap: 2px; font-size: 15px; color: var(--fg-2); opacity: var(--t); transform: translateY(calc((1 - var(--t)) * 8px)); }
 .mn-score__ref strong { color: var(--fg); font-weight: 600; }
 .mn-score__rows { display: grid; gap: 14px; margin-top: 24px; }
 .mn-grp { display: grid; grid-template-columns: 32px minmax(0, 13em) minmax(0, 1fr) 3.2em; gap: 14px; align-items: center; }
@@ -29,10 +31,10 @@
 .mn-grp__fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--s) / 20 * 1%); border-radius: inherit; background: var(--icon); transform-origin: 0 50%; transform: scaleX(var(--k)); }
 .mn-grp__ref { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--fg); opacity: .45; }
 .mn-grp__score { font-size: 17px; font-weight: 600; text-align: right; }
-.mn-g1 { --s: 1793; --k: clamp(0, (var(--p) - .04) / .12, 1); } .mn-g2 { --s: 1605; --k: clamp(0, (var(--p) - .16) / .12, 1); }
-.mn-g3 { --s: 1279; --k: clamp(0, (var(--p) - .28) / .12, 1); } .mn-g4 { --s: 1195; --k: clamp(0, (var(--p) - .4) / .12, 1); }
-.mn-g5 { --s: 1120; --k: clamp(0, (var(--p) - .84) / .1, 1); }
-.mn-score__disk { --t: clamp(0, (var(--p) - .8) / .06, 1); margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); opacity: var(--t); }
+.mn-g1 { --s: 1793; --k: clamp(0, (var(--p) + .2522) / .4522, 1); } .mn-g2 { --s: 1605; --k: clamp(0, (var(--p) + .4959) / .7959, 1); }
+.mn-g3 { --s: 1279; --k: clamp(0, (var(--p) + 1.4337) / 1.8337, 1); } .mn-g4 { --s: 1195; --k: clamp(0, (var(--p) + 2.5641) / 3.0641, 1); }
+.mn-g5 { --s: 1120; --k: clamp(0, (var(--p) + 6.6667) / 7.4667, 1); }
+.mn-score__disk { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
 .mn-score__disk-label { margin-bottom: 10px; font-size: 13px; color: var(--fg-2); }
 .mn-score__legend { margin-top: 18px; font-size: 13px; line-height: 1.4; color: var(--fg-2); }
 
@@ -91,6 +93,13 @@
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 720px) {
   .js .mn-bench .scene__stage, .js .bm-stress .scene__stage { padding: var(--chrome-h) 0 0; }
+  /* The stage's lower part is empty once its content is drawn; the next section slides up over it (it is positioned,
+     so it paints above the scene) instead of following a screen-high empty band. The overlap stays below the content. */
+  .js .mn-bench { margin-bottom: calc(-1 * clamp(0px, 100svh - 680px, 240px)); }
+  .js .mn-bench + .section { position: relative; }
+  /* The stress test is centred in its stage, so the stage's top is empty as it comes in; it starts under the end of the
+     section before (its background is let through) rather than after that section's own bottom space. */
+  .js .bm-stress { margin-top: calc(-1 * clamp(0px, (100svh - 640px) / 2, 140px)); background: transparent; }
 }
 @media (max-width: 1068px), (max-height: 719px) {
   .js .mn-bench, .js .bm-stress { --p: 1 !important; height: auto; }

@@ -1,15 +1,27 @@
 /* Changelog: a version list beside the release cards. The release markup is generated (build-changelog.py). */
-.changelog { padding-top: 24px; }
-.changelog__intro { width: min(980px, 87.5vw); margin: 0 auto 40px; }
-.changelog__body { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 56px; width: min(980px, 87.5vw); margin-inline: auto; }
+/* The intro line continues the centred page header; the release column sits on the same centre line, with the
+   version list in the left margin beside it, as a source list beside a document. */
+.changelog__intro { width: var(--text); margin: 0 auto 56px; text-align: center; text-wrap: balance; }
+.changelog__body {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 760px) minmax(0, 1fr); gap: 40px; width: var(--content);
+  margin-inline: auto;
+}
+.changelog__releases { grid-column: 2; }
 /* The list is sticky only as far as the window allows: taller than the space under the bar, it scrolls inside itself,
    so a keyboard user reaches every version without the list running off the screen (WCAG 2.4.11). */
 .changelog__versions {
-  position: sticky; top: calc(var(--chrome-h) + 24px); align-self: start; max-height: calc(100vh - var(--chrome-h) - 48px);
-  max-height: calc(100dvh - var(--chrome-h) - 48px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  position: sticky; top: calc(var(--chrome-h) + 24px); justify-self: end; align-self: start; width: 160px;
+  max-height: calc(100vh - var(--chrome-h) - 48px); max-height: calc(100dvh - var(--chrome-h) - 48px);
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
 }
-.changelog__versions h2 { margin-bottom: 12px; font-size: 14px; font-weight: 600; color: var(--fg-2); }
-.changelog__versions a { display: inline-flex; min-height: 32px; align-items: center; font-variant-numeric: tabular-nums; }
+.changelog__versions h2 { padding: 0 10px 8px; font-size: 13px; font-weight: 600; color: var(--fg-2); }
+.changelog__versions ol { display: grid; gap: 2px; }
+.changelog__versions li a {
+  display: flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: var(--radius-xs);
+  color: var(--fg-2); font-size: 15px; font-variant-numeric: tabular-nums; text-decoration: none;
+}
+.changelog__versions li:first-child a { color: var(--fg); font-weight: 600; }
+.changelog__versions li a:hover { background: var(--surface); color: var(--fg); text-decoration: none; }
 .release { padding: 40px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
 .release + .release { margin-top: 24px; }
 /* No content-visibility on old releases: their heights vary too much (1,000 to 3,000 px) for a placeholder size, and
@@ -24,9 +36,20 @@
 .release li { position: relative; padding-left: 18px; color: var(--fg-2); }
 .release li::before { content: ""; position: absolute; left: 2px; top: .68em; width: 5px; height: 5px; border-radius: 50%; background: var(--fg-3); }
 .release li strong { color: var(--fg); }
+/* Too narrow for a margin on both sides: the list keeps the left one and the releases take the rest. */
+@media (max-width: 1239px) {
+  .changelog__body { grid-template-columns: 150px minmax(0, 1fr); }
+  .changelog__versions { justify-self: stretch; width: auto; }
+}
+/* Phones and narrow windows: the versions are one row of chips above the first release, scrolled sideways, so the
+   list does not push the latest release a screen down. */
 @media (max-width: 834px) {
-  .changelog__body { grid-template-columns: minmax(0, 1fr); }
+  .changelog__body { grid-template-columns: minmax(0, 1fr); width: var(--text); }
+  .changelog__releases { grid-column: auto; }
   .changelog__versions { position: static; max-height: none; overflow: visible; }
-  .changelog__versions ol { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .changelog__versions h2 { padding-inline: 0; }
+  .changelog__versions ol { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; scrollbar-width: thin; }
+  .changelog__versions li { flex: none; }
+  .changelog__versions li a { min-height: 32px; padding: 0 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
   .release { padding: 28px 24px; }
 }

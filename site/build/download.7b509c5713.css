@@ -2,10 +2,8 @@
 /* Download: the hero, the install scene (disk image, drag, setup window), permissions, updates, uninstall, FAQ.
    The install scene is drawn at its finished state (--p: 1 is the default) and scrubbed only when pinned. */
 
-.dl-hero { padding-block: 24px 96px; }
-/* Under the left-aligned page header: the button and the facts share its left edge. */
-.dl-hero .lockup { width: var(--content); text-align: left; }
-.dl-hero .actions { justify-content: flex-start; }
+.dl-hero { padding-block: 24px 64px; }
+/* The button sits on the page header's centre line; the facts strip spans the content grid under it. */
 .dl-spec {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: var(--content); margin: 56px auto 0;
   border-block: 1px solid var(--line);
@@ -14,7 +12,7 @@
 .dl-spec > div + div { border-left: 1px solid var(--line); }
 .dl-spec dt { font-size: 14px; color: var(--fg-2); }
 .dl-spec dd { margin-top: 6px; font-size: clamp(17px, 1.6vw, 22px); line-height: 1.2; font-weight: 600; letter-spacing: -.005em; }
-.dl-hero__note { width: var(--content); margin: 16px auto 0; }
+.dl-hero__note { width: var(--content); margin: 16px auto 0; text-align: center; }
 @media (max-width: 734px) {
   .dl-spec { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 56px; }
   .dl-spec > div:nth-child(3) { border-left: 0; }
@@ -32,7 +30,7 @@
   font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .dl-step p { padding-top: 6px; text-wrap: pretty; }
-.dl-step--1 { --on: clamp(0, (var(--p) - .02) / .06, 1); }
+.dl-step--1 { --on: 1; }   /* the open disk image is step 1, shown from the first frame */
 .dl-step--2 { --on: clamp(0, (var(--p) - .3) / .06, 1); }
 .dl-step--3 { --on: clamp(0, (var(--p) - .64) / .06, 1); }
 /* The step being shown is marked by its number; the copy stays fully legible throughout. */
@@ -52,7 +50,8 @@
 .dl-win__bar i { width: .85em; height: .85em; border-radius: 50%; background: var(--art-3); }
 .dl-win__title { margin-left: auto; margin-right: auto; padding-right: 3.6em; font-size: .85em; font-weight: 600; color: var(--win-fg-2); }
 
-.dl-dmg { --drop: clamp(0, (var(--p) - .02) / .22, 1); left: 3%; top: 38%; width: 44%; opacity: var(--drop); transform: translateY(calc((1 - var(--drop)) * -5em)); }
+/* The disk image is open from the first frame, so the scene never starts as an empty desk. */
+.dl-dmg { left: 3%; top: 38%; width: 44%; }
 .dl-dmg__body { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; padding: 2em 1.2em 1.6em; }
 .dl-dmg__app, .dl-dmg__folder { position: relative; display: grid; justify-items: center; gap: .5em; font-size: .85em; color: var(--win-fg); }
 .dl-dmg__app img { width: 5.4em; height: 5.4em; --k: clamp(0, (var(--p) - .3) / .28, 1);

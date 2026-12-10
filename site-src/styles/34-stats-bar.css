@@ -12,7 +12,7 @@
 .sb-hero__text .intro { margin-top: 20px; }
 .sb-desk {
   --c: clamp(0, (var(--p) - .42) / .14, 1); --s: clamp(0, (var(--p) - .66) / .14, 1); --g: calc(var(--c) - var(--s));
-  min-width: 0; padding-bottom: 96px; border-radius: var(--radius-m); overflow: hidden; background: var(--wallpaper);
+  display: grid; grid-template-rows: auto var(--wall, 156px); min-width: 0; border-radius: var(--radius-m); overflow: hidden; background: var(--wallpaper);
   box-shadow: 0 0 0 1px var(--line);
 }
 .sb-desk__bar {
@@ -41,16 +41,34 @@
   opacity: var(--g); transform: scale(calc(.6 + var(--g) * .4));
 }
 .sb-dial__arc, .sb-dial__needle { fill: none; }
-.sb-i1 { --at: .04; } .sb-i2 { --at: .08; } .sb-i3 { --at: .12; } .sb-i4 { --at: .16; }
-.sb-i5 { --at: .2; } .sb-i6 { --at: .24; } .sb-i7 { --at: .28; } .sb-i8 { --at: .32; }
-.sb-steps { display: flex; gap: 8px; padding: 0 28px; margin-top: 28px; }
-.sb-step { position: relative; padding: 6px 12px; border-radius: var(--radius-xs); background: var(--surface); color: var(--fg); font-size: 13px; font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
-.sb-step::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 3px; height: 2px; border-radius: 1px; background: var(--tint); opacity: var(--on); }
-.sb-step--1 { --on: calc(clamp(0, (var(--p) - .04) / .06, 1) * (1 - var(--c))); }
-.sb-step--2 { --on: var(--g); }
-.sb-step--3 { --on: var(--s); }
+/* Items arrive as they do in a real menu bar, each new one to the left of the last. The clock is always there and the
+   first item comes with the first frame, so the scene never opens on a bare menu bar. */
+.sb-i8 { --at: -1; } .sb-i7 { --at: -.06; } .sb-i6 { --at: .04; } .sb-i5 { --at: .08; } .sb-i4 { --at: .12; }
+.sb-i3 { --at: .16; } .sb-i2 { --at: .2; } .sb-i1 { --at: .24; }
+/* The Stats Bar page's Layout setting, a pop-up button in the app, floats on the desktop; its value follows the
+   scene: Separate while the items arrive, Grouped while they fold, Separate again. */
+.sb-layout {
+  display: inline-flex; align-items: center; gap: 12px; place-self: center; padding: 10px 10px 10px 16px; border-radius: 12px;
+  background: var(--win-tile); color: var(--win-fg); font-size: 13px; box-shadow: 0 0 0 1px var(--win-edge), 0 10px 30px rgba(0, 0, 0, .14);
+}
+.sb-popup {
+  display: inline-flex; align-items: center; gap: 10px; padding: 3px 6px 3px 10px; border-radius: 6px; background: var(--win-bg);
+  box-shadow: 0 0 0 .5px var(--win-edge), 0 1px 1.5px rgba(0, 0, 0, .14); font-weight: 500;
+}
+.sb-popup__values { display: inline-grid; }
+.sb-popup__sep, .sb-popup__grp { grid-area: 1 / 1; white-space: nowrap; }
+/* The value switches as a pop-up button's does, almost at once, instead of two words blending. */
+.sb-popup__grp { opacity: clamp(0, (var(--g) - .45) * 12, 1); }
+.sb-popup__sep { opacity: calc(1 - clamp(0, (var(--g) - .45) * 12, 1)); }
+.sb-popup svg { width: 8px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
 @media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 720px) {
   .js .sb-hero .scene__stage { padding: var(--chrome-h) 0 0; }
+  /* Pinned, the desktop takes the screen it holds instead of leaving its lower half empty. */
+  .js .sb-desk { --wall: clamp(156px, 100svh - 600px, 300px); }
+  /* The stage's lower part is empty once its content is drawn; the next section slides up over it (it is positioned,
+     so it paints above the scene) instead of following a screen-high empty band. The overlap stays below the content. */
+  .js .sb-hero { margin-bottom: -140px; }
+  .js .sb-hero + .section { position: relative; }
 }
 @media (max-width: 1068px), (max-height: 719px) {
   .js .sb-hero { --p: 1 !important; height: auto; }
@@ -65,11 +83,10 @@
   .sb-desk__app { font-size: 16px; } .sb-mb--icon svg { width: 18px; height: 18px; }
 }
 @media (max-width: 734px) {
-  .sb-desk { padding-bottom: 80px; }
+  .sb-desk { --wall: 132px; }
   .sb-desk__bar { padding: 0 12px; }
   .sb-desk__app, .sb-mb--net, .sb-i4, .sb-mb--clock { display: none; }
   .sb-desk__items, .sb-desk__separate { gap: 12px; }
-  .sb-steps { flex-wrap: wrap; padding: 0 12px; }
   .sb-desk__bar { height: 48px; }
 }
 

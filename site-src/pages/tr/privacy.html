@@ -6,25 +6,20 @@
   "intro": "İndirdiğini kendin nasıl doğrularsın, her özellik neyi nereye gönderir ve her izin neden istenir."
 }
 -->
-    <section class="scene pv-chain" id="chain" data-scene aria-labelledby="pv-chain-title">
-      <div class="scene__stage">
-        <div class="layer pv-chain__layer">
-          <div class="lockup">
-            <h2 class="headline" id="pv-chain-title">Kaynaktan Mac’ine, her adımda imzalı</h2>
-            <p class="intro">Her sürüm, okuyabileceğin bir iş akışıyla açık depodan derlenir ve yayımlandıktan sonra yeniden denetlenir.</p>
-          </div>
-          <div class="pv-track">
-          <ol class="pv-links">
-            <li class="pv-link pv-link--1"><span class="pv-link__dot" aria-hidden="true">1</span><h3 class="pv-link__name">Açık kaynak</h3><p class="pv-link__text">Kod ve sürüm iş akışı, MIT Lisansı ile depoda durur.</p></li>
-            <li class="pv-link pv-link--2"><span class="pv-link__dot" aria-hidden="true">2</span><h3 class="pv-link__name">Developer ID imzası</h3><p class="pv-link__text">Uygulama ve içindeki her bileşen tek bir Apple ekibi tarafından, sertleştirilmiş çalışma zamanı açık olarak imzalanır.</p></li>
-            <li class="pv-link pv-link--3"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple noter onayı</h3><p class="pv-link__text">Apple uygulamayı ve disk görüntüsünü tarar; noter onayı bileti ikisine de eklenir.</p></li>
-            <li class="pv-link pv-link--4"><span class="pv-link__dot" aria-hidden="true">4</span><h3 class="pv-link__name">SHA-256 sağlama toplamları</h3><p class="pv-link__text">Disk görüntüsünün ve arşivin yanında bir <code>SHA256SUMS</code> dosyası yayımlanır.</p></li>
-            <li class="pv-link pv-link--5"><span class="pv-link__dot" aria-hidden="true">5</span><h3 class="pv-link__name">İmzalı güncelleme kaynağı</h3><p class="pv-link__text">Güncelleme kaynağı ve arşiv EdDSA imzası taşır. Uygulama imzasız bir kaynağı reddeder.</p></li>
-            <li class="pv-link pv-link--6"><span class="pv-link__dot" aria-hidden="true">6</span><h3 class="pv-link__name">Açılmadan önce doğrulanır</h3><p class="pv-link__text">Arşivin imzası, güncelleme açılmadan önce denetlenir.</p></li>
-          </ol>
-          <span class="pv-rail" aria-hidden="true"><i class="pv-rail__fill"></i></span>
-          </div>
+    <section class="section" id="chain" aria-labelledby="pv-chain-title">
+      <div class="wrap">
+        <div class="lockup">
+          <h2 class="headline" id="pv-chain-title">Kaynaktan Mac’ine, her adımda imzalı</h2>
+          <p class="intro">Her sürüm, okuyabileceğin bir iş akışıyla açık depodan derlenir ve yayımlandıktan sonra yeniden denetlenir.</p>
         </div>
+        <ol class="pv-links">
+          <li class="pv-link"><span class="pv-link__dot" aria-hidden="true">1</span><h3 class="pv-link__name">Açık kaynak</h3><p class="pv-link__text">Kod ve sürüm iş akışı, MIT Lisansı ile depoda durur.</p></li>
+          <li class="pv-link"><span class="pv-link__dot" aria-hidden="true">2</span><h3 class="pv-link__name">Developer ID imzası</h3><p class="pv-link__text">Uygulama ve içindeki her bileşen tek bir Apple ekibi tarafından, sertleştirilmiş çalışma zamanı açık olarak imzalanır.</p></li>
+          <li class="pv-link"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple noter onayı</h3><p class="pv-link__text">Apple uygulamayı ve disk görüntüsünü tarar; noter onayı bileti ikisine de eklenir.</p></li>
+          <li class="pv-link"><span class="pv-link__dot" aria-hidden="true">4</span><h3 class="pv-link__name">SHA-256 sağlama toplamları</h3><p class="pv-link__text">Disk görüntüsünün ve arşivin yanında bir <code>SHA256SUMS</code> dosyası yayımlanır.</p></li>
+          <li class="pv-link"><span class="pv-link__dot" aria-hidden="true">5</span><h3 class="pv-link__name">İmzalı güncelleme kaynağı</h3><p class="pv-link__text">Güncelleme kaynağı ve arşiv EdDSA imzası taşır. Uygulama imzasız bir kaynağı reddeder.</p></li>
+          <li class="pv-link"><span class="pv-link__dot" aria-hidden="true">6</span><h3 class="pv-link__name">Açılmadan önce doğrulanır</h3><p class="pv-link__text">Arşivin imzası, güncelleme açılmadan önce denetlenir.</p></li>
+        </ol>
       </div>
     </section>
 

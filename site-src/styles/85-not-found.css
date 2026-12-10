@@ -1,1 +1,6 @@
-.not-found { min-height: calc(100vh - 360px); display: grid; place-content: center; gap: 20px; text-align: center; }
+/* Page not found: drawn as every page header is (the shared .phead), without an icon tile, so the one way back sits
+   right under the sentence instead of in the middle of an empty screen. */
+.not-found__action { margin-top: 32px; }
+/* A short page: the footer still closes the window at the bottom on a tall screen, with no bare band under it. */
+.page-not-found { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; }
+.page-not-found main { flex: 1 0 auto; }

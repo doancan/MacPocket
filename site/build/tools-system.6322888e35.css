@@ -3,8 +3,6 @@
 /* Classes start with tl- (some came from the Tools page). Hidden Settings is scrubbed as it passes; Startup Items
    is a crop of the app; App Freezer and the chores are static. */
 
-.tl-head { max-width: 760px; }
-.tl-head .intro { margin-top: 18px; }
 .tl-crop { margin-top: 48px; }
 .tl-crop [data-crop], .tl-crop picture { display: block; }
 .tl-crop img { display: block; max-width: 100%; height: auto; border-radius: var(--radius-m); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
@@ -12,6 +10,8 @@
 
 /* ---- Hidden Settings: a toggle, the apply bar, the Dock ----------------------------------------------------- */
 
+/* First under the page header: the heading starts level with the panel, not centred against it. */
+.tl-hs .split { align-items: start; }
 .tl-hs__stage { --p: 1; display: grid; gap: 28px; justify-items: center; }
 @media (prefers-reduced-motion: no-preference) { .js .tl-hs__stage { --p: 0; } }
 .tl-hs__panel { width: 100%; padding: 18px 20px 20px; font-size: 15px; overflow: hidden; }
@@ -22,20 +22,22 @@
 .tl-toggle::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--brand); opacity: var(--t, 0); }
 .tl-toggle b { position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transform: translateX(calc(var(--t, 0) * 16px)); }
 
-.tl-hs__row--on { --t: clamp(0, (var(--p) - .2) / .08, 1); }
+/* The panel sits in the first screen, where the scrub can begin part-way through; the change and its apply bar come
+   early, so no frame shows the panel with an empty space where the bar will be. */
+.tl-hs__row--on { --t: clamp(0, (var(--p) - .04) / .08, 1); }
 .tl-hs__apply {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; padding: 12px 14px; border-radius: var(--radius-s);
   background: color-mix(in srgb, var(--tint) 10%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 30%, transparent);
-  --k: clamp(0, (var(--p) - .32) / .1, 1); opacity: var(--k); transform: translateY(calc((1 - var(--k)) * 16px));
+  --k: clamp(0, (var(--p) - .14) / .1, 1); opacity: var(--k); transform: translateY(calc((1 - var(--k)) * 16px));
 }
 .tl-hs__pending { display: grid; flex: 1 1 12em; min-width: 0; }
 .tl-hs__pending b { font-weight: 600; }
 .tl-hs__pending span { color: var(--fg-2); font-size: 13px; }
 .tl-hs__btn { padding: 5px 12px; border-radius: var(--radius-xs); background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong); font-size: 13px; }
-.tl-hs__btn--go { background: var(--brand); color: #fff; box-shadow: none; transform: scale(calc(1 - .06 * clamp(0, (var(--p) - .55) / .04, 1) + .06 * clamp(0, (var(--p) - .59) / .04, 1))); }
+.tl-hs__btn--go { background: var(--brand); color: #fff; box-shadow: none; transform: scale(calc(1 - .06 * clamp(0, (var(--p) - .3) / .04, 1) + .06 * clamp(0, (var(--p) - .34) / .04, 1))); }
 .tl-hs__dock { display: flex; gap: 10px; padding: 10px 14px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
 .tl-hs__dock i { width: 40px; height: 40px; border-radius: 10px; background: var(--icon); }
-.tl-hs__hidden { opacity: calc(1 - .55 * clamp(0, (var(--p) - .62) / .1, 1)); }
+.tl-hs__hidden { opacity: calc(1 - .55 * clamp(0, (var(--p) - .38) / .1, 1)); }
 
 /* ---- App Freezer (static) ---------------------------------------------------------------------------------- */
 

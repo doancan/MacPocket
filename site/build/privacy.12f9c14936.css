@@ -1,53 +1,32 @@
 /* Generated from site-src/styles/70-privacy.css by scripts/site/build-changelog.py; edit that, not this. */
 /* ---- page: Privacy & Trust ----------------------------------------------------------------------------------- */
 
-/* The release chain: six links light one after another along a rail. Finished state (--p: 1) is a plain list. */
-.pv-chain { --scene-length: 240vh; }
-.pv-chain__layer { position: relative; width: var(--content); margin-inline: auto; padding-block: var(--section-pad); }
-.pv-chain__layer .lockup .intro { margin-top: 20px; }
-.pv-links { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; }
-.pv-track { position: relative; margin-top: 72px; }
-.pv-link { --k: 1; position: relative; padding-top: 56px; }
+/* The release chain: six links along one line, read left to right. A plain list under the page header, not a pinned
+   scene: six short columns fill half a screen, so a pin would hold an empty half-screen for its whole length. */
+.pv-links { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; margin-top: 64px; }
+.pv-link { position: relative; padding-top: 56px; }
 .pv-link__dot {
   position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
-  background: var(--tint-ink); color: var(--bg); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums;
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--tint-ink); font-size: 17px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .pv-link__name { font-size: 19px; line-height: 1.2; font-weight: 600; letter-spacing: .004em; }
 .pv-link__text { margin-top: 8px; font-size: 14px; line-height: 1.43; color: var(--fg-2); }
 .pv-link__text code, .pv-table code, .body code, .small code {
   font-family: var(--mono); font-size: .92em; overflow-wrap: anywhere;
 }
-.pv-rail { display: none; }
-
-@media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
-  .js .pv-chain__layer { padding-block: calc(var(--chrome-h) + 24px) 0; }
-  .js .pv-track { margin-top: 56px; }
-  /* The checked link is marked by its numbered dot, drawn above the rail; the copy stays fully legible. */
-  .js .pv-link { --k: clamp(0, (var(--p) - .12 - var(--i) * .13) / .1, 1); }
-  .js .pv-link__dot {
-    z-index: 1; transform: scale(calc(.8 + .2 * var(--k)));
-    background: color-mix(in srgb, var(--fg) calc(var(--k) * 100%), var(--surface-2));
-    color: color-mix(in srgb, var(--bg) calc(var(--k) * 100%), var(--fg-2));
-  }
-  .js .pv-link--1 { --i: 0; } .js .pv-link--2 { --i: 1; } .js .pv-link--3 { --i: 2; }
-  .js .pv-link--4 { --i: 3; } .js .pv-link--5 { --i: 4; } .js .pv-link--6 { --i: 5; }
-  .js .pv-rail {
-    display: block; position: absolute; left: 20px; right: calc(100% / 6 - 20px); height: 2px; background: var(--line); pointer-events: none;
-    top: 19px;
-  }
-  .js .pv-rail__fill {
-    display: block; height: 100%; background: var(--fg); transform-origin: 0 50%;
-    transform: scaleX(clamp(0, (var(--p) - .12) / .72, 1));
+@media (min-width: 1069px) {
+  /* The rail from each dot to the next, 8 px clear of both: the chain reads as one sequence on one row. */
+  .pv-link:not(:last-child)::before {
+    content: ""; position: absolute; top: 19px; left: 48px; right: -16px; height: 2px; border-radius: 1px; background: var(--line);
   }
 }
 @media (max-width: 1068px) {
   .pv-links { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 24px; }
 }
 @media (max-width: 734px) {
-  .pv-links { grid-template-columns: 1fr; gap: 28px; }
-  .pv-track { margin-top: 48px; }
+  .pv-links { grid-template-columns: 1fr; gap: 28px; margin-top: 48px; }
   .pv-link { padding: 0 0 0 56px; min-height: 40px; }
-  .pv-chain__layer { padding-block: var(--section-pad) 0; }
 }
 
 /* Verify */
@@ -90,10 +69,3 @@
 /* Helper */
 .pv-rules { display: grid; gap: 32px; }
 .pv-rules .body { margin-top: 8px; }
-
-/* Phones and short windows: no pinned scene; the chain is a plain list in its finished state. */
-@media (max-width: 734px), (max-height: 719px) {
-  .js .pv-chain { --p: 1 !important; height: auto; }
-  .js .pv-chain .scene__stage { position: static; height: auto; overflow: visible; }
-  .js .pv-chain .scene__stage > .layer { grid-area: auto; }
-}

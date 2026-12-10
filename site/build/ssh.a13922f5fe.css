@@ -51,6 +51,10 @@
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 760px) {
   .js .sh-edit .scene__stage { padding-block: var(--chrome-h) 0; }
+  /* The stage's lower part is empty once its content is drawn; the next section slides up over it (it is positioned,
+     so it paints above the scene) instead of following a screen-high empty band. The overlap stays below the content. */
+  .js .sh-edit { margin-bottom: calc(-1 * clamp(0px, 100svh - 620px, 240px)); }
+  .js .sh-edit + .section { position: relative; }
   .js .sh-edit__layout { --k: clamp(0, (var(--p) - .2) / .1, 1); }
   .js .sh-port--old { opacity: calc(1 - var(--k)); }
   .js .sh-port--new { opacity: var(--k); }

@@ -5,13 +5,14 @@
 
 .pw-icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Keep Awake: the charge falls through the night, the session bar grows towards 07:05 and stops at the limit. */
+/* Keep Awake: the charge falls through the night, the session bar grows towards 07:05 and stops at the limit. The
+   scene opens an hour into the session (--k starts above 0), so its first frame already shows a line and a bar. */
 .pw-awake { --scene-length: 280vh; }
 .pw-awake .scene__stage { padding: var(--section-pad) 0; }
-.pw-awake__layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; width: var(--content); margin-inline: auto; }
+.pw-awake__layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; width: var(--content); margin-inline: auto; }
 .pw-awake__text > * + * { margin-top: 20px; }
 .pw-awake__foot { max-width: 34em; color: var(--fg-2); }
-.pw-line { --k: clamp(0, (var(--p) - .06) / .56, 1); --r: clamp(0, (var(--p) - .66) / .14, 1); --cut: 62.4%; padding: 24px; min-width: 0; }
+.pw-line { --k: clamp(0, (var(--p) + .1) / .72, 1); --r: clamp(0, (var(--p) - .66) / .14, 1); --cut: 62.4%; padding: 24px; min-width: 0; }
 .pw-line__head { display: flex; align-items: center; gap: 14px; }
 .pw-line__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-s); background: var(--tint); color: #fff; }
 .pw-line__icon .pw-icon { width: 24px; height: 24px; }
@@ -24,9 +25,10 @@
 .pw-line__grid { stroke: var(--line); stroke-width: 1; }
 .pw-line__limit { stroke: var(--danger); stroke-width: 1.5; stroke-dasharray: 5 5; }
 .pw-line__charge { stroke: var(--safe); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-/* The charge line is drawn left to right by a cover in the card colour that shrinks towards the right edge. */
-.pw-line__cover { position: absolute; inset: -4px -4px -4px 0; background: var(--surface); transform-origin: 100% 50%; transform: scaleX(calc(1 - var(--k))); }
-.pw-line__limit-label { position: absolute; right: 0; bottom: 36px; font-size: 12px; font-weight: 600; color: var(--danger); }
+/* The charge line is drawn left to right by a cover in the card colour that shrinks towards the right edge. The line
+   ends at the cut (--cut of the width), so the cover uncovers the same share as the held bar below it. */
+.pw-line__cover { position: absolute; inset: -4px -4px -4px 0; background: var(--surface); transform-origin: 100% 50%; transform: scaleX(calc(1 - var(--k) * .624)); }
+.pw-line__limit-label { position: absolute; right: 0; bottom: calc(20% + 6px); font-size: 12px; font-weight: 600; color: var(--danger); }
 .pw-line__axis { display: flex; flex-direction: column; justify-content: space-between; margin: -6px 0; font-size: 12px; line-height: 16px; color: var(--fg-2); text-align: right; }
 .pw-line__session { position: relative; height: 14px; margin: 18px 46px 0 0; }
 .pw-line__planned { position: absolute; inset: 0; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--tint); opacity: .5; }
@@ -45,6 +47,12 @@
 .pw-line__note b { display: block; color: var(--fg); }
 @media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 720px) {
   .js .pw-awake .scene__stage { padding: var(--chrome-h) 0 0; }
+  /* Pinned, the card fills more of the screen it holds: a taller chart rather than an empty lower half. */
+  .js .pw-line__svg { height: clamp(150px, 100svh - 600px, 300px); }
+  /* The stage's lower part is empty once its content is drawn; the next section slides up over it (it is positioned,
+     so it paints above the scene) instead of following a screen-high empty band. The overlap stays below the content. */
+  .js .pw-awake { margin-bottom: -200px; }
+  .js .pw-awake + .section { position: relative; }
 }
 @media (max-width: 1068px), (max-height: 719px) {
   .js .pw-awake { --p: 1 !important; height: auto; }

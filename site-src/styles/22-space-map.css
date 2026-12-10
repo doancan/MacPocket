@@ -1,9 +1,10 @@
 /* ---- page: Space Map ---------------------------------------------------------------------------------------- */
 
-/* Space Map: folders, then files, then a duplicate pair, then three files lifted into the removal tray. */
+/* Space Map: folders, then files, then a duplicate pair, then three files lifted into the removal tray. The folders
+   are drawn from the first frame; the files fill them in as the scene starts. */
 .sm { --scene-length: 300vh; }
 .sm .scene__stage { padding-block: var(--section-pad); }
-.sm-layout { width: var(--content); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+.sm-layout { width: var(--content); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; }
 .sm-text .intro { margin-top: 20px; }
 .sm-contents { margin-top: 36px; }
 .sm-contents li {
@@ -53,15 +54,14 @@
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
   .js .sm .scene__stage { padding-block: var(--chrome-h) 0; }
-  .js .sm-l1 { --k: clamp(0, (var(--p) - .04 - var(--i) * .03) / .08, 1); opacity: var(--k); transform: scale(calc(.94 + .06 * var(--k))); }
-  .js .sm-layout.has-linked .sm-l1:not(.is-linked) { opacity: calc(var(--k) * .35); }
-  .js .sm-l2 { opacity: clamp(0, (var(--p) - .28 - var(--i) * .02) / .1, 1); }
+  .js .sm-l2 { opacity: clamp(0, (var(--p) - .06 - var(--i) * .03) / .1, 1); }
   .js .sm-dup-ring, .js .sm-dup-tag { opacity: clamp(0, (var(--p) - .46) / .06, 1); }
   .js .sm-tray { opacity: clamp(0, (var(--p) - .56) / .06, 1); }
   .js .sm-chip { --k: clamp(0, (var(--p) - var(--at)) / .08, 1); opacity: clamp(0, var(--k) * 4, 1); transform: translate(calc((1 - var(--k)) * var(--fx)), calc((1 - var(--k)) * var(--fy))); }
-  .js .sm-src-1 { opacity: calc(1 - .7 * clamp(0, (var(--p) - .64) / .08, 1)); }
-  .js .sm-src-2 { opacity: calc(1 - .7 * clamp(0, (var(--p) - .74) / .08, 1)); }
-  .js .sm-src-3 { opacity: calc(1 - .7 * clamp(0, (var(--p) - .84) / .08, 1)); }
+  /* A file lifted into the tray leaves a faint copy behind, its name faded with it. */
+  .js .sm-src-1, .js .sm-src-1 + .sm-file { opacity: calc(1 - .7 * clamp(0, (var(--p) - .64) / .08, 1)); }
+  .js .sm-src-2, .js .sm-src-2 + .sm-file { opacity: calc(1 - .7 * clamp(0, (var(--p) - .74) / .08, 1)); }
+  .js .sm-src-3, .js .sm-src-3 + .sm-file { opacity: calc(1 - .7 * clamp(0, (var(--p) - .84) / .08, 1)); }
   .js .sm-count--0 { opacity: calc(1 - clamp(0, (var(--p) - .7) * 40, 1)); }
   .js .sm-count--1 { opacity: min(clamp(0, (var(--p) - .7) * 40, 1), 1 - clamp(0, (var(--p) - .8) * 40, 1)); }
   .js .sm-count--2 { opacity: min(clamp(0, (var(--p) - .8) * 40, 1), 1 - clamp(0, (var(--p) - .9) * 40, 1)); }
@@ -78,9 +78,8 @@
 }
 
 /* Five views: one row of cards on wide screens. */
-.smv { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 64px; counter-reset: smv; }
-.smv__item { padding: 22px 20px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); counter-increment: smv; }
-.smv__item::before { content: counter(smv); display: inline-grid; place-items: center; width: 24px; height: 24px; margin-bottom: 14px; border-radius: var(--radius-xs); background: var(--tint); color: #fff; font-size: 13px; font-weight: 700; }
+.smv { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 64px; }
+.smv__item { padding: 22px 20px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
 .smv__name { font-size: 17px; line-height: 1.3; font-weight: 600; }
 .smv__item p { margin-top: 6px; color: var(--fg-2); font-size: 15px; line-height: 1.45; }
 .smv__tray { margin-top: 32px; text-align: center; color: var(--fg-2); font-size: 16px; }

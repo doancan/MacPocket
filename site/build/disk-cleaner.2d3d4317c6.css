@@ -14,8 +14,9 @@
 }
 
 /* System Data: one bar becomes eight coloured groups, which hold long enough to read, then every item moves into
-   Safe, Review or Manual. Timeline (--p): chart in .06–.12, colour .12–.18, split .18–.34, labels .28–.36, hold
-   until .54, chart out .54–.6, items in .58–.62 and fly .6–.8, column heads .66–.74. */
+   Safe, Review or Manual. The grey bar waits under the intro, so the first frame is never empty, and the names
+   arrive before the bars split, so they fill the chart's height early. Timeline (--p): intro out, chart up to the
+   top and colour .06–.14, names .1–.2, split .12–.28, hold until .54, chart out .54–.6, items in .58–.62 and fly .6–.8, column heads .66–.74. */
 .sd { --scene-length: 440vh; --stretch: 3.4; }
 .sd-seg--1, .sd-row--1 { --hue: #007aff; } .sd-seg--2, .sd-row--2 { --hue: #5856d6; } .sd-seg--3, .sd-row--3 { --hue: #af52de; }
 .sd-seg--4, .sd-row--4 { --hue: #ff2d55; } .sd-seg--5, .sd-row--5 { --hue: #ff9500; } .sd-seg--6, .sd-row--6 { --hue: #30b0c7; }
@@ -32,19 +33,22 @@
 .sd .scene__stage { padding: calc(var(--chrome-h) + 72px) 0 var(--section-pad); gap: 96px; justify-items: center; }
 .sd-intro { width: var(--text); text-align: center; }
 .sd-intro .intro { margin-top: 24px; }
+.sd-intro__slot { display: block; height: 0; }
 .sd-chart { width: min(980px, 87.5vw); }
 .sd-chart__label { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 18px; }
 .sd-chart__name { font-size: 21px; font-weight: 600; }
 .sd-chart__measured { font-size: 14px; color: var(--fg-2); text-align: right; }
 .sd-track { position: relative; height: 512px; container-type: inline-size; }
 .sd-seg {
-  --k: clamp(0, (var(--p) - .18) / .16, 1);
-  position: absolute; top: 24px; height: 28px; border-radius: 6px; background: var(--art-2); transform-origin: 0 50%;
-  transform: translate(calc(var(--left) * -1cqw * var(--k)), calc(var(--row) * 64px * var(--k))) scaleX(calc(1 + (var(--stretch) - 1) * var(--k)));
+  --k: clamp(0, (var(--p) - .12) / .16, 1);
+  --sx: calc(1 + (var(--stretch) - 1) * var(--k));
+  position: absolute; top: 24px; height: 28px; background: var(--art-2); transform-origin: 0 50%;
+  border-radius: calc(6px / var(--sx)) / 6px;   /* undoes the stretch, so the ends stay round instead of smeared */
+  transform: translate(calc(var(--left) * -1cqw * var(--k)), calc(var(--row) * 64px * var(--k))) scaleX(var(--sx));
 }
 .sd-seg::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--hue);
-  opacity: clamp(0, (var(--p) - .12) / .06, 1);
+  opacity: clamp(0, (var(--p) - .06) / .06, 1);
 }
 .sd-seg--1 { --row: 0; --left: 0; width: 24.84cqw; }
 .sd-seg--2 { --row: 1; --left: 25.04; left: 25.04cqw; width: 24.31cqw; }
@@ -56,7 +60,7 @@
 .sd-seg--8 { --row: 7; --left: 97.87; left: 97.87cqw; width: 2.13cqw; }
 .sd-row {
   position: absolute; left: 0; right: 0; top: calc(var(--row) * 64px); display: flex; gap: 12px; align-items: baseline;
-  font-size: 15px; line-height: 20px; opacity: clamp(0, (var(--p) - .28 - var(--row) * .008) / .06, 1);
+  font-size: 15px; line-height: 20px; opacity: clamp(0, (var(--p) - .1 - var(--row) * .01) / .06, 1);
 }
 .sd-row__size { color: var(--fg-2); font-variant-numeric: tabular-nums; }
 .sd-row__name::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--hue); vertical-align: .1em; }
@@ -84,8 +88,12 @@
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
   .js .sd .scene__stage { padding: var(--chrome-h) 0 0; gap: 0; }
-  .js .sd-intro { opacity: clamp(0, 1 - (var(--p) - .04) / .08, 1); transform: translateY(calc(clamp(0, (var(--p) - .04) / .08, 1) * -60px)); }
-  .js .sd-chart { opacity: calc(clamp(0, (var(--p) - .06) / .06, 1) * clamp(0, 1 - (var(--p) - .54) / .06, 1)); }
+  .js .sd-intro { opacity: clamp(0, 1 - (var(--p) - .06) / .04, 1); transform: translateY(calc(clamp(0, (var(--p) - .06) / .08, 1) * -60px)); }
+  .js .sd-intro__slot { margin-top: 72px; }
+  .js .sd-chart {
+    opacity: clamp(0, 1 - (var(--p) - .54) / .06, 1);
+    transform: translateY(calc((1 - clamp(0, (var(--p) - .06) / .08, 1)) * var(--dy, 0) * 1px));
+  }
   .js .sd-chart__label { opacity: clamp(0, 1 - (var(--p) - .5) / .04, 1); }
   .js .sd-sorted__title, .js .sd-col__head, .js .sd-col__rule, .js .sd-sorted__note, .js .sd-col::before { opacity: clamp(0, (var(--p) - .66) / .08, 1); }
   .js .sd-col { position: relative; background: transparent; }
