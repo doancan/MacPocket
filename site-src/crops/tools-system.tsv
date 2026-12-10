@@ -2,4 +2,4 @@
 # Coordinates are in render pixels; the renders are 3x (SiteFeatureScreenshotTests), so 3 px = 1 pt of the app window.
 # name	render	x	y	width	height	display width (CSS px; also written at 2x)
 # Startup Items: the items in your own folder, one turned off and one leftover.
-startup-yours-{lang}-{theme}	startup-items-{lang}-{theme}.png	73	386	2855	620	1200
+startup-yours-{lang}-{theme}	startup-items-{lang}-{theme}.png	30	386	2940	640	1200

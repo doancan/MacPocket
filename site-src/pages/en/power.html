@@ -63,7 +63,7 @@
       <div class="split wrap">
         <div class="lockup" data-reveal>
           <h2 class="headline" id="pw-rules-title">Start it by hand, or let conditions start it</h2>
-          <p class="intro">Choose a duration in the Power page or the menu bar and press Start; a right click on the menu bar item starts or stops it with the last duration.</p>
+          <p class="intro">Choose a duration in Power Center or the menu bar and press Start; a right click on the menu bar item starts or stops it with the last duration.</p>
           <ul class="pw-facts">
             <li><b>Conditional keep awake</b> starts when one of the apps you choose is running, an external display is connected or the Mac is on mains power: all conditions, or at least one.</li>
             <li><b>Keep the display on too</b> applies to the running session right away.</li>
@@ -147,6 +147,12 @@
             <div><dt>Repeating schedule</dt><dd>Weekdays 07:30 wake or power on</dd><dd>Every day 23:30 sleep</dd></div>
             <div><dt>One-time events</dt><dd>Sat 09:00 wake</dd></div>
           </dl>
+          <div class="pw-sched__week" aria-hidden="true">
+            <span></span><span class="pw-sched__day">Mon</span><span class="pw-sched__day">Tue</span><span class="pw-sched__day">Wed</span><span class="pw-sched__day">Thu</span><span class="pw-sched__day">Fri</span><span class="pw-sched__day">Sat</span><span class="pw-sched__day">Sun</span>
+            <b>Wake</b><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i><i class="is-once"></i><i></i>
+            <b>Sleep</b><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i>
+          </div>
+          <p class="pw-sched__legend" aria-hidden="true"><i class="is-on"></i>Repeats<i class="is-once"></i>One time</p>
           <p class="pw-fan__status">One event to wake or power on and one to sleep or shut down repeat on the days you pick, plus one-time events. Saving asks for an administrator password.</p>
         </figure>
       </div>

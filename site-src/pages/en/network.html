@@ -41,8 +41,6 @@
       <symbol id="nw-g-check" viewBox="0 0 24 24"><path d="m6.5 12.5 3.5 3.5 7.5-8"/></symbol>
       <symbol id="nw-g-warn" viewBox="0 0 24 24"><path d="M12 7v6M12 16.8h.01"/></symbol>
       <symbol id="nw-g-cross" viewBox="0 0 24 24"><path d="m8 8 8 8M16 8l-8 8"/></symbol>
-      <symbol id="nw-g-chevron" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></symbol>
-      <symbol id="nw-g-chevron-left" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></symbol>
       <symbol id="nw-g-bell" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5zM10 20.5h4"/></symbol>
       <symbol id="nw-g-shortcut" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="m9.5 8.5 5 3.5-5 3.5"/></symbol>
       <symbol id="nw-g-down" viewBox="0 0 24 24"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/></symbol>
@@ -357,8 +355,7 @@
         <h2 class="headline" id="nw-more-title">Local network, speed and the rest</h2>
         <p class="intro">Local Network, the speed test, the hosts file and which apps may connect.</p>
       </div>
-      <div class="gallery" data-gallery>
-        <ul class="gallery__track" tabindex="0" aria-label="More Network tabs">
+      <ul class="nw-tiles" aria-label="More Network tabs">
           <li class="nw-tile">
             <div class="nw-tile__art" aria-hidden="true">
               <ul class="nw-lan">
@@ -411,12 +408,9 @@
               <p>Allow or block new network connections by signed application identity. Needs the MacPocket network extension approved in System Settings.</p>
             </div>
           </li>
-        </ul>
-        <div class="gallery__controls">
-          <p class="note nw-more__note">Devices, speeds, hosts and rules are samples.</p>
-          <button class="paddle needs-js" type="button" data-gallery-previous aria-label="Previous tabs"><svg aria-hidden="true"><use href="#nw-g-chevron-left"/></svg></button>
-          <button class="paddle needs-js" type="button" data-gallery-next aria-label="Next tabs"><svg aria-hidden="true"><use href="#nw-g-chevron"/></svg></button>
-        </div>
+      </ul>
+      <div class="wrap">
+        <p class="note nw-more__note">Devices, speeds, hosts and rules are samples.</p>
       </div>
     </section>
 

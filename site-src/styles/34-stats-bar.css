@@ -138,8 +138,12 @@
 }
 
 /* Modules: two panels of the app, then the seventeen in two groups. */
-.sb-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 320px)); justify-content: center; gap: 40px; margin-top: 64px; }
-.sb-panel { min-width: 0; }
+.sb-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px 56px; margin-top: 64px; }
+.sb-panel { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 32px; align-items: start; min-width: 0; }
+.sb-panel .sb-panel__text { display: grid; gap: 8px; margin: 0; padding-top: 24px; text-align: left; }
+.sb-panel .sb-panel__text .body { color: var(--fg-2); font-size: 17px; }
+@media (max-width: 1068px) { .sb-panels { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 734px) { .sb-panel { grid-template-columns: minmax(0, 1fr); } .sb-panel .sb-panel__text { padding-top: 0; } }
 .sb-groups { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 56px; margin-top: 72px; }
 .sb-list { display: grid; margin-top: 16px; }
 .sb-list li { display: grid; gap: 2px; padding: 14px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.45; }
@@ -147,7 +151,7 @@
 .sb-list span { color: var(--fg-2); }
 .sb-list span > a { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
 @media (max-width: 1068px) { .sb-groups { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 734px) { .sb-panels { grid-template-columns: minmax(0, 1fr); gap: 32px; } .sb-groups { margin-top: 56px; } }
+@media (max-width: 734px) { .sb-groups { margin-top: 56px; } }
 
 /* ==== AI Quotas (from Developer): remaining quota counts down; one session crosses its threshold ============= */
 .dv-quota { --p: 1; padding: 28px; }

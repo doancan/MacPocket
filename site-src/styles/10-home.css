@@ -183,17 +183,22 @@ main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, 
 
 /* Chapters: one question per card, each answered by a page of the site. */
 .chapters .gallery__controls { margin-bottom: 20px; }
+.chapters__grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; width: var(--content); margin: 0 auto; padding: 0; overflow: visible;
+}
+@media (max-width: 1068px) { .chapters__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 734px) { .chapters__grid { grid-template-columns: minmax(0, 1fr); } }
 .chapters__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px 80px; width: var(--content); margin: 0 auto 48px; }
 .chapters__head .intro { max-width: 30em; }
 .chapter {
-  position: relative; display: grid; grid-template-rows: auto 1fr; width: clamp(300px, 30vw, 400px); border-radius: var(--radius-m);
+  position: relative; display: grid; grid-template-rows: auto 1fr; min-width: 0; border-radius: var(--radius-m);
   background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); overflow: hidden;
 }
 .chapter__visual { height: 260px; display: grid; place-items: center; background: var(--art-bg); }
 .chapter__visual svg { width: 100%; height: 100%; }
 .chapter__visual picture, .chapter__visual img { width: 100%; }
-.chapter__text { display: grid; align-content: start; gap: 10px; padding: 28px 30px 32px; }
-.chapter__question { font-size: 24px; line-height: 1.17; font-weight: 600; letter-spacing: .004em; }
+.chapter__text { display: grid; align-content: start; gap: 10px; padding: 24px 24px 28px; }
+.chapter__question { font-size: 21px; line-height: 1.17; font-weight: 600; letter-spacing: .004em; }
 .chapter__question a { color: inherit; }
 .chapter__question a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .chapter__question a:hover { text-decoration: none; }

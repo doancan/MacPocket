@@ -16,7 +16,7 @@
 
 .sh-edit { --scene-length: 300vh; }
 .sh-edit .scene__stage { padding-block: var(--section-pad); }
-.sh-edit__layout { width: var(--content); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+.sh-edit__layout { width: var(--content); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
 .sh-edit__text .intro { margin-top: 20px; }
 .sh-review { margin-top: 28px; padding: 16px 20px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
 .sh-review__title { font-size: 15px; font-weight: 600; }
@@ -100,7 +100,7 @@
 
 .sh-move { --scene-length: 340vh; }
 .sh-move .scene__stage { padding-block: var(--section-pad); }
-.sh-move__layout { width: var(--content); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+.sh-move__layout { width: var(--content); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
 .sh-move__text .intro { margin-top: 20px; }
 .sh-move__text .note { margin-top: 20px; }
 .sh-steps { display: grid; gap: 8px; margin-top: 24px; }

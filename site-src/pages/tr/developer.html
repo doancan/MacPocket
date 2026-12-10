@@ -217,13 +217,29 @@
     </section>
 
     <section class="section alt dv-more" id="more" aria-labelledby="dv-more-title">
-      <div class="wrap--text">
+      <div class="wrap">
         <h2 class="title" id="dv-more-title">İlgili sayfalar</h2>
         <ul class="dv-more__list">
-        <li><a class="more" href="{{url:disk-cleaner}}#system-data">Disk Temizleyici’de geliştirici verisi</a><p class="small">Boştaki projelerin build klasörleri, eski simülatör çalışma zamanları, Docker imajları ve kullanılmayan Gradle sürümleri; her biri Güvenli, İncele ya da Elle olarak işaretlenir.</p></li>
-        <li><a class="more" href="{{url:network}}#ports">Port Yöneticisi’nde geliştirme sunucuları</a><p class="small">Çalışan bir geliştirme sunucusunu adresi ve QR koduyla telefonunda aç.</p></li>
-        <li><a class="more" href="{{url:ssh}}">SSH Yöneticisi</a><p class="small">ssh_config’i tek yorum satırını kaybetmeden düzenle, sunucuları sına, kurulumunu yeni bir Mac’e taşı.</p></li>
-        <li><a class="more" href="{{url:stats-bar}}">İstatistik Çubuğu’nda AI kotaları</a><p class="small">Claude, Codex ve Grok limitleri menü çubuğunda diğer ölçümlerinin yanında.</p></li>
+          <li class="card dv-rel">
+            <span class="ptile ptile--md t-disk-cleaner" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-disk-cleaner"/></svg></span>
+            <h3 class="dv-rel__title"><a href="{{url:disk-cleaner}}#system-data">Disk Temizleyici’de geliştirici verisi</a></h3>
+            <p class="small">Boştaki projelerin build klasörleri, eski simülatör çalışma zamanları, Docker imajları ve kullanılmayan Gradle sürümleri; her biri Güvenli, İncele ya da Elle olarak işaretlenir.</p>
+          </li>
+          <li class="card dv-rel">
+            <span class="ptile ptile--md t-network" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-network"/></svg></span>
+            <h3 class="dv-rel__title"><a href="{{url:network}}#ports">Port Yöneticisi’nde geliştirme sunucuları</a></h3>
+            <p class="small">Çalışan bir geliştirme sunucusunu adresi ve QR koduyla telefonunda aç.</p>
+          </li>
+          <li class="card dv-rel">
+            <span class="ptile ptile--md t-ssh" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ssh"/></svg></span>
+            <h3 class="dv-rel__title"><a href="{{url:ssh}}">SSH Yöneticisi</a></h3>
+            <p class="small">ssh_config’i tek yorum satırını kaybetmeden düzenle, sunucuları sına, kurulumunu yeni bir Mac’e taşı.</p>
+          </li>
+          <li class="card dv-rel">
+            <span class="ptile ptile--md t-stats-bar" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-stats-bar"/></svg></span>
+            <h3 class="dv-rel__title"><a href="{{url:stats-bar}}">İstatistik Çubuğu’nda AI kotaları</a></h3>
+            <p class="small">Claude, Codex ve Grok limitleri menü çubuğunda diğer ölçümlerinin yanında.</p>
+          </li>
         </ul>
       </div>
     </section>

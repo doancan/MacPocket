@@ -9,7 +9,7 @@
 .pv-link { --k: 1; position: relative; padding-top: 56px; }
 .pv-link__dot {
   position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
-  background: var(--fg); color: var(--bg); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums;
+  background: var(--tint-ink); color: var(--bg); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .pv-link__name { font-size: 19px; line-height: 1.2; font-weight: 600; letter-spacing: .004em; }
 .pv-link__text { margin-top: 8px; font-size: 14px; line-height: 1.43; color: var(--fg-2); }
