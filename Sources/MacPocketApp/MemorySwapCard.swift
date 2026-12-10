@@ -259,7 +259,7 @@ enum MemoryBreakdown {
         parts.append(.init(title: String(localized: "Sıkıştırılmış"), bytes: take(system.compressedMemoryBytes), color: .pink))
         if let cached = system.cachedFilesBytes {
             parts.append(.init(title: String(localized: "Önbellekteki dosyalar"), bytes: take(cached), color: .teal))
-            parts.append(.init(title: String(localized: "Boş"), bytes: remaining, color: Color.secondary.opacity(0.35)))
+            parts.append(.init(title: String(localized: "Memory.legend.free", defaultValue: "Boş"), bytes: remaining, color: Color.secondary.opacity(0.35)))
         } else {
             parts.append(.init(title: String(localized: "Önbellek ve boş"), bytes: remaining, color: Color.secondary.opacity(0.35)))
         }
