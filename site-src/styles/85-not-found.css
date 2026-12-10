@@ -1,1 +1,1 @@
-.not-found { min-height: 60vh; display: grid; place-content: center; gap: 20px; text-align: center; }
+.not-found { min-height: calc(100vh - 360px); display: grid; place-content: center; gap: 20px; text-align: center; }

@@ -269,7 +269,7 @@
 .nw-chart__title { font-size: 17px; font-weight: 600; }
 .nw-chart__title span { margin-left: 6px; font-weight: 400; color: var(--fg-2); }
 .nw-chart__bars { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
-.nw-bar { --k: clamp(0, (var(--p) - .05 - var(--n) * .03) / .35, 1); position: relative; height: 270px; }
+.nw-bar { --k: clamp(0, (var(--p) - .02 - var(--n) * .02) / .2, 1); position: relative; height: 270px; }
 .nw-bar i {
   position: absolute; left: 0; right: 0; bottom: 28px; height: 180px; border-radius: 6px 6px 2px 2px; background: var(--art-2);
   transform-origin: 50% 100%; transform: scaleY(calc(var(--h) * var(--k)));

@@ -407,10 +407,26 @@
     });
   }
 
+  /* ---- crops: a crop that overflows (a phone) can be scrolled from the keyboard ---------------------------- */
+
+  function setupCrops() {
+    var crops = all("[data-crop]");
+    if (!crops.length) return;
+    function update() {
+      crops.forEach(function (crop) {
+        if (crop.scrollWidth > crop.clientWidth + 1) crop.setAttribute("tabindex", "0");
+        else crop.removeAttribute("tabindex");
+      });
+    }
+    update();
+    window.addEventListener("resize", update);
+    crops.forEach(function (crop) { var img = crop.querySelector("img"); if (img) img.addEventListener("load", update); });
+  }
+
   // Modules run in this order on DOMContentLoaded. A page file adds its own with modules.push([name, setup]).
   var modules = [
     ["scenes", setupScenes], ["flip", setupFlips], ["scrub counts", setupScrubCounts], ["reveal", setupReveals],
     ["count", setupCounts], ["live", setupLive], ["gallery", setupGalleries], ["ribbon", setupRibbon],
     ["filters", setupFilters], ["disclosures", setupDisclosures], ["linked highlight", setupLinkedHighlight],
-    ["answers", setupAnswers]
+    ["answers", setupAnswers], ["crops", setupCrops]
   ];

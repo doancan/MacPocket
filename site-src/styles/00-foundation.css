@@ -321,3 +321,10 @@ html:not(.js) .mini-snap { transform: none; opacity: 1; }
 .closing__icon { width: 96px; height: 96px; margin: 0 auto 28px; }
 .closing .actions { margin-top: 36px; }
 .closing .note { margin-top: 28px; }
+
+/* A crop of an app render keeps the app's text size on a phone: it scrolls sideways at its own width instead of
+   shrinking to a few pixels per letter. main.js makes it focusable while it overflows, for keyboard scrolling. */
+@media (max-width: 734px) {
+  picture[data-crop] { display: block; overflow-x: auto; overscroll-behavior-x: contain; }
+  picture[data-crop] img { width: auto !important; max-width: none; }
+}

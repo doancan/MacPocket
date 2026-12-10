@@ -24,8 +24,13 @@
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) {
   .js .pv-chain__layer { padding-block: calc(var(--ribbon-h) + 24px) 0; }
   .js .pv-track { margin-top: 56px; }
-  .js .pv-link { --k: clamp(0, (var(--p) - .12 - var(--i) * .13) / .1, 1); opacity: calc(.3 + .7 * var(--k)); }
-  .js .pv-link__dot { transform: scale(calc(.8 + .2 * var(--k))); }
+  /* The checked link is marked by its numbered dot, drawn above the rail; the copy stays fully legible. */
+  .js .pv-link { --k: clamp(0, (var(--p) - .12 - var(--i) * .13) / .1, 1); }
+  .js .pv-link__dot {
+    z-index: 1; transform: scale(calc(.8 + .2 * var(--k)));
+    background: color-mix(in srgb, var(--fg) calc(var(--k) * 100%), var(--surface-2));
+    color: color-mix(in srgb, var(--bg) calc(var(--k) * 100%), var(--fg-2));
+  }
   .js .pv-link--1 { --i: 0; } .js .pv-link--2 { --i: 1; } .js .pv-link--3 { --i: 2; }
   .js .pv-link--4 { --i: 3; } .js .pv-link--5 { --i: 4; } .js .pv-link--6 { --i: 5; }
   .js .pv-rail {

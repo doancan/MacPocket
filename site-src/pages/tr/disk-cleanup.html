@@ -103,7 +103,7 @@
           <p class="note sd-sorted__note">Bir geliştiricinin Mac’inden örnek döküm. Boyutlar her Mac’te farklıdır; bu sayfadaki rakamlar örnektir.</p>
         </div>
       </div>
-      <p class="visually-hidden">Animasyon: gri Sistem Verisi çubuğu, Disk Temizleyici’nin ölçtüğü sekiz gruba ayrılır: Yapay zekâ modelleri ve araçları 14,2 GB, Paket yöneticileri 13,9 GB, Geliştirici araçları 11,5 GB, Xcode 6,8 GB, Uygulama verileri ve önbellekleri 4,8 GB, Android 2,4 GB, Simülatörler 1,9 GB, Günlükler ve tanılama 1,2 GB. Kalemleri ardından aşağıda listelenen üç sütuna geçer.</p>
+      <p class="visually-hidden">Animasyon: Sistem Verisi çubuğu, Disk Temizleyici’nin ölçtüğü sekiz renkli gruba ayrılır: Yapay zekâ modelleri ve araçları 14,2 GB, Paket yöneticileri 13,9 GB, Geliştirici araçları 11,5 GB, Xcode 6,8 GB, Uygulama verileri ve önbellekleri 4,8 GB, Android 2,4 GB, Simülatörler 1,9 GB, Günlükler ve tanılama 1,2 GB. Kalemleri ardından aşağıda listelenen üç sütuna geçer.</p>
     </section>
 
     <section class="section section--tight-top cleaner-section" id="explorer" aria-labelledby="explorer-title">
@@ -112,9 +112,9 @@
         <p class="intro">Disk Temizleyici her kalemi adıyla anar, nasıl geri geldiğini söyler ve çalıştıracağı komutu gösterir. <strong>Güvenli satırlar, kaldırmadan hemen önce yeniden denetlenir.</strong></p>
       </div>
       <figure class="app-crop app-crop--wide" data-reveal>
-        <picture>
-          <source type="image/avif" media="(prefers-color-scheme: dark)" srcset="/assets/disk-summary-tr-dark-980.avif 980w, /assets/disk-summary-tr-dark-1960.avif 1960w" sizes="(max-width: 1120px) 87.5vw, 980px">
-          <source type="image/avif" srcset="/assets/disk-summary-tr-light-980.avif 980w, /assets/disk-summary-tr-light-1960.avif 1960w" sizes="(max-width: 1120px) 87.5vw, 980px">
+        <picture data-crop>
+          <source type="image/avif" media="(prefers-color-scheme: dark)" srcset="/assets/disk-summary-tr-dark-980.avif 980w, /assets/disk-summary-tr-dark-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px">
+          <source type="image/avif" srcset="/assets/disk-summary-tr-light-980.avif 980w, /assets/disk-summary-tr-light-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px">
           <img src="/assets/disk-summary-tr-light.png" width="980" height="94" alt="MacPocket’te Disk Temizleyici: 56,7 GB ölçüldü, 21,4 GB şimdi temizlenebilir, 428 GB boş; çubuk Güvenli 21,4 GB, İncele 23,8 GB ve Elle 11,5 GB olarak bölünmüş" loading="lazy" decoding="async">
         </picture>
         <figcaption class="note">Disk Temizleyici, aynı örnek</figcaption>
@@ -261,10 +261,10 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
         </div>
         <div class="report" data-reveal>
           <p class="report__title">Güvenlileri Temizle sonrası</p>
-          <p class="report__row"><svg aria-hidden="true"><use href="#g-check"/></svg><span>Xcode caches</span><span class="report__state">Kaldırıldı, 6,8 GB</span></p>
-          <p class="report__row"><svg aria-hidden="true"><use href="#g-check"/></svg><span>npm cache</span><span class="report__state">Kaldırıldı, 4,3 GB</span></p>
-          <p class="report__row report__row--skip"><svg aria-hidden="true"><use href="#g-skip"/></svg><span>Simulator caches</span><span class="report__state">Taramadan sonra kullanıldı; silinmedi.</span></p>
-          <p class="report__row"><svg aria-hidden="true"><use href="#g-check"/></svg><span>User logs</span><span class="report__state">Kaldırıldı, 1,2 GB</span></p>
+          <p class="report__row"><svg aria-hidden="true"><use href="#g-check"/></svg><span>Xcode önbellekleri</span><span class="report__state">Kaldırıldı, 6,8 GB</span></p>
+          <p class="report__row"><svg aria-hidden="true"><use href="#g-check"/></svg><span>npm önbelleği</span><span class="report__state">Kaldırıldı, 4,3 GB</span></p>
+          <p class="report__row report__row--skip"><svg aria-hidden="true"><use href="#g-skip"/></svg><span>Simülatör önbellekleri</span><span class="report__state">Taramadan sonra kullanıldı; silinmedi.</span></p>
+          <p class="report__row"><svg aria-hidden="true"><use href="#g-check"/></svg><span>Kullanıcı günlükleri</span><span class="report__state">Kaldırıldı, 1,2 GB</span></p>
         </div>
       </div>
       <ul class="points wrap" data-reveal>
@@ -427,9 +427,9 @@ rm -rf -- /Users/demo/Library/Caches/org.swift.swiftpm/*</code></pre></div>
           <p class="note">Kaldırma kalıcıdır; MacPocket uygulamaları Çöp’e taşımaz.</p>
         </div>
         <div class="plan" data-scrub>
-          <picture class="plan__crop">
-            <source type="image/avif" media="(prefers-color-scheme: dark)" srcset="/assets/uninstall-plan-tr-dark-720.avif 720w, /assets/uninstall-plan-tr-dark-1440.avif 1440w" sizes="(max-width: 1068px) 87.5vw, 640px">
-            <source type="image/avif" srcset="/assets/uninstall-plan-tr-light-720.avif 720w, /assets/uninstall-plan-tr-light-1440.avif 1440w" sizes="(max-width: 1068px) 87.5vw, 640px">
+          <picture class="plan__crop" data-crop>
+            <source type="image/avif" media="(prefers-color-scheme: dark)" srcset="/assets/uninstall-plan-tr-dark-720.avif 720w, /assets/uninstall-plan-tr-dark-1440.avif 1440w" sizes="(max-width: 734px) 720px, (max-width: 1068px) 87.5vw, 640px">
+            <source type="image/avif" srcset="/assets/uninstall-plan-tr-light-720.avif 720w, /assets/uninstall-plan-tr-light-1440.avif 1440w" sizes="(max-width: 734px) 720px, (max-width: 1068px) 87.5vw, 640px">
             <img src="/assets/uninstall-plan-tr-light.png" width="720" height="146" alt="Kaldırıcının Pixel Editor 4.2.1 için kaldırma planı: çalışan süreç bulunamadı, kaldırma başlamadan önce yeniden denetlendi" loading="lazy" decoding="async">
           </picture>
           <div class="plan__body">

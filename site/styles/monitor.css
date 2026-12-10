@@ -149,7 +149,7 @@
 
 /* Memory: the real card, cropped. */
 .mn-crop { width: min(980px, 87.5vw); margin: 64px auto 0; }
-.mn-crop img { width: 100%; border-radius: var(--radius-m); box-shadow: 0 0 0 1px var(--line); }
+.mn-crop img { width: 100%; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
 .mn-crop figcaption { margin-top: 12px; text-align: center; }
 
 /* Processes: a flat list folds into apps, the simulator stands out, a notification names it. The finished layout
@@ -306,7 +306,6 @@
 .mn-g1 { --s: 944; --k: clamp(0, (var(--p) - .04) / .12, 1); } .mn-g2 { --s: 837; --k: clamp(0, (var(--p) - .16) / .12, 1); }
 .mn-g3 { --s: 893; --k: clamp(0, (var(--p) - .28) / .12, 1); } .mn-g4 { --s: 977; --k: clamp(0, (var(--p) - .4) / .12, 1); }
 .mn-g5 { --s: 919; --k: clamp(0, (var(--p) - .52) / .12, 1); }
-.mn-grp { opacity: calc(.35 + .65 * clamp(0, var(--k) * 4, 1)); }
 .mn-score__chips { --t: clamp(0, (var(--p) - .76) / .1, 1); display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); opacity: var(--t); }
 .mn-score__chips span { padding: 4px 12px; border-radius: 980px; background: var(--surface-2); font-size: 13px; color: var(--fg); }
 .mn-score__legend { margin-top: 14px; font-size: 12px; color: var(--fg-2); }

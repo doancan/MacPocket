@@ -4,7 +4,7 @@
 .hero .scene__stage { padding: calc(var(--ribbon-h) + 40px) 0 72px; gap: 48px; justify-items: center; }
 .hero__copy { width: var(--text); text-align: center; position: relative; z-index: 3; }
 .hero__eyebrow { margin-bottom: 16px; font-size: 17px; font-weight: 600; color: var(--fg-2); }
-.hero__eyebrow a { color: inherit; }
+main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, so no underline */
 .hero__title { margin-inline: auto; max-width: 22ch; }
 .hero__intro { margin: 24px auto 0; max-width: 34em; }
 .hero__copy .actions { margin-top: 32px; }
@@ -114,7 +114,14 @@
 .hero__caption .note { font-size: 14px; color: var(--fg-2); }
 .hero__pause { display: flex; justify-content: center; }
 
-@media (prefers-reduced-motion: no-preference) {
+/* The hero scene plays from 735 px up. On a phone it is the finished layout in page flow (headline, readings,
+   window, caption), like with reduced motion: a pinned stage that small spends most of its length half-built. */
+@media (max-width: 734px) {
+  .js .hero { height: auto; }
+  .js .hero .scene__stage { position: relative; height: auto; overflow: visible; }
+  .js .hero .scene__stage > .layer { grid-area: auto; }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 735px) {
   .js .hero .scene__stage { padding: 0; gap: 0; }
   .js .hero__copy {
     align-self: start; margin-top: calc(var(--ribbon-h) + 7vh);
@@ -157,16 +164,6 @@
   .js .hero .screen { align-self: center; margin-top: calc(var(--ribbon-h) * .5); }
   /* The readings move from the first frame, so their pause button is visible (and reachable) for the whole scene. */
   .js .hero__pause { align-self: end; justify-self: end; margin: 0 calc((100vw - var(--content)) / 2) 4vh 0; z-index: 5; }
-}
-@media (prefers-reduced-motion: no-preference) and (max-width: 734px) {
-  .js .hero { --scene-length: 280vh; }
-  .js .slab { display: grid; grid-template-columns: repeat(2, auto); gap: 20px 40px; margin-bottom: 9vh; font-size: 40px; }
-  .js .hero__copy { margin-top: calc(var(--ribbon-h) + 64px); }
-  .js .hero__pause { align-self: start; margin: calc(var(--ribbon-h) + 12px) calc((100vw - var(--content)) / 2) 0 0; }
-  /* On a phone the screen sits just under the pause button instead of floating mid-stage, and its six tiles
-     arrive sooner, so the scene spends its length on the finished window. */
-  .js .hero .screen { align-self: start; margin-top: calc(var(--ribbon-h) + 60px); }
-  .js .tile { --k: clamp(0, (var(--p) - .36 - var(--row, 0) * .05 - var(--col, 0) * .015) / .07, 1); }
 }
 /* Cascade order of the tiles: row by row, left to right. */
 .tile:nth-child(4n+2) { --col: 1; } .tile:nth-child(4n+3) { --col: 2; } .tile:nth-child(4n+4) { --col: 3; }

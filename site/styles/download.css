@@ -34,7 +34,8 @@
 .dl-step--1 { --on: clamp(0, (var(--p) - .02) / .06, 1); }
 .dl-step--2 { --on: clamp(0, (var(--p) - .3) / .06, 1); }
 .dl-step--3 { --on: clamp(0, (var(--p) - .64) / .06, 1); }
-.dl-step { opacity: calc(.32 + .68 * var(--on)); }
+/* The step being shown is marked by its number; the copy stays fully legible throughout. */
+.dl-step__n { opacity: calc(.35 + .65 * var(--on)); transform: scale(calc(.86 + .14 * var(--on))); }
 
 .dl-art { container-type: inline-size; width: 100%; }
 .dl-desk {
