@@ -94,3 +94,27 @@ daemons, Jupyter kernels, local model servers (Ollama, LM Studio) and container 
 Consequences: the argument read costs one `sysctl` per new `java`/`python` run, inside the guard's measured pass.
 Docker's and OrbStack's guests run in Apple's `com.apple.Virtualization.VirtualMachine` service under `/System`, which
 stays outside the guard; a Docker finding counts and shows only Docker's own processes, not the guest's CPU or memory.
+
+## Amendment: attended terminals and honest findings
+
+A Claude Code session someone was working in was listed as "possibly forgotten", and the confirmation did not say
+that Stop would end the work in their terminal tab. Busy CPU with no window in front of it is not enough to call work
+forgotten.
+
+- **Typing is attention.** macOS stamps a terminal device's access time when it is read (input) and its modification
+  time when it is written (output), as `w` shows. The sampler reads each of the person's processes' controlling
+  terminal (`e_tdev`, with `PROC_FLAG_CONTROLT`) and stats each device once per pass; only the access time is used, so
+  a dev server that keeps printing logs is not attended. A group's terminals are its members' and its nearest
+  ancestor's that has one: what an agent session starts runs without a terminal, the session does not. A tree
+  reparented to launchd has none, since the device number it remembers may be a new tab's.
+- **Attention holds the report back, it does not reset the measurement.** The attention window is the busy window, so
+  a group is reported when it was busy for the window and nobody typed in its terminal for the window: the same moment
+  a reset would report it, but with the busy stretch it really had.
+- **The title names what is busy.** Rows and notifications show the executable with the most CPU summed over its
+  processes ("swift-frontend" under "swift-build"); the finding's `title` still names the root, and the exemption, the
+  history and the stop confirmation's title use it, since Stop ends the root's tree. Rows say where the work runs
+  ("Ghostty içindeki Claude Code oturumunda") and when someone last typed in its terminal.
+- **Stop says what ends.** The confirmation counts the processes of the last pass and names the most numerous (the
+  stopper reads the tree again, so what started since stops too). Work in a terminal, an agent session or an app
+  someone uses is confirmed with a plain alert, without "Don't ask again", and its notification offers no Stop; it is
+  never stopped automatically.

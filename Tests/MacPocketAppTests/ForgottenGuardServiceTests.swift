@@ -48,6 +48,8 @@ final class ForgottenFakeSampler: ForgottenSampling {
     let world: ForgottenFakeWorld
     let clock: ForgottenFakeClock
     var apps: [Int32: String] = [:]
+    var terminals: [Int32: UInt32] = [:]
+    var terminalInput: [UInt32: Date] = [:]
     var samples = 0
 
     init(world: ForgottenFakeWorld, clock: ForgottenFakeClock) {
@@ -58,7 +60,8 @@ final class ForgottenFakeSampler: ForgottenSampling {
     func sample() async -> ForgottenSample? {
         samples += 1
         let context = ForgottenContext(onBattery: false, visibleAppPIDs: Set(apps.keys), appNames: apps, protectedPaths: [],
-                                       simulatorAppName: nil, xcodeName: nil, ownPID: 2, currentUserID: ForgottenFakeWorld.user)
+                                       simulatorAppName: nil, xcodeName: nil, ownPID: 2, currentUserID: ForgottenFakeWorld.user,
+                                       controllingTerminals: terminals, terminalLastInput: terminalInput)
         return ForgottenSample(snapshot: world.snapshot(at: clock.now), simulators: [], context: context, costSeconds: 0.002)
     }
 }
@@ -189,7 +192,34 @@ final class ForgottenGuardServiceTests: XCTestCase {
         await ticks(service, 10)
         XCTAssertEqual(service.findings.first?.supervisor, "Terminal")
         XCTAssertEqual(notifier.kinds(), [.finding])
+        XCTAssertFalse(notifier.posted[0].canStop, "Stop only from the app, after the warning that says what ends")
         XCTAssertTrue(world.sent.isEmpty)
+    }
+
+    /// Someone typing in the tab keeps the work off the list and out of notifications; once nobody has typed for the
+    /// window it is reported, and still never stopped automatically.
+    func testWorkInATabSomeoneTypesInIsAttended() async {
+        world.add(300, parent: 1, path: "/Applications/Ghostty.app/Contents/MacOS/ghostty")
+        world.add(302, parent: 300, path: "/bin/zsh")
+        world.add(600, parent: 302, path: "/opt/homebrew/bin/claude", cpu: 3)
+        world.add(601, parent: 600, path: "/bin/zsh")
+        world.add(602, parent: 601, path: "/usr/bin/swift-build", cpu: 90)
+        sampler.apps = [300: "Ghostty"]
+        sampler.terminals = [302: 4, 600: 4]
+        let service = service { $0.policies[.buildTool] = .auto }
+        for _ in 0..<12 {
+            sampler.terminalInput = [4: clock.now - 30]
+            await ticks(service, 1)
+        }
+        XCTAssertTrue(service.findings.isEmpty)
+        XCTAssertTrue(notifier.posted.isEmpty)
+
+        await ticks(service, 6)
+        XCTAssertEqual(service.findings.map(\.title), ["swift-build"])
+        XCTAssertEqual(service.findings.first?.supervisor, "claude")
+        XCTAssertFalse(notifier.posted[0].canStop)
+        await ticks(service, 5)
+        XCTAssertTrue(world.sent.isEmpty, "never stopped automatically")
     }
 
     func testStopFromANotificationHoursLaterReChecksTheProcess() async {
