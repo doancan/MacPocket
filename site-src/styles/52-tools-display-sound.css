@@ -2,8 +2,6 @@
 /* Classes start with tl- (they came from the Tools page). Volume Mixer is a crop of the app; Grab from Screen is
    scrubbed as the section passes; the rest are static cards. */
 
-.tl-head { max-width: 760px; }
-.tl-head .intro { margin-top: 18px; }
 .tl-crop { margin-top: 48px; }
 .tl-crop [data-crop], .tl-crop picture { display: block; }
 .tl-crop img { display: block; max-width: 100%; height: auto; border-radius: var(--radius-m); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
@@ -11,9 +9,10 @@
 
 /* ---- Volume Mixer ------------------------------------------------------------------------------------------ */
 
-.tl-mix__in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+/* First under the page header: the heading starts level with the crop, not centred against it, so the first screen
+   has no empty band between the header and the words. */
+.tl-mix__in { align-items: start; }
 .tl-mix__crop { margin-top: 0; }
-@media (max-width: 1068px) { .tl-mix__in { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
 
 /* ---- Grab from Screen: a selection becomes text, a link and a colour ---------------------------------------- */
 

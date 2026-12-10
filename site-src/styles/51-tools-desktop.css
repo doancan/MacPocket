@@ -2,8 +2,6 @@
 /* Classes start with tl- (they came from the Tools page). Window Switcher is pinned; Menu Bar Organizer is
    scrubbed in passing; the rest are static cards. */
 
-.tl-head { max-width: 760px; }
-.tl-head .intro { margin-top: 18px; }
 .tl-crop { margin-top: 48px; }
 .tl-crop [data-crop], .tl-crop picture { display: block; }
 .tl-crop img { display: block; max-width: 100%; height: auto; border-radius: var(--radius-m); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
@@ -132,7 +130,7 @@ html:not(.js) .tl-sw .scene__stage { padding-top: var(--section-pad); }
 .tl-mbo__apple { width: 12px; height: 14px; border-radius: 40% 40% 50% 50%; background: var(--fg); flex: none; }
 .tl-mbo__icons { display: flex; align-items: center; gap: 14px; flex: none; }
 .tl-mbo__i { width: 16px; height: 16px; border-radius: 5px; background: var(--icon); }
-.tl-mbo__ctl { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--tint) 16%, transparent); color: var(--tint-ink); font-size: 12px; font-weight: 600; }
+.tl-mbo__ctl { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--tint) 10%, transparent); color: var(--tint-ink); font-size: 12px; font-weight: 600; }
 .tl-mbo__ctl svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tl-mbo__sys { width: 44px; height: 12px; border-radius: 3px; background: linear-gradient(90deg, var(--fg-2) 0 30%, transparent 30% 40%, var(--fg-2) 40% 62%, transparent 62% 72%, var(--fg-2) 72%); opacity: .7; }
 .tl-mbo__clock { font-variant-numeric: tabular-nums; }
