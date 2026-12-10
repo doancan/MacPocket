@@ -33,7 +33,7 @@ public final class FanController: @unchecked Sendable {
     static let maximumWait: TimeInterval = 5
     /// How close, in RPM, counts as having reached the target, and the least improvement that counts as
     /// moving.
-    static let reachedTolerance = 100.0
+    public static let reachedTolerance = 100.0
     static let leastProgress = 50.0
 
     public init(transport: SMCTransport, sleep: @escaping @Sendable (TimeInterval) -> Void = { Thread.sleep(forTimeInterval: $0) }) {

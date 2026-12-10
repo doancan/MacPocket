@@ -5,6 +5,7 @@ import SwiftUI
 /// honest line about why not.
 struct FanControlCard: View {
     @ObservedObject private var service = FanControlService.shared
+    let isWindowVisible: @MainActor () -> Bool
     @State private var repairing = false
 
     private enum Mode: String, CaseIterable, Identifiable {
@@ -30,7 +31,7 @@ struct FanControlCard: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .pocketCard()
         .task { service.refreshAvailability() }
-        .onAppear { service.viewAppeared() }
+        .onAppear { service.isWindowVisible = isWindowVisible; service.viewAppeared() }
         .onDisappear { service.viewDisappeared() }
     }
 
@@ -118,7 +119,7 @@ struct FanControlCard: View {
                     Slider(value: Binding(get: { fixedPercent }, set: { service.profile = .fixed(percent: $0.rounded()) }), in: 0...100, step: 5) {
                         Text("Fan hızı")
                     }
-                    Text(verbatim: "\(Int(fixedPercent))%").monospacedDigit().frame(width: 44, alignment: .trailing)
+                    Text(verbatim: pocketPercent(fixedPercent)).monospacedDigit().frame(width: 44, alignment: .trailing)
                 }
             }
             Text(footnote).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
