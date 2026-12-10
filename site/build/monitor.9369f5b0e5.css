@@ -107,7 +107,8 @@
 .mn-ask__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .mn-ask__actions .mn-ask__stop { background: var(--danger); color: #fff; }
 /* Dark mode’s lighter red needs dark text to stay readable. */
-@media (prefers-color-scheme: dark) { .mn-ask__actions .mn-ask__stop { color: var(--bg); } }
+@media (prefers-color-scheme: dark) { :where(:root:not([data-theme="light"])) .mn-ask__actions .mn-ask__stop { color: var(--bg); } }
+:where(:root[data-theme="dark"]) .mn-ask__actions .mn-ask__stop { color: var(--bg); }
 
 /* Pinned: the finding's room is taken by the list until it slides in (the list moves up over it, the window clips
    the rows below), and the question is laid over the window. Wide and tall windows only. */

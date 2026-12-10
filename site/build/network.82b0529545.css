@@ -274,7 +274,8 @@
 .dv-tag--warn { color: var(--review); background: transparent; box-shadow: inset 0 0 0 1px var(--review); }
 .dv-tag--ok { color: var(--safe); background: transparent; box-shadow: inset 0 0 0 1px var(--safe); }
 :root { --dv-device: var(--art-ink); }
-@media (prefers-color-scheme: dark) { :root { --dv-device: var(--art-3); } }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) { --dv-device: var(--art-3); } }
+:root:where([data-theme="dark"]) { --dv-device: var(--art-3); }
 
 .dv-ports { --scene-length: 300vh; }
 .dv-ports .scene__stage { padding-block: var(--section-pad); }

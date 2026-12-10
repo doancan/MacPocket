@@ -20,11 +20,15 @@
 .sd-seg--1, .sd-row--1 { --hue: #007aff; } .sd-seg--2, .sd-row--2 { --hue: #5856d6; } .sd-seg--3, .sd-row--3 { --hue: #af52de; }
 .sd-seg--4, .sd-row--4 { --hue: #ff2d55; } .sd-seg--5, .sd-row--5 { --hue: #ff9500; } .sd-seg--6, .sd-row--6 { --hue: #30b0c7; }
 .sd-seg--7, .sd-row--7 { --hue: #34c759; } .sd-seg--8, .sd-row--8 { --hue: #8e8e93; }
-@media (prefers-color-scheme: dark) {
-  .sd-seg--1, .sd-row--1 { --hue: #0a84ff; } .sd-seg--2, .sd-row--2 { --hue: #5e5ce6; } .sd-seg--3, .sd-row--3 { --hue: #bf5af2; }
-  .sd-seg--4, .sd-row--4 { --hue: #ff375f; } .sd-seg--5, .sd-row--5 { --hue: #ff9f0a; } .sd-seg--6, .sd-row--6 { --hue: #40c8e0; }
-  .sd-seg--7, .sd-row--7 { --hue: #30d158; } .sd-seg--8, .sd-row--8 { --hue: #98989d; }
-}
+@media (prefers-color-scheme: dark) { :where(:root:not([data-theme="light"])) .sd-seg--1, :where(:root:not([data-theme="light"])) .sd-row--1 { --hue: #0a84ff; } :where(:root:not([data-theme="light"])) .sd-seg--2, :where(:root:not([data-theme="light"])) .sd-row--2 { --hue: #5e5ce6; } :where(:root:not([data-theme="light"])) .sd-seg--3, :where(:root:not([data-theme="light"])) .sd-row--3 { --hue: #bf5af2; } :where(:root:not([data-theme="light"])) .sd-seg--4, :where(:root:not([data-theme="light"])) .sd-row--4 { --hue: #ff375f; } :where(:root:not([data-theme="light"])) .sd-seg--5, :where(:root:not([data-theme="light"])) .sd-row--5 { --hue: #ff9f0a; } :where(:root:not([data-theme="light"])) .sd-seg--6, :where(:root:not([data-theme="light"])) .sd-row--6 { --hue: #40c8e0; } :where(:root:not([data-theme="light"])) .sd-seg--7, :where(:root:not([data-theme="light"])) .sd-row--7 { --hue: #30d158; } :where(:root:not([data-theme="light"])) .sd-seg--8, :where(:root:not([data-theme="light"])) .sd-row--8 { --hue: #98989d; } }
+:where(:root[data-theme="dark"]) .sd-seg--1, :where(:root[data-theme="dark"]) .sd-row--1 { --hue: #0a84ff; }
+:where(:root[data-theme="dark"]) .sd-seg--2, :where(:root[data-theme="dark"]) .sd-row--2 { --hue: #5e5ce6; }
+:where(:root[data-theme="dark"]) .sd-seg--3, :where(:root[data-theme="dark"]) .sd-row--3 { --hue: #bf5af2; }
+:where(:root[data-theme="dark"]) .sd-seg--4, :where(:root[data-theme="dark"]) .sd-row--4 { --hue: #ff375f; }
+:where(:root[data-theme="dark"]) .sd-seg--5, :where(:root[data-theme="dark"]) .sd-row--5 { --hue: #ff9f0a; }
+:where(:root[data-theme="dark"]) .sd-seg--6, :where(:root[data-theme="dark"]) .sd-row--6 { --hue: #40c8e0; }
+:where(:root[data-theme="dark"]) .sd-seg--7, :where(:root[data-theme="dark"]) .sd-row--7 { --hue: #30d158; }
+:where(:root[data-theme="dark"]) .sd-seg--8, :where(:root[data-theme="dark"]) .sd-row--8 { --hue: #98989d; }
 .sd .scene__stage { padding: calc(var(--chrome-h) + 72px) 0 var(--section-pad); gap: 96px; justify-items: center; }
 .sd-intro { width: var(--text); text-align: center; }
 .sd-intro .intro { margin-top: 24px; }

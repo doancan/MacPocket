@@ -8,7 +8,8 @@
 .dv-push { --p: 1; }
 /* Drawn devices: a dark frame in the light scheme, a quiet grey one in the dark scheme. */
 :root { --dv-device: var(--art-ink); }
-@media (prefers-color-scheme: dark) { :root { --dv-device: var(--art-3); } }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) { --dv-device: var(--art-3); } }
+:root:where([data-theme="dark"]) { --dv-device: var(--art-3); }
 @media (prefers-reduced-motion: no-preference) { .js .dv-push { --p: 0; } }
 
 /* Shared small parts: the drawn app buttons, tags and kind labels. */
