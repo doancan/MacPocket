@@ -4,9 +4,9 @@ The public site is static HTML and CSS in `site/`, with no build step on the ser
 drive the Features menu, the scroll scenes and the demos. Every page is complete without them, and with reduced motion
 every scene shows its finished state. English lives at `/`, Turkish at `/tr/`.
 
-The site looks like the app: its Overview canvas and card greys (`PocketPlatform.swift`) in light and dark, the brand
-blue as the only colour of the shared chrome, and each feature page in the app's colour for that page, with the app's
-icon tile in its header. The pages follow the app's sidebar: **Your Mac** (System Monitor, Benchmark, Power, Stats
+The site looks like a precise Mac utility: the app's greys (`PocketPlatform.swift`) in a measured surface ramp in light
+and dark, a toolbar of push buttons, menus of one translucent material, the brand blue as the only colour of the shared
+chrome, and each feature page in the app's colour for that page, with the app's icon tile in its header. The pages follow the app's sidebar: **Your Mac** (System Monitor, Benchmark, Power, Stats
 Bar), **Maintenance** (Disk Manager, Disk Cleaner, Space Map, Applications, Tools and its four group pages,
 Developer) and **Connection** (Network, SSH Manager), plus Home, Privacy & Trust, Download and the changelog.
 
@@ -17,7 +17,7 @@ The pages are **generated and committed**: their sources are in `site-src/`, whi
 | `site-src/site.json` | The registry: every page's id, URL per language and source; its name (`label`), colour (`tint`, the app's page colour) and one line (`blurb`); `parent` for a Tools group page; `bar_label` for a shorter name in the bar; the sidebar `groups` the feature pages sit in, in the app's order; and the shared chrome text per language. A page without a `source` in a language is planned: menus and footers leave it out and nothing links to it |
 | `site-src/pages/<language>/<id>.html` | The body of each page (what goes inside `<main>`, after the page header). It starts with a `<!--page {json} -->` block: `title`, `description`, `headline` and `intro` (the page header) and release `markers`. Directives: `{{url:PAGE}}`, `{{download}}` (the Download page once published), `{{dmg}}` (the disk image itself), `{{repository}}`, `{{crop:NAME\|ALT}}` (see [Images](#images)) and `<!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->` (the first part only when that page is published) |
 | `site-src/styles/NN-<name>.css` | The stylesheet sources: `00-foundation.css` (colour tokens for light and dark, type, layout, the chrome and the shared components), then `NN-<page id>.css` per page, loaded by that page only. The page colours (`.t-<page>`: `--tint` for fills, `--tint-ink` for text) are generated from `site.json` into the shared stylesheet; `--tint-ink` is the page colour moved in lightness until it reads as text (AA) on every surface of its scheme |
-| `site-src/scripts/NN-<name>.js` | The script sources: `00-core.js` (helpers and the shared modules: Features menu, scenes, flip, reveal, counts, live readings, galleries, the Light / Dark switch, filters, disclosures), `00-boot.js` (the one script in `<head>`, described under the chrome below), then `NN-<page id>.js` for a page that needs its own module. A page script runs after the core (both are deferred) and registers with `window.MacPocket.register(name, setup)` |
+| `site-src/scripts/NN-<name>.js` | The script sources: `00-core.js` (helpers and the shared modules: Features menu, the Language and Appearance menus, the scheme choice, scenes, flip, reveal, counts, play-once drawings, filters, disclosures), `00-boot.js` (the one script in `<head>`, described under the chrome below), then `NN-<page id>.js` for a page that needs its own module. A page script runs after the core (both are deferred) and registers with `window.MacPocket.register(name, setup)` |
 | `site-src/icons.svg` | The glyphs of the page icon tiles and the chrome, drawn for the site after the app's SF Symbols. A page id is its icon's name; each page carries only the symbols it uses |
 | `site-src/crops/*.tsv` | The crops of app renders the pages show, one file per page (see [Images](#images)) |
 | `scripts/site/pages.py` | Renders a page (head, the bar with its Features menu, the page header, the body, the "Next in {group}" card, the footer), the styles, the scripts and `sitemap.xml` |
@@ -56,22 +56,31 @@ the list of indexable pages from the same registry.
 
 How the chrome behaves:
 
-- **Bar.** The only navigation bar; no page has a second one (in-page anchors still work as links). Logo; *Features*,
-  Privacy and Changelog as one segmented control, each with its icon tile (grey, blue where you are or for the open
-  panel); the language switch (TR | EN, links to the same page in each language); the Light / Dark switch; Download.
-  Sticky, 56 px (48 on phones). Narrower windows drop the brand's name (under 1000 px), then the tiles (under 900 px,
-  where each item keeps a faint fill and the current one a short blue line); phones keep the logo, Download and the
-  menu button, and the sheet (titled Menu) carries the links and both switches.
+- **Bar.** The only navigation bar; no page has a second one (in-page anchors still work as links). Drawn as a Mac
+  window's toolbar: a translucent strip (the material is the bar's `::before`, so the menus inside it can blur what is
+  under them and the phone sheet is not cut to the bar's height) with macOS push buttons, all 32 px tall (44 on touch
+  screens). In order: logo and name; *Features* ▾, Privacy and Changelog, each with its glyph, where you are (and
+  Features on a feature page) in the brand's tint; then the GitHub mark, the Language menu (a globe), the Appearance
+  menu (a sun or a moon, after the scheme in use, chosen by the stylesheet so it is right before any script) and
+  Download, the only filled button. Sticky, 52 px. Under 1000 px the brand's name goes; phones keep the logo, the menu
+  button and Download, and the sheet (titled Menu) carries the links, GitHub, the language and the appearance.
+- **Language and Appearance menus.** Each opens under its button as a Mac menu: a title, then rows with a check on the
+  current choice; the row under the pointer or the keyboard takes the brand blue. Language lists English and Türkçe
+  (links to this page in each language, `aria-current` on the one shown); Appearance offers Light, Dark and System
+  (`menuitemradio`; System, the default, stores nothing). Enter, Space or ArrowDown on a button opens its menu on the
+  checked row, ArrowUp on the last; arrow keys, Home and End move; Escape closes and returns focus to the button; Tab
+  moves on and closes it, as does a click outside or a choice. Only one menu or panel is open at a time. Without
+  JavaScript the globe is a link to this page in the other language and the Appearance button is not shown.
 - **Boot script** (`00-boot.js`, the only script without `defer`, placed after the `theme-color` and `hreflang` links
   it reads). Before the first paint it marks `<html>` as scripted, applies a stored colour scheme
-  (`<html data-theme>`, both `theme-color` metas), preloads a first-screen app render in the scheme in use, and, on a first visit, sends the visitor to the same page in their
+  (`<html data-theme>`, both `theme-color` metas; choosing System puts each meta's own colour back), preloads a first-screen app render in the scheme in use, and, on a first visit, sends the visitor to the same page in their
   language: Turkish when any of `navigator.languages` starts with `tr`, else English, by `location.replace` to the
   `hreflang` alternate's path. It does not redirect when a language was chosen with a switch (any `a[data-lang]`
   link stores it in `localStorage` as `macpocket.lang`; the redirect then never happens again), when the visit comes
   from this site, for a crawler's or a headless browser's user agent (Google's test tools included), when the page
   has no alternate, without JavaScript, or where storage is blocked (a choice could not be kept there).
 - **Colour scheme.** The site follows the system until the visitor picks Light or Dark (stored as `macpocket.theme`;
-  the switch is hidden without JavaScript). Sources write colour-scheme rules only as whole
+  System removes it; the Appearance menu is hidden without JavaScript). Sources write colour-scheme rules only as whole
   `@media (prefers-color-scheme: dark|light) { selector { … } }` blocks of flat rules; the build writes each block
   twice, for the system scheme unless a choice overrides it and for the matching choice (`themed()` in `pages.py`),
   and fails on any other use of the query, in styles or page sources.
@@ -80,8 +89,10 @@ How the chrome behaves:
   bar's links, with Download pinned. Without JavaScript the button is a link to the same list on the home page
   (`#features`). With it, the panel opens in place as a modal dialog (the rest of the page is inert), keeps keyboard
   focus inside (Tab wraps, arrow keys move between rows), and Escape, the close button or a click outside close it
-  and return focus to the button. The panel grows out of the bar and fades (transform and opacity, reversible
-  mid-way; a short fade with reduced motion). Pinned scenes start below the bar (`--chrome-h`); a scene right under
+  and return focus to the button. The panel and the bar's menus share one material (translucent with a blur, solid
+  with reduced transparency) and grow from their button (transform and opacity as a class, so a reversal half-way
+  turns back from where it is; they leave faster than they arrive; a short fade with reduced motion). On phones each
+  sidebar group is an inset list on a card. Pinned scenes start below the bar (`--chrome-h`); a scene right under
   the page header starts at the top of its stage rather than in its middle.
 - **Page header and Next card.** From `headline` and `intro`; Home and the Tools hub, whose first section is a pinned
   scene, write their own. Each feature page ends with the next page in the app's order.
@@ -175,11 +186,16 @@ What the site does for Google Search, following [Google Search Central](https://
 - Keep both languages in step: a change to a section in one language's source belongs in the other. The Turkish pages
   keep the English pages' structure, classes and anchors, take every app label from `Resources/tr.lproj`, and write
   numbers the Turkish way (21,4 GB, %52); the scripts format numbers by the page's `lang`. Turkish copy addresses the reader as *sen*, as the app does, and calls System Data *Sistem Verisi*.
-- Colour: both schemes are first class, set by the system or the bar's switch. Use only the tokens in
+- Surfaces: page, second sections (`.alt`), cards and raised parts form a ramp in which a card stands at least 1.15:1
+  in luminance off what it sits on, in both schemes (light: `#ECEDF1`, `#E3E6EB`, white, `#F1F2F5`; dark: `#121317`,
+  `#18191E`, `#25272E`, `#2C2E36`), with a 9 % hairline and, in light, a soft shadow. `LIGHT_SURFACE` and
+  `DARK_SURFACE` in `pages.py` (what page colours are made readable against) and the `theme-color` canvases follow
+  these tokens; change them together.
+- Colour: both schemes are first class, set by the system or the bar's Appearance menu. Use only the tokens in
   `00-foundation.css` (`--bg`, `--surface`, `--fg`, `--line`, `--art-*`, `--win-*`, …), `.alt` for a section on the
   second background, `{{crop:…}}` for app renders, and whole colour-scheme blocks for anything else (see the chrome).
   Check contrast in both.
-- Motion: scenes animate only `transform` and `opacity`, driven by one `--p` (0..1) that the core script writes; the CSS maps it. Styles never go inline (the CSP forbids it), and every scene must read correctly at `--p: 1`, which is what visitors without JavaScript or with reduced motion get. A scene pins only in a window at least 735 px wide and 720 px tall.
+- Motion: scenes animate only `transform` and `opacity`, driven by one `--p` (0..1) that the core script writes; the CSS maps it. Styles never go inline (the CSP forbids it), and every scene must read correctly at `--p: 1`, which is what visitors without JavaScript or with reduced motion get. A scene pins only in a window at least 735 px wide and 720 px tall. Nothing loops and nothing needs a pause button (WCAG 2.2.2): a small drawing (`[data-play-once]` around `[data-play]` items) plays once, in under five seconds, when it comes into view and rests on its last frame, which is also its unanimated state, so without JavaScript or with reduced motion it simply shows its answer; hovering or focusing it plays it again. Home's hero is a still blue desktop behind the drawn screen; its scroll assembly starts right under the copy and ends well before the pin does, so no scroll position shows an empty screen.
 - `scripts/check/site.sh` (part of `make verify`) fails when a generated part is stale or left over, a page uses a class
   that only another page's stylesheet styles (`scripts/check/site-classes.py`), a page breaks the Content-Security-Policy (inline styles, scripts or event handlers, `data:` URLs), a page's download link stops matching the release
   workflow's asset name, or a search-engine essential breaks: `scripts/check/site-seo.py` checks title and description
