@@ -278,6 +278,7 @@ private struct CaptureModeTile: View {
                     }
                     .padding(PocketSpacing.m)
                     .frame(width: 260)
+                    .onGlassSurface()
                 }
         }
         .padding(.vertical, PocketSpacing.m)

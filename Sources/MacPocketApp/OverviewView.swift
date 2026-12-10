@@ -3,7 +3,7 @@ import MacPocketCore
 import SwiftUI
 import SystemConfiguration
 
-/// Genel Bakış: a dashboard of twelve equal tiles mixing live readings with small controls.
+/// Genel Bakış: a dashboard of twelve equal tiles, eight live readings first and then four with small controls.
 /// Twelve divides evenly into 2, 3 and 4 columns, so every row is full at any window width.
 struct OverviewView: View {
     @ObservedObject private var modules = PocketModuleRuntime.shared
@@ -14,6 +14,8 @@ struct OverviewView: View {
     var computerName: String = OverviewView.computerName
     /// Replaces the live health report; for images and previews only.
     var healthReport: HealthReport?
+    /// Which cores are performance and efficiency cores. Injectable so images for the public site match their made-up readings.
+    var cpuTopology: CPUTopology = .current
     @State private var width: CGFloat = 0
     /// Injectable for images; the app uses the shared model.
     var whatsNew = WhatsNewModel.shared
@@ -53,17 +55,19 @@ struct OverviewView: View {
                 ForgottenOverviewCard(service: forgotten, open: { navigation.open(PerformanceTab.processes) })
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PocketSpacing.l, alignment: .top), count: columnCount),
                           spacing: PocketSpacing.l) {
-                    CPUTile(model: model, navigation: navigation)
+                    CPUTile(model: model, navigation: navigation, hostTopology: cpuTopology)
+                    GPUTile(model: model, navigation: navigation)
                     MemoryTile(model: model, navigation: navigation)
                     DiskTile(model: model, navigation: navigation)
                     NetworkTile(model: model, navigation: navigation)
+                    ConnectionTile(model: model, navigation: navigation)
                     PowerTile(model: model, navigation: navigation)
                     SystemTile(model: model, navigation: navigation)
                     KeepAwakeTile(model: model, navigation: navigation)
                     if modules.available.contains(.clipboard) {
                         ClipboardTile(navigation: navigation)
                     } else {
-                        DashboardTile(title: "Pano Geçmişi", icon: "doc.on.clipboard", tint: PocketTheme.brandSecondary,
+                        DashboardTile(title: "Pano Geçmişi", icon: "doc.on.clipboard", tint: OverviewDestination.clipboard.tint,
                                       open: { OverviewDestination.clipboard.open(in: navigation) },
                                       destinationName: OverviewDestination.clipboard.pageName) {
                             TileValue(value: String(localized: "Modül kapalı"), caption: String(localized: "Ayarların ve geçmişin korunuyor"))
@@ -71,8 +75,6 @@ struct OverviewView: View {
                             Button("Modülü Aç") { modules.setAvailable(.clipboard, true) }
                         }
                     }
-                    SpeedTestTile(navigation: navigation)
-                    CleanupTile(cleaner: .shared, navigation: navigation)
                     ApplicationsTile(applications: applications, navigation: navigation,
                                      openUpdates: { applications.section = .updates; navigation.select(.applications) })
                     QuickSettingsTile(navigation: navigation)
@@ -110,10 +112,45 @@ struct OverviewView: View {
     }
 }
 
+// MARK: - Tile colours
+
+/// One colour per tile, so twelve tiles read as twelve things. The colours are this page's own: the shared tokens
+/// (`PocketTheme.memory`, `PocketPage.network.tint`, `MenuBarModule.x.tint`) also paint the sidebar, the menu bar
+/// and other pages, where four purples and two cyans are not a problem. Chosen so no two similar hues touch in the
+/// 4-, 3- or 2-column grid. Memory's raspberry is the system pink pulled toward purple, apart from the upload and critical reds.
+extension OverviewDestination {
+    var tint: Color {
+        switch self {
+        case .cpu: PocketPage.performance.tint      // cyan, the System Monitor colour
+        case .gpu: .yellow
+        case .memory: Color.pink.mix(with: .purple, by: 0.3)   // raspberry: away from the upload and critical reds
+        case .disk: PocketTheme.disk                // green
+        case .network: .indigo
+        case .connection: .teal
+        case .power: PocketPage.power.tint          // orange
+        case .system: .gray
+        case .keepAwake: PocketTheme.keepAwake      // brown, the coffee cup
+        case .clipboard: .purple
+        case .applications: .mint
+        case .quickSettings: .blue
+        }
+    }
+
+    /// The tint for lines and rings on the card: pale tints (yellow, mint) are pulled toward the label colour so a
+    /// graph still stands out from the card in light mode.
+    var graphTint: Color {
+        switch self {
+        case .gpu, .applications: tint.mix(with: .primary, by: 0.3)
+        default: tint
+        }
+    }
+}
+
 // MARK: - Tile chrome
 
 /// The one tile layout every dashboard box uses: header, a large value, a caption and a bottom band
-/// of fixed height (graph, bar or controls), all at the same size.
+/// of fixed height (graph, bar or controls), all at the same size. Tiles are content, not controls: a plain
+/// card, never glass.
 private struct DashboardTile<Accessory: View, Value: View, Bottom: View>: View {
     let title: LocalizedStringKey
     let icon: String
@@ -141,8 +178,9 @@ private struct DashboardTile<Accessory: View, Value: View, Bottom: View>: View {
                         PocketIconTile(symbol: icon, tint: tint, size: PocketIconSize.compact)
                         Text(title).font(.headline).lineLimit(1)
                         Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.bold)).foregroundStyle(.tertiary)
+                            .font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                             .opacity(hovering ? 1 : 0.4)
+                            .accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
                 }
@@ -154,6 +192,7 @@ private struct DashboardTile<Accessory: View, Value: View, Bottom: View>: View {
             .frame(height: 28)
             Spacer(minLength: PocketSpacing.s)
             if valueOpens {
+                // VoiceOver reaches the page from the header button; the reading itself stays a reading.
                 value().contentShape(Rectangle()).onTapGesture(perform: open)
             } else {
                 value()
@@ -175,6 +214,12 @@ private struct DashboardTile<Accessory: View, Value: View, Bottom: View>: View {
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hovering)
         .onHover { hovering = $0 }
+        // The Mac's secondary click offers the same way in as the header.
+        .contextMenu {
+            Button(action: open) {
+                destinationName.isEmpty ? Text("\(Text(title)) ayrıntılarını aç") : Text("\(destinationName) sayfasını aç")
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(title))
     }
@@ -198,25 +243,36 @@ private struct TileValue: View {
     var rolls = false
     /// The full message when the caption reports a failure: shown in the warning colour, with the detail as help.
     var problem: String?
+    /// Help for the reading when nothing failed.
+    var help: String?
+    /// Lines the caption may wrap to before it truncates; a tile with a side visual (Disk's ring) needs two.
+    var captionLines = 1
+    @PocketReduceMotion private var reduceMotion
+
+    /// A text style, so the value follows the system's text size like the rest of the tile.
+    static let font = Font.system(.largeTitle, design: .rounded, weight: .semibold)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: value)
-                .font(.system(size: 30, weight: .semibold, design: .rounded))
+                .font(Self.font)
                 .monospacedDigit()
                 .foregroundStyle(tint)
                 .lineLimit(1).minimumScaleFactor(0.6)
-                .contentTransition(rolls ? .numericText() : .identity)
-                .animation(rolls ? .snappy(duration: 0.35) : nil, value: value)
+                .contentTransition(rolls && !reduceMotion ? .numericText() : .identity)
+                .animation(rolls && !reduceMotion ? .snappy(duration: 0.35) : nil, value: value)
             Text(verbatim: caption)
-                .font(.subheadline).foregroundStyle(problem == nil ? Color.secondary : PocketTone.warning.color)
-                .lineLimit(1).truncationMode(.tail)
+                .font(.subheadline).foregroundStyle(problem == nil ? Color.secondary : PocketTone.warning.readableTextColor)
+                .lineLimit(captionLines).truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: captionLines > 1)
         }
-        .help(problem ?? "")
+        .help(problem ?? help ?? "")
         .accessibilityElement(children: .combine)
     }
 }
 
+/// A capacity bar. It does not animate: several tiles feed it live readings, and per-tick animation is what
+/// made the dashboard expensive (see `TileValue`).
 private struct TileBar: View {
     let fraction: Double
     let tint: Color
@@ -226,23 +282,120 @@ private struct TileBar: View {
     var label: LocalizedStringKey = ""
     /// The level in words for VoiceOver, so the colour is never the only signal.
     var note: String? = nil
+    /// What VoiceOver reads instead of a percentage, for bars that are not a share of something (Wi-Fi signal).
+    var spokenValue: String? = nil
+    var height: CGFloat = 8
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.08))
-                Capsule().fill(color.gradient)
+                Capsule().fill(Color.primary.opacity(0.1))
+                Capsule().fill(pocketStatusColor(level, tint: tint).gradient)
                     .frame(width: OverviewBarGeometry.fillWidth(fraction: fraction, total: proxy.size.width))
-                    .animation(.snappy(duration: 0.4), value: fraction)
             }
         }
-        .frame(height: 8)
+        .frame(height: height)
         .accessibilityElement()
         .accessibilityLabel(label)
-        .accessibilityValue([pocketPercent(min(1, max(0, fraction)) * 100), note ?? pocketLevelNote(level)].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([spokenValue ?? pocketPercent(min(1, max(0, fraction)) * 100), note ?? pocketLevelNote(level)]
+            .compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+/// A sparkline above a one-line footnote: the bottom band of most reading tiles.
+private struct TileGraph<Graph: View>: View {
+    let footnote: String
+    var level: MenuBarLevel? = nil
+    @ViewBuilder var graph: () -> Graph
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+            graph().frame(maxHeight: .infinity)
+            TileFootnote(text: footnote, level: level)
+        }
+    }
+}
+
+/// One line under a graph. At a warning or critical level it gets the level's symbol and colour, so the state stands
+/// apart from a tile whose own colour is close to red (Memory's pink).
+private struct TileFootnote: View {
+    let text: String
+    var level: MenuBarLevel? = nil
+    var body: some View {
+        let alarm = level == .warning || level == .critical
+        HStack(spacing: PocketSpacing.xs) {
+            if alarm { Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true) }
+            // A blank line keeps the band's layout while there is nothing to say yet.
+            Text(verbatim: text.isEmpty ? " " : text)
+        }
+        .font(.caption).monospacedDigit()
+        .foregroundStyle(alarm ? PocketTone(status: level).readableTextColor : .secondary)
+        .lineLimit(1).truncationMode(.tail)
+    }
+}
+
+/// One bar per logical CPU, drawn in a single `Canvas` so 16 or 24 cores cost one view, not 24. Efficiency and
+/// performance cores take the colours of System Monitor's core chart (`pocketCoreColor`); the kinds come from
+/// `CPUTopology`, indexed like `cpuCorePercents`. A Mac with one kind of core draws one colour.
+private struct CoreLoadStrip: View {
+    let percents: [Double]
+    let tint: Color
+    var topology: CPUTopology = .current
+
+    var body: some View {
+        Canvas { context, size in
+            guard !percents.isEmpty else { return }
+            let gap: CGFloat = percents.count > 24 ? 1 : 2
+            let width = max(1, (size.width - gap * CGFloat(percents.count - 1)) / CGFloat(percents.count))
+            for (index, percent) in percents.enumerated() {
+                let x = CGFloat(index) * (width + gap)
+                context.fill(Path(roundedRect: CGRect(x: x, y: 0, width: width, height: size.height), cornerRadius: 1.5),
+                             with: .color(.primary.opacity(0.1)))
+                let filled = size.height * CGFloat(min(1, max(0, percent / 100)))
+                guard filled >= 0.5 else { continue }
+                context.fill(Path(roundedRect: CGRect(x: x, y: size.height - filled, width: width, height: filled), cornerRadius: 1.5),
+                             with: .color(pocketCoreColor(topology.kind(at: index), performance: tint)))
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Çekirdek başına yük")
+        .accessibilityValue(OverviewText.spokenCores(percents, kinds: topology.hasEfficiencyCores ? topology.kinds : nil))
+    }
+}
+
+/// "P 12 · E 4" beside the strip, with the strip's colours, so the colour is not the only thing telling the kinds
+/// apart. Nothing on a Mac with one kind of core.
+private struct CoreKindLegend: View {
+    let tint: Color
+    var topology: CPUTopology = .current
+
+    var body: some View {
+        if topology.hasEfficiencyCores {
+            HStack(spacing: PocketSpacing.s) {
+                item("P \(topology.performanceCount)", color: pocketCoreColor(.performance, performance: tint))
+                item("E \(topology.efficiencyCount)", color: pocketCoreColor(.efficiency, performance: tint))
+            }
+            .font(.caption.weight(.medium)).monospacedDigit()
+            .foregroundStyle(.secondary)
+            .fixedSize()
+            .help(Text("P: \(topology.performanceCount) performans çekirdeği · E: \(topology.efficiencyCount) verimlilik çekirdeği"))
+            .accessibilityHidden(true)
+        }
     }
 
-    private var color: Color { pocketStatusColor(level, tint: tint) }
+    private func item(_ text: String, color: Color) -> some View {
+        HStack(spacing: 3) {
+            RoundedRectangle(cornerRadius: 1.5).fill(color).frame(width: 4, height: 9)
+            Text(verbatim: text)
+        }
+    }
+}
+
+/// The hottest sensor over the menu bar history (about three minutes), on a scale that fits its own range.
+@MainActor private func temperatureSparkline(_ history: MenuBarHistory, color: Color) -> PocketSparkline {
+    let values = history.samples.suffix(60).compactMap(\.temperature)
+    let low = values.min() ?? 0, high = values.max() ?? 0
+    return PocketSparkline(values: values, color: color, ceiling: max(high + 5, low + 15), floor: max(0, low - 5))
 }
 
 // MARK: - Monitoring tiles
@@ -250,6 +403,7 @@ private struct TileBar: View {
 private struct CPUTile: View {
     var model: PocketModel
     let navigation: PocketNavigation
+    let hostTopology: CPUTopology
     private var open: () -> Void { { OverviewDestination.cpu.open(in: navigation) } }
     private var destinationName: String { OverviewDestination.cpu.pageName }
 
@@ -257,11 +411,56 @@ private struct CPUTile: View {
         let system = model.system
         let caption = OverviewText.cpuCaption(user: system?.cpuUserPercent, system: system?.cpuSystemPercent,
                                               coreCount: system?.logicalCPUCount)
-        DashboardTile(title: "İşlemci", icon: "cpu", tint: PocketPage.performance.tint, open: open, destinationName: destinationName, valueOpens: true) {
+        let tint = OverviewDestination.cpu.tint
+        DashboardTile(title: "İşlemci", icon: "cpu", tint: tint, open: open, destinationName: destinationName, valueOpens: true) {
             TileValue(value: model.cpuLabel, caption: caption)
         } bottom: {
-            PocketSparkline(values: model.samples.suffix(60).map(\.cpuTotal), color: PocketPage.performance.tint)
+            VStack(spacing: PocketSpacing.xs) {
+                PocketSparkline(values: model.samples.suffix(60).map(\.cpuTotal), color: tint).frame(maxHeight: .infinity)
+                let percents = system?.cpuCorePercents ?? []
+                // Kinds are only trusted when they describe exactly the cores measured; a wrong P/E label is worse
+                // than one colour. No legend before the first per-core reading.
+                let topology = hostTopology.kinds.count == percents.count
+                    ? hostTopology : CPUTopology(kinds: Array(repeating: .performance, count: percents.count))
+                HStack(spacing: PocketSpacing.s) {
+                    CoreLoadStrip(percents: percents, tint: tint, topology: topology).frame(height: 12)
+                    if !percents.isEmpty { CoreKindLegend(tint: tint, topology: topology) }
+                }
+            }
         }
+    }
+}
+
+private struct GPUTile: View {
+    var model: PocketModel
+    @ObservedObject private var history = MenuBarHistory.shared
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.gpu.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.gpu.pageName }
+
+    var body: some View {
+        let gpu = model.system?.gpu
+        let caption: String = if let gpu {
+            [gpu.model, gpu.coreCount.map { String(localized: "\($0) çekirdek") }].compactMap { $0 }.joined(separator: " · ")
+        } else {
+            model.system == nil ? String(localized: "Ölçülüyor…") : String(localized: "Bu Mac GPU ölçümü yayınlamıyor")
+        }
+        DashboardTile(title: "GPU", icon: "square.stack.3d.up.fill", tint: OverviewDestination.gpu.tint, open: open, destinationName: destinationName,
+                      valueOpens: true) {
+            TileValue(value: gpu.map { pocketPercent($0.utilizationPercent) } ?? "—", caption: caption)
+        } bottom: {
+            TileGraph(footnote: gpu.map(Self.footnote) ?? "") {
+                PocketSparkline(values: history.samples.suffix(60).compactMap(\.gpu), color: OverviewDestination.gpu.graphTint)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private static func footnote(_ gpu: GPUSnapshot) -> String {
+        [gpu.rendererPercent.map { String(localized: "Görüntü \(pocketPercent($0))") },
+         gpu.tilerPercent.map { String(localized: "Geometri \(pocketPercent($0))") },
+         gpu.memoryInUseBytes.map { String(localized: "Bellek \(pocketBytes($0))") }]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -275,12 +474,18 @@ private struct MemoryTile: View {
         let system = model.system
         let used = system?.usedMemoryBytes
         let fraction = used.map { Double($0) / Double(max(1, system?.physicalMemoryBytes ?? 1)) }
-        DashboardTile(title: "Bellek", icon: "memorychip", tint: PocketTheme.memory, open: open, destinationName: destinationName, valueOpens: true) {
+        DashboardTile(title: "Bellek", icon: "memorychip", tint: OverviewDestination.memory.tint, open: open, destinationName: destinationName, valueOpens: true) {
             TileValue(value: fraction.map { pocketPercent($0 * 100) } ?? "—",
                       caption: used.map { String(localized: "\(pocketBytes($0)) / \(pocketBytes(system?.physicalMemoryBytes ?? 0)) kullanılıyor") }
                           ?? String(localized: "Ölçülüyor…"))
         } bottom: {
-            PocketSparkline(values: model.samples.suffix(60).compactMap { $0.memoryUsedFraction.map { $0 * 100 } }, color: PocketTheme.memory)
+            TileGraph(footnote: OverviewText.memoryDetail(pressureLevel: system?.memoryPressureLevel, swapUsedBytes: system?.swapUsedBytes,
+                                                          bytes: { pocketBytes($0) }),
+                      level: StatusScale.memoryPressure(system?.memoryPressureLevel)) {
+                PocketSparkline(values: model.samples.suffix(60).compactMap { $0.memoryUsedFraction.map { $0 * 100 } },
+                                color: OverviewDestination.memory.tint)
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -294,32 +499,87 @@ private struct DiskTile: View {
     var body: some View {
         let volume = model.system?.volumes.first { $0.path == "/" } ?? model.system?.volumes.first
         let used = volume.map { Double(max(0, $0.totalBytes - $0.availableBytes)) / Double(max(1, $0.totalBytes)) }
-        DashboardTile(title: "Disk", icon: "internaldrive", tint: PocketTheme.disk, open: open, destinationName: destinationName, valueOpens: true) {
-            TileValue(value: volume.map { pocketDiskBytes($0.availableBytes) } ?? "—",
-                      caption: volume.map { String(localized: "\($0.name) · \(pocketDiskBytes($0.totalBytes)) içinde boş") } ?? String(localized: "Okunuyor…"))
-                .help("Finder’daki gibi, boşaltılabilir alan dahil. df ve diskutil daha az gösterir.")
-        } bottom: {
-            VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                // The health verdict's own level, so the bar and the header never disagree.
-                let level = volume.map { SystemHealth.diskLevel(availableBytes: $0.availableBytes, totalBytes: $0.totalBytes) }
-                TileBar(fraction: used ?? 0, tint: PocketTheme.disk, level: level, label: "Disk doluluğu", note: pocketDiskLevelNote(level))
-                Text(used.map { [String(localized: "\(pocketPercent($0 * 100)) dolu"), pocketDiskLevelNote(level)].compactMap { $0 }.joined(separator: " · ") } ?? " ")
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                if let line = DeveloperStorageService.shared.status.line {
-                    let away = if case .away = DeveloperStorageService.shared.status { true } else { false }
-                    Label { Text(verbatim: line) } icon: {
-                        Image(systemName: away ? "externaldrive.badge.xmark" : "externaldrive").foregroundStyle(away ? PocketTone.warning.color : .secondary)
-                    }
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                }
+        // The health verdict's own level, so the ring and the header never disagree.
+        let level = volume.map { SystemHealth.diskLevel(availableBytes: $0.availableBytes, totalBytes: $0.totalBytes) }
+        let developer = DeveloperStorageService.shared.status
+        let away = if case .away = developer { true } else { false }
+        DashboardTile(title: "Disk", icon: "internaldrive", tint: OverviewDestination.disk.tint, open: open, destinationName: destinationName,
+                      valueOpens: true) {
+            if let line = developer.line {
+                Image(systemName: away ? "externaldrive.badge.xmark" : "externaldrive")
+                    .foregroundStyle(away ? PocketTone.warning.readableTextColor : .secondary)
+                    .help(line)
+                    .accessibilityLabel(line)
             }
+        } value: {
+            HStack(alignment: .center, spacing: PocketSpacing.m) {
+                VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                    // A developer disk that is away matters more than the volume's name: builds now fill this disk.
+                    TileValue(value: volume.map { pocketDiskBytes($0.availableBytes) } ?? "—",
+                              caption: away ? (developer.line ?? "")
+                                  : volume.map { String(localized: "\($0.name) · \(pocketDiskBytes($0.totalBytes)) içinde boş") } ?? String(localized: "Okunuyor…"),
+                              problem: away ? developer.line : nil,
+                              help: String(localized: "Finder’daki gibi, boşaltılabilir alan dahil. df ve diskutil daha az gösterir."),
+                              captionLines: 2)
+                    if let note = pocketDiskLevelNote(level) {
+                        Label(note, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(PocketTone(status: level).readableTextColor)
+                            .accessibilityHidden(true)
+                    }
+                }
+                Spacer(minLength: 0)
+                DiskFullnessRing(fraction: used, level: level, tint: OverviewDestination.disk.tint)
+                    .frame(width: 64, height: 64)
+            }
+        } bottom: {
+            let io = model.system?.diskIO
+            let read = MenuBarFormatter.rate(io?.readBytesPerSecond, binary: pocketBinaryUnits)
+            let write = MenuBarFormatter.rate(io?.writeBytesPerSecond, binary: pocketBinaryUnits)
+            HStack(spacing: PocketSpacing.l) {
+                Label { Text("Okuma \(read)") } icon: { Image(systemName: "arrow.down.doc") }
+                Label { Text("Yazma \(write)") } icon: { Image(systemName: "arrow.up.doc") }
+            }
+            .font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(OverviewText.spokenDisk(read: read, write: write))
+            .help("Tüm disklerin anlık okuma ve yazma hızı")
         }
     }
 }
 
+/// How full the startup disk is, as a ring in the spirit of Activity's rings: the tile's green while there is room,
+/// then the `StatusScale` warning and critical colours the health badge uses. The percentage is written inside (VoiceOver
+/// hears "% full" and the level), and the level word sits beside the ring, so neither the colour nor the arc is the
+/// only signal. Nothing animates.
+private struct DiskFullnessRing: View {
+    let fraction: Double?
+    let level: MenuBarLevel?
+    let tint: Color
+    private static let lineWidth: CGFloat = 8
+
+    var body: some View {
+        let color = pocketStatusColor(level, tint: tint)
+        ZStack {
+            Circle().stroke(Color.primary.opacity(0.1), lineWidth: Self.lineWidth)
+            if let fraction {
+                RingArc(fraction: min(1, max(0, fraction)))
+                    .stroke(color.gradient, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+            }
+            Text(verbatim: fraction.map { pocketPercent($0 * 100) } ?? "—")
+                .font(.subheadline.weight(.semibold)).monospacedDigit()
+        }
+        .padding(Self.lineWidth / 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Disk doluluğu")
+        .accessibilityValue([fraction.map { String(localized: "\(pocketPercent($0 * 100)) dolu") }, pocketDiskLevelNote(level)].compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+/// Download and upload as two equal readings, each with its arrow, label and colour (green down, red up), and the
+/// session totals underneath. No graph: the System Monitor and the menu bar keep the history.
 private struct NetworkTile: View {
     var model: PocketModel
-    @ObservedObject private var history = MenuBarHistory.shared
     let navigation: PocketNavigation
     private var open: () -> Void { { OverviewDestination.network.open(in: navigation) } }
     private var destinationName: String { OverviewDestination.network.pageName }
@@ -328,24 +588,79 @@ private struct NetworkTile: View {
         let network = model.system?.network
         let down = MenuBarFormatter.rate(network?.receivedBytesPerSecond, binary: pocketBinaryUnits)
         let up = MenuBarFormatter.rate(network?.sentBytesPerSecond, binary: pocketBinaryUnits)
-        let address = network?.localIPv4.map { " · \($0)" } ?? ""
-        DashboardTile(title: "Ağ", icon: "arrow.up.arrow.down", tint: MenuBarModule.network.tint, open: open, destinationName: destinationName, valueOpens: true) {
-            TileValue(value: "↓ " + down, caption: "↑ " + up + address)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(OverviewText.spokenNetwork(down: down, up: up))
+        DashboardTile(title: "Ağ", icon: "arrow.up.arrow.down", tint: OverviewDestination.network.tint, open: open,
+                      destinationName: destinationName, valueOpens: true) {
+            HStack(alignment: .top, spacing: PocketSpacing.l) {
+                reading("İndirme", symbol: "arrow.down", value: down, color: Color.green)
+                reading("Yükleme", symbol: "arrow.up", value: up, color: Color.red)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(OverviewText.spokenNetwork(down: down, up: up))
         } bottom: {
-            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                PocketSparkline(values: history.graph(for: .network, settings: MenuBarModuleSettings(value: .networkCombined), count: 60)
-                                    .map { $0 * 100 }, color: MenuBarModule.network.tint)
-                Text(network.map { String(localized: "Bu oturumda ↓ \(pocketBytes($0.totalReceivedBytes)) · ↑ \(pocketBytes($0.totalSentBytes))") } ?? " ")
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+            TileFootnote(text: network.map { String(localized: "Bu oturumda ↓ \(pocketBytes($0.totalReceivedBytes)) · ↑ \(pocketBytes($0.totalSentBytes))") } ?? "")
+        }
+    }
+
+    private func reading(_ title: LocalizedStringKey, symbol: String, value: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+            Label { Text(title) } icon: { Image(systemName: symbol).fontWeight(.bold).foregroundStyle(color.readableOnTintedFill) }
+                .font(.subheadline).foregroundStyle(.secondary)
+            Text(verbatim: value)
+                .font(.system(.title, design: .rounded, weight: .semibold)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// How the Mac reaches the network: the link, the internet, a VPN and the Wi-Fi signal. Every value comes from the
+/// connectivity reading the monitor takes anyway; the ping stays off unless the menu bar shows it.
+private struct ConnectionTile: View {
+    var model: PocketModel
+    let navigation: PocketNavigation
+    private var open: () -> Void { { OverviewDestination.connection.open(in: navigation) } }
+    private var destinationName: String { OverviewDestination.connection.pageName }
+
+    var body: some View {
+        let connectivity = model.system?.connectivity
+        let network = model.system?.network
+        let offline = connectivity?.online == false
+        let address = [network?.primaryInterface, network?.localIPv4].compactMap { $0 }.joined(separator: " · ")
+        DashboardTile(title: "Bağlantı", icon: connectivity?.link == .ethernet ? "cable.connector" : "wifi",
+                      tint: OverviewDestination.connection.tint, open: open, destinationName: destinationName, valueOpens: true) {
+            if connectivity?.vpnActive == true {
+                Label("VPN", systemImage: "lock.shield").font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                    .help("Trafiği bir VPN ya da tünel taşıyor")
+                    .accessibilityLabel("VPN açık")
+            }
+        } value: {
+            TileValue(value: OverviewText.connectionValue(connectivity),
+                      caption: OverviewText.connectionCaption(online: connectivity?.online, vpnActive: connectivity?.vpnActive == true),
+                      tint: offline ? PocketTone.critical.readableTextColor : .primary)
+        } bottom: {
+            VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                if let rssi = connectivity?.wifiRSSI {
+                    let level = StatusScale.wifiRSSI.level(Double(rssi))
+                    let quality = WiFiSignalQuality(rssi: rssi).title
+                    HStack(spacing: PocketSpacing.s) {
+                        TileBar(fraction: OverviewText.wifiFraction(rssi: rssi), tint: OverviewDestination.connection.tint, level: level,
+                                label: "Wi-Fi sinyali", note: quality, spokenValue: "\(rssi) dBm", height: 6)
+                        Text(verbatim: "\(rssi) dBm · \(quality)")
+                            .font(.caption).monospacedDigit().fixedSize()
+                            .foregroundStyle(level == .normal ? Color.secondary : PocketTone(status: level).readableTextColor)
+                            .accessibilityHidden(true)
+                    }
+                }
+                TileFootnote(text: address)
             }
         }
     }
 }
 
+/// Power and heat: the hottest sensor with its recent curve, then the fans and the battery or the power draw.
 private struct PowerTile: View {
     var model: PocketModel
+    @ObservedObject private var history = MenuBarHistory.shared
     let navigation: PocketNavigation
     private var open: () -> Void { { OverviewDestination.power.open(in: navigation) } }
     private var destinationName: String { OverviewDestination.power.pageName }
@@ -353,25 +668,44 @@ private struct PowerTile: View {
     var body: some View {
         let system = model.system
         let power = system?.power
+        let battery = power?.batteryPresent == true
         let fastest = system?.fans?.max { $0.rpm < $1.rpm }
-        let value: String = power?.batteryPresent == true ? (power?.chargePercent.map { pocketPercent($0) } ?? "—")
-            : fastest.map { MenuBarFormatter.number($0.rpm, fractionDigits: 0) + " " + MenuBarFormatter.rpmUnit } ?? pocketPowerSourceTitle(power?.source)
         let thermal = pocketThermalTitle(system?.thermalState)
-        let caption = power?.batteryPresent == true ? String(localized: "Pil · ısı \(thermal)")
+        // The hottest sensor, as the history curve and Güç Merkezi's sensor card follow it (the menu bar item can be
+        // pinned to another sensor in its own settings).
+        let hottest = system?.temperatures.flatMap(TemperatureSummary.hottest)
+        let level = hottest.map { StatusScale.temperatureCelsius.level($0.celsius) }
+        let rpm = fastest.map { MenuBarFormatter.number($0.rpm, fractionDigits: 0) + " " + MenuBarFormatter.rpmUnit }
+        let value: String = hottest.map { pocketCelsius($0.celsius) }
+            ?? (battery ? power?.chargePercent.map { pocketPercent($0) } : nil) ?? rpm ?? pocketPowerSourceTitle(power?.source)
+        let caption: String = hottest != nil
+            ? [String(localized: "En sıcak sensör · ısı \(thermal)"), pocketLevelNote(level)].compactMap { $0 }.joined(separator: " · ")
+            : battery ? String(localized: "Pil · ısı \(thermal)")
             : fastest != nil ? String(localized: "En hızlı fan · ısı \(thermal)") : String(localized: "Isı \(thermal)")
-        DashboardTile(title: "Güç ve Isı", icon: "bolt.fill", tint: PocketPage.power.tint, open: open, destinationName: destinationName, valueOpens: true) {
-            TileValue(value: value, caption: caption)
+        DashboardTile(title: "Güç ve Isı", icon: "bolt.fill", tint: OverviewDestination.power.tint, open: open, destinationName: destinationName, valueOpens: true) {
+            TileValue(value: value, caption: caption,
+                      tint: level == nil || level == .normal ? .primary : PocketTone(status: level).readableTextColor)
         } bottom: {
-            VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                // A fan at top speed is not a warning; a low battery is, on the same scale as the Power page.
-                TileBar(fraction: power?.batteryPresent == true ? (power?.chargePercent ?? 0) / 100 : fastest?.fraction ?? 0,
-                        tint: PocketPage.power.tint,
-                        level: power?.batteryPresent == true ? power?.chargePercent.map { StatusScale.batteryPercent.level($0) } : nil,
-                        label: power?.batteryPresent == true ? "Pil şarjı" : "Azami fan hızına oran")
-                Text(power?.batteryPresent == true ? String(localized: "Şarj") : fastest != nil ? String(localized: "Azami fan hızına oran") : " ")
-                    .font(.caption).foregroundStyle(.secondary)
+            TileGraph(footnote: footnote(system, battery: battery, rpm: hottest != nil ? rpm : nil)) {
+                if hottest != nil {
+                    temperatureSparkline(history, color: pocketStatusColor(level, tint: OverviewDestination.power.tint))
+                } else {
+                    PocketSparkline(values: history.samples.suffix(60).compactMap { battery ? $0.battery : $0.fan.map { $0 * 100 } },
+                                    color: OverviewDestination.power.tint)
+                }
             }
+            .accessibilityElement(children: .combine)
         }
+    }
+
+    /// What the big value does not already say: the fan (when the value is a temperature), the battery and the draw.
+    private func footnote(_ system: SystemSnapshot?, battery: Bool, rpm: String?) -> String {
+        let charge = system?.power.chargePercent
+        let chargeLevel = charge.map { StatusScale.batteryPercent.level($0) }
+        let batteryText = battery ? charge.map { [String(localized: "Pil \(pocketPercent($0))"), pocketLevelNote(chargeLevel)].compactMap { $0 }.joined(separator: " ") } : nil
+        return [rpm.map { String(localized: "Fan \($0)") }, batteryText,
+                system?.systemPowerWatts.map { String(localized: "Sistem \(powerWatts($0))") }]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -383,23 +717,30 @@ private struct SystemTile: View {
 
     var body: some View {
         let system = model.system
-        DashboardTile(title: "Sistem", icon: "desktopcomputer", tint: PocketTheme.brand, open: open, destinationName: destinationName, valueOpens: true) {
+        DashboardTile(title: "Sistem", icon: "desktopcomputer", tint: OverviewDestination.system.tint, open: open, destinationName: destinationName, valueOpens: true) {
             TileValue(value: system.map { pocketDuration($0.uptimeSeconds) } ?? "—",
                       caption: [system?.hardwareModel, system.map { String(localized: "\($0.logicalCPUCount) çekirdek · \(pocketBytes($0.physicalMemoryBytes))") }]
-                          .compactMap { $0 }.joined(separator: " · "))
-                .help("Mac’in son yeniden başlatmadan beri açık kalma süresi")
+                          .compactMap { $0 }.joined(separator: " · "),
+                      help: String(localized: "Mac’in son yeniden başlatmadan beri açık kalma süresi"))
         } bottom: {
-            HStack(spacing: PocketSpacing.s) {
-                Text("1 dk yük ortalaması").font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                Spacer(minLength: 0)
-                if let load = system?.loadAverages?.first {
-                    Text(MenuBarFormatter.number(load, fractionDigits: 2)).font(.callout.weight(.medium)).monospacedDigit()
-                } else {
-                    Text("—").foregroundStyle(.secondary)
-                }
+            VStack(spacing: PocketSpacing.xs) {
+                row("Yük ortalaması", OverviewText.loadAverages(system?.loadAverages))
+                    .help("Son 1, 5 ve 15 dakikada çalışmayı bekleyen iş sayısı")
+                // Minute precision: the start moment itself does not move, only the sampling time does.
+                row("Son açılış", system.map { ($0.capturedAt - $0.uptimeSeconds)
+                        .formatted(.dateTime.day().month(.abbreviated).hour().minute().locale(pocketLocale)) } ?? "—")
             }
-            .accessibilityElement(children: .combine)
         }
+    }
+
+    private func row(_ title: LocalizedStringKey, _ value: String) -> some View {
+        HStack(spacing: PocketSpacing.s) {
+            Text(title).foregroundStyle(.secondary).lineLimit(1)
+            Spacer(minLength: PocketSpacing.s)
+            Text(verbatim: value).fontWeight(.medium).monospacedDigit().lineLimit(1)
+        }
+        .font(.callout)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -413,17 +754,18 @@ private struct KeepAwakeTile: View {
 
     var body: some View {
         let session = model.awakeSession?.active == true ? model.awakeSession : nil
-        DashboardTile(title: "Uyanık Tut", icon: "cup.and.saucer.fill", tint: PocketTheme.keepAwake, open: open, destinationName: destinationName) {
+        DashboardTile(title: "Uyanık Tut", icon: "cup.and.saucer.fill", tint: OverviewDestination.keepAwake.tint, open: open, destinationName: destinationName) {
             if let session {
                 VStack(alignment: .leading, spacing: 2) {
                     if let end = session.endsAt {
                         Text(timerInterval: Date()...max(Date(), end), countsDown: true)
-                            .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
+                            .font(TileValue.font).monospacedDigit()
                     } else {
-                        Text("Süresiz").font(.system(size: 30, weight: .semibold, design: .rounded))
+                        Text("Süresiz").font(TileValue.font)
                     }
                     Text(session.keepDisplayAwake ? "Mac ve ekran uyanık" : "Mac uyanık tutuluyor").font(.subheadline).foregroundStyle(.secondary)
                 }
+                .accessibilityElement(children: .combine)
             } else {
                 TileValue(value: String(localized: "Kapalı"), caption: AwakeCaption.make(holders: model.sleepHolders, error: model.awakeError),
                           problem: model.awakeError)
@@ -459,7 +801,7 @@ private struct ClipboardTile: View {
     private var destinationName: String { OverviewDestination.clipboard.pageName }
 
     var body: some View {
-        DashboardTile(title: "Pano Geçmişi", icon: "doc.on.clipboard", tint: PocketTheme.brandSecondary, open: open, destinationName: destinationName) {
+        DashboardTile(title: "Pano Geçmişi", icon: "doc.on.clipboard", tint: OverviewDestination.clipboard.tint, open: open, destinationName: destinationName) {
             Toggle("Pano geçmişi", isOn: $service.settings.enabled).pocketSwitch().labelsHidden().controlSize(.small)
         } value: {
             TileValue(value: service.settings.enabled ? String(localized: "\(service.history.items.count) öğe") : String(localized: "Kapalı"),
@@ -489,76 +831,6 @@ private struct ClipboardTile: View {
     }
 }
 
-private struct SpeedTestTile: View {
-    @ObservedObject private var model = SpeedTestModel.shared
-    let navigation: PocketNavigation
-    private var open: () -> Void { { OverviewDestination.speedTest.open(in: navigation) } }
-    private var destinationName: String { OverviewDestination.speedTest.pageName }
-
-    var body: some View {
-        let latest = model.latest
-        DashboardTile(title: "Ağ Hızı", icon: "speedometer", tint: Color(hex: 0x00A6C8), open: open, destinationName: destinationName) {
-            if model.running, let started = model.startedAt {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(timerInterval: started...Date.distantFuture, countsDown: false)
-                        .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
-                    Text("Ölçülüyor…").font(.subheadline).foregroundStyle(.secondary)
-                }
-            } else {
-                TileValue(value: OverviewText.speedValue(downloadBitsPerSecond: latest?.downloadBitsPerSecond),
-                          caption: model.error != nil ? String(localized: "Ölçüm başarısız")
-                              : latest.map { "↑ " + SpeedFormatter.bitRate($0.uploadBitsPerSecond) + ($0.responsivenessRPM.map { " · \(Int($0)) RPM" } ?? "") }
-                              ?? String(localized: "Henüz ölçüm yok"), rolls: true, problem: model.error)
-            }
-        } bottom: {
-            if model.running {
-                HStack(spacing: PocketSpacing.s) {
-                    ProgressView().controlSize(.small)
-                    Spacer()
-                    Button("İptal") { model.cancel() }
-                }
-            } else {
-                Button { model.start() } label: { Label("Hızı ölç", systemImage: "play.fill").frame(maxWidth: .infinity) }
-                    .buttonStyle(.pocketPrimary)
-            }
-        }
-    }
-}
-
-/// Disk Temizleyici at a glance: what its one-tap button would remove now, from the same model and number.
-private struct CleanupTile: View {
-    var cleaner: SystemDataViewModel
-    let navigation: PocketNavigation
-    private var open: () -> Void { { OverviewDestination.cleanup.open(in: navigation) } }
-    private var destinationName: String { OverviewDestination.cleanup.pageName }
-
-    var body: some View {
-        DashboardTile(title: "Temizlik", icon: "sparkles", tint: PocketTheme.cleanup, open: open, destinationName: destinationName) {
-            if cleaner.isScanning {
-                TileValue(value: cleaner.scanProgress.map { pocketDiskBytes($0.measuredBytes) } ?? "…", caption: String(localized: "Taranıyor…"), rolls: true)
-            } else if let failure = cleaner.errorMessage {
-                TileValue(value: "—", caption: String(localized: "Tarama başarısız"), problem: failure)
-            } else if cleaner.report != nil {
-                let cleanable = cleaner.cleanableNow
-                TileValue(value: pocketDiskBytes(cleanable.reduce(Int64(0)) { $0 + $1.sizeBytes }),
-                          caption: OverviewText.cleanupCaption(cleanableCount: cleanable.count, scannedAt: cleaner.report?.scannedAt ?? Date()), rolls: true)
-            } else {
-                TileValue(value: "—", caption: OverviewText.unscannedCleanupCaption, rolls: true)
-            }
-        } bottom: {
-            HStack(spacing: PocketSpacing.s) {
-                Button { cleaner.startScan() } label: {
-                    Label(cleaner.report == nil ? "Tara" : "Yeniden tara", systemImage: "magnifyingglass").frame(maxWidth: .infinity)
-                }
-                .disabled(cleaner.isScanning || cleaner.removing)
-                Button("İncele", action: open).disabled(cleaner.report == nil)
-                    .help(cleaner.report == nil ? Text("Önce tara") : Text("Sonuçları incele"))
-            }
-        }
-        .task { await cleaner.restoreLastReport() }
-    }
-}
-
 private struct ApplicationsTile: View {
     var applications: ApplicationWorkspaceModel
     let navigation: PocketNavigation
@@ -567,7 +839,7 @@ private struct ApplicationsTile: View {
     let openUpdates: () -> Void
 
     var body: some View {
-        DashboardTile(title: "Uygulamalar", icon: "app.badge", tint: PocketPage.applications.tint, open: open, destinationName: destinationName) {
+        DashboardTile(title: "Uygulamalar", icon: "app.badge", tint: OverviewDestination.applications.tint, open: open, destinationName: destinationName) {
             let text = ApplicationsTileText.make(loaded: applications.loaded, failed: applications.failure != nil,
                                                  count: applications.listedApplications.count,
                                                  updatesChecked: applications.updatesCheckedAt != nil,
@@ -578,6 +850,7 @@ private struct ApplicationsTile: View {
                 Button { Task { await applications.checkUpdates() } } label: {
                     if applications.checkingUpdates {
                         ProgressView().controlSize(.small).frame(maxWidth: .infinity)
+                            .accessibilityLabel("Güncellemeler denetleniyor")
                     } else {
                         Label("Denetle", systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity)
                     }
@@ -590,76 +863,103 @@ private struct ApplicationsTile: View {
     }
 }
 
-/// A few switches people flip often: hidden files (Finder restarts), window layout shortcuts, the menu bar
-/// item.
+/// The stats bar at a glance: which monitoring modules sit in the menu bar, switched in place with the same
+/// setting İstatistik Çubuğu uses. The menu below keeps the switches people flip often (hidden files, window
+/// layout) and the quick actions.
 private struct QuickSettingsTile: View {
     @ObservedObject private var modules = PocketModuleRuntime.shared
     @ObservedObject private var menuBar = MenuBarSettingsStore.shared
     @ObservedObject private var quickActions = QuickActionService.shared
-    @State private var hiddenFiles = HiddenSetting.setting(id: "finder.AppleShowAllFiles").map { HiddenFilesToggle(setting: $0) }
+    /// Created once on appear: as an initial value it would be built (and read the preference) on every sample,
+    /// because the dashboard re-creates this tile each time a reading arrives.
+    @State private var hiddenFiles: HiddenFilesToggle?
     let navigation: PocketNavigation
     private var open: () -> Void { { OverviewDestination.quickSettings.open(in: navigation) } }
     private var destinationName: String { OverviewDestination.quickSettings.pageName }
 
+    /// The monitoring modules, in the order of the tiles above.
+    static let statModules: [MenuBarModule] = [.cpu, .gpu, .memory, .disk, .network, .power]
+
     var body: some View {
-        DashboardTile(title: "Hızlı Ayarlar", icon: "switch.2", tint: PocketPage.tools.tint, open: open, destinationName: destinationName) {
-            VStack(alignment: .leading, spacing: PocketSpacing.s) {
+        let visible = menuBar.preferences.visible
+        DashboardTile(title: "Hızlı Ayarlar", icon: "switch.2", tint: OverviewDestination.quickSettings.tint, open: open, destinationName: destinationName) {
+            Toggle("Menü çubuğu simgesi", isOn: $menuBar.preferences.visible)
+                .pocketSwitch().labelsHidden().controlSize(.small)
+                .help("MacPocket’i menü çubuğunda göster")
+        } value: {
+            VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                Text(visible ? "İstatistik çubuğunda" : "Menü çubuğu simgesi kapalı")
+                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                Grid(alignment: .leading, horizontalSpacing: PocketSpacing.s, verticalSpacing: PocketSpacing.xs) {
+                    GridRow { ForEach(Self.statModules.prefix(3)) { chip($0) } }
+                    GridRow { ForEach(Self.statModules.suffix(3)) { chip($0) } }
+                }
+                .disabled(!visible)
+            }
+        } bottom: {
+            Menu {
                 if let hiddenFiles {
-                    row("Gizli dosya ve klasörler", icon: "eye", isOn: Binding(get: { hiddenFiles.isOn }, set: { on in Task { await hiddenFiles.set(on) } }))
-                        .disabled(hiddenFiles.applying)
-                        .help("Gizli dosyaları ve Kitaplık gibi gizli klasörleri Finder’da gösterir; Finder yeniden başlar.")
-                    if let failure = hiddenFiles.failure {
-                        Text(verbatim: failure).font(.caption).foregroundStyle(PocketTone.warning.color).lineLimit(2)
-                    }
+                    Toggle("Gizli dosya ve klasörler", isOn: Binding(get: { hiddenFiles.isOn }, set: { on in
+                        Task {
+                            await hiddenFiles.set(on)
+                            if let failure = hiddenFiles.failure { PocketToast.show(failure, symbol: "exclamationmark.triangle") }
+                        }
+                    }))
+                    .disabled(hiddenFiles.applying)
+                    .help("Gizli dosyaları ve Kitaplık gibi gizli klasörleri Finder’da gösterir; Finder yeniden başlar.")
                 }
                 if modules.available.contains(.windowLayout) {
                     DashboardWindowLayoutToggle()
                 } else {
                     Button("Pencere Yerleşimi Modülünü Aç") { modules.setAvailable(.windowLayout, true) }
-                        .font(.callout)
                 }
-                row("Menü çubuğu simgesi", icon: "menubar.rectangle", isOn: $menuBar.preferences.visible)
-            }
-        } bottom: {
-            Menu {
+                Divider()
                 // Actions that ask first open Hızlı İşlemler, which shows the question and the result.
                 ForEach(QuickAction.allCases) { action in
                     Button {
                         let asks = quickActions.request(action) { outcome in
                             if let outcome { PocketToast.show(outcome.text, symbol: "info.circle") }
                         }
-                        if asks { open() }
+                        if asks { navigation.open(.quickActions) }
                     } label: {
                         Label(QuickActionService.asksFirst(action) ? action.title + "…" : action.title, systemImage: action.symbol)
                     }
                 }
                 Divider()
-                Button("Tüm hızlı işlemler…", action: open)
+                Button("Tüm hızlı işlemler…") { navigation.open(.quickActions) }
             } label: {
                 Label("Hızlı işlemler", systemImage: "bolt.circle")
             }
             .menuStyle(.borderedButton)
             .fixedSize()
         }
-        .onAppear { hiddenFiles?.reload() }
+        .onAppear {
+            if let hiddenFiles { hiddenFiles.reload() }
+            else { hiddenFiles = HiddenSetting.setting(id: "finder.AppleShowAllFiles").map { HiddenFilesToggle(setting: $0) } }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in hiddenFiles?.reload() }
     }
 
-    private func row(_ title: LocalizedStringKey, icon: String, isOn: Binding<Bool>) -> some View {
-        HStack(spacing: PocketSpacing.s) {
-            Label(title, systemImage: icon).font(.callout)
-            Spacer(minLength: PocketSpacing.s)
-            Toggle(isOn: isOn) { Text(title) }
-                .pocketSwitchRow()
-                .labelsHidden()
+    /// A standard checkbox: the box itself, not a colour, says whether the module is shown, in any window state.
+    private func chip(_ module: MenuBarModule) -> some View {
+        Toggle(isOn: menuBar.enabled(module)) {
+            Text(verbatim: module.overviewChipTitle).lineLimit(1)
         }
+        .toggleStyle(.checkbox)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .help(Text("\(module.title): menü çubuğunda göster"))
+        .accessibilityLabel(Text("\(module.title), menü çubuğunda"))
     }
+}
+
+private extension MenuBarModule {
+    /// The short name that fits a chip a third of a tile wide.
+    var overviewChipTitle: String { self == .power ? String(localized: "Güç") : title }
 }
 
 private struct DashboardWindowLayoutToggle: View {
     @ObservedObject private var service = WindowLayoutService.shared
     var body: some View {
-        Toggle(isOn: $service.settings.enabled) { Label("Pencere yerleşimi", systemImage: "rectangle.split.2x1") }
-            .font(.callout).pocketSwitchRow()
+        Toggle("Pencere yerleşimi", isOn: $service.settings.enabled)
     }
 }

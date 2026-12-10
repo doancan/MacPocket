@@ -817,6 +817,16 @@ func pocketStatusColor(_ level: MenuBarLevel?, tint: Color) -> Color {
     PocketTone(status: level, normal: .neutral) == .neutral ? tint : PocketTone(status: level).color
 }
 
+/// The kind of link the Mac reaches the network over, as the menu bar and Overview name it.
+func pocketLinkTitle(_ link: ConnectivitySnapshot.Link?) -> String {
+    switch link ?? ConnectivitySnapshot.Link.none {
+    case .wifi: "Wi-Fi"
+    case .ethernet: "Ethernet"
+    case .other: String(localized: "Diğer")
+    case .none: String(localized: "Yok")
+    }
+}
+
 func pocketPowerSourceTitle(_ source: String?) -> String {
     switch source {
     case "AC Power": String(localized: "Priz")
@@ -873,7 +883,7 @@ struct PocketSearchField: View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(isFocused ? Color.accentColor : .secondary)
+                .foregroundStyle(isFocused ? Color.accentColor : Color.primary)
                 .accessibilityHidden(true)
             field
             if !text.isEmpty {
@@ -881,14 +891,14 @@ struct PocketSearchField: View {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 12))
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .help("Aramayı temizle")
                 .accessibilityLabel("Aramayı temizle")
             }
         }
         .padding(.horizontal, 9)
         .frame(height: 30)
-        .modifier(PocketSearchFieldSurface(isFocused: isFocused))
+        .modifier(PocketSearchFieldSurface())
         .pocketFocusRing(isFocused, in: Capsule())
         .animation(.easeOut(duration: 0.12), value: isFocused)
     }
@@ -917,16 +927,17 @@ extension View {
     }
 }
 
-/// An interactive glass capsule, tinted with the accent color while focused.
+/// An interactive glass capsule (a quiet fill when the field sits on a glass surface such as a popover).
+/// Untinted: the focus ring and the accent magnifier already show focus, and a tint belongs to prominence.
+/// Show Borders draws the edge a custom control needs; the system button styles do this themselves.
 private struct PocketSearchFieldSurface: ViewModifier {
-    let isFocused: Bool
+    @Environment(\.accessibilityShowBorders) private var showBorders
 
-    @ViewBuilder
     func body(content: Content) -> some View {
         content
             .contentShape(Capsule())
-            .adaptiveGlass(isFocused ? .regular.tint(Color.accentColor.opacity(0.18)).interactive() : .regular.interactive(),
-                         in: .capsule)
+            .adaptiveGlass(.regular.interactive(), in: .capsule)
+            .overlay { if showBorders { Capsule().strokeBorder(.primary.opacity(0.6), lineWidth: 1) } }
     }
 }
 

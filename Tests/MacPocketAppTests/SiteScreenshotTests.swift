@@ -26,12 +26,22 @@ final class SiteScreenshotTests: XCTestCase {
             power: PowerSnapshot(source: "Battery Power", batteryPresent: true, chargePercent: 87, isCharging: false,
                                  lowPowerMode: false, minutesRemaining: 640))
         snapshot.loadAverages = [1.9, 2.1, 2.0]
+        // 4 efficiency then 8 performance cores, in the order macOS reports them (see `CPUTopology`).
+        snapshot.cpuCorePercents = (0..<12).map { core in core < 4 ? 22 + 10 * wave : [18, 34, 9, 52, 27, 14, 41, 6][core - 4] * (0.8 + 0.4 * wave) }
         snapshot.memoryPressureLevel = 1
         let rate = 3_400_000 + 2_600_000 * wave
         snapshot.network = NetworkSnapshot(receivedBytesPerSecond: rate, sentBytesPerSecond: 280_000 + 120_000 * wave,
                                            primaryInterface: "en0", localIPv4: "192.168.1.24",
                                            totalReceivedBytes: 1_820_000_000, totalSentBytes: 96_000_000)
         snapshot.fans = [FanSnapshot(rpm: 1_480, minimumRPM: 1_200, maximumRPM: 5_800)]
+        snapshot.diskIO = DiskIOSnapshot(readBytesPerSecond: 18_000_000 + 14_000_000 * wave, writeBytesPerSecond: 4_000_000 + 3_000_000 * (1 - wave))
+        snapshot.temperatures = [TemperatureReading(name: "PMU tdie1", celsius: 46 + 6 * wave),
+                                 TemperatureReading(name: "PMU tdie2", celsius: 44 + 5 * wave),
+                                 TemperatureReading(name: "NAND CH0 temp", celsius: 38)]
+        snapshot.gpu = GPUSnapshot(utilizationPercent: 18 + 12 * wave, rendererPercent: 15 + 10 * wave, tilerPercent: 4,
+                                   memoryInUseBytes: 1_600_000_000, model: "Apple M4 Pro", coreCount: 16)
+        snapshot.connectivity = ConnectivitySnapshot(online: true, link: .wifi, wifiRSSI: -52)
+        snapshot.systemPowerWatts = 14.5 + 6 * wave
         return snapshot
     }
 
@@ -47,11 +57,16 @@ final class SiteScreenshotTests: XCTestCase {
         let model = PocketModel(startMonitoring: false, readSystemSnapshot: { Self.snapshot(step: counter.next()) },
                                 readProcessSnapshot: nil, readSleepHolders: { [] }, historyStore: store)
         model.suppressResourceAlerts = true
-        for _ in 0..<60 { await model.refresh(includeProcesses: false) }
+        // The status item controller feeds the menu bar history in the app; the Overview's graphs read it.
+        for _ in 0..<60 {
+            await model.refresh(includeProcesses: false)
+            if let snapshot = model.system { MenuBarHistory.shared.record(snapshot) }
+        }
         await model.applications.load()
         let report = HealthReport(score: 100, issues: [])
         let overview = OverviewView(model: model, applications: model.applications, navigation: model.navigation,
-                                    computerName: "MacBook Pro", healthReport: report)
+                                    computerName: "MacBook Pro", healthReport: report,
+                                    cpuTopology: CPUTopology(kinds: Array(repeating: .efficiency, count: 4) + Array(repeating: .performance, count: 8)))
         let tools = ToolsHubView(model: model)
 
         var written = 0

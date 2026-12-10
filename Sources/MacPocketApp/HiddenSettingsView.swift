@@ -296,14 +296,17 @@ private struct HiddenSettingCommand: View {
 }
 
 /// Floating summary + Discard/Apply. Glass (functional layer over the scrolling list):
-/// one container, so the summary capsule and buttons blend and materialize together.
+/// one container, so the summary capsule and buttons render together and materialize in and out (glass is
+/// never faded with opacity or slid in).
 private struct HiddenSettingsApplyBar: View {
     @ObservedObject var model: HiddenSettingsModel
     let motion: Animation?
 
     var body: some View {
         GlassEffectContainer(spacing: PocketSpacing.s) { content }
-        .animation(motion, value: model.drafts.isEmpty)
+        // Reduce Motion keeps a short, unbouncy animation: materializing has no travel, and without an
+        // animation the glass would cut in.
+        .animation(motion ?? .easeInOut(duration: 0.2), value: model.drafts.isEmpty)
     }
 
     @ViewBuilder private var content: some View {
@@ -315,6 +318,7 @@ private struct HiddenSettingsApplyBar: View {
                     .controlSize(.large)
                     .keyboardShortcut(.cancelAction)
                     .disabled(model.applying)
+                    .glassEffectTransition(.materialize)
                 Button {
                     Task { await model.apply() }
                 } label: {
@@ -324,14 +328,14 @@ private struct HiddenSettingsApplyBar: View {
                 .controlSize(.large)
                 .keyboardShortcut(.defaultAction)
                 .disabled(model.applying)
+                .glassEffectTransition(.materialize)
             }
-            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 
     private var summary: some View {
         HStack(spacing: PocketSpacing.s) {
-            Image(systemName: "terminal").foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: "terminal").glassLegibleSecondary().accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(model.drafts.count) değişiklik bekliyor").font(.callout.weight(.semibold))
                 if !model.pendingRestarts.isEmpty {
@@ -343,6 +347,7 @@ private struct HiddenSettingsApplyBar: View {
         .padding(.horizontal, PocketSpacing.l)
         .frame(minHeight: 40)
         .modifier(HiddenSettingsSummarySurface())
+        .glassEffectTransition(.materialize)
         .accessibilityElement(children: .combine)
     }
 }

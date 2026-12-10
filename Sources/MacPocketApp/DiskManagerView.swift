@@ -413,6 +413,7 @@ private struct DriveCard: View {
                     .popover(isPresented: $showHealth, arrowEdge: .bottom) {
                         ScrollView { DiskHealthCard(reading: reading).padding() }
                             .frame(width: 520, height: 460)
+                            .onGlassSurface()
                     }
             }
             if case let .external(drive, eject) = kind {
@@ -421,6 +422,7 @@ private struct DriveCard: View {
                         DriveUsersList(eject: eject, drive: drive)
                             .padding()
                             .frame(width: 440)
+                            .onGlassSurface()
                             .task { if eject.usage[drive.id] == nil { await eject.inspect(drive) } }
                     }
                 Spacer(minLength: 0)

@@ -162,8 +162,8 @@ struct DockPreviewPanelView: View {
         }
         .padding(DockPreviewLayout.padding)
         .frame(width: layout.frame.width, height: layout.frame.height)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous).strokeBorder(.primary.opacity(0.15), lineWidth: 1) }
+        // A floating panel over the Dock: Liquid Glass, not a material; the glass draws its own edge.
+        .adaptiveGlass(.regular, in: RoundedRectangle(cornerRadius: LiquidGlass.panelRadius, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Dock Önizlemeleri")
     }
@@ -175,7 +175,7 @@ struct DockPreviewPanelView: View {
                 .font(.headline).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 0)
             if service.actionBusyID != nil { ProgressView().controlSize(.small).accessibilityLabel("Pencere işlemi sürüyor") }
-            Text("\(service.windows.count) pencere").font(.caption).foregroundStyle(.secondary)
+            Text("\(service.windows.count) pencere").font(.caption).glassLegibleSecondary()
             Menu {
                 Button("Yeni Pencere") { service.perform(.newWindow) }
                 Button("Tümünü Gizle") { service.perform(.hide) }
@@ -250,16 +250,16 @@ struct DockPreviewPanelView: View {
     @ViewBuilder private var footer: some View {
         if let message = service.message {
             Label(message, systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                .font(.caption).glassLegibleSecondary().lineLimit(2).fixedSize(horizontal: false, vertical: true)
         } else if showsKeyHints, !service.windows.isEmpty {
-            Text("1–9 seç · ⌘W kapat · M küçült · Esc kapat").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text("1–9 seç · ⌘W kapat · M küçült · Esc kapat").font(.caption).glassLegibleSecondary().lineLimit(1)
         } else if !service.captureAllowed, service.settings.thumbnails {
             Label("Görseller için Ekran Kaydı izni gerekli", systemImage: "lock")
-                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                .font(.caption).glassLegibleSecondary().lineLimit(2)
         } else if service.partial {
-            Label("Bazı pencereler okunamadı", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.secondary)
+            Label("Bazı pencereler okunamadı", systemImage: "exclamationmark.triangle").font(.caption).glassLegibleSecondary()
         } else if !service.settings.currentSpaceOnly, !service.otherSpacesVisible {
-            Text("Diğer masaüstlerindeki bazı pencereler görünmeyebilir.").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            Text("Diğer masaüstlerindeki bazı pencereler görünmeyebilir.").font(.caption).glassLegibleSecondary().lineLimit(2)
         }
     }
 }
@@ -305,7 +305,7 @@ private struct DockWindowCard: View {
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.primary)
                     .frame(width: 16, height: 16)
-                    .background(.thinMaterial, in: Capsule())
+                    .background(Color(nsColor: .quaternarySystemFill), in: Capsule())
                     .accessibilityHidden(true)
             }
             Text(window.title).font(.callout).lineLimit(1).truncationMode(.middle)
@@ -324,8 +324,8 @@ private struct DockWindowCard: View {
             } else {
                 VStack(spacing: 4) {
                     PocketAppIcon(url: window.applicationURL, size: min(34, imageHeight * 0.4))
-                    if window.minimized { Text("Küçültülmüş").font(.caption).foregroundStyle(.secondary) }
-                    else if service.unavailableImages.contains(window.id) { Text("Görsel alınamadı").font(.caption).foregroundStyle(.secondary) }
+                    if window.minimized { Text("Küçültülmüş").font(.caption).glassLegibleSecondary() }
+                    else if service.unavailableImages.contains(window.id) { Text("Görsel alınamadı").font(.caption).glassLegibleSecondary() }
                 }
             }
         }

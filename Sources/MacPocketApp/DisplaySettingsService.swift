@@ -252,7 +252,7 @@ private struct DisplayConfirmationView: View {
         VStack(spacing: PocketSpacing.m) {
             Text("Bu ekran ayarı kalsın mı?").font(.headline)
             if let change = service.pending {
-                Text(verbatim: change.description).font(.callout).foregroundStyle(.secondary)
+                Text(verbatim: change.description).font(.callout).glassLegibleSecondary()
             }
             HStack(spacing: PocketSpacing.m) {
                 Button("Geri Al (\(service.remaining))") { service.revert() }
@@ -265,7 +265,7 @@ private struct DisplayConfirmationView: View {
         }
         .padding(PocketSpacing.l)
         .frame(width: 360)
-        .adaptiveGlass(.regular, in: .rect(cornerRadius: 22))
+        .adaptiveGlass(.regular, in: .rect(cornerRadius: LiquidGlass.panelRadius))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

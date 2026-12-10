@@ -295,8 +295,9 @@ struct ApplicationUninstaller: View {
             }
             .font(.callout.weight(.medium)).monospacedDigit()
             Spacer(minLength: PocketSpacing.s)
+            // Destructive, so never the prominent primary (HIG, Buttons): the role draws it red.
             Button("Kaldır…", role: .destructive, action: confirmRemoval)
-                .buttonStyle(.pocketPrimary)
+                .buttonStyle(.pocketSecondary)
                 .keyboardShortcut(.delete, modifiers: .command)
                 .disabled(count == 0 || working)
                 .help("Seçili uygulamaları ve ilişkili dosyalarını kalıcı olarak sil (⌘⌫)")
@@ -409,7 +410,7 @@ struct InstallerFilesSheet: View {
                 Button("Kalıcı Olarak Sil…", role: .destructive) {
                     if PocketConfirmation.deleteInstallers.isSkipped { deleteSelected() } else { confirm = true }
                 }
-                    .buttonStyle(.pocketPrimary)
+                    .buttonStyle(.pocketSecondary)
                     .disabled(selection.isEmpty || pending || model.busy)
             }
             .padding(PocketSpacing.l)

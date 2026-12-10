@@ -288,7 +288,7 @@ struct BenchmarkScoreCard: View {
         .help("MacPocket Puanı’nın bu sonuçtan nasıl hesaplandığını göster")
         .accessibilityLabel("MacPocket Puanı nasıl hesaplanır?")
         .popover(isPresented: $explanationShown, arrowEdge: .bottom) {
-            ScoreExplanationView(explanation: ScoreExplanation(result: result))
+            ScoreExplanationView(explanation: ScoreExplanation(result: result)).onGlassSurface()
         }
     }
 

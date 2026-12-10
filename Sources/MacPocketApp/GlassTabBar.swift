@@ -39,9 +39,13 @@ struct GlassTab<ID: Hashable>: Identifiable {
 /// - Click a tab, or press and drag: the lens lifts and grows, follows the pointer continuously, stretches
 ///   with the drag speed like a liquid drop, switches the selection (with a trackpad tick) as it crosses a
 ///   tab's midpoint, and on release springs onto the selected tab.
-/// - The lens is an interactive `.glassEffect` inside a `GlassEffectContainer` with a
-///   `glassEffectID`: tinted at rest, clear while held so the labels read through it as through a lens.
-/// - Reduce Motion: no lens travel or scaling, the selection jumps. Reduce Transparency: solid fills.
+/// - The lens is the bar's only glass: regular glass, tinted with the selected tab's colour at rest (the tint
+///   marks the selection) and untinted while held. It isn't hit-tested, so it isn't `.interactive()`; the lift
+///   and stretch are its press feedback.
+/// - Reduce Motion: no lens travel or scaling; the selection moves with a short, unbouncy animation.
+/// - Reduce Transparency: the system frosts the glass lens; the translucent track becomes opaque.
+/// - Liquid Glass off in Settings, or the bar on a glass surface (a popover or glass panel): an opaque lens and
+///   track, so glass never sits on glass.
 /// - Each tab is a real button (keyboard focus, VoiceOver "selected" trait); arrow keys and ⌘1… are
 ///   handled by the owner through `GlassTabKeyboardShortcuts`.
 struct GlassTabBar<ID: Hashable>: View {
@@ -50,7 +54,6 @@ struct GlassTabBar<ID: Hashable>: View {
     /// false: clear, untinted glass lens and monochrome labels, like the system segmented control.
     var tinted = true
 
-    @Namespace private var namespace
     @State private var trackWidth: CGFloat = 0
     /// Pointer x while pressing; nil when idle.
     @State private var dragX: CGFloat?
@@ -62,7 +65,8 @@ struct GlassTabBar<ID: Hashable>: View {
     private static var fullStretchSpeed: CGFloat { 2400 }
     @PocketReduceMotion private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @AppStorage(LiquidGlass.preferenceKey) private var liquidGlass = LiquidGlass.enabledByDefault
+    @Environment(\.isOnGlassSurface) private var onGlassSurface
+    @Environment(\.accessibilityShowBorders) private var showBorders
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.pocketTint) private var pageTint
 
@@ -75,7 +79,7 @@ struct GlassTabBar<ID: Hashable>: View {
         guard tinted else { return .primary }
         return tabs.indices.contains(selectedIndex) ? tabs[selectedIndex].tint ?? pageTint : pageTint
     }
-    private var snapAnimation: Animation? { reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.78) }
+    private var snapAnimation: Animation { reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.34, dampingFraction: 0.78) }
 
     /// Lens center: under the pointer while dragging (clamped to the track), else on the selected tab.
     private var lensCenter: CGFloat {
@@ -101,23 +105,22 @@ struct GlassTabBar<ID: Hashable>: View {
     }
 
     @ViewBuilder private var content: some View {
-        if liquidGlass && !reduceTransparency {
-            // The popover is already glass, so the track is a quiet fill and only the
-            // selection lens is (interactive, tinted) glass; no glass-on-glass.
+        if LiquidGlass.Preference.shared.isEnabled && !onGlassSurface {
+            // One glass shape, so no container: the track is a quiet fill and only the selection lens is glass.
             ZStack(alignment: .leading) {
-                GlassEffectContainer {
-                    lens
-                        .glassEffect(lensGlass, in: .capsule)
-                        .glassEffectID("selection", in: namespace)
-                }
-                .scaleEffect(x: lensScale.width, y: lensScale.height)
-                .animation(snapAnimation, value: lifted)
-                .offset(x: lensCenter - lensWidth / 2 - inset)
+                lens
+                    .glassEffect(lensGlass, in: .capsule)
+                    .overlay { if showBorders { Capsule().strokeBorder(.primary.opacity(0.6), lineWidth: 1) } }
+                    .scaleEffect(x: lensScale.width, y: lensScale.height)
+                    .animation(snapAnimation, value: lifted)
+                    .offset(x: lensCenter - lensWidth / 2 - inset)
                 labels
             }
             .padding(.horizontal, inset)
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.055), in: Capsule())
+            .background(reduceTransparency ? AnyShapeStyle(PocketTheme.raised)
+                                           : AnyShapeStyle(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.055)),
+                        in: Capsule())
             .overlay { Capsule().strokeBorder(PocketTheme.line, lineWidth: 0.5) }
         } else {
             ZStack(alignment: .leading) {
@@ -138,8 +141,8 @@ struct GlassTabBar<ID: Hashable>: View {
     }
 
     private var lensGlass: Glass {
-        if lifted { return .clear.interactive() }
-        return tinted ? .regular.tint(selectedTint.opacity(colorScheme == .dark ? 0.32 : 0.2)).interactive() : .regular.interactive()
+        guard tinted, !lifted else { return .regular }
+        return .regular.tint(selectedTint.opacity(colorScheme == .dark ? 0.32 : 0.2))
     }
 
     /// Held: grown, wider and flatter the faster it moves. At rest: its tab's exact size.
@@ -271,6 +274,6 @@ struct GlassTabKeyboardShortcuts<ID: Hashable>: View {
 
     private func move(to index: Int) {
         guard tabs.indices.contains(index) else { return }
-        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.78)) { selection = tabs[index].id }
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.34, dampingFraction: 0.78)) { selection = tabs[index].id }
     }
 }
