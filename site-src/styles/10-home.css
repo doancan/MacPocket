@@ -64,6 +64,11 @@ main .hero__version:hover { color: var(--fg); text-decoration: underline; }
 .mb-item--glyph { display: inline-flex; align-items: center; gap: .3em; }
 .glyph { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .glyph__fill, .wx__cloud { fill: currentColor; }
+/* The AI item as the app draws it: each provider's mark and its quota left, accounts parted by a quiet dot. Claude's
+   mark keeps the clay colour the app gives it; the other marks follow the text. */
+.mb-item__sep { color: var(--fg-2); font-weight: 600; }
+.glyph--claude { color: #c4623f; }
+@media (prefers-color-scheme: dark) { .glyph--claude { color: #e3906f; } }
 .wx__cloud { stroke: var(--mb-bg); stroke-width: 1.6; paint-order: stroke; }
 .mb-battery { display: inline-flex; align-items: center; gap: .45em; font-size: .9em; }
 .mb-battery svg { width: 1.9em; height: 1em; }
