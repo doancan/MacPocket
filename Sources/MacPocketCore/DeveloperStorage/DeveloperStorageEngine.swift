@@ -6,6 +6,7 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
     case volumeAway
     case oldCopyMissing
     case removalFailed(String)
+    case removalStopped
     case unreadable
     case settingChanged
     case oldCopyMayHaveNewData
@@ -15,6 +16,7 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
     case recordNotSaved(String)
     case notEnoughSpace(needed: Int64, available: Int64)
     case freeSpaceUnreadable(String)
+    case driveCopyMissing(String)
 
     public var errorDescription: String? {
         switch self {
@@ -23,6 +25,7 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
         case .volumeAway: String(localized: "Geliştirici diski takılı değil.")
         case .oldCopyMissing: String(localized: "Eski kopya zaten yok.")
         case .removalFailed(let detail): String(localized: "Eski kopya silinemedi: \(detail)")
+        case .removalStopped: String(localized: "Eski kopyanın silinmesi yarıda durduruldu; bir kısmı yerinde kalmış olabilir.")
         case .unreadable: String(localized: "Ayar okunamadı; bu araca dokunulmadı.")
         case .settingChanged: String(localized: "Ayar plan yapıldıktan sonra değişti; sayfayı yenileyip yeniden dene.")
         case .oldCopyMayHaveNewData:
@@ -36,6 +39,8 @@ public enum DeveloperStorageEngineError: Error, LocalizedError, Equatable {
         case .notEnoughSpace(let needed, let available):
             String(localized: "Diskte yeterli boş alan yok: \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) gerekiyor, \(ByteCountFormatter.string(fromByteCount: available, countStyle: .file)) boş. Hiçbir şey kopyalanmadı.")
         case .freeSpaceUnreadable(let reason): String(localized: "Diskteki boş alan okunamadı (\(reason)); hiçbir şey kopyalanmadı.")
+        case .driveCopyMissing(let path):
+            String(localized: "Diskteki kopya bulunamadı, geri kopyalanacak veri yok; ayar diskte bırakıldı: \(path)")
         }
     }
 }
@@ -162,6 +167,8 @@ public actor DeveloperStorageEngine {
         // The recorded old value must be what the setting holds now, read without error.
         let current = try await settings.read(item.tool)
         guard DeveloperStoragePlanner.samePath(current, item.originalValue) else { throw DeveloperStorageEngineError.settingChanged }
+        // The switch writes the shell file's block; a damaged one would refuse only after a copy that may take hours.
+        if case .environment(let name) = item.tool.setting { _ = try settings.environment.readPersisted(name) }
         var fingerprint: DeveloperStorageFingerprint?
         switch item.mode {
         case .copy:
@@ -363,9 +370,14 @@ public actor DeveloperStorageEngine {
     }
 
     /// Only what was deleted comes back; for Gradle that is its caches, next to the settings that stayed. A part
-    /// copied back by an earlier attempt is recognised and skipped.
+    /// copied back by an earlier attempt is recognised and skipped. Without the drive's folder there is nothing to
+    /// bring back, and switching anyway would leave the tool without its data.
     private func copyBackData(_ entry: DeveloperStorageEntry, from mountPath: String) async throws {
         let copied = mountPath + "/" + entry.relativePath
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: copied, isDirectory: &isFolder), isFolder.boolValue else {
+            throw DeveloperStorageEngineError.driveCopyMissing(copied)
+        }
         for part in entry.tool.oldCopyRemovableSubpaths ?? [""] {
             let suffix = part.isEmpty ? "" : "/" + part
             guard part.isEmpty || FileManager.default.fileExists(atPath: copied + suffix) else { continue }
@@ -430,6 +442,8 @@ public actor DeveloperStorageEngine {
             }
             let results = await trash.remove(requests, mode: removalMode(tool))
             if let failure = results.compactMap(\.error).first { throw DeveloperStorageEngineError.removalFailed(failure) }
+            // A cancelled removal stops early and returns no result for what it did not reach.
+            guard results.count == requests.count else { throw DeveloperStorageEngineError.removalStopped }
         }
         try update(tool) { $0.oldCopyRemoved = true }
     }

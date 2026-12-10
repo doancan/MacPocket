@@ -100,10 +100,13 @@ public enum DeveloperEnvironmentText {
     }
 
     /// `text` with the block holding exactly `variables`; with none, the block is removed. Text outside the
-    /// block is kept as it is. A new block goes at the end.
-    public static func replacingBlock(in text: String, with variables: [(name: String, value: String)]) -> String {
+    /// block is kept as it is. A new block goes at the end. Nil when the block is damaged: its extent is unknown,
+    /// so any rewrite could take the person's own lines along.
+    public static func replacingBlock(in text: String, with variables: [(name: String, value: String)]) -> String? {
         let block = variables.isEmpty ? nil : render(variables)
-        guard let range = blockRange(in: text) else {
+        let location = locateBlock(in: text)
+        if location == .damaged { return nil }
+        guard case .found(let range) = location else {
             guard let block else { return text }
             let separator = text.isEmpty || text.hasSuffix("\n\n") ? "" : (text.hasSuffix("\n") ? "\n" : "\n\n")
             return text + separator + block
@@ -154,11 +157,33 @@ public enum DeveloperEnvironmentText {
         return try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
     }
 
-    /// The range from the begin marker to the end of the end marker line (without its newline).
+    /// Where the block is in a file. A marker counts only as a whole line.
+    enum BlockLocation: Equatable {
+        case absent
+        /// From the begin marker line to the end of the end marker line (without its newline).
+        case found(Range<String.Index>)
+        /// A marker line missing, repeated or out of order, as when the person deleted one of them.
+        case damaged
+    }
+
+    static func locateBlock(in text: String) -> BlockLocation {
+        var begins: [Range<String.Index>] = [], ends: [Range<String.Index>] = []
+        var lineStart = text.startIndex
+        while lineStart < text.endIndex {
+            let lineEnd = text[lineStart...].firstIndex(of: "\n") ?? text.endIndex
+            let line = text[lineStart..<lineEnd]
+            if line == beginMarker { begins.append(lineStart..<lineEnd) } else if line == endMarker { ends.append(lineStart..<lineEnd) }
+            lineStart = lineEnd < text.endIndex ? text.index(after: lineEnd) : text.endIndex
+        }
+        if begins.isEmpty, ends.isEmpty { return .absent }
+        guard begins.count == 1, ends.count == 1, begins[0].upperBound <= ends[0].lowerBound else { return .damaged }
+        return .found(begins[0].lowerBound..<ends[0].upperBound)
+    }
+
+    /// The block's range when it is intact.
     static func blockRange(in text: String) -> Range<String.Index>? {
-        guard let begin = text.range(of: beginMarker), let end = text.range(of: endMarker, range: begin.upperBound..<text.endIndex),
-              begin.lowerBound == text.startIndex || text[text.index(before: begin.lowerBound)] == "\n" else { return nil }
-        return begin.lowerBound..<end.upperBound
+        guard case .found(let range) = locateBlock(in: text) else { return nil }
+        return range
     }
 
     /// Reads back a line written by `render`; anything else in the block is ignored.
