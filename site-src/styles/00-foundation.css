@@ -455,18 +455,22 @@ a.pop__item { grid-template-columns: 16px 1fr; }
 }
 
 /* ---- chrome: page header ----------------------------------------------------------------------------------- */
-/* As the app draws a page: its icon tile and name in the page colour, then the headline and one sentence. A faint
-   wash of the page colour at the top is the only decoration. */
+/* As the app draws a page: its icon tile and name in the page colour, then the headline and one sentence, on one
+   centre line as Home's hero is, starting the same short way under the bar. A faint wash of the page colour at the
+   top is the only decoration. */
 
 .phead {
-  display: grid; justify-items: start; gap: 0; width: 100%; padding: 88px max(5.5vw, calc((100% - var(--content)) / 2)) 72px;
-  background: radial-gradient(60% 120% at 12% 0, color-mix(in srgb, var(--tint) 14%, transparent), transparent 70%), var(--bg);
+  display: grid; justify-items: center; gap: 0; width: 100%; padding: 40px max(5.5vw, calc((100% - var(--content)) / 2)) 64px;
+  text-align: center;
+  background: radial-gradient(60% 110% at 50% 0, color-mix(in srgb, var(--tint) 13%, transparent), transparent 70%), var(--bg);
 }
-.phead .ptile { margin-bottom: 20px; }
+.phead .ptile { margin-bottom: 18px; }
 .phead__name { color: var(--tint-ink); font-size: 16px; font-weight: 600; }
-.phead__title { max-width: 16em; margin-top: 10px; font-size: clamp(38px, 5.4vw, 72px); line-height: 1.06; letter-spacing: -.012em; font-weight: 600; text-wrap: balance; }
-.phead__intro { max-width: 40em; margin-top: 20px; color: var(--fg-2); font-size: clamp(18px, 1.4vw, 20px); line-height: 1.5; text-wrap: pretty; }
-@media (max-width: 734px) { .phead { padding-block: 56px 48px; } }
+.phead__title { max-width: 18em; margin-top: 8px; font-size: clamp(36px, 4.4vw, 60px); line-height: 1.06; letter-spacing: -.016em; font-weight: 600; text-wrap: balance; }
+.phead__intro { max-width: 40em; margin-top: 16px; color: var(--fg-2); font-size: clamp(17px, 1.3vw, 19px); line-height: 1.5; text-wrap: balance; }
+@media (max-width: 734px) { .phead { padding-block: 28px 44px; } }
+/* The first section under the header is the header's continuation, not a new chapter: it keeps a short gap. */
+main > :is(.phead + .section, .phead + svg + .section):not(.alt) { padding-top: 16px; }
 
 /* ---- chrome: "Next in" card -------------------------------------------------------------------------------- */
 
@@ -539,7 +543,9 @@ a.pop__item { grid-template-columns: 16px 1fr; }
   .js .scene__stage > .layer { grid-area: 1 / 1; }
   /* A scene right under the page header starts at the top of its stage, so the first screen does not open with the
      empty half of a centred stage between the header and the scene. */
-  .js main > :is(.phead + .scene, .phead + svg + .scene) > .scene__stage { align-items: start; padding-top: calc(var(--chrome-h) + clamp(24px, 5vh, 56px)); }
+  .js main > :is(.phead + .scene, .phead + svg + .scene) > .scene__stage { align-items: start; padding-top: calc(var(--chrome-h) + 28px); }
+  /* That stage already keeps the bar's height clear above it, so the header gives up its own bottom space. */
+  .js main > .phead:is(:has(+ .scene), :has(+ svg + .scene)) { padding-bottom: 0; }
   /* While main.js measures where things end up, every scrubbed transform is switched off. */
   .js .scene.is-measuring * { transform: none !important; transition: none !important; }
 }
