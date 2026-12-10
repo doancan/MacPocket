@@ -948,7 +948,7 @@ private struct LANDeviceInspector: View {
             PocketSectionHeader("Bilgiler", icon: "info.circle")
             info("IP adresi", device.ip)
             info("MAC adresi", device.mac.map { MACAddress.isPrivate($0) ? $0 + String(localized: " (özel)") : $0 })
-            info("Üretici", model.vendor(for: device))
+            info(LocalizedStringResource("LAN.device.vendor", defaultValue: "Üretici"), model.vendor(for: device))
             info("Bonjour adı", device.bonjourName)
             info("NetBIOS adı", device.netbiosName)
             info("Çalışma grubu", device.workgroup)
@@ -973,7 +973,7 @@ private struct LANDeviceInspector: View {
         .pocketCard(padding: PocketSpacing.m)
     }
 
-    @ViewBuilder private func info(_ title: LocalizedStringKey, _ value: String?) -> some View {
+    @ViewBuilder private func info(_ title: LocalizedStringResource, _ value: String?) -> some View {
         if let value, !value.isEmpty {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).foregroundStyle(.secondary).frame(width: 120, alignment: .leading)
