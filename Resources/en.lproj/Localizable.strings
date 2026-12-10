@@ -6157,6 +6157,7 @@
 "Ayar yazılamadı: %@" = "The setting couldn’t be written: %@";
 "%@ dosyası yazılamadı." = "The file %@ couldn’t be written.";
 "%@ ayarı yazıldı ama geri okunduğunda değişmemişti; eski ayar korundu." = "The %@ setting was written but didn’t read back as changed, so the old setting was kept.";
+"%@ dosyasındaki MacPocket bloğunun başlangıç ya da bitiş satırı eksik veya birden fazla; dosya değiştirilmedi. Bloğu dosyadan sil ya da iki satırı da geri ekle, sonra yeniden dene." = "The MacPocket block in %@ is missing its begin or end line, or has more than one; the file wasn’t changed. Delete the block from the file or put both lines back, then try again.";
 "Hedef klasör boş değil: %@" = "The destination folder isn’t empty: %@";
 "Kopyalama başarısız oldu: %@" = "Copying failed: %@";
 "Kopya doğrulanamadı (dosya sayısı ya da boyut tutmuyor); ayar değiştirilmedi." = "The copy couldn’t be verified (file count or size differs), so the setting wasn’t changed.";
@@ -6172,6 +6173,7 @@
 "Ayar eski değerine döndü ama kayıt güncellenemedi: %@" = "The setting is back to its old value, but the record couldn’t be updated: %@";
 "Diskte yeterli boş alan yok: %@ gerekiyor, %@ boş. Hiçbir şey kopyalanmadı." = "There isn’t enough free space on the disk: %1$@ is needed, %2$@ is free. Nothing was copied.";
 "Diskteki boş alan okunamadı (%@); hiçbir şey kopyalanmadı." = "The disk’s free space couldn’t be read (%@); nothing was copied.";
+"Diskteki kopya bulunamadı, geri kopyalanacak veri yok; ayar diskte bırakıldı: %@" = "The copy on the disk wasn’t found, so there’s nothing to copy back; the setting still points to the disk: %@";
 "disk boş alanını bildirmedi" = "the disk didn’t report its free space";
 "Bu araç kendi ayarlarından taşınır." = "This tool is moved from its own settings.";
 "Zaten taşındı." = "Already moved.";
@@ -6193,6 +6195,7 @@
 "Geliştirici diski takılı değil." = "The developer disk isn’t connected.";
 "Eski kopya zaten yok." = "The old copy is already gone.";
 "Eski kopya silinemedi: %@" = "The old copy couldn’t be deleted: %@";
+"Eski kopyanın silinmesi yarıda durduruldu; bir kısmı yerinde kalmış olabilir." = "Deleting the old copy was stopped partway; part of it may still be there.";
 "Geliştirici diski: bağlı · bazı ayarlar araç kapanınca güncellenecek" = "Developer disk: connected · some settings update when their tool quits";
 "Geliştirici diski: bağlı" = "Developer disk: connected";
 "Geliştirici diski takılı değil · bazı ayarlar araç kapanınca dahili diske dönecek" = "Developer disk not connected · some settings switch to the internal disk when their tool quits";

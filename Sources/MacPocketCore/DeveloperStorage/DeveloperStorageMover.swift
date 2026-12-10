@@ -53,8 +53,9 @@ public struct DeveloperStorageMover: Sendable {
 
     /// Makes `destination` hold a verified copy of `source` and returns the verified fingerprint (nil when there
     /// was no source). A missing source only creates the folder, so the tool starts there. An empty destination
-    /// folder is reused, one that already holds the same data (an earlier attempt) is accepted, and anything else
-    /// in the way is refused. With `volumeRoot`, every folder between it and `destination` must be a real folder
+    /// folder is reused, one that already holds the same data byte for byte (an earlier attempt) is accepted, and
+    /// anything else in the way is refused: a copy left by an undo may match in counts, sizes and dates yet hold
+    /// older contents. With `volumeRoot`, every folder between it and `destination` must be a real folder
     /// on that volume (see ``makeFolders(to:within:)``). `beforeCopying` gets the source's fingerprint right before
     /// anything is written for the copy; when it throws, the folders created so far are removed and nothing is copied.
     @discardableResult
@@ -77,7 +78,7 @@ public struct DeveloperStorageMover: Sendable {
                 return nil
             }
             let before = try Self.readableFingerprint(of: source)
-            if try isNonEmptyFolder(destination), Self.fingerprint(of: destination) == before { return before }
+            if try isNonEmptyFolder(destination), Self.holdsSameData(destination, as: source) { return before }
             try beforeCopying(before)
             created += try prepare(destination)
             try await copyVerified(source, to: destination, matching: before)
@@ -250,6 +251,45 @@ public struct DeveloperStorageMover: Sendable {
         return Set(original.keys).union(copied.keys).sorted().first { original[$0] != copied[$0] }
     }
 
+    /// True when `copy` holds exactly `source`'s entries, every file with the same bytes and every link with the
+    /// same target. Walks and reads both trees; anything unreadable counts as different.
+    static func holdsSameData(_ copy: String, as source: String) -> Bool {
+        let sourceRoot = trimmingSlash(source), copyRoot = trimmingSlash(copy)
+        guard let original = inventory(of: sourceRoot), original == inventory(of: copyRoot) else { return false }
+        return original.allSatisfy { relative, item in
+            let first = sourceRoot + "/" + relative, second = copyRoot + "/" + relative
+            switch item.kind {
+            case .file: return sameContents(first, second)
+            case .symlink:
+                guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: first) else { return false }
+                return (try? FileManager.default.destinationOfSymbolicLink(atPath: second)) == target
+            default: return true
+            }
+        }
+    }
+
+    private static let comparisonChunkBytes = 1 << 20
+
+    private static func sameContents(_ first: String, _ second: String) -> Bool {
+        guard let left = FileHandle(forReadingAtPath: first), let right = FileHandle(forReadingAtPath: second) else { return false }
+        defer {
+            try? left.close()
+            try? right.close()
+        }
+        do {
+            while true {
+                let leftChunk = try left.read(upToCount: comparisonChunkBytes) ?? Data()
+                let rightChunk = try right.read(upToCount: comparisonChunkBytes) ?? Data()
+                guard leftChunk == rightChunk else { return false }
+                if leftChunk.isEmpty { return true }
+            }
+        } catch { return false }
+    }
+
+    private static func trimmingSlash(_ folder: String) -> String {
+        folder.hasSuffix("/") && folder.count > 1 ? String(folder.dropLast()) : folder
+    }
+
     private struct InventoryItem: Equatable {
         let kind: WalkEntry.Kind
         let bytes: Int64
@@ -257,7 +297,7 @@ public struct DeveloperStorageMover: Sendable {
 
     /// Relative path to kind and logical size, walked the same way as ``fingerprint(of:)``.
     private static func inventory(of folder: String) -> [String: InventoryItem]? {
-        let root = folder.hasSuffix("/") && folder.count > 1 ? String(folder.dropLast()) : folder
+        let root = trimmingSlash(folder)
         var items: [String: InventoryItem] = [:]
         var complete = true
         let started = TreeWalker.walk(root) { entry in
