@@ -640,8 +640,13 @@ final class SystemDataViewModel {
             shrinkingID = item.id
             var itemSaved: Int64 = 0
             for path in item.paths {
-                do { itemSaved += try await shrinker.shrink(folder: path, guardRoot: item.projectPath).savedBytes }
-                catch { firstProblem = firstProblem ?? "\(item.title): \(error.localizedDescription)" }
+                do {
+                    let result = try await shrinker.shrink(folder: path, guardRoot: item.projectPath)
+                    itemSaved += result.savedBytes
+                    if let stoppedBy = result.stoppedBy {
+                        firstProblem = firstProblem ?? String(localized: "\(item.title): bir kısmı sıkıştırıldı, sonra işlem durdu. \(stoppedBy.localizedDescription)")
+                    }
+                } catch { firstProblem = firstProblem ?? "\(item.title): \(error.localizedDescription)" }
             }
             if itemSaved > 0, let index = items.firstIndex(where: { $0.id == item.id }) {
                 items[index] = items[index].resized(to: max(0, items[index].sizeBytes - itemSaved))

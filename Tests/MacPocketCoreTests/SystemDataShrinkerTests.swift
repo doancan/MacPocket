@@ -349,6 +349,58 @@ import Testing
         await #expect(throws: SystemDataShrinkError.notAFolder) { try await shrinker().shrink(folder: folder.appending(path: "a.bin").path) }
     }
 
+    /// A name with a decomposed "ş" (two UTF-16 units, as Foundation stores it) padded to exactly this many
+    /// UTF-16 units, the unit APFS and ditto limit a name in.
+    private func name(units: Int) -> String {
+        let suffix = ".bin", stem = String(repeating: "s\u{0327}", count: 20)
+        return stem + String(repeating: "a", count: units - stem.utf16.count - suffix.utf16.count) + suffix
+    }
+
+    /// The compressed copy is written next to the file under a longer hidden name; a file whose name leaves no
+    /// room for that is left alone instead of stopping the run.
+    @Test func aFileWhoseNameIsTooLongForTheCopyIsSkipped() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "target", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let fits = folder.appending(path: name(units: 235)), tooLong = folder.appending(path: name(units: 237))
+        try text(4).write(to: fits)
+        try text(4).write(to: tooLong)
+        let canonical = try #require(existingCanonicalPath(folder))
+        let original = inode(tooLong.path)
+
+        let result = try await shrinker(concurrency: 1).shrink(folder: canonical)
+
+        #expect(result.stoppedBy == nil)
+        #expect(result.filesCompressed == 1)
+        #expect(isCompressed(fits.path))
+        #expect(!isCompressed(tooLong.path) && inode(tooLong.path) == original)
+        #expect(leftovers(root).isEmpty)
+    }
+
+    /// Files already compressed stay compressed when a later one fails, so the run reports what it saved.
+    @Test func aFailureAfterSomeFilesWereCompressedReportsThem() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "target", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try text(8).write(to: folder.appending(path: "first.bin"))   // the largest goes first
+        try text(4).write(to: folder.appending(path: "second.bin"))
+        let service = shrinker(concurrency: 1, run: { executable, arguments in
+            if arguments.contains(where: { $0.hasSuffix("/second.bin") }) { return (1, "disk on fire") }
+            return await SystemDataShrinker.liveRunner(executable, arguments)
+        })
+
+        let result = try await service.shrink(folder: try #require(existingCanonicalPath(folder)))
+
+        #expect(result.stoppedBy == .toolFailed("disk on fire"))
+        #expect(result.filesCompressed == 1)
+        #expect(result.savedBytes > 4_000_000)
+        #expect(isCompressed(folder.appending(path: "first.bin").path))
+        #expect(!isCompressed(folder.appending(path: "second.bin").path))
+        #expect(leftovers(root).isEmpty)
+    }
+
     @Test func aFailingToolIsReportedAndLeavesNothingBehind() async throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }

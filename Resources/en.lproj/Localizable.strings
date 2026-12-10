@@ -4775,7 +4775,7 @@
 "%@ bu klasörde çalışıyor; iş bitince tekrar dene." = "%@ is running in this folder; try again when it has finished.";
 "En büyük dosyanın sıkıştırılmış kopyası için bile yeterli boş alan yok." = "There is not enough free space even for a compressed copy of the largest file.";
 "Bu klasörde sıkıştırılabilecek uygun dosya bulunmadı (hepsi küçük, zaten sıkıştırılmış, başka yerlerle paylaşımlı veya çok yeni)." = "No suitable files to compress in this folder (all are small, already compressed, shared with other places or too recent).";
-"Sıkıştırılmış kopya doğrulanamadı; işlem durduruldu ve dosyalar olduğu gibi duruyor. %@" = "The compressed copy could not be verified; the run was stopped and the files are left as they were. %@";
+"Sıkıştırılmış kopya doğrulanamadı; işlem durduruldu ve o dosya olduğu gibi duruyor. %@" = "The compressed copy could not be verified; the run was stopped and that file is left as it was. %@";
 "MacPocket’ı aç (⌘0)" = "Open MacPocket (⌘0)";
 "Açıldığında kopyaladığın metin, bağlantı, görsel ve dosyalar burada listelenir." = "When on, the text, links, images and files you copy are listed here.";
 "Düz metin olarak yapıştır" = "Paste as Plain Text";
@@ -6601,3 +6601,5 @@
 "Memory.legend.free" = "Free";
 "Schedule.time" = "Time";
 "PortManager.stop.confirm" = "Stop";
+"%@: bir kısmı sıkıştırıldı, sonra işlem durdu. %@" = "%@: part of it was compressed, then the run stopped. %@";
+"Elle silinmez; macOS eski günlükleri kendisi siler." = "Not deleted by hand; macOS deletes old logs itself.";

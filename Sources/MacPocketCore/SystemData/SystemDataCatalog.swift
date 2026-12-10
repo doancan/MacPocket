@@ -198,7 +198,8 @@ enum SystemDataCatalog {
               safety: .safe, regeneration: .rebuildsLocally, locations: ["/Library/Logs/DiagnosticReports"], action: .removeContents),
         .init(id: "log.crashReporter", group: .logs, title: String(localized: "Eski sistem günlükleri"),
               detail: String(localized: "ASL ve eski sistem günlük dosyaları."),
-              safety: .safe, regeneration: .rebuildsLocally, locations: ["/private/var/log/asl"], action: .removeContents),
+              safety: .manual, regeneration: .rebuildsLocally, locations: ["/private/var/log/asl"],
+              action: .manual(hint: String(localized: "Elle silinmez; macOS eski günlükleri kendisi siler."))),
     ]
 
     // MARK: Virtual machines
@@ -229,8 +230,11 @@ enum SystemDataCatalog {
 
     // MARK: Android
 
+    /// Emulator disk images: a running emulator writes to them, so they are only ever removed, never shrunk.
+    static let androidDevicesID = "android.avd"
+
     private static let android: [SystemDataProbe] = [
-        .init(id: "android.avd", group: .android, title: String(localized: "Android emülatör aygıtları"),
+        .init(id: androidDevicesID, group: .android, title: String(localized: "Android emülatör aygıtları"),
               detail: String(localized: "AVD disk görüntüleri; aygıtlar yeniden oluşturulabilir ama verileri gider."),
               safety: .review, regeneration: .doesNotReturn, locations: [".android/avd"], action: .removeContents),
         .init(id: "android.sdkImages", group: .android, title: String(localized: "Android SDK sistem imajları"),
