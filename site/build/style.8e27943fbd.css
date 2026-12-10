@@ -1,0 +1,647 @@
+/* Generated from site-src/styles/00-foundation.css by scripts/site/build-changelog.py; edit that, not this. */
+/* MacPocket site: the stylesheet every page loads, in this order: tokens and themes, base, type, layout, controls,
+   chrome (bar, menu material, Language and Appearance menus, Features menu, page header, "Next in" card, footer),
+   motion primitives (reveal, scene). A page's own scenes live in site-src/styles/NN-<page>.css, loaded by that page only. The page colours
+   (.t-<page>: --tint for fills and icon tiles, --tint-ink for text) are generated from site.json at the end.
+
+   The look is a precise Mac utility's, after the app's own (Sources/MacPocketApp/PocketPlatform.swift): its greys in a
+   measured ramp, 9 % hairlines, 14/10/6 px radii, a toolbar of push buttons, menus of one translucent material, the
+   brand blue as the only colour of the shared chrome, and each page in its colour.
+
+   Motion contract: everything animated moves only transform and opacity. Scroll-scrubbed scenes read one custom
+   property, --p (0..1), that the core script writes on the scene element; the mapping from --p to each layer lives in
+   the page's stylesheet. Without JavaScript, or with reduced motion, every scene shows its finished state as a normal,
+   static layout: the pinned, scrubbed version is switched on only under `.js` and `prefers-reduced-motion:
+   no-preference`. */
+
+/* ---- tokens ------------------------------------------------------------------------------------------------ */
+
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --brand: #0a5cff; --brand-hover: #0050e6; --brand-press: #0047cc;
+  --blue: var(--brand); --accent: var(--brand);
+  --content: min(1200px, 89vw);
+  --text: min(960px, 89vw);
+  --section-pad: 128px;
+  /* PocketRadius: cards 14, controls 10, small parts 6. --radius-l is for large drawn windows only. */
+  --radius-l: 18px; --radius-m: 14px; --radius-s: 10px; --radius-xs: 6px;
+  --ease-reveal: cubic-bezier(.455, .03, .515, .955);
+  --ease-ui: cubic-bezier(.4, 0, .6, 1);
+  /* The sticky chrome is the bar alone; pinned scenes start below it. */
+  --bar-h: 52px; --chrome-h: var(--bar-h);
+}
+@media (max-width: 1068px) { :root { --section-pad: 112px; --text: min(692px, 89vw); } }
+@media (max-width: 734px) { :root { --section-pad: 88px; --text: 89vw; } }
+
+/* Colour follows the visitor's system setting, or the scheme chosen in the bar's Appearance menu. The surfaces are a
+   measured ramp, so a card always stands off what it sits on (each step at least 1.15:1 in luminance, plus a 9 %
+   hairline, plus a soft shadow on light cards):
+     light  page #ECEDF1, second sections #E3E6EB, cards white, raised parts #F1F2F5
+     dark   the app's greys: page #121317, second sections #18191E, cards #25272E, raised parts #2C2E36 (never black)
+   .alt marks a section on the second background, to separate neighbours; its cards keep the card colour. --art-*
+   colour drawings (SVG scenes, the HTML Mac); --win-* and --mb-* the drawn app window and menu bar, which use the app's
+   own surfaces. --ctl-* are the bar's buttons, drawn as macOS push buttons; --glass-* the menus' material. */
+:root {
+  --bg: #ecedf1; --bg-alt: #e3e6eb; --surface: #fff; --surface-alt: #fff; --surface-2: #f1f2f5;
+  --fg: #1b1c20; --fg-2: #5c6270; --fg-3: #5c6270; --line: rgba(0, 0, 0, .09); --line-strong: rgba(0, 0, 0, .16);
+  --link: #0050e0; --focus: var(--brand); --brand-ink: #0047cc;
+  --safe: #1a7f37; --review: #9a4700; --manual: #5c6270; --danger: #d70015;
+  --card-shadow: 0 1px 1px rgba(20, 24, 40, .04), 0 2px 10px rgba(20, 24, 40, .06);
+  --art-bg: #f1f2f5; --art-1: #e3e6ec; --art-2: #cdd2db; --art-3: #a9b0bc; --art-ink: #1b1c20; --art-ink-2: #5c6270;
+  --art-safe: #34c759; --art-review: #ff9500; --art-manual: #a9b0bc; --art-blue: #0a5cff;
+  --bar-bg: rgba(236, 237, 241, .8); --bar-solid: #ecedf1;
+  --ctl-bg: #fff; --ctl-hover: #f6f7f9; --ctl-press: #e9ebef; --ctl-ink: #1b1c20; --ctl-ink-2: #4a505c;
+  --ctl-ring: 0 0 0 .5px rgba(0, 0, 0, .14), 0 .5px 1.5px rgba(0, 0, 0, .1);
+  --ctl-on-bg: #e6edfd; --ctl-on-ink: #0047cc; --ctl-on-ring: 0 0 0 1px rgba(10, 92, 255, .32);
+  --glass: rgba(255, 255, 255, .84); --glass-solid: #fff; --glass-ring: 0 0 0 .5px rgba(0, 0, 0, .16);
+  --glass-shadow: 0 2px 6px rgba(15, 20, 40, .06), 0 14px 40px rgba(15, 20, 40, .16);
+  --win-bg: #f4f5f8; --win-sidebar: #eff1f5; --win-tile: #fff; --win-fg: #1b1c20; --win-fg-2: #5c6270;
+  --win-fill: rgba(0, 0, 0, .06); --win-edge: rgba(0, 0, 0, .1); --win-good: #1a7f37;
+  --mb-bg: rgba(255, 255, 255, .5); --mb-fg: #1b1c20;
+  --wallpaper: radial-gradient(70% 80% at 20% 85%, rgba(70, 130, 255, .4), transparent 70%), linear-gradient(165deg, #e9edf7, #d6def0 60%, #c6d0e6);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) {
+    --brand-hover: #2a72ff; --brand-press: #0a5cff;
+    --bg: #121317; --bg-alt: #18191e; --surface: #25272e; --surface-alt: #25272e; --surface-2: #2c2e36;
+    --fg: #f2f3f5; --fg-2: #a3a7b3; --fg-3: #a3a7b3; --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .18);
+    --link: #6b9eff; --focus: #6b9eff; --brand-ink: #a9c6ff;
+    --safe: #30d158; --review: #ff9f0a; --manual: #a3a7b3; --danger: #ff6961;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    --art-bg: #1c1d23; --art-1: #25272e; --art-2: #30323a; --art-3: #4a4d57; --art-ink: #f2f3f5; --art-ink-2: #a3a7b3;
+    --art-safe: #30d158; --art-review: #ff9f0a; --art-manual: #6e727d; --art-blue: #3b7bff;
+    --bar-bg: rgba(18, 19, 23, .78); --bar-solid: #121317;
+    --ctl-bg: #2a2c33; --ctl-hover: #31333b; --ctl-press: #383a43; --ctl-ink: #f2f3f5; --ctl-ink-2: #c3c6cf;
+    --ctl-ring: 0 0 0 .5px rgba(255, 255, 255, .1), inset 0 .5px 0 rgba(255, 255, 255, .08), 0 1px 2px rgba(0, 0, 0, .4);
+    --ctl-on-bg: #233357; --ctl-on-ink: #a9c6ff; --ctl-on-ring: 0 0 0 1px rgba(107, 158, 255, .42);
+    --glass: rgba(37, 39, 46, .86); --glass-solid: #25272e; --glass-ring: 0 0 0 .5px rgba(255, 255, 255, .14);
+    --glass-shadow: 0 2px 6px rgba(0, 0, 0, .3), 0 18px 48px rgba(0, 0, 0, .5);
+    --win-bg: #121317; --win-sidebar: #16171c; --win-tile: #1c1d23; --win-fg: #f2f3f5; --win-fg-2: #a3a7b3;
+    --win-fill: rgba(255, 255, 255, .08); --win-edge: rgba(255, 255, 255, .1); --win-good: #30d158;
+    --mb-bg: rgba(12, 14, 30, .35); --mb-fg: #fff;
+    --wallpaper: radial-gradient(70% 80% at 20% 85%, rgba(60, 120, 255, .45), transparent 70%), linear-gradient(165deg, #25375f, #1d2d50 60%, #182644);
+  } }
+:root:where([data-theme="dark"]) {
+    --brand-hover: #2a72ff; --brand-press: #0a5cff;
+    --bg: #121317; --bg-alt: #18191e; --surface: #25272e; --surface-alt: #25272e; --surface-2: #2c2e36;
+    --fg: #f2f3f5; --fg-2: #a3a7b3; --fg-3: #a3a7b3; --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .18);
+    --link: #6b9eff; --focus: #6b9eff; --brand-ink: #a9c6ff;
+    --safe: #30d158; --review: #ff9f0a; --manual: #a3a7b3; --danger: #ff6961;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    --art-bg: #1c1d23; --art-1: #25272e; --art-2: #30323a; --art-3: #4a4d57; --art-ink: #f2f3f5; --art-ink-2: #a3a7b3;
+    --art-safe: #30d158; --art-review: #ff9f0a; --art-manual: #6e727d; --art-blue: #3b7bff;
+    --bar-bg: rgba(18, 19, 23, .78); --bar-solid: #121317;
+    --ctl-bg: #2a2c33; --ctl-hover: #31333b; --ctl-press: #383a43; --ctl-ink: #f2f3f5; --ctl-ink-2: #c3c6cf;
+    --ctl-ring: 0 0 0 .5px rgba(255, 255, 255, .1), inset 0 .5px 0 rgba(255, 255, 255, .08), 0 1px 2px rgba(0, 0, 0, .4);
+    --ctl-on-bg: #233357; --ctl-on-ink: #a9c6ff; --ctl-on-ring: 0 0 0 1px rgba(107, 158, 255, .42);
+    --glass: rgba(37, 39, 46, .86); --glass-solid: #25272e; --glass-ring: 0 0 0 .5px rgba(255, 255, 255, .14);
+    --glass-shadow: 0 2px 6px rgba(0, 0, 0, .3), 0 18px 48px rgba(0, 0, 0, .5);
+    --win-bg: #121317; --win-sidebar: #16171c; --win-tile: #1c1d23; --win-fg: #f2f3f5; --win-fg-2: #a3a7b3;
+    --win-fill: rgba(255, 255, 255, .08); --win-edge: rgba(255, 255, 255, .1); --win-good: #30d158;
+    --mb-bg: rgba(12, 14, 30, .35); --mb-fg: #fff;
+    --wallpaper: radial-gradient(70% 80% at 20% 85%, rgba(60, 120, 255, .45), transparent 70%), linear-gradient(165deg, #25375f, #1d2d50 60%, #182644);
+  }
+/* A scheme chosen in the bar's Appearance menu (the boot script sets data-theme before the first paint) wins over the
+   system's: the build writes every colour-scheme block for both (scripts/site/pages.py, themed()). */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+/* An app render comes as one picture per scheme; the other one is hidden, and so never fetched (both are lazy). */
+@media (prefers-color-scheme: light) { :where(:root:not([data-theme="dark"])) [data-scheme="dark"] { display: none !important; } }
+:where(:root[data-theme="light"]) [data-scheme="dark"] { display: none !important; }
+@media (prefers-color-scheme: dark) { :where(:root:not([data-theme="light"])) [data-scheme="light"] { display: none !important; } }
+:where(:root[data-theme="dark"]) [data-scheme="light"] { display: none !important; }
+/* The boot script is sending a first visit to the page in its language: show nothing of this one meanwhile. */
+.is-leaving body { visibility: hidden; }
+.alt { --bg: var(--bg-alt); --surface: var(--surface-alt); }
+.section, .scene, main > section { background: var(--bg); color: var(--fg); }
+/* Two neighbouring sections on different backgrounds also meet at a hairline. */
+main > .alt { box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+
+/* ---- base -------------------------------------------------------------------------------------------------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--bg); scroll-padding-top: calc(var(--chrome-h) + 16px); }
+body {
+  margin: 0; font-family: var(--font); font-size: 16px; line-height: 1.55; letter-spacing: -.006em;
+  color: var(--fg); background: var(--bg); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip; font-feature-settings: "kern";
+}
+img, svg { display: block; max-width: 100%; }
+img { height: auto; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+/* A link inside running text needs more than colour to stand out (WCAG 1.4.1); standalone links (.more, buttons,
+   navigation) keep the plain look. */
+main :where(p, li, dd, td) > a:not([class]) { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
+p, h1, h2, h3, h4, ul, ol, figure, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button { font: inherit; letter-spacing: inherit; color: inherit; }
+code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+/* The page's icons, referenced by <use>; kept rendered (not display: none) so every engine resolves them. */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icon { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Focus: a 2px solid ring 2px out, only for keyboard focus, never a glow. */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (forced-colors: active) {
+  /* Selected segments are drawn by background colour, which forced colours remove: mark them with the system highlight. */
+  button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  :focus-visible { outline-color: Highlight; }
+  .button { border: 1px solid ButtonText; }
+  .ptile { forced-color-adjust: none; }
+}
+
+.skip {
+  position: absolute; left: 12px; top: -60px; z-index: 1000; padding: 10px 16px; border-radius: var(--radius-s);
+  background: var(--surface); color: var(--fg); font-size: 14px; box-shadow: 0 0 0 1px var(--line-strong);
+}
+.skip:focus, .skip:focus-visible { top: 8px; outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---- type -------------------------------------------------------------------------------------------------- */
+/* MacPocket's own scale: display 72, headline 48, title 24, body 16/1.55. Line height never goes under 1.1 in
+   Turkish so the dots and cedillas of İ, Ş, Ç are never cut. */
+
+.display {
+  font-size: clamp(38px, 5.4vw, 72px); line-height: 1.06; letter-spacing: -.012em; font-weight: 600; text-wrap: balance;
+}
+.headline {
+  font-size: clamp(30px, 3.4vw, 48px); line-height: 1.1; letter-spacing: -.01em; font-weight: 600; text-wrap: balance;
+}
+.headline--xl { font-size: clamp(34px, 4.4vw, 60px); line-height: 1.08; }
+:lang(tr) .display, :lang(tr) .headline, :lang(tr) .headline--xl, :lang(tr) .phead__title { line-height: 1.12; }
+.title { font-size: clamp(20px, 1.8vw, 24px); line-height: 1.2; letter-spacing: -.012em; font-weight: 600; }
+.intro {
+  font-size: clamp(18px, 1.4vw, 20px); line-height: 1.5; letter-spacing: -.01em; color: var(--fg-2); text-wrap: pretty;
+}
+.intro strong, .body strong { color: var(--fg); font-weight: 600; }
+.body { font-size: 16px; line-height: 1.55; color: var(--fg-2); text-wrap: pretty; }
+.small { font-size: 14px; line-height: 1.45; color: var(--fg-2); }
+.note { font-size: 12px; line-height: 1.4; color: var(--fg-3); }
+.eyebrow { font-size: 14px; font-weight: 600; color: var(--tint-ink, var(--link)); }
+
+/* ---- layout ------------------------------------------------------------------------------------------------ */
+
+.section { padding-block: var(--section-pad); }
+.section--tight-top { padding-top: 0; }
+.wrap { width: var(--content); margin-inline: auto; }
+.wrap--text { width: var(--text); margin-inline: auto; }
+.lockup { width: var(--text); margin-inline: auto; text-align: center; }
+.lockup > * + * { margin-top: 18px; }
+.lockup--left { text-align: left; margin-inline: 0; }
+.split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+.split > .lockup { width: auto; text-align: left; }
+/* minmax(0, 1fr): a crop that scrolls sideways on a phone must not widen its column (and the page). */
+@media (max-width: 1068px) { .split { grid-template-columns: minmax(0, 1fr); gap: 48px; } }
+.card {
+  border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow);
+}
+
+/* ---- controls ---------------------------------------------------------------------------------------------- */
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px;
+  border: 0; border-radius: var(--radius-s); background: var(--brand); color: #fff; font-size: 16px; line-height: 1.2;
+  font-weight: 600; cursor: pointer; text-decoration: none; transition: background-color .1s linear;
+}
+.button:hover { background: var(--brand-hover); text-decoration: none; }
+.button:active { background: var(--brand-press); }
+.button--quiet { background: var(--surface); color: var(--fg); box-shadow: 0 0 0 1px var(--line-strong); }
+.button--quiet:hover { background: var(--surface-2); }
+.button--small { position: relative; min-height: 32px; padding: 0 14px; font-size: 14px; }
+/* The visible button stays small; the target is 44 px tall. */
+.button--small::after { content: ""; position: absolute; inset: -6px -4px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px 28px; }
+/* A plain arrow link in the page's colour. */
+.more { display: inline-flex; align-items: center; gap: 6px; color: var(--tint-ink, var(--link)); font-size: 16px; font-weight: 600; }
+.more::after { content: "→"; content: "→" / ""; transition: transform .2s var(--ease-ui); }
+.more:hover::after { transform: translateX(3px); }
+
+/* Segmented control (filters, tabs), drawn like the app's: a well with the chosen segment raised. Buttons carry aria-pressed. */
+.segmented {
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-s); background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.segmented button {
+  min-height: 36px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--fg-2); font-size: 14px; cursor: pointer; transition: background-color .2s var(--ease-ui), color .2s var(--ease-ui);
+}
+.segmented button:hover { color: var(--fg); }
+/* The chosen segment takes the page colour (its text shade, so the label on it keeps AA in both schemes). */
+.segmented button[aria-pressed="true"] { background: var(--tint-ink, var(--link)); color: var(--bg); font-weight: 600; }
+
+/* The app's icon tile: the page colour, a soft top light, a white glyph. */
+.ptile {
+  display: inline-grid; place-items: center; flex: none; width: var(--tile, 24px); height: var(--tile, 24px); border-radius: 27%;
+  color: #fff; background: linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, 0)), var(--tint, var(--brand));
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .18), 0 1px 2px rgba(0, 0, 0, .12);
+}
+.ptile .icon { width: 62%; height: 62%; stroke-width: 2.2; }
+.ptile--xs { --tile: 18px; } .ptile--sm { --tile: 24px; } .ptile--md { --tile: 40px; } .ptile--lg { --tile: 48px; }
+.ptile--lg, .ptile--md { box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .18), 0 4px 10px color-mix(in srgb, var(--tint, var(--brand)) 30%, transparent); }
+
+/* ---- chrome: the bar --------------------------------------------------------------------------------------- */
+/* One bar, drawn as a Mac window's toolbar: a translucent strip the page scrolls under, its controls macOS push
+   buttons (a light fill, a half-pixel ring, a hairline shadow), all 32 px tall so they line up as one row. Features,
+   Privacy and Changelog carry their glyph; where you are (or the open panel) takes the brand's tint. Then GitHub, the
+   Language and Appearance menus, and Download, the only filled button. */
+
+.bar {
+  position: sticky; top: 0; z-index: 120; background: var(--bar-solid); color: var(--ctl-ink); box-shadow: 0 1px 0 var(--line);
+}
+/* The material is the bar's own layer underneath, not the bar: a backdrop filter on the bar would make it the backdrop
+   of the menus inside it (no blur there) and the containing block of the phone sheet (cut to the bar's height). */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bar { background: none; }
+  .bar::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bar-bg);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8);
+  }
+}
+.bar__in { display: flex; align-items: center; gap: 6px; width: var(--content); height: var(--bar-h); margin-inline: auto; font-size: 14px; }
+.bar__brand {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 40px; margin-right: 18px; color: var(--ctl-ink);
+  font-size: 15px; font-weight: 600; letter-spacing: -.012em;
+}
+.bar__brand img { width: 22px; height: 22px; }
+.bar__brand:hover { text-decoration: none; }
+.bar__list { display: flex; align-items: center; gap: 6px; }
+.bar__list > li { display: flex; }
+
+.bar__item, .bar__icon {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px;
+  padding: 0 12px 0 10px; border: 0; border-radius: 8px; background: var(--ctl-bg); box-shadow: var(--ctl-ring);
+  color: var(--ctl-ink); font: inherit; font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap;
+  cursor: pointer; text-decoration: none; transition: background-color .12s linear, box-shadow .12s linear;
+}
+.bar__item .icon { width: 16px; height: 16px; color: var(--ctl-ink-2); stroke-width: 1.9; }
+.bar__icon { width: 32px; padding: 0; }
+.bar__icon .icon { width: 17px; height: 17px; stroke-width: 1.8; }
+.bar__github .icon { width: 16px; height: 16px; }
+.bar__item:hover, .bar__icon:hover { background: var(--ctl-hover); text-decoration: none; }
+/* Feedback on the press itself, not on release. */
+.bar__item:active, .bar__icon:active, .bar__item[aria-expanded="true"], .bar__icon[aria-expanded="true"] { background: var(--ctl-press); }
+/* Where you are: the page's own button, and Features on a feature page, in the brand's tint. */
+.bar__item[aria-current] { background: var(--ctl-on-bg); box-shadow: var(--ctl-on-ring); color: var(--ctl-on-ink); font-weight: 600; }
+.bar__item[aria-current] .icon { color: var(--ctl-on-ink); }
+.bar__chevron { width: 12px !important; height: 12px !important; margin: 1px -3px 0 -1px; transition: transform .24s cubic-bezier(.2, .9, .25, 1); }
+.bar__features[aria-expanded="true"] .bar__chevron { transform: rotate(180deg); }
+/* The appearance button shows the scheme in use: the stylesheet decides, so it is right before any script runs. */
+.bar__scheme--dark { display: none; }
+@media (prefers-color-scheme: dark) { :where(:root:not([data-theme="light"])) .bar__scheme--light { display: none; } :where(:root:not([data-theme="light"])) .bar__scheme--dark { display: block; } }
+:where(:root[data-theme="dark"]) .bar__scheme--light { display: none; }
+:where(:root[data-theme="dark"]) .bar__scheme--dark { display: block; }
+
+.bar__end { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.bar__download { min-height: 32px; margin-left: 6px; padding: 0 14px; border-radius: 8px; font-size: 14px; }
+.bar__menu {
+  display: none; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 8px; background: none;
+  color: var(--ctl-ink); cursor: pointer;
+}
+.bar__menu .icon { width: 22px; height: 22px; stroke-width: 1.8; }
+.bar__menu:hover { background: var(--ctl-hover); }
+/* Narrower windows drop the brand's name first. */
+@media (max-width: 999px) { .bar__brand span { display: none; } .bar__brand { margin-right: 8px; } }
+/* Phones: brand, the menu button and Download; the sheet carries the links, GitHub, the language and the appearance. */
+@media (max-width: 734px) {
+  .bar__nav, .bar__github, .bar__end > .pop, .js .bar__end > .pop { display: none; }
+  .bar__brand span { display: inline; }
+  .bar__menu { display: inline-grid; order: 1; }
+  .bar__download { order: 2; margin-left: 2px; }
+}
+/* Touch screens get 44 px targets in the bar. */
+@media (pointer: coarse) {
+  .bar__item, .bar__icon { height: 44px; }
+  .bar__icon { width: 44px; }
+  .bar__download, .bar__menu { min-height: 44px; height: 44px; }
+  .bar__menu { width: 44px; }
+}
+@media (forced-colors: active) {
+  /* The bar's edge and its buttons' rings are shadows, which forced colours drop. */
+  .bar { outline: 1px solid CanvasText; }
+  .bar__item, .bar__icon { border: 1px solid ButtonText; }
+  :root .bar .bar__item[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  :root .bar .bar__item[aria-current] .icon { color: HighlightText; }
+  .bar__features[aria-expanded="true"], .bar__icon[aria-expanded="true"] { outline: 2px solid CanvasText; }
+}
+
+/* ---- chrome: menu material --------------------------------------------------------------------------------- */
+/* The Features panel and the bar's menus are one material, as a Mac's menus are: a translucent sheet over the page,
+   a half-pixel ring and a deep, soft shadow. They grow from their button (transform and opacity only, as a class, so
+   a reversal half-way turns back from where it is) and leave faster than they arrive. Reduced motion: a short fade.
+   Reduced transparency, or no backdrop filter: solid. */
+
+.menu__panel, .pop__panel { background: var(--glass-solid); box-shadow: var(--glass-ring), var(--glass-shadow); color: var(--fg); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .menu__panel, .pop__panel { background: var(--glass); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .bar::before { background: var(--bar-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .menu__panel, .pop__panel { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.menu__panel, .pop__panel {
+  opacity: 0; transform: translateY(-6px) scale(.97);
+  transition: opacity .12s linear, transform .16s cubic-bezier(.4, 0, 1, 1);
+  border: 1px solid transparent; /* invisible, except in forced colours, where the ring that draws the edge is gone */
+}
+.menu.is-open .menu__panel, .pop__panel.is-open { opacity: 1; transform: none; transition: opacity .16s linear, transform .34s cubic-bezier(.16, 1, .3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .menu__panel, .pop__panel, .menu.is-open .menu__panel, .pop__panel.is-open { transform: none; transition: opacity .12s linear; }
+}
+
+/* ---- chrome: the Language and Appearance menus ------------------------------------------------------------- */
+/* A Mac menu: a title, then rows with a check column; the row under the pointer or the keyboard takes the brand blue
+   with white text, as a Mac's menu highlight does. */
+
+.pop { position: relative; display: flex; }
+.pop--theme { display: none; }
+.js .pop--theme { display: flex; }
+.pop__panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 140; min-width: 196px; padding: 6px; border-radius: 12px;
+  transform-origin: calc(100% - 16px) 0; max-height: calc(100vh - var(--bar-h) - 16px); max-height: calc(100dvh - var(--bar-h) - 16px);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.pop__panel[hidden] { display: none; }
+.pop__title { padding: 6px 10px 6px 34px; color: var(--fg-2); font-size: 12px; font-weight: 600; }
+.pop__list { display: grid; gap: 2px; }
+.pop__item {
+  display: grid; grid-template-columns: 16px auto 1fr; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 12px 0 10px;
+  border: 0; border-radius: 7px; background: none; color: var(--fg); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+a.pop__item { grid-template-columns: 16px 1fr; }
+.pop__item .icon { width: 16px; height: 16px; stroke-width: 1.8; }
+.pop__item .icon:not(.pop__check) { color: var(--fg-2); }
+.pop__check { visibility: hidden; color: var(--brand-ink); stroke-width: 2.4 !important; }
+.pop__item[aria-checked="true"] .pop__check, .pop__item[aria-current="true"] .pop__check { visibility: visible; }
+.pop__item[aria-checked="true"], .pop__item[aria-current="true"] { font-weight: 600; }
+.pop__item:hover, .pop__item:focus-visible { background: var(--brand); color: #fff; text-decoration: none; }
+.pop__item:is(:hover, :focus-visible) .icon { color: #fff; }
+@media (pointer: coarse) { .pop__item { min-height: 44px; } }
+@media (forced-colors: active) {
+  .pop__item:hover, .pop__item:focus-visible { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .pop__item:is(:hover, :focus-visible) .icon { color: HighlightText; }
+}
+
+/* ---- chrome: the Features menu ----------------------------------------------------------------------------- */
+/* Wide screens: a panel under the bar, growing from the Features button, the app's three sidebar groups side by side
+   with a hairline between them, each page as the app's sidebar row (tile, name, one line). Phones: a sheet over the
+   whole screen that also holds the bar's links, GitHub, the language, the appearance and Download, pinned. */
+
+.menu { position: absolute; left: 0; right: 0; top: 100%; z-index: 130; }
+.menu[hidden] { display: none; }
+.menu__panel {
+  width: var(--content); margin: 6px auto 0; padding: 10px; border-radius: 14px; transform-origin: var(--origin-x, 12%) 0;
+}
+/* A short window: the panel scrolls inside itself instead of running off the screen. */
+@media (min-width: 735px) { .menu__panel { max-height: calc(100vh - var(--bar-h) - 16px); max-height: calc(100dvh - var(--bar-h) - 16px); overflow-y: auto; overscroll-behavior: contain; } }
+.menu__head, .menu__extra, .menu__prefs, .menu__foot { display: none; }
+.menu__groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.menu__group { padding: 4px 8px 6px; }
+.menu__group + .menu__group { box-shadow: inset 1px 0 0 var(--line); }
+@media (max-width: 900px) and (min-width: 735px) {
+  .menu__groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .menu__group:nth-child(3) { grid-column: 1 / -1; box-shadow: inset 0 1px 0 var(--line); }
+}
+.menu__title { padding: 8px 10px 8px; color: var(--fg-2); font-size: 12px; font-weight: 600; }
+.menu__groups a {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 7px 10px; border-radius: 9px; color: var(--fg);
+}
+.menu__groups a:hover { background: var(--surface-2); text-decoration: none; }
+@media (prefers-color-scheme: dark) { :where(:root:not([data-theme="light"])) .menu__groups a:hover { background: rgba(255, 255, 255, .06); } }
+:where(:root[data-theme="dark"]) .menu__groups a:hover { background: rgba(255, 255, 255, .06); }
+.menu__groups a[aria-current="page"] { background: var(--ctl-on-bg); }
+.menu__groups a[aria-current="page"] .menu__name { color: var(--ctl-on-ink); }
+.menu__text { display: grid; gap: 1px; min-width: 0; }
+.menu__name { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.menu__blurb { color: var(--fg-2); font-size: 13px; line-height: 1.35; }
+.menu__sub a { min-height: 32px; padding-block: 4px; padding-left: 46px; gap: 10px; }
+@media (pointer: coarse) { .menu__sub a { min-height: 44px; } }
+.menu__sub .menu__name { font-weight: 500; }
+@media (forced-colors: active) {
+  .menu__groups a[aria-current="page"], .menu__extra a[aria-current="page"] { border-left: 3px solid Highlight; }
+}
+@media (max-width: 734px) {
+  /* The scroll padding keeps a focused row clear of the sticky head and the pinned Download button. */
+  .menu { position: fixed; inset: 0; top: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); scroll-padding-block: calc(var(--bar-h) + 8px) 84px; }
+  .menu__panel {
+    display: flex; flex-direction: column; width: 100%; min-height: 100%; margin: 0; padding: 0 5.5vw; border-radius: 0;
+    box-shadow: none; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; transform-origin: 50% 0;
+  }
+  .menu__head {
+    display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 1;
+    height: var(--bar-h); background: var(--bg); box-shadow: 0 1px 0 var(--line);
+  }
+  .menu__heading { font-size: 16px; font-weight: 600; }
+  .menu__close { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; border: 0; border-radius: 8px; background: none; color: var(--fg); cursor: pointer; }
+  .menu__close .icon { width: 22px; height: 22px; }
+  /* Each group is an inset list on a card, as a Mac's settings are. */
+  .menu__groups { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 16px; }
+  .menu__group, .menu__group + .menu__group { padding: 0; box-shadow: none; }
+  .menu__group > ul, .menu__extra { padding: 4px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
+  .menu__title { padding: 0 12px 8px; }
+  .menu__groups a { min-height: 48px; }
+  .menu__sub a { min-height: 44px; }
+  .menu { transition: opacity .2s var(--ease-ui); }
+  .menu:not(.is-open) { opacity: 0; }
+  .menu:not(.is-open) .menu__panel { transform: translateY(16px); }
+  .menu__extra { display: grid; gap: 0; margin-top: 20px; }
+  .menu__extra a { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 12px; border-radius: 9px; color: var(--fg); font-size: 16px; }
+  .menu__extra a .icon { width: 20px; height: 20px; color: var(--fg-2); stroke-width: 1.8; }
+  .menu__extra a:hover { background: var(--surface-2); text-decoration: none; }
+  .menu__extra a[aria-current="page"] { font-weight: 600; background: var(--ctl-on-bg); color: var(--ctl-on-ink); }
+  .menu__extra a[aria-current="page"] .icon { color: var(--ctl-on-ink); }
+  .menu__prefs { display: grid; gap: 16px; margin-top: 24px; }
+  .menu__pref { display: grid; gap: 8px; }
+  .menu__pref--theme { display: none; }
+  .js .menu__pref--theme { display: grid; }
+  .menu__pref-name { padding: 0 12px; color: var(--fg-2); font-size: 12px; font-weight: 600; }
+  .menu__foot { display: block; position: sticky; bottom: 0; margin-top: auto; padding: 16px 0 calc(16px + env(safe-area-inset-bottom)); background: var(--bg); }
+  .menu__foot .button { width: 100%; }
+  .menu-open body { overflow: hidden; }
+}
+@media (max-width: 734px) and (prefers-reduced-motion: reduce) { .menu:not(.is-open) .menu__panel { transform: none; } }
+/* A very short phone screen (landscape, zoom): nothing pinned but the head. */
+@media (max-width: 734px) and (max-height: 500px) {
+  .menu { scroll-padding-block: calc(var(--bar-h) + 8px) 8px; }
+  .menu__foot { position: static; }
+}
+
+/* The phone sheet's choices (language, appearance): a segmented well, the current choice raised with a check. */
+.choices { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 2px; padding: 3px; border-radius: 11px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.choice {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px;
+  background: none; color: var(--fg-2); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; text-decoration: none;
+}
+.choice .icon { width: 17px; height: 17px; stroke-width: 1.8; }
+.choice:hover { color: var(--fg); text-decoration: none; }
+.choice[aria-current="true"], .choice[aria-pressed="true"] { background: var(--surface); color: var(--brand-ink); font-weight: 600; box-shadow: 0 0 0 .5px var(--line-strong), 0 1px 2px rgba(0, 0, 0, .12); }
+@media (prefers-color-scheme: dark) { :where(:root:not([data-theme="light"])) .choice[aria-current="true"], :where(:root:not([data-theme="light"])) .choice[aria-pressed="true"] { background: #3a3d46; } }
+:where(:root[data-theme="dark"]) .choice[aria-current="true"], :where(:root[data-theme="dark"]) .choice[aria-pressed="true"] { background: #3a3d46; }
+@media (forced-colors: active) {
+  :root .choice[aria-current="true"], :root .choice[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
+
+/* ---- chrome: page header ----------------------------------------------------------------------------------- */
+/* As the app draws a page: its icon tile and name in the page colour, then the headline and one sentence. A faint
+   wash of the page colour at the top is the only decoration. */
+
+.phead {
+  display: grid; justify-items: start; gap: 0; width: 100%; padding: 88px max(5.5vw, calc((100% - var(--content)) / 2)) 72px;
+  background: radial-gradient(60% 120% at 12% 0, color-mix(in srgb, var(--tint) 14%, transparent), transparent 70%), var(--bg);
+}
+.phead .ptile { margin-bottom: 20px; }
+.phead__name { color: var(--tint-ink); font-size: 16px; font-weight: 600; }
+.phead__title { max-width: 16em; margin-top: 10px; font-size: clamp(38px, 5.4vw, 72px); line-height: 1.06; letter-spacing: -.012em; font-weight: 600; text-wrap: balance; }
+.phead__intro { max-width: 40em; margin-top: 20px; color: var(--fg-2); font-size: clamp(18px, 1.4vw, 20px); line-height: 1.5; text-wrap: pretty; }
+@media (max-width: 734px) { .phead { padding-block: 56px 48px; } }
+
+/* ---- chrome: "Next in" card -------------------------------------------------------------------------------- */
+
+.next { padding: 48px 0 96px; background: var(--bg); }
+.next__card {
+  display: flex; align-items: center; gap: 18px; width: min(720px, 89vw); margin-inline: auto; padding: 20px 22px;
+  border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); color: var(--fg);
+  transition: box-shadow .2s var(--ease-ui);
+}
+.next__card:hover { text-decoration: none; box-shadow: 0 0 0 1px var(--tint), var(--card-shadow); }
+.next__text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.next__kicker { color: var(--fg-2); font-size: 13px; }
+.next__name { font-size: 20px; font-weight: 600; letter-spacing: -.012em; }
+.next__blurb { color: var(--fg-2); font-size: 14px; }
+.next__arrow { width: 22px; height: 22px; color: var(--tint-ink); transition: transform .2s var(--ease-ui); }
+.next__card:hover .next__arrow { transform: translateX(4px); }
+
+/* ---- chrome: footer ---------------------------------------------------------------------------------------- */
+/* A quiet band on the second background under a hairline: the app's icon and version, then the link columns. */
+
+.foot { padding: 0; background: var(--bg-alt); box-shadow: inset 0 1px 0 var(--line); color: var(--fg-2); font-size: 13px; line-height: 1.4; }
+.foot__card {
+  display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px 40px; width: var(--content); margin-inline: auto; padding: 56px 0 28px;
+}
+.foot__brand { display: grid; align-content: start; justify-items: start; gap: 10px; }
+.foot__brand img { width: 40px; height: 40px; }
+.foot__name { color: var(--fg); font-size: 16px; font-weight: 600; }
+.foot__version {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius: var(--radius-xs);
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--fg-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.foot__grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; }
+.foot h2 { margin-bottom: 8px; color: var(--fg); font-size: 13px; font-weight: 600; }
+.foot li > a { display: inline-flex; align-items: center; min-height: 28px; min-width: 24px; }
+.foot a { color: var(--fg-2); }
+.foot a:hover { color: var(--fg); }
+.foot a[aria-current="page"] { color: var(--fg); text-decoration: underline; text-underline-offset: .2em; }
+.foot__base { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.foot__base p:last-child { margin-left: auto; }
+.foot__lang { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 1068px) {
+  .foot__card { grid-template-columns: minmax(0, 1fr); }
+  .foot__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 734px) { .foot__card { padding: 40px 0 20px; } .foot__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- primitive: reveal (one-shot, time-based) ------------------------------------------------------------- */
+/* Apple's recipe: 30 px rise, transform .7 s and opacity .9 s, .15 s stagger, when the top reaches 85 % of the
+   viewport. Hidden only when scripted and motion is welcome; main.js sets --i and adds .is-revealed. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .js [data-reveal] > * {
+    opacity: 0; transform: translateY(30px);
+    transition: opacity .9s var(--ease-reveal) calc(var(--i, 0) * .15s), transform .7s var(--ease-reveal) calc(var(--i, 0) * .15s);
+  }
+  .js [data-reveal].is-revealed > * { opacity: 1; transform: none; }
+  .js [data-reveal].is-instant > * { transition: none; }
+}
+
+/* ---- primitive: scene (sticky stage scrubbed by --p) ------------------------------------------------------ */
+
+.scene { position: relative; --p: 1; }
+.scene__stage { position: relative; display: grid; }
+.scene__stage > .layer { grid-area: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .js .scene { --p: 0; height: var(--scene-length, 300vh); }
+  .js .scene__stage {
+    position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; align-items: center; justify-items: center;
+  }
+  .js .scene__stage > .layer { grid-area: 1 / 1; }
+  /* A scene right under the page header starts at the top of its stage, so the first screen does not open with the
+     empty half of a centred stage between the header and the scene. */
+  .js main > :is(.phead + .scene, .phead + svg + .scene) > .scene__stage { align-items: start; padding-top: calc(var(--chrome-h) + clamp(24px, 5vh, 56px)); }
+  /* While main.js measures where things end up, every scrubbed transform is switched off. */
+  .js .scene.is-measuring * { transform: none !important; transition: none !important; }
+}
+
+/* ---- shared parts ------------------------------------------------------------------------------------------ */
+
+/* App icon tints (the app's own page colours) */
+.i-blue { --icon: #0a84ff; } .i-teal { --icon: #30b0c7; } .i-red { --icon: #ff453a; } .i-orange { --icon: #ff9f0a; }
+.i-sky { --icon: #409cff; } .i-green { --icon: #30d158; } .i-purple { --icon: #bf5af2; } .i-grey { --icon: #8e8e93; }
+.i-indigo { --icon: #5e5ce6; } .i-cyan { --icon: #32ade6; } .i-brown { --icon: #ac8e68; } .i-violet { --icon: #7d7aff; }
+.i-pink { --icon: #ff375f; }
+
+.needs-js { display: none !important; }
+.js .needs-js { display: inline-grid !important; }
+
+/* The closing call to action at the end of a page. */
+.closing { text-align: center; }
+.closing__icon { width: 88px; height: 88px; margin: 0 auto 24px; }
+.closing .actions { margin-top: 36px; }
+.closing .note { margin-top: 28px; }
+
+/* A crop of an app render keeps the app's text size on a phone: it scrolls sideways at its own width instead of
+   shrinking to a few pixels per letter. main.js makes it focusable while it overflows, for keyboard scrolling. */
+@media (max-width: 734px) {
+  picture[data-crop] { display: block; overflow-x: auto; overscroll-behavior-x: contain; }
+  picture[data-crop] img { width: auto !important; max-width: none; }
+}
+
+/* Page colours, generated from site-src/site.json (tint) by scripts/site/pages.py. */
+.t-home { --tint: #0A5CFF; --tint-ink: #0054FA; }
+.t-monitor { --tint: #00A6C8; --tint-ink: #006F86; }
+.t-benchmark { --tint: #E5484D; --tint-ink: #C71C22; }
+.t-power { --tint: #FF8A00; --tint-ink: #995300; }
+.t-stats-bar { --tint: #3B7BFF; --tint-ink: #0052FA; }
+.t-disk-manager { --tint: #22A55B; --tint-ink: #187440; }
+.t-disk-cleaner { --tint: #22A55B; --tint-ink: #187440; }
+.t-space-map { --tint: #22A55B; --tint-ink: #187440; }
+.t-applications { --tint: #7B5CFF; --tint-ink: #623DFF; }
+.t-tools { --tint: #5F6B7E; --tint-ink: #5B6678; }
+.t-tools-desktop { --tint: #2563EB; --tint-ink: #1558E9; }
+.t-tools-display-sound { --tint: #D9467A; --tint-ink: #BD275C; }
+.t-tools-input-devices { --tint: #7A5AF8; --tint-ink: #643FF7; }
+.t-tools-system { --tint: #0087A8; --tint-ink: #006E89; }
+.t-developer { --tint: #D6457F; --tint-ink: #BC2964; }
+.t-network { --tint: #5E5CE6; --tint-ink: #514FE4; }
+.t-ssh { --tint: #22A55B; --tint-ink: #187440; }
+.t-privacy { --tint: #0A5CFF; --tint-ink: #0054FA; }
+.t-download { --tint: #0A5CFF; --tint-ink: #0054FA; }
+.t-changelog { --tint: #0A5CFF; --tint-ink: #0054FA; }
+.t-not-found { --tint: #0A5CFF; --tint-ink: #0054FA; }
+@media (prefers-color-scheme: dark) { :where(:root:not([data-theme="light"])) .t-home { --tint-ink: #5E94FF; } :where(:root:not([data-theme="light"])) .t-monitor { --tint-ink: #00A6C8; } :where(:root:not([data-theme="light"])) .t-benchmark { --tint-ink: #EB7276; } :where(:root:not([data-theme="light"])) .t-power { --tint-ink: #FF8A00; } :where(:root:not([data-theme="light"])) .t-stats-bar { --tint-ink: #6195FF; } :where(:root:not([data-theme="light"])) .t-disk-manager { --tint-ink: #24AD60; } :where(:root:not([data-theme="light"])) .t-disk-cleaner { --tint-ink: #24AD60; } :where(:root:not([data-theme="light"])) .t-space-map { --tint-ink: #24AD60; } :where(:root:not([data-theme="light"])) .t-applications { --tint-ink: #9C85FF; } :where(:root:not([data-theme="light"])) .t-tools { --tint-ink: #8D98A9; } :where(:root:not([data-theme="light"])) .t-tools-desktop { --tint-ink: #6B95F1; } :where(:root:not([data-theme="light"])) .t-tools-display-sound { --tint-ink: #E3759B; } :where(:root:not([data-theme="light"])) .t-tools-input-devices { --tint-ink: #9D86FA; } :where(:root:not([data-theme="light"])) .t-tools-system { --tint-ink: #00A4CC; } :where(:root:not([data-theme="light"])) .t-developer { --tint-ink: #E175A0; } :where(:root:not([data-theme="light"])) .t-network { --tint-ink: #8E8DED; } :where(:root:not([data-theme="light"])) .t-ssh { --tint-ink: #24AD60; } :where(:root:not([data-theme="light"])) .t-privacy { --tint-ink: #5E94FF; } :where(:root:not([data-theme="light"])) .t-download { --tint-ink: #5E94FF; } :where(:root:not([data-theme="light"])) .t-changelog { --tint-ink: #5E94FF; } :where(:root:not([data-theme="light"])) .t-not-found { --tint-ink: #5E94FF; } }
+:where(:root[data-theme="dark"]) .t-home { --tint-ink: #5E94FF; }
+:where(:root[data-theme="dark"]) .t-monitor { --tint-ink: #00A6C8; }
+:where(:root[data-theme="dark"]) .t-benchmark { --tint-ink: #EB7276; }
+:where(:root[data-theme="dark"]) .t-power { --tint-ink: #FF8A00; }
+:where(:root[data-theme="dark"]) .t-stats-bar { --tint-ink: #6195FF; }
+:where(:root[data-theme="dark"]) .t-disk-manager { --tint-ink: #24AD60; }
+:where(:root[data-theme="dark"]) .t-disk-cleaner { --tint-ink: #24AD60; }
+:where(:root[data-theme="dark"]) .t-space-map { --tint-ink: #24AD60; }
+:where(:root[data-theme="dark"]) .t-applications { --tint-ink: #9C85FF; }
+:where(:root[data-theme="dark"]) .t-tools { --tint-ink: #8D98A9; }
+:where(:root[data-theme="dark"]) .t-tools-desktop { --tint-ink: #6B95F1; }
+:where(:root[data-theme="dark"]) .t-tools-display-sound { --tint-ink: #E3759B; }
+:where(:root[data-theme="dark"]) .t-tools-input-devices { --tint-ink: #9D86FA; }
+:where(:root[data-theme="dark"]) .t-tools-system { --tint-ink: #00A4CC; }
+:where(:root[data-theme="dark"]) .t-developer { --tint-ink: #E175A0; }
+:where(:root[data-theme="dark"]) .t-network { --tint-ink: #8E8DED; }
+:where(:root[data-theme="dark"]) .t-ssh { --tint-ink: #24AD60; }
+:where(:root[data-theme="dark"]) .t-privacy { --tint-ink: #5E94FF; }
+:where(:root[data-theme="dark"]) .t-download { --tint-ink: #5E94FF; }
+:where(:root[data-theme="dark"]) .t-changelog { --tint-ink: #5E94FF; }
+:where(:root[data-theme="dark"]) .t-not-found { --tint-ink: #5E94FF; }

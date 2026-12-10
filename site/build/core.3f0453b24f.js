@@ -5,13 +5,13 @@
 
    Every page is complete without it. It only adds motion, the Features menu and small demos:
      menu     the Features panel (a dropdown on wide screens, a full-height sheet on phones)
-     theme    the bar's Light / Dark switch
+     pops     the bar's Language and Appearance menus
+     theme    Light, Dark or System, from the Appearance menu or the phone sheet
      scenes   one requestAnimationFrame loop writes each visible scene's scroll progress to --p (the CSS maps it)
      flip     measures where a scene's moving parts start and end (--dx, --dy, --s)
      reveal   one-shot fade-up when a block reaches 85 % of the viewport
      count    numbers that count up once, or follow a scene's progress
-     live     sample readings that change every few seconds, with a pause button
-     gallery  paddles and play/pause for horizontal galleries
+     play     small drawings that play once when they come into view, and again on hover or focus
      plus the shared demos (filters, disclosures, the treemap list, the eject button).
    A page's own script (site-src/scripts/NN-<page>.js, also deferred, so it runs after this one and before
    DOMContentLoaded) registers its modules with window.MacPocket.register(name, setup) and uses the helpers there.
@@ -225,96 +225,85 @@
     });
   }
 
-  /* ---- live: sample readings that move, pausable (WCAG 2.2.2) --------------------------------------------- */
+  /* ---- play once: small drawings that play when they come into view (WCAG 2.2.2) -------------------------- */
+  /* A [data-play-once] group holds [data-play] items whose drawing animates once, in under five seconds, when the
+     item is first on screen, and rests on its last frame, which is also its unanimated state: without JavaScript or
+     with reduced motion the drawing simply shows its answer. Hovering or focusing an item plays it again. The
+     stylesheet holds every animation at its first frame while the group is armed and the item is not playing. */
 
-  function setupLive() {
-    var group = document.querySelector("[data-live-group]");
-    if (!group) return;
-    var toggle = group.querySelector("[data-live-toggle]");
-    var state = { cpu: 15, ram: 52, down: 3.8, up: 301 };
-    var limits = { cpu: [11, 19, 1], ram: [51, 54, 1], down: [3.1, 4.4, 0.1], up: [280, 330, 5] };
-    var paused = false, visible = false, timer = null;
-    function render() {
-      all("[data-live]", group).forEach(function (el) {
-        var key = el.getAttribute("data-live");
-        var text = key === "cpu" || key === "ram" ? formatPercent(state[key])
-          : key === "down" ? "↓ " + formatNumber(state.down, 1) + " MB/s"
-          : "↑ " + formatNumber(state.up, 0) + " KB/s";
-        if (el.textContent !== text) el.textContent = text;
+  function setupPlayOnce() {
+    var groups = all("[data-play-once]");
+    if (!groups.length || !motionOK() || !("IntersectionObserver" in window)) return;
+    // Start over: is-reset drops the animations for one style pass, so they begin again from their first frame.
+    function play(item) {
+      item.classList.add("is-reset");
+      void item.offsetWidth;
+      item.classList.remove("is-reset");
+      item.classList.add("is-playing");
+    }
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        observer.unobserve(entry.target);
+        play(entry.target);
       });
-    }
-    function tick() {
-      Object.keys(limits).forEach(function (key) {
-        var min = limits[key][0], max = limits[key][1], stepSize = limits[key][2];
-        var next = state[key] + (Math.round(Math.random() * 4) - 2) * stepSize;
-        state[key] = Math.round(Math.min(max, Math.max(min, next)) / stepSize) * stepSize;
+    }, { threshold: 0.45 });
+    groups.forEach(function (group) {
+      group.classList.add("is-armed");
+      all("[data-play]", group).forEach(function (item) {
+        observer.observe(item);
+        var replay = function () { if (item.classList.contains("is-playing")) play(item); };
+        item.addEventListener("pointerenter", replay);
+        item.addEventListener("focusin", replay);
       });
-      render();
-    }
-    function update() {
-      var running = motionOK() && visible && !paused && !document.hidden;
-      if (running && !timer) timer = window.setInterval(tick, 1600);
-      if (!running && timer) { window.clearInterval(timer); timer = null; }
-      // The stylesheet runs the group's own animations (the hero wallpaper) only while this says so.
-      group.setAttribute("data-live-state", running ? "running" : "paused");
-    }
-    new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; update(); }).observe(group);
-    document.addEventListener("visibilitychange", update);
-    onMotionChange(update);
-    if (toggle) {
-      toggle.addEventListener("click", function () {
-        paused = !paused;
-        toggle.classList.toggle("is-paused", paused);
-        update();
-      });
-    }
-    update();
+    });
+    // Reduced motion switched on while the page is open: drop the armed state, so every drawing shows its answer.
+    onMotionChange(function () { if (!motionOK()) groups.forEach(function (group) { group.classList.remove("is-armed"); }); });
   }
 
-  /* ---- gallery --------------------------------------------------------------------------------------------- */
+  /* ---- chrome: one open panel at a time ------------------------------------------------------------------- */
+  /* The Features panel and the bar's menus close each other: opening one closes whichever is open. */
 
-  function setupGalleries() {
-    all("[data-gallery]").forEach(function (gallery) {
-      var track = gallery.querySelector(".gallery__track");
-      var previous = gallery.querySelector("[data-gallery-previous]");
-      var next = gallery.querySelector("[data-gallery-next]");
-      var toggle = gallery.querySelector("[data-gallery-toggle]");
-      var userPaused = false, visible = false;
-      function step() {
-        var card = track.firstElementChild;
-        return card ? card.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap || "20") : track.clientWidth;
-      }
-      function edges() {
-        var max = track.scrollWidth - track.clientWidth - 2;
-        // aria-disabled, not disabled: a disabled button drops keyboard focus to <body> when the end is reached.
-        if (previous) previous.setAttribute("aria-disabled", String(track.scrollLeft <= 2));
-        if (next) next.setAttribute("aria-disabled", String(track.scrollLeft >= max));
-      }
-      function scrollBehavior() { return motionOK() ? "smooth" : "auto"; }
-      function page(button, direction) {
-        if (!button) return;
-        button.addEventListener("click", function () {
-          if (button.getAttribute("aria-disabled") === "true") return;
-          track.scrollBy({ left: direction * step(), behavior: scrollBehavior() });
-        });
-      }
-      page(previous, -1);
-      page(next, 1);
-      track.addEventListener("scroll", edges, { passive: true });
-      window.addEventListener("resize", edges);
-      edges();
-      function play() { gallery.classList.toggle("is-playing", visible && !userPaused && motionOK() && !document.hidden); }
-      new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; play(); }, { threshold: 0.2 }).observe(gallery);
-      document.addEventListener("visibilitychange", play);
-      onMotionChange(play);
-      if (toggle) {
-        toggle.addEventListener("click", function () {
-          userPaused = !userPaused;
-          toggle.classList.toggle("is-paused", userPaused);
-          play();
-        });
-      }
-    });
+  var openPanels = [];   // {close: fn}
+  function closeOtherPanels(except) {
+    openPanels.slice().forEach(function (panel) { if (panel !== except) panel.close(false); });
+  }
+
+  // A panel's opening and closing is a class, so the stylesheet can run it both ways and a reversal half-way simply
+  // turns back from where it is. `hidden` follows once the closing has finished; while closing it takes no input.
+  function presence(panel, duration) {
+    var timer = null;
+    return {
+      show: function () {
+        clearTimeout(timer);
+        panel.removeAttribute("inert");
+        panel.hidden = false;
+        void panel.offsetWidth; // the closed state must be laid out for the transition to start from it
+        panel.classList.add("is-open");
+      },
+      hide: function () {
+        panel.classList.remove("is-open");
+        panel.setAttribute("inert", "");
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          if (panel.classList.contains("is-open")) return;
+          panel.hidden = true;
+          panel.removeAttribute("inert");
+        }, duration);
+      },
+      isOpen: function () { return panel.classList.contains("is-open"); }
+    };
+  }
+
+  // A link that stands in for a button without JavaScript becomes that button: same class and children.
+  function linkToButton(link, attributes) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = link.className;
+    Object.keys(attributes).forEach(function (name) { if (attributes[name] !== null) button.setAttribute(name, attributes[name]); });
+    while (link.firstChild) button.appendChild(link.firstChild);
+    link.parentNode.replaceChild(button, link);
+    return button;
   }
 
   /* ---- menu: the Features panel ---------------------------------------------------------------------------- */
@@ -327,51 +316,34 @@
     if (!menu) return;
     var bar = document.querySelector(".bar");
     var opener = null;
+    var state = presence(menu, 320);
+    var self = { close: function (returnFocus) { close(returnFocus); } };
     var buttons = all("[data-menu]").map(function (link) {
-      var button = document.createElement("button");
-      button.type = "button";
-      button.className = link.className;
-      button.setAttribute("aria-expanded", "false");
-      button.setAttribute("aria-controls", "menu");
-      if (link.hasAttribute("aria-label")) button.setAttribute("aria-label", link.getAttribute("aria-label"));
-      if (link.hasAttribute("aria-current")) button.setAttribute("aria-current", link.getAttribute("aria-current"));
-      while (link.firstChild) button.appendChild(link.firstChild);
-      link.parentNode.replaceChild(button, link);
-      button.addEventListener("click", function () { if (isOpen()) close(true); else open(button); });
+      var button = linkToButton(link, {
+        "aria-expanded": "false", "aria-controls": "menu",
+        "aria-label": link.getAttribute("aria-label"), "aria-current": link.getAttribute("aria-current")
+      });
+      button.addEventListener("click", function () { if (state.isOpen()) close(true); else open(button); });
       return button;
     });
-    // Open is a class, so the panel can fade and grow both ways (the stylesheet); `hidden` follows once the fade-out is
-    // over, and a reopening in between simply reverses it. While it fades out it takes no input.
-    var hideTimer = null;
-    function isOpen() { return menu.classList.contains("is-open"); }
-    function show() {
-      clearTimeout(hideTimer);
-      menu.removeAttribute("inert");
-      menu.hidden = false;
-      void menu.offsetWidth; // the closed state must be laid out for the transition to start from it
-      menu.classList.add("is-open");
+    // The panel grows out of the Features button: its centre, measured, is where the scale starts from.
+    function anchor(button) {
+      var panel = menu.querySelector(".menu__panel");
+      var from = button.getBoundingClientRect(), box = panel.getBoundingClientRect();
+      if (box.width) panel.style.setProperty("--origin-x", (from.left + from.width / 2 - box.left).toFixed(0) + "px");
     }
-    function hide() {
-      menu.classList.remove("is-open");
-      menu.setAttribute("inert", "");
-      clearTimeout(hideTimer);
-      hideTimer = setTimeout(function () {
-        if (isOpen()) return;
-        menu.hidden = true;
-        menu.removeAttribute("inert");
-      }, 300);
-    }
-    var close = function (returnFocus) {
-      if (!isOpen()) return;
-      hide();
+    function close(returnFocus) {
+      if (!state.isOpen()) return;
+      state.hide();
       root.classList.remove("menu-open");
       setOutsideInert(false);
       buttons.forEach(function (button) { button.setAttribute("aria-expanded", "false"); });
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", onOutside, true);
+      openPanels.splice(openPanels.indexOf(self), 1);
       if (returnFocus && opener) opener.focus();
       opener = null;
-    };
+    }
     // While the panel is open the rest of the page is inert, so a screen reader's cursor stays in it as Tab does.
     function setOutsideInert(on) {
       Array.prototype.forEach.call(document.body.children, function (el) {
@@ -380,7 +352,7 @@
       });
       // In the bar, everything but the button that toggles the panel.
       all(".bar__in a, .bar__in button").forEach(function (el) {
-        if (buttons.indexOf(el) >= 0) return;
+        if (buttons.indexOf(el) >= 0 || el.closest(".pop__panel")) return;
         if (on) el.setAttribute("inert", ""); else el.removeAttribute("inert");
       });
     }
@@ -388,8 +360,11 @@
       return all("a[href], button", menu).filter(function (el) { return el.offsetParent !== null || el === document.activeElement; });
     }
     function open(button) {
+      closeOtherPanels(self);
       opener = button;
-      show();
+      state.show();
+      anchor(button);
+      openPanels.push(self);
       root.classList.add("menu-open");
       setOutsideInert(true);
       button.setAttribute("aria-expanded", "true");
@@ -428,28 +403,100 @@
     window.addEventListener("resize", function () { if (bar && bar.getBoundingClientRect().bottom < 0) close(false); });
   }
 
-  /* ---- theme: the bar's Light / Dark switch ---------------------------------------------------------------- */
+  /* ---- pop: the bar's Language and Appearance menus ------------------------------------------------------- */
 
-  // The boot script has applied a stored choice before the first paint (window.MacPocketPrefs); until there is one,
-  // the pressed button follows the system, live.
+  // A trigger ([data-pop-trigger]) and its panel. Enter, Space or ArrowDown on the trigger opens the panel on the
+  // checked item, ArrowUp on the last; inside, arrow keys, Home and End move, Escape closes and returns focus to the
+  // trigger, Tab moves on and closes it, as does a click outside or a choice. The language trigger is a link to the
+  // other language without JavaScript; here it becomes the button.
+  function setupPops() {
+    all("[data-pop]").forEach(function (pop) {
+      var panel = pop.querySelector(".pop__panel");
+      var trigger = pop.querySelector("[data-pop-trigger]");
+      if (!panel || !trigger) return;
+      if (trigger.tagName === "A") {
+        trigger = linkToButton(trigger, {
+          "data-pop-trigger": "", "aria-controls": panel.id, "aria-expanded": "false",
+          "aria-label": trigger.getAttribute("data-pop-label")
+        });
+      }
+      var state = presence(panel, 200);
+      var self = { close: function (returnFocus) { close(returnFocus); } };
+      function items() { return all(".pop__item", panel); }
+      function chosen() {
+        return items().filter(function (item) {
+          return item.getAttribute("aria-checked") === "true" || item.getAttribute("aria-current") === "true";
+        })[0];
+      }
+      function open(focus) {
+        if (state.isOpen()) return;
+        closeOtherPanels(self);
+        state.show();
+        openPanels.push(self);
+        trigger.setAttribute("aria-expanded", "true");
+        document.addEventListener("pointerdown", onOutside, true);
+        var list = items();
+        var target = focus === "last" ? list[list.length - 1] : (chosen() || list[0]);
+        if (target) target.focus();
+      }
+      function close(returnFocus) {
+        if (!state.isOpen()) return;
+        state.hide();
+        openPanels.splice(openPanels.indexOf(self), 1);
+        trigger.setAttribute("aria-expanded", "false");
+        document.removeEventListener("pointerdown", onOutside, true);
+        if (returnFocus) trigger.focus();
+      }
+      function onOutside(event) {
+        if (pop.contains(event.target)) return;
+        close(false);
+      }
+      trigger.addEventListener("click", function () { if (state.isOpen()) close(false); else open(); });
+      trigger.addEventListener("keydown", function (event) {
+        if (event.key === "ArrowDown") { event.preventDefault(); open(); }
+        else if (event.key === "ArrowUp") { event.preventDefault(); open("last"); }
+        else if (event.key === "Escape" && state.isOpen()) { event.preventDefault(); close(true); }
+      });
+      panel.addEventListener("keydown", function (event) {
+        var list = items();
+        var at = list.indexOf(document.activeElement);
+        var step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+        if (event.key === "Escape") { event.preventDefault(); close(true); }
+        else if (step) { event.preventDefault(); list[(at + step + list.length) % list.length].focus(); }
+        else if (event.key === "Home") { event.preventDefault(); list[0].focus(); }
+        else if (event.key === "End") { event.preventDefault(); list[list.length - 1].focus(); }
+        else if (event.key === "Tab") close(false);
+      });
+      // Focus leaving the menu any other way (a click elsewhere in the bar, a screen reader's cursor) closes it too.
+      pop.addEventListener("focusout", function (event) {
+        if (event.relatedTarget && !pop.contains(event.relatedTarget)) close(false);
+      });
+      items().forEach(function (item) { item.addEventListener("click", function () { if (item.tagName === "BUTTON") close(true); }); });
+    });
+  }
+
+  /* ---- theme: Light, Dark or System, in the bar's Appearance menu and the phone sheet ---------------------- */
+
+  // The boot script has applied a stored choice before the first paint (window.MacPocketPrefs). With none stored the
+  // page follows the system, and System is the checked choice. The bar's button shows the scheme in use (CSS).
   function setupTheme() {
     var prefs = window.MacPocketPrefs;
-    var buttons = all("[data-theme-set]");
-    if (!prefs || !buttons.length) return;
-    var system = window.matchMedia("(prefers-color-scheme: dark)");
+    var controls = all("[data-theme-set]");
+    if (!prefs || !controls.length) return;
     function mark() {
-      var now = prefs.theme() || (system.matches ? "dark" : "light");
-      buttons.forEach(function (button) { button.setAttribute("aria-pressed", String(button.getAttribute("data-theme-set") === now)); });
+      var now = prefs.theme() || "system";
+      controls.forEach(function (control) {
+        var on = String(control.getAttribute("data-theme-set") === now);
+        control.setAttribute(control.getAttribute("role") === "menuitemradio" ? "aria-checked" : "aria-pressed", on);
+      });
     }
-    buttons.forEach(function (button) {
-      button.addEventListener("click", function () {
-        prefs.setTheme(button.getAttribute("data-theme-set"));
+    controls.forEach(function (control) {
+      control.addEventListener("click", function () {
+        prefs.setTheme(control.getAttribute("data-theme-set"));
         mark();
         document.dispatchEvent(new CustomEvent("macpocket:theme"));
       });
     });
-    if (system.addEventListener) system.addEventListener("change", mark);
-    else if (system.addListener) system.addListener(mark);
     mark();
   }
 
@@ -570,8 +617,8 @@
 
   // Modules run in this order on DOMContentLoaded; a page's script adds its own through register().
   var modules = [
-    ["menu", setupMenu], ["theme", setupTheme], ["scenes", setupScenes], ["flip", setupFlips], ["scrub counts", setupScrubCounts], ["reveal", setupReveals],
-    ["count", setupCounts], ["live", setupLive], ["gallery", setupGalleries],
+    ["menu", setupMenu], ["pops", setupPops], ["theme", setupTheme], ["scenes", setupScenes], ["flip", setupFlips],
+    ["scrub counts", setupScrubCounts], ["reveal", setupReveals], ["count", setupCounts], ["play once", setupPlayOnce],
     ["filters", setupFilters], ["disclosures", setupDisclosures], ["linked highlight", setupLinkedHighlight],
     ["answers", setupAnswers], ["crops", setupCrops], ["scene focus", setupSceneFocus]
   ];

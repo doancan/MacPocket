@@ -1,10 +1,11 @@
 /* MacPocket site: the stylesheet every page loads, in this order: tokens and themes, base, type, layout, controls,
-   chrome (bar, Features menu, page header, "Next in" card, footer), motion primitives (reveal, scene,
-   gallery). A page's own scenes live in site-src/styles/NN-<page>.css, loaded by that page only. The page colours
+   chrome (bar, menu material, Language and Appearance menus, Features menu, page header, "Next in" card, footer),
+   motion primitives (reveal, scene). A page's own scenes live in site-src/styles/NN-<page>.css, loaded by that page only. The page colours
    (.t-<page>: --tint for fills and icon tiles, --tint-ink for text) are generated from site.json at the end.
 
-   The look is the app's own (Sources/MacPocketApp/PocketPlatform.swift): its canvas, card and raised greys, 8 %
-   hairlines, 14/10/6 px radii, the brand blue as the only colour of the shared chrome, and each page in its colour.
+   The look is a precise Mac utility's, after the app's own (Sources/MacPocketApp/PocketPlatform.swift): its greys in a
+   measured ramp, 9 % hairlines, 14/10/6 px radii, a toolbar of push buttons, menus of one translucent material, the
+   brand blue as the only colour of the shared chrome, and each page in its colour.
 
    Motion contract: everything animated moves only transform and opacity. Scroll-scrubbed scenes read one custom
    property, --p (0..1), that the core script writes on the scene element; the mapping from --p to each layer lives in
@@ -27,27 +28,33 @@
   --ease-reveal: cubic-bezier(.455, .03, .515, .955);
   --ease-ui: cubic-bezier(.4, 0, .6, 1);
   /* The sticky chrome is the bar alone; pinned scenes start below it. */
-  --bar-h: 56px; --chrome-h: var(--bar-h);
+  --bar-h: 52px; --chrome-h: var(--bar-h);
 }
 @media (max-width: 1068px) { :root { --section-pad: 112px; --text: min(692px, 89vw); } }
-@media (max-width: 734px) { :root { --section-pad: 88px; --text: 89vw; --bar-h: 48px; } }
+@media (max-width: 734px) { :root { --section-pad: 88px; --text: 89vw; } }
 
-/* Colour follows the visitor's system setting, or the scheme chosen in the bar. Light: the app's canvas #F4F5F8 with white cards. Dark: the app's
-   greys (#121317 canvas, #1C1D23 cards, #25272E raised), never black. .alt marks a section on the second
-   background, to separate neighbours. --art-* colour drawings (SVG scenes, the HTML Mac); --win-* and --mb-* the
-   drawn app window and menu bar, which use the app's own surfaces. */
+/* Colour follows the visitor's system setting, or the scheme chosen in the bar's Appearance menu. The surfaces are a
+   measured ramp, so a card always stands off what it sits on (each step at least 1.15:1 in luminance, plus a 9 %
+   hairline, plus a soft shadow on light cards):
+     light  page #ECEDF1, second sections #E3E6EB, cards white, raised parts #F1F2F5
+     dark   the app's greys: page #121317, second sections #18191E, cards #25272E, raised parts #2C2E36 (never black)
+   .alt marks a section on the second background, to separate neighbours; its cards keep the card colour. --art-*
+   colour drawings (SVG scenes, the HTML Mac); --win-* and --mb-* the drawn app window and menu bar, which use the app's
+   own surfaces. --ctl-* are the bar's buttons, drawn as macOS push buttons; --glass-* the menus' material. */
 :root {
-  --bg: #f4f5f8; --bg-alt: #fff; --surface: #fff; --surface-alt: #f7f8fa; --surface-2: #eff1f5;
-  --fg: #1b1c20; --fg-2: #5c6270; --fg-3: #5c6270; --line: rgba(0, 0, 0, .08); --line-strong: rgba(0, 0, 0, .16);
-  --link: var(--brand); --focus: var(--brand);
+  --bg: #ecedf1; --bg-alt: #e3e6eb; --surface: #fff; --surface-alt: #fff; --surface-2: #f1f2f5;
+  --fg: #1b1c20; --fg-2: #5c6270; --fg-3: #5c6270; --line: rgba(0, 0, 0, .09); --line-strong: rgba(0, 0, 0, .16);
+  --link: #0050e0; --focus: var(--brand); --brand-ink: #0047cc;
   --safe: #1a7f37; --review: #9a4700; --manual: #5c6270; --danger: #d70015;
-  --card-shadow: 0 1px 2px rgba(20, 24, 40, .04), 0 6px 20px rgba(20, 24, 40, .06);
-  --art-bg: #eef0f4; --art-1: #e3e6ec; --art-2: #cdd2db; --art-3: #a9b0bc; --art-ink: #1b1c20; --art-ink-2: #5c6270;
+  --card-shadow: 0 1px 1px rgba(20, 24, 40, .04), 0 2px 10px rgba(20, 24, 40, .06);
+  --art-bg: #f1f2f5; --art-1: #e3e6ec; --art-2: #cdd2db; --art-3: #a9b0bc; --art-ink: #1b1c20; --art-ink-2: #5c6270;
   --art-safe: #34c759; --art-review: #ff9500; --art-manual: #a9b0bc; --art-blue: #0a5cff;
-  --bar-bg: #f4f5f8; --bar-fg: #1b1c20; --bar-fg-2: #4a505c;
-  --seg-bg: rgba(20, 24, 40, .055); --seg-hover: rgba(20, 24, 40, .06); --seg-on: #fff; --seg-ink-on: #0a5cff; --seg-rest: rgba(20, 24, 40, .04); --tile-off: #8a91a0;
-  --seg-on-shadow: 0 1px 2px rgba(20, 24, 40, .14), 0 0 0 .5px rgba(20, 24, 40, .1);
-  --paddle-bg: #e3e6ec; --paddle-bg-hover: #d6dae2; --paddle-fg: #1b1c20;
+  --bar-bg: rgba(236, 237, 241, .8); --bar-solid: #ecedf1;
+  --ctl-bg: #fff; --ctl-hover: #f6f7f9; --ctl-press: #e9ebef; --ctl-ink: #1b1c20; --ctl-ink-2: #4a505c;
+  --ctl-ring: 0 0 0 .5px rgba(0, 0, 0, .14), 0 .5px 1.5px rgba(0, 0, 0, .1);
+  --ctl-on-bg: #e6edfd; --ctl-on-ink: #0047cc; --ctl-on-ring: 0 0 0 1px rgba(10, 92, 255, .32);
+  --glass: rgba(255, 255, 255, .84); --glass-solid: #fff; --glass-ring: 0 0 0 .5px rgba(0, 0, 0, .16);
+  --glass-shadow: 0 2px 6px rgba(15, 20, 40, .06), 0 14px 40px rgba(15, 20, 40, .16);
   --win-bg: #f4f5f8; --win-sidebar: #eff1f5; --win-tile: #fff; --win-fg: #1b1c20; --win-fg-2: #5c6270;
   --win-fill: rgba(0, 0, 0, .06); --win-edge: rgba(0, 0, 0, .1); --win-good: #1a7f37;
   --mb-bg: rgba(255, 255, 255, .5); --mb-fg: #1b1c20;
@@ -57,24 +64,26 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --brand-hover: #2a72ff; --brand-press: #0a5cff;
-    --bg: #121317; --bg-alt: #16171c; --surface: #1c1d23; --surface-alt: #1c1d23; --surface-2: #25272e;
-    --fg: #f2f3f5; --fg-2: #a3a7b3; --fg-3: #a3a7b3; --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .18);
-    --link: #5b93ff; --focus: #5b93ff;
+    --bg: #121317; --bg-alt: #18191e; --surface: #25272e; --surface-alt: #25272e; --surface-2: #2c2e36;
+    --fg: #f2f3f5; --fg-2: #a3a7b3; --fg-3: #a3a7b3; --line: rgba(255, 255, 255, .09); --line-strong: rgba(255, 255, 255, .18);
+    --link: #6b9eff; --focus: #6b9eff; --brand-ink: #a9c6ff;
     --safe: #30d158; --review: #ff9f0a; --manual: #a3a7b3; --danger: #ff6961;
-    --card-shadow: none;
-    --art-bg: #16171c; --art-1: #1c1d23; --art-2: #25272e; --art-3: #4a4d57; --art-ink: #f2f3f5; --art-ink-2: #a3a7b3;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    --art-bg: #1c1d23; --art-1: #25272e; --art-2: #30323a; --art-3: #4a4d57; --art-ink: #f2f3f5; --art-ink-2: #a3a7b3;
     --art-safe: #30d158; --art-review: #ff9f0a; --art-manual: #6e727d; --art-blue: #3b7bff;
-    --bar-bg: #121317; --bar-fg: #f2f3f5; --bar-fg-2: #c3c6cf;
-    --seg-bg: rgba(255, 255, 255, .055); --seg-hover: rgba(255, 255, 255, .07); --seg-on: #3a3d46; --seg-ink-on: #8cb3ff; --seg-rest: rgba(255, 255, 255, .04); --tile-off: #5d626e;
-    --seg-on-shadow: 0 1px 2px rgba(0, 0, 0, .45), inset 0 0 0 .5px rgba(255, 255, 255, .12);
-    --paddle-bg: #25272e; --paddle-bg-hover: #30323a; --paddle-fg: #f2f3f5;
+    --bar-bg: rgba(18, 19, 23, .78); --bar-solid: #121317;
+    --ctl-bg: #2a2c33; --ctl-hover: #31333b; --ctl-press: #383a43; --ctl-ink: #f2f3f5; --ctl-ink-2: #c3c6cf;
+    --ctl-ring: 0 0 0 .5px rgba(255, 255, 255, .1), inset 0 .5px 0 rgba(255, 255, 255, .08), 0 1px 2px rgba(0, 0, 0, .4);
+    --ctl-on-bg: #233357; --ctl-on-ink: #a9c6ff; --ctl-on-ring: 0 0 0 1px rgba(107, 158, 255, .42);
+    --glass: rgba(37, 39, 46, .86); --glass-solid: #25272e; --glass-ring: 0 0 0 .5px rgba(255, 255, 255, .14);
+    --glass-shadow: 0 2px 6px rgba(0, 0, 0, .3), 0 18px 48px rgba(0, 0, 0, .5);
     --win-bg: #121317; --win-sidebar: #16171c; --win-tile: #1c1d23; --win-fg: #f2f3f5; --win-fg-2: #a3a7b3;
     --win-fill: rgba(255, 255, 255, .08); --win-edge: rgba(255, 255, 255, .1); --win-good: #30d158;
-    --mb-bg: rgba(12, 14, 30, .45); --mb-fg: #fff;
-    --wallpaper: radial-gradient(70% 80% at 20% 85%, rgba(20, 80, 200, .5), transparent 70%), linear-gradient(165deg, #1a2234, #131a28 60%, #0d121c);
+    --mb-bg: rgba(12, 14, 30, .35); --mb-fg: #fff;
+    --wallpaper: radial-gradient(70% 80% at 20% 85%, rgba(60, 120, 255, .45), transparent 70%), linear-gradient(165deg, #25375f, #1d2d50 60%, #182644);
   }
 }
-/* A scheme chosen with the bar's switch (the boot script sets data-theme before the first paint) wins over the
+/* A scheme chosen in the bar's Appearance menu (the boot script sets data-theme before the first paint) wins over the
    system's: the build writes every colour-scheme block for both (scripts/site/pages.py, themed()). */
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -85,6 +94,8 @@
 .is-leaving body { visibility: hidden; }
 .alt { --bg: var(--bg-alt); --surface: var(--surface-alt); }
 .section, .scene, main > section { background: var(--bg); color: var(--fg); }
+/* Two neighbouring sections on different backgrounds also meet at a hairline. */
+main > .alt { box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
 
 /* ---- base -------------------------------------------------------------------------------------------------- */
 
@@ -204,19 +215,6 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 /* The chosen segment takes the page colour (its text shade, so the label on it keeps AA in both schemes). */
 .segmented button[aria-pressed="true"] { background: var(--tint-ink, var(--link)); color: var(--bg); font-weight: 600; }
 
-.toggle-motion {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 14px 0 10px; border: 0;
-  border-radius: var(--radius-s); background: var(--surface); color: var(--fg-2); font-size: 12px; cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-.toggle-motion:hover { color: var(--fg); }
-.toggle-motion svg { width: 14px; height: 14px; fill: currentColor; }
-/* The label says what the button will do (Pause / Resume); state lives in the label, not in aria-pressed. */
-.toggle-motion .when-paused, .toggle-motion.is-paused .when-playing { display: none; }
-.toggle-motion.is-paused .when-paused { display: inline; }
-.js-only { display: none; }
-@media (prefers-reduced-motion: no-preference) { .js .js-only { display: inline-flex; } }
-
 /* The app's icon tile: the page colour, a soft top light, a white glyph. */
 .ptile {
   display: inline-grid; place-items: center; flex: none; width: var(--tile, 24px); height: var(--tile, 24px); border-radius: 27%;
@@ -228,133 +226,177 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 .ptile--lg, .ptile--md { box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .18), 0 4px 10px color-mix(in srgb, var(--tint, var(--brand)) 30%, transparent); }
 
 /* ---- chrome: the bar --------------------------------------------------------------------------------------- */
-/* One bar. Its controls are the app's: segmented groups on a sunken track, the chosen segment raised on a card, each
-   destination with its icon tile (grey at rest, brand blue when it is where you are or what is open). */
+/* One bar, drawn as a Mac window's toolbar: a translucent strip the page scrolls under, its controls macOS push
+   buttons (a light fill, a half-pixel ring, a hairline shadow), all 32 px tall so they line up as one row. Features,
+   Privacy and Changelog carry their glyph; where you are (or the open panel) takes the brand's tint. Then GitHub, the
+   Language and Appearance menus, and Download, the only filled button. */
 
-.bar { position: sticky; top: 0; z-index: 120; background: var(--bar-bg); color: var(--bar-fg-2); box-shadow: 0 1px 0 var(--line); }
-.bar__in { display: flex; align-items: center; gap: 10px; width: var(--content); height: var(--bar-h); margin-inline: auto; font-size: 14px; }
-.bar__brand { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; margin-right: 14px; color: var(--bar-fg); font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.bar {
+  position: sticky; top: 0; z-index: 120; background: var(--bar-solid); color: var(--ctl-ink); box-shadow: 0 1px 0 var(--line);
+}
+/* The material is the bar's own layer underneath, not the bar: a backdrop filter on the bar would make it the backdrop
+   of the menus inside it (no blur there) and the containing block of the phone sheet (cut to the bar's height). */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bar { background: none; }
+  .bar::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bar-bg);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8);
+  }
+}
+.bar__in { display: flex; align-items: center; gap: 6px; width: var(--content); height: var(--bar-h); margin-inline: auto; font-size: 14px; }
+.bar__brand {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 40px; margin-right: 18px; color: var(--ctl-ink);
+  font-size: 15px; font-weight: 600; letter-spacing: -.012em;
+}
 .bar__brand img { width: 22px; height: 22px; }
 .bar__brand:hover { text-decoration: none; }
+.bar__list { display: flex; align-items: center; gap: 6px; }
+.bar__list > li { display: flex; }
 
-.seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 12px; background: var(--seg-bg); box-shadow: inset 0 0 0 .5px var(--line); }
-.seg > li { display: flex; }
-.seg__item, .bar__item {
-  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 34px; height: 34px;
-  padding: 0 11px; border: 0; border-radius: 9px; background: none; color: var(--bar-fg-2); font: inherit; font-size: 14px;
-  font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; text-decoration: none;
-  transition: background-color .15s var(--ease-ui), color .15s var(--ease-ui), box-shadow .15s var(--ease-ui), transform .1s ease-out;
+.bar__item, .bar__icon {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px;
+  padding: 0 12px 0 10px; border: 0; border-radius: 8px; background: var(--ctl-bg); box-shadow: var(--ctl-ring);
+  color: var(--ctl-ink); font: inherit; font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap;
+  cursor: pointer; text-decoration: none; transition: background-color .12s linear, box-shadow .12s linear;
 }
-.bar__item { padding-left: 6px; }
-.seg__item:hover, .bar__item:hover { background: var(--seg-hover); color: var(--bar-fg); text-decoration: none; }
-.seg__item:active, .bar__item:active { transform: scale(.97); }
-/* Where you are: the raised segment. Open (the Features panel): the tile turns blue and the chevron flips. */
-.seg__item[aria-current], .bar__item[aria-current] {
-  background: var(--seg-on); color: var(--bar-fg); box-shadow: var(--seg-on-shadow); font-weight: 600;
-}
-/* A switch's chosen segment also takes the brand ink, so the choice is not told by a light card alone. */
-.seg--lang .seg__item[aria-current] { color: var(--seg-ink-on); }
-.seg__item--icon { width: 34px; padding: 0; }
-.seg__item--icon .icon { width: 17px; height: 17px; }
-.seg--lang .seg__item { min-width: 38px; padding: 0 9px; font-size: 13px; font-weight: 600; letter-spacing: .02em; }
-.bar__tile {
-  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: #fff;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0)), var(--tile-off);
-  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .16); transition: background-color .15s var(--ease-ui);
-}
-.bar__tile .icon { width: 14px; height: 14px; stroke-width: 2.3; }
-.bar__item[aria-current] .bar__tile, .bar__features[aria-expanded="true"] .bar__tile,
-.bar__item:hover .bar__tile { background-color: var(--brand); background-image: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0)); }
-.bar__features[aria-expanded="true"] { background: var(--seg-hover); color: var(--bar-fg); }
-.bar__chevron { width: 14px; height: 14px; margin-left: -2px; color: var(--bar-fg-2); transition: transform .2s var(--ease-ui); }
+.bar__item .icon { width: 16px; height: 16px; color: var(--ctl-ink-2); stroke-width: 1.9; }
+.bar__icon { width: 32px; padding: 0; }
+.bar__icon .icon { width: 17px; height: 17px; stroke-width: 1.8; }
+.bar__github .icon { width: 16px; height: 16px; }
+.bar__item:hover, .bar__icon:hover { background: var(--ctl-hover); text-decoration: none; }
+/* Feedback on the press itself, not on release. */
+.bar__item:active, .bar__icon:active, .bar__item[aria-expanded="true"], .bar__icon[aria-expanded="true"] { background: var(--ctl-press); }
+/* Where you are: the page's own button, and Features on a feature page, in the brand's tint. */
+.bar__item[aria-current] { background: var(--ctl-on-bg); box-shadow: var(--ctl-on-ring); color: var(--ctl-on-ink); font-weight: 600; }
+.bar__item[aria-current] .icon { color: var(--ctl-on-ink); }
+.bar__chevron { width: 12px !important; height: 12px !important; margin: 1px -3px 0 -1px; transition: transform .24s cubic-bezier(.2, .9, .25, 1); }
 .bar__features[aria-expanded="true"] .bar__chevron { transform: rotate(180deg); }
-/* The scheme in use, raised before the script marks the pressed button: the system's, or the one chosen. */
-@media (prefers-color-scheme: light) { .seg__item[data-theme-set="light"] { background: var(--seg-on); color: var(--seg-ink-on); box-shadow: var(--seg-on-shadow); } }
-@media (prefers-color-scheme: dark) { .seg__item[data-theme-set="dark"] { background: var(--seg-on); color: var(--seg-ink-on); box-shadow: var(--seg-on-shadow); } }
-/* Without JavaScript nothing could switch the scheme (the page follows the system): no switch. */
-.seg--theme { display: none; }
-.js .seg--theme { display: inline-flex; }
+/* The appearance button shows the scheme in use: the stylesheet decides, so it is right before any script runs. */
+.bar__scheme--dark { display: none; }
+@media (prefers-color-scheme: dark) { .bar__scheme--light { display: none; } .bar__scheme--dark { display: block; } }
 
-.bar__end { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.bar__download { min-height: 40px; margin-left: 4px; padding: 0 18px; border-radius: 11px; }
-.bar__download::after { inset: -5px -4px; }
+.bar__end { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.bar__download { min-height: 32px; margin-left: 6px; padding: 0 14px; border-radius: 8px; font-size: 14px; }
 .bar__menu {
-  display: none; place-items: center; width: 44px; height: 44px; margin-right: -4px; border: 0; border-radius: 10px; background: none;
-  color: var(--bar-fg); font-size: 22px; cursor: pointer;
+  display: none; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 8px; background: none;
+  color: var(--ctl-ink); cursor: pointer;
 }
-.bar__menu:hover { background: var(--seg-hover); }
-/* Narrower windows: the bar keeps every control and drops the brand's name, then the tiles; without tiles each item
-   keeps a faint fill of its own, so it still reads as a button. */
-@media (max-width: 999px) { .bar__brand span { display: none; } .bar__brand { margin-right: 4px; } .bar__in { gap: 8px; } }
-@media (max-width: 899px) {
-  .bar__tile { display: none; }
-  .bar__item { padding-left: 11px; background: var(--seg-rest); }
-}
-/* Phones: brand, Download and the menu button; the sheet carries the links and both switches. */
+.bar__menu .icon { width: 22px; height: 22px; stroke-width: 1.8; }
+.bar__menu:hover { background: var(--ctl-hover); }
+/* Narrower windows drop the brand's name first. */
+@media (max-width: 999px) { .bar__brand span { display: none; } .bar__brand { margin-right: 8px; } }
+/* Phones: brand, the menu button and Download; the sheet carries the links, GitHub, the language and the appearance. */
 @media (max-width: 734px) {
-  .bar__nav, .bar__end > .seg { display: none; }
+  .bar__nav, .bar__github, .bar__end > .pop, .js .bar__end > .pop { display: none; }
   .bar__brand span { display: inline; }
-  .bar__menu { display: inline-grid; }
-  .bar__end { gap: 6px; }
+  .bar__menu { display: inline-grid; order: 1; }
+  .bar__download { order: 2; margin-left: 2px; }
 }
-/* Touch screens wider than a phone (tablets) get the phone's 44 px targets in the bar too. */
-@media (pointer: coarse) and (min-width: 735px) {
-  .seg__item, .bar__item { height: 44px; }
-  .seg__item--icon { width: 44px; }
-  .bar__download { min-height: 44px; }
-}
-/* Without the tiles, a short brand line under the label also marks where you are, not the raised card alone. */
-@media (max-width: 899px) and (min-width: 735px) {
-  .bar__item[aria-current]::after {
-    content: ""; position: absolute; left: 50%; bottom: 4px; width: 14px; height: 2px; margin-left: -7px; border-radius: 1px; background: var(--brand);
-  }
+/* Touch screens get 44 px targets in the bar. */
+@media (pointer: coarse) {
+  .bar__item, .bar__icon { height: 44px; }
+  .bar__icon { width: 44px; }
+  .bar__download, .bar__menu { min-height: 44px; height: 44px; }
+  .bar__menu { width: 44px; }
 }
 @media (forced-colors: active) {
-  /* The bar's edge and the chosen segments, which the page draws with shadows and colours forced colours drop. Equal or
-     higher specificity than the scheme rules the build writes (:root[data-theme] …), and later, so these win. */
+  /* The bar's edge and its buttons' rings are shadows, which forced colours drop. */
   .bar { outline: 1px solid CanvasText; }
-  .seg, .seg__item, .bar__item { forced-color-adjust: auto; }
-  :root .seg .seg__item[aria-current], :root .bar .bar__item[aria-current], :root .seg .seg__item[aria-pressed="true"] {
-    forced-color-adjust: none; background: Highlight; color: HighlightText;
-  }
-  .bar__features[aria-expanded="true"] { outline: 1px solid CanvasText; }
+  .bar__item, .bar__icon { border: 1px solid ButtonText; }
+  :root .bar .bar__item[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  :root .bar .bar__item[aria-current] .icon { color: HighlightText; }
+  .bar__features[aria-expanded="true"], .bar__icon[aria-expanded="true"] { outline: 2px solid CanvasText; }
+}
+
+/* ---- chrome: menu material --------------------------------------------------------------------------------- */
+/* The Features panel and the bar's menus are one material, as a Mac's menus are: a translucent sheet over the page,
+   a half-pixel ring and a deep, soft shadow. They grow from their button (transform and opacity only, as a class, so
+   a reversal half-way turns back from where it is) and leave faster than they arrive. Reduced motion: a short fade.
+   Reduced transparency, or no backdrop filter: solid. */
+
+.menu__panel, .pop__panel { background: var(--glass-solid); box-shadow: var(--glass-ring), var(--glass-shadow); color: var(--fg); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .menu__panel, .pop__panel { background: var(--glass); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .bar::before { background: var(--bar-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .menu__panel, .pop__panel { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.menu__panel, .pop__panel {
+  opacity: 0; transform: translateY(-6px) scale(.97);
+  transition: opacity .12s linear, transform .16s cubic-bezier(.4, 0, 1, 1);
+  border: 1px solid transparent; /* invisible, except in forced colours, where the ring that draws the edge is gone */
+}
+.menu.is-open .menu__panel, .pop__panel.is-open { opacity: 1; transform: none; transition: opacity .16s linear, transform .34s cubic-bezier(.16, 1, .3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .menu__panel, .pop__panel, .menu.is-open .menu__panel, .pop__panel.is-open { transform: none; transition: opacity .12s linear; }
+}
+
+/* ---- chrome: the Language and Appearance menus ------------------------------------------------------------- */
+/* A Mac menu: a title, then rows with a check column; the row under the pointer or the keyboard takes the brand blue
+   with white text, as a Mac's menu highlight does. */
+
+.pop { position: relative; display: flex; }
+.pop--theme { display: none; }
+.js .pop--theme { display: flex; }
+.pop__panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 140; min-width: 196px; padding: 6px; border-radius: 12px;
+  transform-origin: calc(100% - 16px) 0; max-height: calc(100vh - var(--bar-h) - 16px); max-height: calc(100dvh - var(--bar-h) - 16px);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.pop__panel[hidden] { display: none; }
+.pop__title { padding: 6px 10px 6px 34px; color: var(--fg-2); font-size: 12px; font-weight: 600; }
+.pop__list { display: grid; gap: 2px; }
+.pop__item {
+  display: grid; grid-template-columns: 16px auto 1fr; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 12px 0 10px;
+  border: 0; border-radius: 7px; background: none; color: var(--fg); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+a.pop__item { grid-template-columns: 16px 1fr; }
+.pop__item .icon { width: 16px; height: 16px; stroke-width: 1.8; }
+.pop__item .icon:not(.pop__check) { color: var(--fg-2); }
+.pop__check { visibility: hidden; color: var(--brand-ink); stroke-width: 2.4 !important; }
+.pop__item[aria-checked="true"] .pop__check, .pop__item[aria-current="true"] .pop__check { visibility: visible; }
+.pop__item[aria-checked="true"], .pop__item[aria-current="true"] { font-weight: 600; }
+.pop__item:hover, .pop__item:focus-visible { background: var(--brand); color: #fff; text-decoration: none; }
+.pop__item:is(:hover, :focus-visible) .icon { color: #fff; }
+@media (pointer: coarse) { .pop__item { min-height: 44px; } }
+@media (forced-colors: active) {
+  .pop__item:hover, .pop__item:focus-visible { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .pop__item:is(:hover, :focus-visible) .icon { color: HighlightText; }
 }
 
 /* ---- chrome: the Features menu ----------------------------------------------------------------------------- */
-/* Wide screens: a card under the bar, the three groups side by side, each page as the app's sidebar row (tile,
-   name, one line). Phones: a sheet over the whole screen with the bar's links and Download pinned at the bottom. */
+/* Wide screens: a panel under the bar, growing from the Features button, the app's three sidebar groups side by side
+   with a hairline between them, each page as the app's sidebar row (tile, name, one line). Phones: a sheet over the
+   whole screen that also holds the bar's links, GitHub, the language, the appearance and Download, pinned. */
 
 .menu { position: absolute; left: 0; right: 0; top: 100%; z-index: 130; }
 .menu[hidden] { display: none; }
 .menu__panel {
-  width: var(--content); margin: 8px auto 0; padding: 20px; border-radius: var(--radius-m); background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line-strong), 0 18px 48px rgba(10, 14, 30, .18); color: var(--fg);
-  border: 1px solid transparent; /* invisible, except in forced colours, where the shadow that draws the edge is gone */
+  width: var(--content); margin: 6px auto 0; padding: 10px; border-radius: 14px; transform-origin: var(--origin-x, 12%) 0;
 }
 /* A short window: the panel scrolls inside itself instead of running off the screen. */
 @media (min-width: 735px) { .menu__panel { max-height: calc(100vh - var(--bar-h) - 16px); max-height: calc(100dvh - var(--bar-h) - 16px); overflow-y: auto; overscroll-behavior: contain; } }
 .menu__head, .menu__extra, .menu__prefs, .menu__foot { display: none; }
-/* Opening and closing: the panel grows out of the bar (transform and opacity, so a reversal mid-way is smooth); the
-   core script keeps it in the page until the fade-out ends. Reduced motion: a short fade only. */
-.menu__panel { transform-origin: 50% 0; transition: opacity .16s var(--ease-ui), transform .26s cubic-bezier(.2, .8, .2, 1); }
-.menu:not(.is-open) .menu__panel { opacity: 0; transform: translateY(-8px) scale(.985); }
-@media (prefers-reduced-motion: reduce) {
-  .menu__panel { transition: opacity .12s linear; }
-  .menu:not(.is-open) .menu__panel { transform: none; }
+.menu__groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.menu__group { padding: 4px 8px 6px; }
+.menu__group + .menu__group { box-shadow: inset 1px 0 0 var(--line); }
+@media (max-width: 900px) and (min-width: 735px) {
+  .menu__groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .menu__group:nth-child(3) { grid-column: 1 / -1; box-shadow: inset 0 1px 0 var(--line); }
 }
-.menu__groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 24px; }
-@media (max-width: 900px) { .menu__groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.menu__title { padding: 4px 10px 8px; color: var(--fg-2); font-size: 12px; font-weight: 600; }
+.menu__title { padding: 8px 10px 8px; color: var(--fg-2); font-size: 12px; font-weight: 600; }
 .menu__groups a {
-  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 10px; border-radius: var(--radius-s);
-  color: var(--fg);
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 7px 10px; border-radius: 9px; color: var(--fg);
 }
 .menu__groups a:hover { background: var(--surface-2); text-decoration: none; }
-.menu__groups a[aria-current="page"] { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--brand); }
+@media (prefers-color-scheme: dark) { .menu__groups a:hover { background: rgba(255, 255, 255, .06); } }
+.menu__groups a[aria-current="page"] { background: var(--ctl-on-bg); }
+.menu__groups a[aria-current="page"] .menu__name { color: var(--ctl-on-ink); }
 .menu__text { display: grid; gap: 1px; min-width: 0; }
 .menu__name { font-size: 14px; font-weight: 600; line-height: 1.3; }
 .menu__blurb { color: var(--fg-2); font-size: 13px; line-height: 1.35; }
-.menu__sub a { min-height: 36px; padding-block: 4px; padding-left: 46px; gap: 10px; }
+.menu__sub a { min-height: 32px; padding-block: 4px; padding-left: 46px; gap: 10px; }
 @media (pointer: coarse) { .menu__sub a { min-height: 44px; } }
 .menu__sub .menu__name { font-weight: 500; }
 @media (forced-colors: active) {
@@ -363,30 +405,38 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 @media (max-width: 734px) {
   /* The scroll padding keeps a focused row clear of the sticky head and the pinned Download button. */
   .menu { position: fixed; inset: 0; top: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); scroll-padding-block: calc(var(--bar-h) + 8px) 84px; }
-  .menu__panel { display: flex; flex-direction: column; width: 100%; min-height: 100%; margin: 0; padding: 0 5.5vw; border-radius: 0; box-shadow: none; background: none; }
+  .menu__panel {
+    display: flex; flex-direction: column; width: 100%; min-height: 100%; margin: 0; padding: 0 5.5vw; border-radius: 0;
+    box-shadow: none; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; transform-origin: 50% 0;
+  }
   .menu__head {
     display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 1;
     height: var(--bar-h); background: var(--bg); box-shadow: 0 1px 0 var(--line);
   }
   .menu__heading { font-size: 16px; font-weight: 600; }
-  .menu__close { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; border: 0; background: none; color: var(--fg); font-size: 22px; cursor: pointer; }
+  .menu__close { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; border: 0; border-radius: 8px; background: none; color: var(--fg); cursor: pointer; }
+  .menu__close .icon { width: 22px; height: 22px; }
+  /* Each group is an inset list on a card, as a Mac's settings are. */
   .menu__groups { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 16px; }
+  .menu__group, .menu__group + .menu__group { padding: 0; box-shadow: none; }
+  .menu__group > ul, .menu__extra { padding: 4px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
+  .menu__title { padding: 0 12px 8px; }
   .menu__groups a { min-height: 48px; }
   .menu__sub a { min-height: 44px; }
   .menu { transition: opacity .2s var(--ease-ui); }
   .menu:not(.is-open) { opacity: 0; }
   .menu:not(.is-open) .menu__panel { transform: translateY(16px); }
-  .menu__extra { display: grid; gap: 2px; margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .menu__extra a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 10px; border-radius: var(--radius-s); color: var(--fg); font-size: 16px; }
+  .menu__extra { display: grid; gap: 0; margin-top: 20px; }
+  .menu__extra a { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 12px; border-radius: 9px; color: var(--fg); font-size: 16px; }
+  .menu__extra a .icon { width: 20px; height: 20px; color: var(--fg-2); stroke-width: 1.8; }
   .menu__extra a:hover { background: var(--surface-2); text-decoration: none; }
-  .menu__extra a[aria-current="page"] { font-weight: 600; background: var(--surface-2); box-shadow: inset 3px 0 0 var(--brand); }
-  /* The two switches, each on its own row, at full phone target size. */
-  .menu__prefs { display: grid; gap: 12px; margin-top: 16px; padding: 16px 10px 4px; border-top: 1px solid var(--line); }
-  .menu__pref { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-  .menu__pref-name { color: var(--fg-2); font-size: 15px; font-weight: 500; }
-  .menu__pref .seg { padding: 3px; }
-  .menu__pref .seg__item { height: 44px; min-width: 52px; }
-  .menu__pref .seg__item--icon { width: 52px; }
+  .menu__extra a[aria-current="page"] { font-weight: 600; background: var(--ctl-on-bg); color: var(--ctl-on-ink); }
+  .menu__extra a[aria-current="page"] .icon { color: var(--ctl-on-ink); }
+  .menu__prefs { display: grid; gap: 16px; margin-top: 24px; }
+  .menu__pref { display: grid; gap: 8px; }
+  .menu__pref--theme { display: none; }
+  .js .menu__pref--theme { display: grid; }
+  .menu__pref-name { padding: 0 12px; color: var(--fg-2); font-size: 12px; font-weight: 600; }
   .menu__foot { display: block; position: sticky; bottom: 0; margin-top: auto; padding: 16px 0 calc(16px + env(safe-area-inset-bottom)); background: var(--bg); }
   .menu__foot .button { width: 100%; }
   .menu-open body { overflow: hidden; }
@@ -396,6 +446,20 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 @media (max-width: 734px) and (max-height: 500px) {
   .menu { scroll-padding-block: calc(var(--bar-h) + 8px) 8px; }
   .menu__foot { position: static; }
+}
+
+/* The phone sheet's choices (language, appearance): a segmented well, the current choice raised with a check. */
+.choices { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 2px; padding: 3px; border-radius: 11px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.choice {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px;
+  background: none; color: var(--fg-2); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; text-decoration: none;
+}
+.choice .icon { width: 17px; height: 17px; stroke-width: 1.8; }
+.choice:hover { color: var(--fg); text-decoration: none; }
+.choice[aria-current="true"], .choice[aria-pressed="true"] { background: var(--surface); color: var(--brand-ink); font-weight: 600; box-shadow: 0 0 0 .5px var(--line-strong), 0 1px 2px rgba(0, 0, 0, .12); }
+@media (prefers-color-scheme: dark) { .choice[aria-current="true"], .choice[aria-pressed="true"] { background: #3a3d46; } }
+@media (forced-colors: active) {
+  :root .choice[aria-current="true"], :root .choice[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 
 /* ---- chrome: page header ----------------------------------------------------------------------------------- */
@@ -429,18 +493,18 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 .next__card:hover .next__arrow { transform: translateX(4px); }
 
 /* ---- chrome: footer ---------------------------------------------------------------------------------------- */
+/* A quiet band on the second background under a hairline: the app's icon and version, then the link columns. */
 
-.foot { padding: 0 0 32px; background: var(--bg); color: var(--fg-2); font-size: 13px; line-height: 1.4; }
+.foot { padding: 0; background: var(--bg-alt); box-shadow: inset 0 1px 0 var(--line); color: var(--fg-2); font-size: 13px; line-height: 1.4; }
 .foot__card {
-  display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px 40px; width: var(--content); margin-inline: auto; padding: 36px 36px 24px;
-  border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow);
+  display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px 40px; width: var(--content); margin-inline: auto; padding: 56px 0 28px;
 }
 .foot__brand { display: grid; align-content: start; justify-items: start; gap: 10px; }
 .foot__brand img { width: 40px; height: 40px; }
 .foot__name { color: var(--fg); font-size: 16px; font-weight: 600; }
 .foot__version {
   display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius: var(--radius-xs);
-  background: var(--surface-2); color: var(--fg-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--fg-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .foot__grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; }
 .foot h2 { margin-bottom: 8px; color: var(--fg); font-size: 13px; font-weight: 600; }
@@ -455,7 +519,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
   .foot__card { grid-template-columns: minmax(0, 1fr); }
   .foot__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@media (max-width: 734px) { .foot__card { padding: 28px 22px 20px; } .foot__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 734px) { .foot__card { padding: 40px 0 20px; } .foot__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---- primitive: reveal (one-shot, time-based) ------------------------------------------------------------- */
 /* Apple's recipe: 30 px rise, transform .7 s and opacity .9 s, .15 s stagger, when the top reaches 85 % of the
@@ -487,41 +551,6 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
   /* While main.js measures where things end up, every scrubbed transform is switched off. */
   .js .scene.is-measuring * { transform: none !important; transition: none !important; }
 }
-
-/* ---- primitive: horizontal gallery ------------------------------------------------------------------------- */
-
-.gallery { position: relative; }
-.gallery__track {
-  display: flex; gap: 20px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
-  scroll-padding-inline: calc((100vw - var(--content)) / 2); padding: 4px calc((100vw - var(--content)) / 2) 40px;
-  scrollbar-width: none;
-}
-.gallery__track::-webkit-scrollbar { display: none; }
-.gallery__track > * { flex: none; scroll-snap-align: start; }
-.gallery__controls { display: flex; justify-content: flex-end; align-items: center; gap: 12px; width: var(--content); margin: 0 auto; }
-.paddle {
-  display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius-s);
-  background: var(--paddle-bg); color: var(--paddle-fg); cursor: pointer; transition: opacity .3s var(--ease-ui), background-color .1s linear;
-}
-.paddle svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.paddle:hover { background: var(--paddle-bg-hover); }
-/* A paddle at the end of its track fades its arrow only, so its focus ring keeps full contrast. */
-.paddle[aria-disabled="true"] { cursor: default; }
-.paddle[aria-disabled="true"] svg { opacity: .36; }
-
-/* Short looping illustrations play only while their gallery is on screen and not paused (WCAG 2.2.2). */
-.loop, .loop * { animation-play-state: paused !important; }
-.is-playing .loop, .is-playing .loop * { animation-play-state: running !important; }
-/* Without motion (reduced motion, or no script to start the loops) each drawing shows its answer, not its first frame. */
-@media (prefers-reduced-motion: reduce) { .loop, .loop * { animation: none !important; } }
-@media (prefers-reduced-motion: reduce) {
-  .mini-split, .mini-node, .mini-flash, .mini-slide { opacity: 1 !important; }
-  .mini-plug { transform: translateX(14px); } .mini-move { transform: translateX(178px); } .mini-snap { transform: none; opacity: 1; }
-}
-html:not(.js) .loop, html:not(.js) .loop * { animation: none !important; }
-html:not(.js) .mini-split, html:not(.js) .mini-node, html:not(.js) .mini-flash, html:not(.js) .mini-slide { opacity: 1; }
-html:not(.js) .mini-plug { transform: translateX(14px); } html:not(.js) .mini-move { transform: translateX(178px); }
-html:not(.js) .mini-snap { transform: none; opacity: 1; }
 
 /* ---- shared parts ------------------------------------------------------------------------------------------ */
 

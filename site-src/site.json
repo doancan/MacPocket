@@ -13,6 +13,7 @@
       "theme_label": "Appearance",
       "light": "Light",
       "dark": "Dark",
+      "system": "System",
       "footer_label": "Footer",
       "footer_columns": [
         [
@@ -83,7 +84,8 @@
       "features_label": "Features",
       "next_in": "Next in {group}",
       "all_features": "All features",
-      "tool_groups": "Groups of tools"
+      "tool_groups": "Groups of tools",
+      "github_label": "MacPocket on GitHub"
     },
     "tr": {
       "skip": "İçeriğe geç",
@@ -95,6 +97,7 @@
       "theme_label": "Görünüm",
       "light": "Açık",
       "dark": "Koyu",
+      "system": "Sistem",
       "footer_label": "Alt menü",
       "footer_columns": [
         [
@@ -165,7 +168,8 @@
       "features_label": "Özellikler",
       "next_in": "Sıradaki: {group}",
       "all_features": "Tüm özellikler",
-      "tool_groups": "Araç grupları"
+      "tool_groups": "Araç grupları",
+      "github_label": "GitHub’da MacPocket"
     }
   },
   "pages": {

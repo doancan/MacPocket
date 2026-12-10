@@ -251,9 +251,10 @@ def contrast(a, b):
     return (high + 0.05) / (low + 0.05)
 
 
-# The darkest surface text sits on in light mode, and the lightest in dark mode (PocketPlatform.swift: the sidebar
-# well and the raised card). A page's text colour clears AA on both, so it is safe on every surface in between.
-LIGHT_SURFACE, DARK_SURFACE = "#EFF1F5", "#25272E"
+# The darkest surface text sits on in light mode (--bg-alt, the second section background) and the lightest in dark
+# mode (--surface-2, a raised part on a card). A page's text colour clears AA on both, so it is safe on every surface
+# in between. Keep these equal to those tokens in 00-foundation.css.
+LIGHT_SURFACE, DARK_SURFACE = "#E3E6EB", "#2C2E36"
 TEXT_CONTRAST = 4.6
 
 
@@ -288,8 +289,14 @@ def feature_order(site):
     return [(page, group) for group in site["groups"] for page in group["pages"]]
 
 
-# The language switch lists the languages in this order (the owner's: TR | EN).
-SWITCH_ORDER = ("tr", "en")
+# The language menu lists the languages in this order.
+LANGUAGE_ORDER = ("en", "tr")
+# The scheme choices with their glyphs. "system" stores nothing: the page follows macOS, which is the default.
+THEME_CHOICES = (("light", "sun"), ("dark", "moon"), ("system", "display"))
+
+
+def languages(site):
+    return [code for code in LANGUAGE_ORDER if code in site["text"]]
 
 
 def language_href(site, page, code):
@@ -297,30 +304,54 @@ def language_href(site, page, code):
     return url(site, page if is_published(site, page, code) else "home", code)
 
 
-def language_link(site, page, lang, code, css, label=None):
+def language_link(site, page, lang, code, css, content=None):
     """A link to the page in `code`; data-lang lets the boot script remember the choice when it is followed."""
-    name = site["text"][code]["language_name"]
     here = ' aria-current="true"' if code == lang else ""
-    text = esc(label or name)
-    named = f' aria-label="{esc(label)}, {esc(name)}"' if label else ""
-    return f'<a class="{css}" href="{language_href(site, page, code)}" hreflang="{code}" lang="{code}" data-lang="{code}"{named}{here}>{text}</a>'
+    body = content if content is not None else esc(site["text"][code]["language_name"])
+    return f'<a class="{css}" href="{language_href(site, page, code)}" hreflang="{code}" lang="{code}" data-lang="{code}"{here}>{body}</a>'
 
 
-def language_switch(site, page, lang):
-    """TR | EN: a link per language, the current one marked; the visible code is part of each accessible name."""
+def language_menu(site, page, lang):
+    """The bar's globe button and its list, English and Türkçe with the current one checked. Without JavaScript the
+    button is a link to this page in the other language; the core script turns it into the button that opens the list."""
     text = site["text"][lang]
-    items = "".join(language_link(site, page, lang, code, "seg__item", code.upper()) for code in SWITCH_ORDER if code in site["text"])
-    return f'<div class="seg seg--lang" role="group" aria-label="{esc(text["language_label"])}">{items}</div>'
+    other = next(code for code in languages(site) if code != lang)
+    rows = "".join(f'<li>{language_link(site, page, lang, code, "pop__item", icon("check", "pop__check") + "<span>" + esc(site["text"][code]["language_name"]) + "</span>")}</li>'
+                   for code in languages(site))
+    label = f'{text["language_label"]}: {text["language_name"]}'
+    return (f'<div class="pop pop--lang" data-pop>'
+            f'<a class="bar__icon" href="{language_href(site, page, other)}" hreflang="{other}" lang="{other}" data-lang="{other}" data-pop-trigger '
+            f'data-pop-label="{esc(label)}" aria-controls="pop-lang" aria-label="{esc(site["text"][other]["language_name"])}">{icon("globe")}</a>'
+            f'<div class="pop__panel" id="pop-lang" hidden><p class="pop__title" id="pop-lang-title">{esc(text["language_label"])}</p>'
+            f'<ul class="pop__list" aria-labelledby="pop-lang-title">{rows}</ul></div></div>')
 
 
-def theme_switch(site, lang):
-    """Light | Dark: buttons the core script runs (aria-pressed); hidden without JavaScript, where the page simply
-    follows the system. The stylesheet marks the scheme in use before the script runs."""
+def theme_menu(site, lang):
+    """The bar's appearance button (a sun or a moon, after the scheme in use) and its menu, Light, Dark and System with
+    the current one checked. Hidden without JavaScript, where the page simply follows the system."""
     text = site["text"][lang]
-    items = "".join(f'<button class="seg__item seg__item--icon" type="button" data-theme-set="{scheme}" aria-pressed="false" '
-                    f'aria-label="{esc(text[scheme])}" title="{esc(text[scheme])}">{icon(glyph)}</button>'
-                    for scheme, glyph in (("light", "sun"), ("dark", "moon")))
-    return f'<div class="seg seg--theme" role="group" aria-label="{esc(text["theme_label"])}">{items}</div>'
+    items = "".join(f'<button class="pop__item" type="button" role="menuitemradio" aria-checked="false" data-theme-set="{choice}">'
+                    f'{icon("check", "pop__check")}{icon(glyph)}<span>{esc(text[choice])}</span></button>'
+                    for choice, glyph in THEME_CHOICES)
+    return (f'<div class="pop pop--theme" data-pop>'
+            f'<button class="bar__icon" type="button" data-pop-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="pop-theme" '
+            f'aria-label="{esc(text["theme_label"])}">{icon("sun", "bar__scheme bar__scheme--light")}{icon("moon", "bar__scheme bar__scheme--dark")}</button>'
+            f'<div class="pop__panel" id="pop-theme" hidden><p class="pop__title" id="pop-theme-title">{esc(text["theme_label"])}</p>'
+            f'<div class="pop__list" role="menu" aria-labelledby="pop-theme-title">{items}</div></div></div>')
+
+
+def sheet_language(site, page, lang):
+    """The phone sheet's language row: a link per language, the current one marked."""
+    items = "".join(language_link(site, page, lang, code, "choice") for code in languages(site))
+    return f'<div class="choices" role="group" aria-labelledby="sheet-lang">{items}</div>'
+
+
+def sheet_theme(site, lang):
+    """The phone sheet's appearance row: Light, Dark and System as buttons (aria-pressed)."""
+    text = site["text"][lang]
+    items = "".join(f'<button class="choice" type="button" data-theme-set="{choice}" aria-pressed="false">{icon(glyph)}<span>{esc(text[choice])}</span></button>'
+                    for choice, glyph in THEME_CHOICES)
+    return f'<div class="choices" role="group" aria-labelledby="sheet-theme">{items}</div>'
 
 
 def current(page, target):
@@ -340,8 +371,8 @@ def menu_row(site, target, lang, page):
 
 def features_menu(site, page, lang):
     """The Features panel: the app's sidebar groups, each page with its tile and one line. On phones it is a full-height
-    sheet that also carries the bar's links. Without JavaScript it never opens: the trigger is then a link to the
-    same list on the home page."""
+    sheet that also carries the bar's links, GitHub, the language and the appearance. Without JavaScript it never
+    opens: the trigger is then a link to the same list on the home page."""
     text = site["text"][lang]
     groups = []
     for group in site["groups"]:
@@ -352,14 +383,14 @@ def features_menu(site, page, lang):
         body = "\n".join(f"          {row}" for row in rows)
         groups.append(f'      <div class="menu__group">\n        <p class="menu__title" id="{heading}">{esc(group["label"][lang])}</p>\n'
                       f'        <ul aria-labelledby="{heading}">\n{body}\n        </ul>\n      </div>')
-    extra = [f'<li><a href="{url(site, target, lang)}"{current(page, target)}>{tile(site, target, "sm")}'
-             f'<span class="menu__name">{esc(bar_label(site, target, lang))}</span></a></li>'
+    extra = [f'<li><a href="{url(site, target, lang)}"{current(page, target)}>{icon(icon_name(site, target))}'
+             f'<span>{esc(bar_label(site, target, lang))}</span></a></li>'
              for target in ("privacy", "changelog") if is_published(site, target, lang)]
+    extra.append(f'<li><a href="{site["repository"]}">{icon("github")}<span>GitHub</span></a></li>')
     rows = "\n".join(f"        {item}" for item in extra)
-    # Phones only: the bar has no room for the language and scheme switches, so the sheet carries them.
-    prefs = "".join(f'<div class="menu__pref"><span class="menu__pref-name" aria-hidden="true">{esc(label)}</span>{control}</div>'
-                    for label, control in ((text["language_label"], language_switch(site, page, lang)),
-                                           (text["theme_label"], theme_switch(site, lang))))
+    # Phones only: the bar has no room for the language and appearance menus, so the sheet carries them as rows.
+    prefs = (f'<div class="menu__pref"><p class="menu__pref-name" id="sheet-lang">{esc(text["language_label"])}</p>{sheet_language(site, page, lang)}</div>'
+             f'<div class="menu__pref menu__pref--theme"><p class="menu__pref-name" id="sheet-theme">{esc(text["theme_label"])}</p>{sheet_theme(site, lang)}</div>')
     # While open the rest of the page is inert (core script), so the panel is a modal dialog, named like the button
     # that opens it on phones.
     return f"""  <div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="{esc(text['menu'])}" hidden>
@@ -413,12 +444,12 @@ def bar_label(site, target, lang):
 def bar_item(site, page, lang, target):
     label = bar_label(site, target, lang)
     return (f'<li><a class="bar__item" href="{url(site, target, lang)}"{current(page, target)}>'
-            f'<span class="bar__tile" aria-hidden="true">{icon(icon_name(site, target))}</span><span>{esc(label)}</span></a></li>')
+            f'{icon(icon_name(site, target))}<span>{esc(label)}</span></a></li>')
 
 
 def global_nav(site, page, lang):
-    """The one bar: brand, the Features trigger with Privacy and Changelog as one segmented control, then the
-    language and scheme switches and Download. Phones keep brand, Download and the menu button; the sheet has the rest."""
+    """The one bar: brand; Features, Privacy and Changelog as toolbar buttons; then GitHub, the language and appearance
+    menus and Download. Phones keep brand, the menu button and Download; the sheet has the rest."""
     text = site["text"][lang]
     home = url(site, "home", lang)
     features = f"{home}#features"
@@ -426,21 +457,21 @@ def global_nav(site, page, lang):
     # On a feature page the trigger is "where you are" too (the page is in its panel).
     here = ' aria-current="true"' if page in dict(feature_order(site)) else ""
     trigger = (f'<li><a class="bar__item bar__features" href="{features}" data-menu aria-controls="menu"{here}>'
-               f'<span class="bar__tile" aria-hidden="true">{icon("home")}</span><span>{esc(text["features"])}</span>'
-               f'{icon("chevron", "bar__chevron")}</a></li>')
+               f'{icon("home")}<span>{esc(text["features"])}</span>{icon("chevron", "bar__chevron")}</a></li>')
     items = "\n".join(f"          {item}" for item in [trigger] + links)
     return f"""  <header class="bar">
     <div class="bar__in">
       <a class="bar__brand" href="{home}" aria-label="{esc(text['home_label'])}"><img src="/assets/logo-44.png" srcset="/assets/logo-44.png 2x, /assets/logo-66.png 3x" alt="" width="22" height="22"><span>MacPocket</span></a>
       <nav class="bar__nav" aria-label="{esc(text['nav_label'])}">
-        <ul class="seg seg--nav">
+        <ul class="bar__list">
 {items}
         </ul>
       </nav>
       <div class="bar__end">
-        {language_switch(site, page, lang)}
-        {theme_switch(site, lang)}
-        <a class="button button--small bar__download" href="{download_link(site, lang)}">{esc(text['download'])}</a>
+        <a class="bar__icon bar__github" href="{site['repository']}" aria-label="{esc(text['github_label'])}">{icon('github')}</a>
+        {language_menu(site, page, lang)}
+        {theme_menu(site, lang)}
+        <a class="button bar__download" href="{download_link(site, lang)}">{esc(text['download'])}</a>
         <a class="bar__menu" href="{features}" data-menu aria-controls="menu" aria-label="{esc(text['menu'])}">{icon('menu')}</a>
       </div>
     </div>
@@ -511,7 +542,7 @@ def footer(site, page, lang):
             columns.append(footer_column(group["label"][lang], items))
     for title, links in text["footer_columns"]:
         columns.append(footer_column(title, [footer_link(site, lang, target, label) for target, label in links]))
-    other = next(code for code in SWITCH_ORDER if code != lang and code in site["text"])
+    other = next(code for code in languages(site) if code != lang)
     version = esc(text["footer_version"]).replace("{version}", "<!--release:version-->0<!--/release:version-->")
     return f"""  <footer class="foot">
     <div class="foot__card">
@@ -599,7 +630,7 @@ def head(site, page, lang, entry, source_name, assets, preload=""):
     return "\n".join(lines)
 
 
-LIGHT_CANVAS, DARK_CANVAS = "#F4F5F8", "#121317"
+LIGHT_CANVAS, DARK_CANVAS = "#ECEDF1", "#121317"
 
 
 EAGER_CROP = re.compile(r'<picture data-crop data-scheme="(light|dark)"><source type="image/avif" srcset="([^"]+)" sizes="([^"]+)">'
@@ -858,7 +889,7 @@ def self_test():
         "groups": [{"id": "a", "label": {"en": "Group A", "tr": "A"}, "pages": ["feature", "later"]},
                    {"id": "b", "label": {"en": "Group B", "tr": "B"}, "pages": ["tool", "tool-part"]}],
         "text": {lang: {"skip": "s", "nav_label": "n", "menu": "m", "home_label": "h", "download": "Download", "language_name": {"en": "English", "tr": "Türkçe"}[lang],
-                        "language_label": "L", "theme_label": "A", "light": "Light", "dark": "Dark",
+                        "language_label": "L", "theme_label": "A", "light": "Light", "dark": "Dark", "system": "System", "github_label": "G",
                         "footer_label": "f", "footer_columns": [["Get", [["page:download", "D"], ["github:/issues", "I"]]]],
                         "footer_version": "Version {version}", "footer_legal": "l", "social_image": "/i.png", "social_image_alt": "a",
                         "locale": "x", "feed_title": "t", "features": "Features", "features_label": "Features", "close": "c",
@@ -905,10 +936,14 @@ def self_test():
     assert 'href="/feature/" aria-current="page"' in nav and 'href="/later/"' not in nav, "unpublished pages stay out of the menu"
     assert 'class="menu__sub"><a href="/tool/part/"' in nav, "a tool group is indented under its parent"
     assert nav.count('data-menu aria-controls="menu"') == 2 and 'href="/#features"' in nav, "without JS the triggers lead to the home list"
-    assert 'href="/tr/" hreflang="tr" lang="tr" data-lang="tr" aria-label="TR, Türkçe">TR</a>' in nav, "the switch falls back to the other language's home page"
-    assert 'data-lang="en" aria-label="EN, English" aria-current="true">EN</a>' in nav, "the current language is marked"
-    assert nav.index('data-lang="tr"') < nav.index('data-lang="en"'), "TR | EN"
-    assert nav.count('data-theme-set="dark" aria-pressed="false"') == 2, "the scheme switch is in the bar and the sheet"
+    assert 'href="/tr/" hreflang="tr" lang="tr" data-lang="tr" data-pop-trigger' in nav, "without JS the globe falls back to the other language's home page"
+    assert 'data-lang="en" aria-current="true">' in nav and nav.count('data-lang="en" aria-current="true"') == 2, "the current language is marked in the list and the sheet"
+    assert nav.index('class="pop__item" href="/feature/" hreflang="en"') < nav.index('class="pop__item" href="/tr/" hreflang="tr"'), "English, then Türkçe"
+    for choice in ("light", "dark", "system"):
+        assert f'role="menuitemradio" aria-checked="false" data-theme-set="{choice}"' in nav, f"{choice} is in the appearance menu"
+        assert f'data-theme-set="{choice}" aria-pressed="false"' in nav, f"{choice} is in the sheet"
+    assert nav.count('href="https://example.test/repo"') == 2, "GitHub is in the bar and the sheet"
+    assert nav.index("bar__github") < nav.index("pop--lang") < nav.index("pop--theme") < nav.index("bar__download"), "GitHub, language, appearance, Download"
     assert 'href="https://example.test/app.dmg">Download<' in nav, "download falls back to the file"
 
     assert "strip" not in nav, "one bar only: no section strip"
@@ -941,7 +976,7 @@ def self_test():
         assert contrast(readable(colour, LIGHT_SURFACE, True), LIGHT_SURFACE) >= 4.5
         assert contrast(readable(colour, DARK_SURFACE, False), DARK_SURFACE) >= 4.5
         assert contrast(readable(colour, DARK_SURFACE, False), DARK_CANVAS) >= 4.5
-    assert readable("#5F6B7E", LIGHT_SURFACE, True) == "#5F6B7E", "a colour that already reads is kept"
+    assert readable("#4F596A", LIGHT_SURFACE, True) == "#4F596A", "a colour that already reads is kept"
     assert ".t-feature { --tint: #00A6C8; --tint-ink: #" in tint_css(site)
 
     css = themed("a { b: c; }\n@media (prefers-color-scheme: dark) { :root { --x: 1; } .b, .c d { --y: 2; } }\nz {}", "t")

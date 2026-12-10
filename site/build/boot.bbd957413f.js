@@ -1,13 +1,13 @@
 /* Generated from site-src/scripts/00-boot.js by scripts/site/build-changelog.py; edit that, not this. */
 /* MacPocket boot script: the only script in <head> without defer, so it runs before the first paint. It
      - marks <html> as scripted (.js), so animated states are hidden by the stylesheet only when the core script runs;
-     - applies the colour scheme the visitor chose with the bar's switch (<html data-theme>, theme-color), else the
-       stylesheet follows the system, and preloads a first-screen app render in that scheme;
+     - applies the colour scheme the visitor chose in the bar's Appearance menu (<html data-theme>, theme-color), else
+       the stylesheet follows the system, and preloads a first-screen app render in that scheme;
      - sends a first visit to the same page in the visitor's language (any tr* language: Turkish, else English), once
        and only when nothing says otherwise: no language chosen with the switch yet, not arriving from this site, not
        a crawler, and the page has that language (its <link rel="alternate" hreflang>, read from the head above).
    Choices live in localStorage. Where it is blocked a choice could not be kept, so there is no redirect at all.
-   The core script uses window.MacPocketPrefs to apply and save a new scheme. */
+   The core script uses window.MacPocketPrefs to apply and save a new scheme, or to go back to the system's. */
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -27,24 +27,32 @@
   function save(key, value) {
     try { window.localStorage.setItem(key, value); return true; } catch (error) { return false; }
   }
+  function forget(key) {
+    try { window.localStorage.removeItem(key); } catch (error) { /* blocked storage: nothing was kept */ }
+  }
   var storable = (function () {
     try { window.localStorage.setItem("macpocket.probe", "1"); window.localStorage.removeItem("macpocket.probe"); return true; }
     catch (error) { return false; }
   })();
 
-  // The theme-color metas carry each scheme's canvas for their media query; a choice paints both with its own.
+  // The theme-color metas carry each scheme's canvas for their media query; a choice paints both with its own, and
+  // going back to the system's puts each meta's own canvas back.
   var metas = Array.prototype.slice.call(document.querySelectorAll('meta[name="theme-color"]'));
   var canvas = {};
   metas.forEach(function (meta) {
-    var scheme = /dark/.test(meta.media) ? "dark" : "light";
-    canvas[scheme] = meta.content;
+    meta.setAttribute("data-canvas", meta.content);
+    canvas[/dark/.test(meta.media) ? "dark" : "light"] = meta.content;
   });
   function applyTheme(theme) {
-    if (!THEMES[theme]) return;
-    root.setAttribute("data-theme", theme);
-    metas.forEach(function (meta) { if (canvas[theme]) meta.content = canvas[theme]; });
+    if (THEMES[theme]) {
+      root.setAttribute("data-theme", theme);
+      metas.forEach(function (meta) { if (canvas[theme]) meta.content = canvas[theme]; });
+      return;
+    }
+    root.removeAttribute("data-theme");
+    metas.forEach(function (meta) { meta.content = meta.getAttribute("data-canvas"); });
   }
-  applyTheme(read(THEME_KEY));
+  if (THEMES[read(THEME_KEY)]) applyTheme(read(THEME_KEY));
 
   // A first-screen app render: preload the scheme in use only (both pictures are lazy, so the browser would find it
   // late), from the srcsets the build put in the head.
@@ -61,7 +69,7 @@
     document.head.appendChild(preload);
   }
 
-  // A language link (bar, menu sheet, footer) records the choice before the browser follows it.
+  // A language link (the bar's menu, the phone sheet, the footer) records the choice before the browser follows it.
   function onLanguageLink(event) {
     var link = event.target && event.target.closest ? event.target.closest("a[data-lang]") : null;
     if (link && LANGS[link.getAttribute("data-lang")]) save(LANG_KEY, link.getAttribute("data-lang"));
@@ -96,8 +104,13 @@
   }
   redirect();
 
+  // theme() is "light", "dark", or null while the page follows the system; setTheme("system") goes back to that.
   window.MacPocketPrefs = {
     theme: function () { return root.getAttribute("data-theme"); },
-    setTheme: function (theme) { applyTheme(theme); save(THEME_KEY, theme); }
+    setTheme: function (theme) {
+      applyTheme(theme);
+      if (THEMES[theme]) save(THEME_KEY, theme);
+      else forget(THEME_KEY);
+    }
   };
 })();
