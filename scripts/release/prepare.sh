@@ -126,12 +126,11 @@ self_test() {
     fixture() { # <dir> <unreleased body> [<Turkish unreleased body, default: the same>]
         local dir="$1"
         mkdir -p "$dir/Resources" "$dir/scripts/site" "$dir/site/tr"
-        cp "$repo_root/scripts/site/build-changelog.py" "$dir/scripts/site/"
-        # The pages the script fills in: the landing pages carry markers, the sitemap carries the changelog's date.
-        local landing='<!--release:version-->0<!--/release:version--> <!--release:date-->0<!--/release:date--><!--release:jsonld--><!--/release:jsonld-->'
-        printf '<html>%s</html>\n' "$landing" >"$dir/site/index.html"
-        printf '<html>%s</html>\n' "$landing" >"$dir/site/tr/index.html"
-        printf '<urlset><!--release:lastmod--><lastmod>0</lastmod><!--/release:lastmod--></urlset>\n' >"$dir/site/sitemap.xml"
+        cp "$repo_root/scripts/site/build-changelog.py" "$repo_root/scripts/site/pages.py" "$dir/scripts/site/"
+        # The pages the script writes come from the real sources (site-src/).
+        cp -R "$repo_root/site-src" "$dir/"
+        # Crops of the app renders are read (never written) from docs/assets for their size.
+        ln -s "$repo_root/docs" "$dir/docs"
         cat >"$dir/Resources/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -172,7 +171,8 @@ PLIST
     done
     grep -q '1.2.0' "$dir/site/tr/changelog/index.html" || { echo "self-test: Turkish site page not regenerated" >&2; failures=$((failures + 1)); }
     grep -q '1.2.0' "$dir/site/changelog/index.html" || { echo "self-test: site page not regenerated" >&2; failures=$((failures + 1)); }
-    grep -q '<!--release:version-->1.2.0<!--/release:version--> <!--release:date-->June 5, 2027' "$dir/site/index.html" || { echo "self-test: landing page version not updated" >&2; failures=$((failures + 1)); }
+    grep -q '<!--release:version-->1.2.0<!--/release:version-->' "$dir/site/index.html" || { echo "self-test: landing page version not updated" >&2; failures=$((failures + 1)); }
+    grep -q '<!--release:date-->June 5, 2027' "$dir/site/index.html" || { echo "self-test: landing page date not updated" >&2; failures=$((failures + 1)); }
     grep -q '<!--release:date-->5 Haziran 2027' "$dir/site/tr/index.html" || { echo "self-test: Turkish landing page date not updated" >&2; failures=$((failures + 1)); }
     grep -q '<lastmod>2027-06-05</lastmod>' "$dir/site/sitemap.xml" || { echo "self-test: sitemap lastmod not updated" >&2; failures=$((failures + 1)); }
 

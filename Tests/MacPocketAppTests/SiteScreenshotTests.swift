@@ -31,7 +31,7 @@ final class SiteScreenshotTests: XCTestCase {
         snapshot.memoryPressureLevel = 1
         let rate = 3_400_000 + 2_600_000 * wave
         snapshot.network = NetworkSnapshot(receivedBytesPerSecond: rate, sentBytesPerSecond: 280_000 + 120_000 * wave,
-                                           primaryInterface: "en0", localIPv4: "192.168.1.24",
+                                           primaryInterface: "en0", localIPv4: "192.0.2.24",
                                            totalReceivedBytes: 1_820_000_000, totalSentBytes: 96_000_000)
         snapshot.fans = [FanSnapshot(rpm: 1_480, minimumRPM: 1_200, maximumRPM: 5_800)]
         snapshot.diskIO = DiskIOSnapshot(readBytesPerSecond: 18_000_000 + 14_000_000 * wave, writeBytesPerSecond: 4_000_000 + 3_000_000 * (1 - wave))

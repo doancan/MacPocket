@@ -1,0 +1,569 @@
+<!doctype html>
+<!-- Generated from site-src/pages/en/network.html by scripts/site/build-changelog.py. Do not edit by hand. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mac network diagnostics: Wi-Fi connected but no internet?</title>
+  <meta name="description" content="Find where a Mac’s connection breaks, at the router, the internet or DNS, in one click. See which app uses the network, pick a Wi-Fi channel, open dev servers by QR.">
+  <meta name="robots" content="max-image-preview:large">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#202126" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/assets/logo-96.png" type="image/png" sizes="96x96">
+  <link rel="apple-touch-icon" href="/assets/logo-180.png">
+  <link rel="canonical" href="https://macpocket.app/network/">
+  <link rel="alternate" hreflang="en" href="https://macpocket.app/network/">
+  <link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/ag/">
+  <link rel="alternate" hreflang="x-default" href="https://macpocket.app/network/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MacPocket">
+  <meta property="og:title" content="Mac network diagnostics: Wi-Fi connected but no internet?">
+  <meta property="og:description" content="Find where a Mac’s connection breaks, at the router, the internet or DNS, in one click. See which app uses the network, pick a Wi-Fi channel, open dev servers by QR.">
+  <meta property="og:url" content="https://macpocket.app/network/">
+  <meta property="og:image" content="https://macpocket.app/assets/overview-en-light.png">
+  <meta property="og:image:width" content="2000">
+  <meta property="og:image:height" content="1066">
+  <meta property="og:image:alt" content="The MacPocket overview page with twelve live tiles for CPU, memory, disk, network, power and more">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Mac network diagnostics: Wi-Fi connected but no internet?">
+  <meta name="twitter:description" content="Find where a Mac’s connection breaks, at the router, the internet or DNS, in one click. See which app uses the network, pick a Wi-Fi channel, open dev servers by QR.">
+  <meta name="twitter:image" content="https://macpocket.app/assets/overview-en-light.png">
+  <script src="/build/boot.bbd957413f.js"></script>
+  <link rel="stylesheet" href="/build/style.955eb981cc.css">
+  <link rel="stylesheet" href="/build/network.82b0529545.css">
+  <script src="/build/core.e2e3067d5f.js" defer></script>
+  <script src="/build/network.4d61165d44.js" defer></script>
+</head>
+<body class="page-network t-network">
+  <svg class="sprite" aria-hidden="true" focusable="false"><symbol id="i-applications" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><circle cx="17" cy="17" r="3.5"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-benchmark" viewBox="0 0 24 24"><path d="M4.6 18a9 9 0 1 1 14.8 0"/><path d="M12 14l4.2-4.6"/><circle cx="12" cy="14" r="1.6"/></symbol><symbol id="i-changelog" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-developer" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></symbol><symbol id="i-disk-cleaner" viewBox="0 0 24 24"><path d="M10 3.5l1.7 4.6 4.6 1.7-4.6 1.7L10 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M17.5 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></symbol><symbol id="i-disk-manager" viewBox="0 0 24 24"><path d="M5 9.5 7 5.5h10l2 4"/><rect x="3" y="9.5" width="18" height="9" rx="2.4"/><path d="M7 14h.01M10.5 14h.01"/></symbol><symbol id="i-display" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/><circle cx="12" cy="10.5" r="3.25"/><path d="M12 7.25a3.25 3.25 0 0 0 0 6.5z" fill="currentColor" stroke="none"/></symbol><symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.3 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.3-3.5-8.5s1.1-6.1 3.5-8.5z"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></symbol><symbol id="i-house" viewBox="0 0 24 24"><path d="M4.5 10.2 12 4l7.5 6.2V19a1 1 0 0 1-1 1H15v-5.5H9V20H5.5a1 1 0 0 1-1-1z"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><path d="M2.5 12.5h4l2.2-6 4.3 12 3-8.5 1.8 2.5h3.7"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z"/></symbol><symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 2.6 4 5.6 4 9s-1.2 6.4-4 9M12 3c-2.8 2.6-4 5.6-4 9s1.2 6.4 4 9"/></symbol><symbol id="i-power" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13.5h6.5L10.5 21.5 19 10.5h-6.5z"/></symbol><symbol id="i-privacy" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol><symbol id="i-space-map" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="17" rx="2.4"/><path d="M11 3.5v17M11 12h10M16 12v8.5"/></symbol><symbol id="i-ssh" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></symbol><symbol id="i-stats-bar" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M3 9h18"/><path d="M13.5 6.8h.01M16 6.8h.01M18.5 6.8h.01"/></symbol><symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol><symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 20l7.4-7.4"/><path d="M15 3.6a5 5 0 0 0-4.1 6.9l-1.6 1.6 2.6 2.6 1.6-1.6a5 5 0 0 0 6.9-4.1l-3.1 1-2.3-2.3z"/></symbol><symbol id="i-tools-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="11" height="8" rx="2"/><rect x="16" y="4" width="5" height="8" rx="1.6"/><rect x="3" y="14.5" width="18" height="5.5" rx="2"/></symbol><symbol id="i-tools-display-sound" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12.5" rx="2.4"/><path d="M10.2 8.2v5l4.3-2.5z"/><path d="M8 20.5h8"/></symbol><symbol id="i-tools-input-devices" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.4"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/></symbol><symbol id="i-tools-system" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></symbol></svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="bar">
+    <div class="bar__in">
+      <nav class="bar__nav" aria-label="Main">
+        <ul class="bar__list">
+          <li><a class="bar__item bar__home" href="/"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-house"/></svg><span>Home</span></a></li>
+          <li><a class="bar__item bar__features" href="/#features" data-menu aria-controls="menu" aria-current="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-home"/></svg><span>Features</span><svg class="icon bar__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></a></li>
+          <li><a class="bar__item" href="/privacy/"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-privacy"/></svg><span>Privacy</span></a></li>
+          <li><a class="bar__item" href="/changelog/"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-changelog"/></svg><span>Changelog</span></a></li>
+        </ul>
+      </nav>
+      <div class="bar__end">
+        <a class="bar__icon bar__github" href="https://github.com/doancan/MacPocket" aria-label="MacPocket on GitHub"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg></a>
+        <div class="pop pop--lang" data-pop><a class="bar__icon" href="/tr/ag/" hreflang="tr" lang="tr" data-lang="tr" data-pop-trigger data-pop-label="Language: English" aria-controls="pop-lang" aria-label="Türkçe"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg></a><div class="pop__panel" id="pop-lang" hidden><p class="pop__title" id="pop-lang-title">Language</p><ul class="pop__list" aria-labelledby="pop-lang-title"><li><a class="pop__item" href="/network/" hreflang="en" lang="en" data-lang="en" aria-current="true"><svg class="icon pop__check" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>English</span></a></li><li><a class="pop__item" href="/tr/ag/" hreflang="tr" lang="tr" data-lang="tr"><svg class="icon pop__check" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Türkçe</span></a></li></ul></div></div>
+        <div class="pop pop--theme" data-pop><button class="bar__icon" type="button" data-pop-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="pop-theme" aria-label="Appearance"><svg class="icon bar__scheme bar__scheme--light" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg><svg class="icon bar__scheme bar__scheme--dark" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg></button><div class="pop__panel" id="pop-theme" hidden><p class="pop__title" id="pop-theme-title">Appearance</p><div class="pop__list" role="menu" aria-labelledby="pop-theme-title"><button class="pop__item" type="button" role="menuitemradio" aria-checked="false" data-theme-set="light"><svg class="icon pop__check" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg><span>Light</span></button><button class="pop__item" type="button" role="menuitemradio" aria-checked="false" data-theme-set="dark"><svg class="icon pop__check" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg><span>Dark</span></button><button class="pop__item" type="button" role="menuitemradio" aria-checked="false" data-theme-set="system"><svg class="icon pop__check" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-display"/></svg><span>System</span></button></div></div></div>
+        <a class="bar__icon bar__menu" href="/#features" data-menu aria-controls="menu" aria-label="Menu"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></a>
+      </div>
+    </div>
+  <div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="Menu" hidden>
+    <nav class="menu__panel" aria-label="Features">
+      <div class="menu__head"><p class="menu__heading">Menu</p><button class="menu__close" type="button" aria-label="Close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button></div>
+      <div class="menu__groups">
+      <div class="menu__group">
+        <p class="menu__title" id="menu-mac">Your Mac</p>
+        <ul aria-labelledby="menu-mac">
+          <li><a href="/monitor/"><span class="ptile ptile--sm t-monitor" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-monitor"/></svg></span><span class="menu__text"><span class="menu__name">System Monitor</span><span class="menu__blurb">Live readings, and the process behind them</span></span></a></li>
+          <li><a href="/benchmark/"><span class="ptile ptile--sm t-benchmark" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-benchmark"/></svg></span><span class="menu__text"><span class="menu__name">Benchmark</span><span class="menu__blurb">Standard units and a stress test that stops itself</span></span></a></li>
+          <li><a href="/power/"><span class="ptile ptile--sm t-power" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-power"/></svg></span><span class="menu__text"><span class="menu__name">Power Center</span><span class="menu__blurb">Battery, sleep, energy and fans</span></span></a></li>
+          <li><a href="/stats-bar/"><span class="ptile ptile--sm t-stats-bar" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-stats-bar"/></svg></span><span class="menu__text"><span class="menu__name">Stats Bar</span><span class="menu__blurb">17 modules for the menu bar</span></span></a></li>
+        </ul>
+      </div>
+      <div class="menu__group">
+        <p class="menu__title" id="menu-maintenance">Maintenance</p>
+        <ul aria-labelledby="menu-maintenance">
+          <li><a href="/disk-manager/"><span class="ptile ptile--sm t-disk-manager" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-disk-manager"/></svg></span><span class="menu__text"><span class="menu__name">Disk Manager</span><span class="menu__blurb">Drives, SSD health and safe eject</span></span></a></li>
+          <li><a href="/disk-cleaner/"><span class="ptile ptile--sm t-disk-cleaner" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-disk-cleaner"/></svg></span><span class="menu__text"><span class="menu__name">Disk Cleaner</span><span class="menu__blurb">System Data, item by item</span></span></a></li>
+          <li><a href="/space-map/"><span class="ptile ptile--sm t-space-map" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-space-map"/></svg></span><span class="menu__text"><span class="menu__name">Space Map</span><span class="menu__blurb">What fills a folder or a drive</span></span></a></li>
+          <li><a href="/applications/"><span class="ptile ptile--sm t-applications" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-applications"/></svg></span><span class="menu__text"><span class="menu__name">Applications</span><span class="menu__blurb">Uninstall completely, see every update in one list</span></span></a></li>
+          <li><a href="/tools/"><span class="ptile ptile--sm t-tools" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools"/></svg></span><span class="menu__text"><span class="menu__name">Tools</span><span class="menu__blurb">26 tools on one searchable page</span></span></a></li>
+          <li class="menu__sub"><a href="/tools/desktop/"><span class="ptile ptile--xs t-tools-desktop" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-desktop"/></svg></span><span class="menu__name">Desktop and Productivity</span></a></li>
+          <li class="menu__sub"><a href="/tools/display-sound/"><span class="ptile ptile--xs t-tools-display-sound" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-display-sound"/></svg></span><span class="menu__name">Display and Sound</span></a></li>
+          <li class="menu__sub"><a href="/tools/input-devices/"><span class="ptile ptile--xs t-tools-input-devices" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-input-devices"/></svg></span><span class="menu__name">Input and Devices</span></a></li>
+          <li class="menu__sub"><a href="/tools/system/"><span class="ptile ptile--xs t-tools-system" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-system"/></svg></span><span class="menu__name">System and Maintenance</span></a></li>
+          <li><a href="/developer/"><span class="ptile ptile--sm t-developer" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-developer"/></svg></span><span class="menu__text"><span class="menu__name">Developer</span><span class="menu__blurb">Cache storage, simulators and projects</span></span></a></li>
+        </ul>
+      </div>
+      <div class="menu__group">
+        <p class="menu__title" id="menu-connection">Connection</p>
+        <ul aria-labelledby="menu-connection">
+          <li><a href="/network/" aria-current="page"><span class="ptile ptile--sm t-network" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-network"/></svg></span><span class="menu__text"><span class="menu__name">Network</span><span class="menu__blurb">Where a connection breaks, and who uses it</span></span></a></li>
+          <li><a href="/ssh/"><span class="ptile ptile--sm t-ssh" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ssh"/></svg></span><span class="menu__text"><span class="menu__name">SSH Manager</span><span class="menu__blurb">Edit, test and move your SSH setup</span></span></a></li>
+        </ul>
+      </div>
+      </div>
+      <ul class="menu__extra">
+        <li><a href="/privacy/"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-privacy"/></svg><span>Privacy</span></a></li>
+        <li><a href="/changelog/"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-changelog"/></svg><span>Changelog</span></a></li>
+        <li><a href="https://github.com/doancan/MacPocket"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg><span>GitHub</span></a></li>
+      </ul>
+      <div class="menu__prefs"><div class="menu__pref"><p class="menu__pref-name" id="sheet-lang">Language</p><div class="choices" role="group" aria-labelledby="sheet-lang"><a class="choice" href="/network/" hreflang="en" lang="en" data-lang="en" aria-current="true">English</a><a class="choice" href="/tr/ag/" hreflang="tr" lang="tr" data-lang="tr">Türkçe</a></div></div><div class="menu__pref menu__pref--theme"><p class="menu__pref-name" id="sheet-theme">Appearance</p><div class="choices" role="group" aria-labelledby="sheet-theme"><button class="choice" type="button" data-theme-set="light" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg><span>Light</span></button><button class="choice" type="button" data-theme-set="dark" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg><span>Dark</span></button><button class="choice" type="button" data-theme-set="system" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-display"/></svg><span>System</span></button></div></div></div>
+      <div class="menu__foot"><a class="button" href="/download/">Download</a></div>
+    </nav>
+  </div>
+  </header>
+  <main id="main">
+    <header class="phead t-network" id="top">
+      <span class="ptile ptile--lg t-network" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-network"/></svg></span>
+      <p class="phead__name">Network</p>
+      <h1 class="phead__title">Find out where the connection breaks</h1>
+      <p class="phead__intro">One click measures the router, the internet and DNS separately and says where the problem is. Per-app traffic, Wi-Fi and ports alongside.</p>
+    </header>
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="nw-g-mac" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9.5 20h5M12 16.5V20"/></symbol>
+      <symbol id="nw-g-router" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="6.5" rx="2"/><path d="M7 16.25h.01M10 16.25h.01M13 16.25h.01M9 9.5a4.2 4.2 0 0 1 6 0M6.6 7a7.6 7.6 0 0 1 10.8 0"/></symbol>
+      <symbol id="nw-g-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5"/></symbol>
+      <symbol id="nw-g-dns" viewBox="0 0 24 24"><path d="M6 4.5h11.5v13H7.5A1.5 1.5 0 0 0 6 19zM6 19a1.5 1.5 0 0 0 1.5 1.5h10v-3"/><path d="m9.5 14 2.25-6 2.25 6M10.3 12h2.9"/></symbol>
+      <symbol id="nw-g-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></symbol>
+      <symbol id="nw-g-check" viewBox="0 0 24 24"><path d="m6.5 12.5 3.5 3.5 7.5-8"/></symbol>
+      <symbol id="nw-g-warn" viewBox="0 0 24 24"><path d="M12 7v6M12 16.8h.01"/></symbol>
+      <symbol id="nw-g-cross" viewBox="0 0 24 24"><path d="m8 8 8 8M16 8l-8 8"/></symbol>
+      <symbol id="nw-g-bell" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5zM10 20.5h4"/></symbol>
+      <symbol id="nw-g-shortcut" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="m9.5 8.5 5 3.5-5 3.5"/></symbol>
+      <symbol id="nw-g-down" viewBox="0 0 24 24"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/></symbol>
+      <symbol id="nw-g-up" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></symbol>
+      <symbol id="nw-g-app" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></symbol>
+      <symbol id="nw-g-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 4v2.5M12 17.5V20M4 12h2.5M17.5 12H20M6.3 6.3l1.8 1.8M15.9 15.9l1.8 1.8M6.3 17.7l1.8-1.8M15.9 8.1l1.8-1.8"/></symbol>
+      <symbol id="dv-g-terminal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m7.5 10 2.5 2-2.5 2M12 14.5h4"/></symbol>
+      <symbol id="dv-g-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+      <symbol id="dv-g-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/></symbol>
+      <symbol id="dv-g-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+    </svg>
+
+    <section class="scene nw-dx" id="diagnosis" data-scene aria-label="Connection Diagnosis" aria-describedby="nw-dx-desc">
+      <div class="scene__stage">
+        <div class="layer nw-dx__layout">
+          <div class="nw-panel" aria-hidden="true">
+            <div class="nw-panel__head">
+              <div>
+                <p class="nw-panel__title">Connection Diagnosis</p>
+                <p class="nw-panel__sub">Measures the router, the internet and DNS separately and tells you where the problem is.</p>
+              </div>
+              <span class="nw-fake-button">
+                <span class="nw-fake-button__label nw-step nw-step--first">Diagnose Connection</span>
+                <span class="nw-fake-button__label nw-step nw-step--last">Diagnose Again</span>
+              </span>
+            </div>
+
+            <div class="nw-status">
+              <div class="nw-status__step nw-step nw-step--idle">
+                <span class="nw-verdict-icon nw-tone-unknown"></span>
+                <p><b>Not measured yet</b><span>Diagnose sends three pings each to your router and Cloudflare’s 1.1.1.1 and times one DNS lookup. Nothing else is sent.</span></p>
+              </div>
+              <div class="nw-status__step nw-step nw-step--running">
+                <span class="nw-verdict-icon nw-tone-run"><svg><use href="#nw-g-pulse"/></svg></span>
+                <p><b>Measuring…</b><span>Pinging the router and 1.1.1.1 three times each and timing a DNS lookup. Takes about 3 seconds.</span></p>
+              </div>
+              <div class="nw-status__step nw-step nw-step--last">
+                <span class="nw-verdict-icon nw-tone-ok"><svg><use href="#nw-g-check"/></svg></span>
+                <p><b>Connection is healthy</b><span>The router, the internet and DNS all respond normally.</span></p>
+              </div>
+              <i class="nw-progress"></i>
+            </div>
+
+            <p class="nw-path__title">Connection Path</p>
+            <ol class="nw-path">
+              <li class="nw-hop nw-hop--ok nw-at-1">
+                <span class="nw-hop__tile"><i class="nw-hop__tint"></i><svg><use href="#nw-g-mac"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span>
+                <span class="nw-hop__name">This Mac</span>
+                <span class="nw-hop__reading"><span class="nw-hop__value">Wi-Fi −48 dBm</span><span class="nw-hop__idle">—</span></span>
+              </li>
+              <li class="nw-link nw-at-l1"><i class="nw-link__lit"></i><i class="nw-link__runner"><i></i></i></li>
+              <li class="nw-hop nw-hop--ok nw-at-2">
+                <span class="nw-hop__tile"><i class="nw-hop__tint"></i><svg><use href="#nw-g-router"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span>
+                <span class="nw-hop__name">Router</span>
+                <span class="nw-hop__reading"><span class="nw-hop__value">3 ms</span><span class="nw-hop__idle">—</span></span>
+              </li>
+              <li class="nw-link nw-at-l2"><i class="nw-link__lit"></i><i class="nw-link__runner"><i></i></i></li>
+              <li class="nw-hop nw-hop--ok nw-at-3">
+                <span class="nw-hop__tile"><i class="nw-hop__tint"></i><svg><use href="#nw-g-globe"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span>
+                <span class="nw-hop__name">Internet</span>
+                <span class="nw-hop__reading"><span class="nw-hop__value">14 ms</span><span class="nw-hop__idle">—</span></span>
+              </li>
+              <li class="nw-link nw-at-l3"><i class="nw-link__lit"></i><i class="nw-link__runner"><i></i></i></li>
+              <li class="nw-hop nw-hop--ok nw-at-4">
+                <span class="nw-hop__tile"><i class="nw-hop__tint"></i><svg><use href="#nw-g-dns"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span>
+                <span class="nw-hop__name">DNS</span>
+                <span class="nw-hop__reading"><span class="nw-hop__value">22 ms</span><span class="nw-hop__idle">—</span></span>
+              </li>
+            </ol>
+          </div>
+          <p class="note nw-dx__note">A replay of the app’s diagnosis with sample readings. Nothing is measured from this page.</p>
+        </div>
+      </div>
+      <p class="visually-hidden" id="nw-dx-desc">Animation: in MacPocket’s Connection Diagnosis, the Diagnose Connection button is pressed, then the measurement moves along the connection path from This Mac (Wi-Fi −48 dBm) to the router (3 ms), the internet (14 ms) and DNS (22 ms), each turning green, and ends on the verdict “Connection is healthy: the router, the internet and DNS all respond normally.” Sample figures.</p>
+    </section>
+
+    <section class="section section--tight-top nw-sent" id="what-it-sends" aria-labelledby="nw-sent-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="nw-sent-title">Three pings, one lookup, about three seconds</h2>
+        <p class="intro">It pings your router and Cloudflare’s 1.1.1.1 three times each and times one DNS lookup. <strong>Nothing else is sent.</strong></p>
+      </div>
+      <dl class="nw-stats" data-reveal>
+        <div><dt>pings to your router</dt><dd>3</dd></div>
+        <div><dt>pings to 1.1.1.1</dt><dd>3</dd></div>
+        <div><dt>timed DNS lookup</dt><dd>1</dd></div>
+        <div><dt>for the whole check</dt><dd>~3 s</dd></div>
+      </dl>
+      <ul class="nw-facts" data-reveal>
+        <li>
+          <svg aria-hidden="true"><use href="#nw-g-bell"/></svg>
+          <h3>Outages, noticed and logged</h3>
+          <p>Turn on “Notify me when the connection drops and when it’s back”, and MacPocket keeps a history of internet outages. Drops shorter than 5 seconds, such as switching access points, don’t count.</p>
+        </li>
+        <li>
+          <svg aria-hidden="true"><use href="#nw-g-shortcut"/></svg>
+          <h3>One action in Shortcuts</h3>
+          <p>The <strong>Diagnose Connection</strong> action runs the same check without opening the app and answers with the verdict, so an automation can use it too.</p>
+        </li>
+      </ul>
+      <p class="nw-sent__more"><a class="more" href="/privacy/#network-access">What leaves the Mac, feature by feature</a></p>
+    </section>
+
+    <section class="section alt nw-verdicts" id="verdicts" aria-labelledby="nw-verdicts-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="nw-verdicts-title">When something is wrong, it says where</h2>
+        <p class="intro">The diagnosis walks the path outwards and stops at the first hop that fails, so the sentence names the place to fix, not every symptom after it.</p>
+      </div>
+      <div class="nw-cases" data-nw-cases>
+        <div class="segmented needs-js nw-switch" role="group" aria-label="Show the verdict for">
+          <button type="button" data-nw-case aria-controls="nw-case-internet" aria-pressed="true">No internet</button>
+          <button type="button" data-nw-case aria-controls="nw-case-router" aria-pressed="false">Router</button>
+          <button type="button" data-nw-case aria-controls="nw-case-dns" aria-pressed="false">DNS</button>
+          <button type="button" data-nw-case aria-controls="nw-case-weak" aria-pressed="false">Weak Wi-Fi</button>
+          <button type="button" data-nw-case aria-controls="nw-case-slow" aria-pressed="false">Slow</button>
+        </div>
+        <div class="nw-cases__list" aria-live="polite">
+          <article class="nw-case" id="nw-case-internet">
+            <div class="nw-case__verdict">
+              <span class="nw-verdict-icon nw-tone-fail" aria-hidden="true"><svg><use href="#nw-g-cross"/></svg></span>
+              <div><h3>Router is up, but there’s no internet</h3><p>The problem is most likely with your provider. Check the router’s internet light or call your provider.</p></div>
+            </div>
+            <ol class="nw-path nw-path--small" aria-label="Connection Path">
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-mac"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">This Mac</span><span class="nw-hop__reading">Wi-Fi −48 dBm<span class="visually-hidden">, fine</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-router"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Router</span><span class="nw-hop__reading">3 ms<span class="visually-hidden">, fine</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--fail"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-globe"/></svg><span class="nw-badge"><svg><use href="#nw-g-cross"/></svg></span></span><span class="nw-hop__name">Internet</span><span class="nw-hop__reading">No reply<span class="visually-hidden">, the problem</span></span></li>
+              <li class="nw-link nw-link--off" aria-hidden="true"></li>
+              <li class="nw-hop nw-hop--unknown"><span class="nw-hop__tile" aria-hidden="true"><svg><use href="#nw-g-dns"/></svg></span><span class="nw-hop__name">DNS</span><span class="nw-hop__reading">No reply<span class="visually-hidden">, not judged</span></span></li>
+            </ol>
+          </article>
+
+          <article class="nw-case" id="nw-case-router">
+            <div class="nw-case__verdict">
+              <span class="nw-verdict-icon nw-tone-fail" aria-hidden="true"><svg><use href="#nw-g-cross"/></svg></span>
+              <div><h3>Can’t reach the router</h3><p>Turn the router off and on again after 30 seconds. On Wi-Fi, leave the network and join it again.</p></div>
+            </div>
+            <ol class="nw-path nw-path--small" aria-label="Connection Path">
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-mac"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">This Mac</span><span class="nw-hop__reading">Wi-Fi −52 dBm<span class="visually-hidden">, fine</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--fail"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-router"/></svg><span class="nw-badge"><svg><use href="#nw-g-cross"/></svg></span></span><span class="nw-hop__name">Router</span><span class="nw-hop__reading">No reply<span class="visually-hidden">, the problem</span></span></li>
+              <li class="nw-link nw-link--off" aria-hidden="true"></li>
+              <li class="nw-hop nw-hop--unknown"><span class="nw-hop__tile" aria-hidden="true"><svg><use href="#nw-g-globe"/></svg></span><span class="nw-hop__name">Internet</span><span class="nw-hop__reading">No reply<span class="visually-hidden">, not judged</span></span></li>
+              <li class="nw-link nw-link--off" aria-hidden="true"></li>
+              <li class="nw-hop nw-hop--unknown"><span class="nw-hop__tile" aria-hidden="true"><svg><use href="#nw-g-dns"/></svg></span><span class="nw-hop__name">DNS</span><span class="nw-hop__reading">No reply<span class="visually-hidden">, not judged</span></span></li>
+            </ol>
+          </article>
+
+          <article class="nw-case" id="nw-case-dns">
+            <div class="nw-case__verdict">
+              <span class="nw-verdict-icon nw-tone-fail" aria-hidden="true"><svg><use href="#nw-g-cross"/></svg></span>
+              <div><h3>Internet works, but names don’t resolve</h3><p>The DNS server isn’t responding. You can add 1.1.1.1 in System Settings › Network › Details › DNS.</p></div>
+            </div>
+            <ol class="nw-path nw-path--small" aria-label="Connection Path">
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-mac"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">This Mac</span><span class="nw-hop__reading">Wi-Fi −48 dBm<span class="visually-hidden">, fine</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-router"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Router</span><span class="nw-hop__reading">3 ms<span class="visually-hidden">, fine</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-globe"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Internet</span><span class="nw-hop__reading">14 ms<span class="visually-hidden">, fine</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--fail"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-dns"/></svg><span class="nw-badge"><svg><use href="#nw-g-cross"/></svg></span></span><span class="nw-hop__name">DNS</span><span class="nw-hop__reading">No reply<span class="visually-hidden">, the problem</span></span></li>
+            </ol>
+          </article>
+
+          <article class="nw-case" id="nw-case-weak">
+            <div class="nw-case__verdict">
+              <span class="nw-verdict-icon nw-tone-warn" aria-hidden="true"><svg><use href="#nw-g-warn"/></svg></span>
+              <div><h3>Wi-Fi signal is weak</h3><p>Move closer to the router, reduce obstacles, or pick a quieter channel with Wi-Fi Analysis.</p></div>
+            </div>
+            <ol class="nw-path nw-path--small" aria-label="Connection Path">
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-mac"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">This Mac</span><span class="nw-hop__reading">Wi-Fi −78 dBm<span class="visually-hidden">, fine</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--warn"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-router"/></svg><span class="nw-badge"><svg><use href="#nw-g-warn"/></svg></span></span><span class="nw-hop__name">Router</span><span class="nw-hop__reading">46 ms · 10% loss<span class="visually-hidden">, warning</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-globe"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Internet</span><span class="nw-hop__reading">14 ms<span class="visually-hidden">, fine</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-dns"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">DNS</span><span class="nw-hop__reading">22 ms<span class="visually-hidden">, fine</span></span></li>
+            </ol>
+          </article>
+
+          <article class="nw-case" id="nw-case-slow">
+            <div class="nw-case__verdict">
+              <span class="nw-verdict-icon nw-tone-warn" aria-hidden="true"><svg><use href="#nw-g-warn"/></svg></span>
+              <div><h3>Connection is slow</h3><p>Latency or packet loss is high. Check apps using the network heavily in the Traffic tab.</p></div>
+            </div>
+            <ol class="nw-path nw-path--small" aria-label="Connection Path">
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-mac"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">This Mac</span><span class="nw-hop__reading">Wi-Fi −48 dBm<span class="visually-hidden">, fine</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-router"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Router</span><span class="nw-hop__reading">4 ms<span class="visually-hidden">, fine</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--warn"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-globe"/></svg><span class="nw-badge"><svg><use href="#nw-g-warn"/></svg></span></span><span class="nw-hop__name">Internet</span><span class="nw-hop__reading">180 ms · 33% loss<span class="visually-hidden">, warning</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-dns"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">DNS</span><span class="nw-hop__reading">40 ms<span class="visually-hidden">, fine</span></span></li>
+            </ol>
+          </article>
+        </div>
+        <p class="note nw-cases__note">Verdicts and advice are the app’s own words. Readings are samples.</p>
+      </div>
+    </section>
+
+    <section class="section nw-tr" id="traffic" aria-labelledby="nw-tr-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="nw-tr-title">See which app is using the network</h2>
+        <p class="intro">Download and upload for each app, right now. Helper processes are counted under the app they belong to, so a browser split into pieces still shows up as one.</p>
+      </div>
+      <figure class="nw-tr__shot" data-reveal>
+        <picture data-crop data-scheme="light"><source type="image/avif" srcset="/assets/network-traffic-en-light-980.avif 980w, /assets/network-traffic-en-light-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px"><img src="/assets/network-traffic-en-light.png" width="980" height="428" alt="Network Traffic in MacPocket: download 4.0 MB/s, upload 1.3 MB/s and 1.5 GB total, then the apps by traffic: Safari with 3 processes, Backup Agent, Notes Sync with 2 processes, Music and Mail." loading="lazy" decoding="async"></picture><picture data-crop data-scheme="dark"><source type="image/avif" srcset="/assets/network-traffic-en-dark-980.avif 980w, /assets/network-traffic-en-dark-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px"><img src="/assets/network-traffic-en-dark.png" width="980" height="428" alt="Network Traffic in MacPocket: download 4.0 MB/s, upload 1.3 MB/s and 1.5 GB total, then the apps by traffic: Safari with 3 processes, Backup Agent, Notes Sync with 2 processes, Music and Mail." loading="lazy" decoding="async"></picture>
+        <figcaption class="note">Network Traffic in the app. Sample apps and rates. Rates are measured only while the page is open; local network traffic is included.</figcaption>
+      </figure>
+    </section>
+
+    <section class="section alt nw-wifi" id="wifi" aria-labelledby="nw-wifi-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="nw-wifi-title">Pick the quiet channel</h2>
+          <p class="intro">Signal, noise and the router’s BSSID, how crowded each channel is around you, and a channel suggestion for your router.</p>
+          <dl class="nw-wifi__readings">
+            <div><dt>Signal</dt><dd class="num">−52 dBm</dd></div>
+            <div><dt>Noise</dt><dd class="num">−92 dBm</dd></div>
+            <div><dt>Signal-to-noise (SNR)</dt><dd class="num">40 dB</dd></div>
+            <div><dt>BSSID (router)</dt><dd><code>02:00:5e:00:53:10</code></dd></div>
+          </dl>
+          <p class="note">macOS only shows network names and BSSIDs to apps with Location access. Signal and channel analysis work without it.</p>
+        </div>
+        <figure class="nw-chart" data-scrub>
+          <p class="nw-chart__title">Channel congestion <span>5 GHz</span></p>
+          <ol class="nw-chart__bars" aria-label="Channel congestion on 5 GHz, sample">
+            <li class="nw-bar nw-b1"><span class="nw-bar__count">2<span class="nw-bar__unit"> devices</span></span><i></i><span class="nw-bar__ch">36</span></li>
+            <li class="nw-bar nw-b2"><span class="nw-bar__count">1<span class="nw-bar__unit"> device</span></span><i></i><span class="nw-bar__ch">40</span></li>
+            <li class="nw-bar nw-b3 nw-bar--yours"><span class="nw-bar__count">3<span class="nw-bar__unit"> devices</span></span><i></i><span class="nw-bar__ch">44</span><span class="nw-bar__tag">Your channel</span></li>
+            <li class="nw-bar nw-b4"><span class="nw-bar__count">2<span class="nw-bar__unit"> devices</span></span><i></i><span class="nw-bar__ch">48</span></li>
+            <li class="nw-bar nw-b5 nw-bar--pick"><span class="nw-bar__count">0<span class="nw-bar__unit"> devices</span></span><i></i><span class="nw-bar__ch">149</span><span class="nw-bar__tag">Suggested</span></li>
+            <li class="nw-bar nw-b6"><span class="nw-bar__count">1<span class="nw-bar__unit"> device</span></span><i></i><span class="nw-bar__ch">153</span></li>
+            <li class="nw-bar nw-b7"><span class="nw-bar__count">1<span class="nw-bar__unit"> device</span></span><i></i><span class="nw-bar__ch">157</span></li>
+            <li class="nw-bar nw-b8"><span class="nw-bar__count">1<span class="nw-bar__unit"> device</span></span><i></i><span class="nw-bar__ch">161</span></li>
+          </ol>
+          <p class="nw-chart__advice">Channel 44 on 5 GHz is crowded. Choosing channel 149 in your router settings may reduce interference.</p>
+          <figcaption class="note">Each bar shows how loudly networks using or spilling into that channel are heard; the count is how many devices broadcast there. Sample figures.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="scene dv-ports" id="ports" data-scene aria-labelledby="dv-ports-title">
+      <div class="scene__stage">
+        <div class="layer dv-ports__layout">
+          <div class="dv-ports__text">
+            <h2 class="headline" id="dv-ports-title">Open a dev server on your phone in one scan</h2>
+            <p class="intro">Port Manager shows each listening process with its project folder and the server it runs, such as Vite, Next.js, Rails or Ollama. Page servers get an Open button, and a server open to the network shows its address and a QR code.</p>
+            <p class="note">Before stopping, MacPocket checks that the PID is still the same process and says what stops with it; stopping Ollama unloads its model.</p>
+            <p class="dv-ports__more"><a class="more" href="/developer/#projects">Dev servers also appear next to their repository on the Developer page</a></p>
+          </div>
+
+          <div class="dv-ports__visual" aria-hidden="true">
+            <div class="dv-portlist">
+              <div class="dv-port dv-port--hero">
+                <svg class="dv-port__icon"><use href="#dv-g-terminal"/></svg>
+                <div class="dv-port__text">
+                  <p class="dv-port__name">node <span class="dv-kind dv-port__kind">Vite</span><span class="dv-port__pid">PID 41</span></p>
+                  <p class="dv-port__folder"><svg><use href="#dv-g-folder"/></svg>~/Projects/atlas</p>
+                  <p class="dv-port__num"><b class="num">5173</b> Vite</p>
+                </div>
+                <p class="dv-port__actions"><span class="dv-tag dv-tag--warn dv-port__reach"><svg><use href="#dv-g-globe"/></svg>Open to network</span><span class="dv-btn dv-port__open">Open</span><span class="dv-btn dv-port__qrbtn"><i></i><i></i><i></i><i></i></span></p>
+              </div>
+              <div class="dv-port dv-port--dim">
+                <svg class="dv-port__icon"><use href="#dv-g-terminal"/></svg>
+                <div class="dv-port__text">
+                  <p class="dv-port__name">node <span class="dv-kind">Next.js</span><span class="dv-port__pid">PID 77</span></p>
+                  <p class="dv-port__num"><b class="num">3000</b> Node / dev</p>
+                </div>
+                <p class="dv-port__actions"><span class="dv-tag dv-tag--ok"><svg><use href="#dv-g-lock"/></svg>This Mac only</span><span class="dv-btn">Open</span></p>
+              </div>
+              <div class="dv-port dv-port--dim">
+                <svg class="dv-port__icon"><use href="#dv-g-terminal"/></svg>
+                <div class="dv-port__text">
+                  <p class="dv-port__name">ollama <span class="dv-kind">Ollama</span><span class="dv-port__pid">PID 42</span></p>
+                  <p class="dv-port__num"><b class="num">11434</b> Ollama</p>
+                </div>
+                <p class="dv-port__actions"><span class="dv-tag dv-tag--ok"><svg><use href="#dv-g-lock"/></svg>This Mac only</span></p>
+              </div>
+            </div>
+
+            <div class="dv-qrpop">
+              <p class="dv-qrpop__title">atlas network address</p>
+              <p class="dv-qrpop__addr"><code>http://192.0.2.10:5173</code></p>
+              <div class="dv-qrpop__body">
+                <svg class="dv-qr" viewBox="-2 -2 29 29">
+                  <rect class="dv-qr__bg" x="-2" y="-2" width="29" height="29" rx="2"/>
+                  <g class="dv-qr__finders">
+                    <path fill-rule="evenodd" d="M0 0h7v7h-7zM1 1v5h5v-5zM18 0h7v7h-7zM19 1v5h5v-5zM0 18h7v7h-7zM1 19v5h5v-5z"/>
+                    <path d="M2 2h3v3h-3zM20 2h3v3h-3zM2 20h3v3h-3z"/>
+                  </g>
+                  <path class="dv-qr__band dv-qr__band--1" d="M8 0h2v1h-2zM11 0h1v1h-1zM13 0h2v1h-2zM16 0h1v1h-1zM8 1h4v1h-4zM13 1h2v1h-2zM9 2h1v1h-1zM11 2h1v1h-1zM13 2h4v1h-4zM9 3h1v1h-1zM12 3h1v1h-1zM14 3h3v1h-3zM9 4h2v1h-2zM12 4h2v1h-2zM16 4h1v1h-1z"/>
+                  <path class="dv-qr__band dv-qr__band--2" d="M12 5h1v1h-1zM14 5h2v1h-2zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM8 7h3v1h-3zM15 7h1v1h-1zM2 8h1v1h-1zM5 8h2v1h-2zM8 8h1v1h-1zM13 8h2v1h-2zM16 8h5v1h-5zM22 8h3v1h-3zM1 9h2v1h-2zM8 9h3v1h-3zM13 9h5v1h-5zM19 9h4v1h-4z"/>
+                  <path class="dv-qr__band dv-qr__band--3" d="M4 10h1v1h-1zM6 10h1v1h-1zM10 10h3v1h-3zM14 10h11v1h-11zM2 11h4v1h-4zM7 11h1v1h-1zM10 11h6v1h-6zM17 11h2v1h-2zM21 11h1v1h-1zM23 11h1v1h-1zM3 12h4v1h-4zM10 12h2v1h-2zM18 12h1v1h-1zM20 12h5v1h-5zM2 13h1v1h-1zM7 13h5v1h-5zM15 13h1v1h-1zM18 13h1v1h-1zM23 13h2v1h-2zM1 14h1v1h-1zM4 14h3v1h-3zM9 14h3v1h-3zM14 14h1v1h-1zM18 14h1v1h-1zM20 14h2v1h-2z"/>
+                  <path class="dv-qr__band dv-qr__band--4" d="M1 15h1v1h-1zM4 15h2v1h-2zM7 15h2v1h-2zM10 15h3v1h-3zM14 15h2v1h-2zM18 15h1v1h-1zM23 15h2v1h-2zM0 16h2v1h-2zM3 16h2v1h-2zM6 16h1v1h-1zM8 16h1v1h-1zM12 16h1v1h-1zM14 16h2v1h-2zM21 16h1v1h-1zM9 17h1v1h-1zM11 17h1v1h-1zM16 17h1v1h-1zM20 17h5v1h-5zM8 18h1v1h-1zM12 18h1v1h-1zM15 18h1v1h-1zM18 18h1v1h-1zM20 18h2v1h-2zM24 18h1v1h-1zM8 19h1v1h-1zM10 19h3v1h-3zM14 19h1v1h-1zM16 19h3v1h-3zM21 19h1v1h-1z"/>
+                  <path class="dv-qr__band dv-qr__band--5" d="M8 20h3v1h-3zM12 20h3v1h-3zM17 20h2v1h-2zM22 20h2v1h-2zM8 21h2v1h-2zM13 21h1v1h-1zM15 21h1v1h-1zM17 21h2v1h-2zM21 21h2v1h-2zM24 21h1v1h-1zM8 22h6v1h-6zM15 22h1v1h-1zM17 22h5v1h-5zM24 22h1v1h-1zM8 23h1v1h-1zM10 23h1v1h-1zM12 23h2v1h-2zM15 23h1v1h-1zM19 23h1v1h-1zM23 23h2v1h-2zM8 24h3v1h-3zM12 24h3v1h-3zM18 24h7v1h-7z"/>
+                </svg>
+                <div class="dv-scan">
+                  <div class="dv-scan__screen"><span class="dv-scan__frame"></span><span class="dv-scan__link">192.0.2.10:5173</span></div>
+                </div>
+              </div>
+              <p class="dv-qrpop__hint">Open this address on a phone or computer on the same network, or scan the QR code with its camera.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animation: a listening process, node on port 5173, is identified as Vite serving ~/Projects/atlas. An Open button and an Open to network badge appear, then a QR code for http://192.0.2.10:5173 draws row by row and a phone camera reads it.</p>
+    </section>
+
+    <section class="section alt nw-more" id="more" aria-labelledby="nw-more-title">
+      <div class="nw-more__head wrap" data-reveal>
+        <h2 class="headline" id="nw-more-title">Local network, speed and the rest</h2>
+        <p class="intro">Local Network, the speed test, the hosts file and which apps may connect.</p>
+      </div>
+      <ul class="nw-tiles" aria-label="More Network tabs">
+          <li class="nw-tile">
+            <div class="nw-tile__art" aria-hidden="true">
+              <ul class="nw-lan">
+                <li><b>This Mac</b><span>192.0.2.12</span><span>—</span></li>
+                <li><b>Living room TV</b><span>192.0.2.24</span><span>4 ms</span></li>
+                <li><b>Printer</b><span>192.0.2.40</span><span>6 ms</span></li>
+                <li><b>Network storage</b><span>192.0.2.10</span><span>2 ms</span></li>
+              </ul>
+            </div>
+            <div class="nw-tile__text">
+              <h3>Local Network</h3>
+              <p>The devices on your network with manufacturer, type, address and latency. Manufacturers come from databases bundled in the app; nothing goes to the internet.</p>
+            </div>
+          </li>
+          <li class="nw-tile">
+            <div class="nw-tile__art" aria-hidden="true">
+              <div class="nw-speed">
+                <p><svg class="nw-down"><use href="#nw-g-down"/></svg><b class="num">412</b><span>Mbps download</span></p>
+                <p><svg class="nw-up"><use href="#nw-g-up"/></svg><b class="num">38.0</b><span>Mbps upload</span></p>
+              </div>
+            </div>
+            <div class="nw-tile__text">
+              <h3>Network Speed Test</h3>
+              <p>Download, upload and responsiveness under load, measured with macOS’s built-in networkQuality tool against Apple’s test servers.</p>
+            </div>
+          </li>
+          <li class="nw-tile">
+            <div class="nw-tile__art" aria-hidden="true">
+              <ul class="nw-hosts">
+                <li class="is-on"><i></i><code>127.0.0.1</code><code>shop.test</code></li>
+                <li class="is-on"><i></i><code>0.0.0.0</code><code>ads.example.com</code></li>
+                <li><i></i><code>192.0.2.8</code><code>staging.example.com</code></li>
+              </ul>
+            </div>
+            <div class="nw-tile__text">
+              <h3>Hosts File</h3>
+              <p>Point domains to an IP or block them in <code>/etc/hosts</code>, and turn lines on or off with one click. macOS asks for an administrator password when saving.</p>
+            </div>
+          </li>
+          <li class="nw-tile">
+            <div class="nw-tile__art" aria-hidden="true">
+              <ul class="nw-rules">
+                <li><span class="nw-row__icon i-purple"><svg><use href="#nw-g-app"/></svg></span><b>Pixel Editor</b><span class="nw-rule nw-rule--allow">Allow</span></li>
+                <li><span class="nw-row__icon i-grey"><svg><use href="#nw-g-app"/></svg></span><b>Update Helper</b><span class="nw-rule nw-rule--block">Block</span></li>
+                <li><span class="nw-row__icon i-green"><svg><use href="#nw-g-app"/></svg></span><b>Notes Sync</b><span class="nw-rule nw-rule--allow">Allow</span></li>
+              </ul>
+            </div>
+            <div class="nw-tile__text">
+              <h3>Internet Control</h3>
+              <p>Allow or block new network connections by signed application identity. Needs the MacPocket network extension approved in System Settings.</p>
+            </div>
+          </li>
+      </ul>
+      <div class="wrap">
+        <p class="note nw-more__note">Devices, speeds, hosts and rules are samples.</p>
+      </div>
+    </section>
+    <nav class="next" aria-label="Next in Connection">
+      <a class="next__card t-ssh" href="/ssh/">
+        <span class="ptile ptile--md t-ssh" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ssh"/></svg></span>
+        <span class="next__text"><span class="next__kicker">Next in Connection</span><span class="next__name">SSH Manager</span><span class="next__blurb">Edit, test and move your SSH setup</span></span>
+        <svg class="icon next__arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg>
+      </a>
+    </nav>
+  </main>
+  <footer class="foot">
+    <div class="foot__card">
+      <div class="foot__brand">
+        <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
+        <p class="foot__name">MacPocket</p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.4.2<!--/release:version--></a></p>
+      </div>
+      <nav class="foot__grid" aria-label="Footer">
+      <div class="foot__column">
+        <h2>Your Mac</h2>
+        <ul>
+          <li><a href="/monitor/">System Monitor</a></li>
+          <li><a href="/benchmark/">Benchmark</a></li>
+          <li><a href="/power/">Power Center</a></li>
+          <li><a href="/stats-bar/">Stats Bar</a></li>
+        </ul>
+      </div>
+      <div class="foot__column">
+        <h2>Maintenance</h2>
+        <ul>
+          <li><a href="/disk-manager/">Disk Manager</a></li>
+          <li><a href="/disk-cleaner/">Disk Cleaner</a></li>
+          <li><a href="/space-map/">Space Map</a></li>
+          <li><a href="/applications/">Applications</a></li>
+          <li><a href="/tools/">Tools</a></li>
+          <li><a href="/developer/">Developer</a></li>
+        </ul>
+      </div>
+      <div class="foot__column">
+        <h2>Connection</h2>
+        <ul>
+          <li><a href="/network/" aria-current="page">Network</a></li>
+          <li><a href="/ssh/">SSH Manager</a></li>
+        </ul>
+      </div>
+      <div class="foot__column">
+        <h2>Get MacPocket</h2>
+        <ul>
+          <li><a href="/download/">Download</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/releases">All releases</a></li>
+          <li><a href="/changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div class="foot__column">
+        <h2>Trust</h2>
+        <ul>
+          <li><a href="/privacy/">Privacy &amp; Trust</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">Security policy</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/docs/features/catalog.md">Feature catalog</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li>
+        </ul>
+      </div>
+      <div class="foot__column">
+        <h2>Open source</h2>
+        <ul>
+          <li><a href="https://github.com/doancan/MacPocket">Source code</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/issues">Issues</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/LICENSE">MIT License</a></li>
+        </ul>
+      </div>
+      </nav>
+      <div class="foot__base">
+        <p>© 2026 MacPocket contributors. Free and open source under the MIT License.</p>
+        <p><a class="foot__lang" href="/tr/ag/" hreflang="tr" lang="tr" data-lang="tr">Türkçe</a></p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

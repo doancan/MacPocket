@@ -1,0 +1,120 @@
+/* Generated from site-src/styles/21-disk-manager.css by scripts/site/build-changelog.py; edit that, not this. */
+/* ---- page: Disk Manager ------------------------------------------------------------------------------------- */
+
+[data-scrub] { --p: 1; }
+@media (prefers-reduced-motion: no-preference) { .js [data-scrub] { --p: 0; } }
+
+/* Drive cards, drawn as the app's Overview tab draws them: tile, name and model, the health verdict in the corner,
+   connection chips, free space over a bar. Buttons inside are pictures of the app's, not controls. */
+.dm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 64px; }
+.dm-card {
+  display: grid; align-content: start; gap: 14px; padding: 20px; border-radius: var(--radius-m); background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line), var(--card-shadow);
+}
+.dm-card__head, .dm-health__head { display: flex; align-items: flex-start; gap: 12px; }
+.dm-tile { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 27%; color: #fff; background: linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, 0)), var(--tile-colour); }
+.dm-tile svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.dm-tile--internal { --tile-colour: var(--tint); } .dm-tile--external { --tile-colour: #0a84ff; }
+.dm-card__title { display: grid; min-width: 0; flex: 1 1 150px; }
+.dm-card__head { flex-wrap: wrap; }
+.dm-card__head .dm-badge { margin-left: auto; }
+.dm-card__name { font-size: 17px; line-height: 1.3; font-weight: 600; }
+.dm-card__sub { color: var(--fg-2); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.dm-badge {
+  flex: none; padding: 2px 8px; border-radius: var(--radius-xs); font-size: 12px; line-height: 18px; font-weight: 600;
+  color: var(--tone); box-shadow: inset 0 0 0 1px var(--tone);
+}
+.dm-badge--good { --tone: var(--safe); }
+.dm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dm-chip { padding: 2px 8px; border-radius: var(--radius-xs); background: var(--surface-2); color: var(--fg-2); font-size: 12px; line-height: 18px; }
+.dm-chip--limit { color: var(--tint-ink); background: none; box-shadow: inset 0 0 0 1px var(--tint); font-weight: 600; }
+.dm-chip--muted { color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--line-strong); background: none; }
+.dm-cap p { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; }
+.dm-cap strong { font-weight: 600; }
+.dm-cap span { color: var(--fg-2); font-size: 12px; }
+.dm-bar { display: block; height: 6px; margin-top: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.dm-bar__fill { display: block; height: 100%; background: var(--tint); transform-origin: 0 50%; }
+.dm-bar__fill--57 { transform: scaleX(.57); } .dm-bar__fill--40 { transform: scaleX(.4); } .dm-bar__fill--76 { transform: scaleX(.76); }
+.dm-unmounted { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--fg-2); }
+.dm-unmounted__state { font-size: 12px; margin-right: auto; }
+.dm-actions { display: flex; justify-content: flex-end; }
+.dm-btn {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--radius-xs); background: var(--surface-2);
+  color: var(--fg); font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--line);
+}
+.dm-btn svg { width: 12px; height: 12px; fill: currentColor; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.dm-btn--primary { background: var(--brand); color: #fff; box-shadow: none; }
+.dm-sample { margin-top: 16px; text-align: center; }
+.dm-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin-top: 72px; }
+.dm-points svg { width: 30px; height: 30px; margin-bottom: 14px; fill: none; stroke: var(--tint-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dm-points h3 { font-size: 19px; line-height: 1.25; font-weight: 600; }
+.dm-points p { margin-top: 8px; color: var(--fg-2); font-size: 15px; line-height: 1.45; }
+@media (max-width: 1068px) { .dm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 734px) { .dm-grid, .dm-points { grid-template-columns: minmax(0, 1fr); } .dm-points { gap: 28px; } }
+
+/* Eject: the button is pressed, macOS refuses, the card names the apps, then the popover lists their open files.
+   Timeline (--p): press .06–.16, notice .16–.26, apps .26–.4, popover .48–.62, hold to the end. */
+.ej { --scene-length: 280vh; }
+.ej .scene__stage { padding-block: var(--section-pad); }
+.ej-layout { width: var(--content); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+.ej-text .intro { margin-top: 20px; }
+.ej-steps { margin-top: 28px; counter-reset: ej; display: grid; gap: 14px; }
+.ej-steps li { position: relative; padding-left: 40px; font-size: 16px; line-height: 1.5; color: var(--fg-2); counter-increment: ej; }
+.ej-steps li::before {
+  content: counter(ej); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 26px; height: 26px;
+  border-radius: var(--radius-xs); background: var(--tint); color: #fff; font-size: 13px; font-weight: 700;
+}
+.ej-steps b { color: var(--fg); font-weight: 600; }
+.ej-limit { margin-top: 24px; }
+.ej-visual { position: relative; display: grid; gap: 16px; }
+.ej-card { box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
+.ej-fail { display: grid; gap: 10px; }
+.ej-notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-s); background: color-mix(in srgb, var(--review) 12%, transparent); font-size: 13px; line-height: 1.45; color: var(--fg); }
+.ej-notice b { display: block; color: var(--review); font-weight: 600; }
+.ej-notice svg { flex: none; width: 18px; height: 18px; margin-top: 1px; fill: none; stroke: var(--review); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ej-holders { display: grid; gap: 6px; }
+.ej-holders li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 500; }
+.ej-pop {
+  padding: 18px; border-radius: var(--radius-m); background: var(--surface); font-size: 13px; line-height: 1.45;
+  box-shadow: 0 0 0 1px var(--line-strong), 0 18px 48px rgba(10, 14, 30, .16);
+}
+.ej-pop__title { font-size: 15px; font-weight: 600; }
+.ej-user { margin-top: 12px; }
+.ej-user__head { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.ej-user__head span, .ej-user__count, .ej-user__path, .ej-pop__note { color: var(--fg-2); }
+.ej-user__count { font-size: 12px; }
+.ej-user__path { font-size: 12px; overflow-wrap: anywhere; }
+.ej-pop__note { margin-top: 14px; font-size: 12px; }
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 720px) {
+  .js .ej .scene__stage { padding-block: var(--chrome-h) 0; }
+  .js .ej-visual { display: block; }
+  .js .ej-layout { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+  .js .ej-visual { padding-bottom: 60px; }
+  .js .ej-card { width: 56%; }
+  .js .ej-pop { position: absolute; left: 58%; right: 0; top: 96px; }
+  .js .ej-press { transform: scale(calc(1 - .08 * clamp(0, (var(--p) - .06) / .05, 1) * clamp(0, 1 - (var(--p) - .11) / .05, 1))); }
+  .js .ej-notice { opacity: clamp(0, (var(--p) - .16) / .1, 1); transform: translateY(calc((1 - clamp(0, (var(--p) - .16) / .1, 1)) * 10px)); }
+  .js .ej-holders li { opacity: clamp(0, (var(--p) - .26 - var(--n, 0) * .06) / .08, 1); transform: translateX(calc((1 - clamp(0, (var(--p) - .26 - var(--n, 0) * .06) / .08, 1)) * 16px)); }
+  .js .ej-holders li + li { --n: 1; }
+  .js .ej-pop { opacity: clamp(0, (var(--p) - .48) / .14, 1); transform: translateY(calc((1 - clamp(0, (var(--p) - .48) / .14, 1)) * 24px)); }
+}
+/* Below that size the scene does not pin: the finished state, card above the list. */
+@media (max-width: 1068px), (max-height: 719px) {
+  .js .ej { --p: 1 !important; height: auto; }
+  .js .ej .scene__stage { position: relative; height: auto; overflow: visible; }
+  .js .ej .scene__stage > .layer { grid-area: auto; }
+}
+@media (max-width: 1068px) { .ej-layout { grid-template-columns: minmax(0, 1fr); gap: 48px; } }
+
+/* SSD health: the life bar fills and the data counters count up as the card passes. */
+.dm-health { display: grid; gap: 20px; padding: 24px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
+.dm-life p:first-child { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; font-weight: 600; }
+.dm-life strong { font-size: 24px; font-weight: 600; }
+.dm-life__bar { display: block; height: 8px; margin-top: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.dm-life__bar i { display: block; height: 100%; background: var(--safe); transform-origin: 0 50%; transform: scaleX(calc(.99 * clamp(0, (var(--p) - .1) / .5, 1))); }
+.dm-life__note { margin-top: 8px; color: var(--fg-2); font-size: 13px; line-height: 1.45; }
+.dm-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.dm-metrics dt { color: var(--fg-2); font-size: 12px; }
+.dm-metrics dd { margin-top: 2px; font-size: 15px; font-weight: 600; }
+@media (max-width: 734px) { .dm-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dm-health { padding: 18px; } }

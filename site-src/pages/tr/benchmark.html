@@ -1,0 +1,112 @@
+<!--page
+{
+  "title": "Mac performans testi ve stres testi · MacPocket",
+  "description": "EEMBC CoreMark, STREAM, TFLOPS ve CrystalDiskMark profilleri; geçmişiyle MacPocket Puanı ve kendini durduran bir stres testi.",
+  "headline": "Herkesin kullandığı birimlerle performans testi",
+  "intro": "EEMBC CoreMark, STREAM, TFLOPS ve CrystalDiskMark profilleri; geçmişiyle MacPocket Puanı ve kendini durduran bir stres testi."
+}
+-->
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="mn-g-cpu" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></symbol>
+      <symbol id="mn-g-memory" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="9" rx="1.5"/><path d="M7 16v2.5M11 16v2.5M15 16v2.5M7 10v3M11 10v3M15 10v3"/></symbol>
+      <symbol id="mn-g-disk" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="10" rx="2.5"/><path d="M7 13.5h.01M10 13.5h.01M13 13.5h.01M16 13.5h.01"/></symbol>
+      <symbol id="mn-g-gpu" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="12" rx="2"/><path d="M9 20h6M12 17v3"/></symbol>
+      <symbol id="mn-g-cores" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="mn-g-gauge" viewBox="0 0 24 24"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4"/></symbol>
+      <symbol id="mn-g-battery" viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="17" height="9" rx="2.5"/><path d="M21.5 10.5v3M5.5 10.5v3"/></symbol>
+    </svg>
+
+    <section class="scene mn-bench" id="benchmark" data-scene aria-labelledby="mn-bench-title">
+      <div class="scene__stage">
+        <div class="layer mn-bench__layout">
+          <div class="mn-bench__text">
+            <h2 class="headline" id="mn-bench-title">Yayımlanmış sonuçlarla karşılaştırılabilir sonuçlar</h2>
+            <p class="intro">Değiştirilmemiş kaynağından derlenen EEMBC CoreMark, STREAM yöntemiyle bellek, TFLOPS cinsinden GPU ve CrystalDiskMark profilleriyle sürücüler. Üstünde MacPocket Puanı durur: her test, 1.000 puan alan tek bir referans Mac’teki aynı testle karşılaştırılır.</p>
+            <p class="small mn-bench__foot">Puan Mac’in kendisini kapsar: tek çekirdek, çok çekirdek, GPU ve bellek. Disk ayrı puanlanır, çünkü seçtiğin sürücüye ve dosya boyutuna bağlıdır.</p>
+          </div>
+          <div class="card mn-score" aria-hidden="true">
+            <div class="mn-score__head">
+              <p class="mn-card__title"><svg class="mn-icon"><use href="#mn-g-gauge"/></svg>MacPocket Puanı</p>
+              <div class="mn-score__total">
+                <p class="mn-score__number num"><span data-scrub-count="1448" data-from="0.6" data-to="0.8">1.448</span></p>
+                <p class="mn-score__ref"><strong>Referans Mac’e göre %145</strong><span>3 dk. 34 sn.</span></p>
+              </div>
+            </div>
+            <ul class="mn-score__rows">
+              <li class="mn-grp mn-g1 i-cyan"><span class="mn-grp__icon"><svg><use href="#mn-g-cpu"/></svg></span><span class="mn-grp__name">Tek Çekirdek<small>Tek çekirdekte CoreMark, LZFSE, SHA-256</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="1793" data-from="0.04" data-to="0.16">1.793</span></span></li>
+              <li class="mn-grp mn-g2 i-cyan"><span class="mn-grp__icon"><svg><use href="#mn-g-cores"/></svg></span><span class="mn-grp__name">Çok Çekirdek<small>Aynıları tüm çekirdeklerde</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="1605" data-from="0.16" data-to="0.28">1.605</span></span></li>
+              <li class="mn-grp mn-g3 i-orange"><span class="mn-grp__icon"><svg><use href="#mn-g-gpu"/></svg></span><span class="mn-grp__name">GPU<small>FP32, FP16, bant genişliği, SGEMM</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="1279" data-from="0.28" data-to="0.4">1.279</span></span></li>
+              <li class="mn-grp mn-g4 i-purple"><span class="mn-grp__icon"><svg><use href="#mn-g-memory"/></svg></span><span class="mn-grp__name">Bellek<small>STREAM Copy, Scale, Add, Triad, gecikme</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="1195" data-from="0.4" data-to="0.52">1.195</span></span></li>
+            </ul>
+            <div class="mn-score__disk">
+              <p class="mn-score__disk-label">Ayrı puanlanır</p>
+              <div class="mn-grp mn-g5 i-green"><span class="mn-grp__icon"><svg><use href="#mn-g-disk"/></svg></span><span class="mn-grp__name">Disk<small>CrystalDiskMark profilleri, 1 GiB dosya</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="1120" data-from="0.84" data-to="0.94">1.120</span></span></div>
+            </div>
+            <p class="mn-score__legend">Örnek değerler. 1.000 = referans Mac; çubuklardaki ince dikey çizgi onu gösterir. Puan, dört grubun geometrik ortalamasıdır.</p>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animasyon: dört çubuk örnek değerlerle sırayla dolar: Tek Çekirdek 1.793, Çok Çekirdek 1.605, GPU 1.279 ve Bellek 1.195; her biri referans Mac’i gösteren 1.000 çizgisine göre. Geometrik ortalamaları 1.448 MacPocket Puanı verir: referans Mac’e göre yüzde 145, 3 dakika 34 saniyede ölçüldü. Son olarak disk, MacPocket Puanı’nın dışında kendi puanını alır: 1.120.</p>
+    </section>
+
+    <section class="section alt bm-tests" id="tests" aria-labelledby="bm-tests-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="bm-tests-title">Her sayı kendi biriminde</h2>
+        <p class="intro">Her test günlük kullanımda neye karşılık geldiğini ve seçtiğin ölçümle nasıl karşılaştırıldığını söyler: bir öncekiyle ya da Geçmiş’teki herhangi biriyle.</p>
+      </div>
+      <figure class="bm-crop">
+        {{crop:benchmark-cpu|Performans sayfasının İşlemci kartı, tek 1.793 ve çok 1.605: CoreMark tek çekirdekte saniyede 52.000, tüm çekirdeklerde 318.000 yineleme; LZFSE sıkıştırma 410 ve 2.900 MB/sn; SHA-256 2.300 ve 14.800 MB/sn; her biri karşılaştırılan ölçümden yüzde 7,5 önde.}}
+        <figcaption class="note">Performans sayfasının İşlemci kartı. Değerler örnektir.</figcaption>
+      </figure>
+      <ul class="bm-groups wrap" data-reveal>
+        <li class="card bm-group"><span class="bm-group__icon i-cyan"><svg class="mn-icon"><use href="#mn-g-cpu"/></svg></span><h3 class="title">İşlemci</h3><p>EEMBC CoreMark, LZFSE sıkıştırma ve SHA-256; tek çekirdekte ve tüm çekirdeklerde.</p></li>
+        <li class="card bm-group"><span class="bm-group__icon i-orange"><svg class="mn-icon"><use href="#mn-g-gpu"/></svg></span><h3 class="title">GPU</h3><p>TFLOPS cinsinden FP32 ve FP16 hesaplama, bellek bant genişliği ve matris çarpımı (SGEMM).</p></li>
+        <li class="card bm-group"><span class="bm-group__icon i-purple"><svg class="mn-icon"><use href="#mn-g-memory"/></svg></span><h3 class="title">Bellek</h3><p>STREAM Copy, Scale, Add ve Triad, tek çekirdekte Triad ve rastgele erişim gecikmesi.</p></li>
+        <li class="card bm-group"><span class="bm-group__icon i-green"><svg class="mn-icon"><use href="#mn-g-disk"/></svg></span><h3 class="title">Disk</h3><p>SEQ1M Q8T1, SEQ1M Q1T1, RND4K Q32T1 ve RND4K Q1T1, okuma ve yazma; dahili sürücüde ve harici sürücülerde.</p></li>
+      </ul>
+      <p class="note bm-tests__note wrap">Her ölçüm tarihi ve süresiyle Geçmiş’te saklanır ve dışa aktarılabilir. <!--if:disk-manager-->Harici bir sürücünün neden olması gerekenden yavaş olduğunu (bağlantısını ve darboğazı) <a href="{{url:disk-manager}}">Disk Yöneticisi</a> gösterir.<!--/if:disk-manager--></p>
+    </section>
+
+    <section class="scene bm-stress" id="stress-test" data-scene aria-labelledby="bm-stress-title">
+      <div class="scene__stage">
+        <div class="layer bm-stress__layout">
+          <div class="bm-stress__text">
+            <h2 class="headline" id="bm-stress-title">Kendini durduran bir stres testi</h2>
+            <p class="intro">İşlemciyi, GPU’yu ve belleği bir dakikadan bir saate kadar yükle; test sürerken en sıcak sensörü, fanı ve sistem gücünü izle. Ardından Kararlılık, Mac’in hızını koruyup korumadığını söyler.</p>
+            <p class="small bm-stress__foot">Kararlılık, en yavaş 10 saniyelik dilimin en hızlıya oranıdır (3DMark stres testleriyle aynı yaklaşım); yüzde 95 ve üstü kısma olmadığını gösterir.</p>
+            <p class="small bm-stress__foot">Mac kritik ısıya ulaşırsa, bellek baskısı başlarsa veya pil yüzde 10’un altına inerse test kendiliğinden durur. macOS zaten bellek baskısı altındaysa bellek yükü hiç başlamaz.</p>
+          </div>
+          <div class="card bm-run" aria-hidden="true">
+            <div class="bm-run__head">
+              <p class="mn-card__title"><svg class="mn-icon"><use href="#mn-g-gauge"/></svg>Stres Testi</p>
+              <p class="bm-run__time num">6:12</p>
+            </div>
+            <div class="bm-run__chart">
+              <div class="bm-run__plot"><svg class="bm-run__svg" viewBox="0 0 400 120" preserveAspectRatio="none">
+                <path class="bm-run__grid" d="M0 10.5H400M0 60.5H400M0 110.5H400"/>
+                <path class="bm-run__line i-cyan" d="M0 40 L16 14 L40 12 L80 13 L120 12 L160 13 L200 12 L240 14 L280 13 L320 13 L360 14 L400 13"/>
+                <path class="bm-run__line i-orange" d="M0 46 L16 18 L40 16 L80 17 L120 17 L160 18 L200 17 L240 18 L280 18 L320 19 L360 18 L400 18"/>
+                <path class="bm-run__line i-purple" d="M0 52 L16 22 L40 21 L80 21 L120 22 L160 21 L200 22 L240 22 L280 21 L320 22 L360 22 L400 22"/>
+                <path class="bm-run__brake" d="M399 0V120"/>
+              </svg><i class="bm-run__cover"></i></div>
+              <ul class="bm-run__axis"><li>%100</li><li>%50</li><li>%0</li></ul>
+            </div>
+            <ul class="bm-run__tiles">
+              <li><span>En sıcak sensör</span><b class="num">78 °C</b></li>
+              <li><span>Fan</span><b class="num">2.400 RPM</b></li>
+              <li><span>Sistem gücü</span><b class="num">38,0 W</b></li>
+              <li class="bm-run__battery"><span>Pil</span><b class="num"><span class="bm-vf">%31</span><span class="bm-vg">%9</span></b></li>
+            </ul>
+            <div class="bm-run__result">
+              <p class="bm-run__reason"><svg class="mn-icon"><use href="#mn-g-battery"/></svg><span><b>Pil azaldı: 6 dk. 12 sn. sonra durdu</b>Pil yüzde 10’un altına indiği için test 6 dk. 12 sn. sonra durduruldu.</span></p>
+              <ul class="bm-run__stability">
+                <li class="i-cyan"><span>İşlemci</span><b class="num">%98,4</b><em>Kararlı</em></li>
+                <li class="i-orange"><span>GPU</span><b class="num">%97,1</b><em>Kararlı</em></li>
+                <li class="i-purple"><span>Bellek</span><b class="num">%99,0</b><em>Kararlı</em></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animasyon: pille çalışan bir stres testi. İşlemci, GPU ve bellek altı dakika boyunca en iyi hızlarına yakın kalır; en sıcak sensör 78 °C’ye, fan 2.400 RPM’ye çıkar, sistem 38 watt çeker. Pil yüzde 31’den 9’a iner; yüzde 10’un altında test kendiliğinden durur: “Pil azaldı: 6 dk. 12 sn. sonra durdu.” Sonuçta kararlılık işlemci için yüzde 98,4, GPU için 97,1, bellek için 99,0; hepsi Kararlı. Değerler örnektir.</p>
+    </section>

@@ -1,0 +1,6 @@
+# Crops of the app renders for the Benchmark page (scripts/site/crop-images.sh).
+# Coordinates are in render pixels; the renders are 3x (SiteFeatureScreenshotTests), so 3 px = 1 pt of the app window.
+# name and render may use {lang} (en, tr) and {theme} (light, dark); each row is cut for every combination.
+# name	render	x	y	width	height	display width (CSS px; also written at 2x)
+# Performance > Benchmark: the CPU card with its six tests, inside its rounded edge (the page draws the frame).
+benchmark-cpu-{lang}-{theme}	benchmark-categories-{lang}-{theme}.png	90	90	2520	1050	840

@@ -1,0 +1,112 @@
+/* Generated from site-src/styles/32-benchmark.css by scripts/site/build-changelog.py; edit that, not this. */
+/* ---- page: Benchmark ---------------------------------------------------------------------------------------- */
+/* The Score scene came from the System Monitor page and keeps its mn- classes; the rest is bm-. Two pinned scenes
+   (#benchmark, #stress-test), both drawn finished first: they pin only in wide, tall windows with motion welcome,
+   and everywhere else show their end state as a normal layout. */
+
+.mn-card__title { display: flex; align-items: center; gap: 10px; font-size: 19px; line-height: 1.2; font-weight: 600; }
+.mn-icon { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--icon, var(--tint)); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Score: four groups fill against the reference line, their mean appears, then the disk's own score. */
+.mn-bench { --scene-length: 300vh; }
+.mn-bench .scene__stage { padding: var(--section-pad) 0; }
+.mn-bench__layout { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 64px; align-items: center; width: var(--content); margin-inline: auto; }
+.mn-bench__text .intro { margin-top: 20px; }
+.mn-bench__foot { margin-top: 20px; max-width: 34em; color: var(--fg-2); }
+.mn-score { padding: 28px; }
+.mn-score__head { display: grid; gap: 14px; }
+.mn-score__total { --t: clamp(0, (var(--p) - .56) / .08, 1); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; opacity: var(--t); transform: translateY(calc((1 - var(--t)) * 12px)); }
+.mn-score__number { font-size: clamp(56px, 6vw, 84px); line-height: 1; font-weight: 700; letter-spacing: -.02em; color: var(--tint-ink); }
+.mn-score__ref { display: grid; gap: 2px; font-size: 15px; color: var(--fg-2); }
+.mn-score__ref strong { color: var(--fg); font-weight: 600; }
+.mn-score__rows { display: grid; gap: 14px; margin-top: 24px; }
+.mn-grp { display: grid; grid-template-columns: 32px minmax(0, 13em) minmax(0, 1fr) 3.2em; gap: 14px; align-items: center; }
+.mn-grp__icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--icon); }
+.mn-grp__icon svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mn-grp__name { display: grid; font-size: 16px; font-weight: 600; line-height: 1.25; }
+.mn-grp__name small { font-size: 12px; font-weight: 400; color: var(--fg-2); }
+.mn-grp__track { position: relative; height: 12px; border-radius: 6px; overflow: hidden; }
+.mn-grp__track::before { content: ""; position: absolute; inset: 0; background: var(--icon); opacity: .18; }
+.mn-grp__fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--s) / 20 * 1%); border-radius: inherit; background: var(--icon); transform-origin: 0 50%; transform: scaleX(var(--k)); }
+.mn-grp__ref { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--fg); opacity: .45; }
+.mn-grp__score { font-size: 17px; font-weight: 600; text-align: right; }
+.mn-g1 { --s: 1793; --k: clamp(0, (var(--p) - .04) / .12, 1); } .mn-g2 { --s: 1605; --k: clamp(0, (var(--p) - .16) / .12, 1); }
+.mn-g3 { --s: 1279; --k: clamp(0, (var(--p) - .28) / .12, 1); } .mn-g4 { --s: 1195; --k: clamp(0, (var(--p) - .4) / .12, 1); }
+.mn-g5 { --s: 1120; --k: clamp(0, (var(--p) - .84) / .1, 1); }
+.mn-score__disk { --t: clamp(0, (var(--p) - .8) / .06, 1); margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); opacity: var(--t); }
+.mn-score__disk-label { margin-bottom: 10px; font-size: 13px; color: var(--fg-2); }
+.mn-score__legend { margin-top: 18px; font-size: 13px; line-height: 1.4; color: var(--fg-2); }
+
+/* Tests: the real CPU card, then the four groups. */
+.bm-crop { width: min(840px, 87.5vw); margin: 64px auto 0; }
+.bm-crop img { width: 100%; height: auto; border-radius: var(--radius-s); box-shadow: 0 0 0 1px var(--line); }
+.bm-crop figcaption { margin-top: 12px; text-align: center; }
+.bm-groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin-top: 64px; }
+.bm-group { padding: 24px; }
+.bm-group__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-s); background: color-mix(in srgb, var(--icon) 16%, transparent); }
+.bm-group__icon .mn-icon { stroke: var(--icon); }
+.bm-group .title { margin-top: 16px; }
+.bm-group p { margin-top: 8px; font-size: 15px; line-height: 1.5; color: var(--fg-2); }
+.bm-tests__note { margin-top: 28px; }
+@media (max-width: 1068px) { .bm-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 734px) { .bm-groups { grid-template-columns: minmax(0, 1fr); margin-top: 48px; } }
+
+/* Stress test: three workloads hold their pace, the battery runs down, the test brakes and gives its result. */
+.bm-stress { --scene-length: 280vh; }
+.bm-stress .scene__stage { padding: var(--section-pad) 0; }
+.bm-stress__layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; width: var(--content); margin-inline: auto; }
+.bm-stress__text > * + * { margin-top: 20px; }
+.bm-stress__foot { max-width: 34em; color: var(--fg-2); }
+.bm-run {
+  --k: clamp(0, (var(--p) - .06) / .44, 1); --b: clamp(0, (var(--p) - .5) / .14, 1); --r: clamp(0, (var(--p) - .68) / .14, 1);
+  padding: 24px; min-width: 0;
+}
+.bm-run__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.bm-run__time { font-size: 15px; font-weight: 600; color: var(--fg-2); }
+.bm-run__chart { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-top: 20px; }
+.bm-run__svg { width: 100%; height: 150px; overflow: visible; }
+.bm-run__svg path { vector-effect: non-scaling-stroke; fill: none; }
+.bm-run__grid { stroke: var(--line); stroke-width: 1; }
+.bm-run__line { stroke: var(--icon); stroke-width: 2.5; stroke-linejoin: round; }
+/* The lines are drawn left to right by a cover in the card colour that shrinks towards the right edge. */
+.bm-run__plot { position: relative; min-width: 0; }
+.bm-run__cover { position: absolute; inset: -4px -6px -4px 0; background: var(--surface); transform-origin: 100% 50%; transform: scaleX(calc(1 - var(--k))); }
+.bm-run__brake { stroke: var(--danger); stroke-width: 2; stroke-dasharray: 4 4; opacity: var(--r); }
+.bm-run__axis { display: flex; flex-direction: column; justify-content: space-between; margin: -6px 0; font-size: 12px; line-height: 16px; color: var(--fg-2); text-align: right; }
+.bm-run__tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+.bm-run__tiles li { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius-s); background: var(--surface-2); }
+.bm-run__tiles span { font-size: 12px; color: var(--fg-2); }
+.bm-run__tiles b { font-size: 18px; font-weight: 600; }
+.bm-run__battery b { display: inline-grid; }
+.bm-vf, .bm-vg { grid-area: 1 / 1; }
+.bm-vf { opacity: calc(1 - var(--b)); }
+.bm-vg { opacity: var(--b); color: var(--danger); }
+.bm-run__result { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); opacity: var(--r); transform: translateY(calc((1 - var(--r)) * 12px)); }
+.bm-run__reason { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; font-size: 14px; line-height: 1.4; color: var(--fg-2); }
+.bm-run__reason .mn-icon { stroke: var(--review); }
+.bm-run__reason b { display: block; color: var(--fg); font-weight: 600; }
+.bm-run__stability { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.bm-run__stability li { display: grid; gap: 2px; padding-left: 12px; box-shadow: inset 3px 0 0 var(--icon); font-size: 13px; color: var(--fg-2); }
+.bm-run__stability b { font-size: 18px; font-weight: 600; color: var(--fg); }
+.bm-run__stability em { font-style: normal; font-weight: 600; color: var(--safe); }
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 720px) {
+  .js .mn-bench .scene__stage, .js .bm-stress .scene__stage { padding: var(--chrome-h) 0 0; }
+}
+@media (max-width: 1068px), (max-height: 719px) {
+  .js .mn-bench, .js .bm-stress { --p: 1 !important; height: auto; }
+  .js .mn-bench .scene__stage, .js .bm-stress .scene__stage { position: relative; height: auto; overflow: visible; padding: var(--section-pad) 0; }
+  .js .mn-bench .scene__stage > .layer, .js .bm-stress .scene__stage > .layer { grid-area: auto; }
+}
+@media (max-width: 1068px) {
+  .mn-bench__layout, .bm-stress__layout { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+}
+@media (max-width: 734px) {
+  .mn-score, .bm-run { padding: 20px 16px; }
+  .mn-grp { grid-template-columns: 28px minmax(0, 1fr) 3em; row-gap: 8px; }
+  .mn-grp__icon { width: 28px; height: 28px; }
+  .mn-grp__track { grid-column: 2 / 4; grid-row: 2; }
+  .mn-grp__score { grid-column: 3; grid-row: 1; }
+  .bm-run__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bm-run__stability { grid-template-columns: minmax(0, 1fr); }
+}

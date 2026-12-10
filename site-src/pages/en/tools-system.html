@@ -1,0 +1,79 @@
+<!--page
+{
+  "title": "System and Maintenance · MacPocket",
+  "description": "Hidden Dock and Finder settings, maintenance tasks with one password, what starts at login, and apps frozen until you need them.",
+  "headline": "The settings and chores macOS keeps out of sight",
+  "intro": "Hidden Dock and Finder settings, maintenance tasks with one password, what starts at login, and apps frozen until you need them."
+}
+-->
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="t-snowflake" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2"/></symbol>
+      <symbol id="t-bolt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M13 6.5 9 13h3.5L11 17.5l4-6.5h-3.5z"/></symbol>
+      <symbol id="t-wrench" viewBox="0 0 24 24"><path d="M14.5 4.5a4.5 4.5 0 0 0-4 6.3l-6 6a1.6 1.6 0 0 0 2.3 2.3l6-6a4.5 4.5 0 0 0 6.2-4.1l-2.6 2.6-2.6-.7-.7-2.6z"/></symbol>
+      <symbol id="t-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M12 12.5v3l2 1.2"/></symbol>
+    </svg>
+
+    <section class="section tl-hs" id="hidden-settings" aria-labelledby="tl-hs-title">
+      <div class="split wrap">
+        <div class="lockup">
+          <h2 class="headline" id="tl-hs-title">Settings that only Terminal knew</h2>
+          <p class="intro"><strong>Hidden Settings</strong> changes Dock, Finder, screenshot, window and keyboard settings that aren’t in System Settings, the ones usually set with <code>defaults</code> in Terminal. Changes wait until you apply them, MacPocket restarts the Dock or Finder when it has to, and every setting can go back to the macOS default.</p>
+        </div>
+        <div class="tl-hs__stage" data-scrub aria-hidden="true">
+          <div class="card tl-hs__panel">
+            <p class="tl-hs__group">Dock</p>
+            <p class="tl-hs__row tl-hs__row--on"><span>Dim hidden apps</span><i class="tl-toggle"><b></b></i></p>
+            <p class="tl-hs__row"><span>Show only open apps</span><i class="tl-toggle"><b></b></i></p>
+            <p class="tl-hs__row"><span>Delay before a hidden Dock appears</span><span class="tl-hs__val">0.5 s</span></p>
+            <div class="tl-hs__apply">
+              <span class="tl-hs__pending"><b>1 change pending</b><span>Restarts on apply: Dock</span></span>
+              <span class="tl-hs__btn">Cancel</span><span class="tl-hs__btn tl-hs__btn--go">Apply</span>
+            </div>
+          </div>
+          <div class="tl-hs__dock">
+            <i class="i-blue"></i><i class="i-orange"></i><i class="tl-hs__hidden i-green"></i><i class="i-purple"></i><i class="i-sky"></i>
+          </div>
+        </div>
+        <p class="visually-hidden">Animation: in Hidden Settings, the Dock setting “Dim hidden apps” is switched on. A bar appears: 1 change pending, restarts on apply: Dock, with Cancel and Apply. After Apply, the Dock shows the icon of a hidden app dimmed.</p>
+      </div>
+    </section>
+
+    <section class="section alt tl-start" id="startup-items" aria-labelledby="tl-start-title">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="tl-start-title">What starts with your Mac, and who it belongs to</h2>
+          <p class="intro"><strong>Startup Items</strong> lists what runs by itself at login or startup, grouped by who manages it. Items in your own folder can be turned off here, and a leftover whose program was deleted can go to the Trash. For items that apps or an administrator manage, MacPocket says where to change them, or gives the Terminal command for a leftover.</p>
+        </div>
+        <div class="tl-crop">{{crop:startup-yours|Startup Items in MacPocket, Yours to manage: com.example.sync-helper runs at launch and is on, com.example.updater.wake is turned off, and com.example.old-sync is a leftover whose program is gone, with Move to Trash.}}</div>
+      </div>
+    </section>
+
+    <section class="section tl-sys" id="app-freezer" aria-labelledby="tl-freeze-title">
+      <div class="split wrap">
+        <div class="lockup">
+          <h2 class="headline" id="tl-freeze-title">Apps in the background, frozen until you need them</h2>
+          <p class="intro"><strong>App Freezer</strong> pauses the apps you choose after they sit in the background for a while, so they stop using CPU and battery. They resume the moment you bring them forward.</p>
+        </div>
+        <div class="card tl-freeze" aria-hidden="true">
+          <p class="tl-freeze__title">App Freezer</p>
+          <div class="tl-freeze__row"><span class="tl-freeze__icon i-purple"></span><span class="tl-freeze__name">Chat app<small>In the background for 6 min</small></span><span class="tl-freeze__cpu">0% CPU</span><span class="tl-freeze__badge"><svg><use href="#t-snowflake"/></svg>Frozen</span></div>
+          <div class="tl-freeze__row"><span class="tl-freeze__icon i-orange"></span><span class="tl-freeze__name">Web browser<small>In the background for 12 min</small></span><span class="tl-freeze__cpu">0% CPU</span><span class="tl-freeze__badge"><svg><use href="#t-snowflake"/></svg>Frozen</span></div>
+          <div class="tl-freeze__row"><span class="tl-freeze__icon i-blue"></span><span class="tl-freeze__name">Text editor<small>In front</small></span><span class="tl-freeze__cpu">3% CPU</span><span class="tl-freeze__badge tl-freeze__badge--run">Running</span></div>
+          <p class="tl-freeze__rule">Freeze after 5 minutes in the background · Only on battery: off</p>
+        </div>
+        <p class="visually-hidden">Drawing: App Freezer lists a chat app and a web browser, both frozen after time in the background at 0% CPU, and a text editor in front, still running at 3% CPU.</p>
+      </div>
+    </section>
+
+    <section class="section alt tl-chores" id="maintenance" aria-labelledby="tl-chores-title">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="tl-chores-title">Chores in one click</h2>
+        </div>
+        <ul class="tl-chores__grid">
+          <li class="card tl-ch"><svg class="tl-ch__icon" aria-hidden="true"><use href="#t-wrench"/></svg><h3>Maintenance</h3><p>Reset caches, verify the startup disk and flush DNS. Tasks that need an administrator run together with one password.</p></li>
+          <li class="card tl-ch" id="quick-actions"><svg class="tl-ch__icon" aria-hidden="true"><use href="#t-bolt"/></svg><h3>Quick Actions</h3><p>Lock the screen, sleep the Mac, switch the appearance, eject all disks or empty the Trash, each in one click.</p></li>
+          <li class="card tl-ch" id="power-schedule"><svg class="tl-ch__icon" aria-hidden="true"><use href="#t-calendar"/></svg><h3>Power Schedule</h3><p>Plan when the Mac wakes, powers on, sleeps or shuts down.</p><!--if:power--><p><a class="more" href="{{url:power}}">Power Schedule on the Power page</a></p><!--else:power--><!--/if:power--></li>
+        </ul>
+      </div>
+    </section>

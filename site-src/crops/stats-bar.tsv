@@ -1,0 +1,10 @@
+# Crops of the app renders for the Stats Bar page (scripts/site/crop-images.sh).
+# Coordinates are in render pixels; the renders are 3x (SiteFeatureScreenshotTests), so 3 px = 1 pt of the app window.
+# name and render may use {lang} (en, tr) and {theme} (light, dark); each row is cut for every combination.
+# name	render	x	y	width	height	display width (CSS px; also written at 2x)
+# Stats Bar > CPU: the Appearance card with the item's eight styles, inside its rounded edge.
+stats-bar-styles-{lang}-{theme}	stats-bar-editor-{lang}-{theme}.png	900	1320	2310	690	770
+# The Weather module's panel: place, current conditions, hourly and daily forecast, source (offset 2 px: sips centres a crop whose offset is 0).
+stats-bar-weather-{lang}-{theme}	weather-panel-{lang}-{theme}.png	2	2	1100	1500	320
+# The Bluetooth batteries panel: four made-up accessories with their levels, down to the Refresh row.
+stats-bar-bluetooth-{lang}-{theme}	bluetooth-batteries-{lang}-{theme}.png	2	2	1100	690	320

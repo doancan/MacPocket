@@ -1,0 +1,291 @@
+<!doctype html>
+<!-- Generated from site-src/pages/en/benchmark.html by scripts/site/build-changelog.py. Do not edit by hand. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mac benchmark and stress test · MacPocket</title>
+  <meta name="description" content="EEMBC CoreMark, STREAM, TFLOPS and CrystalDiskMark profiles, a MacPocket Score with history, and a stress test that stops itself.">
+  <meta name="robots" content="max-image-preview:large">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#202126" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/assets/logo-96.png" type="image/png" sizes="96x96">
+  <link rel="apple-touch-icon" href="/assets/logo-180.png">
+  <link rel="canonical" href="https://macpocket.app/benchmark/">
+  <link rel="alternate" hreflang="en" href="https://macpocket.app/benchmark/">
+  <link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/performans/">
+  <link rel="alternate" hreflang="x-default" href="https://macpocket.app/benchmark/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MacPocket">
+  <meta property="og:title" content="Mac benchmark and stress test · MacPocket">
+  <meta property="og:description" content="EEMBC CoreMark, STREAM, TFLOPS and CrystalDiskMark profiles, a MacPocket Score with history, and a stress test that stops itself.">
+  <meta property="og:url" content="https://macpocket.app/benchmark/">
+  <meta property="og:image" content="https://macpocket.app/assets/overview-en-light.png">
+  <meta property="og:image:width" content="2000">
+  <meta property="og:image:height" content="1066">
+  <meta property="og:image:alt" content="The MacPocket overview page with twelve live tiles for CPU, memory, disk, network, power and more">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Mac benchmark and stress test · MacPocket">
+  <meta name="twitter:description" content="EEMBC CoreMark, STREAM, TFLOPS and CrystalDiskMark profiles, a MacPocket Score with history, and a stress test that stops itself.">
+  <meta name="twitter:image" content="https://macpocket.app/assets/overview-en-light.png">
+  <script src="/build/boot.bbd957413f.js"></script>
+  <link rel="stylesheet" href="/build/style.955eb981cc.css">
+  <link rel="stylesheet" href="/build/benchmark.c925626916.css">
+  <script src="/build/core.e2e3067d5f.js" defer></script>
+</head>
+<body class="page-benchmark t-benchmark">
+  <svg class="sprite" aria-hidden="true" focusable="false"><symbol id="i-applications" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><circle cx="17" cy="17" r="3.5"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-benchmark" viewBox="0 0 24 24"><path d="M4.6 18a9 9 0 1 1 14.8 0"/><path d="M12 14l4.2-4.6"/><circle cx="12" cy="14" r="1.6"/></symbol><symbol id="i-changelog" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-developer" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></symbol><symbol id="i-disk-cleaner" viewBox="0 0 24 24"><path d="M10 3.5l1.7 4.6 4.6 1.7-4.6 1.7L10 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M17.5 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></symbol><symbol id="i-disk-manager" viewBox="0 0 24 24"><path d="M5 9.5 7 5.5h10l2 4"/><rect x="3" y="9.5" width="18" height="9" rx="2.4"/><path d="M7 14h.01M10.5 14h.01"/></symbol><symbol id="i-display" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/><circle cx="12" cy="10.5" r="3.25"/><path d="M12 7.25a3.25 3.25 0 0 0 0 6.5z" fill="currentColor" stroke="none"/></symbol><symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.3 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.3-3.5-8.5s1.1-6.1 3.5-8.5z"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></symbol><symbol id="i-house" viewBox="0 0 24 24"><path d="M4.5 10.2 12 4l7.5 6.2V19a1 1 0 0 1-1 1H15v-5.5H9V20H5.5a1 1 0 0 1-1-1z"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><path d="M2.5 12.5h4l2.2-6 4.3 12 3-8.5 1.8 2.5h3.7"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z"/></symbol><symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 2.6 4 5.6 4 9s-1.2 6.4-4 9M12 3c-2.8 2.6-4 5.6-4 9s1.2 6.4 4 9"/></symbol><symbol id="i-power" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13.5h6.5L10.5 21.5 19 10.5h-6.5z"/></symbol><symbol id="i-privacy" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol><symbol id="i-space-map" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="17" rx="2.4"/><path d="M11 3.5v17M11 12h10M16 12v8.5"/></symbol><symbol id="i-ssh" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></symbol><symbol id="i-stats-bar" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M3 9h18"/><path d="M13.5 6.8h.01M16 6.8h.01M18.5 6.8h.01"/></symbol><symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol><symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 20l7.4-7.4"/><path d="M15 3.6a5 5 0 0 0-4.1 6.9l-1.6 1.6 2.6 2.6 1.6-1.6a5 5 0 0 0 6.9-4.1l-3.1 1-2.3-2.3z"/></symbol><symbol id="i-tools-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="11" height="8" rx="2"/><rect x="16" y="4" width="5" height="8" rx="1.6"/><rect x="3" y="14.5" width="18" height="5.5" rx="2"/></symbol><symbol id="i-tools-display-sound" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12.5" rx="2.4"/><path d="M10.2 8.2v5l4.3-2.5z"/><path d="M8 20.5h8"/></symbol><symbol id="i-tools-input-devices" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.4"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/></symbol><symbol id="i-tools-system" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></symbol></svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="bar">
+    <div class="bar__in">
+      <nav class="bar__nav" aria-label="Main">
+        <ul class="bar__list">
+          <li><a class="bar__item bar__home" href="/"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-house"/></svg><span>Home</span></a></li>
+          <li><a class="bar__item bar__features" href="/#features" data-menu aria-controls="menu" aria-current="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-home"/></svg><span>Features</span><svg class="icon bar__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></a></li>
+          <li><a class="bar__item" href="/privacy/"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-privacy"/></svg><span>Privacy</span></a></li>
+          <li><a class="bar__item" href="/changelog/"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-changelog"/></svg><span>Changelog</span></a></li>
+        </ul>
+      </nav>
+      <div class="bar__end">
+        <a class="bar__icon bar__github" href="https://github.com/doancan/MacPocket" aria-label="MacPocket on GitHub"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg></a>
+        <div class="pop pop--lang" data-pop><a class="bar__icon" href="/tr/performans/" hreflang="tr" lang="tr" data-lang="tr" data-pop-trigger data-pop-label="Language: English" aria-controls="pop-lang" aria-label="Türkçe"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-globe"/></svg></a><div class="pop__panel" id="pop-lang" hidden><p class="pop__title" id="pop-lang-title">Language</p><ul class="pop__list" aria-labelledby="pop-lang-title"><li><a class="pop__item" href="/benchmark/" hreflang="en" lang="en" data-lang="en" aria-current="true"><svg class="icon pop__check" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>English</span></a></li><li><a class="pop__item" href="/tr/performans/" hreflang="tr" lang="tr" data-lang="tr"><svg class="icon pop__check" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>Türkçe</span></a></li></ul></div></div>
+        <div class="pop pop--theme" data-pop><button class="bar__icon" type="button" data-pop-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="pop-theme" aria-label="Appearance"><svg class="icon bar__scheme bar__scheme--light" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg><svg class="icon bar__scheme bar__scheme--dark" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg></button><div class="pop__panel" id="pop-theme" hidden><p class="pop__title" id="pop-theme-title">Appearance</p><div class="pop__list" role="menu" aria-labelledby="pop-theme-title"><button class="pop__item" type="button" role="menuitemradio" aria-checked="false" data-theme-set="light"><svg class="icon pop__check" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg><span>Light</span></button><button class="pop__item" type="button" role="menuitemradio" aria-checked="false" data-theme-set="dark"><svg class="icon pop__check" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg><span>Dark</span></button><button class="pop__item" type="button" role="menuitemradio" aria-checked="false" data-theme-set="system"><svg class="icon pop__check" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-display"/></svg><span>System</span></button></div></div></div>
+        <a class="bar__icon bar__menu" href="/#features" data-menu aria-controls="menu" aria-label="Menu"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></a>
+      </div>
+    </div>
+  <div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="Menu" hidden>
+    <nav class="menu__panel" aria-label="Features">
+      <div class="menu__head"><p class="menu__heading">Menu</p><button class="menu__close" type="button" aria-label="Close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button></div>
+      <div class="menu__groups">
+      <div class="menu__group">
+        <p class="menu__title" id="menu-mac">Your Mac</p>
+        <ul aria-labelledby="menu-mac">
+          <li><a href="/monitor/"><span class="ptile ptile--sm t-monitor" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-monitor"/></svg></span><span class="menu__text"><span class="menu__name">System Monitor</span><span class="menu__blurb">Live readings, and the process behind them</span></span></a></li>
+          <li><a href="/benchmark/" aria-current="page"><span class="ptile ptile--sm t-benchmark" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-benchmark"/></svg></span><span class="menu__text"><span class="menu__name">Benchmark</span><span class="menu__blurb">Standard units and a stress test that stops itself</span></span></a></li>
+          <li><a href="/power/"><span class="ptile ptile--sm t-power" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-power"/></svg></span><span class="menu__text"><span class="menu__name">Power Center</span><span class="menu__blurb">Battery, sleep, energy and fans</span></span></a></li>
+          <li><a href="/stats-bar/"><span class="ptile ptile--sm t-stats-bar" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-stats-bar"/></svg></span><span class="menu__text"><span class="menu__name">Stats Bar</span><span class="menu__blurb">17 modules for the menu bar</span></span></a></li>
+        </ul>
+      </div>
+      <div class="menu__group">
+        <p class="menu__title" id="menu-maintenance">Maintenance</p>
+        <ul aria-labelledby="menu-maintenance">
+          <li><a href="/disk-manager/"><span class="ptile ptile--sm t-disk-manager" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-disk-manager"/></svg></span><span class="menu__text"><span class="menu__name">Disk Manager</span><span class="menu__blurb">Drives, SSD health and safe eject</span></span></a></li>
+          <li><a href="/disk-cleaner/"><span class="ptile ptile--sm t-disk-cleaner" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-disk-cleaner"/></svg></span><span class="menu__text"><span class="menu__name">Disk Cleaner</span><span class="menu__blurb">System Data, item by item</span></span></a></li>
+          <li><a href="/space-map/"><span class="ptile ptile--sm t-space-map" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-space-map"/></svg></span><span class="menu__text"><span class="menu__name">Space Map</span><span class="menu__blurb">What fills a folder or a drive</span></span></a></li>
+          <li><a href="/applications/"><span class="ptile ptile--sm t-applications" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-applications"/></svg></span><span class="menu__text"><span class="menu__name">Applications</span><span class="menu__blurb">Uninstall completely, see every update in one list</span></span></a></li>
+          <li><a href="/tools/"><span class="ptile ptile--sm t-tools" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools"/></svg></span><span class="menu__text"><span class="menu__name">Tools</span><span class="menu__blurb">26 tools on one searchable page</span></span></a></li>
+          <li class="menu__sub"><a href="/tools/desktop/"><span class="ptile ptile--xs t-tools-desktop" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-desktop"/></svg></span><span class="menu__name">Desktop and Productivity</span></a></li>
+          <li class="menu__sub"><a href="/tools/display-sound/"><span class="ptile ptile--xs t-tools-display-sound" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-display-sound"/></svg></span><span class="menu__name">Display and Sound</span></a></li>
+          <li class="menu__sub"><a href="/tools/input-devices/"><span class="ptile ptile--xs t-tools-input-devices" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-input-devices"/></svg></span><span class="menu__name">Input and Devices</span></a></li>
+          <li class="menu__sub"><a href="/tools/system/"><span class="ptile ptile--xs t-tools-system" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-system"/></svg></span><span class="menu__name">System and Maintenance</span></a></li>
+          <li><a href="/developer/"><span class="ptile ptile--sm t-developer" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-developer"/></svg></span><span class="menu__text"><span class="menu__name">Developer</span><span class="menu__blurb">Cache storage, simulators and projects</span></span></a></li>
+        </ul>
+      </div>
+      <div class="menu__group">
+        <p class="menu__title" id="menu-connection">Connection</p>
+        <ul aria-labelledby="menu-connection">
+          <li><a href="/network/"><span class="ptile ptile--sm t-network" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-network"/></svg></span><span class="menu__text"><span class="menu__name">Network</span><span class="menu__blurb">Where a connection breaks, and who uses it</span></span></a></li>
+          <li><a href="/ssh/"><span class="ptile ptile--sm t-ssh" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ssh"/></svg></span><span class="menu__text"><span class="menu__name">SSH Manager</span><span class="menu__blurb">Edit, test and move your SSH setup</span></span></a></li>
+        </ul>
+      </div>
+      </div>
+      <ul class="menu__extra">
+        <li><a href="/privacy/"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-privacy"/></svg><span>Privacy</span></a></li>
+        <li><a href="/changelog/"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-changelog"/></svg><span>Changelog</span></a></li>
+        <li><a href="https://github.com/doancan/MacPocket"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg><span>GitHub</span></a></li>
+      </ul>
+      <div class="menu__prefs"><div class="menu__pref"><p class="menu__pref-name" id="sheet-lang">Language</p><div class="choices" role="group" aria-labelledby="sheet-lang"><a class="choice" href="/benchmark/" hreflang="en" lang="en" data-lang="en" aria-current="true">English</a><a class="choice" href="/tr/performans/" hreflang="tr" lang="tr" data-lang="tr">Türkçe</a></div></div><div class="menu__pref menu__pref--theme"><p class="menu__pref-name" id="sheet-theme">Appearance</p><div class="choices" role="group" aria-labelledby="sheet-theme"><button class="choice" type="button" data-theme-set="light" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg><span>Light</span></button><button class="choice" type="button" data-theme-set="dark" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg><span>Dark</span></button><button class="choice" type="button" data-theme-set="system" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-display"/></svg><span>System</span></button></div></div></div>
+      <div class="menu__foot"><a class="button" href="/download/">Download</a></div>
+    </nav>
+  </div>
+  </header>
+  <main id="main">
+    <header class="phead t-benchmark" id="top">
+      <span class="ptile ptile--lg t-benchmark" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-benchmark"/></svg></span>
+      <p class="phead__name">Benchmark</p>
+      <h1 class="phead__title">Benchmarks in units the rest of the world uses</h1>
+      <p class="phead__intro">EEMBC CoreMark, STREAM, TFLOPS and CrystalDiskMark profiles, a MacPocket Score with history, and a stress test that stops itself.</p>
+    </header>
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="mn-g-cpu" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></symbol>
+      <symbol id="mn-g-memory" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="9" rx="1.5"/><path d="M7 16v2.5M11 16v2.5M15 16v2.5M7 10v3M11 10v3M15 10v3"/></symbol>
+      <symbol id="mn-g-disk" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="10" rx="2.5"/><path d="M7 13.5h.01M10 13.5h.01M13 13.5h.01M16 13.5h.01"/></symbol>
+      <symbol id="mn-g-gpu" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="12" rx="2"/><path d="M9 20h6M12 17v3"/></symbol>
+      <symbol id="mn-g-cores" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="mn-g-gauge" viewBox="0 0 24 24"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4"/></symbol>
+      <symbol id="mn-g-battery" viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="17" height="9" rx="2.5"/><path d="M21.5 10.5v3M5.5 10.5v3"/></symbol>
+    </svg>
+
+    <section class="scene mn-bench" id="benchmark" data-scene aria-labelledby="mn-bench-title">
+      <div class="scene__stage">
+        <div class="layer mn-bench__layout">
+          <div class="mn-bench__text">
+            <h2 class="headline" id="mn-bench-title">Results that compare with published ones</h2>
+            <p class="intro">EEMBC CoreMark built from its unmodified source, memory by the STREAM method, the GPU in TFLOPS and drives with CrystalDiskMark profiles. On top sits the MacPocket Score: every test against the same test on one reference Mac, which scores 1,000.</p>
+            <p class="small mn-bench__foot">The Score covers the Mac itself: single core, multi core, GPU and memory. The disk is scored on its own, because it depends on the drive and file size you pick.</p>
+          </div>
+          <div class="card mn-score" aria-hidden="true">
+            <div class="mn-score__head">
+              <p class="mn-card__title"><svg class="mn-icon"><use href="#mn-g-gauge"/></svg>MacPocket Score</p>
+              <div class="mn-score__total">
+                <p class="mn-score__number num"><span data-scrub-count="1448" data-from="0.6" data-to="0.8">1,448</span></p>
+                <p class="mn-score__ref"><strong>145% of the reference Mac</strong><span>3 min, 34 sec</span></p>
+              </div>
+            </div>
+            <ul class="mn-score__rows">
+              <li class="mn-grp mn-g1 i-cyan"><span class="mn-grp__icon"><svg><use href="#mn-g-cpu"/></svg></span><span class="mn-grp__name">Single Core<small>CoreMark, LZFSE, SHA-256 on one core</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="1793" data-from="0.04" data-to="0.16">1,793</span></span></li>
+              <li class="mn-grp mn-g2 i-cyan"><span class="mn-grp__icon"><svg><use href="#mn-g-cores"/></svg></span><span class="mn-grp__name">Multi Core<small>The same on all cores</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="1605" data-from="0.16" data-to="0.28">1,605</span></span></li>
+              <li class="mn-grp mn-g3 i-orange"><span class="mn-grp__icon"><svg><use href="#mn-g-gpu"/></svg></span><span class="mn-grp__name">GPU<small>FP32, FP16, bandwidth, SGEMM</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="1279" data-from="0.28" data-to="0.4">1,279</span></span></li>
+              <li class="mn-grp mn-g4 i-purple"><span class="mn-grp__icon"><svg><use href="#mn-g-memory"/></svg></span><span class="mn-grp__name">Memory<small>STREAM Copy, Scale, Add, Triad, latency</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="1195" data-from="0.4" data-to="0.52">1,195</span></span></li>
+            </ul>
+            <div class="mn-score__disk">
+              <p class="mn-score__disk-label">Scored on its own</p>
+              <div class="mn-grp mn-g5 i-green"><span class="mn-grp__icon"><svg><use href="#mn-g-disk"/></svg></span><span class="mn-grp__name">Disk<small>CrystalDiskMark profiles, 1 GiB file</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="1120" data-from="0.84" data-to="0.94">1,120</span></span></div>
+            </div>
+            <p class="mn-score__legend">Sample figures. 1,000 = reference Mac; the thin line in each bar marks it. The Score is the geometric mean of the four groups.</p>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animation: four bars fill one after another with sample figures: Single Core 1,793, Multi Core 1,605, GPU 1,279 and Memory 1,195, each against a line at 1,000 for the reference Mac. Their geometric mean gives a MacPocket Score of 1,448, 145 percent of the reference Mac, measured in 3 minutes 34 seconds. Last, the disk gets its own score of 1,120, outside the MacPocket Score.</p>
+    </section>
+
+    <section class="section alt bm-tests" id="tests" aria-labelledby="bm-tests-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="bm-tests-title">Every number in its own unit</h2>
+        <p class="intro">Each test says what it is like in daily use and how it compares with the run you pick: the previous one, or any run in History.</p>
+      </div>
+      <figure class="bm-crop">
+        <picture data-crop data-scheme="light"><source type="image/avif" srcset="/assets/benchmark-cpu-en-light-840.avif 840w, /assets/benchmark-cpu-en-light-1680.avif 1680w" sizes="(max-width: 734px) 840px, (max-width: 1120px) 87.5vw, 840px"><img src="/assets/benchmark-cpu-en-light.png" width="840" height="350" alt="The Performance page’s CPU card, single 1,793 and multi 1,605: CoreMark on one core 52,000 iterations per second and on all cores 318,000, LZFSE compression 410 and 2,900 MB/s, SHA-256 2,300 and 14,800 MB/s, each 7.5 percent ahead of the compared run." loading="lazy" decoding="async"></picture><picture data-crop data-scheme="dark"><source type="image/avif" srcset="/assets/benchmark-cpu-en-dark-840.avif 840w, /assets/benchmark-cpu-en-dark-1680.avif 1680w" sizes="(max-width: 734px) 840px, (max-width: 1120px) 87.5vw, 840px"><img src="/assets/benchmark-cpu-en-dark.png" width="840" height="350" alt="The Performance page’s CPU card, single 1,793 and multi 1,605: CoreMark on one core 52,000 iterations per second and on all cores 318,000, LZFSE compression 410 and 2,900 MB/s, SHA-256 2,300 and 14,800 MB/s, each 7.5 percent ahead of the compared run." loading="lazy" decoding="async"></picture>
+        <figcaption class="note">The Performance page’s CPU card. Figures are samples.</figcaption>
+      </figure>
+      <ul class="bm-groups wrap" data-reveal>
+        <li class="card bm-group"><span class="bm-group__icon i-cyan"><svg class="mn-icon"><use href="#mn-g-cpu"/></svg></span><h3 class="title">CPU</h3><p>EEMBC CoreMark, LZFSE compression and SHA-256, on one core and on all cores.</p></li>
+        <li class="card bm-group"><span class="bm-group__icon i-orange"><svg class="mn-icon"><use href="#mn-g-gpu"/></svg></span><h3 class="title">GPU</h3><p>FP32 and FP16 compute in TFLOPS, memory bandwidth and matrix multiplication (SGEMM).</p></li>
+        <li class="card bm-group"><span class="bm-group__icon i-purple"><svg class="mn-icon"><use href="#mn-g-memory"/></svg></span><h3 class="title">Memory</h3><p>STREAM Copy, Scale, Add and Triad, Triad on a single core, and random access latency.</p></li>
+        <li class="card bm-group"><span class="bm-group__icon i-green"><svg class="mn-icon"><use href="#mn-g-disk"/></svg></span><h3 class="title">Disk</h3><p>SEQ1M Q8T1, SEQ1M Q1T1, RND4K Q32T1 and RND4K Q1T1, read and write, on the internal drive and external ones.</p></li>
+      </ul>
+      <p class="note bm-tests__note wrap">Every run is kept in History with its date and duration, and can be exported. Why an external drive is slower than it should be (its link and the bottleneck) is shown in <a href="/disk-manager/">Disk Manager</a>.</p>
+    </section>
+
+    <section class="scene bm-stress" id="stress-test" data-scene aria-labelledby="bm-stress-title">
+      <div class="scene__stage">
+        <div class="layer bm-stress__layout">
+          <div class="bm-stress__text">
+            <h2 class="headline" id="bm-stress-title">A stress test that stops itself</h2>
+            <p class="intro">Load the CPU, GPU and memory for one minute up to an hour, and watch the hottest sensor, fan and system power while it runs. Stability then says whether the Mac held its pace.</p>
+            <p class="small bm-stress__foot">Stability is the slowest 10-second stretch divided by the fastest, the approach of 3DMark’s stress tests; 95 percent and above means no throttling.</p>
+            <p class="small bm-stress__foot">The test stops by itself if the Mac reaches a critical temperature, memory pressure starts or the battery drops below 10 percent. The memory load does not start at all while macOS is already under memory pressure.</p>
+          </div>
+          <div class="card bm-run" aria-hidden="true">
+            <div class="bm-run__head">
+              <p class="mn-card__title"><svg class="mn-icon"><use href="#mn-g-gauge"/></svg>Stress Test</p>
+              <p class="bm-run__time num">6:12</p>
+            </div>
+            <div class="bm-run__chart">
+              <div class="bm-run__plot"><svg class="bm-run__svg" viewBox="0 0 400 120" preserveAspectRatio="none">
+                <path class="bm-run__grid" d="M0 10.5H400M0 60.5H400M0 110.5H400"/>
+                <path class="bm-run__line i-cyan" d="M0 40 L16 14 L40 12 L80 13 L120 12 L160 13 L200 12 L240 14 L280 13 L320 13 L360 14 L400 13"/>
+                <path class="bm-run__line i-orange" d="M0 46 L16 18 L40 16 L80 17 L120 17 L160 18 L200 17 L240 18 L280 18 L320 19 L360 18 L400 18"/>
+                <path class="bm-run__line i-purple" d="M0 52 L16 22 L40 21 L80 21 L120 22 L160 21 L200 22 L240 22 L280 21 L320 22 L360 22 L400 22"/>
+                <path class="bm-run__brake" d="M399 0V120"/>
+              </svg><i class="bm-run__cover"></i></div>
+              <ul class="bm-run__axis"><li>100%</li><li>50%</li><li>0%</li></ul>
+            </div>
+            <ul class="bm-run__tiles">
+              <li><span>Hottest sensor</span><b class="num">78 °C</b></li>
+              <li><span>Fan</span><b class="num">2,400 RPM</b></li>
+              <li><span>System power</span><b class="num">38.0 W</b></li>
+              <li class="bm-run__battery"><span>Battery</span><b class="num"><span class="bm-vf">31%</span><span class="bm-vg">9%</span></b></li>
+            </ul>
+            <div class="bm-run__result">
+              <p class="bm-run__reason"><svg class="mn-icon"><use href="#mn-g-battery"/></svg><span><b>Low battery: stopped after 6 min, 12 sec</b>The test stopped after 6 min, 12 sec because the battery dropped below 10 percent.</span></p>
+              <ul class="bm-run__stability">
+                <li class="i-cyan"><span>CPU</span><b class="num">98.4%</b><em>Stable</em></li>
+                <li class="i-orange"><span>GPU</span><b class="num">97.1%</b><em>Stable</em></li>
+                <li class="i-purple"><span>Memory</span><b class="num">99.0%</b><em>Stable</em></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animation: a stress test on battery power. CPU, GPU and memory hold close to their best rate for six minutes while the hottest sensor reaches 78 °C, the fan 2,400 RPM and the system draws 38 watts. The battery falls from 31 to 9 percent; below 10 percent the test stops by itself: “Low battery: stopped after 6 min, 12 sec.” The result shows stability of 98.4 percent for the CPU, 97.1 for the GPU and 99.0 for memory, all Stable. Figures are samples.</p>
+    </section>
+    <nav class="next" aria-label="Next in Your Mac">
+      <a class="next__card t-power" href="/power/">
+        <span class="ptile ptile--md t-power" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-power"/></svg></span>
+        <span class="next__text"><span class="next__kicker">Next in Your Mac</span><span class="next__name">Power Center</span><span class="next__blurb">Battery, sleep, energy and fans</span></span>
+        <svg class="icon next__arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg>
+      </a>
+    </nav>
+  </main>
+  <footer class="foot">
+    <div class="foot__card">
+      <div class="foot__brand">
+        <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
+        <p class="foot__name">MacPocket</p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.4.2<!--/release:version--></a></p>
+      </div>
+      <nav class="foot__grid" aria-label="Footer">
+      <div class="foot__column">
+        <h2>Your Mac</h2>
+        <ul>
+          <li><a href="/monitor/">System Monitor</a></li>
+          <li><a href="/benchmark/" aria-current="page">Benchmark</a></li>
+          <li><a href="/power/">Power Center</a></li>
+          <li><a href="/stats-bar/">Stats Bar</a></li>
+        </ul>
+      </div>
+      <div class="foot__column">
+        <h2>Maintenance</h2>
+        <ul>
+          <li><a href="/disk-manager/">Disk Manager</a></li>
+          <li><a href="/disk-cleaner/">Disk Cleaner</a></li>
+          <li><a href="/space-map/">Space Map</a></li>
+          <li><a href="/applications/">Applications</a></li>
+          <li><a href="/tools/">Tools</a></li>
+          <li><a href="/developer/">Developer</a></li>
+        </ul>
+      </div>
+      <div class="foot__column">
+        <h2>Connection</h2>
+        <ul>
+          <li><a href="/network/">Network</a></li>
+          <li><a href="/ssh/">SSH Manager</a></li>
+        </ul>
+      </div>
+      <div class="foot__column">
+        <h2>Get MacPocket</h2>
+        <ul>
+          <li><a href="/download/">Download</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/releases">All releases</a></li>
+          <li><a href="/changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div class="foot__column">
+        <h2>Trust</h2>
+        <ul>
+          <li><a href="/privacy/">Privacy &amp; Trust</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">Security policy</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/docs/features/catalog.md">Feature catalog</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li>
+        </ul>
+      </div>
+      <div class="foot__column">
+        <h2>Open source</h2>
+        <ul>
+          <li><a href="https://github.com/doancan/MacPocket">Source code</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/issues">Issues</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/LICENSE">MIT License</a></li>
+        </ul>
+      </div>
+      </nav>
+      <div class="foot__base">
+        <p>© 2026 MacPocket contributors. Free and open source under the MIT License.</p>
+        <p><a class="foot__lang" href="/tr/performans/" hreflang="tr" lang="tr" data-lang="tr">Türkçe</a></p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

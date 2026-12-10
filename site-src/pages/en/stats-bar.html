@@ -1,0 +1,179 @@
+<!--page
+{
+  "title": "Mac menu bar stats: CPU, memory, AI quotas · MacPocket",
+  "description": "Seventeen modules, combined or separate, arranged by drag and drop, including AI quotas, weather and Bluetooth batteries.",
+  "headline": "The readings you choose, in the menu bar",
+  "intro": "Seventeen modules, combined or separate, arranged by drag and drop, including AI quotas, weather and Bluetooth batteries."
+}
+-->
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="sb-g-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
+      <symbol id="sb-g-spark" viewBox="0 0 24 24"><path d="M12 3.5c.8 4.2 2.3 5.7 6.5 6.5-4.2.8-5.7 2.3-6.5 6.5-.8-4.2-2.3-5.7-6.5-6.5 4.2-.8 5.7-2.3 6.5-6.5z"/></symbol>
+    </svg>
+
+    <section class="scene sb-hero" id="stats-bar" data-scene aria-labelledby="sb-hero-title">
+      <div class="scene__stage">
+        <div class="layer sb-hero__layout">
+          <div class="sb-hero__text">
+            <h2 class="headline" id="sb-hero-title">Each reading its own item, or all behind one icon</h2>
+            <p class="intro">Turn on the modules you want and they line up in the menu bar. Switch the layout to Grouped and the system readings fold into one compact icon; weather, AI quotas and the clock keep their own items.</p>
+          </div>
+          <div class="sb-desk" aria-hidden="true">
+            <div class="sb-desk__bar">
+              <span class="sb-desk__app">Finder</span>
+              <span class="sb-desk__items">
+                <span class="sb-desk__system">
+                  <span class="sb-desk__separate">
+                    <span class="sb-mb sb-i1"><small>CPU</small><b class="num">15%</b></span>
+                    <span class="sb-mb sb-i2"><small>RAM</small><b class="num">52%</b></span>
+                    <span class="sb-mb sb-mb--net sb-i3"><b class="num">↑ 301 KB/s</b><b class="num">↓ 3.8 MB/s</b></span>
+                    <span class="sb-mb sb-i4"><small>DISK</small><b class="num">399 GB</b></span>
+                    <span class="sb-mb sb-i5"><small>°C</small><b class="num">47</b></span>
+                  </span>
+                  <svg class="sb-dial" viewBox="0 0 28 18"><path class="sb-dial__arc" d="M3 16a11 11 0 0 1 22 0"/><path class="sb-dial__needle" d="M14 16 18 7.5"/><circle cx="14" cy="16" r="1.8"/></svg>
+                </span>
+                <span class="sb-mb sb-mb--icon sb-i6"><svg><use href="#sb-g-sun"/></svg><b class="num">18°</b></span>
+                <span class="sb-mb sb-mb--icon sb-i7"><svg><use href="#sb-g-spark"/></svg><b class="num">42%</b></span>
+                <span class="sb-mb sb-mb--clock sb-i8"><b>Tue 10:25</b></span>
+              </span>
+            </div>
+            <ol class="sb-steps">
+              <li class="sb-step sb-step--1">Modules turned on</li>
+              <li class="sb-step sb-step--2">Grouped</li>
+              <li class="sb-step sb-step--3">Separate</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animation: a menu bar fills item by item with CPU 15%, RAM 52%, network up and down speeds, free disk space 399 GB, a temperature of 47 °C, the weather 18°, AI quotas 42% and the clock. Switched to Grouped, the five system readings fold into one dial icon while weather, AI quotas and the clock stay. Switched back to Separate, every reading has its own item again. Figures are samples.</p>
+    </section>
+
+    <section class="section alt sb-editor" id="editor" aria-labelledby="sb-editor-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="sb-editor-title">Arrange it by drag and drop, style each item</h2>
+          <p class="intro">The Stats Bar page shows a live preview of your menu bar. Drag modules into the order you want, and give each one its value, look, label, symbol, color rule and decimals.</p>
+          <ul class="sb-facts">
+            <li><b>All items</b> sets text size, label, symbol, color, accent and decimals for every item at once.</li>
+            <li><b>Icons only</b> shows each item, and the tabs of the panel it opens, as just its symbol.</li>
+            <li><b>Panel options</b> choose the tab style, its height, the opening tab and which tabs appear.</li>
+          </ul>
+        </div>
+        <figure class="sb-crop">
+          {{crop:stats-bar-styles|The CPU item’s Appearance card in the Stats Bar editor, with eight styles: Value (selected), Mini graph, Vertical bar, Horizontal bar, Pie, Ring, Cores and Icon only, each previewing CPU 15%.}}
+          <figcaption class="note">Stats Bar › CPU, the Appearance card</figcaption>
+        </figure>
+      </div>
+
+      <div class="mn-try wrap" data-mn-statsbar>
+        <h3 class="title mn-try__title">Thresholds you can see</h3>
+        <p class="body mn-try__lead">Every module has its own warning and critical threshold. Cross one and the item turns orange or red. Try it with CPU.</p>
+        <div class="mn-bar mn-level--warning" data-mn-bar>
+          <div class="mn-bar__strip">
+            <span class="mn-bar__items mn-bar__items--separate" data-mn-separate>
+              <span class="mn-mb mn-mb--cpu"><span class="mn-mb__label">CPU</span><span class="mn-mb__value num" data-mn-cpu-text>82%</span></span>
+              <span class="mn-mb"><span class="mn-mb__label">RAM</span><span class="mn-mb__value num">52%</span></span>
+              <span class="mn-mb mn-mb--net"><span class="num">↑ 301 KB/s</span><span class="num">↓ 3.8 MB/s</span></span>
+              <span class="mn-mb mn-mb--plain num">47 °C</span>
+            </span>
+            <span class="mn-bar__items mn-bar__items--grouped" data-mn-grouped>
+              <svg class="mn-dial" viewBox="0 0 28 18" aria-hidden="true"><path class="mn-dial__arc" d="M3 16a11 11 0 0 1 22 0"/><path class="mn-dial__needle" d="M14 16 14 6.5"/><circle cx="14" cy="16" r="1.8"/></svg>
+            </span>
+            <span class="mn-mb mn-mb--plain mn-mb--clock">Tue 10:25</span>
+          </div>
+        </div>
+
+        <div class="mn-controls mn-needs-js">
+          <div class="segmented" role="group" aria-label="Layout">
+            <button type="button" data-mn-layout="separate" aria-pressed="true">Separate</button>
+            <button type="button" data-mn-layout="grouped" aria-pressed="false">Grouped</button>
+          </div>
+          <div class="mn-slider">
+            <label for="mn-cpu-load">CPU load</label>
+            <input id="mn-cpu-load" type="range" min="0" max="100" step="1" value="82" aria-describedby="mn-cpu-status" data-mn-cpu>
+            <output aria-live="off" class="num" for="mn-cpu-load" data-mn-cpu-output>82%</output>
+          </div>
+        </div>
+
+        <div class="mn-scale" aria-hidden="true">
+          <div class="mn-scale__track"><i class="mn-scale__zone mn-scale__zone--warn"></i><i class="mn-scale__zone mn-scale__zone--crit"></i><i class="mn-scale__marker"></i></div>
+          <div class="mn-scale__ticks"><span class="mn-scale__tick mn-scale__tick--warn">Warning 70%</span><span class="mn-scale__tick mn-scale__tick--crit">Critical 90%</span></div>
+        </div>
+        <p class="small mn-try__status" id="mn-cpu-status" role="status" data-mn-cpu-status data-normal="At {value}, CPU is below its warning threshold and keeps the menu bar’s color." data-warning="At {value}, CPU is at or above its warning threshold, so the item turns orange." data-critical="At {value}, CPU is at or above its critical threshold, so the item turns red.">At 82%, CPU is at or above its warning threshold, so the item turns orange.</p>
+        <p class="note mn-try__note">CPU’s default thresholds are 70% and 90%; each module keeps its own. In Grouped, the system readings share one icon, here a dial, and modules like the clock keep their own item.</p>
+      </div>
+    </section>
+
+    <section class="section sb-modules" id="modules" aria-labelledby="sb-modules-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="sb-modules-title">Seventeen modules</h2>
+        <p class="intro">Six read the Mac itself and can share the grouped icon. The rest always keep their own item, and each opens a panel of its own.</p>
+      </div>
+      <div class="sb-panels wrap">
+        <figure class="sb-panel">
+          {{crop:stats-bar-weather|The Weather panel for Sample City: 17 °C and partly cloudy, humidity, wind and pressure, an hourly forecast from 08 to 14 and a five-day forecast, with the chosen source at the bottom.}}
+          <figcaption class="sb-panel__text"><span class="title">Weather</span><span class="body">A forecast for the place you choose: current conditions, hours ahead and five days, from a source you pick.</span></figcaption>
+        </figure>
+        <figure class="sb-panel">
+          {{crop:stats-bar-bluetooth|The Bluetooth batteries panel: Studio Earbuds left 82%, right 31%, case 12% with a low-battery mark, a trackpad at 14%, a wireless mouse at 57% and charging, a keyboard at 73%.}}
+          <figcaption class="sb-panel__text"><span class="title">Bluetooth batteries</span><span class="body">Charge levels for your Bluetooth accessories, earbuds shown as left, right and case, with a mark when one runs low. Accessory names are samples.</span></figcaption>
+        </figure>
+      </div>
+      <div class="sb-groups wrap">
+        <div class="sb-group">
+          <h3 class="title">The Mac itself</h3>
+          <ul class="sb-list">
+            <li><b>CPU</b><span>Total, user or system usage, or the one-minute load average.</span></li>
+            <li><b>GPU</b><span>Usage, renderer load or GPU memory.</span></li>
+            <li><b>Memory</b><span>Memory used or free, pressure or swap.</span></li>
+            <li><b>Disk</b><span>Free space, the share used, activity or read and write speed.</span></li>
+            <li><b>Network</b><span>Upload and download speed, ping or Wi-Fi signal.</span></li>
+            <li><b>Power &amp; Fans</b><span>Battery, time left, power draw, fan speed, thermal state or a sensor’s temperature.</span></li>
+          </ul>
+        </div>
+        <div class="sb-group">
+          <h3 class="title">Their own item</h3>
+          <ul class="sb-list">
+            <li><b>Overview</b><span>The health score in the bar, the Mac’s readings in its panel.</span></li>
+            <li><b>Health</b><span>One health verdict, the same one Overview gives.</span></li>
+            <li><b>Weather</b><span>A forecast panel with hourly detail and a choice of sources, several of them without an API key.</span></li>
+            <li><b>AI Quotas</b><span>Session and weekly quotas for Claude, Codex and Grok accounts.</span></li>
+            <li><b>Bluetooth batteries</b><span>AirPods left, right and case, Logitech devices, a low-battery alert.</span></li>
+            <li><b>Keep Awake</b><span>Start and stop it from the menu bar. <!--if:power--><a href="{{url:power}}#keep-awake">Keep Awake on the Power page</a><!--/if:power--></span></li>
+            <li><b>Brightness and night mode</b><span>Display brightness, and night mode on a sunrise and sunset schedule.</span></li>
+            <li><b>Clock</b><span>Date and time in the format you pick.</span></li>
+            <li><b>Clipboard</b><span>Opens Clipboard History. <!--if:tools-desktop--><a href="{{url:tools-desktop}}">Clipboard History in Desktop and Productivity</a><!--/if:tools-desktop--></span></li>
+            <li><b>Events</b><span>Sleep and wake, network drops, heat, memory pressure and disks coming and going, in order.</span></li>
+            <li><b>Launcher</b><span>Favorite apps, folders, files and web addresses, one click away.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt dv-ai" id="ai-quotas" aria-labelledby="dv-ai-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="dv-ai-title">Claude, Codex and Grok limits in the menu bar</h2>
+          <p class="intro">Session and weekly quotas for several accounts per provider, with a floating panel and alerts at your thresholds. <strong>MacPocket uses the sign-ins the providers’ command-line tools already made, and sends each token only to that provider.</strong></p>
+          <p class="note">Subscription quotas are shown; API spending may differ.</p>
+        </div>
+        <div class="card dv-quota" data-scrub>
+          <div class="dv-acct dv-acct--low">
+            <p class="dv-acct__head"><span class="dv-acct__name">Personal<span>Claude</span></span><span class="dv-acct__alert">Quota running low</span></p>
+            <div class="dv-meters">
+              <div class="dv-meter dv-meter--a"><p class="dv-meter__top"><span>Session</span><b class="num"><span data-scrub-count="28" data-from="0.2" data-to="0.7">28</span>%</b></p><span class="dv-meter__track"><i class="dv-meter__fill"></i><i class="dv-meter__fill dv-meter__fill--warn"></i></span><p class="dv-meter__reset">Resets in 2 hr, 13 min</p></div>
+              <div class="dv-meter dv-meter--b"><p class="dv-meter__top"><span>Weekly</span><b class="num"><span data-scrub-count="59" data-from="0.2" data-to="0.7">59</span>%</b></p><span class="dv-meter__track"><i class="dv-meter__fill"></i></span><p class="dv-meter__reset">Resets in 3 days</p></div>
+            </div>
+          </div>
+          <div class="dv-acct">
+            <p class="dv-acct__head"><span class="dv-acct__name">Work<span>Codex / ChatGPT</span></span></p>
+            <div class="dv-meters">
+              <div class="dv-meter dv-meter--c"><p class="dv-meter__top"><span>Session</span><b class="num"><span data-scrub-count="82" data-from="0.2" data-to="0.7">82</span>%</b></p><span class="dv-meter__track"><i class="dv-meter__fill"></i></span><p class="dv-meter__reset">Resets in 4 hr, 40 min</p></div>
+              <div class="dv-meter dv-meter--d"><p class="dv-meter__top"><span>Weekly</span><b class="num"><span data-scrub-count="91" data-from="0.2" data-to="0.7">91</span>%</b></p><span class="dv-meter__track"><i class="dv-meter__fill"></i></span><p class="dv-meter__reset">Resets in 5 days</p></div>
+            </div>
+          </div>
+          <p class="dv-quota__foot small">Percentages show the quota remaining; you can switch to quota used. The first three checked accounts appear in the menu bar, and every account is in the panel.</p>
+          <p class="visually-hidden">Animation: the quota remaining for two accounts fills in to its current value. The Personal Claude session falls to 28%, below its threshold, and turns amber with the label Quota running low.</p>
+        </div>
+      </div>
+    </section>

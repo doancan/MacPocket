@@ -1,0 +1,85 @@
+/* Generated from site-src/styles/53-tools-input-devices.css by scripts/site/build-changelog.py; edit that, not this. */
+/* ---- page: Tools › Input and Devices ------------------------------------------------------------------------- */
+/* The cable scene (.cables, .cb-*, .unplug) came from Disk & Cleanup, the rest (tl-) from the Tools page. The cable
+   and the gesture map are scrubbed as they pass; the mouse cards are static. */
+
+.tl-head { max-width: 760px; }
+.tl-head .intro { margin-top: 18px; }
+.tl-crop { margin-top: 24px; }
+.tl-crop [data-crop], .tl-crop picture { display: block; }
+.tl-crop img { display: block; max-width: 100%; height: auto; border-radius: var(--radius-m); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
+@media (max-width: 734px) { .tl-crop img { width: auto; max-width: none; } }
+
+/* ---- USB & Thunderbolt: a dock and what depends on it ------------------------------------------------------ */
+
+.cables { --p: 1; width: var(--content); margin: 56px auto 0; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; align-items: center; }
+@media (prefers-reduced-motion: no-preference) { .js .cables { --p: 0; } }
+.cables__svg { width: 100%; height: auto; font-family: var(--font); }
+.cables__svg text { fill: var(--art-ink); font-size: 19px; letter-spacing: -.01em; }
+.cb-mac rect, .cb-mac path { fill: var(--art-2); }
+.cb-mac .cb-screen { fill: var(--art-bg); }
+.cb-cable { fill: none; stroke: var(--art-3); stroke-width: 4; stroke-linecap: round; }
+.cb-dock rect { fill: var(--art-2); stroke: var(--art-3); }
+.cb-line { fill: none; stroke: var(--art-3); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--k)); }
+.cb-line--1, .cb-node--1 { --k: clamp(0, (var(--p) - .1) / .2, 1); }
+.cb-line--2, .cb-node--2 { --k: clamp(0, (var(--p) - .16) / .2, 1); }
+.cb-line--3, .cb-node--3 { --k: clamp(0, (var(--p) - .22) / .2, 1); }
+.cb-line--4, .cb-node--4 { --k: clamp(0, (var(--p) - .28) / .2, 1); }
+.cb-line--5, .cb-node--5 { --k: clamp(0, (var(--p) - .34) / .2, 1); }
+.cb-node { opacity: var(--k); transform: translateX(calc((1 - var(--k)) * -24px)); }
+.cb-node rect { fill: var(--art-1); stroke: var(--art-2); }
+.cb-node__state { fill: var(--art-ink-2) !important; font-size: 15px !important; }
+.cb-node--busy rect { stroke: var(--art-review); stroke-opacity: clamp(0, (var(--p) - .6) / .1, 1); stroke-width: 2; }
+.cb-node--busy .cb-node__state { fill: var(--review) !important; }
+.unplug { padding: 28px; }
+.unplug > * + * { margin-top: 12px; }
+.unplug__title { font-size: 21px; font-weight: 600; }
+.unplug__device { font-size: 14px; color: var(--fg-2); }
+.unplug__alert { padding: 12px 14px; border-radius: var(--radius-s); background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--fg); font-size: 15px; box-shadow: inset 3px 0 0 var(--danger); }
+.unplug__list { font-size: 15px; }
+.unplug__list li { padding: 7px 0; border-top: 1px solid var(--line); }
+.tl-cab__ports { margin-top: 72px; }
+.tl-cab__caption { max-width: 40em; color: var(--fg-2); font-size: 17px; line-height: 1.5; }
+@media (max-width: 1068px) { .cables { grid-template-columns: minmax(0, 1fr); } }
+/* On a phone the drawing would be too small to read; the panel beside it says the same. */
+@media (max-width: 734px) { .cables__svg { display: none; } .unplug { padding: 22px; } }
+
+/* ---- Trackpad: the gesture map ---------------------------------------------------------------------------- */
+
+.tl-gmap { --p: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
+@media (prefers-reduced-motion: no-preference) { .js .tl-gmap { --p: 0; } }
+.tl-gm { display: grid; grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; gap: 2px 18px; padding: 16px 20px 16px 16px; }
+.tl-gm__art { grid-row: 1 / 3; width: 104px; height: auto; }
+.tl-gm__pad { fill: var(--art-1); stroke: var(--art-2); stroke-width: 1.5; }
+.tl-gm__f { fill: color-mix(in srgb, var(--tint) 30%, transparent); stroke: var(--tint); stroke-width: 2; }
+.tl-gm__m { fill: none; stroke: var(--tint); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.tl-gm__name { align-self: end; color: var(--fg-2); font-size: 14px; }
+.tl-gm__act { align-self: start; font-size: 17px; font-weight: 600; line-height: 1.3; }
+/* Each gesture takes its action in turn; the drawings and names stay readable throughout. */
+.tl-gm--1 { --n: 0; } .tl-gm--2 { --n: 1; } .tl-gm--3 { --n: 2; } .tl-gm--4 { --n: 3; } .tl-gm--5 { --n: 4; } .tl-gm--6 { --n: 5; }
+.tl-gm { --k: clamp(0, (var(--p) - .15 - var(--n) * .08) / .1, 1); }
+.tl-gm__act { opacity: var(--k); transform: translateX(calc((1 - var(--k)) * -8px)); }
+.tl-gm__m { opacity: var(--k); }
+.tl-pad__note { margin-top: 20px; }
+@media (max-width: 1068px) { .tl-gmap { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 734px) { .tl-gmap { grid-template-columns: minmax(0, 1fr); gap: 10px; } .tl-gm { grid-template-columns: 84px minmax(0, 1fr); } .tl-gm__art { width: 84px; } }
+
+/* ---- Mouse and Close Protection ------------------------------------------------------------------------------ */
+
+.tl-in__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 48px; }
+.tl-in__card { display: flex; flex-direction: column; padding: 28px; }
+.tl-in__card h3 { margin-top: 20px; font-size: 21px; font-weight: 600; }
+.tl-in__card p { margin-top: 8px; color: var(--fg-2); font-size: 16px; line-height: 1.55; }
+.tl-in__icon { width: 64px; height: 64px; fill: none; stroke: var(--tint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tl-guard { position: relative; display: grid; place-items: center; width: 120px; height: 120px; }
+.tl-guard__ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.tl-guard__base, .tl-guard__fill { fill: none; stroke-width: 8; }
+.tl-guard__base { stroke: var(--art-1); }
+.tl-guard__fill { stroke: var(--tint); stroke-linecap: round; stroke-dasharray: .72 1; }
+.tl-guard__cap {
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--radius-m); background: var(--bg); color: var(--fg);
+  font: 600 20px/1 var(--font); box-shadow: 0 0 0 1px var(--line), 0 3px 0 var(--art-3);
+}
+@media (max-width: 734px) { .tl-in__grid { grid-template-columns: minmax(0, 1fr); gap: 12px; } .tl-in__card { padding: 22px; } }
+
+.tl-in__card:target, .tl-gm:target { box-shadow: 0 0 0 2px var(--tint); }

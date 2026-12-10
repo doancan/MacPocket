@@ -1,0 +1,209 @@
+<!--page
+{
+  "title": "Mac tools: window switcher, volume mixer, clipboard · MacPocket",
+  "description": "26 Mac tools on one searchable page, in four groups: desktop, display and sound, input and devices, and the system chores macOS keeps out of sight."
+}
+-->
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="t-bolt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M13 6.5 9 13h3.5L11 17.5l4-6.5h-3.5z"/></symbol>
+      <symbol id="t-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M12 12.5v3l2 1.2"/></symbol>
+      <symbol id="t-camera" viewBox="0 0 24 24"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="t-clean" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M9 20h6M12 16.5V20M14.5 7.5l.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9z"/></symbol>
+      <symbol id="t-clipboard" viewBox="0 0 24 24"><rect x="5.5" y="5" width="13" height="15.5" rx="2"/><path d="M9 5V3.5h6V5M9 11h6M9 14.5h4"/></symbol>
+      <symbol id="t-command" viewBox="0 0 24 24"><path d="M9 9h6v6H9zM9 9H7a2 2 0 1 1 2-2zM15 9V7a2 2 0 1 1 2 2zM15 15h2a2 2 0 1 1-2 2zM9 15v2a2 2 0 1 1-2-2z"/></symbol>
+      <symbol id="t-display" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></symbol>
+      <symbol id="t-dock" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><rect x="6.5" y="14" width="11" height="3" rx="1.5"/></symbol>
+      <symbol id="t-everyday" viewBox="0 0 24 24"><path d="M9 4.5c-2 0-2.5 1-2.5 3V9c0 1.5-.8 2.5-2 3 1.2.5 2 1.5 2 3v1.5c0 2 .5 3 2.5 3M15 4.5c2 0 2.5 1 2.5 3V9c0 1.5.8 2.5 2 3-1.2.5-2 1.5-2 3v1.5c0 2-.5 3-2.5 3"/></symbol>
+      <symbol id="t-grab" viewBox="0 0 24 24"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M8.5 10h7M8.5 13.5h5"/></symbol>
+      <symbol id="t-hand" viewBox="0 0 24 24"><path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5V5a1.5 1.5 0 0 1 3 0v6M14 11V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-.5a5 5 0 0 1-4-2l-2.7-3.7a1.4 1.4 0 0 1 2.2-1.7L8 14"/></symbol>
+      <symbol id="t-layout" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M12 5v14"/></symbol>
+      <symbol id="t-menubar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9.5h17M12.5 7.2h1.5M15.5 7.2h1.5"/></symbol>
+      <symbol id="t-mixer" viewBox="0 0 24 24"><path d="M6 4v16M12 4v16M18 4v16M4 14h4M10 8h4M16 12h4"/></symbol>
+      <symbol id="t-mouse" viewBox="0 0 24 24"><rect x="6.5" y="3.5" width="11" height="17" rx="5.5"/><path d="M12 7v3"/></symbol>
+      <symbol id="t-plug" viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4M7 7.5h10v3a5 5 0 0 1-10 0zM12 15.5v5"/></symbol>
+      <symbol id="t-power" viewBox="0 0 24 24"><path d="M12 3.5v8M7.5 6.5a7 7 0 1 0 9 0"/></symbol>
+      <symbol id="t-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/></symbol>
+      <symbol id="t-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
+      <symbol id="t-shelf" viewBox="0 0 24 24"><path d="M4 13.5h4l1.5 2.5h5l1.5-2.5h4M4 13.5V18a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 18v-4.5M4 13.5 6.5 5h11l2.5 8.5"/></symbol>
+      <symbol id="t-snowflake" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2"/></symbol>
+      <symbol id="t-speaker" viewBox="0 0 24 24"><rect x="6.5" y="3.5" width="11" height="17" rx="2.5"/><circle cx="12" cy="14" r="3"/><path d="M12 7.5h.01"/></symbol>
+      <symbol id="t-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/></symbol>
+      <symbol id="t-switcher" viewBox="0 0 24 24"><rect x="8.5" y="3.5" width="12" height="10" rx="2"/><path d="M8.5 6.5h12M15.5 16.5v1.5a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2h3"/></symbol>
+      <symbol id="t-terminal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m7.5 10 2.5 2-2.5 2M12 14.5h4"/></symbol>
+      <symbol id="t-trackpad" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="8.5" cy="12" r="1.4"/><path d="M12 12h5.5M15.5 9.8l2 2.2-2 2.2"/></symbol>
+      <symbol id="t-wrench" viewBox="0 0 24 24"><path d="M14.5 4.5a4.5 4.5 0 0 0-4 6.3l-6 6a1.6 1.6 0 0 0 2.3 2.3l6-6a4.5 4.5 0 0 0 6.2-4.1l-2.6 2.6-2.6-.7-.7-2.6z"/></symbol>
+    </svg>
+
+    <section class="scene tl-hero" id="top" data-scene aria-labelledby="tl-hero-title">
+      <div class="scene__stage">
+        <div class="layer tl-hero__head">
+          <span class="ptile ptile--lg t-tools" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools"/></svg></span>
+          <p class="phead__name">Tools</p>
+          <h1 class="phead__title tl-hero__title" id="tl-hero-title">26 tools, one searchable page</h1>
+          <p class="phead__intro">Four groups, the way the app’s Tools page arranges them. Type a few letters and the tool is there.</p>
+        </div>
+        <div class="layer tl-app" aria-hidden="true">
+          <div class="tl-app__bar">
+            <p class="tl-find"><svg class="tl-find__icon"><use href="#t-search"/></svg><span class="tl-find__ph">Search tools</span><span class="tl-find__q"><i class="n1">t</i><i class="n2">r</i><i class="n3">a</i><i class="n4">c</i><i class="n5">k</i><i class="n6">p</i><i class="n7">a</i><i class="n8">d</i></span></p>
+            <p class="tl-app__count"><span class="n0 e2">26 tools</span><span class="n2 e4">6 tools</span><span class="n4 e6">2 tools</span><span class="n6 is-final">1 tool</span></p>
+          </div>
+          <div class="tl-board">
+          <div class="tl-hg t-tools-desktop is-empty n6">
+            <p class="tl-hg__head">Desktop and Productivity <span>8</span></p>
+            <ul>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-everyday"/></svg><span>Everyday Tools</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-menubar"/></svg><span>Menu Bar Organizer</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-dock"/></svg><span>Dock Previews</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-shelf"/></svg><span>File Shelf</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-command"/></svg><span>Command Bar</span></li>
+            <li class="tl-t n6"><svg class="tl-ico"><use href="#t-clipboard"/></svg><span>Clipboard History</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-layout"/></svg><span>Window Layout</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-switcher"/></svg><span>Window Switcher</span></li>
+            </ul>
+          </div>
+          <div class="tl-hg t-tools-display-sound is-empty n4">
+            <p class="tl-hg__head">Display and Sound <span>8</span></p>
+            <ul>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-display"/></svg><span>Display Settings</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-camera"/></svg><span>Screenshot</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-record"/></svg><span>Screen Recording</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-grab"/></svg><span>Grab from Screen</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-mixer"/></svg><span>Volume Mixer</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-speaker"/></svg><span>Sound Output</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-sun"/></svg><span>Display Brightness</span></li>
+            <li class="tl-t n4"><svg class="tl-ico"><use href="#t-clean"/></svg><span>Screen Cleaning Mode</span></li>
+            </ul>
+          </div>
+          <div class="tl-hg t-tools-input-devices">
+            <p class="tl-hg__head">Input and Devices <span>4</span></p>
+            <ul>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-plug"/></svg><span>USB &amp; Thunderbolt</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-mouse"/></svg><span>Mouse</span></li>
+            <li class="tl-t n0 is-hit"><svg class="tl-ico"><use href="#t-trackpad"/></svg><span>Trackpad</span></li>
+            <li class="tl-t n4"><svg class="tl-ico"><use href="#t-hand"/></svg><span>Close Protection</span></li>
+            </ul>
+          </div>
+          <div class="tl-hg t-tools-system is-empty n4">
+            <p class="tl-hg__head">System and Maintenance <span>6</span></p>
+            <ul>
+            <li class="tl-t n4"><svg class="tl-ico"><use href="#t-bolt"/></svg><span>Quick Actions</span></li>
+            <li class="tl-t n4"><svg class="tl-ico"><use href="#t-wrench"/></svg><span>Maintenance</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-power"/></svg><span>Startup Items</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-calendar"/></svg><span>Power Schedule</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-terminal"/></svg><span>Hidden Settings</span></li>
+            <li class="tl-t n2"><svg class="tl-ico"><use href="#t-snowflake"/></svg><span>App Freezer</span></li>
+            </ul>
+          </div>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animation: the app’s Tools page lists all 26 tools in four groups. The word “trackpad” is typed into its search field letter by letter, and the list narrows from 26 tools to 6, then 2, then one: Trackpad, in Input and Devices.</p>
+    </section>
+
+    <section class="section tl-doors" id="groups" aria-labelledby="tl-doors-title">
+      <div class="wrap">
+        <h2 class="headline" id="tl-doors-title">Four groups, one page each</h2>
+        <p class="intro tl-doors__intro">Each group has its own page with the tools at work.</p>
+        <ul class="tl-doors__grid">
+        <li class="card tl-door t-tools-desktop">
+          <span class="ptile ptile--md t-tools-desktop" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-desktop"/></svg></span>
+          <h3 class="tl-door__name"><a href="{{url:tools-desktop}}">Desktop and Productivity</a></h3>
+          <p class="tl-door__count">8 tools</p>
+          <p class="tl-door__line">Window Switcher, Clipboard History, Menu Bar Organizer and eleven offline utilities.</p>
+          <p class="tl-door__go" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></p>
+        </li>
+        <li class="card tl-door t-tools-display-sound">
+          <span class="ptile ptile--md t-tools-display-sound" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-display-sound"/></svg></span>
+          <h3 class="tl-door__name"><a href="{{url:tools-display-sound}}">Display and Sound</a></h3>
+          <p class="tl-door__count">8 tools</p>
+          <p class="tl-door__line">A volume for every app, Grab from Screen, display modes, screenshots and recording.</p>
+          <p class="tl-door__go" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></p>
+        </li>
+        <li class="card tl-door t-tools-input-devices">
+          <span class="ptile ptile--md t-tools-input-devices" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-input-devices"/></svg></span>
+          <h3 class="tl-door__name"><a href="{{url:tools-input-devices}}">Input and Devices</a></h3>
+          <p class="tl-door__count">4 tools</p>
+          <p class="tl-door__line">What a USB or Thunderbolt cable takes with it, trackpad gestures and mouse buttons.</p>
+          <p class="tl-door__go" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></p>
+        </li>
+        <li class="card tl-door t-tools-system">
+          <span class="ptile ptile--md t-tools-system" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-system"/></svg></span>
+          <h3 class="tl-door__name"><a href="{{url:tools-system}}">System and Maintenance</a></h3>
+          <p class="tl-door__count">6 tools</p>
+          <p class="tl-door__line">Hidden Settings, Startup Items, maintenance tasks and App Freezer.</p>
+          <p class="tl-door__go" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></p>
+        </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section alt tl-all" id="all" aria-labelledby="tl-all-title">
+      <div class="wrap">
+        <h2 class="headline" id="tl-all-title">All 26 tools</h2>
+        <p class="intro tl-all__intro">The Tools page in the app, in its own order. Search in English or Turkish.</p>
+      </div>
+      <div class="tl-index wrap" data-tool-index>
+        <div class="tl-index__bar needs-js">
+          <label class="tl-index__search">
+            <svg aria-hidden="true"><use href="#t-search"/></svg>
+            <span class="visually-hidden">Search tools</span>
+            <input type="search" placeholder="Search tools, for example mixer" autocomplete="off" spellcheck="false" data-tool-search>
+          </label>
+          <div class="segmented" role="group" aria-label="Category">
+            <button type="button" data-tool-category="all" aria-pressed="true">All</button>
+            <button type="button" data-tool-category="desk" aria-pressed="false">Desktop and Productivity</button>
+            <button type="button" data-tool-category="media" aria-pressed="false">Display and Sound</button>
+            <button type="button" data-tool-category="input" aria-pressed="false">Input and Devices</button>
+            <button type="button" data-tool-category="system" aria-pressed="false">System and Maintenance</button>
+          </div>
+        </div>
+        <p class="small tl-index__status" role="status" data-tool-status data-template="{count} tools shown" data-template-one="1 tool shown" data-template-none="No tool matches “{query}”. Try a word such as window, volume or screen." data-template-none-category="No tool in this category matches “{query}”. Choose All to search every tool.">26 tools shown</p>
+
+        <section class="tl-group t-tools-desktop" data-tool-group="desk" aria-labelledby="g-desk">
+          <h3 class="tl-group__head" id="g-desk">Desktop and Productivity <span>8</span></h3>
+          <ul class="tl-group__list">
+            <li data-tool data-keywords="Pratik Araçlar json base64 url jwt hash sha uuid password token unix time diff qr wifi case converter camelcase offline developer"><svg class="tl-ico" aria-hidden="true"><use href="#t-everyday"/></svg><div><a href="{{url:tools-desktop}}#everyday-tools">Everyday Tools</a><p>JSON, Base64, URL, JWT, hashes, UUIDs, passwords, Unix time, text diff and QR codes; works offline.</p></div></li>
+            <li data-tool data-keywords="Menü Çubuğu Düzenleyici menu bar icons hide status items bartender"><svg class="tl-ico" aria-hidden="true"><use href="#t-menubar"/></svg><div><a href="{{url:tools-desktop}}#menu-bar-organizer">Menu Bar Organizer</a><p>Arrange, hide, and reopen other apps’ menu bar items.</p></div></li>
+            <li data-tool data-keywords="Dock Önizlemeleri dock preview hover windows thumbnails"><svg class="tl-ico" aria-hidden="true"><use href="#t-dock"/></svg><div><a href="{{url:tools-desktop}}#dock-previews">Dock Previews</a><p>Hover over a Dock icon to preview, select, and arrange the app’s windows.</p></div></li>
+            <li data-tool data-keywords="Dosya Rafı shelf drag drop files stash"><svg class="tl-ico" aria-hidden="true"><use href="#t-shelf"/></svg><div><a href="{{url:tools-desktop}}#file-shelf">File Shelf</a><p>Collect files, text, and links, then drag them together to other apps.</p></div></li>
+            <li data-tool data-keywords="Komut Çubuğu launcher spotlight search command palette"><svg class="tl-ico" aria-hidden="true"><use href="#t-command"/></svg><div><a href="{{url:tools-desktop}}#command-bar">Command Bar</a><p>Tools, apps, windows and the clipboard in one search; open it from anywhere with a shortcut.</p></div></li>
+            <li data-tool data-keywords="Pano Geçmişi clipboard copy paste plain text pin utm tracking links"><svg class="tl-ico" aria-hidden="true"><use href="#t-clipboard"/></svg><div><a href="{{url:tools-desktop}}#clipboard-history">Clipboard History</a><p>Search what you copied, pin it, paste as plain text and strip tracking parameters from links.</p></div></li>
+            <li data-tool data-keywords="Pencere Yerleşimi window snap tile halves quarters thirds rectangle resize"><svg class="tl-ico" aria-hidden="true"><use href="#t-layout"/></svg><div><a href="{{url:tools-desktop}}#window-layout">Window Layout</a><p>Snap windows to halves, quarters, thirds or another display with shortcuts; customize gaps and shortcuts.</p></div></li>
+            <li data-tool data-keywords="Pencere Geçişi alt tab cmd tab option tab window switcher previews"><svg class="tl-ico" aria-hidden="true"><use href="#t-switcher"/></svg><div><a href="{{url:tools-desktop}}#window-switcher">Window Switcher</a><p>Switch between open windows from the keyboard.</p></div></li>
+          </ul>
+        </section>
+        <section class="tl-group t-tools-display-sound" data-tool-group="media" aria-labelledby="g-media">
+          <h3 class="tl-group__head" id="g-media">Display and Sound <span>8</span></h3>
+          <ul class="tl-group__list">
+            <li data-tool data-keywords="Ekran Ayarları display resolution refresh rate hidpi scaling mirroring monitor"><svg class="tl-ico" aria-hidden="true"><use href="#t-display"/></svg><div><a href="{{url:tools-display-sound}}#display-settings">Display Settings</a><p>Resolution, refresh rate, main display and mirroring; hidden sharp HiDPI modes included, confirmed within 15 s.</p></div></li>
+            <li data-tool data-keywords="Ekran Görüntüsü screenshot capture markup annotate"><svg class="tl-ico" aria-hidden="true"><use href="#t-camera"/></svg><div><a href="{{url:tools-display-sound}}#screenshot">Screenshot</a><p>Capture an area, a window or the full screen; copy, save or drag from the preview; mark up with arrow, highlighter, pixelate and text.</p></div></li>
+            <li data-tool data-keywords="Ekran Kaydı screen recording video record audio microphone"><svg class="tl-ico" aria-hidden="true"><use href="#t-record"/></svg><div><a href="{{url:tools-display-sound}}#screen-recording">Screen Recording</a><p>Record the screen with system audio and the microphone; start with a shortcut, stop from the glass indicator.</p></div></li>
+            <li data-tool data-keywords="Ekrandan Al ocr text recognition qr code color picker eyedropper hex"><svg class="tl-ico" aria-hidden="true"><use href="#t-grab"/></svg><div><a href="{{url:tools-display-sound}}#grab-from-screen">Grab from Screen</a><p>Read text on screen, decode QR codes, take colors as HEX/RGB/HSL/SwiftUI; all on this Mac, with shortcuts.</p></div></li>
+            <li data-tool data-keywords="Ses Mikseri volume mixer per app audio boost mute sound"><svg class="tl-ico" aria-hidden="true"><use href="#t-mixer"/></svg><div><a href="{{url:tools-display-sound}}#volume-mixer">Volume Mixer</a><p>Set each app’s volume separately, mute it or boost it up to 150%; no driver needed.</p></div></li>
+            <li data-tool data-keywords="Ses Çıkışı sound output audio device headphones speakers switch"><svg class="tl-ico" aria-hidden="true"><use href="#t-speaker"/></svg><div><a href="{{url:tools-display-sound}}#sound-output">Sound Output</a><p>Switch between speakers, headphones and monitor with a shortcut; the volume drops by itself when headphones disconnect.</p></div></li>
+            <li data-tool data-keywords="Ekran Parlaklığı brightness external monitor ddc dim"><svg class="tl-ico" aria-hidden="true"><use href="#t-sun"/></svg><div><a href="{{url:tools-display-sound}}#display-brightness">Display Brightness</a><p>Adjust external monitors with the keyboard’s brightness keys: the real backlight over DDC, software dimming on displays without it.</p></div></li>
+            <li data-tool data-keywords="Ekran Temizleme Modu screen cleaning wipe black out keyboard lock"><svg class="tl-ico" aria-hidden="true"><use href="#t-clean"/></svg><div><a href="{{url:tools-display-sound}}#screen-cleaning-mode">Screen Cleaning Mode</a><p>Black out your displays briefly and block stray input inside MacPocket. Exit with Escape or a two-second press.</p></div></li>
+          </ul>
+        </section>
+        <section class="tl-group t-tools-input-devices" data-tool-group="input" aria-labelledby="g-input">
+          <h3 class="tl-group__head" id="g-input">Input and Devices <span>4</span></h3>
+          <ul class="tl-group__list">
+            <li data-tool data-keywords="USB ve Thunderbolt usb thunderbolt cable devices link speed power unplug eject"><svg class="tl-ico" aria-hidden="true"><use href="#t-plug"/></svg><div><a href="{{url:tools-input-devices}}#usb-thunderbolt">USB &amp; Thunderbolt</a><p>See connected devices, their link speeds and power, and what a cable takes with it before you unplug it.</p></div></li>
+            <li data-tool data-keywords="Fare mouse buttons scroll wheel acceleration pointer speed"><svg class="tl-ico" aria-hidden="true"><use href="#t-mouse"/></svg><div><a href="{{url:tools-input-devices}}#mouse">Mouse</a><p>Assign actions to side buttons and the wheel, set scrolling direction and speed, change pointer speed and acceleration.</p></div></li>
+            <li data-tool data-keywords="Trackpad gestures rotate pinch swipe tap middle click"><svg class="tl-ico" aria-hidden="true"><use href="#t-trackpad"/></svg><div><a href="{{url:tools-input-devices}}#trackpad">Trackpad</a><p>Assign actions to taps, rotation, pinch and swipes: tabs, sidebars, middle click or your own shortcut.</p></div></li>
+            <li data-tool data-keywords="Kapatma Koruması quit cmd q close cmd w accidental hold"><svg class="tl-ico" aria-hidden="true"><use href="#t-hand"/></svg><div><a href="{{url:tools-input-devices}}#close-protection">Close Protection</a><p>Keep apps from closing on a stray ⌘Q or ⌘W: require a hold or a double press, per app.</p></div></li>
+          </ul>
+        </section>
+        <section class="tl-group t-tools-system" data-tool-group="system" aria-labelledby="g-system">
+          <h3 class="tl-group__head" id="g-system">System and Maintenance <span>6</span></h3>
+          <ul class="tl-group__list">
+            <li data-tool data-keywords="Hızlı İşlemler lock sleep dark mode appearance eject trash"><svg class="tl-ico" aria-hidden="true"><use href="#t-bolt"/></svg><div><a href="{{url:tools-system}}#quick-actions">Quick Actions</a><p>Lock the screen, sleep the Mac, switch the appearance, eject disks or empty the Trash in one click.</p></div></li>
+            <li data-tool data-keywords="Bakım maintenance cache dns flush verify disk repair"><svg class="tl-ico" aria-hidden="true"><use href="#t-wrench"/></svg><div><a href="{{url:tools-system}}#maintenance">Maintenance</a><p>Reset caches, verify the startup disk, flush DNS; tasks that need an administrator run with one password.</p></div></li>
+            <li data-tool data-keywords="Başlangıç Öğeleri login items launch agents daemons startup"><svg class="tl-ico" aria-hidden="true"><use href="#t-power"/></svg><div><a href="{{url:tools-system}}#startup-items">Startup Items</a><p>See what runs by itself at login and startup, with its owner and state.</p></div></li>
+            <li data-tool data-keywords="Güç Zamanlaması power schedule wake sleep shut down pmset timer"><svg class="tl-ico" aria-hidden="true"><use href="#t-calendar"/></svg><div><a href="{{url:tools-system}}#power-schedule">Power Schedule</a><p>Plan when your Mac wakes, powers on, sleeps or shuts down.</p></div></li>
+            <li data-tool data-keywords="Gizli Ayarlar hidden settings defaults write terminal dock finder tweaks"><svg class="tl-ico" aria-hidden="true"><use href="#t-terminal"/></svg><div><a href="{{url:tools-system}}#hidden-settings">Hidden Settings</a><p>Change Dock, Finder, screenshot and keyboard settings that aren’t in System Settings, without opening Terminal.</p></div></li>
+            <li data-tool data-keywords="Uygulama Dondurucu freeze suspend pause background apps battery cpu"><svg class="tl-ico" aria-hidden="true"><use href="#t-snowflake"/></svg><div><a href="{{url:tools-system}}#app-freezer">App Freezer</a><p>Freeze apps waiting in the background to save CPU and battery; they resume the moment they come forward.</p></div></li>
+          </ul>
+        </section>
+      </div>
+    </section>

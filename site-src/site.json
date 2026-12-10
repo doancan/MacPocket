@@ -1,0 +1,611 @@
+{
+  "origin": "https://macpocket.app",
+  "download": "https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg",
+  "repository": "https://github.com/doancan/MacPocket",
+  "text": {
+    "en": {
+      "skip": "Skip to content",
+      "nav_label": "Main",
+      "home_label": "Home",
+      "download": "Download",
+      "language_name": "English",
+      "language_label": "Language",
+      "theme_label": "Appearance",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System",
+      "footer_label": "Footer",
+      "footer_columns": [
+        [
+          "Get MacPocket",
+          [
+            [
+              "page:download",
+              "Download"
+            ],
+            [
+              "github:/releases",
+              "All releases"
+            ],
+            [
+              "page:changelog",
+              "Changelog"
+            ]
+          ]
+        ],
+        [
+          "Trust",
+          [
+            [
+              "page:privacy",
+              "Privacy & Trust"
+            ],
+            [
+              "github:/blob/main/SECURITY.md",
+              "Security policy"
+            ],
+            [
+              "github:/blob/main/docs/features/catalog.md",
+              "Feature catalog"
+            ],
+            [
+              "github:/blob/main/THIRD_PARTY_NOTICES.md",
+              "Third-party notices"
+            ]
+          ]
+        ],
+        [
+          "Open source",
+          [
+            [
+              "github:",
+              "Source code"
+            ],
+            [
+              "github:/issues",
+              "Issues"
+            ],
+            [
+              "github:/blob/main/LICENSE",
+              "MIT License"
+            ]
+          ]
+        ]
+      ],
+      "footer_version": "Version {version}",
+      "footer_legal": "© 2026 MacPocket contributors. Free and open source under the MIT License.",
+      "social_image": "/assets/overview-en-light.png",
+      "social_image_alt": "The MacPocket overview page with twelve live tiles for CPU, memory, disk, network, power and more",
+      "locale": "en_US",
+      "feed_title": "MacPocket releases",
+      "features": "Features",
+      "menu": "Menu",
+      "close": "Close",
+      "features_label": "Features",
+      "next_in": "Next in {group}",
+      "all_features": "All features",
+      "tool_groups": "Groups of tools",
+      "github_label": "MacPocket on GitHub"
+    },
+    "tr": {
+      "skip": "İçeriğe geç",
+      "nav_label": "Ana menü",
+      "home_label": "Ana Sayfa",
+      "download": "İndir",
+      "language_name": "Türkçe",
+      "language_label": "Dil",
+      "theme_label": "Görünüm",
+      "light": "Açık",
+      "dark": "Koyu",
+      "system": "Sistem",
+      "footer_label": "Alt menü",
+      "footer_columns": [
+        [
+          "MacPocket’i edin",
+          [
+            [
+              "page:download",
+              "İndir"
+            ],
+            [
+              "github:/releases",
+              "Tüm sürümler"
+            ],
+            [
+              "page:changelog",
+              "Değişiklik günlüğü"
+            ]
+          ]
+        ],
+        [
+          "Güven",
+          [
+            [
+              "page:privacy",
+              "Gizlilik ve Güven"
+            ],
+            [
+              "github:/blob/main/SECURITY.md",
+              "Güvenlik politikası"
+            ],
+            [
+              "github:/blob/main/docs/features/catalog.md",
+              "Özellik kataloğu"
+            ],
+            [
+              "github:/blob/main/THIRD_PARTY_NOTICES.md",
+              "Üçüncü taraf bildirimleri"
+            ]
+          ]
+        ],
+        [
+          "Açık kaynak",
+          [
+            [
+              "github:",
+              "Kaynak kodu"
+            ],
+            [
+              "github:/issues",
+              "Sorunlar"
+            ],
+            [
+              "github:/blob/main/LICENSE",
+              "MIT Lisansı"
+            ]
+          ]
+        ]
+      ],
+      "footer_version": "Sürüm {version}",
+      "footer_legal": "© 2026 MacPocket katkıda bulunanlar. MIT Lisansı ile ücretsiz ve açık kaynak.",
+      "social_image": "/assets/overview-tr-light.png",
+      "social_image_alt": "MacPocket genel bakış sayfası: CPU, bellek, disk, ağ ve güç için on iki canlı kutucuk",
+      "locale": "tr_TR",
+      "feed_title": "MacPocket sürümleri",
+      "features": "Özellikler",
+      "menu": "Menü",
+      "close": "Kapat",
+      "features_label": "Özellikler",
+      "next_in": "Sıradaki: {group}",
+      "all_features": "Tüm özellikler",
+      "tool_groups": "Araç grupları",
+      "github_label": "GitHub’da MacPocket"
+    }
+  },
+  "pages": {
+    "home": {
+      "label": {
+        "en": "Overview",
+        "tr": "Genel bakış"
+      },
+      "en": {
+        "path": "/",
+        "source": "en/home.html",
+        "feed": true
+      },
+      "tr": {
+        "path": "/tr/",
+        "source": "tr/home.html"
+      },
+      "tint": "#0A5CFF"
+    },
+    "monitor": {
+      "label": {
+        "en": "System Monitor",
+        "tr": "Sistem İzleme"
+      },
+      "tint": "#00A6C8",
+      "blurb": {
+        "en": "Live readings, and the process behind them",
+        "tr": "Canlı değerler ve arkasındaki süreç"
+      },
+      "en": {
+        "path": "/monitor/",
+        "source": "en/monitor.html"
+      },
+      "tr": {
+        "path": "/tr/sistem-izleme/",
+        "source": "tr/monitor.html"
+      }
+    },
+    "benchmark": {
+      "label": {
+        "en": "Benchmark",
+        "tr": "Performans"
+      },
+      "tint": "#E5484D",
+      "blurb": {
+        "en": "Standard units and a stress test that stops itself",
+        "tr": "Standart birimler ve kendini durduran stres testi"
+      },
+      "en": {
+        "path": "/benchmark/",
+        "source": "en/benchmark.html"
+      },
+      "tr": {
+        "path": "/tr/performans/",
+        "source": "tr/benchmark.html"
+      }
+    },
+    "power": {
+      "label": {
+        "en": "Power Center",
+        "tr": "Güç Merkezi"
+      },
+      "tint": "#FF8A00",
+      "blurb": {
+        "en": "Battery, sleep, energy and fans",
+        "tr": "Pil, uyku, enerji ve fanlar"
+      },
+      "en": {
+        "path": "/power/",
+        "source": "en/power.html"
+      },
+      "tr": {
+        "path": "/tr/guc-merkezi/",
+        "source": "tr/power.html"
+      }
+    },
+    "stats-bar": {
+      "label": {
+        "en": "Stats Bar",
+        "tr": "İstatistik Çubuğu"
+      },
+      "tint": "#3B7BFF",
+      "blurb": {
+        "en": "17 modules for the menu bar",
+        "tr": "Menü çubuğu için 17 modül"
+      },
+      "en": {
+        "path": "/stats-bar/",
+        "source": "en/stats-bar.html"
+      },
+      "tr": {
+        "path": "/tr/istatistik-cubugu/",
+        "source": "tr/stats-bar.html"
+      }
+    },
+    "disk-manager": {
+      "label": {
+        "en": "Disk Manager",
+        "tr": "Disk Yöneticisi"
+      },
+      "tint": "#22A55B",
+      "blurb": {
+        "en": "Drives, SSD health and safe eject",
+        "tr": "Sürücüler, SSD sağlığı ve güvenli çıkarma"
+      },
+      "en": {
+        "path": "/disk-manager/",
+        "source": "en/disk-manager.html"
+      },
+      "tr": {
+        "path": "/tr/disk-yoneticisi/",
+        "source": "tr/disk-manager.html"
+      }
+    },
+    "disk-cleaner": {
+      "label": {
+        "en": "Disk Cleaner",
+        "tr": "Disk Temizleyici"
+      },
+      "tint": "#22A55B",
+      "blurb": {
+        "en": "System Data, item by item",
+        "tr": "Sistem Verisi, kalem kalem"
+      },
+      "en": {
+        "path": "/disk-cleaner/",
+        "source": "en/disk-cleaner.html"
+      },
+      "tr": {
+        "path": "/tr/disk-temizleme/",
+        "source": "tr/disk-cleaner.html"
+      }
+    },
+    "space-map": {
+      "label": {
+        "en": "Space Map",
+        "tr": "Alan Haritası"
+      },
+      "tint": "#22A55B",
+      "blurb": {
+        "en": "What fills a folder or a drive",
+        "tr": "Bir klasörü ya da diski ne dolduruyor"
+      },
+      "en": {
+        "path": "/space-map/",
+        "source": "en/space-map.html"
+      },
+      "tr": {
+        "path": "/tr/alan-haritasi/",
+        "source": "tr/space-map.html"
+      }
+    },
+    "applications": {
+      "label": {
+        "en": "Applications",
+        "tr": "Uygulamalar"
+      },
+      "tint": "#7B5CFF",
+      "blurb": {
+        "en": "Uninstall completely, see every update in one list",
+        "tr": "Tamamen kaldır, güncellemeleri tek listede gör"
+      },
+      "en": {
+        "path": "/applications/",
+        "source": "en/applications.html"
+      },
+      "tr": {
+        "path": "/tr/uygulamalar/",
+        "source": "tr/applications.html"
+      }
+    },
+    "tools": {
+      "label": {
+        "en": "Tools",
+        "tr": "Araçlar"
+      },
+      "en": {
+        "path": "/tools/",
+        "source": "en/tools.html"
+      },
+      "tr": {
+        "path": "/tr/araclar/",
+        "source": "tr/tools.html"
+      },
+      "tint": "#5F6B7E",
+      "blurb": {
+        "en": "26 tools on one searchable page",
+        "tr": "Tek aranabilir sayfada 26 araç"
+      }
+    },
+    "tools-desktop": {
+      "label": {
+        "en": "Desktop and Productivity",
+        "tr": "Masaüstü ve Verimlilik"
+      },
+      "tint": "#2563EB",
+      "blurb": {
+        "en": "Windows, clipboard and the menu bar",
+        "tr": "Pencereler, pano ve menü çubuğu"
+      },
+      "parent": "tools",
+      "en": {
+        "path": "/tools/desktop/",
+        "source": "en/tools-desktop.html"
+      },
+      "tr": {
+        "path": "/tr/araclar/masaustu/",
+        "source": "tr/tools-desktop.html"
+      }
+    },
+    "tools-display-sound": {
+      "label": {
+        "en": "Display and Sound",
+        "tr": "Ekran ve Ses"
+      },
+      "tint": "#D9467A",
+      "blurb": {
+        "en": "Displays, screenshots and per-app volume",
+        "tr": "Ekranlar, ekran görüntüsü ve uygulama sesi"
+      },
+      "parent": "tools",
+      "en": {
+        "path": "/tools/display-sound/",
+        "source": "en/tools-display-sound.html"
+      },
+      "tr": {
+        "path": "/tr/araclar/ekran-ses/",
+        "source": "tr/tools-display-sound.html"
+      }
+    },
+    "tools-input-devices": {
+      "label": {
+        "en": "Input and Devices",
+        "tr": "Giriş ve Aygıtlar"
+      },
+      "tint": "#7A5AF8",
+      "blurb": {
+        "en": "Cables, mouse and trackpad",
+        "tr": "Kablolar, fare ve trackpad"
+      },
+      "parent": "tools",
+      "en": {
+        "path": "/tools/input-devices/",
+        "source": "en/tools-input-devices.html"
+      },
+      "tr": {
+        "path": "/tr/araclar/giris-aygitlar/",
+        "source": "tr/tools-input-devices.html"
+      }
+    },
+    "tools-system": {
+      "label": {
+        "en": "System and Maintenance",
+        "tr": "Sistem ve Bakım"
+      },
+      "tint": "#0087A8",
+      "blurb": {
+        "en": "Hidden settings and the chores macOS keeps out of sight",
+        "tr": "Gizli ayarlar ve gözden uzak bakım işleri"
+      },
+      "parent": "tools",
+      "en": {
+        "path": "/tools/system/",
+        "source": "en/tools-system.html"
+      },
+      "tr": {
+        "path": "/tr/araclar/sistem-bakim/",
+        "source": "tr/tools-system.html"
+      }
+    },
+    "developer": {
+      "label": {
+        "en": "Developer",
+        "tr": "Geliştirici"
+      },
+      "en": {
+        "path": "/developer/",
+        "source": "en/developer.html"
+      },
+      "tr": {
+        "path": "/tr/gelistirici/",
+        "source": "tr/developer.html"
+      },
+      "tint": "#D6457F",
+      "blurb": {
+        "en": "Cache storage, simulators and projects",
+        "tr": "Önbellek konumu, simülatörler ve projeler"
+      }
+    },
+    "network": {
+      "label": {
+        "en": "Network",
+        "tr": "Ağ Yönetimi"
+      },
+      "en": {
+        "path": "/network/",
+        "source": "en/network.html"
+      },
+      "tr": {
+        "path": "/tr/ag/",
+        "source": "tr/network.html"
+      },
+      "tint": "#5E5CE6",
+      "blurb": {
+        "en": "Where a connection breaks, and who uses it",
+        "tr": "Bağlantı nerede kopuyor, kim kullanıyor"
+      }
+    },
+    "ssh": {
+      "label": {
+        "en": "SSH Manager",
+        "tr": "SSH Yöneticisi"
+      },
+      "tint": "#22A55B",
+      "blurb": {
+        "en": "Edit, test and move your SSH setup",
+        "tr": "SSH kurulumunu düzenle, test et, taşı"
+      },
+      "en": {
+        "path": "/ssh/",
+        "source": "en/ssh.html"
+      },
+      "tr": {
+        "path": "/tr/ssh/",
+        "source": "tr/ssh.html"
+      }
+    },
+    "privacy": {
+      "label": {
+        "en": "Privacy & Trust",
+        "tr": "Gizlilik ve Güven"
+      },
+      "bar_label": {
+        "en": "Privacy",
+        "tr": "Gizlilik"
+      },
+      "en": {
+        "path": "/privacy/",
+        "source": "en/privacy.html"
+      },
+      "tr": {
+        "path": "/tr/gizlilik/",
+        "source": "tr/privacy.html"
+      },
+      "tint": "#0A5CFF"
+    },
+    "download": {
+      "label": {
+        "en": "Download",
+        "tr": "İndir"
+      },
+      "en": {
+        "path": "/download/",
+        "source": "en/download.html"
+      },
+      "tr": {
+        "path": "/tr/indir/",
+        "source": "tr/download.html"
+      },
+      "tint": "#0A5CFF"
+    },
+    "changelog": {
+      "label": {
+        "en": "Changelog",
+        "tr": "Değişiklik günlüğü"
+      },
+      "bar_label": {
+        "en": "Changelog",
+        "tr": "Değişiklikler"
+      },
+      "en": {
+        "path": "/changelog/",
+        "source": "en/changelog.html",
+        "feed": true
+      },
+      "tr": {
+        "path": "/tr/changelog/",
+        "source": "tr/changelog.html",
+        "feed": true
+      },
+      "tint": "#0A5CFF"
+    },
+    "not-found": {
+      "label": {
+        "en": "Page not found"
+      },
+      "en": {
+        "path": "/404.html",
+        "source": "en/404.html"
+      },
+      "tint": "#0A5CFF"
+    }
+  },
+  "groups": [
+    {
+      "id": "mac",
+      "label": {
+        "en": "Your Mac",
+        "tr": "Mac’in"
+      },
+      "pages": [
+        "monitor",
+        "benchmark",
+        "power",
+        "stats-bar"
+      ]
+    },
+    {
+      "id": "maintenance",
+      "label": {
+        "en": "Maintenance",
+        "tr": "Bakım"
+      },
+      "pages": [
+        "disk-manager",
+        "disk-cleaner",
+        "space-map",
+        "applications",
+        "tools",
+        "tools-desktop",
+        "tools-display-sound",
+        "tools-input-devices",
+        "tools-system",
+        "developer"
+      ]
+    },
+    {
+      "id": "connection",
+      "label": {
+        "en": "Connection",
+        "tr": "Bağlantı"
+      },
+      "pages": [
+        "network",
+        "ssh"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,358 @@
+/* Generated from site-src/styles/10-home.css by scripts/site/build-changelog.py; edit that, not this. */
+/* Hero: the headline and MacPocket's readings at reading size, then a Mac's screen rises under them, the readings
+   settle into its menu bar and the Overview window assembles, tile by tile. The copy is set left, as a tool's own
+   window would be: headline on the left, the sentence and the buttons beside it, so the first screen holds the copy,
+   the readings and the top of the screen with no empty band between them. */
+/* The hero starts under the translucent bar, so a pinned stage is pinned from the first frame. */
+.hero { --scene-length: 190vh; margin-top: calc(-1 * var(--bar-h)); }
+.hero .scene__stage { padding: calc(var(--chrome-h) + 20px) 0 64px; gap: 36px; justify-items: center; }
+/* One centred column: the app's icon, the headline, the sentence, Download with the version under it, then the
+   readings. Everything shares the page's centre line, as the screen below does. */
+.hero__lead { display: grid; justify-items: center; gap: 28px; width: var(--content); position: relative; z-index: 3; }
+.hero__copy { display: grid; justify-items: center; text-align: center; }
+.hero__logo { width: 112px; height: 112px; margin-bottom: 16px; }
+.hero__title { max-width: 24ch; font-size: clamp(36px, 4.1vw, 58px); line-height: 1.05; letter-spacing: -.022em; text-wrap: balance; }
+:lang(tr) .hero__title { line-height: 1.1; }
+.hero__intro { max-width: 40em; margin-top: 14px; font-size: clamp(17px, 1.3vw, 19px); text-wrap: balance; }
+.hero__cta { display: grid; justify-items: center; gap: 10px; margin-top: 24px; }
+.hero__cta .button { min-height: 46px; padding-inline: 26px; font-size: 17px; }
+main .hero__version { color: var(--fg-2); font-size: 13px; font-weight: 500; text-decoration: none; font-variant-numeric: tabular-nums; }
+main .hero__version:hover { color: var(--fg); text-decoration: underline; }
+@media (max-width: 734px) {
+  .hero__logo { width: 72px; height: 72px; margin-bottom: 14px; }
+  .hero__lead { gap: 24px; }
+}
+.hero__dock { height: 0; }
+
+/* The readings: six Stats Bar modules as the app draws them (MenuBarConfiguration.swift: the short label over the
+   value, or the module's symbol beside it), the same markup as the drawn menu bar's items, set larger on a strip
+   like a magnified menu bar. Each one travels to its twin in the menu bar. They do not change. */
+.slab { display: none; }
+
+/* The screen: a Mac display holding the menu bar and the window, drawn in HTML and scaled with its width. Behind the
+   window, a still desktop in the brand's blues: light falling from the top right, a deeper blue pooling bottom left. */
+.screen {
+  position: relative; z-index: 2; width: min(1120px, 88vw); aspect-ratio: 16 / 10; container-type: inline-size;
+  border-radius: 14px; overflow: hidden; background: var(--hero-desk);
+  box-shadow: 0 0 0 1px var(--win-edge), 0 2px 6px rgba(15, 20, 40, .08), 0 24px 56px rgba(15, 30, 80, .2);
+}
+.hero {
+  --hero-desk: radial-gradient(110% 80% at 88% -10%, rgba(255, 255, 255, .7), transparent 55%),
+    radial-gradient(80% 70% at 6% 108%, rgba(10, 92, 255, .32), transparent 70%),
+    linear-gradient(168deg, #e2ebff 0%, #c2d5fd 52%, #9dbbfb 100%);
+}
+@media (prefers-color-scheme: dark) { :where(:root:not([data-theme="light"])) .hero {
+    --hero-desk: radial-gradient(110% 80% at 88% -10%, rgba(150, 185, 255, .22), transparent 55%),
+      radial-gradient(80% 70% at 6% 108%, rgba(10, 92, 255, .4), transparent 70%),
+      linear-gradient(168deg, #2d4f98 0%, #23407e 52%, #1b3468 100%);
+  } }
+:where(:root[data-theme="dark"]) .hero {
+    --hero-desk: radial-gradient(110% 80% at 88% -10%, rgba(150, 185, 255, .22), transparent 55%),
+      radial-gradient(80% 70% at 6% 108%, rgba(10, 92, 255, .4), transparent 70%),
+      linear-gradient(168deg, #2d4f98 0%, #23407e 52%, #1b3468 100%);
+  }
+.screen__wallpaper { display: none; }
+.screen__inner { position: absolute; inset: 0; font-size: 1.04cqw; line-height: 1.3; letter-spacing: 0; }
+
+.menubar {
+  position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 1.5em; height: 2.4em; padding: 0 1.2em;
+  background: var(--mb-bg); color: var(--mb-fg); font-size: 1em; font-weight: 500; white-space: nowrap;
+}
+.menubar__apple { width: 1.05em; height: 1.2em; fill: currentColor; }
+.menubar__app { font-weight: 700; }
+.menubar__menu { opacity: .92; }
+.menubar__status { display: flex; align-items: center; gap: 1.3em; margin-left: auto; }
+.mb-item { display: inline-grid; justify-items: center; line-height: 1; gap: .1em; white-space: nowrap; }
+.mb-item__label { font-size: .62em; font-weight: 600; letter-spacing: .03em; opacity: .82; }
+.mb-item__value { font-size: .86em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mb-item--glyph { display: inline-flex; align-items: center; gap: .3em; }
+.glyph { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.glyph__fill, .wx__cloud { fill: currentColor; }
+.wx__cloud { stroke: var(--mb-bg); stroke-width: 1.6; paint-order: stroke; }
+.mb-battery { display: inline-flex; align-items: center; gap: .45em; font-size: .9em; }
+.mb-battery svg { width: 1.9em; height: 1em; }
+.mb-clock { font-size: .9em; }
+.window {
+  position: absolute; left: 7.5%; top: 9.5%; width: 85%; height: 84%; display: grid; grid-template-columns: 20% 1fr;
+  border-radius: 1.1em; overflow: hidden; background: var(--win-bg); color: var(--win-fg);
+  box-shadow: 0 2.4em 5em rgba(0, 0, 0, .3), 0 0 0 .08em var(--win-edge);
+}
+.window__sidebar { padding: 3.2em .9em 1em; background: var(--win-sidebar); font-size: .9em; }
+.window__traffic { position: absolute; left: 1.1em; top: 1.1em; display: flex; gap: .55em; }
+.window__traffic i { width: .95em; height: .95em; border-radius: 50%; background: #ff5f57; }
+.window__traffic i:nth-child(2) { background: #febc2e; }
+.window__traffic i:nth-child(3) { background: #28c840; }
+.window__search { display: flex; align-items: center; height: 2em; margin-bottom: 1em; padding: 0 .7em; border-radius: .6em; background: var(--win-fill); color: var(--win-fg-2); font-size: .9em; }
+.window__group { margin: 1em 0 .35em .5em; color: var(--win-fg-2); font-size: .78em; font-weight: 600; }
+.window__item { display: flex; align-items: center; gap: .6em; height: 2.15em; padding: 0 .5em; border-radius: .5em; }
+.window__item.is-selected { background: var(--win-fill); }
+/* The tile colours of the app's Overview (OverviewView.swift, "Tile colours"). */
+.i-monitor { --icon: #00a6c8; } .i-yellow { --icon: #ffcc00; } .i-raspberry { --icon: #c9509f; } .i-mint { --icon: #00c7be; }
+.app-icon { display: inline-grid; place-items: center; width: 1.55em; height: 1.55em; border-radius: .38em; background: var(--icon, #0a84ff); flex: none; }
+.app-icon svg { width: 68%; height: 68%; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.window__main { padding: 2em 2.2em 1.6em; display: grid; grid-template-rows: auto 1fr; gap: 1.6em; min-width: 0; }
+.window__head { display: flex; align-items: center; gap: 1em; }
+.window__head .app-icon { width: 3.2em; height: 3.2em; border-radius: .8em; }
+.window__title { font-size: 1.75em; font-weight: 700; line-height: 1.1; }
+.window__subtitle { color: var(--win-fg-2); font-size: .92em; }
+.window__badge { margin-left: auto; padding: .35em .8em; border-radius: var(--radius-xs); background: rgba(52, 199, 89, .14); color: var(--win-good); font-size: .78em; font-weight: 600; white-space: nowrap; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 1.1em; min-height: 0; }
+.tile {
+  display: grid; grid-template-rows: auto auto auto 1fr; padding: 1.05em 1.15em; border-radius: .95em; min-width: 0;
+  background: var(--win-tile); box-shadow: 0 0 0 .07em var(--win-edge); overflow: hidden;
+}
+.tile__head { display: flex; align-items: center; gap: .55em; font-weight: 600; font-size: .98em; white-space: nowrap; }
+.tile__value { margin-top: .75em; font-size: 2.2em; font-weight: 500; line-height: 1.05; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tile__sub { margin-top: .2em; color: var(--win-fg-2); font-size: .8em; line-height: 1.25; }
+.tile__foot { align-self: end; min-height: 0; }
+.tile__spark { width: 100%; height: 2.4em; fill: none; stroke-width: 2; }
+.tile__bar { height: .5em; border-radius: var(--radius-xs); background: var(--win-fill); overflow: hidden; }
+.tile__bar i { display: block; height: 100%; border-radius: inherit; background: #30d158; }
+.tile__bar--57 i { width: 57%; }
+.tile__bar--87 i { width: 87%; background: #ff9f0a; }
+.tile__bar--wifi i { width: 72%; background: #30b0c7; }
+.tile__caption { margin-top: .45em; color: var(--win-fg-2); font-size: .72em; line-height: 1.25; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .6em; }
+.tile__chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35em; }
+.tile__chips i, .tile__buttons i {
+  display: grid; place-items: center; height: 2em; border-radius: .5em; background: var(--win-fill);
+  font-style: normal; font-size: .78em; white-space: nowrap;
+}
+.tile__buttons { display: grid; grid-template-columns: 2fr 1fr; gap: .4em; }
+.tile__buttons--one { grid-template-columns: 1fr; }
+.tile__switches { display: grid; gap: .4em; font-size: .78em; }
+.tile__switches span { display: flex; justify-content: space-between; align-items: center; }
+.tile__switches b { width: 2.3em; height: 1.3em; border-radius: .65em; background: var(--art-3); }
+.tile__switches b.on { background: #0a84ff; }
+.tile__dash { display: block; width: 1.2em; height: .18em; margin: 1em 0 .4em; border-radius: 1px; background: var(--win-fg); }
+
+@container (max-width: 640px) {
+  .screen__inner { font-size: 2.9cqw; }
+  .window { left: 4%; width: 92%; top: 12%; height: 85%; grid-template-columns: 1fr; }
+  .window__sidebar, .window__badge, .menubar__menu, .mb-battery, .mb-item--disk, .mb-item--ai { display: none; }
+  .window__main { padding: 2.6em 1.1em 1.2em; gap: 1em; }
+  .window__head .app-icon { width: 2.4em; height: 2.4em; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: .7em; }
+  .tile:nth-child(n+7) { display: none; }
+  .tile { padding: .8em .9em; }
+  .tile__value { font-size: 1.8em; }
+  .menubar { gap: 1em; }
+  .menubar__status { gap: 1em; }
+}
+@media (max-width: 734px) { .screen { aspect-ratio: 9 / 14; width: 92vw; border-radius: 12px; } }
+
+.hero__caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 20px; width: var(--content); text-align: center; }
+.hero__caption .note { font-size: 14px; color: var(--fg-2); }
+
+/* The hero scene plays from 735 px up. On a phone it is the finished layout in page flow (headline, window,
+   caption), like with reduced motion: a pinned stage that small spends most of its length half-built. */
+@media (max-width: 734px), (max-height: 719px) {
+  .js .hero { height: auto; }
+  .js .hero .scene__stage { position: relative; height: auto; overflow: visible; }
+  .js .hero .scene__stage > .layer { grid-area: auto; }
+}
+/* The timeline, in scroll progress --p: the copy leaves first (.02 to .12) while the screen rises from right under
+   the readings (0 to .3), which fly into its menu bar on the same beat, so they land together. The window is open
+   from the start, its first row already in place, so the screen is never an empty desktop; the other rows follow
+   (to about .32), the caption last (.34 to .42). The rest of the pinned length is the finished screen, held briefly before the
+   page moves on; the stage itself starts right under the bar. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
+  .js .hero .scene__stage { padding: 0; gap: 0; }
+  .js .hero__lead { align-self: start; margin-top: calc(var(--chrome-h) + clamp(14px, 2.6vh, 28px)); pointer-events: none; }
+  .js .hero__copy {
+    --k: clamp(0, (var(--p) - .02) / .1, 1);
+    opacity: calc(1 - var(--k)); transform: translateY(calc(var(--k) * -48px)); pointer-events: auto;
+  }
+  .js .hero.is-past .hero__copy { visibility: hidden; }
+
+  /* The readings on their strip, right under the copy. The strip fades as they leave it; each reading flies to
+     its twin in the menu bar. */
+  .js .slab {
+    --mb-bg: color-mix(in srgb, var(--surface) 50%, var(--bg));
+    position: relative; justify-self: center; display: flex; align-items: center; gap: 1.1em; padding: .5em .8em;
+    font-size: clamp(20px, 2vw, 29px); font-weight: 500; color: var(--fg);
+    opacity: calc(1 - clamp(0, (var(--p) - .29) / .03, 1));
+  }
+  .js .slab::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 14px; background: var(--mb-bg);
+    box-shadow: 0 0 0 1px var(--line), var(--card-shadow);
+    opacity: calc(1 - clamp(0, var(--p) / .12, 1));
+  }
+  .js .slab .mb-item__label { color: var(--fg-2); opacity: 1; }
+  .js .slab [data-flip] {
+    --k: clamp(0, var(--p) / .3, 1);
+    transform-origin: 0 0;
+    transform: translate(calc(var(--k) * var(--dx, 0) * 1px), calc(var(--k) * var(--dy, 0) * 1px)) scale(calc(1 + var(--k) * (var(--s, 1) - 1)));
+  }
+
+  /* The screen starts with its top edge right under the readings (the dock, measured) and rises into place. */
+  .js .hero .screen {
+    --k: clamp(0, var(--p) / .3, 1);
+    align-self: center; margin-top: calc(var(--chrome-h) * .5);
+    transform: translateY(calc((1 - var(--k)) * var(--dy, 0) * 1px)) scale(calc(.94 + .06 * var(--k)));
+  }
+  .js .menubar__status > * { opacity: clamp(0, (var(--p) - .28) / .03, 1); }
+  .js .window {
+    --k: clamp(0, var(--p) / .14, 1);
+    transform: translateY(calc((1 - var(--k)) * 22%)) scale(calc(.94 + .06 * var(--k)));
+  }
+  .js .tile {
+    --k: clamp(0, (var(--p) + .16 - var(--row, 0) * .16 - var(--col, 0) * .02) / .1, 1);
+    opacity: var(--k); transform: translateY(calc((1 - var(--k)) * 1.6em)) scale(calc(.95 + .05 * var(--k)));
+  }
+  .js .hero__caption { align-self: end; margin-bottom: 3vh; z-index: 3; opacity: clamp(0, (var(--p) - .34) / .08, 1); }
+}
+
+/* Cascade order of the tiles: row by row, left to right. */
+.tile:nth-child(4n+2) { --col: 1; } .tile:nth-child(4n+3) { --col: 2; } .tile:nth-child(4n+4) { --col: 3; }
+.tile:nth-child(n+5) { --row: 1; } .tile:nth-child(n+9) { --row: 2; }
+@container (max-width: 640px) {
+  .tile:nth-child(2n) { --col: 1; } .tile:nth-child(2n+1) { --col: 0; }
+  .tile:nth-child(n+3) { --row: 1; } .tile:nth-child(n+5) { --row: 2; }
+}
+
+/* The sections below the hero read as the hero does: set left, on the content's edge, closer together than a
+   marketing page's, so content follows the hero at once. The closing call to action stays centred. */
+main { --section-pad: clamp(72px, 8vw, 112px); }
+main .lockup:not(.closing .lockup) { width: var(--content); text-align: left; }
+main .lockup:not(.closing .lockup) > .headline { max-width: 20ch; }
+main .lockup:not(.closing .lockup) > .intro { max-width: 38em; }
+
+/* Stat callout: a row of instrument cells, each value over its label, hairlines between them. The card is the
+   surface itself and each cell draws the hairline on its right and bottom (the card clips the outer ones), so the
+   card reads as a card while its cells are still fading in. */
+.stats {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: var(--content); margin: 56px auto 0;
+  border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); overflow: hidden;
+}
+.stats > div { padding: 28px 24px 26px; box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line); }
+.stat__value { display: block; font-size: clamp(40px, 4vw, 60px); font-weight: 600; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.stat__label { display: block; margin-top: 8px; color: var(--fg-2); font-size: 15px; line-height: 1.35; }
+@media (max-width: 900px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats > div:last-child { grid-column: 1 / -1; }
+}
+
+/* Chapters: one question per card, each answered by a page of the site. Eight cards: four, two or one per row. */
+.chapters__grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; width: var(--content); margin: 0 auto;
+}
+@media (max-width: 1068px) { .chapters__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 734px) { .chapters__grid { grid-template-columns: minmax(0, 1fr); } }
+.chapters__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px 80px; width: var(--content); margin: 0 auto 48px; }
+.chapters__head .intro { max-width: 30em; }
+.chapter {
+  position: relative; display: grid; grid-template-rows: auto 1fr; min-width: 0; border-radius: var(--radius-m);
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); overflow: hidden;
+}
+.chapter__visual { height: 240px; display: grid; place-items: center; background: var(--art-bg); box-shadow: inset 0 -1px 0 var(--line); }
+.chapter__visual svg { width: 100%; height: 100%; }
+.chapter__text { display: grid; align-content: start; gap: 10px; padding: 22px 22px 26px; }
+.chapter__question { font-size: 20px; line-height: 1.2; font-weight: 600; letter-spacing: -.006em; }
+.chapter__question a { color: inherit; }
+.chapter__question a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.chapter__question a:hover { text-decoration: none; }
+.chapter:has(a:hover) { box-shadow: 0 0 0 1px var(--line-strong), var(--card-shadow); }
+@supports selector(:has(*)) { .chapter__question a:focus-visible { outline: none; } }
+.chapter:has(a:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chapter__page { margin-top: 4px; font-size: 14px; color: var(--fg-3); }
+
+/* The drawings (SVG). Classes name what moves. Each drawing's resting state is its answer: that is what visitors
+   without JavaScript or with reduced motion see. Once its card is on screen it plays one time, in under three
+   seconds, from a first frame to that answer, and again on hover or focus (the core's play-once module). While a
+   card waits its turn its animations are held on their first frame. Transform and opacity only. */
+.mini-text { font-family: var(--font); font-size: 13px; fill: var(--art-ink-2); letter-spacing: 0; }
+.mini-text--strong { fill: var(--art-ink); font-weight: 600; }
+.mini-bar-safe { fill: var(--art-safe); } .mini-bar-review { fill: var(--art-review); } .mini-bar-manual { fill: var(--art-manual); } .mini-bar-grey { fill: var(--art-3); }
+/* Drawing parts named by role so both colour schemes can paint them. */
+.art-1 { fill: var(--art-1); } .art-2 { fill: var(--art-2); } .art-3 { fill: var(--art-3); } .art-line { fill: none; stroke: var(--art-3); }
+.art-good { fill: var(--art-safe); } .art-blue { fill: var(--art-blue); } .art-warn { fill: none; stroke: var(--art-review); }
+.art-ring { fill: none; stroke: var(--art-blue); }
+.mini-plug { transform: translateX(14px); }
+.mini-move { transform: translateX(178px); }
+.mini-race-a, .mini-race-b { transform-origin: 0 0; }
+.mini-race-b { transform: scaleX(.42); }
+.mini-tools g { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-armed .mini-split { animation: mini-fade .7s var(--ease-ui) both; }
+  .is-armed .mini-split--2 { animation-delay: .3s; } .is-armed .mini-split--3 { animation-delay: .6s; }
+  .is-armed .mini-node { animation: mini-node .45s var(--ease-ui) both; }
+  .is-armed .mini-node--2 { animation-delay: .4s; } .is-armed .mini-node--3 { animation-delay: .8s; } .is-armed .mini-node--4 { animation-delay: 1.2s; }
+  .is-armed .mini-flash { animation: mini-fade .5s var(--ease-ui) 1.7s both; }
+  .is-armed .mini-plug { animation: mini-plug .6s var(--ease-ui) .3s both; }
+  .is-armed .mini-plug ~ .mini-flash { animation-delay: 1s; }
+  .is-armed .mini-race-a { animation: mini-race-a 1.8s var(--ease-ui) both; }
+  .is-armed .mini-race-b { animation: mini-race-b 1.8s var(--ease-ui) both; }
+  .is-armed .mini-slide { animation: mini-slide .7s var(--ease-ui) .5s both; }
+  .is-armed .mini-move { animation: mini-move 1.3s var(--ease-ui) .3s both; }
+  .is-armed .mini-snap { animation: mini-snap 1s cubic-bezier(.2, .9, .25, 1) both; }
+  .is-armed .mini-tools .s2 { animation-delay: .05s; } .is-armed .mini-tools .s3 { animation-delay: .1s; } .is-armed .mini-tools .s4 { animation-delay: .15s; }
+  .is-armed .mini-tools .s5 { animation-delay: .2s; } .is-armed .mini-tools .s6 { animation-delay: .25s; } .is-armed .mini-tools .s7 { animation-delay: .3s; }
+  .is-armed .mini-tools .s8 { animation-delay: .35s; } .is-armed .mini-tools .s9 { animation-delay: .4s; }
+  .is-armed .mini-row { animation: mini-fade .5s var(--ease-ui) both; }
+  .is-armed .mini-row--2 { animation-delay: .25s; }
+  .is-armed .mini-row ~ .mini-flash { animation-delay: .9s; }
+  /* A card not yet on screen holds its first frame; a replay starts over from it. */
+  .is-armed .chapter:not(.is-playing) *, .is-armed .chapter.is-reset * { animation-play-state: paused; }
+  .is-armed .chapter.is-reset * { animation-name: none; }
+}
+@keyframes mini-fade { from { opacity: 0; } }
+@keyframes mini-node { from { opacity: .25; } }
+@keyframes mini-plug { from { transform: none; } }
+@keyframes mini-race-a { from { transform: scaleX(.35); } }
+@keyframes mini-race-b { from { transform: scaleX(.9); } }
+@keyframes mini-slide { from { opacity: 0; transform: translateY(-16px); } }
+@keyframes mini-move { from { transform: none; } }
+@keyframes mini-snap { from { transform: translate(var(--sx), var(--sy)) rotate(var(--sr)); opacity: .5; } }
+/* Trust, what's new and the download close the page, in the light theme. */
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; width: var(--content); margin: 64px auto 0; }
+.fact { padding: 32px 28px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
+.fact h3 { font-size: 21px; line-height: 1.2; font-weight: 600; }
+.fact p { margin-top: 10px; color: var(--fg-2); font-size: 17px; }
+.fact svg { width: 36px; height: 36px; margin-bottom: 20px; fill: none; stroke: var(--tint-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 1068px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .facts { grid-template-columns: 1fr; } }
+
+.highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; width: var(--content); margin: 56px auto 0; }
+.highlights li { display: grid; align-content: start; gap: 8px; padding: 28px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
+.highlights strong { font-size: 19px; font-weight: 600; }
+.highlights span { color: var(--fg-2); }
+
+
+/* Where each tool tile starts before it snaps into the grid */
+.mini-tools .s1 { --sx: -70px; --sy: -24px; --sr: -18deg; } .mini-tools .s2 { --sx: 10px; --sy: -30px; --sr: 12deg; }
+.mini-tools .s3 { --sx: 80px; --sy: -14px; --sr: 20deg; } .mini-tools .s4 { --sx: -96px; --sy: 8px; --sr: 8deg; }
+.mini-tools .s5 { --sx: 4px; --sy: 22px; --sr: -10deg; } .mini-tools .s6 { --sx: 92px; --sy: 12px; --sr: -16deg; }
+.mini-tools .s7 { --sx: -60px; --sy: 28px; --sr: 14deg; } .mini-tools .s8 { --sx: -6px; --sy: 34px; --sr: 22deg; }
+.mini-tools .s9 { --sx: 70px; --sy: 30px; --sr: -8deg; }
+
+/* Features: the app's three sidebar groups as bands, each page as a row with its icon tile. */
+.fx__bands { display: grid; gap: 20px; margin-top: 64px; }
+.fx__band { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 8px 24px; align-items: start; padding: 24px; }
+.fx__group { padding-top: 12px; color: var(--fg-2); font-size: 14px; font-weight: 600; }
+.fx__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 4px 16px; align-items: start; }
+.fx__row { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 12px; border-radius: var(--radius-s); color: var(--fg); }
+.fx__row:hover { background: var(--surface-2); text-decoration: none; }
+.fx__text { display: grid; gap: 1px; min-width: 0; }
+.fx__name { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.fx__blurb { color: var(--fg-2); font-size: 14px; line-height: 1.35; }
+.fx__subs { display: flex; flex-wrap: wrap; gap: 6px 8px; padding: 0 12px 8px 66px; }
+.fx__sub { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px 0 7px; border-radius: var(--radius-xs); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--fg-2); font-size: 13px; }
+.fx__sub:hover { background: var(--surface-2); color: var(--fg); text-decoration: none; }
+@media (max-width: 900px) { .fx__band { grid-template-columns: minmax(0, 1fr); } .fx__group { padding: 4px 12px 0; } }
+
+/* Lines that keep the old section links of the home page useful. */
+.moved { padding-block: 56px; }
+.moved__list { display: grid; gap: 8px; margin-top: 12px; }
+.moved .title { font-size: 16px; }
+@media (prefers-color-scheme: light) { :where(:root:not([data-theme="dark"])) .window__badge { color: #15692d; } }
+:where(:root[data-theme="light"]) .window__badge { color: #15692d; }
+.moved .wrap--text { width: var(--content); }
+
+/* The weather symbol on the strip draws itself once when the page opens: the sun turns in, the cloud drifts in front
+   of it, then both rest. Without motion it is simply drawn. */
+@media (prefers-reduced-motion: no-preference) {
+  .slab .wx__sun { transform-box: fill-box; transform-origin: center; animation: wx-sun 1.6s cubic-bezier(.16, 1, .3, 1) .3s both; }
+  .slab .wx__cloud { animation: wx-cloud 1.4s cubic-bezier(.16, 1, .3, 1) .6s both; }
+}
+@keyframes wx-sun { from { opacity: 0; transform: rotate(-60deg) scale(.6); } }
+@keyframes wx-cloud { from { opacity: 0; transform: translateX(-4px); } }

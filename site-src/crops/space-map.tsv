@@ -1,0 +1,7 @@
+# Crops of the app renders for the Space Map page (scripts/site/crop-images.sh).
+# Coordinates are in render pixels; the renders are 3x (SiteFeatureScreenshotTests), so 3 px = 1 pt of the app window.
+# name and render may use {lang} (en, tr) and {theme} (light, dark); each row is cut for every combination.
+# name	render	x	y	width	height	display width (CSS px; also written at 2x)
+# Duplicate Files: the group summary with Select Extra Copies, and the three groups with their kept copies. Starts
+# below the folder header (its total belongs to another scan) and stops above the empty rows.
+space-map-duplicates-{lang}-{theme}	space-map-duplicates-{lang}-{theme}.png	30	690	3240	1140	980

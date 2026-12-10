@@ -513,7 +513,7 @@ private enum WiFiColumns {
     static let signal: CGFloat = 150
 }
 
-private struct WiFiNetworkHeader: View {
+struct WiFiNetworkHeader: View {
     var body: some View {
         HStack(spacing: PocketSpacing.m) {
             Text("Ağ").frame(maxWidth: .infinity, alignment: .leading)
@@ -529,7 +529,7 @@ private struct WiFiNetworkHeader: View {
     }
 }
 
-private struct WiFiNetworkRow: View {
+struct WiFiNetworkRow: View {
     let network: WiFiScannedNetwork
     let relation: WiFiRelation?
     private var observation: WiFiNetworkObservation { network.observation }

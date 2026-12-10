@@ -1,0 +1,337 @@
+<!--page
+{
+  "title": "MacPocket – Mac izleme, disk temizleme ve araçlar (macOS)",
+  "description": "MacPocket, Apple Silicon için yerel bir uygulama: canlı sistem ölçümleri, disk temizliği, ağ tanılama ve günlük araçlar tek pencerede. Açık kaynak, hesapsız.",
+  "social_description": "Apple Silicon için yerel bir macOS uygulaması: canlı sistem ölçümleri, disk temizliği, ağ tanılama ve günlük araçlar tek pencerede. Açık kaynak ve verilerin Mac’inde kalır.",
+  "markers": [
+    "version",
+    "date",
+    "macos",
+    "highlights",
+    "jsonld"
+  ]
+}
+-->
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="g-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
+      <symbol id="g-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></symbol>
+      <symbol id="g-gauge" viewBox="0 0 24 24"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4"/></symbol>
+      <symbol id="g-bolt" viewBox="0 0 24 24"><path d="M13 3 6 13h5l-1 8 7-10h-5z"/></symbol>
+      <symbol id="g-bar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9h17"/></symbol>
+      <symbol id="g-disk" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="10" rx="2.5"/><path d="M7 13.5h.01M10 13.5h.01M13 13.5h.01M16 13.5h.01"/></symbol>
+      <symbol id="g-app" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="4"/><circle cx="14.5" cy="9.5" r="2"/></symbol>
+      <symbol id="g-tools" viewBox="0 0 24 24"><path d="M5 19 15 9M14 4.5a4 4 0 0 0 5.5 5.5L17 7.5zM5 5l5 5M13 14l5 5"/></symbol>
+      <symbol id="g-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/></symbol>
+      <symbol id="g-terminal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m7.5 10 2.5 2-2.5 2M12 14.5h4"/></symbol>
+      <symbol id="g-cpu" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></symbol>
+      <symbol id="g-memory" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="9" rx="1.5"/><path d="M7 16v2.5M11 16v2.5M15 16v2.5M7 10v3M11 10v3M15 10v3"/></symbol>
+      <symbol id="g-arrows" viewBox="0 0 24 24"><path d="M8 19V5M4.5 8.5 8 5l3.5 3.5M16 5v14M12.5 15.5 16 19l3.5-3.5"/></symbol>
+      <symbol id="g-display" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/></symbol>
+      <symbol id="g-cup" viewBox="0 0 24 24"><path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v2.5M11.5 3.5v2.5"/></symbol>
+      <symbol id="g-clipboard" viewBox="0 0 24 24"><rect x="5.5" y="5" width="13" height="15.5" rx="2"/><path d="M9 5V3.5h6V5M9 11h6M9 14.5h4"/></symbol>
+      <symbol id="g-toggles" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="6" rx="3"/><rect x="3.5" y="13" width="17" height="6" rx="3"/><circle cx="16.5" cy="8" r="1.5"/><circle cx="7.5" cy="16" r="1.5"/></symbol>
+      <symbol id="g-seal" viewBox="0 0 24 24"><path d="M12 3.5 14.2 5l2.7-.2.9 2.5 2.3 1.4-.8 2.6.8 2.6-2.3 1.4-.9 2.5-2.7-.2L12 20.5 9.8 19l-2.7.2-.9-2.5-2.3-1.4.8-2.6-.8-2.6 2.3-1.4.9-2.5 2.7.2z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></symbol>
+      <symbol id="g-code" viewBox="0 0 24 24"><path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5M13.5 5l-3 14"/></symbol>
+      <symbol id="g-person-off" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5a7 7 0 0 1 11.5-5.4M4 4l16 16"/></symbol>
+      <symbol id="g-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></symbol>
+      <symbol id="g-chevron-left" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></symbol>
+      <symbol id="g-chevron-right" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></symbol>
+      <symbol id="g-gpu" viewBox="0 0 24 24"><path d="m12 4 8 4-8 4-8-4z"/><path d="m4 12 8 4 8-4M4 16l8 4 8-4"/></symbol>
+      <symbol id="g-wifi" viewBox="0 0 24 24"><path d="M3.5 9.5a12 12 0 0 1 17 0M6.5 12.8a7.7 7.7 0 0 1 11 0M9.4 16a3.5 3.5 0 0 1 5.2 0"/><path d="M12 19h.01"/></symbol>
+    </svg>
+
+    <section class="scene hero" id="overview" data-scene data-past="0.12" aria-labelledby="hero-title">
+      <div class="scene__stage">
+        <div class="layer hero__lead">
+          <div class="hero__copy" data-focus-at="0">
+            <img class="hero__logo" src="/assets/logo-224.png" srcset="/assets/logo-224.png 224w, /assets/logo-336.png 336w" sizes="(max-width: 734px) 72px, 112px" width="112" height="112" alt="MacPocket" fetchpriority="high">
+            <h1 class="display hero__title" id="hero-title">Mac’inin ne yaptığını gör, gerekirse müdahale et</h1>
+            <p class="intro hero__intro">Apple Silicon Mac’ler için yerel bir uygulama: menü çubuğunda canlı ölçümler, kendini açıklayan disk temizliği, ağ tanılama ve 26 günlük araç. Ücretsiz ve açık kaynak.</p>
+            <div class="hero__cta"><a class="button" href="{{download}}">macOS için indir</a><a class="hero__version" href="{{url:changelog}}">Sürüm <!--release:version-->0<!--/release:version--></a></div>
+          </div>
+          <div class="slab" aria-hidden="true"><span class="mb-item" data-flip="r-cpu"><span class="mb-item__label">CPU</span><span class="mb-item__value">%15</span></span><span class="mb-item" data-flip="r-ram"><span class="mb-item__label">RAM</span><span class="mb-item__value">%52</span></span><span class="mb-item mb-item--disk" data-flip="r-disk"><span class="mb-item__label">DİSK</span><span class="mb-item__value">428 GB</span></span><span class="mb-item mb-item--glyph mb-item--wx" data-flip="r-wx"><svg class="glyph glyph--wx" viewBox="0 0 24 24"><g class="wx__sun"><circle cx="15.5" cy="8.5" r="3.2"/><path d="M15.5 2v1.6M21.9 8.5h-1.6M20.1 3.9l-1.1 1.1M10.9 3.9 12 5"/></g><path class="wx__cloud" d="M6.8 20.5h9a3.6 3.6 0 0 0 .3-7.2 5.2 5.2 0 0 0-9.9 1.3 3 3 0 0 0 .6 5.9z"/></svg><span class="mb-item__value">18°</span></span><span class="mb-item mb-item--glyph mb-item--awake" data-flip="r-awake"><svg class="glyph" viewBox="0 0 24 24"><path class="glyph__fill" d="M4.5 8.5h11v5a4.5 4.5 0 0 1-4.5 4.5h-2a4.5 4.5 0 0 1-4.5-4.5z"/><path d="M15.5 10h1.6a2.6 2.6 0 0 1 0 5.2h-1.6M3.5 21h14"/></svg><span class="mb-item__value">1:24</span></span><span class="mb-item mb-item--glyph mb-item--ai" data-flip="r-ai"><svg class="glyph" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l3.6-4.6"/><circle class="glyph__fill" cx="12" cy="17" r="1.6"/></svg><span class="mb-item__value">Cl:İş 38%</span></span></div>
+          <div class="hero__dock" data-flip-anchor="screen"></div>
+        </div>
+
+        <div class="layer screen" data-flip="screen" aria-hidden="true">
+          <div class="screen__wallpaper"></div>
+          <div class="screen__inner">
+            <div class="menubar">
+              <svg class="menubar__apple" viewBox="0 0 14 17"><path d="M11.6 9c0-2 1.6-3 1.7-3a3.7 3.7 0 0 0-2.9-1.6c-1.2-.1-2.4.7-3 .7s-1.6-.7-2.6-.7A3.9 3.9 0 0 0 1.5 6.4c-1.4 2.4-.4 6 1 8 .7 1 1.5 2 2.5 2s1.4-.6 2.6-.6 1.5.6 2.6.6 1.7-1 2.4-2a8 8 0 0 0 1-2.2A3.4 3.4 0 0 1 11.6 9zM9.6 3a3.5 3.5 0 0 0 .8-2.6 3.6 3.6 0 0 0-2.3 1.2 3.4 3.4 0 0 0-.9 2.5A3 3 0 0 0 9.6 3z"/></svg>
+              <span class="menubar__app">MacPocket</span>
+              <span class="menubar__menu">Dosya</span>
+              <span class="menubar__menu">Düzenle</span>
+              <span class="menubar__menu">Pencere</span>
+              <span class="menubar__status">
+                <span class="mb-item" data-flip-anchor="r-cpu"><span class="mb-item__label">CPU</span><span class="mb-item__value">%15</span></span><span class="mb-item" data-flip-anchor="r-ram"><span class="mb-item__label">RAM</span><span class="mb-item__value">%52</span></span><span class="mb-item mb-item--disk" data-flip-anchor="r-disk"><span class="mb-item__label">DİSK</span><span class="mb-item__value">428 GB</span></span><span class="mb-item mb-item--glyph mb-item--wx" data-flip-anchor="r-wx"><svg class="glyph glyph--wx" viewBox="0 0 24 24"><g class="wx__sun"><circle cx="15.5" cy="8.5" r="3.2"/><path d="M15.5 2v1.6M21.9 8.5h-1.6M20.1 3.9l-1.1 1.1M10.9 3.9 12 5"/></g><path class="wx__cloud" d="M6.8 20.5h9a3.6 3.6 0 0 0 .3-7.2 5.2 5.2 0 0 0-9.9 1.3 3 3 0 0 0 .6 5.9z"/></svg><span class="mb-item__value">18°</span></span><span class="mb-item mb-item--glyph mb-item--awake" data-flip-anchor="r-awake"><svg class="glyph" viewBox="0 0 24 24"><path class="glyph__fill" d="M4.5 8.5h11v5a4.5 4.5 0 0 1-4.5 4.5h-2a4.5 4.5 0 0 1-4.5-4.5z"/><path d="M15.5 10h1.6a2.6 2.6 0 0 1 0 5.2h-1.6M3.5 21h14"/></svg><span class="mb-item__value">1:24</span></span><span class="mb-item mb-item--glyph mb-item--ai" data-flip-anchor="r-ai"><svg class="glyph" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l3.6-4.6"/><circle class="glyph__fill" cx="12" cy="17" r="1.6"/></svg><span class="mb-item__value">Cl:İş 38%</span></span><span class="mb-battery"><svg viewBox="0 0 26 13"><rect x=".75" y=".75" width="21.5" height="11.5" rx="3" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-width="1.2"/><rect x="2.5" y="2.5" width="16" height="8" rx="1.6" fill="currentColor"/><path d="M24 4.5v4" stroke="currentColor" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/></svg>%87</span>
+                <span class="mb-clock">Sal 10:25</span>
+              </span>
+            </div>
+
+            <div class="window">
+              <span class="window__traffic"><i></i><i></i><i></i></span>
+              <div class="window__sidebar">
+                <div class="window__search">Sayfa veya araç ara</div>
+                <p class="window__group">Mac’in</p>
+                <p class="window__item is-selected"><span class="app-icon i-blue"><svg><use href="#g-grid"/></svg></span>Genel Bakış</p>
+                <p class="window__item"><span class="app-icon i-teal"><svg><use href="#g-pulse"/></svg></span>Sistem İzleme</p>
+                <p class="window__item"><span class="app-icon i-red"><svg><use href="#g-gauge"/></svg></span>Performans</p>
+                <p class="window__item"><span class="app-icon i-orange"><svg><use href="#g-bolt"/></svg></span>Güç Merkezi</p>
+                <p class="window__item"><span class="app-icon i-sky"><svg><use href="#g-bar"/></svg></span>İstatistik Çubuğu</p>
+                <p class="window__group">Bakım</p>
+                <p class="window__item"><span class="app-icon i-green"><svg><use href="#g-disk"/></svg></span>Disk Yöneticisi</p>
+                <p class="window__item"><span class="app-icon i-purple"><svg><use href="#g-app"/></svg></span>Uygulamalar</p>
+                <p class="window__item"><span class="app-icon i-grey"><svg><use href="#g-tools"/></svg></span>Araçlar</p>
+                <p class="window__item"><span class="app-icon i-teal"><svg><use href="#g-code"/></svg></span>Geliştirici</p>
+                <p class="window__group">Bağlantı</p>
+                <p class="window__item"><span class="app-icon i-indigo"><svg><use href="#g-globe"/></svg></span>Ağ</p>
+                <p class="window__item"><span class="app-icon i-green"><svg><use href="#g-terminal"/></svg></span>SSH Yöneticisi</p>
+              </div>
+              <div class="window__main">
+                <div class="window__head">
+                  <span class="app-icon i-blue"><svg><use href="#g-grid"/></svg></span>
+                  <div><p class="window__title">Genel Bakış</p><p class="window__subtitle">MacBook Pro, macOS 27.2.1</p></div>
+                  <span class="window__badge">Mac’in iyi durumda</span>
+                </div>
+                <div class="tiles">
+                  <div class="tile"><p class="tile__head"><span class="app-icon i-monitor"><svg><use href="#g-cpu"/></svg></span>İşlemci</p><p class="tile__value">%15</p><p class="tile__sub">Kullanıcı %11 · Sistem %5</p><div class="tile__foot"><svg class="tile__spark" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 16C10 14 18 11 28 13S46 19 56 15 74 9 84 12 96 16 100 15" stroke="#00a6c8"/></svg></div></div>
+                  <div class="tile"><p class="tile__head"><span class="app-icon i-yellow"><svg><use href="#g-gpu"/></svg></span>GPU</p><p class="tile__value">%31</p><p class="tile__sub">Apple GPU · 16 çekirdek</p><div class="tile__foot"><svg class="tile__spark" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 18C10 15 16 9 26 11S44 20 54 14 72 6 84 10 96 15 100 12" stroke="#b88a00"/></svg><p class="tile__caption"><span>Görüntü %29 · Geometri %14</span></p></div></div>
+                  <div class="tile"><p class="tile__head"><span class="app-icon i-raspberry"><svg><use href="#g-memory"/></svg></span>Bellek</p><p class="tile__value">%52</p><p class="tile__sub">16,67 GB / 32 GB kullanılıyor</p><div class="tile__foot"><svg class="tile__spark" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 10C12 9 20 11 32 10S52 8 64 9 84 11 100 10" stroke="#c9509f"/></svg></div></div>
+                  <div class="tile"><p class="tile__head"><span class="app-icon i-green"><svg><use href="#g-disk"/></svg></span>Disk</p><p class="tile__value">428 GB</p><p class="tile__sub">Macintosh HD · 994 GB içinde boş</p><div class="tile__foot"><div class="tile__bar tile__bar--57"><i></i></div><p class="tile__caption"><span>%57 dolu</span></p></div></div>
+                  <div class="tile"><p class="tile__head"><span class="app-icon i-indigo"><svg><use href="#g-arrows"/></svg></span>Ağ</p><p class="tile__value">↓ 3,8 MB/s</p><p class="tile__sub"><span>↑ 301 KB/s</span> · 192.0.2.24</p><div class="tile__foot"><p class="tile__caption"><span>Bu oturumda ↓ 1,7 GB · ↑ 91,6 MB</span></p></div></div>
+                  <div class="tile"><p class="tile__head"><span class="app-icon i-teal"><svg><use href="#g-wifi"/></svg></span>Bağlantı</p><p class="tile__value">Wi-Fi</p><p class="tile__sub">İnternete bağlı</p><div class="tile__foot"><div class="tile__bar tile__bar--wifi"><i></i></div><p class="tile__caption"><span>-52 dBm · İyi</span><span>en0 · 192.0.2.24</span></p></div></div>
+                  <div class="tile"><p class="tile__head"><span class="app-icon i-orange"><svg><use href="#g-bolt"/></svg></span>Güç ve Isı</p><p class="tile__value">%87</p><p class="tile__sub">Pil · termal durum Normal</p><div class="tile__foot"><div class="tile__bar tile__bar--87"><i></i></div><p class="tile__caption"><span>Şarj</span></p></div></div>
+                  <div class="tile"><p class="tile__head"><span class="app-icon i-blue"><svg><use href="#g-display"/></svg></span>Sistem</p><p class="tile__value">3 g 4 sa</p><p class="tile__sub">Mac16,1 · 12 çekirdek · 32 GB</p><div class="tile__foot"><p class="tile__caption"><span>1 dk yük ortalaması</span><span>1,90</span></p></div></div>
+                  <div class="tile"><p class="tile__head"><span class="app-icon i-brown"><svg><use href="#g-cup"/></svg></span>Uyanık Tut</p><p class="tile__value">1:24:00</p><p class="tile__sub">Mac uyanık tutuluyor</p><div class="tile__foot tile__buttons tile__buttons--one"><i>Durdur</i></div></div>
+                  <div class="tile"><p class="tile__head"><span class="app-icon i-violet"><svg><use href="#g-clipboard"/></svg></span>Pano Geçmişi</p><p class="tile__value">Kapalı</p><p class="tile__sub">Kopyaladıkların kaydedilmiyor</p><div class="tile__foot tile__buttons tile__buttons--one"><i>Paneli aç</i></div></div>
+                  <div class="tile"><p class="tile__head"><span class="app-icon i-mint"><svg><use href="#g-app"/></svg></span>Uygulamalar</p><p class="tile__value">54</p><p class="tile__sub">Güncellemeler denetlenmedi</p><div class="tile__foot tile__buttons"><i>Denetle</i><i>Güncellemeler</i></div></div>
+                  <div class="tile"><p class="tile__head"><span class="app-icon i-grey"><svg><use href="#g-toggles"/></svg></span>Hızlı Ayarlar</p><div class="tile__foot tile__switches"><span>Gizli dosyalar <b></b></span><span>Pencere yerleşimi <b></b></span><span>Menü çubuğu simgesi <b class="on"></b></span></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="layer hero__caption">
+          <p class="note">Genel Bakış sayfası; üstteki menü çubuğunda İstatistik Çubuğu değerleri. Bu sayfadaki rakamlar örnektir.</p>
+        </div>
+
+      </div>
+      <p class="visually-hidden">Animasyon: MacPocket’in Durum Çubuğu ölçümleri, yani CPU %15, bellek %52, 428 GB boş disk, dışarıda 18°, 1:24 kalan Uyanık Tut ve %38’de bir AI kotası, bir Mac’in menü çubuğuna küçülerek yerleşir. Ardından Genel Bakış penceresi altında kutucuk kutucuk açılır: İşlemci, GPU, Bellek, 428 GB boş Disk, Ağ, Bağlantı, %87 Güç ve Isı, Sistem, Uyanık Tut, Pano Geçmişi, Uygulamalar ve Hızlı Ayarlar.</p>
+    </section>
+
+    <section class="section" id="one-window" aria-labelledby="one-window-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="one-window-title">Bir klasör dolusu yardımcı yerine tek pencere</h2>
+        <p class="intro">Genel Bakış’taki her kutucuk kendi sayfasını açar. Geri kalan her şey bir aramayla ulaşılır; önemsediğin ölçümler menü çubuğunda kalır.</p>
+      </div>
+      <dl class="stats" data-reveal>
+        <div><dt class="visually-hidden">Genel Bakış’taki kutucuk</dt><dd><span class="stat__value" data-count="12">12</span><span class="stat__label" aria-hidden="true">Genel Bakış’ta kutucuk</span></dd></div>
+        <div><dt class="visually-hidden">Araçlar sayfasındaki araç</dt><dd><span class="stat__value" data-count="26">26</span><span class="stat__label" aria-hidden="true">Araçlar sayfasında araç</span></dd></div>
+        <div><dt class="visually-hidden">menü çubuğu modülü</dt><dd><span class="stat__value" data-count="17">17</span><span class="stat__label" aria-hidden="true">İstatistik Çubuğu modülü</span></dd></div>
+        <div><dt class="visually-hidden">dil, İngilizce ve Türkçe</dt><dd><span class="stat__value">2</span><span class="stat__label" aria-hidden="true">dil, İngilizce ve Türkçe</span></dd></div>
+        <div><dt class="visually-hidden">açılacak hesap</dt><dd><span class="stat__value">0</span><span class="stat__label" aria-hidden="true">açılacak hesap</span></dd></div>
+      </dl>
+    </section>
+
+    <section class="section alt fx" id="features" aria-labelledby="features-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="features-title">Uygulamanın her sayfası, uygulamadaki sırayla</h2>
+        <p class="intro">Kenar çubuğundaki üç grup. Her sayfa MacPocket’in bir parçasını anlatır ve iş başında gösterir.</p>
+      </div>
+      <div class="wrap fx__bands">
+        {{features}}
+      </div>
+    </section>
+
+    <section class="section chapters" id="answers" aria-labelledby="answers-title">
+      <div class="chapters__head" data-reveal>
+        <h2 class="headline" id="answers-title">macOS’un vermediği cevaplar</h2>
+        <p class="intro">Her Mac’in cevapsız bıraktığı sorular ve her birini yanıtlayan MacPocket bölümü.</p>
+      </div>
+      <ul class="chapters__grid" data-play-once aria-label="Sorular">
+        <li class="chapter" data-play>
+          <div class="chapter__visual" aria-hidden="true">
+            <svg viewBox="0 0 400 260">
+              <text class="mini-text mini-text--strong" x="40" y="84">Sistem Verisi</text>
+              <rect class="mini-bar-grey" x="40" y="100" width="320" height="28" rx="8"/>
+              <g class="mini-split"><rect class="mini-bar-safe" x="40" y="100" width="121" height="28" rx="8"/><text class="mini-text" x="40" y="160">Güvenli 21,4 GB</text></g>
+              <g class="mini-split mini-split--2"><rect class="mini-bar-review" x="164" y="100" width="131" height="28" rx="0"/><text class="mini-text" x="164" y="160">İncele 23,8 GB</text></g>
+              <g class="mini-split mini-split--3"><rect class="mini-bar-manual" x="298" y="100" width="62" height="28" rx="8"/><text class="mini-text" x="298" y="186">Elle 11,5 GB</text></g>
+            </svg>
+          </div>
+          <div class="chapter__text">
+            <h3 class="chapter__question"><!--if:disk-cleaner--><a href="{{url:disk-cleaner}}">“Sistem Verisi”ni ne dolduruyor?</a><!--else:disk-cleaner-->“Sistem Verisi”ni ne dolduruyor?<!--/if:disk-cleaner--></h3>
+            <p class="body">Disk Temizleyici kalem kalem ölçer ve her kalemi Güvenli, İncele ya da Elle olarak sınıflar.</p>
+            <p class="chapter__page">Disk Temizleyici</p>
+          </div>
+        </li>
+        <li class="chapter" data-play>
+          <div class="chapter__visual" aria-hidden="true">
+            <svg viewBox="0 0 400 260">
+              <path class="art-line" d="M70 110H330" stroke-width="2"/>
+              <g class="mini-node"><circle class="art-good" cx="70" cy="110" r="14"/><text class="mini-text mini-text--strong" x="70" y="152" text-anchor="middle">Mac</text></g>
+              <g class="mini-node mini-node--2"><circle class="art-good" cx="157" cy="110" r="14"/><text class="mini-text mini-text--strong" x="157" y="152" text-anchor="middle">Modem</text><text class="mini-text" x="157" y="174" text-anchor="middle">3 ms</text></g>
+              <g class="mini-node mini-node--3"><circle class="art-good" cx="244" cy="110" r="14"/><text class="mini-text mini-text--strong" x="244" y="152" text-anchor="middle">İnternet</text><text class="mini-text" x="244" y="174" text-anchor="middle">14 ms</text></g>
+              <g class="mini-node mini-node--4"><circle class="art-good" cx="330" cy="110" r="14"/><text class="mini-text mini-text--strong" x="330" y="152" text-anchor="middle">DNS</text><text class="mini-text" x="330" y="174" text-anchor="middle">21 ms</text></g>
+              <g class="mini-flash"><text class="mini-text mini-text--strong" x="200" y="62" text-anchor="middle">Bağlantı sağlıklı</text></g>
+            </svg>
+          </div>
+          <div class="chapter__text">
+            <h3 class="chapter__question"><!--if:network--><a href="{{url:network}}">Sorun Wi-Fi’de mi, modemde mi, sağlayıcıda mı?</a><!--else:network-->Sorun Wi-Fi’de mi, modemde mi, sağlayıcıda mı?<!--/if:network--></h3>
+            <p class="body">Tek tık modemi, interneti ve DNS’i ayrı ayrı ölçer ve sorunun nerede olduğunu tek cümleyle söyler.</p>
+            <p class="chapter__page">Ağ Yönetimi</p>
+          </div>
+        </li>
+        <li class="chapter" data-play>
+          <div class="chapter__visual" aria-hidden="true">
+            <svg viewBox="0 0 400 260">
+              <rect class="art-2" x="34" y="96" width="92" height="64" rx="12"/>
+              <text class="mini-text mini-text--strong" x="80" y="133" text-anchor="middle">Dock</text>
+              <g class="mini-plug"><path class="art-line" d="M126 128h40" stroke-width="5" stroke-linecap="round"/><rect class="art-3" x="166" y="119" width="22" height="18" rx="4"/></g>
+              <path class="art-line" d="M200 128C230 128 230 70 262 70M200 128H262M200 128C230 128 230 186 262 186" fill="none" stroke-width="2"/>
+              <g><rect class="art-2" x="262" y="52" width="112" height="36" rx="10"/><text class="mini-text mini-text--strong" x="318" y="75" text-anchor="middle">Yedek SSD</text></g>
+              <g><rect class="art-2" x="262" y="110" width="112" height="36" rx="10"/><text class="mini-text mini-text--strong" x="318" y="133" text-anchor="middle">SSH oturumu</text></g>
+              <g><rect class="art-2" x="262" y="168" width="112" height="36" rx="10"/><text class="mini-text mini-text--strong" x="318" y="191" text-anchor="middle">Studio Display</text></g>
+              <g class="mini-flash"><rect class="art-warn" x="262" y="52" width="112" height="36" rx="10" fill="none" stroke-width="2.5"/><rect class="art-warn" x="262" y="110" width="112" height="36" rx="10" fill="none" stroke-width="2.5"/><rect class="art-warn" x="262" y="168" width="112" height="36" rx="10" fill="none" stroke-width="2.5"/></g>
+            </svg>
+          </div>
+          <div class="chapter__text">
+            <h3 class="chapter__question"><!--if:tools-input-devices--><a href="{{url:tools-input-devices}}">Bu kablo neyi götürecek?</a><!--else:tools-input-devices-->Bu kablo neyi götürecek?<!--/if:tools-input-devices--></h3>
+            <p class="body">Bir USB ya da Thunderbolt kablosunu çekmeden önce ona bağlı diskleri, açık dosyaları, oturumları, ekranları ve ses aygıtlarını gör.</p>
+            <p class="chapter__page">Araçlar · Giriş ve Aygıtlar</p>
+          </div>
+        </li>
+        <li class="chapter" data-play>
+          <div class="chapter__visual" aria-hidden="true">
+            <svg viewBox="0 0 400 260">
+              <text class="mini-text mini-text--strong" x="40" y="88">Safari</text>
+              <rect class="art-2" x="40" y="98" width="320" height="14" rx="7"/>
+              <rect class="art-blue mini-race-a" x="40" y="98" width="320" height="14" rx="7"/>
+              <text class="mini-text mini-text--strong" x="40" y="160">Fotoğraflar</text>
+              <rect class="art-2" x="40" y="170" width="320" height="14" rx="7"/>
+              <rect class="mini-race-b" x="40" y="170" width="320" height="14" rx="7" fill="#64d2ff"/>
+            </svg>
+          </div>
+          <div class="chapter__text">
+            <h3 class="chapter__question"><!--if:network--><a href="{{url:network}}#traffic">Ağımı hangi uygulama kullanıyor?</a><!--else:network-->Ağımı hangi uygulama kullanıyor?<!--/if:network--></h3>
+            <p class="body">Uygulama başına yükleme ve indirme, şu an; yardımcı süreçler ait oldukları uygulamanın altında sayılır.</p>
+            <p class="chapter__page">Ağ Yönetimi</p>
+          </div>
+        </li>
+        <li class="chapter" data-play>
+          <div class="chapter__visual" aria-hidden="true">
+            <svg viewBox="0 0 400 260">
+              <g><rect class="art-2" x="40" y="120" width="320" height="34" rx="8"/><text class="mini-text mini-text--strong" x="56" y="142">Simulator</text><text class="mini-text" x="344" y="142" text-anchor="end">%38</text></g>
+              <g><rect class="art-1" x="40" y="160" width="320" height="34" rx="8"/><text class="mini-text" x="56" y="182">Xcode</text><text class="mini-text" x="344" y="182" text-anchor="end">%2</text></g>
+              <g><rect class="art-1" x="40" y="200" width="320" height="34" rx="8"/><text class="mini-text" x="56" y="222">Safari</text><text class="mini-text" x="344" y="222" text-anchor="end">%1</text></g>
+              <g class="mini-slide"><rect class="art-3" x="40" y="30" width="320" height="74" rx="14"/><text class="mini-text mini-text--strong" x="58" y="58">Unutulmuş olabilir: Simulator</text><rect class="art-3" x="58" y="70" width="154" height="24" rx="7"/><text class="mini-text mini-text--strong" x="135" y="87" text-anchor="middle">Çalışmaya devam etsin</text><rect class="art-3" x="220" y="70" width="76" height="24" rx="7"/><text class="mini-text mini-text--strong" x="258" y="87" text-anchor="middle">Yok say</text></g>
+            </svg>
+          </div>
+          <div class="chapter__text">
+            <h3 class="chapter__question"><!--if:monitor--><a href="{{url:monitor}}">Bir çekirdeği ne meşgul ediyor?</a><!--else:monitor-->Bir çekirdeği ne meşgul ediyor?<!--/if:monitor--></h3>
+            <p class="body">Unutulan süreçler, çalıştığın uygulamaların ve terminallerin dışında CPU’yu uzun süredir meşgul eden işleri, örneğin açık kalmış bir simülatörü, adıyla söyler.</p>
+            <p class="chapter__page">Sistem İzleme</p>
+          </div>
+        </li>
+        <li class="chapter" data-play>
+          <div class="chapter__visual" aria-hidden="true">
+            <svg viewBox="0 0 400 260">
+              <rect class="art-line" x="30" y="70" width="150" height="130" rx="16" fill="none" stroke-width="2" stroke-dasharray="5 6"/>
+              <rect class="art-line" x="220" y="70" width="150" height="130" rx="16" fill="none" stroke-width="2"/>
+              <text class="mini-text" x="105" y="226" text-anchor="middle">Dahili disk</text>
+              <text class="mini-text" x="295" y="226" text-anchor="middle">Harici disk</text>
+              <g class="mini-move"><rect class="art-blue" x="45" y="118" width="120" height="34" rx="9"/><text class="mini-text mini-text--strong" x="105" y="140" text-anchor="middle">DerivedData</text></g>
+            </svg>
+          </div>
+          <div class="chapter__text">
+            <h3 class="chapter__question"><!--if:developer--><a href="{{url:developer}}#storage">Xcode’un önbellekleri başka bir diskte durabilir mi?</a><!--else:developer-->Xcode’un önbellekleri başka bir diskte durabilir mi?<!--/if:developer--></h3>
+            <p class="body">Depolama Yeri, Xcode’un DerivedData klasörünü ve Go, npm önbelleklerinden Ollama modellerine kadar diğer geliştirici verilerini, her aracın kendi ayarıyla harici diske taşır.</p>
+            <p class="chapter__page">Geliştirici</p>
+          </div>
+        </li>
+        <li class="chapter" data-play>
+          <div class="chapter__visual" aria-hidden="true">
+            <svg class="mini-tools" viewBox="0 0 400 260">
+              <g class="mini-snap s1"><rect class="art-blue" x="112" y="40" width="50" height="50" rx="12"/></g>
+              <g class="mini-snap s2"><rect x="175" y="40" width="50" height="50" rx="12" fill="#5e5ce6"/></g>
+              <g class="mini-snap s3"><rect x="238" y="40" width="50" height="50" rx="12" fill="#64d2ff"/></g>
+              <g class="mini-snap s4"><rect class="art-good" x="112" y="103" width="50" height="50" rx="12"/></g>
+              <g class="mini-snap s5"><rect x="175" y="103" width="50" height="50" rx="12" fill="#ff9f0a"/></g>
+              <g class="mini-snap s6"><rect x="238" y="103" width="50" height="50" rx="12" fill="#bf5af2"/></g>
+              <g class="mini-snap s7"><rect class="art-3" x="112" y="166" width="50" height="50" rx="12"/></g>
+              <g class="mini-snap s8"><rect x="175" y="166" width="50" height="50" rx="12" fill="#ff375f"/></g>
+              <g class="mini-snap s9"><rect class="art-blue" x="238" y="166" width="50" height="50" rx="12"/></g>
+            </svg>
+          </div>
+          <div class="chapter__text">
+            <h3 class="chapter__question"><!--if:tools--><a href="{{url:tools}}">Bunun için bir araç var mı?</a><!--else:tools-->Bunun için bir araç var mı?<!--/if:tools--></h3>
+            <p class="body">Tek aranabilir sayfada 26 araç: pencere geçişinden uygulama bazında ses miksere.</p>
+            <p class="chapter__page">Araçlar</p>
+          </div>
+        </li>
+        <li class="chapter" data-play>
+          <div class="chapter__visual" aria-hidden="true">
+            <svg viewBox="0 0 400 260">
+              <text class="mini-text mini-text--strong" x="40" y="58">Uyku Engelleyiciler</text>
+              <g class="mini-row"><rect class="art-2" x="40" y="74" width="320" height="52" rx="10"/><text class="mini-text mini-text--strong" x="56" y="96">Photos</text><text class="mini-text" x="56" y="114">1.240 öge dışa aktarılıyor</text><text class="mini-text mini-text--strong" x="344" y="105" text-anchor="end">1 sa 12 dk</text></g>
+              <g class="mini-row mini-row--2"><rect class="art-1" x="40" y="134" width="320" height="52" rx="10"/><text class="mini-text mini-text--strong" x="56" y="156">Safari</text><text class="mini-text" x="56" y="174">Video oynatılıyor</text><text class="mini-text" x="344" y="165" text-anchor="end">4 dk</text></g>
+              <g class="mini-flash"><rect class="art-ring" x="38" y="72" width="324" height="56" rx="12" fill="none" stroke-width="2.5"/><text class="mini-text mini-text--strong" x="40" y="220">Uykuyu Photos engelliyor</text></g>
+            </svg>
+          </div>
+          <div class="chapter__text">
+            <h3 class="chapter__question"><!--if:power--><a href="{{url:power}}#sleep">Mac’im neden uyumadı?</a><!--else:power-->Mac’im neden uyumadı?<!--/if:power--></h3>
+            <p class="body">Uyku Engelleyiciler, macOS’in tuttuğu her güç onayını, hangi uygulamanın ne kadar süredir tuttuğunu ve o sırada ne kadar güç çektiğini listeler.</p>
+            <p class="chapter__page">Güç Merkezi</p>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <section class="section alt" id="trust" aria-labelledby="trust-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="trust-title">İmzalı, noter onaylı, açık kaynak</h2>
+        <p class="intro">Her sürüm bir Developer ID ile imzalanır, Apple’ın noter onayından geçer ve SHA-256 sağlama toplamlarıyla yayınlanır. Hesap yok, analitik yok.</p>
+        <p><!--if:privacy--><a class="more" href="{{url:privacy}}">Kendin nasıl doğrularsın</a><!--else:privacy--><a class="more" href="{{repository}}/blob/main/docs/architecture/security-and-privacy.md">MacPocket verilerini nasıl ele alır</a><!--/if:privacy--></p>
+      </div>
+      <ul class="facts" data-reveal>
+        <li class="fact"><svg aria-hidden="true"><use href="#g-seal"/></svg><h3>İmzalı ve noter onaylı</h3><p>Developer ID ile imzalanır, Apple’ın noter onayından geçer; her indirmenin SHA-256 sağlama toplamı vardır.</p></li>
+        <li class="fact"><svg aria-hidden="true"><use href="#g-code"/></svg><h3>Açık kaynak</h3><p>Uygulamanın tamamı MIT Lisansı ile herkese açıktır.</p></li>
+        <li class="fact"><svg aria-hidden="true"><use href="#g-person-off"/></svg><h3>Hesap yok, analitik yok</h3><p>Her izin isteğe bağlıdır; hangisini ne zaman vereceğine sen karar verirsin.</p></li>
+        <li class="fact"><svg aria-hidden="true"><use href="#g-refresh"/></svg><h3>Kendini günceller</h3><p>GitHub Releases’tan, kurmadan önce imzası doğrulanarak.</p></li>
+      </ul>
+    </section>
+
+    <section class="section" id="new" aria-labelledby="new-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="new-title"><!--release:version-->0<!--/release:version--> sürümünde yenilikler</h2>
+        <p class="intro">Yayın tarihi: <!--release:date-->0<!--/release:date-->. Her sürüm nelerin değiştiğini listeler; güncellemeden önce notları okuyabilirsin.</p>
+        <p><a class="more" href="{{url:changelog}}">Tüm değişiklikler</a></p>
+      </div>
+      <ul class="highlights"><!--release:highlights--><!--/release:highlights--></ul>
+    </section>
+
+    <section class="section alt moved" aria-labelledby="moved-title">
+      <div class="wrap--text">
+        <h2 class="title" id="moved-title">Bir şey mi arıyorsun?</h2>
+        <ul class="moved__list small">
+          <li id="sss">Kurulum, izinler ve güncellemeyle ilgili sorular <a href="{{url:download}}#faq">indirme sorularında</a> yanıtlanır.</li>
+          <li id="kurulum">Kurulum ve ilk açılış <a href="{{url:download}}#install">kurulum adımlarında</a> anlatılır.</li>
+          <li id="guven">İmza, noter onayı ve gizlilik ayrıntıları <a href="{{url:privacy}}">Gizlilik sayfasındadır</a>.</li>
+          <li id="icerik">MacPocket’in içindekiler <a href="#features">yukarıda sayfa sayfa listelenir</a>.</li>
+          <li id="yenilikler">Son sürümün yenilikleri <a href="#new">bu sayfada</a>, tüm sürümler <a href="{{url:changelog}}">değişiklik günlüğündedir</a>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section closing" id="download" aria-labelledby="download-title">
+      <div class="lockup" data-reveal>
+        <img loading="lazy" class="closing__icon" src="/assets/logo-180.png" alt="" width="96" height="96">
+        <h2 class="headline headline--xl" id="download-title">Her Apple Silicon Mac için ücretsiz</h2>
+        <p class="intro">macOS <!--release:macos-->0<!--/release:macos--> veya üstü. İmzalı güncellemeler uygulamanın içinden kurulur.</p>
+        <div class="actions">
+          <a class="button" href="{{download}}">macOS için indir</a>
+          <a class="more" href="{{repository}}">GitHub’da kaynak kodu</a>
+        </div>
+      </div>
+    </section>

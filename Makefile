@@ -41,6 +41,7 @@ site-changelog:
 
 # Preview the website at http://localhost:8000 (images come from docs/assets, as in the deployed build).
 site:
+	python3 -I scripts/site/build-changelog.py
 	rm -rf site/assets && cp -R docs/assets site/assets
 	python3 -m http.server 8000 --directory site
 

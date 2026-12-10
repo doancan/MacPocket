@@ -1,0 +1,4 @@
+# Crops of the app renders for the Network page (scripts/site/crop-images.sh). Renders are 3x (SiteFeatureScreenshotTests).
+# name	render	x	y	width	height	display width (CSS px; also written at 2x)
+# Network Traffic: the totals and the app list, without the wallpaper margin.
+network-traffic-{lang}-{theme}	traffic-{lang}-{theme}.png	60	60	2820	1230	980

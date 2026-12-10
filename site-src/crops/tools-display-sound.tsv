@@ -1,0 +1,5 @@
+# Crops of the app renders for the Display and Sound page (scripts/site/crop-images.sh).
+# Coordinates are in render pixels; the renders are 3x (SiteFeatureScreenshotTests), so 3 px = 1 pt of the app window.
+# name	render	x	y	width	height	display width (CSS px; also written at 2x)
+# Volume Mixer: four apps, one boosted past 100 %.
+mixer-apps-{lang}-{theme}	volume-mixer-{lang}-{theme}.png	73	266	2554	1698	760

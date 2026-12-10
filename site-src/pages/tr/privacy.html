@@ -1,0 +1,133 @@
+<!--page
+{
+  "title": "Gizlilik ve güven: Mac’inden ne çıkar · MacPocket",
+  "description": "Hesap yok, analitik yok, kaynak kod açık. Mac’inden ne çıktığını, izinlerin ne zaman istendiğini ve bir MacPocket indirmesini nasıl doğrulayacağını gör.",
+  "headline": "Söz değil, kanıt",
+  "intro": "İndirdiğini kendin nasıl doğrularsın, her özellik neyi nereye gönderir ve her izin neden istenir."
+}
+-->
+    <section class="scene pv-chain" id="chain" data-scene aria-labelledby="pv-chain-title">
+      <div class="scene__stage">
+        <div class="layer pv-chain__layer">
+          <div class="lockup">
+            <h2 class="headline" id="pv-chain-title">Kaynaktan Mac’ine, her adımda imzalı</h2>
+            <p class="intro">Her sürüm, okuyabileceğin bir iş akışıyla açık depodan derlenir ve yayımlandıktan sonra yeniden denetlenir.</p>
+          </div>
+          <div class="pv-track">
+          <ol class="pv-links">
+            <li class="pv-link pv-link--1"><span class="pv-link__dot" aria-hidden="true">1</span><h3 class="pv-link__name">Açık kaynak</h3><p class="pv-link__text">Kod ve sürüm iş akışı, MIT Lisansı ile depoda durur.</p></li>
+            <li class="pv-link pv-link--2"><span class="pv-link__dot" aria-hidden="true">2</span><h3 class="pv-link__name">Developer ID imzası</h3><p class="pv-link__text">Uygulama ve içindeki her bileşen tek bir Apple ekibi tarafından, sertleştirilmiş çalışma zamanı açık olarak imzalanır.</p></li>
+            <li class="pv-link pv-link--3"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple noter onayı</h3><p class="pv-link__text">Apple uygulamayı ve disk görüntüsünü tarar; noter onayı bileti ikisine de eklenir.</p></li>
+            <li class="pv-link pv-link--4"><span class="pv-link__dot" aria-hidden="true">4</span><h3 class="pv-link__name">SHA-256 sağlama toplamları</h3><p class="pv-link__text">Disk görüntüsünün ve arşivin yanında bir <code>SHA256SUMS</code> dosyası yayımlanır.</p></li>
+            <li class="pv-link pv-link--5"><span class="pv-link__dot" aria-hidden="true">5</span><h3 class="pv-link__name">İmzalı güncelleme kaynağı</h3><p class="pv-link__text">Güncelleme kaynağı ve arşiv EdDSA imzası taşır. Uygulama imzasız bir kaynağı reddeder.</p></li>
+            <li class="pv-link pv-link--6"><span class="pv-link__dot" aria-hidden="true">6</span><h3 class="pv-link__name">Açılmadan önce doğrulanır</h3><p class="pv-link__text">Arşivin imzası, güncelleme açılmadan önce denetlenir.</p></li>
+          </ol>
+          <span class="pv-rail" aria-hidden="true"><i class="pv-rail__fill"></i></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="verify" aria-labelledby="pv-verify-title">
+      <div class="wrap split">
+        <div class="lockup lockup--left" data-reveal>
+          <h2 class="headline" id="pv-verify-title">Bir indirmeyi açmadan önce doğrula</h2>
+          <p class="body">Bunları, <a href="{{repository}}/releases/latest">sürüm sayfasından</a> indirdiğin disk görüntüsünün ve <code>SHA256SUMS</code> dosyasının bulunduğu klasörde çalıştır. İlk komut disk görüntüsü için <code>OK</code> yazdırır, <code>spctl</code> ise <code>source=Notarized Developer ID</code> bildirir.</p>
+          <p class="small">Sürüm iş akışı aynı denetimleri yayımlanan dosyalarda da çalıştırır; bu denetimlerden geçemeyen bir sürüm, kimse ona güvenmeden önce işaretlenir.</p>
+        </div>
+        <div class="pv-code" data-reveal>
+          <div class="pv-block">
+            <div class="pv-block__bar"><h3 class="pv-block__title">Disk görüntüsü</h3><button class="button button--quiet button--small needs-js" type="button" data-copy="pv-cmd-dmg" data-copied="Kopyalandı" data-failed="Kopyalamak için metni seç">Kopyala</button></div>
+            <pre class="pv-pre" tabindex="0"><code id="pv-cmd-dmg">shasum -a 256 -c --ignore-missing SHA256SUMS
+codesign --verify --strict --verbose=2 MacPocket*-macOS-arm64.dmg
+xcrun stapler validate MacPocket*-macOS-arm64.dmg
+spctl --assess --type open \
+  --context context:primary-signature -v \
+  MacPocket*-macOS-arm64.dmg</code></pre>
+          </div>
+          <div class="pv-block">
+            <div class="pv-block__bar"><h3 class="pv-block__title">Kurulu uygulama</h3><button class="button button--quiet button--small needs-js" type="button" data-copy="pv-cmd-app" data-copied="Kopyalandı" data-failed="Kopyalamak için metni seç">Kopyala</button></div>
+            <pre class="pv-pre" tabindex="0"><code id="pv-cmd-app">codesign --verify --deep --strict --verbose=2 /Applications/MacPocket.app
+codesign -dvv /Applications/MacPocket.app 2&gt;&amp;1 | grep -E 'Authority|TeamIdentifier'
+spctl --assess --type execute --verbose=2 /Applications/MacPocket.app</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="network-access" aria-labelledby="pv-net-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="pv-net-title">Mac’inden ne çıkar, nereye gider</h2>
+        <p class="intro">Ağı yalnızca ona ihtiyaç duyan özellikler kullanır. Tam liste şudur.</p>
+      </div>
+      <div class="wrap pv-tablewrap" data-reveal>
+        <table class="pv-table">
+          <caption class="visually-hidden">Ağı kullanan özellikler, trafiğin gittiği yer ve gönderilen veri</caption>
+          <thead><tr><th scope="col">Özellik</th><th scope="col">Nereye gider</th><th scope="col">Ne gönderilir</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Güncellemeler</th><td data-label="Nereye gider">Son GitHub sürümünün <code>appcast.xml</code> dosyası, günlük denetlenir</td><td data-label="Ne gönderilir">Standart bir güncelleme denetimi. Sistem profili çıkarma kapalıdır. Kaynak ve arşiv, projenin EdDSA imzasını taşımak zorundadır.</td></tr>
+            <tr><th scope="row">Bağlantı Tanılama ve menü çubuğu ping’i</th><td data-label="Nereye gider">Yönlendiricin, <code>1.1.1.1</code> ve sistem çözümleyicisi; var olmayan rastgele bir ad sorulur</td><td data-label="Ne gönderilir">Yalnızca ping ve DNS yoklama trafiği</td></tr>
+            <tr><th scope="row">Hız testi</th><td data-label="Nereye gider">Apple’ın test sunucuları, macOS’un <code>networkQuality</code> aracıyla</td><td data-label="Ne gönderilir">Yalnızca yoklama trafiği</td></tr>
+            <tr><th scope="row">Yerel Ağ</th><td data-label="Nereye gider">Yerel ağındaki aygıtlar</td><td data-label="Ne gönderilir">Port yoklamaları ve her aygıtın web sayfası başlığı için bir istek. İnternete hiçbir şey gitmez.</td></tr>
+            <tr><th scope="row">Menü çubuğunda hava durumu</th><td data-label="Nereye gider">Seçtiğin hava durumu sağlayıcısı</td><td data-label="Ne gönderilir">Seçtiğin şehrin koordinatları. Bir sağlayıcı anahtar istiyorsa senin anahtarın yalnızca o sağlayıcıya gider.</td></tr>
+            <tr><th scope="row">Yapay zeka kullanımı</th><td data-label="Nereye gider">Claude, OpenAI/Codex ve xAI/Grok kullanım uç noktaları</td><td data-label="Ne gönderilir">Kendi erişim belirtecin, yalnızca o sağlayıcıya</td></tr>
+            <tr><th scope="row">Uygulamalar › Güncelleyici</th><td data-label="Nereye gider">App Store arama hizmeti, kurulu her uygulamanın bildirdiği güncelleme kaynağı ve Homebrew</td><td data-label="Ne gönderilir">App Store uygulamalarının paket kimlikleri ve ülken. Diğer uygulamaların kaynakları için düz istekler. Homebrew kendi sunucularına bağlanır.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="lockup pv-stays" data-reveal>
+        <p class="title">Başka hiçbir şey Mac’ten çıkmaz</p>
+        <ul class="pv-stay-list">
+          <li>Pano geçmişi</li>
+          <li>Pencere başlıkları</li>
+          <li>Dosya listeleri</li>
+          <li>Ağdaki aygıt adları</li>
+        </ul>
+        <p class="small">MacPocket’in kendisi için yazdıkları <code>~/Library/Application Support/MacPocket</code> klasöründe ve tercihlerinde durur. İkisinde de hiçbir şey bir yere gönderilmez.</p>
+      </div>
+    </section>
+
+    <section class="section alt" id="permissions" aria-labelledby="pv-perm-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="pv-perm-title">Her izin isteğe bağlıdır</h2>
+        <p class="intro">İlk açılıştaki kısa kurulum altı izni listeler; macOS bir izni yalnızca düğmesine bastığında sorar. Geri kalanlar bir özellik gerektirdiğinde istenir. Hangisine hayır dersen de gerisini kullanmaya devam edebilirsin.</p>
+      </div>
+      <ul class="wrap pv-perms" data-reveal>
+        <li class="pv-perm"><h3 class="pv-perm__name">Erişilebilirlik</h3><p class="pv-perm__text">Pencere Geçişi, Pencere Yerleşimi, Menü Çubuğu Düzenleyici ve Fare düğmeleri</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Ekran Kaydı</h3><p class="pv-perm__text">Pencere küçük resimleri, ekran görtüleri ve ekran kayıtları</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Tam Disk Erişimi</h3><p class="pv-perm__text">Korumalı konumları analiz etme ve temizleme</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Giriş İzleme</h3><p class="pv-perm__text">Logitech aygıtlarının pil düzeyini okuma</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Mikrofon</h3><p class="pv-perm__text">Ekran kayıtlarında isteğe bağlı ses</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Ses yakalama</h3><p class="pv-perm__text">Uygulama bazında Ses Mikseri. Ses saklanmaz.</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Konum</h3><p class="pv-perm__text">Gece modu için gün doğumu ve batımı ile Wi-Fi adları. Mac’te kalır.</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Yerel Ağ</h3><p class="pv-perm__text">Yerel Ağ aracında aygıtları bulma</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Çıkarılabilir Birimler</h3><p class="pv-perm__text">Disk testi ve Depolama Yeri için harici sürücüde geçici bir test dosyası</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Otomasyon</h3><p class="pv-perm__text">Finder ve System Events üzerinden Hızlı İşlemler ve terminalinde SSH oturumları</p></li>
+      </ul>
+      <p class="wrap--text pv-after small"><code>/etc/hosts</code> dosyasını kaydetmek ya da güç ayarlarını değiştirmek gibi yönetici hakkı gerektiren her şey, her seferinde yalnızca tek bir sabit işlem için standart macOS parola penceresini kullanır.</p>
+    </section>
+
+    <section class="section" id="helper" aria-labelledby="pv-helper-title">
+      <div class="wrap split">
+        <div class="lockup lockup--left" data-reveal>
+          <h2 class="headline" id="pv-helper-title">Tek ve dar bir işi olan ayrıcalıklı yardımcı</h2>
+          <p class="intro">Yalnızca fanları denetlemek ve ağındaki aygıt adreslerini bulmak için root olarak çalışır.</p>
+        </div>
+        <ul class="pv-rules" data-reveal>
+          <li><h3 class="title">Yalnızca aynı ekip</h3><p class="body">Yalnızca aynı Apple ekibi tarafından imzalanmış MacPocket’ten istek kabul eder; derlemede ekip yoksa çalışmayı reddeder.</p></li>
+          <li><h3 class="title">Tipli istekler, komut yok</h3><p class="body">Beş işlem sunar: fan durumu, fan hedefleri, macOS’a geri verme, bir canlılık sinyali ve adres keşfi. Rastgele komut çalıştırmaz ve her bağımsız değişkeni denetler.</p></li>
+          <li><h3 class="title">Fanlar macOS’a geri döner</h3><p class="body">Uygulama canlılık sinyali göndermeyi bırakırsa ya da Mac ısınırsa yardımcı fanları geri verir. Onaylamak, Sistem Ayarları’nda tek seferlik bir adımdır.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section closing alt" id="source" aria-labelledby="pv-close-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="pv-close-title">Oku, sonra karar ver</h2>
+        <p class="intro">Bir güvenlik sorunu mu buldun? Herkese açık bir issue yerine depo üzerinden gizlice bildir.</p>
+        <div class="actions">
+          <a class="button" href="{{repository}}">Kaynak kodu oku</a>
+          <a class="button button--quiet" href="{{repository}}/blob/main/SECURITY.md">Güvenlik politikası</a>
+        </div>
+      </div>
+    </section>

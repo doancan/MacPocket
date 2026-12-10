@@ -1,0 +1,79 @@
+<!--page
+{
+  "title": "Sistem ve Bakım · MacPocket",
+  "description": "Gizli Dock ve Finder ayarları, tek parolayla bakım işleri, oturum açılışında başlayanlar ve ihtiyaç duyana kadar dondurulan uygulamalar.",
+  "headline": "macOS’un gözden uzak tuttuğu ayarlar ve işler",
+  "intro": "Gizli Dock ve Finder ayarları, tek parolayla bakım işleri, oturum açılışında başlayanlar ve ihtiyaç duyana kadar dondurulan uygulamalar."
+}
+-->
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="t-snowflake" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2"/></symbol>
+      <symbol id="t-bolt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M13 6.5 9 13h3.5L11 17.5l4-6.5h-3.5z"/></symbol>
+      <symbol id="t-wrench" viewBox="0 0 24 24"><path d="M14.5 4.5a4.5 4.5 0 0 0-4 6.3l-6 6a1.6 1.6 0 0 0 2.3 2.3l6-6a4.5 4.5 0 0 0 6.2-4.1l-2.6 2.6-2.6-.7-.7-2.6z"/></symbol>
+      <symbol id="t-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M12 12.5v3l2 1.2"/></symbol>
+    </svg>
+
+    <section class="section tl-hs" id="hidden-settings" aria-labelledby="tl-hs-title">
+      <div class="split wrap">
+        <div class="lockup">
+          <h2 class="headline" id="tl-hs-title">Yalnız Terminal’in bildiği ayarlar</h2>
+          <p class="intro"><strong>Gizli Ayarlar</strong>, Sistem Ayarları’nda olmayan Dock, Finder, ekran görüntüsü, pencere ve klavye ayarlarını değiştirir; normalde Terminal’de <code>defaults</code> ile değiştirilenleri. Değişiklikler sen uygulayana kadar bekler, gerektiğinde MacPocket Dock’u ya da Finder’ı yeniden başlatır ve her ayar macOS varsayılanına dönebilir.</p>
+        </div>
+        <div class="tl-hs__stage" data-scrub aria-hidden="true">
+          <div class="card tl-hs__panel">
+            <p class="tl-hs__group">Dock</p>
+            <p class="tl-hs__row tl-hs__row--on"><span>Gizlenen uygulamaları soluk göster</span><i class="tl-toggle"><b></b></i></p>
+            <p class="tl-hs__row"><span>Yalnız açık uygulamaları göster</span><i class="tl-toggle"><b></b></i></p>
+            <p class="tl-hs__row"><span>Gizlenen Dock’un görünme gecikmesi</span><span class="tl-hs__val">0,5 sn</span></p>
+            <div class="tl-hs__apply">
+              <span class="tl-hs__pending"><b>1 değişiklik bekliyor</b><span>Uygulanınca yeniden başlatılır: Dock</span></span>
+              <span class="tl-hs__btn">Vazgeç</span><span class="tl-hs__btn tl-hs__btn--go">Uygula</span>
+            </div>
+          </div>
+          <div class="tl-hs__dock">
+            <i class="i-blue"></i><i class="i-orange"></i><i class="tl-hs__hidden i-green"></i><i class="i-purple"></i><i class="i-sky"></i>
+          </div>
+        </div>
+        <p class="visually-hidden">Animasyon: Gizli Ayarlar’da Dock ayarı “Gizlenen uygulamaları soluk göster” açılır. Bir çubuk belirir: 1 değişiklik bekliyor, uygulanınca yeniden başlatılır: Dock; yanında Vazgeç ve Uygula. Uygula’dan sonra Dock, gizlenen bir uygulamanın simgesini soluk gösterir.</p>
+      </div>
+    </section>
+
+    <section class="section alt tl-start" id="startup-items" aria-labelledby="tl-start-title">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="tl-start-title">Mac’inle birlikte ne başlıyor, kime ait</h2>
+          <p class="intro"><strong>Başlangıç Öğeleri</strong>, oturum açıldığında ya da Mac başladığında kendiliğinden çalışanları, onları kimin yönettiğine göre gruplar. Kendi klasöründeki öğeleri buradan kapatabilir, programı silinmiş bir kalıntıyı Çöp Sepeti’ne taşıyabilirsin. Uygulamaların ya da yöneticinin yönettikleri için MacPocket nereden değiştirileceğini söyler, kalıntı için Terminal komutunu verir.</p>
+        </div>
+        <div class="tl-crop">{{crop:startup-yours|MacPocket’te Başlangıç Öğeleri, Senin yönetebileceklerin: com.example.sync-helper açılışta çalışıyor ve açık, com.example.updater.wake kapalı, com.example.old-sync ise programı artık olmayan bir kalıntı; yanında Çöpe Taşı düğmesi.}}</div>
+      </div>
+    </section>
+
+    <section class="section tl-sys" id="app-freezer" aria-labelledby="tl-freeze-title">
+      <div class="split wrap">
+        <div class="lockup">
+          <h2 class="headline" id="tl-freeze-title">Arka plandaki uygulamalar, ihtiyaç duyana kadar dondurulur</h2>
+          <p class="intro"><strong>Uygulama Dondurucu</strong>, seçtiğin uygulamaları bir süre arka planda kaldıktan sonra duraklatır; böylece işlemci ve pil kullanmazlar. Öne getirdiğin anda kaldıkları yerden devam ederler.</p>
+        </div>
+        <div class="card tl-freeze" aria-hidden="true">
+          <p class="tl-freeze__title">Uygulama Dondurucu</p>
+          <div class="tl-freeze__row"><span class="tl-freeze__icon i-purple"></span><span class="tl-freeze__name">Sohbet uygulaması<small>6 dk’dır arka planda</small></span><span class="tl-freeze__cpu">%0 CPU</span><span class="tl-freeze__badge"><svg><use href="#t-snowflake"/></svg>Donduruldu</span></div>
+          <div class="tl-freeze__row"><span class="tl-freeze__icon i-orange"></span><span class="tl-freeze__name">Web tarayıcısı<small>12 dk’dır arka planda</small></span><span class="tl-freeze__cpu">%0 CPU</span><span class="tl-freeze__badge"><svg><use href="#t-snowflake"/></svg>Donduruldu</span></div>
+          <div class="tl-freeze__row"><span class="tl-freeze__icon i-blue"></span><span class="tl-freeze__name">Metin düzenleyici<small>Önde</small></span><span class="tl-freeze__cpu">%3 CPU</span><span class="tl-freeze__badge tl-freeze__badge--run">Çalışıyor</span></div>
+          <p class="tl-freeze__rule">Arka planda 5 dakika kalınca dondur · Yalnızca pilde: kapalı</p>
+        </div>
+        <p class="visually-hidden">Çizim: Uygulama Dondurucu bir sohbet uygulamasını ve bir web tarayıcısını listeler; ikisi de arka planda kaldıktan sonra dondurulmuş, %0 CPU’da. Öndeki metin düzenleyici %3 CPU ile çalışmaya devam ediyor.</p>
+      </div>
+    </section>
+
+    <section class="section alt tl-chores" id="maintenance" aria-labelledby="tl-chores-title">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="tl-chores-title">Tek tıkla işler</h2>
+        </div>
+        <ul class="tl-chores__grid">
+          <li class="card tl-ch"><svg class="tl-ch__icon" aria-hidden="true"><use href="#t-wrench"/></svg><h3>Bakım</h3><p>Önbellekleri sıfırla, başlangıç diskini doğrula ve DNS’i temizle. Yönetici gerektiren işler tek parolayla birlikte çalışır.</p></li>
+          <li class="card tl-ch" id="quick-actions"><svg class="tl-ch__icon" aria-hidden="true"><use href="#t-bolt"/></svg><h3>Hızlı İşlemler</h3><p>Ekranı kilitle, Mac’i uyut, görünümü değiştir, tüm diskleri çıkar ya da Çöp’ü boşalt; her biri tek tıkla.</p></li>
+          <li class="card tl-ch" id="power-schedule"><svg class="tl-ch__icon" aria-hidden="true"><use href="#t-calendar"/></svg><h3>Güç Zamanlaması</h3><p>Mac’in ne zaman uyanacağını, açılacağını, uyuyacağını ya da kapanacağını planla.</p><!--if:power--><p><a class="more" href="{{url:power}}">Güç Merkezi sayfasında Güç Zamanlaması</a></p><!--else:power--><!--/if:power--></li>
+        </ul>
+      </div>
+    </section>
