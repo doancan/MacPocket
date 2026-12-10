@@ -79,12 +79,22 @@
     <nav class="gnav__bar" aria-label="Main">
       <a class="gnav__brand" href="/" aria-label="MacPocket home"><img src="/assets/logo-96.png" alt="" width="22" height="22"><span>MacPocket</span></a>
       <ul class="gnav__list">
+        <li><a href="/monitor/">Monitor</a></li>
         <li><a href="/disk-cleanup/">Disk &amp; Cleanup</a></li>
+        <li><a href="/network/">Network</a></li>
+        <li><a href="/tools/">Tools</a></li>
+        <li><a href="/developer/">Developer</a></li>
+        <li><a href="/privacy/">Privacy</a></li>
       </ul>
       <details class="gnav__menu">
         <summary>Menu</summary>
         <ul>
+        <li><a href="/monitor/">Monitor</a></li>
         <li><a href="/disk-cleanup/">Disk &amp; Cleanup</a></li>
+        <li><a href="/network/">Network</a></li>
+        <li><a href="/tools/">Tools</a></li>
+        <li><a href="/developer/">Developer</a></li>
+        <li><a href="/privacy/">Privacy</a></li>
         </ul>
       </details>
       <a class="gnav__lang" href="/tr/" hreflang="tr" lang="tr">Türkçe</a>
@@ -98,7 +108,7 @@
         <li><a href="#trust">Trust</a></li>
         <li><a href="#new">What’s new</a></li>
       </ul>
-      <a class="button button--small ribbon__download" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download</a>
+      <a class="button button--small ribbon__download" href="/download/">Download</a>
     </div>
   </nav>
   <main id="main">
@@ -140,7 +150,7 @@
           <h1 class="display hero__title" id="hero-title">See what your Mac is doing, and do something about it</h1>
           <p class="intro hero__intro">A native app for Apple Silicon Macs with live readings in the menu bar, disk cleanup that explains itself, network diagnosis and 26 everyday tools. Free and open source.</p>
           <div class="actions">
-            <a class="button" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download for macOS</a>
+            <a class="button" href="/download/">Download for macOS</a>
             <a class="more" href="https://github.com/doancan/MacPocket">Source on GitHub</a>
           </div>
         </div>
@@ -276,7 +286,7 @@
               </svg>
             </div>
             <div class="chapter__text">
-              <h3 class="chapter__question">Is it my Wi-Fi, the router or my provider?</h3>
+              <h3 class="chapter__question"><a href="/network/">Is it my Wi-Fi, the router or my provider?</a></h3>
               <p class="body">One click measures the router, the internet and DNS separately and says in one sentence where the problem is.</p>
               <p class="chapter__page">Network</p>
             </div>
@@ -312,7 +322,7 @@
               </svg>
             </div>
             <div class="chapter__text">
-              <h3 class="chapter__question">Which app is using my network?</h3>
+              <h3 class="chapter__question"><a href="/network/#traffic">Which app is using my network?</a></h3>
               <p class="body">Upload and download per app, right now, with helper processes counted under the app they belong to.</p>
               <p class="chapter__page">Network</p>
             </div>
@@ -327,7 +337,7 @@
               </svg>
             </div>
             <div class="chapter__text">
-              <h3 class="chapter__question">What is keeping a core busy?</h3>
+              <h3 class="chapter__question"><a href="/monitor/">What is keeping a core busy?</a></h3>
               <p class="body">Forgotten processes names work that has kept the CPU busy for a long time outside the apps and terminals you work in, such as a booted simulator.</p>
               <p class="chapter__page">Monitor</p>
             </div>
@@ -343,7 +353,7 @@
               </svg>
             </div>
             <div class="chapter__text">
-              <h3 class="chapter__question">Can Xcode’s caches live on another drive?</h3>
+              <h3 class="chapter__question"><a href="/developer/#storage">Can Xcode’s caches live on another drive?</a></h3>
               <p class="body">Storage Location moves Xcode’s DerivedData and other developer data, from Go and npm caches to Ollama models, to an external drive through each tool’s own setting.</p>
               <p class="chapter__page">Developer</p>
             </div>
@@ -363,7 +373,7 @@
               </svg>
             </div>
             <div class="chapter__text">
-              <h3 class="chapter__question">Is there a tool for that?</h3>
+              <h3 class="chapter__question"><a href="/tools/">Is there a tool for that?</a></h3>
               <p class="body">26 tools on one searchable page, from a window switcher to a volume mixer for each app.</p>
               <p class="chapter__page">Tools</p>
             </div>
@@ -384,7 +394,7 @@
       <div class="lockup" data-reveal>
         <h2 class="headline headline--xl" id="trust-title">Signed, notarized, open source</h2>
         <p class="intro">Every release is signed with a Developer ID, notarized by Apple and published with SHA-256 checksums. There is no account and no analytics.</p>
-        <p><a class="more" href="https://github.com/doancan/MacPocket/blob/main/docs/architecture/security-and-privacy.md">How MacPocket handles your data</a></p>
+        <p><a class="more" href="/privacy/">How to check it yourself</a></p>
       </div>
       <ul class="facts" data-reveal>
         <li class="fact"><svg aria-hidden="true"><use href="#g-seal"/></svg><h3>Signed and notarized</h3><p>Signed with a Developer ID and notarized by Apple, with a SHA-256 checksum for every download.</p></li>
@@ -414,7 +424,7 @@
         <h2 class="headline headline--xl" id="download-title">Free for every Apple Silicon Mac</h2>
         <p class="intro">macOS <!--release:macos-->27<!--/release:macos--> or later. Signed updates install from inside the app.</p>
         <div class="actions">
-          <a class="button" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download for macOS</a>
+          <a class="button" href="/download/">Download for macOS</a>
           <a class="more" href="https://github.com/doancan/MacPocket">Source on GitHub</a>
         </div>
       </div>
@@ -425,13 +435,18 @@
       <div class="footer__column">
         <h2>Explore</h2>
         <ul>
+          <li><a href="/monitor/">Monitor</a></li>
           <li><a href="/disk-cleanup/">Disk &amp; Cleanup</a></li>
+          <li><a href="/network/">Network</a></li>
+          <li><a href="/tools/">Tools</a></li>
+          <li><a href="/developer/">Developer</a></li>
+          <li><a href="/privacy/">Privacy</a></li>
         </ul>
       </div>
       <div class="footer__column">
         <h2>Get MacPocket</h2>
         <ul>
-          <li><a href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download</a></li>
+          <li><a href="/download/">Download</a></li>
           <li><a href="https://github.com/doancan/MacPocket/releases">All releases</a></li>
           <li><a href="/changelog/">Changelog</a></li>
         </ul>
@@ -439,6 +454,7 @@
       <div class="footer__column">
         <h2>Trust</h2>
         <ul>
+          <li><a href="/privacy/">Privacy &amp; Trust</a></li>
           <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">Security policy</a></li>
           <li><a href="https://github.com/doancan/MacPocket/blob/main/docs/features/catalog.md">Feature catalog</a></li>
           <li><a href="https://github.com/doancan/MacPocket/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li>

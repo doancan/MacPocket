@@ -1,0 +1,354 @@
+<!--page
+{
+  "title": "Mac system monitor: CPU, RAM, battery, benchmarks · MacPocket",
+  "description": "Live CPU, GPU, memory and temperature in the menu bar, forgotten processes named, battery health and Keep Awake, and benchmarks in published units.",
+  "ribbon": {
+    "title": "Monitor",
+    "links": [
+      ["#stats-bar", "Stats Bar"],
+      ["#memory", "Memory"],
+      ["#processes", "Processes"],
+      ["#power", "Power"],
+      ["#benchmark", "Benchmark"]
+    ]
+  }
+}
+-->
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="mn-g-cpu" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></symbol>
+      <symbol id="mn-g-memory" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="9" rx="1.5"/><path d="M7 16v2.5M11 16v2.5M15 16v2.5M7 10v3M11 10v3M15 10v3"/></symbol>
+      <symbol id="mn-g-disk" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="10" rx="2.5"/><path d="M7 13.5h.01M10 13.5h.01M13 13.5h.01M16 13.5h.01"/></symbol>
+      <symbol id="mn-g-thermo" viewBox="0 0 24 24"><path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0z"/><path d="M12 9v7"/></symbol>
+      <symbol id="mn-g-gpu" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="12" rx="2"/><path d="M9 20h6M12 17v3"/></symbol>
+      <symbol id="mn-g-cores" viewBox="0 0 24 24"><rect x="4" y="4" width="4" height="4" rx="1"/><rect x="10" y="4" width="4" height="4" rx="1"/><rect x="16" y="4" width="4" height="4" rx="1"/><rect x="4" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="16" y="10" width="4" height="4" rx="1"/><rect x="4" y="16" width="4" height="4" rx="1"/><rect x="10" y="16" width="4" height="4" rx="1"/><rect x="16" y="16" width="4" height="4" rx="1"/></symbol>
+      <symbol id="mn-g-battery" viewBox="0 0 24 24"><rect x="5.5" y="3.5" width="13" height="17" rx="2.5"/><path d="M8.5 8h3M8.5 12h7M8.5 15.5h7"/></symbol>
+      <symbol id="mn-g-cup" viewBox="0 0 24 24"><path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v2.5M11.5 3.5v2.5"/></symbol>
+      <symbol id="mn-g-gauge" viewBox="0 0 24 24"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4"/></symbol>
+      <symbol id="mn-g-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
+      <symbol id="mn-g-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></symbol>
+      <symbol id="mn-g-buds" viewBox="0 0 24 24"><path d="M7 4.5a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3V19M17 4.5a3 3 0 0 0-3 3v3a3 3 0 0 0 3 3V19"/></symbol>
+      <symbol id="mn-g-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="mn-g-spark" viewBox="0 0 24 24"><path d="M12 3.5c.8 4.2 2.3 5.7 6.5 6.5-4.2.8-5.7 2.3-6.5 6.5-.8-4.2-2.3-5.7-6.5-6.5 4.2-.8 5.7-2.3 6.5-6.5z"/></symbol>
+      <symbol id="mn-g-pause" viewBox="0 0 16 16"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></symbol>
+      <symbol id="mn-g-play" viewBox="0 0 16 16"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5z"/></symbol>
+    </svg>
+
+    <section class="section mn-hero" id="overview" aria-labelledby="mn-hero-title">
+      <div class="lockup mn-hero__copy">
+        <p class="mn-eyebrow">System Monitor and Stats Bar</p>
+        <h1 class="display" id="mn-hero-title">Your Mac’s vital signs, always in view</h1>
+        <p class="intro">CPU, GPU, memory, disk, network and temperature, live in the menu bar and one click deeper in System Monitor.</p>
+      </div>
+
+      <figure class="mn-live wrap" data-mn-live>
+        <div class="mn-card mn-chart">
+          <div class="mn-card__head">
+            <p class="mn-card__title"><svg class="mn-icon i-cyan" aria-hidden="true"><use href="#mn-g-cpu"/></svg>CPU and GPU usage</p>
+            <p class="mn-card__meta num" data-mn-live-summary data-template="User {user} · System {system} · GPU {gpu}">User 10.7% · System 4.6% · GPU 34.0%</p>
+          </div>
+          <div class="mn-chart__plot">
+            <svg class="mn-chart__svg" viewBox="0 20 600 200" preserveAspectRatio="none" aria-hidden="true">
+            <g class="mn-chart__grid"><path d="M0 20H600M0 70H600M0 120H600M0 170H600M0 220H600"/></g>
+            <path class="mn-chart__user i-cyan" data-mn-path="user" d="M0.0 187.8 L10.2 185.8 L20.3 184.0 L30.5 182.6 L40.7 181.8 L50.8 181.6 L61.0 182.0 L71.2 182.6 L81.4 183.4 L91.5 184.4 L101.7 185.2 L111.9 185.6 L122.0 185.6 L132.2 185.4 L142.4 185.2 L152.5 184.8 L162.7 184.6 L172.9 184.8 L183.1 185.4 L193.2 186.4 L203.4 187.8 L213.6 189.4 L223.7 191.2 L233.9 192.8 L244.1 194.0 L254.2 195.0 L264.4 195.4 L274.6 195.2 L284.7 194.6 L294.9 193.8 L305.1 193.0 L315.3 192.2 L325.4 191.8 L335.6 191.6 L345.8 192.0 L355.9 192.6 L366.1 193.4 L376.3 194.0 L386.4 194.6 L396.6 194.8 L406.8 194.4 L416.9 193.6 L427.1 192.6 L437.3 191.0 L447.5 189.4 L457.6 187.8 L467.8 186.6 L478.0 185.8 L488.1 185.4 L498.3 185.4 L508.5 185.8 L518.6 186.2 L528.8 186.6 L539.0 186.8 L549.2 186.6 L559.3 186.2 L569.5 185.4 L579.7 184.2 L589.8 183.4 L600.0 189.4 L600.0 210.8 L589.8 210.8 L579.7 211.0 L569.5 211.4 L559.3 211.8 L549.2 212.0 L539.0 212.2 L528.8 212.4 L518.6 212.6 L508.5 212.6 L498.3 212.6 L488.1 212.4 L478.0 212.2 L467.8 212.0 L457.6 211.8 L447.5 211.4 L437.3 211.2 L427.1 210.8 L416.9 210.4 L406.8 210.0 L396.6 209.8 L386.4 209.4 L376.3 209.2 L366.1 209.2 L355.9 209.0 L345.8 209.0 L335.6 209.0 L325.4 209.2 L315.3 209.4 L305.1 209.6 L294.9 210.0 L284.7 210.2 L274.6 210.6 L264.4 211.0 L254.2 211.4 L244.1 211.6 L233.9 212.0 L223.7 212.2 L213.6 212.4 L203.4 212.6 L193.2 212.6 L183.1 212.6 L172.9 212.6 L162.7 212.4 L152.5 212.2 L142.4 212.0 L132.2 211.6 L122.0 211.2 L111.9 211.0 L101.7 210.6 L91.5 210.2 L81.4 209.8 L71.2 209.6 L61.0 209.4 L50.8 209.2 L40.7 209.0 L30.5 209.0 L20.3 209.0 L10.2 209.2 L0.0 209.2Z"/>
+            <path class="mn-chart__sys i-purple" data-mn-path="sys" d="M0.0 209.2 L10.2 209.2 L20.3 209.0 L30.5 209.0 L40.7 209.0 L50.8 209.2 L61.0 209.4 L71.2 209.6 L81.4 209.8 L91.5 210.2 L101.7 210.6 L111.9 211.0 L122.0 211.2 L132.2 211.6 L142.4 212.0 L152.5 212.2 L162.7 212.4 L172.9 212.6 L183.1 212.6 L193.2 212.6 L203.4 212.6 L213.6 212.4 L223.7 212.2 L233.9 212.0 L244.1 211.6 L254.2 211.4 L264.4 211.0 L274.6 210.6 L284.7 210.2 L294.9 210.0 L305.1 209.6 L315.3 209.4 L325.4 209.2 L335.6 209.0 L345.8 209.0 L355.9 209.0 L366.1 209.2 L376.3 209.2 L386.4 209.4 L396.6 209.8 L406.8 210.0 L416.9 210.4 L427.1 210.8 L437.3 211.2 L447.5 211.4 L457.6 211.8 L467.8 212.0 L478.0 212.2 L488.1 212.4 L498.3 212.6 L508.5 212.6 L518.6 212.6 L528.8 212.4 L539.0 212.2 L549.2 212.0 L559.3 211.8 L569.5 211.4 L579.7 211.0 L589.8 210.8 L600.0 210.8 L600.0 220 L589.8 220 L579.7 220 L569.5 220 L559.3 220 L549.2 220 L539.0 220 L528.8 220 L518.6 220 L508.5 220 L498.3 220 L488.1 220 L478.0 220 L467.8 220 L457.6 220 L447.5 220 L437.3 220 L427.1 220 L416.9 220 L406.8 220 L396.6 220 L386.4 220 L376.3 220 L366.1 220 L355.9 220 L345.8 220 L335.6 220 L325.4 220 L315.3 220 L305.1 220 L294.9 220 L284.7 220 L274.6 220 L264.4 220 L254.2 220 L244.1 220 L233.9 220 L223.7 220 L213.6 220 L203.4 220 L193.2 220 L183.1 220 L172.9 220 L162.7 220 L152.5 220 L142.4 220 L132.2 220 L122.0 220 L111.9 220 L101.7 220 L91.5 220 L81.4 220 L71.2 220 L61.0 220 L50.8 220 L40.7 220 L30.5 220 L20.3 220 L10.2 220 L0.0 220Z"/>
+            <path class="mn-chart__line i-cyan" data-mn-path="userline" d="M0.0 187.8 L10.2 185.8 L20.3 184.0 L30.5 182.6 L40.7 181.8 L50.8 181.6 L61.0 182.0 L71.2 182.6 L81.4 183.4 L91.5 184.4 L101.7 185.2 L111.9 185.6 L122.0 185.6 L132.2 185.4 L142.4 185.2 L152.5 184.8 L162.7 184.6 L172.9 184.8 L183.1 185.4 L193.2 186.4 L203.4 187.8 L213.6 189.4 L223.7 191.2 L233.9 192.8 L244.1 194.0 L254.2 195.0 L264.4 195.4 L274.6 195.2 L284.7 194.6 L294.9 193.8 L305.1 193.0 L315.3 192.2 L325.4 191.8 L335.6 191.6 L345.8 192.0 L355.9 192.6 L366.1 193.4 L376.3 194.0 L386.4 194.6 L396.6 194.8 L406.8 194.4 L416.9 193.6 L427.1 192.6 L437.3 191.0 L447.5 189.4 L457.6 187.8 L467.8 186.6 L478.0 185.8 L488.1 185.4 L498.3 185.4 L508.5 185.8 L518.6 186.2 L528.8 186.6 L539.0 186.8 L549.2 186.6 L559.3 186.2 L569.5 185.4 L579.7 184.2 L589.8 183.4 L600.0 189.4"/>
+            <path class="mn-chart__line mn-chart__line--gpu i-green" data-mn-path="gpu" d="M0.0 152.0 L10.2 150.4 L20.3 149.0 L30.5 148.2 L40.7 148.2 L50.8 148.6 L61.0 149.4 L71.2 150.2 L81.4 150.6 L91.5 150.8 L101.7 150.8 L111.9 150.4 L122.0 150.4 L132.2 150.8 L142.4 151.6 L152.5 153.0 L162.7 154.4 L172.9 155.8 L183.1 156.6 L193.2 156.8 L203.4 156.2 L213.6 155.0 L223.7 153.6 L233.9 152.4 L244.1 151.2 L254.2 150.8 L264.4 150.6 L274.6 150.8 L284.7 151.0 L294.9 151.0 L305.1 150.4 L315.3 149.8 L325.4 148.8 L335.6 148.2 L345.8 148.0 L355.9 148.4 L366.1 149.6 L376.3 151.0 L386.4 152.8 L396.6 154.4 L406.8 155.4 L416.9 155.8 L427.1 155.4 L437.3 154.8 L447.5 154.2 L457.6 153.6 L467.8 153.4 L478.0 153.4 L488.1 153.6 L498.3 153.8 L508.5 153.6 L518.6 153.0 L528.8 151.8 L539.0 150.4 L549.2 148.8 L559.3 147.8 L569.5 147.2 L579.7 147.4 L589.8 148.4 L600.0 152.0"/>
+          </svg>
+            <ol class="mn-chart__axis" aria-hidden="true"><li>100%</li><li>75%</li><li>50%</li><li>25%</li><li>0%</li></ol>
+          </div>
+          <div class="mn-chart__foot">
+            <ul class="mn-legend" aria-hidden="true"><li class="i-cyan">User</li><li class="i-purple">System</li><li class="i-green">GPU</li></ul>
+            <p class="mn-card__meta">Last 60 s</p>
+          </div>
+        </div>
+        <ul class="mn-readouts" aria-label="System Monitor, General tab">
+          <li class="mn-card"><p class="mn-readout__label"><svg class="mn-icon i-blue" aria-hidden="true"><use href="#mn-g-cpu"/></svg>CPU</p><p class="mn-readout__value mn-tint-blue num" data-mn-live-cpu>15.3%</p><p class="mn-readout__sub">10 logical cores</p></li>
+          <li class="mn-card"><p class="mn-readout__label"><svg class="mn-icon i-purple" aria-hidden="true"><use href="#mn-g-memory"/></svg>Memory</p><p class="mn-readout__value mn-tint-purple num">16.67 GB</p><p class="mn-readout__sub">32 GB physical · 1.86 GB compressed</p></li>
+          <li class="mn-card"><p class="mn-readout__label"><svg class="mn-icon i-green" aria-hidden="true"><use href="#mn-g-disk"/></svg>Disk · Free</p><p class="mn-readout__value mn-tint-green num">428 GB</p><p class="mn-readout__sub">Macintosh HD · 994 GB total</p></li>
+          <li class="mn-card"><p class="mn-readout__label"><svg class="mn-icon i-green" aria-hidden="true"><use href="#mn-g-thermo"/></svg>Thermal state</p><p class="mn-readout__value mn-tint-green">Normal</p><p class="mn-readout__sub">Power: Battery</p></li>
+        </ul>
+        <figcaption class="mn-live__caption">
+          <p class="note">System Monitor redrawn: the Compute tab’s usage chart above the General tab’s summary. Figures on this page are samples unless marked as a real run.</p>
+          <button class="toggle-motion mn-js-only" type="button" data-mn-live-toggle aria-pressed="false">
+            <svg class="when-playing" aria-hidden="true"><use href="#mn-g-pause"/></svg><span class="when-playing">Pause live chart</span>
+            <svg class="when-paused" aria-hidden="true"><use href="#mn-g-play"/></svg><span class="when-paused">Resume live chart</span>
+          </button>
+        </figcaption>
+      </figure>
+      <p class="visually-hidden">The chart shows the last 60 seconds of CPU use, split into user at about 11 percent and system at about 5 percent, with the GPU steady near 34 percent. Below it, System Monitor’s summary: CPU 15.3 percent of 10 logical cores, memory 16.67 GB used of 32 GB, 428 GB free on Macintosh HD, thermal state Normal.</p>
+    </section>
+
+    <section class="section alt mn-stats" id="stats-bar" aria-labelledby="mn-stats-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="mn-stats-title">Arrange the menu bar your way</h2>
+        <p class="intro">Show each reading as its own item or grouped behind one compact icon, drag them into order in the Stats Bar editor, and give every module a threshold. <strong>Cross it, and the item turns orange or red.</strong></p>
+      </div>
+
+      <div class="mn-try wrap" data-mn-statsbar>
+        <div class="mn-bar mn-level--warning" data-mn-bar>
+          <div class="mn-bar__strip">
+            <span class="mn-bar__items mn-bar__items--separate" data-mn-separate>
+              <span class="mn-mb mn-mb--cpu"><span class="mn-mb__label">CPU</span><span class="mn-mb__value num" data-mn-cpu-text>82%</span></span>
+              <span class="mn-mb"><span class="mn-mb__label">RAM</span><span class="mn-mb__value num">52%</span></span>
+              <span class="mn-mb mn-mb--net"><span class="num">↑ 301 KB/s</span><span class="num">↓ 3.8 MB/s</span></span>
+              <span class="mn-mb mn-mb--plain num">47 °C</span>
+            </span>
+            <span class="mn-bar__items mn-bar__items--grouped" data-mn-grouped>
+              <svg class="mn-dial" viewBox="0 0 28 18" aria-hidden="true"><path class="mn-dial__arc" d="M3 16a11 11 0 0 1 22 0"/><path class="mn-dial__needle" d="M14 16 14 6.5"/><circle cx="14" cy="16" r="1.8"/></svg>
+            </span>
+            <span class="mn-mb mn-mb--plain mn-mb--clock">Tue 10:25</span>
+          </div>
+        </div>
+
+        <div class="mn-controls mn-needs-js">
+          <div class="segmented" role="group" aria-label="Layout">
+            <button type="button" data-mn-layout="separate" aria-pressed="true">Separate</button>
+            <button type="button" data-mn-layout="grouped" aria-pressed="false">Grouped</button>
+          </div>
+          <div class="mn-slider">
+            <label for="mn-cpu-load">CPU load</label>
+            <input id="mn-cpu-load" type="range" min="0" max="100" step="1" value="82" aria-describedby="mn-cpu-status" data-mn-cpu>
+            <output class="num" for="mn-cpu-load" data-mn-cpu-output>82%</output>
+          </div>
+        </div>
+
+        <div class="mn-scale" aria-hidden="true">
+          <div class="mn-scale__track"><i class="mn-scale__zone mn-scale__zone--warn"></i><i class="mn-scale__zone mn-scale__zone--crit"></i><i class="mn-scale__marker"></i></div>
+          <div class="mn-scale__ticks"><span class="mn-scale__tick mn-scale__tick--warn">Warning 70%</span><span class="mn-scale__tick mn-scale__tick--crit">Critical 90%</span></div>
+        </div>
+        <p class="small mn-try__status" id="mn-cpu-status" role="status" data-mn-cpu-status data-normal="At {value}, CPU is below its warning threshold and keeps the menu bar’s color." data-warning="At {value}, CPU is at or above its warning threshold, so the item turns orange." data-critical="At {value}, CPU is at or above its critical threshold, so the item turns red.">At 82%, CPU is at or above its warning threshold, so the item turns orange.</p>
+        <p class="note mn-try__note">CPU’s default thresholds are 70% and 90%; each module keeps its own. In Grouped, the system readings share one icon, here a dial, and modules like the clock keep their own item.</p>
+      </div>
+
+      <div class="mn-modules wrap">
+        <h3 class="title mn-modules__title">Everything else worth a glance</h3>
+        <ul class="mn-modules__list" data-reveal>
+          <li><span class="mn-chip"><svg aria-hidden="true"><use href="#mn-g-sun"/></svg><span class="num">18°</span></span><h4>Weather</h4><p>Seven providers to choose from, three of them without an API key.</p></li>
+          <li><span class="mn-chip"><svg aria-hidden="true"><use href="#mn-g-buds"/></svg><span class="num">L 80% R 75% · 60%</span></span><h4>Bluetooth batteries</h4><p>AirPods left, right and case, and Logitech devices, with a low-battery alert.</p></li>
+          <li><span class="mn-chip"><svg aria-hidden="true"><use href="#mn-g-cup"/></svg><span class="num">6:30 PM</span></span><h4>Keep Awake</h4><p>Keeps the Mac awake and shows when it lets go.</p></li>
+          <li><span class="mn-chip"><svg aria-hidden="true"><use href="#mn-g-moon"/></svg><span class="num">70%</span></span><h4>Brightness and night mode</h4><p>Display brightness, and a night mode that follows sunrise and sunset.</p></li>
+          <li><span class="mn-chip"><svg aria-hidden="true"><use href="#mn-g-clock"/></svg><span class="num">Tue 10:25</span></span><h4>Clock</h4><p>Date and time in the format you pick, plus world clocks.</p></li>
+          <li><span class="mn-chip"><svg aria-hidden="true"><use href="#mn-g-spark"/></svg><span class="num">42%</span></span><h4>AI Quotas</h4><p>Session and weekly quotas for Claude, Codex and Grok accounts. <!--if:developer--><a href="{{url:developer}}">More in Developer</a><!--/if:developer--></p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section mn-memory" id="memory" aria-labelledby="mn-memory-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="mn-memory-title">See where your memory goes</h2>
+        <p class="intro">Memory Pressure, swap and compressed memory, counted the same way as Activity Monitor’s “Memory Used”. <strong>When pressure is normal, MacPocket says so</strong>: macOS manages memory itself, and clearing the cache only gives temporary relief.</p>
+      </div>
+      <figure class="mn-crop" data-reveal>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/assets/monitor-memory-en-dark-980.avif 980w, /assets/monitor-memory-en-dark-1960.avif 1960w" sizes="(max-width: 1120px) 87.5vw, 980px">
+          <source type="image/avif" srcset="/assets/monitor-memory-en-light-980.avif 980w, /assets/monitor-memory-en-light-1960.avif 1960w" sizes="(max-width: 1120px) 87.5vw, 980px">
+          <source media="(prefers-color-scheme: dark)" srcset="/assets/monitor-memory-en-dark.png">
+          <img src="/assets/monitor-memory-en-light.png" width="980" height="282" alt="System Monitor’s Memory and swap card: 16.67 GB used of 32 GB physical, made of app memory 11.08 GB, wired memory 3.73 GB and compressed 1.86 GB, with 15.33 GB cached and free. Memory Pressure is Normal and swap usage is 0 bytes." loading="lazy" decoding="async">
+        </picture>
+        <figcaption class="note">System Monitor › General, the Memory and swap card</figcaption>
+      </figure>
+    </section>
+
+    <section class="scene mn-proc" id="processes" data-scene aria-labelledby="mn-proc-title">
+      <div class="scene__stage">
+        <div class="layer mn-proc__layout">
+          <div class="mn-proc__text">
+            <h2 class="headline" id="mn-proc-title">Find the work nobody is watching</h2>
+            <p class="intro">Task Manager groups processes by app and shows memory growth. <strong>Forgotten processes</strong> names work that has used the CPU for a long time without an open window in front of it, such as a booted simulator or an idle dev server.</p>
+            <p class="small mn-proc__foot">Notifies by default. Stopping on its own is opt-in per kind, and container virtual machines, notebook kernels and local model servers are only ever stopped by you.</p>
+            <!--if:developer--><p class="small"><a class="more" href="{{url:developer}}">Running dev servers, per project, in Developer</a></p><!--/if:developer-->
+          </div>
+          <div class="mn-tm" aria-hidden="true">
+            <div class="mn-note">
+              <p class="mn-note__app"><span class="mn-note__icon"></span>MacPocket</p>
+              <p class="mn-note__title">Possibly forgotten: iOS 27.2 Simulator — iPhone 17</p>
+              <p class="mn-note__body">It has been running for 2 days and uses 38% CPU on average. No window or terminal that started it is open.</p>
+              <p class="mn-note__actions"><span>Stop</span><span>Keep Running</span></p>
+            </div>
+            <div class="mn-tm__window">
+              <div class="mn-tm__bar">
+                <span class="mn-tm__tab">Task Manager</span>
+                <span class="mn-tm__toggle"><span class="mn-tm__switch"></span>Group by application</span>
+              </div>
+              <div class="mn-tm__cols"><span>Name</span><span>CPU</span><span>Memory</span><span>Growth</span></div>
+              <ol class="mn-tm__rows">
+                <li class="mn-row mn-row--sim mn-r1"><span class="mn-row__name">iOS 27.2 Simulator — iPhone 17</span><span class="num mn-row__cpu"><span class="mn-vf">21.4%</span><span class="mn-vg">38.0%</span></span><span class="num"><span class="mn-vf">0.9 GB</span><span class="mn-vg">2.1 GB</span></span><span class="num mn-row__growth">+12 MB</span></li>
+                <li class="mn-row mn-row--helper mn-r2"><span class="mn-row__name">launchd_sim</span><span class="num">9.1%</span><span class="num">0.6 GB</span><span></span></li>
+                <li class="mn-row mn-row--helper mn-r3"><span class="mn-row__name">SpringBoard</span><span class="num">7.5%</span><span class="num">0.6 GB</span><span></span></li>
+                <li class="mn-row mn-r4"><span class="mn-row__name">Xcode</span><span class="num"><span class="mn-vf">1.2%</span><span class="mn-vg">2.0%</span></span><span class="num"><span class="mn-vf">1.6 GB</span><span class="mn-vg">2.4 GB</span></span><span class="num mn-row__growth">+3 MB</span></li>
+                <li class="mn-row mn-row--helper mn-r5"><span class="mn-row__name">SourceKitService</span><span class="num">0.8%</span><span class="num">0.8 GB</span><span></span></li>
+                <li class="mn-row mn-r6"><span class="mn-row__name">Safari</span><span class="num"><span class="mn-vf">0.6%</span><span class="mn-vg">1.4%</span></span><span class="num"><span class="mn-vf">0.4 GB</span><span class="mn-vg">1.3 GB</span></span><span class="num mn-row__growth">+41 MB</span></li>
+                <li class="mn-row mn-row--helper mn-r7"><span class="mn-row__name">Safari Web Content</span><span class="num">0.5%</span><span class="num">0.6 GB</span><span></span></li>
+                <li class="mn-row mn-row--helper mn-r8"><span class="mn-row__name">Safari Networking</span><span class="num">0.3%</span><span class="num">0.3 GB</span><span></span></li>
+                <li class="mn-row mn-r9"><span class="mn-row__name">node · vite</span><span class="num">0.9%</span><span class="num">0.2 GB</span><span class="num mn-row__growth">0 MB</span></li>
+                <li class="mn-row mn-r10"><span class="mn-row__name">Music</span><span class="num"><span class="mn-vf">0.2%</span><span class="mn-vg">0.4%</span></span><span class="num"><span class="mn-vf">0.2 GB</span><span class="mn-vg">0.3 GB</span></span><span class="num mn-row__growth">−2 MB</span></li>
+                <li class="mn-row mn-row--helper mn-r11"><span class="mn-row__name">Music Helper</span><span class="num">0.2%</span><span class="num">0.1 GB</span><span></span></li>
+                <li class="mn-row mn-row--late mn-r12"><span class="mn-row__name">Finder</span><span class="num">0.1%</span><span class="num">0.3 GB</span><span class="num mn-row__growth">+1 MB</span></li>
+                <li class="mn-row mn-row--late mn-r13"><span class="mn-row__name">Mail</span><span class="num">0.1%</span><span class="num">0.4 GB</span><span class="num mn-row__growth">0 MB</span></li>
+                <li class="mn-row mn-row--late mn-r14"><span class="mn-row__name">Messages</span><span class="num">0.0%</span><span class="num">0.2 GB</span><span class="num mn-row__growth">0 MB</span></li>
+                <li class="mn-row mn-row--late mn-r15"><span class="mn-row__name">Notes</span><span class="num">0.0%</span><span class="num">0.1 GB</span><span class="num mn-row__growth">0 MB</span></li>
+                <li class="mn-row mn-row--late mn-r16"><span class="mn-row__name">Terminal</span><span class="num">0.0%</span><span class="num">0.1 GB</span><span class="num mn-row__growth">0 MB</span></li>
+                <li class="mn-row mn-row--late mn-r17"><span class="mn-row__name">Calendar</span><span class="num">0.0%</span><span class="num">0.1 GB</span><span class="num mn-row__growth">0 MB</span></li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animation: a flat list of processes folds into apps as helper processes join their parent: the simulator, Xcode, Safari, a vite dev server, Music and other apps below them. The simulator group, steady at 38 percent CPU, is highlighted, and a notification appears: “Possibly forgotten: iOS 27.2 Simulator — iPhone 17. It has been running for 2 days and uses 38% CPU on average. No window or terminal that started it is open.” Its actions include Stop and Keep Running. Process names and figures are samples.</p>
+    </section>
+
+    <section class="section alt mn-compute" id="compute" aria-labelledby="mn-compute-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="mn-compute-title">Every core, the GPU and the hottest sensor</h2>
+        <p class="intro">The Compute tab shows load on each performance and efficiency core and GPU usage with its Metal counters. The General tab adds the thermal state macOS reports and the hottest sensor.</p>
+      </div>
+      <div class="mn-compute__grid wrap mn-scrubbed" data-scrub>
+        <div class="mn-card mn-cores">
+          <p class="mn-card__title"><svg class="mn-icon i-cyan" aria-hidden="true"><use href="#mn-g-cores"/></svg>Load per core</p>
+          <ol class="mn-cores__bars" aria-label="Load per core, sample">
+            <li class="mn-core i-green mn-c36"><span class="num">36%</span><i></i><span class="visually-hidden">Efficiency core 1</span></li>
+            <li class="mn-core i-green mn-c19"><span class="num">19%</span><i></i><span class="visually-hidden">Efficiency core 2</span></li>
+            <li class="mn-core i-teal mn-c48"><span class="num">48%</span><i></i><span class="visually-hidden">Performance core 1</span></li>
+            <li class="mn-core i-teal mn-c31"><span class="num">31%</span><i></i><span class="visually-hidden">Performance core 2</span></li>
+            <li class="mn-core i-teal mn-c14"><span class="num">14%</span><i></i><span class="visually-hidden">Performance core 3</span></li>
+            <li class="mn-core i-teal mn-c43"><span class="num">43%</span><i></i><span class="visually-hidden">Performance core 4</span></li>
+            <li class="mn-core i-teal mn-c26"><span class="num">26%</span><i></i><span class="visually-hidden">Performance core 5</span></li>
+            <li class="mn-core i-teal mn-c9"><span class="num">9%</span><i></i><span class="visually-hidden">Performance core 6</span></li>
+            <li class="mn-core i-teal mn-c38"><span class="num">38%</span><i></i><span class="visually-hidden">Performance core 7</span></li>
+            <li class="mn-core i-teal mn-c50"><span class="num">50%</span><i></i><span class="visually-hidden">Performance core 8</span></li>
+          </ol>
+          <ul class="mn-legend"><li class="i-teal">Performance 8</li><li class="i-green">Efficiency 2</li></ul>
+        </div>
+        <div class="mn-card mn-gpu">
+          <p class="mn-card__title"><svg class="mn-icon i-cyan" aria-hidden="true"><use href="#mn-g-gpu"/></svg>GPU</p>
+          <div class="mn-gpu__body">
+            <svg class="mn-gpu__rings" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="mn-ring-track i-green" cx="60" cy="60" r="52"/><circle class="mn-ring i-green mn-ring--34" cx="60" cy="60" r="52" pathLength="100"/>
+              <circle class="mn-ring-track i-cyan" cx="60" cy="60" r="40"/><circle class="mn-ring i-cyan mn-ring--28" cx="60" cy="60" r="40" pathLength="100"/>
+              <circle class="mn-ring-track i-orange" cx="60" cy="60" r="28"/><circle class="mn-ring i-orange mn-ring--12" cx="60" cy="60" r="28" pathLength="100"/>
+            </svg>
+            <dl class="mn-dl">
+              <div><dt><i class="mn-dot i-green"></i>Usage</dt><dd class="num">34.0%</dd></div>
+              <div><dt><i class="mn-dot i-cyan"></i>Rendering</dt><dd class="num">28.0%</dd></div>
+              <div><dt><i class="mn-dot i-orange"></i>Geometry</dt><dd class="num">12.0%</dd></div>
+            </dl>
+          </div>
+          <p class="mn-card__note">On Apple silicon the GPU uses the system’s unified memory, not separate video memory.</p>
+        </div>
+        <div class="mn-card mn-thermal">
+          <p class="mn-card__title"><svg class="mn-icon i-green" aria-hidden="true"><use href="#mn-g-thermo"/></svg>Thermal state</p>
+          <ol class="mn-thermal__steps">
+            <li class="is-current"><span>Normal</span></li>
+            <li><span>Slightly elevated</span></li>
+            <li><span>High</span></li>
+            <li><span>Critical</span></li>
+          </ol>
+          <div class="mn-thermal__sensor">
+            <p class="mn-readout__label">Hottest sensor</p>
+            <p class="num mn-thermal__temp">52.0 °C</p>
+            <svg class="mn-spark" viewBox="0 0 200 40" aria-hidden="true"><path pathLength="1" d="M0 30C14 28 24 31 38 27S62 18 76 20 98 26 112 22 136 13 150 15 176 21 200 18"/></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section mn-power" id="power" aria-labelledby="mn-power-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="mn-power-title">Battery health, power schedule and Keep Awake</h2>
+          <p class="intro">Maximum capacity, cycle count and power source at a glance in Power Center. Plan when the Mac wakes or sleeps, and keep it awake until a time of day, even across a restart.</p>
+          <p class="small mn-power__fans">Fan profiles hand control back to macOS when the app stops or the Mac runs hot. Fan control and battery behavior are verified on a desktop Mac, not yet on MacBooks.</p>
+        </div>
+        <div class="mn-power__cards mn-scrubbed" data-scrub>
+          <div class="mn-card mn-battery">
+            <p class="mn-card__title"><svg class="mn-icon i-orange" aria-hidden="true"><use href="#mn-g-battery"/></svg>Battery health</p>
+            <div class="mn-battery__body">
+              <div class="mn-battery__ring">
+                <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="mn-ring-track mn-safe" cx="60" cy="60" r="50"/><circle class="mn-ring mn-safe mn-ring--92" cx="60" cy="60" r="50" pathLength="100"/></svg>
+                <p class="mn-battery__value num"><span data-scrub-count="92" data-format="percent" data-from="0.05" data-to="0.55">92%</span></p>
+                <p class="mn-battery__label">Maximum capacity</p>
+              </div>
+              <dl class="mn-dl">
+                <div><dt>Status</dt><dd><span class="mn-pill mn-pill--safe">Normal</span></dd></div>
+                <div><dt>Cycle count</dt><dd class="num"><span data-scrub-count="214" data-from="0.05" data-to="0.55">214</span> / 1000</dd></div>
+                <div><dt>Full charge / design</dt><dd class="num">5,012 / 5,450 mAh</dd></div>
+              </dl>
+            </div>
+          </div>
+          <div class="mn-card mn-awake">
+            <p class="mn-card__title"><svg class="mn-icon i-brown" aria-hidden="true"><use href="#mn-g-cup"/></svg>Keep Awake</p>
+            <p class="mn-awake__state">Keeping awake <span class="mn-pill mn-pill--blue">Until 6:30 PM</span></p>
+            <p class="mn-awake__row"><span>Resume after restart</span><span class="mn-switch mn-switch--on" aria-hidden="true"></span><span class="visually-hidden">On</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene mn-bench alt" id="benchmark" data-scene aria-labelledby="mn-bench-title">
+      <div class="scene__stage">
+        <div class="layer mn-bench__layout">
+          <div class="mn-bench__text">
+            <h2 class="headline" id="mn-bench-title">Benchmarks in units the rest of the world uses</h2>
+            <p class="intro">EEMBC CoreMark from unmodified source, memory by the STREAM method, the GPU in TFLOPS and disks with CrystalDiskMark profiles, so results compare with published ones. A MacPocket Score, history and comparison sit on top.</p>
+          </div>
+          <div class="mn-score" aria-hidden="true">
+            <div class="mn-score__head">
+              <p class="mn-card__title"><svg class="mn-icon i-red" aria-hidden="true"><use href="#mn-g-gauge"/></svg>MacPocket Score</p>
+              <div class="mn-score__total">
+                <p class="mn-score__number num"><span data-scrub-count="911" data-from="0.66" data-to="0.86">911</span></p>
+                <p class="mn-score__ref"><strong>91% of the reference Mac</strong><span>2 min, 2 sec</span></p>
+              </div>
+            </div>
+            <ul class="mn-score__rows">
+              <li class="mn-grp mn-g1 i-cyan"><span class="mn-grp__icon"><svg><use href="#mn-g-cpu"/></svg></span><span class="mn-grp__name">Single Core<small>CoreMark · single core, 29,526 iter/s</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="944" data-from="0.04" data-to="0.16">944</span></span></li>
+              <li class="mn-grp mn-g2 i-cyan"><span class="mn-grp__icon"><svg><use href="#mn-g-cores"/></svg></span><span class="mn-grp__name">Multi Core<small>CoreMark · all cores, 183,384 iter/s</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="837" data-from="0.16" data-to="0.28">837</span></span></li>
+              <li class="mn-grp mn-g3 i-orange"><span class="mn-grp__icon"><svg><use href="#mn-g-gpu"/></svg></span><span class="mn-grp__name">GPU<small>FP32 compute, 6.26 TFLOPS</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="893" data-from="0.28" data-to="0.4">893</span></span></li>
+              <li class="mn-grp mn-g4 i-purple"><span class="mn-grp__icon"><svg><use href="#mn-g-memory"/></svg></span><span class="mn-grp__name">Memory<small>STREAM Copy, Scale, Add and Triad</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="977" data-from="0.4" data-to="0.52">977</span></span></li>
+              <li class="mn-grp mn-g5 i-green"><span class="mn-grp__icon"><svg><use href="#mn-g-disk"/></svg></span><span class="mn-grp__name">Disk<small>CrystalDiskMark profiles</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="919" data-from="0.52" data-to="0.64">919</span></span></li>
+            </ul>
+            <p class="mn-score__chips"><span>Apple M1 Max</span><span>8P + 2E</span><span>24-core GPU</span><span>32 GB</span><span>macOS 27.2.1</span></p>
+            <p class="mn-score__legend">One real run on an Apple M1 Max, not a sample. 1,000 = reference Mac; the thin line in each bar marks it.</p>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animation: five bars fill one after another with a real run on an Apple M1 Max with 32 GB: Single Core 944 (CoreMark on one core, 29,526 iterations per second), Multi Core 837 (CoreMark on all cores, 183,384 iterations per second), GPU 893 (FP32 compute, 6.26 TFLOPS), Memory 977 and Disk 919. They add up to a MacPocket Score of 911, 91 percent of the reference Mac, measured in 2 minutes 2 seconds.</p>
+    </section>
+
+    <section class="section mn-stress" id="stress-test" aria-labelledby="mn-stress-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="mn-stress-title">A stress test with brakes</h2>
+          <p class="intro">Load the CPU, GPU and memory and watch temperature, fan and power live. The Stability figure says whether the Mac held its pace.</p>
+          <p class="small">Stability is the slowest 10-second stretch divided by the fastest, the approach of 3DMark’s stress tests; 95 percent and above means no throttling. The test stops on its own at a critical temperature, when memory pressure starts or when the battery drops below 10 percent.</p>
+          <!--if:disk-cleanup--><p class="small mn-stress__link"><a class="more" href="{{url:disk-cleanup}}#cables">Why is my external SSD slow? Check the cable</a></p><!--/if:disk-cleanup-->
+        </div>
+        <figure class="mn-card mn-stability mn-scrubbed" data-scrub>
+          <div class="mn-card__head">
+            <p class="mn-card__title"><svg class="mn-icon i-red" aria-hidden="true"><use href="#mn-g-gauge"/></svg>Stress Test</p>
+            <p class="mn-pill mn-pill--safe">Stability 98%</p>
+          </div>
+          <svg class="mn-stability__svg" viewBox="0 0 400 140" aria-hidden="true">
+            <path class="mn-stability__band" d="M0 24.5H400M0 120.5H400"/>
+            <path class="mn-stability__line i-cyan" pathLength="1" d="M0 34 L20 28 L40 27 L60 28 L80 27 L100 28 L120 28 L140 27 L160 29 L180 28 L200 28 L220 29 L240 28 L260 29 L280 29 L300 28 L320 29 L340 30 L360 29 L380 29 L400 29"/>
+          </svg>
+          <dl class="mn-stability__readings">
+            <div><dt>Temperature</dt><dd class="num">78 °C</dd></div>
+            <div><dt>Fan</dt><dd class="num">2,400 rpm</dd></div>
+            <div><dt>Power</dt><dd class="num">38 W</dd></div>
+          </dl>
+          <p class="mn-card__note">Each workload as a share of its best second; a drop would show thermal throttling.</p>
+          <figcaption class="note">A sample stress-test run.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section alt mn-closing" id="get" aria-labelledby="mn-get-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="mn-get-title">Keep an eye on your own Mac</h2>
+        <p class="intro">MacPocket is free for every Apple Silicon Mac and open source.</p>
+        <div class="actions">
+          <a class="button" href="{{download}}">Download for macOS</a>
+          <!--if:disk-cleanup--><a class="more" href="{{url:disk-cleanup}}">Next: Disk &amp; Cleanup</a><!--else:disk-cleanup--><a class="more" href="{{url:home}}">Back to the overview</a><!--/if:disk-cleanup-->
+        </div>
+      </div>
+    </section>

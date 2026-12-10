@@ -12,7 +12,25 @@
     <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/"/>
   </url>
   <url>
+    <loc>https://macpocket.app/monitor/</loc>
+  </url>
+  <url>
     <loc>https://macpocket.app/disk-cleanup/</loc>
+  </url>
+  <url>
+    <loc>https://macpocket.app/network/</loc>
+  </url>
+  <url>
+    <loc>https://macpocket.app/tools/</loc>
+  </url>
+  <url>
+    <loc>https://macpocket.app/developer/</loc>
+  </url>
+  <url>
+    <loc>https://macpocket.app/privacy/</loc>
+  </url>
+  <url>
+    <loc>https://macpocket.app/download/</loc>
   </url>
   <url>
     <loc>https://macpocket.app/changelog/</loc>

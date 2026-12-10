@@ -8,9 +8,10 @@ description, its sticky sub-navigation (the "ribbon") and the release markers it
 Every generated page gets the same head, global navigation, ribbon and footer, so a change to them is one change.
 sitemap.xml is generated from the same registry, and scripts/check/site-seo.py reads it to know which pages exist.
 
-Sources may use three directives, resolved per language:
+Sources may use these directives, resolved per language:
   {{url:PAGE}}                                the page's URL; an error when it is not published in that language
   {{download}}, {{repository}}                the download link (the Download page once published) and the source
+  {{dmg}}                                     the disk image of the latest release itself, for the Download page
   <!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->   the first part when PAGE is published, else the second (optional)
 Release markers (<!--release:NAME-->…<!--/release:NAME-->) pass through; scripts/site/build-changelog.py fills them,
 which is also the script that writes everything this module renders.
@@ -112,7 +113,7 @@ def resolve(site, markup, lang, name):
     """Applies the source directives for one language."""
     markup = CONDITIONAL.sub(lambda m: m[2] if is_published(site, m[1], lang) else (m[3] or ""), markup)
     markup = URL_DIRECTIVE.sub(lambda m: url(site, m[1], lang), markup)
-    markup = markup.replace("{{download}}", download_link(site, lang)).replace("{{repository}}", site["repository"])
+    markup = markup.replace("{{download}}", download_link(site, lang)).replace("{{repository}}", site["repository"]).replace("{{dmg}}", site["download"])
     leftover = LEFTOVER.search(markup)
     if leftover:
         raise ValueError(f"{name}: unknown or unbalanced directive near {markup[leftover.start():leftover.start() + 40]!r}")
@@ -382,8 +383,9 @@ def self_test():
     assert alternates(site, "home") == {"en": "https://example.test/", "tr": "https://example.test/tr/", "x-default": "https://example.test/"}
     assert alternates(site, "feature") == {}, "a page in one language has no alternates"
     resolved = resolve(site, '<a href="{{url:feature}}">x</a><!--if:later--><a href="{{url:later}}">l</a><!--else:later--><span>l</span><!--/if:later-->'
-                             '<!--if:feature-->yes<!--/if:feature--><a href="{{download}}">d</a>', "en", "t")
-    assert resolved == '<a href="/feature/">x</a><span>l</span>yes<a href="https://example.test/app.dmg">d</a>', resolved
+                             '<!--if:feature-->yes<!--/if:feature--><a href="{{download}}">d</a><a href="{{dmg}}">f</a>', "en", "t")
+    assert resolved == ('<a href="/feature/">x</a><span>l</span>yes<a href="https://example.test/app.dmg">d</a>'
+                        '<a href="https://example.test/app.dmg">f</a>'), resolved
     for broken in ("{{url:later}}", "{{nope}}", "<!--if:feature-->x"):
         try:
             resolve(site, broken, "en", "t")

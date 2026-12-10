@@ -1,0 +1,254 @@
+<!doctype html>
+<!-- Generated from site-src/pages/en/privacy.html by scripts/site/build-changelog.py. Do not edit by hand. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy and trust: what leaves your Mac · MacPocket</title>
+  <meta name="description" content="No account, no analytics, public source. See what leaves your Mac, when each permission is asked, and how to verify a MacPocket download yourself.">
+  <meta name="robots" content="max-image-preview:large">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/assets/logo-96.png" type="image/png" sizes="96x96">
+  <link rel="apple-touch-icon" href="/assets/logo-180.png">
+  <link rel="canonical" href="https://macpocket.app/privacy/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MacPocket">
+  <meta property="og:title" content="Privacy and trust: what leaves your Mac · MacPocket">
+  <meta property="og:description" content="No account, no analytics, public source. See what leaves your Mac, when each permission is asked, and how to verify a MacPocket download yourself.">
+  <meta property="og:url" content="https://macpocket.app/privacy/">
+  <meta property="og:image" content="https://macpocket.app/assets/overview-en-light.png">
+  <meta property="og:image:width" content="2000">
+  <meta property="og:image:height" content="1066">
+  <meta property="og:image:alt" content="The MacPocket overview page with twelve live tiles for CPU, memory, disk, network, power and more">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Privacy and trust: what leaves your Mac · MacPocket">
+  <meta name="twitter:description" content="No account, no analytics, public source. See what leaves your Mac, when each permission is asked, and how to verify a MacPocket download yourself.">
+  <meta name="twitter:image" content="https://macpocket.app/assets/overview-en-light.png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/main.js"></script>
+</head>
+<body class="page-privacy">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="gnav">
+    <nav class="gnav__bar" aria-label="Main">
+      <a class="gnav__brand" href="/" aria-label="MacPocket home"><img src="/assets/logo-96.png" alt="" width="22" height="22"><span>MacPocket</span></a>
+      <ul class="gnav__list">
+        <li><a href="/monitor/">Monitor</a></li>
+        <li><a href="/disk-cleanup/">Disk &amp; Cleanup</a></li>
+        <li><a href="/network/">Network</a></li>
+        <li><a href="/tools/">Tools</a></li>
+        <li><a href="/developer/">Developer</a></li>
+        <li><a href="/privacy/" aria-current="page">Privacy</a></li>
+      </ul>
+      <details class="gnav__menu">
+        <summary>Menu</summary>
+        <ul>
+        <li><a href="/monitor/">Monitor</a></li>
+        <li><a href="/disk-cleanup/">Disk &amp; Cleanup</a></li>
+        <li><a href="/network/">Network</a></li>
+        <li><a href="/tools/">Tools</a></li>
+        <li><a href="/developer/">Developer</a></li>
+        <li><a href="/privacy/" aria-current="page">Privacy</a></li>
+        </ul>
+      </details>
+      <a class="gnav__lang" href="/tr/" hreflang="tr" lang="tr">Türkçe</a>
+    </nav>
+  </header>
+  <nav class="ribbon" aria-label="Privacy &amp; Trust">
+    <div class="ribbon__bar">
+      <a class="ribbon__title" href="#main">Privacy &amp; Trust</a>
+      <ul class="ribbon__links">
+        <li><a href="#chain">Release chain</a></li>
+        <li><a href="#verify">Verify</a></li>
+        <li><a href="#network-access">Network</a></li>
+        <li><a href="#permissions">Permissions</a></li>
+        <li><a href="#helper">Helper</a></li>
+      </ul>
+      <a class="button button--small ribbon__download" href="/download/">Download</a>
+    </div>
+  </nav>
+  <main id="main">
+    <section class="section pv-hero" aria-labelledby="pv-title">
+      <div class="lockup" data-reveal>
+        <h1 class="display" id="pv-title">Don’t take our word for it</h1>
+        <p class="intro">No account, no analytics, and the whole source is public. Here is what leaves your Mac, and how to check every download yourself.</p>
+      </div>
+    </section>
+
+    <section class="scene pv-chain" id="chain" data-scene aria-labelledby="pv-chain-title">
+      <div class="scene__stage">
+        <div class="layer pv-chain__layer">
+          <div class="lockup">
+            <h2 class="headline" id="pv-chain-title">From source to your Mac, signed at every step</h2>
+            <p class="intro">A release is built from the public repository by a workflow you can read, and checked again after it is published.</p>
+          </div>
+          <div class="pv-track">
+          <ol class="pv-links">
+            <li class="pv-link pv-link--1"><span class="pv-link__dot" aria-hidden="true">1</span><h3 class="pv-link__name">Public source</h3><p class="pv-link__text">The code and the release workflow are in the repository, under the MIT License.</p></li>
+            <li class="pv-link pv-link--2"><span class="pv-link__dot" aria-hidden="true">2</span><h3 class="pv-link__name">Developer ID signature</h3><p class="pv-link__text">The app and every component inside it are signed by one Apple team, with the hardened runtime on.</p></li>
+            <li class="pv-link pv-link--3"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple notarization</h3><p class="pv-link__text">Apple scans the app and the disk image, and the notarization ticket is stapled to the disk image.</p></li>
+            <li class="pv-link pv-link--4"><span class="pv-link__dot" aria-hidden="true">4</span><h3 class="pv-link__name">SHA-256 checksums</h3><p class="pv-link__text">A <code>SHA256SUMS</code> file is published next to the disk image and the archive.</p></li>
+            <li class="pv-link pv-link--5"><span class="pv-link__dot" aria-hidden="true">5</span><h3 class="pv-link__name">Signed update feed</h3><p class="pv-link__text">The update feed and the archive carry an EdDSA signature. The app refuses an unsigned feed.</p></li>
+            <li class="pv-link pv-link--6"><span class="pv-link__dot" aria-hidden="true">6</span><h3 class="pv-link__name">Installed only after verifying</h3><p class="pv-link__text">The signature is checked before the update is unpacked, and again before it replaces the app.</p></li>
+          </ol>
+          <span class="pv-rail" aria-hidden="true"><i class="pv-rail__fill"></i></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="verify" aria-labelledby="pv-verify-title">
+      <div class="wrap split">
+        <div class="lockup lockup--left" data-reveal>
+          <h2 class="headline" id="pv-verify-title">Check a download before you open it</h2>
+          <p class="body">Run these in the folder where you saved the disk image and <code>SHA256SUMS</code> from the <a href="https://github.com/doancan/MacPocket/releases/latest">release page</a>. The first command prints <code>OK</code> for the disk image, and <code>spctl</code> reports <code>source=Notarized Developer ID</code>.</p>
+          <p class="small">The release workflow runs the same checks on the published files, so a release that fails them is flagged before anyone relies on it.</p>
+        </div>
+        <div class="pv-code" data-reveal>
+          <div class="pv-block">
+            <div class="pv-block__bar"><h3 class="pv-block__title">The disk image</h3><button class="button button--quiet button--small needs-js" type="button" data-copy="pv-cmd-dmg" data-copied="Copied" data-failed="Select the text to copy it">Copy</button></div>
+            <pre class="pv-pre" tabindex="0"><code id="pv-cmd-dmg">shasum -a 256 -c --ignore-missing SHA256SUMS
+codesign --verify --strict --verbose=2 MacPocket-*-macOS-arm64.dmg
+xcrun stapler validate MacPocket-*-macOS-arm64.dmg
+spctl --assess --type open \
+  --context context:primary-signature -v \
+  MacPocket-*-macOS-arm64.dmg</code></pre>
+          </div>
+          <div class="pv-block">
+            <div class="pv-block__bar"><h3 class="pv-block__title">The installed app</h3><button class="button button--quiet button--small needs-js" type="button" data-copy="pv-cmd-app" data-copied="Copied" data-failed="Select the text to copy it">Copy</button></div>
+            <pre class="pv-pre" tabindex="0"><code id="pv-cmd-app">codesign --verify --deep --strict --verbose=2 /Applications/MacPocket.app
+codesign -dvv /Applications/MacPocket.app 2&gt;&amp;1 | grep -E 'Authority|TeamIdentifier'
+spctl --assess --type execute --verbose=2 /Applications/MacPocket.app</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="network-access" aria-labelledby="pv-net-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="pv-net-title">What leaves your Mac, and where it goes</h2>
+        <p class="intro">Only features that need the network use it. This is the complete list.</p>
+      </div>
+      <div class="wrap pv-tablewrap" data-reveal>
+        <table class="pv-table">
+          <caption class="visually-hidden">Features that use the network, where the traffic goes and what is sent</caption>
+          <thead><tr><th scope="col">Feature</th><th scope="col">Where it goes</th><th scope="col">What is sent</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Updates</th><td data-label="Where it goes">The latest GitHub release’s <code>appcast.xml</code>, checked daily</td><td data-label="What is sent">A standard update check. System profiling is turned off. The feed and the archive must carry the project’s EdDSA signature.</td></tr>
+            <tr><th scope="row">Connection diagnosis and menu bar ping</th><td data-label="Where it goes">Your router, <code>1.1.1.1</code> and the system resolver, asked for a random name that does not exist</td><td data-label="What is sent">Ping and DNS probe traffic only</td></tr>
+            <tr><th scope="row">Speed test</th><td data-label="Where it goes">Apple’s test servers, through macOS’s <code>networkQuality</code></td><td data-label="What is sent">Probe traffic only</td></tr>
+            <tr><th scope="row">Local network</th><td data-label="Where it goes">Devices on your local network</td><td data-label="What is sent">Port probes and a request for each device’s web page title. Nothing goes to the internet.</td></tr>
+            <tr><th scope="row">Weather in the menu bar</th><td data-label="Where it goes">The forecast provider you pick</td><td data-label="What is sent">The coordinates of the city you selected. If a provider needs a key, yours goes only to that provider.</td></tr>
+            <tr><th scope="row">AI usage</th><td data-label="Where it goes">The usage endpoints of Claude, OpenAI/Codex and xAI/Grok</td><td data-label="What is sent">Your own access token, to that provider only</td></tr>
+            <tr><th scope="row">Applications › Updater</th><td data-label="Where it goes">The App Store lookup service, the update feed each installed app declares, and Homebrew</td><td data-label="What is sent">Bundle identifiers of your App Store apps and your country. Plain requests for other apps’ feeds. Homebrew contacts its own servers.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="lockup pv-stays" data-reveal>
+        <p class="title">Nothing else leaves the Mac</p>
+        <ul class="pv-stay-list">
+          <li>Clipboard history</li>
+          <li>Window titles</li>
+          <li>File listings</li>
+          <li>Network device names</li>
+        </ul>
+        <p class="small">What MacPocket writes for itself lives in <code>~/Library/Application Support/MacPocket</code> and its preferences. Nothing in either is sent anywhere.</p>
+      </div>
+    </section>
+
+    <section class="section alt" id="permissions" aria-labelledby="pv-perm-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="pv-perm-title">Asked when you use the feature, not before</h2>
+        <p class="intro">MacPocket opens without asking for anything. Each permission is requested when a feature needs it, and you can say no and keep using the rest.</p>
+      </div>
+      <ul class="wrap pv-perms" data-reveal>
+        <li class="pv-perm"><h3 class="pv-perm__name">Accessibility</h3><p class="pv-perm__text">Window Switcher, Window Layout, Menu Bar Organizer and Mouse buttons</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Screen Recording</h3><p class="pv-perm__text">Window thumbnails, screenshots and screen recordings</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Full Disk Access</h3><p class="pv-perm__text">Analysing and cleaning protected locations</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Input Monitoring</h3><p class="pv-perm__text">Reading the battery level of Logitech devices</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Microphone</h3><p class="pv-perm__text">Optional audio in screen recordings</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Audio capture</h3><p class="pv-perm__text">The per-app Volume Mixer. The audio is not stored.</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Location</h3><p class="pv-perm__text">Sunrise and sunset for night mode, and Wi-Fi names. It stays on the Mac.</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Local Network</h3><p class="pv-perm__text">Finding devices in the Local Network tool</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Removable Volumes</h3><p class="pv-perm__text">A temporary test file on an external drive for the disk test and Storage Location</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Automation</h3><p class="pv-perm__text">Quick Actions through Finder and System Events, and SSH sessions in your terminal</p></li>
+      </ul>
+      <p class="wrap--text pv-after small">Anything that needs administrator rights, such as saving <code>/etc/hosts</code> or changing power settings, uses the standard macOS password prompt, for one fixed operation at a time.</p>
+    </section>
+
+    <section class="section" id="helper" aria-labelledby="pv-helper-title">
+      <div class="wrap split">
+        <div class="lockup lockup--left" data-reveal>
+          <h2 class="headline" id="pv-helper-title">A privileged helper with one narrow job</h2>
+          <p class="intro">It runs as root only to control fans and to find device addresses on your network.</p>
+        </div>
+        <ul class="pv-rules" data-reveal>
+          <li><h3 class="title">Same team only</h3><p class="body">It accepts requests only from MacPocket signed by the same Apple team, and refuses to run if the build has no team.</p></li>
+          <li><h3 class="title">Typed requests, no commands</h3><p class="body">It offers five operations: fan status, fan targets, release to macOS, a heartbeat and address discovery. It never runs arbitrary commands and checks every argument.</p></li>
+          <li><h3 class="title">Fans go back to macOS</h3><p class="body">If the app stops sending its heartbeat, or the Mac runs hot, the helper hands the fans back. Approving it is a one-time step in System Settings.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section closing alt" id="source" aria-labelledby="pv-close-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="pv-close-title">Read it, then decide</h2>
+        <p class="intro">Found a security problem? Report it privately through the repository, not in a public issue.</p>
+        <div class="actions">
+          <a class="button" href="https://github.com/doancan/MacPocket">Read the source</a>
+          <a class="button button--quiet" href="https://github.com/doancan/MacPocket/security/policy">Security policy</a>
+          <a class="more" href="/download/">Download for macOS</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <nav class="footer__grid" aria-label="Footer">
+      <div class="footer__column">
+        <h2>Explore</h2>
+        <ul>
+          <li><a href="/monitor/">Monitor</a></li>
+          <li><a href="/disk-cleanup/">Disk &amp; Cleanup</a></li>
+          <li><a href="/network/">Network</a></li>
+          <li><a href="/tools/">Tools</a></li>
+          <li><a href="/developer/">Developer</a></li>
+          <li><a href="/privacy/" aria-current="page">Privacy</a></li>
+        </ul>
+      </div>
+      <div class="footer__column">
+        <h2>Get MacPocket</h2>
+        <ul>
+          <li><a href="/download/">Download</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/releases">All releases</a></li>
+          <li><a href="/changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div class="footer__column">
+        <h2>Trust</h2>
+        <ul>
+          <li><a href="/privacy/">Privacy &amp; Trust</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">Security policy</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/docs/features/catalog.md">Feature catalog</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li>
+        </ul>
+      </div>
+      <div class="footer__column">
+        <h2>Open source</h2>
+        <ul>
+          <li><a href="https://github.com/doancan/MacPocket">Source code</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/issues">Issues</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/LICENSE">MIT License</a></li>
+        </ul>
+      </div>
+    </nav>
+    <div class="footer__base">
+      <p><a href="/changelog/">Version <!--release:version-->1.4.0<!--/release:version--></a></p>
+      <p>© 2026 MacPocket contributors. Free and open source under the MIT License.</p>
+      <p><a href="/tr/" hreflang="tr" lang="tr">Türkçe</a></p>
+    </div>
+  </footer>
+</body>
+</html>

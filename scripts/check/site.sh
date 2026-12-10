@@ -12,8 +12,13 @@ python3 -I scripts/check/site-seo.py
 
 asset="MacPocket-macOS-arm64.dmg"
 grep -q "$asset" .github/workflows/release.yml || { echo "site: release workflow no longer attaches $asset" >&2; exit 1; }
-# Every page carries a download button in its ribbon (and the home pages in their hero), so every page is checked.
-while IFS= read -r page; do
-    grep -q "releases/latest/download/$asset" "$page" || { echo "site: $page does not link the latest $asset" >&2; exit 1; }
-done < <(find site -name "*.html" ! -name "404.html" ! -path "site/assets/*" | sort)
+# The single source of the link is "download" in site-src/site.json: it must name that asset, and every disk image
+# a page links must be exactly it (no stale or versioned file names). Pages link the Download page once it is
+# published, which in turn links the file; the generator resolves both from site.json.
+link="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["download"])' site-src/site.json)"
+[[ "$link" == */releases/latest/download/$asset ]] || { echo "site: site.json download is not the latest $asset" >&2; exit 1; }
+grep -rlo --include="*.html" "$link" site >/dev/null || { echo "site: no page links $link" >&2; exit 1; }
+if stray="$(grep -rhoE --include="*.html" 'https://[^"]*\.dmg' site | grep -vxF "$link")"; then
+    echo "site: pages link another disk image: $stray" >&2; exit 1
+fi
 echo "site: download link and changelog consistent"

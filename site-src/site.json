@@ -193,7 +193,8 @@
         "tr": "Sistem İzleme"
       },
       "en": {
-        "path": "/monitor/"
+        "path": "/monitor/",
+        "source": "en/monitor.html"
       },
       "tr": {
         "path": "/tr/sistem-izleme/"
@@ -218,7 +219,8 @@
         "tr": "Ağ"
       },
       "en": {
-        "path": "/network/"
+        "path": "/network/",
+        "source": "en/network.html"
       },
       "tr": {
         "path": "/tr/ag/"
@@ -230,7 +232,8 @@
         "tr": "Araçlar"
       },
       "en": {
-        "path": "/tools/"
+        "path": "/tools/",
+        "source": "en/tools.html"
       },
       "tr": {
         "path": "/tr/araclar/"
@@ -242,7 +245,8 @@
         "tr": "Geliştirici"
       },
       "en": {
-        "path": "/developer/"
+        "path": "/developer/",
+        "source": "en/developer.html"
       },
       "tr": {
         "path": "/tr/gelistirici/"
@@ -254,7 +258,8 @@
         "tr": "Gizlilik"
       },
       "en": {
-        "path": "/privacy/"
+        "path": "/privacy/",
+        "source": "en/privacy.html"
       },
       "tr": {
         "path": "/tr/gizlilik/"
@@ -266,7 +271,8 @@
         "tr": "İndir"
       },
       "en": {
-        "path": "/download/"
+        "path": "/download/",
+        "source": "en/download.html"
       },
       "tr": {
         "path": "/tr/indir/"
