@@ -382,10 +382,11 @@
       if (event.key === "Escape") { event.preventDefault(); close(true); return; }
       var items = focusables();
       var at = items.indexOf(document.activeElement);
+      // Tab is moved here, not left to the browser: Safari's default Tab skips links, and would leave the panel.
       if (event.key === "Tab") {
-        if (event.shiftKey && at <= 0) { event.preventDefault(); items[items.length - 1].focus(); }
-        else if (!event.shiftKey && at === items.length - 1) { event.preventDefault(); items[0].focus(); }
-        else if (at < 0) { event.preventDefault(); items[0].focus(); }
+        event.preventDefault();
+        var next = at < 0 ? 0 : at + (event.shiftKey ? -1 : 1);
+        items[(next + items.length) % items.length].focus();
         return;
       }
       var rows = items.filter(function (el) { return el.closest(".menu__groups"); });
