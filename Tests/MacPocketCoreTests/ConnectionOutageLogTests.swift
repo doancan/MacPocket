@@ -40,7 +40,29 @@ final class ConnectionOutageLogTests: XCTestCase {
         XCTAssertEqual(log.outages.count, ConnectionOutageLog.limit)
         XCTAssertGreaterThan(log.outages[0].start, log.outages[1].start)
         let decoded = try JSONDecoder().decode(ConnectionOutageLog.self, from: JSONEncoder().encode(log))
-        XCTAssertEqual(decoded, log)
+        XCTAssertEqual(decoded.outages, log.outages)
+    }
+
+    /// Time the app was not running is unknown: only finished outages survive a relaunch, never a half-open one.
+    func testRelaunchDoesNotCarryAnOpenOutageOver() throws {
+        var log = ConnectionOutageLog()
+        _ = log.update(online: true, at: t0)
+        _ = log.update(online: false, at: t0 + 10)
+        _ = log.update(online: true, at: t0 + 70)
+        _ = log.update(online: false, at: t0 + 100)
+        var restored = try JSONDecoder().decode(ConnectionOutageLog.self, from: JSONEncoder().encode(log))
+        XCTAssertEqual(restored.outages, [ConnectionOutage(start: t0 + 10, end: t0 + 70)])
+        XCTAssertNil(restored.ongoingSince, "an outage that began before the quit is not resumed")
+        let tenHoursLater = t0 + 36_000
+        XCTAssertNil(restored.update(online: true, at: tenHoursLater), "the first reading after launch is only the baseline")
+        XCTAssertEqual(restored.outages.count, 1, "the hours the app was closed are not logged as an outage")
+    }
+
+    func testAFileSavedWithTheOldStateStillLoads() throws {
+        let json = #"{"outages":[{"start":800000010,"end":800000070}],"ongoingSince":800000100,"online":false}"#
+        let restored = try JSONDecoder().decode(ConnectionOutageLog.self, from: Data(json.utf8))
+        XCTAssertEqual(restored.outages, [ConnectionOutage(start: t0 + 10, end: t0 + 70)])
+        XCTAssertNil(restored.ongoingSince)
     }
 
     func testClockGoingBackwardsNeverMakesNegativeDurations() {
