@@ -62,7 +62,7 @@
 
     <section class="scene hero" id="overview" data-scene data-past="0.24" data-live-group aria-labelledby="hero-title">
       <div class="scene__stage">
-        <div class="layer hero__copy">
+        <div class="layer hero__copy" data-focus-at="0">
           <p class="hero__eyebrow"><a href="{{url:changelog}}">Version <!--release:version-->0<!--/release:version-->, released <!--release:date-->0<!--/release:date--></a></p>
           <h1 class="display hero__title" id="hero-title">See what your Mac is doing, and do something about it</h1>
           <p class="intro hero__intro">A native app for Apple Silicon Macs with live readings in the menu bar, disk cleanup that explains itself, network diagnosis and 26 everyday tools. Free and open source.</p>
@@ -145,7 +145,7 @@
         </div>
 
         <div class="layer hero__pause">
-          <button class="toggle-motion js-only" type="button" data-live-toggle aria-pressed="false">
+          <button class="toggle-motion js-only" type="button" data-live-toggle>
             <svg class="when-playing" aria-hidden="true"><use href="#g-pause"/></svg><span class="when-playing">Pause live readings</span>
             <svg class="when-paused" aria-hidden="true"><use href="#g-play"/></svg><span class="when-paused">Resume live readings</span>
           </button>
@@ -297,7 +297,7 @@
           </li>
         </ul>
         <div class="gallery__controls">
-          <button class="toggle-motion js-only" type="button" data-gallery-toggle aria-pressed="false">
+          <button class="toggle-motion js-only" type="button" data-gallery-toggle>
             <svg class="when-playing" aria-hidden="true"><use href="#g-pause"/></svg><span class="when-playing">Pause animations</span>
             <svg class="when-paused" aria-hidden="true"><use href="#g-play"/></svg><span class="when-paused">Play animations</span>
           </button>

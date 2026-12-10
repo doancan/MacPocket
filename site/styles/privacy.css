@@ -22,7 +22,7 @@
 }
 .pv-rail { display: none; }
 
-@media (prefers-reduced-motion: no-preference) and (min-width: 735px) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
   .js .pv-chain__layer { padding-block: calc(var(--ribbon-h) + 24px) 0; }
   .js .pv-track { margin-top: 56px; }
   /* The checked link is marked by its numbered dot, drawn above the rail; the copy stays fully legible. */
@@ -96,9 +96,9 @@
 
 .closing .actions { margin-top: 32px; }
 
-/* Phones: no pinned scene; the chain is a plain list in its finished state. */
-@media (max-width: 734px) {
-  .js .pv-chain { --p: 1; height: auto; }
+/* Phones and short windows: no pinned scene; the chain is a plain list in its finished state. */
+@media (max-width: 734px), (max-height: 719px) {
+  .js .pv-chain { --p: 1 !important; height: auto; }
   .js .pv-chain .scene__stage { position: static; height: auto; overflow: visible; }
   .js .pv-chain .scene__stage > .layer { grid-area: auto; }
 }

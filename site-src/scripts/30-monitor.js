@@ -59,7 +59,7 @@
     if (toggle) {
       toggle.addEventListener("click", function () {
         paused = !paused;
-        toggle.setAttribute("aria-pressed", String(paused));
+        toggle.classList.toggle("is-paused", paused);
         update();
       });
     }

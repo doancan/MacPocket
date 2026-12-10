@@ -165,7 +165,11 @@
         observer.unobserve(entry.target);
       });
     }, { rootMargin: "0px 0px -15% 0px" });
-    groups.forEach(function (group) { observer.observe(group); });
+    groups.forEach(function (group) {
+      observer.observe(group);
+      // A link reached by keyboard before its group scrolled into view must be visible at once.
+      group.addEventListener("focusin", function () { group.classList.add("is-revealed", "is-instant"); });
+    });
   }
 
   /* ---- count: numbers that count up once ------------------------------------------------------------------ */
@@ -254,7 +258,7 @@
     if (toggle) {
       toggle.addEventListener("click", function () {
         paused = !paused;
-        toggle.setAttribute("aria-pressed", String(paused));
+        toggle.classList.toggle("is-paused", paused);
         update();
       });
     }
@@ -275,12 +279,20 @@
       }
       function edges() {
         var max = track.scrollWidth - track.clientWidth - 2;
-        if (previous) previous.disabled = track.scrollLeft <= 2;
-        if (next) next.disabled = track.scrollLeft >= max;
+        // aria-disabled, not disabled: a disabled button drops keyboard focus to <body> when the end is reached.
+        if (previous) previous.setAttribute("aria-disabled", String(track.scrollLeft <= 2));
+        if (next) next.setAttribute("aria-disabled", String(track.scrollLeft >= max));
       }
       function scrollBehavior() { return motionOK() ? "smooth" : "auto"; }
-      if (previous) previous.addEventListener("click", function () { track.scrollBy({ left: -step(), behavior: scrollBehavior() }); });
-      if (next) next.addEventListener("click", function () { track.scrollBy({ left: step(), behavior: scrollBehavior() }); });
+      function page(button, direction) {
+        if (!button) return;
+        button.addEventListener("click", function () {
+          if (button.getAttribute("aria-disabled") === "true") return;
+          track.scrollBy({ left: direction * step(), behavior: scrollBehavior() });
+        });
+      }
+      page(previous, -1);
+      page(next, 1);
       track.addEventListener("scroll", edges, { passive: true });
       window.addEventListener("resize", edges);
       edges();
@@ -291,7 +303,7 @@
       if (toggle) {
         toggle.addEventListener("click", function () {
           userPaused = !userPaused;
-          toggle.setAttribute("aria-pressed", String(userPaused));
+          toggle.classList.toggle("is-paused", userPaused);
           play();
         });
       }
@@ -407,6 +419,25 @@
     });
   }
 
+  /* ---- scene focus: a pinned layer that receives keyboard focus is scrolled into its visible moment ------- */
+  /* data-focus-at="0.0" on a layer: when focus lands inside it, scroll the pinned scene to that progress, so a
+     link reached with Shift+Tab is never focused while its layer has faded out. */
+
+  function setupSceneFocus() {
+    all("[data-focus-at]").forEach(function (layer) {
+      var scene = layer.closest("[data-scene]");
+      var stage = scene && scene.querySelector(".scene__stage");
+      if (!stage) return;
+      layer.addEventListener("focusin", function () {
+        if (getComputedStyle(stage).position !== "sticky") return;
+        var at = clamp(parseFloat(layer.getAttribute("data-focus-at")) || 0);
+        var top = scene.getBoundingClientRect().top + window.pageYOffset;
+        var length = scene.offsetHeight - window.innerHeight;
+        window.scrollTo(0, top + at * length);
+      });
+    });
+  }
+
   /* ---- crops: a crop that overflows (a phone) can be scrolled from the keyboard ---------------------------- */
 
   function setupCrops() {
@@ -428,5 +459,5 @@
     ["scenes", setupScenes], ["flip", setupFlips], ["scrub counts", setupScrubCounts], ["reveal", setupReveals],
     ["count", setupCounts], ["live", setupLive], ["gallery", setupGalleries], ["ribbon", setupRibbon],
     ["filters", setupFilters], ["disclosures", setupDisclosures], ["linked highlight", setupLinkedHighlight],
-    ["answers", setupAnswers], ["crops", setupCrops]
+    ["answers", setupAnswers], ["crops", setupCrops], ["scene focus", setupSceneFocus]
   ];

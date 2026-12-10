@@ -97,6 +97,8 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (forced-colors: active) {
+  /* Selected segments are drawn by background colour, which forced colours remove: mark them with the system highlight. */
+  button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   :focus-visible { outline-color: Highlight; }
   .button { border: 1px solid ButtonText; }
 }
@@ -176,8 +178,9 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 }
 .toggle-motion:hover { color: var(--fg); }
 .toggle-motion svg { width: 14px; height: 14px; fill: currentColor; }
-.toggle-motion .when-paused, .toggle-motion[aria-pressed="true"] .when-playing { display: none; }
-.toggle-motion[aria-pressed="true"] .when-paused { display: inline; }
+/* The label says what the button will do (Pause / Resume); state lives in the label, not in aria-pressed. */
+.toggle-motion .when-paused, .toggle-motion.is-paused .when-playing { display: none; }
+.toggle-motion.is-paused .when-paused { display: inline; }
 .js-only { display: none; }
 @media (prefers-reduced-motion: no-preference) { .js .js-only { display: inline-flex; } }
 
@@ -224,7 +227,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 .ribbon__title { margin-right: auto; color: var(--fg); font-size: 21px; font-weight: 600; letter-spacing: .011em; white-space: nowrap; }
 .ribbon__title:hover { text-decoration: none; }
 .ribbon__links { display: flex; gap: 4px; font-size: 12px; letter-spacing: -.01em; }
-.ribbon__links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: var(--fg-2); }
+.ribbon__links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: var(--nav-fg-2); }
 .ribbon__links a:hover, .ribbon__links a[aria-current="true"] { color: var(--fg); text-decoration: none; }
 .ribbon__links a[aria-current="true"] { box-shadow: inset 0 -1px 0 var(--fg); }
 @media (max-width: 734px) {
@@ -255,6 +258,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
     transition: opacity .9s var(--ease-reveal) calc(var(--i, 0) * .15s), transform .7s var(--ease-reveal) calc(var(--i, 0) * .15s);
   }
   .js [data-reveal].is-revealed > * { opacity: 1; transform: none; }
+  .js [data-reveal].is-instant > * { transition: none; }
 }
 
 /* ---- primitive: scene (sticky stage scrubbed by --p) ------------------------------------------------------ */
@@ -289,7 +293,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 }
 .paddle svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .paddle:hover { background: var(--paddle-bg-hover); }
-.paddle:disabled { opacity: .36; cursor: default; }
+.paddle[aria-disabled="true"] { opacity: .36; cursor: default; }
 
 /* Short looping illustrations play only while their gallery is on screen and not paused (WCAG 2.2.2). */
 .loop, .loop * { animation-play-state: paused !important; }

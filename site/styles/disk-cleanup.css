@@ -78,7 +78,7 @@
 .sd-cards li:nth-child(5) { --n: 4; } .sd-cards li:nth-child(6) { --n: 5; } .sd-cards li:nth-child(7) { --n: 6; }
 .sd-sorted__note { margin-top: 24px; }
 
-@media (prefers-reduced-motion: no-preference) and (min-width: 735px) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
   .js .sd .scene__stage { padding: var(--ribbon-h) 0 0; gap: 0; }
   .js .sd-intro { opacity: clamp(0, 1 - (var(--p) - .04) / .08, 1); transform: translateY(calc(clamp(0, (var(--p) - .04) / .08, 1) * -60px)); }
   .js .sd-chart { opacity: calc(clamp(0, (var(--p) - .06) / .06, 1) * clamp(0, 1 - (var(--p) - .54) / .06, 1)); }
@@ -89,11 +89,13 @@
   .js .sd-columns { isolation: isolate; }
   .js .sd-card { opacity: clamp(0, (var(--p) - .58) / .04, 1); }
 }
-/* Phones and the static layout: no pin, the finished breakdown. */
-@media (max-width: 734px) {
+/* Phones and windows too short to hold the scene (a laptop at 200 % zoom): no pin, the finished breakdown. */
+@media (max-width: 734px), (max-height: 719px) {
   .js .sd { --p: 1 !important; height: auto; }
   .js .sd .scene__stage { position: relative; height: auto; overflow: visible; }
   .js .sd .scene__stage > .layer { grid-area: auto; }
+}
+@media (max-width: 734px) {
   .sd .scene__stage { gap: 64px; }
   .sd-track { height: 480px; }
   .sd-seg, .sd-seg::after { top: 26px; height: 16px; }
@@ -168,7 +170,7 @@
 /* Space Map: folders, then files, then a duplicate pair, then three files lifted into the removal tray. */
 .sm { --scene-length: 300vh; }
 .sm .scene__stage { padding-block: var(--section-pad); }
-.sm-layout { width: var(--content); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+.sm-layout { width: var(--content); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
 .sm-text .intro { margin-top: 20px; }
 .sm-contents { margin-top: 36px; }
 .sm-contents li {
@@ -208,7 +210,7 @@
 .sm-tray__label { fill: var(--art-ink-2); font-size: 13px; }
 .sm-tray__count { fill: var(--art-ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
 .sm-slot { fill: none; stroke: var(--art-3); stroke-dasharray: 4 5; }
-.sm-chip rect { fill: var(--art-2); stroke: var(--art-3); }
+.sm-chip rect { fill: var(--art-1); stroke: var(--art-3); }
 .sm-chip text { fill: var(--art-ink); font-size: 12px; font-weight: 600; letter-spacing: 0; }
 .sm-chip .sm-chip__why { fill: var(--art-ink-2); font-weight: 400; }
 .sm-count { opacity: 0; }
@@ -216,7 +218,7 @@
 .sm-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 16px; font-size: 12px; color: var(--fg-2); }
 .sm-legend li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--kind); vertical-align: -1px; }
 
-@media (prefers-reduced-motion: no-preference) and (min-width: 735px) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
   .js .sm .scene__stage { padding-block: var(--ribbon-h) 0; }
   .js .sm-l1 { --k: clamp(0, (var(--p) - .04 - var(--i) * .03) / .08, 1); opacity: var(--k); transform: scale(calc(.94 + .06 * var(--k))); }
   .js .sm-layout.has-linked .sm-l1:not(.is-linked) { opacity: calc(var(--k) * .35); }
@@ -237,7 +239,7 @@
 .sm-chip--2 { --at: .74; --fx: 120px; --fy: -167px; }
 .sm-chip--3 { --at: .84; --fx: -353px; --fy: -248px; }
 @media (max-width: 1068px) { .sm-layout { grid-template-columns: 1fr; gap: 40px; } }
-@media (max-width: 1068px) {
+@media (max-width: 1068px), (max-height: 719px) {
   .js .sm { --p: 1 !important; height: auto; }
   .js .sm .scene__stage { position: relative; height: auto; overflow: visible; padding-block: var(--section-pad); }
 }

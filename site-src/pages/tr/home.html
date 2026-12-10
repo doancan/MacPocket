@@ -62,7 +62,7 @@
 
     <section class="scene hero" id="overview" data-scene data-past="0.24" data-live-group aria-labelledby="hero-title">
       <div class="scene__stage">
-        <div class="layer hero__copy">
+        <div class="layer hero__copy" data-focus-at="0">
           <p class="hero__eyebrow"><a href="{{url:changelog}}">Sürüm <!--release:version-->0<!--/release:version--> · <!--release:date-->0<!--/release:date--></a></p>
           <h1 class="display hero__title" id="hero-title">Mac’inin ne yaptığını gör, gerekirse müdahale et</h1>
           <p class="intro hero__intro">Apple Silicon Mac’ler için yerel bir uygulama: menü çubuğunda canlı ölçümler, kendini açıklayan disk temizliği, ağ tanılama ve 26 günlük araç. Ücretsiz ve açık kaynak.</p>
@@ -145,7 +145,7 @@
         </div>
 
         <div class="layer hero__pause">
-          <button class="toggle-motion js-only" type="button" data-live-toggle aria-pressed="false">
+          <button class="toggle-motion js-only" type="button" data-live-toggle>
             <svg class="when-playing" aria-hidden="true"><use href="#g-pause"/></svg><span class="when-playing">Canlı ölçümleri duraklat</span>
             <svg class="when-paused" aria-hidden="true"><use href="#g-play"/></svg><span class="when-paused">Canlı ölçümleri sürdür</span>
           </button>
@@ -297,7 +297,7 @@
           </li>
         </ul>
         <div class="gallery__controls">
-          <button class="toggle-motion js-only" type="button" data-gallery-toggle aria-pressed="false">
+          <button class="toggle-motion js-only" type="button" data-gallery-toggle>
             <svg class="when-playing" aria-hidden="true"><use href="#g-pause"/></svg><span class="when-playing">Animasyonları duraklat</span>
             <svg class="when-paused" aria-hidden="true"><use href="#g-play"/></svg><span class="when-paused">Animasyonları oynat</span>
           </button>

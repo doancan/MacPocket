@@ -5,8 +5,14 @@
       if (!source) return;
       var label = button.textContent;
       var timer = 0;
+      // The label change is visual; a polite status next to the button tells screen reader users too.
+      var status = document.createElement("span");
+      status.className = "visually-hidden";
+      status.setAttribute("role", "status");
+      button.parentNode.appendChild(status);
       function show(text) {
         button.textContent = text;
+        status.textContent = text;
         window.clearTimeout(timer);
         timer = window.setTimeout(function () { button.textContent = label; }, 2400);
       }

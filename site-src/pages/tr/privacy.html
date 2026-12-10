@@ -32,8 +32,8 @@
           <ol class="pv-links">
             <li class="pv-link pv-link--1"><span class="pv-link__dot" aria-hidden="true">1</span><h3 class="pv-link__name">Açık kaynak</h3><p class="pv-link__text">Kod ve sürüm iş akışı, MIT Lisansı ile depoda durur.</p></li>
             <li class="pv-link pv-link--2"><span class="pv-link__dot" aria-hidden="true">2</span><h3 class="pv-link__name">Developer ID imzası</h3><p class="pv-link__text">Uygulama ve içindeki her bileşen tek bir Apple ekibi tarafından, sertleştirilmiş çalışma zamanı açık olarak imzalanır.</p></li>
-            <li class="pv-link pv-link--3"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple noter onayı</h3><p class="pv-link__text">Apple uygulamayı ve disk görtüsünü tarar; noter onayı bileti disk görtüsüne eklenir.</p></li>
-            <li class="pv-link pv-link--4"><span class="pv-link__dot" aria-hidden="true">4</span><h3 class="pv-link__name">SHA-256 sağlama toplamları</h3><p class="pv-link__text">Disk görtüsünün ve arşivin yanında bir <code>SHA256SUMS</code> dosyası yayımlanır.</p></li>
+            <li class="pv-link pv-link--3"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple noter onayı</h3><p class="pv-link__text">Apple uygulamayı ve disk görüntüsünü tarar; noter onayı bileti disk görüntüsüne eklenir.</p></li>
+            <li class="pv-link pv-link--4"><span class="pv-link__dot" aria-hidden="true">4</span><h3 class="pv-link__name">SHA-256 sağlama toplamları</h3><p class="pv-link__text">Disk görüntüsünün ve arşivin yanında bir <code>SHA256SUMS</code> dosyası yayımlanır.</p></li>
             <li class="pv-link pv-link--5"><span class="pv-link__dot" aria-hidden="true">5</span><h3 class="pv-link__name">İmzalı güncelleme kaynağı</h3><p class="pv-link__text">Güncelleme kaynağı ve arşiv EdDSA imzası taşır. Uygulama imzasız bir kaynağı reddeder.</p></li>
             <li class="pv-link pv-link--6"><span class="pv-link__dot" aria-hidden="true">6</span><h3 class="pv-link__name">Yalnızca doğrulandıktan sonra kurulur</h3><p class="pv-link__text">İmza, güncelleme açılmadan önce ve uygulamanın yerine geçmeden önce olmak üzere iki kez denetlenir.</p></li>
           </ol>
@@ -47,12 +47,12 @@
       <div class="wrap split">
         <div class="lockup lockup--left" data-reveal>
           <h2 class="headline" id="pv-verify-title">Bir indirmeyi açmadan önce doğrula</h2>
-          <p class="body">Bunları, <a href="{{repository}}/releases/latest">sürüm sayfasından</a> indirdiğin disk görtüsünün ve <code>SHA256SUMS</code> dosyasının bulunduğu klasörde çalıştır. İlk komut disk görtüsü için <code>OK</code> yazdırır, <code>spctl</code> ise <code>source=Notarized Developer ID</code> bildirir.</p>
+          <p class="body">Bunları, <a href="{{repository}}/releases/latest">sürüm sayfasından</a> indirdiğin disk görüntüsünün ve <code>SHA256SUMS</code> dosyasının bulunduğu klasörde çalıştır. İlk komut disk görüntüsü için <code>OK</code> yazdırır, <code>spctl</code> ise <code>source=Notarized Developer ID</code> bildirir.</p>
           <p class="small">Sürüm iş akışı aynı denetimleri yayımlanan dosyalarda da çalıştırır; bu denetimlerden geçemeyen bir sürüm, kimse ona güvenmeden önce işaretlenir.</p>
         </div>
         <div class="pv-code" data-reveal>
           <div class="pv-block">
-            <div class="pv-block__bar"><h3 class="pv-block__title">Disk görtüsü</h3><button class="button button--quiet button--small needs-js" type="button" data-copy="pv-cmd-dmg" data-copied="Kopyalandı" data-failed="Kopyalamak için metni seç">Kopyala</button></div>
+            <div class="pv-block__bar"><h3 class="pv-block__title">Disk görüntüsü</h3><button class="button button--quiet button--small needs-js" type="button" data-copy="pv-cmd-dmg" data-copied="Kopyalandı" data-failed="Kopyalamak için metni seç">Kopyala</button></div>
             <pre class="pv-pre" tabindex="0"><code id="pv-cmd-dmg">shasum -a 256 -c --ignore-missing SHA256SUMS
 codesign --verify --strict --verbose=2 MacPocket-*-macOS-arm64.dmg
 xcrun stapler validate MacPocket-*-macOS-arm64.dmg

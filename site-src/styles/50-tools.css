@@ -275,7 +275,7 @@ html:not(.js) .tl-mixer__row { grid-template-columns: 32px 7em minmax(0, 1fr) 4.
 .tl-mixer__mark { position: absolute; left: calc(9px + (100% - 18px) * .6667); top: 0; width: 2px; height: 7px; margin-left: -1px; border-radius: 1px; background: var(--fg-2); }
 .tl-mixer__value { font-size: 17px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 .tl-mixer__row.is-boost .tl-mixer__value { color: var(--review); }
-.tl-mixer__row.is-muted .tl-mixer__track { opacity: .4; }
+.tl-mixer__row.is-muted .tl-mixer__track input { accent-color: var(--fg-3); }
 .tl-mixer__row.is-muted .tl-mixer__value { color: var(--fg-2); }
 .tl-mixer__scale { margin-top: 14px; }
 @media (max-width: 734px) {

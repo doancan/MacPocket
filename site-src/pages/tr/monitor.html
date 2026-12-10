@@ -69,7 +69,7 @@
         </ul>
         <figcaption class="mn-live__caption">
           <p class="note">Sistem İzleme yeniden çizildi: İşlem Gücü sekmesinin kullanım grafiği, Genel sekmesinin özetinin üstünde. Gerçek ölçüm olduğu belirtilmedikçe bu sayfadaki değerler örnektir.</p>
-          <button class="toggle-motion mn-js-only" type="button" data-mn-live-toggle aria-pressed="false">
+          <button class="toggle-motion mn-js-only" type="button" data-mn-live-toggle>
             <svg class="when-playing" aria-hidden="true"><use href="#mn-g-pause"/></svg><span class="when-playing">Canlı grafiği duraklat</span>
             <svg class="when-paused" aria-hidden="true"><use href="#mn-g-play"/></svg><span class="when-paused">Canlı grafiği sürdür</span>
           </button>
@@ -108,7 +108,7 @@
           <div class="mn-slider">
             <label for="mn-cpu-load">CPU yükü</label>
             <input id="mn-cpu-load" type="range" min="0" max="100" step="1" value="82" aria-describedby="mn-cpu-status" data-mn-cpu>
-            <output class="num" for="mn-cpu-load" data-mn-cpu-output>%82</output>
+            <output aria-live="off" class="num" for="mn-cpu-load" data-mn-cpu-output>%82</output>
           </div>
         </div>
 

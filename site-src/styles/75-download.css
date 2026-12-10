@@ -72,11 +72,11 @@
 .dl-app__buttons { display: flex; justify-content: flex-end; align-items: center; gap: 1.4em; margin-top: 1.2em; font-size: .85em; color: var(--win-fg-2); }
 .dl-app__go { padding: .45em 1.3em; border-radius: 99px; background: var(--blue); color: #fff; }
 
-@media (prefers-reduced-motion: no-preference) and (min-width: 735px) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
   .js .dl-install .scene__stage { padding: var(--ribbon-h) 0 0; }
   .js .dl-install { --scene-length: 300vh; }
 }
-@media (max-width: 734px) {
+@media (max-width: 734px), (max-height: 719px) {
   .js .dl-install { --p: 1 !important; height: auto; }
   .js .dl-install .scene__stage { position: relative; height: auto; overflow: visible; padding-block: var(--section-pad); }
   .js .dl-install .scene__stage > .layer { grid-area: auto; }

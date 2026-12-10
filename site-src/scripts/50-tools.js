@@ -45,7 +45,7 @@
     if (input) {
       input.addEventListener("input", function () {
         window.clearTimeout(timer);
-        timer = window.setTimeout(apply, 120);   // the status is a live region: announce once typing pauses
+        timer = window.setTimeout(apply, 500);   // the status is a live region: announce once typing pauses
       });
     }
     buttons.forEach(function (button) {

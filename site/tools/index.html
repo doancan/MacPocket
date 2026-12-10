@@ -311,7 +311,7 @@
           </li>
         </ul>
         <div class="gallery__controls">
-          <button class="toggle-motion js-only" type="button" data-gallery-toggle aria-pressed="false">
+          <button class="toggle-motion js-only" type="button" data-gallery-toggle>
             <svg class="when-playing" aria-hidden="true"><use href="#t-pause"/></svg><span class="when-playing">Pause animations</span>
             <svg class="when-paused" aria-hidden="true"><use href="#t-play"/></svg><span class="when-paused">Play animations</span>
           </button>
@@ -365,28 +365,28 @@
             <label class="tl-mixer__name" for="mix-music">Music</label>
             <button class="tl-mixer__mute needs-js" type="button" aria-pressed="false" aria-label="Mute Music"><svg class="tl-on" aria-hidden="true"><use href="#t-volume"/></svg><svg class="tl-off" aria-hidden="true"><use href="#t-volume-off"/></svg></button>
             <span class="tl-mixer__track"><input id="mix-music" type="range" min="0" max="150" step="5" value="100" aria-describedby="mix-scale"><i class="tl-mixer__mark" aria-hidden="true"></i></span>
-            <output class="tl-mixer__value" for="mix-music">100%</output>
+            <output aria-live="off" class="tl-mixer__value" for="mix-music">100%</output>
           </div>
           <div class="tl-mixer__row">
             <span class="tl-mixer__icon i-blue" aria-hidden="true"></span>
             <label class="tl-mixer__name" for="mix-safari">Safari</label>
             <button class="tl-mixer__mute needs-js" type="button" aria-pressed="false" aria-label="Mute Safari"><svg class="tl-on" aria-hidden="true"><use href="#t-volume"/></svg><svg class="tl-off" aria-hidden="true"><use href="#t-volume-off"/></svg></button>
             <span class="tl-mixer__track"><input id="mix-safari" type="range" min="0" max="150" step="5" value="40" aria-describedby="mix-scale"><i class="tl-mixer__mark" aria-hidden="true"></i></span>
-            <output class="tl-mixer__value" for="mix-safari">40%</output>
+            <output aria-live="off" class="tl-mixer__value" for="mix-safari">40%</output>
           </div>
           <div class="tl-mixer__row">
             <span class="tl-mixer__icon i-green" aria-hidden="true"></span>
             <label class="tl-mixer__name" for="mix-facetime">FaceTime</label>
             <button class="tl-mixer__mute needs-js" type="button" aria-pressed="false" aria-label="Mute FaceTime"><svg class="tl-on" aria-hidden="true"><use href="#t-volume"/></svg><svg class="tl-off" aria-hidden="true"><use href="#t-volume-off"/></svg></button>
             <span class="tl-mixer__track"><input id="mix-facetime" type="range" min="0" max="150" step="5" value="150" aria-describedby="mix-scale"><i class="tl-mixer__mark" aria-hidden="true"></i></span>
-            <output class="tl-mixer__value" for="mix-facetime">150%</output>
+            <output aria-live="off" class="tl-mixer__value" for="mix-facetime">150%</output>
           </div>
           <div class="tl-mixer__row is-muted">
             <span class="tl-mixer__icon i-purple" aria-hidden="true"></span>
             <label class="tl-mixer__name" for="mix-podcasts">Podcasts</label>
             <button class="tl-mixer__mute needs-js" type="button" aria-pressed="true" aria-label="Mute Podcasts"><svg class="tl-on" aria-hidden="true"><use href="#t-volume"/></svg><svg class="tl-off" aria-hidden="true"><use href="#t-volume-off"/></svg></button>
             <span class="tl-mixer__track"><input id="mix-podcasts" type="range" min="0" max="150" step="5" value="70" aria-describedby="mix-scale"><i class="tl-mixer__mark" aria-hidden="true"></i></span>
-            <output class="tl-mixer__value" for="mix-podcasts">Muted</output>
+            <output aria-live="off" class="tl-mixer__value" for="mix-podcasts">Muted</output>
           </div>
           <p class="note tl-mixer__scale" id="mix-scale">The mark is 100%, the app’s normal volume; past it is boost. Figures on this page are samples.</p>
         </div>

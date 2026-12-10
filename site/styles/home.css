@@ -116,12 +116,12 @@ main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, 
 
 /* The hero scene plays from 735 px up. On a phone it is the finished layout in page flow (headline, readings,
    window, caption), like with reduced motion: a pinned stage that small spends most of its length half-built. */
-@media (max-width: 734px) {
+@media (max-width: 734px), (max-height: 719px) {
   .js .hero { height: auto; }
   .js .hero .scene__stage { position: relative; height: auto; overflow: visible; }
   .js .hero .scene__stage > .layer { grid-area: auto; }
 }
-@media (prefers-reduced-motion: no-preference) and (min-width: 735px) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
   .js .hero .scene__stage { padding: 0; gap: 0; }
   .js .hero__copy {
     align-self: start; margin-top: calc(var(--ribbon-h) + 7vh);
