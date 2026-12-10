@@ -219,7 +219,7 @@
     },
     "power": {
       "label": {
-        "en": "Power",
+        "en": "Power Center",
         "tr": "Güç Merkezi"
       },
       "tint": "#FF8A00",
@@ -243,8 +243,8 @@
       },
       "tint": "#3B7BFF",
       "blurb": {
-        "en": "Seventeen modules for the menu bar",
-        "tr": "Menü çubuğu için on yedi modül"
+        "en": "17 modules for the menu bar",
+        "tr": "Menü çubuğu için 17 modül"
       },
       "en": {
         "path": "/stats-bar/",
@@ -489,8 +489,8 @@
     },
     "privacy": {
       "label": {
-        "en": "Privacy",
-        "tr": "Gizlilik"
+        "en": "Privacy & Trust",
+        "tr": "Gizlilik ve Güven"
       },
       "en": {
         "path": "/privacy/",

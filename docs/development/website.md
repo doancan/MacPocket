@@ -21,7 +21,7 @@ The pages are **generated and committed**: their sources are in `site-src/`, whi
 | `site-src/icons.svg` | The glyphs of the page icon tiles and the chrome, drawn for the site after the app's SF Symbols. A page id is its icon's name; each page carries only the symbols it uses |
 | `site-src/crops/*.tsv` | The crops of app renders the pages show, one file per page (see [Images](#images)) |
 | `scripts/site/pages.py` | Renders a page (head, the bar with its Features menu, the section strip, the page header, the body, the "Next in {group}" card, the footer), the styles, the scripts and `sitemap.xml` |
-| `site/build/` | Generated: the shared stylesheet, each page's stylesheet and script, the core script and a one-line marker script, each named by a hash of its content (`style.<hash>.css`) so it can be cached for good. The build deletes names it no longer writes, and `--check` fails on any file there it did not write |
+| `site/build/` | Generated: the shared stylesheet, each page's stylesheet and script, the core script and a one-line marker script, each named by a hash of its content (`style.<hash>.css`) so it can be cached for good. The build deletes names it no longer writes there (and generated pages that left the registry; HTML it did not generate is left alone), and `--check` fails on any such leftover |
 | `site/_headers` | Security and cache headers served by Cloudflare Pages: `/build/*` is cached for a year as `immutable`. The Content-Security-Policy allows the site's own scripts and stylesheets and nothing inline |
 | `site/_redirects` | Redirects for retired URLs. `/assets/overview.png` (an early screenshot that showed a real computer name and address) leads to the current image |
 | `site/robots.txt` | Names the sitemap |
@@ -90,7 +90,7 @@ name, a render, a rectangle in render pixels and the width the page shows it at.
 (even heights) plus `<name>.png` at 1x. If the render scale changes, adjust the rectangles; each tsv states its scale.
 A page shows a crop with `{{crop:<name>|<alt text>}}` (the name without `-{lang}-{theme}`): the generator writes the
 `<picture>` with the dark and light sources and the image's width and height read from the cut file, and fails when
-a variant is missing. On phones a crop keeps the app's text size and scrolls sideways inside itself.
+a variant is missing. `{{crop:<name>|<alt text>|eager}}` is for a crop in the first screen, which must not load lazily. On phones a crop keeps the app's text size and scrolls sideways inside itself.
 
 The script runs the test once per language, with the process language and locale set so that the text, numbers and
 units follow it, and scales the images to 2000 px wide. The test runner has no app bundle, so the test swaps

@@ -16,7 +16,8 @@ Sources may use these directives, resolved per language:
   {{download}}, {{repository}}                the download link (the Download page once published) and the source
   {{dmg}}                                     the disk image of the latest release itself, for the Download page
   {{features}}                                every feature page in the Features menu's groups, as content (home page)
-  {{crop:NAME|ALT}}                           a crop of an app render (site-src/crops/*.tsv) as a light/dark <picture>
+  {{crop:NAME|ALT}}                           a crop of an app render (site-src/crops/*.tsv) as a light/dark <picture>;
+                                              {{crop:NAME|ALT|eager}} for one in the first screen (not lazy-loaded)
   <!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->   the first part when PAGE is published, else the second (optional)
 Release markers (<!--release:NAME-->…<!--/release:NAME-->) pass through; scripts/site/build-changelog.py fills them,
 which is also the script that writes everything this module renders.
@@ -127,7 +128,7 @@ def resolve(site, markup, lang, name, crops=None):
     if "{{features}}" in markup:
         markup = markup.replace("{{features}}", feature_bands(site, lang))
     if crops is not None:
-        markup = CROP_DIRECTIVE.sub(lambda m: crops.picture(m[1], m[2], lang), markup)
+        markup = CROP_DIRECTIVE.sub(lambda m: crops.picture(m[1], m[2], lang, eager=bool(m[3])), markup)
     leftover = LEFTOVER.search(markup)
     if leftover:
         raise ValueError(f"{name}: unknown or unbalanced directive near {markup[leftover.start():leftover.start() + 40]!r}")
@@ -140,7 +141,7 @@ def esc(text):
 
 # --- crops ------------------------------------------------------------------------------------------------------
 
-CROP_DIRECTIVE = re.compile(r"\{\{crop:([\w-]+)\|([^{}|]+)\}\}")
+CROP_DIRECTIVE = re.compile(r"\{\{crop:([\w-]+)\|([^{}|]+)(\|eager)?\}\}")
 THEMES = ("light", "dark")
 
 
@@ -171,7 +172,7 @@ class Crops:
                     raise ValueError(f"{tsv.name}: crop {name} is defined twice")
                 self.widths[name] = int(fields[6])
 
-    def picture(self, name, alt, lang):
+    def picture(self, name, alt, lang, eager=False):
         if name not in self.widths:
             raise ValueError(f"crop {name}: not in site-src/crops/*.tsv")
         width = self.widths[name]
@@ -187,6 +188,9 @@ class Crops:
         # Phones show the crop at its natural size and let it scroll sideways (style.css), so it never shrinks to
         # unreadable; wider screens fit it to the column.
         sizes = f"(max-width: 734px) {width}px, (max-width: 1120px) 87.5vw, {width}px"
+        loading = "" if eager else ' loading="lazy"'
+        # The alt text is written in HTML in the source (its entities stay as they are); only a quote would end it.
+        alt_text = alt.strip().replace('"', "&quot;")
 
         def srcset(stem):
             return f"/assets/{stem}-{width}.avif {width}w, /assets/{stem}-{width * 2}.avif {width * 2}w"
@@ -194,7 +198,7 @@ class Crops:
                 f'<source media="(prefers-color-scheme: dark)" type="image/avif" srcset="{srcset(files["dark"])}" sizes="{sizes}">'
                 f'<source type="image/avif" srcset="{srcset(files["light"])}" sizes="{sizes}">'
                 f'<source media="(prefers-color-scheme: dark)" srcset="/assets/{files["dark"]}.png">'
-                f'<img src="/assets/{files["light"]}.png" width="{width}" height="{height}" alt="{esc(alt.strip())}" loading="lazy" decoding="async">'
+                f'<img src="/assets/{files["light"]}.png" width="{width}" height="{height}" alt="{alt_text}"{loading} decoding="async">'
                 f'</picture>')
 
 
@@ -245,9 +249,9 @@ def contrast(a, b):
     return (high + 0.05) / (low + 0.05)
 
 
-# The darkest surface text sits on in light mode, and the lightest in dark mode (PocketPlatform.swift: canvas and
-# raised card). A page's text colour clears AA on both, so it is safe on every surface in between.
-LIGHT_SURFACE, DARK_SURFACE = "#F4F5F8", "#25272E"
+# The darkest surface text sits on in light mode, and the lightest in dark mode (PocketPlatform.swift: the sidebar
+# well and the raised card). A page's text colour clears AA on both, so it is safe on every surface in between.
+LIGHT_SURFACE, DARK_SURFACE = "#EFF1F5", "#25272E"
 TEXT_CONTRAST = 4.6
 
 
@@ -374,7 +378,7 @@ def global_nav(site, page, lang):
     here = ' data-current="true"' if in_features else ""
     return f"""  <header class="bar">
     <div class="bar__in">
-      <a class="bar__brand" href="{home}" aria-label="{esc(text['home_label'])}"><img src="/assets/logo-44.png" srcset="/assets/logo-66.png 1.5x, /assets/logo-96.png 2x" alt="" width="22" height="22"><span>MacPocket</span></a>
+      <a class="bar__brand" href="{home}" aria-label="{esc(text['home_label'])}"><img src="/assets/logo-44.png" srcset="/assets/logo-44.png 2x, /assets/logo-66.png 3x" alt="" width="22" height="22"><span>MacPocket</span></a>
       <nav class="bar__nav" aria-label="{esc(text['nav_label'])}">
         <ul>
           <li><a class="bar__link bar__features" href="{features}" data-menu aria-controls="menu"{here}>{esc(text['features'])}{icon('chevron', 'bar__chevron')}</a></li>
@@ -694,12 +698,17 @@ def outputs(root):
     return files
 
 
+GENERATED_PAGE = "<!-- Generated from site-src/pages/"
+
+
 def stray_files(root, expected):
     """Generated files the build no longer writes, to delete (or fail on in --check): old hashed names in site/build/
-    and pages that left the registry. site/assets/ is copied in at deploy time and is not the build's."""
+    and generated pages that left the registry. An HTML file without the generator's comment (a verification file,
+    say) is not the build's and is left alone; so is site/assets/, copied in at deploy time."""
     site = root / "site"
     found = [path for path in (site / BUILD).rglob("*") if path.is_file()] if (site / BUILD).exists() else []
-    found += [path for path in site.rglob("*.html") if site / "assets" not in path.parents]
+    found += [path for path in site.rglob("*.html")
+              if site / "assets" not in path.parents and GENERATED_PAGE in path.read_text(encoding="utf-8", errors="replace")[:300]]
     return sorted(path for path in found if path not in expected)
 
 
@@ -833,7 +842,13 @@ def self_test():
                 (root / "docs" / "assets" / f"shot-en-{theme}-{width}.avif").write_bytes(b"")
         crops = Crops(root)
         markup = resolve(site, "{{crop:shot|A “quoted” card}}", "en", "t", crops)
-        assert 'width="300" height="100"' in markup and 'alt="A “quoted” card"' in markup and "shot-en-dark-600.avif 600w" in markup, markup
+        assert 'width="300" height="100"' in markup and 'alt="A “quoted” card"' in markup and "&amp;amp;" not in resolve(site, "{{crop:shot|A &amp; B}}", "en", "t", crops) and "shot-en-dark-600.avif 600w" in markup, markup
+        assert 'loading="lazy"' in markup and 'loading=' not in resolve(site, "{{crop:shot|A|eager}}", "en", "t", crops)
+        (root / "site" / "build").mkdir(parents=True)
+        for name, text in (("build/old.1.css", ""), ("old/index.html", GENERATED_PAGE + "x -->"), ("google1.html", "verify")):
+            (root / "site" / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / "site" / name).write_text(text, encoding="utf-8")
+        assert [p.name for p in stray_files(root, {})] == ["old.1.css", "index.html"], "only generated files are stray"
         try:
             resolve(site, "{{crop:shot|x}}", "tr", "t", crops)
         except ValueError:
