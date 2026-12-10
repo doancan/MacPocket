@@ -448,8 +448,9 @@ def bar_item(site, page, lang, target):
 
 
 def global_nav(site, page, lang):
-    """The one bar: Home, Features, Privacy and Changelog as toolbar buttons; then GitHub and the language and
-    appearance menus. Phones keep Home and the menu button; the sheet has the rest, Download included."""
+    """The one bar: the MacPocket mark, then Home, Features, Privacy and Changelog as toolbar buttons; then GitHub and
+    the language and appearance menus. Phones keep the mark and the menu button; the sheet has the rest, Download
+    included."""
     text = site["text"][lang]
     home = url(site, "home", lang)
     features = f"{home}#features"
@@ -457,12 +458,13 @@ def global_nav(site, page, lang):
     # On a feature page the trigger is "where you are" too (the page is in its panel).
     here = ' aria-current="true"' if page in dict(feature_order(site)) else ""
     trigger = (f'<li><a class="bar__item bar__features" href="{features}" data-menu aria-controls="menu"{here}>'
-               f'{icon("home")}<span>{esc(text["features"])}</span>{icon("chevron", "bar__chevron")}</a></li>')
+               f'{icon("grid")}<span>{esc(text["features"])}</span>{icon("chevron", "bar__chevron")}</a></li>')
     start = (f'<li><a class="bar__item bar__home" href="{home}"{current(page, "home")}>'
-             f'{icon("house")}<span>{esc(text["home_label"])}</span></a></li>')
+             f'{icon("home")}<span>{esc(text["home_label"])}</span></a></li>')
     items = "\n".join(f"          {item}" for item in [start, trigger] + links)
     return f"""  <header class="bar">
     <div class="bar__in">
+      <a class="bar__brand" href="{home}" aria-label="{esc(text['brand_label'])}"><img src="/assets/logo-44.png" srcset="/assets/logo-44.png 2x, /assets/logo-66.png 3x" alt="" width="22" height="22"><span>MacPocket</span></a>
       <nav class="bar__nav" aria-label="{esc(text['nav_label'])}">
         <ul class="bar__list">
 {items}
@@ -888,7 +890,7 @@ def self_test():
         "origin": "https://example.test", "download": "https://example.test/app.dmg", "repository": "https://example.test/repo",
         "groups": [{"id": "a", "label": {"en": "Group A", "tr": "A"}, "pages": ["feature", "later"]},
                    {"id": "b", "label": {"en": "Group B", "tr": "B"}, "pages": ["tool", "tool-part"]}],
-        "text": {lang: {"skip": "s", "nav_label": "n", "menu": "m", "home_label": "h", "download": "Download", "language_name": {"en": "English", "tr": "Türkçe"}[lang],
+        "text": {lang: {"skip": "s", "nav_label": "n", "menu": "m", "home_label": "h", "brand_label": {"en": "MacPocket home", "tr": "MacPocket ana sayfa"}[lang], "download": "Download", "language_name": {"en": "English", "tr": "Türkçe"}[lang],
                         "language_label": "L", "theme_label": "A", "light": "Light", "dark": "Dark", "system": "System", "github_label": "G",
                         "footer_label": "f", "footer_columns": [["Get", [["page:download", "D"], ["github:/issues", "I"]]]],
                         "footer_version": "Version {version}", "footer_legal": "l", "social_image": "/i.png", "social_image_alt": "a",
@@ -944,6 +946,8 @@ def self_test():
         assert f'data-theme-set="{choice}" aria-pressed="false"' in nav, f"{choice} is in the sheet"
     assert nav.count('href="https://example.test/repo"') == 2, "GitHub is in the bar and the sheet"
     assert nav.index("bar__github") < nav.index("pop--lang") < nav.index("pop--theme") < nav.index("bar__menu"), "GitHub, language, appearance, menu"
+    assert nav.index('class="bar__brand" href="/"') < nav.index("bar__home") < nav.index("bar__features"), "the mark leads, then Home, then Features"
+    assert 'aria-label="MacPocket home"><img src="/assets/logo-44.png"' in nav and '<span>MacPocket</span></a>' in nav, "the mark is named, its image is not"
     assert "bar__download" not in nav, "the bar has no Download button; the sheet, the hero, the footer and /download/ do"
     assert 'href="https://example.test/app.dmg">Download<' in nav, "download falls back to the file"
 

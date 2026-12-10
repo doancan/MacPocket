@@ -40,7 +40,8 @@
      dark   a soft mid-dark grey, not charcoal: page #202126, second sections #26272D, cards #303138, raised #393A42
    .alt marks a section on the second background, to separate neighbours; --surface-alt is the card colour there. --art-*
    colour drawings (SVG scenes, the HTML Mac); --win-* and --mb-* the drawn app window and menu bar, which use the app's
-   own surfaces. --ctl-* are the bar's buttons, drawn as macOS push buttons; --glass-* the menus' material. */
+   own surfaces. --ctl-* are the bar's buttons, flat as a macOS toolbar's: nothing at rest, a grey fill under the pointer
+   and when pressed or open, a blue tint where you are; --glass-* the menus' material. */
 :root {
   --bg: #fff; --bg-alt: #f1f1f3; --surface: #f0f0f2; --surface-alt: #fff; --surface-2: #f8f8fa;
   --fg: #1b1c20; --fg-2: #5b5c64; --fg-3: #5b5c64; --line: rgba(0, 0, 0, .09); --line-strong: rgba(0, 0, 0, .16);
@@ -50,12 +51,8 @@
   --art-bg: #f4f4f6; --art-1: #e6e6e9; --art-2: #d1d1d6; --art-3: #aeaeb5; --art-ink: #1b1c20; --art-ink-2: #5b5c64;
   --art-safe: #34c759; --art-review: #ff9500; --art-manual: #aeaeb5; --art-blue: #0a5cff;
   --bar-bg: rgba(255, 255, 255, .82); --bar-solid: #fff;
-  --ctl-bg: linear-gradient(#fff, #f4f4f6); --ctl-hover: linear-gradient(#fbfbfc, #ececef); --ctl-press: #e4e4e8;
-  --ctl-ink: #1b1c20; --ctl-ink-2: #4b4c54;
-  --ctl-ring: 0 0 0 .5px rgba(0, 0, 0, .17), 0 1px 1.5px rgba(0, 0, 0, .07), inset 0 1px 0 rgba(255, 255, 255, .9);
-  --ctl-press-ring: 0 0 0 .5px rgba(0, 0, 0, .2), inset 0 1px 2px rgba(0, 0, 0, .1);
-  --ctl-on-bg: linear-gradient(#eef3ff, #e0e9fd); --ctl-on-ink: #0047cc;
-  --ctl-on-ring: 0 0 0 .5px rgba(10, 92, 255, .5), 0 1px 1.5px rgba(10, 92, 255, .12), inset 0 1px 0 rgba(255, 255, 255, .85);
+  --ctl-hover: #ededf0; --ctl-press: #e2e2e6; --ctl-ink: #1b1c20; --ctl-ink-2: #4b4c54;
+  --ctl-on-bg: #e6eefe; --ctl-on-press: #d6e3fd; --ctl-on-ink: #0047cc;
   --glass: rgba(255, 255, 255, .985); --glass-solid: #fff; --glass-ring: 0 0 0 .5px rgba(0, 0, 0, .16);
   --glass-shadow: 0 2px 6px rgba(15, 20, 40, .06), 0 14px 40px rgba(15, 20, 40, .16);
   --win-bg: #f4f5f8; --win-sidebar: #eff1f5; --win-tile: #fff; --win-fg: #1b1c20; --win-fg-2: #5c6270;
@@ -75,12 +72,8 @@
     --art-bg: #26272d; --art-1: #303138; --art-2: #3a3b43; --art-3: #52545d; --art-ink: #f2f3f5; --art-ink-2: #a3a7b3;
     --art-safe: #30d158; --art-review: #ff9f0a; --art-manual: #6e727d; --art-blue: #3b7bff;
     --bar-bg: rgba(32, 33, 38, .82); --bar-solid: #202126;
-    --ctl-bg: linear-gradient(#3b3c44, #33343b); --ctl-hover: linear-gradient(#43444d, #3a3b43); --ctl-press: #2b2c32;
-    --ctl-ink: #f2f3f5; --ctl-ink-2: #c3c6cf;
-    --ctl-ring: 0 0 0 .5px rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .3), inset 0 .5px 0 rgba(255, 255, 255, .13);
-    --ctl-press-ring: 0 0 0 .5px rgba(0, 0, 0, .6), inset 0 1px 2px rgba(0, 0, 0, .35);
-    --ctl-on-bg: linear-gradient(#2c4170, #253862); --ctl-on-ink: #b4ceff;
-    --ctl-on-ring: 0 0 0 .5px rgba(122, 168, 255, .55), 0 1px 2px rgba(0, 0, 0, .3), inset 0 .5px 0 rgba(255, 255, 255, .12);
+    --ctl-hover: #2f3037; --ctl-press: #3a3b43; --ctl-ink: #f2f3f5; --ctl-ink-2: #c3c6cf;
+    --ctl-on-bg: #263a63; --ctl-on-press: #2e4675; --ctl-on-ink: #b4ceff;
     --glass: rgba(48, 49, 56, .985); --glass-solid: #303138; --glass-ring: 0 0 0 .5px rgba(255, 255, 255, .14);
     --glass-shadow: 0 2px 6px rgba(0, 0, 0, .3), 0 18px 48px rgba(0, 0, 0, .5);
     --win-bg: #121317; --win-sidebar: #16171c; --win-tile: #1c1d23; --win-fg: #f2f3f5; --win-fg-2: #a3a7b3;
@@ -250,14 +243,21 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
   }
 }
 .bar__in { display: flex; align-items: center; gap: 6px; width: var(--content); height: var(--bar-h); margin-inline: auto; font-size: 14px; }
+/* The mark: the app's icon and name, a signature rather than a button, on the page's left edge. */
+.bar__brand {
+  display: inline-flex; flex: none; align-items: center; gap: 8px; height: 32px; margin-right: 14px;
+  color: var(--fg); font-size: 15px; font-weight: 650; letter-spacing: -.01em; line-height: 1; white-space: nowrap;
+}
+.bar__brand:hover { color: var(--fg); text-decoration: none; }
+.bar__brand img { width: 22px; height: 22px; }
 .bar__list { display: flex; align-items: center; gap: 6px; }
 .bar__list > li { display: flex; }
 
 .bar__item, .bar__icon {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px;
-  padding: 0 12px 0 10px; border: 0; border-radius: 8px; background: var(--ctl-bg); box-shadow: var(--ctl-ring);
+  padding: 0 12px 0 10px; border: 0; border-radius: 8px; background: none;
   color: var(--ctl-ink); font: inherit; font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap;
-  cursor: pointer; text-decoration: none; transition: box-shadow .12s linear;
+  cursor: pointer; text-decoration: none; transition: background-color .12s linear;
 }
 /* One glyph size and stroke across the bar, text buttons and icon buttons alike. */
 .bar__item .icon, .bar__icon .icon { width: 16px; height: 16px; color: var(--ctl-ink-2); stroke-width: 1.9; }
@@ -265,12 +265,13 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 .bar__item:hover, .bar__icon:hover { background: var(--ctl-hover); text-decoration: none; }
 /* Feedback on the press itself, not on release; an open menu's button stays pressed. */
 .bar__item:active, .bar__icon:active, .bar__item[aria-expanded="true"], .bar__icon[aria-expanded="true"] {
-  background: var(--ctl-press); box-shadow: var(--ctl-press-ring);
+  background: var(--ctl-press);
 }
 /* Where you are: the page's own button, and Features on a feature page, in the brand's tint. */
-.bar__item[aria-current] { background: var(--ctl-on-bg); box-shadow: var(--ctl-on-ring); color: var(--ctl-on-ink); font-weight: 600; }
+/* The weight changes with the tint, so the state is not carried by colour alone. */
+.bar__item[aria-current] { background: var(--ctl-on-bg); color: var(--ctl-on-ink); font-weight: 600; }
 .bar__item[aria-current] .icon { color: var(--ctl-on-ink); }
-.bar__item[aria-current]:active, .bar__item[aria-current][aria-expanded="true"] { background: var(--ctl-on-bg); box-shadow: var(--ctl-press-ring); }
+.bar__item[aria-current]:active, .bar__item[aria-current][aria-expanded="true"] { background: var(--ctl-on-press); }
 .bar__chevron { width: 12px !important; height: 12px !important; margin: 1px -3px 0 -1px; transition: transform .24s cubic-bezier(.2, .9, .25, 1); }
 .bar__features[aria-expanded="true"] .bar__chevron { transform: rotate(180deg); }
 /* The appearance button shows the scheme in use: the stylesheet decides, so it is right before any script runs. */
@@ -279,14 +280,15 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 
 .bar__end { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .bar__menu { display: none; }
-/* Phones: Home and the menu button; the sheet carries the links, GitHub, the language, the appearance and Download. */
+/* Phones: the mark, which leads home, and the menu button; the sheet carries the links, GitHub, the language, the
+   appearance and Download. */
 @media (max-width: 734px) {
-  .bar__list > li:not(:first-child), .bar__github, .bar__end > .pop, .js .bar__end > .pop { display: none; }
+  .bar__nav, .bar__github, .bar__end > .pop, .js .bar__end > .pop { display: none; }
   .bar__menu { display: inline-flex; }
 }
 /* Touch screens get 44 px targets in the bar. */
 @media (pointer: coarse) {
-  .bar__item, .bar__icon { height: 44px; }
+  .bar__item, .bar__icon, .bar__brand { height: 44px; }
   .bar__icon { width: 44px; }
 }
 @media (forced-colors: active) {
