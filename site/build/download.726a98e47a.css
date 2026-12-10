@@ -2,18 +2,19 @@
 /* Download: the hero, the install scene (disk image, drag, setup window), permissions, updates, uninstall, FAQ.
    The install scene is drawn at its finished state (--p: 1 is the default) and scrubbed only when pinned. */
 
-.dl-hero { padding-bottom: 96px; }
-.dl-hero__icon { width: 96px; height: 96px; margin: 0 auto 8px; }
-.dl-hero .actions { margin-top: 36px; }
+.dl-hero { padding-block: 24px 96px; }
+/* Under the left-aligned page header: the button and the facts share its left edge. */
+.dl-hero .lockup { width: var(--content); text-align: left; }
+.dl-hero .actions { justify-content: flex-start; }
 .dl-spec {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: var(--content); max-width: 980px; margin: 72px auto 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: var(--content); margin: 56px auto 0;
   border-block: 1px solid var(--line);
 }
 .dl-spec > div { padding: 28px 16px; text-align: center; }
 .dl-spec > div + div { border-left: 1px solid var(--line); }
 .dl-spec dt { font-size: 14px; color: var(--fg-2); }
 .dl-spec dd { margin-top: 6px; font-size: clamp(17px, 1.6vw, 22px); line-height: 1.2; font-weight: 600; letter-spacing: -.005em; }
-.dl-hero__note { margin-top: 16px; text-align: center; }
+.dl-hero__note { width: var(--content); margin: 16px auto 0; }
 @media (max-width: 734px) {
   .dl-spec { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 56px; }
   .dl-spec > div:nth-child(3) { border-left: 0; }
@@ -71,7 +72,7 @@
 .dl-app__rows li + li { border-top: 1px solid var(--win-edge); }
 .dl-app__rows b { font-weight: 600; color: var(--win-good); font-size: .85em; }
 .dl-app__buttons { display: flex; justify-content: flex-end; align-items: center; gap: 1.4em; margin-top: 1.2em; font-size: .85em; color: var(--win-fg-2); }
-.dl-app__go { padding: .45em 1.3em; border-radius: 99px; background: var(--blue); color: #fff; }
+.dl-app__go { padding: .45em 1.3em; border-radius: var(--radius-s); background: var(--brand); color: #fff; }
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
   .js .dl-install .scene__stage { padding: var(--chrome-h) 0 0; }
@@ -88,17 +89,17 @@
 .dl-perms { width: var(--text); margin: 64px auto 0; border-top: 1px solid var(--line); }
 .dl-perm { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px 32px; padding: 22px 0; border-bottom: 1px solid var(--line); }
 .dl-perm dt { font-size: 19px; font-weight: 600; line-height: 1.3; }
-.dl-perm dt b { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; vertical-align: 2px; color: var(--safe); box-shadow: inset 0 0 0 1px currentColor; }
+.dl-perm dt b { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: var(--radius-xs); font-size: 12px; font-weight: 600; vertical-align: 2px; color: var(--safe); box-shadow: inset 0 0 0 1px currentColor; }
 .dl-perm dd { font-size: 17px; line-height: 1.47; color: var(--fg-2); text-wrap: pretty; }
 .dl-perms__after { margin-top: 48px; }
 @media (max-width: 734px) { .dl-perm { grid-template-columns: 1fr; } }
 
 /* ---- updates ---- */
 .dl-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; width: var(--content); margin: 64px auto 0; padding: 0; list-style: none; }
-.dl-fact { padding: 32px 28px; border-radius: var(--radius-m); background: var(--surface); }
+.dl-fact { padding: 32px 28px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
 .dl-fact h3 { font-size: 21px; line-height: 1.2; font-weight: 600; }
 .dl-fact p { margin-top: 10px; font-size: 17px; color: var(--fg-2); }
-.dl-fact svg { width: 36px; height: 36px; margin-bottom: 20px; fill: none; stroke: var(--link); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dl-fact svg { width: 36px; height: 36px; margin-bottom: 20px; fill: none; stroke: var(--tint-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 900px) { .dl-facts { grid-template-columns: 1fr; width: var(--text); } }
 
 /* ---- uninstall ---- */

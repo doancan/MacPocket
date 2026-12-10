@@ -1,11 +1,11 @@
 <!doctype html>
 <!-- Generated from site-src/pages/en/power.html by scripts/site/build-changelog.py. Do not edit by hand. -->
-<html lang="en">
+<html lang="en" class="has-strip">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Power · MacPocket</title>
-  <meta name="description" content="Battery health, what keeps the Mac awake, energy use per app, Keep Awake rules and a power schedule.">
+  <title>Mac battery health, Keep Awake and sleep blockers · MacPocket</title>
+  <meta name="description" content="Battery health, what keeps the Mac awake, energy use per app, Keep Awake until a time of day, fan profiles and a power schedule, in one Power Center.">
   <meta name="robots" content="max-image-preview:large">
   <meta name="theme-color" content="#F4F5F8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121317" media="(prefers-color-scheme: dark)">
@@ -18,8 +18,8 @@
   <link rel="alternate" hreflang="x-default" href="https://macpocket.app/power/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MacPocket">
-  <meta property="og:title" content="Power · MacPocket">
-  <meta property="og:description" content="Battery health, what keeps the Mac awake, energy use per app, Keep Awake rules and a power schedule.">
+  <meta property="og:title" content="Mac battery health, Keep Awake and sleep blockers · MacPocket">
+  <meta property="og:description" content="Battery health, what keeps the Mac awake, energy use per app, Keep Awake until a time of day, fan profiles and a power schedule, in one Power Center.">
   <meta property="og:url" content="https://macpocket.app/power/">
   <meta property="og:image" content="https://macpocket.app/assets/overview-en-light.png">
   <meta property="og:image:width" content="2000">
@@ -27,12 +27,13 @@
   <meta property="og:image:alt" content="The MacPocket overview page with twelve live tiles for CPU, memory, disk, network, power and more">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Power · MacPocket">
-  <meta name="twitter:description" content="Battery health, what keeps the Mac awake, energy use per app, Keep Awake rules and a power schedule.">
+  <meta name="twitter:title" content="Mac battery health, Keep Awake and sleep blockers · MacPocket">
+  <meta name="twitter:description" content="Battery health, what keeps the Mac awake, energy use per app, Keep Awake until a time of day, fan profiles and a power schedule, in one Power Center.">
   <meta name="twitter:image" content="https://macpocket.app/assets/overview-en-light.png">
   <script src="/build/js.07e9e867f8.js"></script>
   <link rel="stylesheet" href="/build/style.2193334530.css">
-  <script src="/build/core.3392f3f637.js" defer></script>
+  <link rel="stylesheet" href="/build/power.3e3cd5553b.css">
+  <script src="/build/core.6f5f45bb41.js" defer></script>
 </head>
 <body class="page-power t-power">
   <svg class="sprite" aria-hidden="true" focusable="false"><symbol id="i-applications" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><circle cx="17" cy="17" r="3.5"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-benchmark" viewBox="0 0 24 24"><path d="M4.6 18a9 9 0 1 1 14.8 0"/><path d="M12 14l4.2-4.6"/><circle cx="12" cy="14" r="1.6"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-developer" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></symbol><symbol id="i-disk-cleaner" viewBox="0 0 24 24"><path d="M10 3.5l1.7 4.6 4.6 1.7-4.6 1.7L10 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M17.5 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></symbol><symbol id="i-disk-manager" viewBox="0 0 24 24"><path d="M5 9.5 7 5.5h10l2 4"/><rect x="3" y="9.5" width="18" height="9" rx="2.4"/><path d="M7 14h.01M10.5 14h.01"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><path d="M2.5 12.5h4l2.2-6 4.3 12 3-8.5 1.8 2.5h3.7"/></symbol><symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 2.6 4 5.6 4 9s-1.2 6.4-4 9M12 3c-2.8 2.6-4 5.6-4 9s1.2 6.4 4 9"/></symbol><symbol id="i-power" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13.5h6.5L10.5 21.5 19 10.5h-6.5z"/></symbol><symbol id="i-space-map" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="17" rx="2.4"/><path d="M11 3.5v17M11 12h10M16 12v8.5"/></symbol><symbol id="i-ssh" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></symbol><symbol id="i-stats-bar" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M3 9h18"/><path d="M13.5 6.8h.01M16 6.8h.01M18.5 6.8h.01"/></symbol><symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 20l7.4-7.4"/><path d="M15 3.6a5 5 0 0 0-4.1 6.9l-1.6 1.6 2.6 2.6 1.6-1.6a5 5 0 0 0 6.9-4.1l-3.1 1-2.3-2.3z"/></symbol><symbol id="i-tools-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="11" height="8" rx="2"/><rect x="16" y="4" width="5" height="8" rx="1.6"/><rect x="3" y="14.5" width="18" height="5.5" rx="2"/></symbol><symbol id="i-tools-display-sound" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12.5" rx="2.4"/><path d="M10.2 8.2v5l4.3-2.5z"/><path d="M8 20.5h8"/></symbol><symbol id="i-tools-input-devices" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.4"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/></symbol><symbol id="i-tools-system" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></symbol></svg>
@@ -72,7 +73,7 @@
           <li><a href="/disk-manager/"><span class="ptile ptile--sm t-disk-manager" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-disk-manager"/></svg></span><span class="menu__text"><span class="menu__name">Disk Manager</span><span class="menu__blurb">Drives, SSD health and safe eject</span></span></a></li>
           <li><a href="/disk-cleaner/"><span class="ptile ptile--sm t-disk-cleaner" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-disk-cleaner"/></svg></span><span class="menu__text"><span class="menu__name">Disk Cleaner</span><span class="menu__blurb">System Data, item by item</span></span></a></li>
           <li><a href="/space-map/"><span class="ptile ptile--sm t-space-map" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-space-map"/></svg></span><span class="menu__text"><span class="menu__name">Space Map</span><span class="menu__blurb">What fills a folder or a drive</span></span></a></li>
-          <li><a href="/applications/"><span class="ptile ptile--sm t-applications" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-applications"/></svg></span><span class="menu__text"><span class="menu__name">Applications</span><span class="menu__blurb">Uninstall completely, keep the rest current</span></span></a></li>
+          <li><a href="/applications/"><span class="ptile ptile--sm t-applications" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-applications"/></svg></span><span class="menu__text"><span class="menu__name">Applications</span><span class="menu__blurb">Uninstall completely, see every update in one list</span></span></a></li>
           <li><a href="/tools/"><span class="ptile ptile--sm t-tools" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools"/></svg></span><span class="menu__text"><span class="menu__name">Tools</span><span class="menu__blurb">26 tools on one searchable page</span></span></a></li>
           <li class="menu__sub"><a href="/tools/desktop/"><span class="ptile ptile--xs t-tools-desktop" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-desktop"/></svg></span><span class="menu__name">Desktop and Productivity</span></a></li>
           <li class="menu__sub"><a href="/tools/display-sound/"><span class="ptile ptile--xs t-tools-display-sound" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-display-sound"/></svg></span><span class="menu__name">Display and Sound</span></a></li>
@@ -98,6 +99,9 @@
     </nav>
   </div>
   </header>
+  <nav class="strip t-power" aria-label="On this page">
+    <div class="strip__in"><ul class="strip__links"><li><a href="#keep-awake">Keep Awake</a></li><li><a href="#sleep">Sleep and energy</a></li><li><a href="#battery">Battery</a></li><li><a href="#fans">Fans and schedule</a></li></ul></div>
+  </nav>
   <main id="main">
     <header class="phead t-power" id="top">
       <span class="ptile ptile--lg t-power" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-power"/></svg></span>
@@ -105,8 +109,145 @@
       <h1 class="phead__title">Battery, sleep and fans in one place</h1>
       <p class="phead__intro">Battery health, what keeps the Mac awake, energy use per app, Keep Awake rules and a power schedule.</p>
     </header>
-    <section class="section">
-      <div class="wrap"><p class="body">Draft.</p></div>
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="pw-g-cup" viewBox="0 0 24 24"><path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v2.5M11.5 3.5v2.5"/></symbol>
+      <symbol id="pw-g-battery" viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="17" height="9" rx="2.5"/><path d="M21.5 10.5v3M5.5 10.5v3"/></symbol>
+      <symbol id="pw-g-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></symbol>
+      <symbol id="pw-g-bolt" viewBox="0 0 24 24"><path d="M13 3.5 5.5 13.5H12l-1 7 7.5-10H12z"/></symbol>
+      <symbol id="pw-g-fan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.8"/><path d="M12 10.2c-1-3.2-.4-6.2 2-6.7 2.6-.5 3.4 3.3-2 6.7zM13.8 12c3.2-1 6.2-.4 6.7 2 .5 2.6-3.3 3.4-6.7-2zM12 13.8c1 3.2.4 6.2-2 6.7-2.6.5-3.4-3.3 2-6.7zM10.2 12c-3.2 1-6.2.4-6.7-2-.5-2.6 3.3-3.4 6.7 2z"/></symbol>
+      <symbol id="pw-g-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    </svg>
+
+    <section class="scene pw-awake" id="keep-awake" data-scene aria-labelledby="pw-awake-title">
+      <div class="scene__stage">
+        <div class="layer pw-awake__layout">
+          <div class="pw-awake__text">
+            <h2 class="headline" id="pw-awake-title">Awake until a time of day, never down to an empty battery</h2>
+            <p class="intro">Keep Awake holds off idle sleep for 15 minutes up to 8 hours, until you stop it, or until a time of day such as 07:05. <strong>Battery protection</strong> ends a session on battery power when the charge falls to 10, 20 or 30 percent, and says why.</p>
+            <p class="small pw-awake__foot">Idle sleep is blocked only for the session and resumes when the time is up or MacPocket quits; no permanent setting changes.</p>
+          </div>
+          <div class="card pw-line" aria-hidden="true">
+            <div class="pw-line__head">
+              <span class="pw-line__icon"><svg class="pw-icon"><use href="#pw-g-cup"/></svg></span>
+              <p class="pw-line__state"><b>Keeping your Mac awake</b><span>Until 07:05 · on battery · Battery protection 20%</span></p>
+            </div>
+            <div class="pw-line__chart">
+              <div class="pw-line__plot">
+                <svg class="pw-line__svg" viewBox="0 0 545 120" preserveAspectRatio="none">
+                  <path class="pw-line__grid" d="M0 0.5H545M0 60.5H545M0 119.5H545"/>
+                  <path class="pw-line__limit" d="M0 96H545"/>
+                  <path class="pw-line__charge" d="M0 43 L40 47 L80 50 L120 55 L160 61 L200 66 L240 72 L280 80 L320 88 L340 96"/>
+                </svg>
+                <i class="pw-line__cover"></i>
+                <span class="pw-line__limit-label">Battery protection 20%</span>
+              </div>
+              <ul class="pw-line__axis"><li>100%</li><li>50%</li><li>0%</li></ul>
+            </div>
+            <div class="pw-line__session">
+              <span class="pw-line__planned"></span>
+              <span class="pw-line__held"></span>
+              <span class="pw-line__cut"></span>
+            </div>
+            <ol class="pw-line__times num"><li>22:00</li><li>00:00</li><li>02:00</li><li class="pw-line__time-cut">03:40</li><li>07:05</li></ol>
+            <p class="pw-line__note"><svg class="pw-icon"><use href="#pw-g-battery"/></svg><span><b>Keeping awake stopped because the battery fell to 20%.</b>The Mac can sleep again; the rest of the session up to 07:05 is dropped.</span></p>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animation: a Keep Awake session starts at 22:00 on battery power, set to last until 07:05 with Battery protection at 20 percent. As the night goes on the charge falls from about 64 percent; at 03:40 it reaches 20 percent and the session ends early with the message “Keeping awake stopped because the battery fell to 20%.” Times and figures are samples.</p>
+    </section>
+
+    <section class="section alt pw-rules" id="keep-awake-rules" aria-labelledby="pw-rules-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="pw-rules-title">Start it by hand, or let conditions start it</h2>
+          <p class="intro">Choose a duration in the Power page or the menu bar and press Start; a right click on the menu bar item starts or stops it with the last duration.</p>
+          <ul class="pw-facts">
+            <li><b>Conditional keep awake</b> starts when one of the apps you choose is running, an external display is connected or the Mac is on mains power: all conditions, or at least one.</li>
+            <li><b>Keep the display on too</b> applies to the running session right away.</li>
+            <li><b>Resume after restart</b> turns Keep Awake back on after MacPocket quits or the Mac restarts, with the time that is left.</li>
+          </ul>
+          <p class="small pw-rules__link"><a class="more" href="/stats-bar/">The Keep Awake item, in Stats Bar</a></p>
+        </div>
+        <figure class="pw-crop pw-crop--awake">
+          <picture data-crop><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/assets/power-awake-en-dark-500.avif 500w, /assets/power-awake-en-dark-1000.avif 1000w" sizes="(max-width: 734px) 500px, (max-width: 1120px) 87.5vw, 500px"><source type="image/avif" srcset="/assets/power-awake-en-light-500.avif 500w, /assets/power-awake-en-light-1000.avif 1000w" sizes="(max-width: 734px) 500px, (max-width: 1120px) 87.5vw, 500px"><source media="(prefers-color-scheme: dark)" srcset="/assets/power-awake-en-dark.png"><img src="/assets/power-awake-en-light.png" width="500" height="430" alt="The Keep Awake card during a session: Keeping your Mac awake, one hour left, with a Stop Keeping Awake button and the settings Keep the display on too, Battery protection, Resume after restart, Turn the display off when idle and Conditional keep awake." loading="lazy" decoding="async"></picture>
+          <figcaption class="note">Power Center, the Keep Awake card</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section pw-sleep" id="sleep" aria-labelledby="pw-sleep-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="pw-sleep-title">Why didn’t my Mac sleep?</h2>
+        <p class="intro">Sleep Blockers lists every power assertion macOS holds, who holds it and for how long. Energy Use shows what that app costs while it does: average power, CPU and wakes per second.</p>
+      </div>
+      <div class="pw-pair wrap" data-reveal>
+        <figure class="card pw-table pw-table--blockers">
+          <figcaption class="pw-table__title"><svg class="pw-icon"><use href="#pw-g-moon"/></svg>Sleep Blockers</figcaption>
+          <table>
+            <thead><tr><th scope="col">Process</th><th scope="col">Type</th><th scope="col" class="pw-hide-s">Name</th><th scope="col" class="pw-num">Duration</th></tr></thead>
+            <tbody>
+              <tr class="pw-row pw-row--hit"><th scope="row">Photos<small>Prevents system sleep</small></th><td>Prevent idle system sleep</td><td class="pw-hide-s">Exporting 1,240 items</td><td class="pw-num num">1 hr 12 min</td></tr>
+              <tr class="pw-row"><th scope="row">Safari<small>Prevents display sleep</small></th><td>Prevent idle display sleep</td><td class="pw-hide-s">Video playing</td><td class="pw-num num">4 min</td></tr>
+            </tbody>
+          </table>
+        </figure>
+        <figure class="card pw-table pw-table--energy">
+          <figcaption class="pw-table__title"><svg class="pw-icon"><use href="#pw-g-bolt"/></svg>Top Energy Users</figcaption>
+          <table>
+            <thead><tr><th scope="col">Process</th><th scope="col" class="pw-num">CPU</th><th scope="col" class="pw-num">Wakes/s</th><th scope="col" class="pw-num">Power</th></tr></thead>
+            <tbody>
+              <tr class="pw-row pw-row--hit"><th scope="row">Photos</th><td class="pw-num num">38.2%</td><td class="pw-num num">120</td><td class="pw-num num"><b>4.6 W</b></td></tr>
+              <tr class="pw-row"><th scope="row">Safari</th><td class="pw-num num">6.1%</td><td class="pw-num num">85</td><td class="pw-num num"><b>1.2 W</b></td></tr>
+              <tr class="pw-row"><th scope="row">WindowServer</th><td class="pw-num num">4.3%</td><td class="pw-num num">60</td><td class="pw-num num"><b>0.9 W</b></td></tr>
+              <tr class="pw-row"><th scope="row">Mail</th><td class="pw-num num">1.2%</td><td class="pw-num num">22</td><td class="pw-num num"><b>0.3 W</b></td></tr>
+            </tbody>
+          </table>
+        </figure>
+      </div>
+      <p class="note pw-sleep__note wrap">Redrawn from Power Center’s Sleep Blockers and Energy Use tabs; processes and figures are samples. The answer here: Photos is exporting, holds off system sleep and draws the most power.</p>
+    </section>
+
+    <section class="section alt pw-battery" id="battery" aria-labelledby="pw-battery-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="pw-battery-title">Battery health as System Settings reports it</h2>
+          <p class="intro">Maximum capacity matches System Settings, next to cycle count, full charge against design capacity and the power source. History keeps a local record of charge, power source and thermal state once a minute, and every sleep and wake with its reason.</p>
+        </div>
+        <figure class="pw-crop">
+          <picture data-crop><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/assets/power-battery-en-dark-700.avif 700w, /assets/power-battery-en-dark-1400.avif 1400w" sizes="(max-width: 734px) 700px, (max-width: 1120px) 87.5vw, 700px"><source type="image/avif" srcset="/assets/power-battery-en-light-700.avif 700w, /assets/power-battery-en-light-1400.avif 1400w" sizes="(max-width: 734px) 700px, (max-width: 1120px) 87.5vw, 700px"><source media="(prefers-color-scheme: dark)" srcset="/assets/power-battery-en-dark.png"><img src="/assets/power-battery-en-light.png" width="700" height="200" alt="The Battery health card: maximum capacity 92 percent, status Normal, cycle count 214 of 1000, full charge 5,012 of 5,450 mAh design capacity, optimized charging on hold." loading="lazy" decoding="async"></picture>
+          <figcaption class="note">Power Center › Battery. Figures are samples.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section pw-fans" id="fans" aria-labelledby="pw-fans-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="pw-fans-title">Fans that hand back to macOS</h2>
+        <p class="intro">Hold the fans at a fixed level or let speed follow temperature. They return to system control when MacPocket quits or the Mac gets too hot, and a profile is applied again if macOS took a fan back.</p>
+      </div>
+      <div class="pw-cards wrap">
+        <figure class="card pw-fan">
+          <figcaption class="pw-table__title"><svg class="pw-icon"><use href="#pw-g-fan"/></svg>Fans</figcaption>
+          <p class="pw-fan__modes" aria-hidden="true"><span>System</span><span>Fixed</span><span class="is-on">By temperature</span></p>
+          <svg class="pw-fan__curve" viewBox="0 0 320 140" role="img" aria-label="A temperature curve: fans stay low up to about 60 °C, then rise to full speed near 95 °C.">
+            <path class="pw-fan__grid" d="M30 10.5H310M30 70.5H310M30 120.5H310"/>
+            <path class="pw-fan__line" d="M30 112 L150 108 L230 70 L290 16 L310 12"/>
+            <circle cx="150" cy="108" r="4"/><circle cx="230" cy="70" r="4"/><circle cx="290" cy="16" r="4"/>
+            <text x="30" y="137">40 °C</text><text x="270" y="137">100 °C</text>
+          </svg>
+          <p class="pw-fan__status">Speed follows temperature; fans return to system control if MacPocket quits or the Mac gets too hot.</p>
+          <p class="pw-fan__caveat"><b>Verified on a desktop Mac, not yet on MacBooks.</b> When the fans stay with macOS, for example after the Mac got too hot, the reason is shown in words.</p>
+        </figure>
+        <figure class="card pw-sched">
+          <figcaption class="pw-table__title"><svg class="pw-icon"><use href="#pw-g-clock"/></svg>Power Schedule</figcaption>
+          <dl class="pw-sched__list">
+            <div><dt>Repeating schedule</dt><dd>Weekdays 07:30 wake or power on</dd><dd>Every day 23:30 sleep</dd></div>
+            <div><dt>One-time events</dt><dd>Sat 09:00 wake</dd></div>
+          </dl>
+          <p class="pw-fan__status">One event to wake or power on and one to sleep or shut down repeat on the days you pick, plus one-time events. Saving asks for an administrator password.</p>
+        </figure>
+      </div>
+      <p class="note pw-fans__note wrap">Sample settings.</p>
     </section>
     <nav class="next" aria-label="Next in Your Mac">
       <a class="next__card t-stats-bar" href="/stats-bar/">

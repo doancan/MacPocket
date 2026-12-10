@@ -1,0 +1,99 @@
+/* Generated from site-src/styles/22-space-map.css by scripts/site/build-changelog.py; edit that, not this. */
+/* ---- page: Space Map ---------------------------------------------------------------------------------------- */
+
+/* Space Map: folders, then files, then a duplicate pair, then three files lifted into the removal tray. */
+.sm { --scene-length: 300vh; }
+.sm .scene__stage { padding-block: var(--section-pad); }
+.sm-layout { width: var(--content); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+.sm-text .intro { margin-top: 20px; }
+.sm-contents { margin-top: 36px; }
+.sm-contents li {
+  position: relative; display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 10px;
+  font-size: 15px; transition: background-color .2s var(--ease-ui);
+}
+.sm-contents li span:last-of-type { color: var(--fg-2); }
+.sm-contents li.is-linked { background: var(--surface); }
+.sm-bar { position: absolute; left: 12px; right: 12px; bottom: 4px; height: 2px; border-radius: 1px; background: var(--art-blue); transform-origin: 0 50%; opacity: .55; }
+.sm-bar--1 { transform: scaleX(1); } .sm-bar--2 { transform: scaleX(.563); } .sm-bar--3 { transform: scaleX(.375); }
+.sm-bar--4 { transform: scaleX(.32); } .sm-bar--5 { transform: scaleX(.11); } .sm-bar--6 { transform: scaleX(.047); }
+/* The Space Map header, drawn in HTML so it is sharp and follows the colour scheme. */
+.sm-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; color: var(--fg-2); }
+.sm-tabs__total b { color: var(--fg); font-size: 15px; font-weight: 600; margin-right: 6px; }
+.sm-tabs__seg { display: flex; flex: 1; padding: 2px; border-radius: 8px; background: var(--surface-2); }
+.sm-tabs__seg span { flex: 1; padding: 3px 8px; border-radius: 6px; text-align: center; white-space: nowrap; }
+.sm-tabs__seg .is-on { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+@media (max-width: 734px) { .sm-tabs__seg span:nth-child(n+4) { display: none; } }
+.sm-svg { width: 100%; height: auto; margin-top: 16px; overflow: visible; font-family: var(--font); }
+.sm-l0 rect { fill: var(--art-bg); }
+.sm-label { fill: var(--art-ink); font-size: 12px; font-weight: 600; letter-spacing: 0; }
+.sm-size { fill: var(--art-ink-2); font-weight: 400; }
+.sm-l0 .sm-label { display: none; }
+.sm-folder { fill: var(--art-1); stroke: var(--bg); stroke-width: 2; }
+.sm-file { fill: #fff; font-size: 11px; letter-spacing: 0; }
+.k-folder { --kind: #4f6f96; } .k-image { --kind: #b0558d; } .k-video { --kind: #6c5bb8; }
+.k-archive { --kind: #8f5f2a; } .k-document { --kind: #2f7a66; } .k-other { --kind: #5f6368; }
+.sm-l2 rect { fill: var(--kind); }
+.sm-l1, .sm-l2, .sm-dup > *, .sm-chip, .sm-count, .sm-l2 rect { transform-box: fill-box; transform-origin: center; }
+.sm-l1 { transition: opacity .2s var(--ease-ui); }
+.sm-layout.has-linked .sm-l1:not(.is-linked) { opacity: .35; }
+.sm-dup-ring { fill: none; stroke: var(--art-review); stroke-width: 2.5; }
+.sm-dup-link { fill: none; stroke: var(--art-review); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: calc(1 - clamp(0, (var(--p) - .5) / .08, 1)); }
+.sm-dup-tag rect { fill: var(--art-review); }
+.sm-dup-tag text { fill: #000; font-size: 12px; font-weight: 600; letter-spacing: 0; }
+.sm-tray__box { fill: var(--art-1); stroke: var(--line); }
+.sm-tray__label { fill: var(--art-ink-2); font-size: 13px; }
+.sm-tray__count { fill: var(--art-ink); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+.sm-slot { fill: none; stroke: var(--art-3); stroke-dasharray: 4 5; }
+.sm-chip rect { fill: var(--art-1); stroke: var(--art-3); }
+.sm-chip text { fill: var(--art-ink); font-size: 12px; font-weight: 600; letter-spacing: 0; }
+.sm-chip .sm-chip__why { fill: var(--art-ink-2); font-weight: 400; }
+.sm-count { opacity: 0; }
+.sm-count--3 { opacity: 1; }
+.sm-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 16px; font-size: 12px; color: var(--fg-2); }
+.sm-legend li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--kind); vertical-align: -1px; }
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
+  .js .sm .scene__stage { padding-block: var(--chrome-h) 0; }
+  .js .sm-l1 { --k: clamp(0, (var(--p) - .04 - var(--i) * .03) / .08, 1); opacity: var(--k); transform: scale(calc(.94 + .06 * var(--k))); }
+  .js .sm-layout.has-linked .sm-l1:not(.is-linked) { opacity: calc(var(--k) * .35); }
+  .js .sm-l2 { opacity: clamp(0, (var(--p) - .28 - var(--i) * .02) / .1, 1); }
+  .js .sm-dup-ring, .js .sm-dup-tag { opacity: clamp(0, (var(--p) - .46) / .06, 1); }
+  .js .sm-tray { opacity: clamp(0, (var(--p) - .56) / .06, 1); }
+  .js .sm-chip { --k: clamp(0, (var(--p) - var(--at)) / .08, 1); opacity: clamp(0, var(--k) * 4, 1); transform: translate(calc((1 - var(--k)) * var(--fx)), calc((1 - var(--k)) * var(--fy))); }
+  .js .sm-src-1 { opacity: calc(1 - .7 * clamp(0, (var(--p) - .64) / .08, 1)); }
+  .js .sm-src-2 { opacity: calc(1 - .7 * clamp(0, (var(--p) - .74) / .08, 1)); }
+  .js .sm-src-3 { opacity: calc(1 - .7 * clamp(0, (var(--p) - .84) / .08, 1)); }
+  .js .sm-count--0 { opacity: calc(1 - clamp(0, (var(--p) - .7) * 40, 1)); }
+  .js .sm-count--1 { opacity: min(clamp(0, (var(--p) - .7) * 40, 1), 1 - clamp(0, (var(--p) - .8) * 40, 1)); }
+  .js .sm-count--2 { opacity: min(clamp(0, (var(--p) - .8) * 40, 1), 1 - clamp(0, (var(--p) - .9) * 40, 1)); }
+  .js .sm-count--3 { opacity: clamp(0, (var(--p) - .9) * 40, 1); }
+}
+.sm-l1--1 { --i: 0; } .sm-l1--2 { --i: 1; } .sm-l1--3 { --i: 2; } .sm-l1--4 { --i: 3; } .sm-l1--5 { --i: 4; } .sm-l1--6 { --i: 5; }
+.sm-chip--1 { --at: .64; --fx: 48px; --fy: -167px; }
+.sm-chip--2 { --at: .74; --fx: 120px; --fy: -167px; }
+.sm-chip--3 { --at: .84; --fx: -353px; --fy: -248px; }
+@media (max-width: 1068px) { .sm-layout { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
+@media (max-width: 1068px), (max-height: 719px) {
+  .js .sm { --p: 1 !important; height: auto; }
+  .js .sm .scene__stage { position: relative; height: auto; overflow: visible; padding-block: var(--section-pad); }
+}
+
+/* Five views: one row of cards on wide screens. */
+.smv { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 64px; counter-reset: smv; }
+.smv__item { padding: 22px 20px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); counter-increment: smv; }
+.smv__item::before { content: counter(smv); display: inline-grid; place-items: center; width: 24px; height: 24px; margin-bottom: 14px; border-radius: var(--radius-xs); background: var(--tint); color: #fff; font-size: 13px; font-weight: 700; }
+.smv__name { font-size: 17px; line-height: 1.3; font-weight: 600; }
+.smv__item p { margin-top: 6px; color: var(--fg-2); font-size: 15px; line-height: 1.45; }
+.smv__tray { margin-top: 32px; text-align: center; color: var(--fg-2); font-size: 16px; }
+.smv__tray strong { color: var(--fg); font-weight: 600; }
+@media (max-width: 1068px) { .smv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 734px) { .smv { grid-template-columns: minmax(0, 1fr); } }
+
+/* Duplicates: the app's own list, then three rules. */
+.app-crop { width: min(980px, 87.5vw); margin: 64px auto 0; }
+.app-crop img { border-radius: var(--radius-m); box-shadow: 0 0 0 1px var(--line); }
+.app-crop figcaption { margin-top: 12px; text-align: center; }
+.smd { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin-top: 72px; }
+.smd h3 { font-size: 19px; line-height: 1.25; font-weight: 600; }
+.smd p { margin-top: 8px; color: var(--fg-2); font-size: 15px; line-height: 1.45; }
+@media (max-width: 734px) { .smd { grid-template-columns: minmax(0, 1fr); gap: 28px; } }

@@ -4,8 +4,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mac sistem izleme: CPU, RAM, pil ve performans testi · MacPocket</title>
-  <meta name="description" content="Menü çubuğunda canlı CPU, GPU, bellek ve sıcaklık; unutulan süreçler, pil sağlığı, Uyanık Tut ve yayımlanmış birimlerle performans testi.">
+  <title>Mac sistem izleme: CPU, GPU, bellek, süreçler · MacPocket</title>
+  <meta name="description" content="Canlı CPU, GPU, bellek, disk ve sensörler; süreçleri uygulamaya göre gruplayan Görev Yöneticisi ve kimsenin bakmadığı işleri adıyla söyleyen uyarılar.">
   <meta name="robots" content="max-image-preview:large">
   <meta name="theme-color" content="#F4F5F8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121317" media="(prefers-color-scheme: dark)">
@@ -18,8 +18,8 @@
   <link rel="alternate" hreflang="x-default" href="https://macpocket.app/monitor/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MacPocket">
-  <meta property="og:title" content="Mac sistem izleme: CPU, RAM, pil ve performans testi · MacPocket">
-  <meta property="og:description" content="Menü çubuğunda canlı CPU, GPU, bellek ve sıcaklık; unutulan süreçler, pil sağlığı, Uyanık Tut ve yayımlanmış birimlerle performans testi.">
+  <meta property="og:title" content="Mac sistem izleme: CPU, GPU, bellek, süreçler · MacPocket">
+  <meta property="og:description" content="Canlı CPU, GPU, bellek, disk ve sensörler; süreçleri uygulamaya göre gruplayan Görev Yöneticisi ve kimsenin bakmadığı işleri adıyla söyleyen uyarılar.">
   <meta property="og:url" content="https://macpocket.app/tr/sistem-izleme/">
   <meta property="og:image" content="https://macpocket.app/assets/overview-tr-light.png">
   <meta property="og:image:width" content="2000">
@@ -27,14 +27,13 @@
   <meta property="og:image:alt" content="MacPocket genel bakış sayfası: CPU, bellek, disk, ağ ve güç için on iki canlı kutucuk">
   <meta property="og:locale" content="tr_TR">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Mac sistem izleme: CPU, RAM, pil ve performans testi · MacPocket">
-  <meta name="twitter:description" content="Menü çubuğunda canlı CPU, GPU, bellek ve sıcaklık; unutulan süreçler, pil sağlığı, Uyanık Tut ve yayımlanmış birimlerle performans testi.">
+  <meta name="twitter:title" content="Mac sistem izleme: CPU, GPU, bellek, süreçler · MacPocket">
+  <meta name="twitter:description" content="Canlı CPU, GPU, bellek, disk ve sensörler; süreçleri uygulamaya göre gruplayan Görev Yöneticisi ve kimsenin bakmadığı işleri adıyla söyleyen uyarılar.">
   <meta name="twitter:image" content="https://macpocket.app/assets/overview-tr-light.png">
   <script src="/build/js.07e9e867f8.js"></script>
   <link rel="stylesheet" href="/build/style.2193334530.css">
-  <link rel="stylesheet" href="/build/monitor.fc8f0e6e74.css">
-  <script src="/build/core.3392f3f637.js" defer></script>
-  <script src="/build/monitor.2cb9942b1e.js" defer></script>
+  <link rel="stylesheet" href="/build/monitor.12194f5a4a.css">
+  <script src="/build/core.6f5f45bb41.js" defer></script>
 </head>
 <body class="page-monitor t-monitor">
   <svg class="sprite" aria-hidden="true" focusable="false"><symbol id="i-applications" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><circle cx="17" cy="17" r="3.5"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-benchmark" viewBox="0 0 24 24"><path d="M4.6 18a9 9 0 1 1 14.8 0"/><path d="M12 14l4.2-4.6"/><circle cx="12" cy="14" r="1.6"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-developer" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></symbol><symbol id="i-disk-cleaner" viewBox="0 0 24 24"><path d="M10 3.5l1.7 4.6 4.6 1.7-4.6 1.7L10 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M17.5 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></symbol><symbol id="i-disk-manager" viewBox="0 0 24 24"><path d="M5 9.5 7 5.5h10l2 4"/><rect x="3" y="9.5" width="18" height="9" rx="2.4"/><path d="M7 14h.01M10.5 14h.01"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><path d="M2.5 12.5h4l2.2-6 4.3 12 3-8.5 1.8 2.5h3.7"/></symbol><symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 2.6 4 5.6 4 9s-1.2 6.4-4 9M12 3c-2.8 2.6-4 5.6-4 9s1.2 6.4 4 9"/></symbol><symbol id="i-power" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13.5h6.5L10.5 21.5 19 10.5h-6.5z"/></symbol><symbol id="i-space-map" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="17" rx="2.4"/><path d="M11 3.5v17M11 12h10M16 12v8.5"/></symbol><symbol id="i-ssh" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></symbol><symbol id="i-stats-bar" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M3 9h18"/><path d="M13.5 6.8h.01M16 6.8h.01M18.5 6.8h.01"/></symbol><symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 20l7.4-7.4"/><path d="M15 3.6a5 5 0 0 0-4.1 6.9l-1.6 1.6 2.6 2.6 1.6-1.6a5 5 0 0 0 6.9-4.1l-3.1 1-2.3-2.3z"/></symbol><symbol id="i-tools-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="11" height="8" rx="2"/><rect x="16" y="4" width="5" height="8" rx="1.6"/><rect x="3" y="14.5" width="18" height="5.5" rx="2"/></symbol><symbol id="i-tools-display-sound" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12.5" rx="2.4"/><path d="M10.2 8.2v5l4.3-2.5z"/><path d="M8 20.5h8"/></symbol><symbol id="i-tools-input-devices" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.4"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/></symbol><symbol id="i-tools-system" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></symbol></svg>
@@ -74,7 +73,7 @@
           <li><a href="/tr/disk-yoneticisi/"><span class="ptile ptile--sm t-disk-manager" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-disk-manager"/></svg></span><span class="menu__text"><span class="menu__name">Disk Yöneticisi</span><span class="menu__blurb">Sürücüler, SSD sağlığı ve güvenli çıkarma</span></span></a></li>
           <li><a href="/tr/disk-temizleme/"><span class="ptile ptile--sm t-disk-cleaner" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-disk-cleaner"/></svg></span><span class="menu__text"><span class="menu__name">Disk Temizleyici</span><span class="menu__blurb">Sistem Verisi, kalem kalem</span></span></a></li>
           <li><a href="/tr/alan-haritasi/"><span class="ptile ptile--sm t-space-map" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-space-map"/></svg></span><span class="menu__text"><span class="menu__name">Alan Haritası</span><span class="menu__blurb">Bir klasörü ya da diski ne dolduruyor</span></span></a></li>
-          <li><a href="/tr/uygulamalar/"><span class="ptile ptile--sm t-applications" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-applications"/></svg></span><span class="menu__text"><span class="menu__name">Uygulamalar</span><span class="menu__blurb">Tamamen kaldır, gerisini güncel tut</span></span></a></li>
+          <li><a href="/tr/uygulamalar/"><span class="ptile ptile--sm t-applications" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-applications"/></svg></span><span class="menu__text"><span class="menu__name">Uygulamalar</span><span class="menu__blurb">Tamamen kaldır, güncellemeleri tek listede gör</span></span></a></li>
           <li><a href="/tr/araclar/"><span class="ptile ptile--sm t-tools" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools"/></svg></span><span class="menu__text"><span class="menu__name">Araçlar</span><span class="menu__blurb">Tek aranabilir sayfada 26 araç</span></span></a></li>
           <li class="menu__sub"><a href="/tr/araclar/masaustu/"><span class="ptile ptile--xs t-tools-desktop" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-desktop"/></svg></span><span class="menu__name">Masaüstü ve Verimlilik</span></a></li>
           <li class="menu__sub"><a href="/tr/araclar/ekran-ses/"><span class="ptile ptile--xs t-tools-display-sound" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-display-sound"/></svg></span><span class="menu__name">Ekran ve Ses</span></a></li>
@@ -101,215 +100,118 @@
   </div>
   </header>
   <nav class="strip t-monitor" aria-label="Bu sayfada">
-    <div class="strip__in"><ul class="strip__links"><li><a href="#stats-bar">İstatistik Çubuğu</a></li><li><a href="#memory">Bellek</a></li><li><a href="#processes">Süreçler</a></li><li><a href="#power">Güç</a></li><li><a href="#benchmark">Performans testi</a></li></ul></div>
+    <div class="strip__in"><ul class="strip__links"><li><a href="#processes">Süreçler</a></li><li><a href="#memory">Bellek</a></li><li><a href="#compute">Çekirdekler ve GPU</a></li></ul></div>
   </nav>
   <main id="main">
+    <header class="phead t-monitor" id="top">
+      <span class="ptile ptile--lg t-monitor" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-monitor"/></svg></span>
+      <p class="phead__name">Sistem İzleme</p>
+      <h1 class="phead__title">Mac’inin hayati değerleri ve arkasındakiler</h1>
+      <p class="phead__intro">CPU, GPU, bellek, disk ve sensörler canlı; Görev Yöneticisi süreçleri uygulamaya göre gruplar, kimsenin bakmadığı işleri adıyla söyler.</p>
+    </header>
     <svg class="visually-hidden" aria-hidden="true" focusable="false">
-      <symbol id="mn-g-cpu" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></symbol>
-      <symbol id="mn-g-memory" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="9" rx="1.5"/><path d="M7 16v2.5M11 16v2.5M15 16v2.5M7 10v3M11 10v3M15 10v3"/></symbol>
-      <symbol id="mn-g-disk" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="10" rx="2.5"/><path d="M7 13.5h.01M10 13.5h.01M13 13.5h.01M16 13.5h.01"/></symbol>
       <symbol id="mn-g-thermo" viewBox="0 0 24 24"><path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0z"/><path d="M12 9v7"/></symbol>
       <symbol id="mn-g-gpu" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="12" rx="2"/><path d="M9 20h6M12 17v3"/></symbol>
       <symbol id="mn-g-cores" viewBox="0 0 24 24"><rect x="4" y="4" width="4" height="4" rx="1"/><rect x="10" y="4" width="4" height="4" rx="1"/><rect x="16" y="4" width="4" height="4" rx="1"/><rect x="4" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="16" y="10" width="4" height="4" rx="1"/><rect x="4" y="16" width="4" height="4" rx="1"/><rect x="10" y="16" width="4" height="4" rx="1"/><rect x="16" y="16" width="4" height="4" rx="1"/></symbol>
-      <symbol id="mn-g-battery" viewBox="0 0 24 24"><rect x="5.5" y="3.5" width="13" height="17" rx="2.5"/><path d="M8.5 8h3M8.5 12h7M8.5 15.5h7"/></symbol>
-      <symbol id="mn-g-cup" viewBox="0 0 24 24"><path d="M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v2.5M11.5 3.5v2.5"/></symbol>
-      <symbol id="mn-g-gauge" viewBox="0 0 24 24"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4"/></symbol>
-      <symbol id="mn-g-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
-      <symbol id="mn-g-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></symbol>
-      <symbol id="mn-g-buds" viewBox="0 0 24 24"><path d="M7 4.5a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3V19M17 4.5a3 3 0 0 0-3 3v3a3 3 0 0 0 3 3V19"/></symbol>
-      <symbol id="mn-g-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
-      <symbol id="mn-g-spark" viewBox="0 0 24 24"><path d="M12 3.5c.8 4.2 2.3 5.7 6.5 6.5-4.2.8-5.7 2.3-6.5 6.5-.8-4.2-2.3-5.7-6.5-6.5 4.2-.8 5.7-2.3 6.5-6.5z"/></symbol>
-      <symbol id="mn-g-pause" viewBox="0 0 16 16"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></symbol>
-      <symbol id="mn-g-play" viewBox="0 0 16 16"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8-5.2a.6.6 0 0 0 0-1L5.4 2.3a.6.6 0 0 0-.9.5z"/></symbol>
+      <symbol id="mn-g-hourglass" viewBox="0 0 24 24"><path d="M7 3.5h10M7 20.5h10M8 3.5c0 4.5 8 4.5 8 8.5s-8 4-8 8.5M16 3.5c0 4.5-8 4.5-8 8.5s8 4 8 8.5"/></symbol>
+      <symbol id="mn-g-hammer" viewBox="0 0 24 24"><path d="m14 4.5 5.5 5.5-2.5 2.5-1.5-1.5L7 19.5a1.8 1.8 0 0 1-2.5-2.5L13 8.5 11.5 7z"/></symbol>
     </svg>
-
-    <section class="section mn-hero" id="overview" aria-labelledby="mn-hero-title">
-      <div class="lockup mn-hero__copy">
-        <p class="mn-eyebrow">Sistem İzleme ve İstatistik Çubuğu</p>
-        <h1 class="display" id="mn-hero-title">Mac’in hayati değerleri, hep gözünün önünde</h1>
-        <p class="intro">CPU, GPU, bellek, disk, ağ ve sıcaklık; menü çubuğunda canlı, Sistem İzleme’de bir tık ötede.</p>
-      </div>
-
-      <figure class="mn-live wrap" data-mn-live>
-        <div class="mn-card mn-chart">
-          <div class="mn-card__head">
-            <p class="mn-card__title"><svg class="mn-icon i-cyan" aria-hidden="true"><use href="#mn-g-cpu"/></svg>İşlemci ve GPU kullanımı</p>
-            <p class="mn-card__meta num" data-mn-live-summary data-template="Kullanıcı {user} · Sistem {system} · GPU {gpu}">Kullanıcı %10,7 · Sistem %4,6 · GPU %34,0</p>
-          </div>
-          <div class="mn-chart__plot">
-            <svg class="mn-chart__svg" viewBox="0 20 600 200" preserveAspectRatio="none" aria-hidden="true">
-            <g class="mn-chart__grid"><path d="M0 20H600M0 70H600M0 120H600M0 170H600M0 220H600"/></g>
-            <path class="mn-chart__user i-cyan" data-mn-path="user" d="M0.0 187.8 L10.2 185.8 L20.3 184.0 L30.5 182.6 L40.7 181.8 L50.8 181.6 L61.0 182.0 L71.2 182.6 L81.4 183.4 L91.5 184.4 L101.7 185.2 L111.9 185.6 L122.0 185.6 L132.2 185.4 L142.4 185.2 L152.5 184.8 L162.7 184.6 L172.9 184.8 L183.1 185.4 L193.2 186.4 L203.4 187.8 L213.6 189.4 L223.7 191.2 L233.9 192.8 L244.1 194.0 L254.2 195.0 L264.4 195.4 L274.6 195.2 L284.7 194.6 L294.9 193.8 L305.1 193.0 L315.3 192.2 L325.4 191.8 L335.6 191.6 L345.8 192.0 L355.9 192.6 L366.1 193.4 L376.3 194.0 L386.4 194.6 L396.6 194.8 L406.8 194.4 L416.9 193.6 L427.1 192.6 L437.3 191.0 L447.5 189.4 L457.6 187.8 L467.8 186.6 L478.0 185.8 L488.1 185.4 L498.3 185.4 L508.5 185.8 L518.6 186.2 L528.8 186.6 L539.0 186.8 L549.2 186.6 L559.3 186.2 L569.5 185.4 L579.7 184.2 L589.8 183.4 L600.0 189.4 L600.0 210.8 L589.8 210.8 L579.7 211.0 L569.5 211.4 L559.3 211.8 L549.2 212.0 L539.0 212.2 L528.8 212.4 L518.6 212.6 L508.5 212.6 L498.3 212.6 L488.1 212.4 L478.0 212.2 L467.8 212.0 L457.6 211.8 L447.5 211.4 L437.3 211.2 L427.1 210.8 L416.9 210.4 L406.8 210.0 L396.6 209.8 L386.4 209.4 L376.3 209.2 L366.1 209.2 L355.9 209.0 L345.8 209.0 L335.6 209.0 L325.4 209.2 L315.3 209.4 L305.1 209.6 L294.9 210.0 L284.7 210.2 L274.6 210.6 L264.4 211.0 L254.2 211.4 L244.1 211.6 L233.9 212.0 L223.7 212.2 L213.6 212.4 L203.4 212.6 L193.2 212.6 L183.1 212.6 L172.9 212.6 L162.7 212.4 L152.5 212.2 L142.4 212.0 L132.2 211.6 L122.0 211.2 L111.9 211.0 L101.7 210.6 L91.5 210.2 L81.4 209.8 L71.2 209.6 L61.0 209.4 L50.8 209.2 L40.7 209.0 L30.5 209.0 L20.3 209.0 L10.2 209.2 L0.0 209.2Z"/>
-            <path class="mn-chart__sys i-purple" data-mn-path="sys" d="M0.0 209.2 L10.2 209.2 L20.3 209.0 L30.5 209.0 L40.7 209.0 L50.8 209.2 L61.0 209.4 L71.2 209.6 L81.4 209.8 L91.5 210.2 L101.7 210.6 L111.9 211.0 L122.0 211.2 L132.2 211.6 L142.4 212.0 L152.5 212.2 L162.7 212.4 L172.9 212.6 L183.1 212.6 L193.2 212.6 L203.4 212.6 L213.6 212.4 L223.7 212.2 L233.9 212.0 L244.1 211.6 L254.2 211.4 L264.4 211.0 L274.6 210.6 L284.7 210.2 L294.9 210.0 L305.1 209.6 L315.3 209.4 L325.4 209.2 L335.6 209.0 L345.8 209.0 L355.9 209.0 L366.1 209.2 L376.3 209.2 L386.4 209.4 L396.6 209.8 L406.8 210.0 L416.9 210.4 L427.1 210.8 L437.3 211.2 L447.5 211.4 L457.6 211.8 L467.8 212.0 L478.0 212.2 L488.1 212.4 L498.3 212.6 L508.5 212.6 L518.6 212.6 L528.8 212.4 L539.0 212.2 L549.2 212.0 L559.3 211.8 L569.5 211.4 L579.7 211.0 L589.8 210.8 L600.0 210.8 L600.0 220 L589.8 220 L579.7 220 L569.5 220 L559.3 220 L549.2 220 L539.0 220 L528.8 220 L518.6 220 L508.5 220 L498.3 220 L488.1 220 L478.0 220 L467.8 220 L457.6 220 L447.5 220 L437.3 220 L427.1 220 L416.9 220 L406.8 220 L396.6 220 L386.4 220 L376.3 220 L366.1 220 L355.9 220 L345.8 220 L335.6 220 L325.4 220 L315.3 220 L305.1 220 L294.9 220 L284.7 220 L274.6 220 L264.4 220 L254.2 220 L244.1 220 L233.9 220 L223.7 220 L213.6 220 L203.4 220 L193.2 220 L183.1 220 L172.9 220 L162.7 220 L152.5 220 L142.4 220 L132.2 220 L122.0 220 L111.9 220 L101.7 220 L91.5 220 L81.4 220 L71.2 220 L61.0 220 L50.8 220 L40.7 220 L30.5 220 L20.3 220 L10.2 220 L0.0 220Z"/>
-            <path class="mn-chart__line i-cyan" data-mn-path="userline" d="M0.0 187.8 L10.2 185.8 L20.3 184.0 L30.5 182.6 L40.7 181.8 L50.8 181.6 L61.0 182.0 L71.2 182.6 L81.4 183.4 L91.5 184.4 L101.7 185.2 L111.9 185.6 L122.0 185.6 L132.2 185.4 L142.4 185.2 L152.5 184.8 L162.7 184.6 L172.9 184.8 L183.1 185.4 L193.2 186.4 L203.4 187.8 L213.6 189.4 L223.7 191.2 L233.9 192.8 L244.1 194.0 L254.2 195.0 L264.4 195.4 L274.6 195.2 L284.7 194.6 L294.9 193.8 L305.1 193.0 L315.3 192.2 L325.4 191.8 L335.6 191.6 L345.8 192.0 L355.9 192.6 L366.1 193.4 L376.3 194.0 L386.4 194.6 L396.6 194.8 L406.8 194.4 L416.9 193.6 L427.1 192.6 L437.3 191.0 L447.5 189.4 L457.6 187.8 L467.8 186.6 L478.0 185.8 L488.1 185.4 L498.3 185.4 L508.5 185.8 L518.6 186.2 L528.8 186.6 L539.0 186.8 L549.2 186.6 L559.3 186.2 L569.5 185.4 L579.7 184.2 L589.8 183.4 L600.0 189.4"/>
-            <path class="mn-chart__line mn-chart__line--gpu i-green" data-mn-path="gpu" d="M0.0 152.0 L10.2 150.4 L20.3 149.0 L30.5 148.2 L40.7 148.2 L50.8 148.6 L61.0 149.4 L71.2 150.2 L81.4 150.6 L91.5 150.8 L101.7 150.8 L111.9 150.4 L122.0 150.4 L132.2 150.8 L142.4 151.6 L152.5 153.0 L162.7 154.4 L172.9 155.8 L183.1 156.6 L193.2 156.8 L203.4 156.2 L213.6 155.0 L223.7 153.6 L233.9 152.4 L244.1 151.2 L254.2 150.8 L264.4 150.6 L274.6 150.8 L284.7 151.0 L294.9 151.0 L305.1 150.4 L315.3 149.8 L325.4 148.8 L335.6 148.2 L345.8 148.0 L355.9 148.4 L366.1 149.6 L376.3 151.0 L386.4 152.8 L396.6 154.4 L406.8 155.4 L416.9 155.8 L427.1 155.4 L437.3 154.8 L447.5 154.2 L457.6 153.6 L467.8 153.4 L478.0 153.4 L488.1 153.6 L498.3 153.8 L508.5 153.6 L518.6 153.0 L528.8 151.8 L539.0 150.4 L549.2 148.8 L559.3 147.8 L569.5 147.2 L579.7 147.4 L589.8 148.4 L600.0 152.0"/>
-          </svg>
-            <ol class="mn-chart__axis" aria-hidden="true"><li>%100</li><li>%75</li><li>%50</li><li>%25</li><li>%0</li></ol>
-          </div>
-          <div class="mn-chart__foot">
-            <ul class="mn-legend" aria-hidden="true"><li class="i-cyan">Kullanıcı</li><li class="i-purple">Sistem</li><li class="i-green">GPU</li></ul>
-            <p class="mn-card__meta">Son 60 sn</p>
-          </div>
-        </div>
-        <ul class="mn-readouts" aria-label="Sistem İzleme, Genel sekmesi">
-          <li class="mn-card"><p class="mn-readout__label"><svg class="mn-icon i-blue" aria-hidden="true"><use href="#mn-g-cpu"/></svg>CPU</p><p class="mn-readout__value mn-tint-blue num" data-mn-live-cpu>%15,3</p><p class="mn-readout__sub">10 mantıksal çekirdek</p></li>
-          <li class="mn-card"><p class="mn-readout__label"><svg class="mn-icon i-purple" aria-hidden="true"><use href="#mn-g-memory"/></svg>Bellek</p><p class="mn-readout__value mn-tint-purple num">16,67 GB</p><p class="mn-readout__sub">32 GB fiziksel · 1,86 GB sıkıştırılmış</p></li>
-          <li class="mn-card"><p class="mn-readout__label"><svg class="mn-icon i-green" aria-hidden="true"><use href="#mn-g-disk"/></svg>Disk · Boş</p><p class="mn-readout__value mn-tint-green num">428 GB</p><p class="mn-readout__sub">Macintosh HD · 994 GB toplam</p></li>
-          <li class="mn-card"><p class="mn-readout__label"><svg class="mn-icon i-green" aria-hidden="true"><use href="#mn-g-thermo"/></svg>Termal durum</p><p class="mn-readout__value mn-tint-green">Normal</p><p class="mn-readout__sub">Güç: Pil</p></li>
-        </ul>
-        <figcaption class="mn-live__caption">
-          <p class="note">Sistem İzleme yeniden çizildi: İşlem Gücü sekmesinin kullanım grafiği, Genel sekmesinin özetinin üstünde. Gerçek ölçüm olduğu belirtilmedikçe bu sayfadaki değerler örnektir.</p>
-          <button class="toggle-motion mn-js-only" type="button" data-mn-live-toggle>
-            <svg class="when-playing" aria-hidden="true"><use href="#mn-g-pause"/></svg><span class="when-playing">Canlı grafiği duraklat</span>
-            <svg class="when-paused" aria-hidden="true"><use href="#mn-g-play"/></svg><span class="when-paused">Canlı grafiği sürdür</span>
-          </button>
-        </figcaption>
-      </figure>
-      <p class="visually-hidden">Grafik, CPU kullanımının son 60 saniyesini gösterir: kullanıcı yaklaşık yüzde 11, sistem yaklaşık yüzde 5; GPU yüzde 34 civarında sabit. Altında Sistem İzleme’nin özeti var: 10 mantıksal çekirdekte CPU yüzde 15,3, 32 GB belleğin 16,67 GB’ı kullanımda, Macintosh HD’de 428 GB boş, termal durum Normal.</p>
-    </section>
-
-    <section class="section alt mn-stats" id="stats-bar" aria-labelledby="mn-stats-title">
-      <div class="lockup" data-reveal>
-        <h2 class="headline headline--xl" id="mn-stats-title">Menü çubuğunu kendine göre diz</h2>
-        <p class="intro">Her ölçümü ayrı bir öğe olarak ya da tek bir küçük simgenin arkasında gruplu göster, İstatistik Çubuğu düzenleyicisinde sürükleyerek sırala ve her modüle bir eşik ver. <strong>Eşik aşılınca öğe turuncu ya da kırmızıya döner.</strong></p>
-      </div>
-
-      <div class="mn-try wrap" data-mn-statsbar>
-        <div class="mn-bar mn-level--warning" data-mn-bar>
-          <div class="mn-bar__strip">
-            <span class="mn-bar__items mn-bar__items--separate" data-mn-separate>
-              <span class="mn-mb mn-mb--cpu"><span class="mn-mb__label">CPU</span><span class="mn-mb__value num" data-mn-cpu-text>%82</span></span>
-              <span class="mn-mb"><span class="mn-mb__label">RAM</span><span class="mn-mb__value num">%52</span></span>
-              <span class="mn-mb mn-mb--net"><span class="num">↑ 301 KB/sn</span><span class="num">↓ 3,8 MB/sn</span></span>
-              <span class="mn-mb mn-mb--plain num">47 °C</span>
-            </span>
-            <span class="mn-bar__items mn-bar__items--grouped" data-mn-grouped>
-              <svg class="mn-dial" viewBox="0 0 28 18" aria-hidden="true"><path class="mn-dial__arc" d="M3 16a11 11 0 0 1 22 0"/><path class="mn-dial__needle" d="M14 16 14 6.5"/><circle cx="14" cy="16" r="1.8"/></svg>
-            </span>
-            <span class="mn-mb mn-mb--plain mn-mb--clock">Sal 10:25</span>
-          </div>
-        </div>
-
-        <div class="mn-controls mn-needs-js">
-          <div class="segmented" role="group" aria-label="Düzen">
-            <button type="button" data-mn-layout="separate" aria-pressed="true">Ayrı</button>
-            <button type="button" data-mn-layout="grouped" aria-pressed="false">Gruplu</button>
-          </div>
-          <div class="mn-slider">
-            <label for="mn-cpu-load">CPU yükü</label>
-            <input id="mn-cpu-load" type="range" min="0" max="100" step="1" value="82" aria-describedby="mn-cpu-status" data-mn-cpu>
-            <output aria-live="off" class="num" for="mn-cpu-load" data-mn-cpu-output>%82</output>
-          </div>
-        </div>
-
-        <div class="mn-scale" aria-hidden="true">
-          <div class="mn-scale__track"><i class="mn-scale__zone mn-scale__zone--warn"></i><i class="mn-scale__zone mn-scale__zone--crit"></i><i class="mn-scale__marker"></i></div>
-          <div class="mn-scale__ticks"><span class="mn-scale__tick mn-scale__tick--warn">Uyarı %70</span><span class="mn-scale__tick mn-scale__tick--crit">Kritik %90</span></div>
-        </div>
-        <p class="small mn-try__status" id="mn-cpu-status" role="status" data-mn-cpu-status data-normal="CPU {value} değerinde, uyarı eşiğinin altında; öğe menü çubuğunun rengini korur." data-warning="CPU {value} değerinde, uyarı eşiğinde ya da üstünde; öğe turuncu olur." data-critical="CPU {value} değerinde, kritik eşiğinde ya da üstünde; öğe kırmızı olur.">CPU %82 değerinde, uyarı eşiğinde ya da üstünde; öğe turuncu olur.</p>
-        <p class="note mn-try__note">CPU’nun varsayılan eşikleri %70 ve %90’dır; her modülün kendi eşiği vardır. Gruplu düzende sistem ölçümleri tek simgeyi paylaşır (burada bir kadran); saat gibi modüller kendi öğesini korur.</p>
-      </div>
-
-      <div class="mn-modules wrap">
-        <h3 class="title mn-modules__title">Bakmaya değer diğer her şey</h3>
-        <ul class="mn-modules__list" data-reveal>
-          <li><span class="mn-chip"><svg aria-hidden="true"><use href="#mn-g-sun"/></svg><span class="num">18°</span></span><h4>Hava durumu</h4><p>Aralarından seçebileceğin yedi sağlayıcı var; üçü API anahtarı istemez.</p></li>
-          <li><span class="mn-chip"><svg aria-hidden="true"><use href="#mn-g-buds"/></svg><span class="num">L %80 R %75 · %60</span></span><h4>Bluetooth Pilleri</h4><p>AirPods’un sol, sağ ve kutu pili ile Logitech aygıtları; pil azalınca uyarı.</p></li>
-          <li><span class="mn-chip"><svg aria-hidden="true"><use href="#mn-g-cup"/></svg><span class="num">18:30</span></span><h4>Uyanık Tut</h4><p>Mac’i uyanık tutar ve ne zaman bırakacağını gösterir.</p></li>
-          <li><span class="mn-chip"><svg aria-hidden="true"><use href="#mn-g-moon"/></svg><span class="num">%70</span></span><h4>Parlaklık ve gece modu</h4><p>Ekran parlaklığı ve gün doğumu ile batımını izleyen bir gece modu.</p></li>
-          <li><span class="mn-chip"><svg aria-hidden="true"><use href="#mn-g-clock"/></svg><span class="num">Sal 10:25</span></span><h4>Saat</h4><p>Seçtiğin biçimde tarih ve saat; ayrıca dünya saatleri.</p></li>
-          <li><span class="mn-chip"><svg aria-hidden="true"><use href="#mn-g-spark"/></svg><span class="num">%42</span></span><h4>AI Kotaları</h4><p>Claude, Codex ve Grok hesapları için oturum ve haftalık kotalar. <a href="/tr/gelistirici/">Geliştirici sayfasında daha fazlası</a></p></li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="section mn-memory" id="memory" aria-labelledby="mn-memory-title">
-      <div class="lockup" data-reveal>
-        <h2 class="headline headline--xl" id="mn-memory-title">Belleğin nereye gittiğini gör</h2>
-        <p class="intro">Bellek baskısı, swap ve sıkıştırılmış bellek; Etkinlik Monitörü’nün “Kullanılan Bellek” hesabıyla aynı şekilde sayılır. <strong>Baskı normalse MacPocket bunu söyler</strong>: belleği macOS kendisi yönetir ve önbelleği temizlemek yalnızca geçici rahatlama sağlar.</p>
-      </div>
-      <figure class="mn-crop" data-reveal>
-        <picture data-crop>
-          <source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/assets/monitor-memory-tr-dark-980.avif 980w, /assets/monitor-memory-tr-dark-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px">
-          <source type="image/avif" srcset="/assets/monitor-memory-tr-light-980.avif 980w, /assets/monitor-memory-tr-light-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px">
-          <source media="(prefers-color-scheme: dark)" srcset="/assets/monitor-memory-tr-dark.png">
-          <img src="/assets/monitor-memory-tr-light.png" width="980" height="282" alt="Sistem İzleme’nin Bellek ve swap kartı: 32 GB fiziksel belleğin 16,67 GB’ı kullanımda; uygulama belleği 11,08 GB, kalıcı bellek 3,73 GB, sıkıştırılmış 1,86 GB; önbellek ve boş 15,33 GB. Bellek baskısı Normal, takas (swap) kullanımı 0 bayt." loading="lazy" decoding="async">
-        </picture>
-        <figcaption class="note">Sistem İzleme › Genel, Bellek ve swap kartı</figcaption>
-      </figure>
-    </section>
 
     <section class="scene mn-proc" id="processes" data-scene aria-labelledby="mn-proc-title">
       <div class="scene__stage">
         <div class="layer mn-proc__layout">
           <div class="mn-proc__text">
-            <h2 class="headline" id="mn-proc-title">Kimsenin izlemediği işi bul</h2>
-            <p class="intro">Görev Yöneticisi süreçleri uygulamaya göre gruplar ve bellek büyümesini gösterir. <strong>Unutulan süreçler</strong>, önünde açık bir pencere olmadan uzun süredir CPU kullanan işleri (açık kalmış bir simülatör ya da boşta bir geliştirme sunucusu gibi) adıyla belirtir.</p>
-            <p class="small mn-proc__foot">Varsayılan olarak yalnızca bildirir. Kendiliğinden durdurma her tür için isteğe bağlıdır; konteyner sanal makineleri, notebook çekirdekleri ve yerel model sunucularını yalnızca sen durdurursun.</p>
-            <p class="small"><a class="more" href="/tr/gelistirici/">Çalışan geliştirme sunucuları, proje bazında, Geliştirici sayfasında</a></p>
+            <h2 class="headline" id="mn-proc-title">Kimsenin bakmadığı işi bul</h2>
+            <p class="intro">Görev Yöneticisi süreçleri uygulamaya göre gruplar ve her birinin neye mal olduğunu gösterir. <strong>Unutulan süreçler</strong>, uzun süredir işlemciyi meşgul eden ve bu sürede terminaline kimsenin bir şey yazmadığı işleri adıyla söyler: günler önce açılmış bir simülatör, bir testin geride bıraktığı başsız bir tarayıcı, bir geliştirme sunucusu, bir derleme.</p>
+            <p class="small mn-proc__foot">Her bulgu işlemciyi neyin kullandığını, nerede çalıştığını ve oraya en son ne zaman yazdığını söyler. Claude Code ya da Codex gibi bir ajan oturumu, başlattığı işle birlikte asla durdurulmaz; terminalde, bir ajan oturumunda ya da bir uygulamada çalışan işi durdurmadan önce her zaman sorulur.</p>
+            <p class="small mn-proc__foot">MacPocket varsayılan olarak bildirim gönderir; kendiliğinden durdurmayı her süreç türü için ayrı ayrı açarsın. Sanal makineleri, notebook çekirdeklerini ve yerel model sunucularını yalnızca sen durdurursun.</p>
+            <p class="small"><a class="more" href="/tr/ag/#ports">Geliştirme sunucuları port port, Ağ sayfasında</a></p>
           </div>
           <div class="mn-tm" aria-hidden="true">
-            <div class="mn-note">
-              <p class="mn-note__app"><span class="mn-note__icon"></span>MacPocket</p>
-              <p class="mn-note__title">Unutulmuş olabilir: iOS 27.2 Simulator — iPhone 17</p>
-              <p class="mn-note__body">2 gün çalışıyor ve ortalama %38 işlemci kullanıyor. Onu başlatan bir pencere ya da terminal açık değil.</p>
-              <p class="mn-note__actions"><span>Durdur</span><span>Çalışmaya devam etsin</span></p>
-            </div>
             <div class="mn-tm__window">
               <div class="mn-tm__bar">
                 <span class="mn-tm__tab">Görev Yöneticisi</span>
                 <span class="mn-tm__toggle"><span class="mn-tm__switch"></span>Uygulamaya göre grupla</span>
               </div>
-              <div class="mn-tm__cols"><span>Ad</span><span>CPU</span><span>Bellek</span><span>Büyüme</span></div>
-              <ol class="mn-tm__rows">
-                <li class="mn-row mn-row--sim mn-r1"><span class="mn-row__name">iOS 27.2 Simulator — iPhone 17</span><span class="num mn-row__cpu"><span class="mn-vf">21.4%</span><span class="mn-vg">38.0%</span></span><span class="num"><span class="mn-vf">0.9 GB</span><span class="mn-vg">2.1 GB</span></span><span class="num mn-row__growth">+12 MB</span></li>
-                <li class="mn-row mn-row--helper mn-r2"><span class="mn-row__name">launchd_sim</span><span class="num">9.1%</span><span class="num">0.6 GB</span><span></span></li>
-                <li class="mn-row mn-row--helper mn-r3"><span class="mn-row__name">SpringBoard</span><span class="num">7.5%</span><span class="num">0.6 GB</span><span></span></li>
-                <li class="mn-row mn-r4"><span class="mn-row__name">Xcode</span><span class="num"><span class="mn-vf">1.2%</span><span class="mn-vg">2.0%</span></span><span class="num"><span class="mn-vf">1.6 GB</span><span class="mn-vg">2.4 GB</span></span><span class="num mn-row__growth">+3 MB</span></li>
-                <li class="mn-row mn-row--helper mn-r5"><span class="mn-row__name">SourceKitService</span><span class="num">0.8%</span><span class="num">0.8 GB</span><span></span></li>
-                <li class="mn-row mn-r6"><span class="mn-row__name">Safari</span><span class="num"><span class="mn-vf">0.6%</span><span class="mn-vg">1.4%</span></span><span class="num"><span class="mn-vf">0.4 GB</span><span class="mn-vg">1.3 GB</span></span><span class="num mn-row__growth">+41 MB</span></li>
-                <li class="mn-row mn-row--helper mn-r7"><span class="mn-row__name">Safari Web Content</span><span class="num">0.5%</span><span class="num">0.6 GB</span><span></span></li>
-                <li class="mn-row mn-row--helper mn-r8"><span class="mn-row__name">Safari Networking</span><span class="num">0.3%</span><span class="num">0.3 GB</span><span></span></li>
-                <li class="mn-row mn-r9"><span class="mn-row__name">node · vite</span><span class="num">0.9%</span><span class="num">0.2 GB</span><span class="num mn-row__growth">0 MB</span></li>
-                <li class="mn-row mn-r10"><span class="mn-row__name">Music</span><span class="num"><span class="mn-vf">0.2%</span><span class="mn-vg">0.4%</span></span><span class="num"><span class="mn-vf">0.2 GB</span><span class="mn-vg">0.3 GB</span></span><span class="num mn-row__growth">−2 MB</span></li>
-                <li class="mn-row mn-row--helper mn-r11"><span class="mn-row__name">Music Helper</span><span class="num">0.2%</span><span class="num">0.1 GB</span><span></span></li>
-                <li class="mn-row mn-row--late mn-r12"><span class="mn-row__name">Finder</span><span class="num">0.1%</span><span class="num">0.3 GB</span><span class="num mn-row__growth">+1 MB</span></li>
-                <li class="mn-row mn-row--late mn-r13"><span class="mn-row__name">Mail</span><span class="num">0.1%</span><span class="num">0.4 GB</span><span class="num mn-row__growth">0 MB</span></li>
-                <li class="mn-row mn-row--late mn-r14"><span class="mn-row__name">Messages</span><span class="num">0.0%</span><span class="num">0.2 GB</span><span class="num mn-row__growth">0 MB</span></li>
-                <li class="mn-row mn-row--late mn-r15"><span class="mn-row__name">Notes</span><span class="num">0.0%</span><span class="num">0.1 GB</span><span class="num mn-row__growth">0 MB</span></li>
-                <li class="mn-row mn-row--late mn-r16"><span class="mn-row__name">Terminal</span><span class="num">0.0%</span><span class="num">0.1 GB</span><span class="num mn-row__growth">0 MB</span></li>
-                <li class="mn-row mn-row--late mn-r17"><span class="mn-row__name">Calendar</span><span class="num">0.0%</span><span class="num">0.1 GB</span><span class="num mn-row__growth">0 MB</span></li>
-              </ol>
+              <div class="mn-tm__body">
+                <div class="mn-tm__slide">
+                  <div class="mn-find">
+                    <p class="mn-find__label"><svg class="mn-icon"><use href="#mn-g-hourglass"/></svg>Unutulan süreçler</p>
+                    <div class="mn-find__row">
+                      <span class="mn-find__icon"><svg><use href="#mn-g-hammer"/></svg></span>
+                      <p class="mn-find__text"><b>swift-frontend</b><span>44d çalışıyor · ortalama %372 işlemci · Ghostty içindeki Claude Code oturumunda · son giriş 2sa 4d önce</span></p>
+                      <span class="mn-find__actions"><span>Yok say</span><span>Durdur</span></span>
+                    </div>
+                  </div>
+                  <div class="mn-tm__cols"><span>Süreç</span><span>CPU %</span><span>Bellek</span></div>
+                  <ol class="mn-tm__rows">
+                    <li class="mn-row mn-row--hot mn-r1"><span class="mn-row__name">swift-frontend</span><span class="num mn-row__cpu"><span class="mn-vf">%9,6</span><span class="mn-vh">%70,8</span></span><span class="num"><span class="mn-vf">310 MB</span><span class="mn-vh">1,45 GB</span></span></li>
+                    <li class="mn-row mn-row--hot mn-r2"><span class="mn-row__name">swift-frontend</span><span class="num mn-row__cpu"><span class="mn-vf">%7,4</span><span class="mn-vh">%57,0</span></span><span class="num"><span class="mn-vf">280 MB</span><span class="mn-vh">1,09 GB</span></span></li>
+                    <li class="mn-row mn-r3"><span class="mn-row__name">Mail<span class="mn-row__count"> ×3</span></span><span class="num"><span class="mn-vf">%6,1</span><span class="mn-vg">%15,0</span></span><span class="num"><span class="mn-vf">410 MB</span><span class="mn-vg">930 MB</span></span></li>
+                    <li class="mn-row mn-row--helper mn-r4"><span class="mn-row__name">Mail Web İçeriği</span><span class="num">%5,8</span><span class="num">330 MB</span></li>
+                    <li class="mn-row mn-row--helper mn-r5"><span class="mn-row__name">Mail Ağ</span><span class="num">%3,1</span><span class="num">190 MB</span></li>
+                    <li class="mn-row mn-r6"><span class="mn-row__name">WindowServer</span><span class="num">%11,7</span><span class="num">520 MB</span></li>
+                    <li class="mn-row mn-r7"><span class="mn-row__name">Music<span class="mn-row__count"> ×2</span></span><span class="num"><span class="mn-vf">%7,2</span><span class="mn-vg">%11,4</span></span><span class="num"><span class="mn-vf">480 MB</span><span class="mn-vg">760 MB</span></span></li>
+                    <li class="mn-row mn-row--helper mn-r8"><span class="mn-row__name">Music Yardımcısı</span><span class="num">%4,2</span><span class="num">280 MB</span></li>
+                    <li class="mn-row mn-r9"><span class="mn-row__name">mds_stores</span><span class="num">%3,8</span><span class="num">410 MB</span></li>
+                    <li class="mn-row mn-r10"><span class="mn-row__name">Notes<span class="mn-row__count"> ×2</span></span><span class="num"><span class="mn-vf">%1,5</span><span class="mn-vg">%2,1</span></span><span class="num"><span class="mn-vf">250 MB</span><span class="mn-vg">384 MB</span></span></li>
+                    <li class="mn-row mn-row--helper mn-r11"><span class="mn-row__name">Notes Yardımcısı</span><span class="num">%0,6</span><span class="num">134 MB</span></li>
+                    <li class="mn-row mn-r12"><span class="mn-row__name">Calendar</span><span class="num">%0,6</span><span class="num">220 MB</span></li>
+                    <li class="mn-row mn-r13"><span class="mn-row__name">bluetoothd</span><span class="num">%0,2</span><span class="num">18 MB</span></li>
+                    <li class="mn-row mn-r14"><span class="mn-row__name">cfprefsd</span><span class="num">%0,1</span><span class="num">9 MB</span></li>
+                    <li class="mn-row mn-row--spare mn-r15"><span class="mn-row__name">Finder</span><span class="num">%0,1</span><span class="num">160 MB</span></li>
+                    <li class="mn-row mn-row--spare mn-r16"><span class="mn-row__name">Terminal</span><span class="num">%0,0</span><span class="num">90 MB</span></li>
+                    <li class="mn-row mn-row--spare mn-r17"><span class="mn-row__name">Ghostty</span><span class="num">%0,0</span><span class="num">120 MB</span></li>
+                  </ol>
+                </div>
+              </div>
+              <p class="mn-tm__foot">10 gösterilen · CPU: tüm Mac’e göre (10 çekirdek)</p>
+            </div>
+            <div class="mn-ask">
+              <p class="mn-ask__title">swift-frontend durdurulsun mu?</p>
+              <p class="mn-ask__body">Bu terminal sekmesinde çalışan iş durur. Claude Code oturumu açık kalır; yalnızca başlattığı bu iş durur. 2 süreç durur: swift-frontend ×2. Bu arada başlattıkları da durur. Önce kibarca, yanıt vermeyenler zorla durdurulur. Kaydedilmemiş işler kaybolabilir.</p>
+              <p class="mn-ask__actions"><span>Vazgeç</span><span class="mn-ask__stop">Durdur</span></p>
             </div>
           </div>
         </div>
       </div>
-      <p class="visually-hidden">Animasyon: düz bir süreç listesi, yardımcı süreçler ana uygulamalarına katılırken uygulamalara dönüşür: simülatör, Xcode, Safari, bir vite geliştirme sunucusu, Music ve altındaki diğer uygulamalar. Yüzde 38 CPU’da sabit duran simülatör grubu vurgulanır ve bir bildirim görünür: “Unutulmuş olabilir: iOS 27.2 Simulator — iPhone 17. 2 gün çalışıyor ve ortalama %38 işlemci kullanıyor. Onu başlatan bir pencere ya da terminal açık değil.” Eylemleri arasında Durdur ve Çalışmaya devam etsin var. Süreç adları ve değerler örnektir.</p>
+      <p class="visually-hidden">Animasyon: düz bir süreç listesi, yardımcı süreçler ana uygulamalarına katıldıkça uygulamalara toplanır; Mail ×3 ve Music ×2 gibi. İki swift-frontend süreci yüzde 70,8 ve 57,0 işlemciye çıkar. Listenin üstünde Unutulan süreçler bir bulgu gösterir: swift-frontend, 44 dakikadır ortalama yüzde 372 işlemciyle Ghostty içindeki bir Claude Code oturumunda çalışıyor, son giriş 2 saat 4 dakika önce; Yok say ve Durdur düğmeleriyle. Durdur önce sorar: “swift-frontend durdurulsun mu? Bu terminal sekmesinde çalışan iş durur. Claude Code oturumu açık kalır; yalnızca başlattığı bu iş durur. 2 süreç durur.” Süreç adları ve değerler örnektir.</p>
     </section>
 
-    <section class="section alt mn-compute" id="compute" aria-labelledby="mn-compute-title">
+    <section class="section alt mn-memory" id="memory" aria-labelledby="mn-memory-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="mn-memory-title">Belleğin nereye gittiğini gör</h2>
+        <p class="intro">Bellek baskısı, swap ve sıkıştırılmış bellek; Etkinlik Monitörü’nün “Kullanılan Bellek” hesabıyla aynı şekilde sayılır. <strong>Baskı normalse MacPocket bunu söyler</strong>: belleği macOS kendisi yönetir ve önbelleği temizlemek yalnızca geçici rahatlama sağlar.</p>
+      </div>
+      <figure class="mn-crop">
+        <picture data-crop><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/assets/monitor-memory-tr-dark-980.avif 980w, /assets/monitor-memory-tr-dark-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px"><source type="image/avif" srcset="/assets/monitor-memory-tr-light-980.avif 980w, /assets/monitor-memory-tr-light-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px"><source media="(prefers-color-scheme: dark)" srcset="/assets/monitor-memory-tr-dark.png"><img src="/assets/monitor-memory-tr-light.png" width="980" height="282" alt="Sistem İzleme’nin Bellek ve swap kartı: 32 GB fiziksel belleğin 16,67 GB’ı kullanımda; uygulama belleği 11,08 GB, kalıcı bellek 3,73 GB, sıkıştırılmış 1,86 GB; önbellek ve boş 15,33 GB. Bellek baskısı Normal, takas (swap) kullanımı 0 bayt." loading="lazy" decoding="async"></picture>
+        <figcaption class="note">Sistem İzleme › Genel, Bellek ve swap kartı. Değerler örnektir.</figcaption>
+      </figure>
+    </section>
+
+    <section class="section mn-compute" id="compute" aria-labelledby="mn-compute-title">
       <div class="lockup" data-reveal>
         <h2 class="headline headline--xl" id="mn-compute-title">Her çekirdek, GPU ve en sıcak sensör</h2>
         <p class="intro">İşlem Gücü sekmesi her performans ve verimlilik çekirdeğinin yükünü, GPU kullanımını ve Metal sayaçlarını gösterir. Genel sekmesi macOS’in bildirdiği termal durumu ve en sıcak sensörü ekler.</p>
       </div>
       <div class="mn-compute__grid wrap mn-scrubbed" data-scrub>
-        <div class="mn-card mn-cores">
+        <div class="card mn-card mn-cores">
           <p class="mn-card__title"><svg class="mn-icon i-cyan" aria-hidden="true"><use href="#mn-g-cores"/></svg>Çekirdek başına yük</p>
           <ol class="mn-cores__bars" aria-label="Çekirdek başına yük, örnek">
-            <li class="mn-core i-green mn-c36"><span class="num">36%</span><i></i><span class="visually-hidden">Verimlilik çekirdeği 1</span></li>
-            <li class="mn-core i-green mn-c19"><span class="num">19%</span><i></i><span class="visually-hidden">Verimlilik çekirdeği 2</span></li>
-            <li class="mn-core i-teal mn-c48"><span class="num">48%</span><i></i><span class="visually-hidden">Performans çekirdeği 1</span></li>
-            <li class="mn-core i-teal mn-c31"><span class="num">31%</span><i></i><span class="visually-hidden">Performans çekirdeği 2</span></li>
-            <li class="mn-core i-teal mn-c14"><span class="num">14%</span><i></i><span class="visually-hidden">Performans çekirdeği 3</span></li>
-            <li class="mn-core i-teal mn-c43"><span class="num">43%</span><i></i><span class="visually-hidden">Performans çekirdeği 4</span></li>
-            <li class="mn-core i-teal mn-c26"><span class="num">26%</span><i></i><span class="visually-hidden">Performans çekirdeği 5</span></li>
-            <li class="mn-core i-teal mn-c9"><span class="num">9%</span><i></i><span class="visually-hidden">Performans çekirdeği 6</span></li>
-            <li class="mn-core i-teal mn-c38"><span class="num">38%</span><i></i><span class="visually-hidden">Performans çekirdeği 7</span></li>
-            <li class="mn-core i-teal mn-c50"><span class="num">50%</span><i></i><span class="visually-hidden">Performans çekirdeği 8</span></li>
+            <li class="mn-core i-green mn-c36"><span class="num">%36</span><i></i><span class="visually-hidden">Verimlilik çekirdeği 1</span></li>
+            <li class="mn-core i-green mn-c19"><span class="num">%19</span><i></i><span class="visually-hidden">Verimlilik çekirdeği 2</span></li>
+            <li class="mn-core i-teal mn-c48"><span class="num">%48</span><i></i><span class="visually-hidden">Performans çekirdeği 1</span></li>
+            <li class="mn-core i-teal mn-c31"><span class="num">%31</span><i></i><span class="visually-hidden">Performans çekirdeği 2</span></li>
+            <li class="mn-core i-teal mn-c14"><span class="num">%14</span><i></i><span class="visually-hidden">Performans çekirdeği 3</span></li>
+            <li class="mn-core i-teal mn-c43"><span class="num">%43</span><i></i><span class="visually-hidden">Performans çekirdeği 4</span></li>
+            <li class="mn-core i-teal mn-c26"><span class="num">%26</span><i></i><span class="visually-hidden">Performans çekirdeği 5</span></li>
+            <li class="mn-core i-teal mn-c9"><span class="num">%9</span><i></i><span class="visually-hidden">Performans çekirdeği 6</span></li>
+            <li class="mn-core i-teal mn-c38"><span class="num">%38</span><i></i><span class="visually-hidden">Performans çekirdeği 7</span></li>
+            <li class="mn-core i-teal mn-c50"><span class="num">%50</span><i></i><span class="visually-hidden">Performans çekirdeği 8</span></li>
           </ol>
           <ul class="mn-legend"><li class="i-teal">Performans 8</li><li class="i-green">Verimlilik 2</li></ul>
         </div>
-        <div class="mn-card mn-gpu">
+        <div class="card mn-card mn-gpu">
           <p class="mn-card__title"><svg class="mn-icon i-cyan" aria-hidden="true"><use href="#mn-g-gpu"/></svg>GPU</p>
           <div class="mn-gpu__body">
             <svg class="mn-gpu__rings" viewBox="0 0 120 120" aria-hidden="true">
@@ -325,7 +227,7 @@
           </div>
           <p class="mn-card__note">Apple silikonda GPU, ayrı bir video belleği değil sistemin birleşik belleğini kullanır.</p>
         </div>
-        <div class="mn-card mn-thermal">
+        <div class="card mn-card mn-thermal">
           <p class="mn-card__title"><svg class="mn-icon i-green" aria-hidden="true"><use href="#mn-g-thermo"/></svg>Termal durum</p>
           <ol class="mn-thermal__steps">
             <li class="is-current"><span>Normal</span></li>
@@ -334,113 +236,13 @@
             <li><span>Kritik</span></li>
           </ol>
           <div class="mn-thermal__sensor">
-            <p class="mn-readout__label">En sıcak sensör</p>
+            <p class="mn-thermal__label">En sıcak sensör</p>
             <p class="num mn-thermal__temp">52,0 °C</p>
             <svg class="mn-spark" viewBox="0 0 200 40" aria-hidden="true"><path pathLength="1" d="M0 30C14 28 24 31 38 27S62 18 76 20 98 26 112 22 136 13 150 15 176 21 200 18"/></svg>
           </div>
         </div>
       </div>
-    </section>
-
-    <section class="section mn-power" id="power" aria-labelledby="mn-power-title">
-      <div class="split wrap">
-        <div class="lockup" data-reveal>
-          <h2 class="headline" id="mn-power-title">Pil sağlığı, güç zamanlaması ve Uyanık Tut</h2>
-          <p class="intro">Maksimum kapasite, döngü sayısı ve güç kaynağı Güç Merkezi’nde tek bakışta. Mac’in ne zaman uyanıp uyuyacağını planla; yeniden başlatma sonrasında bile belirli bir saate kadar uyanık tut.</p>
-          <p class="small mn-power__fans">Fan profilleri, uygulama durduğunda ya da Mac ısındığında denetimi macOS’e geri verir. Fan denetimi ve pil davranışı masaüstü Mac’te doğrulandı, henüz MacBook’larda doğrulanmadı.</p>
-        </div>
-        <div class="mn-power__cards mn-scrubbed" data-scrub>
-          <div class="mn-card mn-battery">
-            <p class="mn-card__title"><svg class="mn-icon i-orange" aria-hidden="true"><use href="#mn-g-battery"/></svg>Pil sağlığı</p>
-            <div class="mn-battery__body">
-              <div class="mn-battery__ring">
-                <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="mn-ring-track mn-safe" cx="60" cy="60" r="50"/><circle class="mn-ring mn-safe mn-ring--92" cx="60" cy="60" r="50" pathLength="100"/></svg>
-                <p class="mn-battery__value num"><span data-scrub-count="92" data-format="percent" data-from="0.05" data-to="0.55">%92</span></p>
-                <p class="mn-battery__label">Maksimum kapasite</p>
-              </div>
-              <dl class="mn-dl">
-                <div><dt>Durum</dt><dd><span class="mn-pill mn-pill--safe">Normal</span></dd></div>
-                <div><dt>Döngü sayısı</dt><dd class="num"><span data-scrub-count="214" data-from="0.05" data-to="0.55">214</span> / 1.000</dd></div>
-                <div><dt>Tam şarj / tasarım</dt><dd class="num">5.012 / 5.450 mAh</dd></div>
-              </dl>
-            </div>
-          </div>
-          <div class="mn-card mn-awake">
-            <p class="mn-card__title"><svg class="mn-icon i-brown" aria-hidden="true"><use href="#mn-g-cup"/></svg>Uyanık Tut</p>
-            <p class="mn-awake__state">Uyanık tutuluyor <span class="mn-pill mn-pill--blue">18:30’a kadar</span></p>
-            <p class="mn-awake__row"><span>Yeniden başlatınca son durumu sürdür</span><span class="mn-switch mn-switch--on" aria-hidden="true"></span><span class="visually-hidden">Açık</span></p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="scene mn-bench alt" id="benchmark" data-scene aria-labelledby="mn-bench-title">
-      <div class="scene__stage">
-        <div class="layer mn-bench__layout">
-          <div class="mn-bench__text">
-            <h2 class="headline" id="mn-bench-title">Dünyanın kullandığı birimlerle performans testi</h2>
-            <p class="intro">Değiştirilmemiş kaynaktan EEMBC CoreMark, bellek için STREAM yöntemi, GPU için TFLOPS ve diskler için CrystalDiskMark profilleri; sonuçlar yayımlananlarla karşılaştırılabilir. Üstüne bir MacPocket Puanı, geçmiş ve karşılaştırma eklenir.</p>
-          </div>
-          <div class="mn-score" aria-hidden="true">
-            <div class="mn-score__head">
-              <p class="mn-card__title"><svg class="mn-icon i-red" aria-hidden="true"><use href="#mn-g-gauge"/></svg>MacPocket Puanı</p>
-              <div class="mn-score__total">
-                <p class="mn-score__number num"><span data-scrub-count="911" data-from="0.66" data-to="0.86">911</span></p>
-                <p class="mn-score__ref"><strong>Referans Mac’e göre %91</strong><span>2 dk 2 sn</span></p>
-              </div>
-            </div>
-            <ul class="mn-score__rows">
-              <li class="mn-grp mn-g1 i-cyan"><span class="mn-grp__icon"><svg><use href="#mn-g-cpu"/></svg></span><span class="mn-grp__name">Tek Çekirdek<small>CoreMark · tek çekirdek, 29.526 iter/sn</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="944" data-from="0.04" data-to="0.16">944</span></span></li>
-              <li class="mn-grp mn-g2 i-cyan"><span class="mn-grp__icon"><svg><use href="#mn-g-cores"/></svg></span><span class="mn-grp__name">Çok Çekirdek<small>CoreMark · tüm çekirdekler, 183.384 iter/sn</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="837" data-from="0.16" data-to="0.28">837</span></span></li>
-              <li class="mn-grp mn-g3 i-orange"><span class="mn-grp__icon"><svg><use href="#mn-g-gpu"/></svg></span><span class="mn-grp__name">GPU<small>FP32 hesaplama, 6,26 TFLOPS</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="893" data-from="0.28" data-to="0.4">893</span></span></li>
-              <li class="mn-grp mn-g4 i-purple"><span class="mn-grp__icon"><svg><use href="#mn-g-memory"/></svg></span><span class="mn-grp__name">Bellek<small>STREAM Copy, Scale, Add ve Triad</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="977" data-from="0.4" data-to="0.52">977</span></span></li>
-              <li class="mn-grp mn-g5 i-green"><span class="mn-grp__icon"><svg><use href="#mn-g-disk"/></svg></span><span class="mn-grp__name">Disk<small>CrystalDiskMark profilleri</small></span><span class="mn-grp__track"><i class="mn-grp__fill"></i><i class="mn-grp__ref"></i></span><span class="mn-grp__score num"><span data-scrub-count="919" data-from="0.52" data-to="0.64">919</span></span></li>
-            </ul>
-            <p class="mn-score__chips"><span>Apple M1 Max</span><span>8P + 2E</span><span>24 çekirdekli GPU</span><span>32 GB</span><span>macOS 27.2.1</span></p>
-            <p class="mn-score__legend">Örnek değil, Apple M1 Max üzerinde gerçek bir ölçüm. 1.000 = referans Mac; çubuklardaki ince çizgi onu gösterir.</p>
-          </div>
-        </div>
-      </div>
-      <p class="visually-hidden">Animasyon: 32 GB belleğe sahip bir Apple M1 Max üzerindeki gerçek bir ölçümle beş çubuk sırayla dolar: Tek Çekirdek 944 (tek çekirdekte CoreMark, saniyede 29.526 iterasyon), Çok Çekirdek 837 (tüm çekirdeklerde CoreMark, saniyede 183.384 iterasyon), GPU 893 (FP32 hesaplama, 6,26 TFLOPS), Bellek 977 ve Disk 919. Toplam MacPocket Puanı 911 eder; bu, referans Mac’in yüzde 91’idir ve 2 dakika 2 saniyede ölçülmüştür.</p>
-    </section>
-
-    <section class="section mn-stress" id="stress-test" aria-labelledby="mn-stress-title">
-      <div class="split wrap">
-        <div class="lockup" data-reveal>
-          <h2 class="headline" id="mn-stress-title">Fren sistemli bir stres testi</h2>
-          <p class="intro">CPU, GPU ve belleği yükle; sıcaklığı, fanı ve gücü canlı izle. Kararlılık değeri, Mac’in hızını koruyup korumadığını söyler.</p>
-          <p class="small">Kararlılık, en yavaş 10 saniyelik dilimin en hızlıya oranıdır; 3DMark stres testleriyle aynı yaklaşımdır. Yüzde 95 ve üstü kısma olmadığını gösterir. Test; kritik sıcaklıkta, bellek baskısı başladığında ya da pil yüzde 10’un altına indiğinde kendiliğinden durur.</p>
-          <p class="small mn-stress__link"><a class="more" href="/tr/disk-temizleme/#cables">Harici SSD’m neden yavaş? Kabloya bak</a></p>
-        </div>
-        <figure class="mn-card mn-stability mn-scrubbed" data-scrub>
-          <div class="mn-card__head">
-            <p class="mn-card__title"><svg class="mn-icon i-red" aria-hidden="true"><use href="#mn-g-gauge"/></svg>Stres Testi</p>
-            <p class="mn-pill mn-pill--safe">Kararlılık %98</p>
-          </div>
-          <svg class="mn-stability__svg" viewBox="0 0 400 140" aria-hidden="true">
-            <path class="mn-stability__band" d="M0 24.5H400M0 120.5H400"/>
-            <path class="mn-stability__line i-cyan" pathLength="1" d="M0 34 L20 28 L40 27 L60 28 L80 27 L100 28 L120 28 L140 27 L160 29 L180 28 L200 28 L220 29 L240 28 L260 29 L280 29 L300 28 L320 29 L340 30 L360 29 L380 29 L400 29"/>
-          </svg>
-          <dl class="mn-stability__readings">
-            <div><dt>Sıcaklık</dt><dd class="num">78 °C</dd></div>
-            <div><dt>Fan</dt><dd class="num">2.400 rpm</dd></div>
-            <div><dt>Güç</dt><dd class="num">38 W</dd></div>
-          </dl>
-          <p class="mn-card__note">Her yükün en iyi saniyesine göre yüzdesi; düşüş ısıl kısmayı gösterir.</p>
-          <figcaption class="note">Örnek bir stres testi ölçümü.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <section class="section alt mn-closing" id="get" aria-labelledby="mn-get-title">
-      <div class="lockup" data-reveal>
-        <h2 class="headline headline--xl" id="mn-get-title">Kendi Mac’ine göz kulak ol</h2>
-        <p class="intro">MacPocket, her Apple Silicon Mac için ücretsiz ve açık kaynaklıdır.</p>
-        <div class="actions">
-          <a class="button" href="/tr/indir/">macOS için indir</a>
-          <a class="more" href="/tr/disk-temizleme/">Sıradaki: Disk ve Temizlik</a>
-        </div>
-      </div>
+      <p class="note mn-compute__note wrap">Değerler örnektir. Fanlar, pil ve enerji kullanımı <a href="/tr/guc-merkezi/">Güç Merkezi sayfasında</a>.</p>
     </section>
     <nav class="next" aria-label="Sıradaki: Mac’in">
       <a class="next__card t-benchmark" href="/tr/performans/">

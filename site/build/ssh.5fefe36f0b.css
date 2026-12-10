@@ -1,0 +1,150 @@
+/* Generated from site-src/styles/65-ssh.css by scripts/site/build-changelog.py; edit that, not this. */
+/* ---- page: SSH Manager --------------------------------------------------------------------------------------- */
+/* Everything here is prefixed sh-. Two pinned scenes (Edit, New Mac) and one pass-through scrub (jump chain), each
+   drawn finished first; the moving version runs only under .js, with motion welcome and a window wide and tall
+   enough to pin. The page colour is --tint (fills) and --tint-ink (text). */
+
+.sh-chain { --p: 1; }
+@media (prefers-reduced-motion: no-preference) { .js .sh-chain { --p: 0; } }
+
+.sh-btn {
+  display: inline-flex; align-items: center; min-height: 26px; padding: 0 12px; border-radius: var(--radius-xs);
+  background: var(--surface-2); color: var(--fg); font-size: 13px; font-weight: 500; white-space: nowrap;
+}
+.sh-btn--tint { background: var(--surface); color: var(--tint-ink); box-shadow: inset 0 0 0 1px var(--tint); }
+
+/* ==== Edit: one line changes, the rest is the same bytes ======================================================= */
+
+.sh-edit { --scene-length: 300vh; }
+.sh-edit .scene__stage { padding-block: var(--section-pad); }
+.sh-edit__layout { width: var(--content); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+.sh-edit__text .intro { margin-top: 20px; }
+.sh-review { margin-top: 28px; padding: 16px 20px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
+.sh-review__title { font-size: 15px; font-weight: 600; }
+.sh-diff { margin-top: 10px; padding: 8px 0; border-radius: var(--radius-s); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow-x: auto; }
+.sh-diff__line { display: flex; align-items: baseline; gap: 10px; padding: 1px 12px; font-size: 13px; line-height: 1.6; white-space: pre; }
+.sh-diff__mark { width: 1ch; font-family: var(--mono); color: var(--fg-2); }
+.sh-diff__line--del { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.sh-diff__line--add { background: color-mix(in srgb, var(--safe) 14%, transparent); }
+.sh-diff__line--del .sh-diff__mark { color: var(--danger); }
+.sh-diff__line--add .sh-diff__mark { color: var(--safe); }
+.sh-review__foot { margin-top: 10px; }
+
+.sh-file { padding: 4px 0 0; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); overflow: hidden; }
+.sh-file__head { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 13px; }
+.sh-file__head svg { width: 18px; height: 18px; fill: none; stroke: var(--fg-2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sh-file__count { margin-left: auto; color: var(--fg-2); font-family: var(--font); }
+.sh-lines { padding: 8px 0; }
+.sh-line { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; min-height: 28px; padding-right: 16px; font-size: 14px; }
+.sh-line code { font-size: 14px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.sh-line__no { padding-right: 14px; text-align: right; color: var(--fg-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sh-line--note code { color: var(--fg-2); }
+.sh-line__tag { padding: 0 8px; border-radius: var(--radius-xs); font-size: 12px; font-weight: 600; color: var(--fg-2); background: var(--surface-2); }
+.sh-line--changed { background: color-mix(in srgb, var(--tint) 13%, transparent); }
+.sh-line--changed::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--tint); transform-origin: 50% 50%; }
+.sh-line--changed .sh-line__tag { color: var(--tint-ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--tint); }
+.sh-line__code { display: grid; }
+.sh-port { grid-area: 1 / 1; }
+.sh-port--old { opacity: 0; }
+.sh-file__foot { padding: 12px 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--fg-2); }
+.sh-file__foot b { color: var(--fg); font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 760px) {
+  .js .sh-edit .scene__stage { padding-block: var(--chrome-h) 0; }
+  .js .sh-edit__layout { --k: clamp(0, (var(--p) - .2) / .1, 1); }
+  .js .sh-port--old { opacity: calc(1 - var(--k)); }
+  .js .sh-port--new { opacity: var(--k); }
+  .js .sh-line--changed { background: transparent; }
+  .js .sh-line--changed::before, .js .sh-line--changed .sh-line__tag { opacity: var(--k); }
+  .js .sh-line--changed::after { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--tint) 13%, transparent); opacity: var(--k); }
+  .js .sh-line--changed { z-index: 0; isolation: isolate; }
+  .js .sh-review { --r: clamp(0, (var(--p) - .42) / .1, 1); opacity: var(--r); transform: translateY(calc((1 - var(--r)) * 20px)); }
+  .js .sh-line__tag--kept { opacity: clamp(0, (var(--p) - .72) / .1, 1); }
+}
+@media (max-width: 1068px), (max-height: 759px) {
+  .js .sh-edit { --p: 1 !important; height: auto; }
+  .js .sh-edit .scene__stage { position: relative; height: auto; overflow: visible; padding-block: var(--section-pad); }
+  .js .sh-edit .scene__stage > .layer { grid-area: auto; }
+}
+@media (max-width: 1068px) { .sh-edit__layout, .sh-move__layout { grid-template-columns: minmax(0, 1fr); gap: 48px; } }
+@media (max-width: 734px) { .sh-line code { font-size: 13px; } .sh-line { grid-template-columns: 32px minmax(0, 1fr) auto; padding-right: 10px; } }
+
+/* ==== Test: the jump chain =================================================================================== */
+
+.sh-chain { padding: 28px; }
+.sh-chain__title { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600; }
+.sh-chain__hops { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 0; margin-top: 24px; }
+.sh-hop { display: flex; align-items: center; }
+.sh-hop + .sh-hop::before { content: ""; width: 40px; height: 2px; margin: 0 10px; border-radius: 1px; background: var(--art-3); }
+.sh-hop__name {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: var(--radius-s); background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line); font-size: 15px;
+}
+.sh-hop__ok { width: 20px; height: 20px; margin-left: 8px; fill: none; stroke: var(--safe); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.sh-hop--2 .sh-hop__ok { --k: clamp(0, (var(--p) - .3) / .1, 1); }
+.sh-hop--3 .sh-hop__ok { --k: clamp(0, (var(--p) - .48) / .1, 1); }
+.sh-hop__ok { opacity: var(--k, 1); transform: scale(calc(.6 + .4 * var(--k, 1))); }
+.sh-chain__quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+@media (max-width: 734px) { .sh-hop + .sh-hop::before { width: 20px; margin: 0 6px; } .sh-chain { padding: 22px; } }
+
+/* ==== Keys and safety ========================================================================================= */
+
+.sh-points { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px; margin-top: 72px; }
+.sh-points svg { width: 32px; height: 32px; margin-bottom: 16px; fill: none; stroke: var(--tint-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sh-points h3 { font-size: 19px; line-height: 1.25; font-weight: 600; }
+.sh-points p { margin-top: 8px; color: var(--fg-2); font-size: 15px; line-height: 1.45; }
+.sh-keys__note { margin-top: 48px; }
+@media (max-width: 1068px) { .sh-points { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 734px) { .sh-points { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
+
+/* ==== New Mac: backup, restore, the report ticks ============================================================== */
+
+.sh-move { --scene-length: 340vh; }
+.sh-move .scene__stage { padding-block: var(--section-pad); }
+.sh-move__layout { width: var(--content); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+.sh-move__text .intro { margin-top: 20px; }
+.sh-move__text .note { margin-top: 20px; }
+.sh-steps { display: grid; gap: 8px; margin-top: 24px; }
+.sh-step { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 0; font-size: 16px; font-weight: 600; }
+.sh-step::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: var(--tint); transform-origin: 0 50%; transform: scaleX(var(--s, 1)); }
+.sh-step::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: var(--line); }
+.sh-step::after { z-index: 1; }
+.sh-step__no {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius-xs); background: var(--surface-2); color: var(--tint-ink); box-shadow: inset 0 0 0 1px var(--tint);
+  font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.sh-move__visual { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.sh-card__head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.sh-card__head svg { width: 20px; height: 20px; fill: none; stroke: var(--fg-2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sh-backup { padding: 16px 20px; }
+.sh-files { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; margin-top: 10px; }
+.sh-file-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; font-size: 14px; }
+.sh-file-row svg, .sh-tick svg { width: 16px; height: 16px; fill: none; stroke: var(--safe); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.sh-report { padding: 16px 20px 12px; }
+.sh-sec { margin-top: 12px; }
+.sh-sec__title { font-size: 13px; font-weight: 600; color: var(--fg-2); }
+.sh-row { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; font-size: 14px; line-height: 1.4; }
+.sh-tick { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: color-mix(in srgb, var(--safe) 16%, transparent); }
+.sh-tick--lock svg { stroke: var(--tint-ink); width: 14px; height: 14px; stroke-width: 2.2; }
+.sh-tick--lock { background: color-mix(in srgb, var(--tint) 16%, transparent); }
+.sh-move__sample { width: var(--content); margin-top: 16px; }
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 760px) {
+  .js .sh-move .scene__stage { padding-block: var(--chrome-h) 0; }
+  .js .sh-move__layout { align-self: center; }
+  .js .sh-move__sample { display: none; }
+  .js .sh-step--1 { --s: clamp(0, (var(--p) - .04) / .08, 1); }
+  .js .sh-step--2 { --s: clamp(0, (var(--p) - .34) / .08, 1); }
+  .js .sh-step--3 { --s: clamp(0, (var(--p) - .5) / .08, 1); }
+  .js .sh-file-row svg { --k: clamp(0, (var(--p) - .08 - var(--n, 0) * .055) / .05, 1); opacity: var(--k); transform: scale(calc(.5 + .5 * var(--k))); }
+  .js .sh-report { --r: clamp(0, (var(--p) - .34) / .08, 1); opacity: var(--r); transform: translateY(calc((1 - var(--r)) * 24px)); }
+  .js .sh-tick svg { --k: clamp(0, (var(--p) - .46 - var(--n, 0) * .065) / .05, 1); opacity: var(--k); transform: scale(calc(.5 + .5 * var(--k))); }
+}
+.sh-file-row--2 { --n: 1; } .sh-file-row--3 { --n: 2; } .sh-file-row--4 { --n: 3; }
+.sh-row--2 { --n: 1; } .sh-row--3 { --n: 2; } .sh-row--4 { --n: 3; } .sh-row--5 { --n: 4; } .sh-row--6 { --n: 5; } .sh-row--7 { --n: 6; }
+@media (max-width: 1068px), (max-height: 759px) {
+  .js .sh-move { --p: 1 !important; height: auto; }
+  .js .sh-move .scene__stage { position: relative; height: auto; overflow: visible; padding-block: var(--section-pad); }
+  .js .sh-move .scene__stage > .layer { grid-area: auto; }
+}
+@media (max-width: 734px) { .sh-files { grid-template-columns: minmax(0, 1fr); } }

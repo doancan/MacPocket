@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ekran ve Ses · MacPocket</title>
-  <meta name="description" content="macOS’un gizlediği ekran modları, harici monitörler için parlaklık tuşları, ekran görüntüsü, kayıt ve her uygulamaya ayrı ses.">
+  <meta name="description" content="macOS’un gizlediği ekran modları, harici monitörler için parlaklık tuşları, ekran görüntüsü, kayıt, ekrandan metin alma ve her uygulamaya ayrı ses.">
   <meta name="robots" content="max-image-preview:large">
   <meta name="theme-color" content="#F4F5F8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121317" media="(prefers-color-scheme: dark)">
@@ -19,7 +19,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MacPocket">
   <meta property="og:title" content="Ekran ve Ses · MacPocket">
-  <meta property="og:description" content="macOS’un gizlediği ekran modları, harici monitörler için parlaklık tuşları, ekran görüntüsü, kayıt ve her uygulamaya ayrı ses.">
+  <meta property="og:description" content="macOS’un gizlediği ekran modları, harici monitörler için parlaklık tuşları, ekran görüntüsü, kayıt, ekrandan metin alma ve her uygulamaya ayrı ses.">
   <meta property="og:url" content="https://macpocket.app/tr/araclar/ekran-ses/">
   <meta property="og:image" content="https://macpocket.app/assets/overview-tr-light.png">
   <meta property="og:image:width" content="2000">
@@ -28,11 +28,12 @@
   <meta property="og:locale" content="tr_TR">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Ekran ve Ses · MacPocket">
-  <meta name="twitter:description" content="macOS’un gizlediği ekran modları, harici monitörler için parlaklık tuşları, ekran görüntüsü, kayıt ve her uygulamaya ayrı ses.">
+  <meta name="twitter:description" content="macOS’un gizlediği ekran modları, harici monitörler için parlaklık tuşları, ekran görüntüsü, kayıt, ekrandan metin alma ve her uygulamaya ayrı ses.">
   <meta name="twitter:image" content="https://macpocket.app/assets/overview-tr-light.png">
   <script src="/build/js.07e9e867f8.js"></script>
   <link rel="stylesheet" href="/build/style.2193334530.css">
-  <script src="/build/core.3392f3f637.js" defer></script>
+  <link rel="stylesheet" href="/build/tools-display-sound.7eef350a18.css">
+  <script src="/build/core.6f5f45bb41.js" defer></script>
 </head>
 <body class="page-tools-display-sound t-tools-display-sound">
   <svg class="sprite" aria-hidden="true" focusable="false"><symbol id="i-applications" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><circle cx="17" cy="17" r="3.5"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-benchmark" viewBox="0 0 24 24"><path d="M4.6 18a9 9 0 1 1 14.8 0"/><path d="M12 14l4.2-4.6"/><circle cx="12" cy="14" r="1.6"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-developer" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></symbol><symbol id="i-disk-cleaner" viewBox="0 0 24 24"><path d="M10 3.5l1.7 4.6 4.6 1.7-4.6 1.7L10 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M17.5 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></symbol><symbol id="i-disk-manager" viewBox="0 0 24 24"><path d="M5 9.5 7 5.5h10l2 4"/><rect x="3" y="9.5" width="18" height="9" rx="2.4"/><path d="M7 14h.01M10.5 14h.01"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><path d="M2.5 12.5h4l2.2-6 4.3 12 3-8.5 1.8 2.5h3.7"/></symbol><symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 2.6 4 5.6 4 9s-1.2 6.4-4 9M12 3c-2.8 2.6-4 5.6-4 9s1.2 6.4 4 9"/></symbol><symbol id="i-power" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13.5h6.5L10.5 21.5 19 10.5h-6.5z"/></symbol><symbol id="i-space-map" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="17" rx="2.4"/><path d="M11 3.5v17M11 12h10M16 12v8.5"/></symbol><symbol id="i-ssh" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></symbol><symbol id="i-stats-bar" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M3 9h18"/><path d="M13.5 6.8h.01M16 6.8h.01M18.5 6.8h.01"/></symbol><symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 20l7.4-7.4"/><path d="M15 3.6a5 5 0 0 0-4.1 6.9l-1.6 1.6 2.6 2.6 1.6-1.6a5 5 0 0 0 6.9-4.1l-3.1 1-2.3-2.3z"/></symbol><symbol id="i-tools-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="11" height="8" rx="2"/><rect x="16" y="4" width="5" height="8" rx="1.6"/><rect x="3" y="14.5" width="18" height="5.5" rx="2"/></symbol><symbol id="i-tools-display-sound" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12.5" rx="2.4"/><path d="M10.2 8.2v5l4.3-2.5z"/><path d="M8 20.5h8"/></symbol><symbol id="i-tools-input-devices" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.4"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/></symbol><symbol id="i-tools-system" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></symbol></svg>
@@ -72,7 +73,7 @@
           <li><a href="/tr/disk-yoneticisi/"><span class="ptile ptile--sm t-disk-manager" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-disk-manager"/></svg></span><span class="menu__text"><span class="menu__name">Disk Yöneticisi</span><span class="menu__blurb">Sürücüler, SSD sağlığı ve güvenli çıkarma</span></span></a></li>
           <li><a href="/tr/disk-temizleme/"><span class="ptile ptile--sm t-disk-cleaner" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-disk-cleaner"/></svg></span><span class="menu__text"><span class="menu__name">Disk Temizleyici</span><span class="menu__blurb">Sistem Verisi, kalem kalem</span></span></a></li>
           <li><a href="/tr/alan-haritasi/"><span class="ptile ptile--sm t-space-map" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-space-map"/></svg></span><span class="menu__text"><span class="menu__name">Alan Haritası</span><span class="menu__blurb">Bir klasörü ya da diski ne dolduruyor</span></span></a></li>
-          <li><a href="/tr/uygulamalar/"><span class="ptile ptile--sm t-applications" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-applications"/></svg></span><span class="menu__text"><span class="menu__name">Uygulamalar</span><span class="menu__blurb">Tamamen kaldır, gerisini güncel tut</span></span></a></li>
+          <li><a href="/tr/uygulamalar/"><span class="ptile ptile--sm t-applications" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-applications"/></svg></span><span class="menu__text"><span class="menu__name">Uygulamalar</span><span class="menu__blurb">Tamamen kaldır, güncellemeleri tek listede gör</span></span></a></li>
           <li><a href="/tr/araclar/"><span class="ptile ptile--sm t-tools" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools"/></svg></span><span class="menu__text"><span class="menu__name">Araçlar</span><span class="menu__blurb">Tek aranabilir sayfada 26 araç</span></span></a></li>
           <li class="menu__sub"><a href="/tr/araclar/masaustu/"><span class="ptile ptile--xs t-tools-desktop" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-desktop"/></svg></span><span class="menu__name">Masaüstü ve Verimlilik</span></a></li>
           <li class="menu__sub"><a href="/tr/araclar/ekran-ses/" aria-current="page"><span class="ptile ptile--xs t-tools-display-sound" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-display-sound"/></svg></span><span class="menu__name">Ekran ve Ses</span></a></li>
@@ -99,7 +100,7 @@
   </div>
   </header>
   <nav class="strip t-tools-display-sound" aria-label="Bu sayfada">
-    <div class="strip__in"><ul class="strip__tabs"><li><a href="/tr/araclar/">Araçlar</a></li><li><a href="/tr/araclar/masaustu/">Masaüstü ve Verimlilik</a></li><li><a href="/tr/araclar/ekran-ses/" aria-current="page">Ekran ve Ses</a></li><li><a href="/tr/araclar/giris-aygitlar/">Giriş ve Aygıtlar</a></li><li><a href="/tr/araclar/sistem-bakim/">Sistem ve Bakım</a></li></ul></div>
+    <div class="strip__in"><ul class="strip__tabs"><li><a href="/tr/araclar/">Araçlar</a></li><li><a href="/tr/araclar/masaustu/">Masaüstü ve Verimlilik</a></li><li><a href="/tr/araclar/ekran-ses/" aria-current="page">Ekran ve Ses</a></li><li><a href="/tr/araclar/giris-aygitlar/">Giriş ve Aygıtlar</a></li><li><a href="/tr/araclar/sistem-bakim/">Sistem ve Bakım</a></li></ul><ul class="strip__links"><li><a href="#volume-mixer">Ses Mikseri</a></li><li><a href="#grab-from-screen">Ekrandan Al</a></li><li><a href="#displays">Ekranlar ve yakalama</a></li></ul></div>
   </nav>
   <main id="main">
     <header class="phead t-tools-display-sound" id="top">
@@ -108,8 +109,88 @@
       <h1 class="phead__title">Ekranlar ve ses klavyeden</h1>
       <p class="phead__intro">macOS’un gizlediği ekran modları, harici monitörler için parlaklık tuşları, ekran görüntüsü, kayıt ve her uygulamaya ayrı ses.</p>
     </header>
-    <section class="section">
-      <div class="wrap"><p class="body">Taslak.</p></div>
+    <section class="section tl-mix" id="volume-mixer" aria-labelledby="tl-mix-title">
+      <div class="wrap tl-mix__in">
+        <div class="tl-head">
+          <h2 class="headline" id="tl-mix-title">Her uygulamaya ayrı ses</h2>
+          <p class="intro"><strong>Ses Mikseri</strong> her uygulamaya kendi ses düzeyini ve kendi çıkış aygıtını verir. Birini sustur ya da kısık olanı %150’ye kadar yükselt. Kurulacak ses sürücüsü yok; ses bellekte işlenir, asla kaydedilmez.</p>
+        </div>
+        <div class="tl-crop tl-mix__crop"><picture data-crop><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="/assets/mixer-apps-tr-dark-760.avif 760w, /assets/mixer-apps-tr-dark-1520.avif 1520w" sizes="(max-width: 734px) 760px, (max-width: 1120px) 87.5vw, 760px"><source type="image/avif" srcset="/assets/mixer-apps-tr-light-760.avif 760w, /assets/mixer-apps-tr-light-1520.avif 1520w" sizes="(max-width: 734px) 760px, (max-width: 1120px) 87.5vw, 760px"><source media="(prefers-color-scheme: dark)" srcset="/assets/mixer-apps-tr-dark.png"><img src="/assets/mixer-apps-tr-light.png" width="760" height="506" alt="MacPocket’te Ses Mikseri: Sound Lab %65’te, sistem varsayılanı çıkışta; Podcast Player %130’a yükseltilmiş, kulaklıkta; Video Call %100’de ve susturulmuş; Media Viewer sessiz, %100’de." loading="lazy" decoding="async"></picture></div>
+      </div>
+    </section>
+
+    <section class="section alt tl-grab" id="grab-from-screen" aria-labelledby="tl-grab-title">
+      <div class="split wrap">
+        <div class="lockup">
+          <h2 class="headline" id="tl-grab-title">Bir kez seç, gerekeni al</h2>
+          <p class="intro"><strong>Ekrandan Al</strong> seçtiğin alandaki yazıyı Türkçe ve İngilizce okur, QR kodlarını ve barkodları çözer, bir rengi HEX, RGB, HSL ya da SwiftUI olarak alır. Hepsi bu Mac’te olur, her birinin kendi kısayolu var.</p>
+        </div>
+        <div class="tl-grab__stage" data-scrub aria-hidden="true">
+          <div class="card tl-grab__screen">
+            <p class="tl-grab__kicker">Bahar konseri</p>
+            <p class="tl-grab__line">Cumartesi 19.30, B Salonu</p>
+            <div class="tl-grab__row">
+              <svg class="tl-grab__qr" viewBox="-1 -1 19 19"><path fill-rule="evenodd" d="M0 0h7v7h-7zM1 1v5h5v-5zM2 2h3v3h-3zM10 0h7v7h-7zM11 1v5h5v-5zM12 2h3v3h-3zM0 10h7v7h-7zM1 11v5h5v-5zM2 12h3v3h-3zM7 0h1v1h-1zM8 0h1v1h-1zM7 1h1v1h-1zM9 1h1v1h-1zM7 2h1v1h-1zM9 2h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM7 4h1v1h-1zM9 4h1v1h-1zM7 5h1v1h-1zM8 6h1v1h-1zM0 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1zM10 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM14 7h1v1h-1zM16 7h1v1h-1zM0 8h1v1h-1zM3 8h1v1h-1zM6 8h1v1h-1zM11 8h1v1h-1zM13 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM1 9h1v1h-1zM6 9h1v1h-1zM15 9h1v1h-1zM10 10h1v1h-1zM11 10h1v1h-1zM13 10h1v1h-1zM15 10h1v1h-1zM16 10h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM13 11h1v1h-1zM14 11h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM14 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM7 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM13 13h1v1h-1zM10 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM7 15h1v1h-1zM9 15h1v1h-1zM10 15h1v1h-1zM11 15h1v1h-1zM12 15h1v1h-1zM13 15h1v1h-1zM14 15h1v1h-1zM15 15h1v1h-1zM16 15h1v1h-1zM7 16h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM12 16h1v1h-1zM13 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1z"/></svg>
+              <span class="tl-grab__swatch"></span>
+            </div>
+            <span class="tl-grab__sel"></span>
+          </div>
+          <ul class="tl-grab__out">
+            <li class="tl-grab__res tl-grab__res--1"><b>Metni oku</b><span>Bahar konseri. Cumartesi 19.30, B Salonu</span></li>
+            <li class="tl-grab__res tl-grab__res--2"><b>QR kodunu oku</b><span>https://example.com/tickets</span></li>
+            <li class="tl-grab__res tl-grab__res--3"><b>Renk al</b><span><i class="tl-grab__dot"></i>HEX #D9467A</span></li>
+          </ul>
+        </div>
+        <p class="visually-hidden">Animasyon: ekrandaki bir afişin üzerine seçim çerçevesi çizilir. Üç sonuç belirir: okunan metin, “Bahar konseri. Cumartesi 19.30, B Salonu”; QR kodundan çözülen bağlantı, https://example.com/tickets; ve afişin pembe rengi, HEX #D9467A.</p>
+      </div>
+    </section>
+
+    <section class="section tl-disp" id="displays" aria-labelledby="tl-disp-title">
+      <div class="wrap">
+        <div class="tl-head">
+          <h2 class="headline" id="tl-disp-title">Ekranlar, yakalamalar ve çıkışlar</h2>
+          <p class="intro">Masandaki ekranlar ve onlardan gelen ses için altı araç daha.</p>
+        </div>
+      </div>
+      <ul class="tl-bento wrap">
+        <li class="card tl-bt tl-bt--wide" id="display-settings">
+          <div class="tl-bt__art tl-res" aria-hidden="true">
+            <p class="tl-res__row"><span>2560 × 1440</span><span class="tl-res__tag">HiDPI</span></p>
+            <p class="tl-res__row is-on"><span>2304 × 1296</span><span class="tl-res__tag">HiDPI</span></p>
+            <p class="tl-res__row"><span>1920 × 1080</span></p>
+            <p class="tl-res__confirm"><b>15 sn</b> içinde onaylanmazsa önceki ayara döner</p>
+          </div>
+          <h3>Ekran Ayarları</h3>
+          <p>Çözünürlük, yenileme hızı, ana ekran ve yansıtma; gizli keskin HiDPI modları dahil. Yeni bir mod, korumazsan 15 saniyede geri alınır.</p>
+        </li>
+        <li class="card tl-bt" id="display-brightness">
+          <div class="tl-bt__art tl-bright" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/></svg><span class="tl-bright__bar"><i></i></span></div>
+          <h3>Ekran Parlaklığı</h3>
+          <p>Parlaklık tuşları harici monitörlerde de çalışır: DDC ile gerçek arka ışık, desteklemeyen ekranlarda yazılımsal karartma.</p>
+        </li>
+        <li class="card tl-bt" id="screenshot">
+          <div class="tl-bt__art tl-shot" aria-hidden="true"><span class="tl-shot__frame"><span class="tl-shot__arrow"></span><span class="tl-shot__pix"></span></span></div>
+          <h3>Ekran Görüntüsü</h3>
+          <p>Alan, pencere ya da tam ekran. Önizlemeden kopyala, kaydet ya da sürükle; ok, vurgulayıcı, pikselleştirme ve metinle işaretle ya da ekrana sabitle.</p>
+        </li>
+        <li class="card tl-bt" id="screen-recording">
+          <div class="tl-bt__art tl-rec" aria-hidden="true"><span class="tl-rec__pill"><i></i>0:42</span><span class="tl-rec__src">Sistem sesi · Mikrofon</span></div>
+          <h3>Ekran Kaydı</h3>
+          <p>Ekranı sistem sesi ve mikrofonla birlikte kaydet. Kısayolla başlat, göstergeden durdur.</p>
+        </li>
+        <li class="card tl-bt" id="sound-output">
+          <div class="tl-bt__art tl-out" aria-hidden="true">
+            <p class="tl-out__row">MacBook Pro Hoparlörleri</p><p class="tl-out__row is-on">Kulaklık</p><p class="tl-out__row">Studio Display</p>
+          </div>
+          <h3>Ses Çıkışı</h3>
+          <p>Hoparlör, kulaklık ve monitör arasında kısayolla geç. Kulaklık ayrılınca ses kendiliğinden kısılır.</p>
+        </li>
+        <li class="card tl-bt tl-bt--full" id="screen-cleaning-mode">
+          <div class="tl-bt__art tl-clean" aria-hidden="true"><span>Çıkmak için Escape’e bas ya da 2 saniye basılı tut</span></div>
+          <h3>Ekran Temizleme Modu</h3>
+          <p>Ekranları kısa süre karart ve sil; sen çıkana kadar MacPocket içindeki yanlış girişler engellenir.</p>
+        </li>
+      </ul>
     </section>
     <nav class="next" aria-label="Sıradaki: Bakım">
       <a class="next__card t-tools-input-devices" href="/tr/araclar/giris-aygitlar/">

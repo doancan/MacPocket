@@ -58,6 +58,8 @@ main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, 
 .window__group { margin: 1em 0 .35em .5em; color: var(--win-fg-2); font-size: .78em; font-weight: 600; }
 .window__item { display: flex; align-items: center; gap: .6em; height: 2.15em; padding: 0 .5em; border-radius: .5em; }
 .window__item.is-selected { background: var(--win-fill); }
+/* The tile colours of the app's Overview (OverviewView.swift, "Tile colours"). */
+.i-monitor { --icon: #00a6c8; } .i-yellow { --icon: #ffcc00; } .i-raspberry { --icon: #c9509f; } .i-mint { --icon: #00c7be; }
 .app-icon { display: inline-grid; place-items: center; width: 1.55em; height: 1.55em; border-radius: .38em; background: var(--icon, #0a84ff); flex: none; }
 .app-icon svg { width: 68%; height: 68%; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .window__main { padding: 2em 2.2em 1.6em; display: grid; grid-template-rows: auto 1fr; gap: 1.6em; min-width: 0; }
@@ -65,23 +67,23 @@ main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, 
 .window__head .app-icon { width: 3.2em; height: 3.2em; border-radius: .8em; }
 .window__title { font-size: 1.75em; font-weight: 700; line-height: 1.1; }
 .window__subtitle { color: var(--win-fg-2); font-size: .92em; }
-.window__badge { margin-left: auto; padding: .35em .8em; border-radius: 980px; background: rgba(52, 199, 89, .14); color: var(--win-good); font-size: .78em; font-weight: 600; white-space: nowrap; }
+.window__badge { margin-left: auto; padding: .35em .8em; border-radius: var(--radius-xs); background: rgba(52, 199, 89, .14); color: var(--win-good); font-size: .78em; font-weight: 600; white-space: nowrap; }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 1.1em; min-height: 0; }
 .tile {
   display: grid; grid-template-rows: auto auto auto 1fr; padding: 1.05em 1.15em; border-radius: .95em; min-width: 0;
   background: var(--win-tile); box-shadow: 0 0 0 .07em var(--win-edge); overflow: hidden;
 }
 .tile__head { display: flex; align-items: center; gap: .55em; font-weight: 600; font-size: .98em; white-space: nowrap; }
-.tile__head::after { content: "›"; color: var(--win-fg-2); }
 .tile__value { margin-top: .75em; font-size: 2.2em; font-weight: 500; line-height: 1.05; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tile__sub { margin-top: .2em; color: var(--win-fg-2); font-size: .8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile__sub { margin-top: .2em; color: var(--win-fg-2); font-size: .8em; line-height: 1.25; }
 .tile__foot { align-self: end; min-height: 0; }
 .tile__spark { width: 100%; height: 2.4em; fill: none; stroke-width: 2; }
-.tile__bar { height: .5em; border-radius: 980px; background: var(--win-fill); overflow: hidden; }
+.tile__bar { height: .5em; border-radius: var(--radius-xs); background: var(--win-fill); overflow: hidden; }
 .tile__bar i { display: block; height: 100%; border-radius: inherit; background: #30d158; }
 .tile__bar--57 i { width: 57%; }
 .tile__bar--87 i { width: 87%; background: #ff9f0a; }
-.tile__caption { margin-top: .45em; color: var(--win-fg-2); font-size: .72em; display: flex; justify-content: space-between; }
+.tile__bar--wifi i { width: 72%; background: #30b0c7; }
+.tile__caption { margin-top: .45em; color: var(--win-fg-2); font-size: .72em; line-height: 1.25; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .6em; }
 .tile__chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35em; }
 .tile__chips i, .tile__buttons i {
   display: grid; place-items: center; height: 2em; border-radius: .5em; background: var(--win-fill);
@@ -91,7 +93,7 @@ main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, 
 .tile__buttons--one { grid-template-columns: 1fr; }
 .tile__switches { display: grid; gap: .4em; font-size: .78em; }
 .tile__switches span { display: flex; justify-content: space-between; align-items: center; }
-.tile__switches b { width: 2.3em; height: 1.3em; border-radius: 980px; background: var(--art-3); }
+.tile__switches b { width: 2.3em; height: 1.3em; border-radius: .65em; background: var(--art-3); }
 .tile__switches b.on { background: #0a84ff; }
 .tile__dash { display: block; width: 1.2em; height: .18em; margin: 1em 0 .4em; border-radius: 1px; background: var(--win-fg); }
 
@@ -181,11 +183,12 @@ main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, 
 @media (max-width: 520px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Chapters: one question per card, each answered by a page of the site. */
+.chapters .gallery__controls { margin-bottom: 20px; }
 .chapters__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px 80px; width: var(--content); margin: 0 auto 48px; }
 .chapters__head .intro { max-width: 30em; }
 .chapter {
-  position: relative; display: grid; grid-template-rows: auto 1fr; width: clamp(300px, 30vw, 400px); border-radius: var(--radius-l);
-  background: var(--surface); overflow: hidden;
+  position: relative; display: grid; grid-template-rows: auto 1fr; width: clamp(300px, 30vw, 400px); border-radius: var(--radius-m);
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); overflow: hidden;
 }
 .chapter__visual { height: 260px; display: grid; place-items: center; background: var(--art-bg); }
 .chapter__visual svg { width: 100%; height: 100%; }
@@ -198,8 +201,6 @@ main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, 
 @supports selector(:has(*)) { .chapter__question a:focus-visible { outline: none; } }
 .chapter:has(a:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .chapter__page { margin-top: 6px; font-size: 14px; color: var(--fg-3); }
-.chapter__page--pending { color: var(--fg-3); }
-.chapter__page a::after { content: " ›"; }
 
 /* Mini loops (SVG). Classes name what moves; every loop is transform and opacity only. */
 .mini-text { font-family: var(--font); font-size: 13px; fill: var(--art-ink-2); letter-spacing: 0; }
@@ -231,20 +232,18 @@ main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, 
 
 /* Trust, what's new and the download close the page, in the light theme. */
 .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; width: var(--content); margin: 64px auto 0; }
-.fact { padding: 32px 28px; border-radius: var(--radius-m); background: var(--surface); }
+.fact { padding: 32px 28px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
 .fact h3 { font-size: 21px; line-height: 1.2; font-weight: 600; }
 .fact p { margin-top: 10px; color: var(--fg-2); font-size: 17px; }
-.fact svg { width: 36px; height: 36px; margin-bottom: 20px; fill: none; stroke: var(--link); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fact svg { width: 36px; height: 36px; margin-bottom: 20px; fill: none; stroke: var(--tint-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 1068px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .facts { grid-template-columns: 1fr; } }
 
 .highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; width: var(--content); margin: 56px auto 0; }
-.highlights li { display: grid; align-content: start; gap: 8px; padding: 28px; border-radius: var(--radius-m); background: var(--surface); }
+.highlights li { display: grid; align-content: start; gap: 8px; padding: 28px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
 .highlights strong { font-size: 19px; font-weight: 600; }
 .highlights span { color: var(--fg-2); }
 
-
-/* ==== Changelog and 404 ======================================================================================= */
 
 /* Where each tool tile starts before it snaps into the grid */
 .mini-tools .s1 { --sx: -70px; --sy: -24px; --sr: -18deg; } .mini-tools .s2 { --sx: 10px; --sy: -30px; --sr: 12deg; }
@@ -253,3 +252,24 @@ main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, 
 .mini-tools .s7 { --sx: -60px; --sy: 28px; --sr: 14deg; } .mini-tools .s8 { --sx: -6px; --sy: 34px; --sr: 22deg; }
 .mini-tools .s9 { --sx: 70px; --sy: 30px; --sr: -8deg; }
 .mini-tools g { transform-box: fill-box; transform-origin: center; }
+
+/* Features: the app's three sidebar groups as bands, each page as a row with its icon tile. */
+.fx__bands { display: grid; gap: 20px; margin-top: 64px; }
+.fx__band { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 8px 24px; align-items: start; padding: 24px; }
+.fx__group { padding-top: 12px; color: var(--fg-2); font-size: 14px; font-weight: 600; }
+.fx__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 4px 16px; align-items: start; }
+.fx__row { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 12px; border-radius: var(--radius-s); color: var(--fg); }
+.fx__row:hover { background: var(--surface-2); text-decoration: none; }
+.fx__text { display: grid; gap: 1px; min-width: 0; }
+.fx__name { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.fx__blurb { color: var(--fg-2); font-size: 14px; line-height: 1.35; }
+.fx__subs { display: flex; flex-wrap: wrap; gap: 6px 8px; padding: 0 12px 8px 66px; }
+.fx__sub { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px 0 7px; border-radius: var(--radius-xs); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--fg-2); font-size: 13px; }
+.fx__sub:hover { background: var(--surface-2); color: var(--fg); text-decoration: none; }
+@media (max-width: 900px) { .fx__band { grid-template-columns: minmax(0, 1fr); } .fx__group { padding: 4px 12px 0; } }
+
+/* Lines that keep the old section links of the home page useful. */
+.moved { padding-block: 56px; }
+.moved__list { display: grid; gap: 8px; margin-top: 12px; }
+.moved .title { font-size: 16px; }
+@media (prefers-color-scheme: light) { .window__badge { color: #15692d; } }

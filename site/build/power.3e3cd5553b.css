@@ -1,0 +1,104 @@
+/* Generated from site-src/styles/31-power.css by scripts/site/build-changelog.py; edit that, not this. */
+/* ---- page: Power -------------------------------------------------------------------------------------------- */
+/* Everything here is prefixed pw-. One pinned scene (#keep-awake: a night-long session that Battery protection
+   ends early), drawn finished first; it pins only in wide, tall windows with motion welcome. The rest is static:
+   redrawn tables, crops of the app and a fan card. */
+
+.pw-icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Keep Awake: the charge falls through the night, the session bar grows towards 07:05 and stops at the limit. */
+.pw-awake { --scene-length: 280vh; }
+.pw-awake .scene__stage { padding: var(--section-pad) 0; }
+.pw-awake__layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; width: var(--content); margin-inline: auto; }
+.pw-awake__text > * + * { margin-top: 20px; }
+.pw-awake__foot { max-width: 34em; color: var(--fg-2); }
+.pw-line { --k: clamp(0, (var(--p) - .06) / .56, 1); --r: clamp(0, (var(--p) - .66) / .14, 1); --cut: 62.4%; padding: 24px; min-width: 0; }
+.pw-line__head { display: flex; align-items: center; gap: 14px; }
+.pw-line__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-s); background: var(--tint); color: #fff; }
+.pw-line__icon .pw-icon { width: 24px; height: 24px; }
+.pw-line__state { display: grid; gap: 2px; font-size: 14px; color: var(--fg-2); }
+.pw-line__state b { font-size: 17px; color: var(--fg); }
+.pw-line__chart { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-top: 24px; }
+.pw-line__plot { position: relative; min-width: 0; }
+.pw-line__svg { display: block; width: 100%; height: 150px; overflow: visible; }
+.pw-line__svg path { fill: none; vector-effect: non-scaling-stroke; }
+.pw-line__grid { stroke: var(--line); stroke-width: 1; }
+.pw-line__limit { stroke: var(--danger); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.pw-line__charge { stroke: var(--safe); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+/* The charge line is drawn left to right by a cover in the card colour that shrinks towards the right edge. */
+.pw-line__cover { position: absolute; inset: -4px -4px -4px 0; background: var(--surface); transform-origin: 100% 50%; transform: scaleX(calc(1 - var(--k))); }
+.pw-line__limit-label { position: absolute; right: 0; bottom: 26px; font-size: 12px; font-weight: 600; color: var(--danger); }
+.pw-line__axis { display: flex; flex-direction: column; justify-content: space-between; margin: -6px 0; font-size: 12px; line-height: 16px; color: var(--fg-2); text-align: right; }
+.pw-line__session { position: relative; height: 14px; margin: 18px 46px 0 0; }
+.pw-line__planned { position: absolute; inset: 0; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--tint); opacity: .5; }
+.pw-line__held { position: absolute; top: 0; bottom: 0; left: 0; width: var(--cut); border-radius: 4px; background: var(--tint); transform-origin: 0 50%; transform: scaleX(var(--k)); }
+.pw-line__cut { position: absolute; top: -8px; bottom: -8px; left: var(--cut); width: 2px; background: var(--danger); opacity: var(--r); }
+.pw-line__times { position: relative; height: 18px; margin: 8px 46px 0 0; font-size: 12px; color: var(--fg-2); }
+.pw-line__times li { position: absolute; top: 0; transform: translateX(-50%); }
+.pw-line__times li:nth-child(1) { left: 0; transform: none; } .pw-line__times li:nth-child(2) { left: 22%; }
+.pw-line__times li:nth-child(3) { left: 44%; } .pw-line__times li:nth-child(4) { left: var(--cut); color: var(--danger); font-weight: 600; opacity: var(--r); }
+.pw-line__times li:nth-child(5) { right: 0; left: auto; transform: none; }
+.pw-line__note {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line);
+  font-size: 14px; line-height: 1.4; color: var(--fg-2); opacity: var(--r); transform: translateY(calc((1 - var(--r)) * 10px));
+}
+.pw-line__note .pw-icon { color: var(--danger); }
+.pw-line__note b { display: block; color: var(--fg); }
+@media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 720px) {
+  .js .pw-awake .scene__stage { padding: var(--chrome-h) 0 0; }
+}
+@media (max-width: 1068px), (max-height: 719px) {
+  .js .pw-awake { --p: 1 !important; height: auto; }
+  .js .pw-awake .scene__stage { position: relative; height: auto; overflow: visible; padding: var(--section-pad) 0; }
+  .js .pw-awake .scene__stage > .layer { grid-area: auto; }
+}
+@media (max-width: 1068px) { .pw-awake__layout { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
+
+/* Keep Awake rules and the battery: text beside a crop of the app. */
+.pw-facts { display: grid; gap: 14px; margin-top: 24px; font-size: 16px; line-height: 1.5; color: var(--fg-2); }
+.pw-facts li { padding-left: 16px; box-shadow: inset 3px 0 0 var(--tint); }
+.pw-facts b { color: var(--fg); }
+.pw-rules__link { margin-top: 24px; }
+.pw-crop { min-width: 0; }
+.pw-crop img { width: 100%; height: auto; border-radius: var(--radius-s); box-shadow: 0 0 0 1px var(--line); }
+.pw-crop--awake { justify-self: center; width: min(500px, 100%); }
+.pw-crop figcaption { margin-top: 12px; text-align: center; }
+
+/* Sleep Blockers and Energy Use, redrawn side by side with the same app highlighted. */
+.pw-pair { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px; margin-top: 64px; align-items: start; }
+.pw-table { padding: 20px 20px 12px; min-width: 0; }
+.pw-table__title { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; }
+.pw-table__title .pw-icon { color: var(--tint-ink); }
+.pw-table table { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 14px; }
+.pw-table th, .pw-table td { padding: 10px 8px; text-align: left; vertical-align: top; }
+.pw-table thead th { padding-top: 0; font-size: 12px; font-weight: 400; color: var(--fg-2); border-bottom: 1px solid var(--line); }
+.pw-table tbody tr + tr > * { border-top: 1px solid var(--line); }
+.pw-table tbody th { font-weight: 600; }
+.pw-table small { display: block; font-size: 12px; font-weight: 400; color: var(--fg-2); }
+.pw-row--hit > * { background: color-mix(in srgb, var(--tint) 12%, transparent); }
+.pw-row--hit small { color: var(--fg); }
+.pw-num { text-align: right !important; white-space: nowrap; }
+.pw-sleep__note { margin-top: 24px; }
+@media (max-width: 1068px) { .pw-pair { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 734px) { .pw-hide-s { display: none; } .pw-table th, .pw-table td { padding: 10px 5px; } .pw-pair { margin-top: 48px; } }
+
+/* Fans and the power schedule. */
+.pw-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 64px; }
+.pw-fan, .pw-sched { padding: 24px; }
+.pw-fan__modes { display: inline-flex; gap: 2px; margin-top: 18px; padding: 3px; border-radius: var(--radius-s); background: var(--surface-2); font-size: 13px; color: var(--fg-2); }
+.pw-fan__modes span { padding: 5px 12px; border-radius: 7px; }
+.pw-fan__modes .is-on { background: var(--surface); color: var(--fg); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.pw-fan__curve { display: block; width: 100%; height: auto; margin-top: 18px; }
+.pw-fan__grid { fill: none; stroke: var(--line); }
+.pw-fan__line { fill: none; stroke: var(--tint); stroke-width: 2.5; stroke-linejoin: round; }
+.pw-fan__curve circle { fill: var(--surface); stroke: var(--tint); stroke-width: 2; }
+.pw-fan__curve text { fill: var(--fg-2); font-size: 12px; }
+.pw-fan__status { margin-top: 16px; font-size: 15px; line-height: 1.5; color: var(--fg-2); }
+.pw-fan__caveat { margin-top: 12px; padding: 12px 14px; border-radius: var(--radius-s); background: var(--surface-2); font-size: 14px; line-height: 1.5; color: var(--fg-2); }
+.pw-fan__caveat b { color: var(--fg); }
+.pw-sched__list { display: grid; gap: 16px; margin-top: 18px; }
+.pw-sched__list dt { font-size: 13px; color: var(--fg-2); }
+.pw-sched__list dd { margin-top: 4px; font-size: 16px; font-weight: 600; }
+.pw-fans__note { margin-top: 20px; }
+@media (max-width: 1068px) { .pw-cards { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 734px) { .pw-cards { margin-top: 48px; } }

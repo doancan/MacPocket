@@ -1,0 +1,60 @@
+/* Generated from site-src/styles/23-applications.css by scripts/site/build-changelog.py; edit that, not this. */
+/* ---- page: Applications ------------------------------------------------------------------------------------- */
+
+[data-scrub] { --p: 1; }
+@media (prefers-reduced-motion: no-preference) { .js [data-scrub] { --p: 0; } }
+
+/* Applications: the Uninstaller's plan, leftovers arriving row by row. */
+.plan { min-width: 0; border-radius: var(--radius-m); background: var(--surface); padding: 12px 12px 24px; box-shadow: 0 0 0 1px var(--line); }
+.plan__crop { min-width: 0; }
+.plan__crop img { width: 100%; border-radius: var(--radius-s); }
+.plan__body { padding: 8px 16px 0; }
+.plan__group { margin-top: 18px; font-size: 15px; font-weight: 600; }
+.plan__group span { display: block; font-weight: 400; font-size: 13px; color: var(--fg-2); }
+.plan__row {
+  --k: clamp(0, (var(--p) - .12 - var(--n) * .07) / .18, 1);
+  display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px;
+  opacity: var(--k); transform: translateX(calc((1 - var(--k)) * 32px));
+}
+.plan__row small { display: block; font-size: 12px; color: var(--fg-2); word-break: break-all; }
+.plan__row .num { color: var(--fg-2); white-space: nowrap; }
+.plan__row--1 { --n: 0; } .plan__row--2 { --n: 1; } .plan__row--3 { --n: 2; } .plan__row--4 { --n: 3; } .plan__row--5 { --n: 4; }
+.plan__total { display: flex; justify-content: space-between; margin-top: 16px; font-size: 17px; font-weight: 600; }
+.ap-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin-top: 88px; }
+.ap-points h3 { font-size: 19px; line-height: 1.25; font-weight: 600; }
+.ap-points p { margin-top: 8px; color: var(--fg-2); font-size: 15px; line-height: 1.45; }
+
+/* Updater: three sources, three lines that meet, one list. Scrubbed in passing: sources .05–.35, lines .3–.6,
+   list .55–.75. */
+.up { width: var(--content); margin: 64px auto 0; display: grid; grid-template-columns: minmax(0, 4fr) 96px minmax(0, 7fr); align-items: center; }
+.up-sources { display: grid; gap: 14px; }
+.up-source {
+  --k: clamp(0, (var(--p) - .05 - var(--n) * .08) / .14, 1);
+  padding: 16px 18px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow);
+  opacity: var(--k); transform: translateX(calc((1 - var(--k)) * -20px));
+}
+.up-source h3 { font-size: 16px; font-weight: 600; }
+.up-source p { margin-top: 4px; color: var(--fg-2); font-size: 14px; line-height: 1.45; }
+.up-source--1 { --n: 0; } .up-source--2 { --n: 1; } .up-source--3 { --n: 2; }
+.up-lines { width: 100%; height: 100%; overflow: visible; }
+.up-line { fill: none; stroke: var(--tint); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: calc(1 - clamp(0, (var(--p) - .3) / .3, 1)); }
+.up-list { margin: 0; min-width: 0; opacity: clamp(0, (var(--p) - .55) / .2, 1); }
+.up-list img { width: 100%; border-radius: var(--radius-m); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
+.up-list figcaption { margin-top: 12px; }
+.up-note { margin-top: 40px; text-align: center; }
+@media (max-width: 1068px) {
+  .up { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .up-sources { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .up-lines { display: none; }
+}
+@media (max-width: 734px) { .up-sources, .ap-points { grid-template-columns: minmax(0, 1fr); } .ap-points { gap: 28px; } }
+
+/* Summary: the four cards of the app's Summary. */
+.ap-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 64px; }
+.ap-tile { display: grid; align-content: start; gap: 4px; padding: 20px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
+.ap-tile__name { color: var(--fg-2); font-size: 14px; font-weight: 600; }
+.ap-tile__value { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
+.ap-tile__detail { color: var(--fg-2); font-size: 14px; line-height: 1.45; }
+.ap-sample { margin-top: 16px; text-align: center; }
+@media (max-width: 1068px) { .ap-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 734px) { .ap-summary { grid-template-columns: minmax(0, 1fr); } }
