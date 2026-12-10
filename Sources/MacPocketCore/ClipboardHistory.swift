@@ -350,6 +350,12 @@ public struct ClipboardHistory: Codable, Equatable, Sendable {
         return orphanedImages(after: removed)
     }
 
+    /// The PNG files in `fileNames` (an Images/ listing) that no item references. Other files are never returned.
+    public func unreferencedImageFiles(in fileNames: [String]) -> [String] {
+        let referenced = Set(items.compactMap { if case let .image(image) = $0.content { image.fileName } else { nil } })
+        return fileNames.filter { $0.hasSuffix(".png") && !referenced.contains($0) }.sorted()
+    }
+
     /// Image files referenced by `removed` and by no remaining item.
     private func orphanedImages(after removed: [ClipboardItem]) -> [String] {
         let remaining = Set(items.compactMap { if case let .image(image) = $0.content { image.fileName } else { nil } })
@@ -491,6 +497,12 @@ public struct ClipboardArchive: Sendable {
 
     public func deleteImages(_ fileNames: [String]) {
         for name in fileNames { try? FileManager.default.removeItem(at: imageURL(name)) }
+    }
+
+    /// Deletes stored images that `history` does not reference, such as ones earlier versions kept for excluded apps.
+    public func removeUnreferencedImages(keeping history: ClipboardHistory) {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: imagesDirectory.path) else { return }
+        deleteImages(history.unreferencedImageFiles(in: names))
     }
 
     /// Removes the history file and every stored image.
