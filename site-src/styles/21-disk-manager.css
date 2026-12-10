@@ -68,7 +68,7 @@
 .ej-visual { position: relative; display: grid; gap: 16px; }
 .ej-card { box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
 .ej-fail { display: grid; gap: 10px; }
-.ej-notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-s); background: color-mix(in srgb, var(--review) 12%, transparent); font-size: 13px; line-height: 1.45; color: var(--fg-2); }
+.ej-notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-s); background: color-mix(in srgb, var(--review) 12%, transparent); font-size: 13px; line-height: 1.45; color: var(--fg); }
 .ej-notice b { display: block; color: var(--review); font-weight: 600; }
 .ej-notice svg { flex: none; width: 18px; height: 18px; margin-top: 1px; fill: none; stroke: var(--review); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ej-holders { display: grid; gap: 6px; }

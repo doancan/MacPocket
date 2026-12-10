@@ -36,7 +36,7 @@
 
 /* Colour follows the visitor's system setting, or the scheme chosen in the bar's Appearance menu. The surfaces are a
    measured ramp, so a card always stands off what it sits on (at least 1.15:1 in luminance, plus a 9 % hairline, plus
-   a soft shadow on light cards):
+   a soft shadow on light cards); a raised part inside a card is a smaller step (about 1.1:1) with its own hairline:
      light  neutral, no blue cast: page white, cards #EBEBEE; second sections #EDEDF0 with white cards; raised #F6F6F8
      dark   a soft mid-dark grey, not charcoal: page #202126, second sections #26272D, cards #303138, raised #393A42
    .alt marks a section on the second background, to separate neighbours; --surface-alt is the card colour there. --art-*
@@ -46,12 +46,12 @@
   --bg: #fff; --bg-alt: #ededf0; --surface: #ebebee; --surface-alt: #fff; --surface-2: #f6f6f8;
   --fg: #1b1c20; --fg-2: #5b5c64; --fg-3: #5b5c64; --line: rgba(0, 0, 0, .09); --line-strong: rgba(0, 0, 0, .16);
   --link: #0050e0; --focus: var(--brand); --brand-ink: #0047cc;
-  --safe: #1a7f37; --review: #9a4700; --manual: #5c6270; --danger: #d70015;
-  --card-shadow: 0 1px 1px rgba(20, 24, 40, .04), 0 2px 10px rgba(20, 24, 40, .06);
+  --safe: #18773a; --review: #9a4700; --manual: #5b5c64; --danger: #c80013;
+  --card-shadow: 0 1px 1px rgba(0, 0, 0, .04), 0 2px 10px rgba(0, 0, 0, .06);
   --art-bg: #f4f4f6; --art-1: #e6e6e9; --art-2: #d1d1d6; --art-3: #aeaeb5; --art-ink: #1b1c20; --art-ink-2: #5b5c64;
-  --art-safe: #34c759; --art-review: #ff9500; --art-manual: #a9b0bc; --art-blue: #0a5cff;
+  --art-safe: #34c759; --art-review: #ff9500; --art-manual: #aeaeb5; --art-blue: #0a5cff;
   --bar-bg: rgba(255, 255, 255, .82); --bar-solid: #fff;
-  --ctl-bg: #fff; --ctl-hover: #f5f5f7; --ctl-press: #ebebee; --ctl-ink: #1b1c20; --ctl-ink-2: #4a505c;
+  --ctl-bg: #fff; --ctl-hover: #f5f5f7; --ctl-press: #ebebee; --ctl-ink: #1b1c20; --ctl-ink-2: #4b4c54;
   --ctl-ring: 0 0 0 .5px rgba(0, 0, 0, .14), 0 .5px 1.5px rgba(0, 0, 0, .1);
   --ctl-on-bg: #e6edfd; --ctl-on-ink: #0047cc; --ctl-on-ring: 0 0 0 1px rgba(10, 92, 255, .32);
   --glass: rgba(255, 255, 255, .985); --glass-solid: #fff; --glass-ring: 0 0 0 .5px rgba(0, 0, 0, .16);

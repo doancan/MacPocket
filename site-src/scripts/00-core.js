@@ -126,7 +126,7 @@
         if (!anchor) return null;
         var from = mover.getBoundingClientRect();
         var to = anchor.getBoundingClientRect();
-        return { dx: to.left - from.left, dy: to.top - from.top, s: from.height ? to.height / from.height : 1 };
+        return { dx: to.left - from.left, dy: to.top - from.top, s: from.width ? to.width / from.width : 1 };
       });
       item.el.classList.remove("is-measuring");
       movers.forEach(function (mover, index) {
