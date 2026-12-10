@@ -36,7 +36,7 @@
 
 /* Colour follows the visitor's system setting, or the scheme chosen in the bar's Appearance menu. The surfaces are a
    measured ramp, so a card always stands off what it sits on (at least 1.12:1 in luminance in light, 1.15:1 in dark, plus a 9 % hairline, plus
-   a soft shadow on light cards); a raised part inside a card is a smaller step (about 1.05:1) with its own hairline:
+   a soft shadow on light cards); a raised part inside a card is a smaller step (about 1.07:1) with its own hairline:
      light  neutral, no blue cast: page white, cards #F0F0F2; second sections #F1F1F3 with white cards; raised #F8F8FA
      dark   a soft mid-dark grey, not charcoal: page #202126, second sections #26272D, cards #303138, raised #393A42
    .alt marks a section on the second background, to separate neighbours; --surface-alt is the card colour there. --art-*
@@ -257,9 +257,9 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 
 /* ---- chrome: the bar --------------------------------------------------------------------------------------- */
 /* One bar, drawn as a Mac window's toolbar: a translucent strip the page scrolls under, its controls macOS push
-   buttons (a light fill, a half-pixel ring, a hairline shadow), all 32 px tall so they line up as one row. Features,
-   Privacy and Changelog carry their glyph; where you are (or the open panel) takes the brand's tint. Then GitHub, the
-   Language and Appearance menus, and Download, the only filled button. */
+   buttons (a top-lit fill, a half-pixel ring, an inner highlight), all 32 px tall so they line up as one row. Home,
+   Features, Privacy and Changelog carry their glyph; where you are (or the open panel) takes the brand's tint. Then
+   GitHub and the Language and Appearance menus; on phones the menu button, an icon button like them. */
 
 .bar {
   position: sticky; top: 0; z-index: 120; background: var(--bar-solid); color: var(--ctl-ink); box-shadow: 0 1px 0 var(--line);
@@ -281,7 +281,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px;
   padding: 0 12px 0 10px; border: 0; border-radius: 8px; background: var(--ctl-bg); box-shadow: var(--ctl-ring);
   color: var(--ctl-ink); font: inherit; font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap;
-  cursor: pointer; text-decoration: none; transition: background-color .12s linear, box-shadow .12s linear;
+  cursor: pointer; text-decoration: none; transition: box-shadow .12s linear;
 }
 /* One glyph size and stroke across the bar, text buttons and icon buttons alike. */
 .bar__item .icon, .bar__icon .icon { width: 16px; height: 16px; color: var(--ctl-ink-2); stroke-width: 1.9; }
@@ -304,23 +304,16 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 :where(:root[data-theme="dark"]) .bar__scheme--dark { display: block; }
 
 .bar__end { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.bar__menu {
-  display: none; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 8px; background: none;
-  color: var(--ctl-ink); cursor: pointer;
-}
-.bar__menu .icon { width: 22px; height: 22px; stroke-width: 1.8; }
-.bar__menu:hover { background: var(--ctl-hover); }
+.bar__menu { display: none; }
 /* Phones: Home and the menu button; the sheet carries the links, GitHub, the language, the appearance and Download. */
 @media (max-width: 734px) {
   .bar__list > li:not(:first-child), .bar__github, .bar__end > .pop, .js .bar__end > .pop { display: none; }
-  .bar__menu { display: inline-grid; }
+  .bar__menu { display: inline-flex; }
 }
 /* Touch screens get 44 px targets in the bar. */
 @media (pointer: coarse) {
   .bar__item, .bar__icon { height: 44px; }
   .bar__icon { width: 44px; }
-  .bar__menu { min-height: 44px; height: 44px; }
-  .bar__menu { width: 44px; }
 }
 @media (forced-colors: active) {
   /* The bar's edge and its buttons' rings are shadows, which forced colours drop. */

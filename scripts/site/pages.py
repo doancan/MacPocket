@@ -472,7 +472,7 @@ def global_nav(site, page, lang):
         <a class="bar__icon bar__github" href="{site['repository']}" aria-label="{esc(text['github_label'])}">{icon('github')}</a>
         {language_menu(site, page, lang)}
         {theme_menu(site, lang)}
-        <a class="bar__menu" href="{features}" data-menu aria-controls="menu" aria-label="{esc(text['menu'])}">{icon('menu')}</a>
+        <a class="bar__icon bar__menu" href="{features}" data-menu aria-controls="menu" aria-label="{esc(text['menu'])}">{icon('menu')}</a>
       </div>
     </div>
 {features_menu(site, page, lang)}
