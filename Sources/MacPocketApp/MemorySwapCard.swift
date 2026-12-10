@@ -255,7 +255,7 @@ enum MemoryBreakdown {
             return taken
         }
         if let app = system.appMemoryBytes { parts.append(.init(title: String(localized: "Uygulama belleği"), bytes: take(app), color: PocketTheme.memory)) }
-        parts.append(.init(title: String(localized: "Wired"), bytes: take(system.wiredMemoryBytes), color: .orange))
+        parts.append(.init(title: String(localized: "Kalıcı bellek"), bytes: take(system.wiredMemoryBytes), color: .orange))
         parts.append(.init(title: String(localized: "Sıkıştırılmış"), bytes: take(system.compressedMemoryBytes), color: .pink))
         if let cached = system.cachedFilesBytes {
             parts.append(.init(title: String(localized: "Önbellekteki dosyalar"), bytes: take(cached), color: .teal))

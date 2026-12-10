@@ -499,7 +499,7 @@
 "Kalıntı adayı bulunamadı" = "No Leftovers Found";
 "Kalıntılarda ara" = "Search leftovers";
 "Kalıntıları tara" = "Scan for Leftovers";
-"Kanal" = "Source";
+"Kanal" = "Channel";
 "Kapak açılınca uyan" = "Wake when lid opens";
 "Kapalı" = "Off";
 "Kapanma" = "Shutdown";
@@ -942,7 +942,6 @@
 "Web verisi" = "Web data";
 "WindowState.open" = "Open";
 "Windows tarzı Alt+Tab: canlı küçük resimlerle pencereler arasında geçiş." = "Windows-style Alt+Tab: switch between windows with live thumbnails.";
-"Wired" = "Wired";
 "Xcode verileri, simülatörler ve paket yöneticisi önbellekleri." = "Xcode data, simulators and package manager caches.";
 "Yakındaki aygıtlarla uyan" = "Wake for nearby devices";
 "Yalnız alma" = "Download only";

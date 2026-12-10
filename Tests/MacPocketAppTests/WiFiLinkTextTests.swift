@@ -51,3 +51,13 @@ final class WiFiLinkTextTests: XCTestCase {
         XCTAssertNil(WiFiLink.settled(nil, previous: real), "a lost interface is not hidden")
     }
 }
+
+/// The English column header, metric and chart axis for the Wi-Fi channel read "Channel", not another word.
+final class WiFiEnglishLabelTests: XCTestCase {
+    func testTheChannelLabelReadsChannelInEnglish() throws {
+        let table = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/en.lproj/Localizable.strings")
+        let english = try XCTUnwrap(NSDictionary(contentsOf: table) as? [String: String])
+        XCTAssertEqual(english["Kanal"], "Channel")
+    }
+}

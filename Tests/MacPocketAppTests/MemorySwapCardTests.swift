@@ -19,6 +19,12 @@ final class MemorySwapCardTests: XCTestCase {
         XCTAssertEqual(parts.reduce(0) { $0 + $1.bytes }, 100)
     }
 
+    /// Every legend label is a Turkish source key, so Turkish shows Turkish and English has a translation.
+    func testMemoryPartTitlesAreTurkishSourceKeys() {
+        let parts = MemoryBreakdown.parts(of: snapshot(physical: 100, wired: 10, compressed: 5, app: 30, cached: 20))
+        XCTAssertEqual(parts.map(\.title), ["Uygulama belleği", "Kalıcı bellek", "Sıkıştırılmış", "Önbellekteki dosyalar", "Boş"])
+    }
+
     func testWithoutCachedFilesTheRemainderIsOneItem() {
         let parts = MemoryBreakdown.parts(of: snapshot(physical: 100, wired: 10, compressed: 5, app: nil, cached: nil))
         XCTAssertEqual(parts.map(\.bytes), [10, 5, 85])
