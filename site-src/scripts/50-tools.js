@@ -1,3 +1,7 @@
+(function (mp) {
+  "use strict";
+  var all = mp.all, formatPercent = mp.formatPercent;
+
   /* ---- page: Tools ---------------------------------------------------------------------------------------- */
 
   // Lower case without diacritics, with Turkish dotted and dotless i folded together, so "pano", "PANO" and
@@ -100,4 +104,7 @@
     });
   }
 
-  modules.push(["tool index", setupToolIndex], ["mixer", setupMixer], ["case demo", setupCaseDemo]);
+  mp.register("tool index", setupToolIndex);
+  mp.register("mixer", setupMixer);
+  mp.register("case demo", setupCaseDemo);
+})(window.MacPocket);

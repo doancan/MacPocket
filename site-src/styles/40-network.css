@@ -82,7 +82,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 760px) {
   .js .nw-dx { --scene-length: 300vh; }
-  .js .nw-dx .scene__stage { padding-top: var(--ribbon-h); }
+  .js .nw-dx .scene__stage { padding-top: var(--chrome-h); }
   .js .nw-dx__layout { gap: 32px; padding: 0; }
   .js .nw-dx__note { margin-top: -16px; }
   .js .nw-dx .nw-step { display: flex; }
@@ -220,7 +220,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 760px) {
   .js .nw-tr { --scene-length: 280vh; }
-  .js .nw-tr__layout { padding-block: var(--ribbon-h) 0; }
+  .js .nw-tr__layout { padding-block: var(--chrome-h) 0; }
   .js .nw-tr__body { --kb: clamp(0, (var(--p) - .36) / .2, 1); --kc: clamp(0, (var(--p) - .64) / .2, 1); }
   .js .nw-tr__list { height: calc(8 * var(--row-h)); }
   .js .nw-toggle { --on: clamp(0, (var(--p) - .3) / .04, 1); }

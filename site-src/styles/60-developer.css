@@ -30,7 +30,7 @@
 /* ==== Storage Location: twelve tools move from the internal disk to an external one ============================ */
 
 .dv-st { --scene-length: 440vh; }
-.dv-st .scene__stage { padding: calc(var(--ribbon-h) + 72px) 0 48px; gap: 96px; justify-items: center; }
+.dv-st .scene__stage { padding: calc(var(--chrome-h) + 72px) 0 48px; gap: 96px; justify-items: center; }
 .dv-intro { width: var(--text); text-align: center; }
 .dv-intro .intro { margin-top: 24px; }
 .dv-prompt {
@@ -89,7 +89,7 @@
 
 /* Pinned: intro, then the chips cross (20-46 %), the drive is unplugged (52-70 %), plugged in again, Undo All. */
 @media (prefers-reduced-motion: no-preference) and (min-width: 1240px) and (min-height: 760px) {
-  .js .dv-st .scene__stage { padding: var(--ribbon-h) 0 0; gap: 0; }
+  .js .dv-st .scene__stage { padding: var(--chrome-h) 0 0; gap: 0; }
   .js .dv-intro { opacity: clamp(0, 1 - (var(--p) - .05) / .07, 1); transform: translateY(calc(clamp(0, (var(--p) - .05) / .07, 1) * -60px)); }
   .js .dv-move { --u: calc(clamp(0, (var(--p) - .52) / .05, 1) * (1 - clamp(0, (var(--p) - .7) / .05, 1))); opacity: clamp(0, (var(--p) - .1) / .06, 1); }
   .js .dv-move__text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: end; width: auto; text-align: left; }
@@ -260,7 +260,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 760px) {
-  .js .dv-ports .scene__stage { padding-block: var(--ribbon-h) 0; }
+  .js .dv-ports .scene__stage { padding-block: var(--chrome-h) 0; }
   .js .dv-port__kind, .js .dv-port__folder { --k: clamp(0, (var(--p) - .08) / .1, 1); opacity: var(--k); transform: translateY(calc((1 - var(--k)) * 8px)); }
   .js .dv-port__reach, .js .dv-port__open, .js .dv-port__qrbtn { --k: clamp(0, (var(--p) - .24) / .08, 1); opacity: var(--k); transform: scale(calc(.9 + .1 * var(--k))); }
   .js .dv-qrpop { --k: clamp(0, (var(--p) - .38) / .08, 1); opacity: var(--k); transform: translateY(calc((1 - var(--k)) * 20px)); }

@@ -1,23 +1,23 @@
-/* MacPocket site script. Loaded in <head> without defer: its first statement marks the page as scripted before the
-   first paint (the stylesheet hides animated states only under .js), and the rest waits for the DOM.
+/* MacPocket site script, loaded with defer. A one-line marker script in <head> has already marked <html> as scripted
+   (.js) before the first paint, so animated states are hidden by the stylesheet only when this file will run.
 
-   Every page is complete without this file. It only adds motion and small demos:
-     scenes   one requestAnimationFrame loop writes each visible scene's scroll progress to --p (style.css maps it)
+   Every page is complete without it. It only adds motion, the Features menu and small demos:
+     menu     the Features panel (a dropdown on wide screens, a full-height sheet on phones)
+     scenes   one requestAnimationFrame loop writes each visible scene's scroll progress to --p (the CSS maps it)
      flip     measures where a scene's moving parts start and end (--dx, --dy, --s)
      reveal   one-shot fade-up when a block reaches 85 % of the viewport
      count    numbers that count up once, or follow a scene's progress
      live     sample readings that change every few seconds, with a pause button
      gallery  paddles and play/pause for horizontal galleries
-     ribbon   the sticky page navigation's keyline and current section
-     plus the page demos (filters, disclosures, the treemap list, the eject button).
-   Built from site-src/scripts/: 00-core.js (this part: helpers and the shared modules), one file per page that
-   needs its own module (each appends to `modules`), and 99-start.js, which closes the function.
+     strip    the page's section links: the current section
+     plus the shared demos (filters, disclosures, the treemap list, the eject button).
+   A page's own script (site-src/scripts/NN-<page>.js, also deferred, so it runs after this one and before
+   DOMContentLoaded) registers its modules with window.MacPocket.register(name, setup) and uses the helpers there.
    Each module runs in its own try/catch so one failure cannot take the others down. Styles are only ever set
    through classes and custom properties (the Content-Security-Policy forbids inline style attributes). */
 (function () {
   "use strict";
   var root = document.documentElement;
-  root.classList.add("js");
 
   var motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   var lang = root.lang === "tr" ? "tr" : "en";
@@ -310,22 +310,12 @@
     });
   }
 
-  /* ---- ribbon ---------------------------------------------------------------------------------------------- */
+  /* ---- strip: the page's section links mark the section in view ------------------------------------------- */
 
-  function setupRibbon() {
-    var ribbon = document.querySelector(".ribbon");
-    if (!ribbon) return;
-    var sentinel = document.createElement("div");
-    sentinel.setAttribute("aria-hidden", "true");
-    sentinel.className = "ribbon-sentinel";
-    ribbon.parentNode.insertBefore(sentinel, ribbon);
-    new IntersectionObserver(function (entries) {
-      ribbon.classList.toggle("is-stuck", !entries[0].isIntersecting);
-    }).observe(sentinel);
-
-    var links = all(".ribbon__links a[href^='#']");
-    var sections = links.map(function (link) { return document.getElementById(link.getAttribute("href").slice(1)); });
+  function setupStrip() {
+    var links = all(".strip__links a[href^='#']");
     if (!links.length) return;
+    var sections = links.map(function (link) { return document.getElementById(link.getAttribute("href").slice(1)); });
     var current = null;
     var spy = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) { entry.target._inView = entry.isIntersecting; });
@@ -333,11 +323,91 @@
       if (first === current) return;
       current = first;
       links.forEach(function (link, index) {
-        if (sections[index] === current) link.setAttribute("aria-current", "true");
-        else link.removeAttribute("aria-current");
+        if (sections[index] === current) {
+          link.setAttribute("aria-current", "true");
+          // Phones scroll the strip sideways: keep the current link in view without moving the page.
+          var strip = link.closest(".strip__in");
+          if (strip && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = link.offsetLeft - strip.clientWidth / 2 + link.offsetWidth / 2;
+        } else link.removeAttribute("aria-current");
       });
     }, { rootMargin: "-45% 0px -50% 0px" });
     sections.forEach(function (section) { if (section) spy.observe(section); });
+  }
+
+  /* ---- menu: the Features panel ---------------------------------------------------------------------------- */
+
+  // Without this module the triggers are links to the same list on the home page. Here they become buttons that open
+  // the panel in place: focus moves into it and stays there (Tab wraps), Escape, the close button, an outside click
+  // or a link inside close it, and focus returns to the button that opened it. Arrow keys move between the rows.
+  function setupMenu() {
+    var menu = document.getElementById("menu");
+    if (!menu) return;
+    var bar = document.querySelector(".bar");
+    var opener = null;
+    var buttons = all("[data-menu]").map(function (link) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = link.className;
+      button.setAttribute("aria-expanded", "false");
+      button.setAttribute("aria-controls", "menu");
+      if (link.hasAttribute("aria-label")) button.setAttribute("aria-label", link.getAttribute("aria-label"));
+      if (link.hasAttribute("data-current")) button.setAttribute("data-current", "true");
+      while (link.firstChild) button.appendChild(link.firstChild);
+      link.parentNode.replaceChild(button, link);
+      button.addEventListener("click", function () { if (menu.hidden) open(button); else close(true); });
+      return button;
+    });
+    var close = function (returnFocus) {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      root.classList.remove("menu-open");
+      buttons.forEach(function (button) { button.setAttribute("aria-expanded", "false"); });
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("pointerdown", onOutside, true);
+      if (returnFocus && opener) opener.focus();
+      opener = null;
+    };
+    function focusables() {
+      return all("a[href], button", menu).filter(function (el) { return el.offsetParent !== null || el === document.activeElement; });
+    }
+    function open(button) {
+      opener = button;
+      menu.hidden = false;
+      root.classList.add("menu-open");
+      button.setAttribute("aria-expanded", "true");
+      document.addEventListener("keydown", onKey, true);
+      document.addEventListener("pointerdown", onOutside, true);
+      var current = menu.querySelector("[aria-current='page']");
+      (current && current.offsetParent !== null ? current : focusables()[0]).focus();
+    }
+    function onOutside(event) {
+      if (menu.querySelector(".menu__panel").contains(event.target)) return;
+      if (buttons.indexOf(event.target.closest && event.target.closest("button")) >= 0) return;
+      close(false);
+    }
+    function onKey(event) {
+      if (event.key === "Escape") { event.preventDefault(); close(true); return; }
+      var items = focusables();
+      var at = items.indexOf(document.activeElement);
+      if (event.key === "Tab") {
+        if (event.shiftKey && at <= 0) { event.preventDefault(); items[items.length - 1].focus(); }
+        else if (!event.shiftKey && at === items.length - 1) { event.preventDefault(); items[0].focus(); }
+        else if (at < 0) { event.preventDefault(); items[0].focus(); }
+        return;
+      }
+      var rows = items.filter(function (el) { return el.closest(".menu__groups"); });
+      var row = rows.indexOf(document.activeElement);
+      var step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step && row >= 0) { event.preventDefault(); rows[(row + step + rows.length) % rows.length].focus(); }
+      else if (event.key === "Home" && row >= 0) { event.preventDefault(); rows[0].focus(); }
+      else if (event.key === "End" && row >= 0) { event.preventDefault(); rows[rows.length - 1].focus(); }
+    }
+    menu.querySelector(".menu__close").addEventListener("click", function () { close(true); });
+    // A link to a place on this page (or this page itself) leaves the panel open over it otherwise.
+    all("a", menu).forEach(function (link) { link.addEventListener("click", function () { close(false); }); });
+    // The sheet is a phone layout; rotating or resizing to a wide window turns it into the dropdown, which is fine,
+    // but a bar that scrolls away (short windows) would leave the dropdown floating: close it.
+    window.addEventListener("resize", function () { if (bar && bar.getBoundingClientRect().bottom < 0) close(false); });
   }
 
   /* ---- page demos ------------------------------------------------------------------------------------------ */
@@ -374,7 +444,7 @@
 
   // Disclosure buttons: aria-expanded on the button, the controlled region toggles hidden.
   function setupDisclosures() {
-    all("button[aria-controls][aria-expanded]").forEach(function (button) {
+    all("main button[aria-controls][aria-expanded]").forEach(function (button) {
       var region = document.getElementById(button.getAttribute("aria-controls"));
       if (!region) return;
       region.hidden = button.getAttribute("aria-expanded") !== "true";
@@ -454,10 +524,37 @@
     crops.forEach(function (crop) { var img = crop.querySelector("img"); if (img) img.addEventListener("load", update); });
   }
 
-  // Modules run in this order on DOMContentLoaded. A page file adds its own with modules.push([name, setup]).
+  // Modules run in this order on DOMContentLoaded; a page's script adds its own through register().
   var modules = [
-    ["scenes", setupScenes], ["flip", setupFlips], ["scrub counts", setupScrubCounts], ["reveal", setupReveals],
-    ["count", setupCounts], ["live", setupLive], ["gallery", setupGalleries], ["ribbon", setupRibbon],
+    ["menu", setupMenu], ["scenes", setupScenes], ["flip", setupFlips], ["scrub counts", setupScrubCounts], ["reveal", setupReveals],
+    ["count", setupCounts], ["live", setupLive], ["gallery", setupGalleries], ["strip", setupStrip],
     ["filters", setupFilters], ["disclosures", setupDisclosures], ["linked highlight", setupLinkedHighlight],
     ["answers", setupAnswers], ["crops", setupCrops], ["scene focus", setupSceneFocus]
   ];
+
+  var started = false;
+  function start() {
+    started = true;
+    modules.forEach(function (module) { run(module[0], module[1]); });
+    schedule();
+    // Switching reduced motion on while the page is open: drop every scroll-driven value so the static layout shows.
+    onMotionChange(function () {
+      if (!motionQuery.matches) return;
+      all("[data-scene], [data-scrub]").forEach(function (el) { el.style.removeProperty("--p"); });
+      active.length = 0;
+    });
+  }
+
+  // What a page's own script may use. A module registered after start (a script that arrived late) runs at once.
+  window.MacPocket = {
+    register: function (name, setup) {
+      if (started) { run(name, setup); schedule(); } else modules.push([name, setup]);
+    },
+    all: all, clamp: clamp, motionOK: motionOK, onMotionChange: onMotionChange,
+    formatNumber: formatNumber, formatPercent: formatPercent, onProgress: onProgress, lang: lang
+  };
+
+  // Deferred scripts run before DOMContentLoaded, so the page's own script has registered by the time this fires.
+  if (document.readyState === "complete") start();
+  else document.addEventListener("DOMContentLoaded", start);
+})();

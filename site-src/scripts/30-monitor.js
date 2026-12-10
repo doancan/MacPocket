@@ -1,3 +1,7 @@
+(function (mp) {
+  "use strict";
+  var all = mp.all, formatNumber = mp.formatNumber, formatPercent = mp.formatPercent, motionOK = mp.motionOK, onMotionChange = mp.onMotionChange;
+
   /* ---- page: Monitor ---------------------------------------------------------------------------------------- */
 
   /* The hero's "CPU and GPU usage" chart: 60 one-second samples that move while the chart is on screen, the page is
@@ -105,4 +109,6 @@
     apply(true);
   }
 
-  modules.push(["monitor live chart", setupMonitorLive], ["monitor stats bar", setupMonitorStatsBar]);
+  mp.register("monitor live chart", setupMonitorLive);
+  mp.register("monitor stats bar", setupMonitorStatsBar);
+})(window.MacPocket);

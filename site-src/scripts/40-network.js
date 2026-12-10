@@ -1,3 +1,7 @@
+(function (mp) {
+  "use strict";
+  var all = mp.all;
+
   /* ---- Network: the verdict switch ------------------------------------------------------------------------ */
   /* Buttons with data-nw-case and aria-controls inside [data-nw-cases] show one sample verdict at a time. Without
      this script every verdict is listed, one under the other. */
@@ -20,4 +24,5 @@
       show(0, false);
     });
   }
-  modules.push(["network verdicts", setupNetworkVerdicts]);
+  mp.register("network verdicts", setupNetworkVerdicts);
+})(window.MacPocket);

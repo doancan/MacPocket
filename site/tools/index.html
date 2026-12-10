@@ -1,14 +1,14 @@
 <!doctype html>
 <!-- Generated from site-src/pages/en/tools.html by scripts/site/build-changelog.py. Do not edit by hand. -->
-<html lang="en">
+<html lang="en" class="has-strip">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mac window switcher, clipboard history, volume mixer · MacPocket</title>
   <meta name="description" content="26 Mac tools on one searchable page: a window switcher, clipboard history, a volume mixer for each app, trackpad gestures and system chores.">
   <meta name="robots" content="max-image-preview:large">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F4F5F8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121317" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" href="/assets/logo-96.png" type="image/png" sizes="96x96">
   <link rel="apple-touch-icon" href="/assets/logo-180.png">
@@ -30,50 +30,67 @@
   <meta name="twitter:title" content="Mac window switcher, clipboard history, volume mixer · MacPocket">
   <meta name="twitter:description" content="26 Mac tools on one searchable page: a window switcher, clipboard history, a volume mixer for each app, trackpad gestures and system chores.">
   <meta name="twitter:image" content="https://macpocket.app/assets/overview-en-light.png">
-  <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/styles/tools.css">
-  <script src="/main.js"></script>
+  <script src="/build/js.07e9e867f8.js"></script>
+  <link rel="stylesheet" href="/build/style.5d58067fb2.css">
+  <link rel="stylesheet" href="/build/tools.61fee3f9bd.css">
+  <script src="/build/core.3392f3f637.js" defer></script>
+  <script src="/build/tools.1ff9644983.js" defer></script>
 </head>
-<body class="page-tools">
+<body class="page-tools t-tools">
+  <svg class="sprite" aria-hidden="true" focusable="false"><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-developer" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></symbol><symbol id="i-disk-cleaner" viewBox="0 0 24 24"><path d="M10 3.5l1.7 4.6 4.6 1.7-4.6 1.7L10 16.1l-1.7-4.6-4.6-1.7 4.6-1.7z"/><path d="M17.5 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><path d="M2.5 12.5h4l2.2-6 4.3 12 3-8.5 1.8 2.5h3.7"/></symbol><symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 2.6 4 5.6 4 9s-1.2 6.4-4 9M12 3c-2.8 2.6-4 5.6-4 9s1.2 6.4 4 9"/></symbol><symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 20l7.4-7.4"/><path d="M15 3.6a5 5 0 0 0-4.1 6.9l-1.6 1.6 2.6 2.6 1.6-1.6a5 5 0 0 0 6.9-4.1l-3.1 1-2.3-2.3z"/></symbol></svg>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="gnav">
-    <nav class="gnav__bar" aria-label="Main">
-      <a class="gnav__brand" href="/" aria-label="MacPocket home"><img src="/assets/logo-96.png" alt="" width="22" height="22"><span>MacPocket</span></a>
-      <ul class="gnav__list">
-        <li><a href="/monitor/">Monitor</a></li>
-        <li><a href="/disk-cleanup/">Disk &amp; Cleanup</a></li>
-        <li><a href="/network/">Network</a></li>
-        <li><a href="/tools/" aria-current="page">Tools</a></li>
-        <li><a href="/developer/">Developer</a></li>
-        <li><a href="/privacy/">Privacy</a></li>
-      </ul>
-      <details class="gnav__menu">
-        <summary>Menu</summary>
+  <header class="bar">
+    <div class="bar__in">
+      <a class="bar__brand" href="/" aria-label="MacPocket home"><img src="/assets/logo-44.png" srcset="/assets/logo-66.png 1.5x, /assets/logo-96.png 2x" alt="" width="22" height="22"><span>MacPocket</span></a>
+      <nav class="bar__nav" aria-label="Main">
         <ul>
-        <li><a href="/monitor/">Monitor</a></li>
-        <li><a href="/disk-cleanup/">Disk &amp; Cleanup</a></li>
-        <li><a href="/network/">Network</a></li>
-        <li><a href="/tools/" aria-current="page">Tools</a></li>
-        <li><a href="/developer/">Developer</a></li>
-        <li><a href="/privacy/">Privacy</a></li>
+          <li><a class="bar__link bar__features" href="/#features" data-menu aria-controls="menu" data-current="true">Features<svg class="icon bar__chevron" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></a></li>
+          <li><a class="bar__link" href="/privacy/">Privacy</a></li>
+          <li><a class="bar__link" href="/changelog/">Changelog</a></li>
         </ul>
-      </details>
-      <a class="gnav__lang" href="/tr/araclar/" hreflang="tr" lang="tr">Türkçe</a>
-    </nav>
-  </header>
-  <nav class="ribbon" aria-label="Tools">
-    <div class="ribbon__bar">
-      <a class="ribbon__title" href="#main">Tools</a>
-      <ul class="ribbon__links">
-        <li><a href="#windows">Windows</a></li>
-        <li><a href="#desktop">Desktop</a></li>
-        <li><a href="#display-sound">Display and Sound</a></li>
-        <li><a href="#input">Input</a></li>
-        <li><a href="#system">System</a></li>
-        <li><a href="#all">All 26</a></li>
-      </ul>
-      <a class="button button--small ribbon__download" href="/download/">Download</a>
+      </nav>
+      <div class="bar__end">
+        <a class="bar__lang" href="/tr/araclar/" hreflang="tr" lang="tr">Türkçe</a>
+        <a class="button button--small bar__download" href="/download/">Download</a>
+        <a class="bar__menu" href="/#features" data-menu aria-controls="menu" aria-label="Menu"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></a>
+      </div>
     </div>
+  <div class="menu" id="menu" hidden>
+    <nav class="menu__panel" aria-label="Features">
+      <div class="menu__head"><p class="menu__heading">Features</p><button class="menu__close" type="button" aria-label="Close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button></div>
+      <div class="menu__groups">
+      <div class="menu__group">
+        <p class="menu__title" id="menu-mac">Your Mac</p>
+        <ul aria-labelledby="menu-mac">
+          <li><a href="/monitor/"><span class="ptile ptile--sm t-monitor" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-monitor"/></svg></span><span class="menu__text"><span class="menu__name">System Monitor</span><span class="menu__blurb">Live readings, and the process behind them</span></span></a></li>
+        </ul>
+      </div>
+      <div class="menu__group">
+        <p class="menu__title" id="menu-maintenance">Maintenance</p>
+        <ul aria-labelledby="menu-maintenance">
+          <li><a href="/disk-cleaner/"><span class="ptile ptile--sm t-disk-cleaner" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-disk-cleaner"/></svg></span><span class="menu__text"><span class="menu__name">Disk Cleaner</span><span class="menu__blurb">System Data, item by item</span></span></a></li>
+          <li><a href="/tools/" aria-current="page"><span class="ptile ptile--sm t-tools" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools"/></svg></span><span class="menu__text"><span class="menu__name">Tools</span><span class="menu__blurb">26 tools on one searchable page</span></span></a></li>
+          <li><a href="/developer/"><span class="ptile ptile--sm t-developer" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-developer"/></svg></span><span class="menu__text"><span class="menu__name">Developer</span><span class="menu__blurb">Cache storage, simulators and projects</span></span></a></li>
+        </ul>
+      </div>
+      <div class="menu__group">
+        <p class="menu__title" id="menu-connection">Connection</p>
+        <ul aria-labelledby="menu-connection">
+          <li><a href="/network/"><span class="ptile ptile--sm t-network" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-network"/></svg></span><span class="menu__text"><span class="menu__name">Network</span><span class="menu__blurb">Where a connection breaks, and who uses it</span></span></a></li>
+        </ul>
+      </div>
+      </div>
+      <ul class="menu__extra">
+        <li><a href="/privacy/">Privacy</a></li>
+        <li><a href="/changelog/">Changelog</a></li>
+        <li><a href="/tr/araclar/" hreflang="tr" lang="tr">Türkçe</a></li>
+      </ul>
+      <div class="menu__foot"><a class="button" href="/download/">Download</a></div>
+    </nav>
+  </div>
+  </header>
+  <nav class="strip t-tools" aria-label="On this page">
+    <div class="strip__in"><ul class="strip__tabs"><li><a href="/tools/" aria-current="page">Tools</a></li></ul><ul class="strip__links"><li><a href="#windows">Windows</a></li><li><a href="#desktop">Desktop</a></li><li><a href="#display-sound">Display and Sound</a></li><li><a href="#input">Input</a></li><li><a href="#system">System</a></li><li><a href="#all">All 26</a></li></ul></div>
   </nav>
   <main id="main">
     <svg class="visually-hidden" aria-hidden="true" focusable="false">
@@ -485,7 +502,7 @@
         </div>
         <div class="tl-input__more">
           <div class="tl-mini" id="mouse"><svg aria-hidden="true"><use href="#t-mouse"/></svg><h3>Mouse</h3><p>Side buttons and the wheel for Mission Control, tabs, sidebars, media or middle click; scrolling direction and speed; pointer acceleration.</p></div>
-          <div class="tl-mini" id="usb-thunderbolt"><svg aria-hidden="true"><use href="#t-plug"/></svg><h3>USB &amp; Thunderbolt</h3><p>Connected devices with link speed and power, and what a cable takes with it before you unplug it. <a class="more" href="/disk-cleanup/#cables">See it on Disk &amp; Cleanup</a></p></div>
+          <div class="tl-mini" id="usb-thunderbolt"><svg aria-hidden="true"><use href="#t-plug"/></svg><h3>USB &amp; Thunderbolt</h3><p>Connected devices with link speed and power, and what a cable takes with it before you unplug it. <a class="more" href="/disk-cleaner/#cables">See it on Disk &amp; Cleanup</a></p></div>
         </div>
       </div>
       <p class="visually-hidden">Drawings: fingers rotate on a trackpad, and a ring around a ⌘Q key fills while the key is held.</p>
@@ -599,21 +616,43 @@
         </div>
       </div>
     </section>
+    <nav class="next" aria-label="Next in Maintenance">
+      <a class="next__card t-developer" href="/developer/">
+        <span class="ptile ptile--md t-developer" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-developer"/></svg></span>
+        <span class="next__text"><span class="next__kicker">Next in Maintenance</span><span class="next__name">Developer</span><span class="next__blurb">Cache storage, simulators and projects</span></span>
+        <svg class="icon next__arrow" aria-hidden="true" focusable="false"><use href="#i-arrow"/></svg>
+      </a>
+    </nav>
   </main>
-  <footer class="footer">
-    <nav class="footer__grid" aria-label="Footer">
-      <div class="footer__column">
-        <h2>Explore</h2>
+  <footer class="foot">
+    <div class="foot__card">
+      <div class="foot__brand">
+        <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
+        <p class="foot__name">MacPocket</p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.4.2<!--/release:version--></a></p>
+      </div>
+      <nav class="foot__grid" aria-label="Footer">
+      <div class="foot__column">
+        <h2>Your Mac</h2>
         <ul>
-          <li><a href="/monitor/">Monitor</a></li>
-          <li><a href="/disk-cleanup/">Disk &amp; Cleanup</a></li>
-          <li><a href="/network/">Network</a></li>
-          <li><a href="/tools/" aria-current="page">Tools</a></li>
-          <li><a href="/developer/">Developer</a></li>
-          <li><a href="/privacy/">Privacy</a></li>
+          <li><a href="/monitor/">System Monitor</a></li>
         </ul>
       </div>
-      <div class="footer__column">
+      <div class="foot__column">
+        <h2>Maintenance</h2>
+        <ul>
+          <li><a href="/disk-cleaner/">Disk Cleaner</a></li>
+          <li><a href="/tools/" aria-current="page">Tools</a></li>
+          <li><a href="/developer/">Developer</a></li>
+        </ul>
+      </div>
+      <div class="foot__column">
+        <h2>Connection</h2>
+        <ul>
+          <li><a href="/network/">Network</a></li>
+        </ul>
+      </div>
+      <div class="foot__column">
         <h2>Get MacPocket</h2>
         <ul>
           <li><a href="/download/">Download</a></li>
@@ -621,7 +660,7 @@
           <li><a href="/changelog/">Changelog</a></li>
         </ul>
       </div>
-      <div class="footer__column">
+      <div class="foot__column">
         <h2>Trust</h2>
         <ul>
           <li><a href="/privacy/">Privacy &amp; Trust</a></li>
@@ -630,7 +669,7 @@
           <li><a href="https://github.com/doancan/MacPocket/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></li>
         </ul>
       </div>
-      <div class="footer__column">
+      <div class="foot__column">
         <h2>Open source</h2>
         <ul>
           <li><a href="https://github.com/doancan/MacPocket">Source code</a></li>
@@ -638,11 +677,11 @@
           <li><a href="https://github.com/doancan/MacPocket/blob/main/LICENSE">MIT License</a></li>
         </ul>
       </div>
-    </nav>
-    <div class="footer__base">
-      <p><a href="/changelog/">Version <!--release:version-->1.4.2<!--/release:version--></a></p>
-      <p>© 2026 MacPocket contributors. Free and open source under the MIT License.</p>
-      <p><a href="/tr/araclar/" hreflang="tr" lang="tr">Türkçe</a></p>
+      </nav>
+      <div class="foot__base">
+        <p>© 2026 MacPocket contributors. Free and open source under the MIT License.</p>
+        <p><a href="/tr/araclar/" hreflang="tr" lang="tr">Türkçe</a></p>
+      </div>
     </div>
   </footer>
 </body>

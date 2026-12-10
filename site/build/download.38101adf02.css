@@ -1,0 +1,113 @@
+/* Generated from site-src/styles/75-download.css by scripts/site/build-changelog.py; edit that, not this. */
+/* Download: the hero, the install scene (disk image, drag, setup window), permissions, updates, uninstall, FAQ.
+   The install scene is drawn at its finished state (--p: 1 is the default) and scrubbed only when pinned. */
+
+.dl-hero { padding-bottom: 96px; }
+.dl-hero__icon { width: 96px; height: 96px; margin: 0 auto 8px; }
+.dl-hero .actions { margin-top: 36px; }
+.dl-spec {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: var(--content); max-width: 980px; margin: 72px auto 0;
+  border-block: 1px solid var(--line);
+}
+.dl-spec > div { padding: 28px 16px; text-align: center; }
+.dl-spec > div + div { border-left: 1px solid var(--line); }
+.dl-spec dt { font-size: 14px; color: var(--fg-2); }
+.dl-spec dd { margin-top: 6px; font-size: clamp(17px, 1.6vw, 22px); line-height: 1.2; font-weight: 600; letter-spacing: -.005em; }
+.dl-hero__note { margin-top: 16px; text-align: center; }
+@media (max-width: 734px) {
+  .dl-spec { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 56px; }
+  .dl-spec > div:nth-child(3) { border-left: 0; }
+  .dl-spec > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+}
+
+/* ---- install scene ---- */
+.dl-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; width: var(--content); margin-inline: auto; }
+.dl-install .scene__stage { padding-block: var(--section-pad); }
+.dl-text > * + * { margin-top: 36px; }
+.dl-steps { display: grid; gap: 28px; list-style: none; padding: 0; }
+.dl-step { display: grid; grid-template-columns: 40px 1fr; gap: 16px; align-items: start; font-size: clamp(19px, 1.5vw, 21px); line-height: 1.38; color: var(--fg); }
+.dl-step__n {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--fg); color: var(--bg);
+  font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.dl-step p { padding-top: 6px; text-wrap: pretty; }
+.dl-step--1 { --on: clamp(0, (var(--p) - .02) / .06, 1); }
+.dl-step--2 { --on: clamp(0, (var(--p) - .3) / .06, 1); }
+.dl-step--3 { --on: clamp(0, (var(--p) - .64) / .06, 1); }
+/* The step being shown is marked by its number; the copy stays fully legible throughout. */
+.dl-step__n { opacity: calc(.35 + .65 * var(--on)); transform: scale(calc(.86 + .14 * var(--on))); }
+
+.dl-art { container-type: inline-size; width: 100%; }
+.dl-desk {
+  position: relative; aspect-ratio: 16 / 11; overflow: hidden; border-radius: 14px; background: var(--art-bg);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .22), 0 0 0 1px var(--win-edge); font-size: 1.9cqw; line-height: 1.3;
+}
+.dl-desk::before { content: ""; position: absolute; inset: 0; background: var(--wallpaper); }
+.dl-win {
+  position: absolute; display: flex; flex-direction: column; overflow: hidden; border-radius: 1.1em; background: var(--win-bg);
+  color: var(--win-fg); box-shadow: 0 1.4em 3.4em rgba(0, 0, 0, .22), 0 0 0 1px var(--win-edge);
+}
+.dl-win__bar { display: flex; align-items: center; gap: .55em; height: 2.6em; padding: 0 1em; background: var(--win-sidebar); }
+.dl-win__bar i { width: .85em; height: .85em; border-radius: 50%; background: var(--art-3); }
+.dl-win__title { margin-left: auto; margin-right: auto; padding-right: 3.6em; font-size: .85em; font-weight: 600; color: var(--win-fg-2); }
+
+.dl-dmg { --drop: clamp(0, (var(--p) - .02) / .22, 1); left: 3%; top: 38%; width: 44%; opacity: var(--drop); transform: translateY(calc((1 - var(--drop)) * -5em)); }
+.dl-dmg__body { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; padding: 2em 1.2em 1.6em; }
+.dl-dmg__app, .dl-dmg__folder { position: relative; display: grid; justify-items: center; gap: .5em; font-size: .85em; color: var(--win-fg); }
+.dl-dmg__app img { width: 5.4em; height: 5.4em; --k: clamp(0, (var(--p) - .3) / .28, 1);
+  transform: translateX(calc(var(--k) * 10.6em)) scale(calc(1 - .45 * var(--k))); position: relative; z-index: 2; }
+.dl-dmg__folder svg { width: 5.4em; height: 4.5em; }
+.dl-folder__back { fill: var(--art-3); }
+.dl-folder__front { fill: var(--art-blue); }
+.dl-dmg__arrow { width: 3.6em; height: 1.1em; fill: none; stroke: var(--win-fg-2); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.dl-app { --open: clamp(0, (var(--p) - .64) / .22, 1); left: 49%; top: 7%; width: 48%; opacity: var(--open); transform: scale(calc(.94 + .06 * var(--open))); transform-origin: 30% 60%; }
+.dl-app__body { padding: 1.5em 1.6em 1.5em; }
+.dl-app__step { font-size: .8em; color: var(--win-fg-2); }
+.dl-app__title { margin-top: .3em; font-size: 1.5em; font-weight: 600; letter-spacing: -.01em; }
+.dl-app__lead { margin-top: .5em; font-size: .85em; color: var(--win-fg-2); }
+.dl-app__rows { margin: 1.1em 0 0; padding: 0; list-style: none; border-radius: .8em; background: var(--win-tile); }
+.dl-app__rows li { display: flex; justify-content: space-between; gap: 1em; padding: .8em 1em; font-size: .88em; }
+.dl-app__rows li + li { border-top: 1px solid var(--win-edge); }
+.dl-app__rows b { font-weight: 600; color: var(--win-good); font-size: .85em; }
+.dl-app__buttons { display: flex; justify-content: flex-end; align-items: center; gap: 1.4em; margin-top: 1.2em; font-size: .85em; color: var(--win-fg-2); }
+.dl-app__go { padding: .45em 1.3em; border-radius: 99px; background: var(--blue); color: #fff; }
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
+  .js .dl-install .scene__stage { padding: var(--chrome-h) 0 0; }
+  .js .dl-install { --scene-length: 300vh; }
+}
+@media (max-width: 734px), (max-height: 719px) {
+  .js .dl-install { --p: 1 !important; height: auto; }
+  .js .dl-install .scene__stage { position: relative; height: auto; overflow: visible; padding-block: var(--section-pad); }
+  .js .dl-install .scene__stage > .layer { grid-area: auto; }
+}
+@media (max-width: 1068px) { .dl-layout { grid-template-columns: 1fr; gap: 48px; width: var(--text); } }
+
+/* ---- permissions ---- */
+.dl-perms { width: var(--text); margin: 64px auto 0; border-top: 1px solid var(--line); }
+.dl-perm { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px 32px; padding: 22px 0; border-bottom: 1px solid var(--line); }
+.dl-perm dt { font-size: 19px; font-weight: 600; line-height: 1.3; }
+.dl-perm dt b { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; vertical-align: 2px; color: var(--safe); box-shadow: inset 0 0 0 1px currentColor; }
+.dl-perm dd { font-size: 17px; line-height: 1.47; color: var(--fg-2); text-wrap: pretty; }
+.dl-perms__after { margin-top: 48px; }
+@media (max-width: 734px) { .dl-perm { grid-template-columns: 1fr; } }
+
+/* ---- updates ---- */
+.dl-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; width: var(--content); margin: 64px auto 0; padding: 0; list-style: none; }
+.dl-fact { padding: 32px 28px; border-radius: var(--radius-m); background: var(--surface); }
+.dl-fact h3 { font-size: 21px; line-height: 1.2; font-weight: 600; }
+.dl-fact p { margin-top: 10px; font-size: 17px; color: var(--fg-2); }
+.dl-fact svg { width: 36px; height: 36px; margin-bottom: 20px; fill: none; stroke: var(--link); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 900px) { .dl-facts { grid-template-columns: 1fr; width: var(--text); } }
+
+/* ---- uninstall ---- */
+#uninstall code { padding: 1px 6px; border-radius: 6px; background: var(--surface); font-family: var(--mono); font-size: .88em; color: var(--fg); overflow-wrap: anywhere; }
+
+/* ---- faq ---- */
+.dl-faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 64px; width: var(--content); max-width: 1100px; margin: 64px auto 0; }
+.dl-qa { padding: 28px 0; border-top: 1px solid var(--line); }
+.dl-qa h3 { font-size: 21px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+.dl-qa p { margin-top: 10px; font-size: 17px; line-height: 1.47; color: var(--fg-2); text-wrap: pretty; }
+@media (max-width: 900px) { .dl-faq { grid-template-columns: 1fr; width: var(--text); } }
+

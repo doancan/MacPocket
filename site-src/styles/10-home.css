@@ -1,6 +1,6 @@
 /* Hero: MacPocket's readings at headline size settle into a Mac's menu bar, then the Overview window assembles. */
 .hero { --scene-length: 300vh; }
-.hero .scene__stage { padding: calc(var(--ribbon-h) + 40px) 0 72px; gap: 48px; justify-items: center; }
+.hero .scene__stage { padding: calc(var(--chrome-h) + 40px) 0 72px; gap: 48px; justify-items: center; }
 .hero__copy { width: var(--text); text-align: center; position: relative; z-index: 3; }
 .hero__eyebrow { margin-bottom: 16px; font-size: 17px; font-weight: 600; color: var(--fg-2); }
 main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, so no underline */
@@ -123,7 +123,7 @@ main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, 
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
   .js .hero .scene__stage { padding: 0; gap: 0; }
   .js .hero__copy {
-    align-self: start; margin-top: calc(var(--ribbon-h) + 7vh);
+    align-self: start; margin-top: calc(var(--chrome-h) + 7vh);
     --k: clamp(0, (var(--p) - .05) / .17, 1);
     opacity: calc(1 - var(--k)); transform: translateY(calc(var(--k) * -56px));
   }
@@ -160,7 +160,7 @@ main .hero__eyebrow a { color: inherit; text-decoration: none; } /* standalone, 
     opacity: var(--k); transform: translateY(calc((1 - var(--k)) * 1.6em)) scale(calc(.95 + .05 * var(--k)));
   }
   .js .hero__caption { align-self: end; margin-bottom: 4vh; z-index: 3; opacity: clamp(0, (var(--p) - .74) / .08, 1); }
-  .js .hero .screen { align-self: center; margin-top: calc(var(--ribbon-h) * .5); }
+  .js .hero .screen { align-self: center; margin-top: calc(var(--chrome-h) * .5); }
   /* The readings move from the first frame, so their pause button is visible (and reachable) for the whole scene. */
   .js .hero__pause { align-self: end; justify-self: end; margin: 0 calc((100vw - var(--content)) / 2) 4vh 0; z-index: 5; }
 }

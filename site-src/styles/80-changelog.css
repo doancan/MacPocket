@@ -2,7 +2,7 @@
 .changelog__intro { width: var(--text); margin: 0 auto 72px; text-align: center; }
 .changelog__intro > * + * { margin-top: 20px; }
 .changelog__body { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 56px; width: min(980px, 87.5vw); margin-inline: auto; }
-.changelog__versions { position: sticky; top: calc(var(--ribbon-h) + 24px); align-self: start; }
+.changelog__versions { position: sticky; top: calc(var(--chrome-h) + 24px); align-self: start; }
 .changelog__versions h2 { margin-bottom: 12px; font-size: 14px; font-weight: 600; color: var(--fg-2); }
 .changelog__versions a { display: inline-flex; min-height: 32px; align-items: center; font-variant-numeric: tabular-nums; }
 .release { padding: 40px; border-radius: var(--radius-m); background: var(--surface); }

@@ -2,16 +2,28 @@
 {
   "title": "Mac sistem izleme: CPU, RAM, pil ve performans testi · MacPocket",
   "description": "Menü çubuğunda canlı CPU, GPU, bellek ve sıcaklık; unutulan süreçler, pil sağlığı, Uyanık Tut ve yayımlanmış birimlerle performans testi.",
-  "ribbon": {
-    "title": "Sistem İzleme",
-    "links": [
-      ["#stats-bar", "İstatistik Çubuğu"],
-      ["#memory", "Bellek"],
-      ["#processes", "Süreçler"],
-      ["#power", "Güç"],
-      ["#benchmark", "Performans testi"]
+  "sections": [
+    [
+      "#stats-bar",
+      "İstatistik Çubuğu"
+    ],
+    [
+      "#memory",
+      "Bellek"
+    ],
+    [
+      "#processes",
+      "Süreçler"
+    ],
+    [
+      "#power",
+      "Güç"
+    ],
+    [
+      "#benchmark",
+      "Performans testi"
     ]
-  }
+  ]
 }
 -->
     <svg class="visually-hidden" aria-hidden="true" focusable="false">
@@ -320,7 +332,7 @@
           <h2 class="headline" id="mn-stress-title">Fren sistemli bir stres testi</h2>
           <p class="intro">CPU, GPU ve belleği yükle; sıcaklığı, fanı ve gücü canlı izle. Kararlılık değeri, Mac’in hızını koruyup korumadığını söyler.</p>
           <p class="small">Kararlılık, en yavaş 10 saniyelik dilimin en hızlıya oranıdır; 3DMark stres testleriyle aynı yaklaşımdır. Yüzde 95 ve üstü kısma olmadığını gösterir. Test; kritik sıcaklıkta, bellek baskısı başladığında ya da pil yüzde 10’un altına indiğinde kendiliğinden durur.</p>
-          <!--if:disk-cleanup--><p class="small mn-stress__link"><a class="more" href="{{url:disk-cleanup}}#cables">Harici SSD’m neden yavaş? Kabloya bak</a></p><!--/if:disk-cleanup-->
+          <!--if:disk-cleaner--><p class="small mn-stress__link"><a class="more" href="{{url:disk-cleaner}}#cables">Harici SSD’m neden yavaş? Kabloya bak</a></p><!--/if:disk-cleaner-->
         </div>
         <figure class="mn-card mn-stability mn-scrubbed" data-scrub>
           <div class="mn-card__head">
@@ -348,7 +360,7 @@
         <p class="intro">MacPocket, her Apple Silicon Mac için ücretsiz ve açık kaynaklıdır.</p>
         <div class="actions">
           <a class="button" href="{{download}}">macOS için indir</a>
-          <!--if:disk-cleanup--><a class="more" href="{{url:disk-cleanup}}">Sıradaki: Disk ve Temizlik</a><!--else:disk-cleanup--><a class="more" href="{{url:home}}">Genel bakışa dön</a><!--/if:disk-cleanup-->
+          <!--if:disk-cleaner--><a class="more" href="{{url:disk-cleaner}}">Sıradaki: Disk ve Temizlik</a><!--else:disk-cleaner--><a class="more" href="{{url:home}}">Genel bakışa dön</a><!--/if:disk-cleaner-->
         </div>
       </div>
     </section>

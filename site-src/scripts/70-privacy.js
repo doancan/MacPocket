@@ -1,3 +1,7 @@
+(function (mp) {
+  "use strict";
+  var all = mp.all;
+
   /* ---- privacy: copy buttons for the verification commands ------------------------------------------------ */
   function setupCopyButtons() {
     all("[data-copy]").forEach(function (button) {
@@ -25,4 +29,5 @@
       });
     });
   }
-  modules.push(["copy", setupCopyButtons]);
+  mp.register("copy", setupCopyButtons);
+})(window.MacPocket);

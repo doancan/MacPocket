@@ -9,6 +9,8 @@ python3 -I scripts/site/build-changelog.py --self-test
 python3 -I scripts/site/build-changelog.py --check
 python3 -I scripts/check/site-seo.py --self-test
 python3 -I scripts/check/site-seo.py
+python3 -I scripts/check/site-classes.py --self-test
+python3 -I scripts/check/site-classes.py
 
 asset="MacPocket-macOS-arm64.dmg"
 grep -q "$asset" .github/workflows/release.yml || { echo "site: release workflow no longer attaches $asset" >&2; exit 1; }

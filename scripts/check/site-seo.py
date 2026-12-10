@@ -164,7 +164,7 @@ def check_page(relative, markup, page):
         fail(f"description must be {DESCRIPTION_RANGE[0]}-{DESCRIPTION_RANGE[1]} characters, got {len(description)}")
     if len(re.findall(r"<h1\b", markup)) != 1:
         fail("there must be exactly one <h1>")
-    if f'<html lang="{language}">' not in markup:
+    if not re.search(rf'<html lang="{language}"[ >]', markup):
         fail(f'<html lang="{language}"> expected')
     if f'<link rel="canonical" href="{canonical}">' not in markup:
         fail(f"canonical link to {canonical} missing")

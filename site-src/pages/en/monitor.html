@@ -2,16 +2,28 @@
 {
   "title": "Mac system monitor: CPU, RAM, battery, benchmarks · MacPocket",
   "description": "Live CPU, GPU, memory and temperature in the menu bar, forgotten processes named, battery health and Keep Awake, and benchmarks in published units.",
-  "ribbon": {
-    "title": "Monitor",
-    "links": [
-      ["#stats-bar", "Stats Bar"],
-      ["#memory", "Memory"],
-      ["#processes", "Processes"],
-      ["#power", "Power"],
-      ["#benchmark", "Benchmark"]
+  "sections": [
+    [
+      "#stats-bar",
+      "Stats Bar"
+    ],
+    [
+      "#memory",
+      "Memory"
+    ],
+    [
+      "#processes",
+      "Processes"
+    ],
+    [
+      "#power",
+      "Power"
+    ],
+    [
+      "#benchmark",
+      "Benchmark"
     ]
-  }
+  ]
 }
 -->
     <svg class="visually-hidden" aria-hidden="true" focusable="false">
@@ -320,7 +332,7 @@
           <h2 class="headline" id="mn-stress-title">A stress test with brakes</h2>
           <p class="intro">Load the CPU, GPU and memory and watch temperature, fan and power live. The Stability figure says whether the Mac held its pace.</p>
           <p class="small">Stability is the slowest 10-second stretch divided by the fastest, the approach of 3DMark’s stress tests; 95 percent and above means no throttling. The test stops on its own at a critical temperature, when memory pressure starts or when the battery drops below 10 percent.</p>
-          <!--if:disk-cleanup--><p class="small mn-stress__link"><a class="more" href="{{url:disk-cleanup}}#cables">Why is my external SSD slow? Check the cable</a></p><!--/if:disk-cleanup-->
+          <!--if:disk-cleaner--><p class="small mn-stress__link"><a class="more" href="{{url:disk-cleaner}}#cables">Why is my external SSD slow? Check the cable</a></p><!--/if:disk-cleaner-->
         </div>
         <figure class="mn-card mn-stability mn-scrubbed" data-scrub>
           <div class="mn-card__head">
@@ -348,7 +360,7 @@
         <p class="intro">MacPocket is free for every Apple Silicon Mac and open source.</p>
         <div class="actions">
           <a class="button" href="{{download}}">Download for macOS</a>
-          <!--if:disk-cleanup--><a class="more" href="{{url:disk-cleanup}}">Next: Disk &amp; Cleanup</a><!--else:disk-cleanup--><a class="more" href="{{url:home}}">Back to the overview</a><!--/if:disk-cleanup-->
+          <!--if:disk-cleaner--><a class="more" href="{{url:disk-cleaner}}">Next: Disk &amp; Cleanup</a><!--else:disk-cleaner--><a class="more" href="{{url:home}}">Back to the overview</a><!--/if:disk-cleaner-->
         </div>
       </div>
     </section>

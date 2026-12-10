@@ -129,6 +129,8 @@ self_test() {
         cp "$repo_root/scripts/site/build-changelog.py" "$repo_root/scripts/site/pages.py" "$dir/scripts/site/"
         # The pages the script writes come from the real sources (site-src/).
         cp -R "$repo_root/site-src" "$dir/"
+        # Crops of the app renders are read (never written) from docs/assets for their size.
+        ln -s "$repo_root/docs" "$dir/docs"
         cat >"$dir/Resources/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

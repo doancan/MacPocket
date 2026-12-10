@@ -2,17 +2,33 @@
 {
   "title": "Download MacPocket for Mac: free, signed and notarized",
   "description": "Download MacPocket for Apple Silicon Macs. Free under the MIT License, signed and notarized, with signed updates from inside the app and no account.",
-  "ribbon": {
-    "title": "Download",
-    "links": [
-      ["#install", "Install"],
-      ["#permissions", "Permissions"],
-      ["#updates", "Updates"],
-      ["#uninstall", "Uninstall"],
-      ["#faq", "FAQ"]
+  "markers": [
+    "version",
+    "date",
+    "macos"
+  ],
+  "sections": [
+    [
+      "#install",
+      "Install"
+    ],
+    [
+      "#permissions",
+      "Permissions"
+    ],
+    [
+      "#updates",
+      "Updates"
+    ],
+    [
+      "#uninstall",
+      "Uninstall"
+    ],
+    [
+      "#faq",
+      "FAQ"
     ]
-  },
-  "markers": ["version", "date", "macos"]
+  ]
 }
 -->
     <svg class="visually-hidden" aria-hidden="true" focusable="false">
@@ -156,11 +172,11 @@
         </div>
         <div class="dl-qa" data-reveal>
           <h3>How is it different from Activity Monitor?</h3>
-          <p>Activity Monitor lists processes. MacPocket uses the same CPU scale and memory figures, then groups processes by app, flags forgotten work that keeps a core busy, and adds what Activity Monitor doesn’t do: menu bar readings, <a href="{{url:disk-cleanup}}">disk cleanup</a>, <a href="{{url:network}}">network diagnosis</a>, benchmarks and the <a href="{{url:tools}}">tools</a> around them.</p>
+          <p>Activity Monitor lists processes. MacPocket uses the same CPU scale and memory figures, then groups processes by app, flags forgotten work that keeps a core busy, and adds what Activity Monitor doesn’t do: menu bar readings, <a href="{{url:disk-cleaner}}">disk cleanup</a>, <a href="{{url:network}}">network diagnosis</a>, benchmarks and the <a href="{{url:tools}}">tools</a> around them.</p>
         </div>
         <div class="dl-qa" data-reveal>
           <h3>Can Disk Cleaner delete something I need?</h3>
-          <p>Every item is marked Safe, Review or Manual, and the exact command is shown before anything is removed. Review items are never selected for you, Safe items are checked again right before removal, and anything that can’t be rebuilt is called out. <a href="{{url:disk-cleanup}}">Disk and cleanup</a></p>
+          <p>Every item is marked Safe, Review or Manual, and the exact command is shown before anything is removed. Review items are never selected for you, Safe items are checked again right before removal, and anything that can’t be rebuilt is called out. <a href="{{url:disk-cleaner}}">Disk and cleanup</a></p>
         </div>
         <div class="dl-qa" data-reveal>
           <h3>What does the privileged helper do?</h3>

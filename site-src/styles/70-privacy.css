@@ -22,7 +22,7 @@
 .pv-rail { display: none; }
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 720px) {
-  .js .pv-chain__layer { padding-block: calc(var(--ribbon-h) + 24px) 0; }
+  .js .pv-chain__layer { padding-block: calc(var(--chrome-h) + 24px) 0; }
   .js .pv-track { margin-top: 56px; }
   /* The checked link is marked by its numbered dot, drawn above the rail; the copy stays fully legible. */
   .js .pv-link { --k: clamp(0, (var(--p) - .12 - var(--i) * .13) / .1, 1); }

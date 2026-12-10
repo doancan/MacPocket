@@ -22,24 +22,14 @@
     <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/sistem-izleme/"/>
   </url>
   <url>
-    <loc>https://macpocket.app/disk-cleanup/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/disk-cleanup/"/>
+    <loc>https://macpocket.app/disk-cleaner/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/disk-cleaner/"/>
     <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/disk-temizleme/"/>
   </url>
   <url>
     <loc>https://macpocket.app/tr/disk-temizleme/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/disk-cleanup/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/disk-cleaner/"/>
     <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/disk-temizleme/"/>
-  </url>
-  <url>
-    <loc>https://macpocket.app/network/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/network/"/>
-    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/ag/"/>
-  </url>
-  <url>
-    <loc>https://macpocket.app/tr/ag/</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/network/"/>
-    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/ag/"/>
   </url>
   <url>
     <loc>https://macpocket.app/tools/</loc>
@@ -60,6 +50,16 @@
     <loc>https://macpocket.app/tr/gelistirici/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/developer/"/>
     <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/gelistirici/"/>
+  </url>
+  <url>
+    <loc>https://macpocket.app/network/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/network/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/ag/"/>
+  </url>
+  <url>
+    <loc>https://macpocket.app/tr/ag/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/network/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/ag/"/>
   </url>
   <url>
     <loc>https://macpocket.app/privacy/</loc>

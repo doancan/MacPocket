@@ -877,6 +877,7 @@ def main():
         sys.exit(f"build-changelog: {error}")
     if "--check" in sys.argv:
         stale = [str(path.relative_to(ROOT)) for path, text in files.items() if not path.exists() or path.read_text(encoding="utf-8") != text]
+        stale += [f"{path.relative_to(ROOT)} (not written by the build)" for path in site_pages().stray_files(ROOT, files)]
         if stale:
             sys.exit(f"{', '.join(stale)} out of date; run `make site-changelog` and commit the result")
         print(f"site: {len(released(english))} releases in both languages, version and changelogs up to date")
@@ -885,6 +886,9 @@ def main():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         print(f"wrote {path.relative_to(ROOT)}")
+    for path in site_pages().stray_files(ROOT, files):
+        path.unlink()
+        print(f"removed {path.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

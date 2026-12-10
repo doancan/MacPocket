@@ -2,35 +2,32 @@
 {
   "title": "Xcode önbellek taşıma, simülatör, port yöneticisi · MacPocket",
   "description": "Xcode DerivedData ve diğer araç önbelleklerini her aracın kendi ayarıyla harici diske taşı. Ayrıca simülatörler, git projeleri, portlar, SSH ve AI kotaları.",
-  "ribbon": {
-    "title": "Geliştirici",
-    "links": [
-      [
-        "#storage",
-        "Depolama"
-      ],
-      [
-        "#simulators",
-        "Simülatörler"
-      ],
-      [
-        "#projects",
-        "Projeler"
-      ],
-      [
-        "#ports",
-        "Portlar"
-      ],
-      [
-        "#ssh",
-        "SSH"
-      ],
-      [
-        "#ai-quotas",
-        "AI Kotaları"
-      ]
+  "sections": [
+    [
+      "#storage",
+      "Depolama"
+    ],
+    [
+      "#simulators",
+      "Simülatörler"
+    ],
+    [
+      "#projects",
+      "Projeler"
+    ],
+    [
+      "#ports",
+      "Portlar"
+    ],
+    [
+      "#ssh",
+      "SSH"
+    ],
+    [
+      "#ai-quotas",
+      "AI Kotaları"
     ]
-  }
+  ]
 }
 -->
     <svg class="visually-hidden" aria-hidden="true" focusable="false">
@@ -352,7 +349,7 @@
     <section class="section dv-more" id="more" aria-labelledby="dv-more-title">
       <h2 class="visually-hidden" id="dv-more-title">MacPocket’ın başka yerlerinde</h2>
       <div class="dv-more__grid wrap">
-        <a class="dv-more__card" href="<!--if:disk-cleanup-->{{url:disk-cleanup}}#system-data<!--else:disk-cleanup-->{{url:home}}<!--/if:disk-cleanup-->">
+        <a class="dv-more__card" href="<!--if:disk-cleaner-->{{url:disk-cleaner}}#system-data<!--else:disk-cleaner-->{{url:home}}<!--/if:disk-cleaner-->">
           <span class="title">Disk Temizleyici’de geliştirici verisi</span>
           <span class="body">Boştaki projelerin build klasörleri, eski simülatör çalışma zamanları, Docker imajları ve kullanılmayan Gradle sürümleri; her biri Güvenli, İncele ya da Elle olarak işaretlenir.</span>
           <span class="more">Disk ve Temizlik</span>

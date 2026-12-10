@@ -35,7 +35,7 @@
 .tl-tile .tl-ico { width: 34px; height: 34px; padding: 7px; }
 /* Pinned only where the whole board fits in one screen; shorter windows get the finished layout. */
 @media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 860px) {
-  .js .tl-hero .scene__stage { grid-template-rows: auto auto; align-content: center; gap: 56px; padding: var(--ribbon-h) 0 0; }
+  .js .tl-hero .scene__stage { grid-template-rows: auto auto; align-content: center; gap: 56px; padding: var(--chrome-h) 0 0; }
   .js .tl-hero .scene__stage > .layer { grid-area: auto; }
   .js .tl-tile {
     --k: clamp(0, (var(--p) - .04 - var(--i) * .008) / .34, 1);
@@ -138,9 +138,9 @@
 }
 .tl-keys__hint { margin-left: .8cqw; padding: .6cqw 1.2cqw; border-radius: 99px; background: color-mix(in srgb, var(--win-bg) 85%, transparent); color: var(--win-fg); font-weight: 600; }
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) {
-  .js .tl-sw .scene__stage { padding-block: var(--ribbon-h) 0; }
+  .js .tl-sw .scene__stage { padding-block: var(--chrome-h) 0; }
   .js .tl-sw__layout { gap: 40px; }
-  .js .tl-desk { width: min(1040px, 100%, calc((100svh - var(--ribbon-h) - 330px) * 16 / 9)); }
+  .js .tl-desk { width: min(1040px, 100%, calc((100svh - var(--chrome-h) - 330px) * 16 / 9)); }
   .js .tl-desk__dim { opacity: clamp(0, (var(--p) - .2) / .08, 1); }
   .js .tl-keys { opacity: clamp(0, (var(--p) - .1) / .06, 1); }
   .js .tl-key--opt { transform: translateY(calc(clamp(0, (var(--p) - .15) / .04, 1) * .3cqw)); }
