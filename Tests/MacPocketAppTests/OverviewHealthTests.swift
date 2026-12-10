@@ -41,28 +41,41 @@ final class OverviewHealthTests: XCTestCase {
         XCTAssertEqual(verdict(snapshot(pressure: 1, usedMemoryShare: 0.95)).tone, .success, "macOS fills memory with cache on purpose")
     }
 
-    func testRealMemoryPressureWarns() {
-        XCTAssertEqual(verdict(snapshot(pressure: 2)).tone, .warning)
+    /// The badge speaks only when something needs the user now; warnings stay in the menu bar's Health item.
+    func testWarningsLeaveTheBadgeAtAllGood() {
+        XCTAssertEqual(verdict(snapshot(pressure: 2)).tone, .success, "memory pressure warning")
+        XCTAssertEqual(verdict(snapshot(load: 17)).tone, .success, "a load just above the core count")
+        XCTAssertEqual(verdict(snapshot(freeShare: 0.09)).tone, .success, "a disk 91 % full")
     }
 
-    func testALoadAboveTheCoreCountWarnsLikeTheMenuBar() {
-        let busy = verdict(snapshot(load: 17))
-        XCTAssertEqual(busy.tone, .warning)
-        XCTAssertEqual(busy.title, HealthIssue(kind: .cpuBusy, severity: .warning).title)
+    func testTheDiskFillForecastNeverReachesTheBadge() {
+        let report = SystemHealth.evaluate(snapshot(), diskDaysLeft: 0.5)
+        XCTAssertTrue(report.issues.contains { $0.kind == .diskFillingSoon && $0.severity == .critical }, "the menu bar still has it")
+        XCTAssertEqual(OverviewVerdict.make(report: report).tone, .success)
+    }
+
+    func testCriticalMemoryPressureShows() {
+        XCTAssertEqual(verdict(snapshot(pressure: 4)).tone, .critical)
+    }
+
+    func testAVeryBusyCPUIsCritical() {
+        let busy = verdict(snapshot(load: 25))
+        XCTAssertEqual(busy.tone, .critical)
+        XCTAssertEqual(busy.title, HealthIssue(kind: .cpuBusy, severity: .critical).title)
     }
 
     func testLittleFreeDiskWarnsAndVeryLittleIsCritical() {
         XCTAssertEqual(verdict(snapshot(freeShare: 0.12)).tone, .success)
-        XCTAssertEqual(verdict(snapshot(freeShare: 0.09)).tone, .warning)
+        XCTAssertEqual(verdict(snapshot(freeShare: 0.09)).tone, .success, "a warning stays out of the badge")
         XCTAssertEqual(verdict(snapshot(freeShare: 0.04)).tone, .critical)
     }
 
-    func testTheMostSeriousIssueNamesTheBadgeAndTheRestAreCounted() {
-        // serious heat (critical) + a busy CPU (warning)
-        let report = verdict(snapshot(load: 17, thermal: "serious"))
+    func testTheMostSeriousIssueNamesTheBadgeAndOtherCriticalOnesAreCounted() {
+        // serious heat (critical) + a very busy CPU (critical) + memory pressure (warning, left out)
+        let report = verdict(snapshot(load: 25, pressure: 2, thermal: "serious"))
         XCTAssertEqual(report.tone, .critical)
-        XCTAssertEqual(report.title, HealthIssue(kind: .thermal, severity: .critical).title + " +1")
-        XCTAssertEqual(report.details.count, 2, "the help text lists every issue")
+        XCTAssertTrue(report.title.hasSuffix(" +1"))
+        XCTAssertEqual(report.details.count, 2, "the help text lists every critical issue, not the warning")
     }
 
     // MARK: Bars
@@ -78,6 +91,6 @@ final class OverviewHealthTests: XCTestCase {
         XCTAssertEqual(SystemHealth.diskLevel(availableBytes: 101, totalBytes: total), .normal)
         XCTAssertEqual(SystemHealth.diskLevel(availableBytes: 100, totalBytes: total), .warning)
         XCTAssertEqual(SystemHealth.diskLevel(availableBytes: 50, totalBytes: total), .critical)
-        XCTAssertEqual(verdict(snapshot(freeShare: 0.10)).tone, .warning, "90 % full is already a warning")
+        XCTAssertEqual(SystemHealth.diskLevel(availableBytes: 100, totalBytes: total), .warning, "90 % full is already a warning on the bar")
     }
 }

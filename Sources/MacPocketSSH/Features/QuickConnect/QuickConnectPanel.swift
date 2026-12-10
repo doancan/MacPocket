@@ -49,7 +49,7 @@ final class QuickConnectPanelController: NSObject, NSWindowDelegate {
             dismiss: { [weak self] in self?.close() },
             openMainWindow: openMainWindow,
             openSettings: openSettings)
-            .adaptiveGlass(.regular, in: .rect(cornerRadius: 22)))
+            .adaptiveGlass(.regular, in: .rect(cornerRadius: LiquidGlass.panelRadius)))
     }
 
     func toggle() {

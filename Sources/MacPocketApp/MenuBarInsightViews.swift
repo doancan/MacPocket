@@ -575,7 +575,7 @@ struct LauncherMenuDetail: View {
             HStack {
                 Button("Ekle…", systemImage: "plus") { choose() }
                 Button("Bağlantı ekle…", systemImage: "link") { addingLink = true }
-                    .popover(isPresented: $addingLink) { linkForm }
+                    .popover(isPresented: $addingLink) { linkForm.onGlassSurface() }
                 Spacer()
                 Text("\(store.items.count)/\(LauncherStore.capacity)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }

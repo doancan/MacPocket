@@ -117,7 +117,7 @@ struct CommandBarView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: PocketSpacing.m) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                Image(systemName: "magnifyingglass").glassLegibleSecondary().accessibilityHidden(true)
                 CommandSearchInput(text: $service.query, focusRequest: focusRequest)
                     .frame(height: 28)
                 if service.loading { ProgressView().controlSize(.small).accessibilityLabel("Sonuçlar yükleniyor") }
@@ -139,7 +139,7 @@ struct CommandBarView: View {
             }
             .padding(.horizontal, PocketSpacing.l).padding(.vertical, PocketSpacing.s)
             if let message = service.message {
-                Text(verbatim: message).font(.callout).foregroundStyle(.secondary)
+                Text(verbatim: message).font(.callout).glassLegibleSecondary()
                     .padding(.horizontal, PocketSpacing.l).textSelection(.enabled)
             }
             ScrollViewReader { proxy in
@@ -169,11 +169,12 @@ struct CommandBarView: View {
                 Spacer()
                 Text("\(service.results.count) sonuç")
             }
-            .font(.caption).foregroundStyle(.secondary).padding(PocketSpacing.m)
+            .font(.caption).glassLegibleSecondary().padding(PocketSpacing.m)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: PocketRadius.large))
-        .clipShape(RoundedRectangle(cornerRadius: PocketRadius.large))
+        // A floating panel over other apps: Liquid Glass, not a material. No clip: the results scroll inside the
+        // header and footer, and a clip over scrolling content renders it offscreen.
+        .adaptiveGlass(.regular, in: RoundedRectangle(cornerRadius: LiquidGlass.panelRadius, style: .continuous))
     }
 
     private func resultRow(_ row: CommandBarService.Entry) -> some View {
@@ -183,10 +184,10 @@ struct CommandBarView: View {
                     Image(systemName: row.symbol).font(.title3).frame(width: 28).foregroundStyle(Color.accentColor)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: row.search.title).font(.body).lineLimit(1)
-                        Text(verbatim: row.search.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: row.search.subtitle).font(.caption).glassLegibleSecondary().lineLimit(1)
                     }
                     Spacer(minLength: PocketSpacing.s)
-                    Text(row.search.kind.localizedTitle).font(.caption).foregroundStyle(.secondary)
+                    Text(row.search.kind.localizedTitle).font(.caption).glassLegibleSecondary()
                 }
                 .padding(.vertical, PocketSpacing.s).padding(.horizontal, PocketSpacing.m)
                 .contentShape(Rectangle())

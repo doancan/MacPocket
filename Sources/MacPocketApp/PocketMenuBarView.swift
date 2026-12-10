@@ -206,7 +206,7 @@ struct PocketMenuBarView: View {
             MenuBarOrganizerFooterEntry()
             footerButton("SSH Hızlı Bağlan", symbol: "terminal") { showsSSH.toggle() }
                 .popover(isPresented: $showsSSH) {
-                    SSHQuickConnectView { showsSSH = false }
+                    SSHQuickConnectView { showsSSH = false }.onGlassSurface()
                 }
             footerButton(model.paused ? "İzlemeyi sürdür" : "İzlemeyi duraklat",
                          symbol: model.paused ? "play.fill" : "pause.fill") { model.paused.toggle() }

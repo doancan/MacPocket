@@ -12,18 +12,16 @@ struct BannerStack: View {
 
     var body: some View {
         let banners = BannerBuilder.banners(for: model.store, permissionIssues: model.permissionIssues)
-        // One container: the cards render together and materialize in and out as file state changes. Its
-        // spacing stays below the 6 pt gap between cards so neighbouring cards do not merge at rest.
-        GlassEffectContainer(spacing: 2) {
-            VStack(spacing: 0) {
-                ForEach(banners) { banner in
-                    row(for: banner)
-                        .glassEffectTransition(.materialize)
-                }
+        // Content layer: the banners sit in the layout above the host form rather than floating over it, so they
+        // are tinted fills, not Liquid Glass (HIG, Materials).
+        VStack(spacing: 0) {
+            ForEach(banners) { banner in
+                row(for: banner)
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
             }
-            .padding(.bottom, banners.isEmpty ? 0 : 6)
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: banners)
+        .padding(.bottom, banners.isEmpty ? 0 : 6)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.3), value: banners)
         .confirmationDialog(String(localized: "SSH.banner.external.reload.confirm.title", defaultValue: "Dosya yeniden yüklensin ve değişiklikleriniz atılsın mı?"), isPresented: $confirmReload) {
             Button(String(localized: "SSH.banner.external.reload.confirm.action", defaultValue: "Yeniden Yükle ve At"), role: .destructive) { reload() }
         }
@@ -66,7 +64,7 @@ struct BannerStack: View {
             BannerRow(icon: "lock.trianglebadge.exclamationmark", tint: .orange,
                       message: String(localized: "SSH.banner.permissions %@", defaultValue: "~/.ssh içinde izni ya da sahibi uygun olmayan \(count) öğe var; ssh bazılarını kullanmayı reddedebilir.")) {
                 Button(String(localized: "SSH.banner.permissions.details", defaultValue: "Ayrıntılar")) { showPermissionDetails = true }
-                    .popover(isPresented: $showPermissionDetails, arrowEdge: .bottom) { PermissionDetails(model: model) }
+                    .popover(isPresented: $showPermissionDetails, arrowEdge: .bottom) { PermissionDetails(model: model).onGlassSurface() }
                 if fixable > 0 {
                     Button(String(localized: "SSH.banner.permissions.fix", defaultValue: "İzinleri Düzelt")) { model.fixPermissions() }
                         .help(String(localized: "SSH.banner.permissions.fix.help", defaultValue: "Yalnızca listelenen öğelerin izinlerini değiştirir (chmod). Hiçbir dosya silinmez, taşınmaz ya da yeniden yazılmaz."))
@@ -139,11 +137,11 @@ private struct BannerRow<Actions: View>: View {
             // Buttons keep their natural width; only the message wraps when the window is narrow.
             HStack(spacing: 8) { actions() }.fixedSize()
         }
-        // Bordered, not glass: the card is already glass and glass must not sit on glass.
         .buttonStyle(.bordered)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .adaptiveGlass(.regular.tint(tint.opacity(0.15)), in: .rect(cornerRadius: 14))
+        .background(tint.opacity(0.12), in: .rect(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(tint.opacity(0.3), lineWidth: 0.5) }
         .padding(.horizontal, 10)
         .padding(.top, 6)
     }

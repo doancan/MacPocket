@@ -216,8 +216,8 @@ struct UninstallPlanView: View {
             Button("Vazgeç") { dismiss() }.keyboardShortcut(.cancelAction).disabled(working)
             Button(removalTitle, role: .destructive) { askConfirmation(force: false) }
                 .disabled(selected.isEmpty || working || !preparation.checked)
+            // Destructive, so not a prominent button (HIG, Buttons); the role draws it red.
             Button("Tamamen Kaldır…", role: .destructive) { askCompleteRemoval() }
-                .buttonStyle(.borderedProminent).tint(.red)
                 .disabled(working || !preparation.checked)
         }.controlSize(.large).padding(.horizontal, PocketSpacing.xl).padding(.vertical, PocketSpacing.l)
     }

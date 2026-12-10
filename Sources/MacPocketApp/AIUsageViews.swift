@@ -193,9 +193,9 @@ struct AIUsageFloatingView: View {
                 }.padding(9)
             }
         }
-        .adaptiveGlass(.regular, in: RoundedRectangle(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.10), lineWidth: 0.5) }
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        // The glass draws its own edge, and the scroll views sit inside the padding, so no extra stroke and
+        // no clip (a clip over scrolling content renders it offscreen).
+        .adaptiveGlass(.regular, in: RoundedRectangle(cornerRadius: LiquidGlass.compactRadius, style: .continuous))
     }
     @ViewBuilder private var accountItems: some View {
         if service.enabledAccounts.isEmpty {
@@ -228,7 +228,7 @@ struct AIUsageFloatingView: View {
                 service.setSettings(settings)
             } label: { Label("Yüzen Paneli Kapat", systemImage: "xmark") }
         }
-        .font(.system(size: 10)).labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+        .font(.system(size: 10)).labelStyle(.iconOnly).buttonStyle(.borderless).glassLegibleSecondary()
     }
 }
 
@@ -268,7 +268,7 @@ private struct AIUsageStripAccount: View {
                         VStack(spacing: 4) {
                             percent(limit).font(.system(size: 10, weight: .semibold).monospacedDigit())
                             AIUsageBar(percent: settings.mode.percent(limit.percentUsed), color: tint(limit), vertical: true).frame(height: 49)
-                            Text(AIUsagePalette.shortTitle(limit)).font(.system(size: 9)).foregroundStyle(.secondary)
+                            Text(AIUsagePalette.shortTitle(limit)).font(.system(size: 9)).glassLegibleSecondary()
                         }.frame(width: 29)
                     }
                 }
@@ -283,7 +283,7 @@ private struct AIUsageStripAccount: View {
             else {
                 ForEach(limits) { limit in
                     HStack(spacing: 5) {
-                        Text(AIUsagePalette.shortTitle(limit)).font(.system(size: 9)).foregroundStyle(.secondary).frame(width: 11)
+                        Text(AIUsagePalette.shortTitle(limit)).font(.system(size: 9)).glassLegibleSecondary().frame(width: 11)
                         AIUsageBar(percent: settings.mode.percent(limit.percentUsed), color: tint(limit))
                         percent(limit).font(.system(size: 10, weight: .semibold).monospacedDigit()).frame(width: 31, alignment: .trailing)
                     }

@@ -177,11 +177,6 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%lld kalem</string>
 	</dict>
-	<key>%lld kalem şimdi temizlenebilir</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld kalem şimdi temizlenebilir</string>
-	</dict>
 	<key>%lld karakter</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

@@ -373,7 +373,8 @@ struct ScreenshotEditorView: View {
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 6)
-        .adaptiveGlass(.regular.tint(.black.opacity(0.35)), in: .rect(cornerRadius: 22))
+        // Untinted: the dark colour scheme gives the white tools their contrast; a tint is for prominence.
+        .adaptiveGlass(.regular, in: .rect(cornerRadius: LiquidGlass.panelRadius))
         .environment(\.colorScheme, .dark)
         .onChange(of: model.tool) { model.commitText() }
     }

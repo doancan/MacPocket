@@ -431,7 +431,8 @@ struct MenuBarRunningApplication: Sendable {
             tip.animates = !PocketReduceMotion.isEnabled
             tip.contentViewController = NSHostingController(rootView: MenuBarOrganizerControlTip(
                 dismiss: { [weak self] in self?.tipPopover?.close() },
-                openSettings: { [weak self] in self?.tipPopover?.close(); self?.openOrganizerPage() }))
+                openSettings: { [weak self] in self?.tipPopover?.close(); self?.openOrganizerPage() })
+                .onGlassSurface())
             tipPopover = tip
             tip.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }

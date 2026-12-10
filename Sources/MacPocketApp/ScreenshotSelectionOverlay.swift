@@ -357,7 +357,7 @@ struct ScreenshotModeBar: View {
             VStack(spacing: 6) { HStack(spacing: 6) { areaButtons }; HStack(spacing: 6) { utilityButtons } }
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
-        .adaptiveGlass(.regular, in: .rect(cornerRadius: 24))
+        .adaptiveGlass(.regular, in: .rect(cornerRadius: LiquidGlass.panelRadius))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     @ViewBuilder private var areaButtons: some View {

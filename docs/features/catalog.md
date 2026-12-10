@@ -7,7 +7,7 @@ source of truth for behavior is the code and its tests; this page is the map.
 
 | Module | Description | Needs |
 | --- | --- | --- |
-| Overview | Twelve tiles: CPU, memory, disk, network, power, system (one health verdict shared with the menu bar), Keep Awake (also shows other apps holding the Mac awake), clipboard history, speed test, cleanup, applications and quick settings. Reading tiles open their page, controls act in place, and a tile says when a reading failed, monitoring is paused or readings stopped | – |
+| Overview | Twelve tiles: CPU (per-core load, performance and efficiency cores colored apart), GPU, memory, disk (fullness ring colored by level, live read and write), network (download green and upload red side by side, session totals), connection (link, internet, VPN, Wi-Fi signal), power and heat (hottest sensor, fans, battery, power draw), system (one health verdict shared with the menu bar), Keep Awake (also shows other apps holding the Mac awake), clipboard history, applications and quick settings (stats bar modules, hidden files, window layout, quick actions). Reading tiles open their page, controls act in place, and a tile says when a reading failed, monitoring is paused or readings stopped | – |
 | System monitor | Tabs: Overview (memory and swap with cache cleaning, disk, thermal state, sensors), Compute (CPU and GPU history, load per core, GPU and Metal counters), Task Manager (moved here from Tools; groups processes by application, shows memory growth). Network, uptime | – |
 | Sensors and fans | Hottest-sensor trend; fan profiles with automatic hand-back to macOS | Helper (root, one-time install) |
 | Power center | Power source, battery health and details, power schedule | – |

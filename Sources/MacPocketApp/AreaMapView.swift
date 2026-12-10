@@ -148,7 +148,7 @@ struct AreaMapView: View {
         .disabled(!model.mode.isList)
         .accessibilityLabel("Filtre")
         .help(model.mode.isList ? Text("Türe, boyuta ve yaşa göre süz") : Text("Filtre liste görünümlerinde çalışır"))
-        .popover(isPresented: $showFilter, arrowEdge: .bottom) { AreaMapFilterPopover(filter: $model.filter) }
+        .popover(isPresented: $showFilter, arrowEdge: .bottom) { AreaMapFilterPopover(filter: $model.filter).onGlassSurface() }
     }
 
     // MARK: Content
@@ -226,7 +226,7 @@ struct AreaMapView: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Nelerin eksik olduğunu göster")
-        .popover(isPresented: $showPartialInfo, arrowEdge: .bottom) { partialPopover }
+        .popover(isPresented: $showPartialInfo, arrowEdge: .bottom) { partialPopover.onGlassSurface() }
     }
 
     private var partialPopover: some View {

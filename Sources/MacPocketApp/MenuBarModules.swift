@@ -628,14 +628,7 @@ private struct NetworkDetail: View {
         }
     }
 
-    private func linkTitle(_ link: ConnectivitySnapshot.Link?) -> String {
-        switch link ?? ConnectivitySnapshot.Link.none {
-        case .wifi: "Wi-Fi"
-        case .ethernet: "Ethernet"
-        case .other: String(localized: "Diğer")
-        case .none: String(localized: "Yok")
-        }
-    }
+    private func linkTitle(_ link: ConnectivitySnapshot.Link?) -> String { pocketLinkTitle(link) }
 
     private func rate(title: LocalizedStringKey, symbol: String, value: Double?, color: Color) -> some View {
         HStack(spacing: PocketSpacing.s) {

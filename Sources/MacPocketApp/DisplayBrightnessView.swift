@@ -617,6 +617,7 @@ private struct NightScheduleSection: View {
                         }
                         choosingCity = false
                     }
+                    .onGlassSurface()
                 }
         }
         .padding(.vertical, PocketSpacing.m)
