@@ -1,3 +1,4 @@
+/* Generated from site-src/scripts/ by scripts/site/build-changelog.py; edit those files, not this one. */
 /* MacPocket site script. Loaded in <head> without defer: its first statement marks the page as scripted before the
    first paint (the stylesheet hides animated states only under .js), and the rest waits for the DOM.
 
@@ -10,6 +11,8 @@
      gallery  paddles and play/pause for horizontal galleries
      ribbon   the sticky page navigation's keyline and current section
      plus the page demos (filters, disclosures, the treemap list, the eject button).
+   Built from site-src/scripts/: 00-core.js (this part: helpers and the shared modules), one file per page that
+   needs its own module (each appends to `modules`), and 99-start.js, which closes the function.
    Each module runs in its own try/catch so one failure cannot take the others down. Styles are only ever set
    through classes and custom properties (the Content-Security-Policy forbids inline style attributes). */
 (function () {
@@ -401,28 +404,23 @@
     });
   }
 
+  // Modules run in this order on DOMContentLoaded. A page file adds its own with modules.push([name, setup]).
+  var modules = [
+    ["scenes", setupScenes], ["flip", setupFlips], ["scrub counts", setupScrubCounts], ["reveal", setupReveals],
+    ["count", setupCounts], ["live", setupLive], ["gallery", setupGalleries], ["ribbon", setupRibbon],
+    ["filters", setupFilters], ["disclosures", setupDisclosures], ["linked highlight", setupLinkedHighlight],
+    ["answers", setupAnswers]
+  ];
+
   function start() {
-    run("scenes", setupScenes);
-    run("flip", setupFlips);
-    run("scrub counts", setupScrubCounts);
-    run("reveal", setupReveals);
-    run("count", setupCounts);
-    run("live", setupLive);
-    run("gallery", setupGalleries);
-    run("ribbon", setupRibbon);
-    run("filters", setupFilters);
-    run("disclosures", setupDisclosures);
-    run("linked highlight", setupLinkedHighlight);
-    run("answers", setupAnswers);
+    modules.forEach(function (module) { run(module[0], module[1]); });
     schedule();
     // Switching reduced motion on while the page is open: drop every scroll-driven value so the static layout shows.
-    if (motionQuery.addEventListener) {
-      motionQuery.addEventListener("change", function () {
-        if (!motionQuery.matches) return;
-        all("[data-scene], [data-scrub]").forEach(function (el) { el.style.removeProperty("--p"); });
-        active.length = 0;
-      });
-    }
+    onMotionChange(function () {
+      if (!motionQuery.matches) return;
+      all("[data-scene], [data-scrub]").forEach(function (el) { el.style.removeProperty("--p"); });
+      active.length = 0;
+    });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

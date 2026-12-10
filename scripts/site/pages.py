@@ -319,6 +319,16 @@ def render_stylesheet(root):
     return header + "\n".join(f"/* ---- {part.name} */\n" + part.read_text(encoding="utf-8") for part in parts)
 
 
+def render_script(root):
+    """site/main.js: every file in site-src/scripts/, in file-name order. 00-core.js opens one function and
+    99-start.js closes it, so a page file in between shares its helpers and adds modules to `modules`."""
+    parts = sorted((root / "site-src" / "scripts").glob("*.js"))
+    if not parts or parts[0].name != "00-core.js" or parts[-1].name != "99-start.js":
+        raise ValueError("site-src/scripts/ must start with 00-core.js and end with 99-start.js")
+    header = "/* Generated from site-src/scripts/ by scripts/site/build-changelog.py; edit those files, not this one. */\n"
+    return header + "\n".join(part.read_text(encoding="utf-8") for part in parts)
+
+
 def outputs(root):
     """{site file: (language, its markup before the release markers are filled, the markers it must carry)}.
 
@@ -337,6 +347,7 @@ def outputs(root):
             else:
                 files[root / "site" / output_file(entry["path"])] = (lang, render_page(root, site, page, lang), required)
     files[root / "site" / "style.css"] = ("en", render_stylesheet(root), ())
+    files[root / "site" / "main.js"] = ("en", render_script(root), ())
     needs_date = any(entry.get("lastmod") for info in site["pages"].values() for entry in info.values() if isinstance(entry, dict))
     files[root / "site" / "sitemap.xml"] = ("en", render_sitemap(site), ("lastmod",) if needs_date else ())
     return files
