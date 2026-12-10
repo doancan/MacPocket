@@ -328,6 +328,7 @@ final class ClipboardService: ObservableObject {
 
     func clearHistory(includingPinned: Bool) {
         deleteImages(history.clear(includingPinned: includingPinned))
+        if settings.saveToDisk { archive.removeUnreferencedImages(keeping: history) }
         scheduleSave()
     }
 
@@ -404,6 +405,7 @@ final class ClipboardService: ObservableObject {
         do {
             history = try archiveWriter.loadSynchronously()
             historyNeedsSave = false
+            if settings.saveToDisk { archive.removeUnreferencedImages(keeping: history) }
         } catch { report(String(localized: "Pano geçmişi okunamadı: \(error.localizedDescription)")) }
     }
 

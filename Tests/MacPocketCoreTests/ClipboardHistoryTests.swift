@@ -87,6 +87,13 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertTrue(history.items.isEmpty)
     }
 
+    func testUnreferencedImageFilesListsOnlyUnusedPNGs() {
+        var history = ClipboardHistory()
+        _ = history.record(ClipboardCapture(content: image("00000000000000aa")), at: start, settings: settings)
+        let listing = ["00000000000000aa.png", "00000000000000bb.png", "notes.txt", ".DS_Store"]
+        XCTAssertEqual(history.unreferencedImageFiles(in: listing), ["00000000000000bb.png"])
+    }
+
     func testMarkUsedMovesToTop() {
         var history = ClipboardHistory()
         _ = history.record(.text("a"), at: start, settings: settings)
@@ -226,6 +233,22 @@ final class ClipboardArchiveTests: XCTestCase {
         XCTAssertEqual((file[.posixPermissions] as? NSNumber)?.intValue, 0o600)
         let folder = try FileManager.default.attributesOfItem(atPath: directory.path)
         XCTAssertEqual((folder[.posixPermissions] as? NSNumber)?.intValue, 0o700)
+    }
+
+    func testRemoveUnreferencedImagesKeepsReferencedAndForeignFiles() throws {
+        let archive = ClipboardArchive(directory: directory)
+        let kept = "00000000000000aa.png", stale = "00000000000000bb.png"
+        for name in [kept, stale] { _ = try archive.storeImage(Data([1, 2, 3]), named: name) }
+        let note = archive.imagesDirectory.appendingPathComponent("readme.txt")
+        try Data("x".utf8).write(to: note)
+        var history = ClipboardHistory()
+        let reference = ClipboardImageReference(fileName: kept, pixelWidth: 1, pixelHeight: 1, byteCount: 3)
+        _ = history.record(ClipboardCapture(content: .image(reference)), at: Date(timeIntervalSince1970: 1_800_000_000),
+                           settings: ClipboardSettings())
+        archive.removeUnreferencedImages(keeping: history)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archive.imageURL(kept).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archive.imageURL(stale).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: note.path))
     }
 
     func testUnreadableHistoryIsKeptAsideInsteadOfBeingOverwritten() throws {
