@@ -3,7 +3,6 @@
 site-src/site.json is the page registry: every page of the site, its URL in each language, its title and
 description, its sticky sub-navigation (the "ribbon") and the release markers it carries. A page in a language is
   - generated when its entry names a `source` (site-src/pages/<lang>/<page>.html, the contents of <main>);
-  - legacy when it names a `legacy` file, a hand-written page under site/ that is kept as it is;
   - planned otherwise: it has a URL but is not published, so nothing links to it yet.
 Every generated page gets the same head, global navigation, ribbon and footer, so a change to them is one change.
 sitemap.xml is generated from the same registry, and scripts/check/site-seo.py reads it to know which pages exist.
@@ -30,7 +29,7 @@ LEFTOVER = re.compile(r"\{\{[^}]*\}\}|<!--(?:if|else|/if):")
 
 
 FRONT_MATTER = re.compile(r"\A<!--page\s*(\{.*?\})\s*-->\n?", re.S)
-# What a page's own source may say about itself; where it lives (path, source, legacy) stays in site.json.
+# What a page's own source may say about itself; where it lives (path, source) stays in site.json.
 PAGE_KEYS = {"title", "description", "social_description", "ribbon", "markers", "noindex", "lastmod"}
 
 
@@ -63,7 +62,7 @@ def registry(root):
 
 
 def published(entry):
-    return bool(entry and ("source" in entry or "legacy" in entry))
+    return bool(entry and "source" in entry)
 
 
 def output_file(path):
@@ -331,9 +330,8 @@ def render_script(root):
 
 
 def outputs(root):
-    """{site file: (language, its markup before the release markers are filled, the markers it must carry)}.
-
-    Legacy pages are read as they are; everything else is rendered from site-src/."""
+    """{site file: (language, its markup before the release markers are filled, the markers it must carry)}, every
+    one rendered from site-src/."""
     site = registry(root)
     files = {}
     for page, info in site["pages"].items():
@@ -342,11 +340,7 @@ def outputs(root):
             if not published(entry):
                 continue
             required = tuple(entry.get("markers", ()))
-            if "legacy" in entry:
-                path = root / "site" / entry["legacy"]
-                files[path] = (lang, path.read_text(encoding="utf-8"), required)
-            else:
-                files[root / "site" / output_file(entry["path"])] = (lang, render_page(root, site, page, lang), required)
+            files[root / "site" / output_file(entry["path"])] = (lang, render_page(root, site, page, lang), required)
     files[root / "site" / "style.css"] = ("en", render_stylesheet(root), ())
     files[root / "site" / "main.js"] = ("en", render_script(root), ())
     needs_date = any(entry.get("lastmod") for info in site["pages"].values() for entry in info.values() if isinstance(entry, dict))
@@ -363,7 +357,7 @@ def self_test():
                         "footer_version": "Version {version}", "footer_legal": "l", "social_image": "/i.png", "social_image_alt": "a",
                         "locale": "x", "feed_title": "t"} for lang in ("en", "tr")},
         "pages": {
-            "home": {"label": {"en": "Home", "tr": "Ana"}, "en": {"path": "/", "source": "x"}, "tr": {"path": "/tr/", "legacy": "tr/index.html"}},
+            "home": {"label": {"en": "Home", "tr": "Ana"}, "en": {"path": "/", "source": "x"}, "tr": {"path": "/tr/", "source": "x"}},
             "feature": {"label": {"en": "Feature", "tr": "Özellik"}, "en": {"path": "/feature/", "source": "y", "title": "T", "description": "D"}, "tr": {"path": "/tr/ozellik/"}},
             "later": {"label": {"en": "Later", "tr": "Sonra"}, "en": {"path": "/later/"}},
             "download": {"label": {"en": "Download"}, "en": {"path": "/download/"}},

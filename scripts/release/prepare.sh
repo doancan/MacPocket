@@ -127,10 +127,8 @@ self_test() {
         local dir="$1"
         mkdir -p "$dir/Resources" "$dir/scripts/site" "$dir/site/tr"
         cp "$repo_root/scripts/site/build-changelog.py" "$repo_root/scripts/site/pages.py" "$dir/scripts/site/"
-        # The pages the script writes come from the real sources (site-src/); the hand-written Turkish home page is
-        # filled in place, so it is copied too.
+        # The pages the script writes come from the real sources (site-src/).
         cp -R "$repo_root/site-src" "$dir/"
-        cp "$repo_root/site/tr/index.html" "$dir/site/tr/index.html"
         cat >"$dir/Resources/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

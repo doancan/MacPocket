@@ -177,14 +177,7 @@
       },
       "tr": {
         "path": "/tr/",
-        "legacy": "tr/index.html",
-        "markers": [
-          "version",
-          "date",
-          "macos",
-          "highlights",
-          "jsonld"
-        ]
+        "source": "tr/home.html"
       }
     },
     "monitor": {
@@ -197,7 +190,8 @@
         "source": "en/monitor.html"
       },
       "tr": {
-        "path": "/tr/sistem-izleme/"
+        "path": "/tr/sistem-izleme/",
+        "source": "tr/monitor.html"
       }
     },
     "disk-cleanup": {
@@ -210,7 +204,8 @@
         "source": "en/disk-cleanup.html"
       },
       "tr": {
-        "path": "/tr/disk-temizleme/"
+        "path": "/tr/disk-temizleme/",
+        "source": "tr/disk-cleanup.html"
       }
     },
     "network": {
@@ -223,7 +218,8 @@
         "source": "en/network.html"
       },
       "tr": {
-        "path": "/tr/ag/"
+        "path": "/tr/ag/",
+        "source": "tr/network.html"
       }
     },
     "tools": {
@@ -236,7 +232,8 @@
         "source": "en/tools.html"
       },
       "tr": {
-        "path": "/tr/araclar/"
+        "path": "/tr/araclar/",
+        "source": "tr/tools.html"
       }
     },
     "developer": {
@@ -249,7 +246,8 @@
         "source": "en/developer.html"
       },
       "tr": {
-        "path": "/tr/gelistirici/"
+        "path": "/tr/gelistirici/",
+        "source": "tr/developer.html"
       }
     },
     "privacy": {
@@ -262,7 +260,8 @@
         "source": "en/privacy.html"
       },
       "tr": {
-        "path": "/tr/gizlilik/"
+        "path": "/tr/gizlilik/",
+        "source": "tr/privacy.html"
       }
     },
     "download": {
@@ -275,7 +274,8 @@
         "source": "en/download.html"
       },
       "tr": {
-        "path": "/tr/indir/"
+        "path": "/tr/indir/",
+        "source": "tr/download.html"
       }
     },
     "changelog": {

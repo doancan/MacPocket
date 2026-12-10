@@ -1,0 +1,442 @@
+<!--page
+{
+  "title": "Mac Wi-Fi bağlı ama internet yok mu? Ağ tanılama · MacPocket",
+  "description": "Mac’inin bağlantısının modemde, internette ya da DNS’te koptuğunu tek tıkla bul. Ağı hangi uygulamanın kullandığını gör, daha sakin bir Wi-Fi kanalı seç.",
+  "ribbon": {
+    "title": "Ağ",
+    "links": [
+      [
+        "#diagnosis",
+        "Tanılama"
+      ],
+      [
+        "#verdicts",
+        "Sonuçlar"
+      ],
+      [
+        "#traffic",
+        "Trafik"
+      ],
+      [
+        "#wifi",
+        "Wi-Fi"
+      ],
+      [
+        "#more",
+        "Diğerleri"
+      ]
+    ]
+  }
+}
+-->
+    <svg class="visually-hidden" aria-hidden="true" focusable="false">
+      <symbol id="nw-g-mac" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9.5 20h5M12 16.5V20"/></symbol>
+      <symbol id="nw-g-router" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="6.5" rx="2"/><path d="M7 16.25h.01M10 16.25h.01M13 16.25h.01M9 9.5a4.2 4.2 0 0 1 6 0M6.6 7a7.6 7.6 0 0 1 10.8 0"/></symbol>
+      <symbol id="nw-g-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5"/></symbol>
+      <symbol id="nw-g-dns" viewBox="0 0 24 24"><path d="M6 4.5h11.5v13H7.5A1.5 1.5 0 0 0 6 19zM6 19a1.5 1.5 0 0 0 1.5 1.5h10v-3"/><path d="m9.5 14 2.25-6 2.25 6M10.3 12h2.9"/></symbol>
+      <symbol id="nw-g-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></symbol>
+      <symbol id="nw-g-check" viewBox="0 0 24 24"><path d="m6.5 12.5 3.5 3.5 7.5-8"/></symbol>
+      <symbol id="nw-g-warn" viewBox="0 0 24 24"><path d="M12 7v6M12 16.8h.01"/></symbol>
+      <symbol id="nw-g-cross" viewBox="0 0 24 24"><path d="m8 8 8 8M16 8l-8 8"/></symbol>
+      <symbol id="nw-g-chevron" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></symbol>
+      <symbol id="nw-g-chevron-left" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></symbol>
+      <symbol id="nw-g-bell" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5zM10 20.5h4"/></symbol>
+      <symbol id="nw-g-shortcut" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="m9.5 8.5 5 3.5-5 3.5"/></symbol>
+      <symbol id="nw-g-down" viewBox="0 0 24 24"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/></symbol>
+      <symbol id="nw-g-up" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></symbol>
+      <symbol id="nw-g-app" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></symbol>
+      <symbol id="nw-g-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 4v2.5M12 17.5V20M4 12h2.5M17.5 12H20M6.3 6.3l1.8 1.8M15.9 15.9l1.8 1.8M6.3 17.7l1.8-1.8M15.9 8.1l1.8-1.8"/></symbol>
+    </svg>
+
+    <section class="scene nw-dx" id="diagnosis" data-scene aria-labelledby="nw-title" aria-describedby="nw-dx-desc">
+      <div class="scene__stage">
+        <div class="layer nw-dx__layout">
+          <div class="nw-dx__intro">
+            <h1 class="display" id="nw-title"><span class="nw-nowrap">Wi-Fi’ye</span> bağlı ama internet yok mu?</h1>
+            <p class="intro">Tek tık; modem, internet ve DNS ayrı ayrı ölçülür ve sorunun nerede olduğu tek cümleyle söylenir.</p>
+          </div>
+
+          <div class="nw-panel" aria-hidden="true">
+            <div class="nw-panel__head">
+              <div>
+                <p class="nw-panel__title">Bağlantı Tanılama</p>
+                <p class="nw-panel__sub">Modemi, interneti ve DNS’i ayrı ayrı ölçer; sorunun nerede olduğunu söyler.</p>
+              </div>
+              <span class="nw-fake-button">
+                <span class="nw-fake-button__label nw-step nw-step--first">Bağlantıyı Tanıla</span>
+                <span class="nw-fake-button__label nw-step nw-step--last">Yeniden Tanıla</span>
+              </span>
+            </div>
+
+            <div class="nw-status">
+              <div class="nw-status__step nw-step nw-step--idle">
+                <span class="nw-verdict-icon nw-tone-unknown"></span>
+                <p><b>Henüz ölçülmedi</b><span>Tanıla’ya bastığında modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderilir ve bir DNS sorgusu zamanlanır. Başka veri gönderilmez.</span></p>
+              </div>
+              <div class="nw-status__step nw-step nw-step--running">
+                <span class="nw-verdict-icon nw-tone-run"><svg><use href="#nw-g-pulse"/></svg></span>
+                <p><b>Ölçülüyor…</b><span>Modem ve 1.1.1.1 üçer kez yoklanıyor, bir DNS sorgusu zamanlanıyor. Yaklaşık 3 saniye sürer.</span></p>
+              </div>
+              <div class="nw-status__step nw-step nw-step--last">
+                <span class="nw-verdict-icon nw-tone-ok"><svg><use href="#nw-g-check"/></svg></span>
+                <p><b>Bağlantı sağlıklı</b><span>Modem, internet ve DNS normal yanıt veriyor.</span></p>
+              </div>
+              <i class="nw-progress"></i>
+            </div>
+
+            <p class="nw-path__title">Bağlantı yolu</p>
+            <ol class="nw-path">
+              <li class="nw-hop nw-hop--ok nw-at-1">
+                <span class="nw-hop__tile"><i class="nw-hop__tint"></i><svg><use href="#nw-g-mac"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span>
+                <span class="nw-hop__name">Bu Mac</span>
+                <span class="nw-hop__reading"><span class="nw-hop__value">Wi-Fi −48 dBm</span><span class="nw-hop__idle">—</span></span>
+              </li>
+              <li class="nw-link nw-at-l1"><i class="nw-link__lit"></i><i class="nw-link__runner"><i></i></i></li>
+              <li class="nw-hop nw-hop--ok nw-at-2">
+                <span class="nw-hop__tile"><i class="nw-hop__tint"></i><svg><use href="#nw-g-router"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span>
+                <span class="nw-hop__name">Modem</span>
+                <span class="nw-hop__reading"><span class="nw-hop__value">3 ms</span><span class="nw-hop__idle">—</span></span>
+              </li>
+              <li class="nw-link nw-at-l2"><i class="nw-link__lit"></i><i class="nw-link__runner"><i></i></i></li>
+              <li class="nw-hop nw-hop--ok nw-at-3">
+                <span class="nw-hop__tile"><i class="nw-hop__tint"></i><svg><use href="#nw-g-globe"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span>
+                <span class="nw-hop__name">İnternet</span>
+                <span class="nw-hop__reading"><span class="nw-hop__value">14 ms</span><span class="nw-hop__idle">—</span></span>
+              </li>
+              <li class="nw-link nw-at-l3"><i class="nw-link__lit"></i><i class="nw-link__runner"><i></i></i></li>
+              <li class="nw-hop nw-hop--ok nw-at-4">
+                <span class="nw-hop__tile"><i class="nw-hop__tint"></i><svg><use href="#nw-g-dns"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span>
+                <span class="nw-hop__name">DNS</span>
+                <span class="nw-hop__reading"><span class="nw-hop__value">22 ms</span><span class="nw-hop__idle">—</span></span>
+              </li>
+            </ol>
+          </div>
+          <p class="note nw-dx__note">Uygulamadaki tanılamanın örnek değerlerle yeniden oynatımı. Bu sayfadan hiçbir şey ölçülmez.</p>
+        </div>
+      </div>
+      <p class="visually-hidden" id="nw-dx-desc">Animasyon: MacPocket’in Bağlantı Tanılama sayfasında Bağlantıyı Tanıla düğmesine basılır; ölçüm bağlantı yolu boyunca Bu Mac’ten (Wi-Fi −48 dBm) modeme (3 ms), internete (14 ms) ve DNS’e (22 ms) ilerler, her biri yeşile döner ve “Bağlantı sağlıklı: Modem, internet ve DNS normal yanıt veriyor.” sonucuyla biter. Değerler örnektir.</p>
+    </section>
+
+    <section class="section section--tight-top nw-sent" id="what-it-sends" aria-labelledby="nw-sent-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="nw-sent-title">Üç ping, bir sorgu, yaklaşık üç saniye</h2>
+        <p class="intro">Modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderir, bir DNS sorgusunun süresini ölçer. <strong>Başka hiçbir şey gönderilmez.</strong></p>
+      </div>
+      <dl class="nw-stats" data-reveal>
+        <div><dt>modeme ping</dt><dd>3</dd></div>
+        <div><dt>1.1.1.1’e ping</dt><dd>3</dd></div>
+        <div><dt>süresi ölçülen DNS sorgusu</dt><dd>1</dd></div>
+        <div><dt>tüm kontrol için</dt><dd>~3 sn</dd></div>
+      </dl>
+      <ul class="nw-facts" data-reveal>
+        <li>
+          <svg aria-hidden="true"><use href="#nw-g-bell"/></svg>
+          <h3>Kesintiler fark edilir ve kaydedilir</h3>
+          <p>“Bağlantı koptuğunda ve geri geldiğinde bildirim gönder” seçeneğini açarsan MacPocket internet kesintilerinin geçmişini tutar. Erişim noktası değişimi gibi 5 saniyeden kısa kopmalar sayılmaz.</p>
+        </li>
+        <li>
+          <svg aria-hidden="true"><use href="#nw-g-shortcut"/></svg>
+          <h3>Kestirmeler’de tek bir eylem</h3>
+          <p><strong>Bağlantıyı Tanıla</strong> eylemi aynı kontrolü uygulamayı açmadan çalıştırır ve sonucu yanıt olarak verir; böylece bir otomasyon da kullanabilir.</p>
+        </li>
+      </ul>
+      <!--if:privacy--><p class="nw-sent__more"><a class="more" href="{{url:privacy}}#network-access">Mac’ten ne çıkar, özellik özellik</a></p><!--/if:privacy-->
+    </section>
+
+    <section class="section alt nw-verdicts" id="verdicts" aria-labelledby="nw-verdicts-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="nw-verdicts-title">Bir şey ters gittiğinde nerede olduğunu söyler</h2>
+        <p class="intro">Tanılama yolu içeriden dışarıya yürür ve başarısız olan ilk duraktan durur; böylece cümle, ardından gelen her belirtiyi değil, düzeltilecek yeri söyler.</p>
+      </div>
+      <div class="nw-cases" data-nw-cases>
+        <div class="nw-switch needs-js" role="group" aria-label="Şu durumun sonucunu göster">
+          <button type="button" data-nw-case aria-controls="nw-case-internet" aria-pressed="true">İnternet yok</button>
+          <button type="button" data-nw-case aria-controls="nw-case-router" aria-pressed="false">Modem</button>
+          <button type="button" data-nw-case aria-controls="nw-case-dns" aria-pressed="false">DNS</button>
+          <button type="button" data-nw-case aria-controls="nw-case-weak" aria-pressed="false">Zayıf Wi-Fi</button>
+          <button type="button" data-nw-case aria-controls="nw-case-slow" aria-pressed="false">Yavaş</button>
+        </div>
+        <div class="nw-cases__list" aria-live="polite">
+          <article class="nw-case" id="nw-case-internet">
+            <div class="nw-case__verdict">
+              <span class="nw-verdict-icon nw-tone-fail" aria-hidden="true"><svg><use href="#nw-g-cross"/></svg></span>
+              <div><h3>Modem çalışıyor, internet yok</h3><p>Sorun büyük olasılıkla servis sağlayıcıda. Modemin internet ışığını kontrol et veya sağlayıcını ara.</p></div>
+            </div>
+            <ol class="nw-path nw-path--small" aria-label="Bağlantı yolu">
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-mac"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Bu Mac</span><span class="nw-hop__reading">Wi-Fi −48 dBm<span class="visually-hidden">, sorun yok</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-router"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Modem</span><span class="nw-hop__reading">3 ms<span class="visually-hidden">, sorun yok</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--fail"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-globe"/></svg><span class="nw-badge"><svg><use href="#nw-g-cross"/></svg></span></span><span class="nw-hop__name">İnternet</span><span class="nw-hop__reading">Yanıt yok<span class="visually-hidden">, sorun burada</span></span></li>
+              <li class="nw-link nw-link--off" aria-hidden="true"></li>
+              <li class="nw-hop nw-hop--unknown"><span class="nw-hop__tile" aria-hidden="true"><svg><use href="#nw-g-dns"/></svg></span><span class="nw-hop__name">DNS</span><span class="nw-hop__reading">Yanıt yok<span class="visually-hidden">, değerlendirilmedi</span></span></li>
+            </ol>
+          </article>
+
+          <article class="nw-case" id="nw-case-router">
+            <div class="nw-case__verdict">
+              <span class="nw-verdict-icon nw-tone-fail" aria-hidden="true"><svg><use href="#nw-g-cross"/></svg></span>
+              <div><h3>Modeme ulaşılamıyor</h3><p>Modemi kapatıp 30 saniye sonra aç. Wi-Fi’deysen ağdan çıkıp yeniden katıl.</p></div>
+            </div>
+            <ol class="nw-path nw-path--small" aria-label="Bağlantı yolu">
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-mac"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Bu Mac</span><span class="nw-hop__reading">Wi-Fi −52 dBm<span class="visually-hidden">, sorun yok</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--fail"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-router"/></svg><span class="nw-badge"><svg><use href="#nw-g-cross"/></svg></span></span><span class="nw-hop__name">Modem</span><span class="nw-hop__reading">Yanıt yok<span class="visually-hidden">, sorun burada</span></span></li>
+              <li class="nw-link nw-link--off" aria-hidden="true"></li>
+              <li class="nw-hop nw-hop--unknown"><span class="nw-hop__tile" aria-hidden="true"><svg><use href="#nw-g-globe"/></svg></span><span class="nw-hop__name">İnternet</span><span class="nw-hop__reading">Yanıt yok<span class="visually-hidden">, değerlendirilmedi</span></span></li>
+              <li class="nw-link nw-link--off" aria-hidden="true"></li>
+              <li class="nw-hop nw-hop--unknown"><span class="nw-hop__tile" aria-hidden="true"><svg><use href="#nw-g-dns"/></svg></span><span class="nw-hop__name">DNS</span><span class="nw-hop__reading">Yanıt yok<span class="visually-hidden">, değerlendirilmedi</span></span></li>
+            </ol>
+          </article>
+
+          <article class="nw-case" id="nw-case-dns">
+            <div class="nw-case__verdict">
+              <span class="nw-verdict-icon nw-tone-fail" aria-hidden="true"><svg><use href="#nw-g-cross"/></svg></span>
+              <div><h3>İnternet var, alan adları çözülemiyor</h3><p>DNS sunucusu yanıt vermiyor. Sistem Ayarları › Ağ › Ayrıntılar › DNS’e 1.1.1.1 ekleyebilirsin.</p></div>
+            </div>
+            <ol class="nw-path nw-path--small" aria-label="Bağlantı yolu">
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-mac"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Bu Mac</span><span class="nw-hop__reading">Wi-Fi −48 dBm<span class="visually-hidden">, sorun yok</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-router"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Modem</span><span class="nw-hop__reading">3 ms<span class="visually-hidden">, sorun yok</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-globe"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">İnternet</span><span class="nw-hop__reading">14 ms<span class="visually-hidden">, sorun yok</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--fail"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-dns"/></svg><span class="nw-badge"><svg><use href="#nw-g-cross"/></svg></span></span><span class="nw-hop__name">DNS</span><span class="nw-hop__reading">Yanıt yok<span class="visually-hidden">, sorun burada</span></span></li>
+            </ol>
+          </article>
+
+          <article class="nw-case" id="nw-case-weak">
+            <div class="nw-case__verdict">
+              <span class="nw-verdict-icon nw-tone-warn" aria-hidden="true"><svg><use href="#nw-g-warn"/></svg></span>
+              <div><h3>Wi-Fi sinyali zayıf</h3><p>Modeme yaklaş, aradaki engelleri azalt veya Wi-Fi Analizi’nden daha boş bir kanal seç.</p></div>
+            </div>
+            <ol class="nw-path nw-path--small" aria-label="Bağlantı yolu">
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-mac"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Bu Mac</span><span class="nw-hop__reading">Wi-Fi −78 dBm<span class="visually-hidden">, sorun yok</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--warn"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-router"/></svg><span class="nw-badge"><svg><use href="#nw-g-warn"/></svg></span></span><span class="nw-hop__name">Modem</span><span class="nw-hop__reading">46 ms · %10 kayıp<span class="visually-hidden">, uyarı</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-globe"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">İnternet</span><span class="nw-hop__reading">14 ms<span class="visually-hidden">, sorun yok</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-dns"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">DNS</span><span class="nw-hop__reading">22 ms<span class="visually-hidden">, sorun yok</span></span></li>
+            </ol>
+          </article>
+
+          <article class="nw-case" id="nw-case-slow">
+            <div class="nw-case__verdict">
+              <span class="nw-verdict-icon nw-tone-warn" aria-hidden="true"><svg><use href="#nw-g-warn"/></svg></span>
+              <div><h3>Bağlantı yavaş</h3><p>Gecikme veya paket kaybı yüksek. Ağı yoğun kullanan uygulamaları Trafik sekmesinden kontrol et.</p></div>
+            </div>
+            <ol class="nw-path nw-path--small" aria-label="Bağlantı yolu">
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-mac"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Bu Mac</span><span class="nw-hop__reading">Wi-Fi −48 dBm<span class="visually-hidden">, sorun yok</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-router"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">Modem</span><span class="nw-hop__reading">4 ms<span class="visually-hidden">, sorun yok</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--warn"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-globe"/></svg><span class="nw-badge"><svg><use href="#nw-g-warn"/></svg></span></span><span class="nw-hop__name">İnternet</span><span class="nw-hop__reading">180 ms · %33 kayıp<span class="visually-hidden">, uyarı</span></span></li>
+              <li class="nw-link" aria-hidden="true"><i class="nw-link__lit"></i></li>
+              <li class="nw-hop nw-hop--ok"><span class="nw-hop__tile" aria-hidden="true"><i class="nw-hop__tint"></i><svg><use href="#nw-g-dns"/></svg><span class="nw-badge"><svg><use href="#nw-g-check"/></svg></span></span><span class="nw-hop__name">DNS</span><span class="nw-hop__reading">40 ms<span class="visually-hidden">, sorun yok</span></span></li>
+            </ol>
+          </article>
+        </div>
+        <p class="note nw-cases__note">Sonuçlar ve öneriler uygulamanın kendi sözleridir. Değerler örnektir.</p>
+      </div>
+    </section>
+
+    <section class="scene nw-tr" id="traffic" data-scene aria-labelledby="nw-tr-title" aria-describedby="nw-tr-desc">
+      <div class="scene__stage">
+        <div class="layer nw-tr__layout">
+          <div class="nw-tr__text">
+            <h2 class="headline" id="nw-tr-title">Ağı hangi uygulamanın kullandığını gör</h2>
+            <p class="intro">Her uygulamanın şu anki alma ve gönderme hızı. Yardımcı süreçler ait oldukları uygulamanın altında sayılır; parçalara bölünmüş bir tarayıcı bile tek satır olarak görünür.</p>
+            <p class="nw-toggle" aria-hidden="true"><span class="nw-toggle__switch"><i></i></span>Yardımcı süreçleri uygulamada topla</p>
+            <p class="note">Hızlar yalnız sayfa açıkken ölçülür; yerel ağ trafiği de dahildir.</p>
+          </div>
+          <div class="nw-tr__panel" aria-hidden="true">
+            <div class="nw-tr__totals">
+              <p><svg class="nw-down"><use href="#nw-g-down"/></svg><span>Alma<b>3,8 MB/sn</b></span></p>
+              <p><svg class="nw-up"><use href="#nw-g-up"/></svg><span>Gönderme<b>1,3 MB/sn</b></span></p>
+            </div>
+            <div class="nw-tr__head"><span>Uygulama</span><span>Alma</span><span>Gönderme</span></div>
+            <div class="nw-tr__body">
+            <ul class="nw-tr__list">
+              <li class="nw-row nw-row--parent nw-row--safari">
+                <span class="nw-row__icon i-blue"><svg><use href="#nw-g-app"/></svg></span>
+                <span class="nw-row__name">Safari<small><span class="nw-own">PID 412</span><span class="nw-sum">3 süreç</span></small></span>
+                <span class="nw-row__rate"><span class="nw-own">910 KB/sn</span><span class="nw-sum">2,3 MB/sn</span></span>
+                <span class="nw-row__rate"><span class="nw-own">34 KB/sn</span><span class="nw-sum">94 KB/sn</span></span>
+                <i class="nw-row__bar"></i>
+              </li>
+              <li class="nw-row nw-row--helper nw-row--webnet">
+                <span class="nw-row__icon nw-row__icon--helper"><svg><use href="#nw-g-gear"/></svg></span>
+                <span class="nw-row__name">com.apple.WebKit.Networking<small>PID 415</small></span>
+                <span class="nw-row__rate">1,1 MB/sn</span><span class="nw-row__rate">48 KB/sn</span>
+                <i class="nw-row__bar"></i>
+              </li>
+              <li class="nw-row nw-row--helper nw-row--webcontent">
+                <span class="nw-row__icon nw-row__icon--helper"><svg><use href="#nw-g-gear"/></svg></span>
+                <span class="nw-row__name">com.apple.WebKit.WebContent<small>PID 418</small></span>
+                <span class="nw-row__rate">300 KB/sn</span><span class="nw-row__rate">12 KB/sn</span>
+                <i class="nw-row__bar"></i>
+              </li>
+              <li class="nw-row nw-row--music">
+                <span class="nw-row__icon i-red"><svg><use href="#nw-g-app"/></svg></span>
+                <span class="nw-row__name">Music<small>PID 388</small></span>
+                <span class="nw-row__rate">1,3 MB/sn</span><span class="nw-row__rate">8 KB/sn</span>
+                <i class="nw-row__bar"></i>
+              </li>
+              <li class="nw-row nw-row--backup">
+                <span class="nw-row__icon i-grey"><svg><use href="#nw-g-app"/></svg></span>
+                <span class="nw-row__name">Backup Agent<small>PID 220</small></span>
+                <span class="nw-row__rate">12 KB/sn</span><span class="nw-row__rate">1,1 MB/sn</span>
+                <i class="nw-row__bar"></i>
+              </li>
+              <li class="nw-row nw-row--parent nw-row--notes">
+                <span class="nw-row__icon i-orange"><svg><use href="#nw-g-app"/></svg></span>
+                <span class="nw-row__name">Notes Sync<small><span class="nw-own">PID 502</span><span class="nw-sum">2 süreç</span></small></span>
+                <span class="nw-row__rate"><span class="nw-own">150 KB/sn</span><span class="nw-sum">205 KB/sn</span></span>
+                <span class="nw-row__rate"><span class="nw-own">40 KB/sn</span><span class="nw-sum">62 KB/sn</span></span>
+                <i class="nw-row__bar"></i>
+              </li>
+              <li class="nw-row nw-row--helper nw-row--noteshelper">
+                <span class="nw-row__icon nw-row__icon--helper"><svg><use href="#nw-g-gear"/></svg></span>
+                <span class="nw-row__name">Notes Sync Helper<small>PID 503</small></span>
+                <span class="nw-row__rate">55 KB/sn</span><span class="nw-row__rate">22 KB/sn</span>
+                <i class="nw-row__bar"></i>
+              </li>
+              <li class="nw-row nw-row--mail">
+                <span class="nw-row__icon i-cyan"><svg><use href="#nw-g-app"/></svg></span>
+                <span class="nw-row__name">Mail<small>PID 361</small></span>
+                <span class="nw-row__rate">&lt; 1 KB/sn</span><span class="nw-row__rate">&lt; 1 KB/sn</span>
+                <i class="nw-row__bar"></i>
+              </li>
+            </ul>
+            <p class="nw-tr__folded"><b>Uygulamasında sayılanlar</b><span><code>com.apple.WebKit.Networking</code> ve <code>com.apple.WebKit.WebContent</code> Safari’de, Notes Sync Helper Notes Sync’te.</span></p>
+            </div>
+            <p class="note nw-tr__note">Örnek uygulamalar ve hızlar.</p>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden" id="nw-tr-desc">Animasyon: trafiğe göre sıralı bir süreç listesi; Safari’nin ağ ve web içeriği yardımcıları ayrı satırlar olarak görünür. Yardımcı süreçler birleştirilince Safari ve Notes Sync altına katlanır, hızlar toplanır ve Safari listenin başına çıkar. Birleşik liste: Safari, 3 süreç, 2,3 MB/sn alma ve 94 KB/sn gönderme; Music 1,3 MB/sn alma, 8 KB/sn gönderme; Backup Agent 12 KB/sn alma, 1,1 MB/sn gönderme; Notes Sync, 2 süreç, 205 KB/sn alma, 62 KB/sn gönderme; Mail 1 KB/sn’nin altında. Değerler örnektir.</p>
+    </section>
+
+    <section class="section alt nw-wifi" id="wifi" aria-labelledby="nw-wifi-title">
+      <div class="split wrap">
+        <div class="lockup" data-reveal>
+          <h2 class="headline" id="nw-wifi-title">Sessiz kanalı seç</h2>
+          <p class="intro">Sinyal, gürültü ve modemin BSSID’si, çevrende her kanalın ne kadar kalabalık olduğu ve modemin için kanal önerisi.</p>
+          <dl class="nw-wifi__readings">
+            <div><dt>Sinyal</dt><dd class="num">−52 dBm</dd></div>
+            <div><dt>Gürültü</dt><dd class="num">−92 dBm</dd></div>
+            <div><dt>Sinyal/gürültü (SNR)</dt><dd class="num">40 dB</dd></div>
+            <div><dt>BSSID (modem)</dt><dd><code>02:00:5e:00:53:10</code></dd></div>
+          </dl>
+          <p class="note">macOS, ağ adlarını ve BSSID’leri yalnız konum izni olan uygulamalara gösterir. İzin vermeden de sinyal ve kanal analizi çalışır.</p>
+        </div>
+        <figure class="nw-chart" data-scrub>
+          <p class="nw-chart__title">Kanal yoğunluğu <span>5 GHz</span></p>
+          <ol class="nw-chart__bars" aria-label="5 GHz bandında kanal yoğunluğu, örnek">
+            <li class="nw-bar nw-b1"><span class="nw-bar__count">2<span class="nw-bar__unit"> cihaz</span></span><i></i><span class="nw-bar__ch">36</span></li>
+            <li class="nw-bar nw-b2"><span class="nw-bar__count">1<span class="nw-bar__unit"> cihaz</span></span><i></i><span class="nw-bar__ch">40</span></li>
+            <li class="nw-bar nw-b3 nw-bar--yours"><span class="nw-bar__count">3<span class="nw-bar__unit"> cihaz</span></span><i></i><span class="nw-bar__ch">44</span><span class="nw-bar__tag">Kanalın</span></li>
+            <li class="nw-bar nw-b4"><span class="nw-bar__count">2<span class="nw-bar__unit"> cihaz</span></span><i></i><span class="nw-bar__ch">48</span></li>
+            <li class="nw-bar nw-b5 nw-bar--pick"><span class="nw-bar__count">0<span class="nw-bar__unit"> cihaz</span></span><i></i><span class="nw-bar__ch">149</span><span class="nw-bar__tag">Önerilen</span></li>
+            <li class="nw-bar nw-b6"><span class="nw-bar__count">1<span class="nw-bar__unit"> cihaz</span></span><i></i><span class="nw-bar__ch">153</span></li>
+            <li class="nw-bar nw-b7"><span class="nw-bar__count">1<span class="nw-bar__unit"> cihaz</span></span><i></i><span class="nw-bar__ch">157</span></li>
+            <li class="nw-bar nw-b8"><span class="nw-bar__count">1<span class="nw-bar__unit"> cihaz</span></span><i></i><span class="nw-bar__ch">161</span></li>
+          </ol>
+          <p class="nw-chart__advice">5 GHz bandında kanal 44 kalabalık. Modem/router ayarlarından kanal 149 seçmek paraziti azaltabilir.</p>
+          <figcaption class="note">Çubuk, o kanalı kullanan ya da ona taşan ağların ne kadar güçlü duyulduğunu gösterir; sayı, orada yayın yapan cihaz sayısıdır. Değerler örnektir.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section nw-more" id="more" aria-labelledby="nw-more-title">
+      <div class="nw-more__head wrap" data-reveal>
+        <h2 class="headline" id="nw-more-title">Ağ sayfasındaki diğer her şey</h2>
+        <p class="intro">Toplam sekiz sekme var. Diğerleri yerel ağını, hızı, portları, hosts dosyasını ve hangi uygulamaların bağlanabileceğini kapsar.</p>
+      </div>
+      <div class="gallery" data-gallery>
+        <ul class="gallery__track" aria-label="Diğer Ağ sekmeleri">
+          <li class="nw-tile">
+            <div class="nw-tile__art" aria-hidden="true">
+              <ul class="nw-lan">
+                <li><b>Bu Mac</b><span>192.168.1.12</span><span>—</span></li>
+                <li><b>Oturma odası TV’si</b><span>192.168.1.24</span><span>4 ms</span></li>
+                <li><b>Yazıcı</b><span>192.168.1.40</span><span>6 ms</span></li>
+                <li><b>Ağ depolama</b><span>192.168.1.10</span><span>2 ms</span></li>
+              </ul>
+            </div>
+            <div class="nw-tile__text">
+              <h3>Yerel Ağ</h3>
+              <p>Ağındaki cihazlar; üretici, tür, adres ve gecikmeleriyle. Üreticiler uygulamayla gelen veri tabanlarından okunur; internete hiçbir şey gitmez.</p>
+            </div>
+          </li>
+          <li class="nw-tile">
+            <div class="nw-tile__art" aria-hidden="true">
+              <div class="nw-speed">
+                <p><svg class="nw-down"><use href="#nw-g-down"/></svg><b class="num">412</b><span>Mbps indirme</span></p>
+                <p><svg class="nw-up"><use href="#nw-g-up"/></svg><b class="num">38,0</b><span>Mbps yükleme</span></p>
+              </div>
+            </div>
+            <div class="nw-tile__text">
+              <h3>Ağ Hız Testi</h3>
+              <p>İndirme, yükleme ve yük altında yanıt verme hızı; macOS’un yerleşik networkQuality aracıyla Apple’ın test sunucularına karşı ölçülür.</p>
+            </div>
+          </li>
+          <li class="nw-tile">
+            <div class="nw-tile__art" aria-hidden="true">
+              <ul class="nw-hosts">
+                <li class="is-on"><i></i><code>127.0.0.1</code><code>shop.test</code></li>
+                <li class="is-on"><i></i><code>0.0.0.0</code><code>ads.example.com</code></li>
+                <li><i></i><code>10.0.0.8</code><code>staging.example.com</code></li>
+              </ul>
+            </div>
+            <div class="nw-tile__text">
+              <h3>Hosts Dosyası</h3>
+              <p>Alan adlarını <code>/etc/hosts</code> içinde bir IP’ye yönlendir ya da engelle; satırları tek tıkla aç/kapat. Kaydederken macOS yönetici parolası ister.</p>
+            </div>
+          </li>
+          <li class="nw-tile">
+            <div class="nw-tile__art" aria-hidden="true">
+              <ul class="nw-rules">
+                <li><span class="nw-row__icon i-purple"><svg><use href="#nw-g-app"/></svg></span><b>Pixel Editor</b><span class="nw-rule nw-rule--allow">İzin Ver</span></li>
+                <li><span class="nw-row__icon i-grey"><svg><use href="#nw-g-app"/></svg></span><b>Update Helper</b><span class="nw-rule nw-rule--block">Engelle</span></li>
+                <li><span class="nw-row__icon i-green"><svg><use href="#nw-g-app"/></svg></span><b>Notes Sync</b><span class="nw-rule nw-rule--allow">İzin Ver</span></li>
+              </ul>
+            </div>
+            <div class="nw-tile__text">
+              <h3>İnternet Kontrolü</h3>
+              <p>Yeni ağ bağlantılarına imzalı uygulama kimliğine göre izin ver ya da engelle. MacPocket ağ uzantısının Sistem Ayarları’nda onaylanması gerekir.</p>
+            </div>
+          </li>
+          <li class="nw-tile">
+            <div class="nw-tile__art" aria-hidden="true">
+              <div class="nw-port">
+                <p><b>localhost:5173</b><span>Vite · ~/Projects/shop</span></p>
+                <svg class="nw-qr" viewBox="0 0 7 7"><path d="M0 0h3v3H0zM4 0h3v3H4zM0 4h3v3H0zM4 4h1v1H4zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM6 6h1v1H6z"/></svg>
+              </div>
+            </div>
+            <div class="nw-tile__text">
+              <h3>Port Yöneticisi</h3>
+              <p>Geliştirme sunucuları proje klasörleriyle birlikte listelenir; birini telefonunda açmak için QR kodu da verilir.</p>
+              <!--if:developer--><p><a class="more" href="{{url:developer}}#ports">Geliştirici sayfasında</a></p><!--/if:developer-->
+            </div>
+          </li>
+        </ul>
+        <div class="gallery__controls">
+          <p class="note nw-more__note">Cihazlar, hızlar, hosts satırları ve kurallar örnektir.</p>
+          <button class="paddle needs-js" type="button" data-gallery-previous aria-label="Önceki sekmeler"><svg aria-hidden="true"><use href="#nw-g-chevron-left"/></svg></button>
+          <button class="paddle needs-js" type="button" data-gallery-next aria-label="Sonraki sekmeler"><svg aria-hidden="true"><use href="#nw-g-chevron"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt closing" id="get" aria-labelledby="get-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="get-title">Bağlantının nerede koptuğunu öğren</h2>
+        <p class="intro">MacPocket, her Apple Silicon Mac için ücretsiz ve açık kaynaklıdır.</p>
+        <div class="actions">
+          <a class="button" href="{{download}}">macOS için indir</a>
+          <!--if:tools--><a class="more" href="{{url:tools}}">Sıradaki: Araçlar</a><!--else:tools--><a class="more" href="{{url:home}}">Genel bakışa dön</a><!--/if:tools-->
+        </div>
+      </div>
+    </section>

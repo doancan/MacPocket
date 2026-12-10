@@ -13,24 +13,73 @@
   </url>
   <url>
     <loc>https://macpocket.app/monitor/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/monitor/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/sistem-izleme/"/>
+  </url>
+  <url>
+    <loc>https://macpocket.app/tr/sistem-izleme/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/monitor/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/sistem-izleme/"/>
   </url>
   <url>
     <loc>https://macpocket.app/disk-cleanup/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/disk-cleanup/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/disk-temizleme/"/>
+  </url>
+  <url>
+    <loc>https://macpocket.app/tr/disk-temizleme/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/disk-cleanup/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/disk-temizleme/"/>
   </url>
   <url>
     <loc>https://macpocket.app/network/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/network/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/ag/"/>
+  </url>
+  <url>
+    <loc>https://macpocket.app/tr/ag/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/network/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/ag/"/>
   </url>
   <url>
     <loc>https://macpocket.app/tools/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/tools/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/araclar/"/>
+  </url>
+  <url>
+    <loc>https://macpocket.app/tr/araclar/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/tools/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/araclar/"/>
   </url>
   <url>
     <loc>https://macpocket.app/developer/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/developer/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/gelistirici/"/>
+  </url>
+  <url>
+    <loc>https://macpocket.app/tr/gelistirici/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/developer/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/gelistirici/"/>
   </url>
   <url>
     <loc>https://macpocket.app/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/gizlilik/"/>
+  </url>
+  <url>
+    <loc>https://macpocket.app/tr/gizlilik/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/gizlilik/"/>
   </url>
   <url>
     <loc>https://macpocket.app/download/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/download/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/indir/"/>
+  </url>
+  <url>
+    <loc>https://macpocket.app/tr/indir/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://macpocket.app/download/"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/indir/"/>
   </url>
   <url>
     <loc>https://macpocket.app/changelog/</loc>

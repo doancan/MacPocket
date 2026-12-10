@@ -607,6 +607,7 @@
   // Volume Mixer demo: each slider's value, boost past 100 % and mute.
   function setupMixer() {
     all("[data-mixer] .tl-mixer__row").forEach(function (row) {
+      var mutedText = row.closest("[data-mixer]").getAttribute("data-muted-text");
       var slider = row.querySelector("input[type=range]");
       var output = row.querySelector("output");
       var mute = row.querySelector(".tl-mixer__mute");
@@ -614,10 +615,10 @@
       function render() {
         var muted = mute && mute.getAttribute("aria-pressed") === "true";
         var value = parseInt(slider.value, 10);
-        output.textContent = muted ? "Muted" : formatPercent(value);
+        output.textContent = muted ? mutedText : formatPercent(value);
         row.classList.toggle("is-muted", !!muted);
         row.classList.toggle("is-boost", !muted && value > 100);
-        slider.setAttribute("aria-valuetext", muted ? "Muted, " + formatPercent(value) : formatPercent(value));
+        slider.setAttribute("aria-valuetext", muted ? mutedText + ", " + formatPercent(value) : formatPercent(value));
       }
       slider.addEventListener("input", function () {
         if (mute && mute.getAttribute("aria-pressed") === "true") mute.setAttribute("aria-pressed", "false");

@@ -8,12 +8,13 @@ The pages are **generated and committed**: their sources are in `site-src/`, whi
 
 | Path | Purpose |
 | --- | --- |
-| `site-src/site.json` | The registry: every page's id, URL per language, title, description, ribbon links and release markers, plus the shared chrome text (navigation, footer) per language. A page without a `source` in a language is planned: the global navigation leaves it out, the footer names it marked "Soon", and nothing links to it |
-| `site-src/pages/<language>/*.html` | The body of each page (what goes inside `<main>`), with `{{url:PAGE}}`, `{{download}}`, `{{repository}}` and `<!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->` (the first part only when that page is published) |
+| `site-src/site.json` | The registry: every page's id and URL per language, which source renders it, the navigation order, and the shared chrome text (navigation, footer) per language. A page without a `source` in a language is planned: the navigation and footer leave it out and nothing links to it |
+| `site-src/pages/<language>/<id>.html` | The body of each page (what goes inside `<main>`). It starts with a `<!--page {json} -->` block holding the page's own `title`, `description`, `ribbon` links and release `markers`. Directives: `{{url:PAGE}}`, `{{download}}` (the Download page once published), `{{dmg}}` (the disk image itself), `{{repository}}` and `<!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->` (the first part only when that page is published) |
+| `site-src/styles/NN-<name>.css` | The stylesheet sources: `00-foundation.css` (colour tokens for light and dark, type, layout, chrome and the shared components), then one file per page, concatenated in name order into `site/style.css` |
+| `site-src/scripts/NN-<name>.js` | The script sources: `00-core.js` (helpers and the shared modules: scenes, flip, reveal, counts, live readings, galleries, ribbon, filters, disclosures), one file per page that needs its own module, and `99-start.js`; concatenated into one function in `site/main.js` |
 | `site-src/crops/*.tsv` | The crops of app renders the pages show, one file per page (see [Images](#images)) |
-| `scripts/site/pages.py` | Renders a page: head, global navigation, the page's ribbon, its body and the footer; and `sitemap.xml` |
-| `site/style.css`, `site/main.js` | The one stylesheet and the one script of every generated page |
-| `site/tr/index.html`, `site/legacy.css` | The Turkish home page, still hand-written with its old stylesheet until its redesign; filled in place |
+| `scripts/site/pages.py` | Renders a page (head, global navigation, the page's ribbon, its body, the footer), the stylesheet, the script and `sitemap.xml` |
+| `site/style.css`, `site/main.js` | Generated: the one stylesheet and the one script of every page, cached across pages |
 | `site/_headers` | Security and cache headers served by Cloudflare Pages. The Content-Security-Policy allows the site's own script and stylesheet and nothing inline |
 | `site/_redirects` | Redirects for retired URLs. `/assets/overview.png` (an early screenshot that showed a real computer name and address) leads to the current image |
 | `site/robots.txt` | Names the sitemap |
@@ -39,9 +40,11 @@ fails when a committed page differs from what the sources produce. Only released
 never reaches the site, so the site can be updated and deployed without cutting a release. `scripts/release/prepare.sh`
 runs the same script, so a release commit updates the site too.
 
-To add a page: give it a `source` in `site.json`, write `site-src/pages/<language>/<id>.html` and run the script. The
-navigation, footers, chapter links and sitemap pick it up; `scripts/check/site-seo.py` takes the list of indexable
-pages from the same registry.
+To add a page: give it a `source` in `site.json`, write `site-src/pages/<language>/<id>.html` (with its front-matter
+block), its styles in `site-src/styles/NN-<id>.css` (classes prefixed with the page's own short prefix) and, only if
+the shared modules cannot do it, a module in `site-src/scripts/NN-<id>.js` that registers itself with
+`modules.push([name, setup])`; then run the script. The navigation, footers, chapter links and sitemap pick it up;
+`scripts/check/site-seo.py` takes the list of indexable pages from the same registry.
 
 ## Images
 
@@ -110,7 +113,7 @@ What the site does for Google Search, following [Google Search Central](https://
 - **Sitemap.** Only the changelogs carry `lastmod`, the date of the latest release, because that is when they change.
   The landing pages have none: their content changes with site work too, and Google ignores a `lastmod` it cannot
   trust. `priority` and `changefreq` are left out because Google ignores them.
-- **Structured data.** Both landing pages describe the app as a `SoftwareApplication` (name, category, system, free
+- **Structured data.** Both home pages describe the app as a `SoftwareApplication` (name, category, system, free
   offer, version, screenshot of their language). Google shows a software rich result only with a rating or a review;
   the app has neither, and none is ever made up, so the data serves understanding, not a rich result. The English page
   is the domain root, so it alone carries the `WebSite` name Google uses for the site name; Google ignores one on
@@ -122,7 +125,12 @@ What the site does for Google Search, following [Google Search Central](https://
 
 ## Editing
 
-- Keep both languages in step: a change to a section in one language's source belongs in the other.
+- Keep both languages in step: a change to a section in one language's source belongs in the other. The Turkish pages
+  keep the English pages' structure, classes and anchors, take every app label from `Resources/tr.lproj`, and write
+  numbers the Turkish way (21,4 GB, %52); `main.js` formats numbers by the page's `lang`.
+- Colour: both schemes are first class. The site follows `prefers-color-scheme`; use only the tokens in
+  `00-foundation.css` (`--bg`, `--surface`, `--fg`, `--line`, `--art-*`, `--win-*`, …), `.alt` for a section on the
+  second background, and `<picture>` with a `(prefers-color-scheme: dark)` source for app crops. Check contrast in both.
 - Motion: scenes animate only `transform` and `opacity`, driven by one `--p` (0..1) that `main.js` writes; the CSS maps it. Styles never go inline (the CSP forbids it), and every scene must read correctly at `--p: 1`, which is what visitors without JavaScript or with reduced motion get.
 - `scripts/check/site.sh` (part of `make verify`) fails when a generated part is stale, a page breaks the Content-Security-Policy (inline styles, scripts or event handlers, `data:` URLs), a page's download link stops matching the release
   workflow's asset name, or a search-engine essential breaks: `scripts/check/site-seo.py` checks title and description
@@ -130,7 +138,9 @@ What the site does for Google Search, following [Google Search Central](https://
   `og:image` size against the file), that every image and local link resolves, the structured data (see
   [Search](#search)), the home page favicon, that the sitemap lists every page with the same `hreflang` links as the
   pages, and that `_headers` keeps the `pages.dev` copies, and only them, out of search.
-- The download button points at `releases/latest/download/MacPocket-macOS-arm64.dmg`, a version-less copy of the disk
-  image that the release workflow attaches to every release, so the link always downloads the newest build.
+- The download buttons lead to the Download page (`{{download}}`), which links
+  `releases/latest/download/MacPocket-macOS-arm64.dmg` (`{{dmg}}`, the `download` value in `site.json`): a version-less
+  copy of the disk image that the release workflow attaches to every release, so the link always downloads the newest
+  build. `scripts/check/site.sh` fails when that value or any disk image a page links is not exactly that file.
 - The Sparkle update feed stays on GitHub Releases (`SUFeedURL` in `Resources/Info.plist`);
   moving it to the domain would orphan installed copies.

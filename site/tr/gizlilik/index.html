@@ -1,0 +1,257 @@
+<!doctype html>
+<!-- Generated from site-src/pages/tr/privacy.html by scripts/site/build-changelog.py. Do not edit by hand. -->
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gizlilik ve güven: Mac’inden ne çıkar · MacPocket</title>
+  <meta name="description" content="Hesap yok, analitik yok, kaynak kod açık. Mac’inden ne çıktığını, izinlerin ne zaman istendiğini ve bir MacPocket indirmesini nasıl doğrulayacağını gör.">
+  <meta name="robots" content="max-image-preview:large">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/assets/logo-96.png" type="image/png" sizes="96x96">
+  <link rel="apple-touch-icon" href="/assets/logo-180.png">
+  <link rel="canonical" href="https://macpocket.app/tr/gizlilik/">
+  <link rel="alternate" hreflang="en" href="https://macpocket.app/privacy/">
+  <link rel="alternate" hreflang="tr" href="https://macpocket.app/tr/gizlilik/">
+  <link rel="alternate" hreflang="x-default" href="https://macpocket.app/privacy/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MacPocket">
+  <meta property="og:title" content="Gizlilik ve güven: Mac’inden ne çıkar · MacPocket">
+  <meta property="og:description" content="Hesap yok, analitik yok, kaynak kod açık. Mac’inden ne çıktığını, izinlerin ne zaman istendiğini ve bir MacPocket indirmesini nasıl doğrulayacağını gör.">
+  <meta property="og:url" content="https://macpocket.app/tr/gizlilik/">
+  <meta property="og:image" content="https://macpocket.app/assets/overview-tr-light.png">
+  <meta property="og:image:width" content="2000">
+  <meta property="og:image:height" content="1066">
+  <meta property="og:image:alt" content="MacPocket genel bakış sayfası: CPU, bellek, disk, ağ ve güç için on iki canlı kutucuk">
+  <meta property="og:locale" content="tr_TR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Gizlilik ve güven: Mac’inden ne çıkar · MacPocket">
+  <meta name="twitter:description" content="Hesap yok, analitik yok, kaynak kod açık. Mac’inden ne çıktığını, izinlerin ne zaman istendiğini ve bir MacPocket indirmesini nasıl doğrulayacağını gör.">
+  <meta name="twitter:image" content="https://macpocket.app/assets/overview-tr-light.png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/main.js"></script>
+</head>
+<body class="page-privacy">
+  <a class="skip" href="#main">İçeriğe geç</a>
+  <header class="gnav">
+    <nav class="gnav__bar" aria-label="Ana menü">
+      <a class="gnav__brand" href="/tr/" aria-label="MacPocket ana sayfa"><img src="/assets/logo-96.png" alt="" width="22" height="22"><span>MacPocket</span></a>
+      <ul class="gnav__list">
+        <li><a href="/tr/sistem-izleme/">Sistem İzleme</a></li>
+        <li><a href="/tr/disk-temizleme/">Disk ve Temizlik</a></li>
+        <li><a href="/tr/ag/">Ağ</a></li>
+        <li><a href="/tr/araclar/">Araçlar</a></li>
+        <li><a href="/tr/gelistirici/">Geliştirici</a></li>
+        <li><a href="/tr/gizlilik/" aria-current="page">Gizlilik</a></li>
+      </ul>
+      <details class="gnav__menu">
+        <summary>Menü</summary>
+        <ul>
+        <li><a href="/tr/sistem-izleme/">Sistem İzleme</a></li>
+        <li><a href="/tr/disk-temizleme/">Disk ve Temizlik</a></li>
+        <li><a href="/tr/ag/">Ağ</a></li>
+        <li><a href="/tr/araclar/">Araçlar</a></li>
+        <li><a href="/tr/gelistirici/">Geliştirici</a></li>
+        <li><a href="/tr/gizlilik/" aria-current="page">Gizlilik</a></li>
+        </ul>
+      </details>
+      <a class="gnav__lang" href="/privacy/" hreflang="en" lang="en">English</a>
+    </nav>
+  </header>
+  <nav class="ribbon" aria-label="Gizlilik ve Güven">
+    <div class="ribbon__bar">
+      <a class="ribbon__title" href="#main">Gizlilik ve Güven</a>
+      <ul class="ribbon__links">
+        <li><a href="#chain">Sürüm zinciri</a></li>
+        <li><a href="#verify">Doğrula</a></li>
+        <li><a href="#network-access">Ağ</a></li>
+        <li><a href="#permissions">İzinler</a></li>
+        <li><a href="#helper">Yardımcı</a></li>
+      </ul>
+      <a class="button button--small ribbon__download" href="/tr/indir/">İndir</a>
+    </div>
+  </nav>
+  <main id="main">
+    <section class="section pv-hero" aria-labelledby="pv-title">
+      <div class="lockup" data-reveal>
+        <h1 class="display" id="pv-title">Sözümüze güvenmek zorunda değilsin</h1>
+        <p class="intro">Hesap yok, analitik yok ve kaynak kodun tamamı açık. Mac’inden neyin çıktığı ve her indirmeyi kendin nasıl doğrulayacağın burada.</p>
+      </div>
+    </section>
+
+    <section class="scene pv-chain" id="chain" data-scene aria-labelledby="pv-chain-title">
+      <div class="scene__stage">
+        <div class="layer pv-chain__layer">
+          <div class="lockup">
+            <h2 class="headline" id="pv-chain-title">Kaynaktan Mac’ine, her adımda imzalı</h2>
+            <p class="intro">Her sürüm, okuyabileceğin bir iş akışıyla açık depodan derlenir ve yayımlandıktan sonra yeniden denetlenir.</p>
+          </div>
+          <div class="pv-track">
+          <ol class="pv-links">
+            <li class="pv-link pv-link--1"><span class="pv-link__dot" aria-hidden="true">1</span><h3 class="pv-link__name">Açık kaynak</h3><p class="pv-link__text">Kod ve sürüm iş akışı, MIT Lisansı ile depoda durur.</p></li>
+            <li class="pv-link pv-link--2"><span class="pv-link__dot" aria-hidden="true">2</span><h3 class="pv-link__name">Developer ID imzası</h3><p class="pv-link__text">Uygulama ve içindeki her bileşen tek bir Apple ekibi tarafından, sertleştirilmiş çalışma zamanı açık olarak imzalanır.</p></li>
+            <li class="pv-link pv-link--3"><span class="pv-link__dot" aria-hidden="true">3</span><h3 class="pv-link__name">Apple noter onayı</h3><p class="pv-link__text">Apple uygulamayı ve disk görtüsünü tarar; noter onayı bileti disk görtüsüne eklenir.</p></li>
+            <li class="pv-link pv-link--4"><span class="pv-link__dot" aria-hidden="true">4</span><h3 class="pv-link__name">SHA-256 sağlama toplamları</h3><p class="pv-link__text">Disk görtüsünün ve arşivin yanında bir <code>SHA256SUMS</code> dosyası yayımlanır.</p></li>
+            <li class="pv-link pv-link--5"><span class="pv-link__dot" aria-hidden="true">5</span><h3 class="pv-link__name">İmzalı güncelleme kaynağı</h3><p class="pv-link__text">Güncelleme kaynağı ve arşiv EdDSA imzası taşır. Uygulama imzasız bir kaynağı reddeder.</p></li>
+            <li class="pv-link pv-link--6"><span class="pv-link__dot" aria-hidden="true">6</span><h3 class="pv-link__name">Yalnızca doğrulandıktan sonra kurulur</h3><p class="pv-link__text">İmza, güncelleme açılmadan önce ve uygulamanın yerine geçmeden önce olmak üzere iki kez denetlenir.</p></li>
+          </ol>
+          <span class="pv-rail" aria-hidden="true"><i class="pv-rail__fill"></i></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="verify" aria-labelledby="pv-verify-title">
+      <div class="wrap split">
+        <div class="lockup lockup--left" data-reveal>
+          <h2 class="headline" id="pv-verify-title">Bir indirmeyi açmadan önce doğrula</h2>
+          <p class="body">Bunları, <a href="https://github.com/doancan/MacPocket/releases/latest">sürüm sayfasından</a> indirdiğin disk görtüsünün ve <code>SHA256SUMS</code> dosyasının bulunduğu klasörde çalıştır. İlk komut disk görtüsü için <code>OK</code> yazdırır, <code>spctl</code> ise <code>source=Notarized Developer ID</code> bildirir.</p>
+          <p class="small">Sürüm iş akışı aynı denetimleri yayımlanan dosyalarda da çalıştırır; bu denetimlerden geçemeyen bir sürüm, kimse ona güvenmeden önce işaretlenir.</p>
+        </div>
+        <div class="pv-code" data-reveal>
+          <div class="pv-block">
+            <div class="pv-block__bar"><h3 class="pv-block__title">Disk görtüsü</h3><button class="button button--quiet button--small needs-js" type="button" data-copy="pv-cmd-dmg" data-copied="Kopyalandı" data-failed="Kopyalamak için metni seç">Kopyala</button></div>
+            <pre class="pv-pre" tabindex="0"><code id="pv-cmd-dmg">shasum -a 256 -c --ignore-missing SHA256SUMS
+codesign --verify --strict --verbose=2 MacPocket-*-macOS-arm64.dmg
+xcrun stapler validate MacPocket-*-macOS-arm64.dmg
+spctl --assess --type open \
+  --context context:primary-signature -v \
+  MacPocket-*-macOS-arm64.dmg</code></pre>
+          </div>
+          <div class="pv-block">
+            <div class="pv-block__bar"><h3 class="pv-block__title">Kurulu uygulama</h3><button class="button button--quiet button--small needs-js" type="button" data-copy="pv-cmd-app" data-copied="Kopyalandı" data-failed="Kopyalamak için metni seç">Kopyala</button></div>
+            <pre class="pv-pre" tabindex="0"><code id="pv-cmd-app">codesign --verify --deep --strict --verbose=2 /Applications/MacPocket.app
+codesign -dvv /Applications/MacPocket.app 2&gt;&amp;1 | grep -E 'Authority|TeamIdentifier'
+spctl --assess --type execute --verbose=2 /Applications/MacPocket.app</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="network-access" aria-labelledby="pv-net-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="pv-net-title">Mac’inden ne çıkar, nereye gider</h2>
+        <p class="intro">Ağı yalnızca ona ihtiyaç duyan özellikler kullanır. Tam liste şudur.</p>
+      </div>
+      <div class="wrap pv-tablewrap" data-reveal>
+        <table class="pv-table">
+          <caption class="visually-hidden">Ağı kullanan özellikler, trafiğin gittiği yer ve gönderilen veri</caption>
+          <thead><tr><th scope="col">Özellik</th><th scope="col">Nereye gider</th><th scope="col">Ne gönderilir</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Güncellemeler</th><td data-label="Nereye gider">Son GitHub sürümünün <code>appcast.xml</code> dosyası, günlük denetlenir</td><td data-label="Ne gönderilir">Standart bir güncelleme denetimi. Sistem profili çıkarma kapalıdır. Kaynak ve arşiv, projenin EdDSA imzasını taşımak zorundadır.</td></tr>
+            <tr><th scope="row">Bağlantı Tanılama ve menü çubuğu ping’i</th><td data-label="Nereye gider">Yönlendiricin, <code>1.1.1.1</code> ve sistem çözümleyicisi; var olmayan rastgele bir ad sorulur</td><td data-label="Ne gönderilir">Yalnızca ping ve DNS yoklama trafiği</td></tr>
+            <tr><th scope="row">Hız testi</th><td data-label="Nereye gider">Apple’ın test sunucuları, macOS’un <code>networkQuality</code> aracıyla</td><td data-label="Ne gönderilir">Yalnızca yoklama trafiği</td></tr>
+            <tr><th scope="row">Yerel Ağ</th><td data-label="Nereye gider">Yerel ağındaki aygıtlar</td><td data-label="Ne gönderilir">Port yoklamaları ve her aygıtın web sayfası başlığı için bir istek. İnternete hiçbir şey gitmez.</td></tr>
+            <tr><th scope="row">Menü çubuğunda hava durumu</th><td data-label="Nereye gider">Seçtiğin hava durumu sağlayıcısı</td><td data-label="Ne gönderilir">Seçtiğin şehrin koordinatları. Bir sağlayıcı anahtar istiyorsa senin anahtarın yalnızca o sağlayıcıya gider.</td></tr>
+            <tr><th scope="row">Yapay zeka kullanımı</th><td data-label="Nereye gider">Claude, OpenAI/Codex ve xAI/Grok kullanım uç noktaları</td><td data-label="Ne gönderilir">Kendi erişim belirtecin, yalnızca o sağlayıcıya</td></tr>
+            <tr><th scope="row">Uygulamalar › Güncelleyici</th><td data-label="Nereye gider">App Store arama hizmeti, kurulu her uygulamanın bildirdiği güncelleme kaynağı ve Homebrew</td><td data-label="Ne gönderilir">App Store uygulamalarının paket kimlikleri ve ülken. Diğer uygulamaların kaynakları için düz istekler. Homebrew kendi sunucularına bağlanır.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="lockup pv-stays" data-reveal>
+        <p class="title">Başka hiçbir şey Mac’ten çıkmaz</p>
+        <ul class="pv-stay-list">
+          <li>Pano geçmişi</li>
+          <li>Pencere başlıkları</li>
+          <li>Dosya listeleri</li>
+          <li>Ağdaki aygıt adları</li>
+        </ul>
+        <p class="small">MacPocket’in kendisi için yazdıkları <code>~/Library/Application Support/MacPocket</code> klasöründe ve tercihlerinde durur. İkisinde de hiçbir şey bir yere gönderilmez.</p>
+      </div>
+    </section>
+
+    <section class="section alt" id="permissions" aria-labelledby="pv-perm-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="pv-perm-title">Özelliği kullandığında istenir, öncesinde değil</h2>
+        <p class="intro">MacPocket hiçbir şey istemeden açılır. Her izin, bir özellik ona ihtiyaç duyduğunda istenir; hayır diyebilir ve gerisini kullanmaya devam edebilirsin.</p>
+      </div>
+      <ul class="wrap pv-perms" data-reveal>
+        <li class="pv-perm"><h3 class="pv-perm__name">Erişilebilirlik</h3><p class="pv-perm__text">Pencere Geçişi, Pencere Yerleşimi, Menü Çubuğu Düzenleyici ve Fare düğmeleri</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Ekran Kaydı</h3><p class="pv-perm__text">Pencere küçük resimleri, ekran görtüleri ve ekran kayıtları</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Tam Disk Erişimi</h3><p class="pv-perm__text">Korumalı konumları analiz etme ve temizleme</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Giriş İzleme</h3><p class="pv-perm__text">Logitech aygıtlarının pil düzeyini okuma</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Mikrofon</h3><p class="pv-perm__text">Ekran kayıtlarında isteğe bağlı ses</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Ses yakalama</h3><p class="pv-perm__text">Uygulama bazında Ses Mikseri. Ses saklanmaz.</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Konum</h3><p class="pv-perm__text">Gece modu için gün doğumu ve batımı ile Wi-Fi adları. Mac’te kalır.</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Yerel Ağ</h3><p class="pv-perm__text">Yerel Ağ aracında aygıtları bulma</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Çıkarılabilir Birimler</h3><p class="pv-perm__text">Disk testi ve Depolama Yeri için harici sürücüde geçici bir test dosyası</p></li>
+        <li class="pv-perm"><h3 class="pv-perm__name">Otomasyon</h3><p class="pv-perm__text">Finder ve System Events üzerinden Hızlı İşlemler ve terminalinde SSH oturumları</p></li>
+      </ul>
+      <p class="wrap--text pv-after small"><code>/etc/hosts</code> dosyasını kaydetmek ya da güç ayarlarını değiştirmek gibi yönetici hakkı gerektiren her şey, her seferinde yalnızca tek bir sabit işlem için standart macOS parola penceresini kullanır.</p>
+    </section>
+
+    <section class="section" id="helper" aria-labelledby="pv-helper-title">
+      <div class="wrap split">
+        <div class="lockup lockup--left" data-reveal>
+          <h2 class="headline" id="pv-helper-title">Tek ve dar bir işi olan ayrıcalıklı yardımcı</h2>
+          <p class="intro">Yalnızca fanları denetlemek ve ağındaki aygıt adreslerini bulmak için root olarak çalışır.</p>
+        </div>
+        <ul class="pv-rules" data-reveal>
+          <li><h3 class="title">Yalnızca aynı ekip</h3><p class="body">Yalnızca aynı Apple ekibi tarafından imzalanmış MacPocket’ten istek kabul eder; derlemede ekip yoksa çalışmayı reddeder.</p></li>
+          <li><h3 class="title">Tipli istekler, komut yok</h3><p class="body">Beş işlem sunar: fan durumu, fan hedefleri, macOS’a geri verme, bir canlılık sinyali ve adres keşfi. Rastgele komut çalıştırmaz ve her bağımsız değişkeni denetler.</p></li>
+          <li><h3 class="title">Fanlar macOS’a geri döner</h3><p class="body">Uygulama canlılık sinyali göndermeyi bırakırsa ya da Mac ısınırsa yardımcı fanları geri verir. Onaylamak, Sistem Ayarları’nda tek seferlik bir adımdır.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section closing alt" id="source" aria-labelledby="pv-close-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline headline--xl" id="pv-close-title">Oku, sonra karar ver</h2>
+        <p class="intro">Bir güvenlik sorunu mu buldun? Herkese açık bir issue yerine depo üzerinden gizlice bildir.</p>
+        <div class="actions">
+          <a class="button" href="https://github.com/doancan/MacPocket">Kaynak kodu oku</a>
+          <a class="button button--quiet" href="https://github.com/doancan/MacPocket/security/policy">Güvenlik politikası</a>
+          <a class="more" href="/tr/indir/">macOS için indir</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <nav class="footer__grid" aria-label="Alt menü">
+      <div class="footer__column">
+        <h2>Keşfet</h2>
+        <ul>
+          <li><a href="/tr/sistem-izleme/">Sistem İzleme</a></li>
+          <li><a href="/tr/disk-temizleme/">Disk ve Temizlik</a></li>
+          <li><a href="/tr/ag/">Ağ</a></li>
+          <li><a href="/tr/araclar/">Araçlar</a></li>
+          <li><a href="/tr/gelistirici/">Geliştirici</a></li>
+          <li><a href="/tr/gizlilik/" aria-current="page">Gizlilik</a></li>
+        </ul>
+      </div>
+      <div class="footer__column">
+        <h2>MacPocket’i edin</h2>
+        <ul>
+          <li><a href="/tr/indir/">İndir</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/releases">Tüm sürümler</a></li>
+          <li><a href="/tr/changelog/">Değişiklik günlüğü</a></li>
+        </ul>
+      </div>
+      <div class="footer__column">
+        <h2>Güven</h2>
+        <ul>
+          <li><a href="/tr/gizlilik/">Gizlilik ve Güven</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/SECURITY.md">Güvenlik politikası</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/docs/features/catalog.md">Özellik kataloğu</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/THIRD_PARTY_NOTICES.md">Üçüncü taraf bildirimleri</a></li>
+        </ul>
+      </div>
+      <div class="footer__column">
+        <h2>Açık kaynak</h2>
+        <ul>
+          <li><a href="https://github.com/doancan/MacPocket">Kaynak kodu</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/issues">Sorunlar</a></li>
+          <li><a href="https://github.com/doancan/MacPocket/blob/main/LICENSE">MIT Lisansı</a></li>
+        </ul>
+      </div>
+    </nav>
+    <div class="footer__base">
+      <p><a href="/tr/changelog/">Sürüm <!--release:version-->1.4.0<!--/release:version--></a></p>
+      <p>© 2026 MacPocket katkıda bulunanlar. MIT Lisansı ile ücretsiz ve açık kaynak.</p>
+      <p><a href="/privacy/" hreflang="en" lang="en">English</a></p>
+    </div>
+  </footer>
+</body>
+</html>

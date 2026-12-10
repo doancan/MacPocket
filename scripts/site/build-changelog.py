@@ -573,8 +573,8 @@ def site_pages():
 
 
 def expected(english, turkish):
-    """Every generated site file and what it must contain: the pages assembled from site-src/ (and the legacy
-    pages as they are) with their release markers filled from the released versions of both changelogs."""
+    """Every generated site file and what it must contain: the pages assembled from site-src/ with their release
+    markers filled from the released versions of both changelogs."""
     releases = {"en": released(english), "tr": released(turkish)}
     values = {}
     for lang in releases:
