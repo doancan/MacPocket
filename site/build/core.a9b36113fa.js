@@ -314,6 +314,14 @@
   /* ---- strip: the page's section links mark the section in view ------------------------------------------- */
 
   function setupStrip() {
+    var strip = document.querySelector(".strip__in");
+    if (!strip) return;
+    // Phones scroll the strip sideways: keep a link in view without moving the page.
+    function reveal(link) {
+      if (strip.scrollWidth > strip.clientWidth) strip.scrollLeft = link.offsetLeft - strip.clientWidth / 2 + link.offsetWidth / 2;
+    }
+    var tab = strip.querySelector(".strip__tabs [aria-current]");
+    if (tab) reveal(tab);
     var links = all(".strip__links a[href^='#']");
     if (!links.length) return;
     var sections = links.map(function (link) { return document.getElementById(link.getAttribute("href").slice(1)); });
@@ -324,13 +332,11 @@
       if (first === current) return;
       current = first;
       links.forEach(function (link, index) {
-        if (sections[index] === current) {
-          link.setAttribute("aria-current", "true");
-          // Phones scroll the strip sideways: keep the current link in view without moving the page.
-          var strip = link.closest(".strip__in");
-          if (strip && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = link.offsetLeft - strip.clientWidth / 2 + link.offsetWidth / 2;
-        } else link.removeAttribute("aria-current");
+        if (sections[index] === current) { link.setAttribute("aria-current", "true"); reveal(link); }
+        else link.removeAttribute("aria-current");
       });
+      // Back above the first section: show the page's own tab again (or the start of the strip).
+      if (!current) { if (tab) reveal(tab); else strip.scrollLeft = 0; }
     }, { rootMargin: "-45% 0px -50% 0px" });
     sections.forEach(function (section) { if (section) spy.observe(section); });
   }
@@ -375,8 +381,9 @@
         if (el === bar || el.tagName === "SCRIPT") return;
         if (on) el.setAttribute("inert", ""); else el.removeAttribute("inert");
       });
-      all(".bar__in > *").forEach(function (el) {
-        if (el.querySelector("[data-menu], .bar__menu, .bar__features") || el.matches(".bar__menu")) return;
+      // In the bar, everything but the button that toggles the panel.
+      all(".bar__in a, .bar__in button").forEach(function (el) {
+        if (buttons.indexOf(el) >= 0) return;
         if (on) el.setAttribute("inert", ""); else el.removeAttribute("inert");
       });
     }

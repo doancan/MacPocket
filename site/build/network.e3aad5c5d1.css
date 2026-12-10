@@ -221,21 +221,25 @@
 /* ---- the other tabs ---- */
 
 .nw-more__head { margin-bottom: 48px; }
-.nw-more__note { margin-right: auto; }
+.nw-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; width: var(--content); margin: 0 auto; }
+.nw-more .wrap > .note { margin-top: 20px; }
+@media (max-width: 1068px) { .nw-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 734px) { .nw-tiles { grid-template-columns: minmax(0, 1fr); } }
 .nw-more__head .intro { max-width: 34em; margin-top: 16px; }
-.nw-tile { display: grid; grid-template-rows: auto 1fr; width: clamp(290px, 30vw, 380px); border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); overflow: hidden; }
-.nw-tile__art { display: grid; place-items: center; height: 230px; padding: 24px; }
-.nw-tile__text { padding: 4px 28px 32px; }
+.nw-tile { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-width: 0; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); overflow: hidden; }
+.nw-tile__art { display: grid; place-items: center; height: 230px; padding: 16px; }
+.nw-tile__text { padding: 4px 24px 28px; }
 .nw-tile h3 { font-size: 21px; line-height: 1.2; font-weight: 600; }
 .nw-tile p { margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--fg-2); }
 .nw-tile .more { font-size: 15px; }
-.nw-lan, .nw-hosts, .nw-rules { display: grid; gap: 6px; width: 100%; }
+.nw-lan, .nw-hosts, .nw-rules { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; width: 100%; min-width: 0; }
+.nw-hosts li { min-width: 0; overflow: hidden; }
 .nw-lan li, .nw-hosts li, .nw-rules li {
-  display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--bg); font-size: 13px; line-height: 1.3;
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--bg); font-size: 13px; line-height: 1.3;
 }
 .nw-lan b, .nw-rules b { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nw-lan span { color: var(--fg-2); font-variant-numeric: tabular-nums; }
-.nw-lan span:last-child { width: 36px; text-align: right; }
+.nw-lan span { font-size: 12px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.nw-lan span:last-child { width: 30px; text-align: right; }
 .nw-speed { display: flex; gap: 32px; }
 .nw-speed p { display: grid; justify-items: start; gap: 4px; margin: 0; }
 .nw-speed b { font-size: 48px; line-height: 1; font-weight: 600; letter-spacing: -.015em; color: var(--fg); }
@@ -244,8 +248,8 @@
 .nw-hosts i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
 .nw-hosts .is-on i { background: var(--tint); }
 .nw-hosts .is-on i::after { transform: translateX(10px); }
-.nw-hosts code { font-size: 12px; white-space: nowrap; }
-.nw-hosts code:first-of-type { width: 64px; flex: none; }
+.nw-hosts code { min-width: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nw-hosts code:first-of-type { width: 62px; flex: none; overflow: visible; }
 .nw-hosts li:not(.is-on) code { color: var(--fg-2); }
 .nw-rules .nw-row__icon { width: 24px; height: 24px; border-radius: 6px; }
 .nw-rule { padding: 1px 8px; border-radius: var(--radius-xs); font-size: 12px; font-weight: 600; box-shadow: inset 0 0 0 1px currentColor; }
@@ -274,7 +278,7 @@
 
 .dv-ports { --scene-length: 300vh; }
 .dv-ports .scene__stage { padding-block: var(--section-pad); }
-.dv-ports__layout { width: var(--content); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+.dv-ports__layout { width: var(--content); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
 .dv-ports__text .intro { margin-top: 20px; }
 .dv-ports__text .note { margin-top: 20px; }
 .dv-ports__more { margin-top: 24px; }

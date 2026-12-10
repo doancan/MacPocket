@@ -13,7 +13,7 @@
 /* ---- Window Switcher: pinned ------------------------------------------------------------------------------- */
 
 .tl-sw .scene__stage { padding-block: 0 72px; }
-.tl-sw__layout { display: grid; justify-items: center; gap: 48px; width: var(--content); }
+.tl-sw__layout { display: grid; justify-items: center; gap: 48px; width: var(--content); margin-inline: auto; }
 .tl-sw__copy { width: var(--text); text-align: center; }
 .tl-sw__copy .intro { margin-top: 18px; }
 .tl-desk {

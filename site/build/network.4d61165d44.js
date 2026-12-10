@@ -1,6 +1,7 @@
 /* Generated from site-src/scripts/40-network.js by scripts/site/build-changelog.py; edit that, not this. */
 (function (mp) {
   "use strict";
+  if (!mp) return;  // the core script did not load: the page stays as it is without scripts
   var all = mp.all;
 
   /* ---- Network: the verdict switch ------------------------------------------------------------------------ */

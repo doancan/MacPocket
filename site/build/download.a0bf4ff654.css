@@ -28,7 +28,7 @@
 .dl-steps { display: grid; gap: 28px; list-style: none; padding: 0; }
 .dl-step { display: grid; grid-template-columns: 40px 1fr; gap: 16px; align-items: start; font-size: clamp(19px, 1.5vw, 21px); line-height: 1.38; color: var(--fg); }
 .dl-step__n {
-  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--fg); color: var(--bg);
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--tint-ink); color: var(--bg);
   font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .dl-step p { padding-top: 6px; text-wrap: pretty; }
