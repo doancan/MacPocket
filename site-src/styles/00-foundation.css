@@ -315,3 +315,9 @@ html:not(.js) .mini-snap { transform: none; opacity: 1; }
 
 .needs-js { display: none !important; }
 .js .needs-js { display: inline-grid !important; }
+
+/* The closing call to action at the end of a page. */
+.closing { text-align: center; }
+.closing__icon { width: 96px; height: 96px; margin: 0 auto 28px; }
+.closing .actions { margin-top: 36px; }
+.closing .note { margin-top: 28px; }

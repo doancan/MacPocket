@@ -213,7 +213,7 @@ def footer(site, page, lang):
   </footer>"""
 
 
-def head(site, page, lang, entry, source_name):
+def head(site, page, lang, entry, source_name, has_stylesheet):
     text = site["text"][lang]
     title, description = esc(entry["title"]), esc(entry.get("description", ""))
     lines = [
@@ -263,7 +263,10 @@ def head(site, page, lang, entry, source_name):
         ]
     # main.js is loaded without defer on purpose: its first statement marks <html> as scripted before the first
     # paint, so animated scenes never flash their end state and snap back. It waits for the DOM before doing more.
-    lines += ['  <link rel="stylesheet" href="/style.css">', '  <script src="/main.js"></script>']
+    lines.append('  <link rel="stylesheet" href="/style.css">')
+    if has_stylesheet:
+        lines.append(f'  <link rel="stylesheet" href="{stylesheet_url(page)}">')
+    lines.append('  <script src="/main.js"></script>')
     if "jsonld" in entry.get("markers", ()):
         lines.append("  <!--release:jsonld--><!--/release:jsonld-->")
     lines.append("</head>")
@@ -276,7 +279,7 @@ def render_page(root, site, page, lang):
     _, source = split_source((root / "site-src" / "pages" / source_name).read_text(encoding="utf-8"), source_name)
     body = resolve(site, source, lang, f"site-src/pages/{source_name}").strip("\n")
     text = site["text"][lang]
-    return f"""{head(site, page, lang, entry, source_name)}
+    return f"""{head(site, page, lang, entry, source_name, page in page_stylesheets(root, site))}
 <body class="page-{page}">
   <a class="skip" href="#main">{esc(text['skip'])}</a>
 {global_nav(site, page, lang)}{ribbon(site, page, lang, entry)}
@@ -310,13 +313,38 @@ def render_sitemap(site):
     return "\n".join(rows) + "\n"
 
 
-def render_stylesheet(root):
-    """site/style.css: every file in site-src/styles/, in file-name order (foundation first, then each page)."""
-    parts = sorted((root / "site-src" / "styles").glob("*.css"))
-    if not parts:
-        raise ValueError("site-src/styles/ holds no stylesheet")
-    header = "/* Generated from site-src/styles/ by scripts/site/build-changelog.py; edit those files, not this one. */\n"
-    return header + "\n".join(f"/* ---- {part.name} */\n" + part.read_text(encoding="utf-8") for part in parts)
+FOUNDATION = "00-foundation.css"
+STYLESHEET_HEADER = "/* Generated from site-src/styles/{} by scripts/site/build-changelog.py; edit that file, not this one. */\n"
+
+
+def page_stylesheets(root, site):
+    """{page id: its own stylesheet source}: site-src/styles/NN-<page id>.css. Every file there but the foundation
+    must belong to a page, so a stray or misnamed file fails the build instead of silently styling nothing."""
+    sheets = {}
+    for path in sorted((root / "site-src" / "styles").glob("*.css")):
+        if path.name == FOUNDATION:
+            continue
+        number, _, page = path.stem.partition("-")
+        if not number.isdigit() or page not in site["pages"]:
+            raise ValueError(f"site-src/styles/{path.name}: not NN-<page id>.css for a page in site.json")
+        if page in sheets:
+            raise ValueError(f"site-src/styles/: two stylesheets for {page}")
+        sheets[page] = path
+    return sheets
+
+
+def stylesheet_url(page):
+    return f"/styles/{page}.css"
+
+
+def render_stylesheets(root, site):
+    """{site file: css}: site/style.css (the foundation every page loads, cached across pages) and one
+    site/styles/<page>.css per page that has its own rules, loaded by that page only."""
+    foundation = root / "site-src" / "styles" / FOUNDATION
+    files = {root / "site" / "style.css": STYLESHEET_HEADER.format(FOUNDATION) + foundation.read_text(encoding="utf-8")}
+    for page, path in page_stylesheets(root, site).items():
+        files[root / "site" / stylesheet_url(page).lstrip("/")] = STYLESHEET_HEADER.format(path.name) + path.read_text(encoding="utf-8")
+    return files
 
 
 def render_script(root):
@@ -341,7 +369,8 @@ def outputs(root):
                 continue
             required = tuple(entry.get("markers", ()))
             files[root / "site" / output_file(entry["path"])] = (lang, render_page(root, site, page, lang), required)
-    files[root / "site" / "style.css"] = ("en", render_stylesheet(root), ())
+    for path, css in render_stylesheets(root, site).items():
+        files[path] = ("en", css, ())
     files[root / "site" / "main.js"] = ("en", render_script(root), ())
     needs_date = any(entry.get("lastmod") for info in site["pages"].values() for entry in info.values() if isinstance(entry, dict))
     files[root / "site" / "sitemap.xml"] = ("en", render_sitemap(site), ("lastmod",) if needs_date else ())

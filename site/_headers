@@ -14,6 +14,9 @@
 /main.js
   Cache-Control: public, max-age=0, must-revalidate
 
+/styles/*
+  Cache-Control: public, max-age=0, must-revalidate
+
 # The same pages are also served on the project's pages.dev addresses (production and every preview). Keep those
 # copies out of search results so only https://macpocket.app is indexed.
 https://:project.pages.dev/*

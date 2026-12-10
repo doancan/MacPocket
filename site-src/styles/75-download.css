@@ -109,4 +109,3 @@
 .dl-qa p { margin-top: 10px; font-size: 17px; line-height: 1.47; color: var(--fg-2); text-wrap: pretty; }
 @media (max-width: 900px) { .dl-faq { grid-template-columns: 1fr; width: var(--text); } }
 
-.closing { text-align: center; }

@@ -34,8 +34,12 @@
   function run(name, module) {
     try { module(); } catch (error) { if (window.console) console.warn("macpocket: " + name + " disabled", error); }
   }
+  // One formatter per number of decimals: scroll counters format every frame, and building one each time is slow.
+  var formatters = {};
   function formatNumber(value, decimals) {
-    return value.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    var formatter = formatters[decimals] ||
+      (formatters[decimals] = new Intl.NumberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
+    return formatter.format(value);
   }
   function formatPercent(value) { return lang === "tr" ? "%" + value : value + "%"; }
 

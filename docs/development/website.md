@@ -10,11 +10,11 @@ The pages are **generated and committed**: their sources are in `site-src/`, whi
 | --- | --- |
 | `site-src/site.json` | The registry: every page's id and URL per language, which source renders it, the navigation order, and the shared chrome text (navigation, footer) per language. A page without a `source` in a language is planned: the navigation and footer leave it out and nothing links to it |
 | `site-src/pages/<language>/<id>.html` | The body of each page (what goes inside `<main>`). It starts with a `<!--page {json} -->` block holding the page's own `title`, `description`, `ribbon` links and release `markers`. Directives: `{{url:PAGE}}`, `{{download}}` (the Download page once published), `{{dmg}}` (the disk image itself), `{{repository}}` and `<!--if:PAGE-->…<!--else:PAGE-->…<!--/if:PAGE-->` (the first part only when that page is published) |
-| `site-src/styles/NN-<name>.css` | The stylesheet sources: `00-foundation.css` (colour tokens for light and dark, type, layout, chrome and the shared components), then one file per page, concatenated in name order into `site/style.css` |
+| `site-src/styles/NN-<name>.css` | The stylesheet sources: `00-foundation.css` (colour tokens for light and dark, type, layout, chrome and the shared components), then `NN-<page id>.css` per page. The foundation becomes `site/style.css`, loaded by every page and cached across them; a page's own file becomes `site/styles/<page id>.css`, loaded by that page only |
 | `site-src/scripts/NN-<name>.js` | The script sources: `00-core.js` (helpers and the shared modules: scenes, flip, reveal, counts, live readings, galleries, ribbon, filters, disclosures), one file per page that needs its own module, and `99-start.js`; concatenated into one function in `site/main.js` |
 | `site-src/crops/*.tsv` | The crops of app renders the pages show, one file per page (see [Images](#images)) |
 | `scripts/site/pages.py` | Renders a page (head, global navigation, the page's ribbon, its body, the footer), the stylesheet, the script and `sitemap.xml` |
-| `site/style.css`, `site/main.js` | Generated: the one stylesheet and the one script of every page, cached across pages |
+| `site/style.css`, `site/styles/`, `site/main.js` | Generated: the shared stylesheet, each page's own stylesheet, and the one script of every page |
 | `site/_headers` | Security and cache headers served by Cloudflare Pages. The Content-Security-Policy allows the site's own script and stylesheet and nothing inline |
 | `site/_redirects` | Redirects for retired URLs. `/assets/overview.png` (an early screenshot that showed a real computer name and address) leads to the current image |
 | `site/robots.txt` | Names the sitemap |
@@ -41,7 +41,7 @@ never reaches the site, so the site can be updated and deployed without cutting 
 runs the same script, so a release commit updates the site too.
 
 To add a page: give it a `source` in `site.json`, write `site-src/pages/<language>/<id>.html` (with its front-matter
-block), its styles in `site-src/styles/NN-<id>.css` (classes prefixed with the page's own short prefix) and, only if
+block), its styles in `site-src/styles/NN-<id>.css` (classes prefixed with the page's own short prefix; anything two pages share belongs in the foundation) and, only if
 the shared modules cannot do it, a module in `site-src/scripts/NN-<id>.js` that registers itself with
 `modules.push([name, setup])`; then run the script. The navigation, footers, chapter links and sitemap pick it up;
 `scripts/check/site-seo.py` takes the list of indexable pages from the same registry.

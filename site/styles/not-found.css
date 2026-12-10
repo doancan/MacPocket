@@ -1,0 +1,2 @@
+/* Generated from site-src/styles/85-not-found.css by scripts/site/build-changelog.py; edit that file, not this one. */
+.not-found { min-height: 60vh; display: grid; place-content: center; gap: 20px; text-align: center; }

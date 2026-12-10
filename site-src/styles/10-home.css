@@ -245,10 +245,6 @@
 .highlights strong { font-size: 19px; font-weight: 600; }
 .highlights span { color: var(--fg-2); }
 
-.closing { text-align: center; }
-.closing__icon { width: 96px; height: 96px; margin: 0 auto 28px; }
-.closing .actions { margin-top: 36px; }
-.closing .note { margin-top: 28px; }
 
 /* ==== Changelog and 404 ======================================================================================= */
 

@@ -1,0 +1,99 @@
+/* Generated from site-src/styles/70-privacy.css by scripts/site/build-changelog.py; edit that file, not this one. */
+/* ---- page: Privacy & Trust ----------------------------------------------------------------------------------- */
+
+.pv-hero { padding-top: calc(var(--section-pad) + 24px); }
+.pv-hero .intro { margin-top: 24px; }
+
+/* The release chain: six links light one after another along a rail. Finished state (--p: 1) is a plain list. */
+.pv-chain { --scene-length: 240vh; }
+.pv-chain__layer { position: relative; width: var(--content); margin-inline: auto; padding-block: var(--section-pad); }
+.pv-chain__layer .lockup .intro { margin-top: 20px; }
+.pv-links { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; }
+.pv-track { position: relative; margin-top: 72px; }
+.pv-link { --k: 1; position: relative; padding-top: 56px; }
+.pv-link__dot {
+  position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--fg); color: var(--bg); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.pv-link__name { font-size: 19px; line-height: 1.2; font-weight: 600; letter-spacing: .004em; }
+.pv-link__text { margin-top: 8px; font-size: 14px; line-height: 1.43; color: var(--fg-2); }
+.pv-link__text code, .pv-table code, .body code, .small code {
+  font-family: var(--mono); font-size: .92em; overflow-wrap: anywhere;
+}
+.pv-rail { display: none; }
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 735px) {
+  .js .pv-chain__layer { padding-block: calc(var(--ribbon-h) + 24px) 0; }
+  .js .pv-track { margin-top: 56px; }
+  .js .pv-link { --k: clamp(0, (var(--p) - .12 - var(--i) * .13) / .1, 1); opacity: calc(.3 + .7 * var(--k)); }
+  .js .pv-link__dot { transform: scale(calc(.8 + .2 * var(--k))); }
+  .js .pv-link--1 { --i: 0; } .js .pv-link--2 { --i: 1; } .js .pv-link--3 { --i: 2; }
+  .js .pv-link--4 { --i: 3; } .js .pv-link--5 { --i: 4; } .js .pv-link--6 { --i: 5; }
+  .js .pv-rail {
+    display: block; position: absolute; left: 20px; right: calc(100% / 6 - 20px); height: 2px; background: var(--line); pointer-events: none;
+    top: 19px;
+  }
+  .js .pv-rail__fill {
+    display: block; height: 100%; background: var(--fg); transform-origin: 0 50%;
+    transform: scaleX(clamp(0, (var(--p) - .12) / .72, 1));
+  }
+}
+@media (max-width: 1068px) {
+  .pv-links { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 24px; }
+}
+@media (max-width: 734px) {
+  .pv-links { grid-template-columns: 1fr; gap: 28px; }
+  .pv-track { margin-top: 48px; }
+  .pv-link { padding: 0 0 0 56px; min-height: 40px; }
+  .pv-chain__layer { padding-block: var(--section-pad) 0; }
+}
+
+/* Verify */
+.pv-code { display: grid; gap: 24px; min-width: 0; }
+.pv-block { min-width: 0; border-radius: var(--radius-m); background: var(--surface-alt); box-shadow: inset 0 0 0 1px var(--line); }
+.pv-block__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 0 20px; min-height: 44px; }
+.pv-block__title { font-size: 14px; font-weight: 600; color: var(--fg-2); }
+.pv-pre { margin: 0; padding: 12px 20px 20px; overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.6; color: var(--fg); }
+.pv-pre code { font: inherit; white-space: pre; }
+
+/* Network table */
+.pv-tablewrap { margin-top: 64px; }
+.pv-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 15px; line-height: 1.4; }
+.pv-table th, .pv-table td { padding: 16px 20px 16px 0; vertical-align: top; border-top: 1px solid var(--line); }
+.pv-table thead th { padding-block: 0 12px; border-top: 0; font-size: 12px; font-weight: 600; color: var(--fg-2); }
+.pv-table tbody th { width: 22%; font-weight: 600; color: var(--fg); }
+.pv-table td { color: var(--fg-2); }
+.pv-table tbody tr:last-child th, .pv-table tbody tr:last-child td { border-bottom: 1px solid var(--line); }
+.pv-stays { margin-top: 72px; }
+.pv-stay-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; margin-top: 20px; }
+.pv-stay-list li { padding: 6px 16px; border-radius: 980px; font-size: 15px; color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); }
+.pv-stays .small { margin-top: 20px; }
+@media (max-width: 734px) {
+  .pv-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pv-table, .pv-table tbody, .pv-table tr, .pv-table th, .pv-table td { display: block; }
+  .pv-table tr { padding: 16px 0; border-top: 1px solid var(--line); }
+  .pv-table tbody tr:last-child { border-bottom: 1px solid var(--line); }
+  .pv-table th, .pv-table td { padding: 0; border: 0 !important; width: auto !important; }
+  .pv-table td { margin-top: 8px; }
+  .pv-table td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 600; color: var(--fg-3); }
+}
+
+/* Permissions */
+.pv-perms { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 64px; }
+.pv-perm { padding: 24px; border-radius: var(--radius-m); background: var(--surface-alt); box-shadow: inset 0 0 0 1px var(--line); }
+.pv-perm__name { font-size: 21px; line-height: 1.2; font-weight: 600; }
+.pv-perm__text { margin-top: 8px; font-size: 15px; line-height: 1.4; color: var(--fg-2); }
+.pv-after { margin-top: 32px; text-align: center; }
+
+/* Helper */
+.pv-rules { display: grid; gap: 32px; }
+.pv-rules .body { margin-top: 8px; }
+
+.closing .actions { margin-top: 32px; }
+
+/* Phones: no pinned scene; the chain is a plain list in its finished state. */
+@media (max-width: 734px) {
+  .js .pv-chain { --p: 1; height: auto; }
+  .js .pv-chain .scene__stage { position: static; height: auto; overflow: visible; }
+  .js .pv-chain .scene__stage > .layer { grid-area: auto; }
+}
