@@ -5,6 +5,42 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.4.2 — December 10, 2026
+
+### Features
+- **Overview:** The CPU tile shows a bar for each core under its graph: performance and efficiency cores in their own colors, labeled P and E.
+- **Overview:** Power and Heat, the one place for temperatures, leads with the hottest sensor and its recent curve, followed by fan speed, battery and power draw.
+- **Overview:** The Disk tile shows how full the disk is as a ring that turns orange, then red, as space runs low, with live read and write speeds beneath.
+- **Overview:** New GPU and Connection tiles show GPU load, the network link, internet access, VPN and Wi-Fi signal.
+- **Overview:** Quick Settings turns stats bar modules on or off with checkboxes, and keeps hidden files and window layout in its menu.
+
+### Improved
+- **Overview:** Memory names its pressure and swap, and System shows all three load averages and when the Mac last started.
+- **Overview:** Each tile has its own color, and Network shows download in green and upload in red side by side, each with its arrow, above the session totals.
+- **Overview:** Warning levels are spelled out in words beside their colors, and each tile offers its page from a secondary click.
+- **Liquid Glass:** Search fields and buttons inside popovers and glass panels use plain fills, so glass no longer sits on glass.
+- **Liquid Glass:** Text on floating panels and HUDs uses full-contrast colors, so it stays readable over bright backgrounds.
+- **Liquid Glass:** Floating panels and HUDs share one corner radius, and the screenshot thumbnail's corners follow its card.
+- **Liquid Glass:** With Reduce Transparency on, the tab selection and the window switcher keep their glass, which macOS frosts, instead of turning flat.
+- **Liquid Glass:** The Hidden Settings apply bar appears and disappears with the glass materialize effect, also when Reduce Motion is on.
+- **Command Bar:** The panel is drawn with Liquid Glass like the other floating panels, and follows the Liquid Glass setting.
+- **Dock Previews:** The panel is drawn with Liquid Glass like the other floating panels, and follows the Liquid Glass setting.
+- **Applications:** Remove…, Delete Permanently… and Remove Completely… are red, plain buttons rather than prominent ones, so a destructive action never looks like the main one.
+- **SSH Manager:** File banners above the host form are tinted cards rather than glass.
+
+### Changed
+- **Overview:** The header badge speaks up only for critical problems, such as a nearly full disk or overheating, and otherwise says everything looks good.
+
+### Fixed
+- **Forgotten Processes:** A Claude Code or Codex session in a terminal is never stopped with the builds and tests it started; only that work is.
+- **Forgotten Processes:** Work in a terminal tab you typed in during the busy window is no longer listed as forgotten.
+- **Forgotten Processes:** A finding is named after what uses the CPU and says where it runs and when you last typed in its terminal.
+- **Forgotten Processes:** The Stop confirmation says how many processes stop, names the main ones, and says when work in a terminal tab ends.
+- **Forgotten Processes:** Stopping work in a terminal, an agent session or an app always asks first; notifications no longer offer Stop for it.
+
+### Removed
+- **Overview:** The Network Speed and Cleanup tiles are gone; the speed test and Disk Cleaner stay on their own pages.
+
 ## 1.4.1 — December 10, 2026
 
 ### Fixed

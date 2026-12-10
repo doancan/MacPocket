@@ -7,6 +7,42 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.4.2 — December 10, 2026
+
+### Features
+- **Genel Bakış:** İşlemci kutusu grafiğin altında her çekirdek için bir çubuk gösterir: performans ve verimlilik çekirdekleri kendi renkleriyle, P ve E etiketleriyle.
+- **Genel Bakış:** Sıcaklıkların tek yeri olan Güç ve Isı en sıcak sensörü ve son eğrisini öne çıkarır; ardından fan hızı, pil ve güç tüketimi gelir.
+- **Genel Bakış:** Disk kutusu doluluğu, yer azaldıkça turuncuya, sonra kırmızıya dönen bir halkayla gösterir; altında anlık okuma ve yazma hızı yer alır.
+- **Genel Bakış:** Yeni GPU ve Bağlantı kutuları GPU yükünü, ağ bağlantısını, internet erişimini, VPN’i ve Wi-Fi sinyalini gösterir.
+- **Genel Bakış:** Hızlı Ayarlar istatistik çubuğu modüllerini onay kutularıyla açıp kapatır; gizli dosyalar ve pencere yerleşimi menüsünde kalır.
+
+### Improved
+- **Genel Bakış:** Bellek baskıyı ve takası adıyla söyler; Sistem üç yük ortalamasını ve Mac’in son açılışını gösterir.
+- **Genel Bakış:** Her kutunun kendi rengi var; Ağ indirmeyi yeşil, yüklemeyi kırmızı olarak okuyla yan yana, oturum toplamlarının üstünde gösterir.
+- **Genel Bakış:** Uyarı düzeyleri renklerinin yanında sözcükle de yazılır; her kutu sağ tıklamayla kendi sayfasını açar.
+- **Liquid Glass:** Açılır pencerelerdeki ve cam panellerdeki arama alanları ile düğmeler düz dolgu kullanır; cam artık camın üstüne binmez.
+- **Liquid Glass:** Yüzen paneller ve göstergelerdeki yazılar tam kontrastlı renkler kullanır, parlak arka planlarda da okunur kalır.
+- **Liquid Glass:** Yüzen paneller ve göstergeler aynı köşe yarıçapını kullanır, ekran görüntüsü küçük resminin köşeleri kartına uyar.
+- **Liquid Glass:** Şeffaflığı Azalt açıkken sekme seçimi ve pencere geçişi düzleşmek yerine macOS’un buzlu gösterdiği camı korur.
+- **Liquid Glass:** Gizli Ayarlar’daki uygulama çubuğu, Hareketi Azalt açıkken de camın belirme efektiyle görünür ve kaybolur.
+- **Komut Çubuğu:** Panel, diğer yüzen paneller gibi Liquid Glass ile çizilir ve Liquid Glass ayarını izler.
+- **Dock Önizlemeleri:** Panel, diğer yüzen paneller gibi Liquid Glass ile çizilir ve Liquid Glass ayarını izler.
+- **Uygulamalar:** Kaldır…, Kalıcı Olarak Sil… ve Tamamen Kaldır… düğmeleri öne çıkan değil kırmızı, sade düğmelerdir; silen bir işlem asıl işlem gibi görünmez.
+- **SSH Yöneticisi:** Host formunun üstündeki dosya uyarıları cam yerine renkli kartlardır.
+
+### Changed
+- **Genel Bakış:** Başlıktaki rozet yalnızca neredeyse dolu disk ya da aşırı ısınma gibi kritik sorunlarda uyarır; aksi halde her şeyin yolunda olduğunu söyler.
+
+### Fixed
+- **Unutulan Süreçler:** Terminaldeki bir Claude Code ya da Codex oturumu, başlattığı derleme ve testlerle birlikte durdurulmaz; yalnızca o işler durdurulur.
+- **Unutulan Süreçler:** Yoğun çalıştığı sürede yazdığın bir terminal sekmesindeki iş artık unutulmuş diye listelenmez.
+- **Unutulan Süreçler:** Bulunan iş, işlemciyi kullanan sürecin adıyla gösterilir; nerede çalıştığı ve terminaline son ne zaman yazdığın da yazar.
+- **Unutulan Süreçler:** Durdurma onayı kaç sürecin duracağını ve başlıcalarını söyler; bir terminal sekmesindeki işin duracağını açıkça belirtir.
+- **Unutulan Süreçler:** Terminalde, ajan oturumunda ya da bir uygulamada çalışan işi durdurmak her zaman onay ister; bildirimler artık Durdur sunmaz.
+
+### Removed
+- **Genel Bakış:** Ağ Hızı ve Temizlik kutuları kaldırıldı; hız testi ve Disk Temizleyici kendi sayfalarında duruyor.
+
 ## 1.4.1 — December 10, 2026
 
 ### Fixed

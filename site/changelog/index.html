@@ -43,12 +43,13 @@
   <main id="main" class="wrap changelog">
     <div class="intro">
       <h1>Changelog</h1>
-      <p>What changed in each release. The latest version is 1.4.1; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
-      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.4.1</a></p>
+      <p>What changed in each release. The latest version is 1.4.2; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+      <p><a class="button primary" href="https://github.com/doancan/MacPocket/releases/latest/download/MacPocket-macOS-arm64.dmg">Download 1.4.2</a></p>
     </div>
     <nav class="versions" aria-label="Versions">
       <h2>Versions</h2>
       <ol>
+        <li><a href="#v1-4-2">1.4.2</a></li>
         <li><a href="#v1-4-1">1.4.1</a></li>
         <li><a href="#v1-4-0">1.4.0</a></li>
         <li><a href="#v1-3-5">1.3.5</a></li>
@@ -77,8 +78,50 @@
       </ol>
     </nav>
     <div class="releases">
+      <section class="release" id="v1-4-2">
+        <h2>1.4.2 <span class="badge-latest">Latest</span> <time datetime="2026-12-10">December 10, 2026</time></h2>
+        <h3 class="kind-features">Features</h3>
+        <ul>
+          <li><strong>Overview:</strong> The CPU tile shows a bar for each core under its graph: performance and efficiency cores in their own colors, labeled P and E.</li>
+          <li><strong>Overview:</strong> Power and Heat, the one place for temperatures, leads with the hottest sensor and its recent curve, followed by fan speed, battery and power draw.</li>
+          <li><strong>Overview:</strong> The Disk tile shows how full the disk is as a ring that turns orange, then red, as space runs low, with live read and write speeds beneath.</li>
+          <li><strong>Overview:</strong> New GPU and Connection tiles show GPU load, the network link, internet access, VPN and Wi-Fi signal.</li>
+          <li><strong>Overview:</strong> Quick Settings turns stats bar modules on or off with checkboxes, and keeps hidden files and window layout in its menu.</li>
+        </ul>
+        <h3 class="kind-improved">Improved</h3>
+        <ul>
+          <li><strong>Overview:</strong> Memory names its pressure and swap, and System shows all three load averages and when the Mac last started.</li>
+          <li><strong>Overview:</strong> Each tile has its own color, and Network shows download in green and upload in red side by side, each with its arrow, above the session totals.</li>
+          <li><strong>Overview:</strong> Warning levels are spelled out in words beside their colors, and each tile offers its page from a secondary click.</li>
+          <li><strong>Liquid Glass:</strong> Search fields and buttons inside popovers and glass panels use plain fills, so glass no longer sits on glass.</li>
+          <li><strong>Liquid Glass:</strong> Text on floating panels and HUDs uses full-contrast colors, so it stays readable over bright backgrounds.</li>
+          <li><strong>Liquid Glass:</strong> Floating panels and HUDs share one corner radius, and the screenshot thumbnail's corners follow its card.</li>
+          <li><strong>Liquid Glass:</strong> With Reduce Transparency on, the tab selection and the window switcher keep their glass, which macOS frosts, instead of turning flat.</li>
+          <li><strong>Liquid Glass:</strong> The Hidden Settings apply bar appears and disappears with the glass materialize effect, also when Reduce Motion is on.</li>
+          <li><strong>Command Bar:</strong> The panel is drawn with Liquid Glass like the other floating panels, and follows the Liquid Glass setting.</li>
+          <li><strong>Dock Previews:</strong> The panel is drawn with Liquid Glass like the other floating panels, and follows the Liquid Glass setting.</li>
+          <li><strong>Applications:</strong> Remove…, Delete Permanently… and Remove Completely… are red, plain buttons rather than prominent ones, so a destructive action never looks like the main one.</li>
+          <li><strong>SSH Manager:</strong> File banners above the host form are tinted cards rather than glass.</li>
+        </ul>
+        <h3 class="kind-changed">Changed</h3>
+        <ul>
+          <li><strong>Overview:</strong> The header badge speaks up only for critical problems, such as a nearly full disk or overheating, and otherwise says everything looks good.</li>
+        </ul>
+        <h3 class="kind-fixed">Fixed</h3>
+        <ul>
+          <li><strong>Forgotten Processes:</strong> A Claude Code or Codex session in a terminal is never stopped with the builds and tests it started; only that work is.</li>
+          <li><strong>Forgotten Processes:</strong> Work in a terminal tab you typed in during the busy window is no longer listed as forgotten.</li>
+          <li><strong>Forgotten Processes:</strong> A finding is named after what uses the CPU and says where it runs and when you last typed in its terminal.</li>
+          <li><strong>Forgotten Processes:</strong> The Stop confirmation says how many processes stop, names the main ones, and says when work in a terminal tab ends.</li>
+          <li><strong>Forgotten Processes:</strong> Stopping work in a terminal, an agent session or an app always asks first; notifications no longer offer Stop for it.</li>
+        </ul>
+        <h3 class="kind-removed">Removed</h3>
+        <ul>
+          <li><strong>Overview:</strong> The Network Speed and Cleanup tiles are gone; the speed test and Disk Cleaner stay on their own pages.</li>
+        </ul>
+      </section>
       <section class="release" id="v1-4-1">
-        <h2>1.4.1 <span class="badge-latest">Latest</span> <time datetime="2026-12-10">December 10, 2026</time></h2>
+        <h2>1.4.1 <time datetime="2026-12-10">December 10, 2026</time></h2>
         <h3 class="kind-fixed">Fixed</h3>
         <ul>
           <li><strong>Disk Cleaner:</strong> Shrink and Archive are no longer offered for an app's own folder or for Android emulator devices, which may be written to at any time.</li>
@@ -1164,7 +1207,7 @@
     <div class="wrap">
       <div class="foot-brand">
         <a class="brand" href="/"><img src="/assets/logo-96.png" alt="" width="28" height="28">MacPocket</a>
-        <p>Version 1.4.1 · MIT License · © 2026 MacPocket contributors</p>
+        <p>Version 1.4.2 · MIT License · © 2026 MacPocket contributors</p>
       </div>
       <nav class="foot-links" aria-label="Footer">
         <ul>
