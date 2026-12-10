@@ -17,6 +17,8 @@ set -euo pipefail
 types="feat|fix|perf|refactor|docs|test|build|ci|chore|revert"
 visible="feat|fix|perf"
 banned='task|sprint|story|epic|ticket|issue'
+# AI attribution the owner never wants in the history: session links, AI co-author trailers, "Generated with" footers.
+attribution='Claude-Session:|Co-authored-by:.*(claude|anthropic|openai|copilot|gpt)|Generated with .*(Claude|AI)|claude\.(ai|com)/'
 
 # Prints the reason and returns 1 when the PR breaks a rule.
 check() {
@@ -27,6 +29,11 @@ check() {
         return 1
     fi
     local type="${BASH_REMATCH[1]}"
+    if printf '%s\n%s' "$title" "${PR_TEXT:-}" | grep -Eiq "$attribution"; then
+        echo "attribution: the title, description or a commit message carries an AI attribution line; remove it:" >&2
+        printf '%s\n%s' "$title" "${PR_TEXT:-}" | grep -Ei "$attribution" | sed 's/^/           /' >&2
+        return 1
+    fi
     if printf '%s' "$title" | grep -Eiq "\\b(${banned})s?\\b"; then
         echo "title: \"$title\" uses a project-management word (${banned//|/, }); describe the change instead" >&2
         return 1
@@ -81,6 +88,10 @@ self_test() {
     expect fail "" "chore: close the issue" docs/a.md
     expect pass "" "chore: bump actions" .github/dependabot.yml
     expect pass "" "chore: tissue paper icons" Resources/a.png
+    PR_TEXT=$'Fixes the scanner.\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>' expect fail "" "fix(ci): pin the runner image" .github/workflows/ci.yml
+    PR_TEXT=$'Body\n\nClaude-Session: https://claude.ai/code/session_x' expect fail "" "docs: explain the release steps" docs/a.md
+    PR_TEXT=$'🤖 Generated with [Claude Code](https://claude.com/claude-code)' expect fail "" "docs: explain the release steps" docs/a.md
+    PR_TEXT=$'A Claude Code session in a terminal is no longer stopped.' expect pass "" "docs: explain the release steps" docs/a.md
     [[ $failures -eq 0 ]] && echo "pr-rules: self-test passed"
     return $((failures > 0))
 }

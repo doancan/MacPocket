@@ -51,7 +51,9 @@ first (`gh run rerun <run id>`).
 ## PR rules (`.github/workflows/pr-rules.yml`)
 
 Checks the title and the changelog (`scripts/check/pr-rules.sh`; see
-[Changelog in pull requests](releasing.md#changelog-in-pull-requests)). It runs again when the title or the
+[Changelog in pull requests](releasing.md#changelog-in-pull-requests)). It also refuses AI attribution in the title, the
+description or any commit of the pull request (`Claude-Session:` links, AI `Co-authored-by:` trailers,
+"Generated with" footers), because squash merging carries those into `main`. It runs again when the title or the
 labels change, which is why it is separate from CI: editing a title must not restart a build.
 
 ## Dependency updates
