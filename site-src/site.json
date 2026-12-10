@@ -207,10 +207,12 @@
         "tr": "Standart birimler ve kendini durduran stres testi"
       },
       "en": {
-        "path": "/benchmark/"
+        "path": "/benchmark/",
+        "source": "en/benchmark.html"
       },
       "tr": {
-        "path": "/tr/performans/"
+        "path": "/tr/performans/",
+        "source": "tr/benchmark.html"
       }
     },
     "power": {
@@ -224,10 +226,12 @@
         "tr": "Pil, uyku, enerji ve fanlar"
       },
       "en": {
-        "path": "/power/"
+        "path": "/power/",
+        "source": "en/power.html"
       },
       "tr": {
-        "path": "/tr/guc-merkezi/"
+        "path": "/tr/guc-merkezi/",
+        "source": "tr/power.html"
       }
     },
     "stats-bar": {
@@ -241,10 +245,12 @@
         "tr": "Menü çubuğu için on yedi modül"
       },
       "en": {
-        "path": "/stats-bar/"
+        "path": "/stats-bar/",
+        "source": "en/stats-bar.html"
       },
       "tr": {
-        "path": "/tr/istatistik-cubugu/"
+        "path": "/tr/istatistik-cubugu/",
+        "source": "tr/stats-bar.html"
       }
     },
     "disk-manager": {
@@ -258,10 +264,12 @@
         "tr": "Sürücüler, SSD sağlığı ve güvenli çıkarma"
       },
       "en": {
-        "path": "/disk-manager/"
+        "path": "/disk-manager/",
+        "source": "en/disk-manager.html"
       },
       "tr": {
-        "path": "/tr/disk-yoneticisi/"
+        "path": "/tr/disk-yoneticisi/",
+        "source": "tr/disk-manager.html"
       }
     },
     "disk-cleaner": {
@@ -294,10 +302,12 @@
         "tr": "Bir klasörü ya da diski ne dolduruyor"
       },
       "en": {
-        "path": "/space-map/"
+        "path": "/space-map/",
+        "source": "en/space-map.html"
       },
       "tr": {
-        "path": "/tr/alan-haritasi/"
+        "path": "/tr/alan-haritasi/",
+        "source": "tr/space-map.html"
       }
     },
     "applications": {
@@ -311,10 +321,12 @@
         "tr": "Tamamen kaldır, gerisini güncel tut"
       },
       "en": {
-        "path": "/applications/"
+        "path": "/applications/",
+        "source": "en/applications.html"
       },
       "tr": {
-        "path": "/tr/uygulamalar/"
+        "path": "/tr/uygulamalar/",
+        "source": "tr/applications.html"
       }
     },
     "tools": {
@@ -348,10 +360,12 @@
       },
       "parent": "tools",
       "en": {
-        "path": "/tools/desktop/"
+        "path": "/tools/desktop/",
+        "source": "en/tools-desktop.html"
       },
       "tr": {
-        "path": "/tr/araclar/masaustu/"
+        "path": "/tr/araclar/masaustu/",
+        "source": "tr/tools-desktop.html"
       }
     },
     "tools-display-sound": {
@@ -366,10 +380,12 @@
       },
       "parent": "tools",
       "en": {
-        "path": "/tools/display-sound/"
+        "path": "/tools/display-sound/",
+        "source": "en/tools-display-sound.html"
       },
       "tr": {
-        "path": "/tr/araclar/ekran-ses/"
+        "path": "/tr/araclar/ekran-ses/",
+        "source": "tr/tools-display-sound.html"
       }
     },
     "tools-input-devices": {
@@ -384,10 +400,12 @@
       },
       "parent": "tools",
       "en": {
-        "path": "/tools/input-devices/"
+        "path": "/tools/input-devices/",
+        "source": "en/tools-input-devices.html"
       },
       "tr": {
-        "path": "/tr/araclar/giris-aygitlar/"
+        "path": "/tr/araclar/giris-aygitlar/",
+        "source": "tr/tools-input-devices.html"
       }
     },
     "tools-system": {
@@ -402,10 +420,12 @@
       },
       "parent": "tools",
       "en": {
-        "path": "/tools/system/"
+        "path": "/tools/system/",
+        "source": "en/tools-system.html"
       },
       "tr": {
-        "path": "/tr/araclar/sistem-bakim/"
+        "path": "/tr/araclar/sistem-bakim/",
+        "source": "tr/tools-system.html"
       }
     },
     "developer": {
@@ -457,10 +477,12 @@
         "tr": "SSH kurulumunu düzenle, test et, taşı"
       },
       "en": {
-        "path": "/ssh/"
+        "path": "/ssh/",
+        "source": "en/ssh.html"
       },
       "tr": {
-        "path": "/tr/ssh/"
+        "path": "/tr/ssh/",
+        "source": "tr/ssh.html"
       }
     },
     "privacy": {

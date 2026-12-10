@@ -304,7 +304,7 @@ code { font-family: var(--mono); font-size: .88em; letter-spacing: 0; }
 .strip a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 9px; border-bottom: 2px solid transparent; color: var(--fg-2); white-space: nowrap; }
 .strip a:hover { color: var(--fg); text-decoration: none; }
 .strip a[aria-current] { color: var(--tint-ink); border-bottom-color: var(--tint); font-weight: 600; }
-.strip__tabs { padding-right: 14px; border-right: 1px solid var(--line-strong); }
+.strip__tabs:not(:last-child) { padding-right: 14px; border-right: 1px solid var(--line-strong); }
 .strip__tabs a { font-weight: 600; }
 .strip__tabs a:not([aria-current]) { color: var(--fg-2); }
 @media (forced-colors: active) { .strip a[aria-current] { border-bottom-color: Highlight; } }
