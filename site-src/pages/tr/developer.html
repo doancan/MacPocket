@@ -1,7 +1,9 @@
 <!--page
 {
-  "title": "Xcode önbellek taşıma, simülatör, port yöneticisi · MacPocket",
-  "description": "Xcode DerivedData ve diğer araç önbelleklerini her aracın kendi ayarıyla harici diske taşı. Ayrıca simülatörler, git projeleri, portlar, SSH ve AI kotaları.",
+  "title": "Xcode depolama, simülatör ve git projeleri · MacPocket",
+  "description": "Xcode DerivedData ve diğer araç önbelleklerini her aracın kendi ayarıyla harici diske taşı. Ayrıca simülatörler ve her git projesi tek bakışta.",
+  "headline": "Geliştirme yaptığın Mac için",
+  "intro": "Araç önbelleklerini her aracın beklediği şekilde harici diske taşı, simülatörleri yönet, her git projesini bir bakışta gör.",
   "sections": [
     [
       "#storage",
@@ -14,18 +16,6 @@
     [
       "#projects",
       "Projeler"
-    ],
-    [
-      "#ports",
-      "Portlar"
-    ],
-    [
-      "#ssh",
-      "SSH"
-    ],
-    [
-      "#ai-quotas",
-      "AI Kotaları"
     ]
   ]
 }
@@ -46,18 +36,12 @@
       <symbol id="dv-g-tablet" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M11 18h2"/></symbol>
     </svg>
 
-    <section class="scene dv-st" id="storage" data-scene aria-labelledby="dv-title">
+    <section class="scene dv-st" id="storage" data-scene aria-labelledby="dv-st-title">
       <div class="scene__stage">
-        <div class="layer dv-intro">
-          <p class="dv-prompt" aria-hidden="true"><span class="dv-prompt__sign">$</span> cd <span class="dv-prompt__path">~/Developer</span><span class="dv-prompt__cursor"></span></p>
-          <h1 class="display" id="dv-title">Üzerinde geliştirme yaptığın Mac için</h1>
-          <p class="intro">Harici diskte önbellekler, çalışma zamanına göre simülatörler, tek bakışta her git projesi, telefonunda geliştirme sunucuları, SSH ve AI kotaları.</p>
-        </div>
-
         <div class="layer dv-move">
           <div class="dv-move__text">
-            <h2 class="headline">Araç verisini harici diske, her aracın beklediği şekilde taşı</h2>
-            <p class="dv-move__lede">Depolama Yeri, on iki tür geliştirici verisini her aracın kendi ayarıyla değiştirir; sembolik bağ kullanmaz. Önbellekler kopyalanmadan geçirilir ve araç onları yeniden oluşturur; geri kalan her şey önce kopyalanır ve doğrulanır. Eski kopyalar sen kaldırana kadar durur.</p>
+            <h2 class="headline" id="dv-st-title">Araç verisini harici diske, her aracın beklediği şekilde taşı</h2>
+            <p class="dv-move__lede">Depolama Yeri, geliştirici verisini her aracın kendi ayarıyla değiştirir; sembolik bağ kullanmaz. Önbellekler kopyalanmadan geçirilir ve araç onları yeniden oluşturur; geri kalan her şey önce kopyalanır ve doğrulanır. Eski kopyalar sen kaldırana kadar durur.</p>
           </div>
 
           <div class="dv-drives" aria-hidden="true">
@@ -98,18 +82,18 @@
                 <li class="dv-chip" data-flip="t11"><span class="dv-chip__name">PyTorch önbelleği</span><code class="dv-chip__set">TORCH_HOME</code></li>
                 <li class="dv-chip" data-flip="t12"><span class="dv-chip__name">Gradle</span><code class="dv-chip__set">GRADLE_USER_HOME</code></li>
               </ul>
-              <p class="dv-docker"><span class="dv-chip__name">Docker disk görüntüsü</span><span class="dv-docker__how">Adım adım yönlendirme: Docker kendisi taşır; Settings › Resources › Advanced</span></p>
+              <p class="dv-docker"><span class="dv-chip__name">Docker disk görüntüsü</span><span class="dv-docker__how">Adım adım yönlendirme: Docker kendisi taşır, kendi ayarlarında</span></p>
             </div>
           </div>
 
           <ol class="dv-states">
             <li class="dv-state dv-state--unplug"><p class="dv-state__label">Çıkarıldı</p><p class="dv-state__title">Geliştirici diski takılı değil</p><p class="dv-state__text">Disk geri takılana kadar derlemeler ve önbellekler dahili diske gider.</p></li>
             <li class="dv-state dv-state--back"><p class="dv-state__label">Yeniden takıldı</p><p class="dv-state__title">Studio SSD’ye geri dönüldü</p><p class="dv-state__text">Her araç, disk takılınca harici diske geri döner.</p></li>
-            <li class="dv-state dv-state--undo"><p class="dv-state__label">Fikrini değiştirdin</p><p class="dv-state__title"><span class="dv-pill">Hepsini Geri Al…</span></p><p class="dv-state__text">Ayarlar taşımadan önceki değerlerine döner. Harici diskteki veri silinmez.</p></li>
+            <li class="dv-state dv-state--undo"><p class="dv-state__label">Fikrini değiştirdin</p><p class="dv-state__title"><span class="dv-btn">Hepsini Geri Al…</span></p><p class="dv-state__text">Ayarlar taşımadan önceki değerlerine döner. Harici diskteki veri silinmez.</p></li>
           </ol>
         </div>
       </div>
-      <p class="visually-hidden">Animasyon: Xcode DerivedData’dan Gradle’a on iki satır, dahili disk Macintosh HD’den harici APFS disk Studio SSD’ye taşınır. Her satır, üzerinden taşındığı ayarı belirtir; örneğin Xcode tercihi IDECustomDerivedDataLocation ya da OLLAMA_MODELS değişkeni; Docker disk görüntüsü adım adım yönlendirilen bir adımdır. Ardından disk çıkarılır ve araçlar dahili diske yazar; yeniden takılınca geri dönerler. Son olarak Hepsini Geri Al düğmesi eski ayarların hepsini geri yükler.</p>
+      <p class="visually-hidden">Animasyon: Xcode DerivedData’dan Gradle’a satırlar, dahili disk Macintosh HD’den harici APFS disk Studio SSD’ye taşınır. Her satır, üzerinden taşındığı ayarı belirtir; örneğin Xcode tercihi IDECustomDerivedDataLocation ya da OLLAMA_MODELS değişkeni; Docker disk görüntüsü adım adım yönlendirilen bir adımdır. Ardından disk çıkarılır ve araçlar dahili diske yazar; yeniden takılınca geri dönerler. Son olarak Hepsini Geri Al düğmesi eski ayarların hepsini geri yükler.</p>
     </section>
 
     <div class="dv-st__notes wrap--text">
@@ -121,7 +105,7 @@
       <div class="split wrap">
         <div class="lockup" data-reveal>
           <h2 class="headline" id="dv-sims-title">Çalışma zamanına göre simülatörler ve her gün yaptıkların</h2>
-          <p class="intro">Başlatın ve kapat, deep link aç, push bildirimi gönder, gizlilik izinlerini sıfırla ve ekran görüntüsü için temiz bir durum çubuğu ayarla. <strong>Her aygıt boyutunu ve en son ne zaman kullanıldığını gösterir.</strong></p>
+          <p class="intro">Başlat ve kapat, deep link aç, push bildirimi gönder, gizlilik izinlerini sıfırla ve ekran görüntüsü için temiz bir durum çubuğu ayarla. <strong>Her aygıt boyutunu ve en son ne zaman kullanıldığını gösterir.</strong></p>
         </div>
         <div class="dv-simlist" data-reveal>
           <div class="dv-runtime">
@@ -170,9 +154,11 @@
       </div>
     </section>
 
-    <section class="section dv-proj" id="projects" aria-labelledby="dv-proj-title">
-      <div class="lockup" data-reveal>
-        <h2 class="headline headline--xl" id="dv-proj-title">Her git projesi ve hâlâ çalışanlar</h2>
+    <section class="scene dv-proj" id="projects" data-scene aria-labelledby="dv-proj-title">
+      <div class="scene__stage">
+        <div class="layer dv-proj__layout">
+      <div class="dv-proj__text">
+        <h2 class="headline" id="dv-proj-title">Her git projesi ve hâlâ çalışanlar</h2>
         <p class="intro">Dal, önde ve geride olan commit’ler, kaydedilmemiş değişiklikler, hiçbir uzak depoda olmayan dallar, stash’ler ve birleştirilmiş worktree’ler; şu an çalışan geliştirme sunucularıyla birlikte. <strong>Burada hiçbir şey silinmez.</strong></p>
       </div>
 
@@ -225,150 +211,19 @@
         </ul>
         <p class="note dv-board__note">Build klasörleri Disk Temizleyici’de temizlenir. Birleştirilmiş bir worktree için MacPocket, çalıştırman üzere <code>git worktree remove</code> komutunu kopyalar.</p>
       </div>
-    </section>
-
-    <section class="scene dv-ports alt" id="ports" data-scene aria-labelledby="dv-ports-title">
-      <div class="scene__stage">
-        <div class="layer dv-ports__layout">
-          <div class="dv-ports__text">
-            <h2 class="headline" id="dv-ports-title">Geliştirme sunucusunu telefonunda tek taramayla aç</h2>
-            <p class="intro">Ağ sayfasındaki Port Yöneticisi, dinleyen her süreci proje klasörü ve çalıştırdığı sunucuyla (Vite, Next.js, Rails ya da Ollama gibi) gösterir. Sayfa sunucularında Aç düğmesi olur; ağa açık bir sunucu ağdaki adresini ve bir QR kodu gösterir.</p>
-            <p class="note">MacPocket durdurmadan önce PID’nin hâlâ aynı süreç olduğunu doğrular ve onunla birlikte nelerin durduğunu söyler; Ollama’yı durdurmak modelini bellekten kaldırır.</p>
-          </div>
-
-          <div class="dv-ports__visual" aria-hidden="true">
-            <div class="dv-portlist">
-              <div class="dv-port dv-port--hero">
-                <svg class="dv-port__icon"><use href="#dv-g-terminal"/></svg>
-                <div class="dv-port__text">
-                  <p class="dv-port__name">node <span class="dv-kind dv-port__kind">Vite</span><span class="dv-port__pid">PID 41</span></p>
-                  <p class="dv-port__folder"><svg><use href="#dv-g-folder"/></svg>~/Projects/atlas</p>
-                  <p class="dv-port__num"><b class="num">5173</b> Vite</p>
-                </div>
-                <p class="dv-port__actions"><span class="dv-tag dv-tag--warn dv-port__reach"><svg><use href="#dv-g-globe"/></svg>Ağa açık</span><span class="dv-btn dv-port__open">Aç</span><span class="dv-btn dv-port__qrbtn"><i></i><i></i><i></i><i></i></span></p>
-              </div>
-              <div class="dv-port dv-port--dim">
-                <svg class="dv-port__icon"><use href="#dv-g-terminal"/></svg>
-                <div class="dv-port__text">
-                  <p class="dv-port__name">node <span class="dv-kind">Next.js</span><span class="dv-port__pid">PID 77</span></p>
-                  <p class="dv-port__num"><b class="num">3000</b> Node / dev</p>
-                </div>
-                <p class="dv-port__actions"><span class="dv-tag dv-tag--ok"><svg><use href="#dv-g-lock"/></svg>Yalnız bu Mac</span><span class="dv-btn">Aç</span></p>
-              </div>
-              <div class="dv-port dv-port--dim">
-                <svg class="dv-port__icon"><use href="#dv-g-terminal"/></svg>
-                <div class="dv-port__text">
-                  <p class="dv-port__name">ollama <span class="dv-kind">Ollama</span><span class="dv-port__pid">PID 42</span></p>
-                  <p class="dv-port__num"><b class="num">11434</b> Ollama</p>
-                </div>
-                <p class="dv-port__actions"><span class="dv-tag dv-tag--ok"><svg><use href="#dv-g-lock"/></svg>Yalnız bu Mac</span></p>
-              </div>
-            </div>
-
-            <div class="dv-qrpop">
-              <p class="dv-qrpop__title">atlas ağ adresi</p>
-              <p class="dv-qrpop__addr"><code>http://192.0.2.10:5173</code></p>
-              <div class="dv-qrpop__body">
-                <svg class="dv-qr" viewBox="-2 -2 29 29">
-                  <rect class="dv-qr__bg" x="-2" y="-2" width="29" height="29" rx="2"/>
-                  <g class="dv-qr__finders">
-                    <path fill-rule="evenodd" d="M0 0h7v7h-7zM1 1v5h5v-5zM18 0h7v7h-7zM19 1v5h5v-5zM0 18h7v7h-7zM1 19v5h5v-5z"/>
-                    <path d="M2 2h3v3h-3zM20 2h3v3h-3zM2 20h3v3h-3z"/>
-                  </g>
-                  <path class="dv-qr__band dv-qr__band--1" d="M8 0h2v1h-2zM11 0h1v1h-1zM13 0h2v1h-2zM16 0h1v1h-1zM8 1h4v1h-4zM13 1h2v1h-2zM9 2h1v1h-1zM11 2h1v1h-1zM13 2h4v1h-4zM9 3h1v1h-1zM12 3h1v1h-1zM14 3h3v1h-3zM9 4h2v1h-2zM12 4h2v1h-2zM16 4h1v1h-1z"/>
-                  <path class="dv-qr__band dv-qr__band--2" d="M12 5h1v1h-1zM14 5h2v1h-2zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM8 7h3v1h-3zM15 7h1v1h-1zM2 8h1v1h-1zM5 8h2v1h-2zM8 8h1v1h-1zM13 8h2v1h-2zM16 8h5v1h-5zM22 8h3v1h-3zM1 9h2v1h-2zM8 9h3v1h-3zM13 9h5v1h-5zM19 9h4v1h-4z"/>
-                  <path class="dv-qr__band dv-qr__band--3" d="M4 10h1v1h-1zM6 10h1v1h-1zM10 10h3v1h-3zM14 10h11v1h-11zM2 11h4v1h-4zM7 11h1v1h-1zM10 11h6v1h-6zM17 11h2v1h-2zM21 11h1v1h-1zM23 11h1v1h-1zM3 12h4v1h-4zM10 12h2v1h-2zM18 12h1v1h-1zM20 12h5v1h-5zM2 13h1v1h-1zM7 13h5v1h-5zM15 13h1v1h-1zM18 13h1v1h-1zM23 13h2v1h-2zM1 14h1v1h-1zM4 14h3v1h-3zM9 14h3v1h-3zM14 14h1v1h-1zM18 14h1v1h-1zM20 14h2v1h-2z"/>
-                  <path class="dv-qr__band dv-qr__band--4" d="M1 15h1v1h-1zM4 15h2v1h-2zM7 15h2v1h-2zM10 15h3v1h-3zM14 15h2v1h-2zM18 15h1v1h-1zM23 15h2v1h-2zM0 16h2v1h-2zM3 16h2v1h-2zM6 16h1v1h-1zM8 16h1v1h-1zM12 16h1v1h-1zM14 16h2v1h-2zM21 16h1v1h-1zM9 17h1v1h-1zM11 17h1v1h-1zM16 17h1v1h-1zM20 17h5v1h-5zM8 18h1v1h-1zM12 18h1v1h-1zM15 18h1v1h-1zM18 18h1v1h-1zM20 18h2v1h-2zM24 18h1v1h-1zM8 19h1v1h-1zM10 19h3v1h-3zM14 19h1v1h-1zM16 19h3v1h-3zM21 19h1v1h-1z"/>
-                  <path class="dv-qr__band dv-qr__band--5" d="M8 20h3v1h-3zM12 20h3v1h-3zM17 20h2v1h-2zM22 20h2v1h-2zM8 21h2v1h-2zM13 21h1v1h-1zM15 21h1v1h-1zM17 21h2v1h-2zM21 21h2v1h-2zM24 21h1v1h-1zM8 22h6v1h-6zM15 22h1v1h-1zM17 22h5v1h-5zM24 22h1v1h-1zM8 23h1v1h-1zM10 23h1v1h-1zM12 23h2v1h-2zM15 23h1v1h-1zM19 23h1v1h-1zM23 23h2v1h-2zM8 24h3v1h-3zM12 24h3v1h-3zM18 24h7v1h-7z"/>
-                </svg>
-                <div class="dv-scan">
-                  <div class="dv-scan__screen"><span class="dv-scan__frame"></span><span class="dv-scan__link">192.0.2.10:5173</span></div>
-                </div>
-              </div>
-              <p class="dv-qrpop__hint">Aynı ağdaki bir telefonda ya da bilgisayarda bu adresi aç veya QR kodunu kamerayla okutun.</p>
-            </div>
-          </div>
         </div>
       </div>
-      <p class="visually-hidden">Animasyon: 5173 numaralı portta dinleyen node süreci, ~/Projects/atlas klasörünü sunan Vite olarak tanınır. Bir Aç düğmesi ve Ağa açık rozeti belirir; ardından http://192.0.2.10:5173 için QR kodu satır satır çizilir ve bir telefon kamerası onu okur.</p>
+      <p class="visually-hidden">Animasyon: Localhost kartı şu an çalışan geliştirme sunucularını listeler: atlas için 5173 portunda Vite ve 11434 portunda Ollama. Ardından proje satırları tek tek görünür; ilgi isteyenler, notes-app, atlas ve sketches, işaret alır. “İlgi isteyenler” filtresi yalnızca bunları gösterir.</p>
     </section>
 
-    <section class="section dv-ssh" id="ssh" aria-labelledby="dv-ssh-title">
-      <div class="split wrap">
-        <div class="lockup" data-reveal>
-          <h2 class="headline" id="dv-ssh-title">SSH yapılandırman, bozmadan düzenlenebilir</h2>
-          <p class="intro">SSH Yöneticisi <code>ssh_config</code> dosyasını bilgi kaybetmeden düzenler, bağlantıları ve ProxyJump zincirlerini sınar, oturumları Terminal, iTerm2 ya da Ghostty’de açar. <strong>Her kayıt önce farkı gösterir ve bir yedek tutar.</strong></p>
-        </div>
-        <div class="dv-chain" data-scrub>
-          <p class="dv-chain__title">Atlama Zinciri <span class="dv-btn">Zinciri Test Et</span></p>
-          <ol class="dv-chain__hops">
-            <li class="dv-hop dv-hop--1"><span class="dv-hop__name">Bu Mac</span></li>
-            <li class="dv-hop dv-hop--2"><code class="dv-hop__name">bastion</code><svg class="dv-hop__ok" aria-hidden="true"><use href="#dv-g-check"/></svg></li>
-            <li class="dv-hop dv-hop--3"><code class="dv-hop__name">build-server</code><svg class="dv-hop__ok" aria-hidden="true"><use href="#dv-g-check"/></svg></li>
-          </ol>
-          <p class="dv-chain__quick"><span class="dv-btn dv-btn--blue">Hızlı Bağlan</span><span class="small">Seçtiğin bir kısayolla: bir SSH sunucusunu bulun ve bağlan.</span></p>
-          <p class="visually-hidden">Animasyon: Zinciri Test Et, Bu Mac’ten bastion üzerinden build-server’a kadar her atlamayı denetler ve her atlamaya bir onay işareti konur.</p>
-        </div>
-      </div>
-      <ul class="dv-points wrap" data-reveal>
-        <li><svg aria-hidden="true"><use href="#dv-g-doc"/></svg><h3>Kayıpsız düzenleme</h3><p>Bir sunucuyu formda ya da dosyanın kendisinde düzenle. Yinelenen takma ad gibi ssh’ın takılacağı sorunlar işaretlenir ve kaydetmeden önce farkı gözden geçirirsin.</p></li>
-        <li><svg aria-hidden="true"><use href="#dv-g-key"/></svg><h3>Anahtarlar ve bilinen sunucular</h3><p>Anahtarları ajana ekle, eskimiş bir known_hosts kaydını kaldırın ve ssh’ın reddedeceği izinleri düzelt.</p></li>
-        <li><svg aria-hidden="true"><use href="#dv-g-box"/></svg><h3>Yeni bir Mac’e taşı</h3><p>SSH Yedeği Al; yapılandırmayı, Include dosyalarını, anahtarları ve known_hosts’u kopyalar. Geri yükleme; ssh’ın nelerin kabul ettiğini, hangi anahtarların eşleştiğini ve izinlerin doğru olup olmadığını bildirir.</p></li>
-        <li><svg aria-hidden="true"><use href="#dv-g-terminal"/></svg><h3>Kendi terminalin</h3><p>Bağlan, sunucuyu Terminal, iTerm2 ya da Ghostty’den hangisini seçtiysen onda açar.</p></li>
-      </ul>
-    </section>
-
-    <section class="section alt dv-ai" id="ai-quotas" aria-labelledby="dv-ai-title">
-      <div class="split wrap">
-        <div class="lockup" data-reveal>
-          <h2 class="headline" id="dv-ai-title">Claude, Codex ve Grok limitleri menü çubuğunda</h2>
-          <p class="intro">Sağlayıcı başına birden çok hesap için oturum ve haftalık kotalar; yüzen bir panel ve belirlediğin eşiklerde uyarılarla. <strong>MacPocket, sağlayıcıların komut satırı araçlarının zaten açtığı oturumları kullanır ve her token’ı yalnızca o sağlayıcıya gönderir.</strong></p>
-          <p class="note">Abonelik kotaları gösterilir; API harcaması farklı olabilir.</p>
-        </div>
-        <div class="dv-quota" data-scrub>
-          <div class="dv-acct dv-acct--low">
-            <p class="dv-acct__head"><span class="dv-acct__name">Kişisel<span>Claude</span></span><span class="dv-acct__alert">Kota azalıyor</span></p>
-            <div class="dv-meters">
-              <div class="dv-meter dv-meter--a"><p class="dv-meter__top"><span>Oturum</span><b class="num">%<span data-scrub-count="28" data-from="0.2" data-to="0.7">28</span></b></p><span class="dv-meter__track"><i class="dv-meter__fill"></i><i class="dv-meter__fill dv-meter__fill--warn"></i></span><p class="dv-meter__reset">Yenilenme: 2 sa 13 dk</p></div>
-              <div class="dv-meter dv-meter--b"><p class="dv-meter__top"><span>Haftalık</span><b class="num">%<span data-scrub-count="59" data-from="0.2" data-to="0.7">59</span></b></p><span class="dv-meter__track"><i class="dv-meter__fill"></i></span><p class="dv-meter__reset">Yenilenme: 3 gün</p></div>
-            </div>
-          </div>
-          <div class="dv-acct">
-            <p class="dv-acct__head"><span class="dv-acct__name">İş<span>Codex / ChatGPT</span></span></p>
-            <div class="dv-meters">
-              <div class="dv-meter dv-meter--c"><p class="dv-meter__top"><span>Oturum</span><b class="num">%<span data-scrub-count="82" data-from="0.2" data-to="0.7">82</span></b></p><span class="dv-meter__track"><i class="dv-meter__fill"></i></span><p class="dv-meter__reset">Yenilenme: 4 sa 40 dk</p></div>
-              <div class="dv-meter dv-meter--d"><p class="dv-meter__top"><span>Haftalık</span><b class="num">%<span data-scrub-count="91" data-from="0.2" data-to="0.7">91</span></b></p><span class="dv-meter__track"><i class="dv-meter__fill"></i></span><p class="dv-meter__reset">Yenilenme: 5 gün</p></div>
-            </div>
-          </div>
-          <p class="dv-quota__foot small">Yüzdeler kalan kotayı gösterir; kullanılan kotaya geçebilirsin. İşaretlenen ilk üç hesap menü çubuğunda görünür, tüm hesaplar panelde yer alır.</p>
-          <p class="visually-hidden">Animasyon: iki hesabın kalan kotası güncel değerine dolar. Kişisel Claude oturumu eşiğinin altında, %28’e düşer ve Kota azalıyor etiketiyle turuncuya döner.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section dv-more" id="more" aria-labelledby="dv-more-title">
-      <h2 class="visually-hidden" id="dv-more-title">MacPocket’ın başka yerlerinde</h2>
-      <div class="dv-more__grid wrap">
-        <a class="dv-more__card" href="<!--if:disk-cleaner-->{{url:disk-cleaner}}#system-data<!--else:disk-cleaner-->{{url:home}}<!--/if:disk-cleaner-->">
-          <span class="title">Disk Temizleyici’de geliştirici verisi</span>
-          <span class="body">Boştaki projelerin build klasörleri, eski simülatör çalışma zamanları, Docker imajları ve kullanılmayan Gradle sürümleri; her biri Güvenli, İncele ya da Elle olarak işaretlenir.</span>
-          <span class="more">Disk ve Temizlik</span>
-        </a>
-        <a class="dv-more__card" href="<!--if:monitor-->{{url:monitor}}<!--else:monitor-->{{url:home}}<!--/if:monitor-->">
-          <span class="title">Unutulan süreçler</span>
-          <span class="body">Açık kalmış bir simülatör, boşta bir geliştirme sunucusu ya da kimsenin izlemediği bir derleme servisi; Görev Yöneticisi’nde adıyla gösterilir.</span>
-          <span class="more">Sistem İzleme</span>
-        </a>
-      </div>
-    </section>
-
-    <section class="section alt dv-closing" id="get" aria-labelledby="dv-get-title">
-      <div class="lockup" data-reveal>
-        <h2 class="headline headline--xl" id="dv-get-title">Geliştirici Mac’ini düzene sok</h2>
-        <p class="intro">MacPocket her Apple Silicon Mac için ücretsiz ve açık kaynaktır.</p>
-        <div class="actions">
-          <a class="button" href="{{download}}">macOS için indir</a>
-          <!--if:privacy--><a class="more" href="{{url:privacy}}">Sıradaki: Gizlilik ve Güven</a><!--else:privacy--><a class="more" href="{{url:home}}">Genel bakışa dön</a><!--/if:privacy-->
-        </div>
+    <section class="section alt dv-more" id="more" aria-labelledby="dv-more-title">
+      <div class="wrap--text">
+        <h2 class="title" id="dv-more-title">İlgili sayfalar</h2>
+        <ul class="dv-more__list">
+        <li><a class="more" href="{{url:disk-cleaner}}#system-data">Disk Temizleyici’de geliştirici verisi</a><p class="small">Boştaki projelerin build klasörleri, eski simülatör çalışma zamanları, Docker imajları ve kullanılmayan Gradle sürümleri; her biri Güvenli, İncele ya da Elle olarak işaretlenir.</p></li>
+        <li><a class="more" href="{{url:network}}#ports">Port Yöneticisi’nde geliştirme sunucuları</a><p class="small">Çalışan bir geliştirme sunucusunu adresi ve QR koduyla telefonunda aç.</p></li>
+        <li><a class="more" href="{{url:ssh}}">SSH Yöneticisi</a><p class="small">ssh_config’i tek yorum satırını kaybetmeden düzenle, sunucuları sına, kurulumunu yeni bir Mac’e taşı.</p></li>
+        <li><a class="more" href="{{url:stats-bar}}">İstatistik Çubuğu’nda AI kotaları</a><p class="small">Claude, Codex ve Grok limitleri menü çubuğunda diğer ölçümlerinin yanında.</p></li>
+        </ul>
       </div>
     </section>

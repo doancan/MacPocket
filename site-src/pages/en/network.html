@@ -1,7 +1,9 @@
 <!--page
 {
   "title": "Mac network diagnostics: Wi-Fi connected but no internet?",
-  "description": "Find where a Mac’s connection breaks, at the router, the internet or DNS, in one click. See which app uses the network and pick a quieter Wi-Fi channel.",
+  "description": "Find where a Mac’s connection breaks, at the router, the internet or DNS, in one click. See which app uses the network, pick a Wi-Fi channel, open dev servers by QR.",
+  "headline": "Find out where the connection breaks",
+  "intro": "One click measures the router, the internet and DNS separately and says where the problem is. Per-app traffic, Wi-Fi and ports alongside.",
   "sections": [
     [
       "#diagnosis",
@@ -20,8 +22,12 @@
       "Wi-Fi"
     ],
     [
+      "#ports",
+      "Ports"
+    ],
+    [
       "#more",
-      "More"
+      "Other tabs"
     ]
   ]
 }
@@ -43,16 +49,15 @@
       <symbol id="nw-g-up" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></symbol>
       <symbol id="nw-g-app" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></symbol>
       <symbol id="nw-g-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 4v2.5M12 17.5V20M4 12h2.5M17.5 12H20M6.3 6.3l1.8 1.8M15.9 15.9l1.8 1.8M6.3 17.7l1.8-1.8M15.9 8.1l1.8-1.8"/></symbol>
+      <symbol id="dv-g-terminal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m7.5 10 2.5 2-2.5 2M12 14.5h4"/></symbol>
+      <symbol id="dv-g-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+      <symbol id="dv-g-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z"/></symbol>
+      <symbol id="dv-g-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
     </svg>
 
-    <section class="scene nw-dx" id="diagnosis" data-scene aria-labelledby="nw-title" aria-describedby="nw-dx-desc">
+    <section class="scene nw-dx" id="diagnosis" data-scene aria-label="Connection Diagnosis" aria-describedby="nw-dx-desc">
       <div class="scene__stage">
         <div class="layer nw-dx__layout">
-          <div class="nw-dx__intro">
-            <h1 class="display" id="nw-title">Connected to <span class="nw-nowrap">Wi-Fi,</span> but no internet?</h1>
-            <p class="intro">One click measures the router, the internet and DNS separately and tells you in one sentence where the problem is.</p>
-          </div>
-
           <div class="nw-panel" aria-hidden="true">
             <div class="nw-panel__head">
               <div>
@@ -146,7 +151,7 @@
         <p class="intro">The diagnosis walks the path outwards and stops at the first hop that fails, so the sentence names the place to fix, not every symptom after it.</p>
       </div>
       <div class="nw-cases" data-nw-cases>
-        <div class="nw-switch needs-js" role="group" aria-label="Show the verdict for">
+        <div class="segmented needs-js nw-switch" role="group" aria-label="Show the verdict for">
           <button type="button" data-nw-case aria-controls="nw-case-internet" aria-pressed="true">No internet</button>
           <button type="button" data-nw-case aria-controls="nw-case-router" aria-pressed="false">Router</button>
           <button type="button" data-nw-case aria-controls="nw-case-dns" aria-pressed="false">DNS</button>
@@ -238,81 +243,15 @@
       </div>
     </section>
 
-    <section class="scene nw-tr" id="traffic" data-scene aria-labelledby="nw-tr-title" aria-describedby="nw-tr-desc">
-      <div class="scene__stage">
-        <div class="layer nw-tr__layout">
-          <div class="nw-tr__text">
-            <h2 class="headline" id="nw-tr-title">See which app is using the network</h2>
-            <p class="intro">Download and upload for each app, right now. Helper processes are counted under the app they belong to, so a browser split into pieces still shows up as one.</p>
-            <p class="nw-toggle" aria-hidden="true"><span class="nw-toggle__switch"><i></i></span>Combine helper processes into their app</p>
-            <p class="note">Rates are measured only while the page is open; local network traffic is included.</p>
-          </div>
-          <div class="nw-tr__panel" aria-hidden="true">
-            <div class="nw-tr__totals">
-              <p><svg class="nw-down"><use href="#nw-g-down"/></svg><span>Download<b>3.8 MB/s</b></span></p>
-              <p><svg class="nw-up"><use href="#nw-g-up"/></svg><span>Upload<b>1.3 MB/s</b></span></p>
-            </div>
-            <div class="nw-tr__head"><span>App</span><span>Download</span><span>Upload</span></div>
-            <div class="nw-tr__body">
-            <ul class="nw-tr__list">
-              <li class="nw-row nw-row--parent nw-row--safari">
-                <span class="nw-row__icon i-blue"><svg><use href="#nw-g-app"/></svg></span>
-                <span class="nw-row__name">Safari<small><span class="nw-own">PID 412</span><span class="nw-sum">3 processes</span></small></span>
-                <span class="nw-row__rate"><span class="nw-own">910 KB/s</span><span class="nw-sum">2.3 MB/s</span></span>
-                <span class="nw-row__rate"><span class="nw-own">34 KB/s</span><span class="nw-sum">94 KB/s</span></span>
-                <i class="nw-row__bar"></i>
-              </li>
-              <li class="nw-row nw-row--helper nw-row--webnet">
-                <span class="nw-row__icon nw-row__icon--helper"><svg><use href="#nw-g-gear"/></svg></span>
-                <span class="nw-row__name">com.apple.WebKit.Networking<small>PID 415</small></span>
-                <span class="nw-row__rate">1.1 MB/s</span><span class="nw-row__rate">48 KB/s</span>
-                <i class="nw-row__bar"></i>
-              </li>
-              <li class="nw-row nw-row--helper nw-row--webcontent">
-                <span class="nw-row__icon nw-row__icon--helper"><svg><use href="#nw-g-gear"/></svg></span>
-                <span class="nw-row__name">com.apple.WebKit.WebContent<small>PID 418</small></span>
-                <span class="nw-row__rate">300 KB/s</span><span class="nw-row__rate">12 KB/s</span>
-                <i class="nw-row__bar"></i>
-              </li>
-              <li class="nw-row nw-row--music">
-                <span class="nw-row__icon i-red"><svg><use href="#nw-g-app"/></svg></span>
-                <span class="nw-row__name">Music<small>PID 388</small></span>
-                <span class="nw-row__rate">1.3 MB/s</span><span class="nw-row__rate">8 KB/s</span>
-                <i class="nw-row__bar"></i>
-              </li>
-              <li class="nw-row nw-row--backup">
-                <span class="nw-row__icon i-grey"><svg><use href="#nw-g-app"/></svg></span>
-                <span class="nw-row__name">Backup Agent<small>PID 220</small></span>
-                <span class="nw-row__rate">12 KB/s</span><span class="nw-row__rate">1.1 MB/s</span>
-                <i class="nw-row__bar"></i>
-              </li>
-              <li class="nw-row nw-row--parent nw-row--notes">
-                <span class="nw-row__icon i-orange"><svg><use href="#nw-g-app"/></svg></span>
-                <span class="nw-row__name">Notes Sync<small><span class="nw-own">PID 502</span><span class="nw-sum">2 processes</span></small></span>
-                <span class="nw-row__rate"><span class="nw-own">150 KB/s</span><span class="nw-sum">205 KB/s</span></span>
-                <span class="nw-row__rate"><span class="nw-own">40 KB/s</span><span class="nw-sum">62 KB/s</span></span>
-                <i class="nw-row__bar"></i>
-              </li>
-              <li class="nw-row nw-row--helper nw-row--noteshelper">
-                <span class="nw-row__icon nw-row__icon--helper"><svg><use href="#nw-g-gear"/></svg></span>
-                <span class="nw-row__name">Notes Sync Helper<small>PID 503</small></span>
-                <span class="nw-row__rate">55 KB/s</span><span class="nw-row__rate">22 KB/s</span>
-                <i class="nw-row__bar"></i>
-              </li>
-              <li class="nw-row nw-row--mail">
-                <span class="nw-row__icon i-cyan"><svg><use href="#nw-g-app"/></svg></span>
-                <span class="nw-row__name">Mail<small>PID 361</small></span>
-                <span class="nw-row__rate">&lt; 1 KB/s</span><span class="nw-row__rate">&lt; 1 KB/s</span>
-                <i class="nw-row__bar"></i>
-              </li>
-            </ul>
-            <p class="nw-tr__folded"><b>Counted in their app</b><span><code>com.apple.WebKit.Networking</code> and <code>com.apple.WebKit.WebContent</code> in Safari, Notes Sync Helper in Notes Sync.</span></p>
-            </div>
-            <p class="note nw-tr__note">Sample apps and rates.</p>
-          </div>
-        </div>
+    <section class="section nw-tr" id="traffic" aria-labelledby="nw-tr-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="nw-tr-title">See which app is using the network</h2>
+        <p class="intro">Download and upload for each app, right now. Helper processes are counted under the app they belong to, so a browser split into pieces still shows up as one.</p>
       </div>
-      <p class="visually-hidden" id="nw-tr-desc">Animation: a list of processes sorted by traffic, where Safari’s networking and web content helpers appear as separate rows. When helper processes are combined, they fold into Safari and Notes Sync, the rates add up, and Safari rises to the top. The combined list: Safari, 3 processes, 2.3 MB/s down and 94 KB/s up; Music 1.3 MB/s down, 8 KB/s up; Backup Agent 12 KB/s down, 1.1 MB/s up; Notes Sync, 2 processes, 205 KB/s down, 62 KB/s up; Mail under 1 KB/s. Sample figures.</p>
+      <figure class="nw-tr__shot" data-reveal>
+        {{crop:network-traffic|Network Traffic in MacPocket: download 4.0 MB/s, upload 1.3 MB/s and 1.5 GB total, then the apps by traffic: Safari with 3 processes, Backup Agent, Notes Sync with 2 processes, Music and Mail.}}
+        <figcaption class="note">Network Traffic in the app. Sample apps and rates. Rates are measured only while the page is open; local network traffic is included.</figcaption>
+      </figure>
     </section>
 
     <section class="section alt nw-wifi" id="wifi" aria-labelledby="nw-wifi-title">
@@ -346,20 +285,87 @@
       </div>
     </section>
 
-    <section class="section nw-more" id="more" aria-labelledby="nw-more-title">
+    <section class="scene dv-ports" id="ports" data-scene aria-labelledby="dv-ports-title">
+      <div class="scene__stage">
+        <div class="layer dv-ports__layout">
+          <div class="dv-ports__text">
+            <h2 class="headline" id="dv-ports-title">Open a dev server on your phone in one scan</h2>
+            <p class="intro">Port Manager shows each listening process with its project folder and the server it runs, such as Vite, Next.js, Rails or Ollama. Page servers get an Open button, and a server open to the network shows its address and a QR code.</p>
+            <p class="note">Before stopping, MacPocket checks that the PID is still the same process and says what stops with it; stopping Ollama unloads its model.</p>
+            <p class="dv-ports__more"><a class="more" href="{{url:developer}}#projects">Dev servers also appear next to their repository on the Developer page</a></p>
+          </div>
+
+          <div class="dv-ports__visual" aria-hidden="true">
+            <div class="dv-portlist">
+              <div class="dv-port dv-port--hero">
+                <svg class="dv-port__icon"><use href="#dv-g-terminal"/></svg>
+                <div class="dv-port__text">
+                  <p class="dv-port__name">node <span class="dv-kind dv-port__kind">Vite</span><span class="dv-port__pid">PID 41</span></p>
+                  <p class="dv-port__folder"><svg><use href="#dv-g-folder"/></svg>~/Projects/atlas</p>
+                  <p class="dv-port__num"><b class="num">5173</b> Vite</p>
+                </div>
+                <p class="dv-port__actions"><span class="dv-tag dv-tag--warn dv-port__reach"><svg><use href="#dv-g-globe"/></svg>Open to network</span><span class="dv-btn dv-port__open">Open</span><span class="dv-btn dv-port__qrbtn"><i></i><i></i><i></i><i></i></span></p>
+              </div>
+              <div class="dv-port dv-port--dim">
+                <svg class="dv-port__icon"><use href="#dv-g-terminal"/></svg>
+                <div class="dv-port__text">
+                  <p class="dv-port__name">node <span class="dv-kind">Next.js</span><span class="dv-port__pid">PID 77</span></p>
+                  <p class="dv-port__num"><b class="num">3000</b> Node / dev</p>
+                </div>
+                <p class="dv-port__actions"><span class="dv-tag dv-tag--ok"><svg><use href="#dv-g-lock"/></svg>This Mac only</span><span class="dv-btn">Open</span></p>
+              </div>
+              <div class="dv-port dv-port--dim">
+                <svg class="dv-port__icon"><use href="#dv-g-terminal"/></svg>
+                <div class="dv-port__text">
+                  <p class="dv-port__name">ollama <span class="dv-kind">Ollama</span><span class="dv-port__pid">PID 42</span></p>
+                  <p class="dv-port__num"><b class="num">11434</b> Ollama</p>
+                </div>
+                <p class="dv-port__actions"><span class="dv-tag dv-tag--ok"><svg><use href="#dv-g-lock"/></svg>This Mac only</span></p>
+              </div>
+            </div>
+
+            <div class="dv-qrpop">
+              <p class="dv-qrpop__title">atlas network address</p>
+              <p class="dv-qrpop__addr"><code>http://192.0.2.10:5173</code></p>
+              <div class="dv-qrpop__body">
+                <svg class="dv-qr" viewBox="-2 -2 29 29">
+                  <rect class="dv-qr__bg" x="-2" y="-2" width="29" height="29" rx="2"/>
+                  <g class="dv-qr__finders">
+                    <path fill-rule="evenodd" d="M0 0h7v7h-7zM1 1v5h5v-5zM18 0h7v7h-7zM19 1v5h5v-5zM0 18h7v7h-7zM1 19v5h5v-5z"/>
+                    <path d="M2 2h3v3h-3zM20 2h3v3h-3zM2 20h3v3h-3z"/>
+                  </g>
+                  <path class="dv-qr__band dv-qr__band--1" d="M8 0h2v1h-2zM11 0h1v1h-1zM13 0h2v1h-2zM16 0h1v1h-1zM8 1h4v1h-4zM13 1h2v1h-2zM9 2h1v1h-1zM11 2h1v1h-1zM13 2h4v1h-4zM9 3h1v1h-1zM12 3h1v1h-1zM14 3h3v1h-3zM9 4h2v1h-2zM12 4h2v1h-2zM16 4h1v1h-1z"/>
+                  <path class="dv-qr__band dv-qr__band--2" d="M12 5h1v1h-1zM14 5h2v1h-2zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM8 7h3v1h-3zM15 7h1v1h-1zM2 8h1v1h-1zM5 8h2v1h-2zM8 8h1v1h-1zM13 8h2v1h-2zM16 8h5v1h-5zM22 8h3v1h-3zM1 9h2v1h-2zM8 9h3v1h-3zM13 9h5v1h-5zM19 9h4v1h-4z"/>
+                  <path class="dv-qr__band dv-qr__band--3" d="M4 10h1v1h-1zM6 10h1v1h-1zM10 10h3v1h-3zM14 10h11v1h-11zM2 11h4v1h-4zM7 11h1v1h-1zM10 11h6v1h-6zM17 11h2v1h-2zM21 11h1v1h-1zM23 11h1v1h-1zM3 12h4v1h-4zM10 12h2v1h-2zM18 12h1v1h-1zM20 12h5v1h-5zM2 13h1v1h-1zM7 13h5v1h-5zM15 13h1v1h-1zM18 13h1v1h-1zM23 13h2v1h-2zM1 14h1v1h-1zM4 14h3v1h-3zM9 14h3v1h-3zM14 14h1v1h-1zM18 14h1v1h-1zM20 14h2v1h-2z"/>
+                  <path class="dv-qr__band dv-qr__band--4" d="M1 15h1v1h-1zM4 15h2v1h-2zM7 15h2v1h-2zM10 15h3v1h-3zM14 15h2v1h-2zM18 15h1v1h-1zM23 15h2v1h-2zM0 16h2v1h-2zM3 16h2v1h-2zM6 16h1v1h-1zM8 16h1v1h-1zM12 16h1v1h-1zM14 16h2v1h-2zM21 16h1v1h-1zM9 17h1v1h-1zM11 17h1v1h-1zM16 17h1v1h-1zM20 17h5v1h-5zM8 18h1v1h-1zM12 18h1v1h-1zM15 18h1v1h-1zM18 18h1v1h-1zM20 18h2v1h-2zM24 18h1v1h-1zM8 19h1v1h-1zM10 19h3v1h-3zM14 19h1v1h-1zM16 19h3v1h-3zM21 19h1v1h-1z"/>
+                  <path class="dv-qr__band dv-qr__band--5" d="M8 20h3v1h-3zM12 20h3v1h-3zM17 20h2v1h-2zM22 20h2v1h-2zM8 21h2v1h-2zM13 21h1v1h-1zM15 21h1v1h-1zM17 21h2v1h-2zM21 21h2v1h-2zM24 21h1v1h-1zM8 22h6v1h-6zM15 22h1v1h-1zM17 22h5v1h-5zM24 22h1v1h-1zM8 23h1v1h-1zM10 23h1v1h-1zM12 23h2v1h-2zM15 23h1v1h-1zM19 23h1v1h-1zM23 23h2v1h-2zM8 24h3v1h-3zM12 24h3v1h-3zM18 24h7v1h-7z"/>
+                </svg>
+                <div class="dv-scan">
+                  <div class="dv-scan__screen"><span class="dv-scan__frame"></span><span class="dv-scan__link">192.0.2.10:5173</span></div>
+                </div>
+              </div>
+              <p class="dv-qrpop__hint">Open this address on a phone or computer on the same network, or scan the QR code with its camera.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="visually-hidden">Animation: a listening process, node on port 5173, is identified as Vite serving ~/Projects/atlas. An Open button and an Open to network badge appear, then a QR code for http://192.0.2.10:5173 draws row by row and a phone camera reads it.</p>
+    </section>
+
+    <section class="section alt nw-more" id="more" aria-labelledby="nw-more-title">
       <div class="nw-more__head wrap" data-reveal>
-        <h2 class="headline" id="nw-more-title">Everything else on the Network page</h2>
-        <p class="intro">Eight tabs in all. The rest cover your local network, speed, ports, the hosts file and which apps may connect.</p>
+        <h2 class="headline" id="nw-more-title">Local network, speed and the rest</h2>
+        <p class="intro">Local Network, the speed test, the hosts file and which apps may connect.</p>
       </div>
       <div class="gallery" data-gallery>
-        <ul class="gallery__track" aria-label="More Network tabs">
+        <ul class="gallery__track" tabindex="0" aria-label="More Network tabs">
           <li class="nw-tile">
             <div class="nw-tile__art" aria-hidden="true">
               <ul class="nw-lan">
-                <li><b>This Mac</b><span>192.168.1.12</span><span>—</span></li>
-                <li><b>Living room TV</b><span>192.168.1.24</span><span>4 ms</span></li>
-                <li><b>Printer</b><span>192.168.1.40</span><span>6 ms</span></li>
-                <li><b>Network storage</b><span>192.168.1.10</span><span>2 ms</span></li>
+                <li><b>This Mac</b><span>192.0.2.12</span><span>—</span></li>
+                <li><b>Living room TV</b><span>192.0.2.24</span><span>4 ms</span></li>
+                <li><b>Printer</b><span>192.0.2.40</span><span>6 ms</span></li>
+                <li><b>Network storage</b><span>192.0.2.10</span><span>2 ms</span></li>
               </ul>
             </div>
             <div class="nw-tile__text">
@@ -384,7 +390,7 @@
               <ul class="nw-hosts">
                 <li class="is-on"><i></i><code>127.0.0.1</code><code>shop.test</code></li>
                 <li class="is-on"><i></i><code>0.0.0.0</code><code>ads.example.com</code></li>
-                <li><i></i><code>10.0.0.8</code><code>staging.example.com</code></li>
+                <li><i></i><code>192.0.2.8</code><code>staging.example.com</code></li>
               </ul>
             </div>
             <div class="nw-tile__text">
@@ -405,19 +411,6 @@
               <p>Allow or block new network connections by signed application identity. Needs the MacPocket network extension approved in System Settings.</p>
             </div>
           </li>
-          <li class="nw-tile">
-            <div class="nw-tile__art" aria-hidden="true">
-              <div class="nw-port">
-                <p><b>localhost:5173</b><span>Vite · ~/Projects/shop</span></p>
-                <svg class="nw-qr" viewBox="0 0 7 7"><path d="M0 0h3v3H0zM4 0h3v3H4zM0 4h3v3H0zM4 4h1v1H4zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM6 6h1v1H6z"/></svg>
-              </div>
-            </div>
-            <div class="nw-tile__text">
-              <h3>Port Manager</h3>
-              <p>Dev servers with their project folder, and a QR code to open one on your phone.</p>
-              <!--if:developer--><p><a class="more" href="{{url:developer}}#ports">On the Developer page</a></p><!--/if:developer-->
-            </div>
-          </li>
         </ul>
         <div class="gallery__controls">
           <p class="note nw-more__note">Devices, speeds, hosts and rules are samples.</p>
@@ -427,13 +420,3 @@
       </div>
     </section>
 
-    <section class="section alt closing" id="get" aria-labelledby="get-title">
-      <div class="lockup" data-reveal>
-        <h2 class="headline headline--xl" id="get-title">Find out where the connection breaks</h2>
-        <p class="intro">MacPocket is free for every Apple Silicon Mac and open source.</p>
-        <div class="actions">
-          <a class="button" href="{{download}}">Download for macOS</a>
-          <!--if:tools--><a class="more" href="{{url:tools}}">Next: Tools</a><!--else:tools--><a class="more" href="{{url:home}}">Back to the overview</a><!--/if:tools-->
-        </div>
-      </div>
-    </section>
