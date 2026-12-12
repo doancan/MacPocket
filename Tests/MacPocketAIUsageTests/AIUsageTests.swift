@@ -124,7 +124,7 @@ final class AIUsageServiceTests: XCTestCase {
     func testTwoClaudeAccountsKeepSeparateSnapshotsAndThrottles() async {
         let work = account("Work"), personal = account("Personal")
         let w = UsageFixtureProvider(82), p = UsageFixtureProvider(25)
-        let service = AIUsageService(defaults: defaults, cacheURL: nil) { account, _, _ in account.id == work.id ? w : p }
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { account, _ in account.id == work.id ? w : p }
         XCTAssertTrue(service.add(work))
         XCTAssertTrue(service.add(personal))
         service.setEnabled(true)
@@ -138,9 +138,27 @@ final class AIUsageServiceTests: XCTestCase {
         XCTAssertTrue(service.menuBarReading.lines[0].contains("75%"))
         service.stop()
     }
+    func testSignedInAccountsAreAddedWhenTrackingStartsAndARemovedOneStaysAway() async {
+        let found = [account("Work"), account("Personal")]
+        let service = AIUsageService(defaults: defaults, cacheURL: nil, factory: { _, _ in UsageFixtureProvider(20) },
+                                     discover: { found })
+        service.setEnabled(true)
+        await service.discoverAccounts()
+        XCTAssertEqual(service.settings.accounts.map(\.name), ["Work", "Personal"])
+        service.remove(found[0].id)
+        await service.discoverAccounts(now: .now.addingTimeInterval(AIUsageService.discoveryInterval + 1))
+        XCTAssertEqual(service.settings.accounts.map(\.name), ["Personal"])
+        service.stop()
+    }
+    func testAStoppedServiceDoesNotLookForAccounts() async {
+        let service = AIUsageService(defaults: defaults, cacheURL: nil, factory: { _, _ in UsageFixtureProvider(20) },
+                                     discover: { [AIUsageAccount(name: "Work", source: .codexFile(path: "/tmp/w/auth.json"))] })
+        await service.discoverAccounts()
+        XCTAssertTrue(service.settings.accounts.isEmpty)
+    }
     func testDisabledServiceAndAccountsMakeNoRequests() async {
         let provider = UsageFixtureProvider(20)
-        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _, _ in provider }
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
         var entry = account("Work")
         entry.enabled = false
         XCTAssertTrue(service.add(entry))
@@ -152,7 +170,7 @@ final class AIUsageServiceTests: XCTestCase {
     }
     func testRemovingOneAccountDoesNotClearAnotherAccount() async {
         let w = account("Work"), p = account("Personal"), provider = UsageFixtureProvider(20)
-        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _, _ in provider }
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
         _ = service.add(w)
         _ = service.add(p)
         service.setEnabled(true)
@@ -164,7 +182,7 @@ final class AIUsageServiceTests: XCTestCase {
     }
     func testLateResponseCannotRestoreRemovedAccount() async {
         let entry = account("Work"), provider = UsageFixtureProvider(20, delay: .milliseconds(80))
-        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _, _ in provider }
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
         _ = service.add(entry)
         service.setEnabled(true)
         let task = Task { await service.refresh() }
@@ -177,7 +195,7 @@ final class AIUsageServiceTests: XCTestCase {
     }
     func testAlertsAreIndependentForTwoAccounts() async {
         let w = account("Work"), p = account("Personal"), provider = UsageFixtureProvider(90)
-        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _, _ in provider }
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
         _ = service.add(w)
         _ = service.add(p)
         var settings = service.settings
@@ -195,7 +213,7 @@ final class AIUsageServiceTests: XCTestCase {
     func testRenamingAndDisplayChangesDoNotCancelInFlightReadings() async {
         var entry = account("Work")
         let provider = UsageFixtureProvider(42, delay: .milliseconds(30))
-        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _, _ in provider }
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
         _ = service.add(entry)
         service.setEnabled(true)
         let request = Task { await service.refresh() }
@@ -221,25 +239,25 @@ final class AIUsageServiceTests: XCTestCase {
         let cache = root.appending(path: "quota.json")
         var entry = AIUsageAccount(name: "Work", source: .claudeProfile(directory: root.appending(path: "profile").path, service: "Claude Code-credentials-work"))
         let provider = UsageFixtureProvider(20)
-        let service = AIUsageService(defaults: defaults, cacheURL: cache) { _, _, _ in provider }
+        let service = AIUsageService(defaults: defaults, cacheURL: cache) { _, _ in provider }
         _ = service.add(entry)
         service.setEnabled(true)
         await service.refresh()
         service.stop()
-        let restored = AIUsageService(defaults: defaults, cacheURL: cache) { _, _, _ in provider }
+        let restored = AIUsageService(defaults: defaults, cacheURL: cache) { _, _ in provider }
         XCTAssertEqual(restored.snapshot(for: entry)?.headlineLimit?.percentUsed, 20)
         entry.source = .claudeProfile(directory: root.appending(path: "profile").path, service: "Claude Code-credentials-other")
         var settings = service.settings
         settings.accounts = [entry]
         settings.save(to: defaults)
-        let changed = AIUsageService(defaults: defaults, cacheURL: cache) { _, _, _ in provider }
+        let changed = AIUsageService(defaults: defaults, cacheURL: cache) { _, _ in provider }
         XCTAssertNil(changed.snapshot(for: entry))
         let attributes = try FileManager.default.attributesOfItem(atPath: cache.path)
         XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o600)
     }
     func testLateResponseCannotRestoreDisabledService() async {
         let entry = account("Work"), provider = UsageFixtureProvider(20, delay: .milliseconds(30))
-        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _, _ in provider }
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
         _ = service.add(entry)
         service.setEnabled(true)
         let request = Task { await service.refresh() }
@@ -254,7 +272,7 @@ final class AIUsageServiceTests: XCTestCase {
         let w = account("Work"), p = account("Personal")
         let limited = UsageFixtureProvider(0, status: .rateLimited(until: .now.addingTimeInterval(600), wait: 600))
         let healthy = UsageFixtureProvider(20)
-        let service = AIUsageService(defaults: defaults, cacheURL: nil) { a, _, _ in a.id == w.id ? limited : healthy }
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { a, _ in a.id == w.id ? limited : healthy }
         _ = service.add(w)
         _ = service.add(p)
         service.setEnabled(true)

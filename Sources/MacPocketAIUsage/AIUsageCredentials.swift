@@ -107,15 +107,20 @@ public enum AIUsageCredentials {
 }
 
 public enum AIUsageProviderFactory {
-    public static func make(_ account: AIUsageAccount, warning: Double, critical: Double) -> any UsageProvider {
+    public static func make(_ account: AIUsageAccount, settings: AIUsageSettings) -> any UsageProvider {
         let http = AIUsageHTTPClient()
+        let (warning, critical) = (settings.warning, settings.critical)
+        let anthropic = URL(string: "https://api.anthropic.com")!
+        let renewer = settings.renewsExpiredSessions ? ClaudeSessionRenewal.renewer(for: account.source) : nil
         switch account.source {
         case .claudeKeychain(let service, let user):
             return ClaudeUsageProvider(tokenReader: SecurityCLITokenReader(service: service, account: user, run: AIUsageCredentials.boundedSecurityRead),
-                httpClient: http, baseURL: URL(string: "https://api.anthropic.com")!, warningThreshold: warning, criticalThreshold: critical)
+                httpClient: http, baseURL: anthropic, warningThreshold: warning, criticalThreshold: critical,
+                renewer: renewer, renewsOnRateLimit: false)
         case .claudeProfile(let directory, let service):
             return ClaudeUsageProvider(tokenReader: AIUsageCredentials.ProfileReader(directory: directory, service: service),
-                httpClient: http, baseURL: URL(string: "https://api.anthropic.com")!, warningThreshold: warning, criticalThreshold: critical)
+                httpClient: http, baseURL: anthropic, warningThreshold: warning, criticalThreshold: critical,
+                renewer: renewer, renewsOnRateLimit: false)
         case .codexFile(let path):
             return OpenAIUsageProvider(authReader: FileCodexAuthReader(fileURL: URL(fileURLWithPath: path)),
                 httpClient: http, baseURL: URL(string: "https://chatgpt.com")!, warningThreshold: warning, criticalThreshold: critical)
@@ -124,6 +129,52 @@ public enum AIUsageProviderFactory {
             return XAIUsageProvider(authReader: FileGrokAuthReader(fileURL: url), httpClient: http,
                 versionURL: url.deletingLastPathComponent().appending(path: "version.json"), warningThreshold: warning, criticalThreshold: critical)
         }
+    }
+}
+
+/// Lets Claude Code renew an expired token of one account by itself, with one small headless reply, so MacPocket
+/// never writes a credential. Only an expired token starts it (not a 429), at most once an hour per account.
+enum ClaudeSessionRenewal {
+    static let defaultService = "Claude Code-credentials"
+    static let timeout: TimeInterval = 90
+    /// A profile chosen in the app's own environment, or a key that lets the reply succeed without renewing.
+    static let removedVariables = ["CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"]
+
+    static func renewer(for source: AIUsageSource) -> TokenRenewer? {
+        guard let environment = environment(for: source, base: ProcessInfo.processInfo.environment) else { return nil }
+        return ClaudeCodeRenewer(run: { executable, arguments in
+            await ProcessRunner.run(executable: executable, arguments: arguments, timeout: timeout,
+                                    environment: environment).exitCode
+        }, attempts: attempts(for: source))
+    }
+
+    /// The environment Claude Code runs in for this sign-in, or nil when running it could renew another account:
+    /// a profile's Keychain entry is named after its folder path exactly as written, so the entry must match it.
+    static func environment(for source: AIUsageSource, base: [String: String]) -> [String: String]? {
+        var environment = base
+        for name in removedVariables { environment[name] = nil }
+        switch source {
+        case .claudeKeychain(let service, _):
+            return service == defaultService ? environment : nil
+        case .claudeProfile(let directory, let service):
+            guard let service, service == AIUsageCredentials.claudeServiceCandidate(directory: directory) else { return nil }
+            environment["CLAUDE_CONFIG_DIR"] = directory
+            return environment
+        case .codexFile, .grokFile:
+            return nil
+        }
+    }
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var attemptsBySource: [String: RenewAttempts] = [:]
+    /// Rebuilding a provider after a settings change must not reset the hourly gap.
+    static func attempts(for source: AIUsageSource) -> RenewAttempts {
+        lock.lock()
+        defer { lock.unlock() }
+        if let existing = attemptsBySource[source.identity] { return existing }
+        let created = RenewAttempts()
+        attemptsBySource[source.identity] = created
+        return created
     }
 }
 

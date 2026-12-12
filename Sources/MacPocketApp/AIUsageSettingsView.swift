@@ -88,7 +88,7 @@ struct AIUsageSettingsView: View {
     private var accountSection: some View {
         Section {
             HStack {
-                Text("Her hesap ayrı izlenir. Hesabını adlandır ve eklerken oturum kaynağını seç.")
+                Text("Bu Mac’te giriş yapılmış Claude ve Codex hesapları kendiliğinden eklenir; kaldırdığın hesap geri gelmez. Başka bir hesabı adıyla ve oturum kaynağıyla ekleyebilirsin.")
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer()
             }
@@ -145,6 +145,9 @@ struct AIUsageSettingsView: View {
                 Text("60 dakika").tag(60)
             }
                 .pocketMenuPicker()
+            Toggle("Süresi dolan Claude oturumlarını yenile", isOn: setting(\.renewsExpiredSessions))
+            Text("Bir Claude hesabının oturumu süresi dolunca Claude Code o hesap için kısa bir yanıtla oturumunu yeniler; hesap başına en çok saatte bir, yalnız kullanılmayan hesaplarda olur. Bu yanıt çok küçük bir kota harcar.")
+                .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button("Şimdi Yenile", systemImage: "arrow.clockwise") { Task { await service.refresh(manual: true) } }
                     .disabled(!service.active || !service.refreshing.isEmpty || service.enabledAccounts.isEmpty)

@@ -109,9 +109,16 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
     public var alertsEnabled = false
     public var floatingPanel = false
     public var floatingHorizontal = false
+    /// Runs the signed-in CLI briefly when a Claude token has expired, so idle accounts stay current.
+    public var renewsExpiredSessions = true
+    /// Identities of found accounts the user removed; finding them again never brings them back.
+    public var dismissedSources: [String] = []
+    static let dismissedLimit = 128
+    public static let accountLimit = 32
     public init() {}
     private enum CodingKeys: String, CodingKey {
         case accounts, mode, refreshMinutes, warning, critical, alertsEnabled, floatingPanel, floatingHorizontal
+        case renewsExpiredSessions, dismissedSources
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -123,6 +130,8 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
         alertsEnabled = try c.decodeIfPresent(Bool.self, forKey: .alertsEnabled) ?? false
         floatingPanel = try c.decodeIfPresent(Bool.self, forKey: .floatingPanel) ?? false
         floatingHorizontal = try c.decodeIfPresent(Bool.self, forKey: .floatingHorizontal) ?? false
+        renewsExpiredSessions = try c.decodeIfPresent(Bool.self, forKey: .renewsExpiredSessions) ?? true
+        dismissedSources = try c.decodeIfPresent([String].self, forKey: .dismissedSources) ?? []
     }
     public var normalized: Self {
         var value = self
@@ -130,10 +139,41 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
         value.accounts = Array(accounts.filter {
             $0.source.isValid && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && ids.insert($0.id).inserted && sources.insert($0.source.identity).inserted
-        }.prefix(32)).map { var a = $0; a.name = String(a.name.prefix(80)); return a }
+        }.prefix(Self.accountLimit)).map { var a = $0; a.name = String(a.name.prefix(80)); return a }
         value.refreshMinutes = min(60, max(5, refreshMinutes))
         value.warning = warning.isFinite ? min(98, max(1, warning)) : 65
         value.critical = critical.isFinite ? min(100, max(value.warning + 1, critical)) : max(value.warning + 1, 85)
+        let tracked = Set(value.accounts.map(\.source.identity))
+        var dismissed = Set<String>()
+        value.dismissedSources = Array(dismissedSources.filter { !tracked.contains($0) && dismissed.insert($0).inserted }
+            .suffix(Self.dismissedLimit))
+        return value
+    }
+
+    /// Adds the found accounts that are neither tracked nor removed by the user, up to the account limit.
+    public func addingDiscovered(_ found: [AIUsageAccount]) -> Self {
+        var value = self
+        var known = Set(accounts.map(\.source.identity)).union(dismissedSources)
+        for account in found where account.source.isValid && known.insert(account.source.identity).inserted {
+            guard value.accounts.count < Self.accountLimit else { break }
+            value.accounts.append(account)
+        }
+        return value
+    }
+
+    /// Removes an account; one the user removes is remembered so that finding it again does not bring it back.
+    public func removing(_ id: UUID) -> Self {
+        var value = self
+        guard let index = value.accounts.firstIndex(where: { $0.id == id }) else { return value }
+        value.dismissedSources.append(value.accounts.remove(at: index).source.identity)
+        return value
+    }
+
+    /// Adding an account by hand takes it off the removed list.
+    public func adding(_ account: AIUsageAccount) -> Self {
+        var value = self
+        value.accounts.append(account)
+        value.dismissedSources.removeAll { $0 == account.source.identity }
         return value
     }
     public static func load(from defaults: UserDefaults) -> Self {

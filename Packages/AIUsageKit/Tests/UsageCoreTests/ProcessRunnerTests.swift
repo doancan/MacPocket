@@ -10,4 +10,11 @@ final class ProcessRunnerTests: XCTestCase {
         XCTAssertNil(result.exitCode, "terminated by a signal, not a normal exit")
         XCTAssertLessThan(Date().timeIntervalSince(start), 0.3 + ProcessRunner.killGrace + 3, "escalated to SIGKILL")
     }
+
+    func testAGivenEnvironmentReplacesTheInheritedOne() async {
+        let result = await ProcessRunner.run(executable: URL(fileURLWithPath: "/bin/sh"),
+                                             arguments: ["-c", "printf '%s|%s' \"$ONLY\" \"${HOME-unset}\""], timeout: 5,
+                                             captureOutput: true, environment: ["ONLY": "given"])
+        XCTAssertEqual(result.output, "given|unset")
+    }
 }

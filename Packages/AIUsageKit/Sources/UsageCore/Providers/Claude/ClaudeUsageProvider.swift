@@ -11,18 +11,21 @@ public struct ClaudeUsageProvider: UsageProvider {
     private let warningThreshold: Double
     private let criticalThreshold: Double
     private let renewer: TokenRenewer?
+    /// Whether a 429 also asks Claude Code to renew, to tell a logged-out token from a real rate limit.
+    private let renewsOnRateLimit: Bool
     /// Hashes of tokens that Claude Code could not renew, kept in memory, to avoid sending them again.
     private let loggedOut = FingerprintSet()
 
     public init(tokenReader: TokenReader, httpClient: UsageHTTPClient, baseURL: URL,
                 warningThreshold: Double = 80, criticalThreshold: Double = 95,
-                renewer: TokenRenewer? = nil) {
+                renewer: TokenRenewer? = nil, renewsOnRateLimit: Bool = true) {
         self.tokenReader = tokenReader
         self.httpClient = httpClient
         self.baseURL = baseURL
         self.warningThreshold = warningThreshold
         self.criticalThreshold = criticalThreshold
         self.renewer = renewer
+        self.renewsOnRateLimit = renewsOnRateLimit
     }
 
     public func fetch() async throws -> FetchOutcome {
@@ -47,22 +50,22 @@ public struct ClaudeUsageProvider: UsageProvider {
             guard let renewer, renewer.isEnabled else {
                 return notSent(now, .stale(reason: "Token expired — open Claude Code to refresh"))
             }
-            switch await renewer.renew() {
-            case .failed:
+            let result = await renewer.renew()
+            // The stored token decides, not the exit status: Claude Code renews the token before its reply,
+            // so a reply refused for a full quota or cut off by the time limit may still have renewed it.
+            if let renewed = try? tokenReader.readClaudeToken(),
+               Self.fingerprint(of: renewed) != Self.fingerprint(of: token),
+               (renewed.expiresAt ?? .distantFuture) > Date() {
+                token = renewed
+            } else if result == .failed {
                 loggedOut.insert(Self.fingerprint(of: token))
                 return notSent(now, .needsSignIn)
-            case .unavailable:
+            } else {
                 return notSent(now, .stale(reason: "Couldn't renew — open Claude Code"))
-            case .renewed:
-                guard let renewed = try? tokenReader.readClaudeToken(),
-                      (renewed.expiresAt ?? .distantFuture) > Date() else {
-                    return notSent(now, .stale(reason: "Couldn't renew — open Claude Code"))
-                }
-                token = renewed
             }
         }
 
-        return await request(with: token, now: now, mayRenew: true)
+        return await request(with: token, now: now, mayRenew: renewsOnRateLimit)
     }
 
     private func request(with token: ClaudeToken, now: Date, mayRenew: Bool) async -> FetchOutcome {
