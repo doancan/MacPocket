@@ -3541,7 +3541,7 @@
 "Bildirim izni verilmedi. Sistem Ayarları’ndan MacPocket bildirimlerini açabilirsin." = "Notifications are not allowed. Enable MacPocket notifications in System Settings.";
 "Bildirimler her hesap ve kota dönemi için ayrı takip edilir." = "Notifications are tracked separately for each account and quota period.";
 "Birden çok Claude, Codex, Grok ve Antigravity hesabını ayrı kotalarla takip et." = "Track multiple Claude, Codex, Grok and Antigravity accounts with separate quotas.";
-"Birden çok Claude, Codex, Grok ve GLM hesabını ayrı kotalarla takip et." = "Track multiple Claude, Codex, Grok and GLM accounts with separate quotas.";
+"Birden çok Claude, Codex, Grok, Antigravity ve GLM hesabını ayrı kotalarla takip et." = "Track multiple Claude, Codex, Grok, Antigravity and GLM accounts with separate quotas.";
 "Bu hesabın CODEX_HOME klasöründe codex login çalıştır, sonra auth.json dosyasını seç." = "Run codex login with this account’s CODEX_HOME, then select its auth.json file.";
 "Bu hesabın Grok CLI oturumunu aç, sonra auth.json dosyasını seç." = "Sign in to this account in Grok CLI, then select its auth.json file.";
 "Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap, sonra yenile." = "Run agy login in Terminal or sign in in the Antigravity app, then refresh.";
@@ -3622,7 +3622,6 @@
 "Cdx" = "Cdx";
 "Gr" = "Gr";
 "Ag" = "Ag";
-"AI Kotaları…" = "AI Quotas…";
 "AI Kullanımı…" = "AI Usage…";
 
 /* Claude profile folder discovery. */
@@ -3646,7 +3645,7 @@
 /* AI quota overview and compact strip. */
 "Abonelik kotası · API harcaması dahil değil." = "Subscription quota · API spending excluded.";
 "Claude, Codex, Grok ve Antigravity hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle." = "Connect your Claude, Codex, Grok and Antigravity accounts to track session and weekly limits together.";
-"Claude, Codex, Grok ve GLM hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle." = "Connect your Claude, Codex, Grok and GLM accounts to track session and weekly limits together.";
+"Claude, Codex, Grok, Antigravity ve GLM hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle." = "Connect your Claude, Codex, Grok, Antigravity and GLM accounts to track session and weekly limits together.";
 "Hesaplar duraklatıldı" = "Accounts are paused";
 "Hesapların ve limitlerin, tek bakışta." = "Your accounts and limits, at a glance.";
 "Kota görünümü" = "Quota view";

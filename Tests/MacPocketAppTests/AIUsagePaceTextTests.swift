@@ -10,10 +10,25 @@ final class AIUsagePaceTextTests: XCTestCase {
         UsageLimit(id: "session", label: "Session", percentUsed: used, resetsAt: measured.addingTimeInterval(resetsIn), severity: .normal)
     }
 
-    func testRunningOutNamesTheMoment() throws {
-        let pace = try XCTUnwrap(AIUsagePaceText(limit: session(used: 40, resetsIn: 4 * 3_600), measuredAt: measured, now: measured))
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    func testRunningOutTodayNamesTheTimeOnA24HourClock() throws {
+        let pace = try XCTUnwrap(AIUsagePaceText(limit: session(used: 40, resetsIn: 4 * 3_600), measuredAt: measured, now: measured,
+                                                 locale: Locale(identifier: "en_US"), calendar: utc))
         XCTAssertTrue(pace.runsOut)
-        XCTAssertTrue(pace.text.contains(measured.addingTimeInterval(1.5 * 3_600).formatted(date: .omitted, time: .shortened)), pace.text)
+        XCTAssertTrue(pace.text.hasSuffix(" 09:30"), pace.text)
+    }
+
+    func testRunningOutOnAnotherDayAddsTheWeekday() throws {
+        let weekly = UsageLimit(id: "weekly_all", label: "Weekly", percentUsed: 50,
+                                resetsAt: measured.addingTimeInterval(6 * 86_400), severity: .normal)
+        let pace = try XCTUnwrap(AIUsagePaceText(limit: weekly, measuredAt: measured, now: measured,
+                                                 locale: Locale(identifier: "en_US"), calendar: utc))
+        XCTAssertTrue(pace.text.hasSuffix(" Saturday 08:00"), pace.text)
     }
 
     func testAForecastWhoseMomentPassedIsNotShown() {

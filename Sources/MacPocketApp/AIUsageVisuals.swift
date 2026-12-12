@@ -139,9 +139,11 @@ struct AIUsagePaceText {
         case .runsOut(let date):
             // A forecast whose moment has passed belongs to an old reading; a new one will replace it.
             guard date > now else { return nil }
+            let clock = pocketClockTime(date, calendar: calendar, timeZone: calendar.timeZone)
             let time = calendar.isDate(date, inSameDayAs: now)
-                ? date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
-                : date.formatted(Date.FormatStyle(locale: locale).weekday(.wide).hour().minute())
+                ? clock
+                : date.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).weekday(.wide))
+                    + " " + clock
             text = String(localized: "Bu hızla biter: \(time)")
             runsOut = true
         }

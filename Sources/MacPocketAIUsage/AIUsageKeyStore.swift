@@ -1,4 +1,5 @@
 import Foundation
+import os
 import LocalAuthentication
 import Security
 import UsageCore
@@ -11,7 +12,7 @@ public protocol AIUsageSecrets: Sendable {
     func delete(_ reference: UUID)
 }
 
-/// A generic password per account in the login Keychain, this device only, never synced.
+/// A generic password per account in the login Keychain, which is never synced to iCloud.
 public struct AIUsageKeyStore: AIUsageSecrets {
     public static let service = "MacPocket AI Usage"
     /// Longer than any provider's key; anything bigger is a paste mistake.
@@ -64,8 +65,13 @@ public struct AIUsageKeyStore: AIUsageSecrets {
     }
 
     public func delete(_ reference: UUID) {
-        SecItemDelete(query(reference) as CFDictionary)
+        let status = SecItemDelete(query(reference) as CFDictionary)
+        // Removing the account cannot be undone by the user, so a key left behind is reported rather than retried.
+        guard status != errSecSuccess, status != errSecItemNotFound else { return }
+        Self.log.error("Couldn't delete a stored AI usage key: OSStatus \(status, privacy: .public)")
     }
+
+    private static let log = Logger(subsystem: "com.doancan.MacPocket.aiUsage", category: "keychain")
 }
 
 /// Hands the provider the key of one account at the moment of each request.
