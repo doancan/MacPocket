@@ -5,6 +5,25 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.4.3 — December 12, 2026
+
+### Features
+- **AI Usage:** A signed-in Google Antigravity account is tracked without setup, with its 5-hour and weekly limits for each model group.
+- **AI Usage:** Every Claude profile and Codex account signed in on this Mac is tracked without setup, and expired Claude sessions renew in the background.
+- **AI Usage:** Tracks GLM (Z.ai) coding plan quotas with an API key that stays in the Keychain.
+- **AI Usage:** Each limit shows the time until it resets and whether the current pace lasts until then.
+- **AI Usage:** An optional notification tells when a limit that reached the critical level has reset.
+- **Stats Bar:** The Power popover shows the battery's maximum capacity and cycle count on Mac laptops.
+- **Stats Bar:** The Network popover shows the Wi-Fi network, channel, band and link rate, and optionally the public IP address.
+- **Stats Bar:** The Disk popover lists the processes reading from and writing to the disk the most.
+- **Stats Bar:** An optional notification warns when a temperature sensor reaches the Power item's critical limit.
+
+### Improved
+- **AI Usage:** The panel shows each account in its own card, and a session that cannot be renewed says what to do.
+
+### Changed
+- **AI Usage:** AI Quotas is now called AI Usage.
+
 ## 1.4.2 — December 10, 2026
 
 ### Features

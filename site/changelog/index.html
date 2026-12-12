@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">The latest version is <!--release:version-->1.4.2<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+        <p class="body">The latest version is <!--release:version-->1.4.3<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Versions</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-4-3">1.4.3</a></li>
           <li><a href="#v1-4-2">1.4.2</a></li>
           <li><a href="#v1-4-1">1.4.1</a></li>
           <li><a href="#v1-4-0">1.4.0</a></li>
@@ -147,8 +148,31 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-4-3">
+          <h2>1.4.3 <span class="badge-latest">Latest</span> <time datetime="2026-12-12">December 12, 2026</time></h2>
+          <h3 class="kind-features">Features</h3>
+          <ul>
+            <li><strong>AI Usage:</strong> A signed-in Google Antigravity account is tracked without setup, with its 5-hour and weekly limits for each model group.</li>
+            <li><strong>AI Usage:</strong> Every Claude profile and Codex account signed in on this Mac is tracked without setup, and expired Claude sessions renew in the background.</li>
+            <li><strong>AI Usage:</strong> Tracks GLM (Z.ai) coding plan quotas with an API key that stays in the Keychain.</li>
+            <li><strong>AI Usage:</strong> Each limit shows the time until it resets and whether the current pace lasts until then.</li>
+            <li><strong>AI Usage:</strong> An optional notification tells when a limit that reached the critical level has reset.</li>
+            <li><strong>Stats Bar:</strong> The Power popover shows the battery's maximum capacity and cycle count on Mac laptops.</li>
+            <li><strong>Stats Bar:</strong> The Network popover shows the Wi-Fi network, channel, band and link rate, and optionally the public IP address.</li>
+            <li><strong>Stats Bar:</strong> The Disk popover lists the processes reading from and writing to the disk the most.</li>
+            <li><strong>Stats Bar:</strong> An optional notification warns when a temperature sensor reaches the Power item's critical limit.</li>
+          </ul>
+          <h3 class="kind-improved">Improved</h3>
+          <ul>
+            <li><strong>AI Usage:</strong> The panel shows each account in its own card, and a session that cannot be renewed says what to do.</li>
+          </ul>
+          <h3 class="kind-changed">Changed</h3>
+          <ul>
+            <li><strong>AI Usage:</strong> AI Quotas is now called AI Usage.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-4-2">
-          <h2>1.4.2 <span class="badge-latest">Latest</span> <time datetime="2026-12-10">December 10, 2026</time></h2>
+          <h2>1.4.2 <time datetime="2026-12-10">December 10, 2026</time></h2>
           <h3 class="kind-features">Features</h3>
           <ul>
             <li><strong>Overview:</strong> The CPU tile shows a bar for each core under its graph: performance and efficiency cores in their own colors, labeled P and E.</li>
@@ -1278,7 +1302,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.4.2<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.4.3<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Footer">
       <div class="foot__column">
