@@ -579,6 +579,11 @@ private struct NetworkDetail: View {
     @ObservedObject var history: MenuBarHistory
     let binary: Bool
     private let module = MenuBarModule.network
+    @ObservedObject private var store = MenuBarSettingsStore.shared
+    @Environment(\.menuBarDetailReaders) private var readers
+    @State private var wifi: WiFiLink?
+
+    private var showsPublicIP: Bool { store.preferences.settings(for: .network).showPublicIP }
 
     var body: some View {
         let network = model.system?.network
@@ -599,14 +604,56 @@ private struct NetworkDetail: View {
             VStack(spacing: PocketSpacing.xs + 1) {
                 InfoRow(title: "Birincil arayüz", value: network?.primaryInterface ?? String(localized: "Bağlantı yok"))
                 InfoRow(title: "Yerel IP adresi", value: network?.localIPv4 ?? "—")
+                if showsPublicIP { InfoRow(title: "Genel IP adresi", value: publicIPText(publicIPNetwork)) }
                 InfoRow(title: "Bu oturumda alınan", value: network.map { MenuBarFormatter.bytes(Double($0.totalReceivedBytes), binary: binary) } ?? "—")
                 InfoRow(title: "Bu oturumda gönderilen", value: network.map { MenuBarFormatter.bytes(Double($0.totalSentBytes), binary: binary) } ?? "—")
             }
             .menuBarSection()
 
-            Label("Dış IP adresi gizlilik nedeniyle sorgulanmaz. Gecikme ölçümü yalnız menü çubuğunda ping seçiliyken 1.1.1.1’e tek paket gönderir.", systemImage: "lock.shield")
+            Label(showsPublicIP
+                  ? "Genel IP adresi, bu pencere açıkken en fazla 10 dakikada bir api.ipify.org’dan alınır. Gecikme ölçümü yalnız menü çubuğunda ping seçiliyken 1.1.1.1’e tek paket gönderir."
+                  : "Genel IP adresi, ayarlarda açılmadıkça sorgulanmaz. Gecikme ölçümü yalnız menü çubuğunda ping seçiliyken 1.1.1.1’e tek paket gönderir.",
+                  systemImage: "lock.shield")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+        // Wi-Fi details are read only while the popover is open and the Mac is on Wi-Fi.
+        .task(id: model.system?.connectivity?.link == .wifi) {
+            guard model.system?.connectivity?.link == .wifi else { wifi = nil; return }
+            let read = readers.wifiLink
+            while !Task.isCancelled {
+                let link = await Task.detached(priority: .utility) { read() }.value
+                wifi = WiFiLink.settled(link, previous: wifi)
+                try? await Task.sleep(for: WiFiModel.interval)
+            }
+        }
+        .task(id: showsPublicIP ? publicIPNetwork : nil) {
+            guard showsPublicIP, let network = publicIPNetwork else { return }
+            let service = readers.publicIP
+            while !Task.isCancelled {
+                await service.refreshIfDue(on: network)
+                try? await Task.sleep(for: Self.publicIPCheckInterval)
+            }
+        }
+    }
+
+    /// How often an open popover checks whether the cached public address has expired.
+    private static let publicIPCheckInterval = Duration.seconds(30)
+
+    /// The network the public address belongs to; nil while offline, when there is nothing to ask.
+    private var publicIPNetwork: String? {
+        guard let system = model.system, system.connectivity?.online != false, let network = system.network,
+              network.primaryInterface != nil else { return nil }
+        return PublicIPState.networkKey(interface: network.primaryInterface, localIPv4: network.localIPv4,
+                                        vpnActive: system.connectivity?.vpnActive)
+    }
+
+    private func publicIPText(_ network: String?) -> String {
+        guard let network else { return "—" }
+        switch readers.publicIP.state.result(on: network) {
+        case .address(let address)?: return address
+        case .failed?: return String(localized: "Alınamadı")
+        case nil: return String(localized: "Alınıyor…")
         }
     }
 
@@ -616,7 +663,13 @@ private struct NetworkDetail: View {
             InfoRow(title: "İnternet", value: online == nil ? "—" : online == true ? String(localized: "Bağlı") : String(localized: "Bağlantı yok"),
                     dot: online == nil ? nil : online == true ? PocketTheme.disk : .red)
             InfoRow(title: "Bağlantı türü", value: linkTitle(connectivity?.link))
-            if let rssi = connectivity?.wifiRSSI {
+            if connectivity?.link == .wifi, let wifi, wifi.isAssociated {
+                // Without Location access macOS withholds the name; the row is left out rather than explained.
+                if let name = wifi.ssid { InfoRow(title: "Wi-Fi ağı", value: name) }
+                InfoRow(title: "Kanal", value: wifi.channelText)
+                InfoRow(title: "Bağlantı hızı", value: wifi.transmitRateText)
+            }
+            if let rssi = wifiSignal(connectivity) {
                 InfoRow(title: "Wi-Fi sinyali", value: "\(rssi) dBm · \(WiFiSignalQuality(rssi: rssi).title)")
             }
             InfoRow(title: "VPN", value: connectivity?.vpnActive == true ? String(localized: "Bağlı") : String(localized: "Kapalı"),
@@ -629,6 +682,12 @@ private struct NetworkDetail: View {
     }
 
     private func linkTitle(_ link: ConnectivitySnapshot.Link?) -> String { pocketLinkTitle(link) }
+
+    /// The popover's own reading, which updates every two seconds while it is open; the shared sample otherwise.
+    private func wifiSignal(_ connectivity: ConnectivitySnapshot?) -> Int? {
+        if connectivity?.link == .wifi, let wifi, wifi.isAssociated, wifi.hasValidSignal { return wifi.rssi }
+        return connectivity?.wifiRSSI
+    }
 
     private func rate(title: LocalizedStringKey, symbol: String, value: Double?, color: Color) -> some View {
         HStack(spacing: PocketSpacing.s) {

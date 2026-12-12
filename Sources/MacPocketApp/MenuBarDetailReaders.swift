@@ -6,8 +6,42 @@ import SwiftUI
 struct MenuBarDetailReaders: Sendable {
     /// Battery wear; changes over weeks, so the Power page reads it once each time it opens.
     var batteryHealth: @Sendable () -> BatteryHealthSummary? = { PowerInspector.overview().batteryHealth }
+    /// The joined Wi-Fi network. Reads the interface only; never scans and never asks for Location access.
+    var wifiLink: @Sendable () -> WiFiLink? = { WiFiReader.link() }
+    var publicIP: PublicIPService = .shared
 }
 
 extension EnvironmentValues {
     @Entry var menuBarDetailReaders = MenuBarDetailReaders()
+}
+
+/// The public IP address for the Network popover, kept across openings for `PublicIPState.lifetime` so opening
+/// the popover again does not ask again.
+@MainActor
+@Observable
+final class PublicIPService {
+    nonisolated static let shared = PublicIPService(fetch: { try await PublicIPLookup.fetch() })
+
+    private(set) var state = PublicIPState()
+    private(set) var loading = false
+    @ObservationIgnored private let fetch: @Sendable () async throws -> String
+    @ObservationIgnored private let now: @Sendable () -> Date
+
+    nonisolated init(fetch: @escaping @Sendable () async throws -> String, now: @escaping @Sendable () -> Date = { Date() }) {
+        self.fetch = fetch
+        self.now = now
+    }
+
+    func refreshIfDue(on network: String) async {
+        guard !loading, state.isDue(on: network, now: now()) else { return }
+        loading = true
+        defer { loading = false }
+        let result: PublicIPState.Result
+        do { result = .address(try await fetch()) }
+        catch is CancellationError { return }
+        catch { result = .failed }
+        // The popover closing mid-request is not a failure worth waiting a minute for.
+        guard !Task.isCancelled else { return }
+        state.record(result, on: network, at: now())
+    }
 }

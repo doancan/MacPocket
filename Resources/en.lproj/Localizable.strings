@@ -2325,7 +2325,13 @@
 "GPU çekirdeği" = "GPU cores";
 "İşleyici (fragment)" = "Renderer (fragment)";
 "Döşeyici (geometri)" = "Tiler (geometry)";
-"Dış IP adresi gizlilik nedeniyle sorgulanmaz. Gecikme ölçümü yalnız menü çubuğunda ping seçiliyken 1.1.1.1’e tek paket gönderir." = "Your public IP address is never looked up. Latency is measured only while ping is shown in the menu bar, with a single packet to 1.1.1.1.";
+"Genel IP adresi, ayarlarda açılmadıkça sorgulanmaz. Gecikme ölçümü yalnız menü çubuğunda ping seçiliyken 1.1.1.1’e tek paket gönderir." = "Your public IP address is looked up only after you turn it on in the settings. Latency is measured only while ping is shown in the menu bar, with a single packet to 1.1.1.1.";
+"Genel IP adresi, bu pencere açıkken en fazla 10 dakikada bir api.ipify.org’dan alınır. Gecikme ölçümü yalnız menü çubuğunda ping seçiliyken 1.1.1.1’e tek paket gönderir." = "Your public IP address comes from api.ipify.org while this window is open, at most once every 10 minutes. Latency is measured only while ping is shown in the menu bar, with a single packet to 1.1.1.1.";
+"Genel IP adresi" = "Public IP address";
+"Genel IP adresini göster" = "Show public IP address";
+"Açılır pencere açıkken en fazla 10 dakikada bir api.ipify.org’a HTTPS isteği gönderilir; bu hizmet IP adresini görür." = "While the popover is open, an HTTPS request goes to api.ipify.org at most once every 10 minutes; that service sees your IP address.";
+"Alınamadı" = "Unavailable";
+"Alınıyor…" = "Looking up…";
 "İnternet" = "Internet";
 "Bağlantı türü" = "Connection type";
 "Wi-Fi sinyali" = "Wi-Fi signal";

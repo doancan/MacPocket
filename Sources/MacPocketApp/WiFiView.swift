@@ -44,6 +44,12 @@ struct WiFiLink: Equatable, Sendable {
     var signalQuality: WiFiSignalQuality? { hasValidSignal ? WiFiSignalQuality(rssi: rssi) : nil }
     var snrText: String { hasValidSignal && hasValidNoise ? "\(rssi - noise) dB" : "—" }
 
+    /// Channel number, band and width, e.g. "36 · 5 GHz · 80 MHz".
+    var channelText: String {
+        guard let channel else { return "—" }
+        return String(localized: "\(channel) · \(band?.title ?? "") · \(widthMHz) MHz")
+    }
+
     /// CoreWLAN reports 0 when it has no rate for the link; that is "unknown", not a dead connection.
     var transmitRateText: String { transmitRate > 0 ? "\(Int(transmitRate.rounded())) Mb/s" : "—" }
 
@@ -349,7 +355,7 @@ struct WiFiView: View {
                 metric("Sinyal/gürültü (SNR)", link.snrText, symbol: "chart.line.uptrend.xyaxis",
                        tint: link.hasValidSignal && link.hasValidNoise && link.rssi - link.noise < 25 ? .orange : .secondary)
                 metric("Bağlantı hızı", link.transmitRateText, symbol: "speedometer")
-                metric("Kanal", channelText(link), symbol: "dot.radiowaves.left.and.right")
+                metric("Kanal", link.channelText, symbol: "dot.radiowaves.left.and.right")
                 metric("BSSID (modem)", link.bssidText(canShowNames: model.canShowNames), symbol: "antenna.radiowaves.left.and.right")
                 metric("Bu Mac’in adresi", link.hardwareAddress ?? "—", symbol: "desktopcomputer")
                 if let country = link.countryCode { metric("Ülke kodu", country, symbol: "globe") }
@@ -473,11 +479,6 @@ struct WiFiView: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .pocketCard()
-    }
-
-    private func channelText(_ link: WiFiLink) -> String {
-        guard let channel = link.channel else { return "—" }
-        return String(localized: "\(channel) · \(link.band?.title ?? "") · \(link.widthMHz) MHz")
     }
 
     private func metric(_ title: LocalizedStringKey, _ value: String, symbol: String, tint: Color = .secondary) -> some View {

@@ -9,6 +9,7 @@ is limited to the features listed below.
 | --- | --- | --- |
 | Updates | `SUFeedURL` in `Resources/Info.plist`: the latest GitHub release's `appcast.xml`, checked daily by Sparkle | Standard update check; system profiling is disabled. The feed and the archive must carry the project's EdDSA signature ([ADR 0009](../decisions/0009-require-a-signed-update-feed.md)) |
 | Connection diagnosis, menu bar ping | The router and `1.1.1.1`; the system resolver, asked for a random name that does not exist | Ping and DNS probe traffic only |
+| Stats Bar › Network: public IP address (off by default) | `https://api.ipify.org?format=json`, only while the Network popover is open, at most once every 10 minutes and again when the network changes | A plain HTTPS request; the service sees the Mac's public IP address |
 | Speed test | Apple's test servers, through macOS's `networkQuality` | Probe traffic only |
 | Local network | Devices on the local network | Port probes and a request for each device's web page title; nothing goes to the internet |
 | Weather (menu bar) | The forecast provider the user picks: Visual Crossing, MET Norway or Open-Meteo without a key, or WeatherAPI.com, Pirate Weather, OpenWeather or Tomorrow.io with the user's own free API key | Coordinates of the selected city; the user's key goes only to that provider |

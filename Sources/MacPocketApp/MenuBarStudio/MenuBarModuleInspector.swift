@@ -157,6 +157,9 @@ struct MenuBarModuleInspector: View {
             if module == .clock { clockOptions }
             if module == .network {
                 StudioToggle(title: "VPN bağlıyken kilit simgesi göster", isOn: settings.showVPN)
+                StudioToggle(title: "Genel IP adresini göster",
+                             detail: "Açılır pencere açıkken en fazla 10 dakikada bir api.ipify.org’a HTTPS isteği gönderilir; bu hizmet IP adresini görür.",
+                             isOn: settings.showPublicIP)
                 if current.value == .networkPing {
                     note("Gecikme her 10 saniyede 1.1.1.1’e tek bir ping paketiyle ölçülür; bu değer seçili değilken hiç paket gönderilmez.")
                 }

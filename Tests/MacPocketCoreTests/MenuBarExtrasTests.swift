@@ -110,6 +110,10 @@ final class MenuBarExtrasTests: XCTestCase {
         let decoded = try JSONDecoder().decode(MenuBarModuleSettings.self, from: legacy)
         XCTAssertEqual(decoded.sensorName, "")
         XCTAssertTrue(decoded.showVPN)
+        XCTAssertFalse(decoded.showPublicIP, "The public address is looked up only after the person turns it on")
+        var optedIn = decoded
+        optedIn.showPublicIP = true
+        XCTAssertTrue(try JSONDecoder().decode(MenuBarModuleSettings.self, from: JSONEncoder().encode(optedIn)).showPublicIP)
         XCTAssertEqual(MenuBarPreferences.completeOrder([.network, .cpu]).last, .launcher)
         XCTAssertTrue(MenuBarPreferences.completeOrder([.network, .cpu]).contains(.gpu), "Existing orders gain the GPU module")
     }

@@ -546,6 +546,9 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
     public var sensorName: String
     /// Network module: mark the item with a lock while a VPN is connected.
     public var showVPN: Bool
+    /// Network module: the popover looks up the public IP address while it is open. Off by default: it is the
+    /// one request the module makes to a server outside the Mac's own network (`PublicIPLookup`).
+    public var showPublicIP: Bool
     /// Bluetooth module: the accessory to show by its stable ID, and its name for while it is away; empty means
     /// the one that runs out first.
     public var deviceID: String
@@ -590,7 +593,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
 
     public init(style: MenuBarDisplayStyle = .value, showLabel: Bool = true, showIcon: Bool = false,
                 showValue: Bool = true, decimals: Bool = false, value: MenuBarValue, volumePath: String = "",
-                sensorName: String = "", showVPN: Bool = true, deviceID: String = "", deviceName: String = "",
+                sensorName: String = "", showVPN: Bool = true, showPublicIP: Bool = false, deviceID: String = "", deviceName: String = "",
                 showCharging: Bool = true, colorMode: MenuBarColorMode = .monochrome,
                 warningThreshold: Double? = nil, criticalThreshold: Double? = nil,
                 graphKind: MenuBarGraphKind = .bars, graphWidth: MenuBarGraphWidth = .standard,
@@ -614,6 +617,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
         self.volumePath = volumePath
         self.sensorName = sensorName
         self.showVPN = showVPN
+        self.showPublicIP = showPublicIP
         self.deviceID = deviceID
         self.deviceName = deviceName
         self.showCharging = showCharging
@@ -641,7 +645,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case style, showLabel, showIcon, showValue, decimals, value, volumePath, sensorName, showVPN, deviceID, deviceName, showCharging, colorMode, warningThreshold, criticalThreshold, graphKind, graphWidth, textSize, labelPosition, accent, textAlignment, timeZoneID, worldClocks }
+    private enum CodingKeys: String, CodingKey { case style, showLabel, showIcon, showValue, decimals, value, volumePath, sensorName, showVPN, showPublicIP, deviceID, deviceName, showCharging, colorMode, warningThreshold, criticalThreshold, graphKind, graphWidth, textSize, labelPosition, accent, textAlignment, timeZoneID, worldClocks }
 
     /// Missing or unknown fields fall back to defaults, so stored settings survive future additions.
     public init(from decoder: Decoder) throws {
@@ -656,6 +660,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
                   volumePath: (try? container.decodeIfPresent(String.self, forKey: .volumePath)) ?? "",
                   sensorName: (try? container.decodeIfPresent(String.self, forKey: .sensorName)) ?? "",
                   showVPN: (try? container.decodeIfPresent(Bool.self, forKey: .showVPN)) ?? true,
+                  showPublicIP: (try? container.decodeIfPresent(Bool.self, forKey: .showPublicIP)) ?? false,
                   deviceID: (try? container.decodeIfPresent(String.self, forKey: .deviceID)) ?? "",
                   deviceName: (try? container.decodeIfPresent(String.self, forKey: .deviceName)) ?? "",
                   showCharging: (try? container.decodeIfPresent(Bool.self, forKey: .showCharging)) ?? true,
