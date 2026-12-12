@@ -62,6 +62,13 @@ public enum TemperatureSummary {
         readings.filter { TemperatureGroup.classify($0.name) != nil }.max { $0.celsius < $1.celsius }
     }
 
+    /// The sensor the Power item shows: the one named in its settings, or the hottest while none is chosen or
+    /// the chosen one is gone.
+    public static func shown(_ readings: [TemperatureReading], sensorName: String) -> TemperatureReading? {
+        let chosen = sensorName.isEmpty ? nil : readings.first { $0.name == sensorName }
+        return chosen ?? hottest(readings)
+    }
+
     /// Per-group maximum and average, in `TemperatureGroup` order; groups without readings are left out.
     public static func groups(_ readings: [TemperatureReading]) -> [TemperatureGroupSummary] {
         let grouped = Dictionary(grouping: readings) { TemperatureGroup.classify($0.name) }

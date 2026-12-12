@@ -522,6 +522,14 @@ public enum MenuBarThresholds {
         return MenuBarValue.powerBattery.defaultThresholds ?? (StatusScale.batteryPercent.warning, StatusScale.batteryPercent.critical)
     }
 
+    /// What the high temperature alert watches: the Power item's sensor and critical limit while the item shows
+    /// a temperature, otherwise the hottest sensor and the default limit. A sensor or limit chosen earlier and
+    /// left behind when the item went back to the battery is not visible anywhere, so it does not apply.
+    public static func temperatureAlert(_ settings: MenuBarModuleSettings) -> (sensorName: String, critical: Double) {
+        if settings.value == .powerTemperature, let limits = settings.thresholds { return (settings.sensorName, limits.critical) }
+        return ("", MenuBarValue.powerTemperature.defaultThresholds?.critical ?? StatusScale.temperatureCelsius.critical)
+    }
+
     /// The level of a battery charge under `batteryLimits` (lower is worse, limits inclusive like the item).
     public static func batteryLevel(percent: Double, settings: MenuBarModuleSettings) -> MenuBarLevel {
         let limits = batteryLimits(settings)
@@ -546,6 +554,9 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
     public var sensorName: String
     /// Network module: mark the item with a lock while a VPN is connected.
     public var showVPN: Bool
+    /// Network module: the popover looks up the public IP address while it is open. Off by default: it is the
+    /// one request the module makes to a server outside the Mac's own network (`PublicIPLookup`).
+    public var showPublicIP: Bool
     /// Bluetooth module: the accessory to show by its stable ID, and its name for while it is away; empty means
     /// the one that runs out first.
     public var deviceID: String
@@ -590,7 +601,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
 
     public init(style: MenuBarDisplayStyle = .value, showLabel: Bool = true, showIcon: Bool = false,
                 showValue: Bool = true, decimals: Bool = false, value: MenuBarValue, volumePath: String = "",
-                sensorName: String = "", showVPN: Bool = true, deviceID: String = "", deviceName: String = "",
+                sensorName: String = "", showVPN: Bool = true, showPublicIP: Bool = false, deviceID: String = "", deviceName: String = "",
                 showCharging: Bool = true, colorMode: MenuBarColorMode = .monochrome,
                 warningThreshold: Double? = nil, criticalThreshold: Double? = nil,
                 graphKind: MenuBarGraphKind = .bars, graphWidth: MenuBarGraphWidth = .standard,
@@ -614,6 +625,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
         self.volumePath = volumePath
         self.sensorName = sensorName
         self.showVPN = showVPN
+        self.showPublicIP = showPublicIP
         self.deviceID = deviceID
         self.deviceName = deviceName
         self.showCharging = showCharging
@@ -641,7 +653,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case style, showLabel, showIcon, showValue, decimals, value, volumePath, sensorName, showVPN, deviceID, deviceName, showCharging, colorMode, warningThreshold, criticalThreshold, graphKind, graphWidth, textSize, labelPosition, accent, textAlignment, timeZoneID, worldClocks }
+    private enum CodingKeys: String, CodingKey { case style, showLabel, showIcon, showValue, decimals, value, volumePath, sensorName, showVPN, showPublicIP, deviceID, deviceName, showCharging, colorMode, warningThreshold, criticalThreshold, graphKind, graphWidth, textSize, labelPosition, accent, textAlignment, timeZoneID, worldClocks }
 
     /// Missing or unknown fields fall back to defaults, so stored settings survive future additions.
     public init(from decoder: Decoder) throws {
@@ -656,6 +668,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
                   volumePath: (try? container.decodeIfPresent(String.self, forKey: .volumePath)) ?? "",
                   sensorName: (try? container.decodeIfPresent(String.self, forKey: .sensorName)) ?? "",
                   showVPN: (try? container.decodeIfPresent(Bool.self, forKey: .showVPN)) ?? true,
+                  showPublicIP: (try? container.decodeIfPresent(Bool.self, forKey: .showPublicIP)) ?? false,
                   deviceID: (try? container.decodeIfPresent(String.self, forKey: .deviceID)) ?? "",
                   deviceName: (try? container.decodeIfPresent(String.self, forKey: .deviceName)) ?? "",
                   showCharging: (try? container.decodeIfPresent(Bool.self, forKey: .showCharging)) ?? true,
@@ -1351,7 +1364,7 @@ public enum MenuBarFormatter {
         case .powerTemperature:
             guard let readings = s.temperatures else { return pending("100°") }
             let chosen = settings.sensorName.isEmpty ? nil : readings.first { $0.name == settings.sensorName }
-            guard let sensor = chosen ?? TemperatureSummary.hottest(readings) else {
+            guard let sensor = TemperatureSummary.shown(readings, sensorName: settings.sensorName) else {
                 return MenuBarReading(lines: ["—"], reserve: ["100°"], fraction: nil, magnitude: nil,
                                       accessibility: String(localized: "Bu Mac sıcaklık sensörü yayınlamıyor."))
             }

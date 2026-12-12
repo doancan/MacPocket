@@ -236,7 +236,7 @@ public enum SettingsTransfer {
 // MARK: - Resource alerts
 
 public enum ResourceAlertKind: String, CaseIterable, Identifiable, Sendable {
-    case lowDisk, thermal, memoryPressure, sustainedCPU, lowBattery
+    case lowDisk, thermal, memoryPressure, sustainedCPU, lowBattery, highTemperature
     public var id: String { rawValue }
 }
 
@@ -250,6 +250,9 @@ public struct ResourceAlertSettings: Equatable, Sendable {
     public var cpuMinutes: Int
     /// Alert when the battery falls to this percentage while discharging.
     public var batteryPercent: Double
+    /// Alert when the watched sensor reaches this temperature (°C). Not stored here: it is the Power
+    /// module's critical limit (`MenuBarThresholds.temperatureAlert`), set by whoever evaluates the alerts.
+    public var temperatureCelsius: Double
 
     public static let diskThresholdChoices: [Double] = [5, 10, 15, 20]
     public static let cpuThresholdChoices: [Double] = [70, 85, 95]
@@ -257,12 +260,13 @@ public struct ResourceAlertSettings: Equatable, Sendable {
     public static let batteryThresholdChoices: [Double] = [10, 15, 20, 30]
 
     public init(enabled: Set<ResourceAlertKind> = [], diskFreePercent: Double = 10, cpuPercent: Double = 85, cpuMinutes: Int = 5,
-                batteryPercent: Double = 15) {
+                batteryPercent: Double = 15, temperatureCelsius: Double = StatusScale.temperatureCelsius.critical) {
         self.enabled = enabled
         self.diskFreePercent = diskFreePercent
         self.cpuPercent = cpuPercent
         self.cpuMinutes = cpuMinutes
         self.batteryPercent = batteryPercent
+        self.temperatureCelsius = temperatureCelsius
     }
 
     public static let enabledKeyPrefix = "MacPocket.alerts."
@@ -293,24 +297,28 @@ public struct ResourceAlertReading: Equatable, Sendable {
     public var batteryPercent: Double?
     /// On battery and not charging.
     public var discharging: Bool
+    /// The sensor the Power item shows (see `TemperatureSummary.shown`).
+    public var temperature: TemperatureReading?
 
     public init(diskFreePercent: Double?, thermalState: String, memoryPressureLevel: Int?, cpuHighDuration: TimeInterval? = nil,
-                batteryPercent: Double? = nil, discharging: Bool = false) {
+                batteryPercent: Double? = nil, discharging: Bool = false, temperature: TemperatureReading? = nil) {
         self.diskFreePercent = diskFreePercent
         self.thermalState = thermalState
         self.memoryPressureLevel = memoryPressureLevel
         self.cpuHighDuration = cpuHighDuration
         self.batteryPercent = batteryPercent
         self.discharging = discharging
+        self.temperature = temperature
     }
 
-    public init(_ snapshot: SystemSnapshot, cpuHighDuration: TimeInterval? = nil) {
+    public init(_ snapshot: SystemSnapshot, cpuHighDuration: TimeInterval? = nil, temperatureSensor: String = "") {
         let volume = snapshot.volumes.first { $0.path == "/" } ?? snapshot.volumes.first
         let free = volume.flatMap { $0.totalBytes > 0 ? Double($0.availableBytes) / Double($0.totalBytes) * 100 : nil }
         let power = snapshot.power
         self.init(diskFreePercent: free, thermalState: snapshot.thermalState, memoryPressureLevel: snapshot.memoryPressureLevel,
                   cpuHighDuration: cpuHighDuration, batteryPercent: power.batteryPresent ? power.chargePercent : nil,
-                  discharging: power.batteryPresent && power.source == "Battery Power" && power.isCharging != true)
+                  discharging: power.batteryPresent && power.source == "Battery Power" && power.isCharging != true,
+                  temperature: snapshot.temperatures.flatMap { TemperatureSummary.shown($0, sensorName: temperatureSensor) })
     }
 
     /// Conditions currently met for the enabled alerts.
@@ -325,6 +333,9 @@ public struct ResourceAlertReading: Equatable, Sendable {
         }
         if settings.enabled.contains(.lowBattery), discharging, let battery = batteryPercent, battery <= settings.batteryPercent {
             result.insert(.lowBattery)
+        }
+        if settings.enabled.contains(.highTemperature), let celsius = temperature?.celsius, celsius >= settings.temperatureCelsius {
+            result.insert(.highTemperature)
         }
         return result
     }

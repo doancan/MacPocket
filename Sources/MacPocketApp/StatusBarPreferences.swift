@@ -52,7 +52,7 @@ extension MenuBarModule {
     }
 
     /// Whether the detail view lists top processes (process sampling runs only while it is visible).
-    var showsProcesses: Bool { self == .cpu || self == .memory }
+    var showsProcesses: Bool { self == .cpu || self == .memory || self == .disk }
 }
 
 /// Single source of truth for menu bar preferences. Writes go to UserDefaults through

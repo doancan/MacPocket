@@ -190,9 +190,11 @@ struct HistoryChart: View {
 /// The heaviest processes, each with the actions of a task manager in its context menu. Terminating goes
 /// through the model, which revalidates the process's identity and owner and refuses system processes.
 private struct TopProcessList: View {
-    enum Metric { case cpu, memory }
+    enum Metric { case cpu, memory, disk }
     var model: PocketModel
     let metric: Metric
+    /// The disk metric's rates by PID, from the list's own sampler; nil until it has a reading.
+    var diskActivity: ProcessDiskActivity? = nil
     @State private var forceQuitCandidate: ProcessEntry?
 
     var body: some View {
@@ -200,11 +202,15 @@ private struct TopProcessList: View {
         let sorted: [ProcessEntry] = switch metric {
         case .cpu: Array(processes.filter(\.cpuSampleAvailable).sorted { $0.cpuPercent > $1.cpuPercent }.prefix(5))
         case .memory: Array(processes.filter(\.memorySampleAvailable).sorted { $0.residentBytes > $1.residentBytes }.prefix(5))
+        case .disk: Array(processes.filter { diskRate($0) != nil }.sorted { diskRate($0) ?? 0 > diskRate($1) ?? 0 }.prefix(5))
         }
         VStack(alignment: .leading, spacing: PocketSpacing.xs + 1) {
-            SectionTitle(title: metric == .cpu ? "En çok CPU kullananlar" : "En çok bellek kullananlar",
-                         trailing: metric == .cpu ? ProcessCPUScale.load(from: .standard).menuBarListNote : nil)
-            if sorted.isEmpty {
+            SectionTitle(title: title, trailing: trailingNote)
+            if sorted.isEmpty, metric == .disk, !processes.isEmpty, diskActivity?.measured == true {
+                Text("Şu an diskten okuyan ya da diske yazan süreç yok.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            } else if sorted.isEmpty {
                 HStack(spacing: PocketSpacing.s) {
                     ProgressView().controlSize(.mini)
                     Text("Süreçler ölçülüyor…").font(.caption).foregroundStyle(.secondary)
@@ -227,6 +233,12 @@ private struct TopProcessList: View {
                 if let status = model.signalStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
+            }
+            if metric == .disk {
+                Text("macOS, root olarak veya başka kullanıcılar adına çalışan süreçlerin disk kullanımını uygulamalara göstermez.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
             }
         }
         .confirmationDialog("Süreç zorla sonlandırılsın mı?", isPresented: Binding(
@@ -255,10 +267,31 @@ private struct TopProcessList: View {
         }
     }
 
-    private func value(_ process: ProcessEntry) -> String {
+    private var title: LocalizedStringKey {
         switch metric {
+        case .cpu: "En çok CPU kullananlar"
+        case .memory: "En çok bellek kullananlar"
+        case .disk: "En çok disk kullananlar"
+        }
+    }
+
+    private var trailingNote: String? {
+        switch metric {
+        case .cpu: ProcessCPUScale.load(from: .standard).menuBarListNote
+        case .memory: nil
+        case .disk: String(localized: "okuma + yazma")
+        }
+    }
+
+    /// Read plus write, in bytes per second.
+    private func diskRate(_ process: ProcessEntry) -> Double? { diskActivity?.rates[process.pid]?.totalBytesPerSecond }
+
+    private func value(_ process: ProcessEntry) -> String {
+        let binary = MenuBarSettingsStore.shared.preferences.binaryUnits
+        return switch metric {
         case .cpu: pocketProcessCPU(process.cpuPercent)
-        case .memory: MenuBarFormatter.bytes(Double(process.residentBytes), binary: MenuBarSettingsStore.shared.preferences.binaryUnits)
+        case .memory: MenuBarFormatter.bytes(Double(process.residentBytes), binary: binary)
+        case .disk: MenuBarFormatter.rate(diskRate(process), binary: binary)
         }
     }
 }
@@ -513,6 +546,10 @@ private struct DiskDetail: View {
     @ObservedObject var history: MenuBarHistory
     let binary: Bool
     private let module = MenuBarModule.disk
+    @Environment(\.menuBarDetailReaders) private var readers
+    /// One sampler per opening: its counters are dropped with the popover, so nothing is read while it is closed.
+    @State private var diskSampler = ProcessDiskActivitySampler()
+    @State private var diskActivity: ProcessDiskActivity?
 
     var body: some View {
         let system = model.system
@@ -570,6 +607,16 @@ private struct DiskDetail: View {
                 InfoRow(title: "Yazma", value: MenuBarFormatter.rate(write, binary: binary), dot: .orange)
             }
             .menuBarSection()
+
+            TopProcessList(model: model, metric: .disk, diskActivity: diskActivity).menuBarSection()
+        }
+        // The same cadence as the process list it is joined with.
+        .task {
+            let sample = readers.diskActivity, sampler = diskSampler
+            while !Task.isCancelled {
+                if !model.paused { diskActivity = await sample(sampler) }
+                try? await Task.sleep(for: .seconds(model.refreshSeconds))
+            }
         }
     }
 }
@@ -579,6 +626,11 @@ private struct NetworkDetail: View {
     @ObservedObject var history: MenuBarHistory
     let binary: Bool
     private let module = MenuBarModule.network
+    @ObservedObject private var store = MenuBarSettingsStore.shared
+    @Environment(\.menuBarDetailReaders) private var readers
+    @State private var wifi: WiFiLink?
+
+    private var showsPublicIP: Bool { store.preferences.settings(for: .network).showPublicIP }
 
     var body: some View {
         let network = model.system?.network
@@ -599,14 +651,56 @@ private struct NetworkDetail: View {
             VStack(spacing: PocketSpacing.xs + 1) {
                 InfoRow(title: "Birincil arayüz", value: network?.primaryInterface ?? String(localized: "Bağlantı yok"))
                 InfoRow(title: "Yerel IP adresi", value: network?.localIPv4 ?? "—")
+                if showsPublicIP { InfoRow(title: "Genel IP adresi", value: publicIPText(publicIPNetwork)) }
                 InfoRow(title: "Bu oturumda alınan", value: network.map { MenuBarFormatter.bytes(Double($0.totalReceivedBytes), binary: binary) } ?? "—")
                 InfoRow(title: "Bu oturumda gönderilen", value: network.map { MenuBarFormatter.bytes(Double($0.totalSentBytes), binary: binary) } ?? "—")
             }
             .menuBarSection()
 
-            Label("Dış IP adresi gizlilik nedeniyle sorgulanmaz. Gecikme ölçümü yalnız menü çubuğunda ping seçiliyken 1.1.1.1’e tek paket gönderir.", systemImage: "lock.shield")
+            Label(showsPublicIP
+                  ? "Genel IP adresi, bu pencere açıkken en fazla 10 dakikada bir api.ipify.org’dan alınır; alınamazsa dakikada bir yeniden denenir. Gecikme ölçümü yalnız menü çubuğunda ping seçiliyken 1.1.1.1’e tek paket gönderir."
+                  : "Genel IP adresi, ayarlarda açılmadıkça sorgulanmaz. Gecikme ölçümü yalnız menü çubuğunda ping seçiliyken 1.1.1.1’e tek paket gönderir.",
+                  systemImage: "lock.shield")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+        // Wi-Fi details are read only while the popover is open and the Mac is on Wi-Fi.
+        .task(id: model.system?.connectivity?.link == .wifi) {
+            guard model.system?.connectivity?.link == .wifi else { wifi = nil; return }
+            let read = readers.wifiLink
+            while !Task.isCancelled {
+                let link = await Task.detached(priority: .utility) { read() }.value
+                wifi = WiFiLink.settled(link, previous: wifi)
+                try? await Task.sleep(for: WiFiModel.interval)
+            }
+        }
+        .task(id: showsPublicIP ? publicIPNetwork : nil) {
+            guard showsPublicIP, let network = publicIPNetwork else { return }
+            let service = readers.publicIP
+            while !Task.isCancelled {
+                await service.refreshIfDue(on: network)
+                try? await Task.sleep(for: Self.publicIPCheckInterval)
+            }
+        }
+    }
+
+    /// How often an open popover checks whether the cached public address has expired.
+    private static let publicIPCheckInterval = Duration.seconds(30)
+
+    /// The network the public address belongs to; nil while offline, when there is nothing to ask.
+    private var publicIPNetwork: String? {
+        guard let system = model.system, system.connectivity?.online != false, let network = system.network,
+              network.primaryInterface != nil else { return nil }
+        return PublicIPState.networkKey(interface: network.primaryInterface, localIPv4: network.localIPv4,
+                                        vpnActive: system.connectivity?.vpnActive)
+    }
+
+    private func publicIPText(_ network: String?) -> String {
+        guard let network else { return "—" }
+        switch readers.publicIP.state.result(on: network) {
+        case .address(let address)?: return address
+        case .failed?: return String(localized: "Alınamadı")
+        case nil: return String(localized: "Alınıyor…")
         }
     }
 
@@ -616,7 +710,13 @@ private struct NetworkDetail: View {
             InfoRow(title: "İnternet", value: online == nil ? "—" : online == true ? String(localized: "Bağlı") : String(localized: "Bağlantı yok"),
                     dot: online == nil ? nil : online == true ? PocketTheme.disk : .red)
             InfoRow(title: "Bağlantı türü", value: linkTitle(connectivity?.link))
-            if let rssi = connectivity?.wifiRSSI {
+            if connectivity?.link == .wifi, let wifi, wifi.isAssociated {
+                // Without Location access macOS withholds the name; the row is left out rather than explained.
+                if let name = wifi.ssid { InfoRow(title: "Wi-Fi ağı", value: name) }
+                InfoRow(title: "Kanal", value: wifi.channelText)
+                InfoRow(title: "Bağlantı hızı", value: wifi.transmitRateText)
+            }
+            if let rssi = wifiSignal(connectivity) {
                 InfoRow(title: "Wi-Fi sinyali", value: "\(rssi) dBm · \(WiFiSignalQuality(rssi: rssi).title)")
             }
             InfoRow(title: "VPN", value: connectivity?.vpnActive == true ? String(localized: "Bağlı") : String(localized: "Kapalı"),
@@ -629,6 +729,12 @@ private struct NetworkDetail: View {
     }
 
     private func linkTitle(_ link: ConnectivitySnapshot.Link?) -> String { pocketLinkTitle(link) }
+
+    /// The popover's own reading, which updates every two seconds while it is open; the shared sample otherwise.
+    private func wifiSignal(_ connectivity: ConnectivitySnapshot?) -> Int? {
+        if connectivity?.link == .wifi, let wifi, wifi.isAssociated, wifi.hasValidSignal { return wifi.rssi }
+        return connectivity?.wifiRSSI
+    }
 
     private func rate(title: LocalizedStringKey, symbol: String, value: Double?, color: Color) -> some View {
         HStack(spacing: PocketSpacing.s) {
@@ -695,29 +801,37 @@ private struct FanSpin: ViewModifier {
 private struct PowerDetail: View {
     var model: PocketModel
     private let module = MenuBarModule.power
+    @Environment(\.menuBarDetailReaders) private var readers
+    @State private var batteryHealth: BatteryHealthSummary?
 
     var body: some View {
         let system = model.system
         let power = system?.power
         VStack(alignment: .leading, spacing: PocketSpacing.s + 2) {
             if let power, power.batteryPresent {
-                HStack(spacing: PocketSpacing.m) {
-                    ZStack {
-                        PocketRing(fraction: (power.chargePercent ?? 0) / 100, color: batteryColor(power), lineWidth: 6)
-                        Image(systemName: MenuBarRenderer.symbol(for: .power, snapshot: system))
-                            .font(.title3).foregroundStyle(batteryColor(power))
+                VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                    HStack(spacing: PocketSpacing.m) {
+                        ZStack {
+                            PocketRing(fraction: (power.chargePercent ?? 0) / 100, color: batteryColor(power), lineWidth: 6)
+                            Image(systemName: MenuBarRenderer.symbol(for: .power, snapshot: system))
+                                .font(.title3).foregroundStyle(batteryColor(power))
+                        }
+                        .frame(width: 52, height: 52)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Pil").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            Text(percentText(power.chargePercent))
+                                .font(.title).monospacedDigit()
+                            Text(batteryStatus(power)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    .frame(width: 52, height: 52)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Pil").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        Text(percentText(power.chargePercent))
-                            .font(.title).monospacedDigit()
-                        Text(batteryStatus(power)).font(.caption).foregroundStyle(.secondary)
+                    .accessibilityElement(children: .combine)
+                    if let batteryHealth, batteryHealth.hasDetails {
+                        Divider()
+                        batteryHealthRows(batteryHealth)
                     }
-                    Spacer(minLength: 0)
                 }
                 .menuBarSection()
-                .accessibilityElement(children: .combine)
             } else {
                 ModuleHeader(module: module, value: pocketPowerSourceTitle(power?.source), subtitle: String(localized: "Pil yok")) {
                     EmptyView()
@@ -752,6 +866,19 @@ private struct PowerDetail: View {
                 }
                 .menuBarSection()
             }
+        }
+        // Read once per opening, off the main thread: the registry read takes a few milliseconds.
+        .task {
+            let read = readers.batteryHealth
+            batteryHealth = await Task.detached(priority: .utility) { read() }.value
+        }
+    }
+
+    /// Wear, the same figures as the Power page's battery health card.
+    @ViewBuilder private func batteryHealthRows(_ health: BatteryHealthSummary) -> some View {
+        VStack(spacing: PocketSpacing.xs + 1) {
+            if let percent = health.maximumCapacityPercent { InfoRow(title: "Maksimum kapasite", value: percentText(percent)) }
+            if let cycles = health.cycleText { InfoRow(title: "Döngü sayısı", value: cycles) }
         }
     }
 

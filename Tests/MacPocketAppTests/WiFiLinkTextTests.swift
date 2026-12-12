@@ -13,6 +13,13 @@ final class WiFiLinkTextTests: XCTestCase {
         XCTAssertEqual(link(rate: 866.7, bssid: nil).transmitRateText, "867 Mb/s")
     }
 
+    func testChannelNamesNumberBandAndWidth() {
+        XCTAssertEqual(link(rate: 1, bssid: nil).channelText, String(localized: "\(36) · \("5 GHz") · \(80) MHz"))
+        var unjoined = link(rate: 1, bssid: nil)
+        unjoined.channel = nil
+        XCTAssertEqual(unjoined.channelText, "—")
+    }
+
     func testAHiddenBSSIDSaysWhy() {
         XCTAssertEqual(link(rate: 1, bssid: nil).bssidText(canShowNames: false), String(localized: "Konum izni gerekir"))
         XCTAssertEqual(link(rate: 1, bssid: nil).bssidText(canShowNames: true), "—")
