@@ -26,7 +26,7 @@ struct AIUsageSettingsView: View {
         Group {
             if embedded {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Birden çok Claude, Codex ve Grok hesabını ayrı kotalarla takip et.")
+                    Text("Birden çok Claude, Codex, Grok ve Antigravity hesabını ayrı kotalarla takip et.")
                         .font(.callout).foregroundStyle(.secondary)
                     Button("Hesapları ve Kota Ayarlarını Aç") { openWindow(id: "ai-usage") }
                 }
@@ -311,6 +311,10 @@ private struct AIUsageAddAccountSheet: View {
                                 .pocketMenuPicker()
                         }.font(.caption)
                     }
+                } else if provider == .antigravity {
+                    Text("Antigravity oturumu Anahtar Zinciri’nden okunur; giriş Antigravity uygulamasında veya agy ile yapılır.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text(provider.loginHelp).font(.caption).foregroundStyle(.secondary)
                 } else {
                     pathPicker(directory: false)
                     Button("Geçerli CLI oturumunu kullan") {
@@ -383,6 +387,8 @@ private struct AIUsageAddAccountSheet: View {
                         ?? ClaudeProfileDiscovery.source(for: folder, home: profileHome, entries: entries)
                 }
             }
+        } else if provider == .antigravity {
+            source = .antigravityKeychain
         } else {
             guard !selectedPath.isEmpty else { error = String(localized: "Önce bu hesabın auth.json dosyasını seç."); return }
             source = provider == .codex ? .codexFile(path: selectedPath) : .grokFile(path: selectedPath)

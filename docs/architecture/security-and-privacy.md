@@ -12,7 +12,7 @@ is limited to the features listed below.
 | Speed test | Apple's test servers, through macOS's `networkQuality` | Probe traffic only |
 | Local network | Devices on the local network | Port probes and a request for each device's web page title; nothing goes to the internet |
 | Weather (menu bar) | The forecast provider the user picks: Visual Crossing, MET Norway or Open-Meteo without a key, or WeatherAPI.com, Pirate Weather, OpenWeather or Tomorrow.io with the user's own free API key | Coordinates of the selected city; the user's key goes only to that provider |
-| AI usage tracking | Provider usage endpoints (Claude, OpenAI/Codex, xAI/Grok) | The user's own access token, sent to that provider only |
+| AI usage tracking | Provider usage endpoints (Claude, OpenAI/Codex, xAI/Grok); for Antigravity, Google's token endpoint (`oauth2.googleapis.com/token`) and Cloud Code (`cloudcode-pa.googleapis.com/v1internal:loadCodeAssist`, `daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary`) | The user's own access token, sent to that provider only; for an expired Antigravity token, its refresh token and Antigravity's own OAuth client, sent to Google only ([ADR 0018](../decisions/0018-antigravity-quota-through-its-own-oauth-client.md)) |
 | Applications › Updater | The App Store lookup service (`itunes.apple.com`), the update feed each installed app declares (`SUFeedURL`), and Homebrew | Bundle identifiers of installed App Store apps and the chosen country; plain requests for the other apps' feeds; Homebrew contacts its own servers |
 
 Nothing else leaves the Mac. Clipboard history, window titles, file listings and
@@ -97,7 +97,7 @@ cannot remove, and a command shown with an administrator fallback, which asks on
 
 ## Credentials
 
-- AI usage tracking reads existing Claude Code, Codex and Grok sign-ins from the
+- AI usage tracking reads existing Claude Code, Codex, Grok and Antigravity sign-ins from the
   macOS Keychain or the tools' own credential files. MacPocket does not create
   accounts, copy tokens elsewhere or write any credential.
 - Accounts are found by folder names and Keychain attributes only; a credential is
@@ -105,7 +105,11 @@ cannot remove, and a command shown with an administrator fallback, which asks on
 - An expired Claude token is renewed by Claude Code itself: MacPocket runs that
   profile's `claude` once with a one-line reply, no user settings and no API keys
   in its environment ([ADR 0017](../decisions/0017-renewing-expired-claude-sessions.md)).
-- Tokens are held in memory for the request and are never logged.
+- An expired Antigravity token is renewed with the OAuth client found in the installed
+  Antigravity binary; the new access token stays in memory and the Keychain item is never
+  written ([ADR 0018](../decisions/0018-antigravity-quota-through-its-own-oauth-client.md)).
+- Tokens are held in memory only (for the request, or for a renewed Antigravity token until it
+  expires) and are never logged.
 - Release signing material (Developer ID certificate, notarization and Sparkle
   keys) exists only as CI secrets.
 

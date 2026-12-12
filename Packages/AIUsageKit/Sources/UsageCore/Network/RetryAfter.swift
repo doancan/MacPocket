@@ -1,7 +1,7 @@
 import Foundation
 
-enum RetryAfter {
-    static func seconds(from response: HTTPURLResponse, now: Date = Date()) -> TimeInterval {
+public enum RetryAfter {
+    public static func seconds(from response: HTTPURLResponse, now: Date = Date()) -> TimeInterval {
         guard let raw = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespaces) else { return 0 }
         if let seconds = wholeSeconds(raw) { return TimeInterval(seconds) }
         guard let date = httpDate(raw) else { return 0 }

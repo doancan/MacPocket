@@ -7,9 +7,11 @@ public enum AIUsageDiscovery {
     public static func signedInAccounts(home: URL = FileManager.default.homeDirectoryForCurrentUser,
                                         environment: [String: String] = ProcessInfo.processInfo.environment,
                                         claudeEntries: [ClaudeKeychainEntry],
+                                        antigravitySignedIn: Bool = false,
                                         username: String = NSUserName()) -> [AIUsageAccount] {
         claudeAccounts(home: home, environment: environment, entries: claudeEntries, username: username)
             + codexAccounts(home: home, environment: environment)
+            + (antigravitySignedIn ? [AIUsageAccount(name: "Antigravity", source: .antigravityKeychain)] : [])
     }
 
     /// The real lookup; the audit build with fixtures never looks at this Mac's sign-ins.
@@ -17,7 +19,8 @@ public enum AIUsageDiscovery {
         #if DEBUG
         if AIUsageFixtures.requested { return [] }
         #endif
-        return signedInAccounts(claudeEntries: AIUsageCredentials.claudeEntries())
+        return signedInAccounts(claudeEntries: AIUsageCredentials.claudeEntries(),
+                                antigravitySignedIn: AntigravityKeychainReader.isSignedIn())
     }
 
     static func claudeAccounts(home: URL, environment: [String: String], entries: [ClaudeKeychainEntry],
@@ -56,7 +59,7 @@ public enum AIUsageDiscovery {
         case .claudeProfile(let directory, let service):
             if let service { return entries.contains { $0.service == service } }
             return FileManager.default.fileExists(atPath: URL(fileURLWithPath: directory).appending(path: ".credentials.json").path)
-        case .codexFile, .grokFile:
+        case .codexFile, .grokFile, .antigravityKeychain:
             return true
         }
     }

@@ -2,29 +2,34 @@ import Foundation
 import UsageCore
 
 public enum AIUsageProvider: String, Codable, CaseIterable, Identifiable, Sendable {
-    case claude, codex, grok
+    case claude, codex, grok, antigravity
     public var id: String { rawValue }
     public var localizedTitle: String {
         switch self {
         case .claude: String(localized: "Claude")
         case .codex: String(localized: "Codex / ChatGPT")
         case .grok: String(localized: "Grok")
+        case .antigravity: String(localized: "Antigravity")
         }
     }
     public var shortName: String {
-        switch self { case .claude: String(localized: "Cl"); case .codex: String(localized: "Cdx"); case .grok: String(localized: "Gr") }
+        switch self {
+        case .claude: String(localized: "Cl"); case .codex: String(localized: "Cdx"); case .grok: String(localized: "Gr")
+        case .antigravity: String(localized: "Ag")
+        }
     }
     public var providerID: ProviderID {
-        switch self { case .claude: .claude; case .codex: .openai; case .grok: .xai }
+        switch self { case .claude: .claude; case .codex: .openai; case .grok: .xai; case .antigravity: .antigravity }
     }
     public var symbol: String {
-        switch self { case .claude: "sparkle"; case .codex: "terminal"; case .grok: "xmark" }
+        switch self { case .claude: "sparkle"; case .codex: "terminal"; case .grok: "xmark"; case .antigravity: "chevron.up.circle" }
     }
     public var loginHelp: String {
         switch self {
         case .claude: String(localized: "Claude Code’da bu profile giriş yap, sonra yenile.")
         case .codex: String(localized: "Bu hesabın CODEX_HOME klasöründe codex login çalıştır, sonra auth.json dosyasını seç.")
         case .grok: String(localized: "Bu hesabın Grok CLI oturumunu aç, sonra auth.json dosyasını seç.")
+        case .antigravity: String(localized: "Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap, sonra yenile.")
         }
     }
 }
@@ -34,15 +39,21 @@ public enum AIUsageSource: Codable, Equatable, Sendable {
     case claudeProfile(directory: String, service: String?)
     case codexFile(path: String)
     case grokFile(path: String)
+    /// Antigravity's single Google sign-in in the login Keychain (service "gemini", account "antigravity").
+    case antigravityKeychain
 
     public var provider: AIUsageProvider {
-        switch self { case .claudeKeychain, .claudeProfile: .claude; case .codexFile: .codex; case .grokFile: .grok }
+        switch self {
+        case .claudeKeychain, .claudeProfile: .claude; case .codexFile: .codex; case .grokFile: .grok
+        case .antigravityKeychain: .antigravity
+        }
     }
     public var location: String {
         switch self {
         case .claudeKeychain(let service, _): service
         case .claudeProfile(let directory, _): directory
         case .codexFile(let path), .grokFile(let path): path
+        case .antigravityKeychain: AntigravityCredential.keychainService
         }
     }
     public var identity: String {
@@ -51,6 +62,7 @@ public enum AIUsageSource: Codable, Equatable, Sendable {
         case .claudeProfile(let directory, _): "claude-profile:\(URL(fileURLWithPath: directory).standardizedFileURL.path)"
         case .codexFile(let path): "codex:\(URL(fileURLWithPath: path).standardizedFileURL.path)"
         case .grokFile(let path): "grok:\(URL(fileURLWithPath: path).standardizedFileURL.path)"
+        case .antigravityKeychain: "antigravity-keychain:\(AntigravityCredential.keychainService):\(AntigravityCredential.keychainAccount)"
         }
     }
     var cacheIdentity: String {
@@ -64,6 +76,7 @@ public enum AIUsageSource: Codable, Equatable, Sendable {
         case .claudeProfile(let directory, let service):
             Self.validPath(directory) && (service == nil || service!.hasPrefix("Claude Code-credentials"))
         case .codexFile(let path), .grokFile(let path): Self.validPath(path)
+        case .antigravityKeychain: true
         }
     }
     private static func validPath(_ path: String) -> Bool {
@@ -198,6 +211,13 @@ public enum AIUsageText {
             return String(localized: "Haftalık (\(model))")
         }
         if limit.id == "weekly_scoped" { return String(localized: "Modele özel haftalık") }
+        if limit.id.hasPrefix(AntigravityQuota.idPrefix) {
+            // The group name comes from the server, as Antigravity shows it (for example "Claude and GPT models").
+            let group = limit.label
+            if limit.id.hasPrefix(AntigravityQuota.idPrefix + "5h#") { return String(localized: "Oturum (\(group))") }
+            if limit.id.hasPrefix(AntigravityQuota.idPrefix + "weekly#") { return String(localized: "Haftalık (\(group))") }
+            return String(localized: "Diğer limit (\(group))")
+        }
         return String(localized: "Diğer limit")
     }
     public static func status(_ snapshot: UsageSnapshot?) -> String {
