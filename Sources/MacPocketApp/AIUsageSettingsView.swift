@@ -16,17 +16,19 @@ struct AIUsageSettingsView: View {
     @FocusState private var editingName: AIUsageAccount.ID?
     @Environment(\.openWindow) private var openWindow
 
-    init(embedded: Bool = false, service: AIUsageService = .shared, initiallyAdding: Bool = false) {
+    init(embedded: Bool = false, service: AIUsageService = .shared, initiallyAdding: Bool = false,
+         page: AIUsageWorkspacePage = .overview) {
         self.embedded = embedded
         self.service = service
         _adding = State(initialValue: initiallyAdding)
+        _page = State(initialValue: page)
     }
 
     var body: some View {
         Group {
             if embedded {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Birden çok Claude, Codex, Grok ve Antigravity hesabını ayrı kotalarla takip et.")
+                    Text("Birden çok Claude, Codex, Grok, Antigravity ve GLM hesabını ayrı kotalarla takip et.")
                         .font(.callout).foregroundStyle(.secondary)
                     Button("Hesapları ve Kota Ayarlarını Aç") { openWindow(id: "ai-usage") }
                 }
@@ -49,7 +51,7 @@ struct AIUsageSettingsView: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("AI Kotaları").font(.system(size: 25, weight: .semibold))
+                    Text("AI Kullanımı").font(.system(size: 25, weight: .semibold))
                     Text("Hesapların ve limitlerin, tek bakışta.").font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -181,6 +183,8 @@ struct AIUsageSettingsView: View {
                 let percent = AIUsageService.percent(service.settings.critical)
                 Text("Kritik: kullanılan \(percent)")
             }
+            Toggle("Kritik kota sıfırlanınca bildir", isOn: setting(\.resetAlertsEnabled))
+                .disabled(!service.settings.alertsEnabled)
             Text("Bildirimler her hesap ve kota dönemi için ayrı takip edilir.").font(.caption).foregroundStyle(.secondary)
         } header: { Text("Uyarılar") }
 
@@ -238,10 +242,18 @@ struct AIUsageSettingsView: View {
                 Button { removing = account } label: { Label("Hesap Takibini Kaldır", systemImage: "minus.circle") }
                     .labelStyle(.iconOnly).buttonStyle(.borderless)
             }
-            HStack {
-                Text(AIUsageText.status(service.snapshot(for: account))).font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline) {
+                let snapshot = service.snapshot(for: account)
+                Label {
+                    Text(AIUsageText.status(snapshot)).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: AIUsagePalette.symbol(snapshot))
+                        .foregroundStyle(AIUsageText.needsAttention(snapshot) ? AIUsagePalette.paceWarning : AIUsagePalette.secondaryText)
+                }
+                .font(.caption).foregroundStyle(AIUsagePalette.secondaryText)
                 Spacer()
-                if case .claudeProfile = account.source {
+                // Signing in again only helps an account whose session is missing or could not be renewed.
+                if case .claudeProfile = account.source, AIUsageText.needsAttention(snapshot) || snapshot == nil {
                     Button("Profile Giriş Yap") {
                         do { try AIUsageIntegration.shared.beginClaudeLogin(account) }
                         catch { self.error = String(localized: "Giriş penceresi açılamadı. Claude Code’un kurulu olduğunu kontrol et.") }
@@ -261,17 +273,24 @@ struct AIUsageSettingsView: View {
     }
 }
 
-private struct AIUsageAddAccountSheet: View {
+struct AIUsageAddAccountSheet: View {
     @ObservedObject var service: AIUsageService
     @Environment(\.dismiss) private var dismiss
-    @State private var provider = AIUsageProvider.claude
+    @State private var provider: AIUsageProvider
     @State private var name = ""
     @State private var newProfile = false
     @State private var selectedPath = ""
     @State private var keychainID = ""
+    @State private var apiKey = ""
+    @State private var region = ZAIRegion.global
     @State private var entries: [ClaudeKeychainEntry] = []
     @State private var error: String?
     @State private var newID = UUID()
+
+    init(service: AIUsageService, provider: AIUsageProvider = .claude) {
+        self.service = service
+        _provider = State(initialValue: provider)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -314,6 +333,13 @@ private struct AIUsageAddAccountSheet: View {
                 } else if provider == .antigravity {
                     Text("Antigravity oturumu Anahtar Zinciri’nden okunur; giriş Antigravity uygulamasında veya agy ile yapılır.")
                         .font(.caption).foregroundStyle(.secondary)
+                } else if provider == .glm {
+                    SecureField("API anahtarı", text: $apiKey)
+                    Picker("Bölge", selection: $region) {
+                        Text("Uluslararası (api.z.ai)").tag(ZAIRegion.global)
+                        Text("Çin (open.bigmodel.cn)").tag(ZAIRegion.china)
+                    }
+                        .pocketMenuPicker()
                     Text(provider.loginHelp).font(.caption).foregroundStyle(.secondary)
                 } else {
                     pathPicker(directory: false)
@@ -330,12 +356,13 @@ private struct AIUsageAddAccountSheet: View {
                 Button("Vazgeç", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(provider == .claude && newProfile ? "Ekle ve Giriş Yap" : "Hesabı Ekle") { add() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              || provider == .glm && apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(24).frame(width: 600)
         .onAppear { entries = AIUsageCredentials.claudeEntries() }
-        .onChange(of: provider) { _, _ in selectedPath = ""; keychainID = ""; error = nil }
+        .onChange(of: provider) { _, _ in selectedPath = ""; keychainID = ""; apiKey = ""; error = nil }
         .onChange(of: selectedPath) { _, _ in keychainID = ""; error = nil }
     }
 
@@ -362,6 +389,7 @@ private struct AIUsageAddAccountSheet: View {
         }
     }
     private func add() {
+        if provider == .glm { return addKeyed() }
         let source: AIUsageSource
         if provider == .claude {
             if newProfile {
@@ -402,9 +430,30 @@ private struct AIUsageAddAccountSheet: View {
         }
         dismiss()
     }
+
+    private func addKeyed() {
+        guard let key = AIUsageKeyStore.validated(apiKey) else {
+            error = String(localized: "Geçerli bir API anahtarı gir: boşluk içermeyen tek bir değer.")
+            return
+        }
+        let account = AIUsageAccount(id: newID, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                                     source: .zaiKey(reference: newID, region: region))
+        do {
+            guard try service.add(account, key: key) else {
+                error = String(localized: "Bu oturum kaynağı zaten ekli veya hesap bilgileri geçersiz.")
+                return
+            }
+        } catch {
+            self.error = String(localized: "API anahtarı Anahtar Zinciri’ne kaydedilemedi.")
+            return
+        }
+        apiKey = ""
+        AIUsageIntegration.shared.enableMenuBar()
+        dismiss()
+    }
 }
 
-private enum AIUsageWorkspacePage: String, CaseIterable, Identifiable {
+enum AIUsageWorkspacePage: String, CaseIterable, Identifiable {
     case overview, accounts, settings
     var id: String { rawValue }
     var title: String {

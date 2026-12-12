@@ -34,9 +34,10 @@ public struct UsageSnapshot: Codable, Sendable, Equatable {
     }
 
     /// The limit that decides whether the provider can be used: the most-used provider-wide limit.
-    /// Per-model limits (`weekly_scoped#…`) block only one model, so they count only when alone.
+    /// Per-model limits (`weekly_scoped#…`) block only one model, and the monthly tool-call limit only tools, so
+    /// they count only when alone.
     public var headlineLimit: UsageLimit? {
-        let providerWide = limits.filter { !$0.id.hasPrefix("weekly_scoped") }
+        let providerWide = limits.filter { !$0.id.hasPrefix("weekly_scoped") && $0.id != "tools_monthly" }
         return (providerWide.isEmpty ? limits : providerWide).max(by: { $0.percentUsed < $1.percentUsed })
     }
 

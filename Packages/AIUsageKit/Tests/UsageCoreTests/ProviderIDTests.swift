@@ -6,10 +6,11 @@ final class ProviderIDTests: XCTestCase {
         XCTAssertEqual(ProviderID.displayOrder, [.claude, .openai, .xai])
     }
 
-    func testOnlyXAIIsOffByDefault() {
+    func testOnlyCLISignInsAreOnByDefault() {
         XCTAssertTrue(ProviderID.claude.isEnabledByDefault)
         XCTAssertTrue(ProviderID.openai.isEnabledByDefault)
         XCTAssertFalse(ProviderID.xai.isEnabledByDefault)
+        XCTAssertFalse(ProviderID.zai.isEnabledByDefault)
     }
 
     func testDisplayNames() {

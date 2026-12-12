@@ -60,7 +60,7 @@ enum AIUsageRuntimeAudit {
         record("settingsSceneActionCaptured", AIUsageIntegration.shared.openSettingsWindow != nil)
         AIUsageIntegration.shared.openSettingsWindow?()
         try? await Task.sleep(for: .milliseconds(500))
-        let actualSettings = NSApp.windows.first { $0.isVisible && $0.title == String(localized: "AI Kotaları") }
+        let actualSettings = NSApp.windows.first { $0.isVisible && $0.title == String(localized: "AI Kullanımı") }
         record("actualSwiftUISettingsSceneOpens", actualSettings != nil)
         actualSettings?.performClose(nil)
         for width in [620, 800] {
@@ -128,7 +128,7 @@ enum AIUsageRuntimeAudit {
         service.setSettings(settings)
         AIUsageIntegration.shared.configure(preferences: MenuBarSettingsStore.shared.preferences)
         try? await Task.sleep(for: .milliseconds(500))
-        if let panel = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel && $0.title == String(localized: "AI Kotaları") }) {
+        if let panel = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel && $0.title == String(localized: "AI Kullanımı") }) {
             record("verticalStripNarrow", panel.frame.width <= 110)
             record("verticalFloatingScreenshot", await snapshot(panel, to: URL(fileURLWithPath: prefix + "-floating-vertical.png")))
             settings.floatingHorizontal = true
@@ -180,7 +180,7 @@ enum AIUsageRuntimeAudit {
     private static func makeWindow<Content: View>(_ content: Content, size: NSSize) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.title = String(localized: "AI Kotaları")
+        window.title = String(localized: "AI Kullanımı")
         window.contentView = NSHostingView(rootView: content.pocketAppearanceRoot(rebuildsOnTokenChange: false))
         window.center()
         window.makeKeyAndOrderFront(nil)

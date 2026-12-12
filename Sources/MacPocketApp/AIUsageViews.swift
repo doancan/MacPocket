@@ -24,17 +24,18 @@ struct AIUsageDetailView: View {
                     .font(.callout).foregroundStyle(.secondary)
             } else {
                 ScrollView {
-                    VStack(spacing: 12) {
-                        ForEach(Array(service.enabledAccounts.enumerated()), id: \.element.id) { index, account in
-                            if index > 0 { Divider() }
+                    // One card per account, as the other panel tabs group their readings.
+                    VStack(spacing: PocketSpacing.s) {
+                        ForEach(service.enabledAccounts) { account in
                             AIUsageAccountQuotaView(account: account, snapshot: service.snapshot(for: account), settings: service.settings,
                                 refreshing: service.refreshing.contains(account.id), dense: true)
+                                .menuBarSection()
                         }
                     }
                 }.frame(maxHeight: 440)
             }
-            if !service.active { Button("AI kota takibini etkinleştir") { AIUsageIntegration.shared.enableMenuBar() } }
-            if let error = service.storageError { Text(error).font(.caption).foregroundStyle(.orange) }
+            if !service.active { Button("AI kullanım takibini etkinleştir") { AIUsageIntegration.shared.enableMenuBar() } }
+            if let error = service.storageError { AIUsageNoticeLabel(text: error) }
             HStack {
                 Text("Yüzen panel").font(.caption).foregroundStyle(.secondary)
                 Spacer()
@@ -80,7 +81,7 @@ struct AIUsageEmptyView: View {
                 ForEach(AIUsageProvider.allCases) { AIUsageProviderIcon(provider: $0, size: 26) }
             }.padding(.bottom, 4)
             Text("Kotanı tek bakışta gör.").font(.title3.weight(.semibold))
-            Text("Claude, Codex, Grok ve Antigravity hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle.")
+            Text("Claude, Codex, Grok, Antigravity ve GLM hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle.")
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Button("İlk Hesabı Ekle", systemImage: "plus", action: onAdd).buttonStyle(.borderedProminent)
         }.padding(24).frame(maxWidth: 400)
@@ -98,7 +99,7 @@ struct AIUsageAccountQuotaView: View {
         guard snapshot?.status == .ok, let used = snapshot?.headlineLimit?.percentUsed, used.isFinite else { return nil }
         if used >= 100 { return ("Kota doldu", "exclamationmark.circle.fill", .red) }
         if used >= settings.critical { return ("Az kota kaldı", "exclamationmark.circle.fill", .red) }
-        if used >= settings.warning { return ("Kota azalıyor", "exclamationmark.triangle.fill", .orange) }
+        if used >= settings.warning { return ("Kota azalıyor", "exclamationmark.triangle.fill", AIUsagePalette.paceWarning) }
         return nil
     }
 
@@ -117,7 +118,9 @@ struct AIUsageAccountQuotaView: View {
                                 .help(String(localized: "Son veri: \(date.formatted(date: .abbreviated, time: .shortened))"))
                         }
                     }.font(.system(size: 11)).foregroundStyle(AIUsagePalette.secondaryText)
-                }.layoutPriority(1)
+                }
+                .layoutPriority(1)
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: 4)
                 if refreshing {
                     ProgressView().controlSize(.small).accessibilityLabel("Kotalar yenileniyor")
@@ -134,8 +137,10 @@ struct AIUsageAccountQuotaView: View {
                 }
             }
             if let snapshot, !snapshot.limits.isEmpty {
-                let shared = snapshot.limits.filter { !$0.id.hasPrefix("weekly_scoped") }
-                let scoped = snapshot.limits.filter { $0.id.hasPrefix("weekly_scoped") }
+                // Limits of one model or of tool calls take a full row under the provider-wide pair.
+                let isNarrow: (UsageLimit) -> Bool = { $0.id.hasPrefix("weekly_scoped") || $0.id == "tools_monthly" }
+                let shared = snapshot.limits.filter { !isNarrow($0) }
+                let scoped = snapshot.limits.filter(isNarrow)
                 LazyVGrid(columns: shared.count == 1 ? [GridItem(.flexible())] :
                           [GridItem(.flexible(), spacing: dense ? 20 : 28, alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)],
                           alignment: .leading, spacing: dense ? 14 : 18) {
@@ -143,7 +148,9 @@ struct AIUsageAccountQuotaView: View {
                 }
                 ForEach(scoped) { limit in lane(limit) }
             }
-            if snapshot?.status != .ok || snapshot?.limits.isEmpty == true {
+            if AIUsageText.needsAttention(snapshot) {
+                AIUsageNoticeLabel(text: AIUsageText.status(snapshot), symbol: AIUsagePalette.symbol(snapshot))
+            } else if snapshot?.status != .ok || snapshot?.limits.isEmpty == true {
                 Label(AIUsageText.status(snapshot), systemImage: AIUsagePalette.symbol(snapshot))
                     .font(.system(size: 12)).foregroundStyle(AIUsagePalette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -166,12 +173,21 @@ struct AIUsageAccountQuotaView: View {
             }
             AIUsageBar(percent: settings.mode.percent(limit.percentUsed), color: tint)
                 .opacity(snapshot?.status == .ok ? 1 : 0.45)
-            if let reset = limit.resetsAt { AIUsageResetLabel(date: reset) }
+            AIUsageResetLabel(limit: limit, measuredAt: snapshot?.status == .ok ? snapshot?.fetchedAt : nil)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("\(AIUsageText.limitTitle(limit)): \(AIUsageService.percent(settings.mode.percent(limit.percentUsed))) · \(settings.mode.localizedTitle)"))
-        .accessibilityValue(limit.resetsAt.map { String(localized: "Sıfırlanma: \($0.formatted(date: .abbreviated, time: .shortened))") } ?? "")
+        .accessibilityValue(accessibilityValue(limit))
+    }
+}
+
+extension AIUsageAccountQuotaView {
+    /// The reset time and the pace, which the combined lane would otherwise read only as its label.
+    fileprivate func accessibilityValue(_ limit: UsageLimit, now: Date = .now) -> String {
+        let reset = limit.resetsAt.map { String(localized: "Sıfırlanma: \($0.formatted(date: .abbreviated, time: .shortened))") }
+        let pace = AIUsagePaceText(limit: limit, measuredAt: snapshot?.status == .ok ? snapshot?.fetchedAt : nil, now: now)?.text
+        return [reset, pace].compactMap { $0 }.joined(separator: ". ")
     }
 }
 

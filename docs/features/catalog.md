@@ -11,7 +11,7 @@ source of truth for behavior is the code and its tests; this page is the map.
 | System monitor | Tabs: Overview (memory and swap with cache cleaning, disk, thermal state, sensors), Compute (CPU and GPU history, load per core, GPU and Metal counters), Task Manager (moved here from Tools; groups processes by application, shows memory growth). Network, uptime | – |
 | Sensors and fans | Hottest-sensor trend; fan profiles with automatic hand-back to macOS | Helper (root, one-time install) |
 | Power center | Power source, battery health and details, power schedule | – |
-| Menu bar | Combined or separate CPU, GPU, RAM, disk, network (ping, Wi-Fi, VPN), power and sensor items; drag-and-drop editor, per-module thresholds; icons-only mode (items and panel tabs), a custom grouped symbol, and panel options (tab style, height, opening tab, visible tabs). Modules whose page has its own alert level (AI quotas, Bluetooth batteries) take their colors from it. Bluetooth batteries live entirely in the Stats Bar: battery levels of connected accessories (including Logitech HID++ devices and AirPods left, right and case), the lowest or a chosen accessory in the menu bar with a charging bolt, per-accessory hiding, and the low-battery alert and its threshold. Popovers add detail beside the item: the Power popover shows battery maximum capacity and cycle count on laptops; the Network popover shows the Wi-Fi network name (with Location access), channel, band and link rate, and, when turned on, the public IP address from api.ipify.org; the Disk popover lists the processes reading and writing the most (the user's own processes: macOS withholds system processes' disk use). Settings › Monitoring can send a notification, at most once an hour, when the hottest sensor (or the Power item's sensor, when it shows a temperature) reaches the critical temperature | Input Monitoring (Bluetooth: Logitech only) |
+| Menu bar | Combined or separate CPU, GPU, RAM, disk, network (ping, Wi-Fi, VPN), power and sensor items; drag-and-drop editor, per-module thresholds; icons-only mode (items and panel tabs), a custom grouped symbol, and panel options (tab style, height, opening tab, visible tabs). Modules whose page has its own alert level (AI usage, Bluetooth batteries) take their colors from it. Bluetooth batteries live entirely in the Stats Bar: battery levels of connected accessories (including Logitech HID++ devices and AirPods left, right and case), the lowest or a chosen accessory in the menu bar with a charging bolt, per-accessory hiding, and the low-battery alert and its threshold. Popovers add detail beside the item: the Power popover shows battery maximum capacity and cycle count on laptops; the Network popover shows the Wi-Fi network name (with Location access), channel, band and link rate, and, when turned on, the public IP address from api.ipify.org; the Disk popover lists the processes reading and writing the most (the user's own processes: macOS withholds system processes' disk use). Settings › Monitoring can send a notification, at most once an hour, when the hottest sensor (or the Power item's sensor, when it shows a temperature) reaches the critical temperature | Input Monitoring (Bluetooth: Logitech only) |
 | Menu bar organizer | Three groups per app: visible, hidden (shown while expanded) and always hidden (only opened from MacPocket's list). An optional control item (eye, ellipsis, chevron or dot symbol, hidden-icon count) toggles on click and lists every item on right click; a global shortcut, "Show All Temporarily" and the menu bar panel's list work without it. Revealed icons hide again after 5 s to 1 min (or never), the collapsed choice survives relaunch, and opening a hidden item reveals it only for that delay. Items are reordered on the real menu bar (drag, move buttons, VoiceOver actions) by a synthetic ⌘-drag that restores the pointer and checks the result. Limits: hiding is per app; Apple items and MacPocket can't be hidden; while any app is hidden macOS also hides some system indicators (Focus, Live Activities) | Accessibility |
 | Weather | Temperature and forecast panel in the menu bar | – |
 | Keep awake | Prevent sleep manually or conditionally (power source, apps, schedule). The Power page and the menu bar share one control: the same durations, and a display choice that applies to the running session, "until a time of day", battery protection, a menu bar item with a choice of symbol and right-click toggle, and optionally resuming the last session (same settings, the time left) after a quit or restart | – |
@@ -86,15 +86,18 @@ QR / Wi-Fi QR with PNG export.
 
 ## AI usage tracking
 
-Tracks session and weekly quotas for Claude, Codex/ChatGPT, Grok and Antigravity accounts, with
-several accounts per provider, menu bar indicators, a floating panel and threshold
-alerts. MacPocket reads sign-ins that the provider CLIs already created (Keychain or
+Tracks session and weekly quotas for Claude, Codex/ChatGPT, Grok, Antigravity and GLM (Z.ai
+coding plan) accounts, with several accounts per provider, menu bar indicators, a floating
+panel, threshold alerts and an optional notice when a critical limit resets. Each limit
+shows the time until it resets and whether the average pace so far lasts until then. MacPocket reads sign-ins that the provider CLIs already created (Keychain or
 their credential files) and sends the token only to that provider's usage endpoint.
 Each Claude profile uses its own configuration directory. Signed-in Claude profiles and
 Codex homes are added automatically, and an expired Claude session is renewed by running
 that profile's Claude Code once ([ADR 0017](../decisions/0017-renewing-expired-claude-sessions.md)). A signed-in
 Antigravity account is added too; its 5-hour and weekly limits per model group are read with Antigravity's own
-sign-in, renewed in memory when expired ([ADR 0018](../decisions/0018-antigravity-quota-through-its-own-oauth-client.md)). See
+sign-in, renewed in memory when expired ([ADR 0018](../decisions/0018-antigravity-quota-through-its-own-oauth-client.md)). A GLM
+account uses an API key the user enters, kept in the Keychain
+([ADR 0019](../decisions/0019-storing-ai-usage-api-keys-in-the-keychain.md)). See
 [Security and privacy](../architecture/security-and-privacy.md).
 
 ## Known limits

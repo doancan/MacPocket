@@ -90,11 +90,20 @@ final class AIUsageIntegration: NSObject {
     private func post(_ notices: [AIUsageNotice]) {
         for notice in notices {
             let content = UNMutableNotificationContent()
-            content.title = notice.level == .critical ? String(localized: "AI kotası kritik seviyede") : String(localized: "AI kota uyarısı")
             let percent = AIUsageService.percent(notice.limit.percentUsed)
             let label = AIUsageText.limitTitle(notice.limit)
-            content.body = String(localized: "\(notice.accountName): \(label) kotasının \(percent) kullanıldı.")
-            let request = UNNotificationRequest(identifier: "MacPocket.aiUsage.\(notice.accountID).\(notice.limit.id).\(notice.level.rawValue)", content: content, trigger: nil)
+            let kind: String
+            switch notice.kind {
+            case .threshold(let level):
+                content.title = level == .critical ? String(localized: "AI kotası kritik seviyede") : String(localized: "AI kota uyarısı")
+                content.body = String(localized: "\(notice.accountName): \(label) kotasının \(percent) kullanıldı.")
+                kind = level.rawValue
+            case .reset:
+                content.title = String(localized: "AI kotası sıfırlandı")
+                content.body = String(localized: "\(notice.accountName): \(label) kotası yeniden kullanılabilir; şu an \(percent) kullanıldı.")
+                kind = "reset"
+            }
+            let request = UNNotificationRequest(identifier: "MacPocket.aiUsage.\(notice.accountID).\(notice.limit.id).\(kind)", content: content, trigger: nil)
             UNUserNotificationCenter.current().add(request) { _ in }
         }
     }
@@ -117,7 +126,7 @@ private final class AIUsageFloatingPanel: NSObject, NSWindowDelegate {
         panel = AIUsagePanelWindow(contentRect: NSRect(x: 0, y: 0, width: 280, height: 260),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
-        panel.title = String(localized: "AI Kotaları")
+        panel.title = String(localized: "AI Kullanımı")
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true

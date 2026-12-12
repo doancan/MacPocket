@@ -2,7 +2,8 @@ import Foundation
 
 /// Finds the accounts the provider CLIs on this Mac are already signed in to, so they can be tracked without
 /// any setup. A folder counts only with proof of a sign-in (its Keychain entry or credential file); a folder that
-/// merely looks like a profile is never added. Reads names and attributes only, never a credential.
+/// merely looks like a profile is never added, nor is one whose settings send Claude Code to Z.ai. Reads names,
+/// attributes and that one setting only, never a credential.
 public enum AIUsageDiscovery {
     public static func signedInAccounts(home: URL = FileManager.default.homeDirectoryForCurrentUser,
                                         environment: [String: String] = ProcessInfo.processInfo.environment,
@@ -26,6 +27,7 @@ public enum AIUsageDiscovery {
     static func claudeAccounts(home: URL, environment: [String: String], entries: [ClaudeKeychainEntry],
                                username: String) -> [AIUsageAccount] {
         ClaudeProfileDiscovery.find(home: home, environment: environment).folders.compactMap { folder in
+            guard !ClaudeProfileRouting.routesToOtherProvider(folder.directory) else { return nil }
             let source = ClaudeProfileDiscovery.source(for: folder.directory, home: home, entries: entries, username: username)
             guard isSignedIn(source, entries: entries) else { return nil }
             let name = folder.isDefault ? "Claude" : label("Claude", folder: folder.directory, prefix: ".claude")
@@ -59,7 +61,7 @@ public enum AIUsageDiscovery {
         case .claudeProfile(let directory, let service):
             if let service { return entries.contains { $0.service == service } }
             return FileManager.default.fileExists(atPath: URL(fileURLWithPath: directory).appending(path: ".credentials.json").path)
-        case .codexFile, .grokFile, .antigravityKeychain:
+        case .codexFile, .grokFile, .antigravityKeychain, .zaiKey:
             return true
         }
     }

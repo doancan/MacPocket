@@ -158,3 +158,8 @@ struct StubGrokAuthReader: GrokAuthReader, @unchecked Sendable {
     let result: Result<GrokAuth, Error>
     func readGrokAuth() throws -> GrokAuth { try result.get() }
 }
+
+struct StubZAIKeyReader: ZAIKeyReader, @unchecked Sendable {
+    let result: Result<String, Error>
+    func readZAIKey() throws -> String { try result.get() }
+}

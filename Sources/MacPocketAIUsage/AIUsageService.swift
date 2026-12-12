@@ -4,11 +4,17 @@ import MacPocketCore
 import UsageCore
 import MacPocketShared
 
-public struct AIUsageNotice: Sendable {
+public struct AIUsageNotice: Sendable, Equatable {
+    public enum Kind: Sendable, Equatable {
+        /// The limit crossed the warning or critical threshold.
+        case threshold(AlertLevel)
+        /// The limit had reached the critical threshold and has reset since.
+        case reset
+    }
     public let accountID: UUID
     public let accountName: String
     public let limit: UsageLimit
-    public let level: AlertLevel
+    public let kind: Kind
 }
 
 /// Each account has its own board, request timestamps, backoff and alert window. ProviderID alone
@@ -35,6 +41,7 @@ public final class AIUsageService: ObservableObject {
     private let cacheURL: URL?
     private let factory: ProviderFactory
     private let discover: Discoverer
+    private let secrets: any AIUsageSecrets
     private var lastDiscovery: Date?
     private var providers: [UUID: any UsageProvider] = [:]
     private var attempts: [UUID: Date] = [:]
@@ -49,8 +56,10 @@ public final class AIUsageService: ObservableObject {
                 cacheURL: URL? = FileManager.default.homeDirectoryForCurrentUser.appending(path: PocketIdentity.supportPathInHome)
                     .appending(path: "AIUsage/accounts.json"),
                 factory: @escaping ProviderFactory = { AIUsageProviderFactory.make($0, settings: $1) },
-                discover: @escaping Discoverer = { [] }) {
+                discover: @escaping Discoverer = { [] },
+                secrets: any AIUsageSecrets = AIUsageKeyStore()) {
         self.defaults = defaults
+        self.secrets = secrets
         self.cacheURL = cacheURL
         self.discover = discover
         self.factory = factory
@@ -94,10 +103,23 @@ public final class AIUsageService: ObservableObject {
     }
 
     public func add(_ account: AIUsageAccount) -> Bool {
-        guard account.source.isValid, !account.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              settings.accounts.count < AIUsageSettings.accountLimit,
-              !settings.accounts.contains(where: { $0.source.identity == account.source.identity || $0.id == account.id }) else { return false }
+        guard canAdd(account) else { return false }
         setSettings(settings.adding(account))
+        return true
+    }
+
+    private func canAdd(_ account: AIUsageAccount) -> Bool {
+        account.source.isValid && !account.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && settings.accounts.count < AIUsageSettings.accountLimit
+            && !settings.accounts.contains { $0.source.identity == account.source.identity || $0.id == account.id }
+    }
+
+    /// Adds an account whose API key the user typed in. Nothing is stored for an account that cannot be added, so an
+    /// existing account's key is never overwritten, and a key whose account then fails to save is taken out again.
+    public func add(_ account: AIUsageAccount, key: String) throws -> Bool {
+        guard case .zaiKey(let reference, _) = account.source, canAdd(account) else { return false }
+        try secrets.save(key, for: reference)
+        guard add(account) else { secrets.delete(reference); return false }
         return true
     }
 
@@ -111,7 +133,9 @@ public final class AIUsageService: ObservableObject {
     }
 
     public func remove(_ id: UUID) {
+        let source = settings.accounts.first { $0.id == id }?.source
         setSettings(settings.removing(id))
+        if case .zaiKey(let reference, _) = source { secrets.delete(reference) }
     }
 
     private func reloadSettings() {
@@ -211,7 +235,7 @@ public final class AIUsageService: ObservableObject {
             }
             guard let self, !Task.isCancelled, self.active, self.generation == currentGeneration else { return }
             for (id, board) in results { self.boards[id] = board }
-            self.evaluateAlerts(results.map(\.0))
+            self.evaluateAlerts(results.map(\.0), now: now)
             self.persist()
             if self.inFlightID == token { self.inFlight = nil; self.inFlightID = nil; self.refreshing = [] }
         }
@@ -219,18 +243,24 @@ public final class AIUsageService: ObservableObject {
         await task.value
     }
 
-    private func evaluateAlerts(_ ids: [UUID]) {
+    private func evaluateAlerts(_ ids: [UUID], now: Date) {
         guard settings.alertsEnabled else { return }
         var notices: [AIUsageNotice] = []
         for account in enabledAccounts where ids.contains(account.id) {
             guard let snapshot = snapshot(for: account), snapshot.status == .ok else { continue }
             var state = alertStates[account.id] ?? NotificationState()
+            // Before the thresholds: a new window that is critical again replaces the flag this reads.
+            if settings.resetAlertsEnabled {
+                notices += AIUsageResetEvaluator.evaluate(snapshot, state: &state, critical: settings.critical, now: now).map {
+                    AIUsageNotice(accountID: account.id, accountName: account.name, limit: $0, kind: .reset)
+                }
+            }
             let crossed = ThresholdEvaluator.evaluate(snapshot, state: &state, warning: settings.warning, critical: settings.critical)
             alertStates[account.id] = state
             // Critical supersedes warning when a reading crosses both at once.
             let criticalIDs = Set(crossed.filter { $0.level == .critical }.map { $0.limit.id })
             notices += crossed.filter { $0.level == .critical || !criticalIDs.contains($0.limit.id) }.map {
-                AIUsageNotice(accountID: account.id, accountName: account.name, limit: $0.limit, level: $0.level)
+                AIUsageNotice(accountID: account.id, accountName: account.name, limit: $0.limit, kind: .threshold($0.level))
             }
         }
         if !notices.isEmpty { onAlerts?(notices) }
@@ -262,14 +292,14 @@ public final class AIUsageService: ObservableObject {
         }
         let suffix = accounts.count > 3 ? " +\(accounts.count - 3)" : ""
         let used = accounts.compactMap { snapshot(for: $0)?.headlineLimit?.percentUsed }.max()
-        let text = pieces.isEmpty ? String(localized: "AI Kotaları") : pieces.map(\.0).joined(separator: " · ") + suffix
+        let text = pieces.isEmpty ? String(localized: "AI Kullanımı") : pieces.map(\.0).joined(separator: " · ") + suffix
         let descriptions = enabledAccounts.map { account in
             let quota = snapshot(for: account)?.headlineLimit.map { Self.percent(settings.mode.percent($0.percentUsed)) }
             return account.name + ": " + (quota ?? AIUsageText.status(snapshot(for: account)))
         }
         return MenuBarReading(lines: [text], reserve: [pieces.isEmpty ? text : pieces.map(\.1).joined(separator: " · ") + suffix],
             fraction: used.map { min(1, max(0, $0 / 100)) }, magnitude: used,
-            accessibility: String(localized: "AI Kotaları") + ": " + descriptions.joined(separator: "; "), thresholdValue: used)
+            accessibility: String(localized: "AI Kullanımı") + ": " + descriptions.joined(separator: "; "), thresholdValue: used)
     }
 
     public static func percent(_ value: Double) -> String {

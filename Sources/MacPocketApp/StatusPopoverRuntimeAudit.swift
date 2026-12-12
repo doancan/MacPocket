@@ -163,7 +163,7 @@ import SwiftUI
             }
             let controller = NSViewController()
             controller.representedObject = key
-            let label = NSTextField(labelWithString: key == "weather" ? String(localized: "Hava Durumu") : key == "ai" ? String(localized: "AI Kotaları") : String(localized: "Sistem durumu"))
+            let label = NSTextField(labelWithString: key == "weather" ? String(localized: "Hava Durumu") : key == "ai" ? String(localized: "AI Kullanımı") : String(localized: "Sistem durumu"))
             label.frame = NSRect(x: 20, y: 40, width: 260, height: 30)
             controller.view = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: key == "weather" ? 220 : 120))
             controller.view.addSubview(label)

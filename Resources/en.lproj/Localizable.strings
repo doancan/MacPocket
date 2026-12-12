@@ -3503,11 +3503,36 @@
 "60 dakika" = "60 minutes";
 "AI Hesabı Ekle" = "Add AI Account";
 "AI Hesapları" = "AI Accounts";
-"AI Kotaları" = "AI Quotas";
-"AI kota takibini etkinleştir" = "Enable AI quota tracking";
+"AI Kullanımı" = "AI Usage";
+"AI kullanım takibini etkinleştir" = "Enable AI usage tracking";
 "AI kota uyarısı" = "AI quota warning";
-"AI kotaları: hesap ekle" = "AI quotas: add an account";
+"AI kullanımı: hesap ekle" = "AI usage: add an account";
 "AI kotası kritik seviyede" = "AI quota is critical";
+"AI kotası sıfırlandı" = "AI quota reset";
+"GLM (Z.ai)" = "GLM (Z.ai)";
+"GLM" = "GLM";
+"Z.ai hesabındaki API anahtarını gir. Anahtar yalnız bu Mac’in Anahtar Zinciri’nde saklanır." = "Enter the API key from your Z.ai account. The key is kept only in this Mac’s Keychain.";
+"API anahtarı kabul edilmedi. Hesabı kaldırıp geçerli bir anahtarla yeniden ekle." = "The API key was not accepted. Remove the account and add it again with a valid key.";
+"Z.ai isteği reddetti. Anahtarın bir GLM Coding planına ait olduğunu kontrol et." = "Z.ai refused the request. Check that the key belongs to a GLM Coding plan.";
+"Z.ai bu anahtar için kota verisi döndürmedi." = "Z.ai returned no quota data for this key.";
+"Giriş gerekli: Claude Code’da bu profille /login çalıştır ya da Hesaplar’da Profile Giriş Yap’ı kullan." = "Sign-in needed: run /login in Claude Code with this profile, or use Sign In to Profile in Accounts.";
+"Giriş gerekli: bu hesabın CODEX_HOME klasöründe codex login çalıştır." = "Sign-in needed: run codex login in this account’s CODEX_HOME folder.";
+"Giriş gerekli: Grok CLI’da grok login çalıştır." = "Sign-in needed: run grok login in Grok CLI.";
+"Bu profil Claude Code’u Z.ai’ye yönlendiriyor; Claude hesabı olarak okunmaz. Kaldırıp GLM hesabı olarak API anahtarıyla ekle." = "This profile routes Claude Code to Z.ai, so it is not read as a Claude account. Remove it and add it as a GLM account with an API key.";
+"Oturum kendiliğinden yenilenemedi; saatte bir yeniden denenir. Hemen düzeltmek için Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor." = "The session could not be renewed automatically; it is retried every hour. To fix it now, open Claude Code with this profile once. Last readings are shown.";
+"Claude oturumunun süresi doldu. Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor." = "The Claude session has expired. Open Claude Code with this profile once. Last readings are shown.";
+"Codex oturumu yenilenmeli: Codex’i bu hesapla bir kez çalıştır. Son değerler gösteriliyor." = "The Codex session needs renewing: run Codex with this account once. Last readings are shown.";
+"Grok CLI oturumu yenilenmeli: Grok CLI’ı bir kez aç. Son değerler gösteriliyor." = "The Grok CLI session needs renewing: open Grok CLI once. Last readings are shown.";
+"Kota okunamadı; bir sonraki yenilemede yeniden denenir. Son değerler gösteriliyor." = "The quota could not be read; it is tried again at the next refresh. Last readings are shown.";
+"Aylık araç çağrısı" = "Monthly tool calls";
+"Kredi" = "Credits";
+"Bölge" = "Region";
+"Uluslararası (api.z.ai)" = "International (api.z.ai)";
+"Çin (open.bigmodel.cn)" = "China (open.bigmodel.cn)";
+"Geçerli bir API anahtarı gir: boşluk içermeyen tek bir değer." = "Enter a valid API key: a single value without spaces.";
+"API anahtarı Anahtar Zinciri’ne kaydedilemedi." = "Could not save the API key to the Keychain.";
+"%@: %@ kotası yeniden kullanılabilir; şu an %@ kullanıldı." = "%@: %@ quota is available again; %@ used now.";
+"Kritik kota sıfırlanınca bildir" = "Notify when a critical quota resets";
 "Abonelik kotası gösterilir; API harcaması ve Grok web kotası farklı olabilir." = "Subscription quotas are shown; API spending and Grok web quotas may differ.";
 "Anahtar Zinciri erişimine izin verilmeli." = "Keychain access is required.";
 "Anahtar Zinciri kaydı" = "Keychain entry";
@@ -3516,6 +3541,7 @@
 "Bildirim izni verilmedi. Sistem Ayarları’ndan MacPocket bildirimlerini açabilirsin." = "Notifications are not allowed. Enable MacPocket notifications in System Settings.";
 "Bildirimler her hesap ve kota dönemi için ayrı takip edilir." = "Notifications are tracked separately for each account and quota period.";
 "Birden çok Claude, Codex, Grok ve Antigravity hesabını ayrı kotalarla takip et." = "Track multiple Claude, Codex, Grok and Antigravity accounts with separate quotas.";
+"Birden çok Claude, Codex, Grok, Antigravity ve GLM hesabını ayrı kotalarla takip et." = "Track multiple Claude, Codex, Grok, Antigravity and GLM accounts with separate quotas.";
 "Bu hesabın CODEX_HOME klasöründe codex login çalıştır, sonra auth.json dosyasını seç." = "Run codex login with this account’s CODEX_HOME, then select its auth.json file.";
 "Bu hesabın Grok CLI oturumunu aç, sonra auth.json dosyasını seç." = "Sign in to this account in Grok CLI, then select its auth.json file.";
 "Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap, sonra yenile." = "Run agy login in Terminal or sign in in the Antigravity app, then refresh.";
@@ -3534,7 +3560,6 @@
 "Diğer limit (%@)" = "Other limit (%@)";
 "Ekle ve Giriş Yap" = "Add and Sign In";
 "Geçerli CLI oturumunu kullan" = "Use the current CLI session";
-"Giriş gerekli" = "Sign-in required";
 "Giriş penceresi açılamadı. Claude Code’un kurulu olduğunu kontrol et." = "Could not open sign-in. Check that Claude Code is installed.";
 "Gösterim" = "Display";
 "Güncel" = "Up to date";
@@ -3573,7 +3598,6 @@
 "Oturum Kaynağı" = "Session Source";
 "Oturum kaynağı seçilmedi" = "No session source selected";
 "Oturum ve Tanılama" = "Session and Diagnostics";
-"Oturumu ilgili CLI’da yenile; son değerler güncel olmayabilir." = "Refresh the session in its CLI; the last readings may be out of date.";
 "Profile Giriş Yap" = "Sign In to Profile";
 "Sağlayıcı" = "Provider";
 "Sağlayıcının bekleme süresi dolmadan yeni istek gönderilmez. Bağlantı sorunu varsa son değerlerin durumu belirtilir." = "Requests respect the provider’s cooldown. Connection issues are shown alongside the last readings.";
@@ -3598,7 +3622,7 @@
 "Cdx" = "Cdx";
 "Gr" = "Gr";
 "Ag" = "Ag";
-"AI Kotaları…" = "AI Quotas…";
+"AI Kullanımı…" = "AI Usage…";
 
 /* Claude profile folder discovery. */
 "Claude hesabı" = "Claude account";
@@ -3621,6 +3645,7 @@
 /* AI quota overview and compact strip. */
 "Abonelik kotası · API harcaması dahil değil." = "Subscription quota · API spending excluded.";
 "Claude, Codex, Grok ve Antigravity hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle." = "Connect your Claude, Codex, Grok and Antigravity accounts to track session and weekly limits together.";
+"Claude, Codex, Grok, Antigravity ve GLM hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle." = "Connect your Claude, Codex, Grok, Antigravity and GLM accounts to track session and weekly limits together.";
 "Hesaplar duraklatıldı" = "Accounts are paused";
 "Hesapların ve limitlerin, tek bakışta." = "Your accounts and limits, at a glance.";
 "Kota görünümü" = "Quota view";
@@ -3631,6 +3656,11 @@
 "Quota.short.session" = "S";
 "Quota.short.weekly" = "W";
 "Sıfırlanma: %@" = "Resets: %@";
+"%@ sonra sıfırlanır" = "Resets in %@";
+"Bu hızla yeter" = "Lasts at this pace";
+"Bu hızla biter: %@" = "At this pace, runs out %@";
+"Şimdiye kadarki ortalama hızla kota sıfırlanmadan biter." = "At the average rate so far, the quota runs out before it resets.";
+"Şimdiye kadarki ortalama hızla kota sıfırlanmaya kadar yeter." = "At the average rate so far, the quota lasts until it resets.";
 "Takip duraklatıldı" = "Tracking paused";
 "Yüzen Paneli Kapat" = "Close Floating Panel";
 "Yüzen panel" = "Floating panel";
@@ -4207,7 +4237,6 @@
 "Az kota kaldı" = "Low quota";
 "Kota azalıyor" = "Quota running low";
 "Kotalar yenileniyor" = "Refreshing quotas";
-"Yenilenme: %@" = "Resets in %@";
 "%@: %@ · %@" = "%@: %@ · %@";
 
 /* Menu bar: keep awake, focus and Bluetooth battery modules */
@@ -6667,3 +6696,6 @@
 "%@ çalışıyor." = "It runs %@.";
 "Uzun süredir işlemci kullanan ve bu sürede terminaline bir şey yazılmamış işler. Hâlâ gerekli olabilirler." = "Work that has used the CPU for a long time with nothing typed in its terminal meanwhile. It may still be needed.";
 "Bir terminalde çalışıyor." = "It runs in a terminal.";
+"Antigravity oturumu yenilenemedi: Antigravity uygulamasını veya agy’yi bir kez aç. Son değerler gösteriliyor." = "The Antigravity session couldn’t be renewed: open the Antigravity app or agy once. Showing the last values.";
+"Giriş gerekli: Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap." = "Sign-in required: run agy login in Terminal or sign in to the Antigravity app.";
+"Antigravity kurulumu okunamadı. Antigravity uygulamasını veya agy’yi güncelleyip yeniden dene." = "The Antigravity installation couldn’t be read. Update the Antigravity app or agy and try again.";

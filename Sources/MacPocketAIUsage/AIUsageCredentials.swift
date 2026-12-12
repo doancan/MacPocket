@@ -107,11 +107,14 @@ public enum AIUsageCredentials {
 }
 
 public enum AIUsageProviderFactory {
-    public static func make(_ account: AIUsageAccount, settings: AIUsageSettings) -> any UsageProvider {
+    public static func make(_ account: AIUsageAccount, settings: AIUsageSettings,
+                            home: URL = FileManager.default.homeDirectoryForCurrentUser) -> any UsageProvider {
+        if let folder = ClaudeSessionRenewal.folder(of: account.source, home: home),
+           ClaudeProfileRouting.routesToOtherProvider(folder) { return ClaudeProfileRouting.Provider() }
         let http = AIUsageHTTPClient()
         let (warning, critical) = (settings.warning, settings.critical)
         let anthropic = URL(string: "https://api.anthropic.com")!
-        let renewer = settings.renewsExpiredSessions ? ClaudeSessionRenewal.renewer(for: account.source) : nil
+        let renewer = settings.renewsExpiredSessions ? ClaudeSessionRenewal.renewer(for: account.source, home: home) : nil
         switch account.source {
         case .claudeKeychain(let service, let user):
             return ClaudeUsageProvider(tokenReader: SecurityCLITokenReader(service: service, account: user, run: AIUsageCredentials.boundedSecurityRead),
@@ -132,6 +135,9 @@ public enum AIUsageProviderFactory {
             let reader = AntigravityKeychainReader(run: AIUsageCredentials.boundedSecurityRead)
             return AntigravityUsageProvider(readCredential: { try reader.read() }, discoverInstall: { AntigravityClientDiscovery.discover() },
                 http: http, sessionKey: account.source.identity, warningThreshold: warning, criticalThreshold: critical)
+        case .zaiKey(let reference, let region):
+            return ZAIUsageProvider(keyReader: AIUsageStoredKeyReader(secrets: AIUsageKeyStore(), reference: reference),
+                httpClient: http, region: region, warningThreshold: warning, criticalThreshold: critical)
         }
     }
 }
@@ -147,8 +153,10 @@ enum ClaudeSessionRenewal {
     /// Where a Claude Code installed with npm finds `node`; the app's own PATH is launchd's short default.
     static let searchPaths = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
 
-    static func renewer(for source: AIUsageSource) -> TokenRenewer? {
-        guard let environment = environment(for: source, base: ProcessInfo.processInfo.environment) else { return nil }
+    static func renewer(for source: AIUsageSource,
+                        home: URL = FileManager.default.homeDirectoryForCurrentUser) -> TokenRenewer? {
+        guard let folder = folder(of: source, home: home), !ClaudeProfileRouting.routesToOtherProvider(folder),
+              let environment = environment(for: source, base: ProcessInfo.processInfo.environment) else { return nil }
         return ClaudeCodeRenewer(run: { executable, arguments in
             await ProcessRunner.run(executable: executable, arguments: arguments, timeout: timeout,
                                     environment: withSearchPath(environment, for: executable)).exitCode
@@ -167,8 +175,17 @@ enum ClaudeSessionRenewal {
             guard let service, service == AIUsageCredentials.claudeServiceCandidate(directory: directory) else { return nil }
             environment["CLAUDE_CONFIG_DIR"] = directory
             return environment
-        case .codexFile, .grokFile, .antigravityKeychain:
+        case .codexFile, .grokFile, .antigravityKeychain, .zaiKey:
             return nil
+        }
+    }
+
+    /// The configuration folder Claude Code reads for this sign-in: the profile's own, or `~/.claude`.
+    static func folder(of source: AIUsageSource, home: URL) -> URL? {
+        switch source {
+        case .claudeKeychain: home.appending(path: ".claude")
+        case .claudeProfile(let directory, _): URL(fileURLWithPath: directory)
+        case .codexFile, .grokFile, .antigravityKeychain, .zaiKey: nil
         }
     }
 
@@ -208,7 +225,9 @@ public final class AIUsageHTTPClient: NSObject, UsageHTTPClient, AIUsagePostClie
         "https://cli-chat-proxy.grok.com/v1/billing?format=credits",
         "https://oauth2.googleapis.com/token",
         "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist",
-        "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary"
+        "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary",
+        ZAIRegion.global.quotaURL.absoluteString,
+        ZAIRegion.china.quotaURL.absoluteString
     ]
     static let maximumBodySize = 16 * 1024
     static let maximumResponseSize = 512 * 1024

@@ -400,7 +400,7 @@ final class SiteBenchmarkShotTests: SiteFeatureShotCase {
     }
 }
 
-// MARK: - AI kotaları
+// MARK: - AI kullanımı
 
 @MainActor
 final class SiteAIUsageShotTests: SiteFeatureShotCase {

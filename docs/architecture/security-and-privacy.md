@@ -13,7 +13,7 @@ is limited to the features listed below.
 | Speed test | Apple's test servers, through macOS's `networkQuality` | Probe traffic only |
 | Local network | Devices on the local network | Port probes and a request for each device's web page title; nothing goes to the internet |
 | Weather (menu bar) | The forecast provider the user picks: Visual Crossing, MET Norway or Open-Meteo without a key, or WeatherAPI.com, Pirate Weather, OpenWeather or Tomorrow.io with the user's own free API key | Coordinates of the selected city; the user's key goes only to that provider |
-| AI usage tracking | Provider usage endpoints (Claude, OpenAI/Codex, xAI/Grok); for Antigravity, Google's token endpoint (`oauth2.googleapis.com/token`) and Cloud Code (`cloudcode-pa.googleapis.com/v1internal:loadCodeAssist`, `daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary`) | The user's own access token, sent to that provider only; for an expired Antigravity token, its refresh token and Antigravity's own OAuth client, sent to Google only ([ADR 0018](../decisions/0018-antigravity-quota-through-its-own-oauth-client.md)) |
+| AI usage tracking | Provider usage endpoints (Claude, OpenAI/Codex, xAI/Grok); for Antigravity, Google's token endpoint (`oauth2.googleapis.com/token`) and Cloud Code (`cloudcode-pa.googleapis.com/v1internal:loadCodeAssist`, `daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary`); Z.ai's quota endpoint (`api.z.ai` or, for the China region, `open.bigmodel.cn`, `/api/monitor/usage/quota/limit`) | The user's own access token or Z.ai API key, sent to that provider only; for an expired Antigravity token, its refresh token and Antigravity's own OAuth client, sent to Google only ([ADR 0018](../decisions/0018-antigravity-quota-through-its-own-oauth-client.md)) |
 | Applications › Updater | The App Store lookup service (`itunes.apple.com`), the update feed each installed app declares (`SUFeedURL`), and Homebrew | Bundle identifiers of installed App Store apps and the chosen country; plain requests for the other apps' feeds; Homebrew contacts its own servers |
 
 Nothing else leaves the Mac. Clipboard history, window titles, file listings and
@@ -100,7 +100,14 @@ cannot remove, and a command shown with an administrator fallback, which asks on
 
 - AI usage tracking reads existing Claude Code, Codex, Grok and Antigravity sign-ins from the
   macOS Keychain or the tools' own credential files. MacPocket does not create
-  accounts, copy tokens elsewhere or write any credential.
+  accounts, copy tokens elsewhere or write those credentials.
+- A GLM (Z.ai) account uses an API key the user types in. MacPocket keeps it in its
+  own login Keychain item (service `MacPocket AI Usage`, account = the account's
+  identifier; the login Keychain never syncs to iCloud); the settings hold only that identifier, and
+  removing the account deletes the item ([ADR 0019](../decisions/0019-storing-ai-usage-api-keys-in-the-keychain.md)).
+- A Claude profile whose `settings.json` sends Claude Code to Z.ai
+  (`ANTHROPIC_BASE_URL`) is neither added nor renewed as a Claude account; only that
+  URL is read from the file.
 - Accounts are found by folder names and Keychain attributes only; a credential is
   read only to send it to its provider.
 - An expired Claude token is renewed by Claude Code itself: MacPocket runs that

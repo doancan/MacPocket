@@ -21,6 +21,8 @@ final class NetworkRecoveryTests: XCTestCase {
                 httpClient: client, versionURL: URL(fileURLWithPath: "/nonexistent/usage-test-version.json"))
         case .antigravity:
             preconditionFailure("Antigravity's provider lives in MacPocket and is not in displayOrder")
+        case .zai:
+            return ZAIUsageProvider(keyReader: StubZAIKeyReader(result: .success("synthetic")), httpClient: client, region: .global)
         }
     }
 
@@ -31,6 +33,7 @@ final class NetworkRecoveryTests: XCTestCase {
         case .openai: fixture = "openai_usage_response"
         case .xai: fixture = "xai_billing_response"
         case .antigravity: preconditionFailure("Antigravity's provider lives in MacPocket and is not in displayOrder")
+        case .zai: fixture = "zai_quota_response"
         }
         return SpyHTTPClient(data: try Fixtures.data(fixture))
     }

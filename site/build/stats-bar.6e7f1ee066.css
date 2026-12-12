@@ -1,7 +1,7 @@
 /* Generated from site-src/styles/34-stats-bar.css by scripts/site/build-changelog.py; edit that, not this. */
 /* ---- page: Stats Bar ---------------------------------------------------------------------------------------- */
 /* The page's own parts are sb-. Two sections came from other pages and keep their classes: the thresholds demo
-   (mn-, from System Monitor) and AI Quotas (dv-, from Developer). One pinned scene (#stats-bar), drawn finished
+   (mn-, from System Monitor) and AI Usage (dv-, from Developer). One pinned scene (#stats-bar), drawn finished
    first; it pins only in wide, tall windows with motion welcome. */
 
 /* Hero: items arrive in the menu bar one by one, the system readings fold into the grouped icon, then split again.
@@ -171,7 +171,7 @@
 @media (max-width: 1068px) { .sb-groups { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 734px) { .sb-groups { margin-top: 56px; } }
 
-/* ==== AI Quotas (from Developer): remaining quota counts down; one session crosses its threshold ============= */
+/* ==== AI Usage (from Developer): remaining quota counts down; one session crosses its threshold ============= */
 .dv-quota { --p: 1; padding: 28px; }
 @media (prefers-reduced-motion: no-preference) { .js .dv-quota { --p: 0; } }
 .dv-acct + .dv-acct { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }

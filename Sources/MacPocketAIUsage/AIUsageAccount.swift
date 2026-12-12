@@ -2,7 +2,7 @@ import Foundation
 import UsageCore
 
 public enum AIUsageProvider: String, Codable, CaseIterable, Identifiable, Sendable {
-    case claude, codex, grok, antigravity
+    case claude, codex, grok, antigravity, glm
     public var id: String { rawValue }
     public var localizedTitle: String {
         switch self {
@@ -10,19 +10,26 @@ public enum AIUsageProvider: String, Codable, CaseIterable, Identifiable, Sendab
         case .codex: String(localized: "Codex / ChatGPT")
         case .grok: String(localized: "Grok")
         case .antigravity: String(localized: "Antigravity")
+        case .glm: String(localized: "GLM (Z.ai)")
         }
     }
     public var shortName: String {
         switch self {
         case .claude: String(localized: "Cl"); case .codex: String(localized: "Cdx"); case .grok: String(localized: "Gr")
         case .antigravity: String(localized: "Ag")
+        case .glm: String(localized: "GLM")
         }
     }
     public var providerID: ProviderID {
-        switch self { case .claude: .claude; case .codex: .openai; case .grok: .xai; case .antigravity: .antigravity }
+        switch self {
+        case .claude: .claude; case .codex: .openai; case .grok: .xai; case .antigravity: .antigravity; case .glm: .zai
+        }
     }
     public var symbol: String {
-        switch self { case .claude: "sparkle"; case .codex: "terminal"; case .grok: "xmark"; case .antigravity: "chevron.up.circle" }
+        switch self {
+        case .claude: "sparkle"; case .codex: "terminal"; case .grok: "xmark"; case .antigravity: "chevron.up.circle"
+        case .glm: "z.square"
+        }
     }
     public var loginHelp: String {
         switch self {
@@ -30,6 +37,7 @@ public enum AIUsageProvider: String, Codable, CaseIterable, Identifiable, Sendab
         case .codex: String(localized: "Bu hesabın CODEX_HOME klasöründe codex login çalıştır, sonra auth.json dosyasını seç.")
         case .grok: String(localized: "Bu hesabın Grok CLI oturumunu aç, sonra auth.json dosyasını seç.")
         case .antigravity: String(localized: "Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap, sonra yenile.")
+        case .glm: String(localized: "Z.ai hesabındaki API anahtarını gir. Anahtar yalnız bu Mac’in Anahtar Zinciri’nde saklanır.")
         }
     }
 }
@@ -41,11 +49,16 @@ public enum AIUsageSource: Codable, Equatable, Sendable {
     case grokFile(path: String)
     /// Antigravity's single Google sign-in in the login Keychain (service "gemini", account "antigravity").
     case antigravityKeychain
+    /// An API key that MacPocket keeps in its own Keychain item, named by `reference`; the key is never stored here.
+    case zaiKey(reference: UUID, region: ZAIRegion)
 
     public var provider: AIUsageProvider {
         switch self {
-        case .claudeKeychain, .claudeProfile: .claude; case .codexFile: .codex; case .grokFile: .grok
+        case .claudeKeychain, .claudeProfile: .claude
+        case .codexFile: .codex
+        case .grokFile: .grok
         case .antigravityKeychain: .antigravity
+        case .zaiKey: .glm
         }
     }
     public var location: String {
@@ -54,6 +67,7 @@ public enum AIUsageSource: Codable, Equatable, Sendable {
         case .claudeProfile(let directory, _): directory
         case .codexFile(let path), .grokFile(let path): path
         case .antigravityKeychain: AntigravityCredential.keychainService
+        case .zaiKey(_, let region): AIUsageKeyStore.service + " · " + (region.quotaURL.host ?? "")
         }
     }
     public var identity: String {
@@ -63,10 +77,12 @@ public enum AIUsageSource: Codable, Equatable, Sendable {
         case .codexFile(let path): "codex:\(URL(fileURLWithPath: path).standardizedFileURL.path)"
         case .grokFile(let path): "grok:\(URL(fileURLWithPath: path).standardizedFileURL.path)"
         case .antigravityKeychain: "antigravity-keychain:\(AntigravityCredential.keychainService):\(AntigravityCredential.keychainAccount)"
+        case .zaiKey(let reference, _): "zai-key:\(reference.uuidString)"
         }
     }
     var cacheIdentity: String {
         if case .claudeProfile(_, let service) = self { return identity + "|" + (service ?? "") }
+        if case .zaiKey(_, let region) = self { return identity + "|" + region.rawValue }
         return identity
     }
     public var isValid: Bool {
@@ -76,7 +92,7 @@ public enum AIUsageSource: Codable, Equatable, Sendable {
         case .claudeProfile(let directory, let service):
             Self.validPath(directory) && (service == nil || service!.hasPrefix("Claude Code-credentials"))
         case .codexFile(let path), .grokFile(let path): Self.validPath(path)
-        case .antigravityKeychain: true
+        case .antigravityKeychain, .zaiKey: true
         }
     }
     private static func validPath(_ path: String) -> Bool {
@@ -120,6 +136,8 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
     public var warning = 65.0
     public var critical = 85.0
     public var alertsEnabled = false
+    /// With alerts on, also tells when a limit that reached the critical level has reset.
+    public var resetAlertsEnabled = true
     public var floatingPanel = false
     public var floatingHorizontal = false
     /// Runs the signed-in CLI briefly when a Claude token has expired, so idle accounts stay current.
@@ -130,7 +148,7 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
     public static let accountLimit = 32
     public init() {}
     private enum CodingKeys: String, CodingKey {
-        case accounts, mode, refreshMinutes, warning, critical, alertsEnabled, floatingPanel, floatingHorizontal
+        case accounts, mode, refreshMinutes, warning, critical, alertsEnabled, resetAlertsEnabled, floatingPanel, floatingHorizontal
         case renewsExpiredSessions, dismissedSources
     }
     public init(from decoder: Decoder) throws {
@@ -141,6 +159,7 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
         warning = try c.decodeIfPresent(Double.self, forKey: .warning) ?? 65
         critical = try c.decodeIfPresent(Double.self, forKey: .critical) ?? 85
         alertsEnabled = try c.decodeIfPresent(Bool.self, forKey: .alertsEnabled) ?? false
+        resetAlertsEnabled = try c.decodeIfPresent(Bool.self, forKey: .resetAlertsEnabled) ?? true
         floatingPanel = try c.decodeIfPresent(Bool.self, forKey: .floatingPanel) ?? false
         floatingHorizontal = try c.decodeIfPresent(Bool.self, forKey: .floatingHorizontal) ?? false
         renewsExpiredSessions = try c.decodeIfPresent(Bool.self, forKey: .renewsExpiredSessions) ?? true
@@ -218,19 +237,73 @@ public enum AIUsageText {
             if limit.id.hasPrefix(AntigravityQuota.idPrefix + "weekly#") { return String(localized: "Haftalık (\(group))") }
             return String(localized: "Diğer limit (\(group))")
         }
+        if limit.id == "tools_monthly" { return String(localized: "Aylık araç çağrısı") }
+        if limit.id == "credits" { return String(localized: "Kredi") }
         return String(localized: "Diğer limit")
+    }
+    /// "2 sa 14 dk", "3 gün 4 sa", or seconds in the last minute: at most two units, in the given locale.
+    public static func duration(from start: Date, to end: Date, locale: Locale) -> String {
+        let formatter = DateComponentsFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        formatter.calendar = calendar
+        formatter.unitsStyle = .short
+        formatter.maximumUnitCount = 2
+        formatter.allowedUnits = end.timeIntervalSince(start) < 60 ? [.second] : [.day, .hour, .minute]
+        formatter.zeroFormattingBehavior = .dropAll
+        return formatter.string(from: start, to: end) ?? end.formatted(date: .omitted, time: .shortened)
+    }
+    /// What to do about a reading that could not be renewed. The reasons are the providers' own fixed texts.
+    static func staleStatus(_ reason: String, provider: ProviderID) -> String {
+        if reason.lowercased().contains("network") { return String(localized: "Bağlantı sorunu; son değerler gösteriliyor.") }
+        if reason.hasPrefix("Couldn't renew") {
+            return String(localized: "Oturum kendiliğinden yenilenemedi; saatte bir yeniden denenir. Hemen düzeltmek için Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor.")
+        }
+        switch provider {
+        case .claude:
+            return String(localized: "Claude oturumunun süresi doldu. Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor.")
+        case .openai:
+            return String(localized: "Codex oturumu yenilenmeli: Codex’i bu hesapla bir kez çalıştır. Son değerler gösteriliyor.")
+        case .xai:
+            return String(localized: "Grok CLI oturumu yenilenmeli: Grok CLI’ı bir kez aç. Son değerler gösteriliyor.")
+        case .antigravity:
+            return String(localized: "Antigravity oturumu yenilenemedi: Antigravity uygulamasını veya agy’yi bir kez aç. Son değerler gösteriliyor.")
+        case .zai:
+            return String(localized: "Kota okunamadı; bir sonraki yenilemede yeniden denenir. Son değerler gösteriliyor.")
+        }
+    }
+    /// A problem the user can act on, as opposed to a reading that is current or only waiting.
+    public static func needsAttention(_ snapshot: UsageSnapshot?) -> Bool {
+        switch snapshot?.status {
+        case .stale, .error, .needsSignIn, .keychainDenied: true
+        case .ok, .rateLimited, nil: false
+        }
     }
     public static func status(_ snapshot: UsageSnapshot?) -> String {
         guard let snapshot else { return String(localized: "Henüz güncellenmedi") }
         switch snapshot.status {
         case .ok: return snapshot.limits.isEmpty ? String(localized: "Bu hesap için kota verisi sunulmadı.") : String(localized: "Güncel")
-        case .needsSignIn: return String(localized: "Giriş gerekli")
+        case .needsSignIn:
+            switch snapshot.provider {
+            case .zai: return String(localized: "API anahtarı kabul edilmedi. Hesabı kaldırıp geçerli bir anahtarla yeniden ekle.")
+            case .claude: return String(localized: "Giriş gerekli: Claude Code’da bu profille /login çalıştır ya da Hesaplar’da Profile Giriş Yap’ı kullan.")
+            case .openai: return String(localized: "Giriş gerekli: bu hesabın CODEX_HOME klasöründe codex login çalıştır.")
+            case .xai: return String(localized: "Giriş gerekli: Grok CLI’da grok login çalıştır.")
+            case .antigravity: return String(localized: "Giriş gerekli: Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap.")
+            }
         case .keychainDenied: return String(localized: "Anahtar Zinciri erişimine izin verilmeli.")
         case .rateLimited: return String(localized: "İstek sınırı nedeniyle bekleniyor")
         case .stale(let reason):
-            if reason.lowercased().contains("network") { return String(localized: "Bağlantı sorunu; son değerler gösteriliyor.") }
-            return String(localized: "Oturumu ilgili CLI’da yenile; son değerler güncel olmayabilir.")
+            return staleStatus(reason, provider: snapshot.provider)
         case .error(let message):
+            if message == ClaudeProfileRouting.message {
+                return String(localized: "Bu profil Claude Code’u Z.ai’ye yönlendiriyor; Claude hesabı olarak okunmaz. Kaldırıp GLM hesabı olarak API anahtarıyla ekle.")
+            }
+            if message == "Z.ai refused the request" { return String(localized: "Z.ai isteği reddetti. Anahtarın bir GLM Coding planına ait olduğunu kontrol et.") }
+            if message == "Z.ai returned no usage" { return String(localized: "Z.ai bu anahtar için kota verisi döndürmedi.") }
+            if message == AntigravityUsageProvider.clientNotRecognized || message.hasPrefix("Antigravity is not installed") {
+                return String(localized: "Antigravity kurulumu okunamadı. Antigravity uygulamasını veya agy’yi güncelleyip yeniden dene.")
+            }
             if message.hasPrefix("HTTP "), let code = Int(message.dropFirst(5)) { return String(localized: "Kota sorgusu başarısız (HTTP \(code)).") }
             return String(localized: "Kota verisi okunamadı. Oturumu ve bağlantıyı kontrol et.")
         }

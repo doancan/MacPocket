@@ -62,7 +62,7 @@ struct MacPocketApplication: App {
         .defaultPosition(.center)
         .restorationBehavior(.disabled)
 
-        Window("AI Kotaları", id: "ai-usage") {
+        Window("AI Kullanımı", id: "ai-usage") {
             AIUsageSettingsView()
                 .pocketAppearanceRoot()
                 .frame(minWidth: 620, idealWidth: 680, minHeight: 560, idealHeight: 720)

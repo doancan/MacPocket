@@ -170,7 +170,7 @@ spctl --assess --type execute --verbose=2 /Applications/MacPocket.app</code></pr
             <tr><th scope="row">Speed test</th><td data-label="Where it goes">Apple’s test servers, through macOS’s <code>networkQuality</code></td><td data-label="What is sent">Probe traffic only</td></tr>
             <tr><th scope="row">Local network</th><td data-label="Where it goes">Devices on your local network</td><td data-label="What is sent">Port probes and a request for each device’s web page title. Nothing goes to the internet.</td></tr>
             <tr><th scope="row">Weather in the menu bar</th><td data-label="Where it goes">The forecast provider you pick</td><td data-label="What is sent">The coordinates of the city you selected. If a provider needs a key, yours goes only to that provider.</td></tr>
-            <tr><th scope="row">AI usage</th><td data-label="Where it goes">The usage endpoints of Claude, OpenAI/Codex and xAI/Grok</td><td data-label="What is sent">Your own access token, to that provider only</td></tr>
+            <tr><th scope="row">AI usage</th><td data-label="Where it goes">The usage endpoints of Claude, OpenAI/Codex, xAI/Grok and Z.ai (GLM)</td><td data-label="What is sent">Your own access token or API key, to that provider only</td></tr>
             <tr><th scope="row">Applications › Updater</th><td data-label="Where it goes">The App Store lookup service, the update feed each installed app declares, and Homebrew</td><td data-label="What is sent">Bundle identifiers of your App Store apps and your country. Plain requests for other apps’ feeds. Homebrew contacts its own servers.</td></tr>
           </tbody>
         </table>
