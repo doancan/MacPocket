@@ -220,6 +220,18 @@ public enum AIUsageText {
         }
         return String(localized: "Diğer limit")
     }
+    /// "2 sa 14 dk", "3 gün 4 sa", or seconds in the last minute: at most two units, in the given locale.
+    public static func duration(from start: Date, to end: Date, locale: Locale) -> String {
+        let formatter = DateComponentsFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        formatter.calendar = calendar
+        formatter.unitsStyle = .short
+        formatter.maximumUnitCount = 2
+        formatter.allowedUnits = end.timeIntervalSince(start) < 60 ? [.second] : [.day, .hour, .minute]
+        formatter.zeroFormattingBehavior = .dropAll
+        return formatter.string(from: start, to: end) ?? end.formatted(date: .omitted, time: .shortened)
+    }
     public static func status(_ snapshot: UsageSnapshot?) -> String {
         guard let snapshot else { return String(localized: "Henüz güncellenmedi") }
         switch snapshot.status {

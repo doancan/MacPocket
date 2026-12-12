@@ -3632,6 +3632,11 @@
 "Quota.short.session" = "S";
 "Quota.short.weekly" = "W";
 "Sıfırlanma: %@" = "Resets: %@";
+"%@ sonra sıfırlanır" = "Resets in %@";
+"Bu hızla sıfırlanmaya kadar yeter" = "Lasts until the reset at this pace";
+"Bu hızla biter: %@" = "At this pace, runs out %@";
+"Şimdiye kadarki ortalama hızla kota sıfırlanmadan biter." = "At the average rate so far, the quota runs out before it resets.";
+"Şimdiye kadarki ortalama hızla kota sıfırlanmaya kadar yeter." = "At the average rate so far, the quota lasts until it resets.";
 "Takip duraklatıldı" = "Tracking paused";
 "Yüzen Paneli Kapat" = "Close Floating Panel";
 "Yüzen panel" = "Floating panel";
@@ -4208,7 +4213,6 @@
 "Az kota kaldı" = "Low quota";
 "Kota azalıyor" = "Quota running low";
 "Kotalar yenileniyor" = "Refreshing quotas";
-"Yenilenme: %@" = "Resets in %@";
 "%@: %@ · %@" = "%@: %@ · %@";
 
 /* Menu bar: keep awake, focus and Bluetooth battery modules */

@@ -29,6 +29,8 @@ struct AIUsageProviderIcon: View {
 
 enum AIUsagePalette {
     static let secondaryText = Color.primary.opacity(0.8)
+    /// Darker than the system orange in the light appearance, so the symbol keeps 3:1 against a white card.
+    static let paceWarning = Color(light: 0xB86100, dark: 0xFF9F0A)
     static func color(_ limit: UsageLimit, warning: Double, critical: Double) -> Color {
         if limit.percentUsed >= critical { return .red }
         if limit.percentUsed >= warning { return .orange }
@@ -74,29 +76,57 @@ struct AIUsageBar: View {
     private var fraction: Double { min(100, max(0, percent.isFinite ? percent : 0)) / 100 }
 }
 
+/// The time left until a limit resets and, under it, where the current pace takes the limit by then.
 struct AIUsageResetLabel: View {
-    let date: Date
+    let limit: UsageLimit
+    /// When the reading was taken: the pace is the average up to that moment, not up to now.
+    let measuredAt: Date?
     @Environment(\.locale) private var locale
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            if date <= context.date { Text("Sıfırlanma bekleniyor") }
-            else { Text("Yenilenme: \(remaining(from: context.date))") }
+        if let date = limit.resetsAt {
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(date <= context.date ? String(localized: "Sıfırlanma bekleniyor")
+                         : String(localized: "\(AIUsageText.duration(from: context.date, to: date, locale: locale)) sonra sıfırlanır"))
+                        .help(String(localized: "Sıfırlanma: \(date.formatted(date: .abbreviated, time: .shortened))"))
+                    if let pace = AIUsagePaceText(limit: limit, measuredAt: measuredAt, now: context.date) {
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            if pace.runsOut {
+                                Image(systemName: "hourglass.bottomhalf.filled").foregroundStyle(AIUsagePalette.paceWarning)
+                                    .accessibilityHidden(true)
+                            }
+                            Text(pace.text)
+                        }
+                        .help(pace.runsOut ? String(localized: "Şimdiye kadarki ortalama hızla kota sıfırlanmadan biter.")
+                              : String(localized: "Şimdiye kadarki ortalama hızla kota sıfırlanmaya kadar yeter."))
+                    }
+                }
+            }
+            .font(.system(size: 11)).foregroundStyle(AIUsagePalette.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.system(size: 11)).foregroundStyle(AIUsagePalette.secondaryText)
-        .fixedSize(horizontal: false, vertical: true)
-        .help(String(localized: "Sıfırlanma: \(date.formatted(date: .abbreviated, time: .shortened))"))
     }
+}
 
-    private func remaining(from now: Date) -> String {
-        let formatter = DateComponentsFormatter()
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = locale
-        formatter.calendar = calendar
-        formatter.unitsStyle = .short
-        formatter.maximumUnitCount = 2
-        formatter.allowedUnits = date.timeIntervalSince(now) < 60 ? [.second] : [.day, .hour, .minute]
-        formatter.zeroFormattingBehavior = .dropAll
-        return formatter.string(from: now, to: date) ?? date.formatted(date: .omitted, time: .shortened)
+/// The forecast in words: "Bu hızla biter: 17:40" (a weekday is added when it is not today) or "Bu hızla yeter".
+struct AIUsagePaceText {
+    let text: String
+    let runsOut: Bool
+
+    init?(limit: UsageLimit, measuredAt: Date?, now: Date, calendar: Calendar = .current) {
+        guard let measuredAt, let pace = AIUsagePace.forecast(limit, now: measuredAt) else { return nil }
+        switch pace {
+        case .lasts:
+            text = String(localized: "Bu hızla sıfırlanmaya kadar yeter")
+            runsOut = false
+        case .runsOut(let date):
+            // A forecast whose moment has passed belongs to an old reading; a new one will replace it.
+            guard date > now else { return nil }
+            let time = calendar.isDate(date, inSameDayAs: now) ? date.formatted(date: .omitted, time: .shortened)
+                : date.formatted(.dateTime.weekday(.wide).hour().minute())
+            text = String(localized: "Bu hızla biter: \(time)")
+            runsOut = true
+        }
     }
 }
 

@@ -166,12 +166,21 @@ struct AIUsageAccountQuotaView: View {
             }
             AIUsageBar(percent: settings.mode.percent(limit.percentUsed), color: tint)
                 .opacity(snapshot?.status == .ok ? 1 : 0.45)
-            if let reset = limit.resetsAt { AIUsageResetLabel(date: reset) }
+            AIUsageResetLabel(limit: limit, measuredAt: snapshot?.status == .ok ? snapshot?.fetchedAt : nil)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("\(AIUsageText.limitTitle(limit)): \(AIUsageService.percent(settings.mode.percent(limit.percentUsed))) · \(settings.mode.localizedTitle)"))
-        .accessibilityValue(limit.resetsAt.map { String(localized: "Sıfırlanma: \($0.formatted(date: .abbreviated, time: .shortened))") } ?? "")
+        .accessibilityValue(accessibilityValue(limit))
+    }
+}
+
+extension AIUsageAccountQuotaView {
+    /// The reset time and the pace, which the combined lane would otherwise read only as its label.
+    fileprivate func accessibilityValue(_ limit: UsageLimit, now: Date = .now) -> String {
+        let reset = limit.resetsAt.map { String(localized: "Sıfırlanma: \($0.formatted(date: .abbreviated, time: .shortened))") }
+        let pace = AIUsagePaceText(limit: limit, measuredAt: snapshot?.status == .ok ? snapshot?.fetchedAt : nil, now: now)?.text
+        return [reset, pace].compactMap { $0 }.joined(separator: ". ")
     }
 }
 
