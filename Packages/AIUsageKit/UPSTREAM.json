@@ -11,6 +11,8 @@
     "ClaudeCodeRenewer passes --setting-sources \"\" and takes a shared RenewAttempts, so a rebuilt provider keeps the hourly gap.",
     "ProcessRunner.run accepts an environment that replaces the inherited one.",
     "ProviderID has an antigravity case and RetryAfter is public, for MacPocket's Antigravity provider (ADR 0018).",
-    "ThresholdEvaluator.key(_:limitID:level:) names a limit's alert flag, so MacPocket can tell when a critical limit has reset."
+    "ThresholdEvaluator.key(_:limitID:level:) names a limit's alert flag, so MacPocket can tell when a critical limit has reset.",
+    "Added the Z.ai (GLM coding plan) provider: ProviderID.zai, ZAIUsageProvider with its DTO, mapper and tests; the API key comes from a ZAIKeyReader that MacPocket supplies.",
+    "headlineLimit leaves out the monthly tool-call limit (tools_monthly) unless it is alone, as it does per-model limits."
   ]
 }

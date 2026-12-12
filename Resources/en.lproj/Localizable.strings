@@ -3509,6 +3509,19 @@
 "AI kullanımı: hesap ekle" = "AI usage: add an account";
 "AI kotası kritik seviyede" = "AI quota is critical";
 "AI kotası sıfırlandı" = "AI quota reset";
+"GLM (Z.ai)" = "GLM (Z.ai)";
+"GLM" = "GLM";
+"Z.ai hesabındaki API anahtarını gir. Anahtar yalnız bu Mac’in Anahtar Zinciri’nde saklanır." = "Enter the API key from your Z.ai account. The key is kept only in this Mac’s Keychain.";
+"API anahtarı kabul edilmedi. Hesabı kaldırıp geçerli bir anahtarla yeniden ekle." = "The API key was not accepted. Remove the account and add it again with a valid key.";
+"Z.ai isteği reddetti. Anahtarın bir GLM Coding planına ait olduğunu kontrol et." = "Z.ai refused the request. Check that the key belongs to a GLM Coding plan.";
+"Z.ai bu anahtar için kota verisi döndürmedi." = "Z.ai returned no quota data for this key.";
+"Aylık araç çağrısı" = "Monthly tool calls";
+"Kredi" = "Credits";
+"Bölge" = "Region";
+"Uluslararası (api.z.ai)" = "International (api.z.ai)";
+"Çin (open.bigmodel.cn)" = "China (open.bigmodel.cn)";
+"Geçerli bir API anahtarı gir: boşluk içermeyen tek bir değer." = "Enter a valid API key: a single value without spaces.";
+"API anahtarı Anahtar Zinciri’ne kaydedilemedi." = "Could not save the API key to the Keychain.";
 "%@: %@ kotası yeniden kullanılabilir; şu an %@ kullanıldı." = "%@: %@ quota is available again; %@ used now.";
 "Kritik kota sıfırlanınca bildir" = "Notify when a critical quota resets";
 "Abonelik kotası gösterilir; API harcaması ve Grok web kotası farklı olabilir." = "Subscription quotas are shown; API spending and Grok web quotas may differ.";
@@ -3519,6 +3532,7 @@
 "Bildirim izni verilmedi. Sistem Ayarları’ndan MacPocket bildirimlerini açabilirsin." = "Notifications are not allowed. Enable MacPocket notifications in System Settings.";
 "Bildirimler her hesap ve kota dönemi için ayrı takip edilir." = "Notifications are tracked separately for each account and quota period.";
 "Birden çok Claude, Codex, Grok ve Antigravity hesabını ayrı kotalarla takip et." = "Track multiple Claude, Codex, Grok and Antigravity accounts with separate quotas.";
+"Birden çok Claude, Codex, Grok ve GLM hesabını ayrı kotalarla takip et." = "Track multiple Claude, Codex, Grok and GLM accounts with separate quotas.";
 "Bu hesabın CODEX_HOME klasöründe codex login çalıştır, sonra auth.json dosyasını seç." = "Run codex login with this account’s CODEX_HOME, then select its auth.json file.";
 "Bu hesabın Grok CLI oturumunu aç, sonra auth.json dosyasını seç." = "Sign in to this account in Grok CLI, then select its auth.json file.";
 "Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap, sonra yenile." = "Run agy login in Terminal or sign in in the Antigravity app, then refresh.";
@@ -3625,6 +3639,7 @@
 /* AI quota overview and compact strip. */
 "Abonelik kotası · API harcaması dahil değil." = "Subscription quota · API spending excluded.";
 "Claude, Codex, Grok ve Antigravity hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle." = "Connect your Claude, Codex, Grok and Antigravity accounts to track session and weekly limits together.";
+"Claude, Codex, Grok ve GLM hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle." = "Connect your Claude, Codex, Grok and GLM accounts to track session and weekly limits together.";
 "Hesaplar duraklatıldı" = "Accounts are paused";
 "Hesapların ve limitlerin, tek bakışta." = "Your accounts and limits, at a glance.";
 "Kota görünümü" = "Quota view";

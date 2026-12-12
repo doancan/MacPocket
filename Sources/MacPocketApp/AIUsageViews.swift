@@ -80,7 +80,7 @@ struct AIUsageEmptyView: View {
                 ForEach(AIUsageProvider.allCases) { AIUsageProviderIcon(provider: $0, size: 26) }
             }.padding(.bottom, 4)
             Text("Kotanı tek bakışta gör.").font(.title3.weight(.semibold))
-            Text("Claude, Codex, Grok ve Antigravity hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle.")
+            Text("Claude, Codex, Grok, Antigravity ve GLM hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle.")
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Button("İlk Hesabı Ekle", systemImage: "plus", action: onAdd).buttonStyle(.borderedProminent)
         }.padding(24).frame(maxWidth: 400)

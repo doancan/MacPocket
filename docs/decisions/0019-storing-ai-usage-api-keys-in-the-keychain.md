@@ -1,0 +1,35 @@
+# 0019. Storing AI usage API keys in the Keychain
+
+Status: Accepted
+
+## Context
+
+AI usage tracking has so far only read sign-ins that the provider CLIs created; MacPocket never held a credential
+of its own ([ADR 0017](0017-renewing-expired-claude-sessions.md)). The GLM coding plan of Z.ai has no CLI sign-in to
+read: its quota endpoint (`/api/monitor/usage/quota/limit` on `api.z.ai`, or `open.bigmodel.cn` in China) takes the
+account's API key. The key has to be entered once and kept somewhere.
+
+| Option | Risk |
+| --- | --- |
+| A generic password in the login Keychain, one per account, this device only | None beyond the Keychain's own; the item is MacPocket's, so reading it needs no prompt |
+| The settings in UserDefaults | The key lands in a plain property list and in backups |
+| Read `ANTHROPIC_AUTH_TOKEN` from a Claude profile's `settings.json` routed to Z.ai | Works only for users who set Claude Code up that way, and ties the account to another tool's file |
+
+## Decision
+
+- The key the user types in the add-account sheet is stored as a generic password with service
+  `MacPocket AI Usage`, account = the account's UUID, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` (never
+  synced). The settings hold only the source `zaiKey(reference:region:)`.
+- The key is read for each request with interaction not allowed, sent as `Authorization: Bearer <key>` to the
+  chosen region's quota URL only (both are on the HTTP client's allow list), and never logged.
+- Removing the account deletes the item; an account that cannot be added deletes the key it just stored.
+- A Claude profile whose `settings.json` sets `env.ANTHROPIC_BASE_URL` to a Z.ai or BigModel host is not a Claude
+  account: discovery skips it and renewal never runs for it. Only that URL is decoded from the file; its token is
+  not read.
+
+## Consequences
+
+- MacPocket now writes one kind of credential, and only the one the user gave it.
+- The endpoint is undocumented. Its window codes (unit 3 = hours, 6 = weeks, 5 = months) and the `Bearer` header
+  come from observed responses; an unknown shape shows an error, never 0%.
+- An older MacPocket cannot decode settings that contain a GLM account and starts with an empty account list.

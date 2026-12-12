@@ -26,7 +26,7 @@ struct AIUsageSettingsView: View {
         Group {
             if embedded {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Birden çok Claude, Codex, Grok ve Antigravity hesabını ayrı kotalarla takip et.")
+                    Text("Birden çok Claude, Codex, Grok, Antigravity ve GLM hesabını ayrı kotalarla takip et.")
                         .font(.callout).foregroundStyle(.secondary)
                     Button("Hesapları ve Kota Ayarlarını Aç") { openWindow(id: "ai-usage") }
                 }
@@ -271,6 +271,8 @@ private struct AIUsageAddAccountSheet: View {
     @State private var newProfile = false
     @State private var selectedPath = ""
     @State private var keychainID = ""
+    @State private var apiKey = ""
+    @State private var region = ZAIRegion.global
     @State private var entries: [ClaudeKeychainEntry] = []
     @State private var error: String?
     @State private var newID = UUID()
@@ -316,6 +318,13 @@ private struct AIUsageAddAccountSheet: View {
                 } else if provider == .antigravity {
                     Text("Antigravity oturumu Anahtar Zinciri’nden okunur; giriş Antigravity uygulamasında veya agy ile yapılır.")
                         .font(.caption).foregroundStyle(.secondary)
+                } else if provider == .glm {
+                    SecureField("API anahtarı", text: $apiKey)
+                    Picker("Bölge", selection: $region) {
+                        Text("Uluslararası (api.z.ai)").tag(ZAIRegion.global)
+                        Text("Çin (open.bigmodel.cn)").tag(ZAIRegion.china)
+                    }
+                        .pocketMenuPicker()
                     Text(provider.loginHelp).font(.caption).foregroundStyle(.secondary)
                 } else {
                     pathPicker(directory: false)
@@ -337,7 +346,7 @@ private struct AIUsageAddAccountSheet: View {
         }
         .padding(24).frame(width: 600)
         .onAppear { entries = AIUsageCredentials.claudeEntries() }
-        .onChange(of: provider) { _, _ in selectedPath = ""; keychainID = ""; error = nil }
+        .onChange(of: provider) { _, _ in selectedPath = ""; keychainID = ""; apiKey = ""; error = nil }
         .onChange(of: selectedPath) { _, _ in keychainID = ""; error = nil }
     }
 
@@ -364,6 +373,7 @@ private struct AIUsageAddAccountSheet: View {
         }
     }
     private func add() {
+        if provider == .glm { return addKeyed() }
         let source: AIUsageSource
         if provider == .claude {
             if newProfile {
@@ -402,6 +412,27 @@ private struct AIUsageAddAccountSheet: View {
             do { try AIUsageIntegration.shared.beginClaudeLogin(account) }
             catch { /* The account remains available with its Profile Login action. */ }
         }
+        dismiss()
+    }
+
+    private func addKeyed() {
+        guard let key = AIUsageKeyStore.validated(apiKey) else {
+            error = String(localized: "Geçerli bir API anahtarı gir: boşluk içermeyen tek bir değer.")
+            return
+        }
+        let account = AIUsageAccount(id: newID, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                                     source: .zaiKey(reference: newID, region: region))
+        do {
+            guard try service.add(account, key: key) else {
+                error = String(localized: "Bu oturum kaynağı zaten ekli veya hesap bilgileri geçersiz.")
+                return
+            }
+        } catch {
+            self.error = String(localized: "API anahtarı Anahtar Zinciri’ne kaydedilemedi.")
+            return
+        }
+        apiKey = ""
+        AIUsageIntegration.shared.enableMenuBar()
         dismiss()
     }
 }

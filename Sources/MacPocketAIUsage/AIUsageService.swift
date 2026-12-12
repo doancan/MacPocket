@@ -41,6 +41,7 @@ public final class AIUsageService: ObservableObject {
     private let cacheURL: URL?
     private let factory: ProviderFactory
     private let discover: Discoverer
+    private let secrets: any AIUsageSecrets
     private var lastDiscovery: Date?
     private var providers: [UUID: any UsageProvider] = [:]
     private var attempts: [UUID: Date] = [:]
@@ -55,8 +56,10 @@ public final class AIUsageService: ObservableObject {
                 cacheURL: URL? = FileManager.default.homeDirectoryForCurrentUser.appending(path: PocketIdentity.supportPathInHome)
                     .appending(path: "AIUsage/accounts.json"),
                 factory: @escaping ProviderFactory = { AIUsageProviderFactory.make($0, settings: $1) },
-                discover: @escaping Discoverer = { [] }) {
+                discover: @escaping Discoverer = { [] },
+                secrets: any AIUsageSecrets = AIUsageKeyStore()) {
         self.defaults = defaults
+        self.secrets = secrets
         self.cacheURL = cacheURL
         self.discover = discover
         self.factory = factory
@@ -107,6 +110,15 @@ public final class AIUsageService: ObservableObject {
         return true
     }
 
+    /// Adds an account whose API key the user typed in: the key goes to the Keychain first and is taken out again
+    /// if the account cannot be added, so no key is left behind without its account.
+    public func add(_ account: AIUsageAccount, key: String) throws -> Bool {
+        guard case .zaiKey(let reference, _) = account.source else { return false }
+        try secrets.save(key, for: reference)
+        guard add(account) else { secrets.delete(reference); return false }
+        return true
+    }
+
     public func update(_ account: AIUsageAccount) {
         guard let index = settings.accounts.firstIndex(where: { $0.id == account.id }), account.source.isValid,
               !account.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -117,7 +129,9 @@ public final class AIUsageService: ObservableObject {
     }
 
     public func remove(_ id: UUID) {
+        let source = settings.accounts.first { $0.id == id }?.source
         setSettings(settings.removing(id))
+        if case .zaiKey(let reference, _) = source { secrets.delete(reference) }
     }
 
     private func reloadSettings() {

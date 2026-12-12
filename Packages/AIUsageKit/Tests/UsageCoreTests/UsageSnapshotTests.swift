@@ -128,6 +128,12 @@ final class UsageSnapshotTests: XCTestCase {
         XCTAssertEqual(snap.headlineLimit?.id, "weekly_all")
     }
 
+    func testHeadlineIgnoresTheMonthlyToolCallLimit() {
+        let snap = UsageSnapshot(provider: .zai, fetchedAt: Date(),
+                                 limits: [limit("session", 20), limit("weekly_all", 10), limit("tools_monthly", 90)], status: .ok)
+        XCTAssertEqual(snap.headlineLimit?.id, "session")
+    }
+
     func testHeadlineFallsBackToPerModelWhenAlone() {
         let snap = UsageSnapshot(provider: .claude, fetchedAt: Date(),
                                  limits: [limit("weekly_scoped#Fable", 30)], status: .ok)

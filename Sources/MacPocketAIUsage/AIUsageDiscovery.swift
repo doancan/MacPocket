@@ -26,6 +26,7 @@ public enum AIUsageDiscovery {
     static func claudeAccounts(home: URL, environment: [String: String], entries: [ClaudeKeychainEntry],
                                username: String) -> [AIUsageAccount] {
         ClaudeProfileDiscovery.find(home: home, environment: environment).folders.compactMap { folder in
+            guard !ClaudeProfileRouting.routesToOtherProvider(folder.directory) else { return nil }
             let source = ClaudeProfileDiscovery.source(for: folder.directory, home: home, entries: entries, username: username)
             guard isSignedIn(source, entries: entries) else { return nil }
             let name = folder.isDefault ? "Claude" : label("Claude", folder: folder.directory, prefix: ".claude")
@@ -59,7 +60,7 @@ public enum AIUsageDiscovery {
         case .claudeProfile(let directory, let service):
             if let service { return entries.contains { $0.service == service } }
             return FileManager.default.fileExists(atPath: URL(fileURLWithPath: directory).appending(path: ".credentials.json").path)
-        case .codexFile, .grokFile, .antigravityKeychain:
+        case .codexFile, .grokFile, .antigravityKeychain, .zaiKey:
             return true
         }
     }

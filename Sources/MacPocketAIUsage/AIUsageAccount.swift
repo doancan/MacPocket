@@ -2,7 +2,7 @@ import Foundation
 import UsageCore
 
 public enum AIUsageProvider: String, Codable, CaseIterable, Identifiable, Sendable {
-    case claude, codex, grok, antigravity
+    case claude, codex, grok, antigravity, glm
     public var id: String { rawValue }
     public var localizedTitle: String {
         switch self {
@@ -10,19 +10,26 @@ public enum AIUsageProvider: String, Codable, CaseIterable, Identifiable, Sendab
         case .codex: String(localized: "Codex / ChatGPT")
         case .grok: String(localized: "Grok")
         case .antigravity: String(localized: "Antigravity")
+        case .glm: String(localized: "GLM (Z.ai)")
         }
     }
     public var shortName: String {
         switch self {
         case .claude: String(localized: "Cl"); case .codex: String(localized: "Cdx"); case .grok: String(localized: "Gr")
         case .antigravity: String(localized: "Ag")
+        case .glm: String(localized: "GLM")
         }
     }
     public var providerID: ProviderID {
-        switch self { case .claude: .claude; case .codex: .openai; case .grok: .xai; case .antigravity: .antigravity }
+        switch self {
+        case .claude: .claude; case .codex: .openai; case .grok: .xai; case .antigravity: .antigravity; case .glm: .zai
+        }
     }
     public var symbol: String {
-        switch self { case .claude: "sparkle"; case .codex: "terminal"; case .grok: "xmark"; case .antigravity: "chevron.up.circle" }
+        switch self {
+        case .claude: "sparkle"; case .codex: "terminal"; case .grok: "xmark"; case .antigravity: "chevron.up.circle"
+        case .glm: "z.square"
+        }
     }
     public var loginHelp: String {
         switch self {
@@ -30,6 +37,7 @@ public enum AIUsageProvider: String, Codable, CaseIterable, Identifiable, Sendab
         case .codex: String(localized: "Bu hesabın CODEX_HOME klasöründe codex login çalıştır, sonra auth.json dosyasını seç.")
         case .grok: String(localized: "Bu hesabın Grok CLI oturumunu aç, sonra auth.json dosyasını seç.")
         case .antigravity: String(localized: "Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap, sonra yenile.")
+        case .glm: String(localized: "Z.ai hesabındaki API anahtarını gir. Anahtar yalnız bu Mac’in Anahtar Zinciri’nde saklanır.")
         }
     }
 }
@@ -41,11 +49,16 @@ public enum AIUsageSource: Codable, Equatable, Sendable {
     case grokFile(path: String)
     /// Antigravity's single Google sign-in in the login Keychain (service "gemini", account "antigravity").
     case antigravityKeychain
+    /// An API key that MacPocket keeps in its own Keychain item, named by `reference`; the key is never stored here.
+    case zaiKey(reference: UUID, region: ZAIRegion)
 
     public var provider: AIUsageProvider {
         switch self {
-        case .claudeKeychain, .claudeProfile: .claude; case .codexFile: .codex; case .grokFile: .grok
+        case .claudeKeychain, .claudeProfile: .claude
+        case .codexFile: .codex
+        case .grokFile: .grok
         case .antigravityKeychain: .antigravity
+        case .zaiKey: .glm
         }
     }
     public var location: String {
@@ -54,6 +67,7 @@ public enum AIUsageSource: Codable, Equatable, Sendable {
         case .claudeProfile(let directory, _): directory
         case .codexFile(let path), .grokFile(let path): path
         case .antigravityKeychain: AntigravityCredential.keychainService
+        case .zaiKey(_, let region): AIUsageKeyStore.service + " · " + (region.quotaURL.host ?? "")
         }
     }
     public var identity: String {
@@ -63,10 +77,12 @@ public enum AIUsageSource: Codable, Equatable, Sendable {
         case .codexFile(let path): "codex:\(URL(fileURLWithPath: path).standardizedFileURL.path)"
         case .grokFile(let path): "grok:\(URL(fileURLWithPath: path).standardizedFileURL.path)"
         case .antigravityKeychain: "antigravity-keychain:\(AntigravityCredential.keychainService):\(AntigravityCredential.keychainAccount)"
+        case .zaiKey(let reference, _): "zai-key:\(reference.uuidString)"
         }
     }
     var cacheIdentity: String {
         if case .claudeProfile(_, let service) = self { return identity + "|" + (service ?? "") }
+        if case .zaiKey(_, let region) = self { return identity + "|" + region.rawValue }
         return identity
     }
     public var isValid: Bool {
@@ -76,7 +92,7 @@ public enum AIUsageSource: Codable, Equatable, Sendable {
         case .claudeProfile(let directory, let service):
             Self.validPath(directory) && (service == nil || service!.hasPrefix("Claude Code-credentials"))
         case .codexFile(let path), .grokFile(let path): Self.validPath(path)
-        case .antigravityKeychain: true
+        case .antigravityKeychain, .zaiKey: true
         }
     }
     private static func validPath(_ path: String) -> Bool {
@@ -221,6 +237,8 @@ public enum AIUsageText {
             if limit.id.hasPrefix(AntigravityQuota.idPrefix + "weekly#") { return String(localized: "Haftalık (\(group))") }
             return String(localized: "Diğer limit (\(group))")
         }
+        if limit.id == "tools_monthly" { return String(localized: "Aylık araç çağrısı") }
+        if limit.id == "credits" { return String(localized: "Kredi") }
         return String(localized: "Diğer limit")
     }
     /// "2 sa 14 dk", "3 gün 4 sa", or seconds in the last minute: at most two units, in the given locale.
@@ -239,13 +257,17 @@ public enum AIUsageText {
         guard let snapshot else { return String(localized: "Henüz güncellenmedi") }
         switch snapshot.status {
         case .ok: return snapshot.limits.isEmpty ? String(localized: "Bu hesap için kota verisi sunulmadı.") : String(localized: "Güncel")
-        case .needsSignIn: return String(localized: "Giriş gerekli")
+        case .needsSignIn:
+            if snapshot.provider == .zai { return String(localized: "API anahtarı kabul edilmedi. Hesabı kaldırıp geçerli bir anahtarla yeniden ekle.") }
+            return String(localized: "Giriş gerekli")
         case .keychainDenied: return String(localized: "Anahtar Zinciri erişimine izin verilmeli.")
         case .rateLimited: return String(localized: "İstek sınırı nedeniyle bekleniyor")
         case .stale(let reason):
             if reason.lowercased().contains("network") { return String(localized: "Bağlantı sorunu; son değerler gösteriliyor.") }
             return String(localized: "Oturumu ilgili CLI’da yenile; son değerler güncel olmayabilir.")
         case .error(let message):
+            if message == "Z.ai refused the request" { return String(localized: "Z.ai isteği reddetti. Anahtarın bir GLM Coding planına ait olduğunu kontrol et.") }
+            if message == "Z.ai returned no usage" { return String(localized: "Z.ai bu anahtar için kota verisi döndürmedi.") }
             if message.hasPrefix("HTTP "), let code = Int(message.dropFirst(5)) { return String(localized: "Kota sorgusu başarısız (HTTP \(code)).") }
             return String(localized: "Kota verisi okunamadı. Oturumu ve bağlantıyı kontrol et.")
         }
