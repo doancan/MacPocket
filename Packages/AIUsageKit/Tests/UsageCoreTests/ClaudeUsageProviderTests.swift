@@ -96,13 +96,17 @@ final class ClaudeUsageProviderTests: XCTestCase {
         XCTAssertEqual(spy.calls.map { $0.headers["Authorization"] }, ["Bearer fresh"])
     }
 
-    func testFailedRenewalAsksToLogIn() async throws {
+    func testFailedRenewalOfAnExpiredTokenIsTriedAgainLater() async throws {
+        // Claude Code also fails offline or during an outage, so a failure never marks the account signed out.
         let spy = SpyHTTPClient()
+        let renewer = StubRenewer(result: .failed)
         let claude = ClaudeUsageProvider(tokenReader: SequenceTokenReader([.success(expired)]),
-                                         httpClient: spy, baseURL: base, renewer: StubRenewer(result: .failed))
+                                         httpClient: spy, baseURL: base, renewer: renewer)
         let snap = try await claude.fetch().snapshot
-        XCTAssertEqual(snap.status, .needsSignIn)
+        XCTAssertEqual(snap.status, .stale(reason: "Couldn't renew — open Claude Code"))
         XCTAssertTrue(spy.calls.isEmpty)
+        _ = try await claude.fetch()
+        XCTAssertEqual(renewer.calls, 2, "the renewer's own gap paces the next try")
     }
 
     func testUnavailableRenewalAsksToOpenClaudeCode() async throws {

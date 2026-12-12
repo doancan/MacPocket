@@ -138,13 +138,16 @@ enum ClaudeSessionRenewal {
     static let defaultService = "Claude Code-credentials"
     static let timeout: TimeInterval = 90
     /// A profile chosen in the app's own environment, or a key that lets the reply succeed without renewing.
-    static let removedVariables = ["CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"]
+    static let removedVariables = ["CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN",
+                                   "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDECODE"]
+    /// Where a Claude Code installed with npm finds `node`; the app's own PATH is launchd's short default.
+    static let searchPaths = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
 
     static func renewer(for source: AIUsageSource) -> TokenRenewer? {
         guard let environment = environment(for: source, base: ProcessInfo.processInfo.environment) else { return nil }
         return ClaudeCodeRenewer(run: { executable, arguments in
             await ProcessRunner.run(executable: executable, arguments: arguments, timeout: timeout,
-                                    environment: environment).exitCode
+                                    environment: withSearchPath(environment, for: executable)).exitCode
         }, attempts: attempts(for: source))
     }
 
@@ -163,6 +166,16 @@ enum ClaudeSessionRenewal {
         case .codexFile, .grokFile:
             return nil
         }
+    }
+
+    /// Puts the folder of the located `claude` first, then the usual tool folders, ahead of the inherited PATH.
+    static func withSearchPath(_ environment: [String: String], for executable: URL) -> [String: String] {
+        var environment = environment
+        let inherited = environment["PATH"].map { $0.split(separator: ":").map(String.init) } ?? []
+        var seen = Set<String>()
+        let folders = ([executable.deletingLastPathComponent().path] + searchPaths + inherited).filter { seen.insert($0).inserted }
+        environment["PATH"] = folders.joined(separator: ":")
+        return environment
     }
 
     private static let lock = NSLock()

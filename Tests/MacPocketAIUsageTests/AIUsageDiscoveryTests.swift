@@ -115,7 +115,8 @@ final class AIUsageFoundAccountsTests: XCTestCase {
 
 final class ClaudeSessionRenewalTests: XCTestCase {
     private let base = ["HOME": "/Users/test", "CLAUDE_CONFIG_DIR": "/Users/test/.claude-other",
-                        "ANTHROPIC_API_KEY": "fixture", "ANTHROPIC_AUTH_TOKEN": "fixture", "CLAUDE_CODE_OAUTH_TOKEN": "fixture"]
+                        "ANTHROPIC_API_KEY": "fixture", "ANTHROPIC_AUTH_TOKEN": "fixture", "CLAUDE_CODE_OAUTH_TOKEN": "fixture",
+                        "ANTHROPIC_BASE_URL": "https://proxy.invalid", "CLAUDECODE": "1"]
 
     func testTheDefaultSignInRunsWithoutAnInheritedProfileOrKey() throws {
         let environment = try XCTUnwrap(ClaudeSessionRenewal.environment(
@@ -139,6 +140,12 @@ final class ClaudeSessionRenewalTests: XCTestCase {
         XCTAssertNil(ClaudeSessionRenewal.environment(
             for: .claudeKeychain(service: "Claude Code-credentials-picked", account: "test"), base: base))
         XCTAssertNil(ClaudeSessionRenewal.environment(for: .codexFile(path: "/tmp/auth.json"), base: base))
+    }
+
+    func testTheRenewalFindsNodeNextToAnNpmInstalledClaude() {
+        let environment = ClaudeSessionRenewal.withSearchPath(["PATH": "/usr/bin:/bin"],
+                                                              for: URL(fileURLWithPath: "/Users/test/.nvm/versions/node/v22/bin/claude"))
+        XCTAssertEqual(environment["PATH"], "/Users/test/.nvm/versions/node/v22/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin")
     }
 
     func testRebuiltProvidersShareTheHourlyGap() {

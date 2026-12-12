@@ -27,9 +27,12 @@ Options considered:
   (the gap survives provider rebuilds), with a 90 s limit. No user settings, hooks, plugins or `CLAUDE.md` load.
 - A profile runs with `CLAUDE_CONFIG_DIR` set to its folder exactly as written, and only when its Keychain entry is
   the one named after that folder; the default sign-in runs with `CLAUDE_CONFIG_DIR` removed. `ANTHROPIC_API_KEY`,
-  `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN` are removed so the reply cannot succeed without a renewal.
+  `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_BASE_URL` and the Bedrock and Vertex switches are
+  removed so the reply cannot succeed without a renewal. The folder of the located `claude` and the usual tool
+  folders lead `PATH`, so a Claude Code installed with npm finds `node`.
 - The stored token decides the outcome, not the exit status: a renewed token is used even if the reply failed (a
-  full quota), and the account is shown as signed out only when the reply failed and the token did not change.
+  full quota). A token that did not change shows "Couldn't renew" and is tried again after the hourly gap; it is
+  never taken as a sign-out, because Claude Code also fails offline or during an outage.
 - A 429 from the usage endpoint does not start Claude Code; only an expired token does.
 - MacPocket never writes a credential. The setting "Renew expired Claude sessions" (on by default) turns it off.
 - Codex is not renewed: its token lasts ten days and Codex renews it whenever it runs.
@@ -40,7 +43,8 @@ and never added again unless added by hand.
 
 ## Consequences
 
-- Idle accounts show current quotas without opening Claude Code; each costs at most three tiny replies a day.
+- Idle accounts show current quotas without opening Claude Code: about three tiny replies a day per idle account
+  while renewals succeed, and never more than one an hour.
 - `AIUsageKit`'s local changes grow: `ClaudeUsageProvider` decides from the stored token and can skip renewing on
   429, `ProcessRunner` accepts an environment, and the renewer's hourly gap can be shared
   (`Packages/AIUsageKit/UPSTREAM.json`).

@@ -50,19 +50,17 @@ public struct ClaudeUsageProvider: UsageProvider {
             guard let renewer, renewer.isEnabled else {
                 return notSent(now, .stale(reason: "Token expired — open Claude Code to refresh"))
             }
-            let result = await renewer.renew()
+            _ = await renewer.renew()
             // The stored token decides, not the exit status: Claude Code renews the token before its reply,
-            // so a reply refused for a full quota or cut off by the time limit may still have renewed it.
-            if let renewed = try? tokenReader.readClaudeToken(),
-               Self.fingerprint(of: renewed) != Self.fingerprint(of: token),
-               (renewed.expiresAt ?? .distantFuture) > Date() {
-                token = renewed
-            } else if result == .failed {
-                loggedOut.insert(Self.fingerprint(of: token))
-                return notSent(now, .needsSignIn)
-            } else {
+            // so a reply refused for a full quota or cut off by the time limit may still have renewed it. A
+            // failure is never taken as a sign-out here: Claude Code also fails offline or during an outage, and
+            // the renewer's own gap paces the next try.
+            guard let renewed = try? tokenReader.readClaudeToken(),
+                  Self.fingerprint(of: renewed) != Self.fingerprint(of: token),
+                  (renewed.expiresAt ?? .distantFuture) > Date() else {
                 return notSent(now, .stale(reason: "Couldn't renew — open Claude Code"))
             }
+            token = renewed
         }
 
         return await request(with: token, now: now, mayRenew: renewsOnRateLimit)
