@@ -190,9 +190,11 @@ struct HistoryChart: View {
 /// The heaviest processes, each with the actions of a task manager in its context menu. Terminating goes
 /// through the model, which revalidates the process's identity and owner and refuses system processes.
 private struct TopProcessList: View {
-    enum Metric { case cpu, memory }
+    enum Metric { case cpu, memory, disk }
     var model: PocketModel
     let metric: Metric
+    /// The disk metric's rates by PID, from the list's own sampler; nil until it has a reading.
+    var diskActivity: ProcessDiskActivity? = nil
     @State private var forceQuitCandidate: ProcessEntry?
 
     var body: some View {
@@ -200,11 +202,15 @@ private struct TopProcessList: View {
         let sorted: [ProcessEntry] = switch metric {
         case .cpu: Array(processes.filter(\.cpuSampleAvailable).sorted { $0.cpuPercent > $1.cpuPercent }.prefix(5))
         case .memory: Array(processes.filter(\.memorySampleAvailable).sorted { $0.residentBytes > $1.residentBytes }.prefix(5))
+        case .disk: Array(processes.filter { diskRate($0) != nil }.sorted { diskRate($0) ?? 0 > diskRate($1) ?? 0 }.prefix(5))
         }
         VStack(alignment: .leading, spacing: PocketSpacing.xs + 1) {
-            SectionTitle(title: metric == .cpu ? "En çok CPU kullananlar" : "En çok bellek kullananlar",
-                         trailing: metric == .cpu ? ProcessCPUScale.load(from: .standard).menuBarListNote : nil)
-            if sorted.isEmpty {
+            SectionTitle(title: title, trailing: trailingNote)
+            if sorted.isEmpty, metric == .disk, !processes.isEmpty, diskActivity?.measured == true {
+                Text("Şu an diskten okuyan ya da diske yazan süreç yok.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            } else if sorted.isEmpty {
                 HStack(spacing: PocketSpacing.s) {
                     ProgressView().controlSize(.mini)
                     Text("Süreçler ölçülüyor…").font(.caption).foregroundStyle(.secondary)
@@ -227,6 +233,12 @@ private struct TopProcessList: View {
                 if let status = model.signalStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
+            }
+            if metric == .disk {
+                Text("macOS, sistem süreçlerinin disk kullanımını uygulamalara göstermez.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
             }
         }
         .confirmationDialog("Süreç zorla sonlandırılsın mı?", isPresented: Binding(
@@ -255,10 +267,31 @@ private struct TopProcessList: View {
         }
     }
 
-    private func value(_ process: ProcessEntry) -> String {
+    private var title: LocalizedStringKey {
         switch metric {
+        case .cpu: "En çok CPU kullananlar"
+        case .memory: "En çok bellek kullananlar"
+        case .disk: "En çok disk kullananlar"
+        }
+    }
+
+    private var trailingNote: String? {
+        switch metric {
+        case .cpu: ProcessCPUScale.load(from: .standard).menuBarListNote
+        case .memory: nil
+        case .disk: String(localized: "okuma + yazma")
+        }
+    }
+
+    /// Read plus write, in bytes per second.
+    private func diskRate(_ process: ProcessEntry) -> Double? { diskActivity?.rates[process.pid]?.totalBytesPerSecond }
+
+    private func value(_ process: ProcessEntry) -> String {
+        let binary = MenuBarSettingsStore.shared.preferences.binaryUnits
+        return switch metric {
         case .cpu: pocketProcessCPU(process.cpuPercent)
-        case .memory: MenuBarFormatter.bytes(Double(process.residentBytes), binary: MenuBarSettingsStore.shared.preferences.binaryUnits)
+        case .memory: MenuBarFormatter.bytes(Double(process.residentBytes), binary: binary)
+        case .disk: MenuBarFormatter.rate(diskRate(process), binary: binary)
         }
     }
 }
@@ -513,6 +546,10 @@ private struct DiskDetail: View {
     @ObservedObject var history: MenuBarHistory
     let binary: Bool
     private let module = MenuBarModule.disk
+    @Environment(\.menuBarDetailReaders) private var readers
+    /// One sampler per opening: its counters are dropped with the popover, so nothing is read while it is closed.
+    @State private var diskSampler = ProcessDiskActivitySampler()
+    @State private var diskActivity: ProcessDiskActivity?
 
     var body: some View {
         let system = model.system
@@ -570,6 +607,16 @@ private struct DiskDetail: View {
                 InfoRow(title: "Yazma", value: MenuBarFormatter.rate(write, binary: binary), dot: .orange)
             }
             .menuBarSection()
+
+            TopProcessList(model: model, metric: .disk, diskActivity: diskActivity).menuBarSection()
+        }
+        // The same cadence as the process list it is joined with.
+        .task {
+            let sample = readers.diskActivity, sampler = diskSampler
+            while !Task.isCancelled {
+                if !model.paused { diskActivity = await sample(sampler) }
+                try? await Task.sleep(for: .seconds(model.refreshSeconds))
+            }
         }
     }
 }

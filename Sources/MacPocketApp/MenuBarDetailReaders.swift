@@ -9,6 +9,8 @@ struct MenuBarDetailReaders: Sendable {
     /// The joined Wi-Fi network. Reads the interface only; never scans and never asks for Location access.
     var wifiLink: @Sendable () -> WiFiLink? = { WiFiReader.link() }
     var publicIP: PublicIPService = .shared
+    /// Per-process disk rates since the sampler's previous call.
+    var diskActivity: @Sendable (ProcessDiskActivitySampler) async -> ProcessDiskActivity = { await $0.sample() }
 }
 
 extension EnvironmentValues {
