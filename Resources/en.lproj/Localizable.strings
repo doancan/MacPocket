@@ -1481,6 +1481,10 @@
 "Pil %@ seviyesinde. Mac’i prize takmayı unutma." = "Battery is at %@. Remember to plug in your Mac.";
 "Pil azaldı" = "Battery low";
 "Pil azaldığında" = "When the battery runs low";
+"Sıcaklık kritik eşiğe ulaştığında" = "When a temperature reaches the critical limit";
+"Sıcaklık yüksek" = "Temperature high";
+"%@: %@, kritik eşik %@. Yoğun işleri azaltmak ve havalandırmayı açık tutmak Mac’i soğutur." = "%1$@: %2$@, critical limit %3$@. Easing heavy work and keeping the vents clear cools the Mac down.";
+"En sıcak sensör izlenir. İstatistik Çubuğu › Güç ve Fan öğesi sıcaklık gösteriyorsa onun sensörü ve kritik eşiği kullanılır (şu an %@)." = "Watches the hottest sensor. When the Stats Bar › Power & Fans item shows a temperature, its sensor and critical limit are used (now %@).";
 "Pil eşiği" = "Battery threshold";
 "İşlemci uzun süre yoğun kaldığında" = "When the CPU stays busy for a long time";
 "İşlemci uzun süredir yoğun" = "CPU busy for a long time";

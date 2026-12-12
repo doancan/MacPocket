@@ -271,7 +271,7 @@ LabeledContent("Görünüm") {
 
 // MARK: - Monitoring
 
-private struct PocketMonitoringSettings: View {
+struct PocketMonitoringSettings: View {
     @Bindable var model: PocketModel
     @AppStorage("manager.showUser") private var showUser = true
     @AppStorage("manager.showThreads") private var showThreads = true
@@ -286,6 +286,8 @@ private struct PocketMonitoringSettings: View {
     @AppStorage(ResourceAlertSettings.cpuMinutesKey) private var cpuMinutes = 5
     @AppStorage(ResourceAlertSettings.enabledKey(.lowBattery)) private var alertBattery = false
     @AppStorage(ResourceAlertSettings.batteryThresholdKey) private var batteryThreshold = 15.0
+    @AppStorage(ResourceAlertSettings.enabledKey(.highTemperature)) private var alertTemperature = false
+    @ObservedObject private var menuBar = MenuBarSettingsStore.shared
     @State private var notificationsDenied = false
 
     var body: some View {
@@ -342,6 +344,9 @@ private struct PocketMonitoringSettings: View {
                 }
                 .disabled(!alertBattery)
                     .pocketMenuPicker()
+                alertToggle(.highTemperature, isOn: $alertTemperature)
+                Text("En sıcak sensör izlenir. İstatistik Çubuğu › Güç ve Fan öğesi sıcaklık gösteriyorsa onun sensörü ve kritik eşiği kullanılır (şu an \(pocketCelsius(MenuBarThresholds.temperatureAlert(menuBar.preferences.settings(for: .power)).critical))).")
+                    .font(.callout).foregroundStyle(.secondary)
                 if notificationsDenied {
                     HStack {
                         Label("MacPocket’ın bildirim izni kapalı.", systemImage: "bell.slash")
@@ -376,7 +381,7 @@ private struct PocketMonitoringSettings: View {
         }
         .formStyle(.grouped)
         .task {
-            guard alertDisk || alertThermal || alertMemory || alertCPU || alertBattery else { return }
+            guard alertDisk || alertThermal || alertMemory || alertCPU || alertBattery || alertTemperature else { return }
             notificationsDenied = await PocketAlertNotifier.authorizationDenied()
         }
     }

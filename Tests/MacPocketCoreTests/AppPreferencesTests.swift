@@ -165,6 +165,40 @@ final class AppPreferencesTests: XCTestCase {
         XCTAssertEqual(reading(battery: 16, discharging: true).triggered(all), [])
     }
 
+    func testHighTemperatureAlertFiresAtTheCriticalLimit() {
+        var settings = ResourceAlertSettings(enabled: [.highTemperature])
+        XCTAssertEqual(settings.temperatureCelsius, StatusScale.temperatureCelsius.critical, "the Power item's default critical limit")
+        func reading(_ celsius: Double?) -> ResourceAlertReading {
+            ResourceAlertReading(diskFreePercent: 50, thermalState: "nominal", memoryPressureLevel: 1,
+                                 temperature: celsius.map { TemperatureReading(name: "PMU tdie1", celsius: $0) })
+        }
+        XCTAssertEqual(reading(94.9).triggered(settings), [])
+        XCTAssertEqual(reading(95).triggered(settings), [.highTemperature])
+        XCTAssertEqual(reading(nil).triggered(settings), [], "a Mac without sensors never alerts")
+        settings.temperatureCelsius = 100
+        XCTAssertEqual(reading(99).triggered(settings), [])
+        settings.enabled = []
+        XCTAssertEqual(reading(120).triggered(settings), [], "off unless turned on")
+    }
+
+    func testTemperatureAlertWatchesThePowerItemsSensor() {
+        let snapshot = { (temperatures: [TemperatureReading]?) -> SystemSnapshot in
+            var snapshot = SystemSnapshot(capturedAt: Date(), hardwareModel: "fixture", logicalCPUCount: 1, cpuUserPercent: nil,
+                                          cpuSystemPercent: nil, cpuIdlePercent: nil, physicalMemoryBytes: 1, freeMemoryBytes: 1,
+                                          wiredMemoryBytes: 0, compressedMemoryBytes: 0, uptimeSeconds: 1, thermalState: "nominal",
+                                          volumes: [], power: .init(source: "AC Power", batteryPresent: false, chargePercent: nil,
+                                                                    isCharging: nil, lowPowerMode: false))
+            snapshot.temperatures = temperatures
+            return snapshot
+        }
+        let readings = [TemperatureReading(name: "PMU tdie1", celsius: 97), TemperatureReading(name: "NAND CH0 temp", celsius: 41)]
+        XCTAssertEqual(ResourceAlertReading(snapshot(readings)).temperature?.name, "PMU tdie1", "the hottest by default")
+        XCTAssertEqual(ResourceAlertReading(snapshot(readings), temperatureSensor: "NAND CH0 temp").temperature?.celsius, 41)
+        XCTAssertEqual(ResourceAlertReading(snapshot(readings), temperatureSensor: "Gone").temperature?.name, "PMU tdie1",
+                       "a sensor that disappeared falls back to the hottest, like the item")
+        XCTAssertNil(ResourceAlertReading(snapshot(nil)).temperature)
+    }
+
     func testNewAlertThresholdsLoadWithDefaultsAndClamp() {
         let defaults = temporaryDefaults()
         XCTAssertEqual(ResourceAlertSettings.load(from: defaults).cpuMinutes, 5)

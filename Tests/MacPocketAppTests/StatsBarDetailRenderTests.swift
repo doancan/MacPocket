@@ -55,6 +55,17 @@ final class StatsBarDetailRenderTests: XCTestCase {
         ])
     }
 
+    /// Settings › Monitoring, where the high temperature alert sits with the other alerts.
+    func testMonitoringSettingsRender() throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        let model = PocketModel(sleepController: RecordingSleepController(), startMonitoring: false)
+        for dark in [false, true] {
+            let variant = PageRenderHarness.Variant(name: dark ? "dark" : "light", width: 640, height: 1_250, dark: dark, scale: 1)
+            try PageRenderHarness.render(PocketMonitoringSettings(model: model), name: "settings-monitoring", into: directory,
+                                         variants: [variant])
+        }
+    }
+
     private static func process(_ pid: Int32, _ name: String, _ path: String) -> ProcessEntry {
         let identity = ProcessIdentity(pid: pid, startSeconds: 1_799_000_000, startMicroseconds: 0, effectiveUserID: getuid(),
                                        realUserID: getuid(), executablePath: path)

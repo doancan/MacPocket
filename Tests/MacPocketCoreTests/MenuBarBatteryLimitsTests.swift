@@ -28,4 +28,22 @@ final class MenuBarBatteryLimitsTests: XCTestCase {
         settings.warningThreshold = 60
         XCTAssertEqual(MenuBarThresholds.batteryLevel(percent: 50, settings: settings), .normal)
     }
+
+    func testTemperatureAlertFollowsTheItemOnlyWhenItShowsATemperature() {
+        var settings = MenuBarModuleSettings.defaults(for: .power)
+        settings.sensorName = "NAND CH0 temp"
+        settings.warningThreshold = 30
+        settings.criticalThreshold = 15
+        let hottest = MenuBarThresholds.temperatureAlert(settings)
+        XCTAssertEqual(hottest.sensorName, "", "a sensor left behind when the item shows the battery is not watched")
+        XCTAssertEqual(hottest.critical, StatusScale.temperatureCelsius.critical, "battery limits are not temperatures")
+        settings.value = .powerTemperature
+        settings.warningThreshold = 85
+        settings.criticalThreshold = 100
+        let item = MenuBarThresholds.temperatureAlert(settings)
+        XCTAssertEqual(item.sensorName, "NAND CH0 temp")
+        XCTAssertEqual(item.critical, 100)
+        settings.criticalThreshold = nil
+        XCTAssertEqual(MenuBarThresholds.temperatureAlert(settings).critical, StatusScale.temperatureCelsius.critical)
+    }
 }

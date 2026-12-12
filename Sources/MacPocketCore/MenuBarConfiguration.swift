@@ -522,6 +522,14 @@ public enum MenuBarThresholds {
         return MenuBarValue.powerBattery.defaultThresholds ?? (StatusScale.batteryPercent.warning, StatusScale.batteryPercent.critical)
     }
 
+    /// What the high temperature alert watches: the Power item's sensor and critical limit while the item shows
+    /// a temperature, otherwise the hottest sensor and the default limit. A sensor or limit chosen earlier and
+    /// left behind when the item went back to the battery is not visible anywhere, so it does not apply.
+    public static func temperatureAlert(_ settings: MenuBarModuleSettings) -> (sensorName: String, critical: Double) {
+        if settings.value == .powerTemperature, let limits = settings.thresholds { return (settings.sensorName, limits.critical) }
+        return ("", MenuBarValue.powerTemperature.defaultThresholds?.critical ?? StatusScale.temperatureCelsius.critical)
+    }
+
     /// The level of a battery charge under `batteryLimits` (lower is worse, limits inclusive like the item).
     public static func batteryLevel(percent: Double, settings: MenuBarModuleSettings) -> MenuBarLevel {
         let limits = batteryLimits(settings)
@@ -1356,7 +1364,7 @@ public enum MenuBarFormatter {
         case .powerTemperature:
             guard let readings = s.temperatures else { return pending("100°") }
             let chosen = settings.sensorName.isEmpty ? nil : readings.first { $0.name == settings.sensorName }
-            guard let sensor = chosen ?? TemperatureSummary.hottest(readings) else {
+            guard let sensor = TemperatureSummary.shown(readings, sensorName: settings.sensorName) else {
                 return MenuBarReading(lines: ["—"], reserve: ["100°"], fraction: nil, magnitude: nil,
                                       accessibility: String(localized: "Bu Mac sıcaklık sensörü yayınlamıyor."))
             }
