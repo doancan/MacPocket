@@ -2,7 +2,8 @@ import Foundation
 
 /// Finds the accounts the provider CLIs on this Mac are already signed in to, so they can be tracked without
 /// any setup. A folder counts only with proof of a sign-in (its Keychain entry or credential file); a folder that
-/// merely looks like a profile is never added. Reads names and attributes only, never a credential.
+/// merely looks like a profile is never added, nor is one whose settings send Claude Code to Z.ai. Reads names,
+/// attributes and that one setting only, never a credential.
 public enum AIUsageDiscovery {
     public static func signedInAccounts(home: URL = FileManager.default.homeDirectoryForCurrentUser,
                                         environment: [String: String] = ProcessInfo.processInfo.environment,

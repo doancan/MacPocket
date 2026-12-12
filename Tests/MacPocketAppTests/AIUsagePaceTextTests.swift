@@ -21,6 +21,11 @@ final class AIUsagePaceTextTests: XCTestCase {
                                      now: measured.addingTimeInterval(2 * 3_600)))
     }
 
+    func testAReadingFromBeforeAPassedResetIsNotShown() {
+        XCTAssertNil(AIUsagePaceText(limit: session(used: 10, resetsIn: 3 * 3_600), measuredAt: measured,
+                                     now: measured.addingTimeInterval(4 * 3_600)))
+    }
+
     func testNoReadingTimeMeansNoForecast() {
         XCTAssertNil(AIUsagePaceText(limit: session(used: 40, resetsIn: 4 * 3_600), measuredAt: nil, now: measured))
     }

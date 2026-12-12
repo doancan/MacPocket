@@ -3515,6 +3515,9 @@
 "API anahtarı kabul edilmedi. Hesabı kaldırıp geçerli bir anahtarla yeniden ekle." = "The API key was not accepted. Remove the account and add it again with a valid key.";
 "Z.ai isteği reddetti. Anahtarın bir GLM Coding planına ait olduğunu kontrol et." = "Z.ai refused the request. Check that the key belongs to a GLM Coding plan.";
 "Z.ai bu anahtar için kota verisi döndürmedi." = "Z.ai returned no quota data for this key.";
+"Giriş gerekli: Claude Code’da bu profille /login çalıştır ya da Hesaplar’da Profile Giriş Yap’ı kullan." = "Sign-in needed: run /login in Claude Code with this profile, or use Sign In to Profile in Accounts.";
+"Giriş gerekli: bu hesabın CODEX_HOME klasöründe codex login çalıştır." = "Sign-in needed: run codex login in this account’s CODEX_HOME folder.";
+"Giriş gerekli: Grok CLI’da grok login çalıştır." = "Sign-in needed: run grok login in Grok CLI.";
 "Bu profil Claude Code’u Z.ai’ye yönlendiriyor; Claude hesabı olarak okunmaz. Kaldırıp GLM hesabı olarak API anahtarıyla ekle." = "This profile routes Claude Code to Z.ai, so it is not read as a Claude account. Remove it and add it as a GLM account with an API key.";
 "Oturum kendiliğinden yenilenemedi; saatte bir yeniden denenir. Hemen düzeltmek için Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor." = "The session could not be renewed automatically; it is retried every hour. To fix it now, open Claude Code with this profile once. Last readings are shown.";
 "Claude oturumunun süresi doldu. Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor." = "The Claude session has expired. Open Claude Code with this profile once. Last readings are shown.";
@@ -3557,7 +3560,6 @@
 "Diğer limit (%@)" = "Other limit (%@)";
 "Ekle ve Giriş Yap" = "Add and Sign In";
 "Geçerli CLI oturumunu kullan" = "Use the current CLI session";
-"Giriş gerekli" = "Sign-in required";
 "Giriş penceresi açılamadı. Claude Code’un kurulu olduğunu kontrol et." = "Could not open sign-in. Check that Claude Code is installed.";
 "Gösterim" = "Display";
 "Güncel" = "Up to date";

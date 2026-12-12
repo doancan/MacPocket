@@ -137,8 +137,10 @@ struct AIUsageAccountQuotaView: View {
                 }
             }
             if let snapshot, !snapshot.limits.isEmpty {
-                let shared = snapshot.limits.filter { !$0.id.hasPrefix("weekly_scoped") }
-                let scoped = snapshot.limits.filter { $0.id.hasPrefix("weekly_scoped") }
+                // Limits of one model or of tool calls take a full row under the provider-wide pair.
+                let isNarrow: (UsageLimit) -> Bool = { $0.id.hasPrefix("weekly_scoped") || $0.id == "tools_monthly" }
+                let shared = snapshot.limits.filter { !isNarrow($0) }
+                let scoped = snapshot.limits.filter(isNarrow)
                 LazyVGrid(columns: shared.count == 1 ? [GridItem(.flexible())] :
                           [GridItem(.flexible(), spacing: dense ? 20 : 28, alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)],
                           alignment: .leading, spacing: dense ? 14 : 18) {

@@ -282,20 +282,24 @@ public enum AIUsageText {
         switch snapshot.status {
         case .ok: return snapshot.limits.isEmpty ? String(localized: "Bu hesap için kota verisi sunulmadı.") : String(localized: "Güncel")
         case .needsSignIn:
-            if snapshot.provider == .zai { return String(localized: "API anahtarı kabul edilmedi. Hesabı kaldırıp geçerli bir anahtarla yeniden ekle.") }
-            return String(localized: "Giriş gerekli")
+            switch snapshot.provider {
+            case .zai: return String(localized: "API anahtarı kabul edilmedi. Hesabı kaldırıp geçerli bir anahtarla yeniden ekle.")
+            case .claude: return String(localized: "Giriş gerekli: Claude Code’da bu profille /login çalıştır ya da Hesaplar’da Profile Giriş Yap’ı kullan.")
+            case .openai: return String(localized: "Giriş gerekli: bu hesabın CODEX_HOME klasöründe codex login çalıştır.")
+            case .xai: return String(localized: "Giriş gerekli: Grok CLI’da grok login çalıştır.")
+            }
         case .keychainDenied: return String(localized: "Anahtar Zinciri erişimine izin verilmeli.")
         case .rateLimited: return String(localized: "İstek sınırı nedeniyle bekleniyor")
         case .stale(let reason):
             return staleStatus(reason, provider: snapshot.provider)
         case .error(let message):
+            if message == ClaudeProfileRouting.message {
+                return String(localized: "Bu profil Claude Code’u Z.ai’ye yönlendiriyor; Claude hesabı olarak okunmaz. Kaldırıp GLM hesabı olarak API anahtarıyla ekle.")
+            }
             if message == "Z.ai refused the request" { return String(localized: "Z.ai isteği reddetti. Anahtarın bir GLM Coding planına ait olduğunu kontrol et.") }
             if message == "Z.ai returned no usage" { return String(localized: "Z.ai bu anahtar için kota verisi döndürmedi.") }
             if message.hasPrefix("HTTP "), let code = Int(message.dropFirst(5)) { return String(localized: "Kota sorgusu başarısız (HTTP \(code)).") }
             return String(localized: "Kota verisi okunamadı. Oturumu ve bağlantıyı kontrol et.")
-            if message == ClaudeProfileRouting.message {
-                return String(localized: "Bu profil Claude Code’u Z.ai’ye yönlendiriyor; Claude hesabı olarak okunmaz. Kaldırıp GLM hesabı olarak API anahtarıyla ekle.")
-            }
         }
     }
 }

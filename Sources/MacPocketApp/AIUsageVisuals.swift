@@ -129,7 +129,9 @@ struct AIUsagePaceText {
     let runsOut: Bool
 
     init?(limit: UsageLimit, measuredAt: Date?, now: Date, locale: Locale = .current, calendar: Calendar = .current) {
-        guard let measuredAt, let pace = AIUsagePace.forecast(limit, now: measuredAt) else { return nil }
+        // A reading taken before a reset that has since passed says nothing about the new window.
+        guard let measuredAt, let reset = limit.resetsAt, reset > now,
+              let pace = AIUsagePace.forecast(limit, now: measuredAt) else { return nil }
         switch pace {
         case .lasts:
             text = String(localized: "Bu hızla yeter")

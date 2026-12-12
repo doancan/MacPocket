@@ -48,12 +48,40 @@ final class AIUsageRenderTests: XCTestCase {
             .background(MenuBarPlatter.background).environment(\.locale, Locale(identifier: "tr_TR")), name: "popover", into: directory, variants: variants(368, 760))
         for page in AIUsageWorkspacePage.allCases {
             try PageRenderHarness.render(AIUsageSettingsView(service: service, page: page).environment(\.locale, Locale(identifier: "tr_TR")), name: "window-\(page.rawValue)",
-                                         into: directory, variants: variants(680, 900))
+                                         into: directory, variants: variants(680, page == .overview ? 1_500 : 900))
         }
+        try renderStates(into: directory, now: now, variants: variants(680, 1_300))
         try PageRenderHarness.render(AIUsageAddAccountSheet(service: service, provider: .glm), name: "add-glm", into: directory,
                                      variants: variants(600, 520))
         try PageRenderHarness.render(AIUsageFloatingView(service: service), name: "floating-vertical", into: directory,
                                      variants: variants(96, 680))
+    }
+}
+
+extension AIUsageRenderTests {
+    /// Every state an account can be in that is not a current reading.
+    private func renderStates(into directory: URL, now: Date, variants: [PageRenderHarness.Variant]) throws {
+        let service = AIUsageService(defaults: temporaryDefaults(), cacheURL: nil, secrets: MemoryKeys())
+        func claude(_ name: String) -> AIUsageAccount { AIUsageAccount(name: name, source: .claudeProfile(directory: "/tmp/r/" + name, service: nil)) }
+        let waiting = claude("Yeni"), signedOut = claude("Çıkış"), limited = claude("Sınırda"), routed = claude("Yönlendirilmiş")
+        let glmID = UUID()
+        let rejected = AIUsageAccount(id: glmID, name: "GLM", source: .zaiKey(reference: glmID, region: .china))
+        let empty = AIUsageAccount(name: "Grok", source: .grokFile(path: "/tmp/r/grok/auth.json"))
+        var settings = AIUsageSettings()
+        settings.accounts = [waiting, signedOut, limited, routed, rejected, empty]
+        service.setSettings(settings)
+        func board(_ provider: ProviderID, _ status: FetchStatus) -> UsageBoard {
+            UsageBoard(snapshots: [UsageSnapshot(provider: provider, fetchedAt: now.addingTimeInterval(-600), limits: [], status: status)])
+        }
+        service.setFixtureBoards([
+            signedOut.id: board(.claude, .needsSignIn),
+            limited.id: board(.claude, .rateLimited(until: now.addingTimeInterval(600), wait: 600)),
+            routed.id: board(.claude, .error(message: "Claude Code is routed to Z.ai")),
+            rejected.id: board(.zai, .needsSignIn),
+            empty.id: board(.xai, .ok),
+        ])
+        try PageRenderHarness.render(AIUsageSettingsView(service: service, page: .overview), name: "window-states", into: directory,
+                                     variants: variants)
     }
 }
 
