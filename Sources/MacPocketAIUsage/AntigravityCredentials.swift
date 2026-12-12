@@ -14,8 +14,10 @@ struct AntigravityCredential: Sendable, CustomStringConvertible {
     let accessToken: String?
     let expiresAt: Date?
     let refreshToken: String
-    /// A hash of the signed-in address, so a sign-in to another Google account changes it.
+    /// A hash of the signed-in address (of the refresh token when there is none), so another account changes it.
     let accountFingerprint: String
+    /// Names the stored refresh token without holding it, so a revoked one is recognised until it changes.
+    let refreshTokenFingerprint: String
 
     var description: String { "AntigravityCredential(expiresAt: \(expiresAt.map(String.init(describing:)) ?? "nil"))" }
 
@@ -43,10 +45,17 @@ struct AntigravityCredential: Sendable, CustomStringConvertible {
         guard let stored = try? JSONDecoder().decode(Stored.self, from: json),
               let refresh = stored.token?.refresh_token, isHeaderSafe(refresh) else { throw TokenReaderError.malformed }
         let access = stored.token?.access_token.flatMap { isHeaderSafe($0) ? $0 : nil }
+        let refreshFingerprint = hash("antigravity-refresh\n" + refresh)
+        // Without the e-mail the refresh token stands for the account, so another sign-in never reuses a session.
         let email = (stored.id_token_email ?? "").lowercased()
-        let fingerprint = SHA256.hash(data: Data("antigravity\n\(email)".utf8)).map { String(format: "%02x", $0) }.joined()
+        let fingerprint = email.isEmpty ? refreshFingerprint : hash("antigravity\n" + email)
         return AntigravityCredential(accessToken: access, expiresAt: parseDate(stored.token?.expiry),
-                                     refreshToken: refresh, accountFingerprint: fingerprint)
+                                     refreshToken: refresh, accountFingerprint: fingerprint,
+                                     refreshTokenFingerprint: refreshFingerprint)
+    }
+
+    private static func hash(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     /// RFC 3339 as Go writes it, with up to nine fractional digits, which `ISO8601DateFormatter` does not read.
@@ -150,7 +159,7 @@ enum AntigravityClientDiscovery {
         let fm = FileManager.default
         var artifacts: [AntigravityArtifact] = []
         for caskroom in ["/opt/homebrew/Caskroom/antigravity-cli", "/usr/local/Caskroom/antigravity-cli"] {
-            for folder in (try? fm.contentsOfDirectory(atPath: caskroom))?.sorted(by: >) ?? [] {
+            for folder in (try? fm.contentsOfDirectory(atPath: caskroom))?.sorted(by: { $0.compare($1, options: .numeric) == .orderedDescending }) ?? [] {
                 // Homebrew names the folder "<version>,<build>".
                 let version = String(folder.prefix { $0 != "," })
                 artifacts.append(AntigravityArtifact(url: URL(fileURLWithPath: caskroom).appending(path: folder).appending(path: "antigravity"),

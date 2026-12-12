@@ -30,6 +30,8 @@ Options considered:
 - An expired token is renewed at `oauth2.googleapis.com/token` with the consumer client id and the secrets found in
   the installed Antigravity binary. `invalid_client` moves to the next secret; `invalid_grant` means the sign-in is
   gone and the account asks for `agy login`. The accepted secret is remembered per binary path, size and date.
+  A binary whose secrets Google all refuses is not tried again until it changes, and a revoked sign-in is not
+  sent again until the Keychain item changes.
 - Requests name the installed client as Antigravity does (`antigravity/cli/<version>` for `agy`,
   `antigravity/hub/<version>` for the app): Cloud Code leaves the Gemini model group out of the summary for any
   other User-Agent. Without an installed binary the account shows an error.

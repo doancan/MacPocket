@@ -27,12 +27,17 @@ struct AntigravityUsageProvider: UsageProvider {
     let sessionKey: String
     var sessions = AntigravityUsageProvider.sharedSessions
     var confirmedSecrets = AntigravityUsageProvider.sharedSecrets
+    /// Answers from Google that stay true until something on this Mac changes: a refused client until Antigravity is
+    /// updated, a revoked sign-in until the Keychain item changes. Neither is asked again before that.
+    var refusals = AntigravityUsageProvider.sharedRefusals
     var now: @Sendable () -> Date = { Date() }
     var warningThreshold = 80.0
     var criticalThreshold = 95.0
 
     static let sharedSessions = LockedCache<Session>()
     static let sharedSecrets = LockedCache<String>()
+    static let sharedRefusals = LockedCache<Bool>()
+    static let clientNotRecognized = "Antigravity sign-in client not recognized"
 
     func credentialFingerprint() -> String? { (try? readCredential())?.accountFingerprint }
 
@@ -91,7 +96,7 @@ struct AntigravityUsageProvider: UsageProvider {
         }
     }
 
-    /// A 401 with a token MacPocket did not renew itself gets one renewal; a second 401 means the sign-in is gone.
+    /// A 401 gets one renewal; a 401 after that renewal means the sign-in is gone.
     private func retryUnauthorized(_ failure: FetchOutcome, _ response: HTTPURLResponse, _ credential: AntigravityCredential,
                                    install: AntigravityInstall, start: Date, renewed: Bool) async throws -> FetchOutcome {
         guard response.statusCode == 401 else { return failure }
@@ -129,6 +134,13 @@ struct AntigravityUsageProvider: UsageProvider {
             return .success(session)
         }
         let (client, artifact) = (install.client, install.cacheKey)
+        let revokedKey = "signed-out|" + credential.refreshTokenFingerprint, refusedKey = "client|" + artifact
+        if refusals.value(for: revokedKey) == true {
+            return .failure(Failure(outcome: outcome(start, .needsSignIn, sent: false)))
+        }
+        if refusals.value(for: refusedKey) == true {
+            return .failure(Failure(outcome: outcome(start, .error(message: Self.clientNotRecognized), sent: false)))
+        }
         let confirmed = confirmedSecrets.value(for: artifact)
         let secrets = (confirmed.map { [$0] } ?? []) + client.secretCandidates.filter { $0 != confirmed }
         var sent = false
@@ -150,6 +162,7 @@ struct AntigravityUsageProvider: UsageProvider {
                     continue
                 case .signedOut:
                     confirmedSecrets.set(secret, for: artifact)
+                    refusals.set(true, for: revokedKey)
                     return .failure(Failure(outcome: outcome(start, .needsSignIn)))
                 case .failed(let status):
                     if status == 429 {
@@ -164,7 +177,8 @@ struct AntigravityUsageProvider: UsageProvider {
         } catch {
             return .failure(Failure(outcome: outcome(start, .error(message: "Unexpected error"), sent: sent)))
         }
-        return .failure(Failure(outcome: outcome(start, .error(message: "Antigravity sign-in client not recognized"), sent: sent)))
+        refusals.set(true, for: refusedKey)
+        return .failure(Failure(outcome: outcome(start, .error(message: Self.clientNotRecognized), sent: sent)))
     }
 
     // MARK: Helpers

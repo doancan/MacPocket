@@ -212,7 +212,8 @@ final class AntigravityUsageProviderTests: XCTestCase {
                                                 secretCandidates: [fixtureSecret("a"), fixtureSecret("b")])
 
     private func provider(_ http: RecordingPostClient, value: Data? = nil, status: Int32 = 0,
-                          installed: Bool = true, secrets: LockedCache<String> = .init()) -> AntigravityUsageProvider {
+                          installed: Bool = true, secrets: LockedCache<String> = .init(),
+                          refusals: LockedCache<Bool> = .init()) -> AntigravityUsageProvider {
         let stored = value ?? keychainValue(expiry: "2026-11-29T10:00:00Z")
         let reader = AntigravityKeychainReader { _, _ in (status, status == 0 ? stored : Data()) }
         let client = self.client
@@ -221,6 +222,7 @@ final class AntigravityUsageProviderTests: XCTestCase {
             discoverInstall: { installed ? install : nil }, http: http, sessionKey: "fixture")
         provider.sessions = LockedCache()
         provider.confirmedSecrets = secrets
+        provider.refusals = refusals
         provider.now = { [now] in now }
         return provider
     }
@@ -263,6 +265,26 @@ final class AntigravityUsageProviderTests: XCTestCase {
         let outcome = try await provider(http).fetch()
         XCTAssertEqual(outcome.snapshot.status, .needsSignIn)
         XCTAssertTrue(outcome.requestSent)
+    }
+
+    func testARevokedSignInIsNotSentAgainUntilTheKeychainChanges() async throws {
+        let http = RecordingPostClient([AntigravityUsageProvider.tokenURL: [(400, #"{"error":"invalid_grant"}"#)]])
+        let refusals = LockedCache<Bool>()
+        _ = try await provider(http, refusals: refusals).fetch()
+        let again = try await provider(http, refusals: refusals).fetch()
+        XCTAssertEqual(again.snapshot.status, .needsSignIn)
+        XCTAssertFalse(again.requestSent)
+        XCTAssertEqual(http.count(AntigravityUsageProvider.tokenURL), 1)
+    }
+
+    func testAClientGoogleRefusesIsNotTriedAgainForTheSameInstall() async throws {
+        let http = RecordingPostClient([AntigravityUsageProvider.tokenURL: [(401, #"{"error":"invalid_client"}"#)]])
+        let refusals = LockedCache<Bool>()
+        _ = try await provider(http, refusals: refusals).fetch()
+        let again = try await provider(http, refusals: refusals).fetch()
+        guard case .error = again.snapshot.status else { return XCTFail("\(again.snapshot.status)") }
+        XCTAssertFalse(again.requestSent)
+        XCTAssertEqual(http.count(AntigravityUsageProvider.tokenURL), 2, "both candidates once, then nothing")
     }
 
     func testNoAcceptedSecretOrNoInstalledAppIsAnError() async throws {
