@@ -235,7 +235,7 @@ private struct TopProcessList: View {
                 }
             }
             if metric == .disk {
-                Text("macOS, sistem süreçlerinin disk kullanımını uygulamalara göstermez.")
+                Text("macOS, root olarak veya başka kullanıcılar adına çalışan süreçlerin disk kullanımını uygulamalara göstermez.")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 2)
@@ -658,7 +658,7 @@ private struct NetworkDetail: View {
             .menuBarSection()
 
             Label(showsPublicIP
-                  ? "Genel IP adresi, bu pencere açıkken en fazla 10 dakikada bir api.ipify.org’dan alınır. Gecikme ölçümü yalnız menü çubuğunda ping seçiliyken 1.1.1.1’e tek paket gönderir."
+                  ? "Genel IP adresi, bu pencere açıkken en fazla 10 dakikada bir api.ipify.org’dan alınır; alınamazsa dakikada bir yeniden denenir. Gecikme ölçümü yalnız menü çubuğunda ping seçiliyken 1.1.1.1’e tek paket gönderir."
                   : "Genel IP adresi, ayarlarda açılmadıkça sorgulanmaz. Gecikme ölçümü yalnız menü çubuğunda ping seçiliyken 1.1.1.1’e tek paket gönderir.",
                   systemImage: "lock.shield")
                 .font(.caption).foregroundStyle(.secondary)

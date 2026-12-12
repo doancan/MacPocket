@@ -43,6 +43,23 @@ final class PublicIPServiceTests: XCTestCase {
         XCTAssertEqual(calls.count, 2)
     }
 
+    func testANetworkChangeAsksAtOnceWhileTheOldRequestIsStillOpen() async {
+        let calls = Counter()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let service = PublicIPService(fetch: {
+            calls.increment()
+            if calls.count == 1 { for await _ in gate { break } }
+            return "203.0.113.7"
+        })
+        let first = Task { await service.refreshIfDue(on: "home") }
+        while calls.count == 0 { await Task.yield() }
+        await service.refreshIfDue(on: "office")
+        XCTAssertEqual(calls.count, 2)
+        XCTAssertEqual(service.state.result(on: "office"), .address("203.0.113.7"))
+        open.yield()
+        await first.value
+    }
+
     func testClosingThePopoverMidRequestRecordsNothing() async {
         let service = PublicIPService(fetch: { throw CancellationError() })
         await service.refreshIfDue(on: "home")

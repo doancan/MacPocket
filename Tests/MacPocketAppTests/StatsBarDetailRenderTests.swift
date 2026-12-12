@@ -50,7 +50,7 @@ final class StatsBarDetailRenderTests: XCTestCase {
         try render(.disk, height: 900, processes: [
             Self.process(101, "Photos", "/System/Applications/Photos.app/Contents/MacOS/Photos"),
             Self.process(102, "Xcode", "/Applications/Xcode.app/Contents/MacOS/Xcode"),
-            Self.process(103, "backupd-helper", "/usr/local/bin/backupd-helper"),
+            Self.process(103, "mdworker_shared", "/System/Library/Frameworks/CoreServices.framework/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared"),
             Self.process(104, "Safari", "/Applications/Safari.app/Contents/MacOS/Safari"),
         ])
     }

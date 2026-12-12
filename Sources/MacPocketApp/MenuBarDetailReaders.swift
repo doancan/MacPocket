@@ -25,7 +25,10 @@ final class PublicIPService {
     nonisolated static let shared = PublicIPService(fetch: { try await PublicIPLookup.fetch() })
 
     private(set) var state = PublicIPState()
-    private(set) var loading = false
+    /// The network a request is under way for. Only a request for the same network waits for it: a network change
+    /// asks at once, even while the previous network's request is still being cancelled.
+    private(set) var loadingNetwork: String?
+    var loading: Bool { loadingNetwork != nil }
     @ObservationIgnored private let fetch: @Sendable () async throws -> String
     @ObservationIgnored private let now: @Sendable () -> Date
 
@@ -35,9 +38,9 @@ final class PublicIPService {
     }
 
     func refreshIfDue(on network: String) async {
-        guard !loading, state.isDue(on: network, now: now()) else { return }
-        loading = true
-        defer { loading = false }
+        guard loadingNetwork != network, state.isDue(on: network, now: now()) else { return }
+        loadingNetwork = network
+        defer { if loadingNetwork == network { loadingNetwork = nil } }
         let result: PublicIPState.Result
         do { result = .address(try await fetch()) }
         catch is CancellationError { return }
