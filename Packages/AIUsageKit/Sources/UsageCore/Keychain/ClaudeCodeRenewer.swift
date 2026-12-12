@@ -24,7 +24,9 @@ public struct ClaudeCodeRenewer: TokenRenewer {
         "--tools", "",
         "--no-session-persistence",
         "--strict-mcp-config",
-        "--disable-slash-commands"
+        "--disable-slash-commands",
+        // No user, project or local settings: their hooks and plugins would run and add to the request.
+        "--setting-sources", ""
     ]
     /// An API key in Claude Code's settings would let the call succeed without a token renewal; this caps the
     /// spend.
@@ -33,16 +35,18 @@ public struct ClaudeCodeRenewer: TokenRenewer {
     private let locate: @Sendable () async -> URL?
     private let run: Runner
     private let now: @Sendable () -> Date
-    private let attempts = AttemptLog()
+    private let attempts: RenewAttempts
 
     public init(isEnabled: @escaping @Sendable () -> Bool = { true },
                 locate: @escaping @Sendable () async -> URL? = { await CLITool.claude.locate() },
                 run: @escaping Runner = ClaudeCodeRenewer.runProcess,
-                now: @escaping @Sendable () -> Date = { Date() }) {
+                now: @escaping @Sendable () -> Date = { Date() },
+                attempts: RenewAttempts = RenewAttempts()) {
         self.enabled = isEnabled
         self.locate = locate
         self.run = run
         self.now = now
+        self.attempts = attempts
     }
 
     public var isEnabled: Bool { enabled() }
@@ -71,9 +75,12 @@ public struct ClaudeCodeRenewer: TokenRenewer {
     }
 }
 
-private final class AttemptLog: @unchecked Sendable {
+/// The last renewal try of one sign-in; shared by the renewers made for it, so rebuilding a provider keeps the gap.
+public final class RenewAttempts: @unchecked Sendable {
     private let lock = NSLock()
     private var last: (date: Date, result: RenewResult)?
+
+    public init() {}
 
     /// Nil when a new try may start (and marks it started); otherwise the result of the try within the gap.
     func begin(at date: Date, gap: TimeInterval) -> RenewResult? {

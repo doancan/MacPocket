@@ -25,6 +25,7 @@ old one and update the old record's status.
 | [0014](0014-developer-storage-location.md) | Developer storage location | Accepted |
 | [0015](0015-changelog-fragments.md) | Changelog fragments | Accepted |
 | [0016](0016-one-removal-path-per-developer-data.md) | One removal path for each kind of developer data | Accepted |
+| [0017](0017-renewing-expired-claude-sessions.md) | Renewing expired Claude sessions through Claude Code | Accepted |
 
 ## Template
 

@@ -11,7 +11,7 @@ public enum AIUsageFixtures {
         FileManager.default.temporaryDirectory.appending(path: "MacPocket.AIUsageAudit.ClaudeProfiles-\(ProcessInfo.processInfo.processIdentifier)")
     }
     @MainActor static func makeService() -> AIUsageService {
-        let service = AIUsageService(defaults: .standard, cacheURL: nil) { account, _, _ in
+        let service = AIUsageService(defaults: .standard, cacheURL: nil) { account, _ in
             FixtureProvider(id: account.provider.providerID, percent: account.name == "Personal" ? 82 : 25,
                 limited: account.provider == .grok)
         }

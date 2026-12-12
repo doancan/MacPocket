@@ -3524,7 +3524,7 @@
 "Haftalık (%@)" = "Weekly (%@)";
 "Henüz güncellenmedi" = "Not updated yet";
 "Henüz hesap eklenmedi." = "No accounts added yet.";
-"Her hesap ayrı izlenir. Hesabını adlandır ve eklerken oturum kaynağını seç." = "Each account is tracked separately. Give it a name and choose its session source when adding it.";
+"Bu Mac’te giriş yapılmış Claude ve Codex hesapları kendiliğinden eklenir; kaldırdığın hesap geri gelmez. Başka bir hesabı adıyla ve oturum kaynağıyla ekleyebilirsin." = "Claude and Codex accounts signed in on this Mac are added automatically; an account you remove stays removed. You can add another account with its name and session source.";
 "Hesabı Ekle" = "Add Account";
 "Hesap Ekle" = "Add Account";
 "Hesap Takibini Kaldır" = "Remove Account Tracking";
@@ -3542,6 +3542,8 @@
 "Kota sorgusu başarısız (HTTP %lld)." = "Quota request failed (HTTP %lld).";
 "Kota verisi okunamadı. Oturumu ve bağlantıyı kontrol et." = "Could not read quota data. Check your session and connection.";
 "Kota yenileme aralığı" = "Quota refresh interval";
+"Süresi dolan Claude oturumlarını yenile" = "Renew expired Claude sessions";
+"Bir Claude hesabının oturumu süresi dolunca Claude Code o hesap için kısa bir yanıtla oturumunu yeniler; hesap başına en çok saatte bir, yalnız kullanılmayan hesaplarda olur. Bu yanıt çok küçük bir kota harcar." = "When a Claude account’s session expires, Claude Code renews it with one short reply for that account: at most once an hour per account, and only for accounts not in use. The reply uses a very small amount of quota.";
 "Kota önbelleği kaydedilemedi; mevcut oturumdaki değerler korunuyor." = "Could not save the quota cache; readings remain available in this session.";
 "Kritik: kullanılan %@" = "Critical: %@ used";
 "Kullanılan kota" = "Used quota";

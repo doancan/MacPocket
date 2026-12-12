@@ -14,13 +14,15 @@ public enum ProcessRunner {
     /// How long a command may ignore SIGTERM before it is killed.
     public static let killGrace: TimeInterval = 2
 
+    /// `environment` replaces the inherited environment when given.
     public static func run(executable: URL, arguments: [String], timeout: TimeInterval,
-                           captureOutput: Bool = false) async -> ProcessOutput {
+                           captureOutput: Bool = false, environment: [String: String]? = nil) async -> ProcessOutput {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
                 let process = Process()
                 process.executableURL = executable
                 process.arguments = arguments
+                if let environment { process.environment = environment }
                 process.currentDirectoryURL = FileManager.default.temporaryDirectory
                 process.standardInput = FileHandle.nullDevice
                 let pipe = Pipe()

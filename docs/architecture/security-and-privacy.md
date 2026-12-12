@@ -99,7 +99,12 @@ cannot remove, and a command shown with an administrator fallback, which asks on
 
 - AI usage tracking reads existing Claude Code, Codex and Grok sign-ins from the
   macOS Keychain or the tools' own credential files. MacPocket does not create
-  accounts or copy tokens elsewhere.
+  accounts, copy tokens elsewhere or write any credential.
+- Accounts are found by folder names and Keychain attributes only; a credential is
+  read only to send it to its provider.
+- An expired Claude token is renewed by Claude Code itself: MacPocket runs that
+  profile's `claude` once with a one-line reply, no user settings and no API keys
+  in its environment ([ADR 0017](../decisions/0017-renewing-expired-claude-sessions.md)).
 - Tokens are held in memory for the request and are never logged.
 - Release signing material (Developer ID certificate, notarization and Sparkle
   keys) exists only as CI secrets.

@@ -19,9 +19,12 @@ public final class AIUsageService: ObservableObject {
         #if DEBUG
         if AIUsageFixtures.requested { return AIUsageFixtures.makeService() }
         #endif
-        return AIUsageService()
+        return AIUsageService(discover: AIUsageDiscovery.signedInAccountsOnThisMac)
     }()
-    public typealias ProviderFactory = @Sendable (AIUsageAccount, Double, Double) -> any UsageProvider
+    public typealias ProviderFactory = @Sendable (AIUsageAccount, AIUsageSettings) -> any UsageProvider
+    public typealias Discoverer = @Sendable () -> [AIUsageAccount]
+    /// Looking for new sign-ins lists a few folders and Keychain attributes; this keeps it off the 30 s tick.
+    static let discoveryInterval: TimeInterval = 10 * 60
     @Published public private(set) var settings: AIUsageSettings
     @Published public private(set) var boards: [UUID: UsageBoard]
     @Published public private(set) var refreshing: Set<UUID> = []
@@ -31,6 +34,8 @@ public final class AIUsageService: ObservableObject {
     private let defaults: UserDefaults
     private let cacheURL: URL?
     private let factory: ProviderFactory
+    private let discover: Discoverer
+    private var lastDiscovery: Date?
     private var providers: [UUID: any UsageProvider] = [:]
     private var attempts: [UUID: Date] = [:]
     private var alertStates: [UUID: NotificationState] = [:]
@@ -43,9 +48,11 @@ public final class AIUsageService: ObservableObject {
     public init(defaults: UserDefaults = .standard,
                 cacheURL: URL? = FileManager.default.homeDirectoryForCurrentUser.appending(path: PocketIdentity.supportPathInHome)
                     .appending(path: "AIUsage/accounts.json"),
-                factory: @escaping ProviderFactory = AIUsageProviderFactory.make) {
+                factory: @escaping ProviderFactory = { AIUsageProviderFactory.make($0, settings: $1) },
+                discover: @escaping Discoverer = { [] }) {
         self.defaults = defaults
         self.cacheURL = cacheURL
+        self.discover = discover
         self.factory = factory
         let loaded = AIUsageSettings.load(from: defaults)
         settings = loaded
@@ -88,11 +95,9 @@ public final class AIUsageService: ObservableObject {
 
     public func add(_ account: AIUsageAccount) -> Bool {
         guard account.source.isValid, !account.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              settings.accounts.count < 32,
+              settings.accounts.count < AIUsageSettings.accountLimit,
               !settings.accounts.contains(where: { $0.source.identity == account.source.identity || $0.id == account.id }) else { return false }
-        var updated = settings
-        updated.accounts.append(account)
-        setSettings(updated)
+        setSettings(settings.adding(account))
         return true
     }
 
@@ -106,9 +111,7 @@ public final class AIUsageService: ObservableObject {
     }
 
     public func remove(_ id: UUID) {
-        var updated = settings
-        updated.accounts.removeAll { $0.id == id }
-        setSettings(updated)
+        setSettings(settings.removing(id))
     }
 
     private func reloadSettings() {
@@ -133,6 +136,7 @@ public final class AIUsageService: ObservableObject {
         }
         let requestsChanged = accountsChanged || old.warning != settings.warning
             || old.critical != settings.critical || old.refreshMinutes != settings.refreshMinutes
+            || old.renewsExpiredSessions != settings.renewsExpiredSessions
         persist()
         if requestsChanged { providers = [:]; restart() }
     }
@@ -145,20 +149,32 @@ public final class AIUsageService: ObservableObject {
         refreshing = []
         polling?.cancel()
         polling = nil
-        guard active, !enabledAccounts.isEmpty else { return }
+        guard active else { return }
         polling = Task { @MainActor [weak self] in
+            await self?.discoverAccounts()
             await self?.refresh()
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) } catch { break }
                 guard let self, active else { break }
+                await discoverAccounts()
                 await refresh()
             }
         }
     }
 
+    /// Adds accounts that the CLIs on this Mac signed in to since the last look, at most every ten minutes.
+    public func discoverAccounts(now: Date = .now) async {
+        if let lastDiscovery, now.timeIntervalSince(lastDiscovery) < Self.discoveryInterval { return }
+        lastDiscovery = now
+        let discover = self.discover
+        let found = await Task.detached(priority: .utility) { discover() }.value
+        guard active else { return }
+        setSettings(settings.addingDiscovered(found))
+    }
+
     private func provider(for account: AIUsageAccount) -> any UsageProvider {
         if let provider = providers[account.id] { return provider }
-        let provider = factory(account, settings.warning, settings.critical)
+        let provider = factory(account, settings)
         providers[account.id] = provider
         return provider
     }

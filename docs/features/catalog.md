@@ -90,7 +90,9 @@ Tracks session and weekly quotas for Claude, Codex/ChatGPT and Grok accounts, wi
 several accounts per provider, menu bar indicators, a floating panel and threshold
 alerts. MacPocket reads sign-ins that the provider CLIs already created (Keychain or
 their credential files) and sends the token only to that provider's usage endpoint.
-Each Claude profile uses its own configuration directory. See
+Each Claude profile uses its own configuration directory. Signed-in Claude profiles and
+Codex homes are added automatically, and an expired Claude session is renewed by running
+that profile's Claude Code once ([ADR 0017](../decisions/0017-renewing-expired-claude-sessions.md)). See
 [Security and privacy](../architecture/security-and-privacy.md).
 
 ## Known limits

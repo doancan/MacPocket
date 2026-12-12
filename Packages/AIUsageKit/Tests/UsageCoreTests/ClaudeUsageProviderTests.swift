@@ -96,13 +96,17 @@ final class ClaudeUsageProviderTests: XCTestCase {
         XCTAssertEqual(spy.calls.map { $0.headers["Authorization"] }, ["Bearer fresh"])
     }
 
-    func testFailedRenewalAsksToLogIn() async throws {
+    func testFailedRenewalOfAnExpiredTokenIsTriedAgainLater() async throws {
+        // Claude Code also fails offline or during an outage, so a failure never marks the account signed out.
         let spy = SpyHTTPClient()
+        let renewer = StubRenewer(result: .failed)
         let claude = ClaudeUsageProvider(tokenReader: SequenceTokenReader([.success(expired)]),
-                                         httpClient: spy, baseURL: base, renewer: StubRenewer(result: .failed))
+                                         httpClient: spy, baseURL: base, renewer: renewer)
         let snap = try await claude.fetch().snapshot
-        XCTAssertEqual(snap.status, .needsSignIn)
+        XCTAssertEqual(snap.status, .stale(reason: "Couldn't renew — open Claude Code"))
         XCTAssertTrue(spy.calls.isEmpty)
+        _ = try await claude.fetch()
+        XCTAssertEqual(renewer.calls, 2, "the renewer's own gap paces the next try")
     }
 
     func testUnavailableRenewalAsksToOpenClaudeCode() async throws {
@@ -121,6 +125,34 @@ final class ClaudeUsageProviderTests: XCTestCase {
         let snap = try await claude.fetch().snapshot
         XCTAssertEqual(snap.status, .stale(reason: "Couldn't renew — open Claude Code"))
         XCTAssertTrue(spy.calls.isEmpty)
+    }
+
+    func testAFailedReplyThatStillRenewedTheTokenIsFetched() async throws {
+        // Claude Code renews the token before its reply, so a reply refused for a full quota still renews it.
+        let spy = SpyHTTPClient(data: try Fixtures.data("usage_response"), statusCode: 200)
+        let claude = ClaudeUsageProvider(tokenReader: SequenceTokenReader([.success(expired), .success(fresh)]),
+                                         httpClient: spy, baseURL: base, renewer: StubRenewer(result: .failed))
+        let snap = try await claude.fetch().snapshot
+        XCTAssertEqual(snap.status, .ok)
+        XCTAssertEqual(spy.calls.map { $0.headers["Authorization"] }, ["Bearer fresh"])
+    }
+
+    func testATimedOutRenewalThatRenewedTheTokenIsFetched() async throws {
+        let spy = SpyHTTPClient(data: try Fixtures.data("usage_response"), statusCode: 200)
+        let claude = ClaudeUsageProvider(tokenReader: SequenceTokenReader([.success(expired), .success(fresh)]),
+                                         httpClient: spy, baseURL: base, renewer: StubRenewer(result: .unavailable))
+        let snap = try await claude.fetch().snapshot
+        XCTAssertEqual(snap.status, .ok)
+    }
+
+    func test429LeavesTheRenewerAloneWhenRenewingOnRateLimitIsOff() async throws {
+        let renewer = StubRenewer(result: .failed)
+        let claude = ClaudeUsageProvider(tokenReader: SequenceTokenReader([.success(stale)]),
+                                         httpClient: SequenceHTTPClient(statuses: [429]), baseURL: base,
+                                         renewer: renewer, renewsOnRateLimit: false)
+        let snap = try await claude.fetch().snapshot
+        guard case .rateLimited = snap.status else { return XCTFail("expected .rateLimited, got \(snap.status)") }
+        XCTAssertEqual(renewer.calls, 0)
     }
 
     func testDisabledRenewerKeepsTheExpiredMessage() async throws {

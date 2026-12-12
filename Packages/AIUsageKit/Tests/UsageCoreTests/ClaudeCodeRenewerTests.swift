@@ -35,7 +35,8 @@ final class ClaudeCodeRenewerTests: XCTestCase {
         for expected in ["-p", "haiku", "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands"] {
             XCTAssertTrue(arguments.contains(expected), expected)
         }
-        XCTAssertFalse(arguments.contains("--settings"), "the user's hooks must stay on")
+        XCTAssertEqual(arguments.firstIndex(of: "--setting-sources").map { arguments[$0 + 1] }, "",
+                       "the user's hooks and plugins must not run or add to the request")
         XCTAssertEqual(arguments.firstIndex(of: "--tools").map { arguments[$0 + 1] }, "")
     }
 

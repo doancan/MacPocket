@@ -6,7 +6,8 @@ import SwiftUI
 import UserNotifications
 import MacPocketShared
 
-/// UI lifecycle and account login are owned by MacPocket. UsageCore never launches a paid prompt.
+/// UI lifecycle and account login are owned by MacPocket. The only prompt started is the renewal of an expired
+/// Claude session (ADR 0017).
 @MainActor
 final class AIUsageIntegration: NSObject {
     static let shared = AIUsageIntegration()
