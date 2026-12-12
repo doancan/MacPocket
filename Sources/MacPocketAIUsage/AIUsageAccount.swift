@@ -293,6 +293,9 @@ public enum AIUsageText {
             if message == "Z.ai returned no usage" { return String(localized: "Z.ai bu anahtar için kota verisi döndürmedi.") }
             if message.hasPrefix("HTTP "), let code = Int(message.dropFirst(5)) { return String(localized: "Kota sorgusu başarısız (HTTP \(code)).") }
             return String(localized: "Kota verisi okunamadı. Oturumu ve bağlantıyı kontrol et.")
+            if message == ClaudeProfileRouting.message {
+                return String(localized: "Bu profil Claude Code’u Z.ai’ye yönlendiriyor; Claude hesabı olarak okunmaz. Kaldırıp GLM hesabı olarak API anahtarıyla ekle.")
+            }
         }
     }
 }

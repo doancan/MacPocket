@@ -107,11 +107,14 @@ public enum AIUsageCredentials {
 }
 
 public enum AIUsageProviderFactory {
-    public static func make(_ account: AIUsageAccount, settings: AIUsageSettings) -> any UsageProvider {
+    public static func make(_ account: AIUsageAccount, settings: AIUsageSettings,
+                            home: URL = FileManager.default.homeDirectoryForCurrentUser) -> any UsageProvider {
+        if let folder = ClaudeSessionRenewal.folder(of: account.source, home: home),
+           ClaudeProfileRouting.routesToOtherProvider(folder) { return ClaudeProfileRouting.Provider() }
         let http = AIUsageHTTPClient()
         let (warning, critical) = (settings.warning, settings.critical)
         let anthropic = URL(string: "https://api.anthropic.com")!
-        let renewer = settings.renewsExpiredSessions ? ClaudeSessionRenewal.renewer(for: account.source) : nil
+        let renewer = settings.renewsExpiredSessions ? ClaudeSessionRenewal.renewer(for: account.source, home: home) : nil
         switch account.source {
         case .claudeKeychain(let service, let user):
             return ClaudeUsageProvider(tokenReader: SecurityCLITokenReader(service: service, account: user, run: AIUsageCredentials.boundedSecurityRead),

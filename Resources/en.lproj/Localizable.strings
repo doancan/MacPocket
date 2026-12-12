@@ -3515,6 +3515,7 @@
 "API anahtarı kabul edilmedi. Hesabı kaldırıp geçerli bir anahtarla yeniden ekle." = "The API key was not accepted. Remove the account and add it again with a valid key.";
 "Z.ai isteği reddetti. Anahtarın bir GLM Coding planına ait olduğunu kontrol et." = "Z.ai refused the request. Check that the key belongs to a GLM Coding plan.";
 "Z.ai bu anahtar için kota verisi döndürmedi." = "Z.ai returned no quota data for this key.";
+"Bu profil Claude Code’u Z.ai’ye yönlendiriyor; Claude hesabı olarak okunmaz. Kaldırıp GLM hesabı olarak API anahtarıyla ekle." = "This profile routes Claude Code to Z.ai, so it is not read as a Claude account. Remove it and add it as a GLM account with an API key.";
 "Oturum kendiliğinden yenilenemedi; saatte bir yeniden denenir. Hemen düzeltmek için Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor." = "The session could not be renewed automatically; it is retried every hour. To fix it now, open Claude Code with this profile once. Last readings are shown.";
 "Claude oturumunun süresi doldu. Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor." = "The Claude session has expired. Open Claude Code with this profile once. Last readings are shown.";
 "Codex oturumu yenilenmeli: Codex’i bu hesapla bir kez çalıştır. Son değerler gösteriliyor." = "The Codex session needs renewing: run Codex with this account once. Last readings are shown.";

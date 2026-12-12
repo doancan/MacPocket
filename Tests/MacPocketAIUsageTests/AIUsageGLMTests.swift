@@ -163,3 +163,12 @@ final class ClaudeProfileRoutingTests: XCTestCase {
         XCTAssertNotNil(ClaudeSessionRenewal.renewer(for: source(plain), home: home))
     }
 }
+    func testAnAlreadyTrackedProfileRoutedToZAISendsNothing() async throws {
+        let routed = try profile(".claude-glm", baseURL: "https://api.z.ai/api/anthropic")
+        let account = AIUsageAccount(name: "GLM via Claude Code", source: .claudeProfile(directory: routed.path, service: nil))
+        let outcome = try await AIUsageProviderFactory.make(account, settings: AIUsageSettings(), home: home).fetch()
+        XCTAssertFalse(outcome.requestSent)
+        XCTAssertTrue(AIUsageText.needsAttention(outcome.snapshot))
+        XCTAssertTrue(AIUsageText.status(outcome.snapshot).contains("Z.ai"))
+    }
+
