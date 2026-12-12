@@ -189,6 +189,34 @@ public struct BatteryRegistryInfo: Equatable, Sendable {
     }
 }
 
+/// How worn the battery is: its full charge against its design capacity, and the charge cycles it has gone
+/// through.
+public struct BatteryHealthSummary: Equatable, Sendable {
+    /// Full charge as a share of the design capacity, at most 100 (a new battery can report a little more).
+    public let maximumCapacityPercent: Double?
+    public let cycleCount: Int?
+    /// The cycles the battery is rated for, when the registry reports it.
+    public let designCycleCount: Int?
+
+    /// Below this share of its design capacity macOS recommends a battery service.
+    public static let serviceRecommendedPercent = 80.0
+
+    public init(maximumCapacityPercent: Double?, cycleCount: Int?, designCycleCount: Int?) {
+        self.maximumCapacityPercent = maximumCapacityPercent
+        self.cycleCount = cycleCount
+        self.designCycleCount = designCycleCount
+    }
+
+    public var isWorn: Bool { maximumCapacityPercent.map { $0 < Self.serviceRecommendedPercent } ?? false }
+    public var hasDetails: Bool { maximumCapacityPercent != nil || cycleCount != nil }
+
+    /// "312" or, with the rated count, "312 / 1000".
+    public var cycleText: String? {
+        guard let cycleCount else { return nil }
+        return designCycleCount.map { "\(cycleCount) / \($0)" } ?? "\(cycleCount)"
+    }
+}
+
 public struct PowerOverview: Equatable, Sendable {
     public let capturedAt: Date
     /// "AC Power", "Battery Power" or "UPS Power".
@@ -203,6 +231,14 @@ public struct PowerOverview: Equatable, Sendable {
     public var upsSources: [PowerSourceInfo] { sources.filter(\.isUPS) }
     /// A battery exists if IOPS lists one or the registry says it is installed.
     public var hasBattery: Bool { internalBattery != nil || battery?.installed == true }
+
+    /// The battery's health in short: nil on a Mac without one.
+    public var batteryHealth: BatteryHealthSummary? {
+        guard hasBattery else { return nil }
+        let percent = internalBattery?.maximumCapacityPercent.map(Double.init) ?? battery?.healthPercent
+        return BatteryHealthSummary(maximumCapacityPercent: percent.map { min($0, 100) }, cycleCount: battery?.cycleCount,
+                                    designCycleCount: battery?.designCycleCount)
+    }
 
     /// Equal apart from `capturedAt`: the reading has nothing new to show.
     public func hasSameReading(as other: PowerOverview) -> Bool {

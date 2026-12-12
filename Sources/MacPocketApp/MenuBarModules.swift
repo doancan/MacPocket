@@ -695,29 +695,37 @@ private struct FanSpin: ViewModifier {
 private struct PowerDetail: View {
     var model: PocketModel
     private let module = MenuBarModule.power
+    @Environment(\.menuBarDetailReaders) private var readers
+    @State private var batteryHealth: BatteryHealthSummary?
 
     var body: some View {
         let system = model.system
         let power = system?.power
         VStack(alignment: .leading, spacing: PocketSpacing.s + 2) {
             if let power, power.batteryPresent {
-                HStack(spacing: PocketSpacing.m) {
-                    ZStack {
-                        PocketRing(fraction: (power.chargePercent ?? 0) / 100, color: batteryColor(power), lineWidth: 6)
-                        Image(systemName: MenuBarRenderer.symbol(for: .power, snapshot: system))
-                            .font(.title3).foregroundStyle(batteryColor(power))
+                VStack(alignment: .leading, spacing: PocketSpacing.s) {
+                    HStack(spacing: PocketSpacing.m) {
+                        ZStack {
+                            PocketRing(fraction: (power.chargePercent ?? 0) / 100, color: batteryColor(power), lineWidth: 6)
+                            Image(systemName: MenuBarRenderer.symbol(for: .power, snapshot: system))
+                                .font(.title3).foregroundStyle(batteryColor(power))
+                        }
+                        .frame(width: 52, height: 52)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Pil").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            Text(percentText(power.chargePercent))
+                                .font(.title).monospacedDigit()
+                            Text(batteryStatus(power)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    .frame(width: 52, height: 52)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Pil").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        Text(percentText(power.chargePercent))
-                            .font(.title).monospacedDigit()
-                        Text(batteryStatus(power)).font(.caption).foregroundStyle(.secondary)
+                    .accessibilityElement(children: .combine)
+                    if let batteryHealth, batteryHealth.hasDetails {
+                        Divider()
+                        batteryHealthRows(batteryHealth)
                     }
-                    Spacer(minLength: 0)
                 }
                 .menuBarSection()
-                .accessibilityElement(children: .combine)
             } else {
                 ModuleHeader(module: module, value: pocketPowerSourceTitle(power?.source), subtitle: String(localized: "Pil yok")) {
                     EmptyView()
@@ -752,6 +760,19 @@ private struct PowerDetail: View {
                 }
                 .menuBarSection()
             }
+        }
+        // Read once per opening, off the main thread: the registry read takes a few milliseconds.
+        .task {
+            let read = readers.batteryHealth
+            batteryHealth = await Task.detached(priority: .utility) { read() }.value
+        }
+    }
+
+    /// Wear, the same figures as the Power page's battery health card.
+    @ViewBuilder private func batteryHealthRows(_ health: BatteryHealthSummary) -> some View {
+        VStack(spacing: PocketSpacing.xs + 1) {
+            if let percent = health.maximumCapacityPercent { InfoRow(title: "Maksimum kapasite", value: percentText(percent)) }
+            if let cycles = health.cycleText { InfoRow(title: "Döngü sayısı", value: cycles) }
         }
     }
 

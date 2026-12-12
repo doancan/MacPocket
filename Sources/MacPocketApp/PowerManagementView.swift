@@ -514,18 +514,18 @@ struct PowerBatteryPanel: View {
     private func healthCard(_ overview: PowerOverview) -> some View {
         let source = overview.internalBattery
         let registry = overview.battery
-        let health = source?.maximumCapacityPercent.map(Double.init) ?? registry?.healthPercent
+        let summary = overview.batteryHealth
+        let health = summary?.maximumCapacityPercent
         return VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Pil sağlığı", icon: "heart.text.square")
             HStack(spacing: PocketSpacing.l) {
-                PocketRingMetric(title: "Maksimum kapasite", value: "\(health.map { pocketPercent(min($0, 100)) } ?? "—")",
+                PocketRingMetric(title: "Maksimum kapasite", value: "\(health.map { pocketPercent($0) } ?? "—")",
                                  fraction: health.map { $0 / 100 },
-                                 color: (health ?? 100) < 80 ? .orange : PocketTheme.disk, size: 88)
+                                 color: summary?.isWorn == true ? .orange : PocketTheme.disk, size: 88)
                 VStack(alignment: .leading, spacing: PocketSpacing.s) {
                     PowerFactRow(title: "Durum", value: "\(conditionTitle(source))", tone: conditionTone(source, registry))
-                    if let cycles = registry?.cycleCount {
-                        PowerFactRow(title: "Döngü sayısı",
-                                     value: "\(registry?.designCycleCount.map { "\(cycles) / \($0)" } ?? "\(cycles)")")
+                    if let cycles = summary?.cycleText {
+                        PowerFactRow(title: "Döngü sayısı", value: "\(cycles)")
                     }
                     if let max = registry?.maxCapacity, let design = registry?.designCapacity {
                         PowerFactRow(title: "Tam şarj / tasarım", value: "\(max) / \(design) mAh")
