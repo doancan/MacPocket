@@ -7,6 +7,25 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.4.3 — December 12, 2026
+
+### Features
+- **AI Kullanımı:** Giriş yapılmış Google Antigravity hesabı kurulum gerekmeden izlenir; her model grubunun 5 saatlik ve haftalık limitleri gösterilir.
+- **AI Kullanımı:** Bu Mac’te giriş yapılmış her Claude profili ve Codex hesabı kurulumsuz izlenir; süresi dolan Claude oturumları arka planda yenilenir.
+- **AI Kullanımı:** GLM (Z.ai) kodlama planı kotaları, Anahtar Zinciri’nde kalan bir API anahtarıyla izlenir.
+- **AI Kullanımı:** Her limit sıfırlanmasına kalan süreyi ve mevcut hızın o zamana kadar yetip yetmediğini gösterir.
+- **AI Kullanımı:** İsteğe bağlı bir bildirim, kritik seviyeye ulaşan bir limit sıfırlandığında haber verir.
+- **İstatistik Çubuğu:** Güç açılır penceresi, dizüstü Mac’lerde pilin maksimum kapasitesini ve döngü sayısını gösterir.
+- **İstatistik Çubuğu:** Ağ açılır penceresi Wi-Fi ağını, kanalı, bandı ve bağlantı hızını, istersen genel IP adresini de gösterir.
+- **İstatistik Çubuğu:** Disk açılır penceresi, diskten en çok okuyan ve diske en çok yazan süreçleri listeler.
+- **İstatistik Çubuğu:** İsteğe bağlı bir bildirim, bir sıcaklık sensörü Güç öğesinin kritik eşiğine ulaştığında uyarır.
+
+### Improved
+- **AI Kullanımı:** Panel her hesabı kendi kartında gösterir; yenilenemeyen bir oturum ne yapılacağını söyler.
+
+### Changed
+- **AI Kullanımı:** AI Kotaları’nın adı artık AI Kullanımı.
+
 ## 1.4.2 — December 10, 2026
 
 ### Features
