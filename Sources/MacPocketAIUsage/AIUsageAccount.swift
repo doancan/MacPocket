@@ -253,6 +253,30 @@ public enum AIUsageText {
         formatter.zeroFormattingBehavior = .dropAll
         return formatter.string(from: start, to: end) ?? end.formatted(date: .omitted, time: .shortened)
     }
+    /// What to do about a reading that could not be renewed. The reasons are the providers' own fixed texts.
+    static func staleStatus(_ reason: String, provider: ProviderID) -> String {
+        if reason.lowercased().contains("network") { return String(localized: "Bağlantı sorunu; son değerler gösteriliyor.") }
+        if reason.hasPrefix("Couldn't renew") {
+            return String(localized: "Oturum kendiliğinden yenilenemedi; saatte bir yeniden denenir. Hemen düzeltmek için Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor.")
+        }
+        switch provider {
+        case .claude:
+            return String(localized: "Claude oturumunun süresi doldu. Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor.")
+        case .openai:
+            return String(localized: "Codex oturumu yenilenmeli: Codex’i bu hesapla bir kez çalıştır. Son değerler gösteriliyor.")
+        case .xai:
+            return String(localized: "Grok CLI oturumu yenilenmeli: Grok CLI’ı bir kez aç. Son değerler gösteriliyor.")
+        case .zai:
+            return String(localized: "Kota okunamadı; bir sonraki yenilemede yeniden denenir. Son değerler gösteriliyor.")
+        }
+    }
+    /// A problem the user can act on, as opposed to a reading that is current or only waiting.
+    public static func needsAttention(_ snapshot: UsageSnapshot?) -> Bool {
+        switch snapshot?.status {
+        case .stale, .error, .needsSignIn, .keychainDenied: true
+        case .ok, .rateLimited, nil: false
+        }
+    }
     public static func status(_ snapshot: UsageSnapshot?) -> String {
         guard let snapshot else { return String(localized: "Henüz güncellenmedi") }
         switch snapshot.status {
@@ -263,8 +287,7 @@ public enum AIUsageText {
         case .keychainDenied: return String(localized: "Anahtar Zinciri erişimine izin verilmeli.")
         case .rateLimited: return String(localized: "İstek sınırı nedeniyle bekleniyor")
         case .stale(let reason):
-            if reason.lowercased().contains("network") { return String(localized: "Bağlantı sorunu; son değerler gösteriliyor.") }
-            return String(localized: "Oturumu ilgili CLI’da yenile; son değerler güncel olmayabilir.")
+            return staleStatus(reason, provider: snapshot.provider)
         case .error(let message):
             if message == "Z.ai refused the request" { return String(localized: "Z.ai isteği reddetti. Anahtarın bir GLM Coding planına ait olduğunu kontrol et.") }
             if message == "Z.ai returned no usage" { return String(localized: "Z.ai bu anahtar için kota verisi döndürmedi.") }

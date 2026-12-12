@@ -83,6 +83,18 @@ final class AIUsageAccountTests: XCTestCase {
         XCTAssertEqual(AIUsageDisplayMode.remaining.percent(112), 0)
         XCTAssertEqual(AIUsageDisplayMode.used.percent(-2), 0)
     }
+    func testAStaleReadingSaysWhatToDo() {
+        func status(_ reason: String, _ provider: ProviderID = .claude) -> String {
+            AIUsageText.status(UsageSnapshot(provider: provider, fetchedAt: .now, limits: [], status: .stale(reason: reason)))
+        }
+        let notRenewed = status("Couldn't renew — open Claude Code")
+        let expired = status("Token expired — open Claude Code to refresh")
+        let offline = status("Network unavailable — retrying")
+        XCTAssertEqual(Set([notRenewed, expired, offline, status("Token expired — open Codex to refresh", .openai)]).count, 4)
+        XCTAssertTrue(AIUsageText.needsAttention(UsageSnapshot(provider: .claude, fetchedAt: .now, limits: [],
+                                                               status: .stale(reason: "Couldn't renew — open Claude Code"))))
+        XCTAssertFalse(AIUsageText.needsAttention(UsageSnapshot(provider: .claude, fetchedAt: .now, limits: [], status: .ok)))
+    }
     func testSourcePathsMustBeAbsoluteAndFreeOfControlCharacters() {
         XCTAssertFalse(AIUsageSource.claudeProfile(directory: "relative", service: nil).isValid)
         XCTAssertFalse(AIUsageSource.codexFile(path: "/tmp/a\nauth.json").isValid)

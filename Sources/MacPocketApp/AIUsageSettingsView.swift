@@ -16,10 +16,12 @@ struct AIUsageSettingsView: View {
     @FocusState private var editingName: AIUsageAccount.ID?
     @Environment(\.openWindow) private var openWindow
 
-    init(embedded: Bool = false, service: AIUsageService = .shared, initiallyAdding: Bool = false) {
+    init(embedded: Bool = false, service: AIUsageService = .shared, initiallyAdding: Bool = false,
+         page: AIUsageWorkspacePage = .overview) {
         self.embedded = embedded
         self.service = service
         _adding = State(initialValue: initiallyAdding)
+        _page = State(initialValue: page)
     }
 
     var body: some View {
@@ -240,10 +242,18 @@ struct AIUsageSettingsView: View {
                 Button { removing = account } label: { Label("Hesap Takibini Kaldır", systemImage: "minus.circle") }
                     .labelStyle(.iconOnly).buttonStyle(.borderless)
             }
-            HStack {
-                Text(AIUsageText.status(service.snapshot(for: account))).font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline) {
+                let snapshot = service.snapshot(for: account)
+                Label {
+                    Text(AIUsageText.status(snapshot)).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: AIUsagePalette.symbol(snapshot))
+                        .foregroundStyle(AIUsageText.needsAttention(snapshot) ? AIUsagePalette.paceWarning : AIUsagePalette.secondaryText)
+                }
+                .font(.caption).foregroundStyle(AIUsagePalette.secondaryText)
                 Spacer()
-                if case .claudeProfile = account.source {
+                // Signing in again only helps an account whose session is missing or could not be renewed.
+                if case .claudeProfile = account.source, AIUsageText.needsAttention(snapshot) || snapshot == nil {
                     Button("Profile Giriş Yap") {
                         do { try AIUsageIntegration.shared.beginClaudeLogin(account) }
                         catch { self.error = String(localized: "Giriş penceresi açılamadı. Claude Code’un kurulu olduğunu kontrol et.") }
@@ -263,10 +273,10 @@ struct AIUsageSettingsView: View {
     }
 }
 
-private struct AIUsageAddAccountSheet: View {
+struct AIUsageAddAccountSheet: View {
     @ObservedObject var service: AIUsageService
     @Environment(\.dismiss) private var dismiss
-    @State private var provider = AIUsageProvider.claude
+    @State private var provider: AIUsageProvider
     @State private var name = ""
     @State private var newProfile = false
     @State private var selectedPath = ""
@@ -276,6 +286,11 @@ private struct AIUsageAddAccountSheet: View {
     @State private var entries: [ClaudeKeychainEntry] = []
     @State private var error: String?
     @State private var newID = UUID()
+
+    init(service: AIUsageService, provider: AIUsageProvider = .claude) {
+        self.service = service
+        _provider = State(initialValue: provider)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -341,7 +356,8 @@ private struct AIUsageAddAccountSheet: View {
                 Button("Vazgeç", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(provider == .claude && newProfile ? "Ekle ve Giriş Yap" : "Hesabı Ekle") { add() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              || provider == .glm && apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(24).frame(width: 600)
@@ -437,7 +453,7 @@ private struct AIUsageAddAccountSheet: View {
     }
 }
 
-private enum AIUsageWorkspacePage: String, CaseIterable, Identifiable {
+enum AIUsageWorkspacePage: String, CaseIterable, Identifiable {
     case overview, accounts, settings
     var id: String { rawValue }
     var title: String {

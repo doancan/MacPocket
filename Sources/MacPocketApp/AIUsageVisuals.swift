@@ -76,6 +76,21 @@ struct AIUsageBar: View {
     private var fraction: Double { min(100, max(0, percent.isFinite ? percent : 0)) / 100 }
 }
 
+/// A problem worth reading: the text stays at full contrast, the symbol carries the warning color.
+struct AIUsageNoticeLabel: View {
+    let text: String
+    var symbol = "exclamationmark.triangle.fill"
+    var body: some View {
+        Label {
+            Text(text).foregroundStyle(AIUsagePalette.secondaryText).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(AIUsagePalette.paceWarning)
+        }
+        .font(.system(size: 12))
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// The time left until a limit resets and, under it, where the current pace takes the limit by then.
 struct AIUsageResetLabel: View {
     let limit: UsageLimit
@@ -89,7 +104,7 @@ struct AIUsageResetLabel: View {
                     Text(date <= context.date ? String(localized: "Sıfırlanma bekleniyor")
                          : String(localized: "\(AIUsageText.duration(from: context.date, to: date, locale: locale)) sonra sıfırlanır"))
                         .help(String(localized: "Sıfırlanma: \(date.formatted(date: .abbreviated, time: .shortened))"))
-                    if let pace = AIUsagePaceText(limit: limit, measuredAt: measuredAt, now: context.date) {
+                    if let pace = AIUsagePaceText(limit: limit, measuredAt: measuredAt, now: context.date, locale: locale) {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             if pace.runsOut {
                                 Image(systemName: "hourglass.bottomhalf.filled").foregroundStyle(AIUsagePalette.paceWarning)
@@ -113,17 +128,18 @@ struct AIUsagePaceText {
     let text: String
     let runsOut: Bool
 
-    init?(limit: UsageLimit, measuredAt: Date?, now: Date, calendar: Calendar = .current) {
+    init?(limit: UsageLimit, measuredAt: Date?, now: Date, locale: Locale = .current, calendar: Calendar = .current) {
         guard let measuredAt, let pace = AIUsagePace.forecast(limit, now: measuredAt) else { return nil }
         switch pace {
         case .lasts:
-            text = String(localized: "Bu hızla sıfırlanmaya kadar yeter")
+            text = String(localized: "Bu hızla yeter")
             runsOut = false
         case .runsOut(let date):
             // A forecast whose moment has passed belongs to an old reading; a new one will replace it.
             guard date > now else { return nil }
-            let time = calendar.isDate(date, inSameDayAs: now) ? date.formatted(date: .omitted, time: .shortened)
-                : date.formatted(.dateTime.weekday(.wide).hour().minute())
+            let time = calendar.isDate(date, inSameDayAs: now)
+                ? date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
+                : date.formatted(Date.FormatStyle(locale: locale).weekday(.wide).hour().minute())
             text = String(localized: "Bu hızla biter: \(time)")
             runsOut = true
         }

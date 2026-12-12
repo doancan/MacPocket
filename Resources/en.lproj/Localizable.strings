@@ -3515,6 +3515,11 @@
 "API anahtarı kabul edilmedi. Hesabı kaldırıp geçerli bir anahtarla yeniden ekle." = "The API key was not accepted. Remove the account and add it again with a valid key.";
 "Z.ai isteği reddetti. Anahtarın bir GLM Coding planına ait olduğunu kontrol et." = "Z.ai refused the request. Check that the key belongs to a GLM Coding plan.";
 "Z.ai bu anahtar için kota verisi döndürmedi." = "Z.ai returned no quota data for this key.";
+"Oturum kendiliğinden yenilenemedi; saatte bir yeniden denenir. Hemen düzeltmek için Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor." = "The session could not be renewed automatically; it is retried every hour. To fix it now, open Claude Code with this profile once. Last readings are shown.";
+"Claude oturumunun süresi doldu. Claude Code’u bu profille bir kez aç. Son değerler gösteriliyor." = "The Claude session has expired. Open Claude Code with this profile once. Last readings are shown.";
+"Codex oturumu yenilenmeli: Codex’i bu hesapla bir kez çalıştır. Son değerler gösteriliyor." = "The Codex session needs renewing: run Codex with this account once. Last readings are shown.";
+"Grok CLI oturumu yenilenmeli: Grok CLI’ı bir kez aç. Son değerler gösteriliyor." = "The Grok CLI session needs renewing: open Grok CLI once. Last readings are shown.";
+"Kota okunamadı; bir sonraki yenilemede yeniden denenir. Son değerler gösteriliyor." = "The quota could not be read; it is tried again at the next refresh. Last readings are shown.";
 "Aylık araç çağrısı" = "Monthly tool calls";
 "Kredi" = "Credits";
 "Bölge" = "Region";
@@ -3590,7 +3595,6 @@
 "Oturum Kaynağı" = "Session Source";
 "Oturum kaynağı seçilmedi" = "No session source selected";
 "Oturum ve Tanılama" = "Session and Diagnostics";
-"Oturumu ilgili CLI’da yenile; son değerler güncel olmayabilir." = "Refresh the session in its CLI; the last readings may be out of date.";
 "Profile Giriş Yap" = "Sign In to Profile";
 "Sağlayıcı" = "Provider";
 "Sağlayıcının bekleme süresi dolmadan yeni istek gönderilmez. Bağlantı sorunu varsa son değerlerin durumu belirtilir." = "Requests respect the provider’s cooldown. Connection issues are shown alongside the last readings.";
@@ -3651,7 +3655,7 @@
 "Quota.short.weekly" = "W";
 "Sıfırlanma: %@" = "Resets: %@";
 "%@ sonra sıfırlanır" = "Resets in %@";
-"Bu hızla sıfırlanmaya kadar yeter" = "Lasts until the reset at this pace";
+"Bu hızla yeter" = "Lasts at this pace";
 "Bu hızla biter: %@" = "At this pace, runs out %@";
 "Şimdiye kadarki ortalama hızla kota sıfırlanmadan biter." = "At the average rate so far, the quota runs out before it resets.";
 "Şimdiye kadarki ortalama hızla kota sıfırlanmaya kadar yeter." = "At the average rate so far, the quota lasts until it resets.";
