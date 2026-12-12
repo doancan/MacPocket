@@ -3503,10 +3503,10 @@
 "60 dakika" = "60 minutes";
 "AI Hesabı Ekle" = "Add AI Account";
 "AI Hesapları" = "AI Accounts";
-"AI Kotaları" = "AI Quotas";
-"AI kota takibini etkinleştir" = "Enable AI quota tracking";
+"AI Kullanımı" = "AI Usage";
+"AI kullanım takibini etkinleştir" = "Enable AI usage tracking";
 "AI kota uyarısı" = "AI quota warning";
-"AI kotaları: hesap ekle" = "AI quotas: add an account";
+"AI kullanımı: hesap ekle" = "AI usage: add an account";
 "AI kotası kritik seviyede" = "AI quota is critical";
 "Abonelik kotası gösterilir; API harcaması ve Grok web kotası farklı olabilir." = "Subscription quotas are shown; API spending and Grok web quotas may differ.";
 "Anahtar Zinciri erişimine izin verilmeli." = "Keychain access is required.";
@@ -3599,6 +3599,7 @@
 "Gr" = "Gr";
 "Ag" = "Ag";
 "AI Kotaları…" = "AI Quotas…";
+"AI Kullanımı…" = "AI Usage…";
 
 /* Claude profile folder discovery. */
 "Claude hesabı" = "Claude account";

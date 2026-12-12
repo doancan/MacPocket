@@ -33,7 +33,7 @@ struct AIUsageDetailView: View {
                     }
                 }.frame(maxHeight: 440)
             }
-            if !service.active { Button("AI kota takibini etkinleştir") { AIUsageIntegration.shared.enableMenuBar() } }
+            if !service.active { Button("AI kullanım takibini etkinleştir") { AIUsageIntegration.shared.enableMenuBar() } }
             if let error = service.storageError { Text(error).font(.caption).foregroundStyle(.orange) }
             HStack {
                 Text("Yüzen panel").font(.caption).foregroundStyle(.secondary)

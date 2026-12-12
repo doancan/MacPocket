@@ -364,7 +364,7 @@ struct PocketCommands: Commands {
             Button("Yenilikler…") { showWhatsNew(since: nil, openWindow: openWindow) }
         }
         CommandGroup(after: .appSettings) {
-            Button("AI Kotaları…") { openWindow(id: "ai-usage"); NSApp.activate(ignoringOtherApps: true) }
+            Button("AI Kullanımı…") { openWindow(id: "ai-usage"); NSApp.activate(ignoringOtherApps: true) }
             Button("Kurulum Sihirbazı…") { openWindow(id: "onboarding"); NSApp.activate(ignoringOtherApps: true) }
         }
         CommandGroup(after: .textEditing) {

@@ -49,7 +49,7 @@ struct AIUsageSettingsView: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("AI Kotaları").font(.system(size: 25, weight: .semibold))
+                    Text("AI Kullanımı").font(.system(size: 25, weight: .semibold))
                     Text("Hesapların ve limitlerin, tek bakışta.").font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()

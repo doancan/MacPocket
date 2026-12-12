@@ -4,8 +4,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mac menu bar stats: CPU, memory, AI quotas · MacPocket</title>
-  <meta name="description" content="Seventeen modules, combined or separate, arranged by drag and drop, including AI quotas, weather and Bluetooth batteries.">
+  <title>Mac menu bar stats: CPU, memory, AI usage · MacPocket</title>
+  <meta name="description" content="Seventeen modules, combined or separate, arranged by drag and drop, including AI usage, weather and Bluetooth batteries.">
   <meta name="robots" content="max-image-preview:large">
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#202126" media="(prefers-color-scheme: dark)">
@@ -18,8 +18,8 @@
   <link rel="alternate" hreflang="x-default" href="https://macpocket.app/stats-bar/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MacPocket">
-  <meta property="og:title" content="Mac menu bar stats: CPU, memory, AI quotas · MacPocket">
-  <meta property="og:description" content="Seventeen modules, combined or separate, arranged by drag and drop, including AI quotas, weather and Bluetooth batteries.">
+  <meta property="og:title" content="Mac menu bar stats: CPU, memory, AI usage · MacPocket">
+  <meta property="og:description" content="Seventeen modules, combined or separate, arranged by drag and drop, including AI usage, weather and Bluetooth batteries.">
   <meta property="og:url" content="https://macpocket.app/stats-bar/">
   <meta property="og:image" content="https://macpocket.app/assets/overview-en-light.png">
   <meta property="og:image:width" content="2000">
@@ -27,12 +27,12 @@
   <meta property="og:image:alt" content="The MacPocket overview page with twelve live tiles for CPU, memory, disk, network, power and more">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Mac menu bar stats: CPU, memory, AI quotas · MacPocket">
-  <meta name="twitter:description" content="Seventeen modules, combined or separate, arranged by drag and drop, including AI quotas, weather and Bluetooth batteries.">
+  <meta name="twitter:title" content="Mac menu bar stats: CPU, memory, AI usage · MacPocket">
+  <meta name="twitter:description" content="Seventeen modules, combined or separate, arranged by drag and drop, including AI usage, weather and Bluetooth batteries.">
   <meta name="twitter:image" content="https://macpocket.app/assets/overview-en-light.png">
   <script src="/build/boot.bbd957413f.js"></script>
   <link rel="stylesheet" href="/build/style.fbc999f1c2.css">
-  <link rel="stylesheet" href="/build/stats-bar.1bf8abf590.css">
+  <link rel="stylesheet" href="/build/stats-bar.6e7f1ee066.css">
   <script src="/build/core.e2e3067d5f.js" defer></script>
   <script src="/build/stats-bar.365e96b6e9.js" defer></script>
 </head>
@@ -108,7 +108,7 @@
       <span class="ptile ptile--lg t-stats-bar" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-stats-bar"/></svg></span>
       <p class="phead__name">Stats Bar</p>
       <h1 class="phead__title">The readings you choose, in the menu bar</h1>
-      <p class="phead__intro">Seventeen modules, combined or separate, arranged by drag and drop, including AI quotas, weather and Bluetooth batteries.</p>
+      <p class="phead__intro">Seventeen modules, combined or separate, arranged by drag and drop, including AI usage, weather and Bluetooth batteries.</p>
     </header>
     <svg class="visually-hidden" aria-hidden="true" focusable="false">
       <symbol id="sb-g-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
@@ -120,7 +120,7 @@
         <div class="layer sb-hero__layout">
           <div class="sb-hero__text">
             <h2 class="headline" id="sb-hero-title">Each reading its own item, or all behind one icon</h2>
-            <p class="intro">Turn on the modules you want and they line up in the menu bar. Switch the layout to Grouped and the system readings fold into one compact icon; weather, AI quotas and the clock keep their own items.</p>
+            <p class="intro">Turn on the modules you want and they line up in the menu bar. Switch the layout to Grouped and the system readings fold into one compact icon; weather, AI usage and the clock keep their own items.</p>
           </div>
           <div class="sb-desk" aria-hidden="true">
             <div class="sb-desk__bar">
@@ -145,7 +145,7 @@
           </div>
         </div>
       </div>
-      <p class="visually-hidden">Animation: beside the clock, a menu bar fills item by item, each new one to the left of the last, until it shows CPU 15%, RAM 52%, network up and down speeds, free disk space 399 GB, a temperature of 47 °C, the weather 18°, AI quotas 42% and the clock. Switched to Grouped, the five system readings fold into one dial icon while weather, AI quotas and the clock stay. Switched back to Separate, every reading has its own item again. Figures are samples.</p>
+      <p class="visually-hidden">Animation: beside the clock, a menu bar fills item by item, each new one to the left of the last, until it shows CPU 15%, RAM 52%, network up and down speeds, free disk space 399 GB, a temperature of 47 °C, the weather 18°, AI usage 42% and the clock. Switched to Grouped, the five system readings fold into one dial icon while weather, AI usage and the clock stay. Switched back to Separate, every reading has its own item again. Figures are samples.</p>
     </section>
 
     <section class="section alt sb-editor" id="editor" aria-labelledby="sb-editor-title">
@@ -237,7 +237,7 @@
             <li><b>Overview</b><span>The health score in the bar, the Mac’s readings in its panel.</span></li>
             <li><b>Health</b><span>One health verdict, the same one Overview gives.</span></li>
             <li><b>Weather</b><span>A forecast panel with hourly detail and a choice of sources, several of them without an API key.</span></li>
-            <li><b>AI Quotas</b><span>Session and weekly quotas for Claude, Codex and Grok accounts.</span></li>
+            <li><b>AI Usage</b><span>Session and weekly quotas for Claude, Codex and Grok accounts.</span></li>
             <li><b>Bluetooth batteries</b><span>AirPods left, right and case, Logitech devices, a low-battery alert.</span></li>
             <li><b>Keep Awake</b><span>Start and stop it from the menu bar. <a href="/power/#keep-awake">Keep Awake on the Power page</a></span></li>
             <li><b>Brightness and night mode</b><span>Display brightness, and night mode on a sunrise and sunset schedule.</span></li>

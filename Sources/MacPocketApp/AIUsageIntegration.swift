@@ -117,7 +117,7 @@ private final class AIUsageFloatingPanel: NSObject, NSWindowDelegate {
         panel = AIUsagePanelWindow(contentRect: NSRect(x: 0, y: 0, width: 280, height: 260),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
-        panel.title = String(localized: "AI Kotaları")
+        panel.title = String(localized: "AI Kullanımı")
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true

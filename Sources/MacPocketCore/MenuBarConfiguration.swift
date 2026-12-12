@@ -18,7 +18,7 @@ public enum MenuBarModule: String, CaseIterable, Codable, Sendable, Identifiable
         case .network: String(localized: "Ağ")
         case .power: String(localized: "Güç ve Fan")
         case .weather: String(localized: "Hava durumu")
-        case .aiUsage: String(localized: "AI Kotaları")
+        case .aiUsage: String(localized: "AI Kullanımı")
         case .awake: String(localized: "Uyanık tut")
         case .bluetooth: String(localized: "Bluetooth pilleri")
         case .display: String(localized: "Parlaklık ve gece modu")
@@ -1151,7 +1151,7 @@ public enum MenuBarFormatter {
         }
         if module == .aiUsage {
             return aiUsage ?? MenuBarReading(lines: ["AI —"], reserve: ["AI 100%"], fraction: nil, magnitude: nil,
-                                            accessibility: String(localized: "AI kotaları: hesap ekle"))
+                                            accessibility: String(localized: "AI kullanımı: hesap ekle"))
         }
         if module == .weather {
             let settings = raw.normalized(for: module)

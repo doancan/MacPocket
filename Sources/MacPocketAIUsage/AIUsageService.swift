@@ -262,14 +262,14 @@ public final class AIUsageService: ObservableObject {
         }
         let suffix = accounts.count > 3 ? " +\(accounts.count - 3)" : ""
         let used = accounts.compactMap { snapshot(for: $0)?.headlineLimit?.percentUsed }.max()
-        let text = pieces.isEmpty ? String(localized: "AI Kotaları") : pieces.map(\.0).joined(separator: " · ") + suffix
+        let text = pieces.isEmpty ? String(localized: "AI Kullanımı") : pieces.map(\.0).joined(separator: " · ") + suffix
         let descriptions = enabledAccounts.map { account in
             let quota = snapshot(for: account)?.headlineLimit.map { Self.percent(settings.mode.percent($0.percentUsed)) }
             return account.name + ": " + (quota ?? AIUsageText.status(snapshot(for: account)))
         }
         return MenuBarReading(lines: [text], reserve: [pieces.isEmpty ? text : pieces.map(\.1).joined(separator: " · ") + suffix],
             fraction: used.map { min(1, max(0, $0 / 100)) }, magnitude: used,
-            accessibility: String(localized: "AI Kotaları") + ": " + descriptions.joined(separator: "; "), thresholdValue: used)
+            accessibility: String(localized: "AI Kullanımı") + ": " + descriptions.joined(separator: "; "), thresholdValue: used)
     }
 
     public static func percent(_ value: Double) -> String {
