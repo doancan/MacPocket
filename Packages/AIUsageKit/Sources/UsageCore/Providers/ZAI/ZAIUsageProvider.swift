@@ -44,6 +44,8 @@ public struct ZAIUsageProvider: UsageProvider {
             key = try keyReader.readZAIKey()
         } catch TokenReaderError.notFound {
             return outcome(now, .needsSignIn, requestSent: false)
+        } catch TokenReaderError.accessDenied {
+            return outcome(now, .keychainDenied, requestSent: false)
         } catch {
             return outcome(now, .error(message: "Can't read Z.ai API key"), requestSent: false)
         }

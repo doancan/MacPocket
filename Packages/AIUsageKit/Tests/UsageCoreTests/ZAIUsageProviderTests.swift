@@ -78,6 +78,13 @@ final class ZAIUsageProviderTests: XCTestCase {
         XCTAssertTrue(client.calls.isEmpty)
     }
 
+    func testAKeyTheKeychainWithholdsSaysSo() async throws {
+        let client = SpyHTTPClient()
+        let outcome = try await provider(client, key: .failure(TokenReaderError.accessDenied)).fetch()
+        XCTAssertEqual(outcome.snapshot.status, .keychainDenied)
+        XCTAssertTrue(client.calls.isEmpty)
+    }
+
     func testRateLimitAndServerErrors() async throws {
         let limited = try await provider(SpyHTTPClient(statusCode: 429, responseHeaders: ["Retry-After": "120"])).fetch().snapshot
         guard case .rateLimited(_, let wait) = limited.status else { return XCTFail("expected a rate limit") }

@@ -103,17 +103,21 @@ public final class AIUsageService: ObservableObject {
     }
 
     public func add(_ account: AIUsageAccount) -> Bool {
-        guard account.source.isValid, !account.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              settings.accounts.count < AIUsageSettings.accountLimit,
-              !settings.accounts.contains(where: { $0.source.identity == account.source.identity || $0.id == account.id }) else { return false }
+        guard canAdd(account) else { return false }
         setSettings(settings.adding(account))
         return true
     }
 
-    /// Adds an account whose API key the user typed in: the key goes to the Keychain first and is taken out again
-    /// if the account cannot be added, so no key is left behind without its account.
+    private func canAdd(_ account: AIUsageAccount) -> Bool {
+        account.source.isValid && !account.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && settings.accounts.count < AIUsageSettings.accountLimit
+            && !settings.accounts.contains { $0.source.identity == account.source.identity || $0.id == account.id }
+    }
+
+    /// Adds an account whose API key the user typed in. Nothing is stored for an account that cannot be added, so an
+    /// existing account's key is never overwritten, and a key whose account then fails to save is taken out again.
     public func add(_ account: AIUsageAccount, key: String) throws -> Bool {
-        guard case .zaiKey(let reference, _) = account.source else { return false }
+        guard case .zaiKey(let reference, _) = account.source, canAdd(account) else { return false }
         try secrets.save(key, for: reference)
         guard add(account) else { secrets.delete(reference); return false }
         return true

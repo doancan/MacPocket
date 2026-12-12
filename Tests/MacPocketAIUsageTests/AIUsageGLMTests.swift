@@ -99,6 +99,16 @@ final class AIUsageGLMServiceTests: XCTestCase {
         XCTAssertEqual(Array(secrets.stored.keys), [glm.id])
     }
 
+    func testAddingTheSameReferenceAgainKeepsTheTrackedKey() throws {
+        let secrets = MemorySecrets()
+        let service = AIUsageService(defaults: temporaryDefaults(), cacheURL: nil, secrets: secrets)
+        let glm = account()
+        XCTAssertTrue(try service.add(glm, key: key))
+        let again = AIUsageAccount(name: "Again", source: glm.source)
+        XCTAssertFalse(try service.add(again, key: "another-key-0123456789"))
+        XCTAssertEqual(secrets.stored[glm.id], key)
+    }
+
     func testAKeyThatCannotBeSavedAddsNoAccount() {
         let secrets = MemorySecrets()
         secrets.failsToSave = true
@@ -115,6 +125,24 @@ final class AIUsageGLMServiceTests: XCTestCase {
         XCTAssertTrue(service.add(codex))
         service.remove(codex.id)
         XCTAssertEqual(secrets.stored[glm.id], key)
+    }
+}
+
+/// Writes, reads and deletes a throwaway item in the login Keychain. Opt-in, as it touches the real Keychain.
+final class AIUsageKeyStoreIntegrationTests: XCTestCase {
+    func testRoundTripInTheLoginKeychain() throws {
+        guard ProcessInfo.processInfo.environment["RUN_KEYCHAIN_INTEGRATION_TESTS"] != nil else {
+            throw XCTSkip("Set RUN_KEYCHAIN_INTEGRATION_TESTS=1 to exercise the real keychain")
+        }
+        let store = AIUsageKeyStore(), reference = UUID()
+        addTeardownBlock { store.delete(reference) }
+        XCTAssertThrowsError(try store.read(reference)) { XCTAssertEqual($0 as? TokenReaderError, .notFound) }
+        try store.save("zai-integration-0123456789", for: reference)
+        XCTAssertEqual(try store.read(reference), "zai-integration-0123456789")
+        try store.save("zai-integration-replaced-0123", for: reference)
+        XCTAssertEqual(try store.read(reference), "zai-integration-replaced-0123")
+        store.delete(reference)
+        XCTAssertThrowsError(try store.read(reference)) { XCTAssertEqual($0 as? TokenReaderError, .notFound) }
     }
 }
 
@@ -153,6 +181,15 @@ final class ClaudeProfileRoutingTests: XCTestCase {
         XCTAssertFalse(found.contains { $0.source.location == routed.path })
     }
 
+    func testAnAlreadyTrackedProfileRoutedToZAISendsNothing() async throws {
+        let routed = try profile(".claude-glm", baseURL: "https://api.z.ai/api/anthropic")
+        let account = AIUsageAccount(name: "GLM via Claude Code", source: .claudeProfile(directory: routed.path, service: nil))
+        let outcome = try await AIUsageProviderFactory.make(account, settings: AIUsageSettings(), home: home).fetch()
+        XCTAssertFalse(outcome.requestSent)
+        XCTAssertTrue(AIUsageText.needsAttention(outcome.snapshot))
+        XCTAssertTrue(AIUsageText.status(outcome.snapshot).contains("Z.ai"))
+    }
+
     func testAProfileRoutedToZAIIsNeverRenewed() throws {
         let routed = try profile(".claude-glm", baseURL: "https://open.bigmodel.cn/api/anthropic")
         let plain = try profile(".claude-work", baseURL: nil)
@@ -163,12 +200,3 @@ final class ClaudeProfileRoutingTests: XCTestCase {
         XCTAssertNotNil(ClaudeSessionRenewal.renewer(for: source(plain), home: home))
     }
 }
-    func testAnAlreadyTrackedProfileRoutedToZAISendsNothing() async throws {
-        let routed = try profile(".claude-glm", baseURL: "https://api.z.ai/api/anthropic")
-        let account = AIUsageAccount(name: "GLM via Claude Code", source: .claudeProfile(directory: routed.path, service: nil))
-        let outcome = try await AIUsageProviderFactory.make(account, settings: AIUsageSettings(), home: home).fetch()
-        XCTAssertFalse(outcome.requestSent)
-        XCTAssertTrue(AIUsageText.needsAttention(outcome.snapshot))
-        XCTAssertTrue(AIUsageText.status(outcome.snapshot).contains("Z.ai"))
-    }
-
