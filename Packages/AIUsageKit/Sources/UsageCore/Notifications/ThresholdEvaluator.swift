@@ -50,7 +50,7 @@ public enum ThresholdEvaluator {
             let window = limit.resetsAt?.timeIntervalSince1970 ?? 0
             for (level, threshold) in [(AlertLevel.warning, warning), (AlertLevel.critical, critical)]
             where limit.percentUsed >= threshold {
-                let key = "\(snapshot.provider.rawValue)#\(limit.id)#\(level.rawValue)"
+                let key = Self.key(snapshot.provider, limitID: limit.id, level: level)
                 let thresholdChanged = state.firedThresholds[key].map { $0 != threshold } ?? false
                 guard thresholdChanged || !isSameWindow(state.fired[key], window) else { continue }
                 crossings.append(ThresholdCrossing(provider: snapshot.provider, limit: limit,
@@ -60,6 +60,11 @@ public enum ThresholdEvaluator {
             }
         }
         return crossings
+    }
+
+    /// The `NotificationState` key of one limit's flag at one level.
+    public static func key(_ provider: ProviderID, limitID: String, level: AlertLevel) -> String {
+        "\(provider.rawValue)#\(limitID)#\(level.rawValue)"
     }
 
     /// Providers report the same reset time with up to a few seconds of jitter between fetches.

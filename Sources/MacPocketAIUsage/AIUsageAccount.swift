@@ -120,6 +120,8 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
     public var warning = 65.0
     public var critical = 85.0
     public var alertsEnabled = false
+    /// With alerts on, also tells when a limit that reached the critical level has reset.
+    public var resetAlertsEnabled = true
     public var floatingPanel = false
     public var floatingHorizontal = false
     /// Runs the signed-in CLI briefly when a Claude token has expired, so idle accounts stay current.
@@ -130,7 +132,7 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
     public static let accountLimit = 32
     public init() {}
     private enum CodingKeys: String, CodingKey {
-        case accounts, mode, refreshMinutes, warning, critical, alertsEnabled, floatingPanel, floatingHorizontal
+        case accounts, mode, refreshMinutes, warning, critical, alertsEnabled, resetAlertsEnabled, floatingPanel, floatingHorizontal
         case renewsExpiredSessions, dismissedSources
     }
     public init(from decoder: Decoder) throws {
@@ -141,6 +143,7 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
         warning = try c.decodeIfPresent(Double.self, forKey: .warning) ?? 65
         critical = try c.decodeIfPresent(Double.self, forKey: .critical) ?? 85
         alertsEnabled = try c.decodeIfPresent(Bool.self, forKey: .alertsEnabled) ?? false
+        resetAlertsEnabled = try c.decodeIfPresent(Bool.self, forKey: .resetAlertsEnabled) ?? true
         floatingPanel = try c.decodeIfPresent(Bool.self, forKey: .floatingPanel) ?? false
         floatingHorizontal = try c.decodeIfPresent(Bool.self, forKey: .floatingHorizontal) ?? false
         renewsExpiredSessions = try c.decodeIfPresent(Bool.self, forKey: .renewsExpiredSessions) ?? true

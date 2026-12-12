@@ -4,11 +4,17 @@ import MacPocketCore
 import UsageCore
 import MacPocketShared
 
-public struct AIUsageNotice: Sendable {
+public struct AIUsageNotice: Sendable, Equatable {
+    public enum Kind: Sendable, Equatable {
+        /// The limit crossed the warning or critical threshold.
+        case threshold(AlertLevel)
+        /// The limit had reached the critical threshold and has reset since.
+        case reset
+    }
     public let accountID: UUID
     public let accountName: String
     public let limit: UsageLimit
-    public let level: AlertLevel
+    public let kind: Kind
 }
 
 /// Each account has its own board, request timestamps, backoff and alert window. ProviderID alone
@@ -211,7 +217,7 @@ public final class AIUsageService: ObservableObject {
             }
             guard let self, !Task.isCancelled, self.active, self.generation == currentGeneration else { return }
             for (id, board) in results { self.boards[id] = board }
-            self.evaluateAlerts(results.map(\.0))
+            self.evaluateAlerts(results.map(\.0), now: now)
             self.persist()
             if self.inFlightID == token { self.inFlight = nil; self.inFlightID = nil; self.refreshing = [] }
         }
@@ -219,18 +225,24 @@ public final class AIUsageService: ObservableObject {
         await task.value
     }
 
-    private func evaluateAlerts(_ ids: [UUID]) {
+    private func evaluateAlerts(_ ids: [UUID], now: Date) {
         guard settings.alertsEnabled else { return }
         var notices: [AIUsageNotice] = []
         for account in enabledAccounts where ids.contains(account.id) {
             guard let snapshot = snapshot(for: account), snapshot.status == .ok else { continue }
             var state = alertStates[account.id] ?? NotificationState()
+            // Before the thresholds: a new window that is critical again replaces the flag this reads.
+            if settings.resetAlertsEnabled {
+                notices += AIUsageResetEvaluator.evaluate(snapshot, state: &state, critical: settings.critical, now: now).map {
+                    AIUsageNotice(accountID: account.id, accountName: account.name, limit: $0, kind: .reset)
+                }
+            }
             let crossed = ThresholdEvaluator.evaluate(snapshot, state: &state, warning: settings.warning, critical: settings.critical)
             alertStates[account.id] = state
             // Critical supersedes warning when a reading crosses both at once.
             let criticalIDs = Set(crossed.filter { $0.level == .critical }.map { $0.limit.id })
             notices += crossed.filter { $0.level == .critical || !criticalIDs.contains($0.limit.id) }.map {
-                AIUsageNotice(accountID: account.id, accountName: account.name, limit: $0.limit, level: $0.level)
+                AIUsageNotice(accountID: account.id, accountName: account.name, limit: $0.limit, kind: .threshold($0.level))
             }
         }
         if !notices.isEmpty { onAlerts?(notices) }

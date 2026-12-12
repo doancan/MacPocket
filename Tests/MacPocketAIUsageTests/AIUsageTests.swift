@@ -207,7 +207,7 @@ final class AIUsageServiceTests: XCTestCase {
         await service.refresh()
         XCTAssertEqual(Set(received.map(\.accountID)), Set([w.id, p.id]))
         XCTAssertEqual(received.count, 2)
-        XCTAssertTrue(received.allSatisfy { $0.level == .critical })
+        XCTAssertTrue(received.allSatisfy { $0.kind == .threshold(.critical) })
         service.stop()
     }
     func testRenamingAndDisplayChangesDoNotCancelInFlightReadings() async {

@@ -181,6 +181,8 @@ struct AIUsageSettingsView: View {
                 let percent = AIUsageService.percent(service.settings.critical)
                 Text("Kritik: kullanılan \(percent)")
             }
+            Toggle("Kritik kota sıfırlanınca bildir", isOn: setting(\.resetAlertsEnabled))
+                .disabled(!service.settings.alertsEnabled)
             Text("Bildirimler her hesap ve kota dönemi için ayrı takip edilir.").font(.caption).foregroundStyle(.secondary)
         } header: { Text("Uyarılar") }
 

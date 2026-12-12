@@ -3508,6 +3508,9 @@
 "AI kota uyarısı" = "AI quota warning";
 "AI kullanımı: hesap ekle" = "AI usage: add an account";
 "AI kotası kritik seviyede" = "AI quota is critical";
+"AI kotası sıfırlandı" = "AI quota reset";
+"%@: %@ kotası yeniden kullanılabilir; şu an %@ kullanıldı." = "%@: %@ quota is available again; %@ used now.";
+"Kritik kota sıfırlanınca bildir" = "Notify when a critical quota resets";
 "Abonelik kotası gösterilir; API harcaması ve Grok web kotası farklı olabilir." = "Subscription quotas are shown; API spending and Grok web quotas may differ.";
 "Anahtar Zinciri erişimine izin verilmeli." = "Keychain access is required.";
 "Anahtar Zinciri kaydı" = "Keychain entry";
