@@ -86,13 +86,15 @@ QR / Wi-Fi QR with PNG export.
 
 ## AI usage tracking
 
-Tracks session and weekly quotas for Claude, Codex/ChatGPT and Grok accounts, with
+Tracks session and weekly quotas for Claude, Codex/ChatGPT, Grok and Antigravity accounts, with
 several accounts per provider, menu bar indicators, a floating panel and threshold
 alerts. MacPocket reads sign-ins that the provider CLIs already created (Keychain or
 their credential files) and sends the token only to that provider's usage endpoint.
 Each Claude profile uses its own configuration directory. Signed-in Claude profiles and
 Codex homes are added automatically, and an expired Claude session is renewed by running
-that profile's Claude Code once ([ADR 0017](../decisions/0017-renewing-expired-claude-sessions.md)). See
+that profile's Claude Code once ([ADR 0017](../decisions/0017-renewing-expired-claude-sessions.md)). A signed-in
+Antigravity account is added too; its 5-hour and weekly limits per model group are read with Antigravity's own
+sign-in, renewed in memory when expired ([ADR 0018](../decisions/0018-antigravity-quota-through-its-own-oauth-client.md)). See
 [Security and privacy](../architecture/security-and-privacy.md).
 
 ## Known limits

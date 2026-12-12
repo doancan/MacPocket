@@ -9,6 +9,7 @@
     "Scoped runtime logging to MacPocket and neutralized diagnostic/test labels.",
     "ClaudeUsageProvider decides a renewal from the stored token instead of the exit status, and can leave the renewer alone on 429 (renewsOnRateLimit).",
     "ClaudeCodeRenewer passes --setting-sources \"\" and takes a shared RenewAttempts, so a rebuilt provider keeps the hourly gap.",
-    "ProcessRunner.run accepts an environment that replaces the inherited one."
+    "ProcessRunner.run accepts an environment that replaces the inherited one.",
+    "ProviderID has an antigravity case and RetryAfter is public, for MacPocket's Antigravity provider (ADR 0018)."
   ]
 }

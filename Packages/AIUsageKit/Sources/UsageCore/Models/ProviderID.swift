@@ -2,6 +2,7 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable {
     case claude
     case xai
     case openai
+    case antigravity
 
     public static let displayOrder: [ProviderID] = [.claude, .openai, .xai]
 
@@ -12,6 +13,7 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable {
         case .claude: return "Claude"
         case .openai: return "OpenAI"
         case .xai: return "xAI"
+        case .antigravity: return "Antigravity"
         }
     }
 
@@ -20,6 +22,7 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable {
         case .claude: return "◐"
         case .openai: return "⬡"
         case .xai: return "✕"
+        case .antigravity: return "▲"
         }
     }
 
@@ -28,6 +31,7 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable {
         case .claude: return "Run /login in Claude Code"
         case .openai: return "Run codex login in Terminal"
         case .xai: return "Run grok login in Terminal"
+        case .antigravity: return "Run agy login in Terminal"
         }
     }
 
@@ -36,6 +40,7 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable {
         case .claude: return "Claude Code"
         case .openai: return "Codex CLI"
         case .xai: return "Grok CLI"
+        case .antigravity: return "Antigravity"
         }
     }
 }

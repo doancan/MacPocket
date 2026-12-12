@@ -19,6 +19,8 @@ final class NetworkRecoveryTests: XCTestCase {
             return XAIUsageProvider(authReader: StubGrokAuthReader(result: .success(
                 GrokAuth(accessToken: "synthetic", expiresAt: .distantFuture, accountFingerprint: "account"))),
                 httpClient: client, versionURL: URL(fileURLWithPath: "/nonexistent/usage-test-version.json"))
+        case .antigravity:
+            preconditionFailure("Antigravity's provider lives in MacPocket and is not in displayOrder")
         }
     }
 
@@ -28,6 +30,7 @@ final class NetworkRecoveryTests: XCTestCase {
         case .claude: fixture = "usage_response"
         case .openai: fixture = "openai_usage_response"
         case .xai: fixture = "xai_billing_response"
+        case .antigravity: preconditionFailure("Antigravity's provider lives in MacPocket and is not in displayOrder")
         }
         return SpyHTTPClient(data: try Fixtures.data(fixture))
     }

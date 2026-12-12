@@ -3501,9 +3501,11 @@
 "Bağlantı sorunu; son değerler gösteriliyor." = "Connection issue; showing the last readings.";
 "Bildirim izni verilmedi. Sistem Ayarları’ndan MacPocket bildirimlerini açabilirsin." = "Notifications are not allowed. Enable MacPocket notifications in System Settings.";
 "Bildirimler her hesap ve kota dönemi için ayrı takip edilir." = "Notifications are tracked separately for each account and quota period.";
-"Birden çok Claude, Codex ve Grok hesabını ayrı kotalarla takip et." = "Track multiple Claude, Codex and Grok accounts with separate quotas.";
+"Birden çok Claude, Codex, Grok ve Antigravity hesabını ayrı kotalarla takip et." = "Track multiple Claude, Codex, Grok and Antigravity accounts with separate quotas.";
 "Bu hesabın CODEX_HOME klasöründe codex login çalıştır, sonra auth.json dosyasını seç." = "Run codex login with this account’s CODEX_HOME, then select its auth.json file.";
 "Bu hesabın Grok CLI oturumunu aç, sonra auth.json dosyasını seç." = "Sign in to this account in Grok CLI, then select its auth.json file.";
+"Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap, sonra yenile." = "Run agy login in Terminal or sign in in the Antigravity app, then refresh.";
+"Antigravity oturumu Anahtar Zinciri’nden okunur; giriş Antigravity uygulamasında veya agy ile yapılır." = "The Antigravity sign-in is read from the Keychain; sign in with the Antigravity app or agy.";
 "Bu hesap için ayrı bir profil klasörü oluşturulur. Giriş Claude Code’un kendi penceresinde tamamlanır." = "A separate profile folder is created for this account. Complete sign-in through Claude Code.";
 "Bu hesap için kota verisi sunulmadı." = "No quota data was provided for this account.";
 "Bu işlem hesabı MacPocket listesinden kaldırır. CLI oturumu kendi uygulamasında yönetilir." = "This removes the account from MacPocket. Manage the CLI session in its own application.";
@@ -3511,9 +3513,11 @@
 "Claude" = "Claude";
 "Codex / ChatGPT" = "Codex / ChatGPT";
 "Grok" = "Grok";
+"Antigravity" = "Antigravity";
 "Claude Code’da bu profile giriş yap, sonra yenile." = "Sign in to this profile in Claude Code, then refresh.";
 "Claude profilleri ayrı yapılandırma klasörleriyle açılır. MacPocket oturum verisini ilgili CLI veya Anahtar Zinciri kaydından okur." = "Claude profiles use separate configuration folders. MacPocket reads session data from the corresponding CLI or Keychain entry.";
 "Diğer limit" = "Other limit";
+"Diğer limit (%@)" = "Other limit (%@)";
 "Ekle ve Giriş Yap" = "Add and Sign In";
 "Geçerli CLI oturumunu kullan" = "Use the current CLI session";
 "Giriş gerekli" = "Sign-in required";
@@ -3551,6 +3555,7 @@
 "Menüde" = "In menu bar";
 "Modele özel haftalık" = "Model-specific weekly";
 "Oturum" = "Session";
+"Oturum (%@)" = "Session (%@)";
 "Oturum Kaynağı" = "Session Source";
 "Oturum kaynağı seçilmedi" = "No session source selected";
 "Oturum ve Tanılama" = "Session and Diagnostics";
@@ -3578,6 +3583,7 @@
 "Cl" = "Cl";
 "Cdx" = "Cdx";
 "Gr" = "Gr";
+"Ag" = "Ag";
 "AI Kotaları…" = "AI Quotas…";
 
 /* Claude profile folder discovery. */
@@ -3600,7 +3606,7 @@
 
 /* AI quota overview and compact strip. */
 "Abonelik kotası · API harcaması dahil değil." = "Subscription quota · API spending excluded.";
-"Claude, Codex ve Grok hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle." = "Connect your Claude, Codex and Grok accounts to track session and weekly limits together.";
+"Claude, Codex, Grok ve Antigravity hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle." = "Connect your Claude, Codex, Grok and Antigravity accounts to track session and weekly limits together.";
 "Hesaplar duraklatıldı" = "Accounts are paused";
 "Hesapların ve limitlerin, tek bakışta." = "Your accounts and limits, at a glance.";
 "Kota görünümü" = "Quota view";

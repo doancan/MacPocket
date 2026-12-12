@@ -128,6 +128,10 @@ public enum AIUsageProviderFactory {
             let url = URL(fileURLWithPath: path)
             return XAIUsageProvider(authReader: FileGrokAuthReader(fileURL: url), httpClient: http,
                 versionURL: url.deletingLastPathComponent().appending(path: "version.json"), warningThreshold: warning, criticalThreshold: critical)
+        case .antigravityKeychain:
+            let reader = AntigravityKeychainReader(run: AIUsageCredentials.boundedSecurityRead)
+            return AntigravityUsageProvider(readCredential: { try reader.read() }, discoverInstall: { AntigravityClientDiscovery.discover() },
+                http: http, sessionKey: account.source.identity, warningThreshold: warning, criticalThreshold: critical)
         }
     }
 }
@@ -163,7 +167,7 @@ enum ClaudeSessionRenewal {
             guard let service, service == AIUsageCredentials.claudeServiceCandidate(directory: directory) else { return nil }
             environment["CLAUDE_CONFIG_DIR"] = directory
             return environment
-        case .codexFile, .grokFile:
+        case .codexFile, .grokFile, .antigravityKeychain:
             return nil
         }
     }
@@ -191,8 +195,23 @@ enum ClaudeSessionRenewal {
     }
 }
 
-public final class AIUsageHTTPClient: NSObject, UsageHTTPClient, URLSessionTaskDelegate, @unchecked Sendable {
-    public static let allowedURLs: Set<String> = ["https://api.anthropic.com/api/oauth/usage", "https://chatgpt.com/backend-api/wham/usage", "https://cli-chat-proxy.grok.com/v1/billing?format=credits"]
+/// Sends a request body; only the Antigravity provider needs it, so the vendored GET-only protocol stays unchanged.
+protocol AIUsagePostClient: Sendable {
+    func post(_ url: URL, headers: [String: String], body: Data) async throws -> (Data, HTTPURLResponse)
+}
+
+/// Every request goes to an exact URL from the allowlist, without cookies, caches or redirects, and with a size cap.
+public final class AIUsageHTTPClient: NSObject, UsageHTTPClient, AIUsagePostClient, URLSessionTaskDelegate, @unchecked Sendable {
+    public static let allowedURLs: Set<String> = [
+        "https://api.anthropic.com/api/oauth/usage",
+        "https://chatgpt.com/backend-api/wham/usage",
+        "https://cli-chat-proxy.grok.com/v1/billing?format=credits",
+        "https://oauth2.googleapis.com/token",
+        "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist",
+        "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary"
+    ]
+    static let maximumBodySize = 16 * 1024
+    static let maximumResponseSize = 512 * 1024
     private func makeSession() -> URLSession {
         let c = URLSessionConfiguration.ephemeral
         c.urlCache = nil
@@ -204,19 +223,27 @@ public final class AIUsageHTTPClient: NSObject, UsageHTTPClient, URLSessionTaskD
         return URLSession(configuration: c, delegate: self, delegateQueue: nil)
     }
     public func get(_ url: URL, headers: [String: String]) async throws -> (Data, HTTPURLResponse) {
+        try await send(url, method: "GET", headers: headers, body: nil)
+    }
+    func post(_ url: URL, headers: [String: String], body: Data) async throws -> (Data, HTTPURLResponse) {
+        guard body.count <= Self.maximumBodySize else { throw URLError(.dataLengthExceedsMaximum) }
+        return try await send(url, method: "POST", headers: headers, body: body)
+    }
+    private func send(_ url: URL, method: String, headers: [String: String], body: Data?) async throws -> (Data, HTTPURLResponse) {
         try Task.checkCancellation()
         guard Self.allowedURLs.contains(url.absoluteString) else { throw URLError(.unsupportedURL) }
         let session = makeSession()
         defer { session.invalidateAndCancel() }
         var request = URLRequest(url: url)
-        request.httpMethod = "GET"
+        request.httpMethod = method
+        request.httpBody = body
         request.httpShouldHandleCookies = false
         for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
         let (bytes, response) = try await session.bytes(for: request)
         guard let response = response as? HTTPURLResponse else { bytes.task.cancel(); throw URLError(.badServerResponse) }
         var data = Data()
         for try await byte in bytes {
-            guard data.count < 512 * 1024 else { bytes.task.cancel(); throw URLError(.dataLengthExceedsMaximum) }
+            guard data.count < Self.maximumResponseSize else { bytes.task.cancel(); throw URLError(.dataLengthExceedsMaximum) }
             data.append(byte)
         }
         return (data, response)

@@ -35,6 +35,12 @@ final class ProviderIDTests: XCTestCase {
         XCTAssertEqual(ProviderID.xai.clientName, "Grok CLI")
     }
 
+    func testAntigravityIsKnownButNotPartOfTheBuiltInOrder() {
+        XCTAssertEqual(ProviderID.antigravity.displayName, "Antigravity")
+        XCTAssertEqual(ProviderID.antigravity.signInHint, "Run agy login in Terminal")
+        XCTAssertFalse(ProviderID.displayOrder.contains(.antigravity))
+    }
+
     func testEveryCaseHasNonEmptyMetadata() {
         for id in ProviderID.allCases {
             XCTAssertFalse(id.displayName.isEmpty, "\(id)")
