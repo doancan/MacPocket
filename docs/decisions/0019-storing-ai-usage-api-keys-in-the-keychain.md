@@ -21,8 +21,9 @@ account's API key. The key has to be entered once and kept somewhere.
   `MacPocket AI Usage`, account = the account's UUID, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` (never
   synced). The settings hold only the source `zaiKey(reference:region:)`.
 - The key is read for each request with interaction not allowed (MacPocket created the item, so no prompt is
-  expected; a refusal shows as Keychain access needed), sent as `Authorization: Bearer <key>` to the
-  chosen region's quota URL only (both are on the HTTP client's allow list), and never logged.
+  expected; a refusal shows as Keychain access needed), sent as `Authorization: Bearer <key>` (and once
+  more as the bare key if that is refused with 401, since clients disagree on the scheme) to the chosen region's
+  quota URL only (both are on the HTTP client's allow list), and never logged.
 - Removing the account deletes the item; an account that cannot be added deletes the key it just stored.
 - A Claude profile whose `settings.json` sets `env.ANTHROPIC_BASE_URL` to a Z.ai or BigModel host is not a Claude
   account: discovery skips it and renewal never runs for it. Only that URL is decoded from the file; its token is
@@ -33,6 +34,6 @@ account's API key. The key has to be entered once and kept somewhere.
 - MacPocket now writes one kind of credential, and only the one the user gave it.
 - The endpoint is undocumented and not yet verified against a live key. The window codes (unit 3 = hours,
   6 = weeks, 5 = months) are read from one published sample response, and clients disagree on whether the key is
-  sent with `Bearer` or bare; `ZAIUsageProvider.authorization` is the one place to change it. An unknown shape shows
+  sent with `Bearer` or bare, so both are tried (`ZAIUsageProvider.authorizations`). An unknown shape shows
   an error, never 0%.
 - An older MacPocket cannot decode settings that contain a GLM account and starts with an empty account list.

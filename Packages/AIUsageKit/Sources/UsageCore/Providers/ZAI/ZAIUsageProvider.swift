@@ -19,8 +19,9 @@ public protocol ZAIKeyReader: Sendable {
 /// Reads the GLM coding plan's quota with the user's API key.
 public struct ZAIUsageProvider: UsageProvider {
     public let id: ProviderID = .zai
-    /// The header the key goes in; the endpoint is undocumented, so this is the one place to change it.
-    static func authorization(_ key: String) -> String { "Bearer \(key)" }
+    /// The endpoint is undocumented and clients send the key both ways, so a key refused with the Bearer scheme is
+    /// tried once more on its own before the account asks for a new key.
+    static func authorizations(_ key: String) -> [String] { ["Bearer \(key)", key] }
 
     private let keyReader: ZAIKeyReader
     private let httpClient: UsageHTTPClient
@@ -49,11 +50,9 @@ public struct ZAIUsageProvider: UsageProvider {
         } catch {
             return outcome(now, .error(message: "Can't read Z.ai API key"), requestSent: false)
         }
-        let headers = ["Authorization": Self.authorization(key), "Accept": "application/json",
-                       "Accept-Language": "en-US,en"]
         do {
-            let (data, response) = try await httpClient.get(region.quotaURL, headers: headers)
-            UsageLog.response(.zai, response, data: data)
+            var (data, response) = try await get(authorization: Self.authorizations(key)[0])
+            if response.statusCode == 401 { (data, response) = try await get(authorization: Self.authorizations(key)[1]) }
             switch response.statusCode {
             case 401, 403: return outcome(now, .needsSignIn)
             case 429:
@@ -79,6 +78,13 @@ public struct ZAIUsageProvider: UsageProvider {
         } catch {
             return outcome(now, .error(message: "Unexpected error"))
         }
+    }
+
+    private func get(authorization: String) async throws -> (Data, HTTPURLResponse) {
+        let headers = ["Authorization": authorization, "Accept": "application/json", "Accept-Language": "en-US,en"]
+        let (data, response) = try await httpClient.get(region.quotaURL, headers: headers)
+        UsageLog.response(.zai, response, data: data)
+        return (data, response)
     }
 
     private func outcome(_ now: Date, _ status: FetchStatus, requestSent: Bool = true) -> FetchOutcome {

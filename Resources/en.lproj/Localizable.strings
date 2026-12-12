@@ -6697,3 +6697,6 @@
 "%@ çalışıyor." = "It runs %@.";
 "Uzun süredir işlemci kullanan ve bu sürede terminaline bir şey yazılmamış işler. Hâlâ gerekli olabilirler." = "Work that has used the CPU for a long time with nothing typed in its terminal meanwhile. It may still be needed.";
 "Bir terminalde çalışıyor." = "It runs in a terminal.";
+"Antigravity oturumu yenilenemedi: Antigravity uygulamasını veya agy’yi bir kez aç. Son değerler gösteriliyor." = "The Antigravity session couldn’t be renewed: open the Antigravity app or agy once. Showing the last values.";
+"Giriş gerekli: Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap." = "Sign-in required: run agy login in Terminal or sign in to the Antigravity app.";
+"Antigravity kurulumu okunamadı. Antigravity uygulamasını veya agy’yi güncelleyip yeniden dene." = "The Antigravity installation couldn’t be read. Update the Antigravity app or agy and try again.";

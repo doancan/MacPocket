@@ -185,7 +185,7 @@ enum ClaudeSessionRenewal {
         switch source {
         case .claudeKeychain: home.appending(path: ".claude")
         case .claudeProfile(let directory, _): URL(fileURLWithPath: directory)
-        case .codexFile, .grokFile, .zaiKey: nil
+        case .codexFile, .grokFile, .antigravityKeychain, .zaiKey: nil
         }
     }
 

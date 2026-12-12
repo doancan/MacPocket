@@ -266,6 +266,8 @@ public enum AIUsageText {
             return String(localized: "Codex oturumu yenilenmeli: Codex’i bu hesapla bir kez çalıştır. Son değerler gösteriliyor.")
         case .xai:
             return String(localized: "Grok CLI oturumu yenilenmeli: Grok CLI’ı bir kez aç. Son değerler gösteriliyor.")
+        case .antigravity:
+            return String(localized: "Antigravity oturumu yenilenemedi: Antigravity uygulamasını veya agy’yi bir kez aç. Son değerler gösteriliyor.")
         case .zai:
             return String(localized: "Kota okunamadı; bir sonraki yenilemede yeniden denenir. Son değerler gösteriliyor.")
         }
@@ -287,6 +289,7 @@ public enum AIUsageText {
             case .claude: return String(localized: "Giriş gerekli: Claude Code’da bu profille /login çalıştır ya da Hesaplar’da Profile Giriş Yap’ı kullan.")
             case .openai: return String(localized: "Giriş gerekli: bu hesabın CODEX_HOME klasöründe codex login çalıştır.")
             case .xai: return String(localized: "Giriş gerekli: Grok CLI’da grok login çalıştır.")
+            case .antigravity: return String(localized: "Giriş gerekli: Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap.")
             }
         case .keychainDenied: return String(localized: "Anahtar Zinciri erişimine izin verilmeli.")
         case .rateLimited: return String(localized: "İstek sınırı nedeniyle bekleniyor")
@@ -298,6 +301,9 @@ public enum AIUsageText {
             }
             if message == "Z.ai refused the request" { return String(localized: "Z.ai isteği reddetti. Anahtarın bir GLM Coding planına ait olduğunu kontrol et.") }
             if message == "Z.ai returned no usage" { return String(localized: "Z.ai bu anahtar için kota verisi döndürmedi.") }
+            if message == AntigravityUsageProvider.clientNotRecognized || message.hasPrefix("Antigravity is not installed") {
+                return String(localized: "Antigravity kurulumu okunamadı. Antigravity uygulamasını veya agy’yi güncelleyip yeniden dene.")
+            }
             if message.hasPrefix("HTTP "), let code = Int(message.dropFirst(5)) { return String(localized: "Kota sorgusu başarısız (HTTP \(code)).") }
             return String(localized: "Kota verisi okunamadı. Oturumu ve bağlantıyı kontrol et.")
         }

@@ -70,6 +70,20 @@ final class ZAIUsageProviderTests: XCTestCase {
         }
     }
 
+    func testAKeyRefusedWithBearerIsTriedOnceAsTheBareKey() async throws {
+        let client = SequenceHTTPClient(statuses: [401, 401])
+        let snapshot = try await provider(client).fetch().snapshot
+        XCTAssertEqual(snapshot.status, .needsSignIn)
+        XCTAssertEqual(client.authorizations, ["Bearer \(key)", key])
+    }
+
+    func testTheBareKeyIsUsedWhenOnlyItIsAccepted() async throws {
+        let client = SequenceHTTPClient(statuses: [401, 200], data: try Fixtures.data("zai_quota_response"))
+        let snapshot = try await provider(client).fetch().snapshot
+        XCTAssertEqual(snapshot.status, .ok)
+        XCTAssertEqual(client.authorizations, ["Bearer \(key)", key])
+    }
+
     func testAMissingKeySendsNothing() async throws {
         let client = SpyHTTPClient()
         let outcome = try await provider(client, key: .failure(TokenReaderError.notFound)).fetch()
