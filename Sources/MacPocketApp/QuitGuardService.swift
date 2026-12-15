@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
+import Combine
 import MacPocketCore
 import SwiftUI
 import MacPocketShared
@@ -36,7 +37,7 @@ final class QuitGuardService: ObservableObject {
     private var keys = GuardedShortcutKeys.ansi
     private var layoutObserver: NSObjectProtocol?
     private var activationObserver: NSObjectProtocol?
-    private var permissionTimer: Timer?
+    private var permissionWatch: AnyCancellable?
     /// Set when macOS refuses to create the tap; cleared when permission changes or the person retries.
     private var creationFailed = false
     private var ticker: Timer?
@@ -67,7 +68,7 @@ final class QuitGuardService: ObservableObject {
     }
 
     /// Accessibility is granted and revoked in System Settings while MacPocket is in the background, so the
-    /// service rechecks on activation and, while a guard is wanted, once a second (as the mouse tool does).
+    /// service rechecks on activation and, while a guard is wanted, with every `AccessibilityTrustMonitor` check.
     private func observePermission() {
         guard activationObserver == nil else { return }
         activationObserver = NotificationCenter.default.addObserver(
@@ -80,21 +81,14 @@ final class QuitGuardService: ObservableObject {
     private func stopObservingPermission() {
         if let activationObserver { NotificationCenter.default.removeObserver(activationObserver) }
         activationObserver = nil
-        permissionTimer?.invalidate()
-        permissionTimer = nil
+        permissionWatch = nil
     }
 
-    private func updatePermissionTimer(watching: Bool) {
-        if watching, permissionTimer == nil {
-            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.configure() }
-            }
-            timer.tolerance = 0.3
-            RunLoop.main.add(timer, forMode: .common)
-            permissionTimer = timer
+    private func updatePermissionWatch(watching: Bool) {
+        if watching, permissionWatch == nil {
+            permissionWatch = AccessibilityTrustMonitor.shared.watch { [weak self] in self?.configure() }
         } else if !watching {
-            permissionTimer?.invalidate()
-            permissionTimer = nil
+            permissionWatch = nil
         }
     }
 
@@ -116,7 +110,7 @@ final class QuitGuardService: ObservableObject {
     /// revoking Accessibility takes effect without a relaunch. `retryFailedTap` forgets an earlier creation failure.
     func configure(retryFailedTap: Bool = false) {
         let wasTrusted = trusted
-        let nowTrusted = AXIsProcessTrusted()
+        let nowTrusted = AccessibilityTrustMonitor.shared.isTrusted()
         // Assigned only on change: this runs every second, and each @Published write redraws the page.
         if trusted != nowTrusted { trusted = nowTrusted }
         if retryFailedTap || trusted != wasTrusted { creationFailed = false }
@@ -124,7 +118,7 @@ final class QuitGuardService: ObservableObject {
         if wanted && tap == nil && !creationFailed { install() }
         if !wanted && tap != nil { remove() }
         if tapActive != (tap != nil) { tapActive = tap != nil }
-        updatePermissionTimer(watching: moduleRunning && settings.isActive)
+        updatePermissionWatch(watching: moduleRunning && settings.isActive)
     }
 
     private func install() {

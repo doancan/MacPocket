@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Carbon
+import Combine
 import MacPocketCore
 
 /// A weak resolver lets scrolling yield a mapped side wheel without instantiating a disabled module.
@@ -44,7 +45,7 @@ final class MouseButtonService: ObservableObject {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var observers: [NSObjectProtocol] = []
-    private var permissionTimer: Timer?
+    private var permissionWatch: AnyCancellable?
     private var captureMonitor: Any?
     private var captureTimer: Timer?
     private var router = MouseButtonRouter()
@@ -110,7 +111,7 @@ final class MouseButtonService: ObservableObject {
 
     private func configureTap(resetFailure: Bool = false) {
         // Runs every second while enabled: publish only real changes, or every open view redraws each tick.
-        let nowTrusted = AXIsProcessTrusted()
+        let nowTrusted = AccessibilityTrustMonitor.shared.isTrusted()
         let trustChanged = nowTrusted != trusted
         if trustChanged { trusted = nowTrusted }
         if resetFailure || trustChanged {
@@ -152,13 +153,9 @@ final class MouseButtonService: ObservableObject {
             MouseInputClaims.remove(owner: self)
         }
         if tapActive != (tap != nil) { tapActive = tap != nil }
-        if enabled && permissionTimer == nil {
-            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.configureTap() } }
-            timer.tolerance = 0.3
-            RunLoop.main.add(timer, forMode: .common)
-            permissionTimer = timer
-        } else if !enabled { permissionTimer?.invalidate()
-        permissionTimer = nil }
+        if enabled && permissionWatch == nil {
+            permissionWatch = AccessibilityTrustMonitor.shared.watch { [weak self] in self?.configureTap() }
+        } else if !enabled { permissionWatch = nil }
     }
 
     static func wheelInput(_ event: CGEvent) -> MouseButtonInput? {
@@ -260,7 +257,7 @@ final class MouseButtonService: ObservableObject {
     }
     var moduleDiagnosticResources: [String: Int] {
         ["observers": observers.count, "tap": tap == nil ? 0 : 1, "source": source == nil ? 0 : 1,
-         "timer": permissionTimer?.isValid == true ? 1 : 0, "capture": captureMonitor == nil ? 0 : 1,
+         "timer": permissionWatch == nil ? 0 : 1, "capture": captureMonitor == nil ? 0 : 1,
          "captureTimer": captureTimer?.isValid == true ? 1 : 0, "pressed": router.pressed.count]
     }
     #endif

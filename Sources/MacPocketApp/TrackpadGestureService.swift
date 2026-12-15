@@ -134,7 +134,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     private let startMotionTap: ((TrackpadMotionHandler) -> (any TrackpadEventTapping)?)?
     private var frontmostObserver: NSObjectProtocol?
     /// Follows Accessibility while a tap is wanted: a tap must go when trust is revoked.
-    private var permissionTimer: Timer?
+    private var permissionWatch: AnyCancellable?
     private let now: () -> Date
     /// Played after a recognized gesture ran its action, when the person asked for it.
     private let gestureFeedback: @MainActor @Sendable () -> Void
@@ -233,7 +233,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
 
     func refreshEnvironment() {
         endPauseIfDue()
-        let nowTrusted = AXIsProcessTrusted()
+        let nowTrusted = AccessibilityTrustMonitor.shared.isTrusted()
         if nowTrusted != trusted { trusted = nowTrusted }
         refreshConflicts()
         // The system's three-finger drag may have changed while MacPocket was in the background.
@@ -366,14 +366,10 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         let clickWanted = gesturesLive && settings.convertsClicks(systemThreeFingerDrag: systemThreeFingerDrag) && startClickTap != nil && stream.isAvailable
         let motionWanted = gesturesLive && !settings.blockedSystemMotions.isEmpty && startMotionTap != nil && stream.isAvailable
         let wanted = clickWanted || motionWanted
-        if wanted, permissionTimer == nil {
-            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshTrust() } }
-            timer.tolerance = 0.3
-            RunLoop.main.add(timer, forMode: .common)
-            permissionTimer = timer
+        if wanted, permissionWatch == nil {
+            permissionWatch = AccessibilityTrustMonitor.shared.watch { [weak self] in self?.refreshTrust() }
         } else if !wanted {
-            permissionTimer?.invalidate()
-            permissionTimer = nil
+            permissionWatch = nil
         }
         publishSnapshots()
         let permitted = trusted || !usesHardware
@@ -408,7 +404,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
 
     /// Reads Accessibility once, for a status shown outside the page; no timer.
     func refreshTrust() {
-        let nowTrusted = AXIsProcessTrusted()
+        let nowTrusted = AccessibilityTrustMonitor.shared.isTrusted()
         guard nowTrusted != trusted else { return }
         trusted = nowTrusted
         clickTapFailed = false
@@ -486,7 +482,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
         if case .tap = event, secondsSinceLeftClick() <= window || clickHandler.secondsSinceConversion <= window { return }
         let application = frontmostApplication()
         let command = settings.command(for: event, application: application)
-        let permitted = !usesHardware || (AXIsProcessTrusted() && !IsSecureEventInputEnabled())
+        let permitted = !usesHardware || (AccessibilityTrustMonitor.shared.isTrusted() && !IsSecureEventInputEnabled())
         let available = command.map { executor.isAvailable($0.binding.action) } ?? false
         // Decided here, so the trial panel shows what happened to this gesture, not what would happen now.
         let run: TrackpadRecognizedGesture.Run = command == nil ? .nothing : trialMode ? .heldForTrial : !permitted ? .notPermitted
@@ -513,7 +509,7 @@ final class TrackpadGestureEventRelay: @unchecked Sendable {
     func diagnosticMotion(_ type: CGEventType, _ event: CGEvent) -> CGEvent? { motionHandler.handle(type, event) }
     var moduleDiagnosticResources: [String: Int] {
         ["observer": activationObserver == nil ? 0 : 1, "listening": listening ? 1 : 0, "recognizer": activeConfiguration == nil ? 0 : 1,
-         "clickTap": clickTap == nil ? 0 : 1, "clickHeld": clickHandler.isIdle ? 0 : 1, "permissionTimer": permissionTimer?.isValid == true ? 1 : 0,
+         "clickTap": clickTap == nil ? 0 : 1, "clickHeld": clickHandler.isIdle ? 0 : 1, "permissionTimer": permissionWatch == nil ? 0 : 1,
          "frontmostObserver": frontmostObserver == nil ? 0 : 1, "motionTap": motionTap == nil ? 0 : 1,
          "pauseTimer": pauseTimer?.isValid == true ? 1 : 0, "wakeObserver": wakeObserver == nil ? 0 : 1]
     }
