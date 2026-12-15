@@ -165,11 +165,11 @@ private struct SimulatorDeviceRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: PocketSpacing.m) {
             Image(systemName: device.family.symbol)
-                .font(.system(size: 18))
+                .font(.title2)
                 .foregroundStyle(device.isBooted ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .frame(width: 28, height: 28)
+                .frame(width: PocketIconSize.compact, height: PocketIconSize.compact)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 HStack(spacing: PocketSpacing.s) {
                     Text(verbatim: device.name).font(.body.weight(.medium)).lineLimit(1)
                     if device.isBooted {
@@ -387,7 +387,7 @@ private struct SimulatorPushSheet: View {
                 .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous)
-                        .strokeBorder(problem == nil ? Color.secondary.opacity(0.3) : Color.orange, lineWidth: problem == nil ? 0.5 : 1)
+                        .strokeBorder(problem == nil ? Color.secondary.opacity(0.3) : PocketTone.warning.color, lineWidth: problem == nil ? 0.5 : 1)
                 }
                 .accessibilityLabel("Bildirim içeriği")
             if let problem {

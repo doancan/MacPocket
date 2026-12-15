@@ -149,7 +149,7 @@ struct DeveloperStoragePanelRow: View {
     var body: some View {
         if case .away(let name, _) = service.status {
             HStack(spacing: PocketSpacing.s) {
-                Image(systemName: "externaldrive.badge.xmark").font(.title3).foregroundStyle(.orange)
+                Image(systemName: "externaldrive.badge.xmark").font(.title3).foregroundStyle(PocketTone.warning.color)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     Text("Geliştirici diski takılı değil").font(.callout.weight(.semibold))

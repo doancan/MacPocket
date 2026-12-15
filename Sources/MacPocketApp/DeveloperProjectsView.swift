@@ -115,11 +115,11 @@ private struct ProjectRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: PocketSpacing.m) {
             Image(systemName: "folder.fill")
-                .font(.system(size: 18))
+                .font(.title2)
                 .foregroundStyle(.tint)
-                .frame(width: 28, height: 28)
+                .frame(width: PocketIconSize.compact, height: PocketIconSize.compact)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 HStack(spacing: PocketSpacing.s) {
                     Text(verbatim: name).font(.body.weight(.medium)).lineLimit(1)
                     if case .read(let status) = result { BranchChip(status: status) }
@@ -244,7 +244,7 @@ private struct BranchChip: View {
     let status: GitRepositoryStatus
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: PocketSpacing.xs) {
             Image(systemName: "arrow.triangle.branch").accessibilityHidden(true)
             Text(verbatim: status.branch ?? String(localized: "ayrık HEAD")).lineLimit(1).truncationMode(.middle)
             if status.ahead > 0 { Text(verbatim: "↑\(status.ahead)").monospacedDigit() }
@@ -252,7 +252,7 @@ private struct BranchChip: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 7).padding(.vertical, 2)
+        .padding(.horizontal, PocketSpacing.s).padding(.vertical, PocketSpacing.xxs)
         .background(Color.primary.opacity(0.07), in: Capsule())
         .frame(maxWidth: 220, alignment: .leading)
         .help(status.upstream.map { String(localized: "Uzak dal: \($0)") } ?? String(localized: "Uzak dalı yok"))

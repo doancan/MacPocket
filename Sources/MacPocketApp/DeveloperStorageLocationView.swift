@@ -154,7 +154,7 @@ struct DeveloperStorageLocationView: View {
 
     private var moveBar: some View {
         HStack(alignment: .center, spacing: PocketSpacing.m) {
-            Text(planSummary).font(.callout).foregroundStyle(planProblem == nil ? .secondary : PocketTone.warning.color)
+            Text(planSummary).font(.callout).foregroundStyle(planProblem == nil ? .secondary : PocketTone.warning.readableTextColor)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: PocketSpacing.m)
             Button("Seçili Araçları Taşı") { confirmingMove = true }
@@ -390,7 +390,7 @@ private struct DeveloperStorageToolRow: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
                     .help(row.location)
-                if let note { Text(verbatim: note).font(.caption).foregroundStyle(noteIsWarning ? PocketTone.warning.color : .secondary)
+                if let note { Text(verbatim: note).font(.caption).foregroundStyle(noteIsWarning ? PocketTone.warning.readableTextColor : .secondary)
                     .fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
