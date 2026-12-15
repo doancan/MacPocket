@@ -51,6 +51,7 @@ final class DeveloperStorageLocationModel {
     @ObservationIgnored private var context = DeveloperStorageContext(home: NSHomeDirectory())
     @ObservationIgnored private var sizeTask: Task<Void, Never>?
     @ObservationIgnored private var speedTask: Task<Void, Never>?
+    @ObservationIgnored private var loadGeneration = 0
 
     init(service: DeveloperStorageService = .shared) { self.service = service }
 
@@ -72,38 +73,65 @@ final class DeveloperStorageLocationModel {
     // MARK: Loading
 
     func load() async {
+        loadGeneration += 1
+        let generation = loadGeneration
         if activity == .idle { activity = .loading }
-        otherBuildManages = await Task.detached(priority: .userInitiated) {
+        // Only the newest load may finish: the page reloads on appear, on record changes and after every operation.
+        func isCurrent() -> Bool { generation == loadGeneration && !Task.isCancelled }
+        let otherBuildManages = await Task.detached(priority: .userInitiated) {
             // A record that cannot be read may still hold entries: the safe answer is that the other build manages.
             do { return try DeveloperStorageRecordStore(url: DeveloperStorageRecordStore.otherBuildURL).load().map { !$0.isEmpty } ?? false } catch {
                 return true
             }
         }.value
         let mounted = await Task.detached(priority: .userInitiated) { SystemDataExternalVolumes.mounted(detailed: true) }.value
+        guard isCurrent() else { return }
+        self.otherBuildManages = otherBuildManages
         volumes = DeveloperStorageVolumes.candidates(mounted)
         if chosenVolumeUUID == nil || !volumes.contains(where: { $0.uuid == chosenVolumeUUID }) {
             chosenVolumeUUID = volumes.first { DeveloperStorageVolumes.problem(with: $0) == nil }?.uuid
         }
         let tools = DeveloperStorageTool.allCases.filter { $0.setting != .guided }
         let values = await service.engine.currentValues(tools)
-        running = await service.engine.running()
+        let running = await service.engine.running()
         let home = NSHomeDirectory()
         let shell = await Task.detached(priority: .userInitiated) { DeveloperShellFiles.scan(home: home) }.value
-        context = DeveloperStorageContext(home: home, environment: ProcessInfo.processInfo.environment, currentValues: values,
-                                          shellVariables: shell.files, shellValues: shell.values, unreadableShellFiles: shell.unreadable)
-        let previous = Dictionary(uniqueKeysWithValues: rows.map { ($0.tool, $0.size) })
-        rows = DeveloperStorageTool.allCases.compactMap { tool in
-            let entry = record?.entry(for: tool)
-            let location = context.currentLocation(of: tool)
+        let context = DeveloperStorageContext(home: home, environment: ProcessInfo.processInfo.environment, currentValues: values,
+                                              shellVariables: shell.files, shellValues: shell.values, unreadableShellFiles: shell.unreadable)
+        let record = record
+        let candidates = DeveloperStorageTool.allCases.map { tool in
             // The location itself counts too: a shell file may point the tool away from where detection looks.
-            let present = entry != nil || ([location] + tool.detectionPaths(context)).contains { FileManager.default.fileExists(atPath: $0) }
+            (tool: tool, location: context.currentLocation(of: tool), paths: [context.currentLocation(of: tool)] + tool.detectionPaths(context),
+             entry: record?.entry(for: tool))
+        }
+        // File checks stay off the main thread: a detection path can sit on a slow or sleeping drive.
+        let existing = await Task.detached(priority: .userInitiated) {
+            Set(candidates.filter { $0.paths.contains { FileManager.default.fileExists(atPath: $0) } }.map(\.tool))
+        }.value
+        guard isCurrent() else { return }
+        self.running = running
+        self.context = context
+        let previous = Dictionary(uniqueKeysWithValues: rows.map { ($0.tool, $0.size) })
+        rows = candidates.compactMap { candidate in
+            let present = candidate.entry != nil || existing.contains(candidate.tool)
             guard present else { return nil }
-            return ToolRow(tool: tool, location: location, size: previous[tool] ?? .unknown, measuring: true, isPresent: present, entry: entry)
+            return ToolRow(tool: candidate.tool, location: candidate.location, size: previous[candidate.tool] ?? .unknown, measuring: true,
+                           isPresent: present, entry: candidate.entry)
         }
         selection = selection.filter { tool in rows.contains { $0.tool == tool && isSelectable($0) } }
         if activity == .loading { activity = .idle }
         measureSpeedIfNeeded()
         measureSizes()
+    }
+
+    /// Stops the measurements the page started; called when the page goes away.
+    func stop() {
+        loadGeneration += 1
+        sizeTask?.cancel()
+        sizeTask = nil
+        speedTask?.cancel()
+        speedTask = nil
+        measuringSpeed = nil
     }
 
     private func measureSizes() {
@@ -115,18 +143,29 @@ final class DeveloperStorageLocationModel {
         }
         sizeTask = Task { [weak self] in
             for (tool, location) in targets {
-                let size = await Task.detached(priority: .utility) { DeveloperStorageMeasurements.size(of: location) }.value
+                let size = await Self.measure(location)
+                // A cancelled walk is not a measurement: nil would remove the row, a partial size would understate it.
                 guard !Task.isCancelled, let self else { return }
                 self.rows = Self.applying(measured: size, to: tool, in: self.rows)
                 self.selection = self.selection.filter { selected in self.rows.contains { $0.tool == selected } }
             }
             var sizes: [DeveloperStorageTool: DeveloperStorageSize] = [:]
             for (tool, location) in oldCopies {
-                let size = await Task.detached(priority: .utility) { DeveloperStorageMeasurements.size(of: location) }.value
+                let size = await Self.measure(location)
                 guard !Task.isCancelled else { return }
                 if let size, size != .unknown { sizes[tool] = size }
             }
             self?.oldCopySizes = sizes
+        }
+    }
+
+    /// One folder's size off the main thread; cancelling the waiting task stops the walk.
+    private nonisolated static func measure(_ path: String) async -> DeveloperStorageSize? {
+        let control = StorageScanControl(maximumDuration: DeveloperStorageMeasurements.sizeTimeLimit)
+        return await withTaskCancellationHandler {
+            await Task.detached(priority: .utility) { DeveloperStorageMeasurements.size(of: path, control: control) }.value
+        } onCancel: {
+            control.cancel()
         }
     }
 

@@ -36,7 +36,12 @@ struct DeveloperStorageLocationView: View {
         }
         .scrollIndicators(.automatic)
         .task { await model.load() }
-        .onChange(of: model.service.record) { _, _ in Task { await model.load() } }
+        .onDisappear { model.stop() }
+        // An operation reloads the page itself when it finishes; a record change it causes must not load twice.
+        .onChange(of: model.service.record) { _, _ in
+            guard !model.isBusy else { return }
+            Task { await model.load() }
+        }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
             Task { await model.refreshRunning() }
         }
