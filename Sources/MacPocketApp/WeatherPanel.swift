@@ -163,7 +163,7 @@ struct WeatherDetail: View {
                             ForEach(Array(hours.enumerated()), id: \.element.id) { index, hour in
                                 Button { selectedHourID = hour.id } label: {
                                     VStack(spacing: 6) {
-                                        Text(date(hour.time, snapshot: snapshot, pattern: "HH")).font(.caption2).foregroundStyle(.secondary)
+                                        Text(WeatherDateText.hour(hour.time, in: snapshot.timeZone)).font(.caption2).foregroundStyle(.secondary)
                                         WeatherConditionSymbol(symbol: hour.symbol, size: 17).frame(height: 20)
                                         Text(temperature(hour.temperature)).font(.callout.weight(.semibold)).monospacedDigit()
                                     }.frame(width: 42).padding(.vertical, 6)
@@ -171,7 +171,7 @@ struct WeatherDetail: View {
                                                     in: RoundedRectangle(cornerRadius: PocketRadius.small))
                                         .contentShape(RoundedRectangle(cornerRadius: PocketRadius.small))
                                 }.buttonStyle(.plain).id(hour.id)
-                                    .accessibilityLabel(date(hour.time, snapshot: snapshot, pattern: "EEE d MMM, HH:mm"))
+                                    .accessibilityLabel(WeatherDateText.dayAndTime(hour.time, in: snapshot.timeZone))
                                     .accessibilityValue(temperature(hour.temperature) + "C")
                                     .accessibilityAddTraits(selectedHourID == hour.id ? .isSelected : [])
                                     .help("Saatin Tahminini Göster").weatherAuditTarget("weather.hour." + String(hour.id))
@@ -262,17 +262,48 @@ struct WeatherDetail: View {
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, PocketSpacing.xl)
     }
     private func temperature(_ value: Double?) -> String { value.map { MenuBarFormatter.number($0, fractionDigits: 0) + "°" } ?? "—" }
-    private func date(_ timestamp: Double, snapshot: WeatherSnapshot, pattern: String) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = pocketLocale
-        formatter.timeZone = snapshot.timeZone
-        formatter.dateFormat = pattern
-        return formatter.string(from: Date(timeIntervalSince1970: timestamp))
-    }
     private func dayName(_ day: WeatherDay, snapshot: WeatherSnapshot) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = snapshot.timeZone
-        return calendar.isDate(Date(timeIntervalSince1970: day.start), inSameDayAs: Date()) ? String(localized: "Bugün") : date(day.start, snapshot: snapshot, pattern: "EEE")
+        return calendar.isDate(Date(timeIntervalSince1970: day.start), inSameDayAs: Date()) ? String(localized: "Bugün") : WeatherDateText.weekday(day.start, in: snapshot.timeZone)
+    }
+}
+
+/// Forecast times in the forecast location's time zone, always 24-hour. Format styles rather than a new
+/// `DateFormatter` for every hour and day row: Foundation keeps the formatter behind a style.
+enum WeatherDateText {
+    /// "14"
+    static func hour(_ timestamp: Double, in timeZone: TimeZone, locale: Locale = pocketLocale) -> String {
+        format(timestamp, "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))", timeZone: timeZone, locale: locale)
+    }
+
+    /// "14:00"
+    static func time(_ timestamp: Double, in timeZone: TimeZone, locale: Locale = pocketLocale) -> String {
+        format(timestamp, "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+               timeZone: timeZone, locale: locale)
+    }
+
+    /// "Pzt"
+    static func weekday(_ timestamp: Double, in timeZone: TimeZone, locale: Locale = pocketLocale) -> String {
+        format(timestamp, "\(weekday: .abbreviated)", timeZone: timeZone, locale: locale)
+    }
+
+    /// "Pazartesi 15 Aralık"
+    static func day(_ timestamp: Double, in timeZone: TimeZone, locale: Locale = pocketLocale) -> String {
+        format(timestamp, "\(weekday: .wide) \(day: .defaultDigits) \(month: .wide)", timeZone: timeZone, locale: locale)
+    }
+
+    /// "Pzt 15 Ara, 14:00"
+    static func dayAndTime(_ timestamp: Double, in timeZone: TimeZone, locale: Locale = pocketLocale) -> String {
+        format(timestamp, "\(weekday: .abbreviated) \(day: .defaultDigits) \(month: .abbreviated), \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+               timeZone: timeZone, locale: locale)
+    }
+
+    private static func format(_ timestamp: Double, _ format: Date.FormatString, timeZone: TimeZone, locale: Locale) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return Date(timeIntervalSince1970: timestamp)
+            .formatted(Date.VerbatimFormatStyle(format: format, locale: locale, timeZone: timeZone, calendar: calendar))
     }
 }
 
