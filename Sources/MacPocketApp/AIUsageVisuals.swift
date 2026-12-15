@@ -153,14 +153,15 @@ struct AIUsagePaceText {
 @MainActor
 enum AIUsageMenuBarImage {
     static func make(service: AIUsageService, settings: MenuBarModuleSettings, dark: Bool) -> NSImage? {
-        let pinned = service.enabledAccounts.filter(\.showInMenuBar)
+        let pinned = service.menuBarAccounts
         guard !pinned.isEmpty, settings.style == .value else { return nil }
+        let labels = service.menuBarLabels
         let content = HStack(spacing: 6) {
             ForEach(Array(pinned.prefix(3).enumerated()), id: \.element.id) { index, account in
                 if index > 0 { Text("·").foregroundStyle(.secondary) }
                 AIUsageProviderIcon(provider: account.provider, size: 13)
-                if pinned.filter({ $0.provider == account.provider }).count > 1 {
-                    Text(String(account.name.prefix(5))).font(.system(size: 10)).foregroundStyle(.secondary)
+                if let label = labels[account.id] {
+                    Text(verbatim: label).font(.system(size: 10)).foregroundStyle(.secondary)
                 }
                 let snapshot = service.snapshot(for: account)
                 Text(snapshot?.headlineLimit.map { AIUsageService.percent(service.settings.mode.percent($0.percentUsed)) } ?? "—")

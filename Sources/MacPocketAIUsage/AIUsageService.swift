@@ -280,12 +280,21 @@ public final class AIUsageService: ObservableObject {
         } catch { storageError = String(localized: "Kota önbelleği kaydedilemedi; mevcut oturumdaki değerler korunuyor.") }
     }
 
+    /// The accounts the menu bar item shows, in order.
+    public var menuBarAccounts: [AIUsageAccount] { enabledAccounts.filter(\.showInMenuBar) }
+
+    /// Short labels for the menu bar accounts that share a provider with another one (`AIUsageAccountLabel`).
+    public var menuBarLabels: [UUID: String] {
+        AIUsageAccountLabel.labels(for: menuBarAccounts,
+                                   defaultLabel: String(localized: "AIUsage.menuBar.defaultAccount", defaultValue: "Ana"))
+    }
+
     public var menuBarReading: MenuBarReading {
-        let accounts = enabledAccounts.filter(\.showInMenuBar)
+        let accounts = menuBarAccounts
         let selected = Array(accounts.prefix(3))
+        let labels = menuBarLabels
         let pieces: [(String, String)] = selected.map { account in
-            let alias = String(account.name.prefix(6))
-            let prefix = account.provider.shortName + ":" + alias
+            let prefix = account.provider.shortName + (labels[account.id].map { ":" + $0 } ?? "")
             guard let snapshot = snapshot(for: account), let limit = snapshot.headlineLimit else { return (prefix + " —", prefix + " 100%") }
             let percent = Self.percent(settings.mode.percent(limit.percentUsed))
             return (prefix + " " + percent + (snapshot.status == .ok ? "" : "!"), prefix + " 100%!")

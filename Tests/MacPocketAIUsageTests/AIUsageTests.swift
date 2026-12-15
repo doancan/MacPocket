@@ -150,6 +150,18 @@ final class AIUsageServiceTests: XCTestCase {
         XCTAssertTrue(service.menuBarReading.lines[0].contains("75%"))
         service.stop()
     }
+    func testMenuBarTextTellsSameProviderAccountsApartByTheirOwnPart() async {
+        let main = account("Claude"), second = account("Claude (t)"), third = account("Claude (t1)")
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in UsageFixtureProvider(40) }
+        for account in [main, second, third] { XCTAssertTrue(service.add(account)) }
+        service.setEnabled(true)
+        await service.refresh()
+        let text = service.menuBarReading.lines[0]
+        XCTAssertFalse(text.contains("Claud"), text)
+        XCTAssertTrue(text.contains("Cl:t 60%") && text.contains("Cl:t1 60%"), text)
+        XCTAssertEqual(service.menuBarLabels.count, 3)
+        service.stop()
+    }
     func testSignedInAccountsAreAddedWhenTrackingStartsAndARemovedOneStaysAway() async {
         let found = [account("Work"), account("Personal")]
         let service = AIUsageService(defaults: defaults, cacheURL: nil, factory: { _, _ in UsageFixtureProvider(20) },
