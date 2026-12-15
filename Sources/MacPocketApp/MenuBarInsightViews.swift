@@ -154,7 +154,7 @@ private struct RecentEvents: View {
                             Image(systemName: event.kind.symbol).foregroundStyle(event.kind.tint).frame(width: 18)
                             Text(event.kind.title).font(.callout)
                             Spacer(minLength: PocketSpacing.s)
-                            Text(event.date, format: .relative(presentation: .named)).font(.callout).foregroundStyle(.secondary)
+                            Text(event.date, format: .relative(presentation: .named).locale(pocketLocale)).font(.callout).foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
                     }

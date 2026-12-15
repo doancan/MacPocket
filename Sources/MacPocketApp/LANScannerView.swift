@@ -968,7 +968,7 @@ private struct LANDeviceInspector: View {
             info("Model", device.model)
             info("Hizmetler", device.services.isEmpty ? nil : device.services.compactMap(lanServiceTitle).sorted().joined(separator: ", "))
             info("İlk görülme", record?.firstSeen.formatted(date: .abbreviated, time: .shortened))
-            info("Son görülme", record?.lastSeen.formatted(.relative(presentation: .named)))
+            info("Son görülme", record?.lastSeen.formatted(.relative(presentation: .named).locale(pocketLocale)))
         }
         .pocketCard(padding: PocketSpacing.m)
     }

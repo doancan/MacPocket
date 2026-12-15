@@ -235,7 +235,7 @@ struct PowerScheduleView: View {
                                 Text(event.date.formatted(date: .complete, time: .shortened)).font(.callout).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text(event.date.formatted(.relative(presentation: .named))).font(.callout).foregroundStyle(.secondary)
+                            Text(event.date.formatted(.relative(presentation: .named).locale(pocketLocale))).font(.callout).foregroundStyle(.secondary)
                             if !event.owner.isEmpty {
                                 PocketStatusBadge(text: event.owner, tone: .neutral)
                             }

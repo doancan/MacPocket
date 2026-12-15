@@ -119,7 +119,7 @@ struct SystemDataHeadingActions: View {
                 // Results survive leaving the page; say how fresh they are instead of rescanning on every
                 // visit.
                 TimelineView(.everyMinute) { _ in
-                    Text("Son tarama \(scannedAt.formatted(.relative(presentation: .named)))")
+                    Text("Son tarama \(scannedAt.formatted(.relative(presentation: .named).locale(pocketLocale)))")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
@@ -200,7 +200,7 @@ private struct SystemDataOverview: View {
                 }
                 if !model.isScanning {
                     if model.needsRescanBeforeCleaning, let scannedAt = report?.scannedAt {
-                        Label("Son tarama \(scannedAt.formatted(.relative(presentation: .named)))", systemImage: "clock")
+                        Label("Son tarama \(scannedAt.formatted(.relative(presentation: .named).locale(pocketLocale)))", systemImage: "clock")
                             .font(.caption).foregroundStyle(Color.readableSecondary)
                     }
                     if let skipped = model.skippedSummary {

@@ -255,7 +255,7 @@ private struct MaintenanceTaskRow: View {
             outcomeLabel(outcome)
         case nil:
             if let lastRun {
-                Label(String(localized: "Son çalıştırma: \(lastRun.date.formatted(.relative(presentation: .named)))"),
+                Label(String(localized: "Son çalıştırma: \(lastRun.date.formatted(.relative(presentation: .named).locale(pocketLocale)))"),
                       systemImage: lastRun.succeeded ? "checkmark.circle" : "exclamationmark.circle")
                     .font(.caption).foregroundStyle(.secondary)
             }
