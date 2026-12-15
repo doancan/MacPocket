@@ -210,6 +210,11 @@ public enum SimulatorAction: Equatable, Sendable {
     case resetPrivacy(bundleID: String?)
     case overrideStatusBar
     case clearStatusBar
+    /// A PNG of the screen, written to `path`.
+    case screenshot(path: String)
+    case appearance(dark: Bool)
+    case setLocation(SimulatorLocation)
+    case clearLocation
     case erase
     case delete
 
@@ -224,7 +229,7 @@ public enum SimulatorAction: Equatable, Sendable {
     /// Needs a running device: simctl refuses these on a shut-down one.
     public var needsBootedDevice: Bool {
         switch self {
-        case .shutdown, .openURL, .push, .resetPrivacy, .overrideStatusBar, .clearStatusBar: true
+        case .shutdown, .openURL, .push, .resetPrivacy, .overrideStatusBar, .clearStatusBar, .screenshot, .appearance, .setLocation, .clearLocation: true
         case .boot, .erase, .delete: false
         }
     }
@@ -249,6 +254,10 @@ public enum SimulatorAction: Equatable, Sendable {
             ["status_bar", udid, "override", "--time", "9:41", "--dataNetwork", "wifi", "--wifiMode", "active", "--wifiBars", "3",
              "--cellularMode", "active", "--cellularBars", "4", "--batteryState", "charged", "--batteryLevel", "100"]
         case .clearStatusBar: ["status_bar", udid, "clear"]
+        case .screenshot(let path): ["io", udid, "screenshot", "--type=png", path]
+        case .appearance(let dark): ["ui", udid, "appearance", dark ? "dark" : "light"]
+        case .setLocation(let location): ["location", udid, "set", location.argument]
+        case .clearLocation: ["location", udid, "clear"]
         case .erase: ["erase", udid]
         case .delete: ["delete", udid]
         }
@@ -261,8 +270,54 @@ public enum SimulatorAction: Equatable, Sendable {
         case .push(let bundleID, let payload): SimulatorInput.isBundleID(bundleID) && !payload.isEmpty
             && payload.count <= SimulatorInput.maximumPushPayloadBytes
         case .resetPrivacy(let bundleID): bundleID.map(SimulatorInput.isBundleID) ?? true
+        case .screenshot(let path): SimulatorRecordingFile.isValidOutputPath(path) && (path as NSString).pathExtension == "png"
+        case .setLocation(let location): SimulatorLocation(latitude: location.latitude, longitude: location.longitude) != nil
         default: true
         }
+    }
+}
+
+/// A point on Earth for `simctl location set`.
+public struct SimulatorLocation: Equatable, Sendable {
+    public let latitude: Double
+    public let longitude: Double
+
+    /// Nil outside -90…90 and -180…180, or for a value that is not a number.
+    public init?(latitude: Double, longitude: Double) {
+        guard latitude.isFinite, longitude.isFinite, (-90...90).contains(latitude), (-180...180).contains(longitude) else { return nil }
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+
+    /// `41.0082,28.9784` with a dot whatever the language, as simctl reads it.
+    var argument: String {
+        let style = FloatingPointFormatStyle<Double>(locale: Locale(identifier: "en_US_POSIX")).precision(.fractionLength(0...6)).grouping(.never)
+        return latitude.formatted(style) + "," + longitude.formatted(style)
+    }
+
+    /// Reads what the person types: `41.0082, 28.9784`, `41,0082 28,9784` (a decimal comma, as Turkish writes it) or
+    /// `41.0082 28.9784`. Nil when it is not two numbers in range.
+    public static func parse(_ text: String) -> SimulatorLocation? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 64 else { return nil }
+        let parts: [String]
+        let words = trimmed.split(whereSeparator: { $0 == " " || $0 == ";" || $0 == "\t" }).map(String.init)
+        if words.count == 2 {
+            // Two words: each may carry a decimal comma, and a separating comma may hang on the first.
+            parts = words.map { $0.hasSuffix(",") ? String($0.dropLast()) : $0 }.map { $0.replacingOccurrences(of: ",", with: ".") }
+        } else if words.count == 1 || (words.count == 3 && words[1] == ",") {
+            // One comma between two dotted numbers.
+            let joined = words.joined()
+            let pieces = joined.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
+            guard pieces.count == 2 else { return nil }
+            parts = pieces
+        } else {
+            return nil
+        }
+        let allowed = CharacterSet(charactersIn: "+-.0123456789")
+        guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty && $0.unicodeScalars.allSatisfy(allowed.contains) }),
+              let latitude = Double(parts[0]), let longitude = Double(parts[1]) else { return nil }
+        return SimulatorLocation(latitude: latitude, longitude: longitude)
     }
 }
 

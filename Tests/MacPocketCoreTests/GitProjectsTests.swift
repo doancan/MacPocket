@@ -139,6 +139,17 @@ struct GitOutputParserTests {
         #expect(repo.needsAttention)
     }
 
+    @Test func identityOutputKeepsTheLastValueAndReadsGitBooleans() {
+        let output = "user.email\nglobal@example.com\u{0}commit.gpgsign\ntrue\u{0}user.email\nlocal@example.com\u{0}commit.gpgsign\nno\u{0}"
+        #expect(GitIdentity.parse(output) == GitIdentity(email: "local@example.com", signsCommits: false))
+        #expect(GitIdentity.parse("commit.gpgsign\u{0}") == GitIdentity(email: nil, signsCommits: true), "a key without a value is true")
+        #expect(GitIdentity.parse("user.email\n \u{0}") == GitIdentity(email: nil, signsCommits: false))
+        #expect(GitIdentity.parse("") == GitIdentity(email: nil, signsCommits: false))
+        for value in ["yes", "On", "1", "-1"] { #expect(GitIdentity.isTrue(value), "\(value)") }
+        for value in ["no", "off", "false", "0", "", "maybe"] { #expect(!GitIdentity.isTrue(value), "\(value)") }
+        #expect(GitIdentity.arguments == ["config", "--null", "--get-regexp", #"^(user\.email|commit\.gpgsign)$"#])
+    }
+
     @Test func commitNamesIgnoreBlankLines() {
         #expect(GitOutputParser.commitNames("a1\n\n b2 \n") == ["a1", "b2"])
     }
@@ -183,7 +194,10 @@ private final class FakeGit: GitRunning, @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
     var failing: Set<String> = []
+    /// Repositories whose reads end as if the waiting task had been cancelled.
+    var cancelling: Set<String> = []
     var refused: [String: SafeGit.Refusal] = [:]
+    var identityFails = false
 
     func refusal(for repository: String) async -> SafeGit.Refusal? { refused[repository] }
 
@@ -192,6 +206,7 @@ private final class FakeGit: GitRunning, @unchecked Sendable {
     func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String {
         lock.withLock { count += 1 }
         if failing.contains(repository) { throw .failed("fatal: not a git repository") }
+        if cancelling.contains(repository) { throw .cancelled }
         switch arguments.first {
         case "status": return "# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -0\n"
         case "for-each-ref":
@@ -200,6 +215,9 @@ private final class FakeGit: GitRunning, @unchecked Sendable {
                 : "refs/heads/main\u{0}origin/main\u{0}\u{0}1796000000\u{0}c1\n"
         case "worktree": return "worktree \(repository)\nHEAD a\nbranch refs/heads/main\n\n"
         case "symbolic-ref": return "origin/main\n"
+        case "config":
+            if identityFails { throw .failed("fatal: bad config line") }
+            return "user.email\nme@example.com\u{0}"
         default: return ""
         }
     }
@@ -224,8 +242,21 @@ struct GitProjectScannerTests {
         guard case .read(let status) = results[0] else { Issue.record("the first repository is read"); return }
         #expect(status.isPushed && status.isClean)
         #expect(status.defaultBranch == "origin/main")
+        #expect(status.identity == GitIdentity(email: "me@example.com", signsCommits: false))
         guard case .unreadable(_, let reason) = results[1] else { Issue.record("the second one is not"); return }
         #expect(reason.contains("not a git repository"))
+    }
+
+    @Test func anIdentityThatCannotBeReadLeavesTheRestOfTheStatus() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("git-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try makeRepository(root, "A")
+        let git = FakeGit()
+        git.identityFails = true
+        let results = await GitProjectScanner(runner: git).scan([repository])
+        guard case .read(let status) = results.first else { Issue.record("the repository is read"); return }
+        #expect(status.identity == nil)
+        #expect(status.isClean)
     }
 
     @Test func anUnchangedRepositoryIsAnsweredFromMemoryUntilForcedOrExpired() async throws {
@@ -249,6 +280,19 @@ struct GitProjectScannerTests {
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: path + "/.git/HEAD")
         _ = await scanner.scan([path])
         #expect(git.calls == afterFirst * 4, "HEAD changed")
+    }
+
+    @Test func aCancelledReadIsNeitherShownNorRemembered() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("git-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let path = try makeRepository(root, "App")
+        let git = FakeGit()
+        git.cancelling = [path]
+        let scanner = GitProjectScanner(runner: git)
+        #expect(await scanner.scan([path]).isEmpty, "a cut-short read is not “unreadable”")
+        git.cancelling = []
+        let results = await scanner.scan([path])
+        guard case .read? = results.first else { Issue.record("the next scan reads the repository again"); return }
     }
 
     private final class Clock: @unchecked Sendable {
@@ -279,7 +323,68 @@ struct GitRepositoryFinderTests {
         try fm.createDirectory(at: home.appendingPathComponent("Projects/wt"), withIntermediateDirectories: true)
         try Data("gitdir: x".utf8).write(to: home.appendingPathComponent("Projects/wt/.git"))
         let found = SystemDataProjectFinder.findRepositories(home: home, roots: ["Projects", "Missing"])
-        #expect(found == ["App", "group/Tool", "wt"].map { home.appendingPathComponent("Projects/" + $0).path })
+        #expect(found.repositories == ["App", "group/Tool", "wt"].map { home.appendingPathComponent("Projects/" + $0).path })
+        #expect(!found.truncated)
+        #expect(found.unreadableRoots.isEmpty, "a root that does not exist is not unreadable")
+    }
+
+    @Test func aSymlinkedRootIsSearchedOnceAtItsRealPathButLinksBelowARootAreNotFollowed() throws {
+        let fm = FileManager.default
+        let base = URL(fileURLWithPath: try #require(realpath(fm.temporaryDirectory.path, nil).map { pointer in
+            defer { free(pointer) }
+            return String(cString: pointer)
+        })).appendingPathComponent("links-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: base) }
+        let home = base.appendingPathComponent("home"), elsewhere = base.appendingPathComponent("drive/code")
+        try fm.createDirectory(at: elsewhere.appendingPathComponent("App/.git"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: base.appendingPathComponent("other/Hidden/.git"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: home, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: home.appendingPathComponent("Developer"), withDestinationURL: elsewhere)
+        try fm.createSymbolicLink(at: home.appendingPathComponent("Code"), withDestinationURL: elsewhere)
+        try fm.createSymbolicLink(at: elsewhere.appendingPathComponent("linked"), withDestinationURL: base.appendingPathComponent("other"))
+        let found = SystemDataProjectFinder.findRepositories(home: home, roots: ["Developer", "Code"], customRoots: [elsewhere.path])
+        #expect(found.repositories == [elsewhere.appendingPathComponent("App").path])
+    }
+
+    @Test func addedFoldersAreKeptOnceHoweverTheyAreWritten() {
+        let home = NSHomeDirectory()
+        var roots = GitRepositorySearch.adding("~/Work/", to: [])
+        #expect(roots == [home + "/Work"])
+        roots = GitRepositorySearch.adding(home + "/Other/../Work", to: roots)
+        #expect(roots == [home + "/Work"])
+        roots = GitRepositorySearch.adding("/Volumes/Ş Disk/Code", to: roots)
+        #expect(roots == [home + "/Work", "/Volumes/Ş Disk/Code"])
+        #expect(GitRepositorySearch.adding("relative/path", to: roots) == roots)
+        #expect(GitRepositorySearch.adding("/", to: roots) == roots, "the whole disk is not a project folder")
+        #expect(GitRepositorySearch.removing("/Volumes/Ş Disk/Code/", from: roots) == [home + "/Work"])
+    }
+
+    @Test func aRootThatCannotBeListedIsReported() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("locked-\(UUID().uuidString)")
+        let locked = home.appendingPathComponent("Documents")
+        try fm.createDirectory(at: locked, withIntermediateDirectories: true)
+        defer {
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            try? fm.removeItem(at: home)
+        }
+        try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        let found = SystemDataProjectFinder.findRepositories(home: home, roots: ["Documents"])
+        #expect(found.unreadableRoots == [locked.path])
+        #expect(GitSearchRootState.of(locked.path) == .unreadable)
+        #expect(GitSearchRootState.of(home.appendingPathComponent("none").path) == .missing)
+    }
+
+    @Test func aSearchThatReachesTheRepositoryLimitSaysSo() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("many-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: home) }
+        for index in 0...SystemDataProjectFinder.maximumRepositories {
+            try fm.createDirectory(at: home.appendingPathComponent("Projects/repo\(index)/.git"), withIntermediateDirectories: true)
+        }
+        let found = SystemDataProjectFinder.findRepositories(home: home, roots: ["Projects"])
+        #expect(found.repositories.count == SystemDataProjectFinder.maximumRepositories)
+        #expect(found.truncated)
     }
 }
 
@@ -482,6 +587,21 @@ struct SafeGitTests {
             try await plainGit(["config", key, value], in: repo)
         }
         return repo
+    }
+
+    @Test func theIdentityIsReadFromTheRepositoryConfigWhichWinsOverTheUsersOwn() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("safegit-identity-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repo = root.appendingPathComponent("repo").path
+        try FileManager.default.createDirectory(atPath: repo, withIntermediateDirectories: true)
+        try await Self.plainGit(["init", "-q"], in: repo)
+        try await Self.plainGit(["config", "user.email", "ş@example.com"], in: repo)
+        try await Self.plainGit(["config", "commit.gpgsign", "on"], in: repo)
+        let identity = try await SafeGit().identity(in: repo, timeout: 60)
+        #expect(identity == GitIdentity(email: "ş@example.com", signsCommits: true))
+        try await Self.plainGit(["config", "commit.gpgsign", "false"], in: repo)
+        let unsigned = try await SafeGit().identity(in: repo, timeout: 60)
+        #expect(unsigned.signsCommits == false)
     }
 
     @Test func aPromisorRemoteIsRefusedAndNeverFetchesOnItsOwn() async throws {

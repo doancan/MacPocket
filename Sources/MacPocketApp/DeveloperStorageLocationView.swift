@@ -35,8 +35,16 @@ struct DeveloperStorageLocationView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.automatic)
-        .task { await model.load() }
-        .onChange(of: model.service.record) { _, _ in Task { await model.load() } }
+        .task {
+            await model.load()
+            model.startObservingDisks()
+        }
+        .onDisappear { model.stop() }
+        // An operation reloads the page itself when it finishes; a record change it causes must not load twice.
+        .onChange(of: model.service.record) { _, _ in
+            guard !model.isBusy else { return }
+            Task { await model.load() }
+        }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
             Task { await model.refreshRunning() }
         }
@@ -146,11 +154,11 @@ struct DeveloperStorageLocationView: View {
 
     private var moveBar: some View {
         HStack(alignment: .center, spacing: PocketSpacing.m) {
-            Text(planSummary).font(.callout).foregroundStyle(planProblem == nil ? .secondary : PocketTone.warning.color)
+            Text(planSummary).font(.callout).foregroundStyle(planProblem == nil ? .secondary : PocketTone.warning.readableTextColor)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: PocketSpacing.m)
             Button("Seçili Araçları Taşı") { confirmingMove = true }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.pocketPrimary)
                 .disabled(!canMove)
                 .keyboardShortcut(.defaultAction)
         }
@@ -382,7 +390,7 @@ private struct DeveloperStorageToolRow: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
                     .help(row.location)
-                if let note { Text(verbatim: note).font(.caption).foregroundStyle(noteIsWarning ? PocketTone.warning.color : .secondary)
+                if let note { Text(verbatim: note).font(.caption).foregroundStyle(noteIsWarning ? PocketTone.warning.readableTextColor : .secondary)
                     .fixedSize(horizontal: false, vertical: true) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

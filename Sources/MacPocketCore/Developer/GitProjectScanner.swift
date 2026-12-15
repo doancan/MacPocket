@@ -45,6 +45,9 @@ public actor GitProjectScanner {
         self.now = now
     }
 
+    /// False when git is not installed: the page says so once instead of failing every repository.
+    public nonisolated var isGitAvailable: Bool { runner.isAvailable }
+
     /// Reads every repository; `force` ignores the cache. Results come back in the order of `repositories`.
     public func scan(_ repositories: [String], force: Bool = false) async -> [GitProjectResult] {
         var results: [String: GitProjectResult] = [:]
@@ -60,20 +63,28 @@ public actor GitProjectScanner {
         }
         let runner = runner, timeout = timeout
         // The fingerprint is taken before reading, so a change made during the read is seen next time.
-        let fresh = await SystemDataScanner.concurrentMap(pending, limit: concurrency) { path in
+        let fresh = await SystemDataScanner.concurrentMap(pending, limit: concurrency) { path -> (String, [Date?], GitProjectResult)? in
             let fingerprint = Self.fingerprint(path)
-            return (path, fingerprint, await Self.read(path, runner: runner, timeout: timeout))
+            guard let result = await Self.read(path, runner: runner, timeout: timeout) else { return nil }
+            return (path, fingerprint, result)
         }
+        // A scan that was cancelled may hold reads that were cut short; none of them is remembered.
+        let remember = !Task.isCancelled
         for (path, fingerprint, result) in fresh {
             results[path] = result
-            cache[path] = Cached(fingerprint: fingerprint, readAt: moment, result: result)
+            if remember { cache[path] = Cached(fingerprint: fingerprint, readAt: moment, result: result) }
         }
         cache = cache.filter { repositories.contains($0.key) }
         return repositories.compactMap { results[$0] }
     }
 
-    static func read(_ path: String, runner: any GitRunning, timeout: TimeInterval) async -> GitProjectResult {
-        if let reason = await runner.refusal(for: path) { return .skipped(path: path, reason: reason) }
+    /// Nil when the read was cancelled: a cut-short read says nothing about the repository and is neither shown nor
+    /// remembered.
+    static func read(_ path: String, runner: any GitRunning, timeout: TimeInterval) async -> GitProjectResult? {
+        if let reason = await runner.refusal(for: path) {
+            // A check cut short by cancellation reads as an unreadable config; it is not one.
+            return Task.isCancelled ? nil : .skipped(path: path, reason: reason)
+        }
         do {
             let status = GitOutputParser.status(try await runner.run(["status", "--porcelain=v2", "--branch", "--ignore-submodules=all"], in: path, timeout: timeout))
             let refs = GitOutputParser.refs(try await runner.run(["for-each-ref", "--format=" + refFormat, "refs/heads", "refs/stash"],
@@ -92,10 +103,27 @@ public actor GitProjectScanner {
                 merged = GitOutputParser.branchNames(try await runner.run(["for-each-ref", "--format=%(refname)", "--merged=" + defaultBranch,
                                                                            "--no-contains=" + defaultBranch, "refs/heads"], in: path, timeout: timeout))
             }
-            return .read(GitOutputParser.repository(path: path, status: status, refs: refs, worktrees: worktrees, merged: merged,
-                                                    commitsOnNoRemote: commitsOnNoRemote, defaultBranch: defaultBranch, indexChanged: modificationDate(gitPath(path, "index"))))
+            var repository = GitOutputParser.repository(path: path, status: status, refs: refs, worktrees: worktrees, merged: merged,
+                                                        commitsOnNoRemote: commitsOnNoRemote, defaultBranch: defaultBranch,
+                                                        indexChanged: modificationDate(gitPath(path, "index")))
+            repository.identity = try await identity(in: path, runner: runner, timeout: timeout)
+            return .read(repository)
+        } catch .cancelled {
+            return nil
         } catch {
+            if Task.isCancelled { return nil }
             return .unreadable(path: path, reason: error.localizedDescription)
+        }
+    }
+
+    /// The identity is extra: a repository whose config cannot be read this way still shows its status.
+    static func identity(in path: String, runner: any GitRunning, timeout: TimeInterval) async throws(GitCommandError) -> GitIdentity? {
+        do {
+            return try await runner.identity(in: path, timeout: timeout)
+        } catch .cancelled {
+            throw .cancelled
+        } catch {
+            return nil
         }
     }
 
@@ -109,13 +137,13 @@ public actor GitProjectScanner {
         return ["main", "master", "trunk"].first { local.contains("refs/heads/" + $0) }
     }
 
-    /// The git metadata that changes when the status can change: index, HEAD, refs and the last fetch.
+    /// The git metadata that changes when the status can change: index, HEAD, refs, the last fetch and the config.
     /// Branches, the stash and remote refs are shared by every worktree, so they are read from the common folder.
     static func fingerprint(_ path: String) -> [Date?] {
         let gitDirectory = SafeGit.gitDirectory(path)
         let common = SafeGit.commonDirectory(of: gitDirectory)
-        return ["index", "HEAD", "logs/HEAD"].map { modificationDate(gitDirectory + "/" + $0) }
-            + ["packed-refs", "FETCH_HEAD", "refs/heads", "refs/stash", "refs/remotes"].map { modificationDate(common + "/" + $0) }
+        return ["index", "HEAD", "logs/HEAD", "config.worktree"].map { modificationDate(gitDirectory + "/" + $0) }
+            + ["packed-refs", "FETCH_HEAD", "refs/heads", "refs/stash", "refs/remotes", "config"].map { modificationDate(common + "/" + $0) }
     }
 
     /// `.git/<name>`, also for a linked worktree whose `.git` is a file pointing elsewhere.
@@ -128,21 +156,69 @@ public actor GitProjectScanner {
     }
 }
 
+/// What one repository search found, and what it could not look at.
+public struct GitRepositorySearchResult: Equatable, Sendable {
+    public var repositories: [String]
+    /// The walk stopped at its repository or folder limit; more repositories may exist.
+    public var truncated: Bool
+    /// Roots that exist but could not be listed, most often a privacy-protected folder (Desktop, Documents) or a
+    /// folder MacPocket was not allowed to read.
+    public var unreadableRoots: [String]
+
+    public init(repositories: [String], truncated: Bool = false, unreadableRoots: [String] = []) {
+        self.repositories = repositories
+        self.truncated = truncated
+        self.unreadableRoots = unreadableRoots
+    }
+}
+
+/// How a root folder of the repository search reads on disk.
+public enum GitSearchRootState: Equatable, Sendable {
+    /// A folder that can be listed; `resolved` is where a symlinked root points.
+    case readable(resolved: String?)
+    case missing
+    /// Not a folder (a file, or a link to one).
+    case notAFolder
+    /// A folder that cannot be listed: no permission, or a privacy-protected folder.
+    case unreadable
+
+    /// Follows a symlink at the root itself only; folders below a root are never followed.
+    public static func of(_ path: String) -> GitSearchRootState {
+        var link = stat()
+        guard lstat(path, &link) == 0 else { return .missing }
+        var resolved: String?
+        if (link.st_mode & S_IFMT) == S_IFLNK {
+            guard let real = realpath(path, nil) else { return .missing }
+            resolved = String(cString: real)
+            free(real)
+        }
+        var info = stat()
+        guard stat(path, &info) == 0 else { return .missing }
+        guard (info.st_mode & S_IFMT) == S_IFDIR else { return .notAFolder }
+        guard (try? FileManager.default.contentsOfDirectory(atPath: resolved ?? path)) != nil else { return .unreadable }
+        return .readable(resolved: resolved)
+    }
+}
+
 extension SystemDataProjectFinder {
     /// The most repositories one search returns; enough for any person's projects, bounded for the UI.
     static let maximumRepositories = 500
 
-    /// Git repositories under the usual project folders of `home` (and of each extra root, such as an external
-    /// drive's project folders), with the same depth, skip and size limits as the build-folder search. A repository's
-    /// own folders are not searched further: nested repositories are submodules or vendored code.
+    /// Git repositories under the usual project folders of `home`, each extra root (such as an external drive's
+    /// project folders) and each folder the person added, with the same depth, skip and size limits as the
+    /// build-folder search. A repository's own folders are not searched further: nested repositories are
+    /// submodules or vendored code. A root that is a symlink is followed and searched at its real path once, however
+    /// many roots lead there; folders below a root are never followed.
     static func findRepositories(home: URL, roots: [String], extraRoots: [(volume: URL, folders: [String])] = [],
-                                        control: StorageScanControl = StorageScanControl()) -> [String] {
+                                 customRoots: [String] = [], control: StorageScanControl = StorageScanControl()) -> GitRepositorySearchResult {
         let fm = FileManager.default
         var results: [String] = []
         var visited = 0
+        var truncated = false
         func walk(_ directory: String, depth: Int) {
-            guard depth <= maximumDepth, visited < maximumDirectories, results.count < maximumRepositories, !control.isCancelled,
-                  let names = try? fm.contentsOfDirectory(atPath: directory) else { return }
+            guard depth <= maximumDepth, !control.isCancelled else { return }
+            guard visited < maximumDirectories, results.count < maximumRepositories else { truncated = true; return }
+            guard let names = try? fm.contentsOfDirectory(atPath: directory) else { return }
             visited += 1
             if names.contains(".git") {
                 results.append(directory)
@@ -157,21 +233,54 @@ extension SystemDataProjectFinder {
         }
         let starts = roots.map { home.appending(path: $0, directoryHint: .isDirectory).path }
             + extraRoots.flatMap { root in root.folders.map { root.volume.appending(path: $0, directoryHint: .isDirectory).path } }
+            + customRoots
         var seen = Set<String>()
-        for start in starts where seen.insert(start).inserted && isRealDirectory(start) {
-            walk(start, depth: 0)
+        var unreadable: [String] = []
+        for start in starts {
+            switch GitSearchRootState.of(start) {
+            case .readable(let resolved):
+                let path = resolved ?? start
+                guard seen.insert(path).inserted else { continue }
+                walk(path, depth: 0)
+            case .unreadable:
+                if !unreadable.contains(start) { unreadable.append(start) }
+            case .missing, .notAFolder:
+                continue
+            }
         }
-        return Array(Set(results)).sorted()
+        return GitRepositorySearchResult(repositories: Array(Set(results)).sorted(), truncated: truncated, unreadableRoots: unreadable)
     }
 }
 
-/// Where the Projeler tab looks: the usual project folders of the home folder, and those at the top of external drives
-/// when Disk Temizleyici is allowed to look there.
+/// Where the Projeler tab looks: the usual project folders of the home folder, those at the top of external drives
+/// when Disk Temizleyici is allowed to look there, and the folders the person added.
 public enum GitRepositorySearch {
-    public static func projectFolders(home: URL = FileManager.default.homeDirectoryForCurrentUser,
-                                      defaults: UserDefaults = .standard) -> [String] {
+    /// The most repositories one search lists.
+    public static let repositoryLimit = SystemDataProjectFinder.maximumRepositories
+
+    /// The folders the person added, as absolute paths without a trailing slash; one already listed is not added
+    /// again, also when written differently (`~/x`, `/a/../x`).
+    public static func adding(_ folder: String, to roots: [String]) -> [String] {
+        let path = normalized(folder)
+        guard path.hasPrefix("/"), path != "/", !roots.contains(where: { normalized($0) == path }) else { return roots }
+        return roots + [path]
+    }
+
+    public static func removing(_ folder: String, from roots: [String]) -> [String] {
+        let path = normalized(folder)
+        return roots.filter { normalized($0) != path }
+    }
+
+    static func normalized(_ path: String) -> String {
+        let standard = ((path as NSString).expandingTildeInPath as NSString).standardizingPath
+        return standard.count > 1 && standard.hasSuffix("/") ? String(standard.dropLast()) : standard
+    }
+
+    public static func projectFolders(home: URL = FileManager.default.homeDirectoryForCurrentUser, customRoots: [String] = [],
+                                      defaults: UserDefaults = .standard) -> GitRepositorySearchResult {
         let volumes = SystemDataExternalVolumes.isEnabled(defaults) ? SystemDataExternalVolumes.eligibleVolumeURLs() : []
         return SystemDataProjectFinder.findRepositories(home: home, roots: SystemDataCatalog.projectRoots,
-                                                        extraRoots: volumes.map { ($0, SystemDataExternalVolumes.projectFolderNames) })
+                                                        extraRoots: volumes.map { ($0, SystemDataExternalVolumes.projectFolderNames) },
+                                                        customRoots: customRoots)
     }
 }

@@ -9,6 +9,7 @@ enum PocketConfirmation: String, CaseIterable {
     case changeStartupItems, removeStartupItems
     case sleepMac, ejectDisks
     case stopForgottenProcess, clearForgottenHistory
+    case stopLocalServer
 
     var storageKey: String { "MacPocket.confirmation.skip." + rawValue }
 

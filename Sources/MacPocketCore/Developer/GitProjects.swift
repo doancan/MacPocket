@@ -41,6 +41,8 @@ public struct GitRepositoryStatus: Equatable, Sendable, Identifiable {
     public let mergedWorktrees: [GitWorktree]
     /// The newest of the last commit and the last change of the index.
     public let lastActivity: Date?
+    /// Who new commits are made as; nil when it could not be read.
+    public var identity: GitIdentity?
 
     public var id: String { path }
     public var name: String { (path as NSString).lastPathComponent }

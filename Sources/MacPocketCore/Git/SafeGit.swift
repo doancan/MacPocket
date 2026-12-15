@@ -7,6 +7,8 @@ public enum GitCommandError: Error, Equatable, Sendable, LocalizedError {
     /// No git without a prompt: the command line tools are not installed.
     case gitMissing
     case timedOut
+    /// The task waiting for git was cancelled (the page was left); a result of nothing, not a failure to report.
+    case cancelled
     case failed(String)
     /// Refused before git started: running git in this repository could start a program it names.
     case refused(SafeGit.Refusal)
@@ -15,6 +17,7 @@ public enum GitCommandError: Error, Equatable, Sendable, LocalizedError {
         switch self {
         case .gitMissing: String(localized: "git bulunamadı. Xcode’u ya da komut satırı araçlarını kur.")
         case .timedOut: String(localized: "git zamanında yanıt vermedi.")
+        case .cancelled: String(localized: "İşlem durduruldu.")
         case .refused(let refusal): refusal.localizedDescription
         case .failed(let detail): detail.isEmpty ? String(localized: "git bu klasörü okuyamadı.") : detail
         }
@@ -26,6 +29,62 @@ public protocol GitRunning: Sendable {
     /// Why git must not run in `repository`, or nil when it may.
     func refusal(for repository: String) async -> SafeGit.Refusal?
     func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String
+    /// False when no git can run without the install prompt: every read would fail the same way.
+    var isAvailable: Bool { get }
+    /// Who commits in `repository` and whether commits are signed, from the repository's and the user's config.
+    func identity(in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> GitIdentity
+}
+
+extension GitRunning {
+    public var isAvailable: Bool { true }
+
+    public func identity(in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> GitIdentity {
+        GitIdentity.parse(try await run(GitIdentity.arguments, in: repository, timeout: timeout))
+    }
+}
+
+/// The committer email and signing setting a repository's commits get. The email is only shown on screen; it is
+/// never logged or stored.
+public struct GitIdentity: Equatable, Sendable {
+    public var email: String?
+    public var signsCommits: Bool
+
+    public init(email: String?, signsCommits: Bool) {
+        self.email = email
+        self.signsCommits = signsCommits
+    }
+
+    /// The only configuration MacPocket reads, both keys in one command. `git config` starts no program.
+    static let arguments = ["config", "--null", "--get-regexp", #"^(user\.email|commit\.gpgsign)$"#]
+
+    /// `--null --get-regexp` output: `key\nvalue\0` per entry, the last one of a key winning as it does for git.
+    static func parse(_ output: String) -> GitIdentity {
+        var email: String?
+        var signs = false
+        for entry in output.split(separator: "\0", omittingEmptySubsequences: true) {
+            let parts = entry.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+            let key = parts[0].lowercased()
+            let value = parts.count > 1 ? String(parts[1]) : nil
+            switch key {
+            case "user.email":
+                let trimmed = value?.trimmingCharacters(in: .whitespaces) ?? ""
+                email = trimmed.isEmpty ? nil : trimmed
+            case "commit.gpgsign":
+                signs = isTrue(value)
+            default:
+                continue
+            }
+        }
+        return GitIdentity(email: email, signsCommits: signs)
+    }
+
+    /// git's booleans: a key with no value is true; yes, on, true and non-zero numbers are true.
+    static func isTrue(_ value: String?) -> Bool {
+        guard let value = value?.trimmingCharacters(in: .whitespaces).lowercased() else { return true }
+        if ["true", "yes", "on"].contains(value) { return true }
+        if let number = Int(value) { return number != 0 }
+        return false
+    }
 }
 
 /// Read-only git for any feature that looks inside a person's repositories. A repository's own configuration can
@@ -44,6 +103,8 @@ public struct SafeGit: GitRunning {
                           "/opt/homebrew/bin/git", "/usr/local/bin/git"].compactMap { $0 }
         executable = candidates.first(where: FileManager.default.isExecutableFile(atPath:))
     }
+
+    public var isAvailable: Bool { executable != nil }
 
     /// `xcode-select -p` without running it: the link it reads, or nil.
     public static func selectedDeveloperDirectory() -> String? {
@@ -77,6 +138,22 @@ public struct SafeGit: GitRunning {
     /// Runs one command, after `refusal(for:)` allowed the repository. The check is answered from memory while the
     /// repository's config files are unchanged, so it costs a few `stat` calls per command.
     public func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String {
+        let result = try await execute(arguments, in: repository, timeout: timeout)
+        guard result.status == 0 else { throw .failed(result.errorOutput.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        return result.output
+    }
+
+    /// `git config --get-regexp` exits 1 when no key matches, which here means nothing is set, not a failure.
+    public func identity(in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> GitIdentity {
+        let result = try await execute(GitIdentity.arguments, in: repository, timeout: timeout)
+        switch result.status {
+        case 0: return GitIdentity.parse(result.output)
+        case 1: return GitIdentity(email: nil, signsCommits: false)
+        default: throw .failed(result.errorOutput.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+    }
+
+    private func execute(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> BoundedProcess.Result {
         guard let executable else { throw .gitMissing }
         let layout: Layout
         switch await check(repository) {
@@ -89,11 +166,14 @@ public struct SafeGit: GitRunning {
                                                   environment: Self.environment(for: layout))
         } catch BoundedProcess.Failure.timedOut {
             throw .timedOut
+        } catch BoundedProcess.Failure.cancelled {
+            throw .cancelled
+        } catch is CancellationError {
+            throw .cancelled
         } catch {
             throw .failed(error.localizedDescription)
         }
-        guard result.status == 0 else { throw .failed(result.errorOutput.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        return result.output
+        return result
     }
 
     /// Why git was not run in a repository.

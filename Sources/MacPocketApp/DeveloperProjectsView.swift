@@ -7,9 +7,62 @@ struct DeveloperProjectsActions: View {
     let model: ProjectsBoardModel
 
     var body: some View {
-        Button { Task { await model.load(force: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
-            .disabled(model.reading)
-            .keyboardShortcut("r", modifiers: .command)
+        HStack(spacing: PocketSpacing.s) {
+            ProjectRootsMenu(model: model)
+            Button { Task { await model.load(force: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
+                .disabled(model.reading)
+                .keyboardShortcut("r", modifiers: .command)
+        }
+    }
+}
+
+/// The folders the person added to the search: each with how it reads now, a way to add one and to take one out.
+private struct ProjectRootsMenu: View {
+    let model: ProjectsBoardModel
+
+    var body: some View {
+        Menu {
+            Button("Klasör Ekle…", systemImage: "folder.badge.plus") { Task { await model.chooseRoot() } }
+            if !model.customRoots.isEmpty {
+                Section("Eklediğin klasörler") {
+                    ForEach(model.customRoots) { root in
+                        Menu {
+                            Button("Finder’da Göster", systemImage: "folder") {
+                                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: root.path)])
+                            }
+                            .disabled(root.state == .missing)
+                            Button("Aramadan Çıkar", systemImage: "minus.circle") { Task { await model.removeRoot(root.path) } }
+                        } label: {
+                            Label(title(of: root), systemImage: symbol(of: root.state))
+                        }
+                    }
+                }
+            }
+        } label: {
+            Label("Klasörler", systemImage: "folder.badge.gearshape")
+        }
+        .fixedSize()
+        .disabled(model.reading)
+        .help("Aramaya kendi proje klasörlerini ekle")
+    }
+
+    private func title(of root: ProjectsBoardModel.ProjectRoot) -> String {
+        let path = (root.path as NSString).abbreviatingWithTildeInPath
+        return switch root.state {
+        case .readable(let resolved?): String(localized: "\(path) → \((resolved as NSString).abbreviatingWithTildeInPath)")
+        case .readable: path
+        case .missing: String(localized: "\(path) (bulunamadı)")
+        case .notAFolder: String(localized: "\(path) (klasör değil)")
+        case .unreadable: String(localized: "\(path) (izin yok)")
+        }
+    }
+
+    private func symbol(of state: GitSearchRootState) -> String {
+        switch state {
+        case .readable(let resolved): resolved == nil ? "folder" : "arrow.turn.up.right"
+        case .missing, .notAFolder: "questionmark.folder"
+        case .unreadable: "lock"
+        }
     }
 }
 
@@ -32,15 +85,46 @@ struct DeveloperProjectsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
+        case .toolMissing:
+            PocketEmptyState(title: "git bulunamadı", systemImage: "hammer",
+                             detail: "Projelerin git durumu için Xcode’u ya da komut satırı araçlarını kur (xcode-select --install), sonra yenile.")
         case .loaded where model.results.isEmpty:
-            PocketEmptyState(title: "Git projesi bulunamadı", systemImage: "folder.badge.questionmark",
-                             detail: "Ev klasöründeki Developer, Projects, Code, src ve benzeri klasörlerde arandı.")
+            VStack(alignment: .leading, spacing: PocketSpacing.m) {
+                searchNotes
+                PocketEmptyState(title: "Git projesi bulunamadı", systemImage: "folder.badge.questionmark",
+                                 detail: "Ev klasöründeki Developer, Projects, Code, src ve benzeri klasörlerde arandı. Projelerin başka bir yerdeyse klasörünü ekle.") {
+                    Button("Klasör Ekle…") { Task { await model.chooseRoot() } }
+                }
+            }
         case .loaded:
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
                 controls
+                searchNotes
+                if let notice = model.notice {
+                    PocketMessage(notice.text, tone: notice.tone).dismissible { model.notice = nil }
+                }
                 LocalhostCard(model: model)
                 list
             }
+        }
+    }
+
+    /// What the last search could not cover: it stopped at its limit, or some project folders could not be read.
+    @ViewBuilder private var searchNotes: some View {
+        if model.searchTruncated {
+            PocketMessage(String(localized: "Arama sınıra ulaştı; ilk \(ProjectsBoardModel.repositoryLimit) depo gösteriliyor. Bazı projeler listede olmayabilir."),
+                          tone: .neutral)
+        }
+        let lost = model.customRoots.filter { $0.state == .missing || $0.state == .notAFolder }
+        if !lost.isEmpty {
+            let folders = lost.map { ($0.path as NSString).abbreviatingWithTildeInPath }.formatted(.list(type: .and))
+            PocketMessage(String(localized: "Eklediğin klasörler bulunamadı: \(folders). Disk takılı değilse tak; artık yoksa Klasörler menüsünden çıkar."),
+                          tone: .warning)
+        }
+        if !model.unreadableRoots.isEmpty {
+            let folders = model.unreadableRoots.map { ($0 as NSString).abbreviatingWithTildeInPath }.formatted(.list(type: .and))
+            PocketMessage(String(localized: "Okunamayan klasörler: \(folders). MacPocket’e Sistem Ayarları › Gizlilik ve Güvenlik › Dosyalar ve Klasörler’den izin ver, sonra yenile."),
+                          tone: .warning)
         }
     }
 
@@ -73,7 +157,7 @@ struct DeveloperProjectsView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, result in
                         if index > 0 { Divider() }
-                        ProjectRow(result: result, buildBytes: model.buildBytes[result.path])
+                        ProjectRow(result: result, buildBytes: model.buildBytes[result.path], report: { model.notice = .init(text: $0, tone: .warning) })
                     }
                 }
                 .padding(.horizontal, PocketSpacing.l)
@@ -88,6 +172,8 @@ struct DeveloperProjectsView: View {
 private struct ProjectRow: View {
     let result: GitProjectResult
     let buildBytes: Int64?
+    /// Shows what went wrong opening the project.
+    let report: @MainActor (String) -> Void
 
     private var name: String { (result.path as NSString).lastPathComponent }
     private var displayPath: String { (result.path as NSString).abbreviatingWithTildeInPath }
@@ -95,16 +181,19 @@ private struct ProjectRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: PocketSpacing.m) {
             Image(systemName: "folder.fill")
-                .font(.system(size: 18))
+                .font(.title2)
                 .foregroundStyle(.tint)
-                .frame(width: 28, height: 28)
+                .frame(width: PocketIconSize.compact, height: PocketIconSize.compact)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 HStack(spacing: PocketSpacing.s) {
                     Text(verbatim: name).font(.body.weight(.medium)).lineLimit(1)
                     if case .read(let status) = result { BranchChip(status: status) }
                 }
-                Text(verbatim: displayPath).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: PocketSpacing.s) {
+                    Text(verbatim: displayPath).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    if case .read(let status) = result, let identity = status.identity { IdentityLabel(identity: identity) }
+                }
             }
             .layoutPriority(1)
             Spacer(minLength: PocketSpacing.m)
@@ -182,13 +271,13 @@ private struct ProjectRow: View {
         let terminals = ProjectOpener.installedTerminals
         if !terminals.isEmpty {
             Section("Terminalde Aç") {
-                ForEach(terminals) { opener in Button(opener.name) { opener.open(result.path) } }
+                ForEach(terminals) { opener in Button(opener.name) { opener.open(result.path, failed: report) } }
             }
         }
         let editors = ProjectOpener.installedEditors
         if !editors.isEmpty {
             Section("Düzenleyicide Aç") {
-                ForEach(editors) { opener in Button(opener.name) { opener.open(result.path) } }
+                ForEach(editors) { opener in Button(opener.name) { opener.open(result.path, failed: report) } }
             }
         }
         Divider()
@@ -224,7 +313,7 @@ private struct BranchChip: View {
     let status: GitRepositoryStatus
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: PocketSpacing.xs) {
             Image(systemName: "arrow.triangle.branch").accessibilityHidden(true)
             Text(verbatim: status.branch ?? String(localized: "ayrık HEAD")).lineLimit(1).truncationMode(.middle)
             if status.ahead > 0 { Text(verbatim: "↑\(status.ahead)").monospacedDigit() }
@@ -232,7 +321,7 @@ private struct BranchChip: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 7).padding(.vertical, 2)
+        .padding(.horizontal, PocketSpacing.s).padding(.vertical, PocketSpacing.xxs)
         .background(Color.primary.opacity(0.07), in: Capsule())
         .frame(maxWidth: 220, alignment: .leading)
         .help(status.upstream.map { String(localized: "Uzak dal: \($0)") } ?? String(localized: "Uzak dalı yok"))
@@ -241,10 +330,41 @@ private struct BranchChip: View {
     }
 }
 
+/// Who the repository's next commit is made as, and whether it is signed.
+private struct IdentityLabel: View {
+    let identity: GitIdentity
+
+    var body: some View {
+        HStack(spacing: PocketSpacing.xs) {
+            Image(systemName: identity.signsCommits ? "checkmark.seal" : "person.crop.circle")
+                .accessibilityHidden(true)
+            if let email = identity.email {
+                Text(verbatim: email).lineLimit(1).truncationMode(.middle)
+            } else {
+                Text("E-posta ayarlı değil").foregroundStyle(PocketTone.warning.readableTextColor)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .help(identity.signsCommits ? String(localized: "Commit’ler bu e-postayla yapılır ve imzalanır.")
+                                    : String(localized: "Commit’ler bu e-postayla yapılır; imzalanmaz."))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        let email = identity.email ?? String(localized: "E-posta ayarlı değil")
+        return identity.signsCommits ? String(localized: "Commit kimliği \(email), imzalı") : String(localized: "Commit kimliği \(email), imzasız")
+    }
+}
+
 /// Development servers running now, one compact line each: what it is, its port, the project, and a way to open it.
 private struct LocalhostCard: View {
     let model: ProjectsBoardModel
     @State private var sharing: SharedAddress?
+    @State private var pending: LocalServer?
+    @State private var pendingConsequence = ""
+    @State private var stopRequest: Task<Void, Never>?
 
     var body: some View {
         if let error = model.serverError {
@@ -254,6 +374,10 @@ private struct LocalhostCard: View {
                 HStack {
                     Label("Localhost", systemImage: "network").font(.headline)
                     Spacer()
+                    Button("Portlar’da Aç") { PocketApplicationState.shared.model.navigation.open(NetworkTab.ports) }
+                        .buttonStyle(.link)
+                        .font(.callout)
+                        .help("Ağ › Portlar: bu Mac’te bağlantı bekleyen tüm süreçler")
                     Button { Task { await model.loadServers() } } label: {
                         Label("Sunucuları Yenile", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
                     }
@@ -262,11 +386,68 @@ private struct LocalhostCard: View {
                 }
                 ForEach(model.localServers) { server in
                     LocalhostRow(server: server, project: LocalServers.project(of: server, among: model.results.map(\.path)),
-                                 lanAddress: model.lanAddress, share: { sharing = $0 })
+                                 lanAddress: model.lanAddress, share: { sharing = $0 }, stop: { requestStop(server) })
                 }
             }
             .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
             .sheet(item: $sharing) { SharedAddressSheet(address: $0) }
+            .pocketConfirmation(confirmationTitle, isPresented: presenting(plain: false), skip: .stopLocalServer) {
+                confirmationActions
+            } message: {
+                confirmationMessage
+            }
+            // A container engine takes its containers down with it: that is always asked, "Don't ask again" or not.
+            .alert(confirmationTitle, isPresented: presenting(plain: true)) {
+                confirmationActions
+            } message: {
+                confirmationMessage
+            }
+        }
+    }
+
+    private var confirmationTitle: Text {
+        Text(pending.map { String(localized: "\($0.kind?.displayName ?? $0.owner.command) durdurulsun mu?") } ?? "")
+    }
+
+    @ViewBuilder private var confirmationActions: some View {
+        if let server = pending {
+            Button("Durdur", role: .destructive) { stop(server) }
+        }
+        Button("Vazgeç", role: .cancel) {}
+    }
+
+    @ViewBuilder private var confirmationMessage: some View {
+        if let server = pending {
+            Text("PID \(server.owner.pid) · port \(server.owner.ports.map(String.init).joined(separator: ", ")). \(pendingConsequence)")
+        }
+    }
+
+    private func presenting(plain: Bool) -> Binding<Bool> {
+        Binding(get: { pending.map { ($0.containerHost != nil) == plain } ?? false }, set: { if !$0 { pending = nil } })
+    }
+
+    private func requestStop(_ server: LocalServer) {
+        stopRequest?.cancel()
+        if PocketConfirmation.stopLocalServer.isSkipped, server.containerHost == nil {
+            stop(server)
+            return
+        }
+        stopRequest = Task {
+            let consequence = await LocalServerStopping.consequence(of: server)
+            guard !Task.isCancelled else { return }
+            pendingConsequence = consequence
+            pending = server
+        }
+    }
+
+    private func stop(_ server: LocalServer) {
+        pending = nil
+        Task {
+            await model.stopServer(server) { server in
+                let pocket = PocketApplicationState.shared.model
+                let outcome = await LocalServerStopping.stop(server, force: false, model: pocket)
+                return (outcome, pocket.signalStatus)
+            }
         }
     }
 }
@@ -276,6 +457,7 @@ private struct LocalhostRow: View {
     let project: String?
     let lanAddress: String?
     let share: (SharedAddress) -> Void
+    let stop: () -> Void
 
     private var name: String { server.kind?.displayName ?? server.owner.command }
 
@@ -302,11 +484,16 @@ private struct LocalhostRow: View {
                     .help(Text(verbatim: url.absoluteString))
                     .accessibilityLabel(Text("\(name) tarayıcıda aç"))
             }
+            Button { stop() } label: { Label("Durdur", systemImage: "stop.circle").labelStyle(.iconOnly) }
+                .buttonStyle(.borderless)
+                .help("Sunucuyu durdur")
+                .accessibilityLabel(Text("\(name) durdur"))
         }
         .contextMenu {
             if let folder = project ?? server.workingDirectory {
                 Button("Proje klasörünü Finder’da göster") { NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: folder)]) }
             }
+            Button("Durdur…", action: stop)
         }
     }
 }

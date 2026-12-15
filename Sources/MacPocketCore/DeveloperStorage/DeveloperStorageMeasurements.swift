@@ -29,10 +29,17 @@ public enum DeveloperStorageMeasurements {
     /// The allocated size of a folder, or nil when it does not exist. Bounded in time; a walk that does not
     /// finish gives a partial size, never a known one.
     public static func size(of path: String, maximumDuration: TimeInterval = 60) -> DeveloperStorageSize? {
+        size(of: path, control: StorageScanControl(maximumDuration: maximumDuration))
+    }
+
+    /// The same, with a control the caller can cancel; a cancelled walk gives a partial or unknown size.
+    public static func size(of path: String, control: StorageScanControl) -> DeveloperStorageSize? {
         guard FileManager.default.fileExists(atPath: path) else { return nil }
-        let control = StorageScanControl(maximumDuration: maximumDuration)
         return size(from: DirectorySizer.measure(path, control: control, links: HardLinkRegistry()))
     }
+
+    /// Default time limit of one folder measurement.
+    public static let sizeTimeLimit: TimeInterval = 60
 
     static func size(from measurement: StorageMeasurement) -> DeveloperStorageSize {
         if measurement.complete { return .known(measurement.allocatedBytes) }

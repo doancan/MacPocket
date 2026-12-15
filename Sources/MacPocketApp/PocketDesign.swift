@@ -347,6 +347,8 @@ extension PocketSectionHeader where Trailing == EmptyView {
 struct PocketMessage: View {
     let message: Text
     let tone: PocketTone
+    /// Shows a close button when set.
+    private var dismiss: (() -> Void)?
 
     init(_ message: LocalizedStringKey, error: Bool = false) {
         self.message = Text(message)
@@ -381,6 +383,13 @@ struct PocketMessage: View {
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
+            if let dismiss {
+                Button("Kapat", systemImage: "xmark", action: dismiss)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                    .help("Kapat")
+            }
         }
         .font(.callout)
         .padding(PocketSpacing.m)
@@ -389,7 +398,14 @@ struct PocketMessage: View {
             RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous)
                 .strokeBorder(tone.color.opacity(0.25), lineWidth: 0.5)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: dismiss == nil ? .combine : .contain)
+    }
+
+    /// The same message with a close button.
+    func dismissible(_ action: @escaping () -> Void) -> PocketMessage {
+        var copy = self
+        copy.dismiss = action
+        return copy
     }
 }
 
@@ -400,6 +416,13 @@ struct PocketStatusBadge: View {
 
     init(text: LocalizedStringKey, systemImage: String? = nil, tone: PocketTone = .neutral) {
         self.text = Text(text)
+        self.systemImage = systemImage
+        self.tone = tone
+    }
+
+    /// A composed text, such as a label with a running timer.
+    init(_ text: Text, systemImage: String? = nil, tone: PocketTone = .neutral) {
+        self.text = text
         self.systemImage = systemImage
         self.tone = tone
     }

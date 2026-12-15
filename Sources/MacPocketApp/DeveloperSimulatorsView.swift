@@ -29,8 +29,11 @@ struct DeveloperSimulatorsActions: View {
                 }
                 .help("Çalışma zamanı kaldırılmış aygıtlar Disk Temizleyici’de kaldırılır")
             }
+            if model.refreshing, !model.isLoading {
+                ProgressView().controlSize(.small).accessibilityLabel("Yenileniyor")
+            }
             Button { Task { await model.load() } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
-                .disabled(model.isLoading)
+                .disabled(model.refreshing)
                 .keyboardShortcut("r", modifiers: .command)
         }
     }
@@ -49,6 +52,7 @@ struct DeveloperSimulatorsView: View {
     @State private var pendingRemoval: PendingRemoval?
     @State private var openingURL: SimulatorDevice?
     @State private var pushing: SimulatorDevice?
+    @State private var locating: SimulatorDevice?
 
     struct PendingRemoval: Identifiable {
         let device: SimulatorDevice
@@ -59,8 +63,18 @@ struct DeveloperSimulatorsView: View {
     var body: some View {
         content
             .task { await model.load() }
+            .onChange(of: model.recordings.lastEnded) { _, ended in
+                if let ended { model.recordingEnded(ended) }
+            }
             .onChange(of: model.notice) { _, notice in
                 if let notice { AccessibilityNotification.Announcement(notice.text).post() }
+            }
+            // A success needs no action and goes away on its own; a warning stays until it is closed.
+            .task(id: model.notice) {
+                guard let notice = model.notice, notice.tone == .success else { return }
+                try? await Task.sleep(for: Self.successNoticeLifetime)
+                guard !Task.isCancelled, model.notice == notice else { return }
+                withAnimation(.easeOut(duration: 0.2)) { model.dismissNotice() }
             }
             .confirmationDialog(removalTitle, isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
                                 presenting: pendingRemoval) { pending in
@@ -75,6 +89,9 @@ struct DeveloperSimulatorsView: View {
             }
             .sheet(item: $pushing) { device in
                 SimulatorPushSheet(device: device, model: model)
+            }
+            .sheet(item: $locating) { device in
+                SimulatorLocationSheet(device: device, model: model)
             }
     }
 
@@ -99,17 +116,23 @@ struct DeveloperSimulatorsView: View {
             PocketEmptyState(title: "Simülatör yok", systemImage: "iphone.slash",
                              detail: "Xcode › Window › Devices and Simulators ile bir simülatör ekleyebilirsin.")
         case .loaded:
-            list
+            VStack(alignment: .leading, spacing: PocketSpacing.m) {
+                // Pinned above the list, so the result of an action on a device far down is still seen.
+                if let notice = model.notice {
+                    PocketMessage(notice.text, tone: notice.tone)
+                        .dismissible { withAnimation(.easeOut(duration: 0.2)) { model.dismissNotice() } }
+                        .transition(.opacity)
+                }
+                list
+            }
         }
     }
+
+    static let successNoticeLifetime: Duration = .seconds(6)
 
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                if let notice = model.notice {
-                    PocketMessage(notice.text, tone: notice.tone)
-                        .transition(.opacity)
-                }
                 ForEach(model.inventory.groups) { group in
                     VStack(alignment: .leading, spacing: PocketSpacing.s) {
                         PocketSectionHeader(group.name) {
@@ -120,6 +143,7 @@ struct DeveloperSimulatorsView: View {
                                 if index > 0 { Divider() }
                                 SimulatorDeviceRow(device: device, model: model,
                                                    openURL: { openingURL = device }, push: { pushing = device },
+                                                   locate: { locating = device },
                                                    remove: { pendingRemoval = PendingRemoval(device: device, action: $0) })
                             }
                         }
@@ -158,6 +182,7 @@ private struct SimulatorDeviceRow: View {
     let model: SimulatorPanelModel
     let openURL: () -> Void
     let push: () -> Void
+    let locate: () -> Void
     let remove: (SimulatorAction) -> Void
 
     private var isBusy: Bool { model.busy.contains(device.udid) }
@@ -165,11 +190,11 @@ private struct SimulatorDeviceRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: PocketSpacing.m) {
             Image(systemName: device.family.symbol)
-                .font(.system(size: 18))
+                .font(.title2)
                 .foregroundStyle(device.isBooted ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .frame(width: 28, height: 28)
+                .frame(width: PocketIconSize.compact, height: PocketIconSize.compact)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 HStack(spacing: PocketSpacing.s) {
                     Text(verbatim: device.name).font(.body.weight(.medium)).lineLimit(1)
                     if device.isBooted {
@@ -180,6 +205,9 @@ private struct SimulatorDeviceRow: View {
                     }
                     if model.cleanStatusBar.contains(device.udid) {
                         PocketStatusBadge(text: "Temiz durum çubuğu", systemImage: "camera", tone: .accent)
+                    }
+                    if let recording = model.recordings.recording(device.udid) {
+                        SimulatorRecordingBadge(started: recording.started)
                     }
                 }
                 Text(detail).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
@@ -258,6 +286,27 @@ private struct SimulatorDeviceRow: View {
                 .disabled(!device.isBooted)
             }
         }
+        Section("Ekran") {
+            Button("Ekran Görüntüsü Al", systemImage: "camera.viewfinder") {
+                Task { await model.takeScreenshot(of: device) }
+            }
+            .disabled(!device.isBooted)
+            if model.isRecording(device) {
+                Button("Kaydı Durdur", systemImage: "stop.circle") { Task { await model.stopRecording(device) } }
+            } else {
+                Button("Ekran Kaydını Başlat", systemImage: "record.circle") { Task { await model.startRecording(device) } }
+                    .disabled(!device.isBooted)
+            }
+            Menu("Görünüm", systemImage: "circle.lefthalf.filled") {
+                Button("Açık") { Task { await model.perform(.appearance(dark: false), on: device) } }
+                Button("Koyu") { Task { await model.perform(.appearance(dark: true), on: device) } }
+            }
+            .disabled(!device.isBooted)
+            Button("Konum Ayarla…", systemImage: "location", action: locate)
+                .disabled(!device.isBooted)
+            Button("Konumu Sıfırla", systemImage: "location.slash") { Task { await model.perform(.clearLocation, on: device) } }
+                .disabled(!device.isBooted)
+        }
         Section {
             Button("Aygıt Klasörünü Finder’da Göster", systemImage: "folder.badge.gearshape") { model.revealDeviceFolder(device) }
             Button("UDID’yi Kopyala", systemImage: "doc.on.doc") {
@@ -277,6 +326,62 @@ private struct SimulatorDeviceRow: View {
         } footer: {
             if device.isBooted { Text("Silmek ya da sıfırlamak için önce kapat.") }
         }
+    }
+}
+
+/// A running screen recording and how long it has run.
+private struct SimulatorRecordingBadge: View {
+    let started: Date
+
+    var body: some View {
+        PocketStatusBadge(Text("Kaydediliyor \(Text(timerInterval: started...Date.distantFuture, countsDown: false))"),
+                          systemImage: "record.circle", tone: .critical)
+            .monospacedDigit()
+    }
+}
+
+/// Sets the simulated location of a booted device.
+private struct SimulatorLocationSheet: View {
+    let device: SimulatorDevice
+    let model: SimulatorPanelModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    private var location: SimulatorLocation? { SimulatorLocation.parse(text) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
+            Text("Konum Ayarla").font(.headline)
+            Text("“\(device.name)” uygulamalara bu konumdaymış gibi görünür. Enlem ve boylamı yaz.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField("41.0082, 28.9784", text: $text)
+                .textFieldStyle(.roundedBorder)
+                .font(.body.monospaced())
+                .focused($focused)
+                .onSubmit(apply)
+                .accessibilityLabel("Enlem ve boylam")
+            if !text.isEmpty && location == nil {
+                Text("Enlem -90 ile 90, boylam -180 ile 180 arasında iki sayı olmalı.")
+                    .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
+            }
+            HStack {
+                Spacer()
+                Button("Vazgeç") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Ayarla", action: apply).keyboardShortcut(.defaultAction).buttonStyle(.pocketPrimary).disabled(location == nil)
+            }
+        }
+        .padding(PocketSpacing.xl)
+        .frame(width: 420)
+        .onAppear { focused = true }
+    }
+
+    private func apply() {
+        guard location != nil else { return }
+        dismiss()
+        let text = text
+        Task { await model.setLocation(text, on: device) }
     }
 }
 
@@ -387,7 +492,7 @@ private struct SimulatorPushSheet: View {
                 .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous)
-                        .strokeBorder(problem == nil ? Color.secondary.opacity(0.3) : Color.orange, lineWidth: problem == nil ? 0.5 : 1)
+                        .strokeBorder(problem == nil ? Color.secondary.opacity(0.3) : PocketTone.warning.color, lineWidth: problem == nil ? 0.5 : 1)
                 }
                 .accessibilityLabel("Bildirim içeriği")
             if let problem {

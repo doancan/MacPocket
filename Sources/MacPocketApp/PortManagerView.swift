@@ -94,7 +94,7 @@ struct PortManagerView: View {
         } message: {
             if let server = pending {
                 let owner = server.owner
-                let consequence = pendingConsequence ?? server.kind?.stopConsequence ?? String(localized: "Kaydedilmemiş veriler kaybolabilir.")
+                let consequence = pendingConsequence ?? ""
                 let subject = server.stopSubject.map { "\($0) · " } ?? ""
                 Text("\(subject)PID \(owner.pid) · port \(owner.ports.map(String.init).joined(separator: ", ")). \(consequence) Sistem için kritik süreçler sonlandırılmaz.")
             }
@@ -142,42 +142,22 @@ struct PortManagerView: View {
     /// most) so the dialog can say what stops with it.
     private func requestStop(_ server: LocalServer) {
         stopRequest?.cancel()
-        guard let host = server.containerHost else {
-            pendingConsequence = nil
-            pending = server
-            return
-        }
         stopRequest = Task {
-            let containers = await LocalServerStopNotice.runningContainers()
+            let consequence = await LocalServerStopping.consequence(of: server)
             guard !Task.isCancelled else { return }
-            pendingConsequence = LocalServerStopNotice.consequence(of: host, containers: containers)
+            pendingConsequence = consequence
             pending = server
         }
     }
 
     private func stop(_ server: LocalServer, force: Bool) {
         pending = nil
-        let owner = server.owner
         Task {
-            await model.refresh(includeProcesses: true)
-            guard let entry = model.processes.first(where: { $0.pid == owner.pid }) else {
-                model.signalStatus = String(localized: "PID \(owner.pid) artık çalışmıyor veya başka bir kullanıcıya ait.")
-                await ports.load()
-                return
+            switch await LocalServerStopping.stop(server, force: force, model: model) {
+            case .unidentified: return
+            case .gone, .reused: break
+            case .signalled: try? await Task.sleep(for: .milliseconds(800))
             }
-            // The PID must still name the process that was listed: a PID can be reused after a process exits.
-            guard server.stamp != nil else {
-                model.signalStatus = String(localized: "PID \(owner.pid) sürecinin kimliği okunamadı; durdurulmadı.")
-                return
-            }
-            guard LocalServers.isSameProcess(listed: server.stamp, startSeconds: entry.identity.startSeconds,
-                                             startMicroseconds: entry.identity.startMicroseconds) else {
-                model.signalStatus = String(localized: "PID \(owner.pid) artık başka bir süreç; durdurulmadı. Liste yenilendi.")
-                await ports.load()
-                return
-            }
-            await model.terminate(entry, force: force)
-            try? await Task.sleep(for: .milliseconds(800))
             await ports.load()
         }
     }
