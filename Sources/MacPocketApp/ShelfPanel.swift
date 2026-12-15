@@ -349,7 +349,7 @@ struct ShelfSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
                 PocketPageHeading(title: "Dosya Rafı", subtitle: "Dosya, metin ve bağlantıları topla; başka uygulamalara birlikte taşı.", icon: "tray.2") {
-                    Button("Dosya Rafı’nı Aç") { service.show() }.buttonStyle(.borderedProminent)
+                    Button("Dosya Rafı’nı Aç") { service.show() }.buttonStyle(.pocketPrimary)
                 }
                 Form {
                     Section("Erişim") {

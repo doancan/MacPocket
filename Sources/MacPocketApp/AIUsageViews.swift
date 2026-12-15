@@ -83,7 +83,7 @@ struct AIUsageEmptyView: View {
             Text("Kotanı tek bakışta gör.").font(.title3.weight(.semibold))
             Text("Claude, Codex, Grok, Antigravity ve GLM hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle.")
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            Button("İlk Hesabı Ekle", systemImage: "plus", action: onAdd).buttonStyle(.borderedProminent)
+            Button("İlk Hesabı Ekle", systemImage: "plus", action: onAdd).buttonStyle(.pocketPrimary)
         }.padding(24).frame(maxWidth: 400)
     }
 }

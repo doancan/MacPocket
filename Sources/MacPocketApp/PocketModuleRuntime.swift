@@ -189,7 +189,7 @@ struct DisabledModuleView: View {
             Text("Bu modülün arka plan servisleri ve kısayolları durduruldu. Tekrar açtığında kayıtlı ayarlarınla devam edersin.")
         } actions: {
             Button("Modülü Aç") { runtime.setAvailable(module, true) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.pocketPrimary)
         }
     }
 }

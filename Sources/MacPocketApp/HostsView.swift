@@ -81,7 +81,7 @@ struct HostsView: View {
                     }
                     Button("Vazgeç") { model.draft = model.saved }.disabled(!model.isDirty)
                     Button { Task { await model.save() } } label: { Label("Kaydet", systemImage: "checkmark") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.pocketPrimary)
                         .disabled(!model.isDirty || model.saving)
                         .keyboardShortcut("s", modifiers: .command)
                 }

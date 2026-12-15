@@ -91,7 +91,7 @@ struct WeatherDetail: View {
             }
         } else if service.location == nil {
             emptyState("Konumunu seç", message: String(localized: "Şehir veya ilçe ekleyerek hava durumunu menü çubuğundan takip et."), symbol: "mappin.and.ellipse") {
-                Button("Konum Seç") { settings = true }.buttonStyle(.borderedProminent).controlSize(.small).weatherAuditTarget("weather.choose-location")
+                Button("Konum Seç") { settings = true }.buttonStyle(.pocketPrimary).controlSize(.small).weatherAuditTarget("weather.choose-location")
             }
         } else if service.loading {
             VStack(spacing: PocketSpacing.m) {
@@ -101,7 +101,7 @@ struct WeatherDetail: View {
             }.frame(maxWidth: .infinity).padding(.vertical, PocketSpacing.xxl).weatherAuditTarget("weather.loading")
         } else if service.activeSource.requiresAPIKey && !service.configuredKeys.contains(service.activeSource) {
             emptyState("Kaynağı bağla", message: String(localized: "\(service.activeSource.localizedTitle) için kendi ücretsiz API anahtarını ekle veya anahtarsız bir kaynak seç."), symbol: "key") {
-                Button("API Anahtarı Ekle") { settings = true }.buttonStyle(.borderedProminent).controlSize(.small).weatherAuditTarget("weather.connect")
+                Button("API Anahtarı Ekle") { settings = true }.buttonStyle(.pocketPrimary).controlSize(.small).weatherAuditTarget("weather.connect")
             }
         } else {
             emptyState("Hava durumu alınamadı", message: service.error ?? String(localized: "Başka bir kaynak seçebilir veya daha sonra yeniden deneyebilirsin."), symbol: "cloud.slash") {

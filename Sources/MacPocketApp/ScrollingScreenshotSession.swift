@@ -161,8 +161,8 @@ private struct ScrollCaptureHUD: View {
             HStack {
                 Text("\(session.sections) bölüm · \(session.height) piksel").font(.caption).monospacedDigit()
                 Spacer()
-                Button("Vazgeç") { session.cancel() }
-                Button("Bitir") { session.requestFinish() }.disabled(session.finishing).buttonStyle(.borderedProminent)
+                Button("Vazgeç") { session.cancel() }.buttonStyle(.pocketSecondary)
+                Button("Bitir") { session.requestFinish() }.disabled(session.finishing).buttonStyle(.pocketPrimary)
             }
         }.padding(12).background(Color(nsColor: .windowBackgroundColor))
     }

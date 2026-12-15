@@ -61,7 +61,7 @@ struct AwakeDurationButtons: View {
             }
             Spacer(minLength: PocketSpacing.xs)
             Button("Başlat", action: start)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.pocketPrimary)
                 .disabled(starting)
                 .accessibilityLabel("Uyanık tutmayı başlat")
         }
