@@ -101,7 +101,7 @@ struct DeveloperProjectsView: View {
                 controls
                 searchNotes
                 if let notice = model.notice {
-                    PocketMessage(notice, tone: .warning).dismissible { model.notice = nil }
+                    PocketMessage(notice.text, tone: notice.tone).dismissible { model.notice = nil }
                 }
                 LocalhostCard(model: model)
                 list
@@ -157,7 +157,7 @@ struct DeveloperProjectsView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, result in
                         if index > 0 { Divider() }
-                        ProjectRow(result: result, buildBytes: model.buildBytes[result.path], report: { model.notice = $0 })
+                        ProjectRow(result: result, buildBytes: model.buildBytes[result.path], report: { model.notice = .init(text: $0, tone: .warning) })
                     }
                 }
                 .padding(.horizontal, PocketSpacing.l)
@@ -362,6 +362,9 @@ private struct IdentityLabel: View {
 private struct LocalhostCard: View {
     let model: ProjectsBoardModel
     @State private var sharing: SharedAddress?
+    @State private var pending: LocalServer?
+    @State private var pendingConsequence = ""
+    @State private var stopRequest: Task<Void, Never>?
 
     var body: some View {
         if let error = model.serverError {
@@ -371,6 +374,10 @@ private struct LocalhostCard: View {
                 HStack {
                     Label("Localhost", systemImage: "network").font(.headline)
                     Spacer()
+                    Button("Portlar’da Aç") { PocketApplicationState.shared.model.navigation.open(NetworkTab.ports) }
+                        .buttonStyle(.link)
+                        .font(.callout)
+                        .help("Ağ › Portlar: bu Mac’te bağlantı bekleyen tüm süreçler")
                     Button { Task { await model.loadServers() } } label: {
                         Label("Sunucuları Yenile", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
                     }
@@ -379,11 +386,68 @@ private struct LocalhostCard: View {
                 }
                 ForEach(model.localServers) { server in
                     LocalhostRow(server: server, project: LocalServers.project(of: server, among: model.results.map(\.path)),
-                                 lanAddress: model.lanAddress, share: { sharing = $0 })
+                                 lanAddress: model.lanAddress, share: { sharing = $0 }, stop: { requestStop(server) })
                 }
             }
             .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
             .sheet(item: $sharing) { SharedAddressSheet(address: $0) }
+            .pocketConfirmation(confirmationTitle, isPresented: presenting(plain: false), skip: .stopLocalServer) {
+                confirmationActions
+            } message: {
+                confirmationMessage
+            }
+            // A container engine takes its containers down with it: that is always asked, "Don't ask again" or not.
+            .alert(confirmationTitle, isPresented: presenting(plain: true)) {
+                confirmationActions
+            } message: {
+                confirmationMessage
+            }
+        }
+    }
+
+    private var confirmationTitle: Text {
+        Text(pending.map { String(localized: "\($0.kind?.displayName ?? $0.owner.command) durdurulsun mu?") } ?? "")
+    }
+
+    @ViewBuilder private var confirmationActions: some View {
+        if let server = pending {
+            Button("Durdur", role: .destructive) { stop(server) }
+        }
+        Button("Vazgeç", role: .cancel) {}
+    }
+
+    @ViewBuilder private var confirmationMessage: some View {
+        if let server = pending {
+            Text("PID \(server.owner.pid) · port \(server.owner.ports.map(String.init).joined(separator: ", ")). \(pendingConsequence)")
+        }
+    }
+
+    private func presenting(plain: Bool) -> Binding<Bool> {
+        Binding(get: { pending.map { ($0.containerHost != nil) == plain } ?? false }, set: { if !$0 { pending = nil } })
+    }
+
+    private func requestStop(_ server: LocalServer) {
+        stopRequest?.cancel()
+        if PocketConfirmation.stopLocalServer.isSkipped, server.containerHost == nil {
+            stop(server)
+            return
+        }
+        stopRequest = Task {
+            let consequence = await LocalServerStopping.consequence(of: server)
+            guard !Task.isCancelled else { return }
+            pendingConsequence = consequence
+            pending = server
+        }
+    }
+
+    private func stop(_ server: LocalServer) {
+        pending = nil
+        Task {
+            await model.stopServer(server) { server in
+                let pocket = PocketApplicationState.shared.model
+                let outcome = await LocalServerStopping.stop(server, force: false, model: pocket)
+                return (outcome, pocket.signalStatus)
+            }
         }
     }
 }
@@ -393,6 +457,7 @@ private struct LocalhostRow: View {
     let project: String?
     let lanAddress: String?
     let share: (SharedAddress) -> Void
+    let stop: () -> Void
 
     private var name: String { server.kind?.displayName ?? server.owner.command }
 
@@ -419,11 +484,16 @@ private struct LocalhostRow: View {
                     .help(Text(verbatim: url.absoluteString))
                     .accessibilityLabel(Text("\(name) tarayıcıda aç"))
             }
+            Button { stop() } label: { Label("Durdur", systemImage: "stop.circle").labelStyle(.iconOnly) }
+                .buttonStyle(.borderless)
+                .help("Sunucuyu durdur")
+                .accessibilityLabel(Text("\(name) durdur"))
         }
         .contextMenu {
             if let folder = project ?? server.workingDirectory {
                 Button("Proje klasörünü Finder’da göster") { NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: folder)]) }
             }
+            Button("Durdur…", action: stop)
         }
     }
 }

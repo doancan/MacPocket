@@ -6799,3 +6799,8 @@
 "%@ (izin yok)" = "%@ (no permission)";
 "Eklediğin klasörler bulunamadı: %@. Disk takılı değilse tak; artık yoksa Klasörler menüsünden çıkar." = "Folders you added weren’t found: %@. Connect the drive if it’s unplugged, or remove them from the Folders menu.";
 "Git projelerinin bulunduğu bir klasör seç." = "Choose a folder that holds git projects.";
+"Portlar’da Aç" = "Open in Ports";
+"Ağ › Portlar: bu Mac’te bağlantı bekleyen tüm süreçler" = "Network › Ports: every process waiting for connections on this Mac";
+"PID %d · port %@. %@" = "PID %d · port %@. %@";
+"Sunucuyu durdur" = "Stop the server";
+"%@ durdur" = "Stop %@";

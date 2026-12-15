@@ -125,6 +125,23 @@ final class ProjectsBoardModelTests: XCTestCase {
         XCTAssertFalse(ProjectsBoardModel.matches("/p/Billing", query: "invoice"))
     }
 
+    func testStoppingAServerSaysWhatHappenedAndListsTheServersAgain() async {
+        let scans = SearchLog()
+        let server = LocalServer(owner: PortOwner(pid: 41, command: "node", sockets: [ListeningSocket(transport: .tcp, address: "*", port: 5173, isIPv6: false)]),
+                                 workingDirectory: "/p/New", kind: .vite)
+        let board = ProjectsBoardModel(scanner: GitProjectScanner(runner: FixtureGit()), findRepositories: { _ in GitRepositorySearchResult(repositories: ["/p/New"]) },
+                                       footprints: { [] }, scanServers: { scans.append([]); return LocalServerScan(servers: [server], lanAddress: nil) },
+                                       defaults: temporaryDefaults())
+        await board.load()
+        let before = scans.all.count
+        await board.stopServer(server) { _ in (.reused, "PID 41 artık başka bir süreç; durdurulmadı. Liste yenilendi.") }
+        XCTAssertEqual(board.notice?.tone, .warning)
+        XCTAssertEqual(scans.all.count, before + 1, "the list is read again")
+        await board.stopServer(server) { _ in (.signalled, "Vite · PID 41 sonlandı.") }
+        XCTAssertEqual(board.notice, ProjectsBoardModel.Notice(text: "Vite · PID 41 sonlandı.", tone: .neutral))
+        XCTAssertEqual(scans.all.count, before + 2)
+    }
+
     /// The search receives the added folders, each shown with how it reads; one added twice is kept once.
     func testAddedFoldersAreSearchedRememberedAndRemovable() async throws {
         let defaults = temporaryDefaults()

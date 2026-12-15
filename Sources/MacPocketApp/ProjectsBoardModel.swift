@@ -32,8 +32,13 @@ final class ProjectsBoardModel {
     /// Why the running servers could not be listed; the projects still show.
     private(set) var serverError: String?
     private(set) var lanAddress: String?
-    /// The last thing that went wrong on a row (an app that could not open a folder); shown until closed.
-    var notice: String?
+    struct Notice: Equatable {
+        let text: String
+        let tone: PocketTone
+    }
+
+    /// The last thing that happened on a row (an app that could not open a folder, a server stopped); shown until closed.
+    var notice: Notice?
 
     private let scanner: GitProjectScanner
     /// Folders the person added to the search, and how each reads on disk now.
@@ -126,6 +131,14 @@ final class ProjectsBoardModel {
         unreadableRoots = search.unreadableRoots
         buildBytes = Self.buildBytes(of: paths, footprints: footprints())
         phase = .loaded
+        await loadServers()
+    }
+
+    /// Stops a development server after the person confirmed, then lists the servers again.
+    func stopServer(_ server: LocalServer, using stop: (LocalServer) async -> (LocalServerStopping.Outcome, String?)) async {
+        let (outcome, status) = await stop(server)
+        if let status { notice = Notice(text: status, tone: outcome == .signalled ? .neutral : .warning) }
+        if outcome == .signalled { try? await Task.sleep(for: .milliseconds(800)) }
         await loadServers()
     }
 
