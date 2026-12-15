@@ -2,3 +2,5 @@
 # name	render	x	y	width	height	display width (CSS px; also written at 2x)
 # Network Traffic: the totals and the app list, without the wallpaper margin.
 network-traffic-{lang}-{theme}	traffic-{lang}-{theme}.png	60	60	2820	1230	980
+# The Connection and Live Traffic cards of the Overview, drawn with a Wi-Fi link and resolvers (documentation addresses).
+network-overview-cards-{lang}-{theme}	network-overview-cards-{lang}-{theme}.png	45	45	3210	970	980

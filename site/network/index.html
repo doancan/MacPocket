@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mac network diagnostics: Wi-Fi connected but no internet?</title>
-  <meta name="description" content="Find where a Mac’s connection breaks, at the router, the internet or DNS, in one click. See which app uses the network, pick a Wi-Fi channel, open dev servers by QR.">
+  <meta name="description" content="See where a Mac’s connection breaks, at the router, the internet or DNS, when you open Network. Find which app uses it, pick a Wi-Fi channel, open dev servers by QR.">
   <meta name="robots" content="max-image-preview:large">
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#202126" media="(prefers-color-scheme: dark)">
@@ -19,7 +19,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MacPocket">
   <meta property="og:title" content="Mac network diagnostics: Wi-Fi connected but no internet?">
-  <meta property="og:description" content="Find where a Mac’s connection breaks, at the router, the internet or DNS, in one click. See which app uses the network, pick a Wi-Fi channel, open dev servers by QR.">
+  <meta property="og:description" content="See where a Mac’s connection breaks, at the router, the internet or DNS, when you open Network. Find which app uses it, pick a Wi-Fi channel, open dev servers by QR.">
   <meta property="og:url" content="https://macpocket.app/network/">
   <meta property="og:image" content="https://macpocket.app/assets/overview-en-light.png">
   <meta property="og:image:width" content="2000">
@@ -28,11 +28,11 @@
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Mac network diagnostics: Wi-Fi connected but no internet?">
-  <meta name="twitter:description" content="Find where a Mac’s connection breaks, at the router, the internet or DNS, in one click. See which app uses the network, pick a Wi-Fi channel, open dev servers by QR.">
+  <meta name="twitter:description" content="See where a Mac’s connection breaks, at the router, the internet or DNS, when you open Network. Find which app uses it, pick a Wi-Fi channel, open dev servers by QR.">
   <meta name="twitter:image" content="https://macpocket.app/assets/overview-en-light.png">
   <script src="/build/boot.bbd957413f.js"></script>
   <link rel="stylesheet" href="/build/style.fbc999f1c2.css">
-  <link rel="stylesheet" href="/build/network.de7e391109.css">
+  <link rel="stylesheet" href="/build/network.d4128e600d.css">
   <script src="/build/core.e2e3067d5f.js" defer></script>
   <script src="/build/network.4d61165d44.js" defer></script>
 </head>
@@ -82,7 +82,7 @@
           <li class="menu__sub"><a href="/tools/display-sound/"><span class="ptile ptile--xs t-tools-display-sound" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-display-sound"/></svg></span><span class="menu__name">Display and Sound</span></a></li>
           <li class="menu__sub"><a href="/tools/input-devices/"><span class="ptile ptile--xs t-tools-input-devices" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-input-devices"/></svg></span><span class="menu__name">Input and Devices</span></a></li>
           <li class="menu__sub"><a href="/tools/system/"><span class="ptile ptile--xs t-tools-system" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-system"/></svg></span><span class="menu__name">System and Maintenance</span></a></li>
-          <li><a href="/developer/"><span class="ptile ptile--sm t-developer" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-developer"/></svg></span><span class="menu__text"><span class="menu__name">Developer</span><span class="menu__blurb">Cache storage, simulators and projects</span></span></a></li>
+          <li><a href="/developer/"><span class="ptile ptile--sm t-developer" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-developer"/></svg></span><span class="menu__text"><span class="menu__name">Developer</span><span class="menu__blurb">Caches, simulators, projects and toolchain</span></span></a></li>
         </ul>
       </div>
       <div class="menu__group">
@@ -108,7 +108,7 @@
       <span class="ptile ptile--lg t-network" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-network"/></svg></span>
       <p class="phead__name">Network</p>
       <h1 class="phead__title">Find out where the connection breaks</h1>
-      <p class="phead__intro">One click measures the router, the internet and DNS separately and says where the problem is. Per-app traffic, Wi-Fi and ports alongside.</p>
+      <p class="phead__intro">Open Network and it measures the router, the internet and DNS separately, then says where the problem is. Per-app traffic, Wi-Fi and ports alongside.</p>
     </header>
     <svg class="visually-hidden" aria-hidden="true" focusable="false">
       <symbol id="nw-g-mac" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9.5 20h5M12 16.5V20"/></symbol>
@@ -138,19 +138,16 @@
             <div class="nw-panel__head">
               <div>
                 <p class="nw-panel__title">Network Overview</p>
-                <p class="nw-panel__sub">Measures the router, the internet and DNS separately and tells you where the problem is.</p>
+                <p class="nw-panel__sub">Connection health, the network and addresses you use, live traffic and outages at a glance.</p>
               </div>
               <span class="nw-fake-button">
                 <span class="nw-fake-button__label nw-step nw-step--first">Diagnose Connection</span>
                 <span class="nw-fake-button__label nw-step nw-step--last">Diagnose Again</span>
               </span>
             </div>
+            <p class="nw-tabs"><span class="is-on">Overview</span><span>Traffic</span><span>Wi-Fi</span><span>Local Network</span><span>Speed Test</span><span>Ports</span></p>
 
             <div class="nw-status">
-              <div class="nw-status__step nw-step nw-step--idle">
-                <span class="nw-verdict-icon nw-tone-unknown"></span>
-                <p><b>Not measured yet</b><span>This tab measures the connection by itself the first time it opens in a session and when the last result is older than 5 minutes: three pings each to your router and Cloudflare’s 1.1.1.1 and one timed DNS lookup. Nothing else is sent.</span></p>
-              </div>
               <div class="nw-status__step nw-step nw-step--running">
                 <span class="nw-verdict-icon nw-tone-run"><svg><use href="#nw-g-pulse"/></svg></span>
                 <p><b>Measuring…</b><span>Pinging the router and 1.1.1.1 three times each and timing a DNS lookup. Takes about 3 seconds.</span></p>
@@ -189,16 +186,16 @@
               </li>
             </ol>
           </div>
-          <p class="note nw-dx__note">A replay of the app’s diagnosis with sample readings. Nothing is measured from this page.</p>
+          <p class="note nw-dx__note">What the Overview tab does when it opens, replayed with sample readings. Nothing is measured from this page.</p>
         </div>
       </div>
-      <p class="visually-hidden" id="nw-dx-desc">Animation: in MacPocket’s Network Overview, the Diagnose Connection button is pressed, then the measurement moves along the connection path from This Mac (Wi-Fi −48 dBm) to the router (3 ms), the internet (14 ms) and DNS (22 ms), each turning green, and ends on the verdict “Connection is healthy: the router, the internet and DNS all respond normally.” Sample figures.</p>
+      <p class="visually-hidden" id="nw-dx-desc">Animation: MacPocket’s Network Overview opens and starts measuring by itself, with its Diagnose Connection button unavailable while it runs. The measurement moves along the connection path from This Mac (Wi-Fi −48 dBm) to the router (3 ms), the internet (14 ms) and DNS (22 ms), each turning green, and ends on the verdict “Connection is healthy: the router, the internet and DNS all respond normally.” The button then reads Diagnose Again. Sample figures.</p>
     </section>
 
     <section class="section section--tight-top nw-sent" id="what-it-sends" aria-labelledby="nw-sent-title">
       <div class="lockup" data-reveal>
         <h2 class="headline" id="nw-sent-title">Three pings, one lookup, about three seconds</h2>
-        <p class="intro">It pings your router and Cloudflare’s 1.1.1.1 three times each and times one DNS lookup, when you open Network’s Overview tab (once per session, again after 5 minutes or on another network) or press Diagnose. <strong>Nothing else is sent.</strong></p>
+        <p class="intro">The Overview tab checks the connection by itself while the window is on screen: the first time it opens in a session, when the last result is older than 5 minutes and when the Mac joins another network. Diagnose Again, or <kbd>⌘R</kbd>, checks at any time. Each check pings your router and Cloudflare’s 1.1.1.1 three times and times one DNS lookup. <strong>Nothing else is sent.</strong></p>
       </div>
       <dl class="nw-stats" data-reveal>
         <div><dt>pings to your router</dt><dd>3</dd></div>
@@ -219,6 +216,17 @@
         </li>
       </ul>
       <p class="nw-sent__more"><a class="more" href="/privacy/#network-access">What leaves the Mac, feature by feature</a></p>
+    </section>
+
+    <section class="section nw-ov" id="overview" aria-labelledby="nw-ov-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="nw-ov-title">Your connection on one page</h2>
+        <p class="intro">Under the verdict, the Overview shows the link in use: the Wi-Fi network, its channel and signal, this Mac’s address, the router and the DNS servers, with live traffic and what moved this session. <strong>The public IP address is asked from api.ipify.org only when you press Show</strong> or turn it on in the Stats Bar.</p>
+      </div>
+      <figure class="nw-ov__shot" data-reveal>
+        <picture data-crop data-scheme="light"><source type="image/avif" srcset="/assets/network-overview-cards-en-light-980.avif 980w, /assets/network-overview-cards-en-light-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px"><img src="/assets/network-overview-cards-en-light.png" width="980" height="296" alt="The Connection and Live Traffic cards of Network Overview: Wi-Fi network Home Wi-Fi on channel 36, 5 GHz, 80 MHz, signal −48 dBm Excellent, link rate 864 Mb/s, interface en0, local IP 192.0.2.24, public IP behind a Show button, router 192.0.2.1, DNS servers 192.0.2.1 and 192.0.2.53; download 3.8 MB/s, upload 301 KB/s with a chart of the last two minutes, 1.7 GB received and 92 MB sent this session." loading="lazy" decoding="async"></picture><picture data-crop data-scheme="dark"><source type="image/avif" srcset="/assets/network-overview-cards-en-dark-980.avif 980w, /assets/network-overview-cards-en-dark-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px"><img src="/assets/network-overview-cards-en-dark.png" width="980" height="296" alt="The Connection and Live Traffic cards of Network Overview: Wi-Fi network Home Wi-Fi on channel 36, 5 GHz, 80 MHz, signal −48 dBm Excellent, link rate 864 Mb/s, interface en0, local IP 192.0.2.24, public IP behind a Show button, router 192.0.2.1, DNS servers 192.0.2.1 and 192.0.2.53; download 3.8 MB/s, upload 301 KB/s with a chart of the last two minutes, 1.7 GB received and 92 MB sent this session." loading="lazy" decoding="async"></picture>
+        <figcaption class="note">The Connection and Live Traffic cards in the app, with a sample network and addresses. Under them sit links to Wi-Fi Analysis, Network Speed Test and Local Network, and the outage history.</figcaption>
+      </figure>
     </section>
 
     <section class="section alt nw-verdicts" id="verdicts" aria-labelledby="nw-verdicts-title">

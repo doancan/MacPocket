@@ -1,9 +1,9 @@
 <!--page
 {
   "title": "Mac Wi-Fi bağlı ama internet yok mu? Ağ tanılama · MacPocket",
-  "description": "Mac’inin bağlantısının modemde, internette ya da DNS’te koptuğunu tek tıkla bul. Ağı kimin kullandığını gör, Wi-Fi kanalı seç, portları QR ile aç.",
+  "description": "Ağ’ı açtığın anda Mac’inin bağlantısının modemde, internette ya da DNS’te koptuğunu gör. Ağı kimin kullandığını bul, Wi-Fi kanalı seç, portları QR ile aç.",
   "headline": "Bağlantının nerede koptuğunu bul",
-  "intro": "Tek tık modemi, interneti ve DNS’i ayrı ayrı ölçer ve sorunun nerede olduğunu söyler. Yanında uygulama başına trafik, Wi-Fi ve portlar."
+  "intro": "Ağ’ı açtığında modemi, interneti ve DNS’i ayrı ayrı ölçer, sorunun nerede olduğunu söyler. Yanında uygulama başına trafik, Wi-Fi ve portlar."
 }
 -->
     <svg class="visually-hidden" aria-hidden="true" focusable="false">
@@ -34,19 +34,16 @@
             <div class="nw-panel__head">
               <div>
                 <p class="nw-panel__title">Ağ Genel Durumu</p>
-                <p class="nw-panel__sub">Modemi, interneti ve DNS’i ayrı ayrı ölçer; sorunun nerede olduğunu söyler.</p>
+                <p class="nw-panel__sub">Bağlantının sağlığı, kullandığın ağ ve adresler, anlık trafik ve kesintiler tek bakışta.</p>
               </div>
               <span class="nw-fake-button">
                 <span class="nw-fake-button__label nw-step nw-step--first">Bağlantıyı Tanıla</span>
                 <span class="nw-fake-button__label nw-step nw-step--last">Yeniden Tanıla</span>
               </span>
             </div>
+            <p class="nw-tabs"><span class="is-on">Genel Durum</span><span>Trafik</span><span>Wi-Fi</span><span>Yerel Ağ</span><span>Hız Testi</span><span>Portlar</span></p>
 
             <div class="nw-status">
-              <div class="nw-status__step nw-step nw-step--idle">
-                <span class="nw-verdict-icon nw-tone-unknown"></span>
-                <p><b>Henüz ölçülmedi</b><span>Bu sekme her oturumda ilk açıldığında ve son ölçüm 5 dakikadan eskiyse bağlantıyı kendiliğinden ölçer: modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderilir, bir DNS sorgusu zamanlanır. Başka veri gönderilmez.</span></p>
-              </div>
               <div class="nw-status__step nw-step nw-step--running">
                 <span class="nw-verdict-icon nw-tone-run"><svg><use href="#nw-g-pulse"/></svg></span>
                 <p><b>Ölçülüyor…</b><span>Modem ve 1.1.1.1 üçer kez yoklanıyor, bir DNS sorgusu zamanlanıyor. Yaklaşık 3 saniye sürer.</span></p>
@@ -85,16 +82,16 @@
               </li>
             </ol>
           </div>
-          <p class="note nw-dx__note">Uygulamadaki tanılamanın örnek değerlerle yeniden oynatımı. Bu sayfadan hiçbir şey ölçülmez.</p>
+          <p class="note nw-dx__note">Genel Durum sekmesinin açılınca yaptığı ölçüm, örnek değerlerle. Bu sayfadan hiçbir şey ölçülmez.</p>
         </div>
       </div>
-      <p class="visually-hidden" id="nw-dx-desc">Animasyon: MacPocket’in Ağ Genel Durumu sayfasında Bağlantıyı Tanıla düğmesine basılır; ölçüm bağlantı yolu boyunca Bu Mac’ten (Wi-Fi −48 dBm) modeme (3 ms), internete (14 ms) ve DNS’e (22 ms) ilerler, her biri yeşile döner ve “Bağlantı sağlıklı: Modem, internet ve DNS normal yanıt veriyor.” sonucuyla biter. Değerler örnektir.</p>
+      <p class="visually-hidden" id="nw-dx-desc">Animasyon: MacPocket’in Ağ Genel Durumu sayfası açılır ve ölçmeye kendiliğinden başlar; ölçüm sürerken Bağlantıyı Tanıla düğmesi kullanılamaz. Ölçüm bağlantı yolu boyunca Bu Mac’ten (Wi-Fi −48 dBm) modeme (3 ms), internete (14 ms) ve DNS’e (22 ms) ilerler, her biri yeşile döner ve “Bağlantı sağlıklı: Modem, internet ve DNS normal yanıt veriyor.” sonucuyla biter. Düğme bundan sonra Yeniden Tanıla olur. Değerler örnektir.</p>
     </section>
 
     <section class="section section--tight-top nw-sent" id="what-it-sends" aria-labelledby="nw-sent-title">
       <div class="lockup" data-reveal>
         <h2 class="headline" id="nw-sent-title">Üç ping, bir sorgu, yaklaşık üç saniye</h2>
-        <p class="intro">Ağ’ın Genel Durum sekmesini açtığında (oturumda bir kez; 5 dakika sonra veya başka bir ağda yeniden) ya da Tanıla’ya bastığında modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderir, bir DNS sorgusunun süresini ölçer. <strong>Başka hiçbir şey gönderilmez.</strong></p>
+        <p class="intro">Genel Durum sekmesi, pencere ekrandayken bağlantıyı kendiliğinden kontrol eder: oturumda ilk açıldığında, son ölçüm 5 dakikadan eskiyse ve Mac başka bir ağa geçtiğinde. İstediğin an Yeniden Tanıla’ya ya da <kbd>⌘R</kbd>’ye basabilirsin. Her kontrol modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderir, bir DNS sorgusunun süresini ölçer. <strong>Başka hiçbir şey gönderilmez.</strong></p>
       </div>
       <dl class="nw-stats" data-reveal>
         <div><dt>modeme ping</dt><dd>3</dd></div>
@@ -115,6 +112,17 @@
         </li>
       </ul>
       <!--if:privacy--><p class="nw-sent__more"><a class="more" href="{{url:privacy}}#network-access">Mac’ten ne çıkar, özellik özellik</a></p><!--/if:privacy-->
+    </section>
+
+    <section class="section nw-ov" id="overview" aria-labelledby="nw-ov-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="nw-ov-title">Bağlantın tek sayfada</h2>
+        <p class="intro">Genel Durum, sonucun altında kullandığın bağlantıyı gösterir: Wi-Fi ağı, kanalı ve sinyali, bu Mac’in adresi, modem ve DNS sunucuları; yanında anlık trafik ve bu oturumda aktarılan veri. <strong>Genel IP adresi api.ipify.org’dan yalnızca Göster’e bastığında</strong> ya da İstatistik Çubuğu’nda açıksa alınır.</p>
+      </div>
+      <figure class="nw-ov__shot" data-reveal>
+        {{crop:network-overview-cards|Ağ Genel Durumu’nun Bağlantı ve Anlık trafik kartları: Home Wi-Fi ağı, kanal 36, 5 GHz, 80 MHz, sinyal −48 dBm Mükemmel, bağlantı hızı 864 Mb/s, arayüz en0, yerel IP 192.0.2.24, Göster düğmesinin arkasında genel IP, modem 192.0.2.1, DNS sunucuları 192.0.2.1 ve 192.0.2.53; indirme 3,8 MB/s, yükleme 301 KB/s ve son iki dakikanın grafiği, bu oturumda 1,7 GB alınan ve 92 MB gönderilen.}}
+        <figcaption class="note">Uygulamadaki Bağlantı ve Anlık trafik kartları; ağ ve adresler örnektir. Altlarında Wi-Fi Analizi, Ağ Hız Testi ve Yerel Ağ bağlantıları ile kesinti geçmişi yer alır.</figcaption>
+      </figure>
     </section>
 
     <section class="section alt nw-verdicts" id="verdicts" aria-labelledby="nw-verdicts-title">

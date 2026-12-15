@@ -53,7 +53,8 @@
   .nw-hop__reading { justify-self: end; text-align: right; }
 }
 
-/* ---- Connection Diagnosis: the lead scene ---- */
+/* ---- Network Overview: the lead scene. The tab measures by itself as it opens, so the scene starts measuring at
+   --p 0 with the button unavailable, and ends on the verdict with Diagnose Again. ---- */
 
 .nw-dx__layout { display: grid; justify-items: center; gap: 48px; padding: 0 0 96px; }
 .nw-panel { width: min(980px, 87.5vw); padding: 28px 32px 32px; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
@@ -65,6 +66,13 @@
   background: var(--tint); color: #fff; font-size: 15px; white-space: nowrap;
 }
 .nw-fake-button > * { grid-area: 1 / 1; }
+/* The tab strip under the heading, Overview selected: where the check starts. */
+.nw-tabs {
+  display: flex; gap: 4px; margin-top: 20px; padding: 3px; border-radius: var(--radius-s); background: var(--bg);
+  font-size: 13px; line-height: 1; color: var(--fg-2); white-space: nowrap; overflow: hidden;
+}
+.nw-tabs span { flex: 1 1 0; min-width: 0; padding: 8px 6px; border-radius: calc(var(--radius-s) - 3px); text-align: center; overflow: hidden; text-overflow: ellipsis; }
+.nw-tabs .is-on { background: var(--surface); color: var(--fg); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
 .nw-status { display: grid; margin-top: 20px; padding: 18px 20px; border-radius: var(--radius-m); background: var(--bg); }
 .nw-status__step { display: flex; align-items: center; gap: 16px; grid-area: 1 / 1; }
 .nw-status__step p b { display: block; font-size: 19px; font-weight: 600; line-height: 1.25; }
@@ -73,7 +81,7 @@
 .nw-status { position: relative; overflow: hidden; }
 .nw-progress { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--tint); transform-origin: 0 50%; transform: scaleX(var(--fill, 1)); }
 .nw-path__title { margin: 24px 0 12px; font-size: 15px; font-weight: 600; }
-.nw-step--first, .nw-step--idle, .nw-step--running { display: none; }
+.nw-step--first, .nw-step--running { display: none; }
 .nw-dx__note { margin-top: -28px; }
 
 @media (prefers-reduced-motion: no-preference) and (min-width: 735px) and (min-height: 760px) {
@@ -83,21 +91,20 @@
   .js .nw-dx__note { margin-top: -16px; }
   .js .nw-dx .nw-step { display: flex; }
   .js .nw-dx .nw-fake-button .nw-step { display: block; }
-  .js .nw-dx .nw-step--idle { opacity: calc(1 - clamp(0, (var(--p) - .1) / .03, 1)); }
-  .js .nw-dx .nw-step--running { opacity: min(clamp(0, (var(--p) - .1) / .03, 1), 1 - clamp(0, (var(--p) - .68) / .04, 1)); }
-  .js .nw-dx .nw-step--last { opacity: clamp(0, (var(--p) - .68) / .04, 1); }
-  .js .nw-dx .nw-step--first { opacity: calc(1 - clamp(0, (var(--p) - .68) / .04, 1)); }
-  .js .nw-dx .nw-progress { display: block; --fill: clamp(0, (var(--p) - .12) / .54, 1); opacity: min(clamp(0, (var(--p) - .1) / .03, 1), 1 - clamp(0, (var(--p) - .68) / .04, 1)); }
-  /* The button goes down and comes back up between 6 % and 12 % of the scroll. */
-  .js .nw-dx .nw-fake-button { transform: scale(calc(1 - .07 * clamp(0, min((var(--p) - .06) / .03, (.12 - var(--p)) / .03), 1))); }
+  .js .nw-dx { --done: clamp(0, (var(--p) - .68) / .04, 1); }
+  .js .nw-dx .nw-step--running, .js .nw-dx .nw-step--first { opacity: calc(1 - var(--done)); }
+  .js .nw-dx .nw-step--last { opacity: var(--done); }
+  .js .nw-dx .nw-progress { display: block; --fill: clamp(0, (var(--p) - .02) / .64, 1); opacity: calc(1 - var(--done)); }
+  /* Unavailable while the check runs, as the app's button is. */
+  .js .nw-dx .nw-fake-button { opacity: calc(.45 + .55 * var(--done)); }
   .js .nw-dx .nw-hop { --k: clamp(0, (var(--p) - var(--at)) / .03, 1); }
   .js .nw-dx .nw-hop__tint, .js .nw-dx .nw-hop__value { opacity: var(--k); }
   .js .nw-dx .nw-badge { opacity: var(--k); transform: scale(calc(.4 + .6 * var(--k))); }
   .js .nw-dx .nw-hop__idle { display: block; opacity: calc(1 - var(--k)); }
   .js .nw-dx .nw-link { --k: clamp(0, (var(--p) - var(--from)) / (var(--to) - var(--from)), 1); }
   .js .nw-dx .nw-link__runner { display: block; opacity: clamp(0, min(var(--k), 1 - var(--k)) * 25, 1); }
-  .nw-at-1 { --at: .14; } .nw-at-2 { --at: .29; } .nw-at-3 { --at: .47; } .nw-at-4 { --at: .65; }
-  .nw-at-l1 { --from: .16; --to: .29; } .nw-at-l2 { --from: .31; --to: .47; } .nw-at-l3 { --from: .49; --to: .65; }
+  .nw-at-1 { --at: .06; } .nw-at-2 { --at: .24; } .nw-at-3 { --at: .43; } .nw-at-4 { --at: .62; }
+  .nw-at-l1 { --from: .08; --to: .24; } .nw-at-l2 { --from: .26; --to: .43; } .nw-at-l3 { --from: .45; --to: .62; }
 }
 /* Pinned in a tall window, the panel is drawn larger so it holds the screen instead of its top half. */
 @media (prefers-reduced-motion: no-preference) and (min-width: 1069px) and (min-height: 860px) {
@@ -122,12 +129,15 @@
   .nw-dx__layout { gap: 40px; padding-bottom: 72px; }
   .nw-panel { padding: 20px 18px 18px; }
   .nw-panel__head { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .nw-tabs span:nth-child(n+4) { display: none; }
   .nw-status { padding: 16px; }
   .nw-status__step { align-items: flex-start; }
   .nw-dx__note { margin-top: -20px; }
 }
 
 /* ---- what it sends ---- */
+
+.nw-sent kbd { padding: 1px 6px; border-radius: 6px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font: inherit; font-size: .9em; white-space: nowrap; }
 
 .nw-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; width: min(980px, 87.5vw); margin: 72px auto 0; text-align: center; }
 .nw-stats div { display: flex; flex-direction: column-reverse; }
@@ -168,9 +178,9 @@
 
 /* ---- Network Traffic: a crop of the app's own list, shown finished ---- */
 
-.nw-tr__shot { width: min(980px, 89vw); margin: 56px auto 0; }
-.nw-tr__shot img { width: 100%; border-radius: var(--radius-m); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
-.nw-tr__shot figcaption { margin-top: 12px; }
+.nw-tr__shot, .nw-ov__shot { width: min(980px, 89vw); margin: 56px auto 0; }
+.nw-tr__shot img, .nw-ov__shot img { width: 100%; border-radius: var(--radius-m); box-shadow: 0 0 0 1px var(--line), var(--card-shadow); }
+.nw-tr__shot figcaption, .nw-ov__shot figcaption { margin-top: 12px; }
 .nw-row__icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--icon); }
 .nw-row__icon svg { width: 14px; height: 14px; fill: #fff; }
 .nw-down { stroke: var(--tint); }
