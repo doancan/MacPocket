@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import MacPocketApp
 import MacPocketTestSupport
@@ -22,6 +23,31 @@ final class LaunchDestinationTests: XCTestCase {
         defaults.set(LaunchDestination.lastVisitedSetting, forKey: PocketPreferenceKey.launchPage)
         LaunchDestination(page: .tools, tool: .clipboard, networkTab: .wifi).remember(in: defaults)
         XCTAssertEqual(LaunchDestination.atLaunch(from: defaults), LaunchDestination(page: .tools, tool: .clipboard, networkTab: .wifi))
+    }
+
+    /// Each write reaches every settings listener in the app, so remembering the same place again writes nothing.
+    func testRememberingWritesOnlyChangedValues() {
+        let posted = Mutex(0)
+        var writes: Int {
+            get { posted.withLock { $0 } }
+            set { posted.withLock { $0 = newValue } }
+        }
+        let observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: nil) { _ in
+            posted.withLock { $0 += 1 }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        let place = LaunchDestination(page: .performance, networkTab: .wifi, diskTab: .lens, performanceTab: .cpu, developerTab: .projects)
+        place.remember(in: defaults)
+        XCTAssertGreaterThan(writes, 0)
+        writes = 0
+        place.remember(in: defaults)
+        XCTAssertEqual(writes, 0)
+        LaunchDestination(page: .performance, networkTab: .wifi, diskTab: .lens, performanceTab: .processes, developerTab: .projects)
+            .remember(in: defaults)
+        XCTAssertEqual(writes, 1, "only the tab that changed")
+        LaunchDestination(page: .tools, tool: .clipboard).remember(in: defaults)
+        LaunchDestination(page: .overview).remember(in: defaults)
+        XCTAssertNil(defaults.string(forKey: LaunchDestination.lastToolKey), "leaving a tool forgets it")
     }
 
     func testMissingRemovedOrUnknownValuesFallBackToOverview() {
