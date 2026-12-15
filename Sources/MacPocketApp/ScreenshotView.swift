@@ -32,7 +32,7 @@ extension ScreenshotMode {
 struct ScreenshotView: View {
     @ObservedObject private var service = ScreenshotService.shared
     @ObservedObject private var pins = ScreenshotService.shared.pins
-    @State private var permission = CGPreflightScreenCaptureAccess()
+    @State private var permission = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
@@ -74,6 +74,7 @@ struct ScreenshotView: View {
             }
         }
         .pocketPage()
+        .onAppear { permission = CGPreflightScreenCaptureAccess() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             permission = CGPreflightScreenCaptureAccess()
         }
@@ -96,7 +97,9 @@ struct ScreenshotView: View {
                 ScreenshotNotice(symbol: PocketTone.warning.symbol,
                                  text: Text("Bazı kısayolları macOS’un kendi ekran görüntüsü kısayolları da kullanıyor. Sistem Ayarları → Klavye → Klavye Kısayolları → Ekran Resimleri’nden kapat ya da başka bir kısayol seç.")) {
                     Button("Klavye Kısayolları…") {
-                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts")!)
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts") {
+                            NSWorkspace.shared.open(url)
+                        }
                     }
                     .controlSize(.small)
                 }

@@ -151,7 +151,7 @@ private struct ClipboardSettingsForm: View {
     @ObservedObject var service: ClipboardService
     @State private var parameters = ""
     @State private var confirmErase = false
-    @State private var accessibility = AXIsProcessTrusted()
+    @State private var accessibility = false
 
     var body: some View {
         Form {
@@ -168,7 +168,7 @@ private struct ClipboardSettingsForm: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                         Spacer()
                         Button("İzin ver…") {
-                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                            NSWorkspace.shared.open(OnboardingPermission.accessibility.settingsURL())
                         }
                     }
                 }
