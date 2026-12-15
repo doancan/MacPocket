@@ -121,9 +121,15 @@ final class ProjectsBoardModel {
             }
             guard matchesFilter else { return false }
             guard !search.isEmpty else { return true }
-            if case .read(let status) = result, status.branch?.localizedCaseInsensitiveContains(search) == true { return true }
-            return result.path.localizedCaseInsensitiveContains(search)
+            if case .read(let status) = result, let branch = status.branch, Self.matches(branch, query: search) { return true }
+            return Self.matches(result.path, query: search)
         }
+    }
+
+    /// Case- and accent-blind, and the same in every language. Paths and branch names are not Turkish text: under a
+    /// Turkish locale a localized comparison folds “I” to “ı”, so “invoice” would not find “Invoice”.
+    static func matches(_ text: String, query: String) -> Bool {
+        text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 
     var summary: (projects: Int, dirty: Int, unpushed: Int, mergedWorktrees: Int) {

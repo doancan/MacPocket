@@ -113,4 +113,14 @@ final class ProjectsBoardModelTests: XCTestCase {
         XCTAssertTrue(board.searchTruncated)
         XCTAssertEqual(board.unreadableRoots, ["/Users/me/Desktop"])
     }
+
+    func testSearchIgnoresCaseTheSameWayInEveryLanguage() {
+        // The bug: a Turkish comparison folds “I” to dotless “ı”, so “invoice” does not find “Invoice”.
+        XCTAssertNil("Invoice".range(of: "invoice", options: .caseInsensitive, range: nil, locale: Locale(identifier: "tr_TR")))
+        XCTAssertTrue(ProjectsBoardModel.matches("/p/Invoice", query: "invoice"))
+        XCTAssertTrue(ProjectsBoardModel.matches("/p/invoice-api", query: "INVOICE"))
+        XCTAssertTrue(ProjectsBoardModel.matches("feature/İstanbul", query: "istanbul"))
+        XCTAssertTrue(ProjectsBoardModel.matches("/p/Café", query: "cafe"))
+        XCTAssertFalse(ProjectsBoardModel.matches("/p/Billing", query: "invoice"))
+    }
 }
