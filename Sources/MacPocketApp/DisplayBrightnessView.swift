@@ -22,7 +22,7 @@ struct DisplayBrightnessView: View {
                 HStack(spacing: PocketSpacing.m) {
                     PocketMessage("Parlaklık tuşlarını yakalamak için Erişilebilirlik izni gerekir. İzin verdikten sonra MacPocket’e dönmen yeterli.", tone: .warning)
                     Button("İzin ver…") {
-                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                        NSWorkspace.shared.open(OnboardingPermission.accessibility.settingsURL())
                     }
                 }
             }
@@ -625,7 +625,7 @@ private struct NightScheduleSection: View {
             HStack(spacing: PocketSpacing.m) {
                 PocketMessage("Konum izni kapalı. Sistem Ayarları’ndan izin verebilir ya da listeden bir şehir seçebilirsin.", tone: .warning)
                 Button("Sistem Ayarları…") {
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")!)
+                    NSWorkspace.shared.open(OnboardingPermission.location.settingsURL())
                 }
             }
             .padding(.bottom, PocketSpacing.m)

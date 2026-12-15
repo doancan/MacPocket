@@ -126,8 +126,9 @@ final class WeatherService {
             return
         }
         if let attempt = attempts[key], date.timeIntervalSince(attempt) < 60 {
-            nextRefreshAt = attempt.addingTimeInterval(60)
-            scheduleRefresh(at: nextRefreshAt!)
+            let retryAt = attempt.addingTimeInterval(60)
+            nextRefreshAt = retryAt
+            scheduleRefresh(at: retryAt)
             return
         }
         let apiKey: String?
@@ -147,12 +148,13 @@ final class WeatherService {
                 var result = try await client(source, location, language, apiKey)
                 guard let self, self.generation == token, !Task.isCancelled else { return }
                 result.source = source
-                result.nextRefreshAt = max(result.nextRefreshAt ?? .distantPast, date.addingTimeInterval(source.refreshInterval))
+                let refreshAt = max(result.nextRefreshAt ?? .distantPast, date.addingTimeInterval(source.refreshInterval))
+                result.nextRefreshAt = refreshAt
                 self.cache[key] = result
                 self.snapshot = result
                 self.loading = false
-                self.nextRefreshAt = result.nextRefreshAt
-                self.scheduleRefresh(at: result.nextRefreshAt!)
+                self.nextRefreshAt = refreshAt
+                self.scheduleRefresh(at: refreshAt)
             } catch {
                 guard let self, self.generation == token, !Task.isCancelled else { return }
                 self.loading = false

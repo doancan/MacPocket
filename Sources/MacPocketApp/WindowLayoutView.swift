@@ -22,7 +22,7 @@ struct WindowLayoutView: View {
                 HStack(spacing: PocketSpacing.m) {
                     PocketMessage("Pencereleri taşımak için Erişilebilirlik izni gerekir.", tone: .warning)
                     Button("İzin ver…") {
-                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                        NSWorkspace.shared.open(OnboardingPermission.accessibility.settingsURL())
                     }
                 }
             }

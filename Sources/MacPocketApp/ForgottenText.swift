@@ -122,8 +122,9 @@ enum ForgottenText {
             if counts[name] == nil { order.append(name) }
             counts[name, default: 0] += 1
         }
-        let ranked = order.enumerated().sorted { (counts[$0.element]!, -$0.offset) > (counts[$1.element]!, -$1.offset) }.map(\.element)
-        let shown = ranked.prefix(3).map { counts[$0]! > 1 ? "\($0) ×\(counts[$0]!)" : $0 }.joined(separator: ", ")
+        let ranked = order.enumerated().map { (name: $0.element, count: counts[$0.element, default: 0], position: $0.offset) }
+            .sorted { ($0.count, -$0.position) > ($1.count, -$1.position) }
+        let shown = ranked.prefix(3).map { $0.count > 1 ? "\($0.name) ×\($0.count)" : $0.name }.joined(separator: ", ")
         let count = finding.members.count
         guard count > 1 else { return String(localized: "\(count) süreç durur: \(shown).") }
         let list = ranked.count > 3 ? shown + "…" : shown + "."

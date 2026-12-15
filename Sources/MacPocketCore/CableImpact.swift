@@ -230,7 +230,7 @@ public enum CableTopology {
         }.sorted { lhs, rhs in
             let order = CableEndpoint.Kind.allCases
             if lhs.endpoint.kind != rhs.endpoint.kind {
-                return order.firstIndex(of: lhs.endpoint.kind)! < order.firstIndex(of: rhs.endpoint.kind)!
+                return (order.firstIndex(of: lhs.endpoint.kind) ?? .max) < (order.firstIndex(of: rhs.endpoint.kind) ?? .max)
             }
             return lhs.endpoint.name.localizedStandardCompare(rhs.endpoint.name) == .orderedAscending
         }
