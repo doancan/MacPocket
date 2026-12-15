@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Combine
 import MacPocketCore
 
 @MainActor
@@ -39,7 +40,7 @@ final class DockPreviewService: ObservableObject {
     private var globalMonitor: Any?
     private var localMonitor: Any?
     private var appObserver: NSObjectProtocol?
-    private var defaultsObserver: NSObjectProtocol?
+    private var defaultsObserver: AnyCancellable?
     private var workspaceObservers: [NSObjectProtocol] = []
     private var pointerTask: Task<Void, Never>?
     private var hoverTask: Task<Void, Never>?
@@ -93,12 +94,10 @@ final class DockPreviewService: ObservableObject {
                 self?.updatePermissions()
             }
         }
-        defaultsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let saved = DockPreviewSettings.load()
-                if self.settings != saved { self.settings = saved }
-            }
+        defaultsObserver = DefaultsKeyObserver.shared.observe([DockPreviewSettings.storageKey]) { [weak self] in
+            guard let self else { return }
+            let saved = DockPreviewSettings.load()
+            if self.settings != saved { self.settings = saved }
         }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification,
@@ -152,7 +151,6 @@ final class DockPreviewService: ObservableObject {
         close()
         removeMonitors()
         if let appObserver { NotificationCenter.default.removeObserver(appObserver) }
-        if let defaultsObserver { NotificationCenter.default.removeObserver(defaultsObserver) }
         appObserver = nil
         defaultsObserver = nil
         for observer in workspaceObservers {

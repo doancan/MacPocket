@@ -100,10 +100,8 @@ final class PocketStatusItemController: NSObject {
         BluetoothBatteryService.shared.$settings.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }.store(in: &subscriptions)
-        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
-            .receive(on: RunLoop.main).sink { [weak self] _ in
-                MainActor.assumeIsolated { self?.updateAppearance() }
-            }.store(in: &subscriptions)
+        DefaultsKeyObserver.shared.observe([PocketPreferenceKey.reduceMotion]) { [weak self] in self?.updateAppearance() }
+            .store(in: &subscriptions)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
             .receive(on: RunLoop.main).sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.updateAppearance() }

@@ -330,13 +330,19 @@ struct LaunchDestination: Equatable {
                                  mouseTab: toolName.flatMap(MouseTab.replacing(tool:)))
     }
 
+    /// Writes only the values that changed: every write posts `UserDefaults.didChangeNotification` to the app's
+    /// settings listeners, and a page change touches at most one or two of these.
     func remember(in defaults: UserDefaults = .standard) {
-        defaults.set(page.rawValue, forKey: Self.lastPageKey)
-        if let tool { defaults.set(tool.rawValue, forKey: Self.lastToolKey) } else { defaults.removeObject(forKey: Self.lastToolKey) }
-        if let networkTab { defaults.set(networkTab.rawValue, forKey: Self.lastNetworkTabKey) }
-        if let diskTab { defaults.set(diskTab.rawValue, forKey: Self.lastDiskTabKey) }
-        if let performanceTab { defaults.set(performanceTab.rawValue, forKey: Self.lastPerformanceTabKey) }
-        if let developerTab { defaults.set(developerTab.rawValue, forKey: Self.lastDeveloperTabKey) }
+        func store(_ value: String?, _ key: String) {
+            guard defaults.string(forKey: key) != value else { return }
+            if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+        }
+        store(page.rawValue, Self.lastPageKey)
+        store(tool?.rawValue, Self.lastToolKey)
+        if let networkTab { store(networkTab.rawValue, Self.lastNetworkTabKey) }
+        if let diskTab { store(diskTab.rawValue, Self.lastDiskTabKey) }
+        if let performanceTab { store(performanceTab.rawValue, Self.lastPerformanceTabKey) }
+        if let developerTab { store(developerTab.rawValue, Self.lastDeveloperTabKey) }
     }
 
     /// Rewrites a launch-page setting that names a page merged into Disk Yöneticisi, so Settings shows it

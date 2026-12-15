@@ -47,6 +47,8 @@ public struct MenuBarOrganizerSettings: Equatable, Sendable {
     public static let storageKey = "MacPocket.menuBarOrganizer.settings"
     /// Before the three groups there was one hidden list; it is read once and retired by the first save.
     public static let legacyHiddenKey = "MacPocket.menuBarOrganizer.hiddenApplications"
+    /// Every key `load(from:ownBundleID:)` reads.
+    public static let storageKeys = [storageKey, legacyHiddenKey]
     public static let maximumApplications = 500
     public static let maximumBundleIDLength = 1_024
 

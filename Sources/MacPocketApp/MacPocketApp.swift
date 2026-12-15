@@ -79,7 +79,7 @@ struct MacPocketApplication: App {
 
 @MainActor
 final class PocketAppDelegate: NSObject, NSApplicationDelegate {
-    private var defaultsObserver: NSObjectProtocol?
+    private var defaultsObserver: AnyCancellable?
     private var switcherCommandListener: SwitcherCLIListener?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -108,9 +108,8 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
             await commandService.execute(request)
         }
         // The Dock icon must come back if the menu bar item is hidden from anywhere (Settings, menu, import).
-        defaultsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil,
-                                                                  queue: .main) { _ in
-            MainActor.assumeIsolated { PocketDock.apply() }
+        defaultsObserver = DefaultsKeyObserver.shared.observe([PocketPreferenceKey.showInDock, MenuBarPreferences.visibleKey]) {
+            PocketDock.apply()
         }
         SSHRuntime.shared.start {
             let model = PocketApplicationState.shared.model

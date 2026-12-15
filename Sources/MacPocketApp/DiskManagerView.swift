@@ -110,13 +110,6 @@ final class DiskDrivesModel: ObservableObject {
     /// By `EjectDrive.id`.
     @Published private(set) var external: [String: DriveDetails] = [:]
 
-    /// Watches drives and health while the overview is on screen.
-    func run() async {
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await self.eject.run() }
-            group.addTask { await self.health.run() }
-        }
-    }
 
     /// What the details are read from. Mounting a volume ("Bağla") keeps the drive's identity but adds a mount
     /// path, and the card's free space has to follow it.
@@ -188,6 +181,7 @@ private struct DrivesSection: View {
     @State private var confirmEjectAll = false
     /// The drives the open confirmation lists; confirming ejects these, not whatever is plugged in by then.
     @State private var ejectAllTargets: [EjectDrive] = []
+    @State private var windowVisible = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
@@ -226,7 +220,11 @@ private struct DrivesSection: View {
                 if eject.loaded, eject.drives.isEmpty { NoExternalDriveCard() }
             }
         }
-        .task { await drives.run() }
+        .background { MainWindowVisibility(changed: { windowVisible = $0 }) }
+        // Disk Arbitration events cost nothing while idle and are followed while the overview is open; the SMART
+        // reads poll, so they pause while the window is hidden, minimized or covered.
+        .task { await eject.run() }
+        .task(id: windowVisible) { await health.run(visible: windowVisible) }
         // Connections and free space follow the eject list (plug, unplug, eject) and each health reading.
         .task(id: DiskDrivesModel.detailsKey(eject.drives)) { await drives.reloadDetails() }
         .onChange(of: health.updatedAt) { Task { await drives.reloadDetails() } }

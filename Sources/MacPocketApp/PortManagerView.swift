@@ -12,6 +12,12 @@ final class PortManagerModel: ObservableObject {
     @Published private(set) var loading = false
     @Published private(set) var error: String?
     @Published private(set) var updatedAt: Date?
+    static let refreshInterval: Duration = .seconds(5)
+    private let scan: @Sendable (Bool) async throws -> LocalServerScan
+
+    init(scan: @escaping @Sendable (Bool) async throws -> LocalServerScan = { try await LocalServers.scan(includeUDP: $0) }) {
+        self.scan = scan
+    }
     @Published var includeUDP = UserDefaults.standard.bool(forKey: "MacPocket.ports.includeUDP") {
         didSet {
             UserDefaults.standard.set(includeUDP, forKey: "MacPocket.ports.includeUDP")
@@ -24,16 +30,35 @@ final class PortManagerModel: ObservableObject {
         loading = true
         defer { loading = false }
         do {
-            let scan = try await LocalServers.scan(includeUDP: includeUDP)
-            servers = scan.servers
-            lanAddress = scan.lanAddress
-            kindsUnknown = scan.kindsUnknown
+            let result = try await scan(includeUDP)
+            servers = result.servers
+            lanAddress = result.lanAddress
+            kindsUnknown = result.kindsUnknown
             error = nil
             updatedAt = Date()
         } catch {
+            // Hiding the window stops a running `lsof`; that is not a failure to show.
+            guard !Task.isCancelled else { return }
             self.error = error.localizedDescription
         }
     }
+
+    /// Reads the ports once, then every five seconds with automatic refresh on, while the window is on screen. A
+    /// window shown again with automatic refresh on is read at once.
+    func follow(visible: Bool, autoRefresh: Bool) async {
+        guard visible else { return }
+        if autoRefresh || updatedAt == nil { await load() }
+        while autoRefresh, !Task.isCancelled {
+            do { try await Task.sleep(for: Self.refreshInterval) } catch { return }
+            await load()
+        }
+    }
+}
+
+/// What restarts the port page's reads.
+private struct PortFollowing: Hashable {
+    let visible: Bool
+    let autoRefresh: Bool
 }
 
 /// Tools → Port Yöneticisi: who listens on which port, whether it is reachable from the network, and stop it.
@@ -43,6 +68,7 @@ struct PortManagerView: View {
     @State private var search = ""
     @State private var exposedOnly = false
     @State private var autoRefresh = true
+    @State private var windowVisible = false
     @State private var pending: LocalServer?
     /// What stopping a container engine ends, read before the confirmation opens.
     @State private var pendingConsequence: String?
@@ -76,13 +102,9 @@ struct PortManagerView: View {
             list
         }
         .pocketPage()
-        .task { await ports.load() }
-        .task(id: autoRefresh) {
-            while autoRefresh, !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(5))
-                guard autoRefresh, !Task.isCancelled else { break }
-                await ports.load()
-            }
+        .background { MainWindowVisibility(changed: { windowVisible = $0 }) }
+        .task(id: PortFollowing(visible: windowVisible, autoRefresh: autoRefresh)) {
+            await ports.follow(visible: windowVisible, autoRefresh: autoRefresh)
         }
         .sheet(item: $sharing) { SharedAddressSheet(address: $0) }
         .confirmationDialog(pending.map { String(localized: "\($0.owner.command) durdurulsun mu?") } ?? "", isPresented: Binding(

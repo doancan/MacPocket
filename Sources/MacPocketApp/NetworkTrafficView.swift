@@ -3,9 +3,12 @@ import Darwin
 import MacPocketCore
 import SwiftUI
 
-/// Samples `nettop` every two seconds while the page is open; nothing runs in the background.
+/// Samples `nettop` every two seconds while the page is open and the window is on screen; nothing runs in the
+/// background.
 @MainActor
 final class NetworkTrafficModel: ObservableObject {
+    typealias Sampler = @Sendable () async throws -> BoundedProcess.Result
+
     @Published private(set) var groups: [NetworkTrafficGroup] = []
     @Published private(set) var error: String?
     @Published private(set) var startedAt = Date()
@@ -16,10 +19,18 @@ final class NetworkTrafficModel: ObservableObject {
     static let interval: Duration = .seconds(2)
     @Published private(set) var loaded = false
     @Published private(set) var sampling = false
+    /// Bundle paths of the regular apps a group can be quit through, read once per sample instead of once per row
+    /// and redraw.
+    @Published private(set) var quittableAppPaths: Set<String> = []
     private var generation = UUID()
     private var tracker = NetworkTrafficTracker()
     private var rows: [NetworkTrafficRow] = []
     private var identities: [Int32: ProcessIdentity] = [:]
+    private let readSample: Sampler
+
+    init(readSample: @escaping Sampler = { try await BoundedProcess.run(NetworkTraffic.nettopPath, NetworkTraffic.nettopArguments, timeout: 10) }) {
+        self.readSample = readSample
+    }
 
     struct ProcessIdentity {
         let name: String
@@ -34,7 +45,9 @@ final class NetworkTrafficModel: ObservableObject {
     /// Traffic of processes that have exited since the session began.
     private var retiredTotal: UInt64 { tracker.retiredDownload &+ tracker.retiredUpload }
 
-    func run() async {
+    /// A hidden, minimized or covered window launches no `nettop`; the totals continue when it is shown again.
+    func run(visible: Bool) async {
+        guard visible else { return }
         while !Task.isCancelled {
             await sample()
             do { try await Task.sleep(for: Self.interval) } catch { return }
@@ -55,7 +68,7 @@ final class NetworkTrafficModel: ObservableObject {
         let token = generation
         defer { sampling = false; loaded = true }
         do {
-            let result = try await BoundedProcess.run(NetworkTraffic.nettopPath, NetworkTraffic.nettopArguments, timeout: 10)
+            let result = try await readSample()
             guard !Task.isCancelled, token == generation else { return }
             guard result.status == 0 else {
                 error = String(localized: "nettop başarısız oldu (\(result.status)).")
@@ -68,6 +81,8 @@ final class NetworkTrafficModel: ObservableObject {
             let named = samples.map { NetworkTrafficSample(pid: $0.pid, name: identities[$0.pid]?.name ?? $0.name,
                                                            bytesIn: $0.bytesIn, bytesOut: $0.bytesOut) }
             rows = tracker.update(named, at: Date())
+            let quittable = Self.quittableAppPaths(NSWorkspace.shared.runningApplications, ownPID: getpid())
+            if quittable != quittableAppPaths { quittableAppPaths = quittable }
             error = nil
             regroup()
         } catch is CancellationError {
@@ -89,12 +104,24 @@ final class NetworkTrafficModel: ObservableObject {
         group.id.hasPrefix("pid:") ? identities[group.rows[0].pid]?.appPath : group.id
     }
 
-    /// The running app a group can be quit through: a regular app whose bundle owns the group.
+    /// Whether the last sample found a running regular app that owns the group.
+    func canQuit(_ group: NetworkTrafficGroup) -> Bool {
+        appPath(of: group).map(quittableAppPaths.contains) ?? false
+    }
+
+    /// The running app a group can be quit through: a regular app whose bundle owns the group. Resolved when the
+    /// person quits, so an app that exited since the last sample is not targeted.
     func runningApp(for group: NetworkTrafficGroup) -> NSRunningApplication? {
         guard let path = appPath(of: group) else { return nil }
-        return NSWorkspace.shared.runningApplications.first {
-            $0.activationPolicy == .regular && $0.bundleURL?.path == path && $0.processIdentifier != getpid()
-        }
+        return NSWorkspace.shared.runningApplications.first { Self.isQuittable($0, ownPID: getpid()) && $0.bundleURL?.path == path }
+    }
+
+    static func quittableAppPaths(_ applications: [NSRunningApplication], ownPID: pid_t) -> Set<String> {
+        Set(applications.lazy.filter { isQuittable($0, ownPID: ownPID) }.compactMap { $0.bundleURL?.path })
+    }
+
+    private static func isQuittable(_ application: NSRunningApplication, ownPID: pid_t) -> Bool {
+        application.activationPolicy == .regular && application.processIdentifier != ownPID
     }
 
     private static func identity(of sample: NetworkTrafficSample) -> ProcessIdentity {
@@ -119,6 +146,7 @@ final class NetworkTrafficModel: ObservableObject {
 /// opened.
 struct NetworkTrafficView: View {
     @StateObject private var traffic = NetworkTrafficModel()
+    @State private var windowVisible = false
     @State private var search = ""
     @State private var activeOnly = false
     @State private var pendingQuit: NetworkTrafficGroup?
@@ -147,7 +175,8 @@ struct NetworkTrafficView: View {
             list
         }
         .pocketPage()
-        .task { await traffic.run() }
+        .background { MainWindowVisibility(changed: { windowVisible = $0 }) }
+        .task(id: windowVisible) { await traffic.run(visible: windowVisible) }
         .confirmationDialog(pendingQuit.map { String(localized: "\($0.name) kapatılsın mı?") } ?? "", isPresented: Binding(
             get: { pendingQuit != nil }, set: { if !$0 { pendingQuit = nil } })) {
             if let group = pendingQuit {
@@ -198,7 +227,7 @@ struct NetworkTrafficView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(visible.enumerated()), id: \.element.id) { index, group in
                             if index > 0 { Divider() }
-                            TrafficGroupRow(group: group, icon: icon(for: group), canQuit: traffic.runningApp(for: group) != nil,
+                            TrafficGroupRow(group: group, icon: icon(for: group), canQuit: traffic.canQuit(group),
                                             isExpanded: expanded.contains(group.id),
                                             toggle: { toggle(group.id) }, quit: { pendingQuit = group })
                         }
@@ -218,7 +247,7 @@ struct NetworkTrafficView: View {
     }
 
     private func icon(for group: NetworkTrafficGroup) -> NSImage? {
-        traffic.appPath(of: group).map { NSWorkspace.shared.icon(forFile: $0) }
+        traffic.appPath(of: group).map { PocketIconCache.icon(for: URL(fileURLWithPath: $0), pointSize: 22) }
     }
 
     private func quit(_ group: NetworkTrafficGroup, force: Bool) {

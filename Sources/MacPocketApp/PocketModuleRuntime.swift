@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MacPocketCore
 import SwiftUI
 
@@ -8,7 +9,7 @@ final class PocketModuleRuntime: ObservableObject {
     @Published private(set) var available = Set(PocketModule.allCases.filter { $0.isAvailable() })
     @Published private(set) var message: String?
     private var lifecycle: ModuleLifecycle?
-    private var observer: NSObjectProtocol?
+    private var observer: AnyCancellable?
     private var shuttingDown = false
 
     private init() {}
@@ -66,9 +67,7 @@ final class PocketModuleRuntime: ObservableObject {
             .dockPreview: .init(start: { DockPreviewService.shared.start() }, stop: { DockPreviewService.shared.stopForModule() })
         ])
         reconcile()
-        observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reconcile() }
-        }
+        observer = DefaultsKeyObserver.shared.observe(PocketModule.allCases.map(\.availabilityKey)) { [weak self] in self?.reconcile() }
     }
 
     func setAvailable(_ module: PocketModule, _ enabled: Bool) {
@@ -107,7 +106,6 @@ final class PocketModuleRuntime: ObservableObject {
 
     func shutdown() {
         shuttingDown = true
-        if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = nil
         lifecycle?.stopAll()
     }

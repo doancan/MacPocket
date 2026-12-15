@@ -28,10 +28,10 @@ final class MouseScrollService: ObservableObject {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     /// Follows Accessibility being granted or revoked while MacPocket is in the background.
-    private var permissionTimer: Timer?
+    private var permissionWatch: AnyCancellable?
     private var trusted: Bool
     private let defaults: UserDefaults
-    private let isTrusted: () -> Bool
+    private let isTrusted: @MainActor () -> Bool
     /// Installs the event tap; false when macOS refused it. Replaced in tests, which never touch real input.
     private let tapInstaller: ((MouseScrollService) -> Bool)?
     private var creationFailed = false
@@ -41,7 +41,7 @@ final class MouseScrollService: ObservableObject {
     private var glideTarget: pid_t?
     private static let frameRate = 60.0
 
-    init(defaults: UserDefaults = .standard, isTrusted: @escaping () -> Bool = { AXIsProcessTrusted() },
+    init(defaults: UserDefaults = .standard, isTrusted: @escaping @MainActor () -> Bool = { AccessibilityTrustMonitor.shared.isTrusted() },
          tapInstaller: ((MouseScrollService) -> Bool)? = nil) {
         self.defaults = defaults
         self.isTrusted = isTrusted
@@ -124,19 +124,16 @@ final class MouseScrollService: ObservableObject {
         return true
     }
 
-    /// While the tool is on, checks Accessibility every second, so granting or revoking it in System Settings takes
+    /// While the tool is on, follows every `AccessibilityTrustMonitor` check, so granting or revoking it in System Settings takes
     /// effect without bringing MacPocket to the front. Publishes nothing unless something changed.
     private func schedulePermissionCheck(_ enabled: Bool) {
-        if enabled, permissionTimer == nil {
-            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.configureTap() } }
-            timer.tolerance = 0.3
-            RunLoop.main.add(timer, forMode: .common)
-            permissionTimer = timer
+        if enabled, permissionWatch == nil {
+            permissionWatch = AccessibilityTrustMonitor.shared.watch { [weak self] in self?.configureTap() }
         } else if !enabled {
-            permissionTimer?.invalidate()
-            permissionTimer = nil
+            permissionWatch = nil
         }
     }
+
 
     /// Returns false to drop the event (replaced by a glide).
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
@@ -216,6 +213,6 @@ final class MouseScrollService: ObservableObject {
 
 #if DEBUG
 extension MouseScrollService {
-    var moduleDiagnosticResources: [String: Int] { ["observer": (activationObserver == nil ? 0 : 1) + (workspaceObserver == nil ? 0 : 1), "tap": tapActive ? 1 : 0, "timer": frameTimer?.isValid == true ? 1 : 0, "permissionTimer": permissionTimer?.isValid == true ? 1 : 0] }
+    var moduleDiagnosticResources: [String: Int] { ["observer": (activationObserver == nil ? 0 : 1) + (workspaceObserver == nil ? 0 : 1), "tap": tapActive ? 1 : 0, "timer": frameTimer?.isValid == true ? 1 : 0, "permissionTimer": permissionWatch == nil ? 0 : 1] }
 }
 #endif

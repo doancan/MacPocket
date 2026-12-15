@@ -886,6 +886,14 @@ public struct MenuBarPreferences: Equatable, Sendable {
         return (leading + order + MenuBarModule.allCases).filter { seen.insert($0).inserted }
     }
 
+    /// Every key `load(from:)` reads once the schema is migrated, for listeners that reload only when one changes.
+    public static var storageKeys: [String] {
+        [visibleKey, layoutKey, groupedStyleKey, groupedMetricKey, groupedBadgeKey, groupedAccentKey, orderKey, ownItemsKey,
+         unitsKey, iconsOnlyKey, groupedSymbolKey, awakeSymbolKey, awakeRightClickKey, panelTabStyleKey, panelHeightKey,
+         panelOpensOnLastTabKey, panelHiddenTabsKey, schemaKey]
+            + MenuBarModule.allCases.flatMap { [moduleKey($0), $0.enabledKey] }
+    }
+
     public static func load(from defaults: UserDefaults = .standard) -> Self {
         migrateIfNeeded(defaults)
         let order = (defaults.string(forKey: orderKey) ?? "").split(separator: ",")

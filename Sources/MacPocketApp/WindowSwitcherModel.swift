@@ -69,7 +69,7 @@ final class WindowSwitcherModel {
     /// cache above; effective defaults ordering and locale are checked on read as they can change
     /// outside this object. One bounded value array is retained, never AX handles or images.
     @ObservationIgnored private var filteredCache: (order: WindowSortOrder,locale: String,windows: [SwitchableWindow])?
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private let badgeReader: any DockApplicationBadgeReading
     @ObservationIgnored private var badgeSessionID: UUID?
     @ObservationIgnored private var badgeWorkerID: UUID?
@@ -123,9 +123,9 @@ final class WindowSwitcherModel {
     func startObserving() {
         guard activationObserver == nil else { return }
         reloadExceptions()
-        exceptionObserver = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in MainActor.assumeIsolated { self?.reloadExceptions() } }
+        exceptionObserver = DefaultsKeyObserver.shared.observe(SwitcherExceptionStore.storageKeys, in: defaults) { [weak self] in
+            self?.reloadExceptions()
+        }
         focusObservation.start()
         lifecycleObservation.start()
         lifecycleObserver = NotificationCenter.default.publisher(for: WindowLifecycleObservation.didChangeNotification)

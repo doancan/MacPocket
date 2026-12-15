@@ -12,15 +12,23 @@ final class DiskHealthModel: ObservableObject {
         guard !refreshing, !Task.isCancelled else { return }
         refreshing = true
         defer { refreshing = false }
-        let latest = await Task.detached(priority: .utility) { DiskHealthReader.read() }.value
+        let latest = await Task.detached(priority: .utility) { [read] in read() }.value
         guard !Task.isCancelled else { return }
         readings = latest
         updatedAt = Date()
         loaded = true
     }
 
-    /// SMART counters move slowly; temperature is the only value worth watching live.
-    func run() async {
+    private let read: @Sendable () -> [DiskHealthReading]
+
+    init(read: @escaping @Sendable () -> [DiskHealthReading] = { DiskHealthReader.read() }) {
+        self.read = read
+    }
+
+    /// SMART counters move slowly; temperature is the only value worth watching live, and only while the window
+    /// is on screen.
+    func run(visible: Bool) async {
+        guard visible else { return }
         while !Task.isCancelled {
             await refresh()
             do { try await Task.sleep(for: .seconds(10)) } catch { return }

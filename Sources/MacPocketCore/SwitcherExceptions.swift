@@ -91,6 +91,8 @@ public struct SwitcherExceptionRule: Codable, Hashable, Identifiable, Sendable {
 
 public enum SwitcherExceptionStore {
     public static let key = "switcher.exceptions.v1"
+    /// Every key `load(_:)` reads: the rules and the two lists that came before them.
+    public static let storageKeys = [key, "switcher.excludedPaths", "switcher.disabledApps"]
     public static let maximumCount = 128
     public struct Loaded: Sendable { public let rules: [SwitcherExceptionRule]; public let error: String? }
     public static func load(_ defaults: UserDefaults = .standard) -> Loaded {

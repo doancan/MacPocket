@@ -59,7 +59,7 @@ struct MenuBarRunningApplication: Sendable {
     private var control: NSStatusItem?
     private var popover: NSPopover?
     private var tipPopover: NSPopover?
-    private var defaultsObserver: NSObjectProtocol?
+    private var defaultsObserver: AnyCancellable?
     private var runningObservation: NSKeyValueObservation?
     private var runningChangeTask: Task<Void, Never>?
     private var scanInFlight: Task<Void, Never>?
@@ -103,8 +103,8 @@ struct MenuBarRunningApplication: Sendable {
 
     func start() {
         guard defaultsObserver == nil else { return }
-        defaultsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reconcile() }
+        defaultsObserver = DefaultsKeyObserver.shared.observe(MenuBarOrganizerSettings.storageKeys + [Self.enabledKey], in: defaults) { [weak self] in
+            self?.reconcile()
         }
         // The restriction is an allowlist: an app launched later is hidden until it is re-applied.
         runningObservation = NSWorkspace.shared.observe(\.runningApplications, options: [.new]) { [weak self] _, _ in
@@ -114,7 +114,6 @@ struct MenuBarRunningApplication: Sendable {
     }
 
     func stopForModule() {
-        if let defaultsObserver { NotificationCenter.default.removeObserver(defaultsObserver) }
         defaultsObserver = nil
         runningObservation = nil
         runningChangeTask?.cancel()
