@@ -176,8 +176,13 @@ final class WiFiModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// The last scan start, successful or not: a failing scan is retried on the same cadence, not every tick.
     private var lastScanAttempt: Date?
     private let location = CLLocationManager()
+    private let readLink: @Sendable () -> WiFiLink?
+    private let scanNetworks: @Sendable () throws -> [WiFiScannedNetwork]
 
-    override init() {
+    init(readLink: @escaping @Sendable () -> WiFiLink? = { WiFiReader.link() },
+         scanNetworks: @escaping @Sendable () throws -> [WiFiScannedNetwork] = { try WiFiReader.scan() }) {
+        self.readLink = readLink
+        self.scanNetworks = scanNetworks
         authorization = location.authorizationStatus
         super.init()
         location.delegate = self
@@ -186,20 +191,25 @@ final class WiFiModel: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     var canShowNames: Bool { authorization == .authorizedAlways }
 
+    /// Follows the link every two seconds. Scans run as child tasks beside the link reads, so leaving the page
+    /// cancels them with the loop.
     func run() async {
-        Task { await scan() }
-        while !Task.isCancelled {
-            let link = await Task.detached(priority: .utility) { WiFiReader.link() }.value
-            self.link = WiFiLink.settled(link, previous: self.link)
-            if let link, link.isAssociated, link.hasValidSignal {
-                history.append(Double(link.rssi))
-                if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
+        await withDiscardingTaskGroup { group in
+            if lastScanAttempt == nil { group.addTask { await self.scan() } }
+            while !Task.isCancelled {
+                let link = await Task.detached(priority: .utility) { [readLink] in readLink() }.value
+                guard !Task.isCancelled else { return }
+                self.link = WiFiLink.settled(link, previous: self.link)
+                if let link, link.isAssociated, link.hasValidSignal {
+                    history.append(Double(link.rssi))
+                    if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
+                }
+                loaded = true
+                if autoScan, !scanning, Self.autoScanIsDue(lastAttempt: lastScanAttempt, now: Date()) {
+                    group.addTask { await self.scan() }
+                }
+                do { try await Task.sleep(for: Self.interval) } catch { return }
             }
-            loaded = true
-            if autoScan, !scanning, Self.autoScanIsDue(lastAttempt: lastScanAttempt, now: Date()) {
-                Task { await scan() }
-            }
-            try? await Task.sleep(for: Self.interval)
         }
     }
 
@@ -221,8 +231,10 @@ final class WiFiModel: NSObject, ObservableObject, CLLocationManagerDelegate {
         lastScanAttempt = Date()
         defer { scanning = false }
         do {
-            networks = try await Task.detached(priority: .userInitiated) { try WiFiReader.scan() }.value
-                .sorted { $0.observation.rssi > $1.observation.rssi }
+            let found = try await Task.detached(priority: .userInitiated) { [scanNetworks] in try scanNetworks() }.value
+            // A scan cut short by leaving the page has not run; the next visit scans again.
+            guard !Task.isCancelled else { lastScanAttempt = nil; return }
+            networks = found.sorted { $0.observation.rssi > $1.observation.rssi }
             scannedAt = Date()
             scanError = nil
         } catch {
