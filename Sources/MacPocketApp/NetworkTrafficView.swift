@@ -16,6 +16,9 @@ final class NetworkTrafficModel: ObservableObject {
     static let interval: Duration = .seconds(2)
     @Published private(set) var loaded = false
     @Published private(set) var sampling = false
+    /// Bundle paths of the regular apps a group can be quit through, read once per sample instead of once per row
+    /// and redraw.
+    @Published private(set) var quittableAppPaths: Set<String> = []
     private var generation = UUID()
     private var tracker = NetworkTrafficTracker()
     private var rows: [NetworkTrafficRow] = []
@@ -68,6 +71,8 @@ final class NetworkTrafficModel: ObservableObject {
             let named = samples.map { NetworkTrafficSample(pid: $0.pid, name: identities[$0.pid]?.name ?? $0.name,
                                                            bytesIn: $0.bytesIn, bytesOut: $0.bytesOut) }
             rows = tracker.update(named, at: Date())
+            let quittable = Self.quittableAppPaths(NSWorkspace.shared.runningApplications, ownPID: getpid())
+            if quittable != quittableAppPaths { quittableAppPaths = quittable }
             error = nil
             regroup()
         } catch is CancellationError {
@@ -89,12 +94,24 @@ final class NetworkTrafficModel: ObservableObject {
         group.id.hasPrefix("pid:") ? identities[group.rows[0].pid]?.appPath : group.id
     }
 
-    /// The running app a group can be quit through: a regular app whose bundle owns the group.
+    /// Whether the last sample found a running regular app that owns the group.
+    func canQuit(_ group: NetworkTrafficGroup) -> Bool {
+        appPath(of: group).map(quittableAppPaths.contains) ?? false
+    }
+
+    /// The running app a group can be quit through: a regular app whose bundle owns the group. Resolved when the
+    /// person quits, so an app that exited since the last sample is not targeted.
     func runningApp(for group: NetworkTrafficGroup) -> NSRunningApplication? {
         guard let path = appPath(of: group) else { return nil }
-        return NSWorkspace.shared.runningApplications.first {
-            $0.activationPolicy == .regular && $0.bundleURL?.path == path && $0.processIdentifier != getpid()
-        }
+        return NSWorkspace.shared.runningApplications.first { Self.isQuittable($0, ownPID: getpid()) && $0.bundleURL?.path == path }
+    }
+
+    static func quittableAppPaths(_ applications: [NSRunningApplication], ownPID: pid_t) -> Set<String> {
+        Set(applications.lazy.filter { isQuittable($0, ownPID: ownPID) }.compactMap { $0.bundleURL?.path })
+    }
+
+    private static func isQuittable(_ application: NSRunningApplication, ownPID: pid_t) -> Bool {
+        application.activationPolicy == .regular && application.processIdentifier != ownPID
     }
 
     private static func identity(of sample: NetworkTrafficSample) -> ProcessIdentity {
@@ -198,7 +215,7 @@ struct NetworkTrafficView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(visible.enumerated()), id: \.element.id) { index, group in
                             if index > 0 { Divider() }
-                            TrafficGroupRow(group: group, icon: icon(for: group), canQuit: traffic.runningApp(for: group) != nil,
+                            TrafficGroupRow(group: group, icon: icon(for: group), canQuit: traffic.canQuit(group),
                                             isExpanded: expanded.contains(group.id),
                                             toggle: { toggle(group.id) }, quit: { pendingQuit = group })
                         }
@@ -218,7 +235,7 @@ struct NetworkTrafficView: View {
     }
 
     private func icon(for group: NetworkTrafficGroup) -> NSImage? {
-        traffic.appPath(of: group).map { NSWorkspace.shared.icon(forFile: $0) }
+        traffic.appPath(of: group).map { PocketIconCache.icon(for: URL(fileURLWithPath: $0), pointSize: 22) }
     }
 
     private func quit(_ group: NetworkTrafficGroup, force: Bool) {
