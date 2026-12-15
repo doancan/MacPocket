@@ -192,7 +192,7 @@ final class WiFiModel: NSObject, ObservableObject, CLLocationManagerDelegate {
     var canShowNames: Bool { authorization == .authorizedAlways }
 
     /// Follows the link every two seconds while the window is on screen. Scans run as child tasks beside the link
-    /// reads, so leaving the page or hiding the window cancels them with the loop.
+    /// reads: leaving the page or hiding the window ends the loop once a running scan has finished.
     func run(visible: Bool) async {
         guard visible else { return }
         await withDiscardingTaskGroup { group in
@@ -232,9 +232,8 @@ final class WiFiModel: NSObject, ObservableObject, CLLocationManagerDelegate {
         lastScanAttempt = Date()
         defer { scanning = false }
         do {
+            // The radio scan itself cannot be interrupted; a loop that ends waits for it and keeps what it found.
             let found = try await Task.detached(priority: .userInitiated) { [scanNetworks] in try scanNetworks() }.value
-            // A scan cut short by leaving the page has not run; the next visit scans again.
-            guard !Task.isCancelled else { lastScanAttempt = nil; return }
             networks = found.sorted { $0.observation.rssi > $1.observation.rssi }
             scannedAt = Date()
             scanError = nil

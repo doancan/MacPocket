@@ -41,9 +41,10 @@ final class WiFiModelLoopTests: XCTestCase {
         await waitUntil { radio.scans.withLock { $0 } == 1 && radio.reads.withLock { $0 } >= 1 }
         loop.cancel()
         await loop.value
-        // `run` returns only after its scan child: nothing it started is left running.
+        // `run` returns only after its scan child: nothing it started is left running, and what it found is kept,
+        // so a window shown again does not need to scan.
         XCTAssertFalse(wifi.scanning)
-        XCTAssertTrue(wifi.networks.isEmpty, "a scan cut short by leaving is not shown")
+        XCTAssertEqual(wifi.networks.map(\.id), ["aa"])
         let reads = radio.reads.withLock { $0 }
         try? await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(radio.reads.withLock { $0 }, reads, "no link reads after the page is gone")
@@ -69,6 +70,22 @@ final class WiFiModelLoopTests: XCTestCase {
         await waitUntil { radio.reads.withLock { $0 } >= 2 }
         second.cancel()
         await second.value
+        XCTAssertEqual(radio.scans.withLock { $0 }, 1)
+    }
+
+    /// Hiding and showing the window while the first scan runs: the scan finishes and its networks are shown.
+    func testHidingDuringTheFirstScanKeepsItsResult() async {
+        let radio = Radio(scanDuration: .milliseconds(300))
+        let wifi = model(radio)
+        let hidden = Task { await wifi.run(visible: true) }
+        await waitUntil { radio.scans.withLock { $0 } == 1 }
+        hidden.cancel()
+        let shown = Task { await wifi.run(visible: true) }
+        await hidden.value
+        await waitUntil { !wifi.networks.isEmpty }
+        shown.cancel()
+        await shown.value
+        XCTAssertEqual(wifi.networks.map(\.id), ["aa"])
         XCTAssertEqual(radio.scans.withLock { $0 }, 1)
     }
 }
