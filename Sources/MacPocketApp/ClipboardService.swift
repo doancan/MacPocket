@@ -67,6 +67,12 @@ final class ClipboardService: ObservableObject {
         cache.countLimit = 48
         return cache
     }()
+    /// Row thumbnails, decoded off the main thread at `thumbnailPixelSize`; a few KiB each, so a count limit is enough.
+    private let thumbnailCache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 200
+        return cache
+    }()
     private var observers: [NSObjectProtocol] = []
     private lazy var hotKey = PocketGlobalHotKey { [weak self] in self?.togglePanel() }
     private lazy var panel = ClipboardPanelController(service: self)
@@ -230,6 +236,29 @@ final class ClipboardService: ObservableObject {
         guard let data, let image = NSImage(data: data) else { return nil }
         imageCache.setObject(image, forKey: reference.fileName as NSString,
                              cost: max(1, reference.pixelWidth) * max(1, reference.pixelHeight) * 4)
+        return image
+    }
+
+    /// Longest side of a row thumbnail: the rows show 30–34 pt, so 2x is 68 px.
+    nonisolated static let thumbnailPixelSize = ImageThumbnail.maxPixelSize(displayPoints: 34, scale: 2)
+
+    func cachedThumbnail(for reference: ClipboardImageReference) -> NSImage? {
+        thumbnailCache.object(forKey: reference.fileName as NSString)
+    }
+
+    /// A row-sized thumbnail. The file read and the decode happen off the main thread; nil when the image is gone.
+    func thumbnail(for reference: ClipboardImageReference) async -> NSImage? {
+        if let cached = cachedThumbnail(for: reference) { return cached }
+        let name = reference.fileName
+        let inMemory = memoryImages[name]
+        let url = archive.imageURL(name)
+        let decoded = await Task.detached(priority: .utility) { () -> CGImage? in
+            guard let data = inMemory ?? (try? Data(contentsOf: url)) else { return nil }
+            return ImageThumbnail.make(from: data, maxPixelSize: Self.thumbnailPixelSize)
+        }.value
+        guard let decoded, !Task.isCancelled else { return nil }
+        let image = NSImage(cgImage: decoded, size: .zero)
+        thumbnailCache.setObject(image, forKey: name as NSString)
         return image
     }
 
@@ -437,6 +466,7 @@ final class ClipboardService: ObservableObject {
         for name in names {
             memoryImages[name] = nil
             imageCache.removeObject(forKey: name as NSString)
+            thumbnailCache.removeObject(forKey: name as NSString)
         }
         if settings.saveToDisk { archive.deleteImages(names) }
     }
@@ -507,6 +537,7 @@ final class ClipboardService: ObservableObject {
         history = ClipboardHistory()
         memoryImages = [:]
         imageCache.removeAllObjects()
+        thumbnailCache.removeAllObjects()
         do {
             try archiveWriter.eraseAllSynchronously()
             historyNeedsSave = false
