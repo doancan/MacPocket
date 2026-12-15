@@ -79,6 +79,65 @@ final class AIUsageMenuBarImageTests: XCTestCase {
             }
         }
     }
+
+    private func rgb(_ color: NSColor) throws -> (WCAG.RGB, alpha: Double) {
+        let srgb = try XCTUnwrap(color.usingColorSpace(.sRGB))
+        return ((Double(srgb.redComponent), Double(srgb.greenComponent), Double(srgb.blueComponent)), Double(srgb.alphaComponent))
+    }
+
+    /// Every color of the item against the preview bar over each stop of its wallpaper (the bar is translucent).
+    func testItemColorsKeepTheirContrastOnBothBars() throws {
+        var report: [String] = []
+        for dark in [false, true] {
+            let surface = MenuBarSurface(dark: dark), ink = AIUsageMenuBarImage.Ink(dark: dark)
+            let fill = try rgb(NSColor(surface.barFill))
+            for stop in surface.wallpaper {
+                let bar = WCAG.over(fill.0, alpha: fill.alpha, on: try rgb(NSColor(stop)).0)
+                for (name, color, minimum) in [("text", ink.text, 4.5), ("warning", ink.warning, 4.5), ("critical", ink.critical, 4.5)] {
+                    let foreground = try rgb(color)
+                    let ratio = WCAG.ratio(WCAG.over(foreground.0, alpha: foreground.alpha, on: bar), bar)
+                    report.append("\(dark ? "dark" : "light") \(name): \(String(format: "%.2f", ratio)):1")
+                    XCTAssertGreaterThanOrEqual(ratio, minimum, "\(name) on the \(dark ? "dark" : "light") bar")
+                }
+            }
+        }
+        print("CONTRAST\n" + report.joined(separator: "\n"))
+    }
+
+    func testImageDescribesEveryPinnedAccountWithItsQuota() throws {
+        let work = claude("Claude (work)"), main = claude("Claude")
+        let service = service([(main, 20, .ok), (work, 30, .stale(reason: "network"))])
+        let image = try XCTUnwrap(AIUsageMenuBarImage.make(service: service, settings: MenuBarModuleSettings.defaults(for: .aiUsage), dark: false))
+        let description = try XCTUnwrap(image.accessibilityDescription)
+        XCTAssertTrue(description.contains("Claude: ") && description.contains("80%"), description)
+        XCTAssertTrue(description.contains("Claude (work): ") && description.contains("70%"), description)
+        XCTAssertTrue(description.contains(AIUsageText.status(service.snapshot(for: work))), "a stale reading says why: \(description)")
+    }
+
+    func testStatusSymbolMarksOnlyReadingsThatNeedAttention() throws {
+        func width(_ status: FetchStatus) throws -> CGFloat {
+            let image = AIUsageMenuBarImage.make(service: service([(claude("Claude"), 20, status)]),
+                                                 settings: MenuBarModuleSettings.defaults(for: .aiUsage), dark: false)
+            return try XCTUnwrap(image).size.width
+        }
+        let current = try width(.ok)
+        XCTAssertEqual(try width(.rateLimited(until: now.addingTimeInterval(60), wait: 60)), current, "waiting is not a problem")
+        XCTAssertGreaterThan(try width(.stale(reason: "network")), current)
+        XCTAssertGreaterThan(try width(.needsSignIn), current)
+    }
+
+    func testThresholdLevelFollowsTheShareUsed() {
+        var settings = MenuBarModuleSettings.defaults(for: .aiUsage)
+        settings.colorMode = .thresholds
+        func level(_ used: Double) -> MenuBarLevel {
+            let limit = UsageLimit(id: "session", label: "session", percentUsed: used, resetsAt: nil, severity: .normal)
+            return AIUsageMenuBarImage.level(UsageSnapshot(provider: .claude, fetchedAt: now, limits: [limit], status: .ok), settings: settings)
+        }
+        XCTAssertEqual(level(64), .normal)
+        XCTAssertEqual(level(65), .warning)
+        XCTAssertEqual(level(85), .critical)
+        XCTAssertEqual(AIUsageMenuBarImage.level(nil, settings: settings), .normal)
+    }
 }
 
 /// WCAG 2.x relative luminance and contrast.

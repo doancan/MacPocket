@@ -150,36 +150,87 @@ struct AIUsagePaceText {
     }
 }
 
+/// The AI usage item in the menu bar: each pinned account's mark, its label when another account of the same
+/// provider is pinned, its quota and a status symbol when it needs attention. A colored image, so it is drawn for
+/// the bar's light or dark appearance and cannot be recolored afterwards.
 @MainActor
 enum AIUsageMenuBarImage {
+    /// Colors measured against the light and dark bar (`AIUsageMenuBarImageTests`): text keeps 4.5:1, the status
+    /// symbol 3:1. The label shares the quota's color and steps down in size and weight, not in opacity, which
+    /// fades away on the translucent bar.
+    struct Ink {
+        let text: NSColor
+        let warning: NSColor
+        let critical: NSColor
+        let separator: NSColor
+
+        init(dark: Bool) {
+            text = MenuBarSurface(dark: dark).foreground
+            warning = Self.rgb(dark ? 0xFFA23A : 0x9C3D00)
+            critical = Self.rgb(dark ? 0xFF6961 : 0xB3141B)
+            separator = text.withAlphaComponent(0.4)
+        }
+
+        func color(for level: MenuBarLevel) -> NSColor {
+            switch level {
+            case .normal: text
+            case .warning: warning
+            case .critical: critical
+            }
+        }
+
+        private static func rgb(_ hex: UInt32) -> NSColor {
+            NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                    blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        }
+    }
+
     static func make(service: AIUsageService, settings: MenuBarModuleSettings, dark: Bool) -> NSImage? {
         let pinned = service.menuBarAccounts
         guard !pinned.isEmpty, settings.style == .value else { return nil }
         let labels = service.menuBarLabels
+        let ink = Ink(dark: dark)
+        let shown = Array(pinned.prefix(AIUsageService.menuBarAccountLimit))
         let content = HStack(spacing: 6) {
-            ForEach(Array(pinned.prefix(3).enumerated()), id: \.element.id) { index, account in
-                if index > 0 { Text("·").foregroundStyle(.secondary) }
-                AIUsageProviderIcon(provider: account.provider, size: 13)
-                if let label = labels[account.id] {
-                    Text(verbatim: label).font(.system(size: 10)).foregroundStyle(.secondary)
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, account in
+                if index > 0 {
+                    Capsule().fill(Color(nsColor: ink.separator)).frame(width: 1, height: 10)
                 }
                 let snapshot = service.snapshot(for: account)
-                Text(snapshot?.headlineLimit.map { AIUsageService.percent(service.settings.mode.percent($0.percentUsed)) } ?? "—")
-                    .font(.system(size: 11, weight: .medium).monospacedDigit())
-                    .foregroundStyle(textColor(snapshot, settings: settings))
-                if snapshot != nil && snapshot?.status != .ok { Text("!").font(.system(size: 9, weight: .semibold)).foregroundStyle(.orange) }
+                HStack(spacing: 3) {
+                    AIUsageProviderIcon(provider: account.provider, size: 13)
+                    if let label = labels[account.id] {
+                        Text(verbatim: label).font(.system(size: 10))
+                    }
+                    Text(verbatim: snapshot?.headlineLimit.map { AIUsageService.percent(service.settings.mode.percent($0.percentUsed)) } ?? "—")
+                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(Color(nsColor: ink.color(for: level(snapshot, settings: settings))))
+                    if AIUsageText.needsAttention(snapshot) {
+                        Image(systemName: AIUsagePalette.symbol(snapshot)).font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(Color(nsColor: ink.warning))
+                    }
+                }
             }
-            if pinned.count > 3 { Text("+\(pinned.count - 3)").font(.system(size: 10)).foregroundStyle(.secondary) }
-        }.frame(height: 22).padding(.horizontal, 3).fixedSize()
-            .environment(\.colorScheme, dark ? .dark : .light)
+            if pinned.count > shown.count {
+                Text(verbatim: "+\(pinned.count - shown.count)").font(.system(size: 10, weight: .medium).monospacedDigit())
+            }
+        }
+        .foregroundStyle(Color(nsColor: ink.text))
+        .frame(height: 22).padding(.horizontal, 3).fixedSize()
+        .environment(\.colorScheme, dark ? .dark : .light)
         let renderer = ImageRenderer(content: content)
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
         let image = renderer.nsImage
         image?.isTemplate = false
+        image?.accessibilityDescription = service.menuBarImageDescription
         return image
     }
-    private static func textColor(_ snapshot: UsageSnapshot?, settings: MenuBarModuleSettings) -> Color {
-        guard settings.colorMode == .thresholds, let used = snapshot?.headlineLimit?.percentUsed else { return .primary }
-        return used >= (settings.criticalThreshold ?? 85) ? .red : used >= (settings.warningThreshold ?? 65) ? .orange : .primary
+
+    /// The quota's alarm level by the share used, whichever way the quota is shown.
+    static func level(_ snapshot: UsageSnapshot?, settings: MenuBarModuleSettings) -> MenuBarLevel {
+        guard settings.colorMode == .thresholds, let used = snapshot?.headlineLimit?.percentUsed else { return .normal }
+        let defaults = AIUsageSettings()
+        if used >= (settings.criticalThreshold ?? defaults.critical) { return .critical }
+        return used >= (settings.warningThreshold ?? defaults.warning) ? .warning : .normal
     }
 }
