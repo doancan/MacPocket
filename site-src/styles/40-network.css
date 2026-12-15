@@ -5,14 +5,13 @@
 .nw-tone-ok, .nw-hop--ok { --tone: var(--art-safe); }
 .nw-tone-warn, .nw-hop--warn { --tone: var(--art-review); }
 .nw-tone-fail, .nw-hop--fail { --tone: var(--danger); }
-.nw-tone-unknown, .nw-hop--unknown { --tone: var(--art-3); }
+.nw-hop--unknown { --tone: var(--art-3); }
 
 /* A verdict's round icon: the shape (check, exclamation, cross) tells the states apart, not only the colour. */
 .nw-verdict-icon {
   position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
   background: var(--tone); overflow: hidden;
 }
-.nw-tone-unknown.nw-verdict-icon { background: var(--art-2); }
 .nw-verdict-icon svg { position: relative; width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .nw-tone-warn.nw-verdict-icon svg { stroke: #000; }
 
