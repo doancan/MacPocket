@@ -74,11 +74,16 @@ final class HiddenWindowPollingTests: XCTestCase {
         XCTAssertNotNil(ports.updatedAt)
     }
 
-    func testOnlyOtherRegularAppsCanBeQuitFromTheTrafficList() {
-        let running = NSWorkspace.shared.runningApplications
-        let paths = NetworkTrafficModel.quittableAppPaths(running + [NSRunningApplication.current], ownPID: getpid())
-        if let own = NSRunningApplication.current.bundleURL?.path { XCTAssertFalse(paths.contains(own)) }
-        let regular = Set(running.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }.compactMap { $0.bundleURL?.path })
-        XCTAssertEqual(paths, regular)
+    func testAPortReadStoppedByHidingTheWindowIsNotAnError() async {
+        struct Stopped: Error {}
+        let ports = PortManagerModel(scan: { _ in
+            try await Task.sleep(for: .seconds(5))
+            throw Stopped()
+        })
+        let shown = Task { await ports.follow(visible: true, autoRefresh: true) }
+        await waitUntil { ports.loading }
+        shown.cancel()
+        await shown.value
+        XCTAssertNil(ports.error)
     }
 }

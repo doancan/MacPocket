@@ -37,6 +37,8 @@ final class PortManagerModel: ObservableObject {
             error = nil
             updatedAt = Date()
         } catch {
+            // Hiding the window stops a running `lsof`; that is not a failure to show.
+            guard !Task.isCancelled else { return }
             self.error = error.localizedDescription
         }
     }
