@@ -204,39 +204,56 @@ public final class DDCChannel: @unchecked Sendable {
 
     /// Reads a VCP value. Monitors drop the odd transaction, so each read is tried a few times.
     public func get(_ code: VCPCode, attempts: Int = 4) -> (current: UInt16, maximum: UInt16)? {
-        queue.sync {
-            guard let write = Self.write, let read = Self.read else { return nil }
-            for _ in 0..<attempts {
-                var request = DDCPacket.getRequest(code)
-                guard write(service, Self.chipAddress, Self.dataAddress, &request, UInt32(request.count)) == kIOReturnSuccess else {
-                    usleep(20_000)
-                    continue
-                }
-                usleep(50_000) // DDC/CI: the display needs ~40 ms before it can answer
-                var reply = [UInt8](repeating: 0, count: 12)
-                guard read(service, Self.chipAddress, 0, &reply, UInt32(reply.count)) == kIOReturnSuccess else { usleep(20_000); continue }
-                if let value = DDCPacket.parseReply(reply, expecting: code) { return value }
+        queue.sync { readValue(code, attempts: attempts) }
+    }
+
+    /// `get` for async callers (`fetch`): the ~50 ms transaction waits on this channel's own queue, not on a Swift task thread.
+    public func fetch(_ code: VCPCode, attempts: Int = 4) async -> (current: UInt16, maximum: UInt16)? {
+        await BlockingWork.run(on: queue) { self.readValue(code, attempts: attempts) }
+    }
+
+    /// Must run on `queue`.
+    private func readValue(_ code: VCPCode, attempts: Int) -> (current: UInt16, maximum: UInt16)? {
+        guard let write = Self.write, let read = Self.read else { return nil }
+        for _ in 0..<attempts {
+            var request = DDCPacket.getRequest(code)
+            guard write(service, Self.chipAddress, Self.dataAddress, &request, UInt32(request.count)) == kIOReturnSuccess else {
                 usleep(20_000)
+                continue
             }
-            return nil
+            usleep(50_000) // DDC/CI: the display needs ~40 ms before it can answer
+            var reply = [UInt8](repeating: 0, count: 12)
+            guard read(service, Self.chipAddress, 0, &reply, UInt32(reply.count)) == kIOReturnSuccess else { usleep(20_000); continue }
+            if let value = DDCPacket.parseReply(reply, expecting: code) { return value }
+            usleep(20_000)
         }
+        return nil
     }
 
     @discardableResult
     public func set(_ code: VCPCode, value: UInt16, attempts: Int = 2) -> Bool {
-        queue.sync {
-            guard let write = Self.write else { return false }
-            var request = DDCPacket.setRequest(code, value: value)
-            for _ in 0..<attempts {
-                // Some monitors miss the first write after idling; sending it twice is harmless.
-                if write(service, Self.chipAddress, Self.dataAddress, &request, UInt32(request.count)) == kIOReturnSuccess {
-                    usleep(10_000)
-                    return true
-                }
-                usleep(20_000)
+        queue.sync { writeValue(code, value: value, attempts: attempts) }
+    }
+
+    /// `set` for async callers; see `fetch(_:attempts:)`.
+    @discardableResult
+    public func send(_ code: VCPCode, value: UInt16, attempts: Int = 2) async -> Bool {
+        await BlockingWork.run(on: queue) { self.writeValue(code, value: value, attempts: attempts) }
+    }
+
+    /// Must run on `queue`.
+    private func writeValue(_ code: VCPCode, value: UInt16, attempts: Int) -> Bool {
+        guard let write = Self.write else { return false }
+        var request = DDCPacket.setRequest(code, value: value)
+        for _ in 0..<attempts {
+            // Some monitors miss the first write after idling; sending it twice is harmless.
+            if write(service, Self.chipAddress, Self.dataAddress, &request, UInt32(request.count)) == kIOReturnSuccess {
+                usleep(10_000)
+                return true
             }
-            return false
+            usleep(20_000)
         }
+        return false
     }
 }
 

@@ -181,6 +181,7 @@ struct ClipboardPanelView: View {
                 .textFieldStyle(.plain)
                 .font(.title3)
                 .focused($searchFocused)
+                .pocketFocusRing(searchFocused, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             Picker(selection: $state.kind) {
                 Text("Tümü").tag(ClipboardContent.Kind?.none)
                 ForEach(ClipboardContent.Kind.allCases, id: \.self) { kind in
@@ -252,6 +253,28 @@ private struct ClipboardPanelSurface: ViewModifier {
 
 // MARK: - Row
 
+/// The row preview of a clipboard image: a small decode loaded off the main thread, with the kind icon until it arrives.
+struct ClipboardImageThumbnail<Placeholder: View>: View {
+    let reference: ClipboardImageReference
+    @ObservedObject var service: ClipboardService
+    var size: CGFloat?
+    @ViewBuilder var placeholder: Placeholder
+    @State private var loaded: NSImage?
+
+    var body: some View {
+        Group {
+            if let image = loaded ?? service.cachedThumbnail(for: reference) {
+                Image(nsImage: image).resizable().scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            } else {
+                placeholder
+            }
+        }
+        .task(id: reference.fileName) { loaded = await service.thumbnail(for: reference) }
+    }
+}
+
 struct ClipboardItemRow: View {
     let item: ClipboardItem
     @ObservedObject var service: ClipboardService
@@ -299,12 +322,7 @@ struct ClipboardItemRow: View {
     @ViewBuilder private var preview: some View {
         switch item.content {
         case let .image(reference):
-            if let image = service.image(for: reference) {
-                Image(nsImage: image).resizable().scaledToFill()
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            } else {
-                kindIcon
-            }
+            ClipboardImageThumbnail(reference: reference, service: service, size: nil) { kindIcon }
         case let .files(urls):
             PocketAppIcon(url: urls.first, size: 30)
         default:

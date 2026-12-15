@@ -147,14 +147,14 @@ final class MonitorVolumeService: ObservableObject {
         }
         channel = (serviceID, opened)
         // DDC reads block for ~50 ms per attempt: off the main thread.
-        var reading = await Task.detached { (opened.get(.volume), opened.get(.audioMute, attempts: 2)) }.value
+        var reading = (await opened.fetch(.volume), await opened.fetch(.audioMute, attempts: 2))
         guard started, generation == detectionGeneration else { return }
         if reading.0 == nil {
             // Monitors drop the odd burst of transactions (often right after wake or a display change): one
             // more try.
             try? await Task.sleep(for: .seconds(1))
             guard started, generation == detectionGeneration else { return }
-            reading = await Task.detached { (opened.get(.volume), opened.get(.audioMute, attempts: 2)) }.value
+            reading = (await opened.fetch(.volume), await opened.fetch(.audioMute, attempts: 2))
         }
         guard started, generation == detectionGeneration else { return }
         guard let volume = reading.0, volume.maximum > 0 else {
@@ -212,8 +212,8 @@ final class MonitorVolumeService: ObservableObject {
         pendingWrite = Task.detached {
             try? await Task.sleep(for: .milliseconds(40))
             guard !Task.isCancelled else { return }
-            if let mute { channel.set(.audioMute, value: mute) }
-            channel.set(.volume, value: volume)
+            if let mute { await channel.send(.audioMute, value: mute) }
+            await channel.send(.volume, value: volume)
         }
     }
 

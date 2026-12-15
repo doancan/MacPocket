@@ -26,7 +26,7 @@ struct MonitorVolumeCard: View {
                 HStack(spacing: PocketSpacing.m) {
                     PocketMessage("Ses tuşlarını yakalamak için Erişilebilirlik izni gerekir. İzin verdikten sonra MacPocket’e dönmen yeterli.", tone: .warning)
                     Button("İzin ver…") {
-                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                        NSWorkspace.shared.open(OnboardingPermission.accessibility.settingsURL())
                     }
                 }
             }

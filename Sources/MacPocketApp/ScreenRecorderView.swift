@@ -117,9 +117,10 @@ final class ScreenRecorderService: NSObject, ObservableObject {
             self.file = file
             try await stream.startCapture()
             guard output === recording else { return }
-            startedAt = Date()
+            let started = Date()
+            startedAt = started
             message = nil
-            hud.show(startedAt: startedAt!, stop: { [weak self] in Task { await self?.stop() } })
+            hud.show(startedAt: started, stop: { [weak self] in Task { await self?.stop() } })
         } catch {
             self.stream = nil
             output = nil
@@ -252,6 +253,7 @@ private struct RecordingHUDSurface: ViewModifier {
 /// Tools → Ekran Kaydı.
 struct ScreenRecorderView: View {
     @ObservedObject private var service = ScreenRecorderService.shared
+    // The preflight is a cheap in-process check; starting from it avoids flashing the permission banner.
     @State private var captureAllowed = CGPreflightScreenCaptureAccess()
 
     var body: some View {
@@ -271,7 +273,7 @@ struct ScreenRecorderView: View {
                     VStack(alignment: .leading, spacing: PocketSpacing.s) {
                         PocketMessage("Kayıt için Ekran Kaydı izni gerekli. İzin verdikten sonra MacPocket’e dön.", tone: .warning)
                         Button("Ekran Kaydı İznini Aç…") {
-                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+                            NSWorkspace.shared.open(OnboardingPermission.screenRecording.settingsURL())
                         }
                     }
                 }
@@ -332,6 +334,7 @@ struct ScreenRecorderView: View {
             }
         }
         .pocketPage()
+        .onAppear { captureAllowed = CGPreflightScreenCaptureAccess() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             captureAllowed = CGPreflightScreenCaptureAccess()
         }

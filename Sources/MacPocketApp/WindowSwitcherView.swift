@@ -10,8 +10,8 @@ struct WindowSwitcherView: View {
     /// init.
     @State private var model: WindowSwitcherModel?
     @State private var section = Section.settings
-    @State private var accessibility = AXIsProcessTrusted()
-    @State private var screenRecording = WindowPreviewProvider.permitted
+    @State private var accessibility = false
+    @State private var screenRecording = false
     @State private var secureInput = SecureKeyboardInputStatus.read()
 
     private enum Section: String, CaseIterable {
@@ -42,6 +42,8 @@ struct WindowSwitcherView: View {
             let model = model ?? WindowSwitcherModel()
             self.model = model
             model.startObserving()
+            accessibility = AXIsProcessTrusted()
+            screenRecording = WindowPreviewProvider.permitted
         }
         .onDisappear { model?.stopObserving() }
         .task {

@@ -164,7 +164,7 @@ struct ClipboardMenuDetail: View {
             Text("Açıldığında kopyaladığın metin, bağlantı, görsel ve dosyalar burada listelenir.")
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button("Pano geçmişini aç") { service.settings.enabled = true }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.pocketPrimary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, PocketSpacing.m)
@@ -248,13 +248,7 @@ private struct ClipboardMenuRow: View {
     @ViewBuilder private var preview: some View {
         switch item.content {
         case let .image(reference):
-            if let image = service.image(for: reference) {
-                Image(nsImage: image).resizable().scaledToFill()
-                    .frame(width: 30, height: 30)
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            } else {
-                kindIcon
-            }
+            ClipboardImageThumbnail(reference: reference, service: service, size: 30) { kindIcon }
         case let .files(urls):
             PocketAppIcon(url: urls.first, size: 28)
         default:

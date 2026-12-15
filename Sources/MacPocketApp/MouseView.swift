@@ -43,7 +43,7 @@ struct MouseView: View {
     @ObservedObject private var devices = PointerDeviceMonitor.shared
     @ObservedObject private var runtime = PocketModuleRuntime.shared
     @State private var interest = PointerDeviceInterest()
-    @State private var trusted = AXIsProcessTrusted()
+    @State private var trusted = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
@@ -76,7 +76,10 @@ struct MouseView: View {
             }
         }
         .pocketPage()
-        .onAppear { interest.begin() }
+        .onAppear {
+            trusted = AXIsProcessTrusted()
+            interest.begin()
+        }
         .onDisappear { interest.end() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             trusted = AXIsProcessTrusted()

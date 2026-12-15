@@ -8,6 +8,9 @@ public enum OnboardingPermission: String, CaseIterable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
+    /// Opens System Settings itself when a pane address cannot be built.
+    private static let systemSettingsApp = URL(fileURLWithPath: "/System/Applications/System Settings.app")
+
     /// The System Settings pane that holds the switch.
     public func settingsURL(bundleIdentifier: String? = Bundle.main.bundleIdentifier) -> URL {
         let anchor = switch self {
@@ -18,7 +21,7 @@ public enum OnboardingPermission: String, CaseIterable, Identifiable, Sendable {
         case .location: "com.apple.preference.security?Privacy_LocationServices"
         case .notifications: "com.apple.Notifications-Settings.extension" + (bundleIdentifier.map { "?id=\($0)" } ?? "")
         }
-        return URL(string: "x-apple.systempreferences:" + anchor)!
+        return URL(string: "x-apple.systempreferences:" + anchor) ?? Self.systemSettingsApp
     }
 
     /// Panes with an app list that accepts a dragged app bundle; the wizard floats a drag card beside them.

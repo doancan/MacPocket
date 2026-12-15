@@ -267,8 +267,7 @@ final class DisplayBrightnessService: ObservableObject {
             typealias Reading = (current: UInt16, maximum: UInt16)
             var probe: (brightness: Reading?, contrast: Reading?) = (nil, nil)
             if let channel, preference != .software {
-                let readTask = Task.detached { () -> (Reading?, Reading?) in (channel.get(.brightness), channel.get(.contrast, attempts: 2)) }
-                probe = await readTask.value
+                probe = (await channel.fetch(.brightness), await channel.fetch(.contrast, attempts: 2))
             }
             guard moduleRunning, generation == detectionGeneration else { return }
             let hardware = probe.brightness != nil
@@ -381,7 +380,7 @@ final class DisplayBrightnessService: ObservableObject {
         pendingWrites[id] = Task.detached {
             try? await Task.sleep(for: .milliseconds(40))
             guard !Task.isCancelled else { return }
-            channel.set(code, value: value)
+            await channel.send(code, value: value)
         }
     }
 
