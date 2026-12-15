@@ -1,0 +1,8 @@
+# Crops of the app renders for the Developer page (scripts/site/crop-images.sh). Renders are 3x (SiteFeatureScreenshotTests).
+# name	render	x	y	width	height	display width (CSS px; also written at 2x)
+# Toolchain: the tabs, the installed Xcode with its size, the compiler and where each command resolves.
+developer-toolchain-{lang}-{theme}	developer-toolchain-{lang}-{theme}.png	45	245	3210	1540	980
+# Toolchain: the PATH a new shell gets, with a missing folder and a repeat.
+developer-path-{lang}-{theme}	developer-toolchain-{lang}-{theme}.png	45	1780	3210	1150	980
+# Simulators: both runtimes, the booted iPhone with a clean status bar and a screen recording running.
+developer-simulators-{lang}-{theme}	developer-simulators-{lang}-{theme}.png	45	395	3210	880	980

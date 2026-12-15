@@ -457,8 +457,8 @@
       },
       "tint": "#D6457F",
       "blurb": {
-        "en": "Cache storage, simulators and projects",
-        "tr": "Önbellek konumu, simülatörler ve projeler"
+        "en": "Caches, simulators, projects and toolchain",
+        "tr": "Önbellek, simülatörler, projeler, araç zinciri"
       }
     },
     "network": {
