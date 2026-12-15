@@ -5,6 +5,33 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.4.4 — December 15, 2026
+
+### Features
+- **Network:** The Overview tab checks the connection when it opens and shows the Wi-Fi link, addresses, DNS servers, live traffic and outages.
+- **Developer:** A new Toolchain tab shows the installed Xcodes, the selected toolchain and Swift version, and checks the PATH a new shell gets.
+- **Developer:** Simulators take screenshots and screen recordings to the Desktop, switch between light and dark, and set a simulated location.
+- **Developer:** Projects shows each repository's commit email and signing, takes your own folders, and stops a development server from its row.
+
+### Improved
+- **Developer:** Storage Location measures a drive’s write speed once per launch instead of on every visit.
+- **Developer:** Refresh on Simulators shows progress, and an action rereads only the apps of the device it changed.
+- **Accessibility:** AI Usage and Weather text uses the system text styles, and storage, device and quick action colors stay readable in both appearances.
+- **Tools:** Network Traffic, Wi-Fi, Port Manager and disk health readings pause while the window is hidden; settings and permission checks run less often in the background.
+- **Performance:** Monitor brightness and volume, clipboard image thumbnails and the clock popover no longer hold up the app while they work.
+
+### Fixed
+- **AI Usage:** The menu bar item names each account by its own part (“work”, not “Claud”) and stays readable on the dark bar and its preview.
+- **Developer:** A project read cut short is no longer remembered as the project’s state.
+- **Developer:** Projects says once that git is missing instead of marking every repository unreadable.
+- **Developer:** Projects searches a symlinked project folder and says when the search hit its limit or could not read a folder.
+- **Developer:** Searching Projects finds names with I and İ in Turkish too.
+- **Developer:** Storage Location shows only its latest load, so a slower earlier one no longer overwrites it.
+- **Developer:** Storage Location shows a drive plugged in while the page is open.
+- **Developer:** The result of a simulator action stays above the list until you close it; a success clears itself.
+- **Developer:** Simulators and Projects say when an app list, Simulator, an editor or a push payload fails instead of doing nothing.
+- **Language:** Times such as “last week” follow the language chosen in MacPocket instead of the system language.
+
 ## 1.4.3 — December 12, 2026
 
 ### Features

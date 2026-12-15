@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">The latest version is <!--release:version-->1.4.3<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+        <p class="body">The latest version is <!--release:version-->1.4.4<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Versions</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-4-4">1.4.4</a></li>
           <li><a href="#v1-4-3">1.4.3</a></li>
           <li><a href="#v1-4-2">1.4.2</a></li>
           <li><a href="#v1-4-1">1.4.1</a></li>
@@ -148,8 +149,39 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-4-4">
+          <h2>1.4.4 <span class="badge-latest">Latest</span> <time datetime="2026-12-15">December 15, 2026</time></h2>
+          <h3 class="kind-features">Features</h3>
+          <ul>
+            <li><strong>Network:</strong> The Overview tab checks the connection when it opens and shows the Wi-Fi link, addresses, DNS servers, live traffic and outages.</li>
+            <li><strong>Developer:</strong> A new Toolchain tab shows the installed Xcodes, the selected toolchain and Swift version, and checks the PATH a new shell gets.</li>
+            <li><strong>Developer:</strong> Simulators take screenshots and screen recordings to the Desktop, switch between light and dark, and set a simulated location.</li>
+            <li><strong>Developer:</strong> Projects shows each repository's commit email and signing, takes your own folders, and stops a development server from its row.</li>
+          </ul>
+          <h3 class="kind-improved">Improved</h3>
+          <ul>
+            <li><strong>Developer:</strong> Storage Location measures a drive’s write speed once per launch instead of on every visit.</li>
+            <li><strong>Developer:</strong> Refresh on Simulators shows progress, and an action rereads only the apps of the device it changed.</li>
+            <li><strong>Accessibility:</strong> AI Usage and Weather text uses the system text styles, and storage, device and quick action colors stay readable in both appearances.</li>
+            <li><strong>Tools:</strong> Network Traffic, Wi-Fi, Port Manager and disk health readings pause while the window is hidden; settings and permission checks run less often in the background.</li>
+            <li><strong>Performance:</strong> Monitor brightness and volume, clipboard image thumbnails and the clock popover no longer hold up the app while they work.</li>
+          </ul>
+          <h3 class="kind-fixed">Fixed</h3>
+          <ul>
+            <li><strong>AI Usage:</strong> The menu bar item names each account by its own part (“work”, not “Claud”) and stays readable on the dark bar and its preview.</li>
+            <li><strong>Developer:</strong> A project read cut short is no longer remembered as the project’s state.</li>
+            <li><strong>Developer:</strong> Projects says once that git is missing instead of marking every repository unreadable.</li>
+            <li><strong>Developer:</strong> Projects searches a symlinked project folder and says when the search hit its limit or could not read a folder.</li>
+            <li><strong>Developer:</strong> Searching Projects finds names with I and İ in Turkish too.</li>
+            <li><strong>Developer:</strong> Storage Location shows only its latest load, so a slower earlier one no longer overwrites it.</li>
+            <li><strong>Developer:</strong> Storage Location shows a drive plugged in while the page is open.</li>
+            <li><strong>Developer:</strong> The result of a simulator action stays above the list until you close it; a success clears itself.</li>
+            <li><strong>Developer:</strong> Simulators and Projects say when an app list, Simulator, an editor or a push payload fails instead of doing nothing.</li>
+            <li><strong>Language:</strong> Times such as “last week” follow the language chosen in MacPocket instead of the system language.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-4-3">
-          <h2>1.4.3 <span class="badge-latest">Latest</span> <time datetime="2026-12-12">December 12, 2026</time></h2>
+          <h2>1.4.3 <time datetime="2026-12-12">December 12, 2026</time></h2>
           <h3 class="kind-features">Features</h3>
           <ul>
             <li><strong>AI Usage:</strong> A signed-in Google Antigravity account is tracked without setup, with its 5-hour and weekly limits for each model group.</li>
@@ -1302,7 +1334,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.4.3<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.4.4<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Footer">
       <div class="foot__column">
