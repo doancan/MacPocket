@@ -158,7 +158,7 @@ struct DeveloperStorageLocationView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: PocketSpacing.m)
             Button("Seçili Araçları Taşı") { confirmingMove = true }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.pocketPrimary)
                 .disabled(!canMove)
                 .keyboardShortcut(.defaultAction)
         }
