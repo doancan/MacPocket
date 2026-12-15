@@ -7,6 +7,33 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.4.4 — December 15, 2026
+
+### Features
+- **Ağ:** Genel Durum sekmesi açılınca bağlantıyı ölçer; Wi-Fi bağlantısını, adresleri, DNS sunucularını, anlık trafiği ve kesintileri gösterir.
+- **Geliştirici:** Yeni Araç Zinciri sekmesi kurulu Xcode’ları, seçili araç zincirini ve Swift sürümünü gösterir, yeni bir kabuğun PATH’ini denetler.
+- **Geliştirici:** Simülatörler Masaüstü’ne ekran görüntüsü ve ekran kaydı alır, açık ve koyu görünüm arasında geçer, sanal konum ayarlar.
+- **Geliştirici:** Projeler her deponun commit e-postasını ve imzasını gösterir, kendi klasörlerini kabul eder, bir geliştirme sunucusunu kendi satırından durdurur.
+
+### Improved
+- **Geliştirici:** Depolama Yeri bir diskin yazma hızını her ziyarette değil, her açılışta bir kez ölçer.
+- **Geliştirici:** Simülatörler’de Yenile ilerlemeyi gösterir; bir işlem yalnız değiştirdiği aygıtın uygulamalarını yeniden okur.
+- **Erişilebilirlik:** AI Kullanımı ve Hava Durumu yazıları sistem metin stillerini kullanır; depolama, cihaz ve hızlı işlem renkleri açık ve koyu görünümde okunur kalır.
+- **Araçlar:** Ağ Trafiği, Wi-Fi, Port Yöneticisi ve disk sağlığı ölçümleri pencere gizliyken durur; ayar ve izin denetimleri arka planda daha seyrek çalışır.
+- **Performans:** Monitör parlaklığı ve sesi, pano görsel küçük resimleri ve saat açılır penceresi çalışırken uygulamayı bekletmez.
+
+### Fixed
+- **AI Kullanımı:** Menü çubuğu öğesi her hesabı kendi adıyla gösterir (“Claud” yerine “work”), koyu çubukta ve önizlemesinde okunaklı kalır.
+- **Geliştirici:** Yarıda kesilen bir proje okuması artık projenin durumu olarak hatırlanmaz.
+- **Geliştirici:** Projeler, git yoksa her depoyu okunamadı diye işaretlemek yerine bunu bir kez söyler.
+- **Geliştirici:** Projeler sembolik bağlantı olan proje klasörünü arar; arama sınıra ulaştığında ya da bir klasörü okuyamadığında söyler.
+- **Geliştirici:** Projeler araması Türkçede I ve İ içeren adları da bulur.
+- **Geliştirici:** Depolama Yeri yalnız son yüklemesini gösterir; daha yavaş eski bir yükleme artık onun üstüne yazmaz.
+- **Geliştirici:** Depolama Yeri, sayfa açıkken takılan diski gösterir.
+- **Geliştirici:** Bir simülatör işleminin sonucu sen kapatana kadar listenin üstünde kalır; başarı mesajı kendiliğinden kaybolur.
+- **Geliştirici:** Simülatörler ve Projeler; uygulama listesi, Simulator, bir düzenleyici ya da push içeriği başarısız olduğunda bir şey yapmamak yerine bunu söyler.
+- **Dil:** “Geçen hafta” gibi zaman ifadeleri sistem dili yerine MacPocket’te seçilen dili kullanır.
+
 ## 1.4.3 — December 12, 2026
 
 ### Features

@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.4.3<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.4.4<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-4-4">1.4.4</a></li>
           <li><a href="#v1-4-3">1.4.3</a></li>
           <li><a href="#v1-4-2">1.4.2</a></li>
           <li><a href="#v1-4-1">1.4.1</a></li>
@@ -148,8 +149,39 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-4-4">
+          <h2>1.4.4 <span class="badge-latest">En yeni</span> <time datetime="2026-12-15">15 Aralık 2026</time></h2>
+          <h3 class="kind-features">Yeni özellikler</h3>
+          <ul>
+            <li><strong>Ağ:</strong> Genel Durum sekmesi açılınca bağlantıyı ölçer; Wi-Fi bağlantısını, adresleri, DNS sunucularını, anlık trafiği ve kesintileri gösterir.</li>
+            <li><strong>Geliştirici:</strong> Yeni Araç Zinciri sekmesi kurulu Xcode’ları, seçili araç zincirini ve Swift sürümünü gösterir, yeni bir kabuğun PATH’ini denetler.</li>
+            <li><strong>Geliştirici:</strong> Simülatörler Masaüstü’ne ekran görüntüsü ve ekran kaydı alır, açık ve koyu görünüm arasında geçer, sanal konum ayarlar.</li>
+            <li><strong>Geliştirici:</strong> Projeler her deponun commit e-postasını ve imzasını gösterir, kendi klasörlerini kabul eder, bir geliştirme sunucusunu kendi satırından durdurur.</li>
+          </ul>
+          <h3 class="kind-improved">İyileştirmeler</h3>
+          <ul>
+            <li><strong>Geliştirici:</strong> Depolama Yeri bir diskin yazma hızını her ziyarette değil, her açılışta bir kez ölçer.</li>
+            <li><strong>Geliştirici:</strong> Simülatörler’de Yenile ilerlemeyi gösterir; bir işlem yalnız değiştirdiği aygıtın uygulamalarını yeniden okur.</li>
+            <li><strong>Erişilebilirlik:</strong> AI Kullanımı ve Hava Durumu yazıları sistem metin stillerini kullanır; depolama, cihaz ve hızlı işlem renkleri açık ve koyu görünümde okunur kalır.</li>
+            <li><strong>Araçlar:</strong> Ağ Trafiği, Wi-Fi, Port Yöneticisi ve disk sağlığı ölçümleri pencere gizliyken durur; ayar ve izin denetimleri arka planda daha seyrek çalışır.</li>
+            <li><strong>Performans:</strong> Monitör parlaklığı ve sesi, pano görsel küçük resimleri ve saat açılır penceresi çalışırken uygulamayı bekletmez.</li>
+          </ul>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li><strong>AI Kullanımı:</strong> Menü çubuğu öğesi her hesabı kendi adıyla gösterir (“Claud” yerine “work”), koyu çubukta ve önizlemesinde okunaklı kalır.</li>
+            <li><strong>Geliştirici:</strong> Yarıda kesilen bir proje okuması artık projenin durumu olarak hatırlanmaz.</li>
+            <li><strong>Geliştirici:</strong> Projeler, git yoksa her depoyu okunamadı diye işaretlemek yerine bunu bir kez söyler.</li>
+            <li><strong>Geliştirici:</strong> Projeler sembolik bağlantı olan proje klasörünü arar; arama sınıra ulaştığında ya da bir klasörü okuyamadığında söyler.</li>
+            <li><strong>Geliştirici:</strong> Projeler araması Türkçede I ve İ içeren adları da bulur.</li>
+            <li><strong>Geliştirici:</strong> Depolama Yeri yalnız son yüklemesini gösterir; daha yavaş eski bir yükleme artık onun üstüne yazmaz.</li>
+            <li><strong>Geliştirici:</strong> Depolama Yeri, sayfa açıkken takılan diski gösterir.</li>
+            <li><strong>Geliştirici:</strong> Bir simülatör işleminin sonucu sen kapatana kadar listenin üstünde kalır; başarı mesajı kendiliğinden kaybolur.</li>
+            <li><strong>Geliştirici:</strong> Simülatörler ve Projeler; uygulama listesi, Simulator, bir düzenleyici ya da push içeriği başarısız olduğunda bir şey yapmamak yerine bunu söyler.</li>
+            <li><strong>Dil:</strong> “Geçen hafta” gibi zaman ifadeleri sistem dili yerine MacPocket’te seçilen dili kullanır.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-4-3">
-          <h2>1.4.3 <span class="badge-latest">En yeni</span> <time datetime="2026-12-12">12 Aralık 2026</time></h2>
+          <h2>1.4.3 <time datetime="2026-12-12">12 Aralık 2026</time></h2>
           <h3 class="kind-features">Yeni özellikler</h3>
           <ul>
             <li><strong>AI Kullanımı:</strong> Giriş yapılmış Google Antigravity hesabı kurulum gerekmeden izlenir; her model grubunun 5 saatlik ve haftalık limitleri gösterilir.</li>
@@ -1302,7 +1334,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.4.3<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.4.4<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">
