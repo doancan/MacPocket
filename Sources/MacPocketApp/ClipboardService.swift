@@ -256,10 +256,11 @@ final class ClipboardService: ObservableObject {
             guard let data = inMemory ?? (try? Data(contentsOf: url)) else { return nil }
             return ImageThumbnail.make(from: data, maxPixelSize: Self.thumbnailPixelSize)
         }.value
-        guard let decoded, !Task.isCancelled else { return nil }
+        guard let decoded else { return nil }
+        // Cached even when the row that asked went away while scrolling, so the next row does not decode it again.
         let image = NSImage(cgImage: decoded, size: .zero)
         thumbnailCache.setObject(image, forKey: name as NSString)
-        return image
+        return Task.isCancelled ? nil : image
     }
 
     // MARK: Using items
