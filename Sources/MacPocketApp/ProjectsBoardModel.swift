@@ -36,7 +36,10 @@ final class ProjectsBoardModel {
     var notice: String?
 
     private let scanner: GitProjectScanner
-    private let findRepositories: @Sendable () async -> GitRepositorySearchResult
+    /// Folders the person added to the search, and how each reads on disk now.
+    private(set) var customRoots: [ProjectRoot] = []
+    private let findRepositories: @Sendable ([String]) async -> GitRepositorySearchResult
+    private let defaults: UserDefaults
     /// Build-folder sizes come from Disk Temizleyici's last scan; nothing is measured again here.
     private let footprints: @MainActor () -> [SystemDataProjectFootprint]
     private let scanServers: @Sendable () async throws(LocalServerScanError) -> LocalServerScan
@@ -44,20 +47,58 @@ final class ProjectsBoardModel {
     private var serverGeneration = 0
 
     init(scanner: GitProjectScanner = GitProjectScanner(),
-         findRepositories: @escaping @Sendable () async -> GitRepositorySearchResult = ProjectsBoardModel.searchProjectFolders,
+         findRepositories: @escaping @Sendable ([String]) async -> GitRepositorySearchResult = ProjectsBoardModel.searchProjectFolders,
          footprints: @escaping @MainActor () -> [SystemDataProjectFootprint] = { SystemDataViewModel.shared.projects },
          scanServers: @escaping @Sendable () async throws(LocalServerScanError) -> LocalServerScan = { () async throws(LocalServerScanError) in
              try await LocalServers.scan(includeUDP: false)
-         }) {
+         },
+         defaults: UserDefaults = .standard) {
         self.scanner = scanner
+        self.defaults = defaults
         self.findRepositories = findRepositories
         self.footprints = footprints
         self.scanServers = scanServers
     }
 
-    /// The usual project folders in the home folder, and those of external drives when Disk Temizleyici may look there.
-    nonisolated static let searchProjectFolders: @Sendable () async -> GitRepositorySearchResult = {
-        await Task.detached(priority: .utility) { GitRepositorySearch.projectFolders() }.value
+    /// The usual project folders in the home folder, those of external drives when Disk Temizleyici may look there,
+    /// and the folders the person added.
+    nonisolated static let searchProjectFolders: @Sendable ([String]) async -> GitRepositorySearchResult = { customRoots in
+        await Task.detached(priority: .utility) { GitRepositorySearch.projectFolders(customRoots: customRoots) }.value
+    }
+
+    struct ProjectRoot: Identifiable, Equatable {
+        let path: String
+        let state: GitSearchRootState
+        var id: String { path }
+    }
+
+    static let customRootsKey = "MacPocket.developer.projects.customRoots"
+
+    private var savedRoots: [String] { defaults.stringArray(forKey: Self.customRootsKey) ?? [] }
+
+    /// Adds a folder to the search and searches again.
+    func addRoot(_ path: String) async {
+        let roots = GitRepositorySearch.adding(path, to: savedRoots)
+        guard roots != savedRoots else { return }
+        defaults.set(roots, forKey: Self.customRootsKey)
+        await load()
+    }
+
+    /// Takes a folder out of the search; its repositories leave the list after the next search.
+    func removeRoot(_ path: String) async {
+        defaults.set(GitRepositorySearch.removing(path, from: savedRoots), forKey: Self.customRootsKey)
+        await load()
+    }
+
+    func chooseRoot() async {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = String(localized: "Ekle")
+        panel.message = String(localized: "Git projelerinin bulunduğu bir klasör seç.")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        await addRoot(url.path)
     }
 
     func load(force: Bool = false) async {
@@ -73,11 +114,14 @@ final class ProjectsBoardModel {
             return
         }
         await SystemDataViewModel.shared.restoreLastReport()
-        let search = await findRepositories()
+        let roots = savedRoots
+        let states = await Task.detached(priority: .utility) { roots.map { ProjectRoot(path: $0, state: GitSearchRootState.of($0)) } }.value
+        let search = await findRepositories(roots)
         let paths = search.repositories
         let scanned = await scanner.scan(paths, force: force)
         guard current == generation, !Task.isCancelled else { return }
         results = scanned.sorted(by: Self.order)
+        customRoots = states
         searchTruncated = search.truncated
         unreadableRoots = search.unreadableRoots
         buildBytes = Self.buildBytes(of: paths, footprints: footprints())

@@ -505,7 +505,7 @@ final class SiteDeveloperShotTests: SiteFeatureShotCase {
             LocalServer(owner: PortOwner(pid: 42, command: "ollama", sockets: [ListeningSocket(transport: .tcp, address: "127.0.0.1", port: 11434, isIPv6: false)]),
                         workingDirectory: nil, kind: .ollama),
         ]
-        let model = ProjectsBoardModel(scanner: GitProjectScanner(runner: SiteGit()), findRepositories: { GitRepositorySearchResult(repositories: paths) }, footprints: { footprints },
+        let model = ProjectsBoardModel(scanner: GitProjectScanner(runner: SiteGit()), findRepositories: { _ in GitRepositorySearchResult(repositories: paths) }, footprints: { footprints },
                                        scanServers: { LocalServerScan(servers: servers, lanAddress: "192.168.1.24") })
         await model.load()
         try page("developer-projects", page: .developer, height: 600) {

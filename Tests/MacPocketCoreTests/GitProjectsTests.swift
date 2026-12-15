@@ -346,6 +346,19 @@ struct GitRepositoryFinderTests {
         #expect(found.repositories == [elsewhere.appendingPathComponent("App").path])
     }
 
+    @Test func addedFoldersAreKeptOnceHoweverTheyAreWritten() {
+        let home = NSHomeDirectory()
+        var roots = GitRepositorySearch.adding("~/Work/", to: [])
+        #expect(roots == [home + "/Work"])
+        roots = GitRepositorySearch.adding(home + "/Other/../Work", to: roots)
+        #expect(roots == [home + "/Work"])
+        roots = GitRepositorySearch.adding("/Volumes/Ş Disk/Code", to: roots)
+        #expect(roots == [home + "/Work", "/Volumes/Ş Disk/Code"])
+        #expect(GitRepositorySearch.adding("relative/path", to: roots) == roots)
+        #expect(GitRepositorySearch.adding("/", to: roots) == roots, "the whole disk is not a project folder")
+        #expect(GitRepositorySearch.removing("/Volumes/Ş Disk/Code/", from: roots) == [home + "/Work"])
+    }
+
     @Test func aRootThatCannotBeListedIsReported() throws {
         let fm = FileManager.default
         let home = fm.temporaryDirectory.appendingPathComponent("locked-\(UUID().uuidString)")

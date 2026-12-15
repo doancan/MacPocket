@@ -7,9 +7,62 @@ struct DeveloperProjectsActions: View {
     let model: ProjectsBoardModel
 
     var body: some View {
-        Button { Task { await model.load(force: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
-            .disabled(model.reading)
-            .keyboardShortcut("r", modifiers: .command)
+        HStack(spacing: PocketSpacing.s) {
+            ProjectRootsMenu(model: model)
+            Button { Task { await model.load(force: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
+                .disabled(model.reading)
+                .keyboardShortcut("r", modifiers: .command)
+        }
+    }
+}
+
+/// The folders the person added to the search: each with how it reads now, a way to add one and to take one out.
+private struct ProjectRootsMenu: View {
+    let model: ProjectsBoardModel
+
+    var body: some View {
+        Menu {
+            Button("Klasör Ekle…", systemImage: "folder.badge.plus") { Task { await model.chooseRoot() } }
+            if !model.customRoots.isEmpty {
+                Section("Eklediğin klasörler") {
+                    ForEach(model.customRoots) { root in
+                        Menu {
+                            Button("Finder’da Göster", systemImage: "folder") {
+                                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: root.path)])
+                            }
+                            .disabled(root.state == .missing)
+                            Button("Aramadan Çıkar", systemImage: "minus.circle") { Task { await model.removeRoot(root.path) } }
+                        } label: {
+                            Label(title(of: root), systemImage: symbol(of: root.state))
+                        }
+                    }
+                }
+            }
+        } label: {
+            Label("Klasörler", systemImage: "folder.badge.gearshape")
+        }
+        .fixedSize()
+        .disabled(model.reading)
+        .help("Aramaya kendi proje klasörlerini ekle")
+    }
+
+    private func title(of root: ProjectsBoardModel.ProjectRoot) -> String {
+        let path = (root.path as NSString).abbreviatingWithTildeInPath
+        return switch root.state {
+        case .readable(let resolved?): String(localized: "\(path) → \((resolved as NSString).abbreviatingWithTildeInPath)")
+        case .readable: path
+        case .missing: String(localized: "\(path) (bulunamadı)")
+        case .notAFolder: String(localized: "\(path) (klasör değil)")
+        case .unreadable: String(localized: "\(path) (izin yok)")
+        }
+    }
+
+    private func symbol(of state: GitSearchRootState) -> String {
+        switch state {
+        case .readable(let resolved): resolved == nil ? "folder" : "arrow.turn.up.right"
+        case .missing, .notAFolder: "questionmark.folder"
+        case .unreadable: "lock"
+        }
     }
 }
 
@@ -39,7 +92,9 @@ struct DeveloperProjectsView: View {
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
                 searchNotes
                 PocketEmptyState(title: "Git projesi bulunamadı", systemImage: "folder.badge.questionmark",
-                                 detail: "Ev klasöründeki Developer, Projects, Code, src ve benzeri klasörlerde arandı.")
+                                 detail: "Ev klasöründeki Developer, Projects, Code, src ve benzeri klasörlerde arandı. Projelerin başka bir yerdeyse klasörünü ekle.") {
+                    Button("Klasör Ekle…") { Task { await model.chooseRoot() } }
+                }
             }
         case .loaded:
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
@@ -59,6 +114,12 @@ struct DeveloperProjectsView: View {
         if model.searchTruncated {
             PocketMessage(String(localized: "Arama sınıra ulaştı; ilk \(ProjectsBoardModel.repositoryLimit) depo gösteriliyor. Bazı projeler listede olmayabilir."),
                           tone: .neutral)
+        }
+        let lost = model.customRoots.filter { $0.state == .missing || $0.state == .notAFolder }
+        if !lost.isEmpty {
+            let folders = lost.map { ($0.path as NSString).abbreviatingWithTildeInPath }.formatted(.list(type: .and))
+            PocketMessage(String(localized: "Eklediğin klasörler bulunamadı: \(folders). Disk takılı değilse tak; artık yoksa Klasörler menüsünden çıkar."),
+                          tone: .warning)
         }
         if !model.unreadableRoots.isEmpty {
             let folders = model.unreadableRoots.map { ($0 as NSString).abbreviatingWithTildeInPath }.formatted(.list(type: .and))

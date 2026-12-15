@@ -258,6 +258,24 @@ public enum GitRepositorySearch {
     /// The most repositories one search lists.
     public static let repositoryLimit = SystemDataProjectFinder.maximumRepositories
 
+    /// The folders the person added, as absolute paths without a trailing slash; one already listed is not added
+    /// again, also when written differently (`~/x`, `/a/../x`).
+    public static func adding(_ folder: String, to roots: [String]) -> [String] {
+        let path = normalized(folder)
+        guard path.hasPrefix("/"), path != "/", !roots.contains(where: { normalized($0) == path }) else { return roots }
+        return roots + [path]
+    }
+
+    public static func removing(_ folder: String, from roots: [String]) -> [String] {
+        let path = normalized(folder)
+        return roots.filter { normalized($0) != path }
+    }
+
+    static func normalized(_ path: String) -> String {
+        let standard = ((path as NSString).expandingTildeInPath as NSString).standardizingPath
+        return standard.count > 1 && standard.hasSuffix("/") ? String(standard.dropLast()) : standard
+    }
+
     public static func projectFolders(home: URL = FileManager.default.homeDirectoryForCurrentUser, customRoots: [String] = [],
                                       defaults: UserDefaults = .standard) -> GitRepositorySearchResult {
         let volumes = SystemDataExternalVolumes.isEnabled(defaults) ? SystemDataExternalVolumes.eligibleVolumeURLs() : []

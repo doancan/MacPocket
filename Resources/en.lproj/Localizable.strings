@@ -6470,7 +6470,6 @@
 "Build %@" = "Build %@";
 "Dal %@, %lld önde, %lld geride" = "Branch %@, %lld ahead, %lld behind";
 "Düzenleyicide Aç" = "Open in Editor";
-"Ev klasöründeki Developer, Projects, Code, src ve benzeri klasörlerde arandı." = "Searched Developer, Projects, Code, src and similar folders in your home folder.";
 "Eşleşen proje yok" = "No Matching Projects";
 "Finder’da, terminalde ya da düzenleyicide aç" = "Open in Finder, a terminal or an editor";
 "Git projesi bulunamadı" = "No Git Projects Found";
@@ -6791,3 +6790,12 @@
 "Commit’ler bu e-postayla yapılır; imzalanmaz." = "Commits are made with this email and aren’t signed.";
 "Commit kimliği %@, imzalı" = "Commit identity %@, signed";
 "Commit kimliği %@, imzasız" = "Commit identity %@, not signed";
+"Ev klasöründeki Developer, Projects, Code, src ve benzeri klasörlerde arandı. Projelerin başka bir yerdeyse klasörünü ekle." = "Searched Developer, Projects, Code, src and similar folders in your home folder. If your projects are elsewhere, add their folder.";
+"Eklediğin klasörler" = "Folders you added";
+"Aramadan Çıkar" = "Remove from Search";
+"Aramaya kendi proje klasörlerini ekle" = "Add your own project folders to the search";
+"%@ (bulunamadı)" = "%@ (not found)";
+"%@ (klasör değil)" = "%@ (not a folder)";
+"%@ (izin yok)" = "%@ (no permission)";
+"Eklediğin klasörler bulunamadı: %@. Disk takılı değilse tak; artık yoksa Klasörler menüsünden çıkar." = "Folders you added weren’t found: %@. Connect the drive if it’s unplugged, or remove them from the Folders menu.";
+"Git projelerinin bulunduğu bir klasör seç." = "Choose a folder that holds git projects.";
