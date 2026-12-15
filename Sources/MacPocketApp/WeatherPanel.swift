@@ -65,7 +65,7 @@ struct WeatherDetail: View {
                 } else { Text("Hava Durumu").font(.headline).accessibilityAddTraits(.isHeader) }
                 Spacer(minLength: PocketSpacing.s)
                 Button { settings = true } label: {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 14)).frame(width: 28, height: 28)
+                    Image(systemName: "slider.horizontal.3").pocketScaledFont(size: 14, relativeTo: .body).frame(width: 28, height: 28)
                 }.buttonStyle(.plain).foregroundStyle(.secondary)
                     .help("Hava Durumu Ayarları").accessibilityLabel("Hava Durumu Ayarları").weatherAuditTarget("weather.settings")
             }
@@ -91,7 +91,7 @@ struct WeatherDetail: View {
             }
         } else if service.location == nil {
             emptyState("Konumunu seç", message: String(localized: "Şehir veya ilçe ekleyerek hava durumunu menü çubuğundan takip et."), symbol: "mappin.and.ellipse") {
-                Button("Konum Seç") { settings = true }.buttonStyle(.borderedProminent).controlSize(.small).weatherAuditTarget("weather.choose-location")
+                Button("Konum Seç") { settings = true }.buttonStyle(.pocketPrimary).controlSize(.small).weatherAuditTarget("weather.choose-location")
             }
         } else if service.loading {
             VStack(spacing: PocketSpacing.m) {
@@ -101,7 +101,7 @@ struct WeatherDetail: View {
             }.frame(maxWidth: .infinity).padding(.vertical, PocketSpacing.xxl).weatherAuditTarget("weather.loading")
         } else if service.activeSource.requiresAPIKey && !service.configuredKeys.contains(service.activeSource) {
             emptyState("Kaynağı bağla", message: String(localized: "\(service.activeSource.localizedTitle) için kendi ücretsiz API anahtarını ekle veya anahtarsız bir kaynak seç."), symbol: "key") {
-                Button("API Anahtarı Ekle") { settings = true }.buttonStyle(.borderedProminent).controlSize(.small).weatherAuditTarget("weather.connect")
+                Button("API Anahtarı Ekle") { settings = true }.buttonStyle(.pocketPrimary).controlSize(.small).weatherAuditTarget("weather.connect")
             }
         } else {
             emptyState("Hava durumu alınamadı", message: service.error ?? String(localized: "Başka bir kaynak seçebilir veya daha sonra yeniden deneyebilirsin."), symbol: "cloud.slash") {
@@ -115,8 +115,8 @@ struct WeatherDetail: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 1) {
                     Text(snapshot.current.temperature.map { MenuBarFormatter.number($0, fractionDigits: 0) } ?? "—")
-                        .font(.system(size: 58, weight: .light, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
-                    Text(verbatim: "°C").font(.system(size: 22, weight: .light)).foregroundStyle(.secondary)
+                        .pocketScaledFont(size: 58, weight: .light, design: .rounded, relativeTo: .largeTitle).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                    Text(verbatim: "°C").font(.title.weight(.light)).foregroundStyle(.secondary)
                 }.accessibilityElement(children: .ignore).accessibilityLabel("Sıcaklık: \(temperature(snapshot.current.temperature)) Celsius")
                 Text(verbatim: snapshot.current.conditions ?? snapshot.current.icon?.name ?? "—")
                     .font(.callout.weight(.medium)).foregroundStyle(.secondary)
@@ -140,8 +140,8 @@ struct WeatherDetail: View {
     }
     private func metric(_ title: LocalizedStringKey, symbol: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-            Label(title, systemImage: symbol).font(.system(size: 10)).foregroundStyle(.secondary).labelStyle(.titleOnly)
-            Text(verbatim: value).font(.system(size: 12, weight: .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+            Label(title, systemImage: symbol).font(.caption).foregroundStyle(.secondary).labelStyle(.titleOnly)
+            Text(verbatim: value).font(.callout.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
         }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
     private func hourly(_ hours: [WeatherHour], snapshot: WeatherSnapshot) -> some View {
@@ -163,15 +163,15 @@ struct WeatherDetail: View {
                             ForEach(Array(hours.enumerated()), id: \.element.id) { index, hour in
                                 Button { selectedHourID = hour.id } label: {
                                     VStack(spacing: 6) {
-                                        Text(date(hour.time, snapshot: snapshot, pattern: "HH")).font(.caption2).foregroundStyle(.secondary)
+                                        Text(WeatherDateText.hour(hour.time, in: snapshot.timeZone)).font(.caption2).foregroundStyle(.secondary)
                                         WeatherConditionSymbol(symbol: hour.symbol, size: 17).frame(height: 20)
-                                        Text(temperature(hour.temperature)).font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                                        Text(temperature(hour.temperature)).font(.callout.weight(.semibold)).monospacedDigit()
                                     }.frame(width: 42).padding(.vertical, 6)
                                         .background(selectedHourID == hour.id ? Color.accentColor.opacity(0.13) : index == 0 ? Color.primary.opacity(0.045) : .clear,
                                                     in: RoundedRectangle(cornerRadius: PocketRadius.small))
                                         .contentShape(RoundedRectangle(cornerRadius: PocketRadius.small))
                                 }.buttonStyle(.plain).id(hour.id)
-                                    .accessibilityLabel(date(hour.time, snapshot: snapshot, pattern: "EEE d MMM, HH:mm"))
+                                    .accessibilityLabel(WeatherDateText.dayAndTime(hour.time, in: snapshot.timeZone))
                                     .accessibilityValue(temperature(hour.temperature) + "C")
                                     .accessibilityAddTraits(selectedHourID == hour.id ? .isSelected : [])
                                     .help("Saatin Tahminini Göster").weatherAuditTarget("weather.hour." + String(hour.id))
@@ -206,12 +206,12 @@ struct WeatherDetail: View {
             Text("Günlük Tahmin").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             ForEach(days) { day in
                 HStack(spacing: PocketSpacing.s) {
-                    Text(dayName(day, snapshot: snapshot)).font(.system(size: 12, weight: .medium)).frame(width: 42, alignment: .leading)
+                    Text(dayName(day, snapshot: snapshot)).font(.callout.weight(.medium)).frame(width: 42, alignment: .leading)
                     WeatherConditionSymbol(symbol: day.icon?.symbol ?? "thermometer.medium", size: 14).frame(width: 24)
                     Text(temperature(day.low)).foregroundStyle(.secondary).frame(width: 30, alignment: .trailing)
                     WeatherTemperatureRange(low: day.low, high: day.high, minimum: minimum, maximum: maximum)
                     Text(temperature(day.high)).frame(width: 30, alignment: .trailing)
-                }.font(.system(size: 12)).monospacedDigit().frame(height: 23).accessibilityElement(children: .combine)
+                }.font(.callout).monospacedDigit().frame(height: 23).accessibilityElement(children: .combine)
             }
             if [.metNorway, .openWeather].contains(service.activeSource) {
                 Text("Aralıklar tahmin örneklerinden hesaplanır.").font(.caption2).foregroundStyle(.secondary)
@@ -247,7 +247,7 @@ struct WeatherDetail: View {
             DeadlineRefreshView(deadline: service.nextRefreshAt) { date in
                 Button { service.refresh(manual: true) } label: {
                     if service.loading { ProgressView().controlSize(.mini).frame(width: 28, height: 28) }
-                    else { Image(systemName: "arrow.clockwise").font(.system(size: 13)).frame(width: 28, height: 28) }
+                    else { Image(systemName: "arrow.clockwise").font(.body).frame(width: 28, height: 28) }
                 }.buttonStyle(.plain).disabled(!service.canRefresh(at: date)).accessibilityLabel("Yenile")
                     .help(service.activeSource == .metNorway ? String(localized: "Üç saatte bir otomatik yenilenir.") : String(localized: "Saatte bir otomatik yenilenir."))
             }
@@ -255,24 +255,55 @@ struct WeatherDetail: View {
     }
     private func emptyState<Actions: View>(_ title: LocalizedStringKey, message: String, symbol: String, @ViewBuilder actions: () -> Actions) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: symbol).font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
             Text(title).font(.headline)
             Text(message).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             actions()
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, PocketSpacing.xl)
     }
     private func temperature(_ value: Double?) -> String { value.map { MenuBarFormatter.number($0, fractionDigits: 0) + "°" } ?? "—" }
-    private func date(_ timestamp: Double, snapshot: WeatherSnapshot, pattern: String) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = pocketLocale
-        formatter.timeZone = snapshot.timeZone
-        formatter.dateFormat = pattern
-        return formatter.string(from: Date(timeIntervalSince1970: timestamp))
-    }
     private func dayName(_ day: WeatherDay, snapshot: WeatherSnapshot) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = snapshot.timeZone
-        return calendar.isDate(Date(timeIntervalSince1970: day.start), inSameDayAs: Date()) ? String(localized: "Bugün") : date(day.start, snapshot: snapshot, pattern: "EEE")
+        return calendar.isDate(Date(timeIntervalSince1970: day.start), inSameDayAs: Date()) ? String(localized: "Bugün") : WeatherDateText.weekday(day.start, in: snapshot.timeZone)
+    }
+}
+
+/// Forecast times in the forecast location's time zone, always 24-hour. Format styles rather than a new
+/// `DateFormatter` for every hour and day row: Foundation keeps the formatter behind a style.
+enum WeatherDateText {
+    /// "14"
+    static func hour(_ timestamp: Double, in timeZone: TimeZone, locale: Locale = pocketLocale) -> String {
+        format(timestamp, "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))", timeZone: timeZone, locale: locale)
+    }
+
+    /// "14:00"
+    static func time(_ timestamp: Double, in timeZone: TimeZone, locale: Locale = pocketLocale) -> String {
+        format(timestamp, "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+               timeZone: timeZone, locale: locale)
+    }
+
+    /// "Pzt"
+    static func weekday(_ timestamp: Double, in timeZone: TimeZone, locale: Locale = pocketLocale) -> String {
+        format(timestamp, "\(weekday: .abbreviated)", timeZone: timeZone, locale: locale)
+    }
+
+    /// "Pazartesi 15 Aralık"
+    static func day(_ timestamp: Double, in timeZone: TimeZone, locale: Locale = pocketLocale) -> String {
+        format(timestamp, "\(weekday: .wide) \(day: .defaultDigits) \(month: .wide)", timeZone: timeZone, locale: locale)
+    }
+
+    /// "Pzt 15 Ara, 14:00"
+    static func dayAndTime(_ timestamp: Double, in timeZone: TimeZone, locale: Locale = pocketLocale) -> String {
+        format(timestamp, "\(weekday: .abbreviated) \(day: .defaultDigits) \(month: .abbreviated), \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+               timeZone: timeZone, locale: locale)
+    }
+
+    private static func format(_ timestamp: Double, _ format: Date.FormatString, timeZone: TimeZone, locale: Locale) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return Date(timeIntervalSince1970: timestamp)
+            .formatted(Date.VerbatimFormatStyle(format: format, locale: locale, timeZone: timeZone, calendar: calendar))
     }
 }
 
@@ -297,7 +328,7 @@ struct WeatherConditionSymbol: View {
     var body: some View {
         Image(systemName: symbol).symbolRenderingMode(.palette)
             .foregroundStyle(symbol.contains("cloud") ? Color.primary.opacity(0.6) : accent, accent)
-            .font(.system(size: size, weight: .regular)).accessibilityHidden(true)
+            .pocketScaledFont(size: size, relativeTo: .body).accessibilityHidden(true)
     }
 }
 

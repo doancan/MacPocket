@@ -15,12 +15,12 @@ struct WeatherHourDetailView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
             VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                Text(date("EEEE d MMMM")).font(.caption).foregroundStyle(.secondary)
+                Text(WeatherDateText.day(hour.time, in: snapshot.timeZone)).font(.caption).foregroundStyle(.secondary)
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                        Text(date("HH:mm")).font(.title2.weight(.semibold)).monospacedDigit()
+                        Text(WeatherDateText.time(hour.time, in: snapshot.timeZone)).font(.title2.weight(.semibold)).monospacedDigit()
                         Text(hour.temperature.map { MenuBarFormatter.number($0, fractionDigits: 0) + "°C" } ?? "—")
-                            .font(.system(size: 38, weight: .light, design: .rounded)).monospacedDigit()
+                            .pocketScaledFont(size: 38, weight: .light, design: .rounded, relativeTo: .largeTitle).monospacedDigit()
                     }
                     Spacer()
                     WeatherConditionSymbol(symbol: hour.symbol, size: 42)
@@ -91,12 +91,5 @@ struct WeatherHourDetailView: View {
                      String(localized: "Güney"), String(localized: "Güneybatı"), String(localized: "Batı"), String(localized: "Kuzeybatı")]
         let index = Int((degrees.truncatingRemainder(dividingBy: 360) + 22.5) / 45) % 8
         return MenuBarFormatter.number(degrees, fractionDigits: 0) + "° · " + names[index]
-    }
-    private func date(_ pattern: String) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = pocketLocale
-        formatter.timeZone = snapshot.timeZone
-        formatter.dateFormat = pattern
-        return formatter.string(from: Date(timeIntervalSince1970: hour.time))
     }
 }

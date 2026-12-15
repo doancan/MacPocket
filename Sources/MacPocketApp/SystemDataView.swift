@@ -734,7 +734,7 @@ private struct SystemDataHistoryTab: View {
                     if model.growthAlerts.isEmpty { Text("Olağandışı büyüyen bir grup yok.").foregroundStyle(Color.readableSecondary) }
                 }
                 section("Sildiklerin") {
-                    ForEach(Array(model.history.deletions.suffix(20).reversed().enumerated()), id: \.offset) { _, deletion in
+                    ForEach(model.history.deletions.suffix(20).reversed()) { deletion in
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                                 Text(verbatim: deletion.title)

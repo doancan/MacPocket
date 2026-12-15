@@ -367,7 +367,7 @@ extension QuickAction {
         case .lockScreen: Color(hex: 0x5F6B7E)
         case .sleepDisplay: PocketTheme.brand
         case .sleepMac: Color(hex: 0x5B4BFF)
-        case .toggleDarkMode: Color(hex: 0x2C2C34)
+        case .toggleDarkMode: Color(light: 0x2C2C34, dark: 0x77777F)
         case .toggleDesktopIcons: Color(hex: 0x00A6C8)
         case .ejectDisks: PocketTheme.disk
         case .emptyTrash: Color(hex: 0xF2545B)

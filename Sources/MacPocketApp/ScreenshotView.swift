@@ -109,14 +109,14 @@ struct ScreenshotView: View {
         .padding(PocketSpacing.l)
         .background {
             ZStack {
-                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(PocketTheme.panel)
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous).fill(PocketTheme.panel)
+                RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous)
                     .fill(RadialGradient(colors: [Color.blue.opacity(0.13), .clear], center: .topLeading, startRadius: 0, endRadius: 420))
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous)
                     .fill(RadialGradient(colors: [Color.purple.opacity(0.10), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 380))
             }
         }
-        .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(PocketTheme.line) }
+        .overlay { RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous).strokeBorder(PocketTheme.line) }
     }
 
     // MARK: Settings
@@ -260,7 +260,7 @@ private struct CaptureModeTile: View {
                         .font(.system(size: 22, weight: .medium))
                         .foregroundStyle(primary ? Color.accentColor : .primary)
                         .frame(width: 48, height: 48)
-                        .background(PocketTheme.panel, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        .background(PocketTheme.panel, in: RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
                         .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
                     Text(mode.localizedTitle).font(.callout.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 }
@@ -289,12 +289,12 @@ private struct CaptureModeTile: View {
         .padding(.horizontal, PocketSpacing.s)
         .frame(maxWidth: .infinity)
         .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous)
                 .fill(primary ? AnyShapeStyle(LinearGradient(colors: [Color.accentColor.opacity(0.20), Color.accentColor.opacity(0.08)], startPoint: .top, endPoint: .bottom))
                               : AnyShapeStyle(Color.primary.opacity(hovering ? 0.08 : 0.045)))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: PocketRadius.large, style: .continuous)
                 .strokeBorder(primary ? Color.accentColor.opacity(0.35) : PocketTheme.line)
         }
         .animation(.easeOut(duration: 0.15), value: hovering)
@@ -312,14 +312,14 @@ private struct ShortcutCaps: View {
             if let combo {
                 ForEach(Array(Self.caps(combo.displayName).enumerated()), id: \.offset) { _, cap in
                     Text(verbatim: cap).font(.system(size: 11, weight: .semibold)).frame(minWidth: 16).padding(.horizontal, 4).padding(.vertical, 2)
-                        .background(PocketTheme.panel, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                        .overlay { RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(PocketTheme.line) }
+                        .background(PocketTheme.panel, in: RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous))
+                        .overlay { RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous).strokeBorder(PocketTheme.line) }
                         .shadow(color: .black.opacity(0.08), radius: 0, y: 1)
                 }
             } else {
                 Text("Kısayol ekle").font(.caption).foregroundStyle(.secondary)
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .overlay { RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(PocketTheme.line, style: StrokeStyle(lineWidth: 1, dash: [3])) }
+                    .overlay { RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous).strokeBorder(PocketTheme.line, style: StrokeStyle(lineWidth: 1, dash: [3])) }
             }
             if conflict {
                 Image(systemName: PocketTone.warning.symbol).font(.caption).foregroundStyle(PocketTone.warning.color)
@@ -357,7 +357,7 @@ private struct ScreenshotNotice<Accessory: View>: View {
             accessory()
         }
         .padding(.horizontal, PocketSpacing.m).padding(.vertical, PocketSpacing.s)
-        .background(PocketTone.warning.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(PocketTone.warning.color.opacity(0.12), in: RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
     }
 }
 
@@ -378,8 +378,7 @@ private struct SettingsGroup<Content: View>: View {
                     }
                 }
             }
-            .background(PocketTheme.panel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(PocketTheme.line) }
+            .pocketCard(padding: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -397,7 +396,7 @@ private struct SettingsRow<Accessory: View>: View {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 24, height: 24)
-                .background(color.gradient, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background(color.gradient, in: RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                 if let detail { Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
@@ -467,15 +466,15 @@ private struct HistoryTile: View {
                     .transition(.opacity)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(PocketTheme.line) }
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous).strokeBorder(PocketTheme.line) }
+        .contentShape(RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
         .onTapGesture(count: 2) { edit() }
         .task(id: entry.path) { thumbnail = await Self.loadThumbnail(entry.path) }
         .onDisappear { outputTask?.cancel() }
-        .overlay { if outputBusy { ProgressView().padding(10).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10)) } }
+        .overlay { if outputBusy { ProgressView().padding(10).background(.regularMaterial, in: RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous)) } }
         .help(entry.path)
     }
 

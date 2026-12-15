@@ -57,7 +57,7 @@ struct AIUsageSettingsView: View {
                 Spacer()
                 Button { Task { await service.refresh(manual: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
                     .labelStyle(.iconOnly).buttonStyle(.borderless).disabled(!service.active || !service.refreshing.isEmpty)
-                Button("Hesap Ekle", systemImage: "plus") { adding = true }.buttonStyle(.borderedProminent)
+                Button("Hesap Ekle", systemImage: "plus") { adding = true }.buttonStyle(.pocketPrimary)
             }.padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 16)
             Picker("Kota görünümü", selection: $page) {
                 ForEach(AIUsageWorkspacePage.allCases) { Text($0.title).tag($0) }

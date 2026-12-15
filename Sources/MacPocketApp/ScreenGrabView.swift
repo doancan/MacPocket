@@ -310,7 +310,7 @@ struct ScreenGrabView: View {
             if service.colors.isEmpty {
                 Text("Henüz renk alınmadı.").foregroundStyle(.secondary)
             }
-            ForEach(Array(service.colors.enumerated()), id: \.offset) { _, color in
+            ForEach(service.colors, id: \.self) { color in
                 HStack(spacing: PocketSpacing.m) {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(Color(.sRGB, red: color.red, green: color.green, blue: color.blue))

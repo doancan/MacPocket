@@ -67,6 +67,17 @@ public struct SystemDataDeletionRecord: Codable, Sendable, Equatable {
     }
 }
 
+extension SystemDataDeletionRecord: Identifiable {
+    /// One removal run stamps all its records with the same date and records each item once, so the date and the
+    /// item tell records apart. Derived rather than stored, so saved history decodes unchanged.
+    public struct ID: Hashable, Sendable {
+        public let date: Date
+        public let itemID: String
+    }
+
+    public var id: ID { ID(date: date, itemID: itemID) }
+}
+
 /// A category that grew well past its recent size.
 public struct SystemDataGrowthAlert: Sendable, Equatable {
     public let group: SystemDataGroup
