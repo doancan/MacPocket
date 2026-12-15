@@ -126,6 +126,18 @@ final class AIUsageMenuBarImageTests: XCTestCase {
         XCTAssertGreaterThan(try width(.needsSignIn), current)
     }
 
+    func testRenderKeyChangesWhenAnAccountCrossesAThresholdAtTheSameShownPercent() {
+        var settings = MenuBarModuleSettings.defaults(for: .aiUsage)
+        settings.colorMode = .thresholds
+        let account = claude("Claude")
+        // 64.6% and 65.4% used both show "35%" remaining, but only the second is a warning.
+        let below = AIUsageMenuBarImage.renderKey(service: service([(account, 64.6, .ok)]), settings: settings)
+        let above = AIUsageMenuBarImage.renderKey(service: service([(account, 65.4, .ok)]), settings: settings)
+        XCTAssertNotEqual(below, above)
+        let stale = AIUsageMenuBarImage.renderKey(service: service([(account, 65.4, .stale(reason: "network"))]), settings: settings)
+        XCTAssertNotEqual(above, stale)
+    }
+
     func testThresholdLevelFollowsTheShareUsed() {
         var settings = MenuBarModuleSettings.defaults(for: .aiUsage)
         settings.colorMode = .thresholds

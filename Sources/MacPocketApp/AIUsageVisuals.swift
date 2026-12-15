@@ -157,7 +157,8 @@ struct AIUsagePaceText {
 enum AIUsageMenuBarImage {
     /// Colors measured against the light and dark bar (`AIUsageMenuBarImageTests`): text keeps 4.5:1, the status
     /// symbol 3:1. The label shares the quota's color and steps down in size and weight, not in opacity, which
-    /// fades away on the translucent bar.
+    /// fades away on the translucent bar. The alarm colors are darker on the light bar than
+    /// `MenuBarRenderer.color(for:)`, which targets 3:1 for strokes; this item draws them as text.
     struct Ink {
         let text: NSColor
         let warning: NSColor
@@ -185,34 +186,63 @@ enum AIUsageMenuBarImage {
         }
     }
 
-    static func make(service: AIUsageService, settings: MenuBarModuleSettings, dark: Bool) -> NSImage? {
+    /// One account as the item draws it.
+    struct Entry: Equatable {
+        let id: UUID
+        let provider: AIUsageProvider
+        let label: String?
+        let value: String
+        let level: MenuBarLevel
+        let symbol: String?
+    }
+
+    /// The accounts drawn side by side and how many more are pinned.
+    static func entries(service: AIUsageService, settings: MenuBarModuleSettings) -> (shown: [Entry], hidden: Int) {
         let pinned = service.menuBarAccounts
-        guard !pinned.isEmpty, settings.style == .value else { return nil }
         let labels = service.menuBarLabels
+        let shown = pinned.prefix(AIUsageService.menuBarAccountLimit).map { account in
+            let snapshot = service.snapshot(for: account)
+            return Entry(id: account.id, provider: account.provider, label: labels[account.id],
+                         value: snapshot?.headlineLimit.map { AIUsageService.percent(service.settings.mode.percent($0.percentUsed)) } ?? "—",
+                         level: level(snapshot, settings: settings),
+                         symbol: AIUsageText.needsAttention(snapshot) ? AIUsagePalette.symbol(snapshot) : nil)
+        }
+        return (shown, pinned.count - shown.count)
+    }
+
+    /// Everything `make` draws that the reading's text does not carry (each account's own alarm level and status), so the
+    /// status item re-renders when any of it changes.
+    static func renderKey(service: AIUsageService, settings: MenuBarModuleSettings) -> String {
+        let (shown, hidden) = entries(service: service, settings: settings)
+        return shown.map { "\($0.id)|\($0.label ?? "")|\($0.value)|\($0.level.rawValue)|\($0.symbol ?? "")" }
+            .joined(separator: ";") + "+\(hidden)"
+    }
+
+    static func make(service: AIUsageService, settings: MenuBarModuleSettings, dark: Bool) -> NSImage? {
+        let (shown, hidden) = entries(service: service, settings: settings)
+        guard !shown.isEmpty, settings.style == .value else { return nil }
         let ink = Ink(dark: dark)
-        let shown = Array(pinned.prefix(AIUsageService.menuBarAccountLimit))
         let content = HStack(spacing: 6) {
-            ForEach(Array(shown.enumerated()), id: \.element.id) { index, account in
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, entry in
                 if index > 0 {
                     Capsule().fill(Color(nsColor: ink.separator)).frame(width: 1, height: 10)
                 }
-                let snapshot = service.snapshot(for: account)
                 HStack(spacing: 3) {
-                    AIUsageProviderIcon(provider: account.provider, size: 13)
-                    if let label = labels[account.id] {
+                    AIUsageProviderIcon(provider: entry.provider, size: 13)
+                    if let label = entry.label {
                         Text(verbatim: label).font(.system(size: 10))
                     }
-                    Text(verbatim: snapshot?.headlineLimit.map { AIUsageService.percent(service.settings.mode.percent($0.percentUsed)) } ?? "—")
+                    Text(verbatim: entry.value)
                         .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(Color(nsColor: ink.color(for: level(snapshot, settings: settings))))
-                    if AIUsageText.needsAttention(snapshot) {
-                        Image(systemName: AIUsagePalette.symbol(snapshot)).font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Color(nsColor: ink.color(for: entry.level)))
+                    if let symbol = entry.symbol {
+                        Image(systemName: symbol).font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(Color(nsColor: ink.warning))
                     }
                 }
             }
-            if pinned.count > shown.count {
-                Text(verbatim: "+\(pinned.count - shown.count)").font(.system(size: 10, weight: .medium).monospacedDigit())
+            if hidden > 0 {
+                Text(verbatim: "+\(hidden)").font(.system(size: 10, weight: .medium).monospacedDigit())
             }
         }
         .foregroundStyle(Color(nsColor: ink.text))

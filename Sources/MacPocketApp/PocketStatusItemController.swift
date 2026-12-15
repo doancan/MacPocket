@@ -175,6 +175,7 @@ final class PocketStatusItemController: NSObject {
                 // Colored items resolve their label color for the bar's appearance, so they re-render when it
                 // flips.
                 moduleKey.parts.append(dark ? "dark" : "light")
+                if module == .aiUsage { moduleKey.parts.append(AIUsageMenuBarImage.renderKey(service: .shared, settings: settings)) }
                 renderKey = moduleKey
                 image = {
                     if module == .aiUsage, let image = AIUsageMenuBarImage.make(service: .shared, settings: settings, dark: dark) { return image }
