@@ -78,9 +78,25 @@ struct ShellPathTests {
         #expect(ShellPath.Shell(loginShell: "/usr/local/bin/nu") == .zsh)
     }
 
+    @Test func bashReadsOnlyTheFirstLoginFileAndNotBashrc() {
+        var contents = system
+        contents["/Users/me/.bash_profile"] = "export PATH=/first:$PATH\nsource ~/.bashrc\n"
+        contents["/Users/me/.bashrc"] = "export PATH=/rc:$PATH\n"
+        contents["/Users/me/.profile"] = "export PATH=/profile:$PATH\n"
+        let bash = ShellPath.analyze(home: home, shell: .bash, files: files(contents))
+        #expect(bash.entries.first?.path == "/first")
+        #expect(!bash.entries.map(\.path).contains("/rc"), "bashrc runs only when sourced, which is listed as unread")
+        #expect(!bash.entries.map(\.path).contains("/profile"))
+        contents["/Users/me/.bash_profile"] = nil
+        let fallback = ShellPath.analyze(home: home, shell: .bash, files: files(contents))
+        #expect(fallback.entries.first?.path == "/profile")
+    }
+
     @Test func aStartUpFileThatCannotBeReadIsReported() {
         let analysis = ShellPath.analyze(home: home, shell: .zsh, files: files(system, unreadable: ["/Users/me/.zshrc"]))
         #expect(analysis.unreadableFiles == ["~/.zshrc"])
+        let locked = ShellPath.analyze(home: home, shell: .zsh, files: files(system, unreadable: ["/etc/paths"]))
+        #expect(locked.unreadableFiles == ["/etc/paths"])
     }
 }
 

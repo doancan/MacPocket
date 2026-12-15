@@ -54,11 +54,13 @@ public enum ShellPath {
 
         /// Files read before `path_helper` runs (zsh reads `~/.zshenv` first, `/etc/zprofile` then runs it), and after.
         var filesBeforeSystem: [String] { self == .zsh ? [".zshenv"] : [] }
-        var filesAfterSystem: [String] {
+        /// Each group is read in turn, and only its first file that exists: a bash login shell (Terminal opens one)
+        /// reads the first of `.bash_profile`, `.bash_login` and `.profile`, and `.bashrc` only when that file sources it.
+        var filesAfterSystem: [[String]] {
             switch self {
-            case .zsh: [".zprofile", ".zshrc", ".zlogin"]
-            case .bash: [".bash_profile", ".bashrc", ".profile"]
-            case .fish: [".config/fish/config.fish"]
+            case .zsh: [[".zprofile"], [".zshrc"], [".zlogin"]]
+            case .bash: [[".bash_profile", ".bash_login", ".profile"]]
+            case .fish: [[".config/fish/config.fish"]]
             }
         }
     }
@@ -91,18 +93,25 @@ public enum ShellPath {
     public static func analyze(home: String, shell: Shell, files: Files = .live) -> Analysis {
         var builder = Builder(home: home)
         var unreadable: [String] = []
-        func apply(_ name: String) {
+        /// True when the file exists, read or not.
+        @discardableResult
+        func apply(_ name: String) -> Bool {
             let label = "~/" + name
             do {
-                guard let text = try files.read(home + "/" + name) else { return }
+                guard let text = try files.read(home + "/" + name) else { return false }
                 builder.apply(text, file: label)
             } catch {
                 unreadable.append(label)
             }
+            return true
         }
-        shell.filesBeforeSystem.forEach(apply)
-        builder.applyPathHelper(systemFolders(files: files))
-        shell.filesAfterSystem.forEach(apply)
+        shell.filesBeforeSystem.forEach { apply($0) }
+        let system = systemFolders(files: files)
+        unreadable += system.unreadable
+        builder.applyPathHelper(system.folders)
+        for group in shell.filesAfterSystem {
+            _ = group.first { apply($0) }
+        }
         let entries = builder.items.enumerated().map { index, item in
             Entry(index: index, path: item.path, source: item.source, exists: files.isDirectory(item.path),
                   duplicateOf: builder.items.prefix(index).firstIndex { normalized($0.path) == normalized(item.path) })
@@ -111,13 +120,23 @@ public enum ShellPath {
     }
 
     /// `path_helper`'s list: `/etc/paths`, then every file in `/etc/paths.d` in name order, one folder per line.
-    static func systemFolders(files: Files) -> [(path: String, file: String)] {
+    /// Files that exist but cannot be read are returned apart, so the page can name them.
+    static func systemFolders(files: Files) -> (folders: [(path: String, file: String)], unreadable: [String]) {
         let sources = ["/etc/paths"] + files.directoryContents("/etc/paths.d").sorted().map { "/etc/paths.d/" + $0 }
-        return sources.flatMap { file -> [(path: String, file: String)] in
-            guard let text = try? files.read(file) else { return [] }
+        var unreadable: [String] = []
+        let folders = sources.flatMap { file -> [(path: String, file: String)] in
+            let text: String?
+            do {
+                text = try files.read(file)
+            } catch {
+                unreadable.append(file)
+                return []
+            }
+            guard let text else { return [] }
             return text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty && !$0.hasPrefix("#") }.map { ($0, file) }
         }
+        return (folders, unreadable)
     }
 
     /// A folder compared without a trailing slash.
