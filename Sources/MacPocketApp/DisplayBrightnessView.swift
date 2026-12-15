@@ -125,7 +125,7 @@ private struct IndicatorStylePicker: View {
         let selected = selection == style
         return VStack(spacing: PocketSpacing.s) {
             ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(PocketTheme.raised)
+                RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous).fill(PocketTheme.raised)
                 switch style {
                 case .modern:
                     VStack(alignment: .leading, spacing: 5) {
@@ -177,7 +177,7 @@ private struct IndicatorStylePicker: View {
                 }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous)
                     .strokeBorder(selected ? PocketTheme.brand : PocketTheme.line, lineWidth: selected ? 2 : 1)
             }
             .frame(width: 140, height: 76)
@@ -842,9 +842,9 @@ private struct ColorMethodPicker: View {
             }
             .padding(PocketSpacing.m)
             .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
-            .background(PocketTheme.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(PocketTheme.raised, in: RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: PocketRadius.medium, style: .continuous)
                     .strokeBorder(selected ? PocketTheme.brand : PocketTheme.line, lineWidth: selected ? 2 : 1)
             }
             .contentShape(Rectangle())
