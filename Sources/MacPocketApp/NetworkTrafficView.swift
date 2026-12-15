@@ -3,9 +3,12 @@ import Darwin
 import MacPocketCore
 import SwiftUI
 
-/// Samples `nettop` every two seconds while the page is open; nothing runs in the background.
+/// Samples `nettop` every two seconds while the page is open and the window is on screen; nothing runs in the
+/// background.
 @MainActor
 final class NetworkTrafficModel: ObservableObject {
+    typealias Sampler = @Sendable () async throws -> BoundedProcess.Result
+
     @Published private(set) var groups: [NetworkTrafficGroup] = []
     @Published private(set) var error: String?
     @Published private(set) var startedAt = Date()
@@ -23,6 +26,11 @@ final class NetworkTrafficModel: ObservableObject {
     private var tracker = NetworkTrafficTracker()
     private var rows: [NetworkTrafficRow] = []
     private var identities: [Int32: ProcessIdentity] = [:]
+    private let readSample: Sampler
+
+    init(readSample: @escaping Sampler = { try await BoundedProcess.run(NetworkTraffic.nettopPath, NetworkTraffic.nettopArguments, timeout: 10) }) {
+        self.readSample = readSample
+    }
 
     struct ProcessIdentity {
         let name: String
@@ -37,7 +45,9 @@ final class NetworkTrafficModel: ObservableObject {
     /// Traffic of processes that have exited since the session began.
     private var retiredTotal: UInt64 { tracker.retiredDownload &+ tracker.retiredUpload }
 
-    func run() async {
+    /// A hidden, minimized or covered window launches no `nettop`; the totals continue when it is shown again.
+    func run(visible: Bool) async {
+        guard visible else { return }
         while !Task.isCancelled {
             await sample()
             do { try await Task.sleep(for: Self.interval) } catch { return }
@@ -58,7 +68,7 @@ final class NetworkTrafficModel: ObservableObject {
         let token = generation
         defer { sampling = false; loaded = true }
         do {
-            let result = try await BoundedProcess.run(NetworkTraffic.nettopPath, NetworkTraffic.nettopArguments, timeout: 10)
+            let result = try await readSample()
             guard !Task.isCancelled, token == generation else { return }
             guard result.status == 0 else {
                 error = String(localized: "nettop başarısız oldu (\(result.status)).")
@@ -136,6 +146,7 @@ final class NetworkTrafficModel: ObservableObject {
 /// opened.
 struct NetworkTrafficView: View {
     @StateObject private var traffic = NetworkTrafficModel()
+    @State private var windowVisible = false
     @State private var search = ""
     @State private var activeOnly = false
     @State private var pendingQuit: NetworkTrafficGroup?
@@ -164,7 +175,8 @@ struct NetworkTrafficView: View {
             list
         }
         .pocketPage()
-        .task { await traffic.run() }
+        .background { MainWindowVisibility(changed: { windowVisible = $0 }) }
+        .task(id: windowVisible) { await traffic.run(visible: windowVisible) }
         .confirmationDialog(pendingQuit.map { String(localized: "\($0.name) kapatılsın mı?") } ?? "", isPresented: Binding(
             get: { pendingQuit != nil }, set: { if !$0 { pendingQuit = nil } })) {
             if let group = pendingQuit {

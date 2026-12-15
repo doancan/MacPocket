@@ -37,7 +37,7 @@ final class WiFiModelLoopTests: XCTestCase {
     func testLeavingThePageEndsTheScanWithTheLoop() async {
         let radio = Radio(scanDuration: .milliseconds(300))
         let wifi = model(radio)
-        let loop = Task { await wifi.run() }
+        let loop = Task { await wifi.run(visible: true) }
         await waitUntil { radio.scans.withLock { $0 } == 1 && radio.reads.withLock { $0 } >= 1 }
         loop.cancel()
         await loop.value
@@ -47,5 +47,28 @@ final class WiFiModelLoopTests: XCTestCase {
         let reads = radio.reads.withLock { $0 }
         try? await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(radio.reads.withLock { $0 }, reads, "no link reads after the page is gone")
+    }
+
+    func testAHiddenWindowReadsNothing() async {
+        let radio = Radio(scanDuration: .zero)
+        let wifi = model(radio)
+        await wifi.run(visible: false)
+        XCTAssertEqual(radio.reads.withLock { $0 }, 0)
+        XCTAssertEqual(radio.scans.withLock { $0 }, 0)
+    }
+
+    /// Coming back to the window does not scan again unless the last scan never finished.
+    func testReturningToTheWindowScansOnlyWhenNoScanFinished() async {
+        let radio = Radio(scanDuration: .zero)
+        let wifi = model(radio)
+        let first = Task { await wifi.run(visible: true) }
+        await waitUntil { !wifi.networks.isEmpty }
+        first.cancel()
+        await first.value
+        let second = Task { await wifi.run(visible: true) }
+        await waitUntil { radio.reads.withLock { $0 } >= 2 }
+        second.cancel()
+        await second.value
+        XCTAssertEqual(radio.scans.withLock { $0 }, 1)
     }
 }

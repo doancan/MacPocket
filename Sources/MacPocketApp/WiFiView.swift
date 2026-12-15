@@ -191,9 +191,10 @@ final class WiFiModel: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     var canShowNames: Bool { authorization == .authorizedAlways }
 
-    /// Follows the link every two seconds. Scans run as child tasks beside the link reads, so leaving the page
-    /// cancels them with the loop.
-    func run() async {
+    /// Follows the link every two seconds while the window is on screen. Scans run as child tasks beside the link
+    /// reads, so leaving the page or hiding the window cancels them with the loop.
+    func run(visible: Bool) async {
+        guard visible else { return }
         await withDiscardingTaskGroup { group in
             if lastScanAttempt == nil { group.addTask { await self.scan() } }
             while !Task.isCancelled {
@@ -281,6 +282,7 @@ enum WiFiSort: String, CaseIterable, Identifiable {
 
 struct WiFiView: View {
     @StateObject private var model = WiFiModel()
+    @State private var windowVisible = false
     @State private var band: WiFiBand?
 
     @State private var listBand: WiFiBand?
@@ -328,7 +330,8 @@ struct WiFiView: View {
             }
         }
         .pocketPage()
-        .task { await model.run() }
+        .background { MainWindowVisibility(changed: { windowVisible = $0 }) }
+        .task(id: windowVisible) { await model.run(visible: windowVisible) }
     }
 
     private func connection(_ link: WiFiLink) -> some View {
