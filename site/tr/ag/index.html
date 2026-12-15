@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mac Wi-Fi bağlı ama internet yok mu? Ağ tanılama · MacPocket</title>
-  <meta name="description" content="Mac’inin bağlantısının modemde, internette ya da DNS’te koptuğunu tek tıkla bul. Ağı kimin kullandığını gör, Wi-Fi kanalı seç, portları QR ile aç.">
+  <meta name="description" content="Ağ’ı açtığın anda Mac’inin bağlantısının modemde, internette ya da DNS’te koptuğunu gör. Ağı kimin kullandığını bul, Wi-Fi kanalı seç, portları QR ile aç.">
   <meta name="robots" content="max-image-preview:large">
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#202126" media="(prefers-color-scheme: dark)">
@@ -19,7 +19,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MacPocket">
   <meta property="og:title" content="Mac Wi-Fi bağlı ama internet yok mu? Ağ tanılama · MacPocket">
-  <meta property="og:description" content="Mac’inin bağlantısının modemde, internette ya da DNS’te koptuğunu tek tıkla bul. Ağı kimin kullandığını gör, Wi-Fi kanalı seç, portları QR ile aç.">
+  <meta property="og:description" content="Ağ’ı açtığın anda Mac’inin bağlantısının modemde, internette ya da DNS’te koptuğunu gör. Ağı kimin kullandığını bul, Wi-Fi kanalı seç, portları QR ile aç.">
   <meta property="og:url" content="https://macpocket.app/tr/ag/">
   <meta property="og:image" content="https://macpocket.app/assets/overview-tr-light.png">
   <meta property="og:image:width" content="2000">
@@ -28,11 +28,11 @@
   <meta property="og:locale" content="tr_TR">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Mac Wi-Fi bağlı ama internet yok mu? Ağ tanılama · MacPocket">
-  <meta name="twitter:description" content="Mac’inin bağlantısının modemde, internette ya da DNS’te koptuğunu tek tıkla bul. Ağı kimin kullandığını gör, Wi-Fi kanalı seç, portları QR ile aç.">
+  <meta name="twitter:description" content="Ağ’ı açtığın anda Mac’inin bağlantısının modemde, internette ya da DNS’te koptuğunu gör. Ağı kimin kullandığını bul, Wi-Fi kanalı seç, portları QR ile aç.">
   <meta name="twitter:image" content="https://macpocket.app/assets/overview-tr-light.png">
   <script src="/build/boot.bbd957413f.js"></script>
   <link rel="stylesheet" href="/build/style.fbc999f1c2.css">
-  <link rel="stylesheet" href="/build/network.de7e391109.css">
+  <link rel="stylesheet" href="/build/network.1a3008c9b7.css">
   <script src="/build/core.e2e3067d5f.js" defer></script>
   <script src="/build/network.4d61165d44.js" defer></script>
 </head>
@@ -82,7 +82,7 @@
           <li class="menu__sub"><a href="/tr/araclar/ekran-ses/"><span class="ptile ptile--xs t-tools-display-sound" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-display-sound"/></svg></span><span class="menu__name">Ekran ve Ses</span></a></li>
           <li class="menu__sub"><a href="/tr/araclar/giris-aygitlar/"><span class="ptile ptile--xs t-tools-input-devices" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-input-devices"/></svg></span><span class="menu__name">Giriş ve Aygıtlar</span></a></li>
           <li class="menu__sub"><a href="/tr/araclar/sistem-bakim/"><span class="ptile ptile--xs t-tools-system" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tools-system"/></svg></span><span class="menu__name">Sistem ve Bakım</span></a></li>
-          <li><a href="/tr/gelistirici/"><span class="ptile ptile--sm t-developer" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-developer"/></svg></span><span class="menu__text"><span class="menu__name">Geliştirici</span><span class="menu__blurb">Önbellek konumu, simülatörler ve projeler</span></span></a></li>
+          <li><a href="/tr/gelistirici/"><span class="ptile ptile--sm t-developer" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-developer"/></svg></span><span class="menu__text"><span class="menu__name">Geliştirici</span><span class="menu__blurb">Önbellek, simülatörler, projeler, araç zinciri</span></span></a></li>
         </ul>
       </div>
       <div class="menu__group">
@@ -108,7 +108,7 @@
       <span class="ptile ptile--lg t-network" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-network"/></svg></span>
       <p class="phead__name">Ağ Yönetimi</p>
       <h1 class="phead__title">Bağlantının nerede koptuğunu bul</h1>
-      <p class="phead__intro">Tek tık modemi, interneti ve DNS’i ayrı ayrı ölçer ve sorunun nerede olduğunu söyler. Yanında uygulama başına trafik, Wi-Fi ve portlar.</p>
+      <p class="phead__intro">Ağ’ı açtığında modemi, interneti ve DNS’i ayrı ayrı ölçer, sorunun nerede olduğunu söyler. Yanında uygulama başına trafik, Wi-Fi ve portlar.</p>
     </header>
     <svg class="visually-hidden" aria-hidden="true" focusable="false">
       <symbol id="nw-g-mac" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9.5 20h5M12 16.5V20"/></symbol>
@@ -138,19 +138,16 @@
             <div class="nw-panel__head">
               <div>
                 <p class="nw-panel__title">Ağ Genel Durumu</p>
-                <p class="nw-panel__sub">Modemi, interneti ve DNS’i ayrı ayrı ölçer; sorunun nerede olduğunu söyler.</p>
+                <p class="nw-panel__sub">Bağlantının sağlığı, kullandığın ağ ve adresler, anlık trafik ve kesintiler tek bakışta.</p>
               </div>
               <span class="nw-fake-button">
                 <span class="nw-fake-button__label nw-step nw-step--first">Bağlantıyı Tanıla</span>
                 <span class="nw-fake-button__label nw-step nw-step--last">Yeniden Tanıla</span>
               </span>
             </div>
+            <p class="nw-tabs"><span class="is-on">Genel Durum</span><span>Trafik</span><span>Wi-Fi</span><span>Yerel Ağ</span><span>Hız Testi</span><span>Portlar</span></p>
 
             <div class="nw-status">
-              <div class="nw-status__step nw-step nw-step--idle">
-                <span class="nw-verdict-icon nw-tone-unknown"></span>
-                <p><b>Henüz ölçülmedi</b><span>Bu sekme her oturumda ilk açıldığında ve son ölçüm 5 dakikadan eskiyse bağlantıyı kendiliğinden ölçer: modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderilir, bir DNS sorgusu zamanlanır. Başka veri gönderilmez.</span></p>
-              </div>
               <div class="nw-status__step nw-step nw-step--running">
                 <span class="nw-verdict-icon nw-tone-run"><svg><use href="#nw-g-pulse"/></svg></span>
                 <p><b>Ölçülüyor…</b><span>Modem ve 1.1.1.1 üçer kez yoklanıyor, bir DNS sorgusu zamanlanıyor. Yaklaşık 3 saniye sürer.</span></p>
@@ -189,16 +186,16 @@
               </li>
             </ol>
           </div>
-          <p class="note nw-dx__note">Uygulamadaki tanılamanın örnek değerlerle yeniden oynatımı. Bu sayfadan hiçbir şey ölçülmez.</p>
+          <p class="note nw-dx__note">Genel Durum sekmesinin açılınca yaptığı ölçüm, örnek değerlerle. Bu sayfadan hiçbir şey ölçülmez.</p>
         </div>
       </div>
-      <p class="visually-hidden" id="nw-dx-desc">Animasyon: MacPocket’in Ağ Genel Durumu sayfasında Bağlantıyı Tanıla düğmesine basılır; ölçüm bağlantı yolu boyunca Bu Mac’ten (Wi-Fi −48 dBm) modeme (3 ms), internete (14 ms) ve DNS’e (22 ms) ilerler, her biri yeşile döner ve “Bağlantı sağlıklı: Modem, internet ve DNS normal yanıt veriyor.” sonucuyla biter. Değerler örnektir.</p>
+      <p class="visually-hidden" id="nw-dx-desc">Animasyon: MacPocket’in Ağ Genel Durumu sayfası açılır ve ölçmeye kendiliğinden başlar; ölçüm sürerken Bağlantıyı Tanıla düğmesi kullanılamaz. Ölçüm bağlantı yolu boyunca Bu Mac’ten (Wi-Fi −48 dBm) modeme (3 ms), internete (14 ms) ve DNS’e (22 ms) ilerler, her biri yeşile döner ve “Bağlantı sağlıklı: Modem, internet ve DNS normal yanıt veriyor.” sonucuyla biter. Düğme bundan sonra Yeniden Tanıla olur. Değerler örnektir.</p>
     </section>
 
     <section class="section section--tight-top nw-sent" id="what-it-sends" aria-labelledby="nw-sent-title">
       <div class="lockup" data-reveal>
         <h2 class="headline" id="nw-sent-title">Üç ping, bir sorgu, yaklaşık üç saniye</h2>
-        <p class="intro">Ağ’ın Genel Durum sekmesini açtığında (oturumda bir kez; 5 dakika sonra veya başka bir ağda yeniden) ya da Tanıla’ya bastığında modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderir, bir DNS sorgusunun süresini ölçer. <strong>Başka hiçbir şey gönderilmez.</strong></p>
+        <p class="intro">Genel Durum sekmesi, pencere ekrandayken bağlantıyı kendiliğinden kontrol eder: oturumda ilk açıldığında, son ölçüm 5 dakikadan eskiyse ve Mac başka bir ağa geçtiğinde. İstediğin an Yeniden Tanıla’ya ya da <kbd>⌘R</kbd>’ye basabilirsin. Her kontrol modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderir, bir DNS sorgusunun süresini ölçer. <strong>Başka hiçbir şey gönderilmez.</strong></p>
       </div>
       <dl class="nw-stats" data-reveal>
         <div><dt>modeme ping</dt><dd>3</dd></div>
@@ -219,6 +216,17 @@
         </li>
       </ul>
       <p class="nw-sent__more"><a class="more" href="/tr/gizlilik/#network-access">Mac’ten ne çıkar, özellik özellik</a></p>
+    </section>
+
+    <section class="section" id="overview" aria-labelledby="nw-ov-title">
+      <div class="lockup" data-reveal>
+        <h2 class="headline" id="nw-ov-title">Bağlantın tek sayfada</h2>
+        <p class="intro">Genel Durum, sonucun altında kullandığın bağlantıyı gösterir: Wi-Fi ağı, kanalı ve sinyali, bu Mac’in adresi, modem ve DNS sunucuları; yanında anlık trafik ve bu oturumda aktarılan veri. <strong>Genel IP adresi api.ipify.org’dan yalnızca Göster’e bastığında</strong> ya da İstatistik Çubuğu’nda açıksa alınır.</p>
+      </div>
+      <figure class="nw-ov__shot" data-reveal>
+        <picture data-crop data-scheme="light"><source type="image/avif" srcset="/assets/network-overview-cards-tr-light-980.avif 980w, /assets/network-overview-cards-tr-light-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px"><img src="/assets/network-overview-cards-tr-light.png" width="980" height="296" alt="Ağ Genel Durumu’nun Bağlantı ve Anlık trafik kartları: Home Wi-Fi ağı, kanal 36, 5 GHz, 80 MHz, sinyal −48 dBm Mükemmel, bağlantı hızı 864 Mb/s, arayüz en0, yerel IP 192.0.2.24, Göster düğmesinin arkasında genel IP, modem 192.0.2.1, DNS sunucuları 192.0.2.1 ve 192.0.2.53; indirme 3,8 MB/s, yükleme 301 KB/s ve son iki dakikanın grafiği, bu oturumda 1,7 GB alınan ve 92 MB gönderilen." loading="lazy" decoding="async"></picture><picture data-crop data-scheme="dark"><source type="image/avif" srcset="/assets/network-overview-cards-tr-dark-980.avif 980w, /assets/network-overview-cards-tr-dark-1960.avif 1960w" sizes="(max-width: 734px) 980px, (max-width: 1120px) 87.5vw, 980px"><img src="/assets/network-overview-cards-tr-dark.png" width="980" height="296" alt="Ağ Genel Durumu’nun Bağlantı ve Anlık trafik kartları: Home Wi-Fi ağı, kanal 36, 5 GHz, 80 MHz, sinyal −48 dBm Mükemmel, bağlantı hızı 864 Mb/s, arayüz en0, yerel IP 192.0.2.24, Göster düğmesinin arkasında genel IP, modem 192.0.2.1, DNS sunucuları 192.0.2.1 ve 192.0.2.53; indirme 3,8 MB/s, yükleme 301 KB/s ve son iki dakikanın grafiği, bu oturumda 1,7 GB alınan ve 92 MB gönderilen." loading="lazy" decoding="async"></picture>
+        <figcaption class="note">Uygulamadaki Bağlantı ve Anlık trafik kartları; ağ ve adresler örnektir. Altlarında Wi-Fi Analizi, Ağ Hız Testi ve Yerel Ağ bağlantıları ile kesinti geçmişi yer alır.</figcaption>
+      </figure>
     </section>
 
     <section class="section alt nw-verdicts" id="verdicts" aria-labelledby="nw-verdicts-title">
