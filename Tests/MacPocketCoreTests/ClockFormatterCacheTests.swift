@@ -11,8 +11,8 @@ final class ClockFormatterCacheTests: XCTestCase {
         let cache = ClockFormatterCache()
         let istanbul = try XCTUnwrap(TimeZone(identifier: "Europe/Istanbul"))
         let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
-        XCTAssertEqual(cache.string(from: noonUTC, template: "HHmm", timeZone: istanbul, locale: locale), "1500")
-        XCTAssertEqual(cache.string(from: noonUTC, template: "HHmm", timeZone: tokyo, locale: locale), "2100")
+        XCTAssertEqual(cache.string(from: noonUTC, template: "HHmm", timeZone: istanbul, locale: locale), "15:00")
+        XCTAssertEqual(cache.string(from: noonUTC, template: "HHmm", timeZone: tokyo, locale: locale), "21:00")
     }
 
     func testReusesOneFormatterPerZoneTemplateAndLocale() throws {
