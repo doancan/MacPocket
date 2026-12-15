@@ -142,6 +142,10 @@ public enum SwitcherShortcutValidation {
 /// Persists shortcuts as JSON in user defaults and migrates the single-preset setting.
 public enum SwitcherShortcutStore {
     public static let key = "switcher.shortcuts.v2"
+    private static let legacyKeys = ["switcher.shortcut", "switcher.releaseToChoose", "switcher.includeMinimized", "switcher.includeHidden",
+                             "switcher.includeWindowless", "switcher.currentApplication"]
+    /// Every key `load(_:)` reads, the single shortcut it replaced included.
+    public static let storageKeys = [key] + legacyKeys
 
     public static func load(_ defaults: UserDefaults = .standard) -> [SwitcherShortcut] {
         if let data = defaults.data(forKey: key),

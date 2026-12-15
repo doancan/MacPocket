@@ -75,10 +75,12 @@ struct SwitcherExceptionsEditor: View {
         .confirmationDialog("Okunamayan kurallar sıfırlansın mı?", isPresented: $confirmsReset) {
             Button("Kuralları Sıfırla", role: .destructive) { persist(rules) }
         } message: { Text("Okunamayan kayıt kaldırılır. Önceki basit istisnalar korunur.") }
-        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
-            let loaded = SwitcherExceptionStore.load(defaults)
-            rules = loaded.rules
-            loadError = loaded.error
+        .task {
+            for await _ in DefaultsKeyObserver.shared.changes(of: SwitcherExceptionStore.storageKeys, in: defaults) {
+                let loaded = SwitcherExceptionStore.load(defaults)
+                rules = loaded.rules
+                loadError = loaded.error
+            }
         }
     }
     @discardableResult private func persist(_ updated: [SwitcherExceptionRule]) -> Bool {

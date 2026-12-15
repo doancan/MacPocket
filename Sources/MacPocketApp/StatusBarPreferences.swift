@@ -80,9 +80,7 @@ final class MenuBarSettingsStore: ObservableObject {
             preferences.enabled.insert(.bluetooth)
             preferences.save()
         }
-        subscription = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in MainActor.assumeIsolated { self?.reload() } }
+        subscription = DefaultsKeyObserver.shared.observe(MenuBarPreferences.storageKeys) { [weak self] in self?.reload() }
     }
 
     private func reload() {

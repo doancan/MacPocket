@@ -15,6 +15,7 @@ public struct SwitcherGestureOptions: Equatable, Sendable {
     public static let fingersKey = "switcher.gestureFingers"
     public static let axisKey = "switcher.gestureAxis"
     public static let hapticsKey = "switcher.gestureHaptics"
+    public static let storageKeys = [fingersKey, axisKey, hapticsKey]
     public let fingers: Int
     public let axis: SwitcherGestureAxis
     public let haptics: Bool

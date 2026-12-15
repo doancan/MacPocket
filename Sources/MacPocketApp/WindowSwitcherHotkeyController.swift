@@ -116,6 +116,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
     /// A quick tap switches without ever drawing the panel, like the system switcher.
 
     private static let signature: OSType = 0x4D505357 // 'MPSW'
+    private static let globalEnabledKey = "switcher.globalEnabled"
 
     init(model: WindowSwitcherModel = WindowSwitcherModel(),
          foregroundApplication: @escaping @MainActor () -> NSRunningApplication? = { NSWorkspace.shared.frontmostApplication },
@@ -151,7 +152,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         model.startObserving()
         let defaults = shortcutSettings
         if !defaults.bool(forKey: "switcher.cardOverlayConfigured") {
-            defaults.set(true, forKey: "switcher.globalEnabled")
+            defaults.set(true, forKey: Self.globalEnabledKey)
             defaults.set(true, forKey: "switcher.cardOverlayConfigured")
         }
         shortcuts = SwitcherShortcutStore.load(defaults)
@@ -167,16 +168,25 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
             }
             .store(in: &subscriptions)
         observeEnvironmentChanges()
-        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in MainActor.assumeIsolated { self?.configure() } }
-            .store(in: &subscriptions)
+        observeSettings()
         observeModelChanges()
 
         installCarbonHandler()
         installLocalMonitor()
         configure()
         schedulePrewarm()
+    }
+
+    /// What `configure` reads: shortcuts, key bindings and the global switch, the trackpad gesture, and the
+    /// exception rules (through the model). Each may live in its own defaults.
+    private func observeSettings() {
+        let observer = DefaultsKeyObserver.shared
+        let configure: @MainActor () -> Void = { [weak self] in self?.configure() }
+        observer.observe(SwitcherShortcutStore.storageKeys + [SwitcherActionBindings.key, Self.globalEnabledKey], in: shortcutSettings,
+                         changed: configure).store(in: &subscriptions)
+        observer.observe(SwitcherGestureOptions.storageKeys + [Self.globalEnabledKey], in: gestureSettings, changed: configure)
+            .store(in: &subscriptions)
+        observer.observe(SwitcherExceptionStore.storageKeys, in: model.defaults, changed: configure).store(in: &subscriptions)
     }
 
     private func observeModelChanges() {
@@ -410,7 +420,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
         if bindings != actionBindings { actionBindings = bindings }
         let stored = SwitcherShortcutStore.load(defaults)
         if stored != shortcuts { shortcuts = stored }
-        let enabled = defaults.bool(forKey: "switcher.globalEnabled")
+        let enabled = defaults.bool(forKey: Self.globalEnabledKey)
         let active = enabled && !recordingShortcut && suspendedForApplication == nil
         let gestures = SwitcherGestureOptions.load(gestureSettings)
         configureGestureInput(active ? gestures : .init())
@@ -542,7 +552,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 #if DEBUG
         if syntheticAuditInput { return !recordingShortcut }
 #endif
-        return !recordingShortcut && shortcutSettings.bool(forKey: "switcher.globalEnabled")
+        return !recordingShortcut && shortcutSettings.bool(forKey: Self.globalEnabledKey)
     }
 
     private func cancelConditionalExceptions() {
@@ -769,7 +779,7 @@ final class WindowSwitcherHotkeyController: NSObject, ObservableObject {
 
     private var gestureInputAllowed: Bool {
         moduleRunning && !recordingShortcut && suspendedForApplication == nil
-            && gestureSettings.bool(forKey: "switcher.globalEnabled")
+            && gestureSettings.bool(forKey: Self.globalEnabledKey)
     }
 
     private func configureGestureInput(_ options: SwitcherGestureOptions) {
