@@ -20,7 +20,7 @@ struct WeatherHourDetailView: View {
                     VStack(alignment: .leading, spacing: PocketSpacing.xs) {
                         Text(date("HH:mm")).font(.title2.weight(.semibold)).monospacedDigit()
                         Text(hour.temperature.map { MenuBarFormatter.number($0, fractionDigits: 0) + "°C" } ?? "—")
-                            .font(.system(size: 38, weight: .light, design: .rounded)).monospacedDigit()
+                            .pocketScaledFont(size: 38, weight: .light, design: .rounded, relativeTo: .largeTitle).monospacedDigit()
                     }
                     Spacer()
                     WeatherConditionSymbol(symbol: hour.symbol, size: 42)

@@ -108,7 +108,7 @@ struct AIUsageAccountQuotaView: View {
             HStack(alignment: .center, spacing: 10) {
                 AIUsageProviderIcon(provider: account.provider, size: dense ? 20 : 26)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(account.name).font(.system(size: dense ? 13 : 15, weight: .semibold))
+                    Text(account.name).font((dense ? Font.body : .title3).weight(.semibold))
                         .lineLimit(1).truncationMode(.middle).help(account.name)
                     HStack(spacing: 5) {
                         Text(account.provider.localizedTitle)
@@ -117,7 +117,7 @@ struct AIUsageAccountQuotaView: View {
                             TimelineView(.periodic(from: .now, by: 30)) { _ in Text(date, style: .relative) }
                                 .help(String(localized: "Son veri: \(date.formatted(date: .abbreviated, time: .shortened))"))
                         }
-                    }.font(.system(size: 11)).foregroundStyle(AIUsagePalette.secondaryText)
+                    }.font(.subheadline).foregroundStyle(AIUsagePalette.secondaryText)
                 }
                 .layoutPriority(1)
                 .accessibilityElement(children: .combine)
@@ -132,7 +132,7 @@ struct AIUsageAccountQuotaView: View {
                         }.fixedSize()
                         Image(systemName: warning.symbol).foregroundStyle(warning.color).accessibilityLabel(Text(warning.title))
                     }
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.subheadline.weight(.medium))
                     .help(Text(warning.title))
                 }
             }
@@ -152,7 +152,7 @@ struct AIUsageAccountQuotaView: View {
                 AIUsageNoticeLabel(text: AIUsageText.status(snapshot), symbol: AIUsagePalette.symbol(snapshot))
             } else if snapshot?.status != .ok || snapshot?.limits.isEmpty == true {
                 Label(AIUsageText.status(snapshot), systemImage: AIUsagePalette.symbol(snapshot))
-                    .font(.system(size: 12)).foregroundStyle(AIUsagePalette.secondaryText)
+                    .font(.callout).foregroundStyle(AIUsagePalette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -163,11 +163,11 @@ struct AIUsageAccountQuotaView: View {
         let tint = AIUsagePalette.color(limit, warning: settings.warning, critical: settings.critical)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(AIUsageText.limitTitle(limit)).font(.system(size: 12, weight: .medium))
+                Text(AIUsageText.limitTitle(limit)).font(.callout.weight(.medium))
                     .foregroundStyle(AIUsagePalette.secondaryText).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Text(AIUsageService.percent(settings.mode.percent(limit.percentUsed)))
-                    .font(.system(size: dense ? 23 : 27, weight: .semibold, design: .rounded).monospacedDigit())
+                    .pocketScaledFont(size: dense ? 23 : 27, weight: .semibold, design: .rounded, relativeTo: .title).monospacedDigit()
                     .foregroundStyle(.primary)
                     .fixedSize()
             }
@@ -244,7 +244,7 @@ struct AIUsageFloatingView: View {
                 service.setSettings(settings)
             } label: { Label("Yüzen Paneli Kapat", systemImage: "xmark") }
         }
-        .font(.system(size: 10)).labelStyle(.iconOnly).buttonStyle(.borderless).glassLegibleSecondary()
+        .font(.caption).labelStyle(.iconOnly).buttonStyle(.borderless).glassLegibleSecondary()
     }
 }
 
@@ -271,7 +271,7 @@ private struct AIUsageStripAccount: View {
     private var identity: some View {
         HStack(spacing: 5) {
             AIUsageProviderIcon(provider: account.provider, size: 13)
-            Text(account.name).font(.system(size: 10, weight: .medium)).lineLimit(1).truncationMode(.tail)
+            Text(account.name).font(.caption.weight(.medium)).lineLimit(1).truncationMode(.tail)
         }
     }
     private var vertical: some View {
@@ -282,14 +282,14 @@ private struct AIUsageStripAccount: View {
                 HStack(spacing: 8) {
                     ForEach(limits) { limit in
                         VStack(spacing: 4) {
-                            percent(limit).font(.system(size: 10, weight: .semibold).monospacedDigit())
+                            percent(limit).font(.caption.weight(.semibold).monospacedDigit())
                             AIUsageBar(percent: settings.mode.percent(limit.percentUsed), color: tint(limit), vertical: true).frame(height: 49)
-                            Text(AIUsagePalette.shortTitle(limit)).font(.system(size: 9)).glassLegibleSecondary()
+                            Text(AIUsagePalette.shortTitle(limit)).pocketScaledFont(size: 9, relativeTo: .caption2).glassLegibleSecondary()
                         }.frame(width: 29)
                     }
                 }
             }
-            if snapshot?.status != .ok && !limits.isEmpty { Image(systemName: AIUsagePalette.symbol(snapshot)).font(.system(size: 9)).foregroundStyle(.orange) }
+            if snapshot?.status != .ok && !limits.isEmpty { Image(systemName: AIUsagePalette.symbol(snapshot)).pocketScaledFont(size: 9, relativeTo: .caption2).foregroundStyle(.orange) }
         }.frame(width: 76)
     }
     private var horizontal: some View {
@@ -299,9 +299,9 @@ private struct AIUsageStripAccount: View {
             else {
                 ForEach(limits) { limit in
                     HStack(spacing: 5) {
-                        Text(AIUsagePalette.shortTitle(limit)).font(.system(size: 9)).glassLegibleSecondary().frame(width: 11)
+                        Text(AIUsagePalette.shortTitle(limit)).pocketScaledFont(size: 9, relativeTo: .caption2).glassLegibleSecondary().frame(width: 11)
                         AIUsageBar(percent: settings.mode.percent(limit.percentUsed), color: tint(limit))
-                        percent(limit).font(.system(size: 10, weight: .semibold).monospacedDigit()).frame(width: 31, alignment: .trailing)
+                        percent(limit).font(.caption.weight(.semibold).monospacedDigit()).frame(width: 31, alignment: .trailing)
                     }
                 }
             }
@@ -309,8 +309,8 @@ private struct AIUsageStripAccount: View {
     }
     private var missing: some View {
         VStack(spacing: 5) {
-            Image(systemName: AIUsagePalette.symbol(snapshot)).font(.system(size: 15)).foregroundStyle(.secondary)
-            Text("—").font(.system(size: 12).monospacedDigit())
+            Image(systemName: AIUsagePalette.symbol(snapshot)).font(.title3).foregroundStyle(.secondary)
+            Text("—").font(.callout.monospacedDigit())
         }
     }
     private func percent(_ limit: UsageLimit) -> Text { Text(AIUsageService.percent(settings.mode.percent(limit.percentUsed))) }

@@ -65,7 +65,7 @@ struct WeatherDetail: View {
                 } else { Text("Hava Durumu").font(.headline).accessibilityAddTraits(.isHeader) }
                 Spacer(minLength: PocketSpacing.s)
                 Button { settings = true } label: {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 14)).frame(width: 28, height: 28)
+                    Image(systemName: "slider.horizontal.3").pocketScaledFont(size: 14, relativeTo: .body).frame(width: 28, height: 28)
                 }.buttonStyle(.plain).foregroundStyle(.secondary)
                     .help("Hava Durumu Ayarları").accessibilityLabel("Hava Durumu Ayarları").weatherAuditTarget("weather.settings")
             }
@@ -115,8 +115,8 @@ struct WeatherDetail: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 1) {
                     Text(snapshot.current.temperature.map { MenuBarFormatter.number($0, fractionDigits: 0) } ?? "—")
-                        .font(.system(size: 58, weight: .light, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
-                    Text(verbatim: "°C").font(.system(size: 22, weight: .light)).foregroundStyle(.secondary)
+                        .pocketScaledFont(size: 58, weight: .light, design: .rounded, relativeTo: .largeTitle).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                    Text(verbatim: "°C").font(.title.weight(.light)).foregroundStyle(.secondary)
                 }.accessibilityElement(children: .ignore).accessibilityLabel("Sıcaklık: \(temperature(snapshot.current.temperature)) Celsius")
                 Text(verbatim: snapshot.current.conditions ?? snapshot.current.icon?.name ?? "—")
                     .font(.callout.weight(.medium)).foregroundStyle(.secondary)
@@ -140,8 +140,8 @@ struct WeatherDetail: View {
     }
     private func metric(_ title: LocalizedStringKey, symbol: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-            Label(title, systemImage: symbol).font(.system(size: 10)).foregroundStyle(.secondary).labelStyle(.titleOnly)
-            Text(verbatim: value).font(.system(size: 12, weight: .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+            Label(title, systemImage: symbol).font(.caption).foregroundStyle(.secondary).labelStyle(.titleOnly)
+            Text(verbatim: value).font(.callout.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
         }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
     private func hourly(_ hours: [WeatherHour], snapshot: WeatherSnapshot) -> some View {
@@ -165,7 +165,7 @@ struct WeatherDetail: View {
                                     VStack(spacing: 6) {
                                         Text(date(hour.time, snapshot: snapshot, pattern: "HH")).font(.caption2).foregroundStyle(.secondary)
                                         WeatherConditionSymbol(symbol: hour.symbol, size: 17).frame(height: 20)
-                                        Text(temperature(hour.temperature)).font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                                        Text(temperature(hour.temperature)).font(.callout.weight(.semibold)).monospacedDigit()
                                     }.frame(width: 42).padding(.vertical, 6)
                                         .background(selectedHourID == hour.id ? Color.accentColor.opacity(0.13) : index == 0 ? Color.primary.opacity(0.045) : .clear,
                                                     in: RoundedRectangle(cornerRadius: PocketRadius.small))
@@ -206,12 +206,12 @@ struct WeatherDetail: View {
             Text("Günlük Tahmin").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             ForEach(days) { day in
                 HStack(spacing: PocketSpacing.s) {
-                    Text(dayName(day, snapshot: snapshot)).font(.system(size: 12, weight: .medium)).frame(width: 42, alignment: .leading)
+                    Text(dayName(day, snapshot: snapshot)).font(.callout.weight(.medium)).frame(width: 42, alignment: .leading)
                     WeatherConditionSymbol(symbol: day.icon?.symbol ?? "thermometer.medium", size: 14).frame(width: 24)
                     Text(temperature(day.low)).foregroundStyle(.secondary).frame(width: 30, alignment: .trailing)
                     WeatherTemperatureRange(low: day.low, high: day.high, minimum: minimum, maximum: maximum)
                     Text(temperature(day.high)).frame(width: 30, alignment: .trailing)
-                }.font(.system(size: 12)).monospacedDigit().frame(height: 23).accessibilityElement(children: .combine)
+                }.font(.callout).monospacedDigit().frame(height: 23).accessibilityElement(children: .combine)
             }
             if [.metNorway, .openWeather].contains(service.activeSource) {
                 Text("Aralıklar tahmin örneklerinden hesaplanır.").font(.caption2).foregroundStyle(.secondary)
@@ -247,7 +247,7 @@ struct WeatherDetail: View {
             DeadlineRefreshView(deadline: service.nextRefreshAt) { date in
                 Button { service.refresh(manual: true) } label: {
                     if service.loading { ProgressView().controlSize(.mini).frame(width: 28, height: 28) }
-                    else { Image(systemName: "arrow.clockwise").font(.system(size: 13)).frame(width: 28, height: 28) }
+                    else { Image(systemName: "arrow.clockwise").font(.body).frame(width: 28, height: 28) }
                 }.buttonStyle(.plain).disabled(!service.canRefresh(at: date)).accessibilityLabel("Yenile")
                     .help(service.activeSource == .metNorway ? String(localized: "Üç saatte bir otomatik yenilenir.") : String(localized: "Saatte bir otomatik yenilenir."))
             }
@@ -255,7 +255,7 @@ struct WeatherDetail: View {
     }
     private func emptyState<Actions: View>(_ title: LocalizedStringKey, message: String, symbol: String, @ViewBuilder actions: () -> Actions) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: symbol).font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
             Text(title).font(.headline)
             Text(message).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             actions()
@@ -297,7 +297,7 @@ struct WeatherConditionSymbol: View {
     var body: some View {
         Image(systemName: symbol).symbolRenderingMode(.palette)
             .foregroundStyle(symbol.contains("cloud") ? Color.primary.opacity(0.6) : accent, accent)
-            .font(.system(size: size, weight: .regular)).accessibilityHidden(true)
+            .pocketScaledFont(size: size, relativeTo: .body).accessibilityHidden(true)
     }
 }
 
