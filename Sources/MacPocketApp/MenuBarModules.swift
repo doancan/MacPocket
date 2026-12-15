@@ -679,21 +679,12 @@ private struct NetworkDetail: View {
             let service = readers.publicIP
             while !Task.isCancelled {
                 await service.refreshIfDue(on: network)
-                try? await Task.sleep(for: Self.publicIPCheckInterval)
+                try? await Task.sleep(for: PublicIPService.checkInterval)
             }
         }
     }
 
-    /// How often an open popover checks whether the cached public address has expired.
-    private static let publicIPCheckInterval = Duration.seconds(30)
-
-    /// The network the public address belongs to; nil while offline, when there is nothing to ask.
-    private var publicIPNetwork: String? {
-        guard let system = model.system, system.connectivity?.online != false, let network = system.network,
-              network.primaryInterface != nil else { return nil }
-        return PublicIPState.networkKey(interface: network.primaryInterface, localIPv4: network.localIPv4,
-                                        vpnActive: system.connectivity?.vpnActive)
-    }
+    private var publicIPNetwork: String? { PublicIPState.askableNetwork(of: model.system) }
 
     private func publicIPText(_ network: String?) -> String {
         guard let network else { return "—" }

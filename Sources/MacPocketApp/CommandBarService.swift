@@ -172,7 +172,8 @@ final class CommandBarService: ObservableObject {
         }
         rows += NetworkTab.allCases.map { tab in
             Entry(search: .init(id: "tool:\(tab.id)", title: tab.title, subtitle: tab.detail,
-                                keywords: tab.id + " " + String(localized: "Ağ Yönetimi"), kind: .tool), symbol: tab.symbol, target: .tool(tab.id))
+                                keywords: tab.id + " " + tab.searchKeywords + " " + String(localized: "Ağ Yönetimi"), kind: .tool),
+                  symbol: tab.symbol, target: .tool(tab.id))
         }
         rows += ApplicationsSection.searchable.map { section in
             Entry(search: .init(id: "tool:\(section.id)", title: section.title, subtitle: section.detail,

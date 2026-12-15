@@ -25,7 +25,7 @@ All network tools live on one page with tabs.
 
 | Tool | Description | Needs |
 | --- | --- | --- |
-| Connection diagnosis | Measures modem, internet and DNS separately and states where the problem is; optional outage notifications and history | – |
+| Overview | The tab Network opens on. Measures modem, internet and DNS separately and states where the problem is, by itself on the first visit of a session, when the last result is older than 5 minutes and on another network; shows the link (Wi-Fi network, channel, signal and rate, or Ethernet), local and public IP address (public only when asked for), router, DNS servers, live download and upload with a short history, quick links to the other tools, and optional outage notifications and history | – |
 | Network traffic | Per-app upload and download, helper processes grouped under their app | – |
 | Wi-Fi analysis | Signal, noise, BSSID, channel congestion, channel suggestion | Location (macOS requirement for SSIDs) |
 | Local network | Device discovery with manufacturer lookup from offline databases | Local Network; Helper for MAC discovery |

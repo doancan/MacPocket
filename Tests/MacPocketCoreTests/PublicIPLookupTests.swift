@@ -64,4 +64,21 @@ final class PublicIPStateTests: XCTestCase {
         state.record(.address("203.0.113.7"), on: home, at: start)
         XCTAssertTrue(state.isDue(on: home, now: start.addingTimeInterval(-60)))
     }
+
+    func testAddressIsAskedForOnlyOnANetworkThatIsOnline() {
+        var snapshot = SystemSnapshot(capturedAt: Date(), hardwareModel: "fixture", logicalCPUCount: 1,
+                                      cpuUserPercent: 0, cpuSystemPercent: 0, cpuIdlePercent: 100, physicalMemoryBytes: 1_000,
+                                      freeMemoryBytes: 100, wiredMemoryBytes: 200, compressedMemoryBytes: 50, uptimeSeconds: 1,
+                                      thermalState: "nominal", volumes: [],
+                                      power: .init(source: "AC Power", batteryPresent: false, chargePercent: nil, isCharging: nil, lowPowerMode: false))
+        XCTAssertNil(PublicIPState.askableNetwork(of: nil))
+        XCTAssertNil(PublicIPState.askableNetwork(of: snapshot), "no primary interface")
+        snapshot.network = NetworkSnapshot(receivedBytesPerSecond: nil, sentBytesPerSecond: nil, primaryInterface: "en0", localIPv4: "192.168.1.20")
+        snapshot.connectivity = ConnectivitySnapshot(online: true, link: .wifi)
+        XCTAssertEqual(PublicIPState.askableNetwork(of: snapshot), home)
+        XCTAssertEqual(PublicIPState.networkKey(of: snapshot), home)
+        snapshot.connectivity = ConnectivitySnapshot(online: false, link: .wifi)
+        XCTAssertNil(PublicIPState.askableNetwork(of: snapshot), "offline")
+        XCTAssertEqual(PublicIPState.networkKey(of: snapshot), home, "the network is still known offline")
+    }
 }

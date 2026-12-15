@@ -27,13 +27,13 @@
       <symbol id="dv-g-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
     </svg>
 
-    <section class="scene nw-dx" id="diagnosis" data-scene aria-label="Bağlantı Tanılama" aria-describedby="nw-dx-desc">
+    <section class="scene nw-dx" id="diagnosis" data-scene aria-label="Ağ Genel Durumu" aria-describedby="nw-dx-desc">
       <div class="scene__stage">
         <div class="layer nw-dx__layout">
           <div class="nw-panel" aria-hidden="true">
             <div class="nw-panel__head">
               <div>
-                <p class="nw-panel__title">Bağlantı Tanılama</p>
+                <p class="nw-panel__title">Ağ Genel Durumu</p>
                 <p class="nw-panel__sub">Modemi, interneti ve DNS’i ayrı ayrı ölçer; sorunun nerede olduğunu söyler.</p>
               </div>
               <span class="nw-fake-button">
@@ -45,7 +45,7 @@
             <div class="nw-status">
               <div class="nw-status__step nw-step nw-step--idle">
                 <span class="nw-verdict-icon nw-tone-unknown"></span>
-                <p><b>Henüz ölçülmedi</b><span>Tanıla’ya bastığında modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderilir ve bir DNS sorgusu zamanlanır. Başka veri gönderilmez.</span></p>
+                <p><b>Henüz ölçülmedi</b><span>Bu sekme her oturumda ilk açıldığında ve son ölçüm 5 dakikadan eskiyse bağlantıyı kendiliğinden ölçer: modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderilir, bir DNS sorgusu zamanlanır. Başka veri gönderilmez.</span></p>
               </div>
               <div class="nw-status__step nw-step nw-step--running">
                 <span class="nw-verdict-icon nw-tone-run"><svg><use href="#nw-g-pulse"/></svg></span>
@@ -88,13 +88,13 @@
           <p class="note nw-dx__note">Uygulamadaki tanılamanın örnek değerlerle yeniden oynatımı. Bu sayfadan hiçbir şey ölçülmez.</p>
         </div>
       </div>
-      <p class="visually-hidden" id="nw-dx-desc">Animasyon: MacPocket’in Bağlantı Tanılama sayfasında Bağlantıyı Tanıla düğmesine basılır; ölçüm bağlantı yolu boyunca Bu Mac’ten (Wi-Fi −48 dBm) modeme (3 ms), internete (14 ms) ve DNS’e (22 ms) ilerler, her biri yeşile döner ve “Bağlantı sağlıklı: Modem, internet ve DNS normal yanıt veriyor.” sonucuyla biter. Değerler örnektir.</p>
+      <p class="visually-hidden" id="nw-dx-desc">Animasyon: MacPocket’in Ağ Genel Durumu sayfasında Bağlantıyı Tanıla düğmesine basılır; ölçüm bağlantı yolu boyunca Bu Mac’ten (Wi-Fi −48 dBm) modeme (3 ms), internete (14 ms) ve DNS’e (22 ms) ilerler, her biri yeşile döner ve “Bağlantı sağlıklı: Modem, internet ve DNS normal yanıt veriyor.” sonucuyla biter. Değerler örnektir.</p>
     </section>
 
     <section class="section section--tight-top nw-sent" id="what-it-sends" aria-labelledby="nw-sent-title">
       <div class="lockup" data-reveal>
         <h2 class="headline" id="nw-sent-title">Üç ping, bir sorgu, yaklaşık üç saniye</h2>
-        <p class="intro">Modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderir, bir DNS sorgusunun süresini ölçer. <strong>Başka hiçbir şey gönderilmez.</strong></p>
+        <p class="intro">Ağ’ın Genel Durum sekmesini açtığında (oturumda bir kez; 5 dakika sonra veya başka bir ağda yeniden) ya da Tanıla’ya bastığında modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderir, bir DNS sorgusunun süresini ölçer. <strong>Başka hiçbir şey gönderilmez.</strong></p>
       </div>
       <dl class="nw-stats" data-reveal>
         <div><dt>modeme ping</dt><dd>3</dd></div>

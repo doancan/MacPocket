@@ -28,7 +28,7 @@ import XCTest
         XCTAssertEqual(gpu.performanceTab, .cpu, "the GPU card sits on the CPU tab")
         let connection = navigation()
         OverviewDestination.connection.open(in: connection)
-        XCTAssertEqual(connection.networkTab, .diagnosis)
+        XCTAssertEqual(connection.networkTab, .overview)
         let disk = navigation()
         OverviewDestination.disk.open(in: disk)
         XCTAssertEqual(disk.diskTab, .overview)

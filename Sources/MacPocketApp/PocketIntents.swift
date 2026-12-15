@@ -38,7 +38,7 @@ enum PocketPageIntentValue: String, AppEnum {
         case .applications: navigation.select(.applications)
         case .tools: navigation.select(.tools)
         case .network: navigation.select(.network)
-        case .connectionDiagnosis: navigation.open(NetworkTab.diagnosis)
+        case .connectionDiagnosis: navigation.open(NetworkTab.overview)
         case .ssh: navigation.select(.ssh)
         case .benchmark: navigation.select(.benchmark)
         case .developer: navigation.select(.developer)
@@ -66,7 +66,7 @@ struct OpenPocketPageIntent: AppIntent {
     }
 }
 
-/// Runs the same measurement as Ağ Yönetimi › Tanılama and answers in one sentence, without opening the app.
+/// Runs the same measurement as Ağ Yönetimi › Genel Durum and answers in one sentence, without opening the app.
 struct DiagnoseConnectionIntent: AppIntent {
     static let title: LocalizedStringResource = "Bağlantıyı Tanıla"
     static let description = IntentDescription("Modemi, interneti ve DNS’i ölçer; sorunun nerede olduğunu söyler. Modeme ve 1.1.1.1’e üçer ping gönderir.")

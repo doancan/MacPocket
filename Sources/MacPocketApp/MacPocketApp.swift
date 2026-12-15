@@ -154,6 +154,10 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
             PracticalWorkspace.shared.selected = .caseConverter
             PocketApplicationState.shared.model.navigation.open(.practical)
         }
+        // Launch options that open every page or snapshot the window must not ping on their own.
+        if ["--audit-tools", "--audit-practical", "--snapshot-main-window", "--open-tool"].contains(where: arguments.contains) {
+            ConnectionDiagnosisModel.shared.automaticRunsEnabled = false
+        }
         if let index = arguments.firstIndex(of: "--audit-practical"), arguments.indices.contains(index + 1) {
             let destination = URL(fileURLWithPath: arguments[index + 1])
             Task { @MainActor in await ToolUIAudit.runPractical(destination: destination) }

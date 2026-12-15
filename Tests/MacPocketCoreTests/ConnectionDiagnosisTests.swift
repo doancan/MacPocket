@@ -99,4 +99,58 @@ final class ConnectionDiagnosisTests: XCTestCase {
         XCTAssertFalse(lost.reachable)
         XCTAssertFalse(ConnectionProbe.parsePing("").reachable, "no output means unreachable, never a crash")
     }
+
+    // MARK: Automatic run
+
+    func testAutomaticRunOnFirstVisibleEntryOfTheSession() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: nil, running: false, visible: true, now: now))
+    }
+
+    func testAutomaticRunWaitsWhileHiddenOrRunning() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertFalse(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: nil, running: false, visible: false, now: now))
+        XCTAssertFalse(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: nil, running: true, visible: true, now: now))
+        XCTAssertFalse(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: now.addingTimeInterval(-3_600), running: true, visible: true, now: now))
+    }
+
+    func testAutomaticRunSkipsAFreshResultAndRepeatsAStaleOne() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let limit = ConnectionAutoDiagnosis.staleAfter
+        XCTAssertFalse(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: now.addingTimeInterval(-10), running: false, visible: true, now: now))
+        XCTAssertFalse(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: now.addingTimeInterval(-(limit - 1)), running: false, visible: true, now: now))
+        XCTAssertTrue(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: now.addingTimeInterval(-limit), running: false, visible: true, now: now))
+        XCTAssertFalse(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: now.addingTimeInterval(-limit), running: false, visible: false, now: now))
+    }
+
+    func testAutomaticRunRepeatsOnAnotherNetworkOnly() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let fresh = now.addingTimeInterval(-10)
+        XCTAssertTrue(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: fresh, measuredNetwork: "en0|192.168.1.20|direct",
+                                                        currentNetwork: "en0|10.0.0.7|direct", running: false, visible: true, now: now))
+        XCTAssertFalse(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: fresh, measuredNetwork: "en0|192.168.1.20|direct",
+                                                         currentNetwork: "en0|192.168.1.20|direct", running: false, visible: true, now: now))
+        XCTAssertFalse(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: fresh, measuredNetwork: nil,
+                                                         currentNetwork: "en0|10.0.0.7|direct", running: false, visible: true, now: now),
+                       "an unknown network is not a change")
+        XCTAssertFalse(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: fresh, measuredNetwork: "a", currentNetwork: "b",
+                                                         running: true, visible: true, now: now))
+        XCTAssertFalse(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: fresh, measuredNetwork: "a", currentNetwork: "b",
+                                                         running: false, visible: false, now: now))
+    }
+
+    func testAutomaticRunTreatsAResultFromTheFutureAsStale() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: now.addingTimeInterval(120), running: false, visible: true, now: now))
+    }
+
+    // MARK: Resolvers
+
+    func testDNSServersKeepOrderAndDropBlanksAndRepeats() {
+        XCTAssertEqual(LocalNetwork.dnsServers(from: ["ServerAddresses": ["192.168.1.1", " 1.1.1.1 ", "", "192.168.1.1", "fe80::1%en0"]]),
+                       ["192.168.1.1", "1.1.1.1", "fe80::1%en0"])
+        XCTAssertEqual(LocalNetwork.dnsServers(from: nil), [])
+        XCTAssertEqual(LocalNetwork.dnsServers(from: ["ServerAddresses": "1.1.1.1"]), [], "not a list")
+        XCTAssertEqual(LocalNetwork.dnsServers(from: ["SearchDomains": ["lan"]]), [])
+    }
 }

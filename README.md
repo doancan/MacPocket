@@ -40,7 +40,7 @@
 
 - **Live system monitoring** — CPU, RAM, disk, network, sensors and a task manager, with the hottest sensor's trend and the indicators you choose in the menu bar.
 - **Flexible menu bar** — combined or separate CPU, GPU, RAM, disk, network (ping, Wi-Fi, VPN), power and sensor items, a drag-and-drop editor and per-module threshold colors.
-- **Connection diagnosis** — one click measures modem, internet and DNS separately and answers "is it Wi-Fi, the modem, my provider or DNS?" in a sentence. Optional outage notifications and history. Also available as `macpocket-probe connection`.
+- **Network overview** — opening Network’s Overview tab measures modem, internet and DNS separately and answers "is it Wi-Fi, the modem, my provider or DNS?" in a sentence, next to the Wi-Fi link, addresses, DNS servers and live traffic. Optional outage notifications and history. Also available as `macpocket-probe connection`.
 - **Per-app network traffic** — how much each app is uploading and downloading right now, helper processes folded into their app.
 - **Wi-Fi analysis** — signal, noise, BSSID, channel congestion and a channel suggestion for your router.
 - **USB & Thunderbolt** — every connected device with its link speed and power, and before you unplug one, the disks, open files, TCP/SSH sessions and display or audio devices that depend on its cable.
@@ -70,7 +70,7 @@ New versions install from inside the app (Sparkle).
 
 | | Group | Tools |
 | :-: | --- | --- |
-| 🌐 | **Network** | Connection diagnosis · Network traffic · Wi-Fi analysis · Local network · Speed test · Port manager · Hosts file · Internet control |
+| 🌐 | **Network** | Overview and connection diagnosis · Network traffic · Wi-Fi analysis · Local network · Speed test · Port manager · Hosts file · Internet control |
 | 🖥️ | **System** | USB and Thunderbolt · Hidden settings · Maintenance · Quick actions · Startup items · Power schedule · Menu bar organizer |
 | 💽 | **Disk and files** | Drive health and safe eject · Disk Cleaner · Space Map (large, old and duplicate files) · App leftovers · File shelf |
 | 🧑‍💻 | **Developer** | Storage location · Simulators · Projects |

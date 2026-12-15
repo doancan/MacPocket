@@ -112,27 +112,70 @@ private extension Duration {
 
 // MARK: - Diagnosis
 
+/// The connection diagnosis, shared by Ağ Yönetimi › Genel Durum and the Diagnose Connection action. One run at a
+/// time: a caller that arrives while a run is under way waits for it and reads its result instead of starting
+/// another, so the page's automatic run, ⌘R and Shortcuts never race or send the pings twice.
 @MainActor
 @Observable
 final class ConnectionDiagnosisModel {
+    typealias Measure = @MainActor () async -> ConnectionMeasurement
     static let shared = ConnectionDiagnosisModel()
 
     private(set) var measurement: ConnectionMeasurement?
     private(set) var measuredAt: Date?
     private(set) var running = false
+    /// The network the result was measured on, when the caller knew it (`PublicIPState.networkKey`).
+    @ObservationIgnored private(set) var measuredNetwork: String?
+    /// Off for the DEBUG launch options that open every page or snapshot the window: only a click measures there.
+    @ObservationIgnored var automaticRunsEnabled = true
+
+    /// Not tied to any view: a page torn down by a tab switch must not cancel a run a Shortcut is waiting for.
+    @ObservationIgnored private var inFlight: Task<Void, Never>?
+    @ObservationIgnored private let measure: Measure
+    @ObservationIgnored private let now: @MainActor () -> Date
+
+    init(measure: @escaping Measure = ConnectionDiagnosisModel.measureLive, now: @escaping @MainActor () -> Date = { Date() }) {
+        self.measure = measure
+        self.now = now
+    }
 
     var verdict: ConnectionVerdict? { measurement.map(ConnectionDiagnosis.verdict) }
 
-    func run() async {
-        guard !running else { return }
+    /// `network` is the network the caller sees now, so a later automatic run notices a move to another one.
+    func run(on network: String? = nil) async {
+        if let inFlight { return await inFlight.value }
         running = true
-        defer { running = false }
+        let task = Task { @MainActor in
+            let result = await measure()
+            measurement = result
+            measuredAt = now()
+            measuredNetwork = network
+            running = false
+            inFlight = nil
+        }
+        inFlight = task
+        await task.value
+    }
+
+    /// The page's automatic run: first visit of the session, a stale result, or a move to another network.
+    func runIfDue(visible: Bool, network: String? = nil) async {
+        guard automaticRunsEnabled,
+              ConnectionAutoDiagnosis.shouldRun(lastMeasuredAt: measuredAt, measuredNetwork: measuredNetwork, currentNetwork: network,
+                                                running: running, visible: visible, now: now()) else { return }
+        await run(on: network)
+    }
+
+    static func measureLive() async -> ConnectionMeasurement {
         let online = ConnectionWatchService.shared.online
         // A placeholder sample (0 or −128 dBm) must not read as a weak signal or show as "Wi-Fi −128 dBm".
         let rssi = await Task.detached(priority: .utility) { WiFiReader.link()?.rssi }.value.flatMap { WiFiSignal.isPlausible($0) ? $0 : nil }
-        measurement = await ConnectionDiagnostics.measure(hasLink: online != false, wifiRSSI: rssi)
-        measuredAt = Date()
+        return await ConnectionDiagnostics.measure(hasLink: online != false, wifiRSSI: rssi)
     }
+}
+
+extension ConnectionAutoDiagnosis {
+    /// `staleAfter` in whole minutes, for the copy that explains the automatic run.
+    static var staleMinutes: Int { Int(staleAfter / 60) }
 }
 
 extension ConnectionVerdict {
@@ -215,67 +258,39 @@ enum ConnectionHop: CaseIterable, Identifiable {
     }
 }
 
-/// Ağ Yönetimi › Tanılama: "is it my Wi-Fi, my router, my provider or DNS?" in one click, plus the outage
-/// history.
-struct ConnectionDiagnosisView: View {
-    @State private var model = ConnectionDiagnosisModel.shared
-    @State private var watch = ConnectionWatchService.shared
-    @AppStorage(ConnectionWatchService.alertsKey) private var alertsEnabled = false
-    @State private var notificationsDenied = false
-    @State private var confirmClearHistory = false
+/// The verdict of the last measurement: what is wrong and what to do about it, or the run under way. Takes plain
+/// values so the site renders and tests draw it from a fixed measurement.
+struct ConnectionVerdictCard: View {
+    let measurement: ConnectionMeasurement?
+    let measuredAt: Date?
+    let running: Bool
+
+    private var verdict: ConnectionVerdict? { measurement.map(ConnectionDiagnosis.verdict) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                PocketPageHeading(title: "Bağlantı Tanılama",
-                                  subtitle: "Modemi, interneti ve DNS’i ayrı ayrı ölçer; sorunun nerede olduğunu söyler.",
-                                  icon: "stethoscope") {
-                    Button { Task { await model.run() } } label: {
-                        Label(model.measurement == nil ? "Bağlantıyı Tanıla" : "Yeniden Tanıla", systemImage: "waveform.path.ecg")
-                    }
-                    .buttonStyle(.pocketPrimary)
-                    .disabled(model.running)
-                    .keyboardShortcut("r", modifiers: .command)
-                }
-                verdictCard
-                pathCard
-                outageCard
-            }
-            .padding(PocketSpacing.page)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-        }
-    }
-
-    // MARK: Verdict
-
-    @ViewBuilder private var verdictCard: some View {
         HStack(alignment: .center, spacing: PocketSpacing.l) {
-            if model.running {
-                ProgressView().controlSize(.large).frame(width: 44, height: 44)
+            if running {
+                ProgressView().controlSize(.large).frame(width: PocketIconSize.page, height: PocketIconSize.page)
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     Text("Ölçülüyor…").font(.title3.weight(.semibold))
                     Text("Modem ve 1.1.1.1 üçer kez yoklanıyor, bir DNS sorgusu zamanlanıyor. Yaklaşık 3 saniye sürer.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-            } else if let verdict = model.verdict {
-                Image(systemName: verdict.symbol)
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(verdict.tone.color)
-                    .frame(width: 44, height: 44)
-                    .accessibilityHidden(true)
+            } else if let verdict, let measurement {
+                PocketIconTile(symbol: verdict.symbol, tint: verdict.tone.color, size: PocketIconSize.page).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                    Text(verbatim: model.measurement.map { ConnectionPath.title(verdict, in: $0) } ?? verdict.titleText).font(.title3.weight(.semibold))
-                    Text(verbatim: model.measurement.map { ConnectionPath.advice(verdict, in: $0) } ?? verdict.adviceText).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    if let date = model.measuredAt {
-                        Text("Ölçüm \(date.formatted(date: .omitted, time: .standard))").font(.caption).foregroundStyle(.tertiary)
+                    Text(verbatim: ConnectionPath.title(verdict, in: measurement)).font(.title3.weight(.semibold))
+                    Text(verbatim: ConnectionPath.advice(verdict, in: measurement))
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if let measuredAt {
+                        Text("Ölçüm \(measuredAt.formatted(date: .omitted, time: .standard))").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             } else {
-                Image(systemName: "stethoscope").font(.system(size: 28)).foregroundStyle(.secondary)
-                    .frame(width: 44, height: 44).accessibilityHidden(true)
+                PocketIconTile(symbol: "stethoscope", tint: .gray, size: PocketIconSize.page).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     Text("Henüz ölçülmedi").font(.title3.weight(.semibold))
-                    Text("Tanıla’ya bastığında modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderilir ve bir DNS sorgusu zamanlanır. Başka veri gönderilmez.")
+                    Text("Bu sekme her oturumda ilk açıldığında ve son ölçüm \(ConnectionAutoDiagnosis.staleMinutes) dakikadan eskiyse bağlantıyı kendiliğinden ölçer: modeme ve Cloudflare’in 1.1.1.1 adresine üçer ping gönderilir, bir DNS sorgusu zamanlanır. Başka veri gönderilmez.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -285,10 +300,14 @@ struct ConnectionDiagnosisView: View {
         .pocketCard()
         .accessibilityElement(children: .combine)
     }
+}
 
-    // MARK: Path
+/// Bu Mac → Modem → İnternet → DNS, each hop with its time and a badge for the hop the verdict blames.
+struct ConnectionPathCard: View {
+    let measurement: ConnectionMeasurement?
+    let running: Bool
 
-    private var pathCard: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Bağlantı yolu", icon: "point.topleft.down.to.point.bottomright.curvepath")
             HStack(spacing: 0) {
@@ -297,27 +316,28 @@ struct ConnectionDiagnosisView: View {
                         Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
                             .frame(maxWidth: 40).accessibilityHidden(true)
                     }
-                    HopTile(hop: hop, detail: detail(for: hop), state: state(for: hop),
-                            help: model.measurement.flatMap { ConnectionPath.help(for: hop, in: $0) })
+                    HopTile(hop: hop, detail: measurement.map { ConnectionPath.detail(for: hop, in: $0) } ?? "—", state: state(for: hop),
+                            help: measurement.flatMap { ConnectionPath.help(for: hop, in: $0) })
                 }
             }
         }
         .pocketCard()
     }
 
-    private func detail(for hop: ConnectionHop) -> String {
-        guard let measurement = model.measurement else { return "—" }
-        return ConnectionPath.detail(for: hop, in: measurement)
-    }
-
     private func state(for hop: ConnectionHop) -> HopTile.State {
-        guard !model.running, let verdict = model.verdict, let measurement = model.measurement else { return .unknown }
-        return ConnectionPath.state(for: hop, in: measurement, verdict: verdict)
+        guard !running, let measurement else { return .unknown }
+        return ConnectionPath.state(for: hop, in: measurement, verdict: ConnectionDiagnosis.verdict(measurement))
     }
+}
 
-    // MARK: Outages
+/// The outages recorded this and earlier sessions, and the switch for drop and return notifications.
+struct ConnectionOutageCard: View {
+    @State private var watch = ConnectionWatchService.shared
+    @AppStorage(ConnectionWatchService.alertsKey) private var alertsEnabled = false
+    @State private var notificationsDenied = false
+    @State private var confirmClearHistory = false
 
-    private var outageCard: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("İnternet kesintileri", icon: "bolt.horizontal.circle") {
                 if !watch.log.outages.isEmpty {
@@ -346,7 +366,7 @@ struct ConnectionDiagnosisView: View {
             }
             if let since = watch.log.ongoingSince {
                 Label("Şu an çevrimdışı · \(since.formatted(date: .omitted, time: .shortened)) itibarıyla", systemImage: "wifi.slash")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(PocketTone.critical.color)
             }
             if watch.log.outages.isEmpty {
                 Text("MacPocket açıkken kesinti kaydedilmedi. 5 saniyeden kısa kopmalar (ör. erişim noktası değişimi) sayılmaz.")

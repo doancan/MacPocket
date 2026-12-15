@@ -17,12 +17,15 @@ extension EnvironmentValues {
     @Entry var menuBarDetailReaders = MenuBarDetailReaders()
 }
 
-/// The public IP address for the Network popover, kept across openings for `PublicIPState.lifetime` so opening
-/// the popover again does not ask again.
+/// The public IP address for the Network popover and Ağ Yönetimi › Genel Durum, kept for `PublicIPState.lifetime`
+/// so opening either again does not ask again.
 @MainActor
 @Observable
 final class PublicIPService {
     nonisolated static let shared = PublicIPService(fetch: { try await PublicIPLookup.fetch() })
+    /// How often a surface showing the address checks whether the cached answer has expired; asking happens only
+    /// once it has (`PublicIPState.lifetime`).
+    nonisolated static let checkInterval = Duration.seconds(30)
 
     private(set) var state = PublicIPState()
     /// The network a request is under way for. Only a request for the same network waits for it: a network change
