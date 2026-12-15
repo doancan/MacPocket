@@ -32,7 +32,8 @@ extension ScreenshotMode {
 struct ScreenshotView: View {
     @ObservedObject private var service = ScreenshotService.shared
     @ObservedObject private var pins = ScreenshotService.shared.pins
-    @State private var permission = false
+    // The preflight is a cheap in-process check; starting from it avoids flashing the permission banner.
+    @State private var permission = CGPreflightScreenCaptureAccess()
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {

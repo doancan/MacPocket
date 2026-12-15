@@ -253,7 +253,8 @@ private struct RecordingHUDSurface: ViewModifier {
 /// Tools → Ekran Kaydı.
 struct ScreenRecorderView: View {
     @ObservedObject private var service = ScreenRecorderService.shared
-    @State private var captureAllowed = false
+    // The preflight is a cheap in-process check; starting from it avoids flashing the permission banner.
+    @State private var captureAllowed = CGPreflightScreenCaptureAccess()
 
     var body: some View {
         ScrollView {
