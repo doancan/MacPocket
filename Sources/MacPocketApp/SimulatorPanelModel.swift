@@ -93,19 +93,31 @@ final class SimulatorPanelModel {
     /// Reads the apps of `devices`; the lists of the other booted devices in `keeping` stay as they are.
     private func loadApps(for devices: [SimulatorDevice], keeping booted: Set<String>, generation: Int) async {
         var result = apps.filter { booted.contains($0.key) }
+        var failures: [String] = []
         for device in devices {
-            result[device.udid] = (try? await controller.apps(on: device.udid)) ?? []
+            do {
+                result[device.udid] = try await controller.apps(on: device.udid)
+            } catch .cancelled {
+                return
+            } catch {
+                result[device.udid] = []
+                failures.append(String(localized: "“\(device.name)” uygulama listesi okunamadı: \(error.localizedDescription)"))
+            }
         }
         guard generation == loadGeneration else { return }
         apps = result
         cleanStatusBar.formIntersection(booted)
+        if !failures.isEmpty { notice = Notice(text: failures.joined(separator: "\n"), tone: .warning) }
     }
 
     func userApps(on device: SimulatorDevice) -> [SimulatorApp] { (apps[device.udid] ?? []).filter(\.isUser) }
 
     /// Runs one action; the list is read again afterwards so the row shows the new state.
     func perform(_ action: SimulatorAction, on device: SimulatorDevice) async {
-        guard busy.insert(device.udid).inserted else { return }
+        guard busy.insert(device.udid).inserted else {
+            notice = Notice(text: String(localized: "“\(device.name)” için önceki işlem sürüyor; bitince yeniden dene."), tone: .warning)
+            return
+        }
         defer { busy.remove(device.udid) }
         do {
             try await controller.perform(action, on: device.udid)
@@ -128,7 +140,10 @@ final class SimulatorPanelModel {
     func dismissNotice() { notice = nil }
 
     func sendPush(_ text: String, bundleID: String, to device: SimulatorDevice) async {
-        guard case .success(let payload) = SimulatorInput.pushPayload(text) else { return }
+        guard case .success(let payload) = SimulatorInput.pushPayload(text) else {
+            notice = Notice(text: String(localized: "Bildirim içeriği geçerli değil; gönderilmedi."), tone: .warning)
+            return
+        }
         rememberPayload(text)
         await perform(.push(bundleID: bundleID, payload: payload), on: device)
     }
@@ -136,7 +151,9 @@ final class SimulatorPanelModel {
     func openDataFolder(of app: SimulatorApp, on device: SimulatorDevice) async {
         do {
             let path = try await controller.dataContainer(of: app.bundleID, on: device.udid)
-            NSWorkspace.shared.open(URL(fileURLWithPath: path, isDirectory: true))
+            if !NSWorkspace.shared.open(URL(fileURLWithPath: path, isDirectory: true)) {
+                notice = Notice(text: String(localized: "Uygulama verisi klasörü açılamadı."), tone: .warning)
+            }
         } catch {
             notice = Notice(text: error.localizedDescription, tone: .warning)
         }
@@ -148,10 +165,17 @@ final class SimulatorPanelModel {
 
     /// `simctl boot` starts the device without a window; Simulator.app shows it.
     private func openSimulatorApp() {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iphonesimulator") else { return }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.iphonesimulator") else {
+            notice = Notice(text: String(localized: "Aygıt açıldı ama Simulator uygulaması bulunamadı; penceresini göremezsin."), tone: .warning)
+            return
+        }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
-        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, _ in }
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { [weak self] _, error in
+            guard let error else { return }
+            let text = String(localized: "Simulator uygulaması açılamadı: \(error.localizedDescription)")
+            Task { @MainActor in self?.notice = Notice(text: text, tone: .warning) }
+        }
     }
 
     func remember(url: String) {

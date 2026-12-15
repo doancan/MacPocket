@@ -32,6 +32,8 @@ final class ProjectsBoardModel {
     /// Why the running servers could not be listed; the projects still show.
     private(set) var serverError: String?
     private(set) var lanAddress: String?
+    /// The last thing that went wrong on a row (an app that could not open a folder); shown until closed.
+    var notice: String?
 
     private let scanner: GitProjectScanner
     private let findRepositories: @Sendable () async -> GitRepositorySearchResult
@@ -188,9 +190,18 @@ enum ProjectOpener: String, CaseIterable, Identifiable {
     static let installedEditors: [ProjectOpener] = allCases.filter { !$0.isTerminal && $0.applicationURL != nil }
     static let installedTerminals: [ProjectOpener] = allCases.filter { $0.isTerminal && $0.applicationURL != nil }
 
-    func open(_ path: String) {
-        guard let application = applicationURL else { return }
+    /// Opens the folder; `failed` gets a sentence to show when the app is gone or refuses it.
+    @MainActor func open(_ path: String, failed: @escaping @MainActor (String) -> Void) {
+        let name = name
+        guard let application = applicationURL else {
+            failed(String(localized: "\(name) bulunamadı; kaldırılmış olabilir."))
+            return
+        }
         NSWorkspace.shared.open([URL(fileURLWithPath: path, isDirectory: true)], withApplicationAt: application,
-                                configuration: NSWorkspace.OpenConfiguration()) { _, _ in }
+                                configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            guard let error else { return }
+            let text = String(localized: "\(name) ile açılamadı: \(error.localizedDescription)")
+            Task { @MainActor in failed(text) }
+        }
     }
 }

@@ -45,6 +45,9 @@ struct DeveloperProjectsView: View {
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
                 controls
                 searchNotes
+                if let notice = model.notice {
+                    PocketMessage(notice, tone: .warning).dismissible { model.notice = nil }
+                }
                 LocalhostCard(model: model)
                 list
             }
@@ -93,7 +96,7 @@ struct DeveloperProjectsView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, result in
                         if index > 0 { Divider() }
-                        ProjectRow(result: result, buildBytes: model.buildBytes[result.path])
+                        ProjectRow(result: result, buildBytes: model.buildBytes[result.path], report: { model.notice = $0 })
                     }
                 }
                 .padding(.horizontal, PocketSpacing.l)
@@ -108,6 +111,8 @@ struct DeveloperProjectsView: View {
 private struct ProjectRow: View {
     let result: GitProjectResult
     let buildBytes: Int64?
+    /// Shows what went wrong opening the project.
+    let report: @MainActor (String) -> Void
 
     private var name: String { (result.path as NSString).lastPathComponent }
     private var displayPath: String { (result.path as NSString).abbreviatingWithTildeInPath }
@@ -202,13 +207,13 @@ private struct ProjectRow: View {
         let terminals = ProjectOpener.installedTerminals
         if !terminals.isEmpty {
             Section("Terminalde Aç") {
-                ForEach(terminals) { opener in Button(opener.name) { opener.open(result.path) } }
+                ForEach(terminals) { opener in Button(opener.name) { opener.open(result.path, failed: report) } }
             }
         }
         let editors = ProjectOpener.installedEditors
         if !editors.isEmpty {
             Section("Düzenleyicide Aç") {
-                ForEach(editors) { opener in Button(opener.name) { opener.open(result.path) } }
+                ForEach(editors) { opener in Button(opener.name) { opener.open(result.path, failed: report) } }
             }
         }
         Divider()

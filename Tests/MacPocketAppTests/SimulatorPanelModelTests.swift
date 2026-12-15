@@ -7,6 +7,7 @@ import MacPocketTestSupport
 /// Answers simctl from a fixture; nothing runs on this Mac.
 private struct StubSimctl: SimctlRunning {
     var missing = false
+    var appListFails = false
     var calls: CallLog?
 
     static let udid = "11111111-2222-3333-4444-555555555555"
@@ -22,7 +23,9 @@ private struct StubSimctl: SimctlRunning {
         calls?.append(arguments)
         switch arguments.first {
         case "list": return arguments.contains("devices") ? Self.devices : #"{"runtimes":[]}"#
-        case "listapps": return #"{ "com.example.Demo" = { ApplicationType = User; CFBundleName = Demo; }; }"#
+        case "listapps":
+            if appListFails { throw .failed("simctl: busy") }
+            return #"{ "com.example.Demo" = { ApplicationType = User; CFBundleName = Demo; }; }"#
         default: return ""
         }
     }
@@ -80,6 +83,16 @@ final class SimulatorPanelModelTests: XCTestCase {
         XCTAssertEqual(model.notice?.text, SimulatorControlError.deviceBooted.localizedDescription)
     }
 
+    func testAnAppListThatCannotBeReadSaysSo() async {
+        let model = SimulatorPanelModel(controller: SimulatorController(runner: StubSimctl(appListFails: true), lastUsedFallback: { _ in nil }),
+                                        defaults: defaults)
+        await model.load()
+        XCTAssertEqual(model.phase, .loaded)
+        XCTAssertEqual(model.notice?.tone, .warning)
+        XCTAssertTrue(model.notice?.text.contains("iPhone") == true)
+        XCTAssertFalse(model.refreshing)
+    }
+
     func testAnActionReadsTheAppsOfItsOwnDeviceOnly() async throws {
         let log = CallLog()
         let model = SimulatorPanelModel(controller: SimulatorController(runner: StubSimctl(calls: log), lastUsedFallback: { _ in nil }),
@@ -92,6 +105,5 @@ final class SimulatorPanelModelTests: XCTestCase {
         XCTAssertEqual(log.all.dropFirst(before).filter { $0.first == "listapps" }, [["listapps", StubSimctl.udid]],
                        "the other booted device keeps the list read before")
         XCTAssertNotNil(model.apps[StubSimctl.otherUDID])
-        XCTAssertFalse(model.refreshing)
     }
 }

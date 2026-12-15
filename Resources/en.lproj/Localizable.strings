@@ -6714,3 +6714,11 @@
 "Okunamayan klasörler: %@. MacPocket’e Sistem Ayarları › Gizlilik ve Güvenlik › Dosyalar ve Klasörler’den izin ver, sonra yenile." = "Folders that couldn’t be read: %@. Allow MacPocket in System Settings › Privacy & Security › Files and Folders, then refresh.";
 "git bulunamadı" = "git not found";
 "Projelerin git durumu için Xcode’u ya da komut satırı araçlarını kur (xcode-select --install), sonra yenile." = "To see your projects’ git state, install Xcode or the command line tools (xcode-select --install), then refresh.";
+"“%@” uygulama listesi okunamadı: %@" = "The app list of “%1$@” couldn’t be read: %2$@";
+"“%@” için önceki işlem sürüyor; bitince yeniden dene." = "An earlier action on “%@” is still running; try again when it ends.";
+"Bildirim içeriği geçerli değil; gönderilmedi." = "The notification content isn’t valid; it wasn’t sent.";
+"Aygıt açıldı ama Simulator uygulaması bulunamadı; penceresini göremezsin." = "The device started, but the Simulator app wasn’t found, so its window can’t be shown.";
+"Simulator uygulaması açılamadı: %@" = "The Simulator app couldn’t be opened: %@";
+"Uygulama verisi klasörü açılamadı." = "The app data folder couldn’t be opened.";
+"%@ bulunamadı; kaldırılmış olabilir." = "%@ wasn’t found; it may have been removed.";
+"%@ ile açılamadı: %@" = "Couldn’t open with %1$@: %2$@";
