@@ -118,6 +118,8 @@ private final class FakeRecording: SimulatorRecordingHandle, @unchecked Sendable
     var isRunning: Bool { stops == 0 }
     func stop(grace: TimeInterval) async -> Bool { stops += 1; return finishes }
     func stopNow(grace: TimeInterval) -> Bool { stops += 1; return finishes }
+    private(set) var interrupts = 0
+    func interrupt() { interrupts += 1 }
 }
 
 private final class FakeRecordingStarter: SimulatorRecordingStarting, @unchecked Sendable {
@@ -274,6 +276,7 @@ final class SimulatorScreenTests: XCTestCase {
         }
         recordings.stopAllNow()
         XCTAssertEqual(starter.started.map(\.stops), [1, 1])
+        XCTAssertEqual(starter.started.map(\.interrupts), [1, 1], "every recording is interrupted before any is waited for")
         XCTAssertTrue(recordings.active.isEmpty)
         XCTAssertEqual(busy.filter { !$0 }.count, 2)
     }

@@ -101,9 +101,12 @@ final class SimulatorRecordings {
     func stopAllNow() {
         let recordings = Array(active.values)
         active = [:]
+        // Every simctl gets its SIGINT first, so all finish their files in the same few seconds.
+        recordings.forEach { $0.handle.interrupt() }
+        let deadline = Date().addingTimeInterval(3)
         for recording in recordings {
             busy(false)
-            _ = recording.handle.stopNow(grace: 3)
+            _ = recording.handle.stopNow(grace: max(0, deadline.timeIntervalSinceNow))
         }
     }
 

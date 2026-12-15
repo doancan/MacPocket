@@ -82,6 +82,15 @@ import Testing
         #expect(!process.isRunning)
     }
 
+    @Test func aProcessThatIgnoresInterruptAndTerminateIsKilledBeforeStopNowReturns() throws {
+        let process = try launch("trap '' INT TERM; while :; do sleep 0.05; done")
+        usleep(200_000)
+        let recording = SimctlRecording(process: process, outputPath: "/d/a.mov", maximumDuration: 60)
+        #expect(recording.stopNow(grace: 0.2) == false)
+        for _ in 0..<40 where process.isRunning { usleep(50_000) }
+        #expect(!process.isRunning)
+    }
+
     @Test func theMaximumLengthInterruptsTheRecording() async throws {
         let process = try launch("trap 'exit 0' INT; while :; do sleep 0.05; done")
         try await Task.sleep(for: .milliseconds(200))

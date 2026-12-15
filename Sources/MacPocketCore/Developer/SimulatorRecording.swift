@@ -10,7 +10,10 @@ public protocol SimulatorRecordingHandle: AnyObject, Sendable {
     var isRunning: Bool { get }
     /// Asks simctl to finish the file and waits for it; true when it exited on its own within `grace`.
     func stop(grace: TimeInterval) async -> Bool
-    /// The same, blocking: for the moment the app quits, when nothing asynchronous runs any more.
+    /// Sends the SIGINT only, without waiting: at quit every recording is told first, then all are waited for.
+    func interrupt()
+    /// The same as `stop`, blocking: for the moment the app quits, when nothing asynchronous runs any more. A simctl
+    /// still running after `grace` is terminated, and killed if it ignores that, before this returns.
     func stopNow(grace: TimeInterval) -> Bool
 }
 
@@ -97,47 +100,57 @@ final class SimctlRecording: SimulatorRecordingHandle, @unchecked Sendable {
     init(process: Process, outputPath: String, maximumDuration: TimeInterval) {
         self.process = process
         self.outputPath = outputPath
-        let item = DispatchWorkItem { [process] in if process.isRunning { process.interrupt() } }
+        // The limit stops the recording the same way as the Stop button; this queue thread waits for it once.
+        var stopAtLimit: (() -> Void)?
+        let item = DispatchWorkItem { stopAtLimit?() }
         watchdog = item
+        stopAtLimit = { [weak self] in _ = self?.stopNow(grace: SimulatorRecordingFile.stopGrace) }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + maximumDuration, execute: item)
     }
 
     var isRunning: Bool { process.isRunning }
 
-    private func beginStopping() -> Bool {
-        lock.withLock {
+    func interrupt() {
+        let first = lock.withLock {
             guard !stopped else { return false }
             stopped = true
             return true
         }
+        if first, process.isRunning { process.interrupt() }
     }
 
     func stop(grace: TimeInterval) async -> Bool {
         watchdog.cancel()
-        if beginStopping(), process.isRunning { process.interrupt() }
-        let deadline = Date().addingTimeInterval(grace)
-        while process.isRunning, Date() < deadline {
-            try? await Task.sleep(for: .milliseconds(100))
-        }
-        return finish()
+        interrupt()
+        if await waitForExit(seconds: grace) { return true }
+        process.terminate()
+        if await waitForExit(seconds: BoundedProcess.killGrace) { return false }
+        kill(process.processIdentifier, SIGKILL)
+        return false
     }
 
     func stopNow(grace: TimeInterval) -> Bool {
         watchdog.cancel()
-        if beginStopping(), process.isRunning { process.interrupt() }
-        let deadline = Date().addingTimeInterval(grace)
-        while process.isRunning, Date() < deadline { usleep(50_000) }
-        return finish()
+        interrupt()
+        if waitForExitNow(seconds: grace) { return true }
+        // A simctl that did not finish in time is ended for good; its file is likely unplayable.
+        process.terminate()
+        if waitForExitNow(seconds: BoundedProcess.killGrace) { return false }
+        kill(process.processIdentifier, SIGKILL)
+        return false
     }
 
-    /// A simctl that did not finish in time is ended for good; its file is likely unplayable.
-    private func finish() -> Bool {
-        guard process.isRunning else { return true }
-        process.terminate()
-        let pid = process.processIdentifier
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + BoundedProcess.killGrace) { [process] in
-            if process.isRunning { kill(pid, SIGKILL) }
+    private func waitForExit(seconds: TimeInterval) async -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while process.isRunning, Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(100))
         }
-        return false
+        return !process.isRunning
+    }
+
+    private func waitForExitNow(seconds: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while process.isRunning, Date() < deadline { usleep(50_000) }
+        return !process.isRunning
     }
 }
