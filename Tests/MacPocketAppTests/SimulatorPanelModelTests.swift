@@ -107,3 +107,118 @@ final class SimulatorPanelModelTests: XCTestCase {
         XCTAssertNotNil(model.apps[StubSimctl.otherUDID])
     }
 }
+
+/// A recording that only remembers how it was stopped.
+private final class FakeRecording: SimulatorRecordingHandle, @unchecked Sendable {
+    // Written on the main actor in the tests only.
+    let outputPath: String
+    var finishes = true
+    private(set) var stops = 0
+    init(outputPath: String) { self.outputPath = outputPath }
+    var isRunning: Bool { stops == 0 }
+    func stop(grace: TimeInterval) async -> Bool { stops += 1; return finishes }
+    func stopNow(grace: TimeInterval) -> Bool { stops += 1; return finishes }
+}
+
+private final class FakeRecordingStarter: SimulatorRecordingStarting, @unchecked Sendable {
+    // Written on the main actor in the tests only.
+    private(set) var started: [FakeRecording] = []
+    private(set) var exits: [@Sendable () -> Void] = []
+    func start(udid: String, outputPath: String, maximumDuration: TimeInterval,
+               onExit: @escaping @Sendable () -> Void) throws(SimulatorControlError) -> any SimulatorRecordingHandle {
+        let recording = FakeRecording(outputPath: outputPath)
+        started.append(recording)
+        exits.append(onExit)
+        return recording
+    }
+}
+
+@MainActor
+final class SimulatorScreenTests: XCTestCase {
+    private var defaults: UserDefaults!
+    private var busy: [Bool] = []
+    private var revealed: [String] = []
+
+    override func setUp() async throws {
+        try await super.setUp()
+        defaults = temporaryDefaults()
+        busy = []
+        revealed = []
+    }
+
+    private func model(log: CallLog = CallLog(), starter: FakeRecordingStarter? = FakeRecordingStarter()) -> SimulatorPanelModel {
+        let recordings = SimulatorRecordings(makeStarter: { starter }, busy: { [weak self] in self?.busy.append($0) })
+        return SimulatorPanelModel(controller: SimulatorController(runner: StubSimctl(calls: log), lastUsedFallback: { _ in nil }),
+                                   defaults: defaults, recordings: recordings, outputFolder: { "/Users/me/Desktop" },
+                                   reveal: { [weak self] in self?.revealed.append($0) })
+    }
+
+    func testARecordingRunsUntilStoppedAndHoldsTheQuitMeanwhile() async throws {
+        let starter = FakeRecordingStarter()
+        let model = model(starter: starter)
+        await model.load()
+        let device = try XCTUnwrap(model.inventory.device(StubSimctl.udid))
+        await model.startRecording(device)
+        XCTAssertTrue(model.isRecording(device))
+        XCTAssertEqual(busy, [true])
+        await model.startRecording(device)
+        XCTAssertEqual(starter.started.count, 1, "a second start on the same device records nothing more")
+        XCTAssertEqual(model.notice?.tone, .warning)
+        await model.stopRecording(device)
+        XCTAssertFalse(model.isRecording(device))
+        XCTAssertEqual(busy, [true, false])
+        XCTAssertEqual(starter.started.first?.stops, 1)
+        XCTAssertEqual(revealed, starter.started.map(\.outputPath))
+        XCTAssertEqual(model.notice?.tone, .success)
+    }
+
+    func testARecordingThatDoesNotFinishSaysTheFileMayBeBroken() async throws {
+        let starter = FakeRecordingStarter()
+        let model = model(starter: starter)
+        await model.load()
+        let device = try XCTUnwrap(model.inventory.device(StubSimctl.udid))
+        await model.startRecording(device)
+        starter.started.first?.finishes = false
+        await model.stopRecording(device)
+        XCTAssertEqual(model.notice?.tone, .warning)
+        XCTAssertTrue(revealed.isEmpty)
+    }
+
+    func testARecordingThatEndsOnItsOwnLiftsTheQuitGuardAndSaysSo() async throws {
+        let starter = FakeRecordingStarter()
+        let model = model(starter: starter)
+        await model.load()
+        let device = try XCTUnwrap(model.inventory.device(StubSimctl.udid))
+        await model.startRecording(device)
+        starter.exits.first?()
+        for _ in 0..<20 where model.isRecording(device) { await Task.yield() }
+        XCTAssertFalse(model.isRecording(device))
+        XCTAssertEqual(busy, [true, false])
+        XCTAssertEqual(model.notice?.tone, .accent)
+    }
+
+    func testWithoutSimctlNothingRecords() async throws {
+        let model = model(starter: nil)
+        await model.load()
+        let device = try XCTUnwrap(model.inventory.device(StubSimctl.udid))
+        await model.startRecording(device)
+        XCTAssertFalse(model.isRecording(device))
+        XCTAssertEqual(model.notice?.tone, .warning)
+        XCTAssertTrue(busy.isEmpty)
+    }
+
+    func testQuittingStopsEveryRecording() async throws {
+        let starter = FakeRecordingStarter()
+        let recordings = SimulatorRecordings(makeStarter: { starter }, busy: { [weak self] in self?.busy.append($0) })
+        let model = SimulatorPanelModel(controller: SimulatorController(runner: StubSimctl(), lastUsedFallback: { _ in nil }),
+                                        defaults: defaults, recordings: recordings, outputFolder: { "/d" }, reveal: { _ in })
+        await model.load()
+        for udid in [StubSimctl.udid, StubSimctl.otherUDID] {
+            await model.startRecording(try XCTUnwrap(model.inventory.device(udid)))
+        }
+        recordings.stopAllNow()
+        XCTAssertEqual(starter.started.map(\.stops), [1, 1])
+        XCTAssertTrue(recordings.active.isEmpty)
+        XCTAssertEqual(busy.filter { !$0 }.count, 2)
+    }
+}

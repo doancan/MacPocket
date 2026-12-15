@@ -392,6 +392,13 @@ struct PocketStatusBadge: View {
         self.tone = tone
     }
 
+    /// A composed text, such as a label with a running timer.
+    init(_ text: Text, systemImage: String? = nil, tone: PocketTone = .neutral) {
+        self.text = text
+        self.systemImage = systemImage
+        self.tone = tone
+    }
+
     /// Already-localized or user data text, shown verbatim.
     @_disfavoredOverload
     init<S: StringProtocol>(text: S, systemImage: String? = nil, tone: PocketTone = .neutral) {

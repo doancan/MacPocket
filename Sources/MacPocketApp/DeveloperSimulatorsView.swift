@@ -197,6 +197,9 @@ private struct SimulatorDeviceRow: View {
                     if model.cleanStatusBar.contains(device.udid) {
                         PocketStatusBadge(text: "Temiz durum çubuğu", systemImage: "camera", tone: .accent)
                     }
+                    if let recording = model.recordings.recording(device.udid) {
+                        SimulatorRecordingBadge(started: recording.started)
+                    }
                 }
                 Text(detail).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
             }
@@ -274,6 +277,14 @@ private struct SimulatorDeviceRow: View {
                 .disabled(!device.isBooted)
             }
         }
+        Section("Ekran") {
+            if model.isRecording(device) {
+                Button("Kaydı Durdur", systemImage: "stop.circle") { Task { await model.stopRecording(device) } }
+            } else {
+                Button("Ekran Kaydını Başlat", systemImage: "record.circle") { Task { await model.startRecording(device) } }
+                    .disabled(!device.isBooted)
+            }
+        }
         Section {
             Button("Aygıt Klasörünü Finder’da Göster", systemImage: "folder.badge.gearshape") { model.revealDeviceFolder(device) }
             Button("UDID’yi Kopyala", systemImage: "doc.on.doc") {
@@ -293,6 +304,17 @@ private struct SimulatorDeviceRow: View {
         } footer: {
             if device.isBooted { Text("Silmek ya da sıfırlamak için önce kapat.") }
         }
+    }
+}
+
+/// A running screen recording and how long it has run.
+private struct SimulatorRecordingBadge: View {
+    let started: Date
+
+    var body: some View {
+        PocketStatusBadge(Text("Kaydediliyor \(Text(timerInterval: started...Date.distantFuture, countsDown: false))"),
+                          systemImage: "record.circle", tone: .critical)
+            .monospacedDigit()
     }
 }
 

@@ -44,16 +44,33 @@ final class SimulatorPanelModel {
     private(set) var recentURLs: [String]
     private(set) var savedPayloads: [String]
 
+    /// Recordings outlive this model (it goes with the page); the row asks it whether its device is recording.
+    let recordings: SimulatorRecordings
+
     private let controller: SimulatorController
     private let defaults: UserDefaults
+    /// Where screenshots and recordings go.
+    private let outputFolder: @MainActor () -> String
+    private let reveal: @MainActor (String) -> Void
     /// Each load takes a number; a slower, older load that finishes later does not overwrite a newer one.
     private var loadGeneration = 0
 
-    init(controller: SimulatorController = SimulatorController(), defaults: UserDefaults = .standard) {
+    init(controller: SimulatorController = SimulatorController(), defaults: UserDefaults = .standard,
+         recordings: SimulatorRecordings = .shared,
+         outputFolder: @escaping @MainActor () -> String = SimulatorPanelModel.desktopFolder,
+         reveal: @escaping @MainActor (String) -> Void = { path in
+             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+         }) {
         self.controller = controller
         self.defaults = defaults
+        self.recordings = recordings
+        self.outputFolder = outputFolder
+        self.reveal = reveal
         recentURLs = defaults.stringArray(forKey: Self.recentURLsKey) ?? []
         savedPayloads = defaults.stringArray(forKey: Self.savedPayloadsKey) ?? []
+        recordings.endedOnItsOwn = { [weak self] recording in
+            self?.notice = Notice(text: String(localized: "“\(recording.deviceName)” kaydı bitti; dosya Masaüstü’nde."), tone: .accent)
+        }
     }
 
     var isLoading: Bool { phase == .loading }
@@ -138,6 +155,33 @@ final class SimulatorPanelModel {
     }
 
     func dismissNotice() { notice = nil }
+
+    static let desktopFolder: @MainActor () -> String = {
+        FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first?.path ?? NSHomeDirectory() + "/Desktop"
+    }
+
+    func isRecording(_ device: SimulatorDevice) -> Bool { recordings.recording(device.udid) != nil }
+
+    /// Starts recording the screen into a movie on the Desktop.
+    func startRecording(_ device: SimulatorDevice) async {
+        do {
+            _ = try await recordings.start(device, folder: outputFolder())
+            notice = Notice(text: String(localized: "“\(device.name)” kaydediliyor. Bitirmek için Kaydı Durdur’u seç."), tone: .accent)
+        } catch {
+            notice = Notice(text: error.message, tone: .warning)
+        }
+    }
+
+    /// Stops the recording, waits for the file and shows it in Finder.
+    func stopRecording(_ device: SimulatorDevice) async {
+        guard let (recording, finished) = await recordings.stop(device.udid) else { return }
+        if finished {
+            notice = Notice(text: String(localized: "Kayıt Masaüstü’ne kaydedildi."), tone: .success)
+            reveal(recording.path)
+        } else {
+            notice = Notice(text: String(localized: "Kayıt zamanında bitmedi ve durduruldu; dosya açılmayabilir."), tone: .warning)
+        }
+    }
 
     func sendPush(_ text: String, bundleID: String, to device: SimulatorDevice) async {
         guard case .success(let payload) = SimulatorInput.pushPayload(text) else {

@@ -6764,3 +6764,11 @@
 "PATH’te" = "In PATH";
 "Başlangıç dosyalarında yok" = "Not in start-up files";
 "Kurulu ama başlangıç dosyaların klasörünü PATH’e eklemiyor ya da araç bunu kabuk çalışırken yapıyor." = "Installed, but your start-up files don’t add its folder to PATH, or the tool does so while the shell runs.";
+"Kaydediliyor %@" = "Recording %@";
+"Kaydı Durdur" = "Stop Recording";
+"Ekran Kaydını Başlat" = "Start Screen Recording";
+"“%@” kaydı bitti; dosya Masaüstü’nde." = "The recording of “%@” ended; the file is on the Desktop.";
+"“%@” kaydediliyor. Bitirmek için Kaydı Durdur’u seç." = "Recording “%@”. Choose Stop Recording to finish.";
+"Kayıt Masaüstü’ne kaydedildi." = "The recording was saved to the Desktop.";
+"Kayıt zamanında bitmedi ve durduruldu; dosya açılmayabilir." = "The recording didn’t finish in time and was stopped; the file may not open.";
+"Bu simülatör zaten kaydediliyor." = "This simulator is already being recorded.";
