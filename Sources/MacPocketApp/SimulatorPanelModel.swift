@@ -15,6 +15,8 @@ final class SimulatorPanelModel {
     struct Notice: Equatable {
         let text: String
         let tone: PocketTone
+        /// Two notices with the same text are still two events (each starts its own timer and announcement).
+        let id = UUID()
     }
 
     static let recentURLsKey = "MacPocket.developer.simulators.recentURLs"
@@ -113,6 +115,8 @@ final class SimulatorPanelModel {
         }
         await load()
     }
+
+    func dismissNotice() { notice = nil }
 
     func sendPush(_ text: String, bundleID: String, to device: SimulatorDevice) async {
         guard case .success(let payload) = SimulatorInput.pushPayload(text) else { return }

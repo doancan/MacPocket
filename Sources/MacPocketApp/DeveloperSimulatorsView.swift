@@ -62,6 +62,13 @@ struct DeveloperSimulatorsView: View {
             .onChange(of: model.notice) { _, notice in
                 if let notice { AccessibilityNotification.Announcement(notice.text).post() }
             }
+            // A success needs no action and goes away on its own; a warning stays until it is closed.
+            .task(id: model.notice) {
+                guard let notice = model.notice, notice.tone == .success else { return }
+                try? await Task.sleep(for: Self.successNoticeLifetime)
+                guard !Task.isCancelled, model.notice == notice else { return }
+                withAnimation(.easeOut(duration: 0.2)) { model.dismissNotice() }
+            }
             .confirmationDialog(removalTitle, isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
                                 presenting: pendingRemoval) { pending in
                 Button(pending.action == .erase ? "Sil ve Sıfırla" : "Sil", role: .destructive) {
@@ -99,17 +106,23 @@ struct DeveloperSimulatorsView: View {
             PocketEmptyState(title: "Simülatör yok", systemImage: "iphone.slash",
                              detail: "Xcode › Window › Devices and Simulators ile bir simülatör ekleyebilirsin.")
         case .loaded:
-            list
+            VStack(alignment: .leading, spacing: PocketSpacing.m) {
+                // Pinned above the list, so the result of an action on a device far down is still seen.
+                if let notice = model.notice {
+                    PocketMessage(notice.text, tone: notice.tone)
+                        .dismissible { withAnimation(.easeOut(duration: 0.2)) { model.dismissNotice() } }
+                        .transition(.opacity)
+                }
+                list
+            }
         }
     }
+
+    static let successNoticeLifetime: Duration = .seconds(6)
 
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                if let notice = model.notice {
-                    PocketMessage(notice.text, tone: notice.tone)
-                        .transition(.opacity)
-                }
                 ForEach(model.inventory.groups) { group in
                     VStack(alignment: .leading, spacing: PocketSpacing.s) {
                         PocketSectionHeader(group.name) {
