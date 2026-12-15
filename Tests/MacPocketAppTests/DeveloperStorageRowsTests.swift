@@ -67,6 +67,19 @@ final class DeveloperStorageRowsTests: XCTestCase {
         _ = await service.writeSpeed(ofVolume: "A", mountPath: "/Volumes/A")
         XCTAssertEqual(counter.count, 2)
     }
+
+    private func drive(_ path: String, uuid: String) -> SystemDataExternalVolumes.Volume {
+        SystemDataExternalVolumes.Volume(url: URL(fileURLWithPath: path), isLocal: true, isInternal: false, isReadOnly: false,
+                                         isRootFileSystem: false, isTimeMachineDestination: false, uuid: uuid)
+    }
+
+    func testOnlyADifferentSetOfDrivesReloadsThePage() {
+        let one = drive("/Volumes/One", uuid: "U1")
+        let renamed = drive("/Volumes/Two", uuid: "U1")
+        let other = drive("/Volumes/Other", uuid: "U2")
+        XCTAssertEqual(DeveloperStorageLocationModel.driveIdentities([one]), DeveloperStorageLocationModel.driveIdentities([renamed]))
+        XCTAssertNotEqual(DeveloperStorageLocationModel.driveIdentities([one]), DeveloperStorageLocationModel.driveIdentities([one, other]))
+    }
 }
 
 /// Counts write-speed measurements; called from detached tasks.

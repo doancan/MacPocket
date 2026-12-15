@@ -35,7 +35,10 @@ struct DeveloperStorageLocationView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.automatic)
-        .task { await model.load() }
+        .task {
+            await model.load()
+            model.startObservingDisks()
+        }
         .onDisappear { model.stop() }
         // An operation reloads the page itself when it finishes; a record change it causes must not load twice.
         .onChange(of: model.service.record) { _, _ in

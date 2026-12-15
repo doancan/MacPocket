@@ -52,6 +52,7 @@ final class DeveloperStorageLocationModel {
     @ObservationIgnored private var sizeTask: Task<Void, Never>?
     @ObservationIgnored private var speedTask: Task<Void, Never>?
     @ObservationIgnored private var loadGeneration = 0
+    @ObservationIgnored private var stopDiskObservation: (@MainActor () -> Void)?
 
     init(service: DeveloperStorageService = .shared) { self.service = service }
 
@@ -132,6 +133,7 @@ final class DeveloperStorageLocationModel {
         speedTask?.cancel()
         speedTask = nil
         measuringSpeed = nil
+        stopObservingDisks()
     }
 
     private func measureSizes() {
@@ -199,6 +201,36 @@ final class DeveloperStorageLocationModel {
             if let value { self.speedValues[uuid] = value }
             self.measuringSpeed = nil
         }
+    }
+
+    // MARK: Drives
+
+    /// Reloads when a drive is plugged in or removed while the page is open, so the empty state's promise holds.
+    func startObservingDisks() {
+        guard stopDiskObservation == nil else { return }
+        stopDiskObservation = DiskChangeObservation.observe { [weak self] in
+            guard let self else { return }
+            Task { await self.reloadIfDrivesChanged() }
+        }
+    }
+
+    func stopObservingDisks() {
+        stopDiskObservation?()
+        stopDiskObservation = nil
+    }
+
+    /// A disk event can be a partition or name change; only a different set of candidate drives reloads the page,
+    /// so the tool sizes are not measured again for nothing.
+    private func reloadIfDrivesChanged() async {
+        guard !isBusy else { return }
+        let mounted = await Task.detached(priority: .utility) { SystemDataExternalVolumes.mounted(detailed: true) }.value
+        let candidates = DeveloperStorageVolumes.candidates(mounted)
+        guard Self.driveIdentities(candidates) != Self.driveIdentities(volumes) else { return }
+        await load()
+    }
+
+    static func driveIdentities(_ volumes: [SystemDataExternalVolumes.Volume]) -> Set<String> {
+        Set(volumes.map { $0.uuid ?? $0.url.path })
     }
 
     // MARK: Selection and plan
