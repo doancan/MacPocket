@@ -67,7 +67,7 @@ struct MenuBarPreviewCanvas: View {
         let items = preferences.items(available: \.isRuntimeAvailable)
         var result: [(MenuBarModule?, NSImage)] = []
         if items.showsGroupedItem { result.append((nil, surface.flatten(provider.grouped()))) }
-        for module in items.modules { result.append((module, surface.flatten(provider.image(module)))) }
+        for module in items.modules { result.append((module, surface.flatten(provider.image(module, dark: surface.dark)))) }
         return result
     }
 

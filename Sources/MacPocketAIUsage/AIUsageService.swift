@@ -280,26 +280,49 @@ public final class AIUsageService: ObservableObject {
         } catch { storageError = String(localized: "Kota önbelleği kaydedilemedi; mevcut oturumdaki değerler korunuyor.") }
     }
 
+    /// Accounts the menu bar item shows side by side; the rest are counted as "+N".
+    public static let menuBarAccountLimit = 3
+
+    /// The accounts pinned to the menu bar item, in order.
+    public var menuBarAccounts: [AIUsageAccount] { enabledAccounts.filter(\.showInMenuBar) }
+
+    /// Short labels for the menu bar accounts that share a provider with another one (`AIUsageAccountLabel`).
+    public var menuBarLabels: [UUID: String] {
+        AIUsageAccountLabel.labels(for: menuBarAccounts,
+                                   defaultLabel: String(localized: "AIUsage.menuBar.defaultAccount", defaultValue: "Ana"))
+    }
+
     public var menuBarReading: MenuBarReading {
-        let accounts = enabledAccounts.filter(\.showInMenuBar)
-        let selected = Array(accounts.prefix(3))
+        let accounts = menuBarAccounts
+        let selected = Array(accounts.prefix(Self.menuBarAccountLimit))
+        let labels = menuBarLabels
         let pieces: [(String, String)] = selected.map { account in
-            let alias = String(account.name.prefix(6))
-            let prefix = account.provider.shortName + ":" + alias
+            let prefix = account.provider.shortName + (labels[account.id].map { ":" + $0 } ?? "")
             guard let snapshot = snapshot(for: account), let limit = snapshot.headlineLimit else { return (prefix + " —", prefix + " 100%") }
             let percent = Self.percent(settings.mode.percent(limit.percentUsed))
-            return (prefix + " " + percent + (snapshot.status == .ok ? "" : "!"), prefix + " 100%!")
+            return (prefix + " " + percent + (AIUsageText.needsAttention(snapshot) ? "!" : ""), prefix + " 100%!")
         }
-        let suffix = accounts.count > 3 ? " +\(accounts.count - 3)" : ""
+        let hidden = accounts.count - Self.menuBarAccountLimit
+        let suffix = hidden > 0 ? " +\(hidden)" : ""
         let used = accounts.compactMap { snapshot(for: $0)?.headlineLimit?.percentUsed }.max()
         let text = pieces.isEmpty ? String(localized: "AI Kullanımı") : pieces.map(\.0).joined(separator: " · ") + suffix
-        let descriptions = enabledAccounts.map { account in
-            let quota = snapshot(for: account)?.headlineLimit.map { Self.percent(settings.mode.percent($0.percentUsed)) }
-            return account.name + ": " + (quota ?? AIUsageText.status(snapshot(for: account)))
-        }
+        let descriptions = enabledAccounts.map(spokenQuota)
         return MenuBarReading(lines: [text], reserve: [pieces.isEmpty ? text : pieces.map(\.1).joined(separator: " · ") + suffix],
             fraction: used.map { min(1, max(0, $0 / 100)) }, magnitude: used,
             accessibility: String(localized: "AI Kullanımı") + ": " + descriptions.joined(separator: "; "), thresholdValue: used)
+    }
+
+    /// One account for VoiceOver: "Claude (t): Kalan kota 60%", followed by the problem when it needs attention.
+    public func spokenQuota(_ account: AIUsageAccount) -> String {
+        let snapshot = snapshot(for: account)
+        guard let limit = snapshot?.headlineLimit else { return account.name + ": " + AIUsageText.status(snapshot) }
+        let quota = account.name + ": " + settings.mode.localizedTitle + " " + Self.percent(settings.mode.percent(limit.percentUsed))
+        return AIUsageText.needsAttention(snapshot) ? quota + ", " + AIUsageText.status(snapshot) : quota
+    }
+
+    /// What the menu bar item's image shows, for VoiceOver: every pinned account with its quota.
+    public var menuBarImageDescription: String {
+        String(localized: "AI Kullanımı") + ": " + menuBarAccounts.map(spokenQuota).joined(separator: "; ")
     }
 
     public static func percent(_ value: Double) -> String {

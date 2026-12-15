@@ -21,6 +21,9 @@ final class PocketStatusItemController: NSObject {
     private var itemOrder: [String] = []
     private var renderKeys: [String: MenuBarRenderer.Key] = [:]
     private var accessibilityTexts: [String: String] = [:]
+    /// Colored items are drawn for the bar's light or dark appearance, which can flip (system setting, wallpaper)
+    /// while no sample arrives to redraw them, e.g. with monitoring paused.
+    private var appearanceObservations: [NSKeyValueObservation] = []
     private let popover = NSPopover()
     private lazy var presentation = StatusItemPopoverPresenter(popover: popover, buttons: { [weak self] in self?.items.compactMapValues(\.button) ?? [:] },
         content: { [weak self] key in
@@ -172,6 +175,7 @@ final class PocketStatusItemController: NSObject {
                 // Colored items resolve their label color for the bar's appearance, so they re-render when it
                 // flips.
                 moduleKey.parts.append(dark ? "dark" : "light")
+                if module == .aiUsage { moduleKey.parts.append(AIUsageMenuBarImage.renderKey(service: .shared, settings: settings)) }
                 renderKey = moduleKey
                 image = {
                     if module == .aiUsage, let image = AIUsageMenuBarImage.make(service: .shared, settings: settings, dark: dark) { return image }
@@ -259,6 +263,7 @@ final class PocketStatusItemController: NSObject {
         presentation.close()
         for item in items.values { NSStatusBar.system.removeStatusItem(item) }
         items = [:]
+        appearanceObservations = []
         renderKeys = [:]
         accessibilityTexts = [:]
         itemOrder = keys
@@ -272,6 +277,11 @@ final class PocketStatusItemController: NSObject {
             item.button?.title = ""
             item.button?.setAccessibilityRole(.menuButton)
             item.button?.setAccessibilityHelp(String(localized: "Ayrıntıları göstermek için tıkla"))
+            if let button = item.button {
+                appearanceObservations.append(button.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
+                    Task { @MainActor in self?.refresh() }
+                })
+            }
             items[key] = item
         }
     }

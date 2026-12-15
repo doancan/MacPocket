@@ -3655,6 +3655,7 @@
 "Quota.short.monthly" = "M";
 "Quota.short.session" = "S";
 "Quota.short.weekly" = "W";
+"AIUsage.menuBar.defaultAccount" = "Main";
 "Sıfırlanma: %@" = "Resets: %@";
 "%@ sonra sıfırlanır" = "Resets in %@";
 "Bu hızla yeter" = "Lasts at this pace";

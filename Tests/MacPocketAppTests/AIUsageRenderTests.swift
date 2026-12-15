@@ -59,6 +59,38 @@ final class AIUsageRenderTests: XCTestCase {
 }
 
 extension AIUsageRenderTests {
+    /// The menu bar item on the Stats Bar preview's light and dark bar: discovered profiles, a warning, a stale
+    /// reading and more accounts than fit.
+    func testRenderMenuBarItem() throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        let now = Date()
+        func claude(_ name: String) -> AIUsageAccount { AIUsageAccount(name: name, source: .claudeProfile(directory: "/tmp/m/" + name, service: nil)) }
+        let accounts = [claude("Claude"), claude("Claude (t)"), claude("Claude (t1)"), claude("Claude (t2)")]
+        let service = AIUsageService(defaults: temporaryDefaults(), cacheURL: nil, secrets: MemoryKeys())
+        var settings = AIUsageSettings()
+        settings.accounts = accounts
+        service.setSettings(settings)
+        let readings: [(Double, FetchStatus)] = [(20, .ok), (72, .ok), (91, .stale(reason: "network")), (10, .ok)]
+        service.setFixtureBoards(Dictionary(uniqueKeysWithValues: zip(accounts, readings).map { account, reading in
+            let limit = UsageLimit(id: "session", label: "session", percentUsed: reading.0, resetsAt: now.addingTimeInterval(3_600), severity: .normal)
+            return (account.id, UsageBoard(snapshots: [UsageSnapshot(provider: .claude, fetchedAt: now, limits: [limit], status: reading.1)]))
+        }))
+        var item = MenuBarModuleSettings.defaults(for: .aiUsage)
+        item.colorMode = .thresholds
+        for dark in [false, true] {
+            let surface = MenuBarSurface(dark: dark)
+            let image = try XCTUnwrap(AIUsageMenuBarImage.make(service: service, settings: item, dark: dark))
+            let bar = ZStack {
+                LinearGradient(colors: surface.wallpaper, startPoint: .topLeading, endPoint: .bottomTrailing)
+                surface.barFill
+                Image(nsImage: surface.flatten(image))
+            }
+            try PageRenderHarness.render(bar, name: "menubar-item", into: directory,
+                                         variants: [PageRenderHarness.Variant(name: dark ? "dark" : "light", width: image.size.width + 24,
+                                                                              height: 30, dark: dark, scale: 1)])
+        }
+    }
+
     /// Every state an account can be in that is not a current reading.
     private func renderStates(into directory: URL, now: Date, variants: [PageRenderHarness.Variant]) throws {
         let service = AIUsageService(defaults: temporaryDefaults(), cacheURL: nil, secrets: MemoryKeys())

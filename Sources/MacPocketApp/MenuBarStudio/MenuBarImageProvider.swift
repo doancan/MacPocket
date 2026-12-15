@@ -14,12 +14,13 @@ struct MenuBarImageProvider {
 
     /// The item of `module`; `settings` replaces the stored ones (style tiles preview alternatives). With
     /// `demo`, modules that have nothing to show right now (no timer running, no device connected) draw
-    /// sample values, so a style tile still shows what the style looks like.
-    func image(_ module: MenuBarModule, settings override: MenuBarModuleSettings? = nil, demo: Bool = false) -> NSImage {
+    /// sample values, so a style tile still shows what the style looks like. `dark` is the bar the item is
+    /// shown on: colored items (AI usage) cannot be recolored afterwards by `MenuBarSurface.flatten`.
+    func image(_ module: MenuBarModule, settings override: MenuBarModuleSettings? = nil, demo: Bool = false, dark: Bool) -> NSImage {
         var settings = override ?? preferences.displayedSettings(for: module)
         MenuBarSharedThresholds.apply(module, to: &settings, aiUsage: aiUsage.settings)
         if module == .aiUsage {
-            if let image = AIUsageMenuBarImage.make(service: aiUsage, settings: settings, dark: false) { return image }
+            if let image = AIUsageMenuBarImage.make(service: aiUsage, settings: settings, dark: dark) { return image }
         }
         var external = MenuBarExternalReadings.reading(for: module, model: model, settings: settings)
         if demo, external?.fraction == nil, let sample = Self.sampleReading(module) { external = sample }
