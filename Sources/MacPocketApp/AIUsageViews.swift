@@ -60,7 +60,7 @@ struct AIUsageDashboardView: View {
             } description: { Text("Tüm hesaplar duraklatıldı. Takibi sürdürmek için Hesaplar’dan bir hesabı etkinleştir.") }
         } else {
             ScrollView {
-                LazyVStack(spacing: 12) {
+                LazyVStack(spacing: PocketSpacing.m) {
                     ForEach(service.enabledAccounts) { account in
                         AIUsageAccountQuotaView(account: account, snapshot: service.snapshot(for: account), settings: service.settings,
                             refreshing: service.refreshing.contains(account.id))
@@ -79,12 +79,12 @@ struct AIUsageEmptyView: View {
         VStack(spacing: 14) {
             HStack(spacing: 18) {
                 ForEach(AIUsageProvider.allCases) { AIUsageProviderIcon(provider: $0, size: 26) }
-            }.padding(.bottom, 4)
+            }.padding(.bottom, PocketSpacing.xs)
             Text("Kotanı tek bakışta gör.").font(.title3.weight(.semibold))
             Text("Claude, Codex, Grok, Antigravity ve GLM hesaplarını ekle; oturum ve haftalık limitlerini birlikte izle.")
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Button("İlk Hesabı Ekle", systemImage: "plus", action: onAdd).buttonStyle(.pocketPrimary)
-        }.padding(24).frame(maxWidth: 400)
+        }.padding(PocketSpacing.xl).frame(maxWidth: 400)
     }
 }
 
@@ -104,7 +104,7 @@ struct AIUsageAccountQuotaView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
             HStack(alignment: .center, spacing: 10) {
                 AIUsageProviderIcon(provider: account.provider, size: dense ? 20 : 26)
                 VStack(alignment: .leading, spacing: 3) {
