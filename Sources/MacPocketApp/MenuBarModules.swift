@@ -1302,6 +1302,7 @@ private struct ClockMenuDetail: View {
     var model: PocketModel
     @ObservedObject private var store = MenuBarSettingsStore.shared
     private let module = MenuBarModule.clock
+    @State private var formatters = ClockFormatterCache()
 
     var body: some View {
         let settings = store.preferences.settings(for: module)
@@ -1346,17 +1347,11 @@ private struct ClockMenuDetail: View {
     private func zone(_ identifier: String?) -> TimeZone { identifier.flatMap(TimeZone.init(identifier:)) ?? .current }
 
     private func timeText(_ date: Date, zone identifier: String?, seconds: Bool) -> String {
-        let formatter = DateFormatter()
-        formatter.timeZone = zone(identifier)
-        formatter.setLocalizedDateFormatFromTemplate(seconds ? "jms" : "jm")
-        return formatter.string(from: date)
+        formatters.string(from: date, template: seconds ? "jms" : "jm", timeZone: zone(identifier))
     }
 
     private func dateText(_ date: Date, zone identifier: String?) -> String {
-        let formatter = DateFormatter()
-        formatter.timeZone = zone(identifier)
-        formatter.setLocalizedDateFormatFromTemplate("EEEEdMMMMy")
-        return formatter.string(from: date)
+        formatters.string(from: date, template: "EEEEdMMMMy", timeZone: zone(identifier))
     }
 
     /// "Bugün", "Yarın" or "Dün" relative to this Mac's calendar day.
