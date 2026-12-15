@@ -1,0 +1,104 @@
+import AppKit
+import MacPocketAIUsage
+import MacPocketTestSupport
+import UsageCore
+import XCTest
+@testable import MacPocketApp
+@testable import MacPocketCore
+
+/// The AI usage menu bar item is a colored (non-template) image, so `MenuBarSurface.flatten` cannot recolor it:
+/// the item itself has to be drawn for the bar it sits on.
+@MainActor
+final class AIUsageMenuBarImageTests: XCTestCase {
+    private let now = Date()
+
+    private func service(_ accounts: [(AIUsageAccount, Double, FetchStatus)]) -> AIUsageService {
+        let service = AIUsageService(defaults: temporaryDefaults(), cacheURL: nil, secrets: NoKeys())
+        var settings = AIUsageSettings()
+        settings.accounts = accounts.map(\.0)
+        service.setSettings(settings)
+        service.setFixtureBoards(Dictionary(uniqueKeysWithValues: accounts.map { account, used, status in
+            let limit = UsageLimit(id: "session", label: "session", percentUsed: used, resetsAt: now.addingTimeInterval(3_600), severity: .normal)
+            return (account.id, UsageBoard(snapshots: [UsageSnapshot(provider: account.provider.providerID, fetchedAt: now,
+                                                                     limits: [limit], status: status)]))
+        }))
+        return service
+    }
+
+    private func claude(_ name: String) -> AIUsageAccount {
+        AIUsageAccount(name: name, source: .claudeProfile(directory: "/tmp/menubar-image/" + name, service: nil))
+    }
+
+    private func provider(_ service: AIUsageService) -> MenuBarImageProvider {
+        MenuBarImageProvider(model: PocketModel(startMonitoring: false), preferences: MenuBarPreferences(), history: MenuBarHistory(),
+                             aiUsage: service)
+    }
+
+    private func bitmap(_ image: NSImage, scale: CGFloat = 2) throws -> NSBitmapImageRep {
+        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(image.size.width * scale),
+                                                 pixelsHigh: Int(image.size.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
+                                                 hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        rep.size = image.size
+        let context = try XCTUnwrap(NSGraphicsContext(bitmapImageRep: rep))
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        image.draw(in: NSRect(origin: .zero, size: image.size))
+        NSGraphicsContext.restoreGraphicsState()
+        return rep
+    }
+
+    /// Mean relative luminance of the mostly opaque, colorless pixels: the text (label colors are partly
+    /// transparent; provider marks and threshold colors are tinted and left out).
+    private func inkLuminance(_ image: NSImage) throws -> (luminance: Double, pixels: Int) {
+        let rep = try bitmap(image)
+        var total = 0.0, count = 0
+        for x in 0..<rep.pixelsWide {
+            for y in 0..<rep.pixelsHigh {
+                guard let color = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.alphaComponent > 0.6 else { continue }
+                let (r, g, b) = (Double(color.redComponent), Double(color.greenComponent), Double(color.blueComponent))
+                guard max(r, g, b) - min(r, g, b) < 0.08 else { continue }
+                total += WCAG.luminance((r, g, b))
+                count += 1
+            }
+        }
+        return (count == 0 ? 0 : total / Double(count), count)
+    }
+
+    func testPreviewDrawsTheItemLightOnTheDarkBarAndDarkOnTheLightBar() throws {
+        let service = service([(claude("Claude"), 20, .ok), (claude("Claude (t)"), 30, .ok)])
+        let provider = provider(service)
+        for dark in [false, true] {
+            let surface = MenuBarSurface(dark: dark)
+            let image = surface.flatten(provider.image(.aiUsage, dark: dark))
+            let ink = try inkLuminance(image)
+            XCTAssertGreaterThan(ink.pixels, 100, "the item has text to sample")
+            if dark {
+                XCTAssertGreaterThan(ink.luminance, 0.7, "text on the dark bar must be light")
+            } else {
+                XCTAssertLessThan(ink.luminance, 0.1, "text on the light bar must be dark")
+            }
+        }
+    }
+}
+
+/// WCAG 2.x relative luminance and contrast.
+enum WCAG {
+    typealias RGB = (r: Double, g: Double, b: Double)
+    static func luminance(_ c: RGB) -> Double {
+        func channel(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
+    }
+    static func ratio(_ a: RGB, _ b: RGB) -> Double {
+        let (hi, lo) = (max(luminance(a), luminance(b)), min(luminance(a), luminance(b)))
+        return (hi + 0.05) / (lo + 0.05)
+    }
+    static func over(_ top: RGB, alpha: Double, on bottom: RGB) -> RGB {
+        (top.r * alpha + bottom.r * (1 - alpha), top.g * alpha + bottom.g * (1 - alpha), top.b * alpha + bottom.b * (1 - alpha))
+    }
+}
+
+private struct NoKeys: AIUsageSecrets {
+    func save(_ key: String, for reference: UUID) throws {}
+    func read(_ reference: UUID) throws -> String { throw TokenReaderError.notFound }
+    func delete(_ reference: UUID) {}
+}

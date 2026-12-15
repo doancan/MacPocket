@@ -228,7 +228,7 @@ struct MenuBarModuleInspector: View {
             StyleGallery(choices: module.styleOptions.map { style in
                 var variant = current
                 variant.style = style
-                return StyleChoice(id: style, title: Text(style.title), image: provider.image(module, settings: variant, demo: true))
+                return StyleChoice(id: style, title: Text(style.title), image: provider.image(module, settings: variant, demo: true, dark: surface.dark))
             }, selection: settings.style, surface: surface)
         }
     }
@@ -245,7 +245,7 @@ struct MenuBarModuleInspector: View {
             StyleGallery(choices: MenuBarGraphKind.allCases.map { kind in
                 var variant = current
                 variant.graphKind = kind
-                return StyleChoice(id: kind, title: Text(kind.title), image: provider.image(module, settings: variant))
+                return StyleChoice(id: kind, title: Text(kind.title), image: provider.image(module, settings: variant, dark: surface.dark))
             }, selection: settings.graphKind, surface: surface, minimumWidth: 150)
             StudioSegmented(title: "Genişlik", detail: "Geniş grafik daha uzun bir geçmişi gösterir.",
                             selection: settings.graphWidth) { Text($0.title) }
