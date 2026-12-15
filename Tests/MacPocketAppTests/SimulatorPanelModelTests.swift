@@ -7,21 +7,34 @@ import MacPocketTestSupport
 /// Answers simctl from a fixture; nothing runs on this Mac.
 private struct StubSimctl: SimctlRunning {
     var missing = false
+    var calls: CallLog?
 
     static let udid = "11111111-2222-3333-4444-555555555555"
+    static let otherUDID = "11111111-2222-3333-4444-555555555556"
     static let devices = """
     {"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2":[
-      {"udid":"\(udid)","name":"iPhone","dataPath":"/sim/\(udid)/data","dataPathSize":10,"isAvailable":true,"state":"Booted"}]}}
+      {"udid":"\(udid)","name":"iPhone","dataPath":"/sim/\(udid)/data","dataPathSize":10,"isAvailable":true,"state":"Booted"},
+      {"udid":"\(otherUDID)","name":"iPad","dataPath":"/sim/\(otherUDID)/data","dataPathSize":10,"isAvailable":true,"state":"Booted"}]}}
     """
 
     func run(_ arguments: [String], timeout: TimeInterval) async throws(SimulatorControlError) -> String {
         if missing { throw .toolMissing }
+        calls?.append(arguments)
         switch arguments.first {
         case "list": return arguments.contains("devices") ? Self.devices : #"{"runtimes":[]}"#
         case "listapps": return #"{ "com.example.Demo" = { ApplicationType = User; CFBundleName = Demo; }; }"#
         default: return ""
         }
     }
+}
+
+/// The simctl commands a stub received, in order.
+private final class CallLog: @unchecked Sendable {
+    // Guarded by `lock`.
+    private let lock = NSLock()
+    private var calls: [[String]] = []
+    func append(_ arguments: [String]) { lock.withLock { calls.append(arguments) } }
+    var all: [[String]] { lock.withLock { calls } }
 }
 
 @MainActor
@@ -65,5 +78,20 @@ final class SimulatorPanelModelTests: XCTestCase {
         await model.perform(.erase, on: device)
         XCTAssertEqual(model.notice?.tone, .warning)
         XCTAssertEqual(model.notice?.text, SimulatorControlError.deviceBooted.localizedDescription)
+    }
+
+    func testAnActionReadsTheAppsOfItsOwnDeviceOnly() async throws {
+        let log = CallLog()
+        let model = SimulatorPanelModel(controller: SimulatorController(runner: StubSimctl(calls: log), lastUsedFallback: { _ in nil }),
+                                        defaults: defaults)
+        await model.load()
+        let device = try XCTUnwrap(model.inventory.device(StubSimctl.udid))
+        XCTAssertEqual(Set(log.all.filter { $0.first == "listapps" }.map { $0[1] }), [StubSimctl.udid, StubSimctl.otherUDID])
+        let before = log.all.count
+        await model.perform(.openURL("myapp://one"), on: device)
+        XCTAssertEqual(log.all.dropFirst(before).filter { $0.first == "listapps" }, [["listapps", StubSimctl.udid]],
+                       "the other booted device keeps the list read before")
+        XCTAssertNotNil(model.apps[StubSimctl.otherUDID])
+        XCTAssertFalse(model.refreshing)
     }
 }

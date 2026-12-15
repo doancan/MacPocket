@@ -31,6 +31,8 @@ final class SimulatorPanelModel {
     """
 
     private(set) var phase = Phase.idle
+    /// A load is running, the first one or a refresh of a list already on screen.
+    private(set) var refreshing = false
     private(set) var inventory = SimulatorInventory(groups: [])
     /// Apps on each booted device, read after every load.
     private(set) var apps: [String: [SimulatorApp]] = [:]
@@ -56,16 +58,22 @@ final class SimulatorPanelModel {
 
     var isLoading: Bool { phase == .loading }
 
-    func load() async {
+    /// Reads the device list, then the apps of booted devices. `appsOf` limits the app lists read again to one device
+    /// (the one an action just changed); the others keep what was read before.
+    func load(appsOf udid: String? = nil) async {
         loadGeneration += 1
         let generation = loadGeneration
         if phase != .loaded { phase = .loading }
+        refreshing = true
+        defer { if generation == loadGeneration { refreshing = false } }
         do {
             let inventory = try await controller.inventory()
             guard generation == loadGeneration else { return }
             self.inventory = inventory
             phase = .loaded
-            await loadApps(for: inventory.devices.filter(\.isBooted), generation: generation)
+            let booted = inventory.devices.filter(\.isBooted)
+            let stale = udid.map { udid in booted.filter { $0.udid == udid || apps[$0.udid] == nil } } ?? booted
+            await loadApps(for: stale, keeping: Set(booted.map(\.udid)), generation: generation)
         } catch .cancelled {
             if phase == .loading { phase = .idle }
         } catch .toolMissing {
@@ -82,14 +90,15 @@ final class SimulatorPanelModel {
         }
     }
 
-    private func loadApps(for devices: [SimulatorDevice], generation: Int) async {
-        var result: [String: [SimulatorApp]] = [:]
+    /// Reads the apps of `devices`; the lists of the other booted devices in `keeping` stay as they are.
+    private func loadApps(for devices: [SimulatorDevice], keeping booted: Set<String>, generation: Int) async {
+        var result = apps.filter { booted.contains($0.key) }
         for device in devices {
             result[device.udid] = (try? await controller.apps(on: device.udid)) ?? []
         }
         guard generation == loadGeneration else { return }
         apps = result
-        cleanStatusBar.formIntersection(devices.map(\.udid))
+        cleanStatusBar.formIntersection(booted)
     }
 
     func userApps(on device: SimulatorDevice) -> [SimulatorApp] { (apps[device.udid] ?? []).filter(\.isUser) }
@@ -113,7 +122,7 @@ final class SimulatorPanelModel {
         } catch {
             notice = Notice(text: error.localizedDescription, tone: .warning)
         }
-        await load()
+        await load(appsOf: device.udid)
     }
 
     func dismissNotice() { notice = nil }

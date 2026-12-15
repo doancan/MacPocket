@@ -29,8 +29,11 @@ struct DeveloperSimulatorsActions: View {
                 }
                 .help("Çalışma zamanı kaldırılmış aygıtlar Disk Temizleyici’de kaldırılır")
             }
+            if model.refreshing, !model.isLoading {
+                ProgressView().controlSize(.small).accessibilityLabel("Yenileniyor")
+            }
             Button { Task { await model.load() } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
-                .disabled(model.isLoading)
+                .disabled(model.refreshing)
                 .keyboardShortcut("r", modifiers: .command)
         }
     }
