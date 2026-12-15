@@ -279,7 +279,7 @@ struct SimulatorControllerTests {
         #expect(actions[0] == ["io", udid, "screenshot", "--type=png", "/Users/me/Desktop/shot.png"])
         #expect(actions[1] == ["ui", udid, "appearance", "dark"])
         #expect(actions[2] == ["ui", udid, "appearance", "light"])
-        // A negative latitude leads the argument after `set`, which simctl reads as a value, not an option.
+        // A negative latitude starts the argument after `set`; that simctl reads it as a value is not checked here.
         #expect(actions[3] == ["location", udid, "set", "-33.8688,151.2093"])
         #expect(actions[4] == ["location", udid, "clear"])
     }

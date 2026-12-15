@@ -6778,7 +6778,8 @@
 "Konum geçerli değil; ayarlanmadı." = "That location isn’t valid; it wasn’t set.";
 "“%@” kaydediliyor. Bitirmek için Kaydı Durdur’u seç." = "Recording “%@”. Choose Stop Recording to finish.";
 "Kayıt Masaüstü’ne kaydedildi." = "The recording was saved to the Desktop.";
-"Kayıt zamanında bitmedi ve durduruldu; dosya açılmayabilir." = "The recording didn’t finish in time and was stopped; the file may not open.";
+"Kayıt düzgün bitmedi; dosya eksik olabilir ya da açılmayabilir." = "The recording didn’t finish properly; the file may be missing or may not open.";
+"“%@” kaydı yarıda kaldı ya da başlamadı; dosya oluşmadı." = "The recording of “%@” stopped early or never started; no file was made.";
 "Ekran görüntüsü Masaüstü’ne kaydedildi." = "The screenshot was saved to the Desktop.";
 "“%@” açık görünüme geçti." = "“%@” switched to the light appearance.";
 "“%@” koyu görünüme geçti." = "“%@” switched to the dark appearance.";

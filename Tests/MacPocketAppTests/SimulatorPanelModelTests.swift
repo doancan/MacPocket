@@ -123,9 +123,9 @@ private final class FakeRecording: SimulatorRecordingHandle, @unchecked Sendable
 private final class FakeRecordingStarter: SimulatorRecordingStarting, @unchecked Sendable {
     // Written on the main actor in the tests only.
     private(set) var started: [FakeRecording] = []
-    private(set) var exits: [@Sendable () -> Void] = []
+    private(set) var exits: [@Sendable (Int32) -> Void] = []
     func start(udid: String, outputPath: String, maximumDuration: TimeInterval,
-               onExit: @escaping @Sendable () -> Void) throws(SimulatorControlError) -> any SimulatorRecordingHandle {
+               onExit: @escaping @Sendable (Int32) -> Void) throws(SimulatorControlError) -> any SimulatorRecordingHandle {
         let recording = FakeRecording(outputPath: outputPath)
         started.append(recording)
         exits.append(onExit)
@@ -138,6 +138,7 @@ final class SimulatorScreenTests: XCTestCase {
     private var defaults: UserDefaults!
     private var busy: [Bool] = []
     private var revealed: [String] = []
+    private var missingFiles: Set<String> = []
 
     override func setUp() async throws {
         try await super.setUp()
@@ -147,7 +148,8 @@ final class SimulatorScreenTests: XCTestCase {
     }
 
     private func model(log: CallLog = CallLog(), starter: FakeRecordingStarter? = FakeRecordingStarter()) -> SimulatorPanelModel {
-        let recordings = SimulatorRecordings(makeStarter: { starter }, busy: { [weak self] in self?.busy.append($0) })
+        let recordings = SimulatorRecordings(makeStarter: { starter }, busy: { [weak self] in self?.busy.append($0) },
+                                             fileExists: { [weak self] in self?.missingFiles.contains($0) != true })
         return SimulatorPanelModel(controller: SimulatorController(runner: StubSimctl(calls: log), lastUsedFallback: { _ in nil }),
                                    defaults: defaults, recordings: recordings, outputFolder: { "/Users/me/Desktop" },
                                    reveal: { [weak self] in self?.revealed.append($0) })
@@ -215,11 +217,40 @@ final class SimulatorScreenTests: XCTestCase {
         await model.load()
         let device = try XCTUnwrap(model.inventory.device(StubSimctl.udid))
         await model.startRecording(device)
-        starter.exits.first?()
+        starter.exits.first?(0)
         for _ in 0..<20 where model.isRecording(device) { await Task.yield() }
         XCTAssertFalse(model.isRecording(device))
         XCTAssertEqual(busy, [true, false])
+        let ended = try XCTUnwrap(model.recordings.lastEnded)
+        XCTAssertTrue(ended.saved)
+        model.recordingEnded(ended)
         XCTAssertEqual(model.notice?.tone, .accent)
+    }
+
+    func testARecordingSimctlGaveUpOnSaysNoFileWasMade() async throws {
+        let starter = FakeRecordingStarter()
+        let model = model(starter: starter)
+        await model.load()
+        let device = try XCTUnwrap(model.inventory.device(StubSimctl.udid))
+        await model.startRecording(device)
+        starter.exits.first?(1)
+        for _ in 0..<20 where model.isRecording(device) { await Task.yield() }
+        let ended = try XCTUnwrap(model.recordings.lastEnded)
+        XCTAssertFalse(ended.saved)
+        model.recordingEnded(ended)
+        XCTAssertEqual(model.notice?.tone, .warning)
+    }
+
+    func testAStoppedRecordingWithoutAFileIsNotReportedAsSaved() async throws {
+        let starter = FakeRecordingStarter()
+        let model = model(starter: starter)
+        await model.load()
+        let device = try XCTUnwrap(model.inventory.device(StubSimctl.udid))
+        await model.startRecording(device)
+        missingFiles = Set(starter.started.map(\.outputPath))
+        await model.stopRecording(device)
+        XCTAssertEqual(model.notice?.tone, .warning)
+        XCTAssertTrue(revealed.isEmpty)
     }
 
     func testWithoutSimctlNothingRecords() async throws {

@@ -63,6 +63,9 @@ struct DeveloperSimulatorsView: View {
     var body: some View {
         content
             .task { await model.load() }
+            .onChange(of: model.recordings.lastEnded) { _, ended in
+                if let ended { model.recordingEnded(ended) }
+            }
             .onChange(of: model.notice) { _, notice in
                 if let notice { AccessibilityNotification.Announcement(notice.text).post() }
             }

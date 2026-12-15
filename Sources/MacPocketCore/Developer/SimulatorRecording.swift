@@ -16,9 +16,10 @@ public protocol SimulatorRecordingHandle: AnyObject, Sendable {
 
 /// Starts recordings. `Sendable`: used from the main actor, the processes run on their own.
 public protocol SimulatorRecordingStarting: Sendable {
-    /// `onExit` runs once simctl has exited, however the recording ended (stopped, maximum length, simulator closed).
+    /// `onExit` runs once simctl has exited, with its exit status, however the recording ended (stopped, maximum
+    /// length, simulator closed, or a start simctl refused).
     func start(udid: String, outputPath: String, maximumDuration: TimeInterval,
-               onExit: @escaping @Sendable () -> Void) throws(SimulatorControlError) -> any SimulatorRecordingHandle
+               onExit: @escaping @Sendable (Int32) -> Void) throws(SimulatorControlError) -> any SimulatorRecordingHandle
 }
 
 /// Runs `simctl` itself, found once with `xcrun --find`, so the signals reach simctl and not a launcher in between.
@@ -37,7 +38,7 @@ public struct SimctlRecordingStarter: SimulatorRecordingStarting {
     }
 
     public func start(udid: String, outputPath: String, maximumDuration: TimeInterval,
-                      onExit: @escaping @Sendable () -> Void) throws(SimulatorControlError) -> any SimulatorRecordingHandle {
+                      onExit: @escaping @Sendable (Int32) -> Void) throws(SimulatorControlError) -> any SimulatorRecordingHandle {
         guard SimulatorInput.isUDID(udid), SimulatorRecordingFile.isValidOutputPath(outputPath) else { throw .invalidInput }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: simctl)
@@ -45,7 +46,7 @@ public struct SimctlRecordingStarter: SimulatorRecordingStarting {
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
-        process.terminationHandler = { _ in onExit() }
+        process.terminationHandler = { process in onExit(process.terminationStatus) }
         do {
             try process.run()
         } catch {

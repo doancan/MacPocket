@@ -33,22 +33,34 @@ final class SimulatorRecordings {
         }
     }
 
+    /// A recording that ended without being stopped here: maximum length reached, simulator shut down, or a start
+    /// simctl gave up on at once.
+    struct Ended: Equatable {
+        let deviceName: String
+        /// simctl exited cleanly and the movie is on disk.
+        let saved: Bool
+        let id = UUID()
+    }
+
     private(set) var active: [String: Recording] = [:]
-    /// Told when a recording ends without being stopped here (maximum length reached, simulator shut down).
-    @ObservationIgnored var endedOnItsOwn: ((Recording) -> Void)?
+    /// The last recording that ended on its own; the page turns it into a message.
+    private(set) var lastEnded: Ended?
 
     @ObservationIgnored private let makeStarter: @Sendable () async -> (any SimulatorRecordingStarting)?
     @ObservationIgnored private var starter: (any SimulatorRecordingStarting)?
     @ObservationIgnored private let busy: (Bool) -> Void
+    @ObservationIgnored private let fileExists: (String) -> Bool
 
     init(makeStarter: @escaping @Sendable () async -> (any SimulatorRecordingStarting)? = {
              await SimctlRecordingStarter.locate().map(SimctlRecordingStarter.init(simctl:))
          },
          busy: @escaping (Bool) -> Void = { running in
              if running { PocketOperationState.shared.begin(.screenRecording) } else { PocketOperationState.shared.end(.screenRecording) }
-         }) {
+         },
+         fileExists: @escaping (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) {
         self.makeStarter = makeStarter
         self.busy = busy
+        self.fileExists = fileExists
     }
 
     func recording(_ udid: String) -> Recording? { active[udid] }
@@ -64,8 +76,8 @@ final class SimulatorRecordings {
         let udid = device.udid
         let handle: any SimulatorRecordingHandle
         do {
-            handle = try starter.start(udid: udid, outputPath: path, maximumDuration: SimulatorRecordingFile.maximumDuration) { [weak self] in
-                Task { @MainActor in self?.exited(udid: udid, path: path) }
+            handle = try starter.start(udid: udid, outputPath: path, maximumDuration: SimulatorRecordingFile.maximumDuration) { [weak self] status in
+                Task { @MainActor in self?.exited(udid: udid, path: path, status: status) }
             }
         } catch {
             throw .failed(error.localizedDescription)
@@ -76,12 +88,13 @@ final class SimulatorRecordings {
         return recording
     }
 
-    /// Stops the recording and waits for simctl to finish the file. Nil when nothing was recording.
-    func stop(_ udid: String) async -> (recording: Recording, finished: Bool)? {
+    /// Stops the recording and waits for simctl to finish the file; `saved` is true when it did and the movie is on
+    /// disk. Nil when nothing was recording.
+    func stop(_ udid: String) async -> (recording: Recording, saved: Bool)? {
         guard let recording = active.removeValue(forKey: udid) else { return nil }
         busy(false)
         let finished = await recording.handle.stop(grace: SimulatorRecordingFile.stopGrace)
-        return (recording, finished)
+        return (recording, finished && fileExists(recording.path))
     }
 
     /// At quit: every recording is stopped and given a moment to finish its file.
@@ -94,11 +107,11 @@ final class SimulatorRecordings {
         }
     }
 
-    private func exited(udid: String, path: String) {
+    private func exited(udid: String, path: String, status: Int32) {
         // A recording stopped here was removed before simctl exited.
         guard let recording = active[udid], recording.path == path else { return }
         active[udid] = nil
         busy(false)
-        endedOnItsOwn?(recording)
+        lastEnded = Ended(deviceName: recording.deviceName, saved: status == 0 && fileExists(path))
     }
 }

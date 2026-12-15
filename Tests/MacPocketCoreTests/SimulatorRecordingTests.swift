@@ -46,10 +46,10 @@ import Testing
     @Test func aStarterRefusesAnInvalidDeviceOrPathBeforeRunningAnything() {
         let starter = SimctlRecordingStarter(simctl: "/nonexistent/simctl")
         #expect(throws: SimulatorControlError.invalidInput) {
-            _ = try starter.start(udid: "all", outputPath: "/d/a.mov", maximumDuration: 1, onExit: {})
+            _ = try starter.start(udid: "all", outputPath: "/d/a.mov", maximumDuration: 1, onExit: { _ in })
         }
         #expect(throws: SimulatorControlError.invalidInput) {
-            _ = try starter.start(udid: "11111111-2222-3333-4444-555555555555", outputPath: "-o.mov", maximumDuration: 1, onExit: {})
+            _ = try starter.start(udid: "11111111-2222-3333-4444-555555555555", outputPath: "-o.mov", maximumDuration: 1, onExit: { _ in })
         }
     }
 }

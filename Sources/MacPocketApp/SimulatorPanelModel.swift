@@ -68,9 +68,6 @@ final class SimulatorPanelModel {
         self.reveal = reveal
         recentURLs = defaults.stringArray(forKey: Self.recentURLsKey) ?? []
         savedPayloads = defaults.stringArray(forKey: Self.savedPayloadsKey) ?? []
-        recordings.endedOnItsOwn = { [weak self] recording in
-            self?.notice = Notice(text: String(localized: "“\(recording.deviceName)” kaydı bitti; dosya Masaüstü’nde."), tone: .accent)
-        }
     }
 
     var isLoading: Bool { phase == .loading }
@@ -129,15 +126,18 @@ final class SimulatorPanelModel {
 
     func userApps(on device: SimulatorDevice) -> [SimulatorApp] { (apps[device.udid] ?? []).filter(\.isUser) }
 
-    /// Runs one action; the list is read again afterwards so the row shows the new state.
-    func perform(_ action: SimulatorAction, on device: SimulatorDevice) async {
+    /// Runs one action; the list is read again afterwards so the row shows the new state. True when simctl did it.
+    @discardableResult
+    func perform(_ action: SimulatorAction, on device: SimulatorDevice) async -> Bool {
         guard busy.insert(device.udid).inserted else {
             notice = Notice(text: String(localized: "“\(device.name)” için önceki işlem sürüyor; bitince yeniden dene."), tone: .warning)
-            return
+            return false
         }
         defer { busy.remove(device.udid) }
+        var succeeded = false
         do {
             try await controller.perform(action, on: device.udid)
+            succeeded = true
             notice = Notice(text: success(action, device), tone: .success)
             switch action {
             case .overrideStatusBar: cleanStatusBar.insert(device.udid)
@@ -147,11 +147,12 @@ final class SimulatorPanelModel {
             default: break
             }
         } catch .cancelled {
-            return
+            return false
         } catch {
             notice = Notice(text: error.localizedDescription, tone: .warning)
         }
         await load(appsOf: device.udid)
+        return succeeded
     }
 
     func dismissNotice() { notice = nil }
@@ -163,8 +164,7 @@ final class SimulatorPanelModel {
     /// Saves a PNG of the screen on the Desktop and shows it in Finder.
     func takeScreenshot(of device: SimulatorDevice, now: Date = Date()) async {
         let path = SimulatorRecordingFile.path(in: outputFolder(), deviceName: device.name, kind: "png", date: now)
-        await perform(.screenshot(path: path), on: device)
-        if notice?.tone == .success { reveal(path) }
+        if await perform(.screenshot(path: path), on: device) { reveal(path) }
     }
 
     func setLocation(_ text: String, on device: SimulatorDevice) async {
@@ -187,14 +187,21 @@ final class SimulatorPanelModel {
         }
     }
 
+    /// Says how a recording that ended on its own went.
+    func recordingEnded(_ ended: SimulatorRecordings.Ended) {
+        notice = ended.saved
+            ? Notice(text: String(localized: "“\(ended.deviceName)” kaydı bitti; dosya Masaüstü’nde."), tone: .accent)
+            : Notice(text: String(localized: "“\(ended.deviceName)” kaydı yarıda kaldı ya da başlamadı; dosya oluşmadı."), tone: .warning)
+    }
+
     /// Stops the recording, waits for the file and shows it in Finder.
     func stopRecording(_ device: SimulatorDevice) async {
-        guard let (recording, finished) = await recordings.stop(device.udid) else { return }
-        if finished {
+        guard let (recording, saved) = await recordings.stop(device.udid) else { return }
+        if saved {
             notice = Notice(text: String(localized: "Kayıt Masaüstü’ne kaydedildi."), tone: .success)
             reveal(recording.path)
         } else {
-            notice = Notice(text: String(localized: "Kayıt zamanında bitmedi ve durduruldu; dosya açılmayabilir."), tone: .warning)
+            notice = Notice(text: String(localized: "Kayıt düzgün bitmedi; dosya eksik olabilir ya da açılmayabilir."), tone: .warning)
         }
     }
 
