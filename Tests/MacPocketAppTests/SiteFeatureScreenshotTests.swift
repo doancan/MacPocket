@@ -578,7 +578,8 @@ final class SiteDeveloperShotTests: SiteFeatureShotCase {
         let sizes: [String: Int64] = ["/Applications/Xcode.app": 12_400_000_000]
         let model = ToolchainModel(inspect: { report }, measure: { path in sizes[path].map { .known($0) } })
         await model.load()
-        for _ in 0..<20 where model.xcodeSizes.count < sizes.count { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<40 where model.xcodeSizes.count < sizes.count { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(model.xcodeSizes.count, sizes.count, "the Xcode row is drawn with its size")
         try page("developer-toolchain", page: .developer, height: 1_400) {
             developerPage(.toolchain, actions: { DeveloperToolchainActions(model: model) }) { DeveloperToolchainView(model: model) }
         }
