@@ -1,5 +1,6 @@
 import AppKit
 import MacPocketCore
+import os
 import SwiftUI
 
 /// UserDefaults keys for app-level preferences that several files read.
@@ -97,7 +98,22 @@ enum PocketDensity: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var localizedTitle: LocalizedStringKey { self == .comfortable ? "Rahat" : "Sıkı" }
     var scale: CGFloat { self == .comfortable ? 1 : 0.75 }
+    /// Read ~1,500 times per screen redraw through `PocketSpacing`, so it comes from memory, not UserDefaults.
+    /// `PocketAppearanceRoot` calls `update(_:)` when the setting changes, before it rebuilds the window content.
     static var current: PocketDensity {
+        cache.withLock { value in
+            if let value { return value }
+            let loaded = stored
+            value = loaded
+            return loaded
+        }
+    }
+
+    static func update(_ density: PocketDensity) { cache.withLock { $0 = density } }
+
+    private static let cache = OSAllocatedUnfairLock<PocketDensity?>(initialState: nil)
+
+    private static var stored: PocketDensity {
         PocketDensity(rawValue: UserDefaults.standard.string(forKey: PocketPreferenceKey.density) ?? "") ?? .comfortable
     }
 }
@@ -114,7 +130,9 @@ struct PocketAppearanceRoot: ViewModifier {
     @AppStorage(PocketPreferenceKey.density) private var density = PocketDensity.comfortable
 
     func body(content: Content) -> some View {
-        content
+        // Before the content below is rebuilt: its `PocketSpacing` reads the cached density.
+        PocketDensity.update(density)
+        return content
             .id(rebuildsOnTokenChange ? "\(accent.rawValue)/\(density.rawValue)/\(theme.rawValue)" : "")
             .preferredColorScheme(appearance.colorScheme)
             .tint(PocketTheme.accent)
