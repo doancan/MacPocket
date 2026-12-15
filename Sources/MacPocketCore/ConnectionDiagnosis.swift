@@ -129,6 +129,27 @@ public enum ConnectionDiagnosis {
     }
 }
 
+/// When Ağ Yönetimi › Genel Durum measures on its own: once per app session on the first visit, again once the
+/// result is older than `staleAfter`, and when the Mac moved to another network since (the result, its router
+/// included, describes the old one). Never while the window is hidden or a run is under way, so switching tabs or
+/// pressing ⌘R during a run starts no second one.
+public enum ConnectionAutoDiagnosis {
+    /// A result younger than this is still shown as current; the button measures again at any time.
+    public static let staleAfter: TimeInterval = 5 * 60
+
+    /// `measuredNetwork` and `currentNetwork` identify the network (`PublicIPState.networkKey`); nil is unknown, as
+    /// for a run the Diagnose Connection action started, and never counts as a change.
+    public static func shouldRun(lastMeasuredAt: Date?, measuredNetwork: String? = nil, currentNetwork: String? = nil,
+                                 running: Bool, visible: Bool, now: Date) -> Bool {
+        guard visible, !running else { return false }
+        guard let lastMeasuredAt else { return true }
+        if let measuredNetwork, let currentNetwork, measuredNetwork != currentNetwork { return true }
+        // A clock set back makes the age negative; the old result says nothing about now.
+        let age = now.timeIntervalSince(lastMeasuredAt)
+        return age < 0 || age >= staleAfter
+    }
+}
+
 /// Runs the measurements. Router and internet pings run side by side; the whole pass takes about three
 /// seconds.
 public enum ConnectionDiagnostics {

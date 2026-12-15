@@ -28,7 +28,7 @@ struct SidebarSearchIndex {
         }
         items += NetworkTab.allCases.map { tab in
             Item(entry: .init(id: "tool:" + tab.id, title: tab.title, subtitle: String(localized: "Ağ Yönetimi"),
-                              keywords: tab.detail, kind: .tool),
+                              keywords: tab.searchKeywords + " " + tab.detail, kind: .tool),
                  symbol: tab.symbol, destination: .tool(tab.id))
         }
         items += ApplicationsSection.searchable.map { section in

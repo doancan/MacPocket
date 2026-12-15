@@ -8,7 +8,7 @@ final class SidebarSearchTests: XCTestCase {
         let index = SidebarSearchIndex.shared
         XCTAssertEqual(index.results(for: "wi-fi").first?.destination, .tool("wifi"))
         XCTAssertEqual(index.results(for: "ag yonetimi").first?.destination, .page(.network), "ASCII typing finds Turkish titles")
-        XCTAssertTrue(index.results(for: "tanılama").contains { $0.destination == .tool(NetworkTab.diagnosis.id) })
+        XCTAssertTrue(index.results(for: "tanılama").contains { $0.destination == .tool(NetworkTab.overview.id) })
         XCTAssertTrue(index.results(for: "json").contains { $0.destination == .tool("practical-tools") }, "descriptions are searched too")
     }
 

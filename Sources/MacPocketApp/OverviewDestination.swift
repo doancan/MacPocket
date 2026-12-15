@@ -12,7 +12,7 @@ enum OverviewDestination: CaseIterable {
         case .memory, .system: navigation.open(PerformanceTab.overview)
         case .disk: navigation.open(DiskManagerTab.overview)
         case .network: navigation.open(NetworkTab.traffic)
-        case .connection: navigation.open(NetworkTab.diagnosis)
+        case .connection: navigation.open(NetworkTab.overview)
         case .power, .keepAwake: navigation.select(.power)
         case .clipboard: navigation.open(.clipboard)
         case .applications: navigation.select(.applications)

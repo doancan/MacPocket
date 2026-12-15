@@ -208,7 +208,7 @@ final class PocketNavigation: ObservableObject {
     init(launch: LaunchDestination = .atLaunch()) {
         page = launch.page
         tool = launch.tool
-        networkTab = launch.networkTab ?? .diagnosis
+        networkTab = launch.networkTab ?? .overview
         diskTab = launch.diskTab ?? .overview
         performanceTab = launch.performanceTab ?? .overview
         developerTab = launch.developerTab ?? .simulators

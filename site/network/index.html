@@ -131,13 +131,13 @@
       <symbol id="dv-g-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
     </svg>
 
-    <section class="scene nw-dx" id="diagnosis" data-scene aria-label="Connection Diagnosis" aria-describedby="nw-dx-desc">
+    <section class="scene nw-dx" id="diagnosis" data-scene aria-label="Network Overview" aria-describedby="nw-dx-desc">
       <div class="scene__stage">
         <div class="layer nw-dx__layout">
           <div class="nw-panel" aria-hidden="true">
             <div class="nw-panel__head">
               <div>
-                <p class="nw-panel__title">Connection Diagnosis</p>
+                <p class="nw-panel__title">Network Overview</p>
                 <p class="nw-panel__sub">Measures the router, the internet and DNS separately and tells you where the problem is.</p>
               </div>
               <span class="nw-fake-button">
@@ -149,7 +149,7 @@
             <div class="nw-status">
               <div class="nw-status__step nw-step nw-step--idle">
                 <span class="nw-verdict-icon nw-tone-unknown"></span>
-                <p><b>Not measured yet</b><span>Diagnose sends three pings each to your router and Cloudflare’s 1.1.1.1 and times one DNS lookup. Nothing else is sent.</span></p>
+                <p><b>Not measured yet</b><span>This tab measures the connection by itself the first time it opens in a session and when the last result is older than 5 minutes: three pings each to your router and Cloudflare’s 1.1.1.1 and one timed DNS lookup. Nothing else is sent.</span></p>
               </div>
               <div class="nw-status__step nw-step nw-step--running">
                 <span class="nw-verdict-icon nw-tone-run"><svg><use href="#nw-g-pulse"/></svg></span>
@@ -192,13 +192,13 @@
           <p class="note nw-dx__note">A replay of the app’s diagnosis with sample readings. Nothing is measured from this page.</p>
         </div>
       </div>
-      <p class="visually-hidden" id="nw-dx-desc">Animation: in MacPocket’s Connection Diagnosis, the Diagnose Connection button is pressed, then the measurement moves along the connection path from This Mac (Wi-Fi −48 dBm) to the router (3 ms), the internet (14 ms) and DNS (22 ms), each turning green, and ends on the verdict “Connection is healthy: the router, the internet and DNS all respond normally.” Sample figures.</p>
+      <p class="visually-hidden" id="nw-dx-desc">Animation: in MacPocket’s Network Overview, the Diagnose Connection button is pressed, then the measurement moves along the connection path from This Mac (Wi-Fi −48 dBm) to the router (3 ms), the internet (14 ms) and DNS (22 ms), each turning green, and ends on the verdict “Connection is healthy: the router, the internet and DNS all respond normally.” Sample figures.</p>
     </section>
 
     <section class="section section--tight-top nw-sent" id="what-it-sends" aria-labelledby="nw-sent-title">
       <div class="lockup" data-reveal>
         <h2 class="headline" id="nw-sent-title">Three pings, one lookup, about three seconds</h2>
-        <p class="intro">It pings your router and Cloudflare’s 1.1.1.1 three times each and times one DNS lookup. <strong>Nothing else is sent.</strong></p>
+        <p class="intro">It pings your router and Cloudflare’s 1.1.1.1 three times each and times one DNS lookup, when you open Network’s Overview tab (once per session, again after 5 minutes or on another network) or press Diagnose. <strong>Nothing else is sent.</strong></p>
       </div>
       <dl class="nw-stats" data-reveal>
         <div><dt>pings to your router</dt><dd>3</dd></div>

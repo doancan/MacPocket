@@ -3,7 +3,7 @@ import AppKit
 import MacPocketCore
 
 /// `--audit-network <report.json>`: runs the Shortcuts actions and the diagnosis inside the real app process,
-/// leaves the Tanılama tab on screen with its result for a screenshot, and writes what happened.
+/// leaves the Genel Durum tab on screen with its result for a screenshot, and writes what happened.
 @MainActor
 enum NetworkRuntimeAudit {
     static func run(destination: URL) async {
@@ -11,11 +11,11 @@ enum NetworkRuntimeAudit {
         var details: [String: String] = [:]
         let model = PocketApplicationState.shared.model
 
-        // Open MacPocket Page → Bağlantı Tanılama.
+        // Open MacPocket Page → Bağlantı Tanılama, which opens Genel Durum.
         let openIntent = OpenPocketPageIntent()
         openIntent.page = .connectionDiagnosis
         _ = try? await openIntent.perform()
-        checks["openPageIntentNavigates"] = model.navigation.page == .network && model.navigation.networkTab == .diagnosis
+        checks["openPageIntentNavigates"] = model.navigation.page == .network && model.navigation.networkTab == .overview
 
         // Diagnose Connection, as Shortcuts would run it.
         let started = ContinuousClock.now

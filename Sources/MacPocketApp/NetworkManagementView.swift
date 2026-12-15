@@ -3,7 +3,9 @@ import SwiftUI
 
 /// One tool of the Ağ Yönetimi page. Raw values are the catalog ids the Command Bar and deep links use.
 enum NetworkTab: String, CaseIterable, Identifiable {
-    case diagnosis = "connection-diagnosis"
+    /// Genel Durum grew out of the former Bağlantı Tanılama tab and keeps its id, so saved launch tabs, links,
+    /// favorites and recents still open it.
+    case overview = "connection-diagnosis"
     case traffic = "network-traffic"
     case wifi
     case localNetwork = "local-network"
@@ -17,7 +19,7 @@ enum NetworkTab: String, CaseIterable, Identifiable {
     /// Short label for the tab bar; the tool's own heading carries the full name.
     var tabTitle: String {
         switch self {
-        case .diagnosis: String(localized: "Tanılama")
+        case .overview: String(localized: "Genel Durum")
         case .traffic: String(localized: "Trafik")
         case .wifi: String(localized: "Wi-Fi")
         case .localNetwork: String(localized: "Yerel Ağ")
@@ -30,7 +32,7 @@ enum NetworkTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .diagnosis: String(localized: "Bağlantı Tanılama")
+        case .overview: String(localized: "Ağ Genel Durumu")
         case .traffic: String(localized: "Ağ Trafiği")
         case .wifi: String(localized: "Wi-Fi Analizi")
         case .localNetwork: String(localized: "Yerel Ağ")
@@ -43,7 +45,7 @@ enum NetworkTab: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .diagnosis: String(localized: "Sorun Wi-Fi’de mi, modemde mi, internette mi, DNS’te mi? Tek tıkla öğren; kesintileri kaydet.")
+        case .overview: String(localized: "Bağlantı sağlıklı mı, sorun Wi-Fi’de mi, modemde mi, internette mi, DNS’te mi? Adresler, anlık trafik ve kesinti geçmişiyle.")
         case .traffic: String(localized: "Hangi uygulamanın şu an ne kadar indirip yüklediğini canlı gör.")
         case .wifi: String(localized: "Sinyal, parazit ve çevredeki ağların kanal yoğunluğu; modem için kanal önerisi.")
         case .localNetwork: String(localized: "Ağa bağlı cihazları adları, IP ve MAC adresleriyle gör.")
@@ -56,7 +58,7 @@ enum NetworkTab: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .diagnosis: "stethoscope"
+        case .overview: "gauge.with.dots.needle.33percent"
         case .traffic: "arrow.up.arrow.down"
         case .wifi: "wifi"
         case .localNetwork: "point.3.connected.trianglepath.dotted"
@@ -64,6 +66,15 @@ enum NetworkTab: String, CaseIterable, Identifiable {
         case .ports: "door.left.hand.open"
         case .hosts: "list.bullet.rectangle.portrait"
         case .internetControl: "hand.raised"
+        }
+    }
+
+    /// Words people search with that the title and detail do not contain; Genel Durum still answers to the name of
+    /// the tab it replaced.
+    var searchKeywords: String {
+        switch self {
+        case .overview: "tanılama bağlantı tanılama connection diagnosis ping modem router dns ip adresi genel ip public ip ağ geçidi gateway kesinti outage"
+        case .traffic, .wifi, .localNetwork, .speedTest, .ports, .hosts, .internetControl: ""
         }
     }
 }
@@ -91,7 +102,7 @@ struct NetworkManagementView: View {
 
     @ViewBuilder private var tool: some View {
         switch navigation.networkTab {
-        case .diagnosis: ConnectionDiagnosisView()
+        case .overview: NetworkOverviewView(model: model)
         case .traffic: NetworkTrafficView()
         case .wifi: WiFiView()
         case .localNetwork: LANScannerView()

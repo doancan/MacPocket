@@ -92,6 +92,18 @@ public enum LocalNetwork {
     public static func ipv4Address() -> String? {
         NetworkSampler.primaryInterfaceName().flatMap { NetworkSampler.readInterfaces().ipv4[$0] }
     }
+
+    /// The resolvers macOS asks by default, from the local System Configuration store (no network I/O).
+    public static func dnsServers() -> [String] {
+        dnsServers(from: SCDynamicStoreCopyValue(nil, "State:/Network/Global/DNS" as CFString) as? [String: Any])
+    }
+
+    /// The `ServerAddresses` of a DNS state entry, in order, without blanks or repeats.
+    public static func dnsServers(from state: [String: Any]?) -> [String] {
+        guard let addresses = state?["ServerAddresses"] as? [String] else { return [] }
+        var seen = Set<String>()
+        return addresses.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
 }
 
 /// Samples interface counters on each call. Not thread-safe by itself; owned by `SystemMonitor`.

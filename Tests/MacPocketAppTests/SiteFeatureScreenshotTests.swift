@@ -97,41 +97,30 @@ final class SiteNetworkShotTests: SiteFeatureShotCase {
         hasLink: true, gateway: "192.168.1.1", router: ConnectionProbe(milliseconds: 3, loss: 0),
         internet: ConnectionProbe(milliseconds: 14, loss: 0), dns: ConnectionProbe(milliseconds: 22, loss: 0), wifiRSSI: -48)
 
-    /// The diagnosis card and the path card of Ağ Yönetimi › Tanılama. The page's own views read the shared
-    /// model, which only a real measurement fills, so the two cards are composed here from the same parts.
+    /// The verdict and path cards of Ağ Yönetimi › Genel Durum, drawn from a fixed measurement.
     func testConnectionDiagnosis() throws {
         let measurement = healthy
-        let verdict = ConnectionDiagnosis.verdict(measurement)
-        XCTAssertEqual(verdict, .healthy)
+        XCTAssertEqual(ConnectionDiagnosis.verdict(measurement), .healthy)
         try shoot("diagnosis", width: 880, tint: PocketPage.network.tint) {
             VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                HStack(alignment: .center, spacing: PocketSpacing.l) {
-                    Image(systemName: verdict.symbol).font(.system(size: 30, weight: .semibold)).foregroundStyle(verdict.tone.color)
-                        .frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                        Text(verbatim: ConnectionPath.title(verdict, in: measurement)).font(.title3.weight(.semibold))
-                        Text(verbatim: ConnectionPath.advice(verdict, in: measurement)).font(.callout).foregroundStyle(.secondary)
-                        Text("Ölçüm \(Date(timeIntervalSince1970: 1_800_000_000).formatted(date: .omitted, time: .standard))")
-                            .font(.caption).foregroundStyle(.tertiary)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .pocketCard()
-                VStack(alignment: .leading, spacing: PocketSpacing.m) {
-                    PocketSectionHeader("Bağlantı yolu", icon: "point.topleft.down.to.point.bottomright.curvepath")
-                    HStack(spacing: 0) {
-                        ForEach(Array(ConnectionHop.allCases.enumerated()), id: \.element) { index, hop in
-                            if index > 0 {
-                                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary).frame(maxWidth: 40)
-                            }
-                            HopTile(hop: hop, detail: ConnectionPath.detail(for: hop, in: measurement),
-                                    state: ConnectionPath.state(for: hop, in: measurement, verdict: verdict))
-                        }
-                    }
-                }
-                .pocketCard()
+                ConnectionVerdictCard(measurement: measurement, measuredAt: Date(timeIntervalSince1970: 1_800_000_000), running: false)
+                ConnectionPathCard(measurement: measurement, running: false)
             }
+        }
+    }
+
+    /// The whole Genel Durum tab with a stand-in measurement: nothing is pinged (no window, so no automatic run,
+    /// and the model's measurement is a fixed value).
+    func testNetworkOverview() async throws {
+        let model = await fakeModel()
+        let measurement = healthy
+        let diagnosis = ConnectionDiagnosisModel(measure: { measurement }, now: { Date(timeIntervalSince1970: 1_800_000_000) })
+        await diagnosis.run()
+        model.navigation.open(NetworkTab.overview)
+        try page("network-overview", page: .network, height: 1_300) {
+            NetworkOverviewView(model: model, diagnosis: diagnosis)
+                .pocketPageSections(NetworkTab.allCases.map { GlassTab(id: $0, title: $0.tabTitle, symbol: $0.symbol) },
+                                    selection: .constant(NetworkTab.overview), label: "Ağ aracı")
         }
     }
 

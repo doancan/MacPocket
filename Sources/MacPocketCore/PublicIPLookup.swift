@@ -2,8 +2,8 @@ import Darwin
 import Foundation
 
 /// The Mac's public IP address as one well-known service sees it. Asked only when the person turns on
-/// Stats Bar › Network › "Genel IP adresini göster", and only while the Network popover is open; listed in
-/// docs/architecture/security-and-privacy.md.
+/// Stats Bar › Network › "Genel IP adresini göster" (then while the Network popover or Ağ Yönetimi › Genel Durum is
+/// on screen), or presses Göster on Genel Durum; listed in docs/architecture/security-and-privacy.md.
 public enum PublicIPLookup {
     public static let endpoint = URL(string: "https://api.ipify.org?format=json")!
     /// The answer is a few dozen bytes; anything much larger is not it.
@@ -92,5 +92,17 @@ public struct PublicIPState: Equatable, Sendable {
     /// What identifies "the same network" for the cache.
     public static func networkKey(interface: String?, localIPv4: String?, vpnActive: Bool?) -> String {
         "\(interface ?? "-")|\(localIPv4 ?? "-")|\(vpnActive == true ? "vpn" : "direct")"
+    }
+
+    /// The network a system sample was taken on, offline included.
+    public static func networkKey(of snapshot: SystemSnapshot?) -> String {
+        networkKey(interface: snapshot?.network?.primaryInterface, localIPv4: snapshot?.network?.localIPv4,
+                   vpnActive: snapshot?.connectivity?.vpnActive)
+    }
+
+    /// The network to ask the public address for; nil while offline, when there is nothing to ask.
+    public static func askableNetwork(of snapshot: SystemSnapshot?) -> String? {
+        guard let snapshot, snapshot.connectivity?.online != false, snapshot.network?.primaryInterface != nil else { return nil }
+        return networkKey(of: snapshot)
     }
 }
