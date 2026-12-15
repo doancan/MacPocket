@@ -60,20 +60,28 @@ public actor GitProjectScanner {
         }
         let runner = runner, timeout = timeout
         // The fingerprint is taken before reading, so a change made during the read is seen next time.
-        let fresh = await SystemDataScanner.concurrentMap(pending, limit: concurrency) { path in
+        let fresh = await SystemDataScanner.concurrentMap(pending, limit: concurrency) { path -> (String, [Date?], GitProjectResult)? in
             let fingerprint = Self.fingerprint(path)
-            return (path, fingerprint, await Self.read(path, runner: runner, timeout: timeout))
+            guard let result = await Self.read(path, runner: runner, timeout: timeout) else { return nil }
+            return (path, fingerprint, result)
         }
+        // A scan that was cancelled may hold reads that were cut short; none of them is remembered.
+        let remember = !Task.isCancelled
         for (path, fingerprint, result) in fresh {
             results[path] = result
-            cache[path] = Cached(fingerprint: fingerprint, readAt: moment, result: result)
+            if remember { cache[path] = Cached(fingerprint: fingerprint, readAt: moment, result: result) }
         }
         cache = cache.filter { repositories.contains($0.key) }
         return repositories.compactMap { results[$0] }
     }
 
-    static func read(_ path: String, runner: any GitRunning, timeout: TimeInterval) async -> GitProjectResult {
-        if let reason = await runner.refusal(for: path) { return .skipped(path: path, reason: reason) }
+    /// Nil when the read was cancelled: a cut-short read says nothing about the repository and is neither shown nor
+    /// remembered.
+    static func read(_ path: String, runner: any GitRunning, timeout: TimeInterval) async -> GitProjectResult? {
+        if let reason = await runner.refusal(for: path) {
+            // A check cut short by cancellation reads as an unreadable config; it is not one.
+            return Task.isCancelled ? nil : .skipped(path: path, reason: reason)
+        }
         do {
             let status = GitOutputParser.status(try await runner.run(["status", "--porcelain=v2", "--branch", "--ignore-submodules=all"], in: path, timeout: timeout))
             let refs = GitOutputParser.refs(try await runner.run(["for-each-ref", "--format=" + refFormat, "refs/heads", "refs/stash"],
@@ -94,7 +102,10 @@ public actor GitProjectScanner {
             }
             return .read(GitOutputParser.repository(path: path, status: status, refs: refs, worktrees: worktrees, merged: merged,
                                                     commitsOnNoRemote: commitsOnNoRemote, defaultBranch: defaultBranch, indexChanged: modificationDate(gitPath(path, "index"))))
+        } catch .cancelled {
+            return nil
         } catch {
+            if Task.isCancelled { return nil }
             return .unreadable(path: path, reason: error.localizedDescription)
         }
     }

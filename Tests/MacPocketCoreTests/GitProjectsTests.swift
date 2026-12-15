@@ -183,6 +183,8 @@ private final class FakeGit: GitRunning, @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
     var failing: Set<String> = []
+    /// Repositories whose reads end as if the waiting task had been cancelled.
+    var cancelling: Set<String> = []
     var refused: [String: SafeGit.Refusal] = [:]
 
     func refusal(for repository: String) async -> SafeGit.Refusal? { refused[repository] }
@@ -192,6 +194,7 @@ private final class FakeGit: GitRunning, @unchecked Sendable {
     func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String {
         lock.withLock { count += 1 }
         if failing.contains(repository) { throw .failed("fatal: not a git repository") }
+        if cancelling.contains(repository) { throw .cancelled }
         switch arguments.first {
         case "status": return "# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -0\n"
         case "for-each-ref":
@@ -249,6 +252,19 @@ struct GitProjectScannerTests {
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: path + "/.git/HEAD")
         _ = await scanner.scan([path])
         #expect(git.calls == afterFirst * 4, "HEAD changed")
+    }
+
+    @Test func aCancelledReadIsNeitherShownNorRemembered() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("git-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let path = try makeRepository(root, "App")
+        let git = FakeGit()
+        git.cancelling = [path]
+        let scanner = GitProjectScanner(runner: git)
+        #expect(await scanner.scan([path]).isEmpty, "a cut-short read is not “unreadable”")
+        git.cancelling = []
+        let results = await scanner.scan([path])
+        guard case .read? = results.first else { Issue.record("the next scan reads the repository again"); return }
     }
 
     private final class Clock: @unchecked Sendable {

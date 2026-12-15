@@ -7,6 +7,8 @@ public enum GitCommandError: Error, Equatable, Sendable, LocalizedError {
     /// No git without a prompt: the command line tools are not installed.
     case gitMissing
     case timedOut
+    /// The task waiting for git was cancelled (the page was left); a result of nothing, not a failure to report.
+    case cancelled
     case failed(String)
     /// Refused before git started: running git in this repository could start a program it names.
     case refused(SafeGit.Refusal)
@@ -15,6 +17,7 @@ public enum GitCommandError: Error, Equatable, Sendable, LocalizedError {
         switch self {
         case .gitMissing: String(localized: "git bulunamadı. Xcode’u ya da komut satırı araçlarını kur.")
         case .timedOut: String(localized: "git zamanında yanıt vermedi.")
+        case .cancelled: String(localized: "İşlem durduruldu.")
         case .refused(let refusal): refusal.localizedDescription
         case .failed(let detail): detail.isEmpty ? String(localized: "git bu klasörü okuyamadı.") : detail
         }
@@ -89,6 +92,10 @@ public struct SafeGit: GitRunning {
                                                   environment: Self.environment(for: layout))
         } catch BoundedProcess.Failure.timedOut {
             throw .timedOut
+        } catch BoundedProcess.Failure.cancelled {
+            throw .cancelled
+        } catch is CancellationError {
+            throw .cancelled
         } catch {
             throw .failed(error.localizedDescription)
         }
