@@ -266,6 +266,37 @@ struct SimulatorControllerTests {
         #expect(actions[7] == ["delete", SimulatorFixtures.shutUDID])
     }
 
+    @Test func screenActionsPassTheExpectedArguments() async throws {
+        let fake = FakeSimctl(devicesJSON: SimulatorFixtures.devices)
+        let udid = SimulatorFixtures.bootedUDID
+        let location = try #require(SimulatorLocation(latitude: -33.8688, longitude: 151.2093))
+        try await controller(fake).perform(.screenshot(path: "/Users/me/Desktop/shot.png"), on: udid)
+        try await controller(fake).perform(.appearance(dark: true), on: udid)
+        try await controller(fake).perform(.appearance(dark: false), on: udid)
+        try await controller(fake).perform(.setLocation(location), on: udid)
+        try await controller(fake).perform(.clearLocation, on: udid)
+        let actions = fake.calls.filter { $0.first != "list" }
+        #expect(actions[0] == ["io", udid, "screenshot", "--type=png", "/Users/me/Desktop/shot.png"])
+        #expect(actions[1] == ["ui", udid, "appearance", "dark"])
+        #expect(actions[2] == ["ui", udid, "appearance", "light"])
+        // A negative latitude leads the argument after `set`, which simctl reads as a value, not an option.
+        #expect(actions[3] == ["location", udid, "set", "-33.8688,151.2093"])
+        #expect(actions[4] == ["location", udid, "clear"])
+    }
+
+    @Test func screenActionsNeedARunningDeviceAndASafePath() async {
+        let fake = FakeSimctl(devicesJSON: SimulatorFixtures.devices)
+        await #expect(throws: SimulatorControlError.deviceNotBooted) {
+            try await controller(fake).perform(.appearance(dark: true), on: SimulatorFixtures.shutUDID)
+        }
+        for path in ["relative.png", "-flag.png", "/Users/me/shot.mov", "/Users/me/shot"] {
+            await #expect(throws: SimulatorControlError.invalidInput) {
+                try await controller(fake).perform(.screenshot(path: path), on: SimulatorFixtures.bootedUDID)
+            }
+        }
+        #expect(!fake.calls.contains { $0.first == "io" || $0.first == "ui" })
+    }
+
     @Test func aPushWritesThePayloadToATemporaryFileAndRemovesIt() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("push-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

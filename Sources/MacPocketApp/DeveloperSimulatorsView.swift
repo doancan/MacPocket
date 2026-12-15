@@ -52,6 +52,7 @@ struct DeveloperSimulatorsView: View {
     @State private var pendingRemoval: PendingRemoval?
     @State private var openingURL: SimulatorDevice?
     @State private var pushing: SimulatorDevice?
+    @State private var locating: SimulatorDevice?
 
     struct PendingRemoval: Identifiable {
         let device: SimulatorDevice
@@ -85,6 +86,9 @@ struct DeveloperSimulatorsView: View {
             }
             .sheet(item: $pushing) { device in
                 SimulatorPushSheet(device: device, model: model)
+            }
+            .sheet(item: $locating) { device in
+                SimulatorLocationSheet(device: device, model: model)
             }
     }
 
@@ -136,6 +140,7 @@ struct DeveloperSimulatorsView: View {
                                 if index > 0 { Divider() }
                                 SimulatorDeviceRow(device: device, model: model,
                                                    openURL: { openingURL = device }, push: { pushing = device },
+                                                   locate: { locating = device },
                                                    remove: { pendingRemoval = PendingRemoval(device: device, action: $0) })
                             }
                         }
@@ -174,6 +179,7 @@ private struct SimulatorDeviceRow: View {
     let model: SimulatorPanelModel
     let openURL: () -> Void
     let push: () -> Void
+    let locate: () -> Void
     let remove: (SimulatorAction) -> Void
 
     private var isBusy: Bool { model.busy.contains(device.udid) }
@@ -278,12 +284,25 @@ private struct SimulatorDeviceRow: View {
             }
         }
         Section("Ekran") {
+            Button("Ekran Görüntüsü Al", systemImage: "camera.viewfinder") {
+                Task { await model.takeScreenshot(of: device) }
+            }
+            .disabled(!device.isBooted)
             if model.isRecording(device) {
                 Button("Kaydı Durdur", systemImage: "stop.circle") { Task { await model.stopRecording(device) } }
             } else {
                 Button("Ekran Kaydını Başlat", systemImage: "record.circle") { Task { await model.startRecording(device) } }
                     .disabled(!device.isBooted)
             }
+            Menu("Görünüm", systemImage: "circle.lefthalf.filled") {
+                Button("Açık") { Task { await model.perform(.appearance(dark: false), on: device) } }
+                Button("Koyu") { Task { await model.perform(.appearance(dark: true), on: device) } }
+            }
+            .disabled(!device.isBooted)
+            Button("Konum Ayarla…", systemImage: "location", action: locate)
+                .disabled(!device.isBooted)
+            Button("Konumu Sıfırla", systemImage: "location.slash") { Task { await model.perform(.clearLocation, on: device) } }
+                .disabled(!device.isBooted)
         }
         Section {
             Button("Aygıt Klasörünü Finder’da Göster", systemImage: "folder.badge.gearshape") { model.revealDeviceFolder(device) }
@@ -315,6 +334,51 @@ private struct SimulatorRecordingBadge: View {
         PocketStatusBadge(Text("Kaydediliyor \(Text(timerInterval: started...Date.distantFuture, countsDown: false))"),
                           systemImage: "record.circle", tone: .critical)
             .monospacedDigit()
+    }
+}
+
+/// Sets the simulated location of a booted device.
+private struct SimulatorLocationSheet: View {
+    let device: SimulatorDevice
+    let model: SimulatorPanelModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    private var location: SimulatorLocation? { SimulatorLocation.parse(text) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
+            Text("Konum Ayarla").font(.headline)
+            Text("“\(device.name)” uygulamalara bu konumdaymış gibi görünür. Enlem ve boylamı yaz.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField("41.0082, 28.9784", text: $text)
+                .textFieldStyle(.roundedBorder)
+                .font(.body.monospaced())
+                .focused($focused)
+                .onSubmit(apply)
+                .accessibilityLabel("Enlem ve boylam")
+            if !text.isEmpty && location == nil {
+                Text("Enlem -90 ile 90, boylam -180 ile 180 arasında iki sayı olmalı.")
+                    .font(.caption).foregroundStyle(PocketTone.warning.readableTextColor)
+            }
+            HStack {
+                Spacer()
+                Button("Vazgeç") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Ayarla", action: apply).keyboardShortcut(.defaultAction).buttonStyle(.pocketPrimary).disabled(location == nil)
+            }
+        }
+        .padding(PocketSpacing.xl)
+        .frame(width: 420)
+        .onAppear { focused = true }
+    }
+
+    private func apply() {
+        guard location != nil else { return }
+        dismiss()
+        let text = text
+        Task { await model.setLocation(text, on: device) }
     }
 }
 

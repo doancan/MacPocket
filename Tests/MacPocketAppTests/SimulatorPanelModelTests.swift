@@ -153,6 +153,31 @@ final class SimulatorScreenTests: XCTestCase {
                                    reveal: { [weak self] in self?.revealed.append($0) })
     }
 
+    func testAScreenshotGoesToTheDesktopAndIsShown() async throws {
+        let log = CallLog()
+        let model = model(log: log)
+        await model.load()
+        let device = try XCTUnwrap(model.inventory.device(StubSimctl.udid))
+        await model.takeScreenshot(of: device)
+        let call = try XCTUnwrap(log.all.first { $0.first == "io" })
+        XCTAssertEqual(call.prefix(4), ["io", StubSimctl.udid, "screenshot", "--type=png"])
+        XCTAssertTrue(call[4].hasPrefix("/Users/me/Desktop/Simulator iPhone ") && call[4].hasSuffix(".png"))
+        XCTAssertEqual(revealed, [call[4]])
+        XCTAssertEqual(model.notice?.tone, .success)
+    }
+
+    func testAnInvalidLocationIsNotSent() async throws {
+        let log = CallLog()
+        let model = model(log: log)
+        await model.load()
+        let device = try XCTUnwrap(model.inventory.device(StubSimctl.udid))
+        await model.setLocation("100, 0", on: device)
+        XCTAssertEqual(model.notice?.tone, .warning)
+        XCTAssertFalse(log.all.contains { $0.first == "location" })
+        await model.setLocation("41,0082 28,9784", on: device)
+        XCTAssertTrue(log.all.contains(["location", StubSimctl.udid, "set", "41.0082,28.9784"]))
+    }
+
     func testARecordingRunsUntilStoppedAndHoldsTheQuitMeanwhile() async throws {
         let starter = FakeRecordingStarter()
         let model = model(starter: starter)

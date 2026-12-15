@@ -160,6 +160,21 @@ final class SimulatorPanelModel {
         FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first?.path ?? NSHomeDirectory() + "/Desktop"
     }
 
+    /// Saves a PNG of the screen on the Desktop and shows it in Finder.
+    func takeScreenshot(of device: SimulatorDevice, now: Date = Date()) async {
+        let path = SimulatorRecordingFile.path(in: outputFolder(), deviceName: device.name, kind: "png", date: now)
+        await perform(.screenshot(path: path), on: device)
+        if notice?.tone == .success { reveal(path) }
+    }
+
+    func setLocation(_ text: String, on device: SimulatorDevice) async {
+        guard let location = SimulatorLocation.parse(text) else {
+            notice = Notice(text: String(localized: "Konum geçerli değil; ayarlanmadı."), tone: .warning)
+            return
+        }
+        await perform(.setLocation(location), on: device)
+    }
+
     func isRecording(_ device: SimulatorDevice) -> Bool { recordings.recording(device.udid) != nil }
 
     /// Starts recording the screen into a movie on the Desktop.
@@ -248,6 +263,10 @@ final class SimulatorPanelModel {
         case .resetPrivacy: String(localized: "Uygulamanın gizlilik izinleri sıfırlandı.")
         case .overrideStatusBar: String(localized: "“\(name)” durum çubuğu ekran görüntüsüne hazır: 9:41, tam pil, tam sinyal.")
         case .clearStatusBar: String(localized: "“\(name)” durum çubuğu gerçek değerlere döndü.")
+        case .screenshot: String(localized: "Ekran görüntüsü Masaüstü’ne kaydedildi.")
+        case .appearance(let dark): dark ? String(localized: "“\(name)” koyu görünüme geçti.") : String(localized: "“\(name)” açık görünüme geçti.")
+        case .setLocation: String(localized: "“\(name)” konumu ayarlandı.")
+        case .clearLocation: String(localized: "“\(name)” konumu sıfırlandı.")
         case .erase: String(localized: "“\(name)” silindi ve fabrika durumuna döndü.")
         case .delete: String(localized: "“\(name)” silindi.")
         }

@@ -2,6 +2,30 @@ import Foundation
 @testable import MacPocketCore
 import Testing
 
+@Suite struct SimulatorLocationTests {
+    @Test func coordinatesAreReadInTheWaysPeopleWriteThem() throws {
+        let expected = try #require(SimulatorLocation(latitude: 41.0082, longitude: 28.9784))
+        for text in ["41.0082,28.9784", "41.0082, 28.9784", " 41.0082 28.9784 ", "41,0082 28,9784", "41,0082; 28,9784", "41.0082 , 28.9784"] {
+            #expect(SimulatorLocation.parse(text) == expected, "\(text)")
+        }
+        #expect(SimulatorLocation.parse("-33.8688, 151.2093") == SimulatorLocation(latitude: -33.8688, longitude: 151.2093))
+        #expect(SimulatorLocation.parse("+0, -0.5") == SimulatorLocation(latitude: 0, longitude: -0.5))
+    }
+
+    @Test func anythingElseIsRefused() {
+        for text in ["", "41.0082", "91, 0", "0, 181", "-90.1,0", "1,2,3", "41.0082,28.9784,0", "abc, def", "1e3, 2", "nan, 0",
+                     "inf, 0", "41.0082 28.9784 10", "--set 1,2", String(repeating: "1", count: 80) + ",1"] {
+            #expect(SimulatorLocation.parse(text) == nil, "\(text)")
+        }
+    }
+
+    @Test func theArgumentAlwaysUsesADotAndNoGrouping() throws {
+        let location = try #require(SimulatorLocation(latitude: 41.00823456, longitude: -122.5))
+        #expect(location.argument == "41.008235,-122.5")
+        #expect(SimulatorLocation(latitude: 90, longitude: -180)?.argument == "90,-180")
+    }
+}
+
 @Suite struct SimulatorRecordingFileTests {
     @Test func theFileIsNamedForTheDeviceAndTheTime() throws {
         let date = try #require(ISO8601DateFormatter().date(from: "2026-12-15T14:05:09Z"))
