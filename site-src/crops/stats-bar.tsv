@@ -8,3 +8,6 @@ stats-bar-styles-{lang}-{theme}	stats-bar-editor-{lang}-{theme}.png	900	1320	231
 stats-bar-weather-{lang}-{theme}	weather-panel-{lang}-{theme}.png	2	2	1100	1500	320
 # The Bluetooth batteries panel: four made-up accessories with their levels, down to the Refresh row.
 stats-bar-bluetooth-{lang}-{theme}	bluetooth-batteries-{lang}-{theme}.png	2	2	1100	690	320
+# The AI Usage item in the preview bar after CPU and RAM: two Claude accounts told apart as Main and work, then Codex.
+# The window fits both languages (the Turkish readings start further right) and stops before the clock.
+stats-bar-ai-item-{lang}-{theme}	menubar-ai-usage-{lang}-{theme}.png	1405	231	924	81	308

@@ -171,6 +171,10 @@
 @media (max-width: 734px) { .sb-groups { margin-top: 56px; } }
 
 /* ==== AI Usage (from Developer): remaining quota counts down; one session crosses its threshold ============= */
+/* The AI Usage item at its real size, on the drawn menu bar it was rendered on. */
+.sb-ai-item { margin-top: 28px; }
+.sb-ai-item img { display: block; border-radius: 6px; box-shadow: 0 0 0 1px var(--line); }
+.sb-ai-item figcaption { margin-top: 10px; max-width: 34em; color: var(--fg-2); }
 .dv-quota { --p: 1; padding: 28px; }
 @media (prefers-reduced-motion: no-preference) { .js .dv-quota { --p: 0; } }
 .dv-acct + .dv-acct { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }
