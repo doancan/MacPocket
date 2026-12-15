@@ -193,7 +193,7 @@ enum AIUsageMenuBarImage {
         let label: String?
         let value: String
         let level: MenuBarLevel
-        let symbol: String?
+        let needsAttention: Bool
     }
 
     /// The accounts drawn side by side and how many more are pinned.
@@ -204,17 +204,16 @@ enum AIUsageMenuBarImage {
             let snapshot = service.snapshot(for: account)
             return Entry(id: account.id, provider: account.provider, label: labels[account.id],
                          value: snapshot?.headlineLimit.map { AIUsageService.percent(service.settings.mode.percent($0.percentUsed)) } ?? "—",
-                         level: level(snapshot, settings: settings),
-                         symbol: AIUsageText.needsAttention(snapshot) ? AIUsagePalette.symbol(snapshot) : nil)
+                         level: level(snapshot, settings: settings), needsAttention: AIUsageText.needsAttention(snapshot))
         }
         return (shown, pinned.count - shown.count)
     }
 
-    /// Everything `make` draws that the reading's text does not carry (each account's own alarm level and status), so the
-    /// status item re-renders when any of it changes.
+    /// Everything `make` draws that the reading's text does not carry (each account's own alarm level and
+    /// attention mark), so the status item re-renders when any of it changes.
     static func renderKey(service: AIUsageService, settings: MenuBarModuleSettings) -> String {
         let (shown, hidden) = entries(service: service, settings: settings)
-        return shown.map { "\($0.id)|\($0.label ?? "")|\($0.value)|\($0.level.rawValue)|\($0.symbol ?? "")" }
+        return shown.map { "\($0.id)|\($0.label ?? "")|\($0.value)|\($0.level.rawValue)|\($0.needsAttention)" }
             .joined(separator: ";") + "+\(hidden)"
     }
 
@@ -235,8 +234,9 @@ enum AIUsageMenuBarImage {
                     Text(verbatim: entry.value)
                         .font(.system(size: 11, weight: .semibold).monospacedDigit())
                         .foregroundStyle(Color(nsColor: ink.color(for: entry.level)))
-                    if let symbol = entry.symbol {
-                        Image(systemName: symbol).font(.system(size: 9, weight: .semibold))
+                    // One plain glyph stays legible at menu bar size; the reason is in the description and tooltip.
+                    if entry.needsAttention {
+                        Image(systemName: "exclamationmark.circle.fill").font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(Color(nsColor: ink.warning))
                     }
                 }
