@@ -6786,3 +6786,8 @@
 "“%@” konumu ayarlandı." = "The location of “%@” was set.";
 "“%@” konumu sıfırlandı." = "The location of “%@” was reset.";
 "Bu simülatör zaten kaydediliyor." = "This simulator is already being recorded.";
+"E-posta ayarlı değil" = "No email set";
+"Commit’ler bu e-postayla yapılır ve imzalanır." = "Commits are made with this email and signed.";
+"Commit’ler bu e-postayla yapılır; imzalanmaz." = "Commits are made with this email and aren’t signed.";
+"Commit kimliği %@, imzalı" = "Commit identity %@, signed";
+"Commit kimliği %@, imzasız" = "Commit identity %@, not signed";

@@ -129,7 +129,10 @@ private struct ProjectRow: View {
                     Text(verbatim: name).font(.body.weight(.medium)).lineLimit(1)
                     if case .read(let status) = result { BranchChip(status: status) }
                 }
-                Text(verbatim: displayPath).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: PocketSpacing.s) {
+                    Text(verbatim: displayPath).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    if case .read(let status) = result, let identity = status.identity { IdentityLabel(identity: identity) }
+                }
             }
             .layoutPriority(1)
             Spacer(minLength: PocketSpacing.m)
@@ -263,6 +266,34 @@ private struct BranchChip: View {
         .help(status.upstream.map { String(localized: "Uzak dal: \($0)") } ?? String(localized: "Uzak dalı yok"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Dal \(status.branch ?? String(localized: "ayrık HEAD")), \(status.ahead) önde, \(status.behind) geride"))
+    }
+}
+
+/// Who the repository's next commit is made as, and whether it is signed.
+private struct IdentityLabel: View {
+    let identity: GitIdentity
+
+    var body: some View {
+        HStack(spacing: PocketSpacing.xs) {
+            Image(systemName: identity.signsCommits ? "checkmark.seal" : "person.crop.circle")
+                .accessibilityHidden(true)
+            if let email = identity.email {
+                Text(verbatim: email).lineLimit(1).truncationMode(.middle)
+            } else {
+                Text("E-posta ayarlı değil").foregroundStyle(PocketTone.warning.readableTextColor)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .help(identity.signsCommits ? String(localized: "Commit’ler bu e-postayla yapılır ve imzalanır.")
+                                    : String(localized: "Commit’ler bu e-postayla yapılır; imzalanmaz."))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        let email = identity.email ?? String(localized: "E-posta ayarlı değil")
+        return identity.signsCommits ? String(localized: "Commit kimliği \(email), imzalı") : String(localized: "Commit kimliği \(email), imzasız")
     }
 }
 

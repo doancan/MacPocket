@@ -103,13 +103,27 @@ public actor GitProjectScanner {
                 merged = GitOutputParser.branchNames(try await runner.run(["for-each-ref", "--format=%(refname)", "--merged=" + defaultBranch,
                                                                            "--no-contains=" + defaultBranch, "refs/heads"], in: path, timeout: timeout))
             }
-            return .read(GitOutputParser.repository(path: path, status: status, refs: refs, worktrees: worktrees, merged: merged,
-                                                    commitsOnNoRemote: commitsOnNoRemote, defaultBranch: defaultBranch, indexChanged: modificationDate(gitPath(path, "index"))))
+            var repository = GitOutputParser.repository(path: path, status: status, refs: refs, worktrees: worktrees, merged: merged,
+                                                        commitsOnNoRemote: commitsOnNoRemote, defaultBranch: defaultBranch,
+                                                        indexChanged: modificationDate(gitPath(path, "index")))
+            repository.identity = try await identity(in: path, runner: runner, timeout: timeout)
+            return .read(repository)
         } catch .cancelled {
             return nil
         } catch {
             if Task.isCancelled { return nil }
             return .unreadable(path: path, reason: error.localizedDescription)
+        }
+    }
+
+    /// The identity is extra: a repository whose config cannot be read this way still shows its status.
+    static func identity(in path: String, runner: any GitRunning, timeout: TimeInterval) async throws(GitCommandError) -> GitIdentity? {
+        do {
+            return try await runner.identity(in: path, timeout: timeout)
+        } catch .cancelled {
+            throw .cancelled
+        } catch {
+            return nil
         }
     }
 
@@ -123,13 +137,13 @@ public actor GitProjectScanner {
         return ["main", "master", "trunk"].first { local.contains("refs/heads/" + $0) }
     }
 
-    /// The git metadata that changes when the status can change: index, HEAD, refs and the last fetch.
+    /// The git metadata that changes when the status can change: index, HEAD, refs, the last fetch and the config.
     /// Branches, the stash and remote refs are shared by every worktree, so they are read from the common folder.
     static func fingerprint(_ path: String) -> [Date?] {
         let gitDirectory = SafeGit.gitDirectory(path)
         let common = SafeGit.commonDirectory(of: gitDirectory)
-        return ["index", "HEAD", "logs/HEAD"].map { modificationDate(gitDirectory + "/" + $0) }
-            + ["packed-refs", "FETCH_HEAD", "refs/heads", "refs/stash", "refs/remotes"].map { modificationDate(common + "/" + $0) }
+        return ["index", "HEAD", "logs/HEAD", "config.worktree"].map { modificationDate(gitDirectory + "/" + $0) }
+            + ["packed-refs", "FETCH_HEAD", "refs/heads", "refs/stash", "refs/remotes", "config"].map { modificationDate(common + "/" + $0) }
     }
 
     /// `.git/<name>`, also for a linked worktree whose `.git` is a file pointing elsewhere.

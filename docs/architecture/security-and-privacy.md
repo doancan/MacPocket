@@ -149,6 +149,10 @@ credential helpers, includes, promisor remotes and the like), one that belongs t
 that ignores ownership, and one whose configuration cannot be read. Allowed commands run read-only, with no
 system configuration, hooks, prompts, optional locks, transports or lazy fetches.
 
+The Projects tab also shows who each repository's next commit is made as: `SafeGit.identity` reads only
+`user.email` and `commit.gpgsign`, in one `git config --get-regexp` with a fixed pattern. The email is shown on
+screen and kept in memory with the rest of the status; it is never logged, stored or sent anywhere.
+
 ## Reporting a vulnerability
 
 See [SECURITY.md](../../SECURITY.md).

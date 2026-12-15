@@ -55,6 +55,7 @@ private struct FixtureGit: GitRunning {
                 : "worktree \(repository)\nbranch refs/heads/main\n\n"
         case "symbolic-ref": return "origin/main\n"
         case "rev-list": return "c2\n"
+        case "config": return "user.email\ndev@example.com\u{0}commit.gpgsign\n\(name == "Storefront")\u{0}"
         default: return ""
         }
     }

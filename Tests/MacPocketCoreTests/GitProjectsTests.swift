@@ -139,6 +139,17 @@ struct GitOutputParserTests {
         #expect(repo.needsAttention)
     }
 
+    @Test func identityOutputKeepsTheLastValueAndReadsGitBooleans() {
+        let output = "user.email\nglobal@example.com\u{0}commit.gpgsign\ntrue\u{0}user.email\nlocal@example.com\u{0}commit.gpgsign\nno\u{0}"
+        #expect(GitIdentity.parse(output) == GitIdentity(email: "local@example.com", signsCommits: false))
+        #expect(GitIdentity.parse("commit.gpgsign\u{0}") == GitIdentity(email: nil, signsCommits: true), "a key without a value is true")
+        #expect(GitIdentity.parse("user.email\n \u{0}") == GitIdentity(email: nil, signsCommits: false))
+        #expect(GitIdentity.parse("") == GitIdentity(email: nil, signsCommits: false))
+        for value in ["yes", "On", "1", "-1"] { #expect(GitIdentity.isTrue(value), "\(value)") }
+        for value in ["no", "off", "false", "0", "", "maybe"] { #expect(!GitIdentity.isTrue(value), "\(value)") }
+        #expect(GitIdentity.arguments == ["config", "--null", "--get-regexp", #"^(user\.email|commit\.gpgsign)$"#])
+    }
+
     @Test func commitNamesIgnoreBlankLines() {
         #expect(GitOutputParser.commitNames("a1\n\n b2 \n") == ["a1", "b2"])
     }
@@ -186,6 +197,7 @@ private final class FakeGit: GitRunning, @unchecked Sendable {
     /// Repositories whose reads end as if the waiting task had been cancelled.
     var cancelling: Set<String> = []
     var refused: [String: SafeGit.Refusal] = [:]
+    var identityFails = false
 
     func refusal(for repository: String) async -> SafeGit.Refusal? { refused[repository] }
 
@@ -203,6 +215,9 @@ private final class FakeGit: GitRunning, @unchecked Sendable {
                 : "refs/heads/main\u{0}origin/main\u{0}\u{0}1796000000\u{0}c1\n"
         case "worktree": return "worktree \(repository)\nHEAD a\nbranch refs/heads/main\n\n"
         case "symbolic-ref": return "origin/main\n"
+        case "config":
+            if identityFails { throw .failed("fatal: bad config line") }
+            return "user.email\nme@example.com\u{0}"
         default: return ""
         }
     }
@@ -227,8 +242,21 @@ struct GitProjectScannerTests {
         guard case .read(let status) = results[0] else { Issue.record("the first repository is read"); return }
         #expect(status.isPushed && status.isClean)
         #expect(status.defaultBranch == "origin/main")
+        #expect(status.identity == GitIdentity(email: "me@example.com", signsCommits: false))
         guard case .unreadable(_, let reason) = results[1] else { Issue.record("the second one is not"); return }
         #expect(reason.contains("not a git repository"))
+    }
+
+    @Test func anIdentityThatCannotBeReadLeavesTheRestOfTheStatus() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("git-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try makeRepository(root, "A")
+        let git = FakeGit()
+        git.identityFails = true
+        let results = await GitProjectScanner(runner: git).scan([repository])
+        guard case .read(let status) = results.first else { Issue.record("the repository is read"); return }
+        #expect(status.identity == nil)
+        #expect(status.isClean)
     }
 
     @Test func anUnchangedRepositoryIsAnsweredFromMemoryUntilForcedOrExpired() async throws {
@@ -546,6 +574,21 @@ struct SafeGitTests {
             try await plainGit(["config", key, value], in: repo)
         }
         return repo
+    }
+
+    @Test func theIdentityIsReadFromTheRepositoryConfigWhichWinsOverTheUsersOwn() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("safegit-identity-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repo = root.appendingPathComponent("repo").path
+        try FileManager.default.createDirectory(atPath: repo, withIntermediateDirectories: true)
+        try await Self.plainGit(["init", "-q"], in: repo)
+        try await Self.plainGit(["config", "user.email", "ş@example.com"], in: repo)
+        try await Self.plainGit(["config", "commit.gpgsign", "on"], in: repo)
+        let identity = try await SafeGit().identity(in: repo, timeout: 60)
+        #expect(identity == GitIdentity(email: "ş@example.com", signsCommits: true))
+        try await Self.plainGit(["config", "commit.gpgsign", "false"], in: repo)
+        let unsigned = try await SafeGit().identity(in: repo, timeout: 60)
+        #expect(unsigned.signsCommits == false)
     }
 
     @Test func aPromisorRemoteIsRefusedAndNeverFetchesOnItsOwn() async throws {
