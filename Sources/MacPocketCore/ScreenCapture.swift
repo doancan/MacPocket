@@ -51,7 +51,7 @@ public enum ScreenTextReader {
 }
 
 /// A picked color in the formats people paste into code and design tools.
-public struct PickedColor: Equatable, Sendable {
+public struct PickedColor: Hashable, Sendable {
     /// sRGB components, 0…1.
     public let red: Double, green: Double, blue: Double
 

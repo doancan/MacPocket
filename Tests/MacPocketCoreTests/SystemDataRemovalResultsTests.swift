@@ -104,4 +104,14 @@ import Testing
         let current = ["a", "b", "c"].map { command($0, size: 900_000_000) }
         #expect(history.returnedItems(current: current, now: date.addingTimeInterval(60)).map(\.itemID) == ["c"])
     }
+
+    @Test func recordsOfOneRunHaveDistinctIdentities() throws {
+        let date = Date(timeIntervalSince1970: 1_000)
+        let run = ["a", "b"].map { SystemDataDeletionRecord(date: date, itemID: $0, title: $0, bytes: 1, paths: []) }
+        let later = SystemDataDeletionRecord(date: date.addingTimeInterval(60), itemID: "a", title: "a", bytes: 1, paths: [])
+        #expect(Set((run + [later]).map(\.id)).count == 3)
+        // The identity is derived, so saved history keeps its format.
+        let json = try #require(String(data: JSONEncoder().encode(later), encoding: .utf8))
+        #expect(!json.contains("\"id\""))
+    }
 }
