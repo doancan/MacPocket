@@ -2,11 +2,8 @@
 
 ### Features
 - **Developer:** A new Toolchain tab shows the installed Xcodes, the selected toolchain and Swift version, and checks the PATH a new shell gets.
-- **Developer:** Simulators can be recorded to a movie on the Desktop, with a stop button and a 30-minute limit.
-- **Developer:** Simulators can take a screenshot to the Desktop, switch between light and dark, and set a simulated location.
-- **Developer:** Projects shows the email each repository commits with and whether commits are signed.
-- **Developer:** You can add your own folders to the Projects search.
-- **Developer:** A development server on Projects can be stopped from its row, after a confirmation.
+- **Developer:** Simulators take screenshots and screen recordings to the Desktop, switch between light and dark, and set a simulated location.
+- **Developer:** Projects shows each repository's commit email and signing, takes your own folders, and stops a development server from its row.
 
 ### Improved
 - **Developer:** Storage Location measures a drive’s write speed once per launch instead of on every visit.
@@ -26,11 +23,8 @@
 
 ### Features
 - **Geliştirici:** Yeni Araç Zinciri sekmesi kurulu Xcode’ları, seçili araç zincirini ve Swift sürümünü gösterir, yeni bir kabuğun PATH’ini denetler.
-- **Geliştirici:** Simülatör ekranını Masaüstü’ne video olarak kaydedebilirsin; bir durdurma düğmesi ve 30 dakikalık sınırla.
-- **Geliştirici:** Simülatörlerde Masaüstü’ne ekran görüntüsü alabilir, açık ve koyu görünüm arasında geçebilir, sanal konum ayarlayabilirsin.
-- **Geliştirici:** Projeler her deponun commit e-postasını ve commit’lerin imzalanıp imzalanmadığını gösterir.
-- **Geliştirici:** Projeler aramasına kendi klasörlerini ekleyebilirsin.
-- **Geliştirici:** Projeler’deki bir geliştirme sunucusunu onayından sonra kendi satırından durdurabilirsin.
+- **Geliştirici:** Simülatörler Masaüstü’ne ekran görüntüsü ve ekran kaydı alır, açık ve koyu görünüm arasında geçer, sanal konum ayarlar.
+- **Geliştirici:** Projeler her deponun commit e-postasını ve imzasını gösterir, kendi klasörlerini kabul eder, bir geliştirme sunucusunu kendi satırından durdurur.
 
 ### Improved
 - **Geliştirici:** Depolama Yeri bir diskin yazma hızını her ziyarette değil, her açılışta bir kez ölçer.
