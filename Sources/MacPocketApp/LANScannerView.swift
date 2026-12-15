@@ -226,12 +226,12 @@ extension LANDeviceKind {
         switch self {
         case .router: PocketTheme.disk
         case .thisMac, .computer: PocketTheme.brand
-        case .appleDevice: Color(hex: 0x8E8E93)
-        case .printer: Color(hex: 0x5E5CE6)
-        case .tv: Color(hex: 0xFF375F)
-        case .speaker: Color(hex: 0xFF9F0A)
-        case .smartHome: Color(hex: 0xFF9500)
-        case .unknown: Color(hex: 0x98989D)
+        case .appleDevice: .gray
+        case .printer: .indigo
+        case .tv: .pink
+        case .speaker: .orange
+        case .smartHome: .orange
+        case .unknown: .gray
         }
     }
 }
@@ -484,7 +484,7 @@ struct LANScannerView: View {
                     HStack(spacing: PocketSpacing.s) {
                         ForEach(LANDeviceKind.allCases.filter { kinds[$0] != nil }, id: \.self) { kind in
                             Label("\(kind.title) \(kinds[kind] ?? 0)", systemImage: kind.symbol)
-                                .font(.caption.weight(.medium)).foregroundStyle(kind.tint)
+                                .font(.caption.weight(.medium)).foregroundStyle(kind.tint.readableOnTintedFill)
                                 .lineLimit(1).fixedSize()
                                 .padding(.horizontal, PocketSpacing.s).padding(.vertical, 4)
                                 .background(kind.tint.opacity(0.12), in: Capsule())

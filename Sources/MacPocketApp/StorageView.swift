@@ -8,18 +8,18 @@ extension StorageCategory {
     var color: Color {
         switch self {
         case .applications: Color(hex: 0x7B5CFF)
-        case .documents: Color(hex: 0x0A84FF)
-        case .developer: Color(hex: 0xFF9F0A)
-        case .appData: Color(hex: 0x5E5CE6)
-        case .appContainers: Color(hex: 0xBF5AF2)
+        case .documents: .blue
+        case .developer: .orange
+        case .appData: .indigo
+        case .appContainers: .purple
         case .caches: Color(hex: 0xE8458B)
-        case .logs: Color(hex: 0xA2845E)
-        case .downloads: Color(hex: 0x30B0C7)
+        case .logs: .brown
+        case .downloads: .teal
         case .photos: Color(hex: 0xFFC300)
-        case .media: Color(hex: 0xFF453A)
+        case .media: .red
         case .otherUser: Color(hex: 0x34C1A6)
         case .systemLibrary: Color(hex: 0x6C7A89)
-        case .trash: Color(hex: 0x8E8E93)
+        case .trash: .gray
         case .system: Color(light: 0xC4C7CE, dark: 0x5A5D66)
         }
     }
@@ -271,7 +271,7 @@ struct StorageOverviewPanel<Top: View>: View {
         let unexplained = report.unexplainedBytes(usedBytes: usedBytes)
         return VStack(alignment: .leading, spacing: PocketSpacing.s) {
             HStack(spacing: PocketSpacing.m) {
-                PocketIconTile(symbol: StorageCategory.system.symbol, tint: Color(hex: 0x8E8E93), size: 34)
+                PocketIconTile(symbol: StorageCategory.system.symbol, tint: .gray, size: 34)
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     HStack(spacing: PocketSpacing.xs) {
                         Text(StorageCategory.system.title).font(.headline)
@@ -332,7 +332,7 @@ private struct SmallCategoriesCard: View {
         let total = usages.reduce(0) { $0 + $1.bytes }
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             HStack(spacing: PocketSpacing.m) {
-                PocketIconTile(symbol: "ellipsis.circle", tint: Color(hex: 0x8E8E93), size: PocketIconSize.item)
+                PocketIconTile(symbol: "ellipsis.circle", tint: .gray, size: PocketIconSize.item)
                 VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                     Text("Diğer küçük (\(usages.count))").font(.headline)
                     Text("\(pocketPercent(Double(total) / used * 100)) kullanılan alanın").font(.subheadline).foregroundStyle(.secondary)
