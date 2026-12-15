@@ -237,7 +237,7 @@ private struct SimulatorDeviceRow: View {
     private var detail: String {
         var parts: [String] = []
         if let lastUsed = device.lastUsed {
-            parts.append(String(localized: "Son kullanım \(lastUsed.formatted(.relative(presentation: .named)))"))
+            parts.append(String(localized: "Son kullanım \(lastUsed.formatted(.relative(presentation: .named).locale(pocketLocale)))"))
         }
         if let size = device.dataSizeBytes { parts.append(pocketDiskBytes(size)) }
         return parts.isEmpty ? String(localized: "Hiç açılmadı") : parts.joined(separator: " · ")

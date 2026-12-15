@@ -252,7 +252,7 @@ private struct ProjectRow: View {
         guard case .read(let status) = result else { return "" }
         var parts: [String] = []
         if let buildBytes { parts.append(String(localized: "Build \(pocketDiskBytes(buildBytes))")) }
-        if let last = status.lastActivity { parts.append(last.formatted(.relative(presentation: .named))) }
+        if let last = status.lastActivity { parts.append(last.formatted(.relative(presentation: .named).locale(pocketLocale))) }
         return parts.joined(separator: " · ")
     }
 

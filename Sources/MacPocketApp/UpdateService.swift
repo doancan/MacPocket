@@ -258,7 +258,7 @@ struct UpdateStatusRow: View {
         case .installFailed: return String(localized: "Güncelleme kurulamadı")
         case nil:
             guard let lastCheck else { return String(localized: "Henüz denetlenmedi") }
-            return String(localized: "Güncel · \(installedVersion) · \(lastCheck.formatted(.relative(presentation: .named))) denetlendi")
+            return String(localized: "Güncel · \(installedVersion) · \(lastCheck.formatted(.relative(presentation: .named).locale(pocketLocale))) denetlendi")
         }
     }
 
