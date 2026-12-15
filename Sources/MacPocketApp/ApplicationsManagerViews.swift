@@ -456,7 +456,7 @@ struct InstallerFilesSheet: View {
                     Toggle(isOn: Binding(get: { selection.contains(file.id) },
                                          set: { if $0 { selection.insert(file.id) } else { selection.remove(file.id) } })) { Text(file.name) }
                         .toggleStyle(.checkbox).labelsHidden()
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: file.request.url.path)).resizable().frame(width: 24, height: 24)
+                    Image(nsImage: PocketIconCache.typeIcon(for: file.request.url, isDirectory: false)).resizable().frame(width: 24, height: 24)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                         Text(file.name).lineLimit(1).truncationMode(.middle)
