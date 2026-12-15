@@ -94,7 +94,7 @@ class SiteFeatureShotCase: XCTestCase {
 @MainActor
 final class SiteNetworkShotTests: SiteFeatureShotCase {
     private let healthy = ConnectionMeasurement(
-        hasLink: true, gateway: "192.168.1.1", router: ConnectionProbe(milliseconds: 3, loss: 0),
+        hasLink: true, gateway: "192.0.2.1", router: ConnectionProbe(milliseconds: 3, loss: 0),
         internet: ConnectionProbe(milliseconds: 14, loss: 0), dns: ConnectionProbe(milliseconds: 22, loss: 0), wifiRSSI: -48)
 
     /// The verdict and path cards of Ağ Yönetimi › Genel Durum, drawn from a fixed measurement.
@@ -121,6 +121,25 @@ final class SiteNetworkShotTests: SiteFeatureShotCase {
             NetworkOverviewView(model: model, diagnosis: diagnosis)
                 .pocketPageSections(NetworkTab.allCases.map { GlassTab(id: $0, title: $0.tabTitle, symbol: $0.symbol) },
                                     selection: .constant(NetworkTab.overview), label: "Ağ aracı")
+        }
+    }
+
+    /// The Connection and Live Traffic cards of Genel Durum with what the page reads only while the window is on
+    /// screen: the Wi-Fi link and the resolvers (documentation addresses). The public address stays behind Göster.
+    func testNetworkOverviewCards() async throws {
+        let model = await fakeModel()
+        let history = MenuBarHistory()
+        for step in 0..<60 { history.record(SiteScreenshotTests.snapshot(step: step)) }
+        let wifi = WiFiLink(interfaceName: "en0", powerOn: true, ssid: "Home Wi-Fi", bssid: nil, rssi: -48, noise: -92, transmitRate: 864,
+                            channel: 36, band: .ghz5, widthMHz: 80, standard: "Wi-Fi 6", security: "WPA3", countryCode: nil, hardwareAddress: nil)
+        try page("network-overview-cards", page: .network, height: 420) {
+            HStack(alignment: .top, spacing: PocketSpacing.l) {
+                NetworkLinkCard(connectivity: model.system?.connectivity, network: model.system?.network, wifi: wifi,
+                                gateway: healthy.gateway, dnsServers: ["192.0.2.1", "192.0.2.53"], publicIP: .hidden, showPublicIP: {})
+                NetworkThroughputCard(network: model.system?.network, history: history.samples, openTraffic: {})
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(PocketSpacing.page)
         }
     }
 
@@ -448,6 +467,22 @@ private struct SiteSimctl: SimctlRunning {
     }
 }
 
+/// A screen recording that is never started: the row only needs to know one runs.
+private final class SiteRecording: SimulatorRecordingHandle, @unchecked Sendable {
+    let outputPath = "/tmp/site-fixture/recording.mov"
+    var isRunning: Bool { true }
+    func stop(grace: TimeInterval) async -> Bool { true }
+    func stopNow(grace: TimeInterval) -> Bool { true }
+    func interrupt() {}
+}
+
+private struct SiteRecordingStarter: SimulatorRecordingStarting {
+    func start(udid: String, outputPath: String, maximumDuration: TimeInterval,
+               onExit: @escaping @Sendable (Int32) -> Void) throws(SimulatorControlError) -> any SimulatorRecordingHandle {
+        SiteRecording()
+    }
+}
+
 private struct SiteGit: GitRunning {
     func refusal(for repository: String) async -> SafeGit.Refusal? { nil }
 
@@ -487,9 +522,16 @@ final class SiteDeveloperShotTests: SiteFeatureShotCase {
     }
 
     func testSimulators() async throws {
+        let recordings = SimulatorRecordings(makeStarter: { SiteRecordingStarter() }, busy: { _ in }, fileExists: { _ in true })
         let model = SimulatorPanelModel(controller: SimulatorController(runner: SiteSimctl(), lastUsedFallback: { _ in nil }),
-                                        defaults: temporaryDefaults())
+                                        defaults: temporaryDefaults(), recordings: recordings,
+                                        outputFolder: { FileManager.default.temporaryDirectory.path }, reveal: { _ in })
         await model.load()
+        // The booted iPhone with a clean status bar and a screen recording running for 12 seconds.
+        let booted = try XCTUnwrap(model.inventory.devices.first(where: \.isBooted))
+        _ = await model.perform(.overrideStatusBar, on: booted)
+        _ = try await recordings.start(booted, folder: FileManager.default.temporaryDirectory.path, now: Date().addingTimeInterval(-12))
+        model.notice = nil
         try page("developer-simulators", page: .developer, height: 600) {
             developerPage(.simulators, actions: { DeveloperSimulatorsActions(model: model) }) { DeveloperSimulatorsView(model: model) }
         }
@@ -506,10 +548,39 @@ final class SiteDeveloperShotTests: SiteFeatureShotCase {
                         workingDirectory: nil, kind: .ollama),
         ]
         let model = ProjectsBoardModel(scanner: GitProjectScanner(runner: SiteGit()), findRepositories: { _ in GitRepositorySearchResult(repositories: paths) }, footprints: { footprints },
-                                       scanServers: { LocalServerScan(servers: servers, lanAddress: "192.168.1.24") })
+                                       scanServers: { LocalServerScan(servers: servers, lanAddress: "192.0.2.24") })
         await model.load()
         try page("developer-projects", page: .developer, height: 600) {
             developerPage(.projects, actions: { DeveloperProjectsActions(model: model) }) { DeveloperProjectsView(model: model) }
+        }
+    }
+
+    /// Geliştirici › Araç Zinciri from a fixed report: one installed Xcode, the selected toolchain, a PATH with a
+    /// duplicate and a missing folder, where three commands resolve, and two version managers. Only the Xcode icon
+    /// comes from this Mac (an Xcode that is not installed would show a blank document icon).
+    func testToolchain() async throws {
+        let home = "/Users/me"
+        let texts = ["/etc/paths": "/usr/local/bin\n/usr/bin\n/bin\n/usr/sbin\n/sbin\n",
+                     home + "/.zprofile": "eval \"$(/opt/homebrew/bin/brew shellenv)\"\n",
+                     home + "/.zshrc": "export PATH=\"$HOME/.cargo/bin:/usr/bin:$PATH\"\neval \"$(mise activate zsh)\"\n"]
+        let files = ShellPath.Files(read: { texts[$0] }, directoryContents: { _ in [] }, isDirectory: { !$0.hasPrefix(home + "/.cargo") })
+        let report = ToolchainReport(
+            xcodes: [XcodeInstallation(path: "/Applications/Xcode.app", version: "27.2", build: "19C52")],
+            selectedDeveloperDirectory: "/Applications/Xcode.app/Contents/Developer",
+            commandLineTools: CommandLineTools(version: "27.2.0.0.1.1764812424"),
+            swift: .success(SwiftCompilerVersion(version: "6.3.1", build: "swiftlang-6.3.1.2.5", target: "arm64-apple-macosx27.0")),
+            path: ShellPath.analyze(home: home, shell: .zsh, files: files),
+            commands: [CommandResolution(command: "swift", path: "/usr/bin/swift", target: nil),
+                       CommandResolution(command: "git", path: "/opt/homebrew/bin/git", target: "/opt/homebrew/Cellar/git/2.53.0/bin/git"),
+                       CommandResolution(command: "node", path: nil, target: nil)],
+            managers: [VersionManager(kind: .homebrew, location: "/opt/homebrew/bin/brew", isInPath: true),
+                       VersionManager(kind: .mise, location: home + "/.local/bin/mise", isInPath: false)])
+        let sizes: [String: Int64] = ["/Applications/Xcode.app": 12_400_000_000]
+        let model = ToolchainModel(inspect: { report }, measure: { path in sizes[path].map { .known($0) } })
+        await model.load()
+        for _ in 0..<20 where model.xcodeSizes.count < sizes.count { try await Task.sleep(for: .milliseconds(50)) }
+        try page("developer-toolchain", page: .developer, height: 1_400) {
+            developerPage(.toolchain, actions: { DeveloperToolchainActions(model: model) }) { DeveloperToolchainView(model: model) }
         }
     }
 }
@@ -683,6 +754,32 @@ final class SiteMenuBarShotTests: SiteFeatureShotCase {
         let service = AIUsageService(defaults: temporaryDefaults(), cacheURL: nil)
         let provider = MenuBarImageProvider(model: model, preferences: preferences, history: history, aiUsage: service)
         try shoot("menubar-preview", width: 900, tint: PocketPage.menuBar.tint) {
+            MenuBarPreviewCanvas(provider: provider, pane: .constant(.general))
+        }
+    }
+
+    /// The AI Usage item with two Claude accounts and one Codex account: the Claude accounts are told apart by their
+    /// own part of the name (the default one as Main), drawn on the preview's light or dark bar.
+    func testAIUsageItem() async throws {
+        let model = await fakeModel()
+        let now = Date()
+        let accounts = [AIUsageAccount(name: "Claude", source: .claudeProfile(directory: "/tmp/site-fixture/claude", service: nil)),
+                        AIUsageAccount(name: "Claude (work)", source: .claudeProfile(directory: "/tmp/site-fixture/work", service: nil)),
+                        AIUsageAccount(name: "Codex", source: .codexFile(path: "/tmp/site-fixture/codex/auth.json"))]
+        let service = AIUsageService(defaults: temporaryDefaults(), cacheURL: nil)
+        var settings = AIUsageSettings()
+        settings.accounts = accounts
+        service.setSettings(settings)
+        service.setFixtureBoards(Dictionary(uniqueKeysWithValues: zip(accounts, [38.0, 72, 18]).map { account, used in
+            let limit = UsageLimit(id: "session", label: "Session", percentUsed: used, resetsAt: now.addingTimeInterval(7_200), severity: .normal)
+            return (account.id, UsageBoard(snapshots: [UsageSnapshot(provider: account.provider.providerID, fetchedAt: now, limits: [limit], status: .ok)]))
+        }))
+        let modules: [MenuBarModule] = [.cpu, .memory, .aiUsage]
+        let preferences = MenuBarPreferences(layout: .separate, order: modules, enabled: Set(modules), ownItems: Set(modules))
+        let history = MenuBarHistory()
+        for step in 0..<60 { history.record(SiteScreenshotTests.snapshot(step: step)) }
+        let provider = MenuBarImageProvider(model: model, preferences: preferences, history: history, aiUsage: service)
+        try shoot("menubar-ai-usage", width: 900, tint: PocketPage.menuBar.tint) {
             MenuBarPreviewCanvas(provider: provider, pane: .constant(.general))
         }
     }
