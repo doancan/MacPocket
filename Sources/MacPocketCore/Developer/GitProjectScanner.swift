@@ -142,21 +142,69 @@ public actor GitProjectScanner {
     }
 }
 
+/// What one repository search found, and what it could not look at.
+public struct GitRepositorySearchResult: Equatable, Sendable {
+    public var repositories: [String]
+    /// The walk stopped at its repository or folder limit; more repositories may exist.
+    public var truncated: Bool
+    /// Roots that exist but could not be listed, most often a privacy-protected folder (Desktop, Documents) or a
+    /// folder MacPocket was not allowed to read.
+    public var unreadableRoots: [String]
+
+    public init(repositories: [String], truncated: Bool = false, unreadableRoots: [String] = []) {
+        self.repositories = repositories
+        self.truncated = truncated
+        self.unreadableRoots = unreadableRoots
+    }
+}
+
+/// How a root folder of the repository search reads on disk.
+public enum GitSearchRootState: Equatable, Sendable {
+    /// A folder that can be listed; `resolved` is where a symlinked root points.
+    case readable(resolved: String?)
+    case missing
+    /// Not a folder (a file, or a link to one).
+    case notAFolder
+    /// A folder that cannot be listed: no permission, or a privacy-protected folder.
+    case unreadable
+
+    /// Follows a symlink at the root itself only; folders below a root are never followed.
+    public static func of(_ path: String) -> GitSearchRootState {
+        var link = stat()
+        guard lstat(path, &link) == 0 else { return .missing }
+        var resolved: String?
+        if (link.st_mode & S_IFMT) == S_IFLNK {
+            guard let real = realpath(path, nil) else { return .missing }
+            resolved = String(cString: real)
+            free(real)
+        }
+        var info = stat()
+        guard stat(path, &info) == 0 else { return .missing }
+        guard (info.st_mode & S_IFMT) == S_IFDIR else { return .notAFolder }
+        guard (try? FileManager.default.contentsOfDirectory(atPath: resolved ?? path)) != nil else { return .unreadable }
+        return .readable(resolved: resolved)
+    }
+}
+
 extension SystemDataProjectFinder {
     /// The most repositories one search returns; enough for any person's projects, bounded for the UI.
     static let maximumRepositories = 500
 
-    /// Git repositories under the usual project folders of `home` (and of each extra root, such as an external
-    /// drive's project folders), with the same depth, skip and size limits as the build-folder search. A repository's
-    /// own folders are not searched further: nested repositories are submodules or vendored code.
+    /// Git repositories under the usual project folders of `home`, each extra root (such as an external drive's
+    /// project folders) and each folder the person added, with the same depth, skip and size limits as the
+    /// build-folder search. A repository's own folders are not searched further: nested repositories are
+    /// submodules or vendored code. A root that is a symlink is followed and searched at its real path once, however
+    /// many roots lead there; folders below a root are never followed.
     static func findRepositories(home: URL, roots: [String], extraRoots: [(volume: URL, folders: [String])] = [],
-                                        control: StorageScanControl = StorageScanControl()) -> [String] {
+                                 customRoots: [String] = [], control: StorageScanControl = StorageScanControl()) -> GitRepositorySearchResult {
         let fm = FileManager.default
         var results: [String] = []
         var visited = 0
+        var truncated = false
         func walk(_ directory: String, depth: Int) {
-            guard depth <= maximumDepth, visited < maximumDirectories, results.count < maximumRepositories, !control.isCancelled,
-                  let names = try? fm.contentsOfDirectory(atPath: directory) else { return }
+            guard depth <= maximumDepth, !control.isCancelled else { return }
+            guard visited < maximumDirectories, results.count < maximumRepositories else { truncated = true; return }
+            guard let names = try? fm.contentsOfDirectory(atPath: directory) else { return }
             visited += 1
             if names.contains(".git") {
                 results.append(directory)
@@ -171,21 +219,36 @@ extension SystemDataProjectFinder {
         }
         let starts = roots.map { home.appending(path: $0, directoryHint: .isDirectory).path }
             + extraRoots.flatMap { root in root.folders.map { root.volume.appending(path: $0, directoryHint: .isDirectory).path } }
+            + customRoots
         var seen = Set<String>()
-        for start in starts where seen.insert(start).inserted && isRealDirectory(start) {
-            walk(start, depth: 0)
+        var unreadable: [String] = []
+        for start in starts {
+            switch GitSearchRootState.of(start) {
+            case .readable(let resolved):
+                let path = resolved ?? start
+                guard seen.insert(path).inserted else { continue }
+                walk(path, depth: 0)
+            case .unreadable:
+                if !unreadable.contains(start) { unreadable.append(start) }
+            case .missing, .notAFolder:
+                continue
+            }
         }
-        return Array(Set(results)).sorted()
+        return GitRepositorySearchResult(repositories: Array(Set(results)).sorted(), truncated: truncated, unreadableRoots: unreadable)
     }
 }
 
-/// Where the Projeler tab looks: the usual project folders of the home folder, and those at the top of external drives
-/// when Disk Temizleyici is allowed to look there.
+/// Where the Projeler tab looks: the usual project folders of the home folder, those at the top of external drives
+/// when Disk Temizleyici is allowed to look there, and the folders the person added.
 public enum GitRepositorySearch {
-    public static func projectFolders(home: URL = FileManager.default.homeDirectoryForCurrentUser,
-                                      defaults: UserDefaults = .standard) -> [String] {
+    /// The most repositories one search lists.
+    public static let repositoryLimit = SystemDataProjectFinder.maximumRepositories
+
+    public static func projectFolders(home: URL = FileManager.default.homeDirectoryForCurrentUser, customRoots: [String] = [],
+                                      defaults: UserDefaults = .standard) -> GitRepositorySearchResult {
         let volumes = SystemDataExternalVolumes.isEnabled(defaults) ? SystemDataExternalVolumes.eligibleVolumeURLs() : []
         return SystemDataProjectFinder.findRepositories(home: home, roots: SystemDataCatalog.projectRoots,
-                                                        extraRoots: volumes.map { ($0, SystemDataExternalVolumes.projectFolderNames) })
+                                                        extraRoots: volumes.map { ($0, SystemDataExternalVolumes.projectFolderNames) },
+                                                        customRoots: customRoots)
     }
 }

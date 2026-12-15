@@ -295,7 +295,55 @@ struct GitRepositoryFinderTests {
         try fm.createDirectory(at: home.appendingPathComponent("Projects/wt"), withIntermediateDirectories: true)
         try Data("gitdir: x".utf8).write(to: home.appendingPathComponent("Projects/wt/.git"))
         let found = SystemDataProjectFinder.findRepositories(home: home, roots: ["Projects", "Missing"])
-        #expect(found == ["App", "group/Tool", "wt"].map { home.appendingPathComponent("Projects/" + $0).path })
+        #expect(found.repositories == ["App", "group/Tool", "wt"].map { home.appendingPathComponent("Projects/" + $0).path })
+        #expect(!found.truncated)
+        #expect(found.unreadableRoots.isEmpty, "a root that does not exist is not unreadable")
+    }
+
+    @Test func aSymlinkedRootIsSearchedOnceAtItsRealPathButLinksBelowARootAreNotFollowed() throws {
+        let fm = FileManager.default
+        let base = URL(fileURLWithPath: try #require(realpath(fm.temporaryDirectory.path, nil).map { pointer in
+            defer { free(pointer) }
+            return String(cString: pointer)
+        })).appendingPathComponent("links-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: base) }
+        let home = base.appendingPathComponent("home"), elsewhere = base.appendingPathComponent("drive/code")
+        try fm.createDirectory(at: elsewhere.appendingPathComponent("App/.git"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: base.appendingPathComponent("other/Hidden/.git"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: home, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: home.appendingPathComponent("Developer"), withDestinationURL: elsewhere)
+        try fm.createSymbolicLink(at: home.appendingPathComponent("Code"), withDestinationURL: elsewhere)
+        try fm.createSymbolicLink(at: elsewhere.appendingPathComponent("linked"), withDestinationURL: base.appendingPathComponent("other"))
+        let found = SystemDataProjectFinder.findRepositories(home: home, roots: ["Developer", "Code"], customRoots: [elsewhere.path])
+        #expect(found.repositories == [elsewhere.appendingPathComponent("App").path])
+    }
+
+    @Test func aRootThatCannotBeListedIsReported() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("locked-\(UUID().uuidString)")
+        let locked = home.appendingPathComponent("Documents")
+        try fm.createDirectory(at: locked, withIntermediateDirectories: true)
+        defer {
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            try? fm.removeItem(at: home)
+        }
+        try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        let found = SystemDataProjectFinder.findRepositories(home: home, roots: ["Documents"])
+        #expect(found.unreadableRoots == [locked.path])
+        #expect(GitSearchRootState.of(locked.path) == .unreadable)
+        #expect(GitSearchRootState.of(home.appendingPathComponent("none").path) == .missing)
+    }
+
+    @Test func aSearchThatReachesTheRepositoryLimitSaysSo() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("many-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: home) }
+        for index in 0...SystemDataProjectFinder.maximumRepositories {
+            try fm.createDirectory(at: home.appendingPathComponent("Projects/repo\(index)/.git"), withIntermediateDirectories: true)
+        }
+        let found = SystemDataProjectFinder.findRepositories(home: home, roots: ["Projects"])
+        #expect(found.repositories.count == SystemDataProjectFinder.maximumRepositories)
+        #expect(found.truncated)
     }
 }
 

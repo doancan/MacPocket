@@ -15,7 +15,13 @@ final class ProjectsBoardModel {
     }
 
     private(set) var phase = Phase.idle
+    /// The most repositories one search lists.
+    static let repositoryLimit = GitRepositorySearch.repositoryLimit
     private(set) var results: [GitProjectResult] = []
+    /// The last search stopped at its limit, so some repositories may be missing from the list.
+    private(set) var searchTruncated = false
+    /// Project folders that exist but could not be listed (privacy-protected or without permission).
+    private(set) var unreadableRoots: [String] = []
     private(set) var reading = false
     /// Bytes of the build folders Disk Temizleyici found inside each project; a project it has not seen is missing.
     private(set) var buildBytes: [String: Int64] = [:]
@@ -28,7 +34,7 @@ final class ProjectsBoardModel {
     private(set) var lanAddress: String?
 
     private let scanner: GitProjectScanner
-    private let findRepositories: @Sendable () async -> [String]
+    private let findRepositories: @Sendable () async -> GitRepositorySearchResult
     /// Build-folder sizes come from Disk Temizleyici's last scan; nothing is measured again here.
     private let footprints: @MainActor () -> [SystemDataProjectFootprint]
     private let scanServers: @Sendable () async throws(LocalServerScanError) -> LocalServerScan
@@ -36,7 +42,7 @@ final class ProjectsBoardModel {
     private var serverGeneration = 0
 
     init(scanner: GitProjectScanner = GitProjectScanner(),
-         findRepositories: @escaping @Sendable () async -> [String] = ProjectsBoardModel.searchProjectFolders,
+         findRepositories: @escaping @Sendable () async -> GitRepositorySearchResult = ProjectsBoardModel.searchProjectFolders,
          footprints: @escaping @MainActor () -> [SystemDataProjectFootprint] = { SystemDataViewModel.shared.projects },
          scanServers: @escaping @Sendable () async throws(LocalServerScanError) -> LocalServerScan = { () async throws(LocalServerScanError) in
              try await LocalServers.scan(includeUDP: false)
@@ -48,7 +54,7 @@ final class ProjectsBoardModel {
     }
 
     /// The usual project folders in the home folder, and those of external drives when Disk Temizleyici may look there.
-    nonisolated static let searchProjectFolders: @Sendable () async -> [String] = {
+    nonisolated static let searchProjectFolders: @Sendable () async -> GitRepositorySearchResult = {
         await Task.detached(priority: .utility) { GitRepositorySearch.projectFolders() }.value
     }
 
@@ -65,10 +71,13 @@ final class ProjectsBoardModel {
             return
         }
         await SystemDataViewModel.shared.restoreLastReport()
-        let paths = await findRepositories()
+        let search = await findRepositories()
+        let paths = search.repositories
         let scanned = await scanner.scan(paths, force: force)
         guard current == generation, !Task.isCancelled else { return }
         results = scanned.sorted(by: Self.order)
+        searchTruncated = search.truncated
+        unreadableRoots = search.unreadableRoots
         buildBytes = Self.buildBytes(of: paths, footprints: footprints())
         phase = .loaded
         await loadServers()

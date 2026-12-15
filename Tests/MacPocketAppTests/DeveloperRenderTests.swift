@@ -96,7 +96,7 @@ final class DeveloperRenderTests: XCTestCase {
             LocalServer(owner: PortOwner(pid: 42, command: "ollama", sockets: [ListeningSocket(transport: .tcp, address: "127.0.0.1", port: 11434, isIPv6: false)]),
                         workingDirectory: nil, kind: .ollama),
         ]
-        let model = ProjectsBoardModel(scanner: GitProjectScanner(runner: FixtureGit()), findRepositories: { paths }, footprints: { footprints },
+        let model = ProjectsBoardModel(scanner: GitProjectScanner(runner: FixtureGit()), findRepositories: { GitRepositorySearchResult(repositories: paths) }, footprints: { footprints },
                                        scanServers: { LocalServerScan(servers: servers, lanAddress: "192.168.1.20") })
         await model.load()
         let selection = Binding.constant(DeveloperTab.projects)

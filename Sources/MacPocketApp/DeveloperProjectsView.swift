@@ -36,14 +36,31 @@ struct DeveloperProjectsView: View {
             PocketEmptyState(title: "git bulunamadı", systemImage: "hammer",
                              detail: "Projelerin git durumu için Xcode’u ya da komut satırı araçlarını kur (xcode-select --install), sonra yenile.")
         case .loaded where model.results.isEmpty:
-            PocketEmptyState(title: "Git projesi bulunamadı", systemImage: "folder.badge.questionmark",
-                             detail: "Ev klasöründeki Developer, Projects, Code, src ve benzeri klasörlerde arandı.")
+            VStack(alignment: .leading, spacing: PocketSpacing.m) {
+                searchNotes
+                PocketEmptyState(title: "Git projesi bulunamadı", systemImage: "folder.badge.questionmark",
+                                 detail: "Ev klasöründeki Developer, Projects, Code, src ve benzeri klasörlerde arandı.")
+            }
         case .loaded:
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
                 controls
+                searchNotes
                 LocalhostCard(model: model)
                 list
             }
+        }
+    }
+
+    /// What the last search could not cover: it stopped at its limit, or some project folders could not be read.
+    @ViewBuilder private var searchNotes: some View {
+        if model.searchTruncated {
+            PocketMessage(String(localized: "Arama sınıra ulaştı; ilk \(ProjectsBoardModel.repositoryLimit) depo gösteriliyor. Bazı projeler listede olmayabilir."),
+                          tone: .neutral)
+        }
+        if !model.unreadableRoots.isEmpty {
+            let folders = model.unreadableRoots.map { ($0 as NSString).abbreviatingWithTildeInPath }.formatted(.list(type: .and))
+            PocketMessage(String(localized: "Okunamayan klasörler: \(folders). MacPocket’e Sistem Ayarları › Gizlilik ve Güvenlik › Dosyalar ve Klasörler’den izin ver, sonra yenile."),
+                          tone: .warning)
         }
     }
 

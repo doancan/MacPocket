@@ -6710,5 +6710,7 @@
 "Antigravity oturumu yenilenemedi: Antigravity uygulamasını veya agy’yi bir kez aç. Son değerler gösteriliyor." = "The Antigravity session couldn’t be renewed: open the Antigravity app or agy once. Showing the last values.";
 "Giriş gerekli: Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap." = "Sign-in required: run agy login in Terminal or sign in to the Antigravity app.";
 "Antigravity kurulumu okunamadı. Antigravity uygulamasını veya agy’yi güncelleyip yeniden dene." = "The Antigravity installation couldn’t be read. Update the Antigravity app or agy and try again.";
+"Arama sınıra ulaştı; ilk %lld depo gösteriliyor. Bazı projeler listede olmayabilir." = "The search reached its limit; the first %lld repositories are shown. Some projects may be missing.";
+"Okunamayan klasörler: %@. MacPocket’e Sistem Ayarları › Gizlilik ve Güvenlik › Dosyalar ve Klasörler’den izin ver, sonra yenile." = "Folders that couldn’t be read: %@. Allow MacPocket in System Settings › Privacy & Security › Files and Folders, then refresh.";
 "git bulunamadı" = "git not found";
 "Projelerin git durumu için Xcode’u ya da komut satırı araçlarını kur (xcode-select --install), sonra yenile." = "To see your projects’ git state, install Xcode or the command line tools (xcode-select --install), then refresh.";
