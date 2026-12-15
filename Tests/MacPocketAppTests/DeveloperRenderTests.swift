@@ -112,4 +112,42 @@ final class DeveloperRenderTests: XCTestCase {
         .buttonStyle(.pocketSecondary)
         .pocketPage(), name: "developer-projects", into: directory)
     }
+
+    func testToolchainTabRenders() async throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        PageRenderHarness.withPlainChrome(self)
+        let home = "/Users/me"
+        let texts = ["/etc/paths": "/usr/local/bin\n/usr/bin\n/bin\n/usr/sbin\n/sbin\n",
+                     home + "/.zprofile": "eval \"$(/opt/homebrew/bin/brew shellenv)\"\n",
+                     home + "/.zshrc": "export PATH=\"$HOME/.cargo/bin:/usr/bin:$PATH\"\neval \"$(mise activate zsh)\"\n"]
+        let files = ShellPath.Files(read: { texts[$0] }, directoryContents: { _ in [] },
+                                    isDirectory: { !$0.hasPrefix(home + "/.cargo") })
+        let path = ShellPath.analyze(home: home, shell: .zsh, files: files)
+        let report = ToolchainReport(
+            xcodes: [XcodeInstallation(path: "/Applications/Xcode.app", version: "26.2", build: "17C52"),
+                     XcodeInstallation(path: "/Applications/Xcode-beta.app", version: "27.0", build: "18A5241e")],
+            selectedDeveloperDirectory: "/Applications/Xcode.app/Contents/Developer",
+            commandLineTools: CommandLineTools(version: "26.2.0.0.1.1764812424"),
+            swift: .success(SwiftCompilerVersion(version: "6.2.3", build: "swiftlang-6.2.3.3.21", target: "arm64-apple-macosx26.0")),
+            path: path,
+            commands: [CommandResolution(command: "swift", path: "/usr/bin/swift", target: nil),
+                       CommandResolution(command: "git", path: "/opt/homebrew/bin/git", target: "/opt/homebrew/Cellar/git/2.52.0/bin/git"),
+                       CommandResolution(command: "node", path: nil, target: nil)],
+            managers: [VersionManager(kind: .homebrew, location: "/opt/homebrew/bin/brew", isInPath: true),
+                       VersionManager(kind: .mise, location: home + "/.local/bin/mise", isInPath: false)])
+        let model = ToolchainModel(inspect: { report }, measure: { _ in .known(12_400_000_000) })
+        await model.load()
+        let selection = Binding.constant(DeveloperTab.toolchain)
+        try PageRenderHarness.render(VStack(alignment: .leading, spacing: PocketSpacing.l) {
+            PocketPageHeading(title: "Geliştirici", subtitle: DeveloperTab.toolchain.subtitle, icon: PocketPage.developer.icon) {
+                DeveloperToolchainActions(model: model)
+            }
+            .pocketPageSections(DeveloperTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
+                                selection: selection, label: "Bölüm")
+            DeveloperToolchainView(model: model)
+        }
+        .environment(\.pocketTint, PocketPage.developer.tint)
+        .buttonStyle(.pocketSecondary)
+        .pocketPage(), name: "developer-toolchain", into: directory)
+    }
 }

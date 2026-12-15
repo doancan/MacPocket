@@ -24,6 +24,13 @@ final class DeveloperNavigationTests: XCTestCase {
         }
     }
 
+    func testTheToolchainTabIsRememberedAndOpenedByItsId() {
+        defaults.set(LaunchDestination.lastVisitedSetting, forKey: PocketPreferenceKey.launchPage)
+        LaunchDestination(page: .developer, developerTab: .toolchain).remember(in: defaults)
+        XCTAssertEqual(LaunchDestination.atLaunch(from: defaults).developerTab, .toolchain)
+        XCTAssertEqual(DeveloperTab(rawValue: "developer-toolchain"), .toolchain)
+    }
+
     func testTheDeveloperTabIsRemembered() {
         defaults.set(LaunchDestination.lastVisitedSetting, forKey: PocketPreferenceKey.launchPage)
         LaunchDestination(page: .developer, developerTab: .projects).remember(in: defaults)
@@ -50,6 +57,8 @@ final class DeveloperNavigationTests: XCTestCase {
             XCTAssertTrue(ids.contains("tool:" + tab.id), tab.id)
         }
         XCTAssertTrue(SidebarSearchIndex.shared.results(for: "simctl").map(\.id).contains("tool:" + DeveloperTab.simulators.id))
+        XCTAssertTrue(SidebarSearchIndex.shared.results(for: "xcode-select").map(\.id).contains("tool:" + DeveloperTab.toolchain.id))
+        XCTAssertTrue(SidebarSearchIndex.shared.results(for: "Toolchain").map(\.id).contains("tool:" + DeveloperTab.toolchain.id))
     }
 
     func testTheShortcutsPageOpensIt() {
