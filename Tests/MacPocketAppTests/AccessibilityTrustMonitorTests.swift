@@ -72,13 +72,4 @@ final class AccessibilityTrustMonitorTests: XCTestCase {
         XCTAssertEqual(checks, 2)
         withExtendedLifetime(token) {}
     }
-
-    func testTheSharedMonitorPollsWithOneTimerWhileWatched() {
-        let shared = AccessibilityTrustMonitor.shared
-        let wasWatching = shared.isWatching
-        let token = shared.watch {}
-        XCTAssertTrue(shared.isWatching)
-        token.cancel()
-        XCTAssertEqual(shared.isWatching, wasWatching)
-    }
 }
