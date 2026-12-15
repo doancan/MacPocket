@@ -4,6 +4,12 @@ import XCTest
 @testable import MacPocketCore
 
 /// Answers git from fixtures; nothing runs git on this Mac.
+private struct MissingGit: GitRunning {
+    var isAvailable: Bool { false }
+    func refusal(for repository: String) async -> SafeGit.Refusal? { nil }
+    func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String { throw .gitMissing }
+}
+
 private struct FixtureGit: GitRunning {
     func refusal(for repository: String) async -> SafeGit.Refusal? { repository.hasSuffix("Foreign") ? .foreignOwner : nil }
 
@@ -88,5 +94,14 @@ final class ProjectsBoardModelTests: XCTestCase {
                                                                footprint("/p/Mono/packages/app", 7), footprint("/p/Gone", 99, deleted: true),
                                                                footprint("/p/Other2", 3)])
         XCTAssertEqual(sizes, ["/p/Mono": 15, "/p/Mono/packages/app": 7])
+    }
+
+    func testWithoutGitThePageSaysSoInsteadOfFailingEveryRow() async {
+        let board = ProjectsBoardModel(scanner: GitProjectScanner(runner: MissingGit()),
+                                       findRepositories: { ["/p/New"] }, footprints: { [] },
+                                       scanServers: { LocalServerScan(servers: [], lanAddress: nil) })
+        await board.load()
+        XCTAssertEqual(board.phase, .toolMissing)
+        XCTAssertTrue(board.results.isEmpty)
     }
 }

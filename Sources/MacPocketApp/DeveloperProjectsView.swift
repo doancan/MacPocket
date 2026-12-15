@@ -32,6 +32,9 @@ struct DeveloperProjectsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
+        case .toolMissing:
+            PocketEmptyState(title: "git bulunamadı", systemImage: "hammer",
+                             detail: "Projelerin git durumu için Xcode’u ya da komut satırı araçlarını kur (xcode-select --install), sonra yenile.")
         case .loaded where model.results.isEmpty:
             PocketEmptyState(title: "Git projesi bulunamadı", systemImage: "folder.badge.questionmark",
                              detail: "Ev klasöründeki Developer, Projects, Code, src ve benzeri klasörlerde arandı.")

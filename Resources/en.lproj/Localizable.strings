@@ -6710,3 +6710,5 @@
 "Antigravity oturumu yenilenemedi: Antigravity uygulamasını veya agy’yi bir kez aç. Son değerler gösteriliyor." = "The Antigravity session couldn’t be renewed: open the Antigravity app or agy once. Showing the last values.";
 "Giriş gerekli: Terminal’de agy login çalıştır veya Antigravity uygulamasında giriş yap." = "Sign-in required: run agy login in Terminal or sign in to the Antigravity app.";
 "Antigravity kurulumu okunamadı. Antigravity uygulamasını veya agy’yi güncelleyip yeniden dene." = "The Antigravity installation couldn’t be read. Update the Antigravity app or agy and try again.";
+"git bulunamadı" = "git not found";
+"Projelerin git durumu için Xcode’u ya da komut satırı araçlarını kur (xcode-select --install), sonra yenile." = "To see your projects’ git state, install Xcode or the command line tools (xcode-select --install), then refresh.";

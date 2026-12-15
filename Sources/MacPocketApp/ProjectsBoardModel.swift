@@ -6,7 +6,8 @@ import Observation
 @MainActor
 @Observable
 final class ProjectsBoardModel {
-    enum Phase: Equatable { case idle, searching, loaded }
+    /// `toolMissing`: no git is installed, so no repository can be read.
+    enum Phase: Equatable { case idle, searching, loaded, toolMissing }
 
     enum Filter: String, CaseIterable, Identifiable {
         case all, attention
@@ -57,6 +58,12 @@ final class ProjectsBoardModel {
         if results.isEmpty { phase = .searching }
         reading = true
         defer { if current == generation { reading = false } }
+        guard scanner.isGitAvailable else {
+            results = []
+            phase = .toolMissing
+            await loadServers()
+            return
+        }
         await SystemDataViewModel.shared.restoreLastReport()
         let paths = await findRepositories()
         let scanned = await scanner.scan(paths, force: force)

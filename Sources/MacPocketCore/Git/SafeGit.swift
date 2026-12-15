@@ -29,6 +29,12 @@ public protocol GitRunning: Sendable {
     /// Why git must not run in `repository`, or nil when it may.
     func refusal(for repository: String) async -> SafeGit.Refusal?
     func run(_ arguments: [String], in repository: String, timeout: TimeInterval) async throws(GitCommandError) -> String
+    /// False when no git can run without the install prompt: every read would fail the same way.
+    var isAvailable: Bool { get }
+}
+
+extension GitRunning {
+    public var isAvailable: Bool { true }
 }
 
 /// Read-only git for any feature that looks inside a person's repositories. A repository's own configuration can
@@ -47,6 +53,8 @@ public struct SafeGit: GitRunning {
                           "/opt/homebrew/bin/git", "/usr/local/bin/git"].compactMap { $0 }
         executable = candidates.first(where: FileManager.default.isExecutableFile(atPath:))
     }
+
+    public var isAvailable: Bool { executable != nil }
 
     /// `xcode-select -p` without running it: the link it reads, or nil.
     public static func selectedDeveloperDirectory() -> String? {

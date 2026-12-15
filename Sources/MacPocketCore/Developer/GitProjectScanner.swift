@@ -45,6 +45,9 @@ public actor GitProjectScanner {
         self.now = now
     }
 
+    /// False when git is not installed: the page says so once instead of failing every repository.
+    public nonisolated var isGitAvailable: Bool { runner.isAvailable }
+
     /// Reads every repository; `force` ignores the cache. Results come back in the order of `repositories`.
     public func scan(_ repositories: [String], force: Bool = false) async -> [GitProjectResult] {
         var results: [String: GitProjectResult] = [:]
