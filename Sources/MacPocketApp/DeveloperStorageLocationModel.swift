@@ -145,15 +145,16 @@ final class DeveloperStorageLocationModel {
         return rows
     }
 
-    /// The drive the page shows, recorded or chosen, is measured once per page.
+    /// The drive the page shows, recorded or chosen, is measured once per drive while MacPocket runs; the service
+    /// keeps the result, so opening the page again does not write another 256 MB.
     private func measureSpeedIfNeeded() {
         guard let volume, let uuid = volume.uuid,
               speeds[uuid] == nil, DeveloperStorageVolumes.problem(with: volume) == nil else { return }
         speedTask?.cancel()
         measuringSpeed = uuid
         let path = volume.url.path
-        speedTask = Task { [weak self] in
-            let value = await Task.detached(priority: .utility) { DeveloperStorageMeasurements.writeSpeed(of: path) }.value
+        speedTask = Task { [weak self, service] in
+            let value = await service.writeSpeed(ofVolume: uuid, mountPath: path)
             guard let self, !Task.isCancelled else { return }
             self.speeds[uuid] = DeveloperStorageVolumes.speed(bytesPerSecond: value)
             if let value { self.speedValues[uuid] = value }

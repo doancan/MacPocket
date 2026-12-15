@@ -46,4 +46,37 @@ final class DeveloperStorageRowsTests: XCTestCase {
         XCTAssertEqual(result.first?.size, .unknown, "a folder missing because the drive is away is not a measured zero")
         XCTAssertEqual(result.first?.measuring, false)
     }
+
+    func testADriveIsMeasuredOnceHoweverOftenThePageAsks() async {
+        let counter = MeasurementCounter()
+        let service = DeveloperStorageService(mountedVolumes: { [] }, measureWriteSpeed: { _ in counter.measure(500_000_000) })
+        async let first = service.writeSpeed(ofVolume: "A", mountPath: "/Volumes/A")
+        async let second = service.writeSpeed(ofVolume: "A", mountPath: "/Volumes/A")
+        let speeds = await [first, second]
+        XCTAssertEqual(speeds, [500_000_000, 500_000_000])
+        _ = await service.writeSpeed(ofVolume: "A", mountPath: "/Volumes/A")
+        XCTAssertEqual(counter.count, 1, "an in-flight or finished measurement is reused")
+        _ = await service.writeSpeed(ofVolume: "B", mountPath: "/Volumes/B")
+        XCTAssertEqual(counter.count, 2, "another drive is measured on its own")
+    }
+
+    func testADriveThatCouldNotBeWrittenIsTriedAgain() async {
+        let counter = MeasurementCounter()
+        let service = DeveloperStorageService(mountedVolumes: { [] }, measureWriteSpeed: { _ in counter.measure(nil) })
+        _ = await service.writeSpeed(ofVolume: "A", mountPath: "/Volumes/A")
+        _ = await service.writeSpeed(ofVolume: "A", mountPath: "/Volumes/A")
+        XCTAssertEqual(counter.count, 2)
+    }
+}
+
+/// Counts write-speed measurements; called from detached tasks.
+private final class MeasurementCounter: @unchecked Sendable {
+    // Guarded by `lock`.
+    private let lock = NSLock()
+    private var calls = 0
+    var count: Int { lock.withLock { calls } }
+    func measure(_ value: Double?) -> Double? {
+        lock.withLock { calls += 1 }
+        return value
+    }
 }

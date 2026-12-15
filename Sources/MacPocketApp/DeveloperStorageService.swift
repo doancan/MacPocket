@@ -27,12 +27,36 @@ final class DeveloperStorageService {
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private let mountedVolumes: @Sendable () -> [SystemDataExternalVolumes.Volume]
+    @ObservationIgnored private let measureWriteSpeed: @Sendable (String) -> Double?
+    /// Write speed measurements by volume UUID, finished or in flight. The 256 MB test runs once per drive while
+    /// MacPocket runs (ADR 0014), however often the page is opened; only a measurement that could not write is tried
+    /// again.
+    @ObservationIgnored private var writeSpeeds: [String: Task<Double?, Never>] = [:]
 
     init(engine: DeveloperStorageEngine = DeveloperStorageEngine(),
-         mountedVolumes: @escaping @Sendable () -> [SystemDataExternalVolumes.Volume] = { SystemDataExternalVolumes.mounted(detailed: true) }) {
+         mountedVolumes: @escaping @Sendable () -> [SystemDataExternalVolumes.Volume] = { SystemDataExternalVolumes.mounted(detailed: true) },
+         measureWriteSpeed: @escaping @Sendable (String) -> Double? = { DeveloperStorageMeasurements.writeSpeed(of: $0) }) {
         self.engine = engine
         self.mountedVolumes = mountedVolumes
+        self.measureWriteSpeed = measureWriteSpeed
     }
+
+    /// The volume's sequential write speed in bytes per second, measured the first time it is asked for and
+    /// remembered by UUID. A caller that stops waiting does not stop the measurement: the next caller gets its result.
+    func writeSpeed(ofVolume uuid: String, mountPath: String) async -> Double? {
+        let measurement: Task<Double?, Never>
+        if let known = writeSpeeds[uuid] {
+            measurement = known
+        } else {
+            let measure = measureWriteSpeed
+            measurement = Task.detached(priority: .utility) { measure(mountPath) }
+            writeSpeeds[uuid] = measurement
+        }
+        let value = await measurement.value
+        if value == nil, writeSpeeds[uuid] == measurement { writeSpeeds[uuid] = nil }
+        return value
+    }
+
 
     /// Called at launch and after every change made on the page.
     func start() {
