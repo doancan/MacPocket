@@ -155,6 +155,19 @@ final class MenuBarItemPresentationTests: XCTestCase {
         XCTAssertTrue(disk.layout(lineCount: 1).icon, "the icon returns with the value style")
     }
 
+    /// A reading with no text draws no value: a label stands beside the icon instead of over an empty line, and an
+    /// item that showed only the value falls back to its icon.
+    func testEmptyReadingDrawsNoValue() {
+        let awake = MenuBarModuleSettings(style: .value, showLabel: true, showIcon: true, value: .awakeRemaining)
+        XCTAssertEqual(awake.layout(lineCount: 1).label, .stacked)
+        XCTAssertEqual(awake.layout(lineCount: 1, valueIsEmpty: true),
+                       MenuBarItemLayout(icon: true, label: .beside, value: false, graphic: false))
+        var valueOnly = awake
+        valueOnly.parts = MenuBarItemParts(icon: false, label: false, value: true)
+        XCTAssertEqual(valueOnly.layout(lineCount: 1, valueIsEmpty: true).icon, true)
+        XCTAssertEqual(valueOnly.parts, MenuBarItemParts(icon: false, label: false, value: true), "the stored choice is kept")
+    }
+
     func testEmptyPartsWithoutAGraphicFallBackToTheIcon() throws {
         let json = #"{"style":"value","value":"cpuTotal","parts":{"icon":false,"label":false,"value":false}}"#
         let decoded = try JSONDecoder().decode(MenuBarModuleSettings.self, from: Data(json.utf8))

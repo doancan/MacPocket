@@ -378,6 +378,25 @@ import XCTest
         }
     }
 
+    /// An item whose value has nothing to say (Keep Awake while off) is just its symbol: no empty room after it,
+    /// so the glyph stays centered in its status item.
+    func testEmptyValueLeavesNoRoomAfterTheSymbol() throws {
+        let (history, snapshot) = history()
+        let off = MenuBarFormatter.awakeReading(nil)
+        var value = MenuBarModuleSettings.defaults(for: .awake)
+        XCTAssertEqual(value.style, .value)
+        var iconOnly = value
+        iconOnly.style = .icon
+        let a = render(.awake, value, history, snapshot, external: off)
+        let b = render(.awake, iconOnly, history, snapshot, external: off)
+        XCTAssertEqual(a.size, b.size)
+        XCTAssertEqual(try XCTUnwrap(bitmap(a, scale: 2)).tiffRepresentation, try XCTUnwrap(bitmap(b, scale: 2)).tiffRepresentation)
+        value.showLabel = true
+        let labelled = try inkRuns(render(.awake, value, history, snapshot, external: off), scale: 1)
+        let width = render(.awake, value, history, snapshot, external: off).size.width
+        XCTAssertGreaterThanOrEqual(CGFloat(try XCTUnwrap(labelled.last).upperBound), width - 3, "no trailing gap after the label")
+    }
+
     func testItemsWithoutPartsRenderAsBefore() {
         let (history, snapshot) = history()
         for module in MenuBarModule.allCases {

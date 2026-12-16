@@ -639,7 +639,8 @@ enum MenuBarRenderer {
         let graphicHeight = min(18, ((16 * scale) / 2).rounded() * 2)
         let graphicY = ((height - graphicHeight) / 2).rounded()
         let layout = settings.layout(lineCount: reading.lines.count,
-                                     offline: module == .network && snapshot?.connectivity?.online == false)
+                                     offline: module == .network && snapshot?.connectivity?.online == false,
+                                     valueIsEmpty: (reading.lines + reading.reserve).allSatisfy(\.isEmpty))
         let iconStyle = SymbolStyle.icon(scale: scale)
         if layout.symbolOnly {
             return (max(1, iconStyle.slotWidth(symbolName)), [{ drawSymbol(symbolName, x: 0, style: iconStyle) }])
