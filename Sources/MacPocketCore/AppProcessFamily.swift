@@ -100,8 +100,10 @@ public enum AppProcessFamily {
     }
 
     /// An executable inside an XPC service bundle (`….xpc/Contents/MacOS/…`, or flat in the bundle).
+    /// Searched in place rather than split into components: it runs for every process, for every app, on every
+    /// forgotten-process pass.
     static func isXPCService(_ path: String) -> Bool {
-        path.split(separator: "/").dropLast().contains { $0.hasSuffix(".xpc") }
+        path.range(of: ".xpc/", options: .literal) != nil
     }
 
     private static func folderPrefix(_ path: String) -> String {

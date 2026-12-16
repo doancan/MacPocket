@@ -248,6 +248,15 @@ final class AppProcessFamilyTests: XCTestCase {
         XCTAssertEqual(helpers(of: 100, bundle: bundle, table), [], "a cycle never reaches the app")
         XCTAssertEqual(helpers(of: 1, bundle: bundle, table), [], "never launchd's tree")
     }
+
+    func testAnXPCServiceIsAnExecutableInsideAnXPCBundle() {
+        XCTAssertTrue(AppProcessFamily.isXPCService(R.webContent))
+        XCTAssertTrue(AppProcessFamily.isXPCService("/Library/Frameworks/X.framework/XPCServices/Flat.xpc/Flat"),
+                      "flat in the bundle")
+        XCTAssertFalse(AppProcessFamily.isXPCService("/usr/local/bin/tool.xpc"), "named like a bundle, not inside one")
+        XCTAssertFalse(AppProcessFamily.isXPCService("/Users/me/Project.xpcache/bin/tool"))
+        XCTAssertFalse(AppProcessFamily.isXPCService(""))
+    }
 }
 
 final class DarwinProcessSignalerTests: XCTestCase {
