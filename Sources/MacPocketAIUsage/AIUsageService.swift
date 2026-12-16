@@ -31,8 +31,11 @@ public final class AIUsageService: ObservableObject {
     public typealias Discoverer = @Sendable () -> [AIUsageAccount]
     /// Looking for new sign-ins lists a few folders and Keychain attributes; this keeps it off the 30 s tick.
     static let discoveryInterval: TimeInterval = 10 * 60
-    @Published public private(set) var settings: AIUsageSettings
-    @Published public private(set) var boards: [UUID: UsageBoard]
+    @Published public private(set) var settings: AIUsageSettings { didSet { cachedMenuBarReading = nil } }
+    @Published public private(set) var boards: [UUID: UsageBoard] { didSet { cachedMenuBarReading = nil } }
+    /// The menu bar asks for the reading on every refresh, and building it formats and localizes every account,
+    /// while it changes only with the settings or a new reading.
+    private var cachedMenuBarReading: MenuBarReading?
     @Published public private(set) var refreshing: Set<UUID> = []
     @Published public private(set) var active = false
     @Published public private(set) var storageError: String?
@@ -345,6 +348,13 @@ public final class AIUsageService: ObservableObject {
     }
 
     public var menuBarReading: MenuBarReading {
+        if let cachedMenuBarReading { return cachedMenuBarReading }
+        let reading = makeMenuBarReading()
+        cachedMenuBarReading = reading
+        return reading
+    }
+
+    private func makeMenuBarReading() -> MenuBarReading {
         let accounts = menuBarAccounts
         let selected = Array(accounts.prefix(Self.menuBarAccountLimit))
         let labels = menuBarLabels

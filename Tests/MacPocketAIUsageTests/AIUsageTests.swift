@@ -150,6 +150,21 @@ final class AIUsageServiceTests: XCTestCase {
         XCTAssertTrue(service.menuBarReading.lines[0].contains("75%"))
         service.stop()
     }
+    func testMenuBarReadingFollowsNewReadingsAndSettings() async {
+        let work = account("Work")
+        let provider = UsageFixtureProvider(30)
+        let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in provider }
+        XCTAssertTrue(service.add(work))
+        XCTAssertTrue(service.menuBarReading.lines[0].contains("—"), "No reading yet")
+        service.setEnabled(true)
+        await service.refresh()
+        XCTAssertTrue(service.menuBarReading.lines[0].contains("70%"), service.menuBarReading.lines[0])
+        var settings = service.settings
+        settings.mode = .used
+        service.setSettings(settings)
+        XCTAssertTrue(service.menuBarReading.lines[0].contains("30%"), "A settings change shows at once")
+        service.stop()
+    }
     func testMenuBarTextTellsSameProviderAccountsApartByTheirOwnPart() async {
         let main = account("Claude"), second = account("Claude (t)"), third = account("Claude (t1)")
         let service = AIUsageService(defaults: defaults, cacheURL: nil) { _, _ in UsageFixtureProvider(40) }
