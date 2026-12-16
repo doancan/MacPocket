@@ -106,13 +106,33 @@ public struct AIUsageAccount: Identifiable, Codable, Equatable, Sendable {
     public var source: AIUsageSource
     public var enabled: Bool
     public var showInMenuBar: Bool
+    /// Shown in the popover, the floating panel and the page's overview. Off keeps the account tracked and listed
+    /// under Hidden Limits; `enabled` off pauses it instead.
+    public var showInPanel: Bool
+    /// The limit the menu bar value shows; `nil` shows the most used provider-wide limit (ADR 0027).
+    public var menuBarLimitID: String?
     public var provider: AIUsageProvider { source.provider }
-    public init(id: UUID = UUID(), name: String, source: AIUsageSource, enabled: Bool = true, showInMenuBar: Bool = true) {
+    public init(id: UUID = UUID(), name: String, source: AIUsageSource, enabled: Bool = true, showInMenuBar: Bool = true,
+                showInPanel: Bool = true, menuBarLimitID: String? = nil) {
         self.id = id
         self.name = name
         self.source = source
         self.enabled = enabled
         self.showInMenuBar = showInMenuBar
+        self.showInPanel = showInPanel
+        self.menuBarLimitID = menuBarLimitID
+    }
+    private enum CodingKeys: String, CodingKey { case id, name, source, enabled, showInMenuBar, showInPanel, menuBarLimitID }
+    /// Accounts saved before the panel and pin options keep showing everywhere with the headline limit.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        source = try c.decode(AIUsageSource.self, forKey: .source)
+        enabled = try c.decode(Bool.self, forKey: .enabled)
+        showInMenuBar = try c.decode(Bool.self, forKey: .showInMenuBar)
+        showInPanel = (try? c.decodeIfPresent(Bool.self, forKey: .showInPanel)) ?? true
+        menuBarLimitID = try? c.decodeIfPresent(String.self, forKey: .menuBarLimitID)
     }
 }
 
@@ -144,12 +164,17 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
     public var renewsExpiredSessions = true
     /// Identities of found accounts the user removed; finding them again never brings them back.
     public var dismissedSources: [String] = []
+    /// Limits taken off the menu bar or the panels, keyed by `AIUsageLimitKey.stored`; a limit without an entry
+    /// shows everywhere (ADR 0027).
+    public var limitPlacements: [String: AIUsageLimitPlacement] = [:]
+    /// Alerts also for limits hidden from both the menu bar and the panels.
+    public var alertsForHiddenLimits = false
     static let dismissedLimit = 128
     public static let accountLimit = 32
     public init() {}
     private enum CodingKeys: String, CodingKey {
         case accounts, mode, refreshMinutes, warning, critical, alertsEnabled, resetAlertsEnabled, floatingPanel, floatingHorizontal
-        case renewsExpiredSessions, dismissedSources
+        case renewsExpiredSessions, dismissedSources, limitPlacements, alertsForHiddenLimits
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -164,6 +189,9 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
         floatingHorizontal = try c.decodeIfPresent(Bool.self, forKey: .floatingHorizontal) ?? false
         renewsExpiredSessions = try c.decodeIfPresent(Bool.self, forKey: .renewsExpiredSessions) ?? true
         dismissedSources = try c.decodeIfPresent([String].self, forKey: .dismissedSources) ?? []
+        // A damaged value shows every limit again rather than losing the accounts with it.
+        limitPlacements = (try? c.decodeIfPresent([String: AIUsageLimitPlacement].self, forKey: .limitPlacements)) ?? [:]
+        alertsForHiddenLimits = (try? c.decodeIfPresent(Bool.self, forKey: .alertsForHiddenLimits)) ?? false
     }
     public var normalized: Self {
         var value = self
@@ -171,7 +199,12 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
         value.accounts = Array(accounts.filter {
             $0.source.isValid && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && ids.insert($0.id).inserted && sources.insert($0.source.identity).inserted
-        }.prefix(Self.accountLimit)).map { var a = $0; a.name = String(a.name.prefix(80)); return a }
+        }.prefix(Self.accountLimit)).map { account in
+            var a = account
+            a.name = String(a.name.prefix(80))
+            if let pinned = a.menuBarLimitID, pinned.isEmpty || pinned.utf8.count > Self.limitIDLimit { a.menuBarLimitID = nil }
+            return a
+        }
         value.refreshMinutes = min(60, max(5, refreshMinutes))
         value.warning = warning.isFinite ? min(98, max(1, warning)) : 65
         value.critical = critical.isFinite ? min(100, max(value.warning + 1, critical)) : max(value.warning + 1, 85)
@@ -179,6 +212,7 @@ public struct AIUsageSettings: Codable, Equatable, Sendable {
         var dismissed = Set<String>()
         value.dismissedSources = Array(dismissedSources.filter { !tracked.contains($0) && dismissed.insert($0).inserted }
             .suffix(Self.dismissedLimit))
+        value.limitPlacements = normalizedPlacements(accounts: Set(value.accounts.map(\.id)))
         return value
     }
 

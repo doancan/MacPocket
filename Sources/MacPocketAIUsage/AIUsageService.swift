@@ -85,6 +85,45 @@ public final class AIUsageService: ObservableObject {
         settings.accounts.first { $0.id == id }.flatMap(snapshot(for:))
     }
 
+    /// The accounts the popover, the floating panel and the page's overview show (ADR 0027).
+    public var panelAccounts: [AIUsageAccount] {
+        enabledAccounts.filter { !settings.hidesAccount($0, snapshot: snapshot(for: $0), on: .panel) }
+    }
+
+    /// Enabled accounts the panels leave out, which the page lists under Hidden Limits with the limits taken off.
+    public var accountsWithHiddenLimits: [AIUsageAccount] {
+        enabledAccounts.filter { account in
+            !account.showInPanel || settings.limitRows(for: account, snapshot: snapshot(for: account)).contains { !$0.placement.panel }
+        }
+    }
+
+    /// The account's reading with only the limits shown in the panels.
+    public func panelSnapshot(for account: AIUsageAccount) -> UsageSnapshot? {
+        settings.visibleSnapshot(snapshot(for: account), of: account, on: .panel)
+    }
+
+    /// The limit the account's menu bar value shows.
+    public func menuBarLimit(for account: AIUsageAccount) -> UsageLimit? {
+        settings.menuBarLimit(snapshot(for: account), of: account)
+    }
+
+    /// Puts a limit on or takes it off the menu bar and the panels.
+    public func place(_ limit: UsageLimit, of account: AIUsageAccount, menuBar: Bool, panel: Bool) {
+        setSettings(settings.placing(limit, of: account.id, menuBar: menuBar, panel: panel))
+    }
+
+    /// Hides or shows every reported limit of the account's model group (an Antigravity group's five-hour and
+    /// weekly limits) on both surfaces.
+    public func setGroup(_ group: String, of account: AIUsageAccount, shown: Bool) {
+        let limits = snapshot(for: account)?.limits.filter { AIUsageSettings.group(of: $0) == group } ?? []
+        setSettings(limits.reduce(settings) { $0.placing($1, of: account.id, menuBar: shown, panel: shown) })
+    }
+
+    /// Pins the limit the account's menu bar value shows; `nil` returns to the most used limit.
+    public func pinMenuBarLimit(_ limit: UsageLimit?, of account: AIUsageAccount) {
+        setSettings(settings.pinning(limit, of: account.id))
+    }
+
     public func setEnabled(_ value: Bool) {
         guard active != value else { return }
         active = value
@@ -256,9 +295,13 @@ public final class AIUsageService: ObservableObject {
         for account in enabledAccounts where ids.contains(account.id) {
             guard let snapshot = snapshot(for: account), snapshot.status == .ok else { continue }
             var state = alertStates[account.id] ?? NotificationState()
+            // Hidden limits are still evaluated, so their flags follow the windows; only their notices are dropped.
+            // Showing such a limit again does not alert for a crossing it already passed in this window.
+            let alerts = { (limit: UsageLimit) in self.settings.alertsAbout(limit.id, of: account) }
             // Before the thresholds: a new window that is critical again replaces the flag this reads.
             if settings.resetAlertsEnabled {
-                notices += AIUsageResetEvaluator.evaluate(snapshot, state: &state, critical: settings.critical, now: now).map {
+                notices += AIUsageResetEvaluator.evaluate(snapshot, state: &state, critical: settings.critical, now: now)
+                    .filter(alerts).map {
                     AIUsageNotice(accountID: account.id, accountName: account.name, limit: $0, kind: .reset)
                 }
             }
@@ -266,7 +309,7 @@ public final class AIUsageService: ObservableObject {
             alertStates[account.id] = state
             // Critical supersedes warning when a reading crosses both at once.
             let criticalIDs = Set(crossed.filter { $0.level == .critical }.map { $0.limit.id })
-            notices += crossed.filter { $0.level == .critical || !criticalIDs.contains($0.limit.id) }.map {
+            notices += crossed.filter { ($0.level == .critical || !criticalIDs.contains($0.limit.id)) && alerts($0.limit) }.map {
                 AIUsageNotice(accountID: account.id, accountName: account.name, limit: $0.limit, kind: .threshold($0.level))
             }
         }
@@ -290,8 +333,10 @@ public final class AIUsageService: ObservableObject {
     /// Accounts the menu bar item shows side by side; the rest are counted as "+N".
     public static let menuBarAccountLimit = 3
 
-    /// The accounts pinned to the menu bar item, in order.
-    public var menuBarAccounts: [AIUsageAccount] { enabledAccounts.filter(\.showInMenuBar) }
+    /// The accounts pinned to the menu bar item, in order, without those whose every limit is off the menu bar.
+    public var menuBarAccounts: [AIUsageAccount] {
+        enabledAccounts.filter { !settings.hidesAccount($0, snapshot: snapshot(for: $0), on: .menuBar) }
+    }
 
     /// Short labels for the menu bar accounts that share a provider with another one (`AIUsageAccountLabel`).
     public var menuBarLabels: [UUID: String] {
@@ -305,13 +350,13 @@ public final class AIUsageService: ObservableObject {
         let labels = menuBarLabels
         let pieces: [(String, String)] = selected.map { account in
             let prefix = account.provider.shortName + (labels[account.id].map { ":" + $0 } ?? "")
-            guard let snapshot = snapshot(for: account), let limit = snapshot.headlineLimit else { return (prefix + " —", prefix + " 100%") }
+            guard let snapshot = snapshot(for: account), let limit = menuBarLimit(for: account) else { return (prefix + " —", prefix + " 100%") }
             let percent = Self.percent(settings.mode.percent(limit.percentUsed))
             return (prefix + " " + percent + (AIUsageText.needsAttention(snapshot) ? "!" : ""), prefix + " 100%!")
         }
         let hidden = accounts.count - Self.menuBarAccountLimit
         let suffix = hidden > 0 ? " +\(hidden)" : ""
-        let used = accounts.compactMap { snapshot(for: $0)?.headlineLimit?.percentUsed }.max()
+        let used = accounts.compactMap { menuBarLimit(for: $0)?.percentUsed }.max()
         let text = pieces.isEmpty ? String(localized: "AI Kullanımı") : pieces.map(\.0).joined(separator: " · ") + suffix
         let descriptions = enabledAccounts.map(spokenQuota)
         return MenuBarReading(lines: [text], reserve: [pieces.isEmpty ? text : pieces.map(\.1).joined(separator: " · ") + suffix],
@@ -322,7 +367,7 @@ public final class AIUsageService: ObservableObject {
     /// One account for VoiceOver: "Claude (t): Kalan kota 60%", followed by the problem when it needs attention.
     public func spokenQuota(_ account: AIUsageAccount) -> String {
         let snapshot = snapshot(for: account)
-        guard let limit = snapshot?.headlineLimit else { return account.name + ": " + AIUsageText.status(snapshot) }
+        guard let limit = menuBarLimit(for: account) else { return account.name + ": " + AIUsageText.status(snapshot) }
         let quota = account.name + ": " + settings.mode.localizedTitle + " " + Self.percent(settings.mode.percent(limit.percentUsed))
         return AIUsageText.needsAttention(snapshot) ? quota + ", " + AIUsageText.status(snapshot) : quota
     }
