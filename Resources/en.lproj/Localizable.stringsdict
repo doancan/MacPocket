@@ -1917,5 +1917,21 @@
 			<string>%lld modules</string>
 		</dict>
 	</dict>
+	<key>Sürümü “latest” olan %lld uygulama listelenmez: Homebrew daha yenisinin çıkıp çıkmadığını bilemez.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld app with the version “latest” isn’t listed: Homebrew can’t tell whether a newer one is out.</string>
+			<key>other</key>
+			<string>%lld apps with the version “latest” aren’t listed: Homebrew can’t tell whether a newer one is out.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -159,6 +159,13 @@ final class OutputLog: @unchecked Sendable {
         #expect(inventory.outdatedItem(for: package)?.latestVersion == "1.1")
     }
 
+    @Test func aCaskWithoutVersionsIsNeverOutdated() throws {
+        let outdated = try HomebrewParsers.outdated(Data(#"{"formulae":[],"casks":[{"name":"nightly-browser","installed_versions":["latest"],"current_version":"latest"},{"name":"example-editor","installed_versions":["3.2.1"],"current_version":"3.3.0"}]}"#.utf8))
+        #expect(outdated.map(\.name) == ["example-editor"])
+        let installed = try HomebrewParsers.installed(Data(#"{"formulae":[],"casks":[{"token":"nightly-browser","installed":"latest","version":"latest"}]}"#.utf8))
+        #expect(HomebrewInventory(packages: installed, outdated: outdated, services: []).unversionedCasks.map(\.name) == ["nightly-browser"])
+    }
+
     @Test func readsServicesLeniently() throws {
         let real = try HomebrewParsers.services(HomebrewFixtures.data("services-list.json"))
         #expect(real.map(\.name) == ["postgresql@18"])
@@ -280,9 +287,9 @@ final class OutputLog: @unchecked Sendable {
     @Test func readsTheInventory() async throws {
         let fake = FakeBrew()
         fake.reads = ["info --json=v2 --installed": .init(output: HomebrewFixtures.text("info-installed.json")),
-                      "outdated --json=v2 --greedy": .init(output: HomebrewFixtures.text("outdated.json")),
+                      "outdated --json=v2 --greedy-auto-updates": .init(output: HomebrewFixtures.text("outdated.json")),
                       "services list --json": .init(output: HomebrewFixtures.text("services-states.json"))]
-        let inventory = try await client(fake).inventory(greedy: true)
+        let inventory = try await client(fake).inventory()
         #expect(inventory.formulaCount == 6)
         #expect(inventory.caskCount == 2)
         #expect(inventory.outdated.count == 3)
@@ -291,9 +298,9 @@ final class OutputLog: @unchecked Sendable {
 
     @Test func aBrokenListIsMalformedNotEmpty() async {
         let fake = FakeBrew()
-        fake.reads = ["info --json=v2 --installed": .init(output: "not json"), "outdated --json=v2": .init(output: "{}"),
+        fake.reads = ["info --json=v2 --installed": .init(output: "not json"), "outdated --json=v2 --greedy-auto-updates": .init(output: "{}"),
                       "services list --json": .init(output: "[]")]
-        await #expect(throws: HomebrewCommandError.malformed) { try await client(fake).inventory(greedy: false) }
+        await #expect(throws: HomebrewCommandError.malformed) { try await client(fake).inventory() }
     }
 
     @Test func readsTheSummary() async {
@@ -481,7 +488,7 @@ struct HomebrewLiveTests {
         let summary = await client.summary()
         #expect(summary.version != nil)
         #expect(summary.prefix != nil)
-        let inventory = try await client.inventory(greedy: false)
+        let inventory = try await client.inventory()
         // An independent count of the same installation: the Cellar and Caskroom folders.
         let prefix = try #require(summary.prefix)
         let cellar = (try? FileManager.default.contentsOfDirectory(atPath: prefix + "/Cellar").filter { !$0.hasPrefix(".") }) ?? []

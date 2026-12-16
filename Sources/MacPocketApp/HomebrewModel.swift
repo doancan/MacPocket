@@ -72,7 +72,8 @@ final class HomebrewModel {
         let warningCount: Int
     }
 
-    static let greedyKey = "MacPocket.developer.homebrew.greedy"
+    /// The 1.5.0 "include apps that update themselves" switch; such casks are always listed now, the value is removed.
+    static let retiredGreedyKey = "MacPocket.developer.homebrew.greedy"
     static let doctorKey = "MacPocket.developer.homebrew.lastDoctor"
 
     private(set) var phase = Phase.idle
@@ -95,9 +96,6 @@ final class HomebrewModel {
     var search = ""
     var kind = HomebrewPackageKind.formula
     var requestFilter = RequestFilter.all
-    var greedy: Bool {
-        didSet { defaults.set(greedy, forKey: Self.greedyKey) }
-    }
 
     @ObservationIgnored private var client: HomebrewClient?
     @ObservationIgnored private var runTask: Task<Void, Never>?
@@ -122,7 +120,7 @@ final class HomebrewModel {
         self.defaults = defaults
         self.busy = busy
         self.now = now
-        greedy = defaults.bool(forKey: Self.greedyKey)
+        defaults.removeObject(forKey: Self.retiredGreedyKey)
         lastDoctor = defaults.data(forKey: Self.doctorKey).flatMap { try? JSONDecoder().decode(DoctorRecord.self, from: $0) }
     }
 
@@ -161,7 +159,7 @@ final class HomebrewModel {
         }
         async let summary = client.summary()
         let inventory: Result<HomebrewInventory, HomebrewCommandError>
-        do { inventory = .success(try await client.inventory(greedy: greedy)) } catch { inventory = .failure(error) }
+        do { inventory = .success(try await client.inventory()) } catch { inventory = .failure(error) }
         let read = await summary
         guard current == generation else { return }
         self.summary = read
@@ -190,7 +188,7 @@ final class HomebrewModel {
             var packages = inventory.packages, outdated = inventory.outdated, services = inventory.services
             if parts.contains(.packages) {
                 async let readPackages = client.packages()
-                async let readOutdated = client.outdated(greedy: greedy)
+                async let readOutdated = client.outdated()
                 (packages, outdated) = try await (readPackages, readOutdated)
             }
             if parts.contains(.services) { services = try await client.services() }
@@ -210,17 +208,6 @@ final class HomebrewModel {
     static func merged(_ read: HomebrewSummary, keeping old: HomebrewSummary?) -> HomebrewSummary {
         HomebrewSummary(executable: read.executable, version: read.version ?? old?.version, prefix: read.prefix ?? old?.prefix,
                         cachePath: read.cachePath ?? old?.cachePath, lastUpdate: read.lastUpdate ?? old?.lastUpdate)
-    }
-
-    /// The greedy choice changes what counts as outdated.
-    func greedyChanged() async {
-        guard let client, let inventory else { return }
-        do {
-            let outdated = try await client.outdated(greedy: greedy)
-            self.inventory = HomebrewInventory(packages: inventory.packages, outdated: outdated, services: inventory.services)
-        } catch {
-            notice = Notice(text: error.localizedDescription, tone: .warning)
-        }
     }
 
     private func measureCache(_ path: String?) {

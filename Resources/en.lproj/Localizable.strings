@@ -6894,8 +6894,7 @@
 "Homebrew.service.restart" = "Restart";
 "Homebrew’u ve paket listelerini yeniler (brew update)." = "Updates Homebrew and its package lists (brew update).";
 "Kaldırılacak gereksiz bağımlılık yok." = "There are no unneeded dependencies to remove.";
-"Kendi güncelleyicisi olan cask’ler (brew --greedy). Kapalıyken Homebrew bunları güncel sayar." = "Casks with their own updater (brew --greedy). When off, Homebrew treats them as up to date.";
-"Kendini güncelleyen uygulamaları da göster" = "Include apps that update themselves";
+"Bu cask’ler her kurulumda o günün sürümünü indirir. Güncellemek için uygulamanın kendi güncelleyicisini kullan." = "These casks download whatever is current at install time. Use the app’s own updater to update them.";
 "Kendini güncelliyor" = "Updates itself";
 "Kurulma nedeni" = "Why installed";
 "Kurulu paketlerin hiçbiri arka planda çalışan bir servis sunmuyor." = "None of the installed packages offers a background service.";

@@ -481,13 +481,20 @@ private struct HomebrewUpdatesSection: View {
     var body: some View {
         let outdated = model.inventory?.outdated ?? []
         let upgradable = model.inventory?.upgradable.count ?? 0
+        let unversioned = model.inventory?.unversionedCasks.count ?? 0
         let running = model.isRunning
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             HStack(spacing: PocketSpacing.m) {
-                Toggle("Kendini güncelleyen uygulamaları da göster", isOn: $model.greedy)
-                    .pocketSwitch()
-                    .onChange(of: model.greedy) { Task { await model.greedyChanged() } }
-                    .help("Kendi güncelleyicisi olan cask’ler (brew --greedy). Kapalıyken Homebrew bunları güncel sayar.")
+                if unversioned > 0 {
+                    Label {
+                        Text("Sürümü “latest” olan \(unversioned) uygulama listelenmez: Homebrew daha yenisinin çıkıp çıkmadığını bilemez.")
+                    } icon: {
+                        Image(systemName: "info.circle")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .help("Bu cask’ler her kurulumda o günün sürümünü indirir. Güncellemek için uygulamanın kendi güncelleyicisini kullan.")
+                }
                 Spacer(minLength: PocketSpacing.s)
                 Button { model.upgradeAll() } label: { Text("Tümünü Güncelle (\(upgradable))") }
                     .buttonStyle(.pocketPrimary)

@@ -597,5 +597,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%@ uygulandı; %lld modül kapandı.</string>
 	</dict>
+	<key>Sürümü “latest” olan %lld uygulama listelenmez: Homebrew daha yenisinin çıkıp çıkmadığını bilemez.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Sürümü “latest” olan %lld uygulama listelenmez: Homebrew daha yenisinin çıkıp çıkmadığını bilemez.</string>
+	</dict>
 </dict>
 </plist>

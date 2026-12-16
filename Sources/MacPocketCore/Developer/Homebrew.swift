@@ -56,12 +56,14 @@ public struct HomebrewPackage: Identifiable, Equatable, Sendable {
     public let caveats: String?
     public let hasService: Bool
     public let installedAt: Date?
-    /// A cask that updates itself; brew lists it as outdated only with `--greedy`.
+    /// A cask that updates itself; brew lists it as outdated only with `--greedy-auto-updates`, which MacPocket passes.
     public let autoUpdates: Bool
 
     public var kind: HomebrewPackageKind { id.kind }
     public var name: String { id.name }
     public var isDependency: Bool { !installedOnRequest }
+    /// A cask whose version is `latest`: it downloads whatever is current, so brew cannot tell whether it is outdated.
+    public var hasUnversionedRelease: Bool { kind == .cask && latestVersion == HomebrewParsers.unversioned }
 
     public init(id: HomebrewPackageID, title: String, summary: String?, homepage: URL?, installedVersion: String, latestVersion: String,
                 installedOnRequest: Bool, pinned: Bool, outdated: Bool, deprecated: Bool, disabled: Bool, dependencies: [String],
@@ -159,6 +161,9 @@ public struct HomebrewInventory: Equatable, Sendable {
     public var formulaCount: Int { packages.count { $0.kind == .formula } }
     public var caskCount: Int { packages.count { $0.kind == .cask } }
     public var runningServiceCount: Int { services.count(where: \.isRunning) }
+    /// Installed casks marked `version :latest`; never listed as outdated (see `HomebrewParsers.outdated`).
+    public var unversionedCasks: [HomebrewPackage] { packages.filter(\.hasUnversionedRelease) }
+
     /// What Upgrade All upgrades: pinned packages are left alone.
     public var upgradable: [HomebrewOutdatedItem] { outdated.filter { !$0.pinned } }
 
@@ -243,6 +248,9 @@ public struct HomebrewCleanupPreview: Equatable, Sendable {
 public enum HomebrewParsers {
     public enum ParseError: Error, Equatable { case malformed }
 
+    /// The version brew gives a cask that always downloads the current release (`version :latest`).
+    public static let unversioned = "latest"
+
     public static func installed(_ data: Data) throws(ParseError) -> [HomebrewPackage] {
         let root = try object(data)
         let formulae = (root["formulae"] as? [[String: Any]] ?? []).compactMap(formula)
@@ -283,11 +291,14 @@ public enum HomebrewParsers {
             autoUpdates: item["auto_updates"] as? Bool ?? false)
     }
 
+    /// A `version :latest` cask is dropped even when brew lists it (`HOMEBREW_UPGRADE_GREEDY` in a `brew.env` turns on
+    /// `--greedy`): with no version to compare, it would read as outdated forever and every upgrade would reinstall it.
     public static func outdated(_ data: Data) throws(ParseError) -> [HomebrewOutdatedItem] {
         let root = try object(data)
         func items(_ key: String, _ kind: HomebrewPackageKind) -> [HomebrewOutdatedItem] {
             (root[key] as? [[String: Any]] ?? []).compactMap { item in
                 guard let name = item["name"] as? String, HomebrewNames.isValid(name) else { return nil }
+                if kind == .cask, (item["current_version"] as? String) == unversioned { return nil }
                 return HomebrewOutdatedItem(id: .init(kind: kind, name: name), installedVersions: item["installed_versions"] as? [String] ?? [],
                                             latestVersion: (item["current_version"] as? String) ?? "—", pinned: item["pinned"] as? Bool ?? false)
             }

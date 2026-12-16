@@ -266,9 +266,9 @@ public struct HomebrewClient: Sendable {
     // MARK: Reads
 
     /// Installed packages, outdated packages and services, read side by side.
-    public func inventory(greedy: Bool) async throws(HomebrewCommandError) -> HomebrewInventory {
+    public func inventory() async throws(HomebrewCommandError) -> HomebrewInventory {
         async let packages = packages()
-        async let outdated = outdated(greedy: greedy)
+        async let outdated = outdated()
         async let services = services()
         do {
             return try await HomebrewInventory(packages: packages, outdated: outdated, services: services)
@@ -284,8 +284,10 @@ public struct HomebrewClient: Sendable {
         do { return try HomebrewParsers.installed(data) } catch { throw .malformed }
     }
 
-    public func outdated(greedy: Bool) async throws(HomebrewCommandError) -> [HomebrewOutdatedItem] {
-        let data = try await readJSON(["outdated", "--json=v2"] + (greedy ? ["--greedy"] : []))
+    /// Casks that update themselves are listed too (`--greedy-auto-updates`): brew can upgrade them like any other.
+    /// Not `--greedy`, which adds `version :latest` casks that would always read as outdated.
+    public func outdated() async throws(HomebrewCommandError) -> [HomebrewOutdatedItem] {
+        let data = try await readJSON(["outdated", "--json=v2", "--greedy-auto-updates"])
         do { return try HomebrewParsers.outdated(data) } catch { throw .malformed }
     }
 

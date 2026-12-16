@@ -251,12 +251,14 @@ final class HomebrewModelTests: XCTestCase {
         XCTAssertEqual(reopened.lastDoctor, .init(date: Date(timeIntervalSince1970: 1_797_000_000), warningCount: 1))
     }
 
-    func testGreedyIsOffByDefaultAndRemembered() {
+    func testTheRetiredGreedyChoiceIsRemoved() async {
         let defaults = temporaryDefaults()
-        let model = HomebrewModel(makeClient: { nil }, defaults: defaults, busy: { _ in })
-        XCTAssertFalse(model.greedy)
-        model.greedy = true
-        XCTAssertTrue(HomebrewModel(makeClient: { nil }, defaults: defaults, busy: { _ in }).greedy)
+        defaults.set(true, forKey: HomebrewModel.retiredGreedyKey)
+        let model = makeModel()
+        _ = HomebrewModel(makeClient: { nil }, defaults: defaults, busy: { _ in })
+        XCTAssertNil(defaults.object(forKey: HomebrewModel.retiredGreedyKey))
+        await model.load()
+        XCTAssertTrue(brew.reads.contains(["outdated", "--json=v2", "--greedy-auto-updates"]), "self-updating casks are always listed")
     }
 
     func testTheLogKeepsOrderAndItsLimit() async throws {
