@@ -301,7 +301,6 @@ private struct TextSnippetRow: View {
                     .accessibilityHidden(true)
             }
         }
-        .opacity(snippet.isEnabled ? 1 : 0.6)
         .padding(.vertical, PocketSpacing.xxs)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: snippet.displayTitle))
@@ -395,19 +394,32 @@ private struct TextSnippetEditor: View {
         }
     }
 
+    /// One row when it fits, two rows of two on a narrow window: the buttons never truncate.
     private var placeholders: some View {
-        HStack(spacing: PocketSpacing.xs) {
-            Text("Ekle:").font(.callout).foregroundStyle(.secondary)
-            ForEach(TextSnippetPlaceholder.allCases, id: \.self) { placeholder in
-                Button { snippet.expansion += placeholder.rawValue } label: {
-                    Text(verbatim: placeholder.rawValue).font(.callout.monospaced())
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .help(placeholder.help)
-                .accessibilityLabel(Text(verbatim: placeholder.rawValue))
-                .accessibilityHint(Text(placeholder.help))
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: PocketSpacing.xs) {
+                Text("Ekle:").font(.callout).foregroundStyle(.secondary)
+                placeholderButtons(TextSnippetPlaceholder.allCases)
             }
+            VStack(alignment: .leading, spacing: PocketSpacing.xs) {
+                Text("Ekle:").font(.callout).foregroundStyle(.secondary)
+                HStack(spacing: PocketSpacing.xs) { placeholderButtons([.date, .time]) }
+                HStack(spacing: PocketSpacing.xs) { placeholderButtons([.clipboard, .cursor]) }
+            }
+        }
+    }
+
+    private func placeholderButtons(_ placeholders: [TextSnippetPlaceholder]) -> some View {
+        ForEach(placeholders, id: \.self) { placeholder in
+            Button { snippet.expansion += placeholder.rawValue } label: {
+                Text(verbatim: placeholder.rawValue).font(.callout.monospaced())
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help(placeholder.help)
+            .accessibilityLabel(Text(verbatim: placeholder.rawValue))
+            .accessibilityHint(Text(placeholder.help))
+            .fixedSize()
         }
     }
 }

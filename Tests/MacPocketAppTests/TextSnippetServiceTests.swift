@@ -126,6 +126,7 @@ final class TextSnippetServiceTests: XCTestCase {
         service.loadLibraryIfNeeded()
         try PageRenderHarness.render(TextSnippetsView(service: service, selection: selected.id), name: "text-snippets", into: directory,
                                      variants: [.init(name: "light", width: 1_000, height: 1_300, dark: false),
-                                                .init(name: "dark", width: 1_000, height: 1_300, dark: true)])
+                                                .init(name: "dark", width: 1_000, height: 1_300, dark: true),
+                                                .init(name: "narrow", width: 720, height: 1_300, dark: false)])
     }
 }
