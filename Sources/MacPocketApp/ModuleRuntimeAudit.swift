@@ -69,7 +69,7 @@ enum ModuleRuntimeAudit {
             checks["cycle\(cycle)ReleasedResources"] = resources.values.allSatisfy { $0.values.allSatisfy { $0 == 0 } }
             rows.append(["cycle": cycle, "resourcesAfterStop": resources])
         }
-        checks["allServicesExercised"] = ModuleServiceProbe.created.count == 22
+        checks["allServicesExercised"] = ModuleServiceProbe.created.count == 26
         checks.merge(await ShelfRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
         checks.merge(await DockPreviewRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
         checks.merge(await MixerRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
@@ -285,7 +285,11 @@ enum ModuleRuntimeAudit {
             "microphone": MicrophoneMuteService.shared.moduleDiagnosticResources,
             "musicLaunch": MusicLaunchGuardService.shared.moduleDiagnosticResources,
             "mixer": VolumeMixerService.shared.moduleDiagnosticResources,
-            "recorder": ScreenRecorderService.shared.moduleDiagnosticResources
+            "recorder": ScreenRecorderService.shared.moduleDiagnosticResources,
+            "weather": WeatherService.shared.moduleDiagnosticResources,
+            "aiUsage": AIUsageIntegration.shared.moduleDiagnosticResources,
+            "forgottenProcesses": ForgottenGuardService.shared.moduleDiagnosticResources,
+            "connectionWatch": ConnectionWatchService.shared.moduleDiagnosticResources
         ]
     }
 }

@@ -26,6 +26,10 @@ final class ConnectionWatchService {
 
     /// A cancelled `NWPathMonitor` cannot start again, so each start makes a new one.
     @ObservationIgnored private var monitor: NWPathMonitor?
+    #if DEBUG
+    @ObservationIgnored private let moduleProbe = ModuleServiceProbe("ConnectionWatchService")
+    var moduleDiagnosticResources: [String: Int] { ["pathMonitor": monitor == nil ? 0 : 1, "announcement": announceTask == nil ? 0 : 1] }
+    #endif
     /// The pending "connection lost" announcement; tests await it instead of waiting out the delay.
     @ObservationIgnored private(set) var announceTask: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults

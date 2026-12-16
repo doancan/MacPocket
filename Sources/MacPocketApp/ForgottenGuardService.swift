@@ -158,6 +158,12 @@ final class ForgottenGuardService {
     @ObservationIgnored private var moduleRunning = false
     /// Counts module stops, so a pass that was reading the system when the module stopped is thrown away.
     @ObservationIgnored private var stops = 0
+    #if DEBUG
+    @ObservationIgnored private let moduleProbe = ModuleServiceProbe("ForgottenGuardService")
+    var moduleDiagnosticResources: [String: Int] {
+        ["loop": loop == nil ? 0 : 1, "graceTimer": graceTimer == nil ? 0 : 1, "sampler": sampler == nil ? 0 : 1, "findings": findings.count]
+    }
+    #endif
     @ObservationIgnored private let notifier: any ForgottenNotifying
     @ObservationIgnored private let stopper: ForgottenStopper
     @ObservationIgnored private let defaults: UserDefaults

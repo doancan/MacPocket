@@ -13,6 +13,10 @@ final class AIUsageIntegration: NSObject {
     static let shared = AIUsageIntegration()
     let service = AIUsageService.shared
     private var floating: AIUsageFloatingPanel?
+    #if DEBUG
+    private let moduleProbe = ModuleServiceProbe("AIUsageIntegration")
+    var moduleDiagnosticResources: [String: Int] { ["floatingPanel": floating == nil ? 0 : 1] }
+    #endif
     private var pendingLogins = Set<UUID>()
     private var activationObserver: NSObjectProtocol?
     /// Static, so the main window can hand over its action without creating the AI usage services.

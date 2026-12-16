@@ -28,6 +28,12 @@ final class WeatherService {
     @ObservationIgnored private var enabled = false
     @ObservationIgnored private var refreshTimer: Task<Void, Never>?
     @ObservationIgnored private var fetch: Task<Void, Never>?
+    #if DEBUG
+    @ObservationIgnored private let moduleProbe = ModuleServiceProbe("WeatherService")
+    var moduleDiagnosticResources: [String: Int] {
+        ["refreshTimer": refreshTimer == nil ? 0 : 1, "cachedForecasts": cache.count, "attempts": attempts.count]
+    }
+    #endif
     @ObservationIgnored private var generation = UUID()
     init(defaults: UserDefaults = .standard, credentials: any WeatherCredentialStoring = WeatherKeychainStore(),
          now: @escaping () -> Date = Date.init,
@@ -100,6 +106,8 @@ final class WeatherService {
     func releaseForModuleStop() {
         setEnabled(false)
         invalidate()
+        refreshTimer = nil
+        fetch = nil
         cache = [:]
         attempts = [:]
     }
