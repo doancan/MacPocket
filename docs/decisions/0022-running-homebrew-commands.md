@@ -34,9 +34,23 @@ destructive maintenance command (`cleanup`, `autoremove`) removes files the pers
   line, the time limit is generous (30 minutes for upgrades), and Stop sends SIGINT first, as Ctrl-C does, then
   SIGTERM after a grace period. Quitting is held back while a change runs; at quit a running brew gets SIGINT.
 - **Reads stay read-only.** Reads set `HOMEBREW_NO_AUTO_UPDATE=1` so they never start `brew update`; changes may.
-  The person's analytics and other Homebrew settings are left as they are; settings in Homebrew's own `brew.env`
-  files apply, variables exported only in a shell's start-up files do not reach brew. `HOMEBREW_CACHE` set by Storage Location
+  The person's analytics and other Homebrew settings are left as they are unless changed in the Configuration
+  section; settings in Homebrew's own `brew.env` files apply, variables exported only in a shell's start-up files
+  do not reach brew. `HOMEBREW_CACHE` set by Storage Location
   ([ADR 0014](0014-developer-storage-location.md)) is passed on.
+
+- **Settings change only where the person sees the line.** The Configuration section writes `HOMEBREW_*` settings
+  only to the person's own `~/.homebrew/brew.env`, one `KEY=value` line, after a confirmation that shows the file and
+  the exact line added or removed; the other lines stay as they are. Values are checked before they are shown
+  (flags, numbers, `--appdir` without shell characters). Shell start-up files are never edited: the matching
+  `export` line, or `brew shellenv` for a login shell that misses Homebrew's folder, is offered to copy. A shell that
+  sets `XDG_CONFIG_HOME` is pointed out, since brew in that shell reads another user file. Analytics go through
+  `brew analytics on|off`; taps are added only as `owner/repo` and removed only when no installed package comes
+  from them, never with `--force`. A doctor warning about unlinked kegs offers `brew link` in MacPocket; any other
+  suggested command is copied or opened in Terminal, and one with `sudo` only in Terminal.
+- **Install from search.** `brew search` and `brew info --json=v2` read what Homebrew already has (no network
+  request of MacPocket's own); a name is checked and passed with `--formula` or `--cask`, under the same gate,
+  output and password hand-off as every change.
 
 ## Consequences
 
