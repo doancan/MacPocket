@@ -5,6 +5,34 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.5.0 — December 16, 2026
+
+### Features
+- **AI Usage:** Each limit and account can be hidden from the menu bar, the panels or both; the menu bar value can show a chosen limit.
+- **Audio Output:** A shortcut, a button and a Shortcuts action mute the microphone, with an optional menu bar icon while it is muted.
+- **Audio Output:** Apple Music can be quit as soon as the play key, headphones or a Bluetooth device open it by themselves.
+- **Close Protection:** Chosen apps can quit when their last window is closed.
+- **Developer:** A new Homebrew tab upgrades, pins and removes packages, manages services and previews cleanup, one change at a time with live output.
+- **System requirements:** MacPocket runs on macOS 26 Tahoe as well as macOS 27.
+- **Modules:** A module that is off disappears from the whole app and stops loading; presets, categories and one-step undo in Settings › Modules.
+- **Mouse:** Trackpads and mice each get their own scroll direction, natural or standard, also on the Trackpad page; Magic Mouse counts as a mouse.
+- **Mouse:** An optional double-click filter ignores the extra click a worn button sends right after a click.
+- **Stats Bar:** Each item shows any mix of its icon, label and value, with its own symbol from a searchable picker and its own short label.
+- **Stats Bar:** An item can appear only while the network or disk is busy, or only while its value is past the warning threshold.
+- **Text Snippets:** A new tool turns a short trigger typed in any app into full text, with date, time, clipboard and caret placeholders.
+
+### Improved
+- **Stats Bar:** Items can put the icon after the value, use tighter spacing with narrow digits and show network speeds in bits; one item's look applies to all.
+- **Audio Mixer:** While apps play short sounds, the mixer uses 5 ms of CPU every two minutes instead of 815 ms.
+- **Power Center:** Saving each minute’s battery reading no longer copies the whole two-week history, up to 3.5 MB, every minute.
+- **Local Network:** Opening the page peaks at 99 MB of memory instead of 141 MB, and the app keeps 10 MB less afterwards.
+
+### Changed
+- **Mouse:** "Reverse vertical scrolling" is now the mouse's scroll direction; a reversed wheel scrolls as before, and a Magic Mouse is now reversed too.
+
+### Fixed
+- **Interface:** With “Show the main window at launch” off, the window no longer opens after a restart or crash that happened while it was open.
+
 ## 1.4.4 — December 15, 2026
 
 ### Features

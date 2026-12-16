@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.4.4<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.5.0<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-0">1.5.0</a></li>
           <li><a href="#v1-4-4">1.4.4</a></li>
           <li><a href="#v1-4-3">1.4.3</a></li>
           <li><a href="#v1-4-2">1.4.2</a></li>
@@ -149,8 +150,41 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-0">
+          <h2>1.5.0 <span class="badge-latest">En yeni</span> <time datetime="2026-12-16">16 Aralık 2026</time></h2>
+          <h3 class="kind-features">Yeni özellikler</h3>
+          <ul>
+            <li><strong>AI Kullanımı:</strong> Her limit ve hesap menü çubuğundan, panellerden veya ikisinden birden gizlenebilir; menü çubuğu değeri seçilen bir limiti gösterebilir.</li>
+            <li><strong>Ses Çıkışı:</strong> Bir kısayol, bir düğme ve bir Kestirmeler eylemi mikrofonu sessize alır; sessizdeyken menü çubuğunda isteğe bağlı bir simge görünür.</li>
+            <li><strong>Ses Çıkışı:</strong> Oynat tuşu, kulaklık ya da bir Bluetooth aygıtı Apple Music’i kendiliğinden açtığında Apple Music hemen kapatılabilir.</li>
+            <li><strong>Kapatma Koruması:</strong> Seçtiğin uygulamalar son pencereleri kapanınca kapanabilir.</li>
+            <li><strong>Geliştirici:</strong> Yeni Homebrew sekmesi paketleri günceller, sabitler ve kaldırır, servisleri yönetir, temizliği önizler; aynı anda tek işlem çalışır, çıktısı canlı görünür.</li>
+            <li><strong>Sistem gereksinimleri:</strong> MacPocket macOS 27’nin yanı sıra macOS 26 Tahoe’da da çalışır.</li>
+            <li><strong>Modüller:</strong> Kapalı bir modül uygulamanın her yerinden kalkar ve yüklenmez; Ayarlar › Modüller’de kategoriler, hazır ayarlar ve tek adımda geri alma var.</li>
+            <li><strong>Fare:</strong> Trackpad ve fare için kaydırma yönü ayrı ayrı doğal ya da standart seçilir, Trackpad sayfasından da; Magic Mouse fare sayılır.</li>
+            <li><strong>Fare:</strong> İsteğe bağlı çift tıklama süzgeci, yıpranmış bir tuşun tıklamanın hemen ardından gönderdiği fazladan tıklamayı yok sayar.</li>
+            <li><strong>İstatistik Çubuğu:</strong> Her öğe simgesini, etiketini ve değerini istediğin gibi birlikte ya da tek başına gösterir; aranabilir listeden kendi simgesini ve kısa etiketini alır.</li>
+            <li><strong>İstatistik Çubuğu:</strong> Bir öğe yalnız ağ ya da disk meşgulken veya yalnız değeri uyarı eşiğini geçmişken görünebilir.</li>
+            <li><strong>Metin Kısayolları:</strong> Yeni araç, herhangi bir uygulamada yazdığın kısa bir tetikleyiciyi tarih, saat, pano ve imleç yer tutucularıyla tam metne çevirir.</li>
+          </ul>
+          <h3 class="kind-improved">İyileştirmeler</h3>
+          <ul>
+            <li><strong>İstatistik Çubuğu:</strong> Öğeler simgeyi değerin sonuna koyabilir, dar rakamlarla sıkı boşluk kullanabilir, ağ hızını bit olarak gösterebilir; bir öğenin görünümü hepsine uygulanır.</li>
+            <li><strong>Ses Mikseri:</strong> Uygulamalar kısa sesler çalarken mikser iki dakikada 815 ms yerine 5 ms işlemci zamanı kullanır.</li>
+            <li><strong>Güç Merkezi:</strong> Her dakikanın pil ölçümü kaydedilirken iki haftalık geçmişin tamamı, 3,5 MB’a kadar, artık her dakika kopyalanmıyor.</li>
+            <li><strong>Yerel Ağ:</strong> Sayfayı açtığında bellek kullanımı 141 MB yerine en fazla 99 MB’a çıkar; uygulama sonrasında 10 MB daha az bellek tutar.</li>
+          </ul>
+          <h3 class="kind-changed">Değişiklikler</h3>
+          <ul>
+            <li><strong>Fare:</strong> “Dikey kaydırmayı ters çevir” artık farenin kaydırma yönü; ters çevrilmiş tekerlek eskisi gibi kayar, Magic Mouse da artık ters kayar.</li>
+          </ul>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li><strong>Arayüz:</strong> “Açılışta ana pencereyi göster” kapalıyken, pencere açıkken yeniden başlatma ya da çökme olduysa pencere artık açılmıyor.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-4-4">
-          <h2>1.4.4 <span class="badge-latest">En yeni</span> <time datetime="2026-12-15">15 Aralık 2026</time></h2>
+          <h2>1.4.4 <time datetime="2026-12-15">15 Aralık 2026</time></h2>
           <h3 class="kind-features">Yeni özellikler</h3>
           <ul>
             <li><strong>Ağ:</strong> Genel Durum sekmesi açılınca bağlantıyı ölçer; Wi-Fi bağlantısını, adresleri, DNS sunucularını, anlık trafiği ve kesintileri gösterir.</li>
@@ -1334,7 +1368,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.4.4<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.0<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">
