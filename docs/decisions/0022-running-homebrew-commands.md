@@ -20,7 +20,8 @@ destructive maintenance command (`cleanup`, `autoremove`) removes files the pers
   never starts the app. The app answers only for a run it started and that is still running; it shows a standard
   alert with a secure field, names the step, and hands the password to sudo without storing, logging or passing it in
   an argument or a variable. Cancel ends the step as stopped, and further prompts of that run are refused without
-  asking again. The identifier ends with the run. Unattended updates never get these variables
+  asking again. The identifier ends with the run. MacPocket Dev asks the same way for a change started in its tab
+  (only bundled builds can; `swift run` and tests have no helper and report the step as needing a password). Unattended updates never get these variables
   ([ADR 0028](0028-unattended-homebrew-updates.md)). The variable name avoids "token", "key", "auth" and "password",
   which brew hides while it evaluates formulae and casks. A process of the same user that reads brew's environment
   during a run could ask the app for a prompt for that run; that user's processes can already show their own

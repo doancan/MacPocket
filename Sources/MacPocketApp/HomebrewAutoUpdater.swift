@@ -22,7 +22,7 @@ final class HomebrewAutoUpdater {
     private(set) var running = false
     /// What the run is doing now, for the tab.
     private(set) var currentStep: String?
-    /// Why the last run asked for from the tab did not start; cleared by the next run.
+    /// Why the last run, scheduled or asked for from the tab, did not start; cleared by the next run.
     private(set) var notStarted: String?
 
     /// Called on the main actor after a run changed something, so the tab reads its lists again.
