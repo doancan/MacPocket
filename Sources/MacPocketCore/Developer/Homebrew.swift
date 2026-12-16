@@ -193,6 +193,13 @@ public struct HomebrewInventory: Equatable, Sendable {
         return outdated.first { $0.kind == package.kind && ($0.name == package.name || $0.name == token) }
     }
 
+    /// Installed formulae no other installed formula needs (`brew leaves`): what was asked for, or what is left over
+    /// from something removed; the place to look for what is no longer used.
+    public var leaves: [HomebrewPackage] {
+        let needed = Set(packages.filter { $0.kind == .formula }.flatMap(\.dependencies))
+        return packages.filter { $0.kind == .formula && !needed.contains($0.name) }
+    }
+
     /// Installed formulae that need `name` at run time, directly or through another, from the JSON already read.
     /// Shown in a package's details; removal asks brew itself at the moment it acts.
     public func dependents(of name: String) -> [String] {

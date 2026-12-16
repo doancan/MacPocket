@@ -138,6 +138,9 @@ final class OutputLog: @unchecked Sendable {
                                           outdated: [], services: [])
         #expect(inventory.dependents(of: "abseil") == ["node"])
         #expect(inventory.dependents(of: "node").isEmpty)
+        #expect(!inventory.leaves.contains { $0.name == "abseil" }, "node needs it")
+        #expect(inventory.leaves.contains { $0.name == "node" })
+        #expect(inventory.leaves.allSatisfy { $0.kind == .formula })
     }
 
     @Test func readsOutdatedWithPins() throws {
