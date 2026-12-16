@@ -745,8 +745,12 @@ enum MenuBarRenderer {
                         drawText(value, x: start + aligned(valueStyle.width(value), in: blockWidth, alignment), baseline: baselines.bottom, valueStyle)
                     }
                 } else {
+                    // The value sits against the part before it (or the trailing icon after it), as a status item's
+                    // title does; the room kept for longer values goes to the far edge.
+                    let hugsLeading = x > 0 && !iconTrailing
                     add(width: valueWidth, gap: 0) { start in
-                        drawText(value, x: start + valueWidth - valueStyle.width(value), baseline: centeredBaseline(valueStyle.font), valueStyle)
+                        let offset = hugsLeading ? 0 : valueWidth - valueStyle.width(value)
+                        drawText(value, x: start + offset, baseline: centeredBaseline(valueStyle.font), valueStyle)
                     }
                 }
             }

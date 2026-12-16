@@ -343,6 +343,41 @@ import XCTest
         }
     }
 
+    /// Runs of columns (in pixels at `scale`) that have ink.
+    private func inkRuns(_ image: NSImage, scale: CGFloat) throws -> [ClosedRange<Int>] {
+        let rep = try XCTUnwrap(bitmap(image, scale: scale))
+        var runs: [ClosedRange<Int>] = []
+        for x in 0..<rep.pixelsWide {
+            let inked = (0..<rep.pixelsHigh).contains { (rep.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.25 }
+            guard inked else { continue }
+            if let last = runs.last, last.upperBound == x - 1 { runs[runs.count - 1] = last.lowerBound...x } else { runs.append(x...x) }
+        }
+        return runs
+    }
+
+    /// A value sits next to the symbol before it, as a status item's title does, however wide the reserve it
+    /// keeps for longer values: the spare room goes to the far edge, not between the symbol and the text.
+    func testValueSitsNextToItsSymbol() throws {
+        let (history, snapshot) = history()
+        let weather = MenuBarReading(lines: ["22°"], reserve: ["−88°"], fraction: nil, magnitude: 22, accessibility: "x", symbol: "sun.max.fill")
+        for (module, external) in [(MenuBarModule.weather, weather), (.power, nil), (.cpu, nil), (.awake, sample(.awake))] {
+            var settings = MenuBarModuleSettings.defaults(for: module)
+            settings.parts = MenuBarItemParts(icon: true, label: false, value: true)
+            settings.showVPN = false
+            let runs = try inkRuns(render(module, settings, history, snapshot, external: external), scale: 1)
+            XCTAssertGreaterThanOrEqual(runs.count, 2, "\(module)")
+            let gap = runs[1].lowerBound - runs[0].upperBound - 1
+            if module == .weather {
+                // macOS leaves 5 px between a status item's sun.max.fill and its title "22°" at 1x.
+                XCTAssertEqual(gap, 5, accuracy: 1, "\(module)")
+            } else {
+                // Only the glyphs' own side bearings (the "%" sign's is wide) add to the gap now.
+                XCTAssertLessThanOrEqual(gap, 8, "\(module)")
+                XCTAssertGreaterThanOrEqual(gap, 3, "\(module)")
+            }
+        }
+    }
+
     func testItemsWithoutPartsRenderAsBefore() {
         let (history, snapshot) = history()
         for module in MenuBarModule.allCases {
