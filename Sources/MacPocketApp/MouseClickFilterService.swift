@@ -14,12 +14,16 @@ final class MouseClickFilterHandler: TrackpadTapHandling, @unchecked Sendable {
     private var filter = MouseClickFilter()
     private var tap: CFMachPort?
     private let origin: @Sendable (CGEvent) -> PointerEventOrigin
+    private let now: @Sendable () -> TimeInterval
     private let filtered: @Sendable (Int) -> Void
 
-    /// `filtered` gets the handler's count after each dropped press; it is called on the tap thread.
+    /// `now` is a monotonic clock in seconds; `filtered` gets the handler's count after each dropped press. Both are
+    /// called on the tap thread.
     init(origin: @escaping @Sendable (CGEvent) -> PointerEventOrigin = { PointerSenderDirectory.shared.origin(of: $0) },
+         now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
          filtered: @escaping @Sendable (Int) -> Void) {
         self.origin = origin
+        self.now = now
         self.filtered = filtered
     }
 
@@ -48,7 +52,9 @@ final class MouseClickFilterHandler: TrackpadTapHandling, @unchecked Sendable {
     func handle(_ type: CGEventType, _ event: CGEvent, proxy: CGEventTapProxy?) -> CGEvent? {
         guard let phase = Self.phase(type), !Self.isMacPocketInput(event), origin(event) == .mouse else { return event }
         let button = Int(event.getIntegerValueField(.mouseEventButtonNumber))
-        let time = Double(event.timestamp) / 1_000_000_000
+        // Read when the event is handled, not from `event.timestamp`, whose unit cannot be relied on. This
+        // tap sits at the HID level, so the event is handled as it arrives.
+        let time = now()
         lock.lock()
         let decision = filter.decide(button: button, phase: phase, at: time, clickState: event.getIntegerValueField(.mouseEventClickState),
                                      settings: settings)
