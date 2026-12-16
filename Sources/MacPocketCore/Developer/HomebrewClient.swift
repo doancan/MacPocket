@@ -289,9 +289,11 @@ public struct HomebrewClient: Sendable {
                                cachePath: cachePath, lastUpdate: lastUpdate(repository: repositoryPath, cache: cachePath))
     }
 
-    /// `brew update` fetches the repository; with the API it also downloads the package lists into the cache.
+    /// `brew update` fetches the repository; with the API it also downloads the package lists into the cache
+    /// (`formula_names.txt` since Homebrew 7, `formula.jws.json` before).
     func lastUpdate(repository: String?, cache: String?) -> Date? {
-        let candidates = [repository.map { $0 + "/.git/FETCH_HEAD" }, cache.map { $0 + "/api/formula.jws.json" }].compactMap { $0 }
+        let lists = ["/api/formula_names.txt", "/api/formula.jws.json"].compactMap { file in cache.map { $0 + file } }
+        let candidates = [repository.map { $0 + "/.git/FETCH_HEAD" }].compactMap { $0 } + lists
         return candidates.compactMap(modificationDate).max()
     }
 

@@ -308,6 +308,14 @@ final class OutputLog: @unchecked Sendable {
         #expect(summary.lastUpdate == Date(timeIntervalSince1970: 1_797_000_000))
     }
 
+    /// Homebrew 7 keeps the package lists as `api/formula_names.txt` and `api/internal/…`; `formula.jws.json` is gone.
+    @Test func theLastUpdateComesFromTheCurrentPackageLists() {
+        let brew = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: FakeBrew(), gate: HomebrewOperationGate(), modificationDate: { path in
+            path == "/cache/api/formula_names.txt" ? Date(timeIntervalSince1970: 1_797_100_000) : nil
+        })
+        #expect(brew.lastUpdate(repository: "/opt/homebrew", cache: "/cache") == Date(timeIntervalSince1970: 1_797_100_000))
+    }
+
     @Test func doctorWarningsAreAReportEvenThoughBrewExitsWithOne() async throws {
         let fake = FakeBrew()
         fake.reads = ["doctor": .init(status: 1, output: "\n", errorOutput: HomebrewFixtures.text("doctor-warnings.txt"))]
