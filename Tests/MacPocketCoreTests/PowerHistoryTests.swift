@@ -32,6 +32,24 @@ final class PowerHistoryTests: XCTestCase {
         let reloaded = try await PowerHistoryStore(url: url, maximumEntries: 2).entries()
         XCTAssertEqual(reloaded.map { $0.date.timeIntervalSince1970 }, [200, 300])
     }
+    func testCompactionKeepsTheNewestEntriesAcrossReloads() async throws {
+        let url = url()
+        let store = PowerHistoryStore(url: url, maximumEntries: 4)
+        // A bound of 4 allows 64 extra lines before the file is rewritten.
+        for second in stride(from: 100.0, through: 7_000.0, by: 100) { _ = try await store.record(snapshot(second)) }
+        let lines = try Data(contentsOf: url).split(separator: UInt8(ascii: "\n")).count
+        XCTAssertLessThanOrEqual(lines, 4 + 64)
+        let reloaded = try await PowerHistoryStore(url: url, maximumEntries: 4).entries()
+        XCTAssertEqual(reloaded.map { $0.date.timeIntervalSince1970 }, [6_700, 6_800, 6_900, 7_000])
+        let current = try await store.entries()
+        XCTAssertEqual(current.map(\.date), reloaded.map(\.date))
+        // The interval check survives a reload: the next sample a minute after the last one is kept.
+        let next = PowerHistoryStore(url: url, maximumEntries: 4)
+        let tooSoon = try await next.record(snapshot(7_030))
+        XCTAssertNil(tooSoon)
+        let kept = try await next.record(snapshot(7_060))
+        XCTAssertNotNil(kept)
+    }
     func testCorruptHistoryIsPreservedAndRecordingRecovers() async throws {
         let url = url()
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -39,7 +57,7 @@ final class PowerHistoryTests: XCTestCase {
         try original.write(to: url)
         let store = PowerHistoryStore(url: url)
         let recorded = try await store.record(snapshot(100))
-        XCTAssertEqual(recorded?.count, 1)
+        XCTAssertEqual(recorded?.date, Date(timeIntervalSince1970: 100))
         XCTAssertEqual(try Data(contentsOf: store.corruptBackupURL), original)
         let reloaded = try await PowerHistoryStore(url: url).entries()
         XCTAssertEqual(reloaded.count, 1)
