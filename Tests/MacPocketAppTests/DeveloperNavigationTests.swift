@@ -59,6 +59,8 @@ final class DeveloperNavigationTests: XCTestCase {
         XCTAssertTrue(SidebarSearchIndex.shared.results(for: "simctl").map(\.id).contains("tool:" + DeveloperTab.simulators.id))
         XCTAssertTrue(SidebarSearchIndex.shared.results(for: "xcode-select").map(\.id).contains("tool:" + DeveloperTab.toolchain.id))
         XCTAssertTrue(SidebarSearchIndex.shared.results(for: "Toolchain").map(\.id).contains("tool:" + DeveloperTab.toolchain.id))
+        XCTAssertTrue(SidebarSearchIndex.shared.results(for: "brew").map(\.id).contains("tool:" + DeveloperTab.homebrew.id))
+        XCTAssertEqual(DeveloperTab(rawValue: "developer-homebrew"), .homebrew)
     }
 
     func testTheShortcutsPageOpensIt() {

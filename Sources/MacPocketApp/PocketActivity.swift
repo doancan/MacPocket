@@ -40,7 +40,7 @@ extension BusyActivity {
              String(localized: "Çıkarsan test durdurulur ve sonucu kaydedilmez. Disk testi geçici dosyasını silerek kapanır."))
         case .homebrew:
             (String(localized: "Uygulama işlemi sürüyor"),
-             String(localized: "Homebrew işleminin tamamlanmasını beklemelisin. Sonucu Uygulamalar bölümünde görebilirsin."))
+             String(localized: "Homebrew işleminin tamamlanmasını beklemelisin. Sonucunu Uygulamalar’da ya da Geliştirici › Homebrew’da görebilirsin."))
         case .uninstall:
             (String(localized: "Uygulama kaldırılıyor"),
              String(localized: "Kaldırma bitene kadar beklemelisin. Sonucu Uygulamalar bölümünde görebilirsin."))

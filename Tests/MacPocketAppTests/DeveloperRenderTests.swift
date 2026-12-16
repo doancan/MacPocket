@@ -151,4 +151,37 @@ final class DeveloperRenderTests: XCTestCase {
         .buttonStyle(.pocketSecondary)
         .pocketPage(), name: "developer-toolchain", into: directory)
     }
+
+    /// Every Homebrew section from scripted brew output, with a finished change on top of the overview.
+    func testHomebrewTabRenders() async throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        PageRenderHarness.withPlainChrome(self)
+        let brew = ScriptedBrew()
+        let client = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: brew, gate: HomebrewOperationGate(), modificationDate: { _ in
+            Date().addingTimeInterval(-3 * 3600)
+        })
+        let model = HomebrewModel(makeClient: { client }, measure: { _ in .known(1_300_000_000) },
+                                  defaults: UserDefaults(suiteName: "DeveloperRenderTests.homebrew") ?? .standard, busy: { _ in })
+        await model.load()
+        await model.runDoctor()
+        await model.previewCleanup()
+        brew.changeReplies = [.init(status: 1, output: "sudo: a terminal is required to read the password\n", errorOutput: "")]
+        model.perform(.upgrade(.init(kind: .cask, name: "example-editor")))
+        while model.isRunning || model.refreshing { try await Task.sleep(for: .milliseconds(20)) }
+        let selection = Binding.constant(DeveloperTab.homebrew)
+        for section in HomebrewModel.Section.allCases {
+            model.section = section
+            try PageRenderHarness.render(VStack(alignment: .leading, spacing: PocketSpacing.l) {
+                PocketPageHeading(title: "Geliştirici", subtitle: DeveloperTab.homebrew.subtitle, icon: PocketPage.developer.icon) {
+                    DeveloperHomebrewActions(model: model)
+                }
+                .pocketPageSections(DeveloperTab.allCases.map { GlassTab(id: $0, title: $0.localizedTitle, symbol: $0.symbol) },
+                                    selection: selection, label: "Bölüm")
+                DeveloperHomebrewView(model: model)
+            }
+            .environment(\.pocketTint, PocketPage.developer.tint)
+            .buttonStyle(.pocketSecondary)
+            .pocketPage(), name: "developer-homebrew-\(section.rawValue)", into: directory)
+        }
+    }
 }

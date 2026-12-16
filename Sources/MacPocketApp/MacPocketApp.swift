@@ -303,6 +303,8 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // A recording simctl is told to finish its file; left running, it would keep writing after MacPocket is gone.
         SimulatorRecordings.shared.stopAllNow()
+        // A running brew gets SIGINT now; left running, it would go on changing Homebrew after MacPocket is gone.
+        HomebrewModel.shared.stopForQuit()
         switcherCommandListener?.stop()
         switcherCommandListener = nil
         AIUsageIntegration.shared.stop()

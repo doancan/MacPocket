@@ -1,0 +1,268 @@
+import Foundation
+import XCTest
+@testable import MacPocketApp
+import MacPocketCore
+import MacPocketTestSupport
+
+/// Answers brew with small inline JSON and records what would have run; nothing runs brew on this Mac.
+final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
+    // Guarded by `lock`.
+    private let lock = NSLock()
+    private var recordedReads: [[String]] = []
+    private var recordedChanges: [[String]] = []
+    private var held: CheckedContinuation<Void, Never>?
+    private var holding = false
+    var dependents = ""
+    var changeReplies: [BoundedProcess.Result] = []
+
+    static let info = """
+    {"formulae":[
+      {"name":"node","full_name":"node","desc":"JavaScript runtime","homepage":"https://nodejs.org/","versions":{"stable":"26.16.0"},
+       "installed":[{"version":"26.15.0","installed_on_request":true,"runtime_dependencies":[{"full_name":"abseil"}]}],
+       "linked_keg":"26.15.0","pinned":false,"outdated":true},
+      {"name":"abseil","full_name":"abseil","desc":"C++ Common Libraries","versions":{"stable":"1"},
+       "installed":[{"version":"1","installed_on_request":false,"runtime_dependencies":[]}],"linked_keg":"1","pinned":false,"outdated":false}],
+     "casks":[{"token":"example-editor","name":["Example Editor"],"version":"3.3.0","installed":"3.2.1","outdated":true}]}
+    """
+    static let outdated = """
+    {"formulae":[{"name":"node","installed_versions":["26.15.0"],"current_version":"26.16.0","pinned":false}],
+     "casks":[{"name":"example-editor","installed_versions":["3.2.1"],"current_version":"3.3.0"}]}
+    """
+    static let services = #"[{"name":"postgresql@18","status":"started","user":"me","file":"/x.plist","exit_code":0}]"#
+
+    var reads: [[String]] { lock.withLock { recordedReads } }
+    var changes: [[String]] { lock.withLock { recordedChanges } }
+
+    func hold() { lock.withLock { holding = true } }
+    var isHolding: Bool { lock.withLock { held != nil } }
+    func release() {
+        let continuation = lock.withLock {
+            holding = false
+            defer { held = nil }
+            return held
+        }
+        continuation?.resume()
+    }
+
+    /// Like a real process, a read started from a cancelled task is stopped at once.
+    func read(_ arguments: [String], timeout: TimeInterval) async throws(HomebrewCommandError) -> BoundedProcess.Result {
+        if Task.isCancelled { throw .cancelled }
+        lock.withLock { recordedReads.append(arguments) }
+        let output: String = switch arguments.first {
+        case "info": Self.info
+        case "outdated": Self.outdated
+        case "services": Self.services
+        case "--version": "Homebrew 7.0.21\n"
+        case "--prefix", "--repository": "/opt/homebrew\n"
+        case "--cache": "/tmp/brew-cache\n"
+        case "uses": lock.withLock { dependents }
+        case "doctor": "Warning: one\nsomething\n"
+        case "cleanup": "Would remove: /opt/homebrew/Cellar/node/26.14.0 (2,410 files, 98.2MB)\n==> This operation would free approximately 98.2MB of disk space.\n"
+        default: ""
+        }
+        return .init(status: arguments.first == "doctor" ? 1 : 0, output: output, errorOutput: "")
+    }
+
+    func change(_ arguments: [String], timeout: TimeInterval,
+                onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) -> BoundedProcess.Result {
+        lock.withLock { recordedChanges.append(arguments) }
+        if lock.withLock({ holding }) {
+            await withCheckedContinuation { continuation in lock.withLock { held = continuation } }
+        }
+        if Task.isCancelled { throw .cancelled }
+        onOutput("==> working\n")
+        return lock.withLock { changeReplies.isEmpty ? .init(status: 0, output: "", errorOutput: "") : changeReplies.removeFirst() }
+    }
+}
+
+@MainActor
+final class HomebrewModelTests: XCTestCase {
+    private var brew: ScriptedBrew!
+    private var busyChanges: [Bool] = []
+
+    private func makeModel(installed: Bool = true) -> HomebrewModel {
+        brew = ScriptedBrew()
+        let client = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: brew, gate: HomebrewOperationGate(), modificationDate: { _ in nil })
+        return HomebrewModel(makeClient: { installed ? client : nil }, measure: { _ in .known(1_300_000_000) },
+                             defaults: temporaryDefaults(), busy: { [weak self] in self?.busyChanges.append($0) },
+                             now: { Date(timeIntervalSince1970: 1_797_000_000) })
+    }
+
+    private func waitUntilIdle(_ model: HomebrewModel) async throws {
+        let deadline = Date().addingTimeInterval(5)
+        while model.isRunning || model.refreshing {
+            guard Date() < deadline else { return XCTFail("still running") }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    func testLoadsOncePerSession() async {
+        let model = makeModel()
+        await model.loadIfNeeded()
+        XCTAssertEqual(model.phase, .loaded)
+        XCTAssertEqual(model.inventory?.formulaCount, 2)
+        XCTAssertEqual(model.inventory?.outdated.count, 2)
+        XCTAssertEqual(model.summary?.version, "7.0.21")
+        let reads = brew.reads.count
+        await model.loadIfNeeded()
+        XCTAssertEqual(brew.reads.count, reads, "coming back to the tab reads nothing")
+        await model.load()
+        XCTAssertGreaterThan(brew.reads.count, reads, "Refresh reads again")
+    }
+
+    func testWithoutBrewTheTabSaysSo() async {
+        let model = makeModel(installed: false)
+        await model.loadIfNeeded()
+        XCTAssertEqual(model.phase, .notInstalled)
+    }
+
+    func testFiltersInstalledPackages() async {
+        let model = makeModel()
+        await model.load()
+        XCTAssertEqual(model.visiblePackages.map(\.name), ["abseil", "node"])
+        model.requestFilter = .requested
+        XCTAssertEqual(model.visiblePackages.map(\.name), ["node"])
+        model.requestFilter = .dependencies
+        XCTAssertEqual(model.visiblePackages.map(\.name), ["abseil"])
+        model.requestFilter = .all
+        model.search = "runtime"
+        XCTAssertEqual(model.visiblePackages.map(\.name), ["node"])
+        model.search = ""
+        model.kind = .cask
+        XCTAssertEqual(model.visiblePackages.map(\.title), ["Example Editor"])
+    }
+
+    func testAChangeRunsHoldsTheQuitGuardAndRefreshes() async throws {
+        let model = makeModel()
+        await model.load()
+        let readsBefore = brew.reads.count
+        model.perform(.upgrade(.init(kind: .formula, name: "node")))
+        XCTAssertTrue(model.isRunning)
+        try await waitUntilIdle(model)
+        XCTAssertEqual(brew.changes, [["upgrade", "--formula", "node"]])
+        XCTAssertEqual(model.run?.state, .succeeded)
+        XCTAssertEqual(busyChanges, [true, false])
+        XCTAssertTrue(model.log.text.contains("$ /opt/homebrew/bin/brew upgrade --formula node"))
+        XCTAssertTrue(model.log.text.contains("==> working"))
+        XCTAssertGreaterThan(brew.reads.count, readsBefore, "the lists were read again")
+    }
+
+    func testASecondChangeWaitsForTheFirst() async throws {
+        let model = makeModel()
+        await model.load()
+        brew.hold()
+        model.perform(.update)
+        while !brew.isHolding { try await Task.sleep(for: .milliseconds(10)) }
+        model.perform(.cleanup)
+        XCTAssertEqual(model.notice?.tone, .warning)
+        XCTAssertEqual(model.run?.operation, .update, "the running change stays on screen")
+        brew.release()
+        try await waitUntilIdle(model)
+        XCTAssertEqual(brew.changes, [["update"]])
+    }
+
+    func testAPasswordStepIsHandedOff() async throws {
+        let model = makeModel()
+        await model.load()
+        brew.changeReplies = [.init(status: 1, output: "sudo: a terminal is required to read the password\n", errorOutput: "")]
+        model.perform(.upgrade(.init(kind: .cask, name: "example-editor")))
+        try await waitUntilIdle(model)
+        XCTAssertEqual(model.run?.state, .needsPassword(command: "/opt/homebrew/bin/brew upgrade --cask example-editor"))
+        XCTAssertEqual(busyChanges, [true, false])
+    }
+
+    func testALockedBrewCanBeRetried() async throws {
+        let model = makeModel()
+        await model.load()
+        brew.changeReplies = [.init(status: 1, output: "Error: Another `brew update` process is already running.\n", errorOutput: "")]
+        model.perform(.update)
+        try await waitUntilIdle(model)
+        XCTAssertEqual(model.run?.state, .locked)
+        model.retry()
+        try await waitUntilIdle(model)
+        XCTAssertEqual(model.run?.state, .succeeded)
+        XCTAssertEqual(brew.changes, [["update"], ["update"]])
+    }
+
+    func testCancellingStopsTheChange() async throws {
+        let model = makeModel()
+        await model.load()
+        brew.hold()
+        model.perform(.update)
+        while !brew.isHolding { try await Task.sleep(for: .milliseconds(10)) }
+        let readsBefore = brew.reads.count
+        model.cancelRun()
+        brew.release()
+        try await waitUntilIdle(model)
+        XCTAssertEqual(busyChanges, [true, false])
+        XCTAssertEqual(model.run?.state, .cancelled)
+        XCTAssertGreaterThan(brew.reads.count, readsBefore, "what the stopped change touched is read again")
+        XCTAssertNil(model.notice, "the reads after Stop are not themselves stopped")
+        XCTAssertEqual(model.summary?.version, "7.0.21")
+        XCTAssertEqual(model.summary?.cachePath, "/tmp/brew-cache")
+    }
+
+    func testADryRunIsDroppedWhenAnotherChangeStarts() async throws {
+        let model = makeModel()
+        await model.load()
+        await model.previewCleanup()
+        XCTAssertEqual(model.cleanupPreview?.items.count, 1)
+        model.perform(.upgradeAll(greedy: false))
+        XCTAssertNil(model.cleanupPreview, "the list a cleanup confirms is never older than the last change")
+        try await waitUntilIdle(model)
+    }
+
+    func testRemovalAsksForDependentsFirst() async throws {
+        let model = makeModel()
+        await model.load()
+        let abseil = try XCTUnwrap(model.inventory?.packages.first { $0.name == "abseil" })
+        brew.dependents = "node\n"
+        await model.requestUninstall(abseil)
+        XCTAssertEqual(model.removal, .blocked(abseil, dependents: ["node"]))
+
+        let node = try XCTUnwrap(model.inventory?.packages.first { $0.name == "node" })
+        brew.dependents = ""
+        await model.requestUninstall(node)
+        XCTAssertEqual(model.removal, .confirm(node))
+        model.confirmUninstall(node)
+        try await waitUntilIdle(model)
+        XCTAssertEqual(brew.changes, [["uninstall", "--formula", "node"]])
+        XCTAssertNil(model.removal)
+    }
+
+    func testDoctorIsRememberedForTheSummary() async {
+        let defaults = temporaryDefaults()
+        brew = ScriptedBrew()
+        let client = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: brew, gate: HomebrewOperationGate(), modificationDate: { _ in nil })
+        let model = HomebrewModel(makeClient: { client }, measure: { _ in nil }, defaults: defaults, busy: { _ in },
+                                  now: { Date(timeIntervalSince1970: 1_797_000_000) })
+        await model.load()
+        await model.runDoctor()
+        XCTAssertEqual(model.doctorReport?.warnings.map(\.title), ["one"])
+        let reopened = HomebrewModel(makeClient: { client }, defaults: defaults, busy: { _ in })
+        XCTAssertEqual(reopened.lastDoctor, .init(date: Date(timeIntervalSince1970: 1_797_000_000), warningCount: 1))
+    }
+
+    func testGreedyIsOffByDefaultAndRemembered() {
+        let defaults = temporaryDefaults()
+        let model = HomebrewModel(makeClient: { nil }, defaults: defaults, busy: { _ in })
+        XCTAssertFalse(model.greedy)
+        model.greedy = true
+        XCTAssertTrue(HomebrewModel(makeClient: { nil }, defaults: defaults, busy: { _ in }).greedy)
+    }
+
+    func testTheLogKeepsOrderAndItsLimit() async throws {
+        let log = HomebrewLog()
+        let sink = log.sink
+        DispatchQueue.global().async {
+            for index in 0..<200 { sink("line \(index)\n") }
+        }
+        let deadline = Date().addingTimeInterval(5)
+        while !log.text.hasSuffix("line 199\n"), Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        let lines = log.text.split(separator: "\n")
+        XCTAssertEqual(lines.count, 200)
+        XCTAssertEqual(lines.first, "line 0")
+        log.append(String(repeating: "x", count: HomebrewLog.characterLimit + 10))
+        XCTAssertEqual(log.text.count, HomebrewLog.characterLimit)
+    }
+}
