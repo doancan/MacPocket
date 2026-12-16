@@ -104,7 +104,10 @@ final class ClipboardService: ObservableObject {
         thumbnailCache.removeAllObjects()
         // `activate` reads a saved history back only while clipboard history is on.
         guard settings.enabled, settings.saveToDisk, !historyNeedsSave else { return }
+        invalidatePendingSave()
         history = ClipboardHistory()
+        // The emptied history only stands in for the saved one; it must never be written over it.
+        historyNeedsSave = false
         memoryImages = [:]
     }
 
