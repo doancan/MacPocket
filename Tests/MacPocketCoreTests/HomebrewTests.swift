@@ -149,6 +149,16 @@ final class OutputLog: @unchecked Sendable {
         #expect(inventory.upgradable.map(\.name) == ["example-editor", "node"])
     }
 
+    /// `brew outdated` names a cask by its token, `brew info` by its full token (`owner/tap/token` for a tap's cask).
+    @Test func aTapCaskStillShowsItsUpdate() throws {
+        let installed = try HomebrewParsers.installed(Data(#"{"formulae":[],"casks":[{"token":"example-tool","full_token":"owner/tap/example-tool","installed":"1.0","version":"1.1"}]}"#.utf8))
+        let outdated = try HomebrewParsers.outdated(Data(#"{"formulae":[],"casks":[{"name":"example-tool","installed_versions":["1.0"],"current_version":"1.1"}]}"#.utf8))
+        let inventory = HomebrewInventory(packages: installed, outdated: outdated, services: [])
+        let package = try #require(installed.first)
+        #expect(package.name == "owner/tap/example-tool")
+        #expect(inventory.outdatedItem(for: package)?.latestVersion == "1.1")
+    }
+
     @Test func readsServicesLeniently() throws {
         let real = try HomebrewParsers.services(HomebrewFixtures.data("services-list.json"))
         #expect(real.map(\.name) == ["postgresql@18"])

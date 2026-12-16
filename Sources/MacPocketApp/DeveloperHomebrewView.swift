@@ -564,7 +564,6 @@ private struct HomebrewInstalledSection: View {
     var body: some View {
         let visible = model.visiblePackages
         let running = model.isRunning
-        let outdatedNames = Set(model.inventory?.outdated.map(\.id) ?? [])
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             controls
             if case .checking(let package) = model.removal {
@@ -578,7 +577,7 @@ private struct HomebrewInstalledSection: View {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(visible.enumerated()), id: \.element.id) { index, package in
                             if index > 0 { Divider() }
-                            HomebrewPackageRow(package: package, hasUpdate: outdatedNames.contains(package.id), disabled: running, model: model)
+                            HomebrewPackageRow(package: package, hasUpdate: model.inventory?.outdatedItem(for: package) != nil, disabled: running, model: model)
                         }
                     }
                     .padding(.horizontal, PocketSpacing.l)

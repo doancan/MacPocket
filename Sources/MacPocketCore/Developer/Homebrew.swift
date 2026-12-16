@@ -162,6 +162,13 @@ public struct HomebrewInventory: Equatable, Sendable {
     /// What Upgrade All upgrades: pinned packages are left alone.
     public var upgradable: [HomebrewOutdatedItem] { outdated.filter { !$0.pinned } }
 
+    /// The newer version of an installed package, if there is one. `brew outdated` names a cask by its token,
+    /// `brew info` by its full token, which carries the tap (`owner/tap/token`) for a cask from a third-party tap.
+    public func outdatedItem(for package: HomebrewPackage) -> HomebrewOutdatedItem? {
+        let token = package.kind == .cask ? package.name.split(separator: "/").last.map(String.init) : nil
+        return outdated.first { $0.kind == package.kind && ($0.name == package.name || $0.name == token) }
+    }
+
     /// Installed formulae that need `name` at run time, directly or through another, from the JSON already read.
     /// Shown in a package's details; removal asks brew itself at the moment it acts.
     public func dependents(of name: String) -> [String] {
