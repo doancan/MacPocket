@@ -38,6 +38,8 @@ struct TrackpadView: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: PocketSpacing.l) {
+                    // Belongs to the Fare Kaydırma ve İmleç module, so it shows whatever this page's module does.
+                    ScrollDirectionCard()
                     if !runtime.available.contains(.trackpad) {
                         PocketModuleOffCard(module: .trackpad)
                     } else {

@@ -1,3 +1,4 @@
+import AppKit
 import MacPocketCore
 import XCTest
 @testable import MacPocketApp
@@ -66,5 +67,169 @@ final class MouseScrollServiceTests: XCTestCase {
         XCTAssertNotNil(service.failure)
         service.stopForModule()
         XCTAssertNil(service.failure)
+    }
+
+    func testAChosenDirectionRunsTheTapWithoutTheWheelSettings() {
+        let fixture = Fixture()
+        fixture.trusted = true
+        let defaults = temporaryDefaults()
+        let service = MouseScrollService(defaults: defaults, isTrusted: { fixture.trusted },
+                                         tapInstaller: { _ in fixture.installs += 1; return true }, systemNatural: { true })
+        service.start()
+        defer { service.stopForModule() }
+        XCTAssertEqual(fixture.installs, 0, "following macOS needs no tap")
+        service.settings.mouseDirection = .standard
+        XCTAssertFalse(service.settings.enabled)
+        XCTAssertEqual(fixture.installs, 1)
+        service.settings.mouseDirection = nil
+        service.configureTap()
+        XCTAssertEqual(fixture.installs, 1, "back to macOS's setting wants no tap")
+    }
+
+    func testAStoppedModuleWantsNoTap() {
+        let fixture = Fixture()
+        fixture.trusted = true
+        let defaults = temporaryDefaults()
+        var settings = MouseScrollSettings()
+        settings.trackpadDirection = .standard
+        settings.save(to: defaults)
+        let service = MouseScrollService(defaults: defaults, isTrusted: { fixture.trusted },
+                                         tapInstaller: { _ in fixture.installs += 1; return true }, systemNatural: { true })
+        service.start()
+        XCTAssertEqual(fixture.installs, 1)
+        service.stopForModule()
+        service.configureTap()
+        XCTAssertEqual(fixture.installs, 1, "nothing of the direction outlives the module")
+    }
+}
+
+/// The reversal is checked on events built in memory and read back the way apps read them; nothing is posted.
+final class ScrollEventReversalTests: XCTestCase {
+    private func event(vertical: Int32, horizontal: Int32, continuous: Bool) throws -> CGEvent {
+        let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: continuous ? .pixel : .line, wheelCount: 2,
+                                          wheel1: vertical, wheel2: horizontal, wheel3: 0))
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: continuous ? 1 : 0)
+        return event
+    }
+
+    func testEveryDeltaAppsReadIsNegatedOnBothAxes() throws {
+        for continuous in [true, false] {
+            let original = try event(vertical: 7, horizontal: -3, continuous: continuous)
+            let reversed = try XCTUnwrap(original.copy())
+            MouseScrollService.reverse(reversed)
+            for field in [CGEventField.scrollWheelEventDeltaAxis1, .scrollWheelEventDeltaAxis2, .scrollWheelEventPointDeltaAxis1, .scrollWheelEventPointDeltaAxis2] {
+                XCTAssertEqual(reversed.getIntegerValueField(field), -original.getIntegerValueField(field), "\(field) continuous \(continuous)")
+            }
+            for field in [CGEventField.scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis2] {
+                XCTAssertEqual(reversed.getDoubleValueField(field), -original.getDoubleValueField(field), "\(field) continuous \(continuous)")
+            }
+            let before = try XCTUnwrap(NSEvent(cgEvent: original)), after = try XCTUnwrap(NSEvent(cgEvent: reversed))
+            XCTAssertEqual(after.scrollingDeltaY, -before.scrollingDeltaY)
+            XCTAssertEqual(after.scrollingDeltaX, -before.scrollingDeltaX)
+            XCTAssertEqual(after.deltaY, -before.deltaY)
+            XCTAssertNotEqual(after.isDirectionInvertedFromDevice, before.isDirectionInvertedFromDevice,
+                              "apps that undo natural scrolling for their own controls see the new direction")
+        }
+    }
+
+    func testAWheelRewriteKnowsWhichAxesItTurned() {
+        XCTAssertTrue(MouseScrollService.opposite(-3, 1))
+        XCTAssertTrue(MouseScrollService.opposite(3, -1))
+        XCTAssertFalse(MouseScrollService.opposite(3, 1))
+        XCTAssertFalse(MouseScrollService.opposite(0, 1), "an axis the rewrite emptied is not turned")
+        XCTAssertFalse(MouseScrollService.opposite(3, 0), "⇧ moving a notch sideways is not a turn")
+    }
+
+    func testPhasesAreLeftAsTheyWere() throws {
+        let original = try event(vertical: 4, horizontal: 0, continuous: true)
+        original.setIntegerValueField(.scrollWheelEventScrollPhase, value: 2)
+        original.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 0)
+        MouseScrollService.reverse(original)
+        XCTAssertEqual(original.getIntegerValueField(.scrollWheelEventScrollPhase), 2)
+        XCTAssertEqual(original.getIntegerValueField(.scrollWheelEventMomentumPhase), 0)
+    }
+
+    func testReversingTwiceRestoresTheEvent() throws {
+        let original = try event(vertical: 5, horizontal: 2, continuous: true)
+        let twice = try XCTUnwrap(original.copy())
+        MouseScrollService.reverse(twice)
+        MouseScrollService.reverse(twice)
+        let before = try XCTUnwrap(NSEvent(cgEvent: original)), after = try XCTUnwrap(NSEvent(cgEvent: twice))
+        XCTAssertEqual(after.scrollingDeltaY, before.scrollingDeltaY)
+        XCTAssertEqual(after.isDirectionInvertedFromDevice, before.isDirectionInvertedFromDevice)
+    }
+
+    func testAnEventPostedByAnAppHasNoSender() throws {
+        XCTAssertEqual(PointerSenderDirectory(access: HIDEventAccess()).origin(of: try event(vertical: 1, horizontal: 0, continuous: true)),
+                       HIDEventAccess().readsSender ? .posted : .unreadable)
+    }
+}
+
+/// The tap thread's handler, fed events built in memory with a made-up origin; nothing is posted, no tap is created.
+final class MouseScrollTapHandlerTests: XCTestCase {
+    private final class Box: @unchecked Sendable {
+        var origin: PointerEventOrigin = .trackpad
+        var wheels = 0
+        var keepWheel = true
+    }
+
+    private func handler(_ box: Box, trackpad: ScrollDirection? = .standard, mouse: ScrollDirection? = nil,
+                         frontmost: String? = nil, excluded: [String] = []) -> MouseScrollTapHandler {
+        let handler = MouseScrollTapHandler(origin: { _ in box.origin }) { _ in box.wheels += 1; return box.keepWheel }
+        var settings = MouseScrollSettings()
+        settings.trackpadDirection = trackpad
+        settings.mouseDirection = mouse
+        settings.excludedBundleIDs = excluded
+        handler.publish(.init(settings: settings, frontmost: frontmost))
+        return handler
+    }
+
+    /// A continuous event as macOS delivers it with natural scrolling on.
+    private func scroll(_ delta: Int32, scroll: Int64 = 0, momentum: Int64 = 0, continuous: Bool = true) throws -> CGEvent {
+        let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: continuous ? .pixel : .line, wheelCount: 1,
+                                          wheel1: delta, wheel2: 0, wheel3: 0))
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: continuous ? 1 : 0)
+        event.setIntegerValueField(.scrollWheelEventScrollPhase, value: scroll)
+        event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
+        if let flag = MouseScrollService.invertedFromDeviceField { event.setIntegerValueField(flag, value: 1) }
+        return event
+    }
+
+    private func delta(_ event: CGEvent?) throws -> Int64 { try XCTUnwrap(event).getIntegerValueField(.scrollWheelEventPointDeltaAxis1) }
+
+    func testATrackpadGestureIsTurnedOnTheTapThreadThroughItsMomentum() throws {
+        let box = Box()
+        let handler = handler(box)
+        XCTAssertLessThan(try delta(handler.handle(.scrollWheel, try scroll(5, scroll: 1), proxy: nil)), 0)
+        // The choice changes in the middle of the glide; the gesture keeps its decision.
+        handler.publish(.init(settings: MouseScrollSettings(), frontmost: nil))
+        XCTAssertLessThan(try delta(handler.handle(.scrollWheel, try scroll(5, momentum: 2), proxy: nil)), 0)
+        XCTAssertGreaterThan(try delta(handler.handle(.scrollWheel, try scroll(5, scroll: 1), proxy: nil)), 0, "the next touch follows macOS")
+        XCTAssertEqual(box.wheels, 0, "continuous scrolling never waits for the main thread")
+    }
+
+    func testMagicMouseFollowsTheMouseChoice() throws {
+        let box = Box()
+        box.origin = .mouse
+        let handler = handler(box, trackpad: nil, mouse: .natural)
+        XCTAssertGreaterThan(try delta(handler.handle(.scrollWheel, try scroll(5, scroll: 1), proxy: nil)), 0, "already natural")
+    }
+
+    func testAnExcludedAppKeepsMacOSDirection() throws {
+        let box = Box()
+        let handler = handler(box, frontmost: "com.example.game", excluded: ["com.example.game"])
+        XCTAssertGreaterThan(try delta(handler.handle(.scrollWheel, try scroll(5, scroll: 1), proxy: nil)), 0)
+    }
+
+    func testNotchesGoToTheMainActorPathAndMarkedGlidesPass() throws {
+        let box = Box()
+        box.keepWheel = false
+        let handler = handler(box)
+        XCTAssertNil(handler.handle(.scrollWheel, try scroll(1, continuous: false), proxy: nil), "the wheel path may drop a notch for a glide")
+        XCTAssertEqual(box.wheels, 1)
+        let glide = try scroll(3, continuous: false)
+        glide.setIntegerValueField(.eventSourceUserData, value: MouseScrollService.marker)
+        XCTAssertNotNil(handler.handle(.scrollWheel, glide, proxy: nil))
+        XCTAssertEqual(box.wheels, 1)
     }
 }

@@ -13,8 +13,11 @@ final class InputToolsRenderTests: XCTestCase {
         PageRenderHarness.withPlainChrome(self)
         let buttons = MouseButtonService.shared, scroll = MouseScrollService.shared
         let pointer = MousePointerService.shared, trackpad = TrackpadGestureService.shared
+        let filter = MouseClickFilterService.shared
         let saved = (buttons.settings, scroll.settings, pointer.settings, trackpad.settings)
+        let savedFilter = filter.settings
         addTeardownBlock { @MainActor in
+            filter.settings = savedFilter
             buttons.settings = saved.0
             scroll.settings = saved.1
             pointer.settings = saved.2
@@ -24,7 +27,10 @@ final class InputToolsRenderTests: XCTestCase {
                         PageRenderHarness.Variant(name: "dark", width: 900, height: 1_100, dark: true)]
         for enabled in [false, true] {
             buttons.settings.enabled = enabled
+            filter.settings.enabled = enabled
             scroll.settings.enabled = enabled
+            scroll.settings.trackpadDirection = enabled ? .natural : nil
+            scroll.settings.mouseDirection = enabled ? .standard : nil
             pointer.settings.enabled = enabled
             trackpad.settings.enabled = enabled
             let state = enabled ? "on" : "off"

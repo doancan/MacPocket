@@ -3,7 +3,8 @@ import MacPocketCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Tab content of Fare → Kaydırma; the page supplies the heading, the scroll view and the module, permission and
+/// Tab content of Fare → Kaydırma: the scroll direction of each device first, then the wheel's own settings. The
+/// page supplies the heading, the scroll view and the module, permission and
 /// device states.
 struct MouseScrollView: View {
     @ObservedObject private var service = MouseScrollService.shared
@@ -11,35 +12,18 @@ struct MouseScrollView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
+            ScrollDirectionCard()
             PocketFeatureSwitchCard(title: "Kaydırma ayarlarını kullan",
                                     detail: "Farenin tekerleğini trackpad’den bağımsız ayarla. Trackpad ve Magic Mouse etkilenmez.",
                                     isOn: $service.settings.enabled)
-            if let failure = service.failure {
-                VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                    PocketMessage(failure, tone: .warning)
-                    Button("Yeniden Dene") { service.retry() }
-                }
-            }
             Group {
-                direction
                 speed
                 modifiers
-                exclusions
             }
             .disabled(!service.settings.enabled)
+            // Applies to the scroll direction too, so it stays editable with the wheel settings off.
+            exclusions
         }
-    }
-
-    private var direction: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Yön", icon: "arrow.up.arrow.down")
-            Toggle("Dikey kaydırmayı ters çevir", isOn: $service.settings.reverseVertical)
-            Toggle("Yatay kaydırmayı ters çevir", isOn: $service.settings.reverseHorizontal)
-            Text("Trackpad’de doğal kaydırmayı açık bırakıp farede klasik yönü kullanabilirsin.")
-                .font(.subheadline).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pocketCard()
     }
 
     private var speed: some View {
@@ -47,6 +31,7 @@ struct MouseScrollView: View {
             PocketSectionHeader("Hız", icon: "speedometer")
             speedRow("Dikey hız", value: $service.settings.verticalSpeed)
             speedRow("Yatay hız", value: $service.settings.horizontalSpeed)
+            Toggle("Yatay kaydırmayı ters çevir", isOn: $service.settings.reverseHorizontal)
             Divider()
             Toggle("Doğrusal kaydırma (hızlı çevirince hızlanmasın)", isOn: $service.settings.linear)
             Stepper(value: $service.settings.linesPerNotch, in: MouseScrollSettings.linesRange) {
@@ -125,7 +110,7 @@ struct MouseScrollView: View {
                 }
             }
             Button { addExcluded() } label: { Label("Uygulama Ekle…", systemImage: "plus") }
-            Text("Örneğin kendi kaydırma ayarı olan oyunlar ve tasarım uygulamaları.").font(.subheadline).foregroundStyle(.secondary)
+            Text("Bu uygulamalarda kaydırma yönü ve tekerlek ayarları uygulanmaz; örneğin kendi kaydırma ayarı olan oyunlar ve tasarım uygulamaları.").font(.subheadline).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pocketCard()

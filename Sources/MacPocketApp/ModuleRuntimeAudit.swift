@@ -274,6 +274,7 @@ enum ModuleRuntimeAudit {
             "screenshot": ScreenshotService.shared.moduleDiagnosticResources,
             "bluetooth": BluetoothBatteryService.shared.moduleDiagnosticResources,
             "mouseButtons": MouseButtonService.shared.moduleDiagnosticResources,
+            "mouseClickFilter": MouseClickFilterService.shared.moduleDiagnosticResources,
             "mouse": MouseScrollService.shared.moduleDiagnosticResources,
             "mousePointer": MousePointerService.shared.moduleDiagnosticResources,
             "trackpad": TrackpadGestureService.shared.moduleDiagnosticResources,

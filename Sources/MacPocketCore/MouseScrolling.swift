@@ -1,10 +1,15 @@
 import Foundation
 
-/// Mouse-wheel behaviour, applied only to notched wheels: trackpads and Magic Mouse send continuous events
-/// and are never touched, so the system's natural scrolling keeps working for them.
+/// Scrolling settings. The scroll direction of trackpads and mice is chosen apart from everything else and works
+/// without `enabled` (ADR 0023). The rest is mouse-wheel behaviour behind `enabled`, applied only to notched
+/// wheels: trackpads and Magic Mouse send continuous events and are never touched by it.
 public struct MouseScrollSettings: Codable, Equatable, Sendable {
+    /// Scroll direction of trackpads; nil follows macOS's setting.
+    public var trackpadDirection: ScrollDirection?
+    /// Scroll direction of mice, Magic Mouse included; nil follows macOS's setting.
+    public var mouseDirection: ScrollDirection?
     public var enabled = false
-    public var reverseVertical = false
+    /// Turns a wheel's horizontal scrolling around, on top of the mouse's direction.
     public var reverseHorizontal = false
     /// Every notch scrolls the same distance, however fast the wheel spins.
     public var linear = true
@@ -31,8 +36,18 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable {
 
     public init() {}
 
+    public func direction(for device: ScrollDevice) -> ScrollDirection? {
+        switch device {
+        case .trackpad: trackpadDirection
+        case .mouse: mouseDirection
+        }
+    }
+
+    /// Whether any device's direction differs from macOS's choice, so the event tap is needed for direction alone.
+    public var choosesDirection: Bool { trackpadDirection != nil || mouseDirection != nil }
+
     private enum CodingKeys: String, CodingKey {
-        case enabled, reverseVertical, reverseHorizontal, linear, linesPerNotch, smooth, smoothDurationMilliseconds
+        case trackpadDirection, mouseDirection, enabled, reverseHorizontal, linear, linesPerNotch, smooth, smoothDurationMilliseconds
         case verticalSpeed, horizontalSpeed, optionMultiplier, shiftScrollsHorizontally, excludedBundleIDs
         /// One speed for both axes, saved before each axis had its own.
         case speed
@@ -42,8 +57,10 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = Self()
+        // An unknown direction (saved by a newer version) follows macOS rather than failing the whole decode.
+        trackpadDirection = (try? container.decodeIfPresent(ScrollDirection.self, forKey: .trackpadDirection)) ?? nil
+        mouseDirection = (try? container.decodeIfPresent(ScrollDirection.self, forKey: .mouseDirection)) ?? nil
         enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? defaults.enabled
-        reverseVertical = try container.decodeIfPresent(Bool.self, forKey: .reverseVertical) ?? defaults.reverseVertical
         reverseHorizontal = try container.decodeIfPresent(Bool.self, forKey: .reverseHorizontal) ?? defaults.reverseHorizontal
         linear = try container.decodeIfPresent(Bool.self, forKey: .linear) ?? defaults.linear
         linesPerNotch = try container.decodeIfPresent(Int.self, forKey: .linesPerNotch) ?? defaults.linesPerNotch
@@ -59,8 +76,9 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(trackpadDirection, forKey: .trackpadDirection)
+        try container.encodeIfPresent(mouseDirection, forKey: .mouseDirection)
         try container.encode(enabled, forKey: .enabled)
-        try container.encode(reverseVertical, forKey: .reverseVertical)
         try container.encode(reverseHorizontal, forKey: .reverseHorizontal)
         try container.encode(linear, forKey: .linear)
         try container.encode(linesPerNotch, forKey: .linesPerNotch)
@@ -73,9 +91,16 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable {
         try container.encode(excludedBundleIDs, forKey: .excludedBundleIDs)
     }
 
-    public static func load(from defaults: UserDefaults) -> MouseScrollSettings {
+    /// `systemNatural` is macOS's direction setting, read from `defaults` when not given; only settings saved
+    /// before each device had its own direction need it, and they are saved back in the new form once.
+    public static func load(from defaults: UserDefaults, systemNatural: Bool? = nil) -> MouseScrollSettings {
         guard let data = defaults.data(forKey: storageKey),
               var settings = try? JSONDecoder().decode(MouseScrollSettings.self, from: data) else { return MouseScrollSettings() }
+        if let legacy = try? JSONDecoder().decode(LegacyDirection.self, from: data), let reverseVertical = legacy.reverseVertical {
+            settings = settings.migratingLegacyDirection(reverseVertical: reverseVertical,
+                                                         systemNatural: systemNatural ?? SystemScrollDirection.isNatural(in: defaults))
+            settings.save(to: defaults)
+        }
         settings.linesPerNotch = min(max(settings.linesPerNotch, linesRange.lowerBound), linesRange.upperBound)
         settings.verticalSpeed = clampedSpeed(settings.verticalSpeed)
         settings.horizontalSpeed = clampedSpeed(settings.horizontalSpeed)
@@ -86,6 +111,22 @@ public struct MouseScrollSettings: Codable, Equatable, Sendable {
 
     public func save(to defaults: UserDefaults) {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.storageKey) }
+    }
+
+    /// The vertical reversal saved before each device had its own direction.
+    private struct LegacyDirection: Decodable {
+        var reverseVertical: Bool?
+    }
+
+    /// The old switch turned a wheel's vertical scrolling against macOS's direction, and only while the wheel
+    /// settings were on. The mouse now gets the opposite of macOS's direction for good; since a direction turns both
+    /// axes, the horizontal reversal is turned around too, so a wheel scrolls exactly as before on both axes.
+    func migratingLegacyDirection(reverseVertical: Bool, systemNatural: Bool) -> MouseScrollSettings {
+        guard reverseVertical, enabled, mouseDirection == nil else { return self }
+        var migrated = self
+        migrated.mouseDirection = ScrollDirection(natural: systemNatural).opposite
+        migrated.reverseHorizontal.toggle()
+        return migrated
     }
 
     static func clampedSpeed(_ speed: Double) -> Double {
@@ -130,7 +171,7 @@ public enum MouseScrollTransform {
             let magnitude = settings.linear ? Double(min(10, max(1, settings.linesPerNotch))) : abs(Double(delta))
             return sign * min(maximumLines, magnitude * MouseScrollSettings.clampedSpeed(speed) * boost)
         }
-        let lines = (adjust(rawVertical, reversed: settings.reverseVertical, speed: settings.verticalSpeed),
+        let lines = (adjust(rawVertical, reversed: false, speed: settings.verticalSpeed),
                      adjust(rawHorizontal, reversed: settings.reverseHorizontal, speed: settings.horizontalSpeed))
         if settings.smooth {
             return .glide(vertical: lines.0 * MouseScrollSettings.pointsPerLine, horizontal: lines.1 * MouseScrollSettings.pointsPerLine)

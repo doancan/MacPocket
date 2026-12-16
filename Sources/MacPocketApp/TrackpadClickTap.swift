@@ -245,7 +245,9 @@ final class TrackpadEventTap: TrackpadEventTapping, @unchecked Sendable {
     static func mask(_ types: [UInt32]) -> CGEventMask { types.reduce(CGEventMask(0)) { $0 | CGEventMask(1) << CGEventMask($1) } }
 
     /// Nil when the system refuses the tap (Accessibility not granted, or revoked meanwhile).
-    static func start(handler: any TrackpadTapHandling, events: CGEventMask, name: String) -> TrackpadEventTap? {
+    /// `location` is the session by default; the HID level runs ahead of every session tap.
+    static func start(handler: any TrackpadTapHandling, events: CGEventMask, name: String,
+                      location: CGEventTapLocation = .cgSessionEventTap) -> TrackpadEventTap? {
         let callback: CGEventTapCallBack = { proxy, type, event, context in
             guard let context else { return Unmanaged.passUnretained(event) }
             let handler = Unmanaged<Context>.fromOpaque(context).takeUnretainedValue().handler
@@ -256,7 +258,7 @@ final class TrackpadEventTap: TrackpadEventTapping, @unchecked Sendable {
             return handler.handle(type, event, proxy: proxy).map { Unmanaged.passUnretained($0) }
         }
         let context = Context(handler)
-        guard let created = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: events,
+        guard let created = CGEvent.tapCreate(tap: location, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: events,
                                               callback: callback, userInfo: Unmanaged.passUnretained(context).toOpaque()) else { return nil }
         guard let source = CFMachPortCreateRunLoopSource(nil, created, 0) else {
             CFMachPortInvalidate(created)

@@ -38,6 +38,7 @@ struct MouseButtonsView: View {
                 exclusions
             }
             .disabled(!service.settings.enabled)
+            MouseClickFilterCard()
         }
         .onChange(of: service.settings) { SettingsUndo.mouseButtons.settingsChanged(service, undoManager: undoManager) }
         .onDisappear {
