@@ -130,6 +130,7 @@ private struct HomebrewAutoUpdateRecordRow: View {
             if let problem = record.problem { Text(verbatim: problem) }
         } icon: {
             Image(systemName: record.failureCount > 0 ? "exclamationmark.triangle" : record.upgradedCount > 0 ? "checkmark.circle" : "info.circle")
+                .foregroundStyle(record.failureCount > 0 ? Color.orange : record.upgradedCount > 0 ? Color.green : Color.secondary)
         }
         .textSelection(.enabled)
         .accessibilityElement(children: .combine)

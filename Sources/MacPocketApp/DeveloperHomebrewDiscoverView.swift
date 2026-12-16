@@ -109,10 +109,17 @@ private struct HomebrewLookupPane: View {
                 Text(verbatim: message)
             } actions: {
                 Button("Yeniden Dene") { model.showDetails(id) }
+                closeButton
             }
         case .loaded(let package)?:
             details(package)
         }
+    }
+
+    private var closeButton: some View {
+        Button("Kapat") { model.closeDetails() }
+            .keyboardShortcut(.cancelAction)
+            .help("Ayrıntıları kapat")
     }
 
     private func details(_ package: HomebrewPackage) -> some View {
@@ -161,6 +168,7 @@ private struct HomebrewLookupPane: View {
     @ViewBuilder private func actions(_ package: HomebrewPackage, installed: Bool) -> some View {
         if installed {
             LabeledContent("Kurulu") {
+                closeButton
                 Button("Kurulu’da Göster") {
                     model.kind = package.kind
                     model.requestFilter = .all
@@ -170,6 +178,7 @@ private struct HomebrewLookupPane: View {
             }
         } else {
             LabeledContent {
+                closeButton
                 Button("Kur") { model.install(package.id) }
                     .buttonStyle(.borderedProminent)
                     .disabled(model.changesBlocked || package.disabled)

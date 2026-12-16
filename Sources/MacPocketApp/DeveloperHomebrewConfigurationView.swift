@@ -7,6 +7,8 @@ import SwiftUI
 /// `brew.env`, after they saw the file and the exact line; shell start-up files are never edited, only offered to copy.
 struct HomebrewConfigurationSection: View {
     @Bindable var model: HomebrewModel
+    /// The tap the removal alert names; kept while the alert closes, when the model's candidate is already gone.
+    @State private var untapTitle = ""
 
     var body: some View {
         Group {
@@ -29,6 +31,7 @@ struct HomebrewConfigurationSection: View {
             }
         }
         .task { if model.configuration == nil { await model.loadConfiguration() } }
+        .onChange(of: model.untapCandidate) { _, name in if let name { untapTitle = name } }
         .alert(Text("Homebrew ayarı değişsin mi?"), isPresented: Binding(
             get: { model.environmentEdit != nil }, set: { if !$0 { model.environmentEdit = nil } }), presenting: model.environmentEdit) { edit in
             Button("Dosyaya Yaz") { Task { await model.confirmEnvironmentEdit(edit) } }
@@ -42,11 +45,11 @@ struct HomebrewConfigurationSection: View {
         } message: { edit in
             Text(HomebrewEnvironmentEditText.message(edit))
         }
-        .alert(Text("\(model.untapCandidate ?? "") deposu kaldırılsın mı?"), isPresented: Binding(
-            get: { model.untapCandidate != nil }, set: { if !$0 { model.untapCandidate = nil } })) {
-            Button("Kaldır", role: .destructive) { if let name = model.untapCandidate { model.confirmUntap(name) } }
+        .alert(Text("\(untapTitle) deposu kaldırılsın mı?"), isPresented: Binding(
+            get: { model.untapCandidate != nil }, set: { if !$0 { model.untapCandidate = nil } }), presenting: model.untapCandidate) { name in
+            Button("Kaldır", role: .destructive) { model.confirmUntap(name) }
             Button("Vazgeç", role: .cancel) { model.untapCandidate = nil }
-        } message: {
+        } message: { _ in
             Text("Bu depodan kurulu bir paket varsa kaldırma yapılmaz. Depoyu yeniden eklemek için adını yeniden yazman yeterli.")
         }
     }

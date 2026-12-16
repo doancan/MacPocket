@@ -344,8 +344,10 @@ private struct HomebrewOutdatedRow: View {
 /// Marks a package chosen for automatic updates.
 struct HomebrewAutomaticBadge: View {
     var body: some View {
-        PocketStatusBadge(text: "Otomatik", systemImage: "arrow.triangle.2.circlepath", tone: .accent)
+        Image(systemName: "arrow.triangle.2.circlepath")
+            .foregroundStyle(.secondary)
             .help("Otomatik güncelleme için seçili")
+            .accessibilityLabel("Otomatik güncelleme için seçili")
     }
 }
 
