@@ -137,7 +137,7 @@ self_test() {
 <plist version="1.0"><dict>
 <key>CFBundleShortVersionString</key><string>1.1.0</string>
 <key>CFBundleVersion</key><string>18</string>
-<key>LSMinimumSystemVersion</key><string>27.0</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
 </dict></plist>
 PLIST
         local body='# Changelog\n\nintro\n\n## Unreleased\n%s\n## 1.1.0 — November 30, 2026\n\n### Features\n- **Page:** First.\n'

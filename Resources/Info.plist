@@ -30,7 +30,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
-	<string>27.0</string>
+	<string>26.0</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>MacPocket, hızlı işlemler için Finder ve System Events’i, SSH bağlantılarını açmak için seçtiğiniz terminali kontrol eder.</string>
 	<key>NSAudioCaptureUsageDescription</key>

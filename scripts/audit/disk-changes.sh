@@ -4,7 +4,7 @@ macpocket_root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$macpocket_root"
 macpocket_app="$macpocket_root/.build/disk-events-performance/DiskChangeAudit.app"
 mkdir -p "$macpocket_app/Contents/MacOS"
-xcrun swiftc -O -swift-version 6 -target "$(uname -m)-apple-macos27.0" -parse-as-library Sources/MacPocketApp/DiskChangeObservation.swift scripts/audit/disk-change-smoke.swift -o "$macpocket_app/Contents/MacOS/DiskChangeAudit"
+xcrun swiftc -O -swift-version 6 -target "$(uname -m)-apple-macos26.0" -parse-as-library Sources/MacPocketApp/DiskChangeObservation.swift scripts/audit/disk-change-smoke.swift -o "$macpocket_app/Contents/MacOS/DiskChangeAudit"
 python3 - "$macpocket_app/Contents/Info.plist" <<'PY'
 import plistlib, sys
 with open(sys.argv[1], 'wb') as file:

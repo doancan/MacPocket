@@ -430,7 +430,7 @@ def localized_date(date_text, lang):
 
 
 def minimum_macos(plist_path=INFO_PLIST):
-    """The major version of LSMinimumSystemVersion ("27.0" -> "27")."""
+    """The major version of LSMinimumSystemVersion ("26.0" -> "26")."""
     with open(plist_path, "rb") as handle:
         return str(plistlib.load(handle)["LSMinimumSystemVersion"]).split(".")[0]
 

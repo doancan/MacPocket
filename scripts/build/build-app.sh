@@ -110,7 +110,7 @@ if ls "$macpocket_intents_objects"/*.swiftconstvalues >/dev/null 2>&1; then
     xcrun appintentsmetadataprocessor --output "$macpocket_app_dir/Contents/Resources" \
         --toolchain-dir "$(dirname "$(dirname "$(dirname "$(xcrun --find swiftc)")")")" --module-name MacPocketApp \
         --sdk-root "$(xcrun --show-sdk-path)" --xcode-version "$(xcodebuild -version | awk '/Build version/ {print $3}')" \
-        --platform-family macOS --deployment-target 27.0 --target-triple arm64-apple-macos27.0 \
+        --platform-family macOS --deployment-target 26.0 --target-triple arm64-apple-macos26.0 \
         --source-file-list "$macpocket_intents_work/sources.txt" --swift-const-vals-list "$macpocket_intents_work/consts.txt" \
         --metadata-file-list "$macpocket_intents_work/none.txt" --static-metadata-file-list "$macpocket_intents_work/none.txt" --force >&2
     rm -rf "$macpocket_intents_work"

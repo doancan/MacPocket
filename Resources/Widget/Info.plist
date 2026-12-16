@@ -9,7 +9,7 @@
   <key>CFBundleName</key><string>Sistem Verisi</string>
   <key>CFBundleDisplayName</key><string>Sistem Verisi</string>
   <key>CFBundlePackageType</key><string>XPC!</string>
-  <key>LSMinimumSystemVersion</key><string>27.0</string>
+  <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>NSExtension</key>
   <dict>
     <key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string>
