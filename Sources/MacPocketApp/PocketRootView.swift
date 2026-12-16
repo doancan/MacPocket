@@ -302,6 +302,9 @@ private struct PocketSidebarSettingsButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .contextMenu {
+            Button("Modülleri Yönet…") { PocketModuleRuntime.shared.showInSettings() }
+        }
         .help("MacPocket ayarlarını aç (⌘,)")
     }
 }
@@ -391,6 +394,7 @@ struct PocketCommands: Commands {
             if modules.available.contains(.aiUsage) {
                 Button("AI Kullanımı…") { openWindow(id: "ai-usage"); NSApp.activate(ignoringOtherApps: true) }
             }
+            Button("Modülleri Yönet…") { PocketModuleRuntime.shared.showInSettings() }
             Button("Kurulum Sihirbazı…") { openWindow(id: "onboarding"); NSApp.activate(ignoringOtherApps: true) }
         }
         CommandGroup(after: .textEditing) {

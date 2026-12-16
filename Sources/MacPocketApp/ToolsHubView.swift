@@ -59,6 +59,11 @@ struct ToolsHubView: View {
                 .frame(maxWidth: 320)
                 .accessibilityLabel("Araç ara")
             Spacer(minLength: 0)
+            // Tools of modules that are off are not listed; this is the way back to them.
+            Button { PocketModuleRuntime.shared.showInSettings() } label: {
+                Label("Modülleri Yönet", systemImage: "square.grid.2x2")
+            }
+            .help("Ayarlar › Modüller: kullanmadığın araçları kapat, kapattıklarını geri aç")
             Toggle(isOn: $favoritesOnly) {
                 Label("Favoriler", systemImage: favoritesOnly ? "star.fill" : "star")
             }

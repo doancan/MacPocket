@@ -592,5 +592,10 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>Sınıra ulaşıldı: %lld kısayol eklenmedi.</string>
 	</dict>
+	<key>%@ uygulandı; %lld modül kapandı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@ uygulandı; %lld modül kapandı.</string>
+	</dict>
 </dict>
 </plist>

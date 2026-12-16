@@ -140,6 +140,23 @@ final class PocketModuleRuntime: ObservableObject {
         }
     }
 
+    /// Switches the modules on and off to match `target` (a preset, or the set before one to undo it). Returns what
+    /// actually changed; a busy module stays on and its message is shown.
+    @discardableResult
+    func apply(_ target: Set<PocketModule>) -> PocketModuleChange {
+        guard !shuttingDown else { return PocketModuleChange(from: available, to: available) }
+        let before = available
+        let change = PocketModuleChange(from: before, to: target)
+        var refused: PocketModule?
+        for module in change.turningOn { lifecycle?.setAvailable(module, true) }
+        for module in change.turningOff where lifecycle?.setAvailable(module, false) == false {
+            refused = refused ?? module
+        }
+        message = refused.map(Self.busyMessage)
+        refreshAvailability()
+        return PocketModuleChange(from: before, to: available)
+    }
+
     /// Whether the module's services were started (and not stopped since); false before launch reconciles.
     func isRunning(_ module: PocketModule) -> Bool { lifecycle?.running.contains(module) == true }
 
@@ -189,46 +206,6 @@ final class PocketModuleRuntime: ObservableObject {
         shuttingDown = true
         observer = nil
         lifecycle?.stopAll()
-    }
-}
-
-struct PocketModuleSettings: View {
-    @ObservedObject private var runtime = PocketModuleRuntime.shared
-    @State private var search = ""
-
-    private var matching: [PocketModule] {
-        PocketModule.allCases.filter { search.isEmpty || $0.localizedTitle.localizedStandardContains(search) }
-    }
-
-    var body: some View {
-        Form {
-            Section {
-                Text("Kullanmadığın modülleri kapat. Kısayolları ve arka plan servisleri durur; ayarların ve geçmişin korunur.")
-                    .foregroundStyle(.secondary)
-                TextField("Modül ara…", text: $search)
-                    .accessibilityLabel("Modül ara")
-                if let message = runtime.message {
-                    Label(message, systemImage: "info.circle")
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("modules.message")
-                }
-            } header: { Text("Modüller") }
-            Section {
-                ForEach(matching) { module in
-                    Toggle(isOn: Binding(get: { runtime.available.contains(module) }, set: { runtime.setAvailable(module, $0) })) {
-                        Text(module.localizedTitle)
-                    }
-                    .accessibilityLabel(Text(verbatim: module.localizedTitle))
-                    .accessibilityIdentifier("module.\(module.rawValue)")
-                }
-                if matching.isEmpty {
-                    ContentUnavailableView.search(text: search)
-                }
-            } footer: {
-                Text("Bir modülü açmak, aracın kendi ayarlarında kapattığın seçenekleri açmaz. Ekran ve Gece Modu; parlaklık, gece rengi ve ekran ayarlarını birlikte yönetir.")
-            }
-        }
-        .formStyle(.grouped)
     }
 }
 
