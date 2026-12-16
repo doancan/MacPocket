@@ -40,7 +40,8 @@ on would take the value away from those items without anyone asking.
 
 ## Consequences
 
-- Existing items render exactly as before until their parts are changed.
+- Existing items render exactly as before until their parts are changed, except that a level style no longer draws
+  the icon beside its graphic ([ADR 0029](0029-stats-bar-icon-slot-and-symbol-size.md)).
 - `showIcon`, `showLabel` and `showValue` remain as the style's inputs; the parts are the truth once set. An older
   version ignores the parts and draws what the style drew.
 - A custom symbol hides state the module's own symbol carried (battery level, weather). Keep Awake keeps its own

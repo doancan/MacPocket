@@ -6,6 +6,7 @@ import SwiftUI
 
 /// The icon, label and value switches of one item, as three toggle buttons. Until one is touched the item follows
 /// its style; "Stile Göre" goes back to that. The last part of an item without a graphic can't be switched off.
+/// A level style's graphic is the item's icon (ADR 0029), so those styles offer only the label and the value.
 struct ItemPartsPicker: View {
     @Binding var settings: MenuBarModuleSettings
 
@@ -15,6 +16,10 @@ struct ItemPartsPicker: View {
                 Text("Gösterilenler")
                 Text(settings.followsStyleParts ? "Görünüm stiline göre" : "Bu öğe için seçildi")
                     .font(.callout).foregroundStyle(.secondary)
+                if settings.style.drawsLevel {
+                    Text("Grafik, öğenin simgesidir.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: PocketSpacing.s)
             if !settings.followsStyleParts {
@@ -23,7 +28,9 @@ struct ItemPartsPicker: View {
                     .help(Text("Simge, etiket ve değeri yeniden görünüm stili belirler."))
             }
             HStack(spacing: PocketSpacing.xs) {
-                part("Simge", systemImage: "star.square", \.iconShown)
+                if !settings.style.drawsLevel {
+                    part("Simge", systemImage: "star.square", \.iconShown)
+                }
                 part("Etiket", systemImage: "textformat", \.labelShown)
                 part("Değer", systemImage: "number", \.valueShown)
             }

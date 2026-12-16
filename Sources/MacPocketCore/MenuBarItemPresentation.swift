@@ -190,18 +190,26 @@ extension MenuBarModuleSettings {
     }
 
     /// What the item draws for a reading of `lineCount` lines; `offline` keeps the slashed Wi-Fi glyph even when the
-    /// icon is hidden.
-    public func layout(lineCount: Int, offline: Bool = false) -> MenuBarItemLayout {
+    /// icon is hidden. A reading with no text (`valueIsEmpty`, Keep Awake while off) draws no value, so a label
+    /// stands beside the icon instead of over an empty line, and an item left with nothing shows its icon. A reading
+    /// with no level (`levelIsMissing`: Keep Awake while off, no accessory) has nothing for the graphic to show, so
+    /// the item draws as the value style would, with its icon back in the graphic's place.
+    ///
+    /// A level style's graphic is the item's icon (ADR 0029): it takes the symbol's place, so the icon part counts
+    /// only in the value style. The stored choice is left as it is and comes back with the value style.
+    public func layout(lineCount: Int, offline: Bool = false, valueIsEmpty: Bool = false,
+                       levelIsMissing: Bool = false) -> MenuBarItemLayout {
         if style == .icon {
             return MenuBarItemLayout(symbolOnly: true, icon: true, label: nil, value: false, graphic: false)
         }
-        let parts = effectiveParts
+        var parts = effectiveParts
+        if valueIsEmpty { parts.value = false }
         let twoLines = lineCount > 1
         let stacks = labelPosition != .beside && parts.label && parts.value && !twoLines
-        let graphic = style.drawsLevel
+        let graphic = style.drawsLevel && !levelIsMissing
         let nothing = parts.isEmpty && !graphic
         return MenuBarItemLayout(
-            icon: parts.icon || offline || nothing,
+            icon: (parts.icon && !graphic) || offline || nothing,
             label: parts.label ? (stacks ? .stacked : .beside) : nil,
             value: parts.value,
             graphic: graphic,

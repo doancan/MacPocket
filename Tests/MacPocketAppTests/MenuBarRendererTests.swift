@@ -281,6 +281,170 @@ import XCTest
         XCTAssertLessThan(widths["value"] ?? 0, widths["icon+value"] ?? 0)
     }
 
+    /// The graphic of a level style takes the icon's place: switching the icon part on draws the same item.
+    func testLevelStylesDrawNoSymbolBesideTheirGraphic() {
+        let (history, snapshot) = history()
+        for module in MenuBarModule.allCases {
+            for style in module.styleOptions where style.drawsLevel {
+                var withIcon = MenuBarModuleSettings.defaults(for: module)
+                withIcon.style = style
+                withIcon.parts = MenuBarItemParts(icon: true, label: false, value: true)
+                var without = withIcon
+                without.parts = MenuBarItemParts(icon: false, label: false, value: true)
+                let a = render(module, withIcon, history, snapshot, external: sample(module))
+                let b = render(module, without, history, snapshot, external: sample(module))
+                XCTAssertEqual(a.tiffRepresentation, b.tiffRepresentation, "\(module) \(style)")
+            }
+        }
+    }
+
+    /// Icon only and the value style draw the same glyph: the value style only adds the value beside it.
+    func testIconOnlyAndValueStyleDrawTheSameSymbol() throws {
+        let (history, snapshot) = history()
+        for module in MenuBarModule.allCases where module.styleOptions.contains(.icon) && module.styleOptions.contains(.value) {
+            var iconOnly = MenuBarModuleSettings.defaults(for: module)
+            iconOnly.style = .icon
+            // The VPN lock is a badge before the value, not part of the icon.
+            iconOnly.showVPN = false
+            var value = iconOnly
+            value.style = .value
+            value.parts = MenuBarItemParts(icon: true, label: false, value: false)
+            for scale: CGFloat in [1, 2] {
+                let a = try XCTUnwrap(bitmap(render(module, iconOnly, history, snapshot, external: sample(module)), scale: scale))
+                let b = try XCTUnwrap(bitmap(render(module, value, history, snapshot, external: sample(module)), scale: scale))
+                XCTAssertEqual(a.pixelsWide, b.pixelsWide, "\(module) @\(scale)x")
+                XCTAssertEqual(a.tiffRepresentation, b.tiffRepresentation, "\(module) @\(scale)x")
+            }
+        }
+    }
+
+    /// Symbols are drawn at the menu bar font's size, as macOS draws a status item's symbol, for every module and
+    /// text size, and never stretched past it or into the item's top or bottom row.
+    func testSymbolsUseTheMenuBarFontSizeAndStayInsideTheItem() throws {
+        let (history, snapshot) = history()
+        for module in MenuBarModule.allCases {
+            for size in MenuBarTextSize.allCases {
+                var settings = MenuBarModuleSettings.defaults(for: module)
+                settings.style = .icon
+                settings.textSize = size
+                let reading = MenuBarFormatter.reading(module, settings: settings, snapshot: snapshot, binaryUnits: true, external: sample(module))
+                let name = MenuBarRenderer.itemSymbol(module, settings: settings, reading: reading, snapshot: snapshot)
+                let pointSize = NSFont.menuBarFont(ofSize: 0).pointSize * CGFloat(size.scale)
+                let natural = try XCTUnwrap(NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(.init(pointSize: pointSize, weight: .regular))).size
+                let image = render(module, settings, history, snapshot, external: sample(module))
+                let context = "\(module) \(name) \(size)"
+                XCTAssertEqual(image.size.width, ceil(natural.width), accuracy: 0.01, context)
+                let ink = try XCTUnwrap(inkRows(image), context)
+                XCTAssertGreaterThanOrEqual(ink.low, 1, context)
+                XCTAssertLessThanOrEqual(ink.high, MenuBarRenderer.height - 1, context)
+                XCTAssertEqual((ink.low + ink.high) / 2, MenuBarRenderer.height / 2, accuracy: 1.5, "centered \(context)")
+            }
+        }
+    }
+
+    /// Runs of columns (in pixels at `scale`) that have ink.
+    private func inkRuns(_ image: NSImage, scale: CGFloat) throws -> [ClosedRange<Int>] {
+        let rep = try XCTUnwrap(bitmap(image, scale: scale))
+        var runs: [ClosedRange<Int>] = []
+        for x in 0..<rep.pixelsWide {
+            let inked = (0..<rep.pixelsHigh).contains { (rep.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.25 }
+            guard inked else { continue }
+            if let last = runs.last, last.upperBound == x - 1 { runs[runs.count - 1] = last.lowerBound...x } else { runs.append(x...x) }
+        }
+        return runs
+    }
+
+    /// A value sits next to the symbol before it, as a status item's title does, however wide the reserve it
+    /// keeps for longer values: the spare room goes to the far edge, not between the symbol and the text.
+    func testValueSitsNextToItsSymbol() throws {
+        let (history, snapshot) = history()
+        let weather = MenuBarReading(lines: ["22°"], reserve: ["−88°"], fraction: nil, magnitude: 22, accessibility: "x", symbol: "sun.max.fill")
+        for (module, external) in [(MenuBarModule.weather, weather), (.power, nil), (.cpu, nil), (.awake, sample(.awake))] {
+            var settings = MenuBarModuleSettings.defaults(for: module)
+            settings.parts = MenuBarItemParts(icon: true, label: false, value: true)
+            settings.showVPN = false
+            let runs = try inkRuns(render(module, settings, history, snapshot, external: external), scale: 1)
+            XCTAssertGreaterThanOrEqual(runs.count, 2, "\(module)")
+            let gap = runs[1].lowerBound - runs[0].upperBound - 1
+            if module == .weather {
+                // macOS leaves 5 px between a status item's sun.max.fill and its title "22°" at 1x.
+                XCTAssertEqual(gap, 5, accuracy: 1, "\(module)")
+            } else {
+                // Only the glyphs' own side bearings (the "%" sign's is wide) add to the gap now.
+                XCTAssertLessThanOrEqual(gap, 8, "\(module)")
+                XCTAssertGreaterThanOrEqual(gap, 3, "\(module)")
+            }
+        }
+    }
+
+    /// An item whose value has nothing to say (Keep Awake while off) is just its symbol: no empty room after it,
+    /// so the glyph stays centered in its status item.
+    func testEmptyValueLeavesNoRoomAfterTheSymbol() throws {
+        let (history, snapshot) = history()
+        let off = MenuBarFormatter.awakeReading(nil)
+        var value = MenuBarModuleSettings.defaults(for: .awake)
+        XCTAssertEqual(value.style, .value)
+        var iconOnly = value
+        iconOnly.style = .icon
+        let a = render(.awake, value, history, snapshot, external: off)
+        let b = render(.awake, iconOnly, history, snapshot, external: off)
+        XCTAssertEqual(a.size, b.size)
+        XCTAssertEqual(try XCTUnwrap(bitmap(a, scale: 2)).tiffRepresentation, try XCTUnwrap(bitmap(b, scale: 2)).tiffRepresentation)
+        value.showLabel = true
+        let labelled = try inkRuns(render(.awake, value, history, snapshot, external: off), scale: 1)
+        let width = render(.awake, value, history, snapshot, external: off).size.width
+        XCTAssertGreaterThanOrEqual(CGFloat(try XCTUnwrap(labelled.last).upperBound), width - 3, "no trailing gap after the label")
+    }
+
+    /// Keep Awake while off has no level: its pie, ring or bar would be an empty shape, so the item shows its cup.
+    func testLevelStyleWithoutALevelShowsTheSymbol() throws {
+        let (history, snapshot) = history()
+        let off = MenuBarFormatter.awakeReading(nil)
+        var iconOnly = MenuBarModuleSettings.defaults(for: .awake)
+        iconOnly.style = .icon
+        let expected = try XCTUnwrap(bitmap(render(.awake, iconOnly, history, snapshot, external: off), scale: 2)).tiffRepresentation
+        for style in [MenuBarDisplayStyle.pie, .ring, .bar] {
+            var settings = MenuBarModuleSettings.defaults(for: .awake)
+            settings.style = style
+            XCTAssertEqual(try XCTUnwrap(bitmap(render(.awake, settings, history, snapshot, external: off), scale: 2)).tiffRepresentation,
+                           expected, "\(style)")
+            let empty = MenuBarReading(lines: [""], reserve: [""], fraction: 0, magnitude: nil, accessibility: "x", symbol: off.symbol)
+            XCTAssertNotEqual(MenuBarRenderer.moduleKey(.awake, settings: settings, reading: off, snapshot: snapshot, history: history),
+                              MenuBarRenderer.moduleKey(.awake, settings: settings, reading: empty, snapshot: snapshot, history: history),
+                              "\(style): no level and a level of 0 draw different items")
+            let running = render(.awake, settings, history, snapshot, external: sample(.awake))
+            XCTAssertNotEqual(try XCTUnwrap(bitmap(running, scale: 2)).tiffRepresentation, expected, "\(style) running draws its graphic")
+        }
+    }
+
+    /// Before the first sample a system metric has no level either, but it keeps its graphic so the item doesn't
+    /// change shape at launch.
+    func testSystemMetricKeepsItsGraphicBeforeTheFirstSample() throws {
+        let empty = MenuBarHistory()
+        var gauge = MenuBarModuleSettings.defaults(for: .cpu)
+        gauge.style = .gauge
+        let reading = MenuBarFormatter.reading(.cpu, settings: gauge, snapshot: nil, binaryUnits: true)
+        XCTAssertFalse(MenuBarRenderer.hasNoLevel(.cpu, settings: gauge, reading: reading))
+        var iconOnly = gauge
+        iconOnly.style = .icon
+        let gaugeImage = MenuBarRenderer.module(.cpu, settings: gauge, reading: reading, snapshot: nil, history: empty)
+        let iconImage = MenuBarRenderer.module(.cpu, settings: iconOnly, reading: reading, snapshot: nil, history: empty)
+        XCTAssertNotEqual(try XCTUnwrap(bitmap(gaugeImage, scale: 2)).tiffRepresentation, try XCTUnwrap(bitmap(iconImage, scale: 2)).tiffRepresentation)
+    }
+
+    /// A narrow symbol is not padded on one side to a minimum width, which would push it off center.
+    func testNarrowSymbolIsNotPaddedToAMinimumWidth() {
+        let (history, snapshot) = history()
+        var settings = MenuBarModuleSettings.defaults(for: .cpu)
+        settings.parts = MenuBarItemParts(icon: true, label: false, value: false)
+        settings.customSymbol = "exclamationmark"
+        let width = render(.cpu, settings, history, snapshot).size.width
+        let natural = NSImage(systemSymbolName: "exclamationmark", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular))?.size.width ?? 0
+        XCTAssertEqual(width, ceil(natural))
+    }
+
     func testItemsWithoutPartsRenderAsBefore() {
         let (history, snapshot) = history()
         for module in MenuBarModule.allCases {
@@ -525,6 +689,20 @@ import XCTest
                 images.append(render(module, alarm, history, snapshot))
                 rows.append(("parts " + module.rawValue, images))
             }
+            // Keep Awake while off in every style, and Weather with and without its symbol.
+            var states: [NSImage] = []
+            for style in MenuBarModule.awake.styleOptions {
+                var settings = MenuBarModuleSettings.defaults(for: .awake)
+                settings.style = style
+                states.append(render(.awake, settings, history, snapshot, external: MenuBarFormatter.awakeReading(nil)))
+            }
+            let weather = MenuBarReading(lines: ["22°"], reserve: ["−88°"], fraction: nil, magnitude: 22, accessibility: "x", symbol: "sun.max.fill")
+            for parts in [MenuBarItemParts(icon: true, label: false, value: true), MenuBarItemParts(icon: false, label: false, value: true)] {
+                var settings = MenuBarModuleSettings.defaults(for: .weather)
+                settings.parts = parts
+                states.append(render(.weather, settings, history, snapshot, external: weather))
+            }
+            rows.append(("awake off, wx", states))
             var grouped: [NSImage] = []
             for style in MenuBarGroupedStyle.allCases {
                 var preferences = MenuBarPreferences()

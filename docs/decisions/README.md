@@ -36,6 +36,7 @@ old one and update the old record's status.
 | [0025](0025-text-snippet-insertion.md) | Inserting text snippets: listen-only tap, paste with clipboard restore, Secure Input policy | Accepted |
 | [0026](0026-menu-bar-item-parts.md) | Menu bar item parts | Accepted |
 | [0027](0027-ai-usage-limit-placement.md) | AI usage limit placement | Accepted |
+| [0029](0029-stats-bar-icon-slot-and-symbol-size.md) | Stats Bar icon slot and symbol size | Accepted |
 
 ## Template
 
