@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">The latest version is <!--release:version-->1.5.0<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
+        <p class="body">The latest version is <!--release:version-->1.5.1<!--/release:version-->; MacPocket also offers new versions itself: choose MacPocket › Check for Updates.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Versions</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-1">1.5.1</a></li>
           <li><a href="#v1-5-0">1.5.0</a></li>
           <li><a href="#v1-4-4">1.4.4</a></li>
           <li><a href="#v1-4-3">1.4.3</a></li>
@@ -150,8 +151,43 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-1">
+          <h2>1.5.1 <span class="badge-latest">Latest</span> <time datetime="2026-12-16">December 16, 2026</time></h2>
+          <h3 class="kind-features">Features</h3>
+          <ul>
+            <li><strong>Developer:</strong> The Homebrew tab finds and installs packages, changes Homebrew settings and taps after showing the line, and updates chosen packages on a schedule.</li>
+          </ul>
+          <h3 class="kind-improved">Improved</h3>
+          <ul>
+            <li><strong>Developer:</strong> The Homebrew overview shows updates, Doctor, reclaimable space and services at a glance, lists unneeded formulae and exports a Brewfile.</li>
+            <li><strong>Developer:</strong> Homebrew lists packages and services in tables, runs Doctor’s repairs in place and says how each step ended, with brew’s output under Details.</li>
+            <li><strong>Stats Bar:</strong> Symbols match macOS’s own menu bar items in size and weight in every style, so wide ones like the Keep Awake cup are no longer small.</li>
+          </ul>
+          <h3 class="kind-changed">Changed</h3>
+          <ul>
+            <li><strong>Developer:</strong> Homebrew always lists casks that update themselves, leaves out casks without a version, and calls its check Doctor.</li>
+            <li><strong>Developer:</strong> Homebrew steps that need an administrator password ask for it in MacPocket instead of sending you to Terminal.</li>
+            <li><strong>Stats Bar:</strong> A graph, gauge, bar, pie, ring or cores item uses its graphic as its icon and no longer draws the module symbol beside it.</li>
+          </ul>
+          <h3 class="kind-fixed">Fixed</h3>
+          <ul>
+            <li><strong>Developer:</strong> Casks from a third-party tap show their update in Homebrew’s installed list.</li>
+            <li><strong>Developer:</strong> Homebrew’s last update time shows again with Homebrew 7.</li>
+            <li><strong>Developer:</strong> Upgrade All in Homebrew upgrades only the packages it lists.</li>
+            <li><strong>Developer:</strong> Homebrew’s cask list no longer turns up empty after a formula filter was chosen.</li>
+            <li><strong>Developer:</strong> Homebrew says when no formula or cask is installed instead of asking to change the search.</li>
+            <li><strong>Developer:</strong> VoiceOver says whether a Homebrew update is for a formula or a cask.</li>
+            <li><strong>Tools:</strong> Starring a tool no longer removes the favorites of tools whose module is off.</li>
+            <li><strong>Network:</strong> Turning the Network module off while offline and on again later no longer records the time in between as an outage.</li>
+            <li><strong>Audio Output:</strong> After a muted microphone was unplugged and not reconnected, unmuting another microphone no longer reports that the microphone has not been put back yet.</li>
+            <li><strong>Text Snippets:</strong> The Shortcuts action that turns snippets on or off no longer undoes excluded apps imported or reset while the module was off.</li>
+            <li><strong>Mouse:</strong> The double-click filter times clicks with the system clock rather than the click's own timestamp, so the chosen window holds on every Mac.</li>
+            <li><strong>Stats Bar:</strong> A value sits right after its symbol, so the weather item no longer leaves a wide gap before the temperature.</li>
+            <li><strong>Stats Bar:</strong> Keep Awake while off shows its cup centered in every style, without empty room, an empty ring or an empty bar.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-0">
-          <h2>1.5.0 <span class="badge-latest">Latest</span> <time datetime="2026-12-16">December 16, 2026</time></h2>
+          <h2>1.5.0 <time datetime="2026-12-16">December 16, 2026</time></h2>
           <h3 class="kind-features">Features</h3>
           <ul>
             <li><strong>AI Usage:</strong> Each limit and account can be hidden from the menu bar, the panels or both; the menu bar value can show a chosen limit.</li>
@@ -1368,7 +1404,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.0<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/changelog/">Version <!--release:version-->1.5.1<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Footer">
       <div class="foot__column">

@@ -5,6 +5,36 @@ sections that apply, in this order: Features, Improved, Changed, Fixed, Removed,
 
 ## Unreleased
 
+## 1.5.1 — December 16, 2026
+
+### Features
+- **Developer:** The Homebrew tab finds and installs packages, changes Homebrew settings and taps after showing the line, and updates chosen packages on a schedule.
+
+### Improved
+- **Developer:** The Homebrew overview shows updates, Doctor, reclaimable space and services at a glance, lists unneeded formulae and exports a Brewfile.
+- **Developer:** Homebrew lists packages and services in tables, runs Doctor’s repairs in place and says how each step ended, with brew’s output under Details.
+- **Stats Bar:** Symbols match macOS’s own menu bar items in size and weight in every style, so wide ones like the Keep Awake cup are no longer small.
+
+### Changed
+- **Developer:** Homebrew always lists casks that update themselves, leaves out casks without a version, and calls its check Doctor.
+- **Developer:** Homebrew steps that need an administrator password ask for it in MacPocket instead of sending you to Terminal.
+- **Stats Bar:** A graph, gauge, bar, pie, ring or cores item uses its graphic as its icon and no longer draws the module symbol beside it.
+
+### Fixed
+- **Developer:** Casks from a third-party tap show their update in Homebrew’s installed list.
+- **Developer:** Homebrew’s last update time shows again with Homebrew 7.
+- **Developer:** Upgrade All in Homebrew upgrades only the packages it lists.
+- **Developer:** Homebrew’s cask list no longer turns up empty after a formula filter was chosen.
+- **Developer:** Homebrew says when no formula or cask is installed instead of asking to change the search.
+- **Developer:** VoiceOver says whether a Homebrew update is for a formula or a cask.
+- **Tools:** Starring a tool no longer removes the favorites of tools whose module is off.
+- **Network:** Turning the Network module off while offline and on again later no longer records the time in between as an outage.
+- **Audio Output:** After a muted microphone was unplugged and not reconnected, unmuting another microphone no longer reports that the microphone has not been put back yet.
+- **Text Snippets:** The Shortcuts action that turns snippets on or off no longer undoes excluded apps imported or reset while the module was off.
+- **Mouse:** The double-click filter times clicks with the system clock rather than the click's own timestamp, so the chosen window holds on every Mac.
+- **Stats Bar:** A value sits right after its symbol, so the weather item no longer leaves a wide gap before the temperature.
+- **Stats Bar:** Keep Awake while off shows its cup centered in every style, without empty room, an empty ring or an empty bar.
+
 ## 1.5.0 — December 16, 2026
 
 ### Features
