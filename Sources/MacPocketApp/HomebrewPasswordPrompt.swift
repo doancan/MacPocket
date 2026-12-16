@@ -5,7 +5,12 @@ import MacPocketCore
 /// the answer for sudo and exits. It never goes on to start the app, whatever it was given.
 enum HomebrewAskpassEntry {
     static func runIfRequested() {
-        guard let request = HomebrewAskpass.request(arguments: CommandLine.arguments, environment: ProcessInfo.processInfo.environment) else { return }
+        let environment = ProcessInfo.processInfo.environment
+        guard let request = HomebrewAskpass.request(arguments: CommandLine.arguments, environment: environment) else {
+            // Named as sudo's helper without a run: answer nothing rather than start the app for sudo to wait on.
+            if let helper = environment[HomebrewAskpass.helperVariable], helper == Bundle.main.executablePath { exit(1) }
+            return
+        }
         let port = HomebrewAskpass.portName(bundleIdentifier: Bundle.main.bundleIdentifier ?? PocketIdentity.releaseBundleIdentifier)
         guard let password = try? HomebrewAskpass.send(request, portName: port) else { exit(1) }
         FileHandle.standardOutput.write(Data((password + "\n").utf8))
@@ -98,7 +103,7 @@ final class HomebrewPasswordPrompter {
         alert.messageText = question.again ? String(localized: "Parola kabul edilmedi") : String(localized: "Yönetici parolası gerekiyor")
         alert.informativeText = String(localized: "“\(question.title)” adımı için Homebrew yönetici izni istiyor. Parola yalnız bu adım için sudo’ya verilir; MacPocket onu saklamaz.")
         alert.addButton(withTitle: String(localized: "Tamam"))
-        alert.addButton(withTitle: String(localized: "Vazgeç"))
+        alert.addButton(withTitle: String(localized: "Vazgeç")).keyEquivalent = "\u{1b}"
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 22))
         field.placeholderString = String(localized: "Parola")
         field.setAccessibilityLabel(String(localized: "Yönetici parolası"))
