@@ -5,7 +5,7 @@ source of truth for behavior is the code and its tests; this page is the map.
 
 ## Modules
 
-Settings › Modules switches 26 modules on and off, grouped by category, each with its summary, the permissions it
+Settings › Modules switches 27 modules on and off, grouped by category, each with its summary, the permissions it
 uses and whether it runs in the background. A module that is off disappears from the whole app (sidebar, Tools hub,
 search, command bar, Overview, Stats Bar, main menu) and is not loaded: its shortcuts are unregistered and its
 services are not created, or are stopped and give back their memory. Links and App Intents to it open
@@ -19,7 +19,7 @@ network and AI). Overview, System monitor, Power, Disk, Applications, the Stats 
 | İzleme | Bluetooth Pilleri, Hava Durumu, Performans, Unutulan süreçler |
 | Pencereler ve Dock | Menü Çubuğu Düzenleyici, Pencere Geçişi, Pencere Yerleşimi, Kapatma Koruması, Uygulama Dondurucu, Dock Önizlemeleri |
 | Giriş Aygıtları | Fare Tuşları, Fare Kaydırma ve İmleç, Trackpad, Komut Çubuğu |
-| Pano ve Dosyalar | Pano Geçmişi, Dosya Rafı |
+| Pano ve Dosyalar | Pano Geçmişi, Dosya Rafı, Metin Kısayolları |
 | Ekran ve Ses | Ekran ve Gece Modu, Ses Çıkışı, Ses Mikseri |
 | Ekran Yakalama | Ekrandan Al, Ekran Görüntüsü, Ekran Kaydı |
 | Ağ | SSH Yöneticisi, Ağ Yönetimi |

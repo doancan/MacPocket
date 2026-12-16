@@ -75,7 +75,7 @@ enum ModuleRuntimeAudit {
             checks["cycle\(cycle)ReleasedResources"] = resources.values.allSatisfy { $0.values.allSatisfy { $0 == 0 } }
             rows.append(["cycle": cycle, "resourcesAfterStop": resources])
         }
-        checks["allServicesExercised"] = ModuleServiceProbe.created.count == 26
+        checks["allServicesExercised"] = ModuleServiceProbe.created.count == 27
         checks.merge(await ShelfRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
         checks.merge(await DockPreviewRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
         checks.merge(await MixerRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })

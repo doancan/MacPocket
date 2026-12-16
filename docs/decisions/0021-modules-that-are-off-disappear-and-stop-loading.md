@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-Settings › Modules switched 19 modules on and off, and a module that was off stopped its shortcuts and background
+Settings › Modules switched 20 modules on and off, and a module that was off stopped its shortcuts and background
 services. The rest of the app still showed it: its page stayed in the sidebar and the Tools hub with a "module is
 off" placeholder, Overview kept its tile, search and the command bar listed it, and several heavy areas (AI usage,
 weather, SSH, Developer, Performance, Ağ Yönetimi, forgotten processes) were not modules at all, so they could not
@@ -13,7 +13,7 @@ value, so turning a module off did not make the app lighter.
 
 ## Decision
 
-**What is a module.** Seven areas join the 19 modules: AI Kullanımı, Hava Durumu, SSH Yöneticisi, Geliştirici,
+**What is a module.** Seven areas join the 20 modules: AI Kullanımı, Hava Durumu, SSH Yöneticisi, Geliştirici,
 Performans, Ağ Yönetimi and Unutulan süreçler. Each has background work, a large page or memory of its own. The core
 app stays on and has no switch: Overview, System monitor, Power, Disk, Applications, the Stats Bar and menu bar
 panel, and Settings. Not modules, on purpose:
