@@ -7,6 +7,8 @@ public enum PocketModule: String, CaseIterable, Identifiable, Sendable {
     case mouseButtons
     case screenGrab, screenshot, bluetoothBattery, mouseScroll, trackpad, audioOutput, mixer, recorder, commandBar, shelf, dockPreview
     case textSnippets
+    // Page-level areas (ADR 0021). Appended so the start order of the earlier modules does not change.
+    case aiUsage, weather, ssh, developer, benchmark, networkTools, forgottenProcesses
 
     public var id: String { rawValue }
     public var availabilityKey: String { "MacPocket.modules.\(rawValue).available" }
@@ -38,6 +40,13 @@ public enum PocketModule: String, CaseIterable, Identifiable, Sendable {
         case .dockPreview: String(localized: "Dock Önizlemeleri")
         case .menuBarOrganizer: String(localized: "Menü Çubuğu Düzenleyici")
         case .textSnippets: String(localized: "Metin Kısayolları")
+        case .aiUsage: String(localized: "AI Kullanımı")
+        case .weather: String(localized: "Hava Durumu")
+        case .ssh: String(localized: "SSH Yöneticisi")
+        case .developer: String(localized: "Geliştirici")
+        case .benchmark: String(localized: "Performans")
+        case .networkTools: String(localized: "Ağ Yönetimi")
+        case .forgottenProcesses: String(localized: "Unutulan süreçler")
         }
     }
 }

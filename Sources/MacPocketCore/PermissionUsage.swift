@@ -1,14 +1,13 @@
 import Foundation
 
 public enum CorePermissionFeature: Sendable, Equatable {
-    case cleanup, diskAnalysis, leftovers, uninstall, wifi, monitorAlerts
+    case cleanup, diskAnalysis, leftovers, uninstall, monitorAlerts
     public var localizedTitle: String {
         switch self {
         case .cleanup: String(localized: "Disk Temizleyici")
         case .diskAnalysis: String(localized: "Disk Analizi")
         case .leftovers: String(localized: "Uygulama Kalıntıları")
         case .uninstall: String(localized: "Tam Kaldırma")
-        case .wifi: String(localized: "Wi-Fi Analizi")
         case .monitorAlerts: String(localized: "İzleme uyarıları")
         }
     }
@@ -26,7 +25,7 @@ public enum PermissionUsageMap {
         let core: [CorePermissionFeature]
         switch permission {
         case .accessibility:
-            modules = [.windowSwitcher, .windowLayout, .dockPreview, .clipboard, .mouseScroll, .mouseButtons, .trackpad, .commandBar, .menuBarOrganizer]
+            modules = [.windowSwitcher, .windowLayout, .dockPreview, .clipboard, .mouseScroll, .mouseButtons, .trackpad, .commandBar, .menuBarOrganizer, .textSnippets]
             core = []
         case .screenRecording:
             // The process-tap audio permission is checked by the mixer itself, not
@@ -40,10 +39,11 @@ public enum PermissionUsageMap {
             modules = [.bluetoothBattery]
             core = []
         case .location:
-            modules = [.displays]
-            core = [.wifi]
+            // Wi-Fi analysis is a tab of Ağ Yönetimi.
+            modules = [.displays, .networkTools]
+            core = []
         case .notifications:
-            modules = [.bluetoothBattery]
+            modules = [.bluetoothBattery, .forgottenProcesses, .aiUsage, .networkTools, .benchmark]
             core = [.monitorAlerts]
         }
         return .init(activeModules: modules.filter(availableModules.contains), inactiveModules: modules.filter { !availableModules.contains($0) }, coreFeatures: core)
