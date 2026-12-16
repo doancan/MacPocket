@@ -192,10 +192,10 @@ final class MicrophoneMuteControllerTests: XCTestCase {
         XCTAssertEqual(inputs.devices["builtin"]?.mute, false)
     }
 
-    func testSettingsDefaultToOffAndSurviveMissingKeys() throws {
+    func testSettingsHaveNoShortcutByDefaultAndSurviveMissingKeys() throws {
         let settings = MicrophoneMuteSettings()
-        XCTAssertNil(settings.shortcut)
-        XCTAssertFalse(settings.showsMenuBarIndicator)
+        XCTAssertNil(settings.shortcut, "nothing mutes until the person asks")
+        XCTAssertTrue(settings.showsMenuBarIndicator, "shown only while muted")
         defaults.set(Data("{}".utf8), forKey: MicrophoneMuteSettings.storageKey)
         XCTAssertEqual(MicrophoneMuteSettings.load(from: defaults), MicrophoneMuteSettings())
     }

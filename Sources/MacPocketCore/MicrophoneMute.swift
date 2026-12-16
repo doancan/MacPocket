@@ -3,8 +3,9 @@ import Foundation
 /// Settings of Ses Çıkışı › Mikrofon. Nothing happens until the person records a shortcut or presses the button.
 public struct MicrophoneMuteSettings: DefaultedSettings, Equatable, Sendable {
     public var shortcut: KeyCombo?
-    /// A small menu bar item, shown only while the microphone is muted.
-    public var showsMenuBarIndicator = false
+    /// A small menu bar item, shown only while the microphone is muted. On by default: it never appears until the
+    /// person mutes, and a muted microphone is easy to forget.
+    public var showsMenuBarIndicator = true
     public static let storageKey = "MacPocket.microphone.settings"
 
     public init() {}
