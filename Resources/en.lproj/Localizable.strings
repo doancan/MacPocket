@@ -7139,3 +7139,32 @@
 "Ayarlar › Modüller: kullanmadığın araçları kapat, kapattıklarını geri aç" = "Settings › Modules: turn off the tools you don’t use, or turn them back on";
 "Ağ Yönetimi modülü kapalı. Ayarlar › Modüller’den açabilirsin." = "The Network module is off. You can turn it on in Settings › Modules.";
 "%@ modülü kapalı; buradan açabilirsin." = "The %@ module is off; you can turn it on here.";
+
+/* AI usage: limit placement */
+"%@: panellerde göster" = "%@: Show in panels";
+"Açılır panelde, yüzen panelde ve genel bakışta göster" = "Show in the popover, the floating panel and the overview";
+"Bitti" = "Done";
+"Bu Limiti Gizle" = "Hide This Limit";
+"En çok kullanılan limit" = "Most used limit";
+"Etkin hesap yok." = "No enabled accounts.";
+"Gizli Limitler" = "Hidden Limits";
+"Gizli limitler için de bildir" = "Also alert for hidden limits";
+"Her limitin menü çubuğunda ve panellerde görünüp görünmeyeceğini seç. Yeni bildirilen limitler her yerde görünür." = "Choose whether each limit appears in the menu bar and in the panels. Newly reported limits appear everywhere.";
+"Her yerde gizli" = "Hidden everywhere";
+"Hesabı Göster" = "Show Account";
+"Hesabı Menü Çubuğunda Göster" = "Show Account in Menu Bar";
+"Hesabı Panellerde Göster" = "Show Account in Panels";
+"Limitleri Özelleştir" = "Customize Limits";
+"Limitleri Özelleştir…" = "Customize Limits…";
+"Menü" = "Menu";
+"Menü Çubuğu Değeri Olarak Kullan" = "Use as Menu Bar Value";
+"Menü Çubuğunda En Çok Kullanılanı Göster" = "Show Most Used in Menu Bar";
+"Menü çubuğu değeri" = "Menu bar value";
+"Menü çubuğu öğesinde göster" = "Show in the menu bar item";
+"Hem menü çubuğundan hem panellerden gizlenen limitler yalnız bu seçenek açıkken bildirim gönderir; yalnız birinden gizlenen limitler bildirmeye devam eder." = "Limits hidden from both the menu bar and the panels alert only while this is on; limits hidden from just one keep alerting.";
+"Panellerde Göster" = "Show in Panels";
+"Panellerde gösterilmeyen hesaplar ve limitler. Kotaları yine takip edilir." = "Accounts and limits the panels leave out. Their quotas are still tracked.";
+"Tüm hesaplar ve limitler panellerden gizlendi." = "All accounts and limits are hidden from the panels.";
+"Yalnız menü çubuğunda" = "Menu bar only";
+"Şu an bildirilmiyor" = "Not reported now";
+"“%@” Limitlerini Gizle" = "Hide “%@” Limits";

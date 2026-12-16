@@ -122,3 +122,59 @@ private struct MemoryKeys: AIUsageSecrets {
     func read(_ reference: UUID) throws -> String { throw TokenReaderError.notFound }
     func delete(_ reference: UUID) {}
 }
+
+extension AIUsageRenderTests {
+    /// The limit placement surfaces: the popover's customize mode, the popover and the overview with limits taken
+    /// off, the page's Hidden Limits and the floating panel, with an Antigravity account's model groups.
+    func testRenderLimitCustomization() throws {
+        let directory = try PageRenderHarness.outputDirectory()
+        PageRenderHarness.withPlainChrome(self)
+        let now = Date()
+        func limit(_ id: String, _ used: Double, label: String = "", resetsIn: TimeInterval = 3 * 3_600) -> UsageLimit {
+            UsageLimit(id: id, label: label, percentUsed: used, resetsAt: now.addingTimeInterval(resetsIn), severity: .normal)
+        }
+        let work = AIUsageAccount(name: "Work", source: .claudeProfile(directory: "/tmp/c/work", service: nil))
+        let codex = AIUsageAccount(name: "Codex", source: .codexFile(path: "/tmp/c/codex/auth.json"))
+        let antigravity = AIUsageAccount(name: "Antigravity", source: .antigravityKeychain)
+        let service = AIUsageService(defaults: temporaryDefaults(), cacheURL: nil, secrets: MemoryKeys())
+        var settings = AIUsageSettings()
+        settings.accounts = [work, codex, antigravity]
+        let fable = limit("weekly_scoped#Fable", 64, resetsIn: 4 * 86_400)
+        let gpt5h = limit("antigravity_5h#3p-5h", 10, label: "Claude and GPT models")
+        let gptWeekly = limit("antigravity_weekly#3p-weekly", 30, label: "Claude and GPT models", resetsIn: 5 * 86_400)
+        settings = settings.placing(fable, of: work.id, menuBar: false, panel: false)
+            .placing(gpt5h, of: antigravity.id, menuBar: false, panel: false)
+            .placing(gptWeekly, of: antigravity.id, menuBar: false, panel: false)
+            .placing(limit("weekly_scoped#Opus", 0, label: "Weekly (Opus)"), of: work.id, menuBar: false, panel: false)
+            .pinning(limit("weekly_all", 0), of: codex.id)
+        service.setSettings(settings)
+        func board(_ provider: ProviderID, _ limits: [UsageLimit]) -> UsageBoard {
+            UsageBoard(snapshots: [UsageSnapshot(provider: provider, fetchedAt: now.addingTimeInterval(-120), limits: limits, status: .ok)])
+        }
+        service.setFixtureBoards([
+            work.id: board(.claude, [limit("session", 72), limit("weekly_all", 41, resetsIn: 3 * 86_400), fable]),
+            codex.id: board(.openai, [limit("session", 18), limit("weekly_all", 9, resetsIn: 6 * 86_400)]),
+            antigravity.id: board(.antigravity, [limit("antigravity_5h#gemini-5h", 25, label: "Gemini models"),
+                                                 limit("antigravity_weekly#gemini-weekly", 40, label: "Gemini models", resetsIn: 5 * 86_400),
+                                                 gpt5h, gptWeekly]),
+        ])
+        func variants(_ width: CGFloat, _ height: CGFloat) -> [PageRenderHarness.Variant] {
+            [false, true].map { PageRenderHarness.Variant(name: $0 ? "dark" : "light", width: width, height: height, dark: $0, scale: 1) }
+        }
+        let turkish = Locale(identifier: "tr_TR")
+        try PageRenderHarness.render(AIUsageDetailView(service: service, customizing: true).padding(PocketSpacing.m)
+            .background(MenuBarPlatter.background).environment(\.locale, turkish), name: "popover-customize", into: directory,
+            variants: variants(368, 760))
+        try PageRenderHarness.render(AIUsageDetailView(service: service).padding(PocketSpacing.m)
+            .background(MenuBarPlatter.background).environment(\.locale, turkish), name: "popover-placed", into: directory,
+            variants: variants(368, 760))
+        try PageRenderHarness.render(AIUsageSettingsView(service: service, page: .overview).environment(\.locale, turkish),
+                                     name: "window-overview-hidden", into: directory, variants: variants(680, 1_300))
+        try PageRenderHarness.render(ScrollView { AIUsageLimitCustomizeList(service: service).padding(24) }
+            .frame(width: 520).background(Color(nsColor: .windowBackgroundColor)).environment(\.locale, turkish),
+                                     name: "customize-sheet", into: directory, variants: variants(520, 760))
+        try PageRenderHarness.render(AIUsageFloatingView(service: service), name: "floating-placed", into: directory,
+                                     variants: variants(96, 520))
+        XCTAssertEqual(service.menuBarReading.lines.first?.contains("91%"), true, "Codex shows its pinned weekly limit")
+    }
+}

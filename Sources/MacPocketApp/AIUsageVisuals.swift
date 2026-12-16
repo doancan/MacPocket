@@ -202,9 +202,10 @@ enum AIUsageMenuBarImage {
         let labels = service.menuBarLabels
         let shown = pinned.prefix(AIUsageService.menuBarAccountLimit).map { account in
             let snapshot = service.snapshot(for: account)
+            let limit = service.menuBarLimit(for: account)
             return Entry(id: account.id, provider: account.provider, label: labels[account.id],
-                         value: snapshot?.headlineLimit.map { AIUsageService.percent(service.settings.mode.percent($0.percentUsed)) } ?? "—",
-                         level: level(snapshot, settings: settings), needsAttention: AIUsageText.needsAttention(snapshot))
+                         value: limit.map { AIUsageService.percent(service.settings.mode.percent($0.percentUsed)) } ?? "—",
+                         level: level(limit, settings: settings), needsAttention: AIUsageText.needsAttention(snapshot))
         }
         return (shown, pinned.count - shown.count)
     }
@@ -257,8 +258,8 @@ enum AIUsageMenuBarImage {
     }
 
     /// The quota's alarm level by the share used, whichever way the quota is shown.
-    static func level(_ snapshot: UsageSnapshot?, settings: MenuBarModuleSettings) -> MenuBarLevel {
-        guard settings.colorMode == .thresholds, let used = snapshot?.headlineLimit?.percentUsed else { return .normal }
+    static func level(_ limit: UsageLimit?, settings: MenuBarModuleSettings) -> MenuBarLevel {
+        guard settings.colorMode == .thresholds, let used = limit?.percentUsed else { return .normal }
         let defaults = AIUsageSettings()
         if used >= (settings.criticalThreshold ?? defaults.critical) { return .critical }
         return used >= (settings.warningThreshold ?? defaults.warning) ? .warning : .normal

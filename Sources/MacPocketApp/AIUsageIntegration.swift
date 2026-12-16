@@ -156,7 +156,7 @@ private final class AIUsageFloatingPanel: NSObject, NSWindowDelegate {
         if !panel.setFrameUsingName("MacPocket.AIUsage.floating") { panel.center() }
     }
     func show(horizontal: Bool) {
-        let count = max(1, service.enabledAccounts.count)
+        let count = max(1, service.panelAccounts.count)
         if self.horizontal != horizontal || accountCount != count {
             self.horizontal = horizontal
             accountCount = count
