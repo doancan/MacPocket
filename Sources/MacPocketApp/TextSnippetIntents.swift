@@ -15,7 +15,7 @@ struct SetTextSnippetsIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<Bool> & ProvidesDialog {
-        TextSnippetService.shared.settings.enabled = enabled
+        TextSnippetService.shared.setEnabled(enabled)
         let dialog = enabled ? String(localized: "Metin kısayolları açıldı.") : String(localized: "Metin kısayolları kapatıldı.")
         return .result(value: enabled, dialog: IntentDialog(stringLiteral: dialog))
     }
