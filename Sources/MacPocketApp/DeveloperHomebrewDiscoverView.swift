@@ -6,32 +6,30 @@ import SwiftUI
 /// says about the selected one in the inspector, and installs it by its exact name and kind.
 struct HomebrewDiscoverSection: View {
     @Bindable var model: HomebrewModel
-    @FocusState private var searchFocused: Bool
+    @State private var searchPresented = false
 
     /// Typing settles for this long before brew is asked; Return asks at once.
     private static let typingPause: Duration = .milliseconds(350)
 
     var body: some View {
-        VStack(alignment: .leading) {
-            HStack {
-                PocketSearchField("Formül ya da cask ara…", text: $model.discoverQuery, focus: $searchFocused)
-                    .onSubmit { Task { await model.search(model.discoverQuery) } }
-                    .accessibilityLabel("Homebrew’da ara")
+        results
+            .searchable(text: $model.discoverQuery, isPresented: $searchPresented, placement: .toolbar, prompt: Text("Formül ya da cask ara"))
+            .onSubmit(of: .search) { Task { await model.search(model.discoverQuery) } }
+            .toolbar {
                 if case .searching = model.searchState {
-                    ProgressView().controlSize(.small).accessibilityLabel("Aranıyor")
+                    ToolbarItem { ProgressView().controlSize(.small).accessibilityLabel("Aranıyor") }
                 }
             }
-            results
-        }
-        .inspector(isPresented: Binding(get: { model.lookup != nil }, set: { if !$0 { model.closeDetails() } })) {
-            HomebrewLookupPane(model: model)
-        }
-        .task(id: model.discoverQuery) {
-            try? await Task.sleep(for: Self.typingPause)
-            guard !Task.isCancelled else { return }
-            await model.search(model.discoverQuery)
-        }
-        .onAppear { if model.discoverQuery.isEmpty { searchFocused = true } }
+            .inspector(isPresented: Binding(get: { model.lookup != nil }, set: { if !$0 { model.closeDetails() } })) {
+                HomebrewLookupPane(model: model)
+            }
+            .task(id: model.discoverQuery) {
+                try? await Task.sleep(for: Self.typingPause)
+                guard !Task.isCancelled else { return }
+                await model.search(model.discoverQuery)
+            }
+            .onAppear { if model.discoverQuery.isEmpty { searchPresented = true } }
+            .onReceive(NotificationCenter.default.publisher(for: .pocketFind)) { _ in searchPresented = true }
     }
 
     @ViewBuilder private var results: some View {

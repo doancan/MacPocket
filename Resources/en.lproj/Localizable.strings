@@ -7215,7 +7215,7 @@
 "Ek depo yok. Homebrew kendi formül ve cask listelerini depo eklemeden okur." = "No extra taps. Homebrew reads its own formula and cask lists without adding a tap.";
 "Eklenecek depo" = "Tap to add";
 "Eklenecek: %@" = "To add: %@";
-"Formül ya da cask ara…" = "Search formulae or casks…";
+"Formül ya da cask ara" = "Search formulae or casks";
 "Formüller" = "Formulae";
 "Güncellendi: %@" = "Updated: %@";
 "Güncellenemedi: %@" = "Couldn’t update: %@";
@@ -7232,7 +7232,6 @@
 "Homebrew yapılandırması okunuyor…" = "Reading the Homebrew configuration…";
 "Homebrew çıktısındaki “HOMEBREW_… ile kapatabilirsin” satırları." = "The “you can turn this off with HOMEBREW_…” lines in Homebrew’s output.";
 "Homebrew’a hangi paketlerin kurulduğunu adsız olarak bildirir (brew analytics)." = "Tells Homebrew anonymously which packages are installed (brew analytics).";
-"Homebrew’da ara" = "Search Homebrew";
 "Homebrew’u Güncelle" = "Update Homebrew";
 "Homebrew’un klasörü yeni bir kabuğun PATH’inde yok; brew ile kurulan komutlar Terminal’de bulunmaz." = "Homebrew’s folder isn’t in a new shell’s PATH; commands installed with brew aren’t found in Terminal.";
 "Homebrew’un önerdiği satırı kabuğunun giriş dosyasına (zsh için ~/.zprofile) ekle. MacPocket bu dosyayı değiştirmez." = "Add the line Homebrew suggests to your shell’s login file (~/.zprofile for zsh). MacPocket doesn’t change that file.";

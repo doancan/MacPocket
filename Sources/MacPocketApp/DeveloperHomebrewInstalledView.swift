@@ -6,6 +6,7 @@ import SwiftUI
 struct HomebrewInstalledSection: View {
     @Bindable var model: HomebrewModel
     @State private var selection: HomebrewPackageID?
+    @State private var searchPresented = false
 
     var body: some View {
         let visible = model.visiblePackages
@@ -25,7 +26,8 @@ struct HomebrewInstalledSection: View {
                 table(visible)
             }
         }
-        .searchable(text: $model.installedSearch, placement: .toolbar, prompt: Text("Paket ara"))
+        .searchable(text: $model.installedSearch, isPresented: $searchPresented, placement: .toolbar, prompt: Text("Paket ara"))
+        .onReceive(NotificationCenter.default.publisher(for: .pocketFind)) { _ in searchPresented = true }
         .inspector(isPresented: Binding(get: { selectedPackage != nil }, set: { if !$0 { selection = nil } })) {
             if let package = selectedPackage {
                 HomebrewPackageInspector(package: package, model: model) { selection = nil }
