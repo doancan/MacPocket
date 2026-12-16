@@ -112,12 +112,13 @@
     </header>
     <section class="section changelog">
       <div class="changelog__intro">
-        <p class="body">En yeni sürüm <!--release:version-->1.5.0<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
+        <p class="body">En yeni sürüm <!--release:version-->1.5.1<!--/release:version-->; MacPocket yeni sürümleri kendisi de sunar: MacPocket › Güncellemeleri Denetle… menüsünü seç.</p>
       </div>
       <div class="changelog__body">
         <nav class="changelog__versions" aria-labelledby="versions-title">
           <h2 id="versions-title">Sürümler</h2>
           <ol><!--release:versions-->
+          <li><a href="#v1-5-1">1.5.1</a></li>
           <li><a href="#v1-5-0">1.5.0</a></li>
           <li><a href="#v1-4-4">1.4.4</a></li>
           <li><a href="#v1-4-3">1.4.3</a></li>
@@ -150,8 +151,43 @@
         <!--/release:versions--></ol>
         </nav>
         <div class="changelog__releases"><!--release:releases-->
+        <section class="release" id="v1-5-1">
+          <h2>1.5.1 <span class="badge-latest">En yeni</span> <time datetime="2026-12-16">16 Aralık 2026</time></h2>
+          <h3 class="kind-features">Yeni özellikler</h3>
+          <ul>
+            <li><strong>Geliştirici:</strong> Homebrew sekmesi paket arayıp kurar, ayarları ve depoları satırı göstererek değiştirir, seçtiğin paketleri belirlenen sıklıkta günceller.</li>
+          </ul>
+          <h3 class="kind-improved">İyileştirmeler</h3>
+          <ul>
+            <li><strong>Geliştirici:</strong> Homebrew genel bakışı güncellemeleri, Doctor’ı, açılabilecek alanı ve servisleri tek bakışta gösterir, bağımsız formülleri listeler, Brewfile verir.</li>
+            <li><strong>Geliştirici:</strong> Homebrew paketleri ve servisleri tablolarda listeler, Doctor’ın onarımlarını yerinde yapar ve her adımın sonucunu söyler; brew çıktısı Ayrıntılar’da.</li>
+            <li><strong>İstatistik Çubuğu:</strong> Simgeler her görünümde macOS’un kendi menü çubuğu öğeleriyle aynı boyut ve kalınlıktadır; Uyanık tut fincanı gibi geniş simgeler küçük kalmaz.</li>
+          </ul>
+          <h3 class="kind-changed">Değişiklikler</h3>
+          <ul>
+            <li><strong>Geliştirici:</strong> Homebrew kendini güncelleyen cask’leri her zaman listeler, sürümü olmayan cask’leri dışarıda bırakır ve denetimini Doctor olarak adlandırır.</li>
+            <li><strong>Geliştirici:</strong> Yönetici parolası isteyen Homebrew adımları seni Terminal’e göndermek yerine parolayı MacPocket’te sorar.</li>
+            <li><strong>İstatistik Çubuğu:</strong> Mini grafik, dikey çubuk, yatay çubuk, pasta, halka ya da çekirdek görünümündeki öğe grafiğini simge olarak kullanır, yanına modül simgesini çizmez.</li>
+          </ul>
+          <h3 class="kind-fixed">Düzeltmeler</h3>
+          <ul>
+            <li><strong>Geliştirici:</strong> Üçüncü taraf depodan gelen cask’ler Homebrew’un kurulu listesinde güncellemelerini gösterir.</li>
+            <li><strong>Geliştirici:</strong> Homebrew’un son güncelleme zamanı Homebrew 7 ile yeniden görünür.</li>
+            <li><strong>Geliştirici:</strong> Homebrew’daki Tümünü Güncelle yalnız listelediği paketleri günceller.</li>
+            <li><strong>Geliştirici:</strong> Homebrew’un cask listesi bir formül filtresi seçildikten sonra artık boş görünmüyor.</li>
+            <li><strong>Geliştirici:</strong> Homebrew, hiç formül ya da cask kurulu değilse aramayı değiştirmeni istemek yerine bunu söyler.</li>
+            <li><strong>Geliştirici:</strong> VoiceOver bir Homebrew güncellemesinin formül mü cask mi olduğunu söyler.</li>
+            <li><strong>Araçlar:</strong> Bir aracı yıldızlamak artık modülü kapalı araçların favorilerini silmiyor.</li>
+            <li><strong>Ağ:</strong> Bağlantı yokken kapatılıp sonra yeniden açılan Ağ Yönetimi modülü, aradaki süreyi artık kesinti olarak kaydetmiyor.</li>
+            <li><strong>Ses Çıkışı:</strong> Sessizdeyken çıkarılıp geri takılmayan bir mikrofon varken başka bir mikrofonun sesi açılınca artık “henüz eski haline dönmedi” denmiyor.</li>
+            <li><strong>Metin Kısayolları:</strong> Metin kısayollarını açıp kapatan Kestirmeler eylemi, modül kapalıyken içe aktarılan ya da sıfırlanan hariç uygulamaları artık geri almıyor.</li>
+            <li><strong>Fare:</strong> Çift tıklama süzgeci tıklamaların arasını tıklamanın kendi zaman damgasıyla değil sistem saatiyle ölçer; seçilen süre her Mac’te aynı kalır.</li>
+            <li><strong>İstatistik Çubuğu:</strong> Değer simgesinin hemen yanında durur; hava durumu öğesinde sıcaklığın önünde geniş boşluk kalmaz.</li>
+            <li><strong>İstatistik Çubuğu:</strong> Uyanık tut kapalıyken her görünümde fincanını ortalanmış gösterir; boş alan, boş halka ya da boş çubuk kalmaz.</li>
+          </ul>
+        </section>
         <section class="release" id="v1-5-0">
-          <h2>1.5.0 <span class="badge-latest">En yeni</span> <time datetime="2026-12-16">16 Aralık 2026</time></h2>
+          <h2>1.5.0 <time datetime="2026-12-16">16 Aralık 2026</time></h2>
           <h3 class="kind-features">Yeni özellikler</h3>
           <ul>
             <li><strong>AI Kullanımı:</strong> Her limit ve hesap menü çubuğundan, panellerden veya ikisinden birden gizlenebilir; menü çubuğu değeri seçilen bir limiti gösterebilir.</li>
@@ -1368,7 +1404,7 @@
       <div class="foot__brand">
         <img src="/assets/logo-96.png" alt="" width="40" height="40" loading="lazy" decoding="async">
         <p class="foot__name">MacPocket</p>
-        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.0<!--/release:version--></a></p>
+        <p><a class="foot__version" href="/tr/changelog/">Sürüm <!--release:version-->1.5.1<!--/release:version--></a></p>
       </div>
       <nav class="foot__grid" aria-label="Alt menü">
       <div class="foot__column">

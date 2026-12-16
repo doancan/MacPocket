@@ -7,6 +7,36 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.5.1 — December 16, 2026
+
+### Features
+- **Geliştirici:** Homebrew sekmesi paket arayıp kurar, ayarları ve depoları satırı göstererek değiştirir, seçtiğin paketleri belirlenen sıklıkta günceller.
+
+### Improved
+- **Geliştirici:** Homebrew genel bakışı güncellemeleri, Doctor’ı, açılabilecek alanı ve servisleri tek bakışta gösterir, bağımsız formülleri listeler, Brewfile verir.
+- **Geliştirici:** Homebrew paketleri ve servisleri tablolarda listeler, Doctor’ın onarımlarını yerinde yapar ve her adımın sonucunu söyler; brew çıktısı Ayrıntılar’da.
+- **İstatistik Çubuğu:** Simgeler her görünümde macOS’un kendi menü çubuğu öğeleriyle aynı boyut ve kalınlıktadır; Uyanık tut fincanı gibi geniş simgeler küçük kalmaz.
+
+### Changed
+- **Geliştirici:** Homebrew kendini güncelleyen cask’leri her zaman listeler, sürümü olmayan cask’leri dışarıda bırakır ve denetimini Doctor olarak adlandırır.
+- **Geliştirici:** Yönetici parolası isteyen Homebrew adımları seni Terminal’e göndermek yerine parolayı MacPocket’te sorar.
+- **İstatistik Çubuğu:** Mini grafik, dikey çubuk, yatay çubuk, pasta, halka ya da çekirdek görünümündeki öğe grafiğini simge olarak kullanır, yanına modül simgesini çizmez.
+
+### Fixed
+- **Geliştirici:** Üçüncü taraf depodan gelen cask’ler Homebrew’un kurulu listesinde güncellemelerini gösterir.
+- **Geliştirici:** Homebrew’un son güncelleme zamanı Homebrew 7 ile yeniden görünür.
+- **Geliştirici:** Homebrew’daki Tümünü Güncelle yalnız listelediği paketleri günceller.
+- **Geliştirici:** Homebrew’un cask listesi bir formül filtresi seçildikten sonra artık boş görünmüyor.
+- **Geliştirici:** Homebrew, hiç formül ya da cask kurulu değilse aramayı değiştirmeni istemek yerine bunu söyler.
+- **Geliştirici:** VoiceOver bir Homebrew güncellemesinin formül mü cask mi olduğunu söyler.
+- **Araçlar:** Bir aracı yıldızlamak artık modülü kapalı araçların favorilerini silmiyor.
+- **Ağ:** Bağlantı yokken kapatılıp sonra yeniden açılan Ağ Yönetimi modülü, aradaki süreyi artık kesinti olarak kaydetmiyor.
+- **Ses Çıkışı:** Sessizdeyken çıkarılıp geri takılmayan bir mikrofon varken başka bir mikrofonun sesi açılınca artık “henüz eski haline dönmedi” denmiyor.
+- **Metin Kısayolları:** Metin kısayollarını açıp kapatan Kestirmeler eylemi, modül kapalıyken içe aktarılan ya da sıfırlanan hariç uygulamaları artık geri almıyor.
+- **Fare:** Çift tıklama süzgeci tıklamaların arasını tıklamanın kendi zaman damgasıyla değil sistem saatiyle ölçer; seçilen süre her Mac’te aynı kalır.
+- **İstatistik Çubuğu:** Değer simgesinin hemen yanında durur; hava durumu öğesinde sıcaklığın önünde geniş boşluk kalmaz.
+- **İstatistik Çubuğu:** Uyanık tut kapalıyken her görünümde fincanını ortalanmış gösterir; boş alan, boş halka ya da boş çubuk kalmaz.
+
 ## 1.5.0 — December 16, 2026
 
 ### Features
