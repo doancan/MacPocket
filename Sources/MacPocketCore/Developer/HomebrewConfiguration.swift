@@ -176,16 +176,29 @@ public enum HomebrewDoctorFix: Equatable, Sendable, Identifiable {
 
     static let commandWords: Set<String> = ["brew", "sudo", "xcode-select", "softwareupdate", "printf", "echo", "git", "rm",
                                             "chown", "chmod", "export", "eval", "mkdir", "launchctl"]
-    static let terminalWords: Set<String> = ["brew", "xcode-select", "softwareupdate"]
+    /// The brew subcommands a doctor line may open in Terminal; anything else, or any of `riskyOptions`, is copied.
+    static let terminalSubcommands: Set<String> = ["link", "install", "reinstall"]
+    static let riskyOptions: Set<String> = ["--force", "-f", "--overwrite"]
     static let shellCharacters = CharacterSet(charactersIn: "<>|;&$`\\'\"()*?")
 
     static func command(_ line: String) -> HomebrewDoctorFix? {
         let words = line.split(separator: " ").map(String.init)
         guard let first = words.first, commandWords.contains(first) else { return nil }
-        let program = first == "sudo" ? words.dropFirst().first : first
-        let safe = program.map(terminalWords.contains) == true && line.rangeOfCharacter(from: shellCharacters) == nil
-            && !words.contains("rm") && !(program == "brew" && words.contains { ["uninstall", "untap", "remove", "rm"].contains($0) })
+        let program = first == "sudo" ? Array(words.dropFirst()) : words
+        let safe = line.rangeOfCharacter(from: shellCharacters) == nil && !words.contains(where: riskyOptions.contains) && {
+            switch program.first {
+            case "brew": program.count > 1 && terminalSubcommands.contains(program[1])
+            case "xcode-select": program.dropFirst() == ["--install"]
+            default: false
+            }
+        }()
         return .command(line, opensInTerminal: safe)
+    }
+
+    /// `command` as Terminal runs it: a leading `brew` becomes the brew MacPocket found, which a shell's PATH may miss.
+    public static func terminalCommand(_ command: String, brew: String) -> String {
+        guard command.hasPrefix("brew ") else { return command }
+        return HomebrewTerminalHandOff.quoted(brew) + command.dropFirst("brew".count)
     }
 }
 
@@ -247,8 +260,9 @@ public enum HomebrewShellCheck {
     }
 
     /// The line Homebrew's installer suggests for the shell's login file, to copy; MacPocket never edits it.
-    public static func shellenvLine(brew: String) -> String {
-        "eval \"$(" + HomebrewTerminalHandOff.quoted(brew) + " shellenv)\""
+    public static func shellenvLine(brew: String, fish: Bool = false) -> String {
+        fish ? HomebrewTerminalHandOff.quoted(brew) + " shellenv | source"
+            : "eval \"$(" + HomebrewTerminalHandOff.quoted(brew) + " shellenv)\""
     }
 
     /// True when a start-up file sets `XDG_CONFIG_HOME`: brew in that shell then reads its own settings from

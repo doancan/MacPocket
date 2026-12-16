@@ -255,7 +255,8 @@ private struct HomebrewShellCard: View {
     let configuration: HomebrewConfigurationSnapshot
 
     var body: some View {
-        let line = HomebrewShellCheck.shellenvLine(brew: model.brewPath ?? "/opt/homebrew/bin/brew")
+        let fish = (ProcessInfo.processInfo.environment["SHELL"] ?? "").hasSuffix("/fish")
+        let line = HomebrewShellCheck.shellenvLine(brew: model.brewPath ?? "/opt/homebrew/bin/brew", fish: fish)
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             PocketSectionHeader("Kabuk", icon: "terminal")
             switch configuration.shellFinding {

@@ -183,6 +183,23 @@ import Testing
         #expect(HomebrewOperation.link(["libyaml", "openssl@4"]).steps == [["link", "--formula", "libyaml", "openssl@4"]])
     }
 
+    @Test func onlyKnownRepairsOpenInTerminal() {
+        func opens(_ line: String) -> Bool {
+            guard case .command(_, let opens)? = HomebrewDoctorFix.command(line) else { return false }
+            return opens
+        }
+        #expect(opens("brew link example"))
+        #expect(opens("brew reinstall example"))
+        #expect(!opens("brew link --overwrite example"))
+        #expect(!opens("brew update-reset"))
+        #expect(!opens("brew cleanup --prune=all"))
+        #expect(!opens("sudo softwareupdate --install --all"))
+        #expect(!opens("sudo xcode-select --switch /Applications/Xcode.app"))
+        #expect(HomebrewDoctorFix.terminalCommand("brew link example", brew: "/opt/homebrew/bin/brew") == "/opt/homebrew/bin/brew link example")
+        #expect(HomebrewDoctorFix.terminalCommand("sudo xcode-select --install", brew: "/opt/homebrew/bin/brew") == "sudo xcode-select --install")
+        #expect(HomebrewShellCheck.shellenvLine(brew: "/opt/homebrew/bin/brew", fish: true) == "/opt/homebrew/bin/brew shellenv | source")
+    }
+
     @Test func readsAnalyticsAndTaps() {
         #expect(HomebrewParsers.analyticsEnabled("InfluxDB analytics are enabled.\nGoogle Analytics were destroyed.\n") == true)
         #expect(HomebrewParsers.analyticsEnabled("InfluxDB analytics are disabled.\n") == false)
