@@ -35,12 +35,20 @@ struct PocketSettingsView: View {
     enum Section: Int { case general,appearance,monitoring,modules,advanced }
     static let shared = PocketSettingsNavigation()
     @Published var section = Section.general
+    /// The module Settings › Modules scrolls to and marks, once; set when a link led to a module that is off.
+    @Published var highlightedModule: PocketModule?
+
+    func show(_ module: PocketModule?) {
+        section = .modules
+        highlightedModule = module
+    }
 }
 
 // MARK: - General
 
 private struct PocketGeneralSettings: View {
     @State private var confirmationsSkipped = false
+    @ObservedObject private var modules = PocketModuleRuntime.shared
     var model: PocketModel
     @ObservedObject var loginItem: LoginItemController
     @State private var language = AppLanguage.stored
@@ -94,7 +102,9 @@ private struct PocketGeneralSettings: View {
                 Picker("Açılışta açılacak sayfa", selection: $launchPage) {
                     Text("Son açık sayfa").tag(LaunchDestination.lastVisitedSetting)
                     Divider()
-                    ForEach(PocketPage.allCases) { Text($0.localizedTitle).tag($0.rawValue) }
+                    ForEach(PocketPage.allCases.filter { ModuleVisibility.isVisible(owners: $0.owners, available: modules.available) }) {
+                        Text($0.localizedTitle).tag($0.rawValue)
+                    }
                     Divider()
                     ForEach(PerformanceTab.allCases) { tab in
                         Text(verbatim: "\(PocketPage.performance.localizedTitle) · \(tab.localizedTitle)").tag(tab.rawValue)
@@ -273,6 +283,7 @@ LabeledContent("Görünüm") {
 
 struct PocketMonitoringSettings: View {
     @Bindable var model: PocketModel
+    @ObservedObject private var modules = PocketModuleRuntime.shared
     @AppStorage("manager.showUser") private var showUser = true
     @AppStorage("manager.showThreads") private var showThreads = true
     @AppStorage(ProcessCPUScale.key) private var cpuScale = ProcessCPUScale.defaultValue
@@ -366,7 +377,9 @@ struct PocketMonitoringSettings: View {
                     .font(.callout).foregroundStyle(.secondary)
             } header: { Text("Uyarılar") }
 
-            ForgottenSettingsSections(service: ForgottenGuardService.shared)
+            if modules.available.contains(.forgottenProcesses) {
+                ForgottenSettingsSections(service: ForgottenGuardService.shared)
+            }
 
             Section {
                 Toggle("Kullanıcı sütununu göster", isOn: $showUser)

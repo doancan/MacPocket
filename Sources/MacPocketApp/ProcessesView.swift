@@ -56,6 +56,7 @@ struct ProcessesView: View {
     var model: PocketModel
     @Bindable var state: ProcessListState
     @Binding var focusSearch: Bool
+    @ObservedObject private var modules = PocketModuleRuntime.shared
     @FocusState private var searchFocused: Bool
     @State private var pendingEntry: ProcessEntry?
     @State private var pendingForce = false
@@ -100,7 +101,9 @@ struct ProcessesView: View {
         let selected = state.selectedIdentity.flatMap { identity in visible.first { $0.identity == identity } }
 
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
-            ForgottenFindingsSection(service: .shared)
+            if modules.available.contains(.forgottenProcesses) {
+                ForgottenFindingsSection(service: .shared)
+            }
             controls
             summaryStrip
             HStack(spacing: 0) {

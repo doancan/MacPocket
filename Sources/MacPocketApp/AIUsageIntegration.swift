@@ -15,7 +15,8 @@ final class AIUsageIntegration: NSObject {
     private var floating: AIUsageFloatingPanel?
     private var pendingLogins = Set<UUID>()
     private var activationObserver: NSObjectProtocol?
-    var openSettingsWindow: (() -> Void)?
+    /// Static, so the main window can hand over its action without creating the AI usage services.
+    static var openSettingsWindow: (() -> Void)?
 
     private override init() {
         super.init()

@@ -6,17 +6,39 @@ import SwiftUI
 /// selected module (or the layout-wide options) on the right. Every change applies to the real menu bar
 /// immediately.
 struct MenuBarStudioView: View {
+    var model: PocketModel
+    @ObservedObject private var modules = PocketModuleRuntime.shared
+
+    /// The AI usage service is observed (and so created) only while its module is on.
+    var body: some View {
+        if modules.available.contains(.aiUsage) {
+            MenuBarStudioObservingAIUsage(model: model)
+        } else {
+            MenuBarStudioPage(model: model, aiUsage: nil)
+        }
+    }
+}
+
+private struct MenuBarStudioObservingAIUsage: View {
+    var model: PocketModel
+    @ObservedObject private var aiUsage = AIUsageService.shared
+
+    var body: some View { MenuBarStudioPage(model: model, aiUsage: aiUsage) }
+}
+
+private struct MenuBarStudioPage: View {
     @Bindable var model: PocketModel
     @ObservedObject private var navigation: PocketNavigation
     @ObservedObject private var store = MenuBarSettingsStore.shared
     @ObservedObject private var history = MenuBarHistory.shared
-    @ObservedObject private var aiUsage = AIUsageService.shared
+    let aiUsage: AIUsageService?
     @AppStorage(MenuBarPreviewAppearance.storageKey) private var appearance = MenuBarPreviewAppearance.system
     @Environment(\.colorScheme) private var systemScheme
     @State private var pane = MenuBarPane.general
 
-    init(model: PocketModel) {
+    init(model: PocketModel, aiUsage: AIUsageService?) {
         self.model = model
+        self.aiUsage = aiUsage
         navigation = model.navigation
     }
 

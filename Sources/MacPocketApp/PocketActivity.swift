@@ -11,7 +11,8 @@ enum PocketActivity {
     /// service of a module that is switched off.
     static var running: Set<BusyActivity> {
         var running = PocketOperationState.shared.running
-        if BenchmarkModel.shared.isBusy { running.insert(.benchmark) }
+        // A switched-off Performans module has no model to ask, and asking would create one.
+        if PocketModuleRuntime.shared.available.contains(.benchmark), BenchmarkModel.shared.isBusy { running.insert(.benchmark) }
         return running
     }
 

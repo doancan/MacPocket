@@ -19,8 +19,6 @@ struct OverviewView: View {
     @State private var width: CGFloat = 0
     /// Injectable for images; the app uses the shared model.
     var whatsNew = WhatsNewModel.shared
-    /// Injectable for images; the app uses the shared guard.
-    var forgotten = ForgottenGuardService.shared
     @Environment(\.openWindow) private var openWindow
 
     /// The computer name only changes from System Settings; reading it per render is wasted IPC.
@@ -52,7 +50,9 @@ struct OverviewView: View {
                     WhatsNewOverviewCard(card: card, show: { showWhatsNew(since: card.since, openWindow: openWindow) },
                                          dismiss: { whatsNew.dismissCard() })
                 }
-                ForgottenOverviewCard(service: forgotten, open: { navigation.open(PerformanceTab.processes) })
+                if modules.available.contains(.forgottenProcesses) {
+                    ForgottenOverviewCard(service: .shared, open: { navigation.open(PerformanceTab.processes) })
+                }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: PocketSpacing.l, alignment: .top), count: columnCount),
                           spacing: PocketSpacing.l) {
                     CPUTile(model: model, navigation: navigation, hostTopology: cpuTopology)
@@ -66,14 +66,6 @@ struct OverviewView: View {
                     KeepAwakeTile(model: model, navigation: navigation)
                     if modules.available.contains(.clipboard) {
                         ClipboardTile(navigation: navigation)
-                    } else {
-                        DashboardTile(title: "Pano Geçmişi", icon: "doc.on.clipboard", tint: OverviewDestination.clipboard.tint,
-                                      open: { OverviewDestination.clipboard.open(in: navigation) },
-                                      destinationName: OverviewDestination.clipboard.pageName) {
-                            TileValue(value: String(localized: "Modül kapalı"), caption: String(localized: "Ayarların ve geçmişin korunuyor"))
-                        } bottom: {
-                            Button("Modülü Aç") { modules.setAvailable(.clipboard, true) }
-                        }
                     }
                     ApplicationsTile(applications: applications, navigation: navigation,
                                      openUpdates: { applications.section = .updates; navigation.select(.applications) })
@@ -910,8 +902,6 @@ private struct QuickSettingsTile: View {
                 }
                 if modules.available.contains(.windowLayout) {
                     DashboardWindowLayoutToggle()
-                } else {
-                    Button("Pencere Yerleşimi Modülünü Aç") { modules.setAvailable(.windowLayout, true) }
                 }
                 Divider()
                 // Actions that ask first open Hızlı İşlemler, which shows the question and the result.

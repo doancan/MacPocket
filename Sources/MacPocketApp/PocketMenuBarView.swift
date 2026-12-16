@@ -25,6 +25,8 @@ struct PocketMenuBarView: View {
     @AppStorage(Self.selectedTabKey) private var storedTab = MenuBarModule.cpu.rawValue
     @State private var selection: MenuBarModule
     @State private var showsSSH = false
+    /// Tabs, rows and footer entries of a module that is off are left out.
+    @ObservedObject private var modules = PocketModuleRuntime.shared
 
     init(model: PocketModel, history: MenuBarHistory, content: MenuBarPopoverContent, close: @escaping @MainActor () -> Void = {},
          pasteTarget: NSRunningApplication? = nil) {
@@ -121,7 +123,7 @@ struct PocketMenuBarView: View {
 
     /// Forgotten work, above the update cue; nothing while there is none.
     @ViewBuilder private var forgottenRow: some View {
-        if !ForgottenGuardService.shared.findings.isEmpty {
+        if modules.available.contains(.forgottenProcesses), !ForgottenGuardService.shared.findings.isEmpty {
             ForgottenPanelRow(service: .shared) {
                 close()
                 model.navigation.open(PerformanceTab.processes)
@@ -203,11 +205,13 @@ struct PocketMenuBarView: View {
                     .accessibilityLabel("İzleme duraklatıldı")
             }
             Spacer(minLength: PocketSpacing.s)
-            MenuBarOrganizerFooterEntry()
-            footerButton("SSH Hızlı Bağlan", symbol: "terminal") { showsSSH.toggle() }
-                .popover(isPresented: $showsSSH) {
-                    SSHQuickConnectView { showsSSH = false }.onGlassSurface()
-                }
+            if modules.available.contains(.menuBarOrganizer) { MenuBarOrganizerFooterEntry() }
+            if modules.available.contains(.ssh) {
+                footerButton("SSH Hızlı Bağlan", symbol: "terminal") { showsSSH.toggle() }
+                    .popover(isPresented: $showsSSH) {
+                        SSHQuickConnectView { showsSSH = false }.onGlassSurface()
+                    }
+            }
             footerButton(model.paused ? "İzlemeyi sürdür" : "İzlemeyi duraklat",
                          symbol: model.paused ? "play.fill" : "pause.fill") { model.paused.toggle() }
             footerButton("Ayarlar", symbol: "gearshape") { model.openSettingsWindow?() }

@@ -127,6 +127,19 @@ final class PocketModuleRuntime: ObservableObject {
         observer = DefaultsKeyObserver.shared.observe(PocketModule.allCases.map(\.availabilityKey)) { [weak self] in self?.reconcile() }
     }
 
+    /// Opens Settings › Modules with `module` highlighted: where an intent, a link or a shortcut to one of the
+    /// module's pages goes while the module is off.
+    func showInSettings(_ module: PocketModule? = nil) {
+        PocketSettingsNavigation.shared.show(module)
+        NSApp.activate(ignoringOtherApps: true)
+        if let open = PocketApplicationState.shared.model.openSettingsWindow {
+            open()
+        } else {
+            // Before the main window has appeared the SwiftUI action is not set yet.
+            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        }
+    }
+
     /// Whether the module's services were started (and not stopped since); false before launch reconciles.
     func isRunning(_ module: PocketModule) -> Bool { lifecycle?.running.contains(module) == true }
 
@@ -176,32 +189,6 @@ final class PocketModuleRuntime: ObservableObject {
         shuttingDown = true
         observer = nil
         lifecycle?.stopAll()
-    }
-}
-
-extension PocketTool {
-    var module: PocketModule? {
-        switch self {
-        case .windowSwitcher: .windowSwitcher
-        case .windowLayout: .windowLayout
-        case .clipboard: .clipboard
-        case .quitGuard: .quitGuard
-        case .brightness, .displays: .displays
-        case .freezer: .freezer
-        case .screenGrab: .screenGrab
-        case .screenshot: .screenshot
-        // Fare spans two modules (buttons; scrolling and pointer); each tab shows its own module state.
-        case .trackpad: .trackpad
-        case .audio: .audioOutput
-        case .mixer: .mixer
-        case .recorder: .recorder
-        case .commandBar: .commandBar
-        case .shelf: .shelf
-        case .dockPreview: .dockPreview
-        case .textSnippets: .textSnippets
-        case .menuBarOrganizer: .menuBarOrganizer
-        default: nil
-        }
     }
 }
 

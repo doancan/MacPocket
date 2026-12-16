@@ -42,13 +42,29 @@ extension MenuBarModule {
         }
     }
 
-    /// Whether the module can show anything right now. The clipboard tab and item exist only while clipboard
-    /// history is on; the other modules show their own empty or disabled states.
-    @MainActor var isRuntimeAvailable: Bool {
+    /// The app module whose readings the item shows; nil for the readings of the Mac itself.
+    var owningModule: PocketModule? {
         switch self {
-        case .clipboard: PocketModule.clipboard.isAvailable() && ClipboardService.shared.settings.enabled
-        default: true
+        case .weather: .weather
+        case .aiUsage: .aiUsage
+        case .bluetooth: .bluetoothBattery
+        case .display: .displays
+        case .clipboard: .clipboard
+        default: nil
         }
+    }
+
+    /// Whether the item's app module is on (Settings › Modules). A module that is off takes its item, its panel tab
+    /// and its row in the Stats Bar page with it.
+    @MainActor var isModuleAvailable: Bool {
+        owningModule.map(PocketModuleRuntime.shared.available.contains) ?? true
+    }
+
+    /// Whether the module can show anything right now. The clipboard tab and item exist only while clipboard
+    /// history is on; the other modules show their own empty states.
+    @MainActor var isRuntimeAvailable: Bool {
+        guard isModuleAvailable else { return false }
+        return self != .clipboard || ClipboardService.shared.settings.enabled
     }
 
     /// Whether the detail view lists top processes (process sampling runs only while it is visible).
@@ -112,17 +128,22 @@ final class MenuBarSettingsStore: ObservableObject {
     /// Moves an enabled module one place among the enabled ones (the order of switched-off modules is kept
     /// after them).
     func move(_ module: MenuBarModule, by offset: Int) {
+        // Among the rows shown: a module whose app module is off is stepped over.
+        let shown = preferences.enabledModules.filter(\.isModuleAvailable)
         var enabled = preferences.enabledModules
-        guard let index = enabled.firstIndex(of: module), enabled.indices.contains(index + offset) else { return }
-        enabled.swapAt(index, index + offset)
+        guard let index = shown.firstIndex(of: module), shown.indices.contains(index + offset),
+              let from = enabled.firstIndex(of: module), let to = enabled.firstIndex(of: shown[index + offset]) else { return }
+        enabled.swapAt(from, to)
         applyEnabledOrder(enabled)
     }
 
     /// Drag-and-drop reordering of the enabled modules, as `ForEach.onMove` reports it.
+    /// Offsets are those of the rows shown: modules whose app module is off keep their place among the others.
     func moveEnabled(from source: IndexSet, to destination: Int) {
-        var enabled = preferences.enabledModules
-        enabled.move(fromOffsets: source, toOffset: destination)
-        applyEnabledOrder(enabled)
+        var shown = preferences.enabledModules.filter(\.isModuleAvailable)
+        shown.move(fromOffsets: source, toOffset: destination)
+        var moved = shown.makeIterator()
+        applyEnabledOrder(preferences.enabledModules.map { $0.isModuleAvailable ? moved.next() ?? $0 : $0 })
     }
 
     private func applyEnabledOrder(_ enabled: [MenuBarModule]) {

@@ -42,7 +42,7 @@ struct MacPocketApplication: App {
         .windowToolbarStyle(.unified)
         .commands {
             PocketCommands(model: state.model)
-            SSHCommands()
+            PocketSSHCommands()
         }
 
         Window("MacPocket’a Hoş Geldin", id: "onboarding") {

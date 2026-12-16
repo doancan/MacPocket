@@ -374,10 +374,12 @@ private struct LocalhostCard: View {
                 HStack {
                     Label("Localhost", systemImage: "network").font(.headline)
                     Spacer()
-                    Button("Portlar’da Aç") { PocketApplicationState.shared.model.navigation.open(NetworkTab.ports) }
-                        .buttonStyle(.link)
-                        .font(.callout)
-                        .help("Ağ › Portlar: bu Mac’te bağlantı bekleyen tüm süreçler")
+                    if PocketModuleRuntime.shared.available.contains(.networkTools) {
+                        Button("Portlar’da Aç") { PocketApplicationState.shared.model.navigation.open(NetworkTab.ports) }
+                            .buttonStyle(.link)
+                            .font(.callout)
+                            .help("Ağ › Portlar: bu Mac’te bağlantı bekleyen tüm süreçler")
+                    }
                     Button { Task { await model.loadServers() } } label: {
                         Label("Sunucuları Yenile", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
                     }

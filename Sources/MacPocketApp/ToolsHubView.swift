@@ -10,6 +10,8 @@ struct ToolsHubView: View {
     @FocusState private var searchFocused: Bool
     @State private var category: HubCategory = .all
     @State private var favoritesOnly = false
+    /// Tools of modules that are off are left out.
+    @ObservedObject private var modules = PocketModuleRuntime.shared
 
     var body: some View {
         let tools = visibleTools
@@ -19,7 +21,7 @@ struct ToolsHubView: View {
                 PocketPageHeading(title: "Araçlar",
                                   subtitle: "Kategorilerine göre araçlarını bul, favorilerine hızlıca ulaş.",
                                   icon: "square.grid.2x2") {
-                    PocketStatusBadge(text: "\(HubTool.catalog.count) araç · \(HubCategory.groups.count) kategori" as LocalizedStringKey)
+                    PocketStatusBadge(text: "\(shownCatalog.count) araç · \(HubCategory.groups.count) kategori" as LocalizedStringKey)
                 } summary: {
                     filters
                 }
@@ -112,11 +114,13 @@ struct ToolsHubView: View {
     /// Stored favorites, minus tools that were removed from the catalog; ids of merged tools count as the tool
     /// they became.
     private var favoriteIDs: Set<String> {
-        Set(favorites.split(separator: ",").map { HubTool.canonicalID(String($0)) }).intersection(HubTool.catalog.map(\.id))
+        Set(favorites.split(separator: ",").map { HubTool.canonicalID(String($0)) }).intersection(shownCatalog.map(\.id))
     }
 
+    private var shownCatalog: [HubTool] { HubTool.shown(available: modules.available) }
+
     private var visibleTools: [HubTool] {
-        HubTool.filtered(category: category, favoritesOnly: favoritesOnly, favorites: favoriteIDs, query: search)
+        HubTool.filtered(shownCatalog, category: category, favoritesOnly: favoritesOnly, favorites: favoriteIDs, query: search)
     }
 
     private func open(_ tool: HubTool) { openTool(tool.id) }
@@ -313,6 +317,11 @@ extension HubTool {
     /// ASCII spellings.
     var searchEntry: CommandSearchEntry {
         .init(id: "tool:" + id, title: title, subtitle: category.title, keywords: searchKeywords + " " + description, kind: .tool)
+    }
+
+    /// The catalog without the tools of modules that are off.
+    static func shown(available: Set<PocketModule>) -> [HubTool] {
+        ModuleVisibility.visible(catalog, available: available) { CatalogTarget.owners(ofCatalogID: $0.id) }
     }
 
     /// The tools the hub shows for its filters, in catalog order. The query goes through the same matcher as the

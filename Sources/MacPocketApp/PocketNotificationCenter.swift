@@ -47,7 +47,8 @@ final class PocketNotificationCenter: NSObject, UNUserNotificationCenterDelegate
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let content = response.notification.request.content
-        guard Self.forgottenCategories.contains(content.categoryIdentifier) else { return }
+        // A notice left from before the module was switched off does nothing; acting on it would start the guard.
+        guard Self.forgottenCategories.contains(content.categoryIdentifier), PocketModule.forgottenProcesses.isAvailable() else { return }
         let identifier = response.notification.request.identifier
         if let action = ForgottenNotificationAction(rawValue: response.actionIdentifier) {
             await ForgottenGuardService.shared.handleNotificationAction(action, identifier: identifier)
