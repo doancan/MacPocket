@@ -27,9 +27,13 @@ public enum TextSnippetStoreError: Error, LocalizedError, Equatable, Sendable {
 public struct TextSnippetStore: Sendable {
     public static let fileName = "text-snippets.json"
     public static let version = 1
-    /// Far above any real library (2,000 snippets of 20,000 characters would not fit), so a wrong file is refused
-    /// before it is parsed.
-    public static let maximumFileBytes = 16 * 1024 * 1024
+    /// Room for a full library at the validation limits (every snippet at the longest expansion, in characters of up
+    /// to two UTF-8 bytes, which covers Turkish), so a wrong file is refused before it is parsed. Saving refuses
+    /// anything larger, so a saved library always loads back.
+    public static let maximumFileBytes = TextSnippetValidation.maximumSnippetCount
+        * (TextSnippetValidation.maximumExpansionLength * 2 + maximumSnippetOverheadBytes)
+    /// JSON keys, id, dates, trigger, title and per-app exclusions of one snippet.
+    static let maximumSnippetOverheadBytes = 4 * 1024
 
     public let url: URL
 
@@ -68,8 +72,13 @@ public struct TextSnippetStore: Sendable {
         return target
     }
 
+    /// The file's bytes. Throws for what `decode` would refuse, so neither a save nor an export writes a file that
+    /// cannot be read back.
     public static func encode(_ snippets: [TextSnippet]) throws -> Data {
-        try encoder.encode(Document(version: version, snippets: snippets))
+        guard snippets.count <= TextSnippetValidation.maximumSnippetCount else { throw TextSnippetStoreError.tooManySnippets }
+        let data = try encoder.encode(Document(version: version, snippets: snippets))
+        guard data.count <= maximumFileBytes else { throw TextSnippetStoreError.tooLarge }
+        return data
     }
 
     public static func decode(_ data: Data) throws -> [TextSnippet] {

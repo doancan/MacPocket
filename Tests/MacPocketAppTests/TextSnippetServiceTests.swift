@@ -76,6 +76,22 @@ final class TextSnippetServiceTests: XCTestCase {
         XCTAssertEqual(service.snippets.map(\.id), [first, second])
     }
 
+    func testUndoStopsAtTheLibraryLimit() throws {
+        let full = (0..<TextSnippetValidation.maximumSnippetCount).map { TextSnippet(trigger: ";t\($0)", expansion: "x") }
+        try TextSnippetStore(url: folder.appending(path: TextSnippetStore.fileName)).save(full)
+        let service = makeService()
+        service.loadLibraryIfNeeded()
+        let deleted = try XCTUnwrap(service.snippets.first)
+        service.delete([deleted.id])
+        XCTAssertNotNil(service.addSnippet(), "the freed place is taken again")
+        service.restore([(index: 0, snippet: deleted)])
+        XCTAssertEqual(service.snippets.count, TextSnippetValidation.maximumSnippetCount)
+        XCTAssertFalse(service.snippets.contains { $0.id == deleted.id })
+        service.stopForModule()
+        XCTAssertEqual(try TextSnippetStore(url: folder.appending(path: TextSnippetStore.fileName)).load().count,
+                       TextSnippetValidation.maximumSnippetCount, "the saved file loads back")
+    }
+
     func testNewSnippetsGetFreeTriggers() {
         let service = makeService()
         service.loadLibraryIfNeeded()

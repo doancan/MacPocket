@@ -200,12 +200,19 @@ final class TextSnippetService: ObservableObject {
         libraryChanged()
     }
 
-    /// Puts back snippets removed by `delete`, at their old positions where possible (undo).
+    /// Puts back snippets removed by `delete`, at their old positions where possible (undo), up to the library limit;
+    /// what does not fit is reported instead of being written into a file that would not load.
     func restore(_ removed: [(index: Int, snippet: TextSnippet)]) {
+        guard !libraryLocked else { return }
+        var restoredAll = true
         for entry in removed.sorted(by: { $0.index < $1.index }) where !snippets.contains(where: { $0.id == entry.snippet.id }) {
+            guard snippets.count < TextSnippetValidation.maximumSnippetCount else { restoredAll = false; continue }
             snippets.insert(entry.snippet, at: min(entry.index, snippets.count))
         }
         libraryChanged()
+        guard !restoredAll else { return }
+        PocketToast.show(String(localized: "Kısayol sınırına ulaşıldı; silinenlerin bir kısmı geri alınamadı."),
+                         symbol: "exclamationmark.triangle")
     }
 
     func exportData() throws -> Data { try TextSnippetStore.encode(snippets) }
@@ -213,6 +220,8 @@ final class TextSnippetService: ObservableObject {
     func importData(_ data: Data) throws -> TextSnippetImport.Result {
         guard !libraryLocked else { throw TextSnippetStoreError.unreadable }
         let result = TextSnippetImport.merge(try TextSnippetStore.decode(data), into: snippets)
+        // Refused here, before anything changes, rather than when the larger library fails to save.
+        _ = try TextSnippetStore.encode(result.library)
         snippets = result.library
         libraryChanged()
         return result

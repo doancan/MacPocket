@@ -260,6 +260,33 @@ private func type(_ text: String, into buffer: inout TypingBuffer, matcher: Text
         #expect(try store.load() == library)
     }
 
+    @Test func aLibraryAtEveryLimitSavesAndLoadsBack() throws {
+        let store = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: store.url.deletingLastPathComponent()) }
+        // The most snippets, each with the longest expansion in two-byte characters and the longest trigger.
+        let expansion = String(repeating: "ş", count: TextSnippetValidation.maximumExpansionLength)
+        let library = (0..<TextSnippetValidation.maximumSnippetCount).map { index in
+            TextSnippet(trigger: ";" + String(format: "%031d", index), expansion: expansion, title: "İş \(index)",
+                        excludedApps: ["com.example.editor"], useCount: 1, lastUsed: Date(timeIntervalSince1970: 1_797_166_500))
+        }
+        try store.save(library)
+        #expect(try store.load() == library)
+    }
+
+    @Test func savingWhatLoadingWouldRefuseLeavesTheFileAlone() throws {
+        let store = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: store.url.deletingLastPathComponent()) }
+        let saved = [TextSnippet(trigger: ";a", expansion: "x")]
+        try store.save(saved)
+        let tooMany = (0...TextSnippetValidation.maximumSnippetCount).map { TextSnippet(trigger: ";t\($0)", expansion: "x") }
+        #expect(throws: TextSnippetStoreError.tooManySnippets) { try store.save(tooMany) }
+        // Characters past two UTF-8 bytes, which the file limit does not budget for at full length.
+        let wide = String(repeating: "𝄞", count: TextSnippetValidation.maximumExpansionLength)
+        let tooLarge = (0..<TextSnippetValidation.maximumSnippetCount).map { TextSnippet(trigger: ";w\($0)", expansion: wide) }
+        #expect(throws: TextSnippetStoreError.tooLarge) { try store.save(tooLarge) }
+        #expect(try store.load() == saved)
+    }
+
     @Test func anUnreadableFileIsReportedAndMovedAsideNotOverwritten() throws {
         let store = temporaryStore()
         defer { try? FileManager.default.removeItem(at: store.url.deletingLastPathComponent()) }
