@@ -63,11 +63,13 @@ struct MacPocketApplication: App {
         .restorationBehavior(.disabled)
 
         Window("AI Kullanımı", id: "ai-usage") {
-            AIUsageSettingsView()
+            AIUsageWindowContent()
                 .pocketAppearanceRoot()
                 .frame(minWidth: 620, idealWidth: 680, minHeight: 560, idealHeight: 720)
         }
         .defaultSize(width: 680, height: 720)
+        // Restoring it at launch would create the AI usage services even with their module off.
+        .restorationBehavior(.disabled)
 
         Settings {
             PocketSettingsView(model: state.model, loginItem: state.loginItem)

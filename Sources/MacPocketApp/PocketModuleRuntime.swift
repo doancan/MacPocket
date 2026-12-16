@@ -135,8 +135,12 @@ final class PocketModuleRuntime: ObservableObject {
         if let open = PocketApplicationState.shared.model.openSettingsWindow {
             open()
         } else {
-            // Before the main window has appeared the SwiftUI action is not set yet.
-            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+            // Before the main window has appeared the SwiftUI action is not set yet, and the old
+            // showSettingsWindow: action no longer opens a SwiftUI Settings scene: use the app menu's Settings item.
+            guard let menu = NSApp.mainMenu?.items.first?.submenu,
+                  let index = menu.items.firstIndex(where: { $0.keyEquivalent == "," && $0.keyEquivalentModifierMask == .command })
+            else { return }
+            menu.performActionForItem(at: index)
         }
     }
 

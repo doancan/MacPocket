@@ -102,7 +102,10 @@ private struct PocketGeneralSettings: View {
                 Picker("Açılışta açılacak sayfa", selection: $launchPage) {
                     Text("Son açık sayfa").tag(LaunchDestination.lastVisitedSetting)
                     Divider()
-                    ForEach(PocketPage.allCases.filter { ModuleVisibility.isVisible(owners: $0.owners, available: modules.available) }) {
+                    // A stored page whose module is now off stays listed while selected (it opens Overview).
+                    ForEach(PocketPage.allCases.filter {
+                        $0.rawValue == launchPage || ModuleVisibility.isVisible(owners: $0.owners, available: modules.available)
+                    }) {
                         Text($0.localizedTitle).tag($0.rawValue)
                     }
                     Divider()

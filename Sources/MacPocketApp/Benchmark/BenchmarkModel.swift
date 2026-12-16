@@ -61,7 +61,7 @@ final class BenchmarkModel {
     // MARK: Benchmark state
 
     private(set) var volumes: [DiskBenchmarkVolume] = []
-    private(set) var isRunning = false
+    private(set) var isRunning = false { didSet { reportBusy() } }
     private(set) var isStopping = false
     private(set) var runStartedAt: Date?
     private(set) var plannedTests: [BenchmarkTestID] = []
@@ -87,7 +87,7 @@ final class BenchmarkModel {
 
     // MARK: Stress state
 
-    private(set) var stressRunning = false
+    private(set) var stressRunning = false { didSet { reportBusy() } }
     private(set) var stressStopping = false
     private(set) var stressStartedAt: Date?
     private(set) var stressSamples: [StressLiveSample] = []
@@ -160,6 +160,15 @@ final class BenchmarkModel {
     }
 
     var isBusy: Bool { isRunning || stressRunning }
+    @ObservationIgnored private var reportedBusy = false
+
+    /// Busy state goes to `PocketOperationState`, so the menus and the quit check read it without creating
+    /// this model.
+    private func reportBusy() {
+        guard isBusy != reportedBusy else { return }
+        reportedBusy = isBusy
+        if isBusy { PocketOperationState.shared.begin(.benchmark) } else { PocketOperationState.shared.end(.benchmark) }
+    }
 
     var displayedResult: BenchmarkResult? {
         if let displayedResultID, let match = history.first(where: { $0.id == displayedResultID }) { return match }

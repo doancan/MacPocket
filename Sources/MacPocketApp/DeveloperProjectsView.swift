@@ -361,6 +361,7 @@ private struct IdentityLabel: View {
 /// Development servers running now, one compact line each: what it is, its port, the project, and a way to open it.
 private struct LocalhostCard: View {
     let model: ProjectsBoardModel
+    @ObservedObject private var modules = PocketModuleRuntime.shared
     @State private var sharing: SharedAddress?
     @State private var pending: LocalServer?
     @State private var pendingConsequence = ""
@@ -374,7 +375,7 @@ private struct LocalhostCard: View {
                 HStack {
                     Label("Localhost", systemImage: "network").font(.headline)
                     Spacer()
-                    if PocketModuleRuntime.shared.available.contains(.networkTools) {
+                    if modules.available.contains(.networkTools) {
                         Button("Portlar’da Aç") { PocketApplicationState.shared.model.navigation.open(NetworkTab.ports) }
                             .buttonStyle(.link)
                             .font(.callout)

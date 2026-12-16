@@ -31,6 +31,8 @@ private struct MenuBarStudioPage: View {
     @ObservedObject private var navigation: PocketNavigation
     @ObservedObject private var store = MenuBarSettingsStore.shared
     @ObservedObject private var history = MenuBarHistory.shared
+    /// Items of modules that are off leave the preview and the list; their inspector closes.
+    @ObservedObject private var modules = PocketModuleRuntime.shared
     let aiUsage: AIUsageService?
     @AppStorage(MenuBarPreviewAppearance.storageKey) private var appearance = MenuBarPreviewAppearance.system
     @Environment(\.colorScheme) private var systemScheme
@@ -67,6 +69,7 @@ private struct MenuBarStudioPage: View {
         .pocketPage()
         .onAppear(perform: takeRequestedModule)
         .onChange(of: navigation.menuBarModule) { takeRequestedModule() }
+        .onChange(of: modules.available) { closeInspectorOfHiddenItem() }
     }
 
     @ViewBuilder
@@ -87,9 +90,13 @@ private struct MenuBarStudioPage: View {
         .id(pane)
     }
 
+    private func closeInspectorOfHiddenItem() {
+        if case .module(let module) = pane, !module.isModuleAvailable { pane = .general }
+    }
+
     private func takeRequestedModule() {
         guard let module = navigation.menuBarModule else { return }
-        pane = .module(module)
         navigation.menuBarModule = nil
+        if module.isModuleAvailable { pane = .module(module) }
     }
 }

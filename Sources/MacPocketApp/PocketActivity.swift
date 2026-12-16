@@ -10,10 +10,7 @@ enum PocketActivity {
     /// Services report into `PocketOperationState` rather than being read here, so asking never creates the
     /// service of a module that is switched off.
     static var running: Set<BusyActivity> {
-        var running = PocketOperationState.shared.running
-        // A switched-off Performans module has no model to ask, and asking would create one.
-        if PocketModuleRuntime.shared.available.contains(.benchmark), BenchmarkModel.shared.isBusy { running.insert(.benchmark) }
-        return running
+        PocketOperationState.shared.running
     }
 
     static var blocker: BusyActivity? { TerminationBlockers.first(of: running) }

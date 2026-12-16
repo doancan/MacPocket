@@ -86,6 +86,10 @@ struct DiagnoseConnectionIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        // The diagnosis belongs to Ağ Yönetimi; with the module off it is not loaded.
+        guard PocketModuleRuntime.shared.available.contains(.networkTools) else {
+            return .result(value: "", dialog: "Ağ Yönetimi modülü kapalı. Ayarlar › Modüller’den açabilirsin.")
+        }
         let model = ConnectionDiagnosisModel.shared
         await model.run()
         guard let measurement = model.measurement else {
