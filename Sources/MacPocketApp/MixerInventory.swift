@@ -49,6 +49,34 @@ struct MixerRunningApp: Sendable {
     }
 }
 
+/// The running-app list each inventory read needs. Reading every app's activation policy asks Launch Services
+/// once per app, and Core Audio reports a process-list change every time any app starts or stops a sound, so
+/// the list is kept until an app launches, quits or comes to the front, or for at most a minute: the last bound
+/// catches an app that changes its Dock policy without doing any of those.
+@MainActor
+final class MixerRunningAppsCache {
+    static let maximumAge: TimeInterval = 60
+    private let read: @MainActor () -> [MixerRunningApp]
+    private let now: @MainActor () -> TimeInterval
+    private var cached: (apps: [MixerRunningApp], readAt: TimeInterval)?
+
+    init(read: @escaping @MainActor () -> [MixerRunningApp] = MixerRunningApp.snapshot,
+         now: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        self.read = read
+        self.now = now
+    }
+
+    func current() -> [MixerRunningApp] {
+        let time = now()
+        if let cached, time - cached.readAt < Self.maximumAge, time >= cached.readAt { return cached.apps }
+        let apps = read()
+        cached = (apps, time)
+        return apps
+    }
+
+    func invalidate() { cached = nil }
+}
+
 struct MixerInventory: Sendable {
     let apps: [AudioApp]
     let devices: [MixerDeviceState]
