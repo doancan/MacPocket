@@ -5937,7 +5937,7 @@
 "Standart" = "Standard";
 "macOS’te doğal kaydırma açık." = "Natural scrolling is on in macOS.";
 "macOS’te doğal kaydırma kapalı." = "Natural scrolling is off in macOS.";
-"Doğal yönde içerik parmaklarınla birlikte hareket eder. Magic Mouse fare sayılır; uygulamaların gönderdiği kaydırmalar değişmez." = "In the natural direction, content moves with your fingers. Magic Mouse counts as a mouse; scrolling sent by apps isn’t changed.";
+"Doğal yönde içerik parmaklarınla birlikte hareket eder. Magic Mouse fare sayılır." = "In the natural direction, content moves with your fingers. Magic Mouse counts as a mouse.";
 "Erişilebilirlik izni olmadan seçtiğin yön uygulanmaz; kaydırma macOS’in ayarıyla çalışır." = "Without Accessibility permission your choice isn’t applied; scrolling follows the macOS setting.";
 "Kaydırma yönü %@ modülüyle çalışır; modül kapalı." = "Scroll direction works with the %@ module, which is off.";
 "Kısayol kaydedilene kadar bu hareket bir şey yapmaz." = "This gesture does nothing until a shortcut is recorded.";

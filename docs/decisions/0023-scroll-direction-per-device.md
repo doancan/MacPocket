@@ -14,7 +14,7 @@ trackpad's.
 Three things have to be settled: how the direction is applied, how a trackpad is told apart from a mouse, and what
 an event must look like after the change so every app scrolls the same way.
 
-**Applying the setting live is not possible with public API.** Writing the global default changes nothing until the
+**Applying the setting live is not possible with public API** (researched, not tried here). Writing the global default changes nothing until the
 next login; the call that makes the input system pick it up at once is private. Changing a global setting would
 also outlive MacPocket after a crash. So the setting is left as it is, and each event is turned around in a session
 event tap when its device's choice differs from the direction macOS gave it.
@@ -28,7 +28,7 @@ it, and MacPocket already lists those services as trackpads or mice (`PointerHID
 mouse because it declares mouse acceleration). Reading the sender needs two functions that are exported but not in
 the SDK headers: `CGEventCopyIOHIDEvent` and `IOHIDEventGetSenderID`.
 
-**What apps read.** AppKit's `NSEvent` builds `deltaY` from the fixed-point delta, `scrollingDeltaY` from the point
+**What apps read** (researched, not measured in each app). AppKit's `NSEvent` builds `deltaY` from the fixed-point delta, `scrollingDeltaY` from the point
 delta (line delta for a wheel) and `isDirectionInvertedFromDevice` from session event field 137, which has no name
 in `CGEventTypes.h`; this was found by toggling each field of a constructed, never posted event and reading it back
 through `NSEvent`. Finder, Xcode and other AppKit apps read those through `NSScrollView`, which builds rubber-banding
@@ -47,10 +47,11 @@ the old way.
   gave it. It turns the event around only when the device's choice differs, so a change of macOS's setting takes
   effect with the next gesture without MacPocket having to notice it. The page reads the global default only to say
   what macOS's setting is, again when the setting's change notification arrives and when MacPocket comes forward.
-- **Classification** (`ScrollDirectionPolicy.device`): a non-continuous event is a mouse. A continuous event is a
-  trackpad or a mouse as its HID sender is listed in `PointerHID`; an unknown sender, or a system where the sender
-  cannot be read, leaves the event untouched. An event with no HID event behind it was posted by an app and is never
-  changed. The sender table is kept by the main actor from `PointerDeviceMonitor`, so the tap never queries IOKit.
+- **Classification** (`ScrollDirectionPolicy.device`): a non-continuous event is a mouse, also when software that
+  shares or forwards a mouse posts it, as the old wheel reversal treated every notch but MacPocket's own. A
+  continuous event is a trackpad or a mouse as its HID sender is listed in `PointerHID`; an unknown sender, or a
+  system where the sender cannot be read, leaves the event untouched. A continuous event with no HID event behind it
+  was posted by an app and is never changed. The sender table is kept by the main actor from `PointerDeviceMonitor`, so the tap never queries IOKit.
 - **One decision per gesture** (`ScrollGestureLatch`). The first event of a touch (may-begin or began) decides; the
   decision holds through the touch and its momentum to the momentum's end, whatever changes in between (settings, the
   frontmost app, macOS's setting). Events of a gesture already under way when the tap starts are decided once. Phase
@@ -86,7 +87,13 @@ presses of the same series are counted down by the dropped presses that moved th
   Magic Mouse reversed, which the old option never did.
 - The tap runs on the main run loop like the wheel settings' tap always did; every scroll event of the Mac waits for
   it while a direction is chosen, so its callback does only field reads and a dictionary lookup.
-- Scrolling sent by remote desktop, accessibility or automation apps keeps macOS's direction.
+- Continuous scrolling sent by remote desktop, accessibility or automation apps keeps macOS's direction; their
+  notched wheel events follow the mouse choice.
+- A trackpad or Magic Mouse whose sending HID service is not in `PointerHID`'s list keeps macOS's direction without
+  a word; only a Magic Trackpad's service was seen while writing this.
+- If the main thread stalls past the event tap's timeout, macOS turns the tap off and events pass unchanged until
+  it is turned back on; a gesture under way then changes direction in the middle. Moving continuous events to a tap
+  on its own thread would remove that; it was not needed for the wheel settings and is left for later.
 - A future macOS that drops field 137 or the HID functions degrades as described above; the tests build events in
   memory and check AppKit's reading of the reversed fields on every run.
 - The double-click filter cannot save a drag from a bounce while the button is held: the release reaches apps

@@ -4,7 +4,7 @@ import MacPocketTestSupport
 
 final class ScrollDeviceClassificationTests: XCTestCase {
     func testANotchedWheelIsAlwaysAMouse() {
-        for origin in [PointerEventOrigin.mouse, .trackpad, .unknownDevice, .unreadable] {
+        for origin in [PointerEventOrigin.mouse, .trackpad, .unknownDevice, .unreadable, .posted] {
             XCTAssertEqual(ScrollDirectionPolicy.device(isContinuous: false, origin: origin), .mouse, "\(origin)")
         }
     }
@@ -23,9 +23,13 @@ final class ScrollDeviceClassificationTests: XCTestCase {
                      "without the sender a trackpad and a Magic Mouse cannot be told apart")
     }
 
-    func testScrollingPostedByAnAppIsNeverChanged() {
-        XCTAssertNil(ScrollDirectionPolicy.device(isContinuous: false, origin: .posted))
+    func testContinuousScrollingPostedByAnAppIsNeverChanged() {
         XCTAssertNil(ScrollDirectionPolicy.device(isContinuous: true, origin: .posted))
+    }
+
+    func testAWheelForwardedBySoftwareKeepsTheOldReversal() {
+        // The old wheel reversal turned every notch but MacPocket's own; a migrated user keeps that.
+        XCTAssertEqual(ScrollDirectionPolicy.device(isContinuous: false, origin: .posted), .mouse)
     }
 }
 

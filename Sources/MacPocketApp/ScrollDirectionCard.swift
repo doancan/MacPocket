@@ -30,7 +30,7 @@ struct ScrollDirectionCard: View {
         row("Fare", selection: $service.settings.mouseDirection, identifier: "scrollDirection.mouse")
         VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
             service.systemNatural ? Text("macOS’te doğal kaydırma açık.") : Text("macOS’te doğal kaydırma kapalı.")
-            Text("Doğal yönde içerik parmaklarınla birlikte hareket eder. Magic Mouse fare sayılır; uygulamaların gönderdiği kaydırmalar değişmez.")
+            Text("Doğal yönde içerik parmaklarınla birlikte hareket eder. Magic Mouse fare sayılır.")
         }
         .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         if !service.readsOrigin {

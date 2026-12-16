@@ -52,15 +52,15 @@ public enum SystemScrollDirection {
 
 public enum ScrollDirectionPolicy {
     /// The device a scroll event's direction is chosen for, or nil to leave the event as macOS made it. A notched
-    /// wheel is always a mouse; a continuous event is classified only by the HID service that sent it, since a
-    /// trackpad and a Magic Mouse send the same kind of event. Events posted by apps are never changed.
+    /// wheel is always a mouse, also when software that shares or forwards a mouse posts it, as the old wheel
+    /// reversal treated it. A continuous event is classified only by the HID service that sent it, since a trackpad
+    /// and a Magic Mouse send the same kind of event; one posted by an app is never changed.
     public static func device(isContinuous: Bool, origin: PointerEventOrigin) -> ScrollDevice? {
-        switch origin {
-        case .posted: nil
-        case _ where !isContinuous: .mouse
+        guard isContinuous else { return .mouse }
+        return switch origin {
         case .trackpad: .trackpad
         case .mouse: .mouse
-        case .unknownDevice, .unreadable: nil
+        case .posted, .unknownDevice, .unreadable: nil
         }
     }
 
