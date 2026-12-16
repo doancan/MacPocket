@@ -118,10 +118,15 @@ struct WindowLifecycleTimeline {
         }
         trim()
     }
+    /// Evicts an eighth of the history at once: finding the oldest entry scans every entry, so evicting one per
+    /// event cost a full scan for every window created or closed once the history was full.
     private mutating func trim() {
-        while entries.count > capacity, let oldest = entries.min(by: { $0.value.revision < $1.value.revision }) {
-            floorRevision = max(floorRevision, oldest.value.revision)
-            entries.removeValue(forKey: oldest.key)
+        guard entries.count > capacity else { return }
+        let keep = capacity - capacity / 8
+        let evicted = entries.sorted { $0.value.revision < $1.value.revision }.prefix(entries.count - keep)
+        for (id, entry) in evicted {
+            floorRevision = max(floorRevision, entry.revision)
+            entries.removeValue(forKey: id)
         }
     }
 }

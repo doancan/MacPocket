@@ -97,6 +97,24 @@ final class WindowLifecycleTests: XCTestCase {
         XCTAssertTrue(timeline.snapshot.invalidates(1, since: old))
         XCTAssertFalse(timeline.snapshot.invalidates(3, since: timeline.snapshot))
     }
+    func testFullHistoryEvictsItsOldestEighthAtOnce() {
+        var timeline = WindowLifecycleTimeline(capacity: 16)
+        timeline.record(created(1), at: .now)
+        timeline.record(created(2), at: .now)
+        let earlyScan = timeline.snapshot
+        for id in UInt32(3)...16 { timeline.record(created(id), at: .now) }
+        let fullScan = timeline.snapshot
+        XCTAssertEqual(fullScan.entries.count, 16)
+        timeline.record(created(17), at: .now)
+        // 17 entries over a capacity of 16 keep 14: the three oldest go, the newest stay.
+        XCTAssertEqual(Set(timeline.snapshot.entries.keys), Set(UInt32(4)...17))
+        XCTAssertTrue(timeline.snapshot.invalidates(16, since: earlyScan), "A scan older than the evicted history expires")
+        XCTAssertFalse(timeline.snapshot.invalidates(16, since: fullScan), "A scan newer than the evicted history stays valid")
+        let afterEviction = timeline.snapshot
+        timeline.record(created(18), at: .now)
+        XCTAssertEqual(timeline.snapshot.entries.count, 15, "No eviction until the history is full again")
+        XCTAssertFalse(timeline.snapshot.invalidates(5, since: afterEviction))
+    }
     func testSessionRestartAndMonitorFailureExpirePriorHandles() {
         let first = WindowLifecycleTimeline().snapshot, next = WindowLifecycleTimeline().snapshot
         XCTAssertTrue(next.invalidates(1, since: first))
