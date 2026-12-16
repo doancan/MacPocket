@@ -533,6 +533,8 @@ private struct HomebrewOutdatedRow: View {
             VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
                 HStack(spacing: PocketSpacing.s) {
                     Text(verbatim: item.name).font(.body.weight(.medium)).lineLimit(1)
+                        // The kind is shown only by the icon, which VoiceOver skips.
+                        .accessibilityLabel(item.kind == .formula ? Text("\(item.name), formül") : Text("\(item.name), cask"))
                     if item.pinned { PocketStatusBadge(text: "Sabit", systemImage: "pin.fill", tone: .neutral) }
                 }
                 Text(verbatim: "\(item.installedVersions.joined(separator: ", ")) → \(item.latestVersion)")

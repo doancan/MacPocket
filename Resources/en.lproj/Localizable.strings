@@ -6866,6 +6866,8 @@
 "Eski sürümleri ve indirilen dosyaları siler. Önce neyin silineceği gösterilir (brew cleanup)." = "Deletes old versions and downloaded files. What would be deleted is shown first (brew cleanup).";
 "Eskimiş" = "Deprecated";
 "Eşleşen paket yok" = "No matching packages";
+"%@, formül" = "%@, formula";
+"%@, cask" = "%@, cask";
 "Kurulu formül yok" = "No formulae installed";
 "Kurulu cask yok" = "No casks installed";
 "Homebrew ile bir şey kurulunca burada listelenir." = "Anything you install with Homebrew is listed here.";
