@@ -22,6 +22,8 @@ final class HomebrewAutoUpdater {
     private(set) var running = false
     /// What the run is doing now, for the tab.
     private(set) var currentStep: String?
+    /// Why the last run asked for from the tab did not start; cleared by the next run.
+    private(set) var notStarted: String?
 
     /// Called on the main actor after a run changed something, so the tab reads its lists again.
     @ObservationIgnored var onFinish: (() -> Void)?
@@ -137,6 +139,7 @@ final class HomebrewAutoUpdater {
     // MARK: Run
 
     private func begin() {
+        notStarted = nil
         running = true
         busy(true)
         runTask = Task { [weak self] in
@@ -158,7 +161,11 @@ final class HomebrewAutoUpdater {
         var problem: String?
         do {
             try await client.perform(.update, label: label, onOutput: { _ in })
-        } catch .busy, .locked {
+        } catch .busy(let running) {
+            notStarted = String(localized: "Başlamadı: önce süren işlem bitmeli (\(running)). Sonraki denetimde yeniden denenir.")
+            return
+        } catch .locked {
+            notStarted = String(localized: "Başlamadı: Homebrew başka bir işlemle meşgul (bir Terminal penceresinde olabilir). Sonraki denetimde yeniden denenir.")
             return
         } catch .cancelled {
             return

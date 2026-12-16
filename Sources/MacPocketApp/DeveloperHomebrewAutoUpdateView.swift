@@ -117,6 +117,7 @@ struct HomebrewAutoUpdateSections: View {
             } else {
                 Text("Seçili paketleri şimdi güncelle")
             }
+            if let notStarted = autoUpdater.notStarted { Text(verbatim: notStarted) }
         }
     }
 }

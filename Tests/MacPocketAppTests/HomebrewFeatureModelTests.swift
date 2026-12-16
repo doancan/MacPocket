@@ -295,6 +295,22 @@ final class HomebrewFeatureModelTests: XCTestCase {
         XCTAssertEqual(brew.changes, [])
         XCTAssertNil(updater.state.lastAttempt)
         XCTAssertEqual(updater.state.history, [])
+        XCTAssertEqual(updater.notStarted?.contains("Another change"), true, "Run Now says why nothing happened")
+    }
+
+    func testARunHeldOffByHomebrewsLockSaysWhy() async throws {
+        let defaults = temporaryDefaults()
+        let updater = makeUpdater(defaults: defaults)
+        updater.setChosen(.init(kind: .formula, name: "node"), true)
+        brew.changeReplies = [.init(status: 1, output: "Error: Another `brew update` process is already running.\n", errorOutput: "")]
+        updater.runNow()
+        try await waitForRun(updater)
+        XCTAssertNotNil(updater.notStarted)
+        XCTAssertEqual(updater.state.history, [])
+        brew.changeReplies = []
+        updater.runNow()
+        try await waitForRun(updater)
+        XCTAssertNil(updater.notStarted, "the next run clears it")
     }
 
     func testTheDevelopmentBuildNeverRunsUnattended() async throws {

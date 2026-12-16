@@ -7342,3 +7342,5 @@
 "Eksik olan %@ kurulabilir." = "The missing %@ can be installed.";
 "%@ yeniden kuruluyor" = "Reinstalling %@";
 "%@ sürümünden %@ sürümüne" = "from %1$@ to %2$@";
+"Başlamadı: önce süren işlem bitmeli (%@). Sonraki denetimde yeniden denenir." = "Didn’t start: the running change has to finish first (%@). It’s tried again at the next check.";
+"Başlamadı: Homebrew başka bir işlemle meşgul (bir Terminal penceresinde olabilir). Sonraki denetimde yeniden denenir." = "Didn’t start: Homebrew is busy with another process (maybe in a Terminal window). It’s tried again at the next check.";
