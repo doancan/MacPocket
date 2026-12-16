@@ -33,6 +33,13 @@ struct ScrollDirectionCard: View {
             Text("Doğal yönde içerik parmaklarınla birlikte hareket eder. Magic Mouse fare sayılır; uygulamaların gönderdiği kaydırmalar değişmez.")
         }
         .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        if !service.readsOrigin {
+            PocketMessage("Bu macOS sürümünde kaydırmanın hangi aygıttan geldiği okunamıyor; yalnız tekerlekli farelerin yönü değişir.", tone: .warning)
+        }
+        if service.settings.choosesDirection, !service.settings.excludedBundleIDs.isEmpty {
+            Text("Fare › Kaydırma’daki dokunulmayacak \(service.settings.excludedBundleIDs.count) uygulamada macOS’in yönü kullanılır.")
+                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
         if service.settings.choosesDirection, !service.trusted {
             VStack(alignment: .leading, spacing: PocketSpacing.s) {
                 PocketMessage("Erişilebilirlik izni olmadan seçtiğin yön uygulanmaz; kaydırma macOS’in ayarıyla çalışır.", tone: .warning)

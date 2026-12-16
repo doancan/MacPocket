@@ -19,9 +19,10 @@ struct MouseScrollView: View {
             Group {
                 speed
                 modifiers
-                exclusions
             }
             .disabled(!service.settings.enabled)
+            // Applies to the scroll direction too, so it stays editable with the wheel settings off.
+            exclusions
         }
     }
 
@@ -109,7 +110,7 @@ struct MouseScrollView: View {
                 }
             }
             Button { addExcluded() } label: { Label("Uygulama Ekle…", systemImage: "plus") }
-            Text("Örneğin kendi kaydırma ayarı olan oyunlar ve tasarım uygulamaları.").font(.subheadline).foregroundStyle(.secondary)
+            Text("Bu uygulamalarda kaydırma yönü ve tekerlek ayarları uygulanmaz; örneğin kendi kaydırma ayarı olan oyunlar ve tasarım uygulamaları.").font(.subheadline).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pocketCard()

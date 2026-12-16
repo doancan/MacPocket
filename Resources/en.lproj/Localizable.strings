@@ -1635,7 +1635,6 @@
 "Yatay kaydırmayı ters çevir" = "Reverse horizontal scrolling";
 "Yumuşak kaydırma" = "Smooth scrolling";
 "Yön" = "Direction";
-"Örneğin kendi kaydırma ayarı olan oyunlar ve tasarım uygulamaları." = "For example games and design apps with their own scrolling settings.";
 "%@: ses %@ seviyesine indirildi" = "%@: volume lowered to %@";
 "Hoparlör sesi" = "Speaker volume";
 "Hoparlör, kulaklık ve monitör arasında kısayolla geç; kulaklık ayrılınca ses kendiliğinden kısılsın." = "Switch between speakers, headphones and monitor with a shortcut; the volume drops by itself when headphones disconnect.";
@@ -5930,6 +5929,9 @@
 "Erişilebilirlik izni olmadan süzgeç çalışmaz." = "The filter doesn’t work without Accessibility permission.";
 "Hiçbir tuş seçili değil." = "No button is selected.";
 "Cihaza göre kaydırma yönü" = "Scroll direction per device";
+"Bu macOS sürümünde kaydırmanın hangi aygıttan geldiği okunamıyor; yalnız tekerlekli farelerin yönü değişir." = "This version of macOS doesn’t tell which device a scroll came from, so only wheel mice change direction.";
+"Fare › Kaydırma’daki dokunulmayacak %lld uygulamada macOS’in yönü kullanılır." = "Apps left alone in Mouse › Scrolling (%lld) keep the macOS direction.";
+"Bu uygulamalarda kaydırma yönü ve tekerlek ayarları uygulanmaz; örneğin kendi kaydırma ayarı olan oyunlar ve tasarım uygulamaları." = "Scroll direction and wheel settings don’t apply in these apps, for example games and design apps with their own scrolling settings.";
 "macOS’e uy" = "Follow macOS";
 "Doğal" = "Natural";
 "Standart" = "Standard";
