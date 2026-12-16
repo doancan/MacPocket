@@ -103,6 +103,13 @@ public struct ForgottenDetector: Sendable {
     }
 
     /// "Keep running": no finding for this run until it ends.
+    /// Drops the CPU windows of the processes being watched; the next pass starts every window over. Snoozes and
+    /// the automatic-stop streaks are kept.
+    public mutating func forgetSamples() {
+        histories = [:]
+        lastIngest = nil
+    }
+
     public mutating func snooze(_ key: ForgottenGroupKey) { snoozed.insert(key) }
 
     /// Snoozes kept from an earlier launch; those whose run has ended fall away at the next snapshot.

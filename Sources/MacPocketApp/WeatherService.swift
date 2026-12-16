@@ -95,6 +95,15 @@ final class WeatherService {
         refresh()
     }
 
+    /// With the weather module: no more fetching, and the forecasts kept in memory are let go. The place, the
+    /// sources and the keys stay; switched on again, the module fetches anew.
+    func releaseForModuleStop() {
+        setEnabled(false)
+        invalidate()
+        cache = [:]
+        attempts = [:]
+    }
+
     /// No polling while idle: one cancellable wakeup at the next actual refresh deadline.
     private func scheduleRefresh(at date: Date) {
         refreshTimer?.cancel()

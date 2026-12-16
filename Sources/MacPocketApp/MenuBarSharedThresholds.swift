@@ -11,17 +11,19 @@ enum MenuBarSharedThresholds {
     /// there too).
     static let bluetoothWarningMargin = BluetoothBatterySettings.warningMargin
 
-    /// Replaces the stored thresholds of `module` with its page's, when it has one.
+    /// Replaces the stored thresholds of `module` with its page's, when it has one. The owning service is read only for
+    /// its own module, so drawing another item never creates it.
     static func apply(_ module: MenuBarModule, to settings: inout MenuBarModuleSettings,
-                      aiUsage: AIUsageSettings = AIUsageService.shared.settings,
-                      bluetoothThreshold: Int = BluetoothBatteryService.shared.settings.threshold) {
+                      aiUsage: AIUsageSettings? = nil, bluetoothThreshold: Int? = nil) {
         switch module {
         case .aiUsage:
+            let aiUsage = aiUsage ?? AIUsageService.shared.settings
             let defaults = AIUsageSettings()
             // Nil while the page uses its defaults, so the Stats Bar offers "Varsayılana Dön" only after a change.
             settings.warningThreshold = aiUsage.warning == defaults.warning ? nil : aiUsage.warning
             settings.criticalThreshold = aiUsage.critical == defaults.critical ? nil : aiUsage.critical
         case .bluetooth:
+            let bluetoothThreshold = bluetoothThreshold ?? BluetoothBatteryService.shared.settings.threshold
             settings.criticalThreshold = Double(bluetoothThreshold)
             settings.warningThreshold = Double(bluetoothThreshold + bluetoothWarningMargin)
         default:

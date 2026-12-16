@@ -137,6 +137,9 @@ public final class SSHRuntime {
             && NSApp.keyWindow?.identifier?.rawValue.hasPrefix("main") == true
     }
 
+    /// Edits not yet written to the SSH configuration; the module does not switch off while there are any.
+    public var hasUnsavedChanges: Bool { model.store.hasUnsavedChanges || model.hasPendingFormEdits }
+
     public func prepareToTerminate(_ sender: NSApplication, willTerminate: @escaping () -> Void) -> NSApplication.TerminateReply {
         guard model.store.hasUnsavedChanges || model.hasPendingFormEdits else { return .terminateNow }
         let alert = NSAlert()

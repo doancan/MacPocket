@@ -98,9 +98,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         RetiredPreferences.remove()
         FocusRelease.install()
         LaunchDestination.migrateMergedPages()
-        ConnectionWatchService.shared.start()
         PocketNotificationCenter.shared.install()
-        ForgottenGuardService.shared.start()
         DeveloperStorageService.shared.start()
         PocketDock.apply()
         let commandService = SwitcherCommandService(controller: .shared)
@@ -110,11 +108,6 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         // The Dock icon must come back if the menu bar item is hidden from anywhere (Settings, menu, import).
         defaultsObserver = DefaultsKeyObserver.shared.observe([PocketPreferenceKey.showInDock, MenuBarPreferences.visibleKey]) {
             PocketDock.apply()
-        }
-        SSHRuntime.shared.start {
-            let model = PocketApplicationState.shared.model
-            model.navigation.select(.ssh)
-            model.openMainWindow?()
         }
         if PocketLaunch.showsWindow { NSApp.activate(ignoringOtherApps: true) }
         #if DEBUG
@@ -287,7 +280,9 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
             if alert.suppressionButton?.state == .on { defaults.set(false, forKey: PocketPreferenceKey.confirmQuitWhileAwake) }
             if response != .alertFirstButtonReturn { return cancelTermination() }
         }
-        let sshReply = SSHRuntime.shared.prepareToTerminate(sender) { PocketLaunch.terminating = true }
+        // SSH is asked only while its module runs: asking would otherwise load it just to quit.
+        let sshReply = PocketModuleRuntime.shared.isRunning(.ssh)
+            ? SSHRuntime.shared.prepareToTerminate(sender) { PocketLaunch.terminating = true } : .terminateNow
         if sshReply == .terminateCancel { return cancelTermination() }
         guard sshReply == .terminateNow else { return sshReply }
         PocketLaunch.terminating = true
@@ -307,8 +302,6 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         HomebrewModel.shared.stopForQuit()
         switcherCommandListener?.stop()
         switcherCommandListener = nil
-        AIUsageIntegration.shared.stop()
-        SSHRuntime.shared.stop()
         PocketModuleRuntime.shared.shutdown()
         PocketRelaunch.spawnIfPending()
     }

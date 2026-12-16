@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import MacPocketCore
+import MacPocketSSH
 import SwiftUI
 
 @MainActor
@@ -14,7 +15,7 @@ final class PocketModuleRuntime: ObservableObject {
 
     private init() {}
 
-    func start(model: PocketModel) {
+    func start(model: PocketModel, statusItem: PocketStatusItemController) {
         guard lifecycle == nil else { return }
         AppFreezerService.recoverAfterCrash()
         RemovedFeatureRecovery.run()
@@ -26,7 +27,13 @@ final class PocketModuleRuntime: ObservableObject {
         lifecycle = ModuleLifecycle(bindings: [
             .windowSwitcher: .init(start: { WindowSwitcherHotkeyController.shared.start() }, stop: { WindowSwitcherHotkeyController.shared.stopForModule() }),
             .windowLayout: .init(start: { WindowLayoutService.shared.start() }, stop: { WindowLayoutService.shared.stopForModule() }),
-            .clipboard: .init(start: { ClipboardService.shared.start() }, stop: { ClipboardService.shared.stopForModule() }),
+            .clipboard: .init(start: { [weak statusItem] in
+                ClipboardService.shared.start()
+                statusItem?.follow(.clipboard, running: true)
+            }, stop: { [weak statusItem] in
+                statusItem?.follow(.clipboard, running: false)
+                ClipboardService.shared.stopForModule()
+            }),
             .quitGuard: .init(start: {
                 QuitGuardService.shared.start()
                 LastWindowQuitService.shared.start()
@@ -46,7 +53,13 @@ final class PocketModuleRuntime: ObservableObject {
             .freezer: .init(start: { AppFreezerService.shared.start() }, stop: { AppFreezerService.shared.stopForModule() }),
             .screenGrab: .init(start: { ScreenGrabService.shared.start() }, stop: { ScreenGrabService.shared.stopForModule() }, canStop: { !ScreenGrabService.shared.busy }),
             .screenshot: .init(start: { ScreenshotService.shared.start() }, stop: { ScreenshotService.shared.stopForModule() }, canStop: { ScreenshotService.shared.canSuspendModule }),
-            .bluetoothBattery: .init(start: { BluetoothBatteryService.shared.start() }, stop: { BluetoothBatteryService.shared.stopForModule() }),
+            .bluetoothBattery: .init(start: { [weak statusItem] in
+                BluetoothBatteryService.shared.start()
+                statusItem?.follow(.bluetoothBattery, running: true)
+            }, stop: { [weak statusItem] in
+                statusItem?.follow(.bluetoothBattery, running: false)
+                BluetoothBatteryService.shared.stopForModule()
+            }),
             .mouseButtons: .init(start: {
                 MouseButtonService.shared.start()
                 MouseClickFilterService.shared.start()
@@ -82,11 +95,40 @@ final class PocketModuleRuntime: ObservableObject {
             .shelf: .init(start: { ShelfService.shared.start() }, stop: { ShelfService.shared.stopForModule() }),
             .menuBarOrganizer: .init(start: { MenuBarOrganizerService.shared.start() }, stop: { MenuBarOrganizerService.shared.stopForModule() }),
             .dockPreview: .init(start: { DockPreviewService.shared.start() }, stop: { DockPreviewService.shared.stopForModule() }),
-            .textSnippets: .init(start: { TextSnippetService.shared.start() }, stop: { TextSnippetService.shared.stopForModule() })
+            .textSnippets: .init(start: { TextSnippetService.shared.start() }, stop: { TextSnippetService.shared.stopForModule() }),
+            // The menu bar asks for forecasts and quotas only while their items are shown; it follows these modules.
+            .aiUsage: .init(start: { [weak statusItem] in statusItem?.follow(.aiUsage, running: true) },
+                            stop: { [weak statusItem] in statusItem?.follow(.aiUsage, running: false) }),
+            .weather: .init(start: { [weak statusItem] in statusItem?.follow(.weather, running: true) },
+                            stop: { [weak statusItem] in statusItem?.follow(.weather, running: false) }),
+            .ssh: .init(start: { [weak model] in
+                SSHRuntime.shared.start {
+                    guard let model else { return }
+                    model.navigation.select(.ssh)
+                    model.openMainWindow?()
+                }
+            }, stop: { SSHRuntime.shared.stop() }, canStop: { !SSHRuntime.shared.hasUnsavedChanges }),
+            // The Developer page's models live with the page; the storage location service is not part of the module
+            // (it keeps moved tools pointing at the right place, ADR 0014 and 0021).
+            .developer: .init(start: {}, stop: {}, canStop: { SimulatorRecordings.shared.active.isEmpty }),
+            .benchmark: .init(start: {}, stop: { BenchmarkModel.created?.releaseForModuleStop() },
+                              canStop: { BenchmarkModel.created?.isBusy != true }),
+            .networkTools: .init(start: {
+                ConnectionWatchService.shared.start()
+                LANScannerModel.created?.startForModule()
+            }, stop: {
+                LANScannerModel.created?.stopForModule()
+                ConnectionWatchService.shared.stop()
+            }, canStop: { SpeedTestModel.created?.running != true && LANScannerModel.created?.scanning != true }),
+            .forgottenProcesses: .init(start: { ForgottenGuardService.shared.startForModule() },
+                                       stop: { ForgottenGuardService.shared.stopForModule() })
         ])
         reconcile()
         observer = DefaultsKeyObserver.shared.observe(PocketModule.allCases.map(\.availabilityKey)) { [weak self] in self?.reconcile() }
     }
+
+    /// Whether the module's services were started (and not stopped since); false before launch reconciles.
+    func isRunning(_ module: PocketModule) -> Bool { lifecycle?.running.contains(module) == true }
 
     func setAvailable(_ module: PocketModule, _ enabled: Bool) {
         guard !shuttingDown else { return }
@@ -117,6 +159,14 @@ final class PocketModuleRuntime: ObservableObject {
             String(localized: "Ekran Kaydı modülünü kapatmadan önce kaydı durdur ve dosyanın kaydedilmesini bekle.")
         case .screenshot:
             String(localized: "Bu modülü kapatmadan önce çekimi bitir veya iptal et; düzenleyicideki değişiklikleri kaydet ve dışa aktarmanın bitmesini bekle.")
+        case .ssh:
+            String(localized: "SSH Yöneticisi modülünü kapatmadan önce değişiklikleri kaydet veya geri al.")
+        case .developer:
+            String(localized: "Geliştirici modülünü kapatmadan önce simülatör kayıtlarını durdur.")
+        case .benchmark:
+            String(localized: "Performans modülünü kapatmadan önce testin bitmesini bekle veya testi durdur.")
+        case .networkTools:
+            String(localized: "Ağ Yönetimi modülünü kapatmadan önce hız testinin veya ağ taramasının bitmesini bekle.")
         default:
             String(localized: "Bu modülü kapatmadan önce devam eden işlemin bitmesini bekle.")
         }

@@ -36,6 +36,14 @@ final class AIUsageIntegration: NSObject {
     }
     func stop() { floating?.hide(); service.stop() }
 
+    /// With the AI usage module: polling stops, the floating panel closes for good and the providers' sessions are
+    /// let go. Accounts, settings and the stored quotas stay.
+    func stopForModule() {
+        floating?.hide()
+        floating = nil
+        service.releaseForModuleStop()
+    }
+
     func enableMenuBar() {
         var preferences = MenuBarSettingsStore.shared.preferences
         preferences.enabled.insert(.aiUsage)

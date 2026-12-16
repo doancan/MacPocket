@@ -14,7 +14,14 @@ final class SpeedTestModel: ObservableObject {
     private var task: Task<Void, Never>?
     private static let optionsKey = "MacPocket.speedTest.options"
 
-    static let shared = SpeedTestModel()
+    static var shared: SpeedTestModel {
+        if let created { return created }
+        let model = SpeedTestModel()
+        created = model
+        return model
+    }
+    /// Nil until something uses the model; the network tools module asks it whether a test is running.
+    private(set) static var created: SpeedTestModel?
 
     private init() {
         options = SpeedTestOptions.stored(in: .standard, key: Self.optionsKey)

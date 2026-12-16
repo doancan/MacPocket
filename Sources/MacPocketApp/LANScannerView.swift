@@ -11,7 +11,14 @@ import UserNotifications
 @MainActor
 @Observable
 final class LANScannerModel {
-    static let shared = LANScannerModel()
+    static var shared: LANScannerModel {
+        if let created { return created }
+        let model = LANScannerModel()
+        created = model
+        return model
+    }
+    /// Nil until something uses the model; stopping the network tools module must not create it only to empty it.
+    private(set) static var created: LANScannerModel?
     private static let knownKey = "MacPocket.lan.known"
     private static let watchKey = "MacPocket.lan.watch"
     private static let selectedKey = "MacPocket.lan.selectedNetworks"
@@ -57,10 +64,30 @@ final class LANScannerModel {
         if let data = UserDefaults.standard.data(forKey: Self.customKey),
            let stored = try? JSONDecoder().decode([CustomRange].self, from: data) { custom = stored }
         scheduleWatch()
+        loadVendors()
+    }
+
+    private func loadVendors() {
         Task.detached(priority: .utility) {
             let database = OUIDatabase.bundled()
-            await MainActor.run { LANScannerModel.shared.oui = database }
+            await MainActor.run { LANScannerModel.created?.oui = database }
         }
+    }
+
+    /// With the network tools module: the new-device watch stops, and the last scan and the vendor database are let
+    /// go. Known devices and the settings stay.
+    func stopForModule() {
+        timer?.invalidate()
+        timer = nil
+        results = []
+        fresh = []
+        networks = []
+        oui = nil
+    }
+
+    func startForModule() {
+        scheduleWatch()
+        if oui == nil { loadVendors() }
     }
 
     /// All devices of the last scan, network by network.
