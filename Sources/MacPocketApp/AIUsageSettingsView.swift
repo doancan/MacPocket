@@ -54,6 +54,10 @@ struct AIUsageSettingsView: View {
         }
         .sheet(isPresented: $adding) { AIUsageAddAccountSheet(service: service) }
         .sheet(isPresented: $customizing) { AIUsageCustomizeSheet(service: service) }
+        .onAppear(perform: takeCustomizeRequest)
+        .onReceive(NotificationCenter.default.publisher(for: AIUsageIntegration.customizeNotification)) { _ in
+            takeCustomizeRequest()
+        }
         .confirmationDialog("Hesap takibi kaldırılsın mı?", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }
         )) {
@@ -222,6 +226,12 @@ struct AIUsageSettingsView: View {
                 .help("Tanılama özeti oturum anahtarı içermez.")
             if let error = error ?? service.storageError { Text(error).foregroundStyle(.orange).font(.callout) }
         } header: { Text("Oturum ve Tanılama") }
+    }
+
+    private func takeCustomizeRequest() {
+        guard !embedded, AIUsageIntegration.customizeRequested else { return }
+        AIUsageIntegration.customizeRequested = false
+        customizing = true
     }
 
     private func setting<Value>(_ path: WritableKeyPath<AIUsageSettings, Value>) -> Binding<Value> {

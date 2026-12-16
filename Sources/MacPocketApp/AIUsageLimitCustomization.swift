@@ -135,11 +135,12 @@ private struct AIUsageCustomizeCard: ViewModifier {
 
 /// The right-click menu of one limit, wherever the limit is shown.
 struct AIUsageLimitMenu: View {
-    let service: AIUsageService
+    @ObservedObject var service: AIUsageService
     let account: AIUsageAccount
     let limit: UsageLimit
 
     var body: some View {
+        let account = service.settings.accounts.first { $0.id == self.account.id } ?? self.account
         let placement = service.settings.placement(AIUsageLimitKey(accountID: account.id, limitID: limit.id))
         let pinned = account.menuBarLimitID == limit.id
         Toggle("Menü Çubuğunda Göster", isOn: Binding(get: { placement.menuBar }, set: {
@@ -164,10 +165,12 @@ struct AIUsageLimitMenu: View {
 
 /// The right-click menu of an account's header: the account on or off each surface, without removing it.
 struct AIUsageAccountMenu: View {
-    let service: AIUsageService
+    @ObservedObject var service: AIUsageService
     let account: AIUsageAccount
 
     var body: some View {
+        // The stored account, so a menu built before a change still shows and writes the current switches.
+        let account = service.settings.accounts.first { $0.id == self.account.id } ?? self.account
         Toggle("Hesabı Menü Çubuğunda Göster", isOn: Binding(get: { account.showInMenuBar }, set: { shown in
             var updated = account
             updated.showInMenuBar = shown
@@ -224,7 +227,7 @@ struct AIUsageHiddenLimitsSection: View {
         HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(AIUsageText.limitTitle(row.limit)).font(.callout)
-                Text(placementText(row)).font(.caption).foregroundStyle(AIUsagePalette.secondaryText)
+                Text(placementText(row, account: account)).font(.caption).foregroundStyle(AIUsagePalette.secondaryText)
             }
             .padding(.leading, 23)
             Spacer()
@@ -237,8 +240,9 @@ struct AIUsageHiddenLimitsSection: View {
         .contextMenu { AIUsageLimitMenu(service: service, account: account, limit: row.limit) }
     }
 
-    private func placementText(_ row: AIUsageLimitRow) -> String {
-        let place = row.placement.menuBar ? String(localized: "Yalnız menü çubuğunda") : String(localized: "Her yerde gizli")
+    private func placementText(_ row: AIUsageLimitRow, account: AIUsageAccount) -> String {
+        let onMenuBar = row.placement.menuBar && account.showInMenuBar
+        let place = onMenuBar ? String(localized: "Yalnız menü çubuğunda") : String(localized: "Her yerde gizli")
         return row.reported ? place : place + " · " + String(localized: "Şu an bildirilmiyor")
     }
 }

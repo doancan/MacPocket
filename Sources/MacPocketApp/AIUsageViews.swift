@@ -47,7 +47,8 @@ struct AIUsageDetailView: View {
                     VStack(spacing: PocketSpacing.s) {
                         ForEach(service.panelAccounts) { account in
                             AIUsageAccountQuotaView(account: account, snapshot: service.panelSnapshot(for: account), settings: service.settings,
-                                refreshing: service.refreshing.contains(account.id), dense: true, service: service)
+                                refreshing: service.refreshing.contains(account.id), dense: true, service: service,
+                                onCustomize: { customizing = true })
                                 .menuBarSection()
                         }
                     }
@@ -237,7 +238,7 @@ struct AIUsageAccountQuotaView: View {
 
     @ViewBuilder private var customizeItem: some View {
         Divider()
-        Button("Limitleri Özelleştir…") { (onCustomize ?? { AIUsageIntegration.openSettingsWindow?() })() }
+        Button("Limitleri Özelleştir…") { (onCustomize ?? AIUsageIntegration.openCustomize)() }
     }
 }
 
@@ -277,7 +278,7 @@ struct AIUsageFloatingView: View {
             Button { AIUsageIntegration.openSettingsWindow?() } label: { Label("Hesap Ekle", systemImage: "plus") }
                 .labelStyle(.iconOnly).buttonStyle(.borderless).frame(width: 50, height: 50)
         } else if service.panelAccounts.isEmpty {
-            Button { AIUsageIntegration.openSettingsWindow?() } label: { Label("Limitleri Özelleştir", systemImage: "eye.slash") }
+            Button { AIUsageIntegration.openCustomize() } label: { Label("Limitleri Özelleştir", systemImage: "eye.slash") }
                 .labelStyle(.iconOnly).buttonStyle(.borderless).frame(width: 50, height: 50)
                 .help("Tüm hesaplar ve limitler panellerden gizlendi.")
         } else {
@@ -338,7 +339,7 @@ private struct AIUsageStripAccount: View {
                 Menu(AIUsageText.limitTitle(limit)) { AIUsageLimitMenu(service: service, account: account, limit: limit) }
             }
             Divider()
-            Button("Limitleri Özelleştir…") { AIUsageIntegration.openSettingsWindow?() }
+            Button("Limitleri Özelleştir…") { AIUsageIntegration.openCustomize() }
         }
         .help(helpText)
         .accessibilityElement(children: .combine)
