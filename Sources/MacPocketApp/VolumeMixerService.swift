@@ -99,11 +99,17 @@ final class VolumeMixerService {
         for selector in observesHardware ? [kAudioHardwarePropertyProcessObjectList, kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultOutputDevice] : [] {
             observers.add(selector) { [weak self] _, _ in MainActor.assumeIsolated { self?.refresh() } }
         }
+        // An app can open its audio connection before its launch is announced, and Core Audio reports nothing
+        // new afterwards, so a launch or quit reads the mixer again.
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
                      NSWorkspace.didActivateApplicationNotification] {
+            let rereads = name != NSWorkspace.didActivateApplicationNotification
             workspaceObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.runningApps.invalidate() }
+                MainActor.assumeIsolated {
+                    self?.runningApps.invalidate()
+                    if rereads { self?.refresh() }
+                }
             })
         }
         refresh()
