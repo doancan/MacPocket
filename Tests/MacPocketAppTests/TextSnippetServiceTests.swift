@@ -35,6 +35,18 @@ final class TextSnippetServiceTests: XCTestCase {
         XCTAssertTrue(TextSnippetSettings.load(from: defaults).enabled, "the switch is stored in preferences")
     }
 
+    func testSettingsResetElsewhereReachTheRunningService() async throws {
+        let service = makeService()
+        service.start()
+        defer { service.stopForModule() }
+        service.settings.enabled = true
+        XCTAssertTrue(service.settings.enabled)
+        // Settings › Reset removes the stored value without going through the service.
+        defaults.removeObject(forKey: TextSnippetSettings.storageKey)
+        for _ in 0..<100 where service.settings.enabled { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertFalse(service.settings.enabled, "the switch follows the stored preferences")
+    }
+
     func testEditsAreSavedAndLoadBack() throws {
         let service = makeService()
         service.loadLibraryIfNeeded()
