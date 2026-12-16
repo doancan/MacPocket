@@ -244,7 +244,11 @@ private struct HomebrewRunPanel: View {
             // No Escape shortcut: a stray key press must not stop a half-hour upgrade.
             Button("Durdur", role: .cancel) { model.cancelRun() }
                 .help("brew’e durmasını söyler (Ctrl-C gibi); durmazsa sonlandırır.")
-        case .locked, .failed:
+        case .locked:
+            Button("Yeniden Dene") { model.retry() }
+            closeButton
+        // Cleanup and autoremove run again only after a new dry run.
+        case .failed where run.operation != .cleanup && run.operation != .autoremove:
             Button("Yeniden Dene") { model.retry() }
             closeButton
         default:
