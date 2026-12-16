@@ -17,6 +17,8 @@ struct PocketModuleSettings: View {
         let preset: PocketModulePreset
         let previous: Set<PocketModule>
         let change: PocketModuleChange
+        /// The modules on right after it; any other change (a switch flipped by hand) ends the undo.
+        let result: Set<PocketModule>
     }
 
     private var currentPreset: PocketModulePreset? { PocketModulePreset.matching(runtime.available) }
@@ -64,6 +66,9 @@ struct PocketModuleSettings: View {
                 }
             }
             .formStyle(.grouped)
+            .onChange(of: runtime.available) { _, available in
+                if let applied, applied.result != available { self.applied = nil }
+            }
             .onChange(of: navigation.highlightedModule, initial: true) { _, module in
                 guard let module else { return }
                 navigation.highlightedModule = nil
@@ -145,7 +150,7 @@ struct PocketModuleSettings: View {
         guard preset != currentPreset else { return }
         let previous = runtime.available
         let change = runtime.apply(preset.modules)
-        applied = change.isEmpty ? nil : AppliedPreset(preset: preset, previous: previous, change: change)
+        applied = change.isEmpty ? nil : AppliedPreset(preset: preset, previous: previous, change: change, result: runtime.available)
     }
 
     private func undo(_ applied: AppliedPreset) {
@@ -157,6 +162,8 @@ struct PocketModuleSettings: View {
     private func show(_ module: PocketModule, proxy: ScrollViewProxy) {
         search = ""
         highlighted = module
+        // The mark is only a color; VoiceOver hears why Settings opened.
+        AccessibilityNotification.Announcement(String(localized: "\(module.localizedTitle) modülü kapalı; buradan açabilirsin.")).post()
         Task { @MainActor in
             // The rows of a cleared search lay out first.
             try? await Task.sleep(for: .milliseconds(150))

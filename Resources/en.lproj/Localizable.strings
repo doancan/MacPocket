@@ -7137,3 +7137,5 @@
 "Modülleri Yönet…" = "Manage Modules…";
 "Modülleri Yönet" = "Manage Modules";
 "Ayarlar › Modüller: kullanmadığın araçları kapat, kapattıklarını geri aç" = "Settings › Modules: turn off the tools you don’t use, or turn them back on";
+"Ağ Yönetimi modülü kapalı. Ayarlar › Modüller’den açabilirsin." = "The Network module is off. You can turn it on in Settings › Modules.";
+"%@ modülü kapalı; buradan açabilirsin." = "The %@ module is off; you can turn it on here.";
