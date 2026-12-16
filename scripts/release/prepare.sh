@@ -109,7 +109,7 @@ prepare() { # <version> <date> <check:0|1>
     cat <<EOF
 prepare: $current (build $build) -> $version (build $((build + 1))), dated $date
 next:
-  1. git switch -c chore/release-$version && make verify
+  1. git switch -c chore/release-$version
   2. git add -A (the folded changelog fragments are deleted), commit "chore(release): $version", open a pull
      request and merge it once CI is green
   3. on main: git tag -a v$version -m "MacPocket $version" && git push origin v$version
