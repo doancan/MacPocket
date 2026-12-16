@@ -148,7 +148,7 @@ private struct HomebrewLookupPane: View {
                 if !package.appNames.isEmpty { LabeledContent("Uygulama", value: package.appNames.joined(separator: ", ")) }
                 if package.autoUpdates { LabeledContent("Güncelleme", value: String(localized: "Kendini güncelliyor; Homebrew de güncelleyebilir")) }
                 if let homepage = package.homepage {
-                    LabeledContent("Ana sayfa") { Link(homepage.host() ?? homepage.absoluteString, destination: homepage) }
+                    LabeledContent("Ana sayfa") { Link(homepage.host() ?? homepage.absoluteString, destination: homepage).buttonStyle(.link) }
                 }
             }
             if !package.dependencies.isEmpty {
