@@ -27,7 +27,8 @@ the system's own button padding; an item's image adds none.
   parts or the style's inputs say. The stored choice is not rewritten: a 1.5.0 item that chose the icon part on a
   level style keeps its label and value choices, draws its graphic alone in the icon's place, and gets its icon back
   when it returns to the value style (an older version reading the file draws what it drew before). Stats Bar offers
-  neither the icon switch nor a custom symbol on those styles. Two exceptions keep a symbol: the slashed Wi-Fi glyph
+  neither the icon switch nor a custom symbol on those styles (the symbol picker stays while "Yalnız simgeler" draws
+  every item as its symbol). Two exceptions keep a symbol: the slashed Wi-Fi glyph
   of an offline network (a state, not decoration), and a level style with no level to draw (Keep Awake while off,
   Bluetooth with no accessory), which draws as the value style would so the item still says what it is.
 - **One symbol style.** Every symbol an item draws comes from `SymbolStyle`: the icon at the menu bar font's size
@@ -45,8 +46,10 @@ the system's own button padding; an item's image adds none.
 
 ## Consequences
 
-- Items change width when their symbol changes width (weather conditions, a custom symbol); battery levels, the
-  Keep Awake pair and accessory kinds keep the same width within their set.
+- Items change width when their symbol changes width: weather conditions (15–20 pt), Bluetooth accessory kinds
+  (a mouse 13 pt, a keyboard 20 pt) and a custom symbol. These change rarely, unlike values, which keep a reserve.
+  Battery levels and the Keep Awake pair keep one width. A level item drawn before its first reading shows its
+  symbol until the level arrives.
 - The contact sheets (`MACPOCKET_MENUBAR_GALLERY`) are no longer byte-identical to 1.5.0's; renderer tests check the
   symbol size against AppKit's natural size, Icon only against Value pixel for pixel, the symbol-to-value gap, and
   that no symbol leaves the item.
