@@ -7042,3 +7042,15 @@
 "Kayıtlı metin kısayolları MacPocket’in daha yeni bir sürümünden; bu sürümde değiştirilemez." = "The saved text snippets are from a newer version of MacPocket and can’t be changed in this version.";
 "Panonun önceki içeriği geri yüklenemedi." = "Couldn’t put back what was on your clipboard.";
 "Kısayol sınırına ulaşıldı; silinenlerin bir kısmı geri alınamadı." = "The snippet limit was reached; some deleted snippets couldn’t be restored.";
+
+/* Stats Bar: per-item parts, symbol, label, spacing, speed unit and visibility */
+"Başta" = "Before";
+"Sonda" = "After";
+"Bayt (KB/s)" = "Bytes (KB/s)";
+"Bit (Mb/s)" = "Bits (Mb/s)";
+"Her zaman" = "Always";
+"Yalnız etkinken" = "Only when active";
+"Yalnız uyarıda" = "Only on alert";
+"Güç ve ısı" = "Power and Heat";
+"Hava ve zaman" = "Weather and Time";
+"Şekiller" = "Shapes";

@@ -576,6 +576,17 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
     /// Clock module: the zone the item shows (empty = this Mac's) and the extra zones listed in its popover.
     public var timeZoneID: String
     public var worldClocks: [String]
+    /// The text parts the item shows; nil follows the style (`styleParts`), as every item did before.
+    public var parts: MenuBarItemParts?
+    public var iconPosition: MenuBarIconPosition
+    /// An SF Symbol that replaces the module's own; empty keeps the module's (which can follow its state).
+    public var customSymbol: String
+    /// Text that replaces the module's short label (at most `maximumLabelLength` characters); empty keeps it.
+    public var customLabel: String
+    public var density: MenuBarDensity
+    /// Network module: speeds in bytes or bits.
+    public var rateUnit: MenuBarRateUnit
+    public var visibility: MenuBarItemVisibility
 
     /// The thresholds in effect for the current value, or nil when it has no scale.
     public var thresholds: (warning: Double, critical: Double)? {
@@ -607,7 +618,16 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
                 graphKind: MenuBarGraphKind = .bars, graphWidth: MenuBarGraphWidth = .standard,
                 textSize: MenuBarTextSize = .regular, labelPosition: MenuBarLabelPosition = .automatic,
                 accent: MenuBarAccent = .automatic, textAlignment: MenuBarTextAlignment = .trailing,
-                timeZoneID: String = "", worldClocks: [String] = []) {
+                timeZoneID: String = "", worldClocks: [String] = [], parts: MenuBarItemParts? = nil,
+                iconPosition: MenuBarIconPosition = .leading, customSymbol: String = "", customLabel: String = "",
+                density: MenuBarDensity = .standard, rateUnit: MenuBarRateUnit = .bytes, visibility: MenuBarItemVisibility = .always) {
+        self.parts = parts
+        self.iconPosition = iconPosition
+        self.customSymbol = customSymbol
+        self.customLabel = customLabel
+        self.density = density
+        self.rateUnit = rateUnit
+        self.visibility = visibility
         self.timeZoneID = timeZoneID
         self.worldClocks = worldClocks
         self.textAlignment = textAlignment
@@ -653,7 +673,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
         }
     }
 
-    private enum CodingKeys: String, CodingKey { case style, showLabel, showIcon, showValue, decimals, value, volumePath, sensorName, showVPN, showPublicIP, deviceID, deviceName, showCharging, colorMode, warningThreshold, criticalThreshold, graphKind, graphWidth, textSize, labelPosition, accent, textAlignment, timeZoneID, worldClocks }
+    private enum CodingKeys: String, CodingKey { case style, showLabel, showIcon, showValue, decimals, value, volumePath, sensorName, showVPN, showPublicIP, deviceID, deviceName, showCharging, colorMode, warningThreshold, criticalThreshold, graphKind, graphWidth, textSize, labelPosition, accent, textAlignment, timeZoneID, worldClocks, parts, iconPosition, customSymbol, customLabel, density, rateUnit, visibility }
 
     /// Missing or unknown fields fall back to defaults, so stored settings survive future additions.
     public init(from decoder: Decoder) throws {
@@ -682,7 +702,14 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
                   accent: (try? container.decodeIfPresent(MenuBarAccent.self, forKey: .accent)) ?? .automatic,
                   textAlignment: (try? container.decodeIfPresent(MenuBarTextAlignment.self, forKey: .textAlignment)) ?? .trailing,
                   timeZoneID: (try? container.decodeIfPresent(String.self, forKey: .timeZoneID)) ?? "",
-                  worldClocks: (try? container.decodeIfPresent([String].self, forKey: .worldClocks)) ?? [])
+                  worldClocks: (try? container.decodeIfPresent([String].self, forKey: .worldClocks)) ?? [],
+                  parts: try? container.decodeIfPresent(MenuBarItemParts.self, forKey: .parts),
+                  iconPosition: (try? container.decodeIfPresent(MenuBarIconPosition.self, forKey: .iconPosition)) ?? .leading,
+                  customSymbol: (try? container.decodeIfPresent(String.self, forKey: .customSymbol)) ?? "",
+                  customLabel: (try? container.decodeIfPresent(String.self, forKey: .customLabel)) ?? "",
+                  density: (try? container.decodeIfPresent(MenuBarDensity.self, forKey: .density)) ?? .standard,
+                  rateUnit: (try? container.decodeIfPresent(MenuBarRateUnit.self, forKey: .rateUnit)) ?? .bytes,
+                  visibility: (try? container.decodeIfPresent(MenuBarItemVisibility.self, forKey: .visibility)) ?? .always)
     }
 
     /// Keeps `value` within the module's options (e.g. after decoding a hand-edited plist).
@@ -690,7 +717,7 @@ public struct MenuBarModuleSettings: Codable, Hashable, Sendable {
         var copy = self
         if !module.valueOptions.contains(value) { copy.value = module.valueOptions[0] }
         if !module.styleOptions.contains(style) { copy.style = .value }
-        return copy
+        return copy.normalizedPresentation()
     }
 }
 
@@ -1119,6 +1146,17 @@ public enum MenuBarFormatter {
         return bytes(bytesPerSecond, binary: binary) + "/s"
     }
 
+    /// Network speed in bits, decimal like advertised link speeds: "840 kb/s", "12 Mb/s", "1,2 Gb/s".
+    public static func bitRate(_ bytesPerSecond: Double?) -> String {
+        guard let bytesPerSecond else { return "— kb/s" }
+        let units = ["kb/s", "Mb/s", "Gb/s", "Tb/s"]
+        var scaled = max(0, bytesPerSecond) * 8 / 1000
+        var index = 0
+        while scaled >= 999.5, index < units.count - 1 { scaled /= 1000; index += 1 }
+        let digits = index > 0 && scaled < 9.95 ? 1 : 0
+        return number(scaled, fractionDigits: digits) + " " + units[index]
+    }
+
     public static var rpmUnit: String { String(localized: "MenuBar.rpm", defaultValue: "rpm") }
 
     /// `ProcessInfo.ThermalState` names as produced by the system monitor.
@@ -1332,22 +1370,25 @@ public enum MenuBarFormatter {
                                   accessibility: String(localized: "Disk etkinliği: okuma \(readText), yazma \(writeText)"))
         case .networkUpDown, .networkCombined, .networkDownload, .networkUpload:
             let down = s.network?.receivedBytesPerSecond, up = s.network?.sentBytesPerSecond
-            let downText = rate(down, binary: binaryUnits), upText = rate(up, binary: binaryUnits)
+            let bits = settings.rateUnit == .bits
+            func speed(_ value: Double?) -> String { bits ? bitRate(value) : rate(value, binary: binaryUnits) }
+            let widest = bits ? "999 Mb/s" : "999 KB/s"
+            let downText = speed(down), upText = speed(up)
             let spoken = String(localized: "Ağ: alma \(downText), gönderme \(upText)")
             switch settings.value {
             case .networkUpDown:
-                return MenuBarReading(lines: ["↑ " + rate(up, binary: binaryUnits), "↓ " + rate(down, binary: binaryUnits)],
-                                      reserve: ["↑ 999 KB/s", "↓ 999 KB/s"], fraction: nil,
+                return MenuBarReading(lines: ["↑ " + upText, "↓ " + downText],
+                                      reserve: ["↑ " + widest, "↓ " + widest], fraction: nil,
                                       magnitude: s.network?.combinedBytesPerSecond, accessibility: spoken)
             case .networkCombined:
                 let combined = s.network?.combinedBytesPerSecond
-                return MenuBarReading(lines: [rate(combined, binary: binaryUnits)], reserve: ["999 KB/s"], fraction: nil,
+                return MenuBarReading(lines: [speed(combined)], reserve: [widest], fraction: nil,
                                       magnitude: combined, accessibility: spoken)
             case .networkDownload:
-                return MenuBarReading(lines: ["↓ " + rate(down, binary: binaryUnits)], reserve: ["↓ 999 KB/s"], fraction: nil,
+                return MenuBarReading(lines: ["↓ " + downText], reserve: ["↓ " + widest], fraction: nil,
                                       magnitude: down, accessibility: spoken)
             default:
-                return MenuBarReading(lines: ["↑ " + rate(up, binary: binaryUnits)], reserve: ["↑ 999 KB/s"], fraction: nil,
+                return MenuBarReading(lines: ["↑ " + upText], reserve: ["↑ " + widest], fraction: nil,
                                       magnitude: up, accessibility: spoken)
             }
         case .powerFanSpeed, .powerFanPercent:
