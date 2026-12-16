@@ -418,12 +418,12 @@ enum MenuBarRenderer {
 
     static func coresWidth(_ count: Int) -> CGFloat { max(8, (CGFloat(count) * (count > 12 ? 3 : 3.5)).rounded(.up)) }
 
-    /// A single-level style (gauge, bar, pie, ring) with neither a reading level nor any history to fall back on:
-    /// Keep Awake while off, Bluetooth with no accessory. Its graphic would be an empty shape with nothing to say.
-    static func hasNoLevel(_ module: MenuBarModule, settings: MenuBarModuleSettings, reading: MenuBarReading,
-                           history: MenuBarHistory) -> Bool {
-        guard [.gauge, .bar, .pie, .ring].contains(settings.style), reading.fraction == nil else { return false }
-        return history.graph(for: module, settings: settings, count: 1).isEmpty
+    /// A single-level style (gauge, bar, pie, ring) of a module that keeps no history, with no reading level: Keep
+    /// Awake while off, Bluetooth with no accessory. Its graphic would be an empty shape with nothing to say. System
+    /// metrics only lack a level before their first sample and keep their graphic, so they don't change shape at
+    /// launch.
+    static func hasNoLevel(_ module: MenuBarModule, settings: MenuBarModuleSettings, reading: MenuBarReading) -> Bool {
+        !module.isSystemMetric && [.gauge, .bar, .pie, .ring].contains(settings.style) && reading.fraction == nil
     }
 
     /// A VPN is connected and the network module asks to show it.
@@ -606,7 +606,7 @@ enum MenuBarRenderer {
         switch settings.style {
         case .gauge, .pie, .ring, .bar:
             // No level at all draws the symbol instead of an empty graphic, so it can't share a key with 0 %.
-            levels.append(hasNoLevel(module, settings: settings, reading: reading, history: history)
+            levels.append(hasNoLevel(module, settings: settings, reading: reading)
                 ? -1 : Int((reading.fraction ?? history.graph(for: module, settings: settings, count: 1).last ?? 0) * 40))
         case .cores:
             levels += (snapshot?.cpuCorePercents ?? []).map { Int($0 / 100 * 16) }
@@ -651,7 +651,7 @@ enum MenuBarRenderer {
         let layout = settings.layout(lineCount: reading.lines.count,
                                      offline: module == .network && snapshot?.connectivity?.online == false,
                                      valueIsEmpty: (reading.lines + reading.reserve).allSatisfy(\.isEmpty),
-                                     levelIsMissing: hasNoLevel(module, settings: settings, reading: reading, history: history))
+                                     levelIsMissing: hasNoLevel(module, settings: settings, reading: reading))
         let iconStyle = SymbolStyle.icon(scale: scale)
         if layout.symbolOnly {
             return (max(1, iconStyle.slotWidth(symbolName)), [{ drawSymbol(symbolName, x: 0, style: iconStyle) }])

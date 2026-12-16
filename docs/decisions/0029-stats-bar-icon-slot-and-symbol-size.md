@@ -48,8 +48,8 @@ the system's own button padding; an item's image adds none.
 
 - Items change width when their symbol changes width: weather conditions (15–20 pt), Bluetooth accessory kinds
   (a mouse 13 pt, a keyboard 20 pt) and a custom symbol. These change rarely, unlike values, which keep a reserve.
-  Battery levels and the Keep Awake pair keep one width. A level item drawn before its first reading shows its
-  symbol until the level arrives.
+  Battery levels and the Keep Awake pair keep one width. System metrics (CPU, GPU, memory, disk, network, power) keep
+  their graphic before their first sample, so they don't change shape at launch.
 - The contact sheets (`MACPOCKET_MENUBAR_GALLERY`) are no longer byte-identical to 1.5.0's; renderer tests check the
   symbol size against AppKit's natural size, Icon only against Value pixel for pixel, the symbol-to-value gap, and
   that no symbol leaves the item.

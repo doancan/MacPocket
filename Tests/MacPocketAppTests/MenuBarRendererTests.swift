@@ -418,6 +418,21 @@ import XCTest
         }
     }
 
+    /// Before the first sample a system metric has no level either, but it keeps its graphic so the item doesn't
+    /// change shape at launch.
+    func testSystemMetricKeepsItsGraphicBeforeTheFirstSample() throws {
+        let empty = MenuBarHistory()
+        var gauge = MenuBarModuleSettings.defaults(for: .cpu)
+        gauge.style = .gauge
+        let reading = MenuBarFormatter.reading(.cpu, settings: gauge, snapshot: nil, binaryUnits: true)
+        XCTAssertFalse(MenuBarRenderer.hasNoLevel(.cpu, settings: gauge, reading: reading))
+        var iconOnly = gauge
+        iconOnly.style = .icon
+        let gaugeImage = MenuBarRenderer.module(.cpu, settings: gauge, reading: reading, snapshot: nil, history: empty)
+        let iconImage = MenuBarRenderer.module(.cpu, settings: iconOnly, reading: reading, snapshot: nil, history: empty)
+        XCTAssertNotEqual(try XCTUnwrap(bitmap(gaugeImage, scale: 2)).tiffRepresentation, try XCTUnwrap(bitmap(iconImage, scale: 2)).tiffRepresentation)
+    }
+
     /// A narrow symbol is not padded on one side to a minimum width, which would push it off center.
     func testNarrowSymbolIsNotPaddedToAMinimumWidth() {
         let (history, snapshot) = history()
