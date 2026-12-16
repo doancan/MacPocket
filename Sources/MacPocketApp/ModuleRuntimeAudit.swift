@@ -264,6 +264,7 @@ enum ModuleRuntimeAudit {
             "windowLayout": WindowLayoutService.shared.moduleDiagnosticResources,
             "clipboard": ClipboardService.shared.moduleDiagnosticResources,
             "quitGuard": QuitGuardService.shared.moduleDiagnosticResources,
+            "lastWindowQuit": LastWindowQuitService.shared.moduleDiagnosticResources,
             "brightness": DisplayBrightnessService.shared.moduleDiagnosticResources,
             "night": NightModeService.shared.moduleDiagnosticResources,
             "displaySettings": DisplaySettingsService.shared.moduleDiagnosticResources,
@@ -279,6 +280,8 @@ enum ModuleRuntimeAudit {
             "trackpadStream": TrackpadContactStream.shared.diagnosticResources,
             "pointerDevices": PointerDeviceMonitor.shared.diagnosticResources,
             "audioOutput": AudioOutputService.shared.moduleDiagnosticResources,
+            "microphone": MicrophoneMuteService.shared.moduleDiagnosticResources,
+            "musicLaunch": MusicLaunchGuardService.shared.moduleDiagnosticResources,
             "mixer": VolumeMixerService.shared.moduleDiagnosticResources,
             "recorder": ScreenRecorderService.shared.moduleDiagnosticResources
         ]

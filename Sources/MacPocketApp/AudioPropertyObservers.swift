@@ -7,9 +7,9 @@ final class AudioPropertyObservers {
     private var entries: [(AudioObjectID, AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
 
     func add(_ selector: AudioObjectPropertySelector, object: AudioObjectID = AudioObjectID(kAudioObjectSystemObject),
-             scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, callback: @escaping AudioObjectPropertyListenerBlock) {
-        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope,
-                                                mElement: kAudioObjectPropertyElementMain)
+             scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, element: AudioObjectPropertyElement = kAudioObjectPropertyElementMain,
+             callback: @escaping AudioObjectPropertyListenerBlock) {
+        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: element)
         if AudioObjectAddPropertyListenerBlock(object, &address, .main, callback) == noErr {
             entries.append((object, address, callback))
         }

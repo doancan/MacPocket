@@ -129,6 +129,13 @@ public enum QuitGuardStatus: Equatable, Sendable {
         else if tapInstalled { self = .active }
         else { self = .tapFailed }
     }
+
+    /// The page's badge, which also covers Kapatma davranışı: with the shortcuts off and the close behavior on, the
+    /// page is active (or waits for Accessibility, which both use).
+    public func including(closeBehaviorActive: Bool, trusted: Bool) -> QuitGuardStatus {
+        guard self == .off, closeBehaviorActive else { return self }
+        return trusted ? .active : .needsPermission
+    }
 }
 
 /// Decides what happens to each press of a guarded shortcut. Pure: the event tap feeds it key events and

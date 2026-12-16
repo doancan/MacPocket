@@ -7,6 +7,7 @@ import SwiftUI
 struct QuitGuardView: View {
     @ObservedObject private var service = QuitGuardService.shared
     @ObservedObject private var runtime = PocketModuleRuntime.shared
+    @ObservedObject private var closeBehavior = LastWindowQuitService.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
@@ -36,6 +37,7 @@ struct QuitGuardView: View {
                         shortcutCard(.closeWindow, title: "Pencereyi kapat", mode: $service.settings.closeMode)
                         timing
                         scope
+                        LastWindowQuitSection()
                     }
                 }
                 .padding(.bottom, PocketSpacing.l)
@@ -47,7 +49,8 @@ struct QuitGuardView: View {
 
     @ViewBuilder
     private var statusBadge: some View {
-        switch service.status {
+        switch service.status.including(closeBehaviorActive: closeBehavior.moduleRunning && closeBehavior.settings.isActive,
+                                        trusted: closeBehavior.trusted) {
         case .active:
             PocketStatusBadge(text: "Etkin", systemImage: "checkmark.circle.fill", tone: .success)
         case .needsPermission:
@@ -120,19 +123,92 @@ struct QuitGuardView: View {
         .pocketCard()
     }
 
-    private static func name(of bundleID: String) -> String {
+    static func name(of bundleID: String) -> String {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
             .map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? bundleID
     }
 
     private func addApplications() {
+        let ids = Self.chooseApplications().compactMap(\.bundleIdentifier).filter { !service.settings.apps.contains($0) }
+        service.settings.apps.append(contentsOf: ids)
+    }
+
+    /// The apps the person picks in an open panel; empty when cancelled.
+    static func chooseApplications() -> [Bundle] {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.allowsMultipleSelection = true
-        guard panel.runModal() == .OK else { return }
-        let ids = panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }.filter { !service.settings.apps.contains($0) }
-        service.settings.apps.append(contentsOf: ids)
+        guard panel.runModal() == .OK else { return [] }
+        return panel.urls.compactMap { Bundle(url: $0) }
+    }
+}
+
+/// Kapatma Koruması › Kapatma davranışı: quit chosen apps when their last window closes.
+private struct LastWindowQuitSection: View {
+    @ObservedObject private var service = LastWindowQuitService.shared
+    /// Apps the picker turned down, named in a message.
+    @State private var refused: [String] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
+            PocketSectionHeader("Kapatma davranışı", icon: "rectangle.portrait.and.arrow.right")
+            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+                Toggle("Son penceresi kapanınca uygulamadan çık", isOn: $service.settings.enabled)
+                Text("Listedeki bir uygulamanın son penceresini kapattığında uygulama da kapanır; kaydedilmemiş bir belge varsa uygulama önce sorar. Küçültülmüş pencereler ve başka masaüstlerindeki pencereler de sayılır.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if service.needsPermission {
+                PocketPermissionCard.accessibility(granted: false, detail: "Pencerelerin kapandığını görmek için.")
+            }
+            if service.settings.apps.isEmpty {
+                Text("Henüz uygulama eklenmedi.").foregroundStyle(.secondary)
+            }
+            ForEach(service.settings.apps, id: \.self) { bundleID in
+                HStack(spacing: PocketSpacing.s) {
+                    PocketAppIcon(url: NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID), size: 20)
+                    Text(QuitGuardView.name(of: bundleID))
+                    Text(bundleID).font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button { service.settings.apps.removeAll { $0 == bundleID } } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("\(QuitGuardView.name(of: bundleID)) uygulamasını listeden çıkar")
+                }
+            }
+            if !refused.isEmpty {
+                PocketMessage(String(localized: "Eklenemedi: \(refused.formatted(.list(type: .and).locale(pocketLocale))). Finder, MacPocket ve yalnız menü çubuğunda ya da arka planda çalışan uygulamalar kapatılmaz."),
+                              tone: .warning)
+            }
+            Button { addApplications() } label: { Label("Uygulama ekle…", systemImage: "plus") }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pocketCard()
+    }
+
+    private func addApplications() {
+        var added: [String] = []
+        var refusedNames: [String] = []
+        for bundle in QuitGuardView.chooseApplications() {
+            guard let id = bundle.bundleIdentifier, LastWindowQuitRules.canChoose(id), !Self.runsWithoutDockIcon(bundle) else {
+                refusedNames.append(FileManager.default.displayName(atPath: bundle.bundlePath).replacingOccurrences(of: ".app", with: ""))
+                continue
+            }
+            if !service.settings.apps.contains(id), !added.contains(id) { added.append(id) }
+        }
+        refused = refusedNames
+        service.settings.apps.append(contentsOf: added)
+    }
+
+    /// Menu bar and background apps have no windows to close.
+    private static func runsWithoutDockIcon(_ bundle: Bundle) -> Bool {
+        let info = bundle.infoDictionary ?? [:]
+        return Self.flag(info["LSUIElement"]) || Self.flag(info["LSBackgroundOnly"])
+    }
+
+    private static func flag(_ value: Any?) -> Bool {
+        (value as? Bool) ?? (value as? NSNumber)?.boolValue ?? ((value as? String).map { $0 == "1" || $0.lowercased() == "true" || $0.uppercased() == "YES" } ?? false)
     }
 }
 
