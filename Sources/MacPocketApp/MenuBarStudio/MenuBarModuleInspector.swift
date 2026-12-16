@@ -10,6 +10,7 @@ struct MenuBarModuleInspector: View {
     @ObservedObject var store: MenuBarSettingsStore
     @ObservedObject private var modules = PocketModuleRuntime.shared
     @State private var confirmsReset = false
+    @State private var confirmsApplyToAll = false
 
     private var settings: Binding<MenuBarModuleSettings> { store.settings(module) }
     private var current: MenuBarModuleSettings { MenuBarSharedThresholds.applied(module, store.preferences.settings(for: module)) }
@@ -30,6 +31,11 @@ struct MenuBarModuleInspector: View {
         .confirmationDialog("Bu modülün görünümü varsayılana dönsün mü?", isPresented: $confirmsReset, titleVisibility: .visible) {
             Button("Varsayılana Dön", role: .destructive) { store.resetModule(module) }
         } message: { Text("Değer, görünüm, renk ve eşikler ilk haline döner. Modül açık ya da kapalı kalır.") }
+        .confirmationDialog("Bu görünüm tüm öğelere uygulansın mı?", isPresented: $confirmsApplyToAll, titleVisibility: .visible) {
+            Button("Tüm Öğelere Uygula") { store.preferences.applyPresentation(of: module) }
+        } message: {
+            Text("Stil, gösterilenler, konumlar, boyut, boşluklar, grafik ve renk diğer öğelere kopyalanır; bir öğenin almadığı seçenek değişmez. Her öğenin değeri, simgesi, etiketi ve eşikleri kendisinde kalır.")
+        }
     }
 
     @ViewBuilder private var options: some View {
@@ -49,7 +55,12 @@ struct MenuBarModuleInspector: View {
         }
         appearanceCard
         if current.style == .graph { graphCard }
-        if current.style != .icon { contentCard }
+        if drawsOwnImage {
+            PocketMessage("Hesap kotaları kendi düzeniyle çizilir; simge ve metin seçenekleri “Yalnız simge” görünümünde geçerlidir.", tone: .neutral)
+        } else if current.style != .icon || takesCustomSymbol {
+            contentCard
+        }
+        if visibilityChoices.count > 1 { visibilityCard }
         colorCard
         resetRow
     }
@@ -254,26 +265,70 @@ struct MenuBarModuleInspector: View {
 
     // MARK: Text
 
+    /// AI quotas in the value style are drawn by their own renderer, which takes none of the text options.
+    private var drawsOwnImage: Bool { module == .aiUsage && current.style == .value }
+
+    /// The Keep Awake symbol comes in pairs (off and running), chosen in its own card.
+    private var takesCustomSymbol: Bool { module != .awake }
+
     private var contentCard: some View {
-        StudioCard(title: "Metin ve simge", icon: "textformat") {
-            let columns = [GridItem(.adaptive(minimum: 250), spacing: PocketSpacing.xl, alignment: .leading)]
-            LazyVGrid(columns: columns, alignment: .leading, spacing: PocketSpacing.m) {
-                StudioToggle(title: "Etiket", isOn: settings.showLabel)
-                StudioToggle(title: "Simge", isOn: settings.showIcon)
-                if current.style.drawsLevel { StudioToggle(title: "Değer", isOn: settings.showValue) }
+        let layout = current.layout(lineCount: current.value == .networkUpDown || current.value == .diskReadWrite ? 2 : 1)
+        return StudioCard(title: "Simge ve metin", icon: "textformat") {
+            if current.style != .icon {
+                ItemPartsPicker(settings: settings)
+                Divider()
+            }
+            if takesCustomSymbol {
+                ItemSymbolButton(symbol: settings.customSymbol, module: module,
+                                 moduleSymbol: MenuBarRenderer.symbol(for: module, value: current.value, snapshot: model.system))
+            }
+            if current.style != .icon {
+                if layout.label != nil {
+                    ItemLabelField(label: settings.customLabel, placeholder: module.shortLabel(for: current.value))
+                        .id(module)
+                }
+                Divider()
+                if layout.label != nil && layout.value && !(current.value == .networkUpDown || current.value == .diskReadWrite) {
+                    StudioSegmented(title: "Etiket konumu", selection: settings.labelPosition) { Text($0.title) }
+                }
+                if layout.icon && (layout.label != nil || layout.value || layout.graphic) {
+                    StudioSegmented(title: "Simge konumu", selection: settings.iconPosition) { Text($0.title) }
+                }
+                if layout.label == .stacked || current.value == .networkUpDown || current.value == .diskReadWrite {
+                    StudioSegmented(title: "Hizalama", detail: "Üst üste duran etiket ve değer, iki satırlı değerler aynı kenara hizalanır.",
+                                    selection: settings.textAlignment) { Text($0.title) }
+                }
+                StudioSegmented(title: "Boyut", selection: settings.textSize) { Text($0.title) }
+                StudioSegmented(title: "Boşluklar", detail: "Sıkı: parçalar arası boşluk yarıya iner, rakamlar dar yazılır; menü çubuğuna daha çok öğe sığar.",
+                                selection: settings.density) { Text($0.title) }
+                if current.value.isNetworkRate {
+                    StudioSegmented(title: "Hız birimi", selection: settings.rateUnit) { Text($0.title) }
+                }
                 // Clock text has no decimals; battery levels are whole percents.
-                if module != .clock && module != .bluetooth { StudioToggle(title: "Ondalık", isOn: settings.decimals) }
+                if layout.value && module != .clock && module != .bluetooth {
+                    StudioToggle(title: "Ondalık", isOn: settings.decimals)
+                }
             }
-            Divider()
-            if current.showLabel {
-                StudioSegmented(title: "Etiket konumu", detail: "İki satırlı değerlerde etiket her zaman yanda durur.",
-                                selection: settings.labelPosition) { Text($0.title) }
-            }
-            if current.showLabel || current.value == .networkUpDown || current.value == .diskReadWrite {
-                StudioSegmented(title: "Hizalama", detail: "Üst üste duran etiket ve değer, iki satırlı değerler aynı kenara hizalanır.",
-                                selection: settings.textAlignment) { Text($0.title) }
-            }
-            StudioSegmented(title: "Boyut", selection: settings.textSize) { Text($0.title) }
+        }
+    }
+
+    // MARK: Visibility
+
+    private var visibilityChoices: [MenuBarItemVisibility] {
+        MenuBarItemVisibility.allCases.filter { $0.applies(to: current.value) }
+    }
+
+    private var visibilityCard: some View {
+        StudioCard(title: "Görünürlük", icon: "eye", footer: visibilityFooter) {
+            StudioSegmented(title: "Menü çubuğunda", selection: settings.visibility, options: visibilityChoices) { Text($0.title) }
+        }
+    }
+
+    private var visibilityFooter: LocalizedStringKey {
+        switch current.visibility {
+        case .always: "Öğe her zaman menü çubuğunda durur."
+        case .whenActive: "Öğe trafik saniyede 64 KB’ı geçince görünür, 10 saniye sakin kalınca gizlenir. Gizliyken de burada ayarlanır."
+        case .onAlert: "Öğe değer uyarı eşiğini geçince görünür, 10 saniye normal kalınca gizlenir. Eşikler Renk bölümündedir."
         }
     }
 
@@ -290,7 +345,7 @@ struct MenuBarModuleInspector: View {
                 EmptyView()
             }
             AccentSwatches(selection: settings.accent)
-            if current.value.thresholdUnit != nil, current.colorMode == .thresholds {
+            if current.value.thresholdUnit != nil, current.colorMode == .thresholds || current.visibility == .onAlert {
                 Divider()
                 switch module {
                 case .bluetooth: note("Renk eşiği Pil uyarısı bölümündeki eşiği izler.")
@@ -312,6 +367,8 @@ struct MenuBarModuleInspector: View {
 
     private var resetRow: some View {
         HStack {
+            Button("Görünümü Tüm Öğelere Uygula…") { confirmsApplyToAll = true }
+                .buttonStyle(.bordered)
             Spacer()
             Button("Bu Modülü Varsayılana Döndür…", role: .destructive) { confirmsReset = true }
                 .buttonStyle(.bordered).tint(.red)
