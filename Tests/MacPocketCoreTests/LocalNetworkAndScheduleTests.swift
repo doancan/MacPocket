@@ -186,8 +186,8 @@ final class LocalNetworkDetailTests: XCTestCase {
         XCTAssertEqual(database.vendor(for: "0:1b:21:0:0:0"), "New Vendor", "Normalize the full MAC before lookup")
         XCTAssertNil(database.vendor(for: "00:1B:21"), "A prefix is not a device MAC address")
         XCTAssertThrowsError(try OUIDatabase(macLookupJSON: Data("invalid".utf8)))
-        let ieee = OUIDatabase(tsv: "001B21\tOlder Vendor\nC049EF\tEspressif Inc.\n")
-        let merged = ieee.merging(database)
+        let ieee = OUIDatabase.table(tsv: "001B21\tOlder Vendor\nC049EF\tEspressif Inc.\n")
+        let merged = try XCTUnwrap(OUIDatabase.merging(ieee: ieee, macLookup: try OUIDatabase.table(macLookupJSON: Data(json.utf8))))
         XCTAssertEqual(merged.vendor(for: "00:1B:21:00:00:01"), "New Vendor")
         XCTAssertEqual(merged.vendor(for: "C0:49:EF:00:00:01"), "Espressif", "Keep IEEE prefixes absent from MACLookup")
     }
@@ -227,6 +227,20 @@ final class LocalNetworkDetailTests: XCTestCase {
         XCTAssertEqual(LANDeviceKind.infer(vendor: "Espressif"), .smartHome)
         XCTAssertEqual(LANDeviceKind.infer(vendor: "Seiko Epson"), .printer)
         XCTAssertNil(LANDeviceKind.infer(vendor: "Acme"))
+    }
+
+    func testManufacturerLookupKeepsPrefixLengthsApartAndSharesNames() {
+        let database = OUIDatabase(vendors: ["001B21": "Shared Vendor", "0001B21": "Other Vendor", "001B22": "Shared Vendor",
+                                             "001b23": "Lower-case Key", "XYZ123": "Not Hex", "": "Empty"])
+        XCTAssertEqual(database.count, 3, "Keys that can never match an address are left out")
+        XCTAssertEqual(database.vendor(for: "00:1B:21:00:00:01"), "Shared Vendor")
+        XCTAssertEqual(database.vendor(for: "00:1B:22:00:00:01"), "Shared Vendor")
+        XCTAssertEqual(database.vendor(for: "00:01:B2:10:00:01"), "Other Vendor", "A 7-digit prefix is not its 6-digit namesake")
+        XCTAssertNil(database.vendor(for: "00:1B:23:00:00:01"))
+        XCTAssertNil(database.vendor(for: "00:1B:20:00:00:01"))
+        XCTAssertNil(database.vendor(for: "FC:FF:FF:FF:FF:FF"), "Past the last key")
+        XCTAssertNil(OUIDatabase.merging(ieee: nil, macLookup: nil))
+        XCTAssertEqual(OUIDatabase(vendors: [:]).vendor(for: "00:1B:21:00:00:01"), nil)
     }
 
     func testBundledTableShipsWithTheRepository() throws {
