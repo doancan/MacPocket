@@ -249,7 +249,20 @@ enum PocketDock {
 
 @MainActor
 enum PocketLaunch {
-    static var showsWindow: Bool { UserDefaults.standard.object(forKey: PocketPreferenceKey.showWindowAtLaunch) as? Bool ?? true }
+    static var showsWindow: Bool { showsWindow(in: .standard) }
+    static func showsWindow(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: PocketPreferenceKey.showWindowAtLaunch) as? Bool ?? true
+    }
+    /// macOS brings back a window that was open when the app was killed, restarted or logged out, and the
+    /// restored window comes back after the launch has closed it. With the setting off, saved window state is
+    /// ignored for that launch.
+    static func ignoresSavedWindowState(in defaults: UserDefaults) -> Bool { !showsWindow(in: defaults) }
+    /// Must run before the app finishes launching, when AppKit reads the saved state; the scene's restoration
+    /// behavior does not stop it.
+    static func ignoreSavedWindowsIfHidden() {
+        guard ignoresSavedWindowState(in: .standard) else { return }
+        UserDefaults.standard.register(defaults: ["ApplePersistenceIgnoreState": true])
+    }
     /// The main window is created by SwiftUI at launch; when hidden at launch it is closed on first
     /// appearance.
     static var handledFirstWindow = false

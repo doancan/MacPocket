@@ -52,6 +52,7 @@ public final class SSHRuntime {
     @ObservationIgnored private let navigationDefaults: UserDefaults
     @ObservationIgnored private var openWorkspace: () -> Void = {}
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
+    @ObservationIgnored private var started = false
     @ObservationIgnored private var panel: QuickConnectPanelController?
     @ObservationIgnored private var workspaceVisible = false
     @ObservationIgnored private(set) lazy var quickConnect = QuickConnectModel(app: model, openMainWindow: { [weak self] in self?.open(.servers) })
@@ -89,12 +90,10 @@ public final class SSHRuntime {
 
     public func start(openWorkspace: @escaping () -> Void) {
         self.openWorkspace = openWorkspace
-        guard panel == nil else { return }
-        panel = QuickConnectPanelController(model: quickConnect,
-            openMainWindow: { [weak self] in self?.open(.servers) },
-            openSettings: { [weak self] in self?.open(.settings) })
+        guard !started else { return }
+        started = true
         KeyboardShortcuts.onKeyUp(for: .quickConnect) { [weak self] in
-            MainActor.assumeIsolated { self?.panel?.toggle() }
+            MainActor.assumeIsolated { self?.quickConnectPanel()?.toggle() }
         }
         for name in [NSApplication.didBecomeActiveNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
@@ -111,6 +110,7 @@ public final class SSHRuntime {
     }
 
     public func stop() {
+        started = false
         panel?.close()
         panel = nil
         // Removing the handler (not only disabling the key) keeps a later start from adding a second one, which
@@ -127,7 +127,20 @@ public final class SSHRuntime {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    public func showQuickConnect() { panel?.show() }
+    public func showQuickConnect() { quickConnectPanel()?.show() }
+
+    /// The panel and its view are built on first use: most launches never open Quick Connect.
+    func quickConnectPanel() -> QuickConnectPanelController? {
+        guard started else { return nil }
+        if let panel { return panel }
+        let created = QuickConnectPanelController(model: quickConnect,
+            openMainWindow: { [weak self] in self?.open(.servers) },
+            openSettings: { [weak self] in self?.open(.settings) })
+        panel = created
+        return created
+    }
+
+    var hasQuickConnectPanel: Bool { panel != nil }
 
     func setWorkspaceVisible(_ visible: Bool) {
         workspaceVisible = visible

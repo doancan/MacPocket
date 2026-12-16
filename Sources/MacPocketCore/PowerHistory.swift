@@ -17,8 +17,12 @@ public struct PowerHistoryEntry: Codable, Identifiable, Sendable {
 public actor PowerHistoryStore {
     private struct LegacyDocument: Codable { var version = 1; var entries: [PowerHistoryEntry] }
     private let url: URL
-    private let maximumEntries: Int
-    private var cached: [PowerHistoryEntry]?
+    public nonisolated let maximumEntries: Int
+    /// The store keeps only what the next record needs. The caller holds the history itself and appends the
+    /// returned entry: a copy kept here as well made every minute's append copy the whole array, up to 20,160
+    /// entries.
+    private var lastEntry: PowerHistoryEntry?
+    private var loaded = false
     private var linesOnDisk = 0
     public init(url: URL? = nil, maximumEntries: Int = 20_160) {
         self.url = url ?? PocketIdentity.supportDirectory.appendingPathComponent("power-history.json")
@@ -28,14 +32,14 @@ public actor PowerHistoryStore {
     /// Where an unreadable history is preserved before a fresh log starts.
     public nonisolated var corruptBackupURL: URL { url.appendingPathExtension("corrupt") }
 
+    /// Reads the whole history from disk, at most `maximumEntries`, oldest first.
     public func entries() throws -> [PowerHistoryEntry] {
-        if let cached { return cached }
-        guard FileManager.default.fileExists(atPath: url.path) else { cached = []; return [] }
+        guard FileManager.default.fileExists(atPath: url.path) else { remember([]); return [] }
         let data = try Data(contentsOf: url)
         if let legacy = try? JSONDecoder().decode(LegacyDocument.self, from: data), legacy.version == 1 {
             let values = Array(legacy.entries.suffix(maximumEntries))
             try rewrite(values)
-            cached = values
+            remember(values)
             return values
         }
         let decoder = JSONDecoder()
@@ -46,33 +50,41 @@ public actor PowerHistoryStore {
             try? FileManager.default.removeItem(at: corruptBackupURL)
             try FileManager.default.moveItem(at: url, to: corruptBackupURL)
             linesOnDisk = 0
-            cached = []
+            remember([])
             return []
         }
         linesOnDisk = lines.count
-        cached = Array(decoded.suffix(maximumEntries))
-        return cached ?? []
+        let values = Array(decoded.suffix(maximumEntries))
+        remember(values)
+        return values
     }
 
+    /// Appends a sample (at most one per `minimumInterval`) or an event. Returns the new entry for the caller's
+    /// history, or nil when a sample came too soon after the last entry.
     @discardableResult
-    public func record(_ snapshot: SystemSnapshot, event: String = "sample", minimumInterval: TimeInterval = 60) throws -> [PowerHistoryEntry]? {
-        var values = try entries()
-        if event == "sample", let previous = values.last {
+    public func record(_ snapshot: SystemSnapshot, event: String = "sample", minimumInterval: TimeInterval = 60) throws -> PowerHistoryEntry? {
+        if !loaded { _ = try entries() }
+        if event == "sample", let previous = lastEntry {
             let interval = snapshot.capturedAt.timeIntervalSince(previous.date)
             if interval >= 0 && interval < minimumInterval { return nil }
         }
         let entry = PowerHistoryEntry(id: UUID(), date: snapshot.capturedAt, source: snapshot.power.source,
                                       chargePercent: snapshot.power.chargePercent, charging: snapshot.power.isCharging,
                                       lowPower: snapshot.power.lowPowerMode, thermalState: snapshot.thermalState, event: event)
-        values.append(entry)
-        values = Array(values.suffix(maximumEntries))
         if linesOnDisk + 1 > maximumEntries + max(64, maximumEntries / 4) {
-            try rewrite(values)
+            // Compaction happens once every few thousand entries; the file is the only full copy here.
+            let values = try entries() + [entry]
+            try rewrite(Array(values.suffix(maximumEntries)))
         } else {
             try append(entry)
         }
-        cached = values
-        return values
+        lastEntry = entry
+        return entry
+    }
+
+    private func remember(_ values: [PowerHistoryEntry]) {
+        lastEntry = values.last
+        loaded = true
     }
 
     /// Deletes the history file (and any corrupt backup) and starts an empty log.
@@ -80,7 +92,7 @@ public actor PowerHistoryStore {
         for file in [url, corruptBackupURL] where FileManager.default.fileExists(atPath: file.path) {
             try FileManager.default.removeItem(at: file)
         }
-        cached = []
+        remember([])
         linesOnDisk = 0
     }
 

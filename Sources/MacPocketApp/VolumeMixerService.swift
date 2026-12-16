@@ -77,6 +77,8 @@ final class VolumeMixerService {
     @ObservationIgnored private var scanInFlight = false
     @ObservationIgnored private var scanAgain = false
     @ObservationIgnored private var generation: UInt64 = 0
+    @ObservationIgnored private let runningApps = MixerRunningAppsCache()
+    @ObservationIgnored private var workspaceObservers: [any NSObjectProtocol] = []
 
     init(defaults: UserDefaults = .standard, observesHardware: Bool = true,
          readInventory: @escaping @Sendable ([MixerRunningApp]) throws -> MixerInventory = { try MixerInventory.read(running: $0) },
@@ -97,6 +99,19 @@ final class VolumeMixerService {
         for selector in observesHardware ? [kAudioHardwarePropertyProcessObjectList, kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultOutputDevice] : [] {
             observers.add(selector) { [weak self] _, _ in MainActor.assumeIsolated { self?.refresh() } }
         }
+        // An app can open its audio connection before its launch is announced, and Core Audio reports nothing
+        // new afterwards, so a launch or quit reads the mixer again.
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
+                     NSWorkspace.didActivateApplicationNotification] {
+            let rereads = name != NSWorkspace.didActivateApplicationNotification
+            workspaceObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.runningApps.invalidate()
+                    if rereads { self?.refresh() }
+                }
+            })
+        }
         refresh()
         updatePolling()
     }
@@ -108,6 +123,9 @@ final class VolumeMixerService {
         timer = nil
         observers.removeAll()
         deviceObservers.removeAll()
+        for observer in workspaceObservers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
+        workspaceObservers = []
+        runningApps.invalidate()
         observedDevices = []
         scanAgain = false
         refreshing = false
@@ -181,7 +199,7 @@ final class VolumeMixerService {
         if scanInFlight { scanAgain = true; return }
         scanInFlight = true
         refreshing = true
-        let running = MixerRunningApp.snapshot(), currentGeneration = generation, read = readInventory
+        let running = runningApps.current(), currentGeneration = generation, read = readInventory
         scanQueue.async { [weak self] in
             let result = Result { try read(running) }
             DispatchQueue.main.async { [weak self] in self?.finishInventory(result, generation: currentGeneration) }
@@ -366,7 +384,7 @@ final class VolumeMixerService {
     }
     var moduleDiagnosticResources: [String: Int] {
         ["timer": timer?.isValid == true ? 1 : 0, "taps": taps.count, "pending": builds.count + retiringBuilds.values.reduce(0) { $0 + $1.count },
-         "releasing": releasing.count, "listeners": observers.count + deviceObservers.count, "inventoryRead": scanInFlight ? 1 : 0]
+         "releasing": releasing.count, "listeners": observers.count + deviceObservers.count + workspaceObservers.count, "inventoryRead": scanInFlight ? 1 : 0]
     }
     #endif
 }

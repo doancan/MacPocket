@@ -30,6 +30,7 @@ struct MacPocketApplication: App {
         SwitcherCLIEntry.runIfRequested()
         // Must run before the ordinary app resolves localized strings. CLI clients do not migrate defaults.
         PocketDefaults.applyLanguageDefault()
+        PocketLaunch.ignoreSavedWindowsIfHidden()
     }
 
     var body: some Scene {
@@ -566,7 +567,7 @@ final class PocketModel {
             lastUpdate = system.capturedAt
             if !suppressResourceAlerts { alerts.evaluate(system) }
             do {
-                if let entries = try await historyStore.record(system) { powerHistory = entries }
+                if let entry = try await historyStore.record(system) { appendPowerHistory(entry) }
                 if powerHistoryError != nil { powerHistoryError = nil }
             } catch { powerHistoryError = error.localizedDescription }
             if let user = system.cpuUserPercent, let kernel = system.cpuSystemPercent {
@@ -594,8 +595,15 @@ final class PocketModel {
     private func recordPowerEvent(_ event: String) async {
         do {
             let snapshot = try await systemMonitor.snapshot()
-            if let entries = try await historyStore.record(snapshot, event: event) { powerHistory = entries }
+            if let entry = try await historyStore.record(snapshot, event: event) { appendPowerHistory(entry) }
         } catch { powerHistoryError = error.localizedDescription }
+    }
+
+    /// Appends in place: the model is the history's only owner, so a new entry does not copy the array.
+    private func appendPowerHistory(_ entry: PowerHistoryEntry) {
+        powerHistory.append(entry)
+        let excess = powerHistory.count - historyStore.maximumEntries
+        if excess > 0 { powerHistory.removeFirst(excess) }
     }
 
     static let awakeDisplayKey = "MacPocket.power.awakeDisplay"
