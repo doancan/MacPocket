@@ -431,3 +431,31 @@ final class OutputLog: @unchecked Sendable {
         #expect(log.text.contains("interrupted"), "brew got SIGINT first")
     }
 }
+
+/// The real brew on this Mac, read-only: no change is ever performed. Opt-in (`MACPOCKET_LIVE_HOMEBREW=1`).
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["MACPOCKET_LIVE_HOMEBREW"] == "1", "Set MACPOCKET_LIVE_HOMEBREW=1 to read this Mac's Homebrew"))
+struct HomebrewLiveTests {
+    @Test func readsThisMacsHomebrew() async throws {
+        let executable = try #require(HomebrewLocator.locate(), "Homebrew is not installed")
+        let runner = BrewProcessRunner(executable: executable, environment: BrewProcessRunner.environment(executable: executable, read: true))
+        let client = HomebrewClient(executable: executable, runner: runner, gate: HomebrewOperationGate())
+        let summary = await client.summary()
+        #expect(summary.version != nil)
+        #expect(summary.prefix != nil)
+        let inventory = try await client.inventory(greedy: false)
+        // An independent count of the same installation: the Cellar and Caskroom folders.
+        let prefix = try #require(summary.prefix)
+        let cellar = (try? FileManager.default.contentsOfDirectory(atPath: prefix + "/Cellar").filter { !$0.hasPrefix(".") }) ?? []
+        let caskroom = (try? FileManager.default.contentsOfDirectory(atPath: prefix + "/Caskroom").filter { !$0.hasPrefix(".") }) ?? []
+        #expect(inventory.formulaCount == cellar.count)
+        #expect(inventory.caskCount == caskroom.count)
+        _ = try await client.doctor()
+        _ = try await client.cleanupPreview()
+        _ = try await client.autoremovePreview()
+        if let formula = inventory.packages.first(where: { $0.kind == .formula && $0.isDependency }) {
+            // brew's answer and the one worked out from the runtime dependencies already read agree.
+            let dependents = try await client.dependents(of: formula.id)
+            #expect(Set(dependents).isSuperset(of: inventory.dependents(of: formula.name)))
+        }
+    }
+}
