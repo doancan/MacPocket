@@ -7277,7 +7277,7 @@
 "Servisleri Göster" = "Show Services";
 "Seçili paketleri şimdi denetleyip günceller; ilk adım brew update." = "Checks and upgrades the chosen packages now; the first step is brew update.";
 "Seçili paketlerin hepsi güncel." = "All chosen packages are up to date.";
-"Seçtiğin paketler kendiliğinden güncellenir. Sabitlenmişler, açık olan uygulamalar ve yönetici parolası isteyen adımlar atlanır; MacPocket sudo çalıştırmaz." = "The packages you choose update on their own. Pinned packages, open apps and steps that need an administrator password are skipped; MacPocket never runs sudo.";
+"Seçtiğin paketler kendiliğinden güncellenir. Sabitlenmişler, açık olan uygulamalar ve yönetici parolası isteyen adımlar atlanır; otomatik güncelleme parola sormaz." = "The packages you choose update on their own. Pinned packages, open apps and steps that need an administrator password are skipped; automatic updates never ask for a password.";
 "Seçtiğin paketleri kendiliğinden günceller" = "Updates the packages you choose on its own";
 "Silinecek eski sürüm ya da indirme yok" = "No old versions or downloads to delete";
 "Sonucu bildir" = "Notify me of the result";

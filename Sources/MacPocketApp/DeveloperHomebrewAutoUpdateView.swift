@@ -27,7 +27,7 @@ struct HomebrewAutoUpdateSections: View {
             }
             .accessibilityElement(children: .combine)
         } footer: {
-            Text("Seçtiğin paketler kendiliğinden güncellenir. Sabitlenmişler, açık olan uygulamalar ve yönetici parolası isteyen adımlar atlanır; MacPocket sudo çalıştırmaz.")
+            Text("Seçtiğin paketler kendiliğinden güncellenir. Sabitlenmişler, açık olan uygulamalar ve yönetici parolası isteyen adımlar atlanır; otomatik güncelleme parola sormaz.")
         }
         if !autoUpdater.state.history.isEmpty {
             Section {
