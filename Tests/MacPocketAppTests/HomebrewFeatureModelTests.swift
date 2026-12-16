@@ -204,6 +204,7 @@ final class HomebrewFeatureModelTests: XCTestCase {
         let defaults = temporaryDefaults()
         var notified: [HomebrewAutoUpdateRecord] = []
         let updater = makeUpdater(defaults: defaults) { notified.append($0) }
+        updater.setNotifies(true)
         updater.setChosen(.init(kind: .formula, name: "node"), true)
         updater.runNow()
         try await waitForRun(updater)
@@ -241,6 +242,42 @@ final class HomebrewFeatureModelTests: XCTestCase {
         try await waitForRun(updater)
         XCTAssertEqual(notified, 0)
         XCTAssertEqual(updater.state.history.first?.failureCount, 1)
+    }
+
+    func testARunWithNothingToTellLeavesNoRecord() async throws {
+        let defaults = temporaryDefaults()
+        var notified = 0
+        let updater = makeUpdater(defaults: defaults, runningApps: ["Example Editor.app"]) { _ in notified += 1 }
+        updater.setNotifies(true)
+        updater.setChosen(.init(kind: .cask, name: "example-editor"), true)
+        updater.setChosen(.init(kind: .formula, name: "gone"), true)
+        updater.runNow()
+        try await waitForRun(updater)
+        XCTAssertEqual(updater.state.history, [], "an open app and a removed package repeat every run")
+        XCTAssertEqual(notified, 0)
+        XCTAssertNotNil(updater.state.lastAttempt)
+    }
+
+    func testAChosenTapCaskIsMarkedInUpdates() async {
+        let defaults = temporaryDefaults()
+        let updater = makeUpdater(defaults: defaults)
+        updater.setChosen(.init(kind: .cask, name: "owner/tools/example-editor"), true)
+        let model = makeModel(defaults: defaults, autoUpdater: updater)
+        await model.load()
+        let item = model.inventory?.outdated.first { $0.kind == .cask }
+        XCTAssertEqual(item?.name, "example-editor")
+        XCTAssertEqual(item.map(model.isChosenForAutoUpdate), true)
+    }
+
+    func testASettingFromAnotherFileIsExplainedNotIgnored() async {
+        let memory = MemoryFiles(["/opt/homebrew/etc/homebrew/brew.env": "HOMEBREW_NO_AUTO_UPDATE=1\n"])
+        let model = makeModel(files: memory.localFiles())
+        await model.load()
+        await model.loadConfiguration()
+        model.proposeSetting(.noAutoUpdate, value: nil)
+        XCTAssertNil(model.environmentEdit)
+        XCTAssertEqual(model.notice?.tone, .warning)
+        XCTAssertEqual(memory.writes, [])
     }
 
     func testABusyHomebrewLeavesNoRecordAndTriesAgainLater() async throws {

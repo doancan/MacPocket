@@ -7325,3 +7325,5 @@
 "Şimdi Çalıştır" = "Run Now";
 "Şu dosyada şu satır değişecek:" = "This line will change in this file:";
 "“%@” aranıyor…" = "Searching for “%@”…";
+"Bu kopyada çalışmaz (geliştirme sürümü)" = "Doesn’t run in this copy (development build)";
+"Bu ayar %@ dosyasında; MacPocket o dosyayı değiştirmez." = "This setting is in %@; MacPocket doesn’t change that file.";

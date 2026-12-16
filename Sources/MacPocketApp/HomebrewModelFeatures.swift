@@ -22,9 +22,15 @@ struct HomebrewLocalFiles: Sendable {
             home: home,
             read: { path in try? String(contentsOfFile: path, encoding: .utf8) },
             write: { path, text in
-                let folder = (path as NSString).deletingLastPathComponent
-                try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-                try text.write(toFile: path, atomically: true, encoding: .utf8)
+                // A linked file (kept with dotfiles) is written where it lives, and keeps its permissions: it may
+                // hold a token.
+                let target = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+                let manager = FileManager.default
+                let mode = (try? manager.attributesOfItem(atPath: target))?[.posixPermissions] as? NSNumber
+                try manager.createDirectory(atPath: (target as NSString).deletingLastPathComponent, withIntermediateDirectories: true,
+                                            attributes: [.posixPermissions: 0o700])
+                try text.write(toFile: target, atomically: true, encoding: .utf8)
+                try manager.setAttributes([.posixPermissions: mode ?? NSNumber(value: 0o600)], ofItemAtPath: target)
             },
             loginPath: {
                 let shell = ShellPath.Shell(loginShell: ProcessInfo.processInfo.environment["SHELL"])
@@ -180,12 +186,19 @@ extension HomebrewModel {
         let path = configuration.userFilePath
         let old = configuration.environmentTexts[.user] ?? ""
         let oldValue = HomebrewEnvironment.values(old)[setting.key]
-        guard oldValue != value else { return }
+        guard oldValue != value else {
+            // The switch shows what brew uses; that comes from another brew.env, which MacPocket does not change.
+            if let other = configuration.effective[setting.key], other.scope != .user {
+                let file = configuration.environmentPaths[other.scope] ?? ""
+                notice = Notice(text: String(localized: "Bu ayar \(file) dosyasında; MacPocket o dosyayı değiştirmez."), tone: .warning)
+            }
+            return
+        }
         let others = configuration.environmentTexts.filter { $0.key != .user && HomebrewEnvironment.values($0.value)[setting.key]?.isEmpty == false }
         environmentEdit = HomebrewEnvironmentEdit(
             setting: setting, path: path, removedLine: oldValue.map { setting.key + "=" + $0 }, addedLine: value.map { setting.key + "=" + $0 },
             newText: HomebrewEnvironment.setting(setting.key, to: value, in: old),
-            exportLine: value.map { "export " + setting.key + "=" + $0 },
+            exportLine: value.map { "export " + setting.key + "=" + ($0.contains(" ") ? "'" + $0 + "'" : $0) },
             alsoSetIn: value == nil ? others.keys.sorted { $0.rawValue < $1.rawValue }.first.flatMap { configuration.environmentPaths[$0] } : nil)
     }
 

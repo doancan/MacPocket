@@ -280,7 +280,6 @@ private struct HomebrewUpdatesSection: View {
         let upgradable = model.inventory?.upgradable.count ?? 0
         let unversioned = model.inventory?.unversionedCasks.count ?? 0
         let blocked = model.changesBlocked
-        let chosen = Set(model.autoUpdater.settings.chosen)
         ScrollView {
             VStack(alignment: .leading, spacing: PocketSpacing.m) {
                 HStack(spacing: PocketSpacing.m) {
@@ -309,7 +308,9 @@ private struct HomebrewUpdatesSection: View {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(outdated.enumerated()), id: \.element.id) { index, item in
                             if index > 0 { Divider() }
-                            HomebrewOutdatedRow(item: item, disabled: blocked, automatic: chosen.contains(item.id)) { model.perform(.upgrade(item.id)) }
+                            HomebrewOutdatedRow(item: item, disabled: blocked, automatic: model.isChosenForAutoUpdate(item)) {
+                                model.perform(.upgrade(item.id))
+                            }
                         }
                     }
                     .padding(.horizontal, PocketSpacing.l)

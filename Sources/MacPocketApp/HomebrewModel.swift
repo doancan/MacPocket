@@ -183,6 +183,14 @@ final class HomebrewModel {
     }
 
     var isRunning: Bool { run?.isRunning == true }
+
+    /// Whether the package behind an Updates row is chosen for automatic updates: `brew outdated` names a cask from
+    /// another tap by its short token, the choice by its full one.
+    func isChosenForAutoUpdate(_ item: HomebrewOutdatedItem) -> Bool {
+        autoUpdater.settings.chosen.contains { id in
+            id.kind == item.kind && (id.name == item.name || id.name.split(separator: "/").last.map(String.init) == item.name)
+        }
+    }
     /// A change from this tab or an unattended run holds Homebrew: buttons that change something wait.
     var changesBlocked: Bool { isRunning || autoUpdater.running }
     var brewPath: String? { client?.executable }

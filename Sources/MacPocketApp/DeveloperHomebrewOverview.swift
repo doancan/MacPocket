@@ -124,6 +124,8 @@ private struct HomebrewStatusTiles: View {
             detail = autoUpdater.currentStep ?? String(localized: "Çalışıyor…")
         } else if let last, last.failureCount > 0 {
             detail = String(localized: "Son çalışmada \(last.failureCount) sorun")
+        } else if settings.isActive, !autoUpdater.isPermitted {
+            detail = String(localized: "Bu kopyada çalışmaz (geliştirme sürümü)")
         } else if settings.isActive, let next = autoUpdater.nextRun {
             detail = String(localized: "Sıradaki: \(next.formatted(.relative(presentation: .named).locale(pocketLocale)))")
         } else {
@@ -408,12 +410,14 @@ private struct HomebrewDoctorWarningView: View {
                     .help(command)
                 Spacer(minLength: PocketSpacing.s)
                 if opensInTerminal {
-                    Button("Terminal’de Aç", systemImage: "terminal") { model.openInTerminal(command) }
+                    Button("Terminal’de Aç", systemImage: "terminal") {
+                        model.openInTerminal(HomebrewDoctorFix.terminalCommand(command, brew: model.brewPath ?? "brew"))
+                    }
                         .controlSize(.small)
                         .help("Komutu Terminal’de çalıştırır; parola gerekirse Terminal sorar.")
                 }
                 Button("Kopyala", systemImage: "doc.on.doc") {
-                    model.copy(command, confirmation: String(localized: "Komut kopyalandı. Terminal’e yapıştırıp çalıştır."))
+                    model.copy(HomebrewDoctorFix.terminalCommand(command, brew: model.brewPath ?? "brew"), confirmation: String(localized: "Komut kopyalandı. Terminal’e yapıştırıp çalıştır."))
                 }
                 .labelStyle(.iconOnly)
                 .controlSize(.small)
