@@ -100,20 +100,31 @@ enum PageRenderHarness {
             let target = try XCTUnwrap(shareable.windows.first { Int($0.windowID) == window.windowNumber })
             let configuration = SCStreamConfiguration()
             // The window's frame includes its title bar; the capture is cropped to the content below.
-            configuration.width = Int(target.frame.width * (variant.scale ?? window.backingScaleFactor))
-            configuration.height = Int(target.frame.height * (variant.scale ?? window.backingScaleFactor))
             configuration.sourceRect = CGRect(x: 0, y: target.frame.height - variant.height, width: variant.width, height: variant.height)
             configuration.width = Int(variant.width * (variant.scale ?? window.backingScaleFactor))
             configuration.height = Int(variant.height * (variant.scale ?? window.backingScaleFactor))
             configuration.showsCursor = false
             configuration.ignoreShadowsSingleWindow = true
-            let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: target),
-                                                                   configuration: configuration)
+            guard let image = try? await captureImage(SCContentFilter(desktopIndependentWindow: target), configuration) else {
+                // No capture while the screen is locked: drawn without the window server instead (inspectors lose
+                // their material there).
+                files += try render(content(), name: name, into: directory, variants: [variant])
+                continue
+            }
             let png = try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
             let file = directory.appendingPathComponent("\(name)-\(variant.name).png")
             try png.write(to: file)
             files.append(file)
         }
         return files
+    }
+
+    /// The window server now and then refuses a capture while it is busy; a second try a moment later succeeds.
+    private static func captureImage(_ filter: SCContentFilter, _ configuration: SCStreamConfiguration) async throws -> CGImage {
+        for _ in 1..<3 {
+            if let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration) { return image }
+            try await Task.sleep(for: .seconds(1))
+        }
+        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
     }
 }
