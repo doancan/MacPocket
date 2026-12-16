@@ -31,6 +31,7 @@ enum WhatsNewLink: Equatable {
         "everyday tools": .catalog("practical-tools"), "practical tools": .catalog("practical-tools"),
         "menu bar organizer": .catalog("menu-bar-organizer"),
         "dock previews": .catalog("dock-preview"),
+        "text snippets": .catalog("text-snippets"),
         "file shelf": .catalog("shelf"), "shelf": .catalog("shelf"),
         "command bar": .catalog("command-bar"),
         "quick actions": .catalog("quick-actions"),

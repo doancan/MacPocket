@@ -1789,5 +1789,117 @@
 			<string>%lld branches to push</string>
 		</dict>
 	</dict>
+	<key>%lld kez kullanıldı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Used %lld time</string>
+			<key>other</key>
+			<string>Used %lld times</string>
+		</dict>
+	</dict>
+	<key>%lld kez</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld time</string>
+			<key>other</key>
+			<string>%lld times</string>
+		</dict>
+	</dict>
+	<key>%lld kısayol dışa aktarıldı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Exported %lld snippet.</string>
+			<key>other</key>
+			<string>Exported %lld snippets.</string>
+		</dict>
+	</dict>
+	<key>%lld kısayol silindi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld snippet deleted.</string>
+			<key>other</key>
+			<string>%lld snippets deleted.</string>
+		</dict>
+	</dict>
+	<key>%lld kısayol eklendi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Added %lld snippet.</string>
+			<key>other</key>
+			<string>Added %lld snippets.</string>
+		</dict>
+	</dict>
+	<key>%lld kısayol zaten vardı, atlandı.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Skipped %lld snippet that already existed.</string>
+			<key>other</key>
+			<string>Skipped %lld snippets that already existed.</string>
+		</dict>
+	</dict>
+	<key>Sınıra ulaşıldı: %lld kısayol eklenmedi.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Limit reached: %lld snippet wasn’t added.</string>
+			<key>other</key>
+			<string>Limit reached: %lld snippets weren’t added.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

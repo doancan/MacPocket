@@ -81,7 +81,8 @@ final class PocketModuleRuntime: ObservableObject {
             .commandBar: .init(start: { [weak model] in if let model { CommandBarService.shared.start(model: model) } }, stop: { CommandBarService.shared.stopForModule() }),
             .shelf: .init(start: { ShelfService.shared.start() }, stop: { ShelfService.shared.stopForModule() }),
             .menuBarOrganizer: .init(start: { MenuBarOrganizerService.shared.start() }, stop: { MenuBarOrganizerService.shared.stopForModule() }),
-            .dockPreview: .init(start: { DockPreviewService.shared.start() }, stop: { DockPreviewService.shared.stopForModule() })
+            .dockPreview: .init(start: { DockPreviewService.shared.start() }, stop: { DockPreviewService.shared.stopForModule() }),
+            .textSnippets: .init(start: { TextSnippetService.shared.start() }, stop: { TextSnippetService.shared.stopForModule() })
         ])
         reconcile()
         observer = DefaultsKeyObserver.shared.observe(PocketModule.allCases.map(\.availabilityKey)) { [weak self] in self?.reconcile() }
@@ -147,6 +148,7 @@ extension PocketTool {
         case .commandBar: .commandBar
         case .shelf: .shelf
         case .dockPreview: .dockPreview
+        case .textSnippets: .textSnippets
         case .menuBarOrganizer: .menuBarOrganizer
         default: nil
         }

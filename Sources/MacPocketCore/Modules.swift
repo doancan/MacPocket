@@ -6,6 +6,7 @@ public enum PocketModule: String, CaseIterable, Identifiable, Sendable {
     case windowSwitcher, windowLayout, clipboard, quitGuard, displays, freezer
     case mouseButtons
     case screenGrab, screenshot, bluetoothBattery, mouseScroll, trackpad, audioOutput, mixer, recorder, commandBar, shelf, dockPreview
+    case textSnippets
 
     public var id: String { rawValue }
     public var availabilityKey: String { "MacPocket.modules.\(rawValue).available" }
@@ -36,6 +37,7 @@ public enum PocketModule: String, CaseIterable, Identifiable, Sendable {
         case .shelf: String(localized: "Dosya Rafı")
         case .dockPreview: String(localized: "Dock Önizlemeleri")
         case .menuBarOrganizer: String(localized: "Menü Çubuğu Düzenleyici")
+        case .textSnippets: String(localized: "Metin Kısayolları")
         }
     }
 }

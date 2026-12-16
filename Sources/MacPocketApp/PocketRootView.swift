@@ -225,6 +225,7 @@ struct ToolPage: View {
         case .commandBar: CommandBarSettingsView()
         case .shelf: ShelfSettingsView()
         case .dockPreview: DockPreviewSettingsView()
+        case .textSnippets: TextSnippetsView()
         case .menuBarOrganizer: MenuBarOrganizerView()
         }
     }
