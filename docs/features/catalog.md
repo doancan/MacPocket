@@ -3,6 +3,29 @@
 What each module does today, the permission it needs, and its known limits. The
 source of truth for behavior is the code and its tests; this page is the map.
 
+## Modules
+
+Settings › Modules switches 26 modules on and off, grouped by category, each with its summary, the permissions it
+uses and whether it runs in the background. A module that is off disappears from the whole app (sidebar, Tools hub,
+search, command bar, Overview, Stats Bar, main menu) and is not loaded: its shortcuts are unregistered and its
+services are not created, or are stopped and give back their memory. Links, App Intents and deep links to it open
+Settings › Modules with the module highlighted. Presets switch many at once and can be undone in one step: Her Şey
+(everything), Temel (monitoring, clipboard and files, windows and Dock) and Geliştirici (Temel plus developer,
+network and AI). Overview, System monitor, Power, Disk, Applications, the Stats Bar and Settings are always on
+([ADR 0021](../decisions/0021-modules-that-are-off-disappear-and-stop-loading.md)).
+
+| Category | Modules |
+| --- | --- |
+| İzleme | Bluetooth Pilleri, Hava Durumu, Performans, Unutulan süreçler |
+| Pencereler ve Dock | Menü Çubuğu Düzenleyici, Pencere Geçişi, Pencere Yerleşimi, Kapatma Koruması, Uygulama Dondurucu, Dock Önizlemeleri |
+| Giriş Aygıtları | Fare Tuşları, Fare Kaydırma ve İmleç, Trackpad, Komut Çubuğu |
+| Pano ve Dosyalar | Pano Geçmişi, Dosya Rafı |
+| Ekran ve Ses | Ekran ve Gece Modu, Ses Çıkışı, Ses Mikseri |
+| Ekran Yakalama | Ekrandan Al, Ekran Görüntüsü, Ekran Kaydı |
+| Ağ | SSH Yöneticisi, Ağ Yönetimi |
+| Geliştirici | Geliştirici |
+| AI | AI Kullanımı |
+
 ## Monitoring and power
 
 | Module | Description | Needs |
