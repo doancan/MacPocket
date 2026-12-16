@@ -31,8 +31,9 @@ account is too coarse, and a fixed list of limits to hide would miss every limit
   provider-wide limit, with per-model limits counted only when they are alone. This is the same rule as before,
   applied to the visible limits. `AIUsageAccount.menuBarLimitID` pins one limit instead. A pin the provider does not
   report falls back to the headline, and taking the pinned limit off the menu bar removes the pin.
-- **Alerts.** A limit off one surface still alerts. A hidden limit (off both) alerts only when "Also alert for
-  hidden limits" is on, which is off by default. Hidden limits are still evaluated, and only their notices are
+- **Alerts.** A limit shown on one surface still alerts. A hidden limit, off both surfaces by its own placement or
+  its account's switches, alerts only when "Also alert for hidden limits" is on, which is off by default. This
+  covers the reset notice too. Hidden limits are still evaluated, and only their notices are
   dropped. A limit shown again therefore doesn't alert for a crossing already recorded in the current window.
 - **Model groups.** An Antigravity limit's group is its server label. "Hide group" sets every reported limit of
   that account with the same label. Antigravity has a single sign-in per Mac, so a group never spans accounts, and

@@ -123,9 +123,15 @@ extension AIUsageSettings {
         return visible.headlineLimit
     }
 
-    /// Hidden limits (off both surfaces) alert only when the user asked for it; a limit on one surface alerts.
+    /// The limit appears on neither surface, by its own placement or its account's.
+    public func isHidden(_ limitID: String, of account: AIUsageAccount) -> Bool {
+        let placement = placement(AIUsageLimitKey(accountID: account.id, limitID: limitID))
+        return !(account.showInMenuBar && placement.menuBar) && !(account.showInPanel && placement.panel)
+    }
+
+    /// Hidden limits alert only when the user asked for it; a limit shown on one surface alerts.
     public func alertsAbout(_ limitID: String, of account: AIUsageAccount) -> Bool {
-        alertsForHiddenLimits || !placement(AIUsageLimitKey(accountID: account.id, limitID: limitID)).isHidden
+        alertsForHiddenLimits || !isHidden(limitID, of: account)
     }
 
     /// Every limit of the account the user can place: the reported ones in the provider's order, then the
@@ -191,6 +197,7 @@ extension AIUsageSettings {
             bounded.label = String(placement.label.prefix(80))
             return (key.stored, bounded)
         }.sorted { $0.0 < $1.0 }.prefix(Self.placementLimit)
-        return Dictionary(uniqueKeysWithValues: kept)
+        // Keys differing only in the UUID's letter case name the same limit; the first one is kept.
+        return Dictionary(Array(kept), uniquingKeysWith: { first, _ in first })
     }
 }

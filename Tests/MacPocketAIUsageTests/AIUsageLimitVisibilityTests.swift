@@ -153,6 +153,33 @@ final class AIUsageLimitVisibilityTests: XCTestCase {
         XCTAssertFalse(settings.hidesAccount(account, snapshot: reading, on: .menuBar))
     }
 
+    func testKeysDifferingOnlyInLetterCaseCollapseInsteadOfFailing() {
+        let account = claudeAccount()
+        var settings = AIUsageSettings()
+        settings.accounts = [account]
+        settings.limitPlacements = [
+            account.id.uuidString.lowercased() + "|session": AIUsageLimitPlacement(menuBar: false, panel: false),
+            account.id.uuidString.uppercased() + "|session": AIUsageLimitPlacement(menuBar: false, panel: false),
+        ]
+        XCTAssertEqual(settings.normalized.limitPlacements.count, 1)
+        XCTAssertFalse(settings.normalized.shows("session", of: account, on: .panel))
+    }
+
+    func testAnAccountOffBothSurfacesHidesItsLimitsFromAlerts() {
+        var account = claudeAccount()
+        var settings = AIUsageSettings()
+        account.showInMenuBar = false
+        XCTAssertTrue(settings.alertsAbout("session", of: account))
+        account.showInPanel = false
+        XCTAssertFalse(settings.alertsAbout("session", of: account))
+        // Off the panels by the account, off the menu bar by the limit.
+        account.showInMenuBar = true
+        settings.accounts = [account]
+        settings = settings.placing(limit("weekly_all", 0), of: account.id, menuBar: false, panel: true)
+        XCTAssertTrue(settings.isHidden("weekly_all", of: account))
+        XCTAssertFalse(settings.isHidden("session", of: account))
+    }
+
     func testOnlyAntigravityLimitsHaveAModelGroup() {
         XCTAssertEqual(AIUsageSettings.group(of: limit("antigravity_weekly#3p-weekly", 0, label: "Claude and GPT models")),
                        "Claude and GPT models")
@@ -234,6 +261,21 @@ final class AIUsageLimitVisibilityServiceTests: XCTestCase {
         received = []
         service.place(limit("weekly_all", 0), of: account, menuBar: true, panel: true)
         await service.refresh(manual: true, now: now.addingTimeInterval(120))
+        XCTAssertTrue(received.isEmpty)
+        service.stop()
+    }
+
+    func testAHiddenLimitDoesNotTellItsReset() async {
+        let now = Date()
+        let reset = now.addingTimeInterval(3_600)
+        let (service, account) = service(TwoLimitProvider([(session: 95, weekly: 10), (session: 3, weekly: 10)], reset: reset))
+        var received: [AIUsageNotice] = []
+        service.onAlerts = { received += $0 }
+        await service.refresh(now: now)
+        XCTAssertEqual(received.map(\.kind), [.threshold(.critical)])
+        service.place(limit("session", 0), of: account, menuBar: false, panel: false)
+        received = []
+        await service.refresh(manual: true, now: reset.addingTimeInterval(60))
         XCTAssertTrue(received.isEmpty)
         service.stop()
     }
