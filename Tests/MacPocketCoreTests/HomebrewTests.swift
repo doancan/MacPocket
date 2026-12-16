@@ -77,7 +77,7 @@ final class FakeBrew: HomebrewRunning, @unchecked Sendable {
         return .init(status: reply.status, output: reply.output, errorOutput: reply.errorOutput)
     }
 
-    func change(_ arguments: [String], timeout: TimeInterval,
+    func change(_ arguments: [String], timeout: TimeInterval, environment: [String: String],
                 onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) -> BoundedProcess.Result {
         lock.withLock { recordedChanges.append(arguments) }
         if lock.withLock({ holdChanges }) {
@@ -457,24 +457,40 @@ final class OutputLog: @unchecked Sendable {
         let path = try script(#"echo "update=$HOMEBREW_NO_AUTO_UPDATE hints=$HOMEBREW_NO_ENV_HINTS args=$*""#)
         let runner = BrewProcessRunner(executable: path, environment: BrewProcessRunner.environment(executable: path, read: true))
         let log = OutputLog()
-        let result = try await runner.change(["upgrade", "--formula", "node"], timeout: 10, onOutput: log.append)
+        let result = try await runner.change(["upgrade", "--formula", "node"], timeout: 10, environment: [:], onOutput: log.append)
         #expect(result.status == 0)
         #expect(log.text == "update= hints=1 args=upgrade --formula node\n", "a change may auto-update")
         let read = try await runner.read(["info"], timeout: 10)
         #expect(read.output == "update=1 hints=1 args=info\n")
     }
 
+    /// As sudo does with `-A`: brew's environment names the helper, which is run with the prompt and prints the password.
+    @Test func aChangeCarriesThePasswordHelperToSudo() async throws {
+        let helper = try script(#"echo "answer for $HOMEBREW_MACPOCKET_PROMPT_RUN to $1""#)
+        let path = try script(#"echo "got: $("$SUDO_ASKPASS" "Password:")""#)
+        let runner = BrewProcessRunner(executable: path, environment: BrewProcessRunner.environment(executable: path, read: true))
+        let log = OutputLog()
+        let run = HomebrewAskpass.newRun()
+        _ = try await runner.change(["install", "--cask", "x"], timeout: 10,
+                                    environment: HomebrewAskpass.environment(helper: helper, run: run), onOutput: log.append)
+        #expect(log.text == "got: answer for \(run) to Password:\n")
+        let read = try await runner.read(["info"], timeout: 10)
+        #expect(read.status == 0)
+        let plain = try await runner.change(["upgrade"], timeout: 10, environment: [:], onOutput: { _ in })
+        #expect(!plain.output.contains("answer"), "no helper unless it is added")
+    }
+
     @Test func aChangePastItsLimitIsATimeout() async throws {
         let path = try script("trap 'exit 130' INT; while true; do sleep 0.05; done")
         let runner = BrewProcessRunner(executable: path, environment: [:])
-        await #expect(throws: HomebrewCommandError.timedOut) { try await runner.change(["upgrade"], timeout: 0.5, onOutput: { _ in }) }
+        await #expect(throws: HomebrewCommandError.timedOut) { try await runner.change(["upgrade"], timeout: 0.5, environment: [:], onOutput: { _ in }) }
     }
 
     @Test func cancellingAChangeStopsBrew() async throws {
         let path = try script("echo started; trap 'echo interrupted; exit 130' INT; while true; do sleep 0.05; done")
         let runner = BrewProcessRunner(executable: path, environment: [:])
         let log = OutputLog()
-        let task = Task { try await runner.change(["upgrade"], timeout: 30, onOutput: log.append) }
+        let task = Task { try await runner.change(["upgrade"], timeout: 30, environment: [:], onOutput: log.append) }
         while !log.text.contains("started") { try await Task.sleep(for: .milliseconds(20)) }
         task.cancel()
         await #expect(throws: HomebrewCommandError.cancelled) { try await task.value }

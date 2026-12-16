@@ -10,8 +10,13 @@ public enum HomebrewCommandError: Error, Equatable, Sendable, LocalizedError {
     case busy(running: String)
     /// Another brew process (a terminal, another app) holds Homebrew's lock.
     case locked
-    /// The step needs an administrator password; `command` is what to run in a terminal instead.
+    /// The step needs an administrator password and none could be asked for: an unattended run, or a system service
+    /// that only `sudo brew services` changes. `command` is what the person can run themselves.
     case needsPassword(command: String)
+    /// sudo refused the password three times.
+    case passwordRejected
+    /// This account may not use sudo, so brew cannot do the steps that need it.
+    case notAdministrator
     /// Installed packages still need it; removing it would break them.
     case hasDependents([String])
     case invalidName
@@ -26,7 +31,9 @@ public enum HomebrewCommandError: Error, Equatable, Sendable, LocalizedError {
         case .cancelled: String(localized: "İşlem durduruldu.")
         case .busy(let running): String(localized: "Önce süren işlem bitmeli: \(running)")
         case .locked: String(localized: "Başka bir Homebrew işlemi sürüyor (bir Terminal penceresinde olabilir). O bitince yeniden dene.")
-        case .needsPassword: String(localized: "Bu adım yönetici parolası istiyor. MacPocket sudo çalıştırmaz; komutu Terminal’de sen çalıştır.")
+        case .needsPassword: String(localized: "Bu adım yönetici parolası istiyor.")
+        case .passwordRejected: String(localized: "Parola kabul edilmedi; adım yapılmadı.")
+        case .notAdministrator: String(localized: "Bu adım yönetici izni istiyor; bu hesap yönetici değil.")
         case .hasDependents(let names):
             String(localized: "Kaldırılmadı: kurulu \(names.count) paket buna bağlı (\(names.joined(separator: ", "))).")
         case .invalidName: String(localized: "Paket adı geçerli değil.")
@@ -41,7 +48,9 @@ public enum HomebrewCommandError: Error, Equatable, Sendable, LocalizedError {
 public enum HomebrewOutputClassifier {
     /// What sudo and brew print when a step needs a password and there is no terminal to type it into.
     static let passwordSignals = ["a terminal is required to read the password", "no tty present", "a password is required",
-                                  "no askpass program", "askpass helper", "sudo: unable to read password"]
+                                  "no askpass program", "askpass helper", "sudo: unable to read password", "no password was provided"]
+    static let rejectedSignals = ["incorrect password attempt"]
+    static let notAdministratorSignals = ["sudo is unavailable or disabled", "is not in the sudoers file", "is not allowed to run sudo"]
     /// Homebrew's two lock messages: the shell lock (`brew update`) and the Ruby lock on a keg or the cache.
     static let lockSignals = ["process is already running", "has already locked"]
 
@@ -49,6 +58,8 @@ public enum HomebrewOutputClassifier {
         guard status != 0 else { return nil }
         let lowered = output.lowercased()
         if lockSignals.contains(where: lowered.contains) { return .locked }
+        if rejectedSignals.contains(where: lowered.contains) { return .passwordRejected }
+        if notAdministratorSignals.contains(where: lowered.contains) { return .notAdministrator }
         if passwordSignals.contains(where: lowered.contains) { return .needsPassword(command: command) }
         return .failed(lastError(in: output))
     }
@@ -203,13 +214,14 @@ public actor HomebrewOperationGate {
 public protocol HomebrewRunning: Sendable {
     /// A read-only command; the output is collected.
     func read(_ arguments: [String], timeout: TimeInterval) async throws(HomebrewCommandError) -> BoundedProcess.Result
-    /// A change; the output is passed on line by line while it runs.
-    func change(_ arguments: [String], timeout: TimeInterval,
+    /// A change; the output is passed on line by line while it runs. `environment` is added to brew's own (the
+    /// password helper for a change the person started).
+    func change(_ arguments: [String], timeout: TimeInterval, environment: [String: String],
                 onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) -> BoundedProcess.Result
 }
 
-/// brew through `BoundedProcess`, with an environment of its own: no inherited variables, no terminal, and
-/// nothing sudo could use to ask for a password.
+/// brew through `BoundedProcess`, with an environment of its own: no inherited variables and no terminal. sudo can
+/// ask for a password only through the helper a change the person started adds (`HomebrewAskpass`).
 public struct BrewProcessRunner: HomebrewRunning {
     public let executable: String
     private let environment: [String: String]
@@ -245,9 +257,9 @@ public struct BrewProcessRunner: HomebrewRunning {
         }
     }
 
-    public func change(_ arguments: [String], timeout: TimeInterval,
+    public func change(_ arguments: [String], timeout: TimeInterval, environment added: [String: String],
                        onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) -> BoundedProcess.Result {
-        var changing = environment
+        var changing = environment.merging(added) { _, new in new }
         changing.removeValue(forKey: "HOMEBREW_NO_AUTO_UPDATE")
         do {
             return try await BoundedProcess.stream(executable, arguments, timeout: timeout, environment: changing, onOutput: onOutput)
@@ -434,19 +446,19 @@ public struct HomebrewClient: Sendable {
     // MARK: Changes
 
     /// Runs one change, passing its output on as it comes. Throws `.busy` while another change runs anywhere in
-    /// MacPocket, `.needsPassword` with the command to run in a terminal when the step needs sudo, `.locked` when
-    /// another brew holds Homebrew's lock.
-    public func perform(_ operation: HomebrewOperation, label: String,
+    /// MacPocket, `.needsPassword` when a step needs sudo and `environment` has no password helper (or the step is a
+    /// system service), `.locked` when another brew holds Homebrew's lock.
+    public func perform(_ operation: HomebrewOperation, label: String, environment: [String: String] = [:],
                         onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) {
         guard operation.names.allSatisfy(HomebrewNames.isValid), operation.tapName.map(HomebrewNames.isTap) ?? true else { throw .invalidName }
         if case .upgradeAll(let ids) = operation, ids.isEmpty { return }
         if case .link(let names) = operation, names.isEmpty { return }
         let command = operation.commandLine(brew: executable)
-        // A launch daemon is stopped and started with sudo; that is handed over before anything runs.
+        // A launch daemon is changed only by brew itself running under sudo; MacPocket does not do that.
         if case .service(_, let service) = operation, service.runsAsRoot { throw .needsPassword(command: command) }
         guard await gate.enter(label) else { throw .busy(running: await gate.running ?? label) }
         do {
-            try await run(operation, command: command, onOutput: onOutput)
+            try await run(operation, command: command, environment: environment, onOutput: onOutput)
         } catch {
             await gate.leave()
             throw error
@@ -454,7 +466,7 @@ public struct HomebrewClient: Sendable {
         await gate.leave()
     }
 
-    private func run(_ operation: HomebrewOperation, command: String,
+    private func run(_ operation: HomebrewOperation, command: String, environment: [String: String],
                      onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) {
         if case .uninstall(let id) = operation {
             let dependents = try await dependents(of: id)
@@ -470,7 +482,7 @@ public struct HomebrewClient: Sendable {
         for arguments in operation.steps {
             let stepCommand = operation.steps.count == 1 ? command : HomebrewOperation.commandLine(brew: executable, arguments: arguments)
             onOutput("$ " + stepCommand + "\n")
-            let result = try await runner.change(arguments, timeout: operation.timeout, onOutput: onOutput)
+            let result = try await runner.change(arguments, timeout: operation.timeout, environment: environment, onOutput: onOutput)
             guard let error = HomebrewOutputClassifier.error(status: result.status, output: result.output, command: stepCommand) else { continue }
             guard case .failed = error else { throw error }
             firstFailure = firstFailure ?? error

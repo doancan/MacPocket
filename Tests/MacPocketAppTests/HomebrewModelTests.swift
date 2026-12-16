@@ -10,10 +10,13 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
     private let lock = NSLock()
     private var recordedReads: [[String]] = []
     private var recordedChanges: [[String]] = []
+    private var recordedEnvironments: [[String: String]] = []
     private var held: CheckedContinuation<Void, Never>?
     private var holding = false
     var dependents = ""
     var changeReplies: [BoundedProcess.Result] = []
+    /// Plays sudo with `-A`: called with the change's environment when set; a nil answer fails the step as sudo does.
+    var sudo: (@Sendable ([String: String]) async -> String?)?
 
     static let info = """
     {"formulae":[
@@ -37,6 +40,7 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
 
     var reads: [[String]] { lock.withLock { recordedReads } }
     var changes: [[String]] { lock.withLock { recordedChanges } }
+    var environments: [[String: String]] { lock.withLock { recordedEnvironments } }
 
     func hold() { lock.withLock { holding = true } }
     var isHolding: Bool { lock.withLock { held != nil } }
@@ -76,9 +80,15 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
         return .init(status: arguments.first == "doctor" ? 1 : 0, output: output, errorOutput: "")
     }
 
-    func change(_ arguments: [String], timeout: TimeInterval,
+    func change(_ arguments: [String], timeout: TimeInterval, environment: [String: String],
                 onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) -> BoundedProcess.Result {
-        lock.withLock { recordedChanges.append(arguments) }
+        lock.withLock {
+            recordedChanges.append(arguments)
+            recordedEnvironments.append(environment)
+        }
+        if let sudo = lock.withLock({ self.sudo }), await sudo(environment) == nil {
+            return .init(status: 1, output: "sudo: no password was provided\nsudo: a password is required\n", errorOutput: "")
+        }
         if lock.withLock({ holding }) {
             await withCheckedContinuation { continuation in lock.withLock { held = continuation } }
         }

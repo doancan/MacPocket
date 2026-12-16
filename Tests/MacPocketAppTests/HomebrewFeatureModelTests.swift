@@ -228,6 +228,8 @@ final class HomebrewFeatureModelTests: XCTestCase {
         XCTAssertEqual(outcomes.first { $0.package == "example-editor" }?.result, .skipped(.appRunning))
         XCTAssertEqual(outcomes.first { $0.package == "node" }?.result, .skipped(.needsPassword))
         XCTAssertFalse(brew.changes.contains { $0.contains("sudo") })
+        XCTAssertTrue(brew.environments.allSatisfy { $0[HomebrewAskpass.helperVariable] == nil && $0[HomebrewAskpass.runVariable] == nil },
+                      "an unattended run never gets the password helper")
         XCTAssertFalse(brew.changes.contains(["upgrade", "--cask", "example-editor"]))
     }
 

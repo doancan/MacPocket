@@ -6826,7 +6826,6 @@
 "Homebrew zamanında bitmedi; işlem durduruldu." = "Homebrew did not finish in time; the operation was stopped.";
 "Önce süren işlem bitmeli: %@" = "Wait for the running operation to finish first: %@";
 "Başka bir Homebrew işlemi sürüyor (bir Terminal penceresinde olabilir). O bitince yeniden dene." = "Another Homebrew operation is running (perhaps in a Terminal window). Try again when it finishes.";
-"Bu adım yönetici parolası istiyor. MacPocket sudo çalıştırmaz; komutu Terminal’de sen çalıştır." = "This step needs an administrator password. MacPocket never runs sudo; run the command in Terminal yourself.";
 "Kaldırılmadı: kurulu %lld paket buna bağlı (%@)." = "Not removed: %lld installed packages depend on it (%@).";
 "Paket adı geçerli değil." = "The package name is not valid.";
 "Homebrew işlemi tamamlayamadı." = "Homebrew could not complete the operation.";
@@ -7327,3 +7326,10 @@
 "Ayrıntıları kapat" = "Close details";
 "Açıklama" = "Description";
 "Servis" = "Service";
+"Parola kabul edilmedi" = "Password Not Accepted";
+"“%@” adımı için Homebrew yönetici izni istiyor. Parola yalnız bu adım için sudo’ya verilir; MacPocket onu saklamaz." = "Homebrew needs administrator permission for “%@”. The password goes to sudo for this step only; MacPocket doesn’t keep it.";
+"Parola" = "Password";
+"Yönetici parolası" = "Administrator password";
+"Bu adım yönetici parolası istiyor." = "This step needs an administrator password.";
+"Parola kabul edilmedi; adım yapılmadı." = "The password wasn’t accepted; the step wasn’t done.";
+"Bu adım yönetici izni istiyor; bu hesap yönetici değil." = "This step needs administrator permission, and this account isn’t an administrator.";

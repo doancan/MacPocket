@@ -8,7 +8,7 @@ import Observation
 @MainActor
 @Observable
 final class HomebrewModel {
-    static let shared = HomebrewModel(autoUpdater: .shared)
+    static let shared = HomebrewModel(autoUpdater: .shared, passwords: HomebrewPasswordPrompter.shared)
 
     enum Phase: Equatable {
         case idle, loading, loaded, notInstalled
@@ -64,7 +64,7 @@ final class HomebrewModel {
             case succeeded
             case cancelled
             case failed(String)
-            /// Needs sudo; `command` is what to run in a terminal.
+            /// Needs sudo and no password could be asked for (a system service); `command` is what to run instead.
             case needsPassword(command: String)
             /// Another brew holds Homebrew's lock.
             case locked
@@ -148,6 +148,8 @@ final class HomebrewModel {
     @ObservationIgnored private let busy: (Bool) -> Void
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored let files: HomebrewLocalFiles
+    /// Asks for the administrator password when a change started here runs sudo; nil where there is no helper.
+    @ObservationIgnored private let passwords: HomebrewPasswordPrompter?
     @ObservationIgnored var searchTask: Task<Void, Never>?
     @ObservationIgnored var lookupTask: Task<Void, Never>?
 
@@ -159,13 +161,15 @@ final class HomebrewModel {
          },
          now: @escaping () -> Date = Date.init,
          files: HomebrewLocalFiles = .live,
-         autoUpdater: HomebrewAutoUpdater? = nil) {
+         autoUpdater: HomebrewAutoUpdater? = nil,
+         passwords: HomebrewPasswordPrompter? = nil) {
         self.makeClient = makeClient
         self.measure = measure
         self.defaults = defaults
         self.busy = busy
         self.now = now
         self.files = files
+        self.passwords = passwords
         self.autoUpdater = autoUpdater ?? HomebrewAutoUpdater(defaults: defaults, makeClient: makeClient, permitted: { false }, notify: { _ in },
                                                               busy: { _ in })
         defaults.removeObject(forKey: Self.retiredGreedyKey)
@@ -341,10 +345,12 @@ final class HomebrewModel {
         clearPreviews()
         busy(true)
         let sink = log.sink
+        let log = log
+        let prompt = passwords?.begin(title: run?.title ?? command) { log.text }
         runTask = Task { [weak self] in
-            let state: Run.State
+            var state: Run.State
             do {
-                try await client.perform(operation, label: command, onOutput: sink)
+                try await client.perform(operation, label: command, environment: prompt?.environment ?? [:], onOutput: sink)
                 state = .succeeded
             } catch let error as HomebrewCommandError {
                 state = Self.state(for: error)
@@ -352,6 +358,8 @@ final class HomebrewModel {
                 state = .failed(error.localizedDescription)
             }
             guard let self else { return }
+            // A Cancel in the password prompt ends the step as the person asked, whatever sudo printed after it.
+            if let prompt, self.passwords?.end(prompt.run) == true, state != .succeeded { state = .cancelled }
             self.finish(state, operation: operation)
             // A stopped change may have done part of its work. The reads run in a task of their own: this one is
             // cancelled, and brew started from it would be stopped at once.
@@ -376,6 +384,11 @@ final class HomebrewModel {
         default: .failed(error.localizedDescription)
         }
     }
+
+    #if DEBUG
+    /// The helper request a test's scripted sudo makes, answered as the app's port would.
+    func answerForTests(_ request: HomebrewAskpass.Request) async -> String? { await passwords?.answer(request) }
+    #endif
 
     /// Asks brew to stop: SIGINT, then SIGTERM if it does not.
     func cancelRun() { runTask?.cancel() }

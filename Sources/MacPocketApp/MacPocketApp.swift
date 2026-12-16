@@ -13,6 +13,8 @@ struct MacPocketApplication: App {
     @StateObject private var state = PocketApplicationState.shared
 
     init() {
+        // First: started by sudo as the password helper, the executable answers and exits.
+        HomebrewAskpassEntry.runIfRequested()
         SwitcherNativeKeyEntry.runIfRequested()
         #if DEBUG
         // StateObject's wrapped-value thunk has not run: inspect existing TCC grants without
