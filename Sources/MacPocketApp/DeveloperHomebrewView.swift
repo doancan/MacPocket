@@ -365,7 +365,7 @@ struct HomebrewVersionChange: View {
         let fill = PocketTheme.accent.mix(with: .black, by: 0.2)
         HStack(spacing: PocketSpacing.xs) {
             Text(verbatim: from).foregroundStyle(.secondary)
-            Image(systemName: "arrow.right").imageScale(.small).foregroundStyle(.secondary)
+            Image(systemName: "arrow.right").foregroundStyle(.secondary)
             Text(verbatim: to)
                 .fontWeight(.semibold)
                 .foregroundStyle(HomebrewBadgeText.lightText(on: fill.resolve(in: environment)) ? Color.white : Color.black)
