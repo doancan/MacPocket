@@ -133,9 +133,10 @@ struct PocketMenuBarView: View {
         }
     }
 
-    /// The developer disk is away and builds go to the Mac; nothing while it is connected or unused.
+    /// The developer disk is away and builds go to the Mac; nothing while it is connected or unused, or while the
+    /// Developer module (whose page it opens) is off.
     @ViewBuilder private var developerStorageRow: some View {
-        if case .away = DeveloperStorageService.shared.status {
+        if modules.available.contains(.developer), case .away = DeveloperStorageService.shared.status {
             DeveloperStoragePanelRow(service: .shared) {
                 close()
                 model.navigation.open(DeveloperTab.storageLocation)
