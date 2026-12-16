@@ -9,7 +9,9 @@ macpocket_widget_app="$1"
 macpocket_widget_configuration="$2"
 macpocket_widget_identity="$3"
 macpocket_widget_variant="${4:-release}"
-swift build -c "$macpocket_widget_configuration" --product MacPocketWidget
+# shellcheck source=scripts/build/link-flags.sh
+source "$macpocket_root/scripts/build/link-flags.sh"
+swift build -c "$macpocket_widget_configuration" --product MacPocketWidget "${macpocket_link_flags[@]}"
 macpocket_widget_bin="$(swift build -c "$macpocket_widget_configuration" --show-bin-path)"
 macpocket_widget_bundle="$macpocket_widget_app/Contents/PlugIns/MacPocketWidget.appex"
 rm -rf "$macpocket_widget_bundle"

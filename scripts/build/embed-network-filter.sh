@@ -38,7 +38,9 @@ for name,bundle in [('host','com.doancan.MacPocket'),('provider','com.doancan.Ma
  if name=='host':ent['com.apple.developer.system-extension.install']=True
  (work/f'{name}.entitlements').write_bytes(plistlib.dumps(ent))
 PY
-swift build -c "$macpocket_filter_configuration" --product MacPocketNetworkFilter
+# shellcheck source=scripts/build/link-flags.sh
+source "$macpocket_root/scripts/build/link-flags.sh"
+swift build -c "$macpocket_filter_configuration" --product MacPocketNetworkFilter "${macpocket_link_flags[@]}"
 macpocket_filter_bin="$(swift build -c "$macpocket_filter_configuration" --show-bin-path)"
 macpocket_filter_bundle="$macpocket_filter_app/Contents/Library/SystemExtensions/com.doancan.MacPocket.NetworkFilter.systemextension"
 mkdir -p "$macpocket_filter_bundle/Contents/MacOS"

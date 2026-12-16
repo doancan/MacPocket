@@ -2,6 +2,7 @@ import AppKit
 import MacPocketCore
 import SwiftUI
 import UniformTypeIdentifiers
+import MacPocketShared
 
 struct PracticalDraft: Sendable {
     var input = ""
@@ -512,11 +513,11 @@ struct PracticalToolsView: View {
     private var wifiFields: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             Text("Ağ adı (SSID)").font(.callout.weight(.medium))
-            TextField("Wi-Fi ağ adı", text: binding(\.ssid)).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).accessibilityLabel("Ağ adı (SSID)")
+            TextField("Wi-Fi ağ adı", text: binding(\.ssid)).pocketRoundedTextField().accessibilityLabel("Ağ adı (SSID)")
             Toggle("Parolasız ağ", isOn: binding(\.wifiOpen)).toggleStyle(.checkbox)
             if !draft.wifiOpen {
                 Text("Wi-Fi parolası").font(.callout.weight(.medium))
-                SecureField("Wi-Fi parolası", text: binding(\.wifiPassword)).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
+                SecureField("Wi-Fi parolası", text: binding(\.wifiPassword)).pocketRoundedTextField()
             }
             Toggle("Gizli ağ", isOn: binding(\.wifiHidden)).toggleStyle(.checkbox)
         }

@@ -162,8 +162,11 @@ jobs:
             ${{ steps.image.outputs.compiler }}-
       - name: Keep unchanged files unchanged for the build system
         run: scripts/ci/restore-source-times.py .build/ci-source-hashes.json
-      # The same products, in the same configuration, as scripts/build/build-app.sh release.
-      - run: swift build -c release --product MacPocket && swift build -c release --product MacPocketHelper
+      # The same products, in the same configuration and with the same link flags, as scripts/build/build-app.sh release.
+      - run: |
+          source scripts/build/link-flags.sh
+          swift build -c release --product MacPocket "${macpocket_link_flags[@]}"
+          swift build -c release --product MacPocketHelper "${macpocket_link_flags[@]}"
       - name: Save build cache
         if: success() && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

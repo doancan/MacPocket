@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "MacPocket",
-    platforms: [.macOS(.v27)],
+    platforms: [.macOS(.v26)],
     products: [
         .library(name: "MacPocketCore", targets: ["MacPocketCore"]),
         .executable(name: "macpocket-probe", targets: ["MacPocketProbe"]),

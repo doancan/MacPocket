@@ -3972,6 +3972,7 @@
 "Görünür yap" = "Make visible";
 "Gösterme ve yeniden gizleme" = "Showing and hiding again";
 "Henüz gizli simge yok. Bir satırı buraya sürükle ya da grubunu Gizli yap." = "No hidden icons yet. Drag a row here or set its group to Hidden.";
+"Henüz gizli simge yok. Bir simgenin grubunu Gizli yap." = "No hidden icons yet. Set an icon's group to Hidden.";
 "Hep gizle" = "Always hide";
 "Hep gizli" = "Always hidden";
 "Her zaman menü çubuğunda." = "Always in the menu bar.";

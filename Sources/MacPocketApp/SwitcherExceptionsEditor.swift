@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketCore
 import SwiftUI
+import MacPocketShared
 
 /// One editor for legacy exact-match exclusions and conditional rules. Drafts are committed
 /// explicitly, so Cancel never changes a working VM/remote-desktop shortcut exception.
@@ -118,7 +119,7 @@ struct SwitcherExceptionRuleForm: View {
                     ForEach(SwitcherExceptionTarget.allCases, id: \.self) { Text($0.localizedTitle).tag($0) }
                 }
                     .pocketMenuPicker()
-                TextField("Uygulama hedefi", text: $rule.value).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
+                TextField("Uygulama hedefi", text: $rule.value).pocketRoundedTextField()
                     .accessibilityIdentifier("switcher-exception-target")
                 Menu("Uygulamadan Doldur") {
                     let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }

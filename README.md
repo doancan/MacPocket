@@ -63,7 +63,7 @@ See the [feature catalog](docs/features/catalog.md) for the permission each modu
 
 Signed and notarized builds are on the [Releases](https://github.com/doancan/MacPocket/releases/latest)
 page. Open `MacPocket-<version>-macOS-arm64.dmg` and drag **MacPocket** to **Applications**. A ZIP is also
-published for updates and as an alternative download. Requires an Apple Silicon Mac running macOS 27 or later.
+published for updates and as an alternative download. Requires an Apple Silicon Mac running macOS 26 or later.
 New versions install from inside the app (Sparkle).
 
 ## Tools

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Ayarlar › Görünüm › Liquid Glass: whether MacPocket's own controls use Liquid Glass.
 ///
-/// System chrome (sidebar, toolbar, sheets, menus) is always glass on macOS 27 and isn't affected. This
+/// System chrome (sidebar, toolbar, sheets, menus) is always glass on macOS 26 and later and isn't affected. This
 /// governs the custom glass the app draws itself; tab lenses, search fields, glass buttons, floating panels
 /// and HUDs. Off, those get an opaque fill in the same shape. Reduce Transparency needs no special case: the
 /// system frosts glass itself.

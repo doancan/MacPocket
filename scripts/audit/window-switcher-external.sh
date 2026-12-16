@@ -23,7 +23,7 @@ fi
 macpocket_audit_root="$macpocket_root/.build/switcher-external-audit"
 macpocket_fixture="$macpocket_audit_root/WindowFixture.WindowFixtureAudit.app"
 mkdir -p "$macpocket_fixture/Contents/MacOS" "$macpocket_fixture/Contents/Resources"
-swiftc -parse-as-library -target "$(uname -m)-apple-macos27" scripts/audit/fixtures/WindowSwitcherFixture.swift -o "$macpocket_fixture/Contents/MacOS/WindowFixture"
+swiftc -parse-as-library -target "$(uname -m)-apple-macos26" scripts/audit/fixtures/WindowSwitcherFixture.swift -o "$macpocket_fixture/Contents/MacOS/WindowFixture"
 python3 - "$macpocket_fixture" <<'PY'
 import pathlib,plistlib,sys,shutil
 root=pathlib.Path(sys.argv[1])
