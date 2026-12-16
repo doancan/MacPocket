@@ -54,7 +54,9 @@ final class PocketModuleRuntime: ObservableObject {
                 AudioOutputService.shared.start()
                 MonitorVolumeService.shared.start()
                 MicrophoneMuteService.shared.start()
+                MusicLaunchGuardService.shared.start()
             }, stop: {
+                MusicLaunchGuardService.shared.stopForModule()
                 MicrophoneMuteService.shared.stopForModule()
                 MonitorVolumeService.shared.stopForModule()
                 AudioOutputService.shared.stopForModule()

@@ -147,6 +147,7 @@ struct AudioOutputView: View {
                             Text(verbatim: pocketPercent(level * 100)).monospacedDigit().foregroundStyle(.secondary)
                         }
                     }
+                    MusicLaunchToggle()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .pocketCard()
@@ -163,6 +164,21 @@ struct AudioOutputView: View {
         var cycle = service.settings.cycle.isEmpty ? service.devices.map(\.uid) : service.settings.cycle
         if include { if !cycle.contains(device.uid) { cycle.append(device.uid) } } else { cycle.removeAll { $0 == device.uid } }
         service.settings.cycle = Set(cycle) == Set(service.devices.map(\.uid)) ? [] : cycle
+    }
+}
+
+/// Quit Apple Music when macOS opens it by itself (play key, headphones, Bluetooth).
+private struct MusicLaunchToggle: View {
+    @ObservedObject private var service = MusicLaunchGuardService.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
+            Toggle("Apple Music kendiliğinden açılınca kapat", isOn: $service.enabled)
+            Text("Oynat tuşu, kulaklık ya da Bluetooth aygıtı Apple Music’i açtığında hemen kapatılır. Dock, Spotlight veya Finder’dan açtığın Apple Music’e dokunulmaz.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

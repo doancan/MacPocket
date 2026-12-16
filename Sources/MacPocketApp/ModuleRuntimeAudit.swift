@@ -280,6 +280,7 @@ enum ModuleRuntimeAudit {
             "pointerDevices": PointerDeviceMonitor.shared.diagnosticResources,
             "audioOutput": AudioOutputService.shared.moduleDiagnosticResources,
             "microphone": MicrophoneMuteService.shared.moduleDiagnosticResources,
+            "musicLaunch": MusicLaunchGuardService.shared.moduleDiagnosticResources,
             "mixer": VolumeMixerService.shared.moduleDiagnosticResources,
             "recorder": ScreenRecorderService.shared.moduleDiagnosticResources
         ]
