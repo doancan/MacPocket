@@ -1,0 +1,151 @@
+import MacPocketCore
+import SwiftUI
+
+/// Geliştirici › Homebrew › Güncellemeler: the packages kept up to date without asking, when, and what the runs did.
+struct HomebrewAutoUpdateSections: View {
+    let model: HomebrewModel
+    let autoUpdater: HomebrewAutoUpdater
+
+    var body: some View {
+        let settings = autoUpdater.settings
+        Section {
+            if !autoUpdater.isPermitted {
+                Label("Bu MacPocket kopyası paketleri kendiliğinden güncellemez (geliştirme sürümü). Seçimler kaydedilir; yayımlanan sürümde çalışır.",
+                      systemImage: "info.circle")
+            }
+            chosenRows(settings)
+            addMenu
+            if settings.isActive { controls(settings) }
+        } header: {
+            HStack {
+                Text("Otomatik Güncelleme")
+                Spacer()
+                if autoUpdater.running {
+                    ProgressView().controlSize(.small)
+                    Text(verbatim: autoUpdater.currentStep ?? String(localized: "Çalışıyor…"))
+                }
+            }
+            .accessibilityElement(children: .combine)
+        } footer: {
+            Text("Seçtiğin paketler kendiliğinden güncellenir. Sabitlenmişler, açık olan uygulamalar ve yönetici parolası isteyen adımlar atlanır; otomatik güncelleme parola sormaz.")
+        }
+        if !autoUpdater.state.history.isEmpty {
+            Section {
+                ForEach(autoUpdater.state.history.prefix(5)) { record in
+                    HomebrewAutoUpdateRecordRow(record: record)
+                }
+            } header: {
+                HStack {
+                    Text("Geçmiş")
+                    Spacer()
+                    Button("Temizle") { autoUpdater.clearHistory() }
+                        .disabled(autoUpdater.running)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func chosenRows(_ settings: HomebrewAutoUpdateSettings) -> some View {
+        let installed = model.inventory?.packages ?? []
+        if settings.chosen.isEmpty {
+            Text("Henüz paket seçilmedi. Aşağıdan ekle ya da Kurulu’da bir paketin menüsünden Otomatik Güncelle’yi aç.")
+                .foregroundStyle(.secondary)
+        }
+        ForEach(settings.chosen, id: \.self) { id in
+            let package = installed.first { $0.id == id }
+            let waiting = package.flatMap { model.inventory?.outdatedItem(for: $0) }
+            LabeledContent {
+                if let waiting {
+                    HomebrewVersionChange(from: waiting.installedVersions.joined(separator: ", "), to: waiting.latestVersion)
+                }
+                if package == nil, model.inventory != nil {
+                    Text("Kurulu değil")
+                } else if package?.pinned == true {
+                    Label("Sabit", systemImage: "pin.fill")
+                }
+                Button("Çıkar") { autoUpdater.setChosen(id, false) }
+                    .help("Otomatik güncellemeden çıkar")
+                    .accessibilityLabel(Text("\(id.name) otomatik güncellemeden çıkar"))
+            } label: {
+                Label(id.name, systemImage: id.kind == .formula ? "shippingbox" : "macwindow")
+            }
+        }
+    }
+
+    private var addMenu: some View {
+        let chosen = Set(autoUpdater.settings.chosen)
+        let candidates = (model.inventory?.packages ?? []).filter { !chosen.contains($0.id) && ($0.kind == .cask || $0.installedOnRequest) }
+        return LabeledContent {
+            Menu("Paket Ekle") {
+                Section("Formüller") {
+                    ForEach(candidates.filter { $0.kind == .formula }) { package in
+                        Button(package.name) { autoUpdater.setChosen(package.id, true) }
+                    }
+                }
+                Section("Cask’ler") {
+                    ForEach(candidates.filter { $0.kind == .cask }) { package in
+                        Button(package.title != package.name ? "\(package.title) (\(package.name))" : package.name) {
+                            autoUpdater.setChosen(package.id, true)
+                        }
+                    }
+                }
+            }
+            .fixedSize()
+            .disabled(candidates.isEmpty)
+        } label: {
+            Text("Adıyla kurduğun formüller ve cask’ler; bağımlılıklar onları kuran paketle güncellenir.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private func controls(_ settings: HomebrewAutoUpdateSettings) -> some View {
+        Picker("Sıklık", selection: Binding(get: { settings.schedule }, set: { autoUpdater.setSchedule($0) })) {
+            Text("Her gün").tag(HomebrewAutoUpdateSettings.Schedule.daily)
+            Text("Her hafta").tag(HomebrewAutoUpdateSettings.Schedule.weekly)
+        }
+        Toggle(isOn: Binding(get: { settings.notifies }, set: { autoUpdater.setNotifies($0) })) {
+            Text("Sonucu bildir")
+            Text("Kapalıyken sessiz çalışır; sorunlar yine de burada, geçmişte görünür.")
+        }
+        LabeledContent {
+            Button("Şimdi Çalıştır") { autoUpdater.runNow() }
+                .disabled(autoUpdater.running || model.isRunning || !autoUpdater.isPermitted)
+                .help("Seçili paketleri şimdi denetleyip günceller; ilk adım brew update.")
+        } label: {
+            if let next = autoUpdater.nextRun, autoUpdater.isPermitted, !autoUpdater.running {
+                Text("Sıradaki: \(next.formatted(.relative(presentation: .named).locale(pocketLocale)))")
+            } else {
+                Text("Seçili paketleri şimdi güncelle")
+            }
+            if let notStarted = autoUpdater.notStarted { Text(verbatim: notStarted) }
+        }
+    }
+}
+
+private struct HomebrewAutoUpdateRecordRow: View {
+    let record: HomebrewAutoUpdateRecord
+
+    var body: some View {
+        Label {
+            Text(verbatim: record.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(pocketLocale)))
+            Text(verbatim: HomebrewAutoUpdateText.summary(record))
+            ForEach(record.outcomes) { outcome in
+                if case .upgraded(let from, let to) = outcome.result {
+                    HStack {
+                        Text(verbatim: outcome.package)
+                        HomebrewVersionChange(from: from, to: to)
+                    }
+                }
+            }
+            ForEach(record.outcomes.filter { if case .upgraded = $0.result { false } else { true } }) { outcome in
+                Text(verbatim: "\(outcome.package): \(HomebrewAutoUpdateText.detail(outcome.result))")
+            }
+            if let problem = record.problem { Text(verbatim: problem) }
+        } icon: {
+            Image(systemName: record.failureCount > 0 ? "exclamationmark.triangle" : record.upgradedCount > 0 ? "checkmark.circle" : "info.circle")
+                .foregroundStyle(record.failureCount > 0 ? Color.orange : record.upgradedCount > 0 ? Color.green : Color.secondary)
+        }
+        .textSelection(.enabled)
+        .accessibilityElement(children: .combine)
+    }
+}

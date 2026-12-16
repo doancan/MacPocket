@@ -13,6 +13,8 @@ struct MacPocketApplication: App {
     @StateObject private var state = PocketApplicationState.shared
 
     init() {
+        // First: started by sudo as the password helper, the executable answers and exits.
+        HomebrewAskpassEntry.runIfRequested()
         SwitcherNativeKeyEntry.runIfRequested()
         #if DEBUG
         // StateObject's wrapped-value thunk has not run: inspect existing TCC grants without
@@ -303,6 +305,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         SimulatorRecordings.shared.stopAllNow()
         // A running brew gets SIGINT now; left running, it would go on changing Homebrew after MacPocket is gone.
         HomebrewModel.shared.stopForQuit()
+        HomebrewAutoUpdater.shared.stop()
         switcherCommandListener?.stop()
         switcherCommandListener = nil
         PocketModuleRuntime.shared.shutdown()

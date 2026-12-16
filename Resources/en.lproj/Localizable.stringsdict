@@ -1917,5 +1917,165 @@
 			<string>%lld modules</string>
 		</dict>
 	</dict>
+	<key>Sürümü “latest” olan %lld uygulama listelenmez: Homebrew daha yenisinin çıkıp çıkmadığını bilemez.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld app with the version “latest” isn’t listed: Homebrew can’t tell whether a newer one is out.</string>
+			<key>other</key>
+			<string>%lld apps with the version “latest” aren’t listed: Homebrew can’t tell whether a newer one is out.</string>
+		</dict>
+	</dict>
+	<key>%lld eski sürüm ve indirme</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld old version or download</string>
+			<key>other</key>
+			<string>%lld old versions and downloads</string>
+		</dict>
+	</dict>
+	<key>%lld paket</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld package</string>
+			<key>other</key>
+			<string>%lld packages</string>
+		</dict>
+	</dict>
+	<key>%lld saniye</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld second</string>
+			<key>other</key>
+			<string>%lld seconds</string>
+		</dict>
+	</dict>
+	<key>%lld servis hata verdi</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld service failed</string>
+			<key>other</key>
+			<string>%lld services failed</string>
+		</dict>
+	</dict>
+	<key>Toplam %lld servis</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld service in all</string>
+			<key>other</key>
+			<string>%lld services in all</string>
+		</dict>
+	</dict>
+	<key>%lld uyarı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld warning</string>
+			<key>other</key>
+			<string>%lld warnings</string>
+		</dict>
+	</dict>
+	<key>Her türden ilk %lld sonuç gösteriliyor; aramayı daralt.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Showing the first %lld result of each kind; narrow the search.</string>
+			<key>other</key>
+			<string>Showing the first %lld results of each kind; narrow the search.</string>
+		</dict>
+	</dict>
+	<key>Sabitlenmiş %lld paket ayrıca bekliyor</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pinned package is also waiting</string>
+			<key>other</key>
+			<string>%lld pinned packages are also waiting</string>
+		</dict>
+	</dict>
+	<key>Son çalışmada %lld sorun</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld problem in the last run</string>
+			<key>other</key>
+			<string>%lld problems in the last run</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

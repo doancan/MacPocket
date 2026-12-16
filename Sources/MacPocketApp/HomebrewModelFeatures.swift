@@ -1,0 +1,275 @@
+import AppKit
+import MacPocketCore
+import UniformTypeIdentifiers
+
+/// The files around Homebrew that the Configuration section reads, and the one it writes. A test points it at a
+/// temporary folder.
+struct HomebrewLocalFiles: Sendable {
+    let home: String
+    let read: @Sendable (String) -> String?
+    /// Writes the whole file atomically, creating its folder (private to the person) when missing.
+    let write: @Sendable (String, String) throws -> Void
+    /// The folders a new login shell's `PATH` holds, worked out from its start-up files (never run).
+    let loginPath: @Sendable () -> [String]
+    /// The texts of the shell's start-up files, to see whether one sets `XDG_CONFIG_HOME`.
+    let startupTexts: @Sendable () -> [String]
+
+    static let startupFiles = [".zshenv", ".zprofile", ".zshrc", ".zlogin", ".bash_profile", ".bashrc", ".profile", ".config/fish/config.fish"]
+
+    static let live: HomebrewLocalFiles = {
+        let home = NSHomeDirectory()
+        return HomebrewLocalFiles(
+            home: home,
+            read: { path in try? String(contentsOfFile: path, encoding: .utf8) },
+            write: { path, text in
+                // A linked file (kept with dotfiles) is written where it lives, and keeps its permissions: it may
+                // hold a token.
+                let target = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+                let manager = FileManager.default
+                let mode = (try? manager.attributesOfItem(atPath: target))?[.posixPermissions] as? NSNumber
+                try manager.createDirectory(atPath: (target as NSString).deletingLastPathComponent, withIntermediateDirectories: true,
+                                            attributes: [.posixPermissions: 0o700])
+                try text.write(toFile: target, atomically: true, encoding: .utf8)
+                try manager.setAttributes([.posixPermissions: mode ?? NSNumber(value: 0o600)], ofItemAtPath: target)
+            },
+            loginPath: {
+                let shell = ShellPath.Shell(loginShell: ProcessInfo.processInfo.environment["SHELL"])
+                return ShellPath.analyze(home: home, shell: shell).entries.map(\.path)
+            },
+            startupTexts: {
+                startupFiles.compactMap { try? String(contentsOfFile: home + "/" + $0, encoding: .utf8) }
+            })
+    }()
+}
+
+/// What the Configuration section shows, read together.
+struct HomebrewConfigurationSnapshot: Equatable {
+    let config: HomebrewConfig?
+    let analyticsEnabled: Bool?
+    let taps: [String]
+    /// The text of each `brew.env` that exists.
+    let environmentTexts: [HomebrewEnvironmentScope: String]
+    let environmentPaths: [HomebrewEnvironmentScope: String]
+    let shellFinding: HomebrewShellCheck.Finding
+    /// A start-up file sets `XDG_CONFIG_HOME`; brew in that shell reads another user file.
+    let shellMovesUserFile: Bool
+    /// Reads that failed, by what was read.
+    let problems: [String]
+
+    var effective: [String: HomebrewEnvironment.Value] { HomebrewEnvironment.effective(environmentTexts) }
+    var userFilePath: String { environmentPaths[.user] ?? "" }
+}
+
+/// One `brew.env` change shown before it is written: the file and the exact lines.
+struct HomebrewEnvironmentEdit: Equatable, Identifiable {
+    let setting: HomebrewSetting
+    let path: String
+    let removedLine: String?
+    let addedLine: String?
+    let newText: String
+    /// The same setting as a line for a shell's start-up file, to copy instead.
+    let exportLine: String?
+    /// Another file also sets it; brew still reads that one when this line is gone.
+    let alsoSetIn: String?
+
+    var id: String { setting.key + (addedLine ?? "") }
+}
+
+extension HomebrewModel {
+    // MARK: Discover
+
+    /// Searches as the person types; a new query stops the one before it. The installed flags come from the lists.
+    func search(_ text: String) async {
+        searchTask?.cancel()
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            searchState = .idle
+            return
+        }
+        guard let query = HomebrewSearchQuery.validated(trimmed) else {
+            searchState = .invalid
+            return
+        }
+        guard let client = currentClient else { return }
+        // Coming back to Discover redraws the same results instead of asking brew again.
+        if case .results(let shown) = searchState, shown.query == query { return }
+        searchState = .searching(query)
+        let installed = Set(inventory?.packages.map(\.id) ?? [])
+        let task = Task { [weak self] in
+            let state: SearchState
+            do {
+                state = .results(try await client.search(query, installed: installed))
+            } catch HomebrewCommandError.cancelled {
+                return
+            } catch {
+                state = .failed(error.localizedDescription)
+            }
+            guard !Task.isCancelled, let self, self.discoverQuery.trimmingCharacters(in: .whitespacesAndNewlines) == query else { return }
+            self.searchState = state
+        }
+        searchTask = task
+        await task.value
+    }
+
+    /// Reads `brew info` for one result; a second click on another result replaces it.
+    func showDetails(_ id: HomebrewPackageID) {
+        lookupTask?.cancel()
+        if let installed = inventory?.packages.first(where: { $0.id == id }) {
+            lookup = .loaded(installed)
+            return
+        }
+        guard let client = currentClient else { return }
+        lookup = .loading(id)
+        lookupTask = Task { [weak self] in
+            let state: Lookup
+            do {
+                state = .loaded(try await client.info(id))
+            } catch HomebrewCommandError.cancelled {
+                return
+            } catch {
+                state = .failed(id, error.localizedDescription)
+            }
+            guard !Task.isCancelled, let self, self.lookup?.id == id else { return }
+            self.lookup = state
+        }
+    }
+
+    func closeDetails() {
+        lookupTask?.cancel()
+        lookup = nil
+    }
+
+    func install(_ id: HomebrewPackageID) { perform(.install(id)) }
+
+    func isInstalled(_ id: HomebrewPackageID) -> Bool { inventory?.packages.contains { $0.id == id } ?? false }
+
+    // MARK: Configuration
+
+    /// `brew config`, `brew analytics state`, `brew tap` and the `brew.env` files, read side by side.
+    func loadConfiguration() async {
+        guard let client = currentClient else { return }
+        guard !configurationLoading else {
+            configurationReloadRequested = true
+            return
+        }
+        configurationLoading = true
+        defer { configurationLoading = false }
+        repeat {
+            configurationReloadRequested = false
+            await readConfiguration(client)
+        } while configurationReloadRequested
+    }
+
+    private func readConfiguration(_ client: HomebrewClient) async {
+        async let config = Self.attempt { () async throws(HomebrewCommandError) in try await client.config() }
+        async let analytics = Self.attempt { () async throws(HomebrewCommandError) in try await client.analyticsEnabled() }
+        async let taps = Self.attempt { () async throws(HomebrewCommandError) in try await client.taps() }
+        let prefix = summary?.prefix ?? ((client.executable as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent
+        let files = files
+        let paths = Dictionary(uniqueKeysWithValues: HomebrewEnvironmentScope.allCases.map { ($0, $0.path(home: files.home, prefix: prefix)) })
+        let texts = paths.compactMapValues { files.read($0) }
+        let brewFolder = (client.executable as NSString).deletingLastPathComponent
+        let finding = HomebrewShellCheck.finding(brewFolder: brewFolder, path: files.loginPath())
+        let moves = HomebrewShellCheck.setsXDGConfigHome(files.startupTexts())
+        let (configResult, analyticsResult, tapsResult) = await (config, analytics, taps)
+        var problems: [String] = []
+        for case .failure(let error) in [configResult.map { _ in () }, analyticsResult.map { _ in () }, tapsResult.map { _ in () }] {
+            problems.append(error.localizedDescription)
+        }
+        configuration = (HomebrewConfigurationSnapshot(
+            config: try? configResult.get(), analyticsEnabled: (try? analyticsResult.get()) ?? nil, taps: (try? tapsResult.get()) ?? [],
+            environmentTexts: texts, environmentPaths: paths, shellFinding: finding, shellMovesUserFile: moves, problems: problems))
+    }
+
+    private static func attempt<Value: Sendable>(_ body: @Sendable () async throws(HomebrewCommandError) -> Value) async
+        -> Result<Value, HomebrewCommandError> {
+        do { return .success(try await body()) } catch { return .failure(error) }
+    }
+
+    /// Prepares setting `setting` to `value` (nil: back to Homebrew's default) in the person's `brew.env`; nothing
+    /// is written until `confirmEnvironmentEdit`.
+    func proposeSetting(_ setting: HomebrewSetting, value: String?) {
+        guard let configuration else { return }
+        if let value, setting.validated(value) == nil {
+            notice = Notice(text: String(localized: "Bu değer Homebrew ayarına yazılamaz."), tone: .warning)
+            return
+        }
+        let path = configuration.userFilePath
+        let old = configuration.environmentTexts[.user] ?? ""
+        let oldValue = HomebrewEnvironment.values(old)[setting.key]
+        guard oldValue != value else {
+            // The switch shows what brew uses; that comes from another brew.env, which MacPocket does not change.
+            if let other = configuration.effective[setting.key], other.scope != .user {
+                let file = configuration.environmentPaths[other.scope] ?? ""
+                notice = Notice(text: String(localized: "Bu ayar \(file) dosyasında; MacPocket o dosyayı değiştirmez."), tone: .warning)
+            }
+            return
+        }
+        let others = configuration.environmentTexts.filter { $0.key != .user && HomebrewEnvironment.values($0.value)[setting.key]?.isEmpty == false }
+        environmentEdit = HomebrewEnvironmentEdit(
+            setting: setting, path: path, removedLine: oldValue.map { setting.key + "=" + $0 }, addedLine: value.map { setting.key + "=" + $0 },
+            newText: HomebrewEnvironment.setting(setting.key, to: value, in: old),
+            exportLine: value.map { "export " + setting.key + "=" + ($0.contains(" ") ? "'" + $0 + "'" : $0) },
+            alsoSetIn: value == nil ? others.keys.sorted { $0.rawValue < $1.rawValue }.first.flatMap { configuration.environmentPaths[$0] } : nil)
+    }
+
+    /// Writes the line the person saw, then reads the files again.
+    func confirmEnvironmentEdit(_ edit: HomebrewEnvironmentEdit) async {
+        environmentEdit = nil
+        // The file may have changed since the preview; the edit is made again on what is there now.
+        let current = files.read(edit.path) ?? ""
+        let text = HomebrewEnvironment.setting(edit.setting.key, to: edit.addedLine.map { String($0.dropFirst(edit.setting.key.count + 1)) }, in: current)
+        do {
+            try files.write(edit.path, text)
+            notice = Notice(text: String(localized: "Homebrew ayarı kaydedildi. Bir sonraki brew komutunda geçerli olur."), tone: .success)
+        } catch {
+            notice = Notice(text: String(localized: "Ayar dosyası yazılamadı: \(error.localizedDescription)"), tone: .warning)
+        }
+        await loadConfiguration()
+    }
+
+    /// Adds a tap by its `owner/repo` name; anything else is refused before brew sees it.
+    func addTap(_ text: String) -> Bool {
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard HomebrewNames.isTap(name) else {
+            notice = Notice(text: String(localized: "Depo adı kullanıcı/depo biçiminde olmalı (ör. owner/tools)."), tone: .warning)
+            return false
+        }
+        perform(.tap(name))
+        return true
+    }
+
+    func confirmUntap(_ name: String) {
+        untapCandidate = nil
+        perform(.untap(name))
+    }
+
+    func setAnalytics(_ enabled: Bool) { perform(.analytics(enabled: enabled)) }
+
+    // MARK: Brewfile
+
+    /// `brew bundle dump`, saved where the person chooses.
+    func exportBrewfile() async {
+        guard let client = currentClient, !exportingBrewfile else { return }
+        exportingBrewfile = true
+        defer { exportingBrewfile = false }
+        let text: String
+        do { text = try await client.brewfile() } catch .cancelled { return } catch {
+            notice = Notice(text: String(localized: "Brewfile oluşturulamadı: \(error.localizedDescription)"), tone: .warning)
+            return
+        }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "Brewfile"
+        panel.allowedContentTypes = [.plainText]
+        panel.allowsOtherFileTypes = true
+        panel.isExtensionHidden = false
+        panel.message = String(localized: "Kurulu formül, cask ve depoların listesi. Başka bir Mac’te brew bundle ile kurulur.")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            notice = Notice(text: String(localized: "Brewfile kaydedildi."), tone: .success)
+        } catch {
+            notice = Notice(text: String(localized: "Brewfile kaydedilemedi: \(error.localizedDescription)"), tone: .warning)
+        }
+    }
+}

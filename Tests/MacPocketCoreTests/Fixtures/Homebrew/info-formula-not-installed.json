@@ -1,0 +1,37 @@
+{
+  "formulae": [
+    {
+      "name": "wget",
+      "full_name": "wget",
+      "tap": "homebrew/core",
+      "desc": "Internet file retriever",
+      "license": "GPL-3.0-or-later",
+      "homepage": "https://www.gnu.org/software/wget/",
+      "versions": {
+        "stable": "1.25.0",
+        "head": "HEAD",
+        "bottle": true
+      },
+      "dependencies": [
+        "libidn2",
+        "libpsl",
+        "openssl@4",
+        "gettext",
+        "libunistring"
+      ],
+      "build_dependencies": [
+        "pkgconf"
+      ],
+      "caveats": null,
+      "installed": [],
+      "linked_keg": null,
+      "pinned": false,
+      "outdated": false,
+      "deprecated": false,
+      "disabled": false,
+      "keg_only": false,
+      "service": null
+    }
+  ],
+  "casks": []
+}

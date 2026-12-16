@@ -10,10 +10,13 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
     private let lock = NSLock()
     private var recordedReads: [[String]] = []
     private var recordedChanges: [[String]] = []
+    private var recordedEnvironments: [[String: String]] = []
     private var held: CheckedContinuation<Void, Never>?
     private var holding = false
     var dependents = ""
     var changeReplies: [BoundedProcess.Result] = []
+    /// Plays sudo with `-A`: called with the change's environment when set; a nil answer fails the step as sudo does.
+    var sudo: (@Sendable ([String: String]) async -> String?)?
 
     static let info = """
     {"formulae":[
@@ -22,7 +25,12 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
        "linked_keg":"26.15.0","pinned":false,"outdated":true},
       {"name":"abseil","full_name":"abseil","desc":"C++ Common Libraries","versions":{"stable":"1"},
        "installed":[{"version":"1","installed_on_request":false,"runtime_dependencies":[]}],"linked_keg":"1","pinned":false,"outdated":false}],
-     "casks":[{"token":"example-editor","name":["Example Editor"],"version":"3.3.0","installed":"3.2.1","outdated":true}]}
+     "casks":[{"token":"example-editor","tap":"owner/tools","name":["Example Editor"],"version":"3.3.0",
+               "installed":"3.2.1","outdated":true,"artifacts":[{"app":["Example Editor.app"]}]}]}
+    """
+    static let lookup = """
+    {"formulae":[{"name":"wget","full_name":"wget","desc":"Internet file retriever","homepage":"https://www.gnu.org/software/wget/",
+      "versions":{"stable":"1.25.0"},"installed":[],"dependencies":["libidn2","openssl@3"],"pinned":false,"outdated":false}],"casks":[]}
     """
     static let outdated = """
     {"formulae":[{"name":"node","installed_versions":["26.15.0"],"current_version":"26.16.0","pinned":false}],
@@ -32,6 +40,7 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
 
     var reads: [[String]] { lock.withLock { recordedReads } }
     var changes: [[String]] { lock.withLock { recordedChanges } }
+    var environments: [[String: String]] { lock.withLock { recordedEnvironments } }
 
     func hold() { lock.withLock { holding = true } }
     var isHolding: Bool { lock.withLock { held != nil } }
@@ -48,8 +57,16 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
     func read(_ arguments: [String], timeout: TimeInterval) async throws(HomebrewCommandError) -> BoundedProcess.Result {
         if Task.isCancelled { throw .cancelled }
         lock.withLock { recordedReads.append(arguments) }
+        if arguments.first == "search", arguments.last == "nomatch" {
+            return .init(status: 1, output: "", errorOutput: "Error: No formulae or casks found for \"nomatch\".\n")
+        }
         let output: String = switch arguments.first {
-        case "info": Self.info
+        case "info": arguments.contains("--installed") ? Self.info : Self.lookup
+        case "search": arguments.contains("--formula") ? "node\nnode@22\n" : "example-editor\n"
+        case "config": "HOMEBREW_VERSION: 7.0.21\nHOMEBREW_PREFIX: /opt/homebrew\nCLT: 26.0.0.0.1.1700000000\nmacOS: 26.2-arm64\n"
+        case "analytics": "InfluxDB analytics are enabled.\n"
+        case "tap": "owner/tools\n"
+        case "bundle": "brew \"node\"\n"
         case "outdated": Self.outdated
         case "services": Self.services
         case "--version": "Homebrew 7.0.21\n"
@@ -63,9 +80,15 @@ final class ScriptedBrew: HomebrewRunning, @unchecked Sendable {
         return .init(status: arguments.first == "doctor" ? 1 : 0, output: output, errorOutput: "")
     }
 
-    func change(_ arguments: [String], timeout: TimeInterval,
+    func change(_ arguments: [String], timeout: TimeInterval, environment: [String: String],
                 onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) -> BoundedProcess.Result {
-        lock.withLock { recordedChanges.append(arguments) }
+        lock.withLock {
+            recordedChanges.append(arguments)
+            recordedEnvironments.append(environment)
+        }
+        if let sudo = lock.withLock({ self.sudo }), await sudo(environment) == nil {
+            return .init(status: 1, output: "sudo: no password was provided\nsudo: a password is required\n", errorOutput: "")
+        }
         if lock.withLock({ holding }) {
             await withCheckedContinuation { continuation in lock.withLock { held = continuation } }
         }
@@ -125,11 +148,22 @@ final class HomebrewModelTests: XCTestCase {
         model.requestFilter = .dependencies
         XCTAssertEqual(model.visiblePackages.map(\.name), ["abseil"])
         model.requestFilter = .all
-        model.search = "runtime"
+        model.installedSearch = "runtime"
         XCTAssertEqual(model.visiblePackages.map(\.name), ["node"])
-        model.search = ""
+        model.installedSearch = ""
         model.kind = .cask
         XCTAssertEqual(model.visiblePackages.map(\.title), ["Example Editor"])
+    }
+
+    func testTheFormulaFilterDoesNotHideCasks() async {
+        let model = makeModel()
+        await model.load()
+        for filter in [HomebrewModel.RequestFilter.dependencies, .leaves, .requested] {
+            model.requestFilter = filter
+            model.kind = .cask
+            XCTAssertEqual(model.visiblePackages.map(\.name), ["example-editor"], "the filter is shown for formulae only")
+            model.kind = .formula
+        }
     }
 
     func testAChangeRunsHoldsTheQuitGuardAndRefreshes() async throws {
@@ -159,6 +193,14 @@ final class HomebrewModelTests: XCTestCase {
         brew.release()
         try await waitUntilIdle(model)
         XCTAssertEqual(brew.changes, [["update"]])
+    }
+
+    func testUpgradeAllUpgradesTheListedPackages() async throws {
+        let model = makeModel()
+        await model.load()
+        model.upgradeAll()
+        try await waitUntilIdle(model)
+        XCTAssertEqual(brew.changes, [["upgrade", "--formula", "node"], ["upgrade", "--cask", "example-editor"]])
     }
 
     func testAPasswordStepIsHandedOff() async throws {
@@ -207,7 +249,7 @@ final class HomebrewModelTests: XCTestCase {
         await model.load()
         await model.previewCleanup()
         XCTAssertEqual(model.cleanupPreview?.items.count, 1)
-        model.perform(.upgradeAll(greedy: false))
+        model.upgradeAll()
         XCTAssertNil(model.cleanupPreview, "the list a cleanup confirms is never older than the last change")
         try await waitUntilIdle(model)
     }
@@ -243,12 +285,14 @@ final class HomebrewModelTests: XCTestCase {
         XCTAssertEqual(reopened.lastDoctor, .init(date: Date(timeIntervalSince1970: 1_797_000_000), warningCount: 1))
     }
 
-    func testGreedyIsOffByDefaultAndRemembered() {
+    func testTheRetiredGreedyChoiceIsRemoved() async {
         let defaults = temporaryDefaults()
-        let model = HomebrewModel(makeClient: { nil }, defaults: defaults, busy: { _ in })
-        XCTAssertFalse(model.greedy)
-        model.greedy = true
-        XCTAssertTrue(HomebrewModel(makeClient: { nil }, defaults: defaults, busy: { _ in }).greedy)
+        defaults.set(true, forKey: HomebrewModel.retiredGreedyKey)
+        let model = makeModel()
+        _ = HomebrewModel(makeClient: { nil }, defaults: defaults, busy: { _ in })
+        XCTAssertNil(defaults.object(forKey: HomebrewModel.retiredGreedyKey))
+        await model.load()
+        XCTAssertTrue(brew.reads.contains(["outdated", "--json=v2", "--greedy-auto-updates"]), "self-updating casks are always listed")
     }
 
     func testTheLogKeepsOrderAndItsLimit() async throws {

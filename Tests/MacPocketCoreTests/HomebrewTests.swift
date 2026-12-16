@@ -3,8 +3,9 @@ import Testing
 @testable import MacPocketCore
 
 /// Output captured from a real brew 7.0 with read-only commands, trimmed and anonymised; `outdated.json`,
-/// `services-states.json` and `autoremove-dry-run.txt` are written in brew's documented format because the Mac
-/// they came from had nothing outdated, no running service and nothing to autoremove.
+/// `services-states.json`, `autoremove-dry-run.txt` and `doctor-fixes.txt` are written in brew's documented format
+/// because the Mac they came from had nothing outdated, no running service, nothing to autoremove, no tap and no
+/// unlinked keg. `info-cask-not-installed.json` is a real cask's entry with its names replaced.
 enum HomebrewFixtures {
     static func data(_ name: String) -> Data {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Homebrew/" + name)
@@ -76,7 +77,7 @@ final class FakeBrew: HomebrewRunning, @unchecked Sendable {
         return .init(status: reply.status, output: reply.output, errorOutput: reply.errorOutput)
     }
 
-    func change(_ arguments: [String], timeout: TimeInterval,
+    func change(_ arguments: [String], timeout: TimeInterval, environment: [String: String],
                 onOutput: @escaping @Sendable (String) -> Void) async throws(HomebrewCommandError) -> BoundedProcess.Result {
         lock.withLock { recordedChanges.append(arguments) }
         if lock.withLock({ holdChanges }) {
@@ -137,6 +138,9 @@ final class OutputLog: @unchecked Sendable {
                                           outdated: [], services: [])
         #expect(inventory.dependents(of: "abseil") == ["node"])
         #expect(inventory.dependents(of: "node").isEmpty)
+        #expect(!inventory.leaves.contains { $0.name == "abseil" }, "node needs it")
+        #expect(inventory.leaves.contains { $0.name == "node" })
+        #expect(inventory.leaves.allSatisfy { $0.kind == .formula })
     }
 
     @Test func readsOutdatedWithPins() throws {
@@ -147,6 +151,23 @@ final class OutputLog: @unchecked Sendable {
         #expect(outdated.first { $0.name == "node" }?.latestVersion == "26.16.0")
         let inventory = HomebrewInventory(packages: [], outdated: outdated, services: [])
         #expect(inventory.upgradable.map(\.name) == ["example-editor", "node"])
+    }
+
+    /// `brew outdated` names a cask by its token, `brew info` by its full token (`owner/tap/token` for a tap's cask).
+    @Test func aTapCaskStillShowsItsUpdate() throws {
+        let installed = try HomebrewParsers.installed(Data(#"{"formulae":[],"casks":[{"token":"example-tool","full_token":"owner/tap/example-tool","installed":"1.0","version":"1.1"}]}"#.utf8))
+        let outdated = try HomebrewParsers.outdated(Data(#"{"formulae":[],"casks":[{"name":"example-tool","installed_versions":["1.0"],"current_version":"1.1"}]}"#.utf8))
+        let inventory = HomebrewInventory(packages: installed, outdated: outdated, services: [])
+        let package = try #require(installed.first)
+        #expect(package.name == "owner/tap/example-tool")
+        #expect(inventory.outdatedItem(for: package)?.latestVersion == "1.1")
+    }
+
+    @Test func aCaskWithoutVersionsIsNeverOutdated() throws {
+        let outdated = try HomebrewParsers.outdated(Data(#"{"formulae":[],"casks":[{"name":"nightly-browser","installed_versions":["latest"],"current_version":"latest"},{"name":"example-editor","installed_versions":["3.2.1"],"current_version":"3.3.0"}]}"#.utf8))
+        #expect(outdated.map(\.name) == ["example-editor"])
+        let installed = try HomebrewParsers.installed(Data(#"{"formulae":[],"casks":[{"token":"nightly-browser","installed":"latest","version":"latest"}]}"#.utf8))
+        #expect(HomebrewInventory(packages: installed, outdated: outdated, services: []).unversionedCasks.map(\.name) == ["nightly-browser"])
     }
 
     @Test func readsServicesLeniently() throws {
@@ -249,14 +270,13 @@ final class OutputLog: @unchecked Sendable {
     @Test func operationArgumentsNeverForce() {
         let node = HomebrewPackageID(kind: .formula, name: "node")
         let editor = HomebrewPackageID(kind: .cask, name: "example-editor")
-        #expect(HomebrewOperation.uninstall(node).arguments == ["uninstall", "--formula", "node"])
-        #expect(HomebrewOperation.upgrade(editor).arguments == ["upgrade", "--cask", "example-editor"])
-        #expect(HomebrewOperation.upgradeAll(greedy: true).arguments == ["upgrade", "--greedy"])
-        #expect(HomebrewOperation.pin(editor).arguments == ["pin", "--cask", "example-editor"])
+        #expect(HomebrewOperation.uninstall(node).steps == [["uninstall", "--formula", "node"]])
+        #expect(HomebrewOperation.upgrade(editor).steps == [["upgrade", "--cask", "example-editor"]])
+        #expect(HomebrewOperation.pin(editor).steps == [["pin", "--cask", "example-editor"]])
         #expect(HomebrewOperation.upgrade(node).timeout == 30 * 60)
         let root = HomebrewService(name: "dnsmasq", status: .started, user: "root", file: nil, exitCode: 0)
         #expect(HomebrewOperation.service(.stop, root).commandLine(brew: "/opt/homebrew/bin/brew") == "sudo /opt/homebrew/bin/brew services stop dnsmasq")
-        #expect(HomebrewTerminalHandOff.script(command: "/opt/homebrew/bin/brew upgrade --cask x").hasPrefix("#!/bin/sh\n"))
+        #expect(HomebrewOperation.reinstall(node).steps == [["reinstall", "--formula", "node"]])
         #expect(HomebrewOperation.update.commandLine(brew: "/Users/me/my tools/brew") == "'/Users/me/my tools/brew' update")
     }
 }
@@ -271,9 +291,9 @@ final class OutputLog: @unchecked Sendable {
     @Test func readsTheInventory() async throws {
         let fake = FakeBrew()
         fake.reads = ["info --json=v2 --installed": .init(output: HomebrewFixtures.text("info-installed.json")),
-                      "outdated --json=v2 --greedy": .init(output: HomebrewFixtures.text("outdated.json")),
+                      "outdated --json=v2 --greedy-auto-updates": .init(output: HomebrewFixtures.text("outdated.json")),
                       "services list --json": .init(output: HomebrewFixtures.text("services-states.json"))]
-        let inventory = try await client(fake).inventory(greedy: true)
+        let inventory = try await client(fake).inventory()
         #expect(inventory.formulaCount == 6)
         #expect(inventory.caskCount == 2)
         #expect(inventory.outdated.count == 3)
@@ -282,9 +302,9 @@ final class OutputLog: @unchecked Sendable {
 
     @Test func aBrokenListIsMalformedNotEmpty() async {
         let fake = FakeBrew()
-        fake.reads = ["info --json=v2 --installed": .init(output: "not json"), "outdated --json=v2": .init(output: "{}"),
+        fake.reads = ["info --json=v2 --installed": .init(output: "not json"), "outdated --json=v2 --greedy-auto-updates": .init(output: "{}"),
                       "services list --json": .init(output: "[]")]
-        await #expect(throws: HomebrewCommandError.malformed) { try await client(fake).inventory(greedy: false) }
+        await #expect(throws: HomebrewCommandError.malformed) { try await client(fake).inventory() }
     }
 
     @Test func readsTheSummary() async {
@@ -296,6 +316,14 @@ final class OutputLog: @unchecked Sendable {
         #expect(summary.prefix == "/opt/homebrew")
         #expect(summary.cachePath == "/Users/me/Library/Caches/Homebrew")
         #expect(summary.lastUpdate == Date(timeIntervalSince1970: 1_797_000_000))
+    }
+
+    /// Homebrew 7 keeps the package lists as `api/formula_names.txt` and `api/internal/…`; `formula.jws.json` is gone.
+    @Test func theLastUpdateComesFromTheCurrentPackageLists() {
+        let brew = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: FakeBrew(), gate: HomebrewOperationGate(), modificationDate: { path in
+            path == "/cache/api/formula_names.txt" ? Date(timeIntervalSince1970: 1_797_100_000) : nil
+        })
+        #expect(brew.lastUpdate(repository: "/opt/homebrew", cache: "/cache") == Date(timeIntervalSince1970: 1_797_100_000))
     }
 
     @Test func doctorWarningsAreAReportEvenThoughBrewExitsWithOne() async throws {
@@ -331,6 +359,28 @@ final class OutputLog: @unchecked Sendable {
         try await client(fake).perform(.uninstall(.init(kind: .formula, name: "actionlint")), label: "x", onOutput: log.append)
         #expect(fake.changeCalls == [["uninstall", "--formula", "actionlint"]])
         #expect(log.text.hasPrefix("$ /opt/homebrew/bin/brew uninstall --formula actionlint\n"))
+    }
+
+    /// A bare `brew upgrade` decides for itself (self-updating casks, `HOMEBREW_UPGRADE_GREEDY`); Upgrade All names
+    /// exactly what the list showed, formulae and casks in one run each.
+    @Test func upgradeAllNamesExactlyTheListedPackages() async throws {
+        let fake = FakeBrew()
+        let log = OutputLog()
+        let ids = [HomebrewPackageID(kind: .formula, name: "node"), .init(kind: .cask, name: "example-editor"), .init(kind: .formula, name: "owner/tap/tool")]
+        try await client(fake).perform(.upgradeAll(ids), label: "x", onOutput: log.append)
+        #expect(fake.changeCalls == [["upgrade", "--formula", "node", "owner/tap/tool"], ["upgrade", "--cask", "example-editor"]])
+        #expect(log.text.contains("$ /opt/homebrew/bin/brew upgrade --cask example-editor\n"))
+        #expect(HomebrewOperation.upgradeAll(ids).commandLine(brew: "/opt/homebrew/bin/brew")
+            == "/opt/homebrew/bin/brew upgrade --formula node owner/tap/tool && /opt/homebrew/bin/brew upgrade --cask example-editor")
+    }
+
+    @Test func aPasswordInTheCaskStepHandsOverThatStep() async {
+        let fake = FakeBrew()
+        fake.changeReply = .init(status: 1, output: HomebrewFixtures.sudoFailure)
+        let ids = [HomebrewPackageID(kind: .formula, name: "node"), .init(kind: .cask, name: "example-driver")]
+        await #expect(throws: HomebrewCommandError.needsPassword(command: "/opt/homebrew/bin/brew upgrade --formula node")) {
+            try await client(fake).perform(.upgradeAll(ids), label: "x", onOutput: { _ in })
+        }
     }
 
     @Test func aPasswordPromptBecomesAHandOff() async {
@@ -407,24 +457,40 @@ final class OutputLog: @unchecked Sendable {
         let path = try script(#"echo "update=$HOMEBREW_NO_AUTO_UPDATE hints=$HOMEBREW_NO_ENV_HINTS args=$*""#)
         let runner = BrewProcessRunner(executable: path, environment: BrewProcessRunner.environment(executable: path, read: true))
         let log = OutputLog()
-        let result = try await runner.change(["upgrade", "--formula", "node"], timeout: 10, onOutput: log.append)
+        let result = try await runner.change(["upgrade", "--formula", "node"], timeout: 10, environment: [:], onOutput: log.append)
         #expect(result.status == 0)
         #expect(log.text == "update= hints=1 args=upgrade --formula node\n", "a change may auto-update")
         let read = try await runner.read(["info"], timeout: 10)
         #expect(read.output == "update=1 hints=1 args=info\n")
     }
 
+    /// As sudo does with `-A`: brew's environment names the helper, which is run with the prompt and prints the password.
+    @Test func aChangeCarriesThePasswordHelperToSudo() async throws {
+        let helper = try script(#"echo "answer for $HOMEBREW_MACPOCKET_PROMPT_RUN to $1""#)
+        let path = try script(#"echo "got: $("$SUDO_ASKPASS" "Password:")""#)
+        let runner = BrewProcessRunner(executable: path, environment: BrewProcessRunner.environment(executable: path, read: true))
+        let log = OutputLog()
+        let run = HomebrewAskpass.newRun()
+        _ = try await runner.change(["install", "--cask", "x"], timeout: 10,
+                                    environment: HomebrewAskpass.environment(helper: helper, run: run), onOutput: log.append)
+        #expect(log.text == "got: answer for \(run) to Password:\n")
+        let read = try await runner.read(["info"], timeout: 10)
+        #expect(read.status == 0)
+        let plain = try await runner.change(["upgrade"], timeout: 10, environment: [:], onOutput: { _ in })
+        #expect(!plain.output.contains("answer"), "no helper unless it is added")
+    }
+
     @Test func aChangePastItsLimitIsATimeout() async throws {
         let path = try script("trap 'exit 130' INT; while true; do sleep 0.05; done")
         let runner = BrewProcessRunner(executable: path, environment: [:])
-        await #expect(throws: HomebrewCommandError.timedOut) { try await runner.change(["upgrade"], timeout: 0.5, onOutput: { _ in }) }
+        await #expect(throws: HomebrewCommandError.timedOut) { try await runner.change(["upgrade"], timeout: 0.5, environment: [:], onOutput: { _ in }) }
     }
 
     @Test func cancellingAChangeStopsBrew() async throws {
         let path = try script("echo started; trap 'echo interrupted; exit 130' INT; while true; do sleep 0.05; done")
         let runner = BrewProcessRunner(executable: path, environment: [:])
         let log = OutputLog()
-        let task = Task { try await runner.change(["upgrade"], timeout: 30, onOutput: log.append) }
+        let task = Task { try await runner.change(["upgrade"], timeout: 30, environment: [:], onOutput: log.append) }
         while !log.text.contains("started") { try await Task.sleep(for: .milliseconds(20)) }
         task.cancel()
         await #expect(throws: HomebrewCommandError.cancelled) { try await task.value }
@@ -442,7 +508,7 @@ struct HomebrewLiveTests {
         let summary = await client.summary()
         #expect(summary.version != nil)
         #expect(summary.prefix != nil)
-        let inventory = try await client.inventory(greedy: false)
+        let inventory = try await client.inventory()
         // An independent count of the same installation: the Cellar and Caskroom folders.
         let prefix = try #require(summary.prefix)
         let cellar = (try? FileManager.default.contentsOfDirectory(atPath: prefix + "/Cellar").filter { !$0.hasPrefix(".") }) ?? []

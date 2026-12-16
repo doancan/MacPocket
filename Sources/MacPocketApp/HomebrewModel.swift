@@ -8,7 +8,7 @@ import Observation
 @MainActor
 @Observable
 final class HomebrewModel {
-    static let shared = HomebrewModel()
+    static let shared = HomebrewModel(autoUpdater: .shared, passwords: HomebrewPasswordPrompter.shared)
 
     enum Phase: Equatable {
         case idle, loading, loaded, notInstalled
@@ -16,13 +16,39 @@ final class HomebrewModel {
     }
 
     enum Section: String, CaseIterable, Identifiable {
-        case overview, updates, installed, services
+        case overview, discover, updates, installed, services, configuration
         var id: String { rawValue }
     }
 
     enum RequestFilter: String, CaseIterable, Identifiable {
         case all, requested, dependencies
+        /// Formulae nothing installed needs (`brew leaves`).
+        case leaves
         var id: String { rawValue }
+    }
+
+    /// Discover's search.
+    enum SearchState: Equatable {
+        case idle
+        case searching(String)
+        case results(HomebrewSearchResults)
+        /// What was typed cannot be a package name.
+        case invalid
+        case failed(String)
+    }
+
+    /// The package whose details Discover shows, read with `brew info`.
+    enum Lookup: Equatable {
+        case loading(HomebrewPackageID)
+        case loaded(HomebrewPackage)
+        case failed(HomebrewPackageID, String)
+
+        var id: HomebrewPackageID {
+            switch self {
+            case .loading(let id), .failed(let id, _): id
+            case .loaded(let package): package.id
+            }
+        }
     }
 
     struct Notice: Equatable {
@@ -38,7 +64,7 @@ final class HomebrewModel {
             case succeeded
             case cancelled
             case failed(String)
-            /// Needs sudo; `command` is what to run in a terminal.
+            /// Needs sudo and no password could be asked for (a system service); `command` is what to run instead.
             case needsPassword(command: String)
             /// Another brew holds Homebrew's lock.
             case locked
@@ -72,7 +98,8 @@ final class HomebrewModel {
         let warningCount: Int
     }
 
-    static let greedyKey = "MacPocket.developer.homebrew.greedy"
+    /// The 1.5.0 "include apps that update themselves" switch; such casks are always listed now, the value is removed.
+    static let retiredGreedyKey = "MacPocket.developer.homebrew.greedy"
     static let doctorKey = "MacPocket.developer.homebrew.lastDoctor"
 
     private(set) var phase = Phase.idle
@@ -89,15 +116,28 @@ final class HomebrewModel {
     private(set) var cleanupPreview: HomebrewCleanupPreview?
     private(set) var autoremovePreview: [String]?
     private(set) var previewing = false
+    /// `brew cleanup -n`'s estimate, read once with the lists for the overview; never confirms a cleanup.
+    private(set) var reclaimable: HomebrewCleanupPreview?
     var removal: Removal?
+    var discoverQuery = ""
+    // Set by the Discover and Configuration code in HomebrewModelFeatures.swift.
+    var searchState = SearchState.idle
+    var lookup: Lookup?
+    var configuration: HomebrewConfigurationSnapshot?
+    var configurationLoading = false
+    /// A change asked for the configuration while it was being read: it is read once more when that read ends.
+    @ObservationIgnored var configurationReloadRequested = false
+    /// A `brew.env` change waiting for the person to confirm the exact line.
+    var environmentEdit: HomebrewEnvironmentEdit?
+    /// A tap to remove, waiting for confirmation.
+    var untapCandidate: String?
+    var exportingBrewfile = false
+    let autoUpdater: HomebrewAutoUpdater
     var notice: Notice?
     var section = Section.overview
-    var search = ""
+    var installedSearch = ""
     var kind = HomebrewPackageKind.formula
     var requestFilter = RequestFilter.all
-    var greedy: Bool {
-        didSet { defaults.set(greedy, forKey: Self.greedyKey) }
-    }
 
     @ObservationIgnored private var client: HomebrewClient?
     @ObservationIgnored private var runTask: Task<Void, Never>?
@@ -109,6 +149,11 @@ final class HomebrewModel {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let busy: (Bool) -> Void
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored let files: HomebrewLocalFiles
+    /// Asks for the administrator password when a change started here runs sudo; nil where there is no helper.
+    @ObservationIgnored private let passwords: HomebrewPasswordPrompter?
+    @ObservationIgnored var searchTask: Task<Void, Never>?
+    @ObservationIgnored var lookupTask: Task<Void, Never>?
 
     init(makeClient: @escaping @Sendable () async -> HomebrewClient? = HomebrewModel.systemClient,
          measure: @escaping @Sendable (String) async -> DeveloperStorageSize? = ToolchainModel.measureFolder,
@@ -116,14 +161,22 @@ final class HomebrewModel {
          busy: @escaping (Bool) -> Void = { running in
              if running { PocketOperationState.shared.begin(.homebrew) } else { PocketOperationState.shared.end(.homebrew) }
          },
-         now: @escaping () -> Date = Date.init) {
+         now: @escaping () -> Date = Date.init,
+         files: HomebrewLocalFiles = .live,
+         autoUpdater: HomebrewAutoUpdater? = nil,
+         passwords: HomebrewPasswordPrompter? = nil) {
         self.makeClient = makeClient
         self.measure = measure
         self.defaults = defaults
         self.busy = busy
         self.now = now
-        greedy = defaults.bool(forKey: Self.greedyKey)
+        self.files = files
+        self.passwords = passwords
+        self.autoUpdater = autoUpdater ?? HomebrewAutoUpdater(defaults: defaults, makeClient: makeClient, permitted: { false }, notify: { _ in },
+                                                              busy: { _ in })
+        defaults.removeObject(forKey: Self.retiredGreedyKey)
         lastDoctor = defaults.data(forKey: Self.doctorKey).flatMap { try? JSONDecoder().decode(DoctorRecord.self, from: $0) }
+        self.autoUpdater.onFinish = { [weak self] in self?.refreshAfterAutomaticUpdate() }
     }
 
     /// brew found where Homebrew installs it, with the cache folder Storage Location may have moved.
@@ -136,7 +189,19 @@ final class HomebrewModel {
     }
 
     var isRunning: Bool { run?.isRunning == true }
+
+    /// Whether the package behind an Updates row is chosen for automatic updates: `brew outdated` names a cask from
+    /// another tap by its short token, the choice by its full one.
+    func isChosenForAutoUpdate(_ item: HomebrewOutdatedItem) -> Bool {
+        autoUpdater.settings.chosen.contains { id in
+            id.kind == item.kind && (id.name == item.name || id.name.split(separator: "/").last.map(String.init) == item.name)
+        }
+    }
+    /// A change from this tab or an unattended run holds Homebrew: buttons that change something wait.
+    var changesBlocked: Bool { isRunning || autoUpdater.running }
     var brewPath: String? { client?.executable }
+    /// The client for the feature files; nil before the first load or without Homebrew.
+    var currentClient: HomebrewClient? { client }
 
     // MARK: Reading
 
@@ -154,6 +219,7 @@ final class HomebrewModel {
         refreshing = true
         defer { if current == generation { refreshing = false } }
         clearPreviews()
+        reclaimable = nil
         if client == nil { client = await makeClient() }
         guard let client else {
             phase = .notInstalled
@@ -161,7 +227,7 @@ final class HomebrewModel {
         }
         async let summary = client.summary()
         let inventory: Result<HomebrewInventory, HomebrewCommandError>
-        do { inventory = .success(try await client.inventory(greedy: greedy)) } catch { inventory = .failure(error) }
+        do { inventory = .success(try await client.inventory()) } catch { inventory = .failure(error) }
         let read = await summary
         guard current == generation else { return }
         self.summary = read
@@ -179,6 +245,13 @@ final class HomebrewModel {
             }
         }
         measureCache(read.cachePath)
+        await estimateCleanup()
+    }
+
+    /// `brew cleanup -n` for the overview's "space to free"; a failure leaves the tile saying it is unknown.
+    private func estimateCleanup() async {
+        guard let client, reclaimable == nil else { return }
+        reclaimable = try? await client.cleanupPreview()
     }
 
     /// Reads again only what a change can have changed.
@@ -190,7 +263,7 @@ final class HomebrewModel {
             var packages = inventory.packages, outdated = inventory.outdated, services = inventory.services
             if parts.contains(.packages) {
                 async let readPackages = client.packages()
-                async let readOutdated = client.outdated(greedy: greedy)
+                async let readOutdated = client.outdated()
                 (packages, outdated) = try await (readPackages, readOutdated)
             }
             if parts.contains(.services) { services = try await client.services() }
@@ -203,24 +276,22 @@ final class HomebrewModel {
             summary = read
             cacheSize = nil
             measureCache(read.cachePath)
+            reclaimable = nil
+            await estimateCleanup()
         }
+        if parts.contains(.configuration), configuration != nil { await loadConfiguration() }
+    }
+
+    /// After an unattended run upgraded something: the lists and the summary are read again.
+    func refreshAfterAutomaticUpdate() {
+        guard phase == .loaded, !isRunning else { return }
+        refreshTask = Task { [weak self] in await self?.refresh([.packages, .services, .summary]) }
     }
 
     /// A value brew did not answer this time keeps the one read before, so a failed read never blanks the summary.
     static func merged(_ read: HomebrewSummary, keeping old: HomebrewSummary?) -> HomebrewSummary {
         HomebrewSummary(executable: read.executable, version: read.version ?? old?.version, prefix: read.prefix ?? old?.prefix,
                         cachePath: read.cachePath ?? old?.cachePath, lastUpdate: read.lastUpdate ?? old?.lastUpdate)
-    }
-
-    /// The greedy choice changes what counts as outdated.
-    func greedyChanged() async {
-        guard let client, let inventory else { return }
-        do {
-            let outdated = try await client.outdated(greedy: greedy)
-            self.inventory = HomebrewInventory(packages: inventory.packages, outdated: outdated, services: inventory.services)
-        } catch {
-            notice = Notice(text: error.localizedDescription, tone: .warning)
-        }
     }
 
     private func measureCache(_ path: String?) {
@@ -238,14 +309,17 @@ final class HomebrewModel {
 
     /// Installed packages of the chosen kind that match the search and filter, for the Installed section.
     var visiblePackages: [HomebrewPackage] {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        let kind = kind, filter = requestFilter
+        let query = installedSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The request filter is offered for formulae only; casks are always installed by name.
+        let kind = kind, filter = kind == .formula ? requestFilter : .all
+        let leafNames = filter == .leaves ? Set(inventory?.leaves.map(\.name) ?? []) : []
         return (inventory?.packages ?? []).filter { package in
             guard package.kind == kind else { return false }
             switch filter {
             case .all: break
             case .requested: guard package.installedOnRequest else { return false }
             case .dependencies: guard package.isDependency else { return false }
+            case .leaves: guard leafNames.contains(package.name) else { return false }
             }
             guard !query.isEmpty else { return true }
             return package.name.localizedStandardContains(query) || package.title.localizedStandardContains(query)
@@ -262,6 +336,10 @@ final class HomebrewModel {
             notice = Notice(text: String(localized: "Önce süren işlem bitmeli: \(run?.title ?? "")"), tone: .warning)
             return
         }
+        guard !autoUpdater.running else {
+            notice = Notice(text: String(localized: "Otomatik güncelleme sürüyor; bitince yeniden dene."), tone: .warning)
+            return
+        }
         let command = operation.commandLine(brew: client.executable)
         run = Run(operation: operation, title: title(of: operation), command: command, state: .running)
         log.reset()
@@ -269,10 +347,12 @@ final class HomebrewModel {
         clearPreviews()
         busy(true)
         let sink = log.sink
+        let log = log
+        let prompt = passwords?.begin(title: run?.title ?? command) { log.text }
         runTask = Task { [weak self] in
-            let state: Run.State
+            var state: Run.State
             do {
-                try await client.perform(operation, label: command, onOutput: sink)
+                try await client.perform(operation, label: command, environment: prompt?.environment ?? [:], onOutput: sink)
                 state = .succeeded
             } catch let error as HomebrewCommandError {
                 state = Self.state(for: error)
@@ -280,6 +360,8 @@ final class HomebrewModel {
                 state = .failed(error.localizedDescription)
             }
             guard let self else { return }
+            // A Cancel in the password prompt ends the step as the person asked, whatever sudo printed after it.
+            if let prompt, self.passwords?.end(prompt.run) == true, state != .succeeded { state = .cancelled }
             self.finish(state, operation: operation)
             // A stopped change may have done part of its work. The reads run in a task of their own: this one is
             // cancelled, and brew started from it would be stopped at once.
@@ -292,7 +374,6 @@ final class HomebrewModel {
         busy(false)
         runTask = nil
         run?.state = state
-        if case .failed(let message) = state { notice = Notice(text: message, tone: .warning) }
         if case .uninstall = operation { removal = nil }
     }
 
@@ -304,6 +385,11 @@ final class HomebrewModel {
         default: .failed(error.localizedDescription)
         }
     }
+
+    #if DEBUG
+    /// The helper request a test's scripted sudo makes, answered as the app's port would.
+    func answerForTests(_ request: HomebrewAskpass.Request) async -> String? { await passwords?.answer(request) }
+    #endif
 
     /// Asks brew to stop: SIGINT, then SIGTERM if it does not.
     func cancelRun() { runTask?.cancel() }
@@ -323,7 +409,12 @@ final class HomebrewModel {
     /// At quit: brew gets SIGINT now, not after MacPocket is gone.
     func stopForQuit() { runTask?.cancel() }
 
-    func upgradeAll() { perform(.upgradeAll(greedy: greedy)) }
+    /// Upgrades what the Updates list shows, pinned packages left out.
+    func upgradeAll() {
+        let ids = inventory?.upgradable.map(\.id) ?? []
+        guard !ids.isEmpty else { return }
+        perform(.upgradeAll(ids))
+    }
 
     // MARK: Removal
 
@@ -403,19 +494,16 @@ final class HomebrewModel {
         notice = Notice(text: confirmation, tone: .success)
     }
 
-    /// Opens the command in Terminal through a private script that holds only the command; the password is typed
-    /// there, never into MacPocket.
-    func openInTerminal(_ command: String) {
-        do {
-            let folder = FileManager.default.homeDirectoryForCurrentUser.appending(path: PocketIdentity.supportPathInHome)
-                .appending(path: "Homebrew")
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            let script = folder.appending(path: "homebrew-step.command")
-            try HomebrewTerminalHandOff.script(command: command).write(to: script, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
-            guard NSWorkspace.shared.open(script) else { throw CocoaError(.fileReadUnknown) }
-        } catch {
-            notice = Notice(text: String(localized: "Terminal açılamadı; komutu kopyalayıp kendin çalıştır."), tone: .warning)
+    /// `xcode-select --install`: macOS shows its own installer for the command line tools and asks there.
+    func installCommandLineTools() async {
+        let result = try? await BoundedProcess.run("/usr/bin/xcode-select", ["--install"], timeout: 30)
+        let said = ((result?.output ?? "") + (result?.errorOutput ?? "")).lowercased()
+        notice = if result?.status == 0 {
+            Notice(text: String(localized: "macOS’un kurulum penceresi açıldı; komut satırı araçlarını oradan kur."), tone: .success)
+        } else if said.contains("already installed") {
+            Notice(text: String(localized: "Komut satırı araçları zaten kurulu."), tone: .neutral)
+        } else {
+            Notice(text: String(localized: "Komut satırı araçlarının kurulumu açılamadı."), tone: .warning)
         }
     }
 
@@ -426,10 +514,26 @@ final class HomebrewModel {
 
     // MARK: Text
 
+    /// A doctor repair in words, before it runs.
+    func repairText(_ operation: HomebrewOperation) -> String {
+        switch operation {
+        case .reinstall(let id): String(localized: "\(id.name) yeniden kurularak onarılabilir.")
+        case .install(let id): String(localized: "Eksik olan \(id.name) kurulabilir.")
+        default: title(of: operation)
+        }
+    }
+
     func title(of operation: HomebrewOperation) -> String {
         switch operation {
         case .upgrade(let id): String(localized: "\(id.name) güncelleniyor")
         case .upgradeAll: String(localized: "Tüm paketler güncelleniyor")
+        case .install(let id): String(localized: "\(id.name) kuruluyor")
+        case .reinstall(let id): String(localized: "\(id.name) yeniden kuruluyor")
+        case .tap(let name): String(localized: "\(name) deposu ekleniyor")
+        case .untap(let name): String(localized: "\(name) deposu kaldırılıyor")
+        case .analytics(true): String(localized: "Homebrew analizleri açılıyor")
+        case .analytics(false): String(localized: "Homebrew analizleri kapatılıyor")
+        case .link(let names): String(localized: "\(names.formatted(.list(type: .and))) bağlanıyor")
         case .uninstall(let id): String(localized: "\(id.name) kaldırılıyor")
         case .pin(let id): String(localized: "\(id.name) sabitleniyor")
         case .unpin(let id): String(localized: "\(id.name) sabitlemesi kaldırılıyor")

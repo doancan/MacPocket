@@ -1,4 +1,5 @@
 import AppKit
+import ScreenCaptureKit
 import SwiftUI
 import XCTest
 
@@ -75,5 +76,55 @@ enum PageRenderHarness {
             try png.write(to: file)
             return file
         }
+    }
+
+    /// Like `render`, but through the window server, as the screen shows the window: the only way to draw what
+    /// `cacheDisplay` leaves out, such as an inspector's vibrant material. The window is placed far off every
+    /// display and needs no screen recording permission (MacPocket captures only its own windows).
+    @discardableResult
+    static func capture<Content: View>(_ content: @autoclosure () -> Content, name: String, into directory: URL,
+                                       variants: [Variant]) async throws -> [URL] {
+        var files: [URL] = []
+        for variant in variants {
+            let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: variant.width, height: variant.height),
+                                  styleMask: [.titled], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: variant.dark ? .darkAqua : .aqua)
+            window.contentView = NSHostingView(rootView: content()
+                .frame(width: variant.width, height: variant.height, alignment: .topLeading)
+                .background(Color(nsColor: .windowBackgroundColor)))
+            window.orderFrontRegardless()
+            defer { window.orderOut(nil) }
+            try await Task.sleep(for: .milliseconds(600))
+            window.display()
+            let shareable = try await SCShareableContent.currentProcess
+            let target = try XCTUnwrap(shareable.windows.first { Int($0.windowID) == window.windowNumber })
+            let configuration = SCStreamConfiguration()
+            // The window's frame includes its title bar; the capture is cropped to the content below.
+            configuration.sourceRect = CGRect(x: 0, y: target.frame.height - variant.height, width: variant.width, height: variant.height)
+            configuration.width = Int(variant.width * (variant.scale ?? window.backingScaleFactor))
+            configuration.height = Int(variant.height * (variant.scale ?? window.backingScaleFactor))
+            configuration.showsCursor = false
+            configuration.ignoreShadowsSingleWindow = true
+            guard let image = try? await captureImage(SCContentFilter(desktopIndependentWindow: target), configuration) else {
+                // No capture while the screen is locked: drawn without the window server instead (inspectors lose
+                // their material there).
+                files += try render(content(), name: name, into: directory, variants: [variant])
+                continue
+            }
+            let png = try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+            let file = directory.appendingPathComponent("\(name)-\(variant.name).png")
+            try png.write(to: file)
+            files.append(file)
+        }
+        return files
+    }
+
+    /// The window server now and then refuses a capture while it is busy; a second try a moment later succeeds.
+    private static func captureImage(_ filter: SCContentFilter, _ configuration: SCStreamConfiguration) async throws -> CGImage {
+        for _ in 1..<3 {
+            if let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration) { return image }
+            try await Task.sleep(for: .seconds(1))
+        }
+        return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
     }
 }
