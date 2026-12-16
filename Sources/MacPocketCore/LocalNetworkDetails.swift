@@ -46,10 +46,6 @@ public struct OUIDatabase: Sendable {
     /// Lines of "001B21<TAB>Intel Corporate"; longer prefixes refine shorter ones.
     public init(tsv: String) { self.init(vendors: Self.table(tsv: tsv)) }
 
-    /// MACLookup's downloadable JSON includes private placeholders and CID assignments, which cannot identify
-    /// hardware.
-    public init(macLookupJSON data: Data) throws { self.init(vendors: try Self.table(macLookupJSON: data)) }
-
     static func table(tsv: String) -> [String: String] {
         var table: [String: String] = [:]
         table.reserveCapacity(60_000)
@@ -60,32 +56,14 @@ public struct OUIDatabase: Sendable {
         return table
     }
 
-    static func table(macLookupJSON data: Data) throws -> [String: String] {
-        struct Entry: Decodable {
-            let macPrefix: String
-            let vendorName: String
-            let `private`: Bool
-            let blockType: String
-        }
-        var table: [String: String] = [:]
-        for entry in try JSONDecoder().decode([Entry].self, from: data) where !entry.private {
-            let hex = entry.macPrefix.replacingOccurrences(of: ":", with: "").uppercased()
-            let length = ["MA-L": 6, "MA-M": 7, "MA-S": 9, "IAB": 9][entry.blockType]
-            let name = entry.vendorName.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard hex.count == length, hex.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) }),
-                  !name.isEmpty else { continue }
-            table[hex] = name
-        }
-        return table
-    }
-
     /// The IEEE table refined by MACLookup, whose entry wins where both name a prefix; nil when neither loaded.
     static func merging(ieee: [String: String]?, macLookup: [String: String]?) -> OUIDatabase? {
         guard ieee != nil || macLookup != nil else { return nil }
         return OUIDatabase(vendors: (ieee ?? [:]).merging(macLookup ?? [:]) { _, newer in newer })
     }
 
-    /// The table shipped in the app bundle (`oui.tsv.lzfse`), or nil when it's missing.
+    /// The tables shipped in the app bundle (`oui.tsv.lzfse` and `maclookup.tsv.lzfse`, which
+    /// `scripts/data/update-maclookup.sh` converts from MACLookup's JSON download), or nil when both are missing.
     public static func bundled(in bundle: Bundle = .main) -> OUIDatabase? {
         func read(_ name: String) -> Data? {
             guard let url = bundle.url(forResource: name, withExtension: "lzfse"),
@@ -93,7 +71,7 @@ public struct OUIDatabase: Sendable {
             return try? (compressed as NSData).decompressed(using: .lzfse) as Data
         }
         let ieee = read("oui.tsv").map { table(tsv: String(decoding: $0, as: UTF8.self)) }
-        let macLookup = read("maclookup.json").flatMap { try? table(macLookupJSON: $0) }
+        let macLookup = read("maclookup.tsv").map { table(tsv: String(decoding: $0, as: UTF8.self)) }
         return merging(ieee: ieee, macLookup: macLookup)
     }
 
