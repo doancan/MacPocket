@@ -6,7 +6,7 @@ Two workflows guard `main`; a third builds releases ([Releasing](releasing.md)).
 
 | Job | What it runs |
 | --- | --- |
-| **Changes** | Decides whether the pull request touches anything the build reads (`scripts/ci/needs-build.sh`) |
+| **Changes** | Decides whether the pull request touches anything the build reads (`scripts/ci/needs-build.sh`). A `chore/release-*` pull request that changes only what `prepare.sh` changes (the two version keys of `Resources/Info.plist`, the changelogs, deleted fragments, `site/`) skips the build too (`scripts/ci/release-bump-only.py`): the push to `main` that merges it runs everything, and the release gate checks that run |
 | **App tests** | `make verify-app`; on `main` also `make verify-app-one-thread`, the Swift Testing suites on a single pool thread ([Testing](testing.md#what-runs-by-default)) |
 | **Packages and localizations** | `make verify-localizations` (translations, installer strings, the site, and the self-tests of the repository's scripts), then `make verify-packages`. The second runs even when the first failed |
 | **Release build cache** | Only on `main`: the release configuration build, see [Build cache](#build-cache) |

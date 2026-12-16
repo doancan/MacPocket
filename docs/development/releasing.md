@@ -15,10 +15,11 @@ Releases are produced by `.github/workflows/release.yml` when a `v*` tag is push
    [Changelog format](#changelog-format), if `CHANGELOG.tr.md` does not [mirror](#turkish-release-notes)
    `CHANGELOG.md`, if the version is not newer than the current one, if the tag exists, or if the working tree is
    dirty. It never commits, pushes or tags.
-2. On a `chore/release-<version>` branch run `make verify`, read the new section (entries come in fragment name
-   order; move the ones What's New should lead with to the top of their section, in both files), commit everything
-   including the deleted fragments as `chore(release): <version>`, open a pull request and merge it once CI is
-   green.
+2. On a `chore/release-<version>` branch read the new section (entries come in fragment name order; move the ones
+   What's New should lead with to the top of their section, in both files), commit everything including the deleted
+   fragments as `chore(release): <version>`, open a pull request and merge it once CI is green. Every change in it
+   was already tested on `main`, and CI on the pull request skips the build when nothing else changed
+   ([CI](ci.md)); `make verify` locally is not needed.
 3. Pull `main` and wait for the **CI** check on the merge commit to pass. A merge that lands after it cancels that
    run ([Superseded runs](ci.md#superseded-runs)); re-run it, or release from the newer commit.
 4. Tag the commit: `git tag -a v<version> -m "MacPocket <version>" && git push origin v<version>`.
