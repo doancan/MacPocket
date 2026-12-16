@@ -323,7 +323,12 @@ final class HomebrewModel {
     /// At quit: brew gets SIGINT now, not after MacPocket is gone.
     func stopForQuit() { runTask?.cancel() }
 
-    func upgradeAll() { perform(.upgradeAll(greedy: greedy)) }
+    /// Upgrades what the Updates list shows, pinned packages left out.
+    func upgradeAll() {
+        let ids = inventory?.upgradable.map(\.id) ?? []
+        guard !ids.isEmpty else { return }
+        perform(.upgradeAll(ids))
+    }
 
     // MARK: Removal
 

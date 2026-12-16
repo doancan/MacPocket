@@ -259,10 +259,9 @@ final class OutputLog: @unchecked Sendable {
     @Test func operationArgumentsNeverForce() {
         let node = HomebrewPackageID(kind: .formula, name: "node")
         let editor = HomebrewPackageID(kind: .cask, name: "example-editor")
-        #expect(HomebrewOperation.uninstall(node).arguments == ["uninstall", "--formula", "node"])
-        #expect(HomebrewOperation.upgrade(editor).arguments == ["upgrade", "--cask", "example-editor"])
-        #expect(HomebrewOperation.upgradeAll(greedy: true).arguments == ["upgrade", "--greedy"])
-        #expect(HomebrewOperation.pin(editor).arguments == ["pin", "--cask", "example-editor"])
+        #expect(HomebrewOperation.uninstall(node).steps == [["uninstall", "--formula", "node"]])
+        #expect(HomebrewOperation.upgrade(editor).steps == [["upgrade", "--cask", "example-editor"]])
+        #expect(HomebrewOperation.pin(editor).steps == [["pin", "--cask", "example-editor"]])
         #expect(HomebrewOperation.upgrade(node).timeout == 30 * 60)
         let root = HomebrewService(name: "dnsmasq", status: .started, user: "root", file: nil, exitCode: 0)
         #expect(HomebrewOperation.service(.stop, root).commandLine(brew: "/opt/homebrew/bin/brew") == "sudo /opt/homebrew/bin/brew services stop dnsmasq")
@@ -349,6 +348,28 @@ final class OutputLog: @unchecked Sendable {
         try await client(fake).perform(.uninstall(.init(kind: .formula, name: "actionlint")), label: "x", onOutput: log.append)
         #expect(fake.changeCalls == [["uninstall", "--formula", "actionlint"]])
         #expect(log.text.hasPrefix("$ /opt/homebrew/bin/brew uninstall --formula actionlint\n"))
+    }
+
+    /// A bare `brew upgrade` decides for itself (self-updating casks, `HOMEBREW_UPGRADE_GREEDY`); Upgrade All names
+    /// exactly what the list showed, formulae and casks in one run each.
+    @Test func upgradeAllNamesExactlyTheListedPackages() async throws {
+        let fake = FakeBrew()
+        let log = OutputLog()
+        let ids = [HomebrewPackageID(kind: .formula, name: "node"), .init(kind: .cask, name: "example-editor"), .init(kind: .formula, name: "owner/tap/tool")]
+        try await client(fake).perform(.upgradeAll(ids), label: "x", onOutput: log.append)
+        #expect(fake.changeCalls == [["upgrade", "--formula", "node", "owner/tap/tool"], ["upgrade", "--cask", "example-editor"]])
+        #expect(log.text.contains("$ /opt/homebrew/bin/brew upgrade --cask example-editor\n"))
+        #expect(HomebrewOperation.upgradeAll(ids).commandLine(brew: "/opt/homebrew/bin/brew")
+            == "/opt/homebrew/bin/brew upgrade --formula node owner/tap/tool && /opt/homebrew/bin/brew upgrade --cask example-editor")
+    }
+
+    @Test func aPasswordInTheCaskStepHandsOverThatStep() async {
+        let fake = FakeBrew()
+        fake.changeReply = .init(status: 1, output: HomebrewFixtures.sudoFailure)
+        let ids = [HomebrewPackageID(kind: .formula, name: "node"), .init(kind: .cask, name: "example-driver")]
+        await #expect(throws: HomebrewCommandError.needsPassword(command: "/opt/homebrew/bin/brew upgrade --formula node")) {
+            try await client(fake).perform(.upgradeAll(ids), label: "x", onOutput: { _ in })
+        }
     }
 
     @Test func aPasswordPromptBecomesAHandOff() async {

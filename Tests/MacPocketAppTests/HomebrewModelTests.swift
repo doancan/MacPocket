@@ -161,6 +161,14 @@ final class HomebrewModelTests: XCTestCase {
         XCTAssertEqual(brew.changes, [["update"]])
     }
 
+    func testUpgradeAllUpgradesTheListedPackages() async throws {
+        let model = makeModel()
+        await model.load()
+        model.upgradeAll()
+        try await waitUntilIdle(model)
+        XCTAssertEqual(brew.changes, [["upgrade", "--formula", "node"], ["upgrade", "--cask", "example-editor"]])
+    }
+
     func testAPasswordStepIsHandedOff() async throws {
         let model = makeModel()
         await model.load()
@@ -207,7 +215,7 @@ final class HomebrewModelTests: XCTestCase {
         await model.load()
         await model.previewCleanup()
         XCTAssertEqual(model.cleanupPreview?.items.count, 1)
-        model.perform(.upgradeAll(greedy: false))
+        model.upgradeAll()
         XCTAssertNil(model.cleanupPreview, "the list a cleanup confirms is never older than the last change")
         try await waitUntilIdle(model)
     }

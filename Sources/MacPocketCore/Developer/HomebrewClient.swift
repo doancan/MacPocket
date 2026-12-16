@@ -68,8 +68,9 @@ public enum HomebrewOperation: Equatable, Sendable {
     public enum ServiceAction: String, Sendable { case start, stop, restart }
 
     case upgrade(HomebrewPackageID)
-    /// Everything outdated except pinned packages; brew skips pinned ones itself.
-    case upgradeAll(greedy: Bool)
+    /// The packages the Updates list showed, by name: a bare `brew upgrade` would decide for itself what is outdated
+    /// (self-updating casks, `HOMEBREW_UPGRADE_GREEDY` in a `brew.env`). Pinned packages are never passed.
+    case upgradeAll([HomebrewPackageID])
     case uninstall(HomebrewPackageID)
     case pin(HomebrewPackageID)
     case unpin(HomebrewPackageID)
@@ -80,11 +81,21 @@ public enum HomebrewOperation: Equatable, Sendable {
     /// Run after `brew autoremove -n` was shown and confirmed.
     case autoremove
 
-    /// brew's arguments.
-    public var arguments: [String] {
+    /// brew's arguments, one list per brew run. Only Upgrade All has two: `--formula` and `--cask` cannot share one.
+    public var steps: [[String]] {
+        if case .upgradeAll(let ids) = self {
+            return HomebrewPackageKind.allCases.compactMap { kind in
+                let names = ids.filter { $0.kind == kind }.map(\.name)
+                return names.isEmpty ? nil : ["upgrade", kind.flag] + names
+            }
+        }
+        return [arguments]
+    }
+
+    private var arguments: [String] {
         switch self {
         case .upgrade(let id): ["upgrade", id.kind.flag, id.name]
-        case .upgradeAll(let greedy): greedy ? ["upgrade", "--greedy"] : ["upgrade"]
+        case .upgradeAll: []
         // Never `--ignore-dependencies` or `--force`: brew refuses to break dependents, and so does MacPocket.
         case .uninstall(let id): ["uninstall", id.kind.flag, id.name]
         case .pin(let id): ["pin", id.kind.flag, id.name]
@@ -110,8 +121,9 @@ public enum HomebrewOperation: Equatable, Sendable {
     var names: [String] {
         switch self {
         case .upgrade(let id), .uninstall(let id), .pin(let id), .unpin(let id): [id.name]
+        case .upgradeAll(let ids): ids.map(\.name)
         case .service(_, let service): [service.name]
-        case .upgradeAll, .update, .cleanup, .autoremove: []
+        case .update, .cleanup, .autoremove: []
         }
     }
 
@@ -128,9 +140,13 @@ public enum HomebrewOperation: Equatable, Sendable {
 
     /// The command as a person types it, with the full path to brew; also the hand-off when a password is needed.
     public func commandLine(brew: String) -> String {
-        let command = ([HomebrewTerminalHandOff.quoted(brew)] + arguments).joined(separator: " ")
+        let command = steps.map { Self.commandLine(brew: brew, arguments: $0) }.joined(separator: " && ")
         if case .service(_, let service) = self, service.runsAsRoot { return "sudo " + command }
         return command
+    }
+
+    static func commandLine(brew: String, arguments: [String]) -> String {
+        ([HomebrewTerminalHandOff.quoted(brew)] + arguments).joined(separator: " ")
     }
 }
 
@@ -354,9 +370,18 @@ public struct HomebrewClient: Sendable {
             let dependents = try await dependents(of: id)
             guard dependents.isEmpty else { throw .hasDependents(dependents) }
         }
-        onOutput("$ " + command + "\n")
-        let result = try await runner.change(operation.arguments, timeout: operation.timeout, onOutput: onOutput)
-        if let error = HomebrewOutputClassifier.error(status: result.status, output: result.output, command: command) { throw error }
+        // Every step runs even when one before it failed (as brew goes on past one failing package); a stop, the
+        // time limit, a lock or a password ends the run. The first failure is reported, with its own command.
+        var firstFailure: HomebrewCommandError?
+        for arguments in operation.steps {
+            let stepCommand = operation.steps.count == 1 ? command : HomebrewOperation.commandLine(brew: executable, arguments: arguments)
+            onOutput("$ " + stepCommand + "\n")
+            let result = try await runner.change(arguments, timeout: operation.timeout, onOutput: onOutput)
+            guard let error = HomebrewOutputClassifier.error(status: result.status, output: result.output, command: stepCommand) else { continue }
+            guard case .failed = error else { throw error }
+            firstFailure = firstFailure ?? error
+        }
+        if let firstFailure { throw firstFailure }
     }
 
     // MARK: Helpers
