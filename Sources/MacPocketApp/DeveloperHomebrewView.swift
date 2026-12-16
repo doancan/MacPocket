@@ -333,7 +333,7 @@ private struct HomebrewSummaryCard: View {
     }
 
     private var healthText: String {
-        guard let record = model.lastDoctor else { return String(localized: "Henüz denetlenmedi") }
+        guard let record = model.lastDoctor else { return String(localized: "Doctor henüz çalışmadı") }
         let when = record.date.formatted(.relative(presentation: .named).locale(pocketLocale))
         return record.warningCount == 0 ? String(localized: "Sorun yok · \(when)") : String(localized: "\(record.warningCount) uyarı · \(when)")
     }
@@ -361,9 +361,9 @@ private struct HomebrewMaintenanceCard: View {
                 Button("Güncelle") { model.perform(.update) }.disabled(running)
             }
             Divider()
-            row("Denetle", detail: "brew doctor ile kurulumdaki sorunları arar.") {
-                if model.doctorRunning { ProgressView().controlSize(.small).accessibilityLabel("Denetleniyor") }
-                Button("Denetle") { Task { await model.runDoctor() } }.disabled(model.doctorRunning)
+            row("Doctor", detail: "Kurulumdaki sorunları brew doctor ile arar.") {
+                if model.doctorRunning { ProgressView().controlSize(.small).accessibilityLabel("Doctor çalışıyor") }
+                Button("Doctor’ı Çalıştır") { Task { await model.runDoctor() } }.disabled(model.doctorRunning)
             }
             if let report = model.doctorReport { doctor(report) }
             Divider()

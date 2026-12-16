@@ -6861,7 +6861,6 @@
 "Buna bağlı olanlar" = "Depended on by";
 "Cask" = "Casks";
 "Cask’ler (%lld)" = "Casks (%lld)";
-"Denetleniyor" = "Checking";
 "Devre dışı" = "Disabled";
 "Durdu" = "Stopped";
 "Eski sürümleri ve indirilen dosyaları siler. Önce neyin silineceği gösterilir (brew cleanup)." = "Deletes old versions and downloaded files. What would be deleted is shown first (brew cleanup).";
@@ -6926,7 +6925,11 @@
 "Yeniden Denetle" = "Check Again";
 "Yönetici parolası gerekiyor" = "Administrator password needed";
 "Zamanlanmış" = "Scheduled";
-"brew doctor ile kurulumdaki sorunları arar." = "Looks for problems in the installation with brew doctor.";
+"Kurulumdaki sorunları brew doctor ile arar." = "Looks for problems in the installation with brew doctor.";
+"Doctor" = "Doctor";
+"Doctor’ı Çalıştır" = "Run Doctor";
+"Doctor çalışıyor" = "Doctor is running";
+"Doctor henüz çalışmadı" = "Doctor hasn’t run yet";
 "brew’e durmasını söyler (Ctrl-C gibi); durmazsa sonlandırır." = "Asks brew to stop (like Ctrl-C); ends it if it does not.";
 "root olarak çalışır; değiştirmek sudo ister." = "Runs as root; changing it needs sudo.";
 "Çalışan servis" = "Running services";
