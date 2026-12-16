@@ -8,7 +8,7 @@ source of truth for behavior is the code and its tests; this page is the map.
 Settings › Modules switches 26 modules on and off, grouped by category, each with its summary, the permissions it
 uses and whether it runs in the background. A module that is off disappears from the whole app (sidebar, Tools hub,
 search, command bar, Overview, Stats Bar, main menu) and is not loaded: its shortcuts are unregistered and its
-services are not created, or are stopped and give back their memory. Links, App Intents and deep links to it open
+services are not created, or are stopped and give back their memory. Links and App Intents to it open
 Settings › Modules with the module highlighted. Presets switch many at once and can be undone in one step: Her Şey
 (everything), Temel (monitoring, clipboard and files, windows and Dock) and Geliştirici (Temel plus developer,
 network and AI). Overview, System monitor, Power, Disk, Applications, the Stats Bar and Settings are always on

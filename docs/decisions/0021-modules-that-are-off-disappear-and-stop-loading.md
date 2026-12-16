@@ -31,7 +31,7 @@ and whether it runs in the background. These live in MacPocketCore (`ModuleCatal
 
 **Off means gone.** Each page, tool, catalog entry, search item, command bar entry and Stats Bar item names its
 owning modules (`PocketModuleOwnership.swift`). `ModuleVisibility` keeps an item while any owner is on (Fare has two
-modules) and an item with no owner always. Lists filter through it; a link, an App Intent, a deep link or
+modules) and an item with no owner always. Lists filter through it; a link inside the app, an App Intent or
 `--open-tool` to an item whose owners are all off opens Settings › Modules with the module highlighted instead. When
 the page on screen loses its module, the window goes to Overview. `DisabledModuleView` stays only as a fallback for
 a page that is reached in another way.
