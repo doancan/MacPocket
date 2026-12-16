@@ -6921,3 +6921,40 @@
 "İndirme önbelleği" = "Download cache";
 "İstediklerin" = "Requested";
 "İstediklerin: adıyla kurduğun formüller. Bağımlılıklar: başka bir paket için kurulanlar." = "Requested: formulae you installed by name. Dependencies: those installed for another package.";
+/* Audio Output: microphone mute */
+"%@ sessize alınamadı; mikrofon açık" = "Couldn’t mute %@; the microphone is on";
+"%@ sessize alındı" = "%@ muted";
+"%@ yeniden açık" = "%@ is on again";
+"Aygıtın sessize alma denetimi yoksa giriş sesi sıfırlanır. Modülü kapatınca, MacPocket’tan çıkınca ya da beklenmedik bir kapanmadan sonra mikrofon eski haline döner." = "If the device has no mute control, its input volume is set to zero. The microphone returns to how it was when you turn the module off, quit MacPocket or after an unexpected quit.";
+"Mikrofon açık." = "The microphone is on.";
+"Mikrofon kısayolu" = "Microphone shortcut";
+"Mikrofon sessizde" = "Microphone muted";
+"Mikrofon sessizde, açmak için tıkla" = "Microphone muted, click to unmute";
+"Mikrofon sessizde. Açmak için tıkla." = "Microphone muted. Click to unmute.";
+"Mikrofon sessize alındı." = "The microphone is muted.";
+"Mikrofonu Aç" = "Unmute Microphone";
+"Mikrofonu Aç / Kapat" = "Mute or Unmute Microphone";
+"Ses girişi bulunamadı" = "No audio input found";
+"Ses Çıkışı modülü kapalı. Ayarlar › Modüller’den açabilirsin." = "The Audio Output module is off. You can turn it on in Settings › Modules.";
+"Sessizde" = "Muted";
+"Sessizdeyken menü çubuğunda göster" = "Show in the menu bar while muted";
+"Sessize Al" = "Mute";
+"Sessize al / aç" = "Mute / unmute";
+"Varsayılan mikrofonu sessize alır ya da yeniden açar. MacPocket kapanınca mikrofon eski haline döner." = "Mutes or unmutes the default microphone. When MacPocket quits, the microphone returns to how it was.";
+"%@ zaten sessizde" = "%@ is already muted";
+"Mikrofon zaten sessizde; MacPocket onu açmaz." = "The microphone is already muted; MacPocket doesn’t unmute it.";
+"Mikrofon sessize alınamadı; mikrofon açık." = "Couldn’t mute the microphone; it is on.";
+"Mikrofon henüz eski haline dönmedi; MacPocket yeniden deneyecek" = "The microphone isn’t back to how it was yet; MacPocket will try again";
+
+/* Audio Output: Apple Music opening by itself */
+"Apple Music kendiliğinden açıldı; kapatıldı" = "Apple Music opened by itself and was quit";
+"Apple Music kendiliğinden açılınca kapat" = "Quit Apple Music when it opens by itself";
+"Oynat tuşu, kulaklık ya da Bluetooth aygıtı Apple Music’i açtığında hemen kapatılır. Dock, Spotlight veya Finder’dan açtığın Apple Music’e dokunulmaz." = "When the play key, headphones or a Bluetooth device open Apple Music, it is quit right away. Apple Music you open from the Dock, Spotlight or Finder is left alone.";
+
+/* Close Protection: quit when the last window closes */
+"Eklenemedi: %@. Finder, MacPocket ve yalnız menü çubuğunda ya da arka planda çalışan uygulamalar kapatılmaz." = "Not added: %@. Finder, MacPocket and apps that run only in the menu bar or in the background are never quit.";
+"Henüz uygulama eklenmedi." = "No apps added yet.";
+"Kapatma davranışı" = "Close Behavior";
+"Listedeki bir uygulamanın son penceresini kapattığında uygulama da kapanır; kaydedilmemiş bir belge varsa uygulama önce sorar. Küçültülmüş pencereler ve başka masaüstlerindeki pencereler de sayılır." = "When you close the last window of an app in the list, the app quits too; if a document is unsaved, the app asks first. Minimized windows and windows on other desktops count.";
+"Pencerelerin kapandığını görmek için." = "To see when windows close.";
+"Son penceresi kapanınca uygulamadan çık" = "Quit apps when their last window closes";

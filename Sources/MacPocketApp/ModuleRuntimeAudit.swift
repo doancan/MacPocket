@@ -279,6 +279,7 @@ enum ModuleRuntimeAudit {
             "trackpadStream": TrackpadContactStream.shared.diagnosticResources,
             "pointerDevices": PointerDeviceMonitor.shared.diagnosticResources,
             "audioOutput": AudioOutputService.shared.moduleDiagnosticResources,
+            "microphone": MicrophoneMuteService.shared.moduleDiagnosticResources,
             "mixer": VolumeMixerService.shared.moduleDiagnosticResources,
             "recorder": ScreenRecorderService.shared.moduleDiagnosticResources
         ]

@@ -21,6 +21,7 @@ final class PocketModuleRuntime: ObservableObject {
         NightModeService.recoverAfterCrashIfDisabled()
         // Before any module applies pointer settings: put back what a crashed or killed run left changed.
         MousePointerService.recoverAfterCrash()
+        MicrophoneMuteService.recoverAfterCrash()
         // Closures defer all singleton access until the module is started.
         lifecycle = ModuleLifecycle(bindings: [
             .windowSwitcher: .init(start: { WindowSwitcherHotkeyController.shared.start() }, stop: { WindowSwitcherHotkeyController.shared.stopForModule() }),
@@ -52,7 +53,9 @@ final class PocketModuleRuntime: ObservableObject {
             .audioOutput: .init(start: {
                 AudioOutputService.shared.start()
                 MonitorVolumeService.shared.start()
+                MicrophoneMuteService.shared.start()
             }, stop: {
+                MicrophoneMuteService.shared.stopForModule()
                 MonitorVolumeService.shared.stopForModule()
                 AudioOutputService.shared.stopForModule()
             }),

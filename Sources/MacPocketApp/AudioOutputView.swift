@@ -150,6 +150,7 @@ struct AudioOutputView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .pocketCard()
+                MicrophoneMuteCard()
                 Spacer(minLength: 0)
             }
         }
@@ -162,6 +163,45 @@ struct AudioOutputView: View {
         var cycle = service.settings.cycle.isEmpty ? service.devices.map(\.uid) : service.settings.cycle
         if include { if !cycle.contains(device.uid) { cycle.append(device.uid) } } else { cycle.removeAll { $0 == device.uid } }
         service.settings.cycle = Set(cycle) == Set(service.devices.map(\.uid)) ? [] : cycle
+    }
+}
+
+/// Ses Çıkışı › Mikrofon: mute the default input from here, a shortcut or Shortcuts.
+private struct MicrophoneMuteCard: View {
+    @ObservedObject private var service = MicrophoneMuteService.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.m) {
+            PocketSectionHeader("Mikrofon", icon: "mic")
+            HStack(spacing: PocketSpacing.m) {
+                Image(systemName: service.muted ? "mic.slash.fill" : "mic")
+                    .frame(width: 24)
+                    .foregroundStyle(service.muted ? Color.orange : .secondary)
+                    .accessibilityHidden(true)
+                if let name = service.inputName {
+                    Text(name)
+                } else {
+                    Text("Ses girişi bulunamadı").foregroundStyle(.secondary)
+                }
+                if service.muted {
+                    PocketStatusBadge(text: "Sessizde", systemImage: "mic.slash.fill", tone: .warning)
+                }
+                Spacer()
+                Button(service.muted ? "Mikrofonu Aç" : "Sessize Al") { service.toggle() }
+                    .disabled(!service.moduleRunning || (service.inputName == nil && !service.muted))
+            }
+            LabeledContent("Sessize al / aç") {
+                KeyComboRecorder(combo: $service.settings.shortcut, allowsClearing: true, recording: { service.recordingShortcut = $0 },
+                                 accessibilityTitle: Text("Mikrofon kısayolu"))
+            }
+            Toggle("Sessizdeyken menü çubuğunda göster", isOn: $service.settings.showsMenuBarIndicator)
+            Text("Aygıtın sessize alma denetimi yoksa giriş sesi sıfırlanır. Modülü kapatınca, MacPocket’tan çıkınca ya da beklenmedik bir kapanmadan sonra mikrofon eski haline döner.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pocketCard()
     }
 }
 

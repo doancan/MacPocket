@@ -38,6 +38,7 @@ Set the variable for one run, for example `MACPOCKET_LIVE_SCAN=1 swift test --fi
 | `MACPOCKET_WEATHER_LIVE=1` | Acceptance test of the public weather API |
 | `MACPOCKET_TEST_TRACKPAD=1` | Switcher gesture tests that need a trackpad |
 | `MACPOCKET_TEST_POINTER_HID=1` | **Briefly changes** every connected mouse's pointer speed and acceleration, reads the values back and restores them |
+| `MACPOCKET_TEST_MICROPHONE=1` | **Briefly mutes** the default audio input (its mute control, or its input volume), reads it back and restores it |
 | `MACPOCKET_RENDER_DIR=<dir>` | Keep the images the Space Map render test draws, write the public site's images from made-up readings (`SiteScreenshotTests`, run per language by `scripts/site/render-images.sh`, see [Website](website.md)), and write images of pages (`PageRenderHarness`: four sizes and appearances, drawn off screen with this Mac's live readings) to review a page without touching a running window |
 | `MACPOCKET_MENUBAR_GALLERY=<dir>` | Write contact sheets of every menu bar option (`MACPOCKET_MENUBAR_GALLERY_SCALE` sets the scale) |
 | `MACPOCKET_SPARKLINE_BENCHMARK=1` | Keep the sparkline renderings and time the renderers |

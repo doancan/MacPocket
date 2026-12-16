@@ -72,9 +72,9 @@ final class SystemDataIntentsTests: XCTestCase {
     }
 
     func testTheShortcutsProviderOffersEveryAction() {
-        // Open page and diagnose connection, the two Sistem Verisi actions, then pausing trackpad gestures; the
-        // system allows at most ten.
-        XCTAssertEqual(SystemDataShortcuts.appShortcuts.count, 5)
+        // Open page and diagnose connection, the two Sistem Verisi actions, pausing trackpad gestures and the
+        // microphone mute; the system allows at most ten.
+        XCTAssertEqual(SystemDataShortcuts.appShortcuts.count, 6)
     }
 }
 
