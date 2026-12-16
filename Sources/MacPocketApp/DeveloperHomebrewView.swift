@@ -19,7 +19,7 @@ struct DeveloperHomebrewActions: View {
 }
 
 /// Geliştirici › Homebrew: what is installed, what can be upgraded, the services and the maintenance commands.
-/// One change runs at a time with its output on screen; a step that needs a password is handed to Terminal.
+/// One change runs at a time with its progress on screen; brew's output stays one click away.
 struct DeveloperHomebrewView: View {
     let model: HomebrewModel
 
@@ -37,27 +37,22 @@ struct DeveloperHomebrewView: View {
     @ViewBuilder private var content: some View {
         switch model.phase {
         case .idle, .loading:
-            HStack(spacing: PocketSpacing.s) {
-                ProgressView().controlSize(.small)
-                Text("Homebrew okunuyor…").foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
+            ProgressView("Homebrew okunuyor…")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .notInstalled:
-            HomebrewInstallCard(model: model)
+            HomebrewInstallGuide(model: model)
         case .failed(let message):
-            PocketEmptyState(title: "Homebrew okunamadı", systemImage: "exclamationmark.triangle") {
-                VStack(spacing: PocketSpacing.m) {
-                    Text(verbatim: message).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-                    Button("Yeniden Dene") { Task { await model.load() } }
-                }
+            ContentUnavailableView {
+                Label("Homebrew okunamadı", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(verbatim: message)
+            } actions: {
+                Button("Yeniden Dene") { Task { await model.load() } }
             }
         case .loaded:
-            VStack(alignment: .leading, spacing: PocketSpacing.m) {
+            VStack(alignment: .leading) {
                 if model.run != nil { HomebrewRunPanel(model: model, log: model.log) }
-                if let notice = model.notice {
-                    PocketMessage(notice.text, tone: notice.tone).dismissible { model.notice = nil }
-                }
+                if let notice = model.notice { HomebrewNoticeRow(notice: notice) { model.notice = nil } }
                 HomebrewSectionPicker(model: model)
                 switch model.section {
                 case .overview: HomebrewOverview(model: model)
@@ -72,34 +67,56 @@ struct DeveloperHomebrewView: View {
     }
 }
 
+/// A short message about the last action, with a way to close it.
+private struct HomebrewNoticeRow: View {
+    let notice: HomebrewModel.Notice
+    let dismiss: () -> Void
+
+    var body: some View {
+        GroupBox {
+            HStack {
+                Label {
+                    Text(verbatim: notice.text)
+                } icon: {
+                    Image(systemName: notice.tone.symbol).foregroundStyle(notice.tone.color)
+                }
+                Spacer()
+                Button("Kapat", systemImage: "xmark", action: dismiss)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Kapat")
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 // MARK: - Not installed
 
-private struct HomebrewInstallCard: View {
+/// Homebrew is installed with its own script in a terminal; MacPocket shows it and does not run it.
+private struct HomebrewInstallGuide: View {
     let model: HomebrewModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketEmptyState(title: "Homebrew kurulu değil", systemImage: "mug",
-                             detail: "/opt/homebrew, /usr/local ve PATH’te brew bulunamadı. Kurmak için resmî komutu Terminal’de çalıştır; MacPocket bu komutu çalıştırmaz.")
-            VStack(alignment: .leading, spacing: PocketSpacing.s) {
+        ContentUnavailableView {
+            Label("Homebrew kurulu değil", systemImage: "mug")
+        } description: {
+            Text("/opt/homebrew, /usr/local ve PATH’te brew bulunamadı. Homebrew kendi kurulum betiğiyle Terminal’de kurulur; MacPocket bu betiği çalıştırmaz.")
+        } actions: {
+            GroupBox {
                 Text(verbatim: HomebrewLocator.installCommand)
                     .font(.callout.monospaced())
                     .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(PocketSpacing.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous))
-                HStack {
-                    Button("Komutu Kopyala", systemImage: "doc.on.doc") {
-                        model.copy(HomebrewLocator.installCommand, confirmation: String(localized: "Komut kopyalandı. Terminal’e yapıştırıp çalıştır."))
-                    }
-                    .buttonStyle(.pocketPrimary)
-                    Button("Yeniden Denetle") { Task { await model.load() } }
-                    Spacer()
-                }
-                if let notice = model.notice { PocketMessage(notice.text, tone: notice.tone) }
             }
-            .pocketCard()
+            HStack {
+                Button("Komutu Kopyala", systemImage: "doc.on.doc") {
+                    model.copy(HomebrewLocator.installCommand, confirmation: String(localized: "Komut kopyalandı. Terminal’e yapıştırıp çalıştır."))
+                }
+                .buttonStyle(.borderedProminent)
+                Button("Yeniden Denetle") { Task { await model.load() } }
+            }
+            if let notice = model.notice { HomebrewNoticeRow(notice: notice) { model.notice = nil } }
         }
     }
 }
@@ -128,38 +145,47 @@ private struct HomebrewSectionPicker: View {
 
 // MARK: - Run
 
-/// The change running now or the last one: its output, a way to stop it, and what to do when it needs the person.
+/// The change running now or the last one: what it is doing, how it ended in a sentence, and brew's own output
+/// under Ayrıntılar.
 private struct HomebrewRunPanel: View {
     let model: HomebrewModel
     let log: HomebrewLog
-    /// Open while brew works and after a failure; closed when there is nothing to read in it.
-    @State private var showsOutput = true
+    @State private var showsDetails = false
 
     var body: some View {
         if let run = model.run {
-            VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                HStack(spacing: PocketSpacing.m) {
-                    status(run)
-                    VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                        Text(verbatim: headline(run)).font(.callout.weight(.medium))
-                        Text(verbatim: run.command).font(.caption.monospaced()).foregroundStyle(.secondary)
-                            .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+            GroupBox {
+                VStack(alignment: .leading) {
+                    HStack(alignment: .firstTextBaseline) {
+                        status(run)
+                        VStack(alignment: .leading) {
+                            Text(verbatim: headline(run)).font(.headline)
+                            if let sentence = sentence(run) {
+                                Text(verbatim: sentence).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        Spacer()
+                        actions(run)
                     }
-                    Spacer(minLength: PocketSpacing.s)
-                    actions(run)
-                }
-                detail(run)
-                DisclosureGroup(isExpanded: $showsOutput) {
-                    HomebrewLogView(log: log)
-                } label: {
-                    Text("Çıktı").font(.caption.weight(.medium))
+                    DisclosureGroup("Ayrıntılar", isExpanded: $showsDetails) {
+                        VStack(alignment: .leading) {
+                            HStack {
+                                Text(verbatim: run.command).font(.callout.monospaced()).foregroundStyle(.secondary)
+                                    .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                                Spacer()
+                                Button("Komutu Kopyala") {
+                                    model.copy(run.command, confirmation: String(localized: "Komut kopyalandı."))
+                                }
+                                .controlSize(.small)
+                            }
+                            HomebrewLogView(log: log)
+                        }
+                    }
                 }
             }
-            .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
             .accessibilityElement(children: .contain)
-            .onAppear { showsOutput = Self.showsOutput(for: run.state) }
+            .onChange(of: run.id) { showsDetails = false }
             .onChange(of: run.state) { _, state in
-                showsOutput = Self.showsOutput(for: state)
                 guard state != .running else { return }
                 AccessibilityNotification.Announcement(headline(run, state: state)).post()
             }
@@ -171,14 +197,7 @@ private struct HomebrewRunPanel: View {
         case .running: ProgressView().controlSize(.small).accessibilityHidden(true)
         default:
             let tone = tone(of: run.state)
-            Image(systemName: tone.symbol).foregroundStyle(tone.color).font(.title3).accessibilityHidden(true)
-        }
-    }
-
-    private static func showsOutput(for state: HomebrewModel.Run.State) -> Bool {
-        switch state {
-        case .running, .failed: true
-        case .succeeded, .cancelled, .needsPassword, .locked: false
+            Image(systemName: tone.symbol).foregroundStyle(tone.color).accessibilityHidden(true)
         }
     }
 
@@ -203,14 +222,30 @@ private struct HomebrewRunPanel: View {
         }
     }
 
+    /// What happened, in words; brew's own lines stay under Ayrıntılar.
+    private func sentence(_ run: HomebrewModel.Run) -> String? {
+        switch run.state {
+        case .running, .succeeded: nil
+        case .cancelled: String(localized: "Yapılan adımlar yerinde kalır; listeler yeniden okundu.")
+        case .failed(let message): message
+        case .needsPassword:
+            if case .service = run.operation {
+                String(localized: "Sistem servisleri (root olarak çalışanlar) yalnız brew yönetici olarak çalıştırılınca değişir; MacPocket bunu yapmaz. Komut Ayrıntılar’da.")
+            } else {
+                String(localized: "Parola sorulamadı. Komut Ayrıntılar’da; Terminal’de çalıştırabilirsin.")
+            }
+        case .locked: String(localized: "Başka bir Homebrew işlemi sürüyor (bir Terminal penceresinde ya da başka bir uygulamada olabilir). O bitince yeniden dene.")
+        }
+    }
+
     @ViewBuilder private func actions(_ run: HomebrewModel.Run) -> some View {
         switch run.state {
         case .running:
             // No Escape shortcut: a stray key press must not stop a half-hour upgrade.
             Button("Durdur", role: .cancel) { model.cancelRun() }
                 .help("brew’e durmasını söyler (Ctrl-C gibi); durmazsa sonlandırır.")
-        case .locked:
-            Button("Yeniden Dene", systemImage: "arrow.clockwise") { model.retry() }
+        case .locked, .failed:
+            Button("Yeniden Dene") { model.retry() }
             closeButton
         default:
             closeButton
@@ -221,30 +256,7 @@ private struct HomebrewRunPanel: View {
         Button("Kapat", systemImage: "xmark") { model.dismissRun() }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
             .help("Kapat")
-    }
-
-    @ViewBuilder private func detail(_ run: HomebrewModel.Run) -> some View {
-        switch run.state {
-        case .needsPassword(let command):
-            VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                Text("Bu adım yönetici parolası istiyor. MacPocket sudo çalıştırmaz: komutu Terminal’de aç ya da kopyalayıp kendin çalıştır; parolayı Terminal sorar.")
-                    .font(.callout).fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Button("Terminal’de Aç", systemImage: "terminal") { model.openInTerminal(command) }
-                        .buttonStyle(.pocketPrimary)
-                    Button("Komutu Kopyala", systemImage: "doc.on.doc") {
-                        model.copy(command, confirmation: String(localized: "Komut kopyalandı. Terminal’e yapıştırıp çalıştır."))
-                    }
-                }
-            }
-        case .locked:
-            Text("Başka bir Homebrew işlemi sürüyor (bir Terminal penceresinde ya da başka bir uygulamada olabilir). O bitince yeniden dene.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        default:
-            EmptyView()
-        }
     }
 }
 
@@ -253,19 +265,16 @@ private struct HomebrewLogView: View {
     let log: HomebrewLog
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                Text(verbatim: log.text.isEmpty ? " " : log.text)
-                    .font(.caption.monospaced())
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(PocketSpacing.s)
-                Color.clear.frame(height: 1).id("end")
-            }
-            .frame(height: 160)
-            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous))
-            .onChange(of: log.revision) { proxy.scrollTo("end", anchor: .bottom) }
+        ScrollView {
+            Text(verbatim: log.text.isEmpty ? " " : log.text)
+                .font(.caption.monospaced())
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .defaultScrollAnchor(.bottom)
+        .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        // A quarter of the page: room to read, the section below still in view.
+        .containerRelativeFrame(.vertical) { height, _ in height / 4 }
         .accessibilityLabel("Homebrew çıktısı")
     }
 }

@@ -6846,7 +6846,6 @@
 "%@ servisi yeniden başlatılıyor" = "Restarting the %@ service";
 "%@ yeniden başlat" = "Restart %@";
 "%lld Paketi Kaldır" = "Remove %lld Packages";
-"/opt/homebrew, /usr/local ve PATH’te brew bulunamadı. Kurmak için resmî komutu Terminal’de çalıştır; MacPocket bu komutu çalıştırmaz." = "brew was not found in /opt/homebrew, /usr/local or PATH. To install it, run the official command in Terminal; MacPocket does not run it.";
 "Adıyla istendi" = "Requested by name";
 "Ana Sayfayı Aç" = "Open Homepage";
 "Artık hiçbir paketin ihtiyaç duymadığı bağımlılıkları kaldırır (brew autoremove)." = "Removes dependencies that no package needs any more (brew autoremove).";
@@ -6854,7 +6853,6 @@
 "Bağımlılık olarak" = "As a dependency";
 "Bağımlılıklar" = "Dependencies";
 "Başka bir Homebrew işlemi sürüyor (bir Terminal penceresinde ya da başka bir uygulamada olabilir). O bitince yeniden dene." = "Another Homebrew operation is running (perhaps in a Terminal window or another app). Try again when it finishes.";
-"Bu adım yönetici parolası istiyor. MacPocket sudo çalıştırmaz: komutu Terminal’de aç ya da kopyalayıp kendin çalıştır; parolayı Terminal sorar." = "This step needs an administrator password. MacPocket never runs sudo: open the command in Terminal or copy it and run it yourself; Terminal asks for the password.";
 "Bu paketi güncelle" = "Update this package";
 "Buna bağlı olanlar" = "Depended on by";
 "Cask" = "Casks";
@@ -6930,7 +6928,6 @@
 "Doctor henüz çalışmadı" = "Doctor hasn’t run yet";
 "brew’e durmasını söyler (Ctrl-C gibi); durmazsa sonlandırır." = "Asks brew to stop (like Ctrl-C); ends it if it does not.";
 "root olarak çalışır; değiştirmek sudo ister." = "Runs as root; changing it needs sudo.";
-"Çıktı" = "Output";
 "Önbelleği Finder’da Göster" = "Show Cache in Finder";
 "İndirme önbelleği" = "Download cache";
 "İstediklerin" = "Requested";
@@ -7333,3 +7330,9 @@
 "Bu adım yönetici parolası istiyor." = "This step needs an administrator password.";
 "Parola kabul edilmedi; adım yapılmadı." = "The password wasn’t accepted; the step wasn’t done.";
 "Bu adım yönetici izni istiyor; bu hesap yönetici değil." = "This step needs administrator permission, and this account isn’t an administrator.";
+
+"/opt/homebrew, /usr/local ve PATH’te brew bulunamadı. Homebrew kendi kurulum betiğiyle Terminal’de kurulur; MacPocket bu betiği çalıştırmaz." = "brew wasn’t found in /opt/homebrew, /usr/local or PATH. Homebrew installs with its own script in Terminal; MacPocket doesn’t run that script.";
+"Komut kopyalandı." = "Command copied.";
+"Yapılan adımlar yerinde kalır; listeler yeniden okundu." = "Steps already done stay done; the lists were read again.";
+"Sistem servisleri (root olarak çalışanlar) yalnız brew yönetici olarak çalıştırılınca değişir; MacPocket bunu yapmaz. Komut Ayrıntılar’da." = "System services (those running as root) change only when brew itself runs as an administrator; MacPocket doesn’t do that. The command is under Details.";
+"Parola sorulamadı. Komut Ayrıntılar’da; Terminal’de çalıştırabilirsin." = "The password couldn’t be asked for. The command is under Details; you can run it in Terminal.";

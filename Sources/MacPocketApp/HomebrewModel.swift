@@ -372,7 +372,6 @@ final class HomebrewModel {
         busy(false)
         runTask = nil
         run?.state = state
-        if case .failed(let message) = state { notice = Notice(text: message, tone: .warning) }
         if case .uninstall = operation { removal = nil }
     }
 

@@ -183,7 +183,7 @@ final class DeveloperRenderTests: XCTestCase {
         await model.search("node")
         model.showDetails(.init(kind: .formula, name: "wget"))
         while case .loading = model.lookup { try await Task.sleep(for: .milliseconds(20)) }
-        brew.changeReplies = [.init(status: 1, output: "sudo: a terminal is required to read the password\n", errorOutput: "")]
+        brew.changeReplies = [.init(status: 1, output: "==> Downloading example-editor 3.3.0\nError: Download failed on Cask 'example-editor' with message: The requested URL returned error: 404\n", errorOutput: "")]
         model.perform(.upgrade(.init(kind: .cask, name: "example-editor")))
         while model.isRunning || model.refreshing { try await Task.sleep(for: .milliseconds(20)) }
         let selection = Binding.constant(DeveloperTab.homebrew)
