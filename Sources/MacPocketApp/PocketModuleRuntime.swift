@@ -47,7 +47,13 @@ final class PocketModuleRuntime: ObservableObject {
             .screenGrab: .init(start: { ScreenGrabService.shared.start() }, stop: { ScreenGrabService.shared.stopForModule() }, canStop: { !ScreenGrabService.shared.busy }),
             .screenshot: .init(start: { ScreenshotService.shared.start() }, stop: { ScreenshotService.shared.stopForModule() }, canStop: { ScreenshotService.shared.canSuspendModule }),
             .bluetoothBattery: .init(start: { BluetoothBatteryService.shared.start() }, stop: { BluetoothBatteryService.shared.stopForModule() }),
-            .mouseButtons: .init(start: { MouseButtonService.shared.start() }, stop: { MouseButtonService.shared.stopForModule() }),
+            .mouseButtons: .init(start: {
+                MouseButtonService.shared.start()
+                MouseClickFilterService.shared.start()
+            }, stop: {
+                MouseClickFilterService.shared.stopForModule()
+                MouseButtonService.shared.stopForModule()
+            }),
             .mouseScroll: .init(start: {
                 MouseScrollService.shared.start()
                 MousePointerService.shared.start()

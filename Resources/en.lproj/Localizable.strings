@@ -5920,6 +5920,15 @@
 "Hızlı kaydır ×%lld" = "Fast scroll ×%lld";
 "Kaydırma" = "Scrolling";
 "Kaydırma ayarlarını kullan" = "Use scrolling settings";
+"Çift tıklama süzgeci" = "Double-click filter";
+"Bu oturumda süzülen tıklama: %lld" = "Clicks filtered this session: %lld";
+"Yıpranmış tuşun fazladan tıklamasını süz" = "Filter the extra clicks of a worn button";
+"Bir tuş bırakıldıktan hemen sonra gelen ikinci basışı ve bırakışını yok sayar; tek tıklama çift tıklamaya dönüşmez." = "Ignores a second press, and its release, that comes right after a button is released, so a single click doesn’t turn into a double click.";
+"Yalnız fareye uygulanır; trackpad tıklamaları ve uygulamaların gönderdiği tıklamalar etkilenmez. Hızlı çift tıklamaların kaçıyorsa süreyi kısalt." = "Applies to mice only; trackpad clicks and clicks sent by apps aren’t affected. If your fast double clicks get lost, shorten the time.";
+"Yan tuşlar" = "Side buttons";
+"Bu macOS sürümünde tıklamanın hangi aygıttan geldiği okunamıyor; süzgeç trackpad’e dokunmamak için çalışmıyor." = "This version of macOS doesn’t tell which device a click came from, so the filter stays off to leave the trackpad alone.";
+"Erişilebilirlik izni olmadan süzgeç çalışmaz." = "The filter doesn’t work without Accessibility permission.";
+"Hiçbir tuş seçili değil." = "No button is selected.";
 "Cihaza göre kaydırma yönü" = "Scroll direction per device";
 "macOS’e uy" = "Follow macOS";
 "Doğal" = "Natural";

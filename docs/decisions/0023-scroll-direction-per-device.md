@@ -66,6 +66,18 @@ the old way.
   fallback: without them, wheel events are still classified and turned around, continuous events are left alone,
   and WebKit's own values are not changed.
 
+### The double-click filter uses the same origin
+
+A worn mouse switch bounces: one press arrives as press, release, press, release within a few milliseconds, which
+apps read as a double click. The filter on Fare › Tuşlar (off by default) drops a press of a chosen button (left by
+default) that follows the same button's release within a window (70 ms by default, 30 to 200 ms), together with
+its release, so apps never see half a click; drags while such a press is held arrive as pointer movement. It acts
+only on events whose HID sender is a mouse (`MouseClickFilter`, `MouseClickFilterService`): trackpad clicks and
+taps, clicks posted by apps and MacPocket's own marked clicks always pass, and where the sender cannot be read the
+filter does not run at all. Its tap sits at the HID level on a thread of its own, ahead of every session tap, so
+button actions never run for a dropped press. macOS gives a press its click count before any tap sees it, so later
+presses of the same series are counted down by the dropped presses that moved the count on.
+
 ## Consequences
 
 - Nothing persists outside MacPocket: stopping the module, quitting or a crash removes the tap, and scrolling is
@@ -77,5 +89,7 @@ the old way.
 - Scrolling sent by remote desktop, accessibility or automation apps keeps macOS's direction.
 - A future macOS that drops field 137 or the HID functions degrades as described above; the tests build events in
   memory and check AppKit's reading of the reversed fields on every run.
-- Not verified without real hardware: the senders of real trackpad, Magic Mouse and wheel events (including
+- The double-click filter cannot save a drag from a bounce while the button is held: the release reaches apps
+  before the next press can show it was a bounce, and holding back every release would delay every click.
+- Not verified without real hardware: the click count after a filtered bounce, the HID-level tap with a real mouse, the senders of real trackpad, Magic Mouse and wheel events (including
   momentum events), and the feel of rubber-banding and momentum in Safari, Xcode and Finder after a reversal.
