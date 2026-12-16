@@ -30,6 +30,7 @@ struct MacPocketApplication: App {
         SwitcherCLIEntry.runIfRequested()
         // Must run before the ordinary app resolves localized strings. CLI clients do not migrate defaults.
         PocketDefaults.applyLanguageDefault()
+        PocketLaunch.ignoreSavedWindowsIfHidden()
     }
 
     var body: some Scene {
