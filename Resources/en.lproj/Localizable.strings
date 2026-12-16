@@ -6983,7 +6983,7 @@
 "Bir kısayol seç" = "Select a snippet";
 "Bir tetikleyici yaz; açık ve sorunsuz kısayollar burada hemen açılır. Bu alan panoya ve diğer uygulamalara dokunmaz." = "Type a trigger; snippets that are on and have no problems expand here right away. This field doesn’t touch the clipboard or other apps.";
 "Bu dosya MacPocket’in daha yeni bir sürümünden (biçim %lld)." = "This file is from a newer version of MacPocket (format %lld).";
-"Bu kısayol açık" = "This snippet is on";
+"Bu kısayolu genişlet" = "Expand this snippet";
 "Bu kısayol düzeltilene dek açılmaz" = "This snippet doesn’t expand until it’s fixed";
 "Bu kısayolun açılmayacağı uygulamalar (%lld)" = "Apps this snippet doesn’t expand in (%lld)";
 "Bu uygulamalarda hiçbir kısayol açılmaz. Parola yöneticileri her zaman hariçtir." = "No snippet expands in these apps. Password managers are always excluded.";
@@ -7021,7 +7021,6 @@
 "Panodaki metin" = "The text on the clipboard";
 "Seçili Kısayolu Sil" = "Delete Selected Snippet";
 "Seçili kısayolu sil" = "Delete the selected snippet";
-"Son kullanım %@" = "Last used %@";
 "Son kısayol açılmadı: Güvenli Giriş açıktı (bir parola alanı ya da terminalin güvenli klavye girişi)." = "The last snippet didn’t expand: Secure Input was on (a password field or a terminal’s secure keyboard entry).";
 "Son kısayol açılmadı: imleç bir parola alanındaydı." = "The last snippet didn’t expand: the caret was in a password field.";
 "Son kısayol açılmadı: pano kopyalanamadı. Panoda çok büyük ya da yalnız istenince üretilen bir içerik var." = "The last snippet didn’t expand: the clipboard couldn’t be copied. It holds content that is very large or only produced on request.";
@@ -7042,3 +7041,4 @@
 "Şimdiki saat, 24 saat biçiminde (17:05)" = "The current time, 24-hour (17:05)";
 "Kayıtlı metin kısayolları MacPocket’in daha yeni bir sürümünden; bu sürümde değiştirilemez." = "The saved text snippets are from a newer version of MacPocket and can’t be changed in this version.";
 "Panonun önceki içeriği geri yüklenemedi." = "Couldn’t put back what was on your clipboard.";
+"Son kullanım %@" = "Last used %@";

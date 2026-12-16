@@ -332,7 +332,7 @@ private struct TextSnippetEditor: View {
                 Toggle("Açık", isOn: $snippet.isEnabled)
                     .toggleStyle(.switch)
                     .controlSize(.small)
-                    .accessibilityLabel("Bu kısayol açık")
+                    .accessibilityLabel("Bu kısayolu genişlet")
             }
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: PocketSpacing.m, verticalSpacing: PocketSpacing.s) {
                 GridRow {
