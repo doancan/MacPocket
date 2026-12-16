@@ -6,62 +6,76 @@ import Network
 
 /// IEEE and MACLookup assignments ("OUI"): a hardware address prefix names its manufacturer. The tables ship
 /// inside the app, so lookups never leave the Mac.
+///
+/// About 59,000 prefixes name about 34,000 distinct manufacturers. They are kept as sorted integers and one
+/// buffer of distinct UTF-8 names, which takes under a quarter of the memory a `[String: String]` does.
 public struct OUIDatabase: Sendable {
-    /// Keyed by upper-case hex prefix: 6 digits (MA-L), 7 (MA-M) or 9 (MA-S and IAB).
-    private let vendors: [String: String]
+    /// Ascending; each is an upper-case hex prefix of 6 digits (MA-L), 7 (MA-M) or 9 (MA-S and IAB) packed by
+    /// `key(_:)`.
+    private let keys: [UInt64]
+    /// For each key, the index of its manufacturer's name.
+    private let nameIndices: [UInt32]
+    /// Where each distinct name starts in `nameBytes`, plus the end of the last one.
+    private let nameOffsets: [UInt32]
+    private let nameBytes: [UInt8]
 
-    public init(vendors: [String: String]) { self.vendors = vendors }
+    /// Keyed by upper-case hex prefix; other keys can never match an address and are left out.
+    public init(vendors: [String: String]) {
+        let sorted = vendors.compactMap { prefix, name in Self.key(prefix).map { (key: $0, name: name) } }
+            .sorted { $0.key < $1.key }
+        var indexByName: [String: UInt32] = [:]
+        var indices: [UInt32] = [], offsets: [UInt32] = [0], bytes: [UInt8] = []
+        indices.reserveCapacity(sorted.count)
+        for entry in sorted {
+            if let index = indexByName[entry.name] {
+                indices.append(index)
+                continue
+            }
+            let index = UInt32(offsets.count - 1)
+            indexByName[entry.name] = index
+            bytes.append(contentsOf: entry.name.utf8)
+            offsets.append(UInt32(bytes.count))
+            indices.append(index)
+        }
+        keys = sorted.map(\.key)
+        nameIndices = indices
+        nameOffsets = offsets
+        nameBytes = bytes
+    }
 
     /// Lines of "001B21<TAB>Intel Corporate"; longer prefixes refine shorter ones.
-    public init(tsv: String) {
+    public init(tsv: String) { self.init(vendors: Self.table(tsv: tsv)) }
+
+    static func table(tsv: String) -> [String: String] {
         var table: [String: String] = [:]
         table.reserveCapacity(60_000)
         for line in tsv.split(separator: "\n") {
             guard let tab = line.firstIndex(of: "\t") else { continue }
             table[String(line[..<tab])] = String(line[line.index(after: tab)...])
         }
-        vendors = table
+        return table
     }
 
-    /// MACLookup's downloadable JSON includes private placeholders and CID assignments, which cannot identify
-    /// hardware.
-    public init(macLookupJSON data: Data) throws {
-        struct Entry: Decodable {
-            let macPrefix: String
-            let vendorName: String
-            let `private`: Bool
-            let blockType: String
-        }
-        var table: [String: String] = [:]
-        for entry in try JSONDecoder().decode([Entry].self, from: data) where !entry.private {
-            let hex = entry.macPrefix.replacingOccurrences(of: ":", with: "").uppercased()
-            let length = ["MA-L": 6, "MA-M": 7, "MA-S": 9, "IAB": 9][entry.blockType]
-            let name = entry.vendorName.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard hex.count == length, hex.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) }),
-                  !name.isEmpty else { continue }
-            table[hex] = name
-        }
-        vendors = table
+    /// The IEEE table refined by MACLookup, whose entry wins where both name a prefix; nil when neither loaded.
+    static func merging(ieee: [String: String]?, macLookup: [String: String]?) -> OUIDatabase? {
+        guard ieee != nil || macLookup != nil else { return nil }
+        return OUIDatabase(vendors: (ieee ?? [:]).merging(macLookup ?? [:]) { _, newer in newer })
     }
 
-    func merging(_ supplement: OUIDatabase) -> OUIDatabase {
-        OUIDatabase(vendors: vendors.merging(supplement.vendors) { _, newer in newer })
-    }
-
-    /// The table shipped in the app bundle (`oui.tsv.lzfse`), or nil when it's missing.
+    /// The tables shipped in the app bundle (`oui.tsv.lzfse` and `maclookup.tsv.lzfse`, which
+    /// `scripts/data/update-maclookup.sh` converts from MACLookup's JSON download), or nil when both are missing.
     public static func bundled(in bundle: Bundle = .main) -> OUIDatabase? {
         func read(_ name: String) -> Data? {
             guard let url = bundle.url(forResource: name, withExtension: "lzfse"),
                   let compressed = try? Data(contentsOf: url) else { return nil }
             return try? (compressed as NSData).decompressed(using: .lzfse) as Data
         }
-        let ieee = read("oui.tsv").map { OUIDatabase(tsv: String(decoding: $0, as: UTF8.self)) }
-        let macLookup = read("maclookup.json").flatMap { try? OUIDatabase(macLookupJSON: $0) }
-        if let ieee, let macLookup { return ieee.merging(macLookup) }
-        return macLookup ?? ieee
+        let ieee = read("oui.tsv").map { table(tsv: String(decoding: $0, as: UTF8.self)) }
+        let macLookup = read("maclookup.tsv").map { table(tsv: String(decoding: $0, as: UTF8.self)) }
+        return merging(ieee: ieee, macLookup: macLookup)
     }
 
-    public var count: Int { vendors.count }
+    public var count: Int { keys.count }
 
     /// Nil for private (randomized) addresses, which carry no manufacturer.
     public func vendor(for mac: String?) -> String? {
@@ -69,9 +83,36 @@ public struct OUIDatabase: Sendable {
               !MACAddress.isMulticastOrBroadcast(mac) else { return nil }
         let hex = mac.replacingOccurrences(of: ":", with: "").uppercased()
         for length in [9, 7, 6] where hex.count >= length {
-            if let name = vendors[String(hex.prefix(length))] { return Self.tidy(name) }
+            if let key = Self.key(hex.prefix(length)), let name = name(for: key) { return Self.tidy(name) }
         }
         return nil
+    }
+
+    /// An upper-case hex prefix of 1–15 digits as its value shifted left four bits plus its digit count, so
+    /// "001B21" and "0001B21" stay distinct; nil for anything else.
+    static func key(_ prefix: some StringProtocol) -> UInt64? {
+        let digits = prefix.utf8
+        guard (1...15).contains(digits.count) else { return nil }
+        var value: UInt64 = 0
+        for digit in digits {
+            switch digit {
+            case 48...57: value = value << 4 | UInt64(digit - 48)
+            case 65...70: value = value << 4 | UInt64(digit - 55)
+            default: return nil
+            }
+        }
+        return value << 4 | UInt64(digits.count)
+    }
+
+    private func name(for key: UInt64) -> String? {
+        var low = 0, high = keys.count
+        while low < high {
+            let middle = (low + high) / 2
+            if keys[middle] < key { low = middle + 1 } else { high = middle }
+        }
+        guard low < keys.count, keys[low] == key else { return nil }
+        let index = Int(nameIndices[low])
+        return String(decoding: nameBytes[Int(nameOffsets[index])..<Int(nameOffsets[index + 1])], as: UTF8.self)
     }
 
     /// "Sony Interactive Entertainment Inc." → "Sony Interactive Entertainment".

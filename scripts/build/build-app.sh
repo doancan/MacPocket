@@ -75,7 +75,7 @@ for macpocket_resource_bundle in "$macpocket_binary_dir"/*.bundle; do
 done
 # Offline IEEE and MACLookup manufacturer databases (refresh: scripts/data/update-oui.sh and scripts/data/update-maclookup.sh).
 install -m 644 Resources/oui.tsv.lzfse "$macpocket_app_dir/Contents/Resources/oui.tsv.lzfse"
-install -m 644 Resources/maclookup.json.lzfse "$macpocket_app_dir/Contents/Resources/maclookup.json.lzfse"
+install -m 644 Resources/maclookup.tsv.lzfse "$macpocket_app_dir/Contents/Resources/maclookup.tsv.lzfse"
 for macpocket_lproj in Resources/*.lproj; do
     [ -d "$macpocket_lproj" ] || continue
     macpocket_lproj_dest="$macpocket_app_dir/Contents/Resources/$(basename "$macpocket_lproj")"

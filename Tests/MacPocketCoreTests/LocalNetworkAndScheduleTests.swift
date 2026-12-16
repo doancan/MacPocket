@@ -167,27 +167,16 @@ final class PowerScheduleTests: XCTestCase {
 }
 
 final class LocalNetworkDetailTests: XCTestCase {
-    func testMACLookupJSONFiltersPrivateAndCIDAndMergesWithIEEE() throws {
-        let json = #"""
-        [
-          {"macPrefix":"00:1B:21","vendorName":"New Vendor","private":false,"blockType":"MA-L"},
-          {"macPrefix":"00:1B:21:A","vendorName":"Specific Vendor","private":false,"blockType":"MA-M"},
-          {"macPrefix":"00:1B:21:AB:C","vendorName":"Device Vendor","private":false,"blockType":"MA-S"},
-          {"macPrefix":"00:1B:21:AB:C","vendorName":"","private":true,"blockType":""},
-          {"macPrefix":"00:1B:21:AB:D","vendorName":"Hidden","private":true,"blockType":"MA-S"},
-          {"macPrefix":"00:1B:21","vendorName":"CID Vendor","private":false,"blockType":"CID"},
-          {"macPrefix":"garbage","vendorName":"Invalid","private":false,"blockType":"MA-M"}
-        ]
-        """#
-        let database = try OUIDatabase(macLookupJSON: Data(json.utf8))
+    func testMACLookupTableRefinesAndOverridesIEEE() throws {
+        let macLookup = OUIDatabase.table(tsv: "001B21\tNew Vendor\n001B21A\tSpecific Vendor\n001B21ABC\tDevice Vendor\n")
+        let database = try XCTUnwrap(OUIDatabase.merging(ieee: nil, macLookup: macLookup))
         XCTAssertEqual(database.count, 3)
         XCTAssertEqual(database.vendor(for: "00:1b:21:ab:c0:00"), "Device Vendor")
         XCTAssertEqual(database.vendor(for: "00:1B:21:A0:00:00"), "Specific Vendor")
         XCTAssertEqual(database.vendor(for: "0:1b:21:0:0:0"), "New Vendor", "Normalize the full MAC before lookup")
         XCTAssertNil(database.vendor(for: "00:1B:21"), "A prefix is not a device MAC address")
-        XCTAssertThrowsError(try OUIDatabase(macLookupJSON: Data("invalid".utf8)))
-        let ieee = OUIDatabase(tsv: "001B21\tOlder Vendor\nC049EF\tEspressif Inc.\n")
-        let merged = ieee.merging(database)
+        let ieee = OUIDatabase.table(tsv: "001B21\tOlder Vendor\nC049EF\tEspressif Inc.\n")
+        let merged = try XCTUnwrap(OUIDatabase.merging(ieee: ieee, macLookup: macLookup))
         XCTAssertEqual(merged.vendor(for: "00:1B:21:00:00:01"), "New Vendor")
         XCTAssertEqual(merged.vendor(for: "C0:49:EF:00:00:01"), "Espressif", "Keep IEEE prefixes absent from MACLookup")
     }
@@ -195,8 +184,8 @@ final class LocalNetworkDetailTests: XCTestCase {
     func testBundledMACLookupSnapshotAndBundleLoading() throws {
         let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Resources")
-        let data = try (Data(contentsOf: resources.appendingPathComponent("maclookup.json.lzfse")) as NSData).decompressed(using: .lzfse) as Data
-        let database = try OUIDatabase(macLookupJSON: data)
+        let data = try (Data(contentsOf: resources.appendingPathComponent("maclookup.tsv.lzfse")) as NSData).decompressed(using: .lzfse) as Data
+        let database = OUIDatabase(tsv: String(decoding: data, as: UTF8.self))
         XCTAssertGreaterThan(database.count, 50_000)
         XCTAssertEqual(database.vendor(for: "00:00:0C:00:00:01"), "Cisco Systems")
         XCTAssertNil(database.vendor(for: "02:00:0C:00:00:01"), "Private MACs must not be attributed to a manufacturer")
@@ -204,13 +193,13 @@ final class LocalNetworkDetailTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("bundle")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
-        try FileManager.default.copyItem(at: resources.appendingPathComponent("maclookup.json.lzfse"),
-                                        to: directory.appendingPathComponent("maclookup.json.lzfse"))
+        try FileManager.default.copyItem(at: resources.appendingPathComponent("maclookup.tsv.lzfse"),
+                                        to: directory.appendingPathComponent("maclookup.tsv.lzfse"))
         try FileManager.default.copyItem(at: resources.appendingPathComponent("oui.tsv.lzfse"),
                                         to: directory.appendingPathComponent("oui.tsv.lzfse"))
         let bundle = try XCTUnwrap(Bundle(url: directory))
         XCTAssertEqual(OUIDatabase.bundled(in: bundle)?.vendor(for: "00:00:0C:00:00:01"), "Cisco Systems")
-        try Data("invalid".utf8).write(to: directory.appendingPathComponent("maclookup.json.lzfse"))
+        try Data("invalid".utf8).write(to: directory.appendingPathComponent("maclookup.tsv.lzfse"))
         XCTAssertEqual(OUIDatabase.bundled(in: bundle)?.vendor(for: "00:1B:21:00:00:01"), "Intel Corporate", "Corrupt supplement must fall back to IEEE")
     }
 
@@ -227,6 +216,20 @@ final class LocalNetworkDetailTests: XCTestCase {
         XCTAssertEqual(LANDeviceKind.infer(vendor: "Espressif"), .smartHome)
         XCTAssertEqual(LANDeviceKind.infer(vendor: "Seiko Epson"), .printer)
         XCTAssertNil(LANDeviceKind.infer(vendor: "Acme"))
+    }
+
+    func testManufacturerLookupKeepsPrefixLengthsApartAndSharesNames() {
+        let database = OUIDatabase(vendors: ["001B21": "Shared Vendor", "0001B21": "Other Vendor", "001B22": "Shared Vendor",
+                                             "001b23": "Lower-case Key", "XYZ123": "Not Hex", "": "Empty"])
+        XCTAssertEqual(database.count, 3, "Keys that can never match an address are left out")
+        XCTAssertEqual(database.vendor(for: "00:1B:21:00:00:01"), "Shared Vendor")
+        XCTAssertEqual(database.vendor(for: "00:1B:22:00:00:01"), "Shared Vendor")
+        XCTAssertEqual(database.vendor(for: "00:01:B2:10:00:01"), "Other Vendor", "A 7-digit prefix is not its 6-digit namesake")
+        XCTAssertNil(database.vendor(for: "00:1B:23:00:00:01"))
+        XCTAssertNil(database.vendor(for: "00:1B:20:00:00:01"))
+        XCTAssertNil(database.vendor(for: "FC:FF:FF:FF:FF:FF"), "Past the last key")
+        XCTAssertNil(OUIDatabase.merging(ieee: nil, macLookup: nil))
+        XCTAssertEqual(OUIDatabase(vendors: [:]).vendor(for: "00:1B:21:00:00:01"), nil)
     }
 
     func testBundledTableShipsWithTheRepository() throws {
