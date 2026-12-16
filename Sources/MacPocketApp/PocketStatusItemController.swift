@@ -170,7 +170,9 @@ final class PocketStatusItemController: NSObject {
             if let module = MenuBarModule(rawValue: key) {
                 let settings = MenuBarSharedThresholds.applied(module, preferences.displayedSettings(for: module))
                 let reading = MenuBarFormatter.reading(module, settings: settings, snapshot: snapshot,
-                                                       binaryUnits: preferences.binaryUnits, weather: WeatherService.shared.snapshot, aiUsage: AIUsageService.shared.menuBarReading,
+                                                       binaryUnits: preferences.binaryUnits, weather: WeatherService.shared.snapshot,
+                                                       // Only the AI Usage item reads it; building it formats every account.
+                                                       aiUsage: module == .aiUsage ? AIUsageService.shared.menuBarReading : nil,
                                                        external: MenuBarExternalReadings.reading(for: module, model: model, settings: settings))
                 var moduleKey = MenuBarRenderer.moduleKey(module, settings: settings, reading: reading, snapshot: snapshot, history: history)
                 // Colored items resolve their label color for the bar's appearance, so they re-render when it
@@ -188,7 +190,7 @@ final class PocketStatusItemController: NSObject {
             } else {
                 let readings = preferences.enabledModules.filter(\.isSystemMetric).map {
                     ($0, MenuBarFormatter.reading($0, settings: preferences.settings(for: $0), snapshot: snapshot,
-                                                  binaryUnits: preferences.binaryUnits, weather: WeatherService.shared.snapshot, aiUsage: AIUsageService.shared.menuBarReading))
+                                                  binaryUnits: preferences.binaryUnits, weather: WeatherService.shared.snapshot))
                 }
                 let reasons = MenuBarAttention.current(model: model).reasons
                 let state = MenuBarRenderer.groupedState(preferences: preferences, snapshot: snapshot, history: history,
