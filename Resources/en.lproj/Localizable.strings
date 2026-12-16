@@ -6908,7 +6908,6 @@
 "Servis yok" = "No services";
 "Servisler" = "Services";
 "Silinecek bir şey yok." = "There is nothing to delete.";
-"Sistem servisleri (root olarak çalışanlar) sudo ister; MacPocket onlar için komutu Terminal’e verir." = "System services (those running as root) need sudo; MacPocket hands their command to Terminal.";
 "Son güncelleme" = "Last update";
 "Son listeye göre güncellenecek paket yok. Yeni sürümleri görmek için Genel Bakış’tan Güncelle’yi çalıştır." = "No package needs an update according to the last list. To see new versions, run Update in Overview.";
 "Son sürüm" = "Latest version";
@@ -7344,3 +7343,4 @@
 "%@ sürümünden %@ sürümüne" = "from %1$@ to %2$@";
 "Başlamadı: önce süren işlem bitmeli (%@). Sonraki denetimde yeniden denenir." = "Didn’t start: the running change has to finish first (%@). It’s tried again at the next check.";
 "Başlamadı: Homebrew başka bir işlemle meşgul (bir Terminal penceresinde olabilir). Sonraki denetimde yeniden denenir." = "Didn’t start: Homebrew is busy with another process (maybe in a Terminal window). It’s tried again at the next check.";
+"Sistem servisleri (root olarak çalışanlar) yalnız brew yönetici olarak çalıştırılınca değişir; MacPocket bunu yapmaz, komutu kopyalamak için gösterir." = "System services (those running as root) change only when brew itself runs as an administrator; MacPocket doesn’t do that and shows the command to copy.";

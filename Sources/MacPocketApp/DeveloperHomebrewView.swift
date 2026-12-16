@@ -417,8 +417,11 @@ private struct HomebrewServicesSection: View {
             VStack(alignment: .leading) {
                 Table(services) {
                     TableColumn("Servis") { service in
-                        Label(service.name, systemImage: service.runsAsRoot ? "lock" : "gearshape.2")
-                            .help(service.runsAsRoot ? String(localized: "root olarak çalışır; değiştirmek sudo ister.") : "")
+                        if service.runsAsRoot {
+                            Label(service.name, systemImage: "lock").help("root olarak çalışır; değiştirmek sudo ister.")
+                        } else {
+                            Label(service.name, systemImage: "gearshape.2")
+                        }
                     }
                     TableColumn("Durum") { service in
                         HomebrewServiceStatus(service: service)
@@ -431,7 +434,7 @@ private struct HomebrewServicesSection: View {
                         HomebrewServiceActions(service: service, disabled: disabled) { model.perform(.service($0, service)) }
                     }
                 }
-                Text("Sistem servisleri (root olarak çalışanlar) sudo ister; MacPocket onlar için komutu Terminal’e verir.")
+                Text("Sistem servisleri (root olarak çalışanlar) yalnız brew yönetici olarak çalıştırılınca değişir; MacPocket bunu yapmaz, komutu kopyalamak için gösterir.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
