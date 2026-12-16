@@ -2,53 +2,68 @@ import AppKit
 import MacPocketCore
 import SwiftUI
 
-/// Geliştirici › Homebrew › Genel Bakış: the state of Homebrew at a glance, each tile with the one action it
-/// leads to, then the installation's facts and the maintenance commands.
+/// Geliştirici › Homebrew › Genel Bakış: the state of Homebrew at a glance, each row with the one action it leads to,
+/// then the installation's facts and the maintenance commands. A grouped form, as in System Settings.
 struct HomebrewOverview: View {
     let model: HomebrewModel
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                HomebrewStatusTiles(model: model, autoUpdater: model.autoUpdater)
-                HomebrewSummaryCard(model: model)
-                HomebrewMaintenanceCard(model: model)
+        Form {
+            HomebrewStatusSection(model: model, autoUpdater: model.autoUpdater)
+            HomebrewInstallationSection(model: model)
+            HomebrewMaintenanceSection(model: model)
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+    }
+}
+
+/// A form row's title with a secondary line under it, the way grouped forms show a subtitle.
+struct HomebrewRowLabel: View {
+    let title: LocalizedStringKey
+    var systemImage: String?
+    let detail: String
+
+    var body: some View {
+        if let systemImage {
+            Label {
+                Text(title)
+                Text(verbatim: detail)
+            } icon: {
+                Image(systemName: systemImage)
             }
-            .padding(.bottom, PocketSpacing.l)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Text(title)
+            Text(verbatim: detail)
         }
     }
 }
 
 // MARK: - Status
 
-private struct HomebrewStatusTiles: View {
+private struct HomebrewStatusSection: View {
     let model: HomebrewModel
     let autoUpdater: HomebrewAutoUpdater
 
     var body: some View {
-        let inventory = model.inventory
         let blocked = model.changesBlocked
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 168), spacing: PocketSpacing.m, alignment: .top)], alignment: .leading,
-                  spacing: PocketSpacing.m) {
-            updates(inventory, blocked: blocked)
+        Section("Durum") {
+            updates(blocked: blocked)
             doctor
             cleanup(blocked: blocked)
-            services(inventory)
+            services
             automatic
         }
     }
 
-    private func updates(_ inventory: HomebrewInventory?, blocked: Bool) -> some View {
-        let upgradable = inventory?.upgradable.count ?? 0
-        let pinned = (inventory?.outdated.count ?? 0) - upgradable
-        return HomebrewStatusTile(
-            title: "Güncellemeler", icon: "arrow.up.circle", tone: upgradable > 0 ? .accent : .success,
-            value: upgradable > 0 ? "\(upgradable)" : String(localized: "Güncel"),
-            detail: pinned > 0 ? String(localized: "Sabitlenmiş \(pinned) paket ayrıca bekliyor") : updateDetail) {
+    private func updates(blocked: Bool) -> some View {
+        let upgradable = model.inventory?.upgradable.count ?? 0
+        let pinned = (model.inventory?.outdated.count ?? 0) - upgradable
+        let detail = pinned > 0 ? String(localized: "Sabitlenmiş \(pinned) paket ayrıca bekliyor") : updateDetail
+        return LabeledContent {
+            Text(verbatim: upgradable > 0 ? "\(upgradable)" : String(localized: "Güncel")).monospacedDigit()
             if upgradable > 0 {
                 Button("Tümünü Güncelle") { model.upgradeAll() }
-                    .buttonStyle(.pocketPrimary)
                     .disabled(blocked)
                     .help("Listelenen paketleri günceller; sabitlenmişler hariç.")
             } else {
@@ -56,6 +71,8 @@ private struct HomebrewStatusTiles: View {
                     .disabled(blocked)
                     .help("Paket listelerini yeniler (brew update); yeni sürümler ondan sonra görünür.")
             }
+        } label: {
+            HomebrewRowLabel(title: "Güncellemeler", systemImage: "arrow.up.circle", detail: detail)
         }
     }
 
@@ -71,19 +88,17 @@ private struct HomebrewStatusTiles: View {
         case 0?: String(localized: "Sorun yok")
         case let count?: String(localized: "\(count) uyarı")
         }
-        let tone: PocketTone = switch record?.warningCount {
-        case nil: .neutral
-        case 0?: .success
-        default: .warning
-        }
         let detail = record.map { String(localized: "Doctor \($0.date.formatted(.relative(presentation: .named).locale(pocketLocale))) çalıştı") }
             ?? String(localized: "Doctor henüz çalışmadı")
-        return HomebrewStatusTile(title: "Doctor", icon: "stethoscope", tone: tone, value: value, detail: detail) {
+        return LabeledContent {
+            Text(verbatim: value)
             if model.doctorRunning {
                 ProgressView().controlSize(.small).accessibilityLabel("Doctor çalışıyor")
             } else {
                 Button("Doctor’ı Çalıştır") { Task { await model.runDoctor() } }
             }
+        } label: {
+            HomebrewRowLabel(title: "Doctor", systemImage: "stethoscope", detail: detail)
         }
     }
 
@@ -95,23 +110,28 @@ private struct HomebrewStatusTiles: View {
         case let preview? where preview.isEmpty: String(localized: "Silinecek eski sürüm ya da indirme yok")
         case let preview?: String(localized: "\(preview.items.count) eski sürüm ve indirme")
         }
-        return HomebrewStatusTile(title: "Temizlenebilir", icon: "trash", tone: .neutral, value: value, detail: detail) {
+        return LabeledContent {
+            Text(verbatim: value).monospacedDigit()
             Button("Önizle") { Task { await model.previewCleanup() } }
                 .disabled(blocked || model.previewing || preview?.isEmpty == true)
                 .help("brew cleanup -n ile neyin silineceğini gösterir; onaylamadan hiçbir şey silinmez.")
+        } label: {
+            HomebrewRowLabel(title: "Temizlenebilir", systemImage: "trash", detail: detail)
         }
     }
 
-    private func services(_ inventory: HomebrewInventory?) -> some View {
-        let all = inventory?.services ?? []
+    private var services: some View {
+        let all = model.inventory?.services ?? []
         let running = all.count(where: \.isRunning)
         let failing = all.count { $0.status == .error }
         let detail = failing > 0 ? String(localized: "\(failing) servis hata verdi")
             : all.isEmpty ? String(localized: "Kurulu paketlerin servisi yok") : String(localized: "Toplam \(all.count) servis")
-        return HomebrewStatusTile(title: "Servisler", icon: "gearshape.2", tone: failing > 0 ? .critical : running > 0 ? .success : .neutral,
-                                  value: "\(running)", detail: detail) {
+        return LabeledContent {
+            Text(verbatim: "\(running)").monospacedDigit()
             Button("Servisleri Göster") { model.section = .services }
                 .disabled(all.isEmpty)
+        } label: {
+            HomebrewRowLabel(title: "Çalışan servisler", systemImage: failing > 0 ? "exclamationmark.triangle" : "gearshape.2", detail: detail)
         }
     }
 
@@ -131,94 +151,57 @@ private struct HomebrewStatusTiles: View {
         } else {
             detail = String(localized: "Seçtiğin paketleri kendiliğinden günceller")
         }
-        let tone: PocketTone = (last?.failureCount ?? 0) > 0 ? .warning : settings.isActive ? .accent : .neutral
-        return HomebrewStatusTile(title: "Otomatik Güncelleme", icon: "arrow.triangle.2.circlepath", tone: tone, value: value, detail: detail) {
-            Button(settings.isActive ? "Ayarları Göster" : "Paket Seç") { model.section = .updates }
-        }
-    }
-}
-
-/// One fact about Homebrew with the action it leads to.
-private struct HomebrewStatusTile<Action: View>: View {
-    let title: LocalizedStringKey
-    let icon: String
-    let tone: PocketTone
-    let value: String
-    let detail: String
-    @ViewBuilder let action: Action
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-            Label { Text(title) } icon: { Image(systemName: icon).foregroundStyle(tone.color) }
-                .font(.callout.weight(.medium))
-                .foregroundStyle(.secondary)
+        return LabeledContent {
             Text(verbatim: value)
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(tone == .neutral ? Color.primary : tone.readableTextColor)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(verbatim: detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2, reservesSpace: true)
-            action
-                .controlSize(.small)
-                .padding(.top, PocketSpacing.xxs)
+            Button(settings.isActive ? "Ayarları Göster" : "Paket Seç") { model.section = .updates }
+        } label: {
+            HomebrewRowLabel(title: "Otomatik Güncelleme", systemImage: "arrow.triangle.2.circlepath", detail: detail)
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .pocketCard(padding: PocketSpacing.m, radius: PocketRadius.medium)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(title))
-        .accessibilityValue(Text(verbatim: "\(value). \(detail)"))
     }
 }
 
-// MARK: - Facts
+// MARK: - Installation
 
-private struct HomebrewSummaryCard: View {
+private struct HomebrewInstallationSection: View {
     let model: HomebrewModel
 
     var body: some View {
         let summary = model.summary
         let inventory = model.inventory
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Kurulum", icon: "mug") {
-                if let version = summary?.version { Text(verbatim: "Homebrew \(version)") }
-            }
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: PocketSpacing.l, verticalSpacing: PocketSpacing.s) {
-                GridRow {
-                    fact("Konum", value: summary?.prefix ?? "—", monospaced: true)
-                    fact("Son güncelleme", value: summary?.lastUpdate.map { $0.formatted(.relative(presentation: .named).locale(pocketLocale)) }
-                        ?? String(localized: "Bilinmiyor"))
-                }
-                GridRow {
-                    fact("Formül", value: "\(inventory?.formulaCount ?? 0)")
-                    fact("Cask", value: "\(inventory?.caskCount ?? 0)")
-                }
-                GridRow {
-                    fact("Bağımsız formül", value: "\(inventory?.leaves.count ?? 0)",
-                         help: "Başka hiçbir kurulu formülün ihtiyaç duymadığı formüller (brew leaves); artık kullanmadığın bir araç bunların arasındadır.")
-                    fact("İndirme önbelleği", value: cacheText)
-                }
-            }
-            HStack(spacing: PocketSpacing.s) {
-                if let cache = summary?.cachePath {
-                    Button("Önbelleği Finder’da Göster", systemImage: "folder") {
-                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: cache, isDirectory: true)])
-                    }
-                }
-                Button("Bağımsız Formülleri Göster", systemImage: "leaf") {
+        Section {
+            fact("Sürüm", summary?.version.map { "Homebrew \($0)" } ?? "—")
+            fact("Konum", summary?.prefix ?? "—")
+            fact("Son güncelleme", summary?.lastUpdate.map { $0.formatted(.relative(presentation: .named).locale(pocketLocale)) }
+                ?? String(localized: "Bilinmiyor"))
+            fact("Formül", "\(inventory?.formulaCount ?? 0)")
+            fact("Cask", "\(inventory?.caskCount ?? 0)")
+            LabeledContent {
+                Text(verbatim: "\(inventory?.leaves.count ?? 0)").monospacedDigit()
+                Button("Göster") {
                     model.kind = .formula
                     model.requestFilter = .leaves
                     model.section = .installed
                 }
-                .disabled((inventory?.leaves.isEmpty ?? true))
+                .disabled(inventory?.leaves.isEmpty ?? true)
+                .accessibilityLabel("Bağımsız Formülleri Göster")
+            } label: {
+                Text("Bağımsız formül")
+                Text("Başka hiçbir kurulu formülün ihtiyaç duymadığı formüller (brew leaves); artık kullanmadığın bir araç bunların arasındadır.")
             }
-            .controlSize(.small)
+            LabeledContent {
+                Text(verbatim: cacheText).monospacedDigit()
+                if let cache = summary?.cachePath {
+                    Button("Finder’da Göster") {
+                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: cache, isDirectory: true)])
+                    }
+                    .accessibilityLabel("Önbelleği Finder’da Göster")
+                }
+            } label: {
+                Text("İndirme önbelleği")
+            }
+        } header: {
+            Text("Kurulum")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pocketCard()
     }
 
     private var cacheText: String {
@@ -230,202 +213,166 @@ private struct HomebrewSummaryCard: View {
         }
     }
 
-    @ViewBuilder private func fact(_ title: LocalizedStringKey, value: String, monospaced: Bool = false, help: LocalizedStringKey? = nil) -> some View {
-        Text(title).font(.callout).foregroundStyle(.secondary)
-            .help(help.map { Text($0) } ?? Text(verbatim: ""))
-        Text(verbatim: value)
-            .font(monospaced ? .callout.monospaced() : .callout.weight(.medium))
-            .monospacedDigit()
-            .lineLimit(1).truncationMode(.middle)
-            .textSelection(.enabled)
-            .frame(minWidth: 120, alignment: .leading)
-            .accessibilityLabel(Text(title))
-            .accessibilityValue(Text(verbatim: value))
+    private func fact(_ title: LocalizedStringKey, _ value: String) -> some View {
+        LabeledContent(title) {
+            Text(verbatim: value).monospacedDigit().textSelection(.enabled)
+        }
     }
 }
 
 // MARK: - Maintenance
 
-private struct HomebrewMaintenanceCard: View {
+private struct HomebrewMaintenanceSection: View {
     let model: HomebrewModel
-    @State private var showsRawDoctor = false
 
     var body: some View {
         let blocked = model.changesBlocked
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Bakım", icon: "wrench.and.screwdriver")
-            row("Güncelle", detail: "Homebrew’u ve paket listelerini yeniler (brew update).") {
+        Section("Bakım") {
+            LabeledContent {
                 Button("Güncelle") { model.perform(.update) }.disabled(blocked)
+            } label: {
+                Text("Güncelle")
+                Text("Homebrew’u ve paket listelerini yeniler (brew update).")
             }
-            Divider()
-            row("Doctor", detail: "Kurulumdaki sorunları brew doctor ile arar; düzeltilebilenler için yolunu gösterir.") {
+            LabeledContent {
                 if model.doctorRunning { ProgressView().controlSize(.small).accessibilityLabel("Doctor çalışıyor") }
                 Button("Doctor’ı Çalıştır") { Task { await model.runDoctor() } }.disabled(model.doctorRunning)
+            } label: {
+                Text("Doctor")
+                Text("Kurulumdaki sorunları brew doctor ile arar; düzeltilebilenler için yolunu gösterir.")
             }
             if let report = model.doctorReport { doctor(report, blocked: blocked) }
-            Divider()
-            row("Temizlik", detail: "Eski sürümleri ve indirilen dosyaları siler. Önce neyin silineceği gösterilir (brew cleanup).") {
+            LabeledContent {
                 Button("Önizle") { Task { await model.previewCleanup() } }.disabled(blocked || model.previewing)
+            } label: {
+                Text("Temizlik")
+                Text("Eski sürümleri ve indirilen dosyaları siler. Önce neyin silineceği gösterilir (brew cleanup).")
             }
             if let preview = model.cleanupPreview { cleanup(preview, blocked: blocked) }
-            Divider()
-            row("Gereksiz bağımlılıklar", detail: "Artık hiçbir paketin ihtiyaç duymadığı bağımlılıkları kaldırır (brew autoremove).") {
+            LabeledContent {
                 Button("Önizle") { Task { await model.previewAutoremove() } }.disabled(blocked || model.previewing)
+            } label: {
+                Text("Gereksiz bağımlılıklar")
+                Text("Artık hiçbir paketin ihtiyaç duymadığı bağımlılıkları kaldırır (brew autoremove).")
             }
             if let names = model.autoremovePreview { autoremove(names, blocked: blocked) }
-            Divider()
-            row("Brewfile", detail: "Kurulu formül, cask ve depoları bir dosyaya yazar; başka bir Mac’te brew bundle ile aynısı kurulur.") {
+            LabeledContent {
                 if model.exportingBrewfile { ProgressView().controlSize(.small).accessibilityLabel("Brewfile hazırlanıyor") }
                 Button("Dışa Aktar…") { Task { await model.exportBrewfile() } }.disabled(model.exportingBrewfile)
+            } label: {
+                Text("Brewfile")
+                Text("Kurulu formül, cask ve depoları bir dosyaya yazar; başka bir Mac’te brew bundle ile aynısı kurulur.")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pocketCard()
-    }
-
-    private func row<Trailing: View>(_ title: LocalizedStringKey, detail: LocalizedStringKey,
-                                     @ViewBuilder trailing: () -> Trailing) -> some View {
-        HStack(spacing: PocketSpacing.m) {
-            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                Text(title).font(.body.weight(.medium))
-                Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: PocketSpacing.m)
-            trailing()
-        }
-        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder private func doctor(_ report: HomebrewDoctorReport, blocked: Bool) -> some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            if report.isHealthy {
-                PocketMessage("Homebrew sorun bulmadı.", tone: .success)
-            } else {
-                ForEach(report.warnings) { warning in
-                    HomebrewDoctorWarningView(warning: warning, model: model, blocked: blocked)
-                }
+        if report.isHealthy {
+            Label("Homebrew sorun bulmadı.", systemImage: "checkmark.circle")
+        } else {
+            ForEach(report.warnings) { warning in
+                HomebrewDoctorWarningRow(warning: warning, model: model, blocked: blocked)
             }
-            DisclosureGroup("Ham çıktı", isExpanded: $showsRawDoctor) {
-                ScrollView {
-                    Text(verbatim: report.raw).font(.caption.monospaced()).textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: 200)
-            }
-            .font(.caption)
         }
-        .padding(.leading, PocketSpacing.s)
+        DisclosureGroup("Ham çıktı") {
+            Text(verbatim: report.raw).font(.caption.monospaced()).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     @ViewBuilder private func cleanup(_ preview: HomebrewCleanupPreview, blocked: Bool) -> some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            if preview.isEmpty {
-                PocketMessage("Silinecek bir şey yok.", tone: .success).dismissible { model.dismissCleanupPreview() }
-            } else {
-                ForEach(preview.items) { item in
-                    HStack(spacing: PocketSpacing.s) {
-                        Text(verbatim: (item.path as NSString).abbreviatingWithTildeInPath)
-                            .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle).help(item.path)
-                        Spacer(minLength: PocketSpacing.s)
-                        if let size = item.sizeText { Text(verbatim: size).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                HStack {
-                    Button(role: .destructive) { model.perform(.cleanup) } label: {
-                        Text(preview.totalBytes.map { String(localized: "Temizle (\(pocketDiskBytes($0)))") } ?? String(localized: "Homebrew.cleanup.run", defaultValue: "Temizle"))
-                    }
-                    .buttonStyle(.pocketPrimary)
-                    .disabled(blocked)
-                    Button("Vazgeç") { model.dismissCleanupPreview() }
-                    Spacer()
+        if preview.isEmpty {
+            LabeledContent {
+                Button("Tamam") { model.dismissCleanupPreview() }
+            } label: {
+                Label("Silinecek bir şey yok.", systemImage: "checkmark.circle")
+            }
+        } else {
+            ForEach(preview.items) { item in
+                LabeledContent {
+                    if let size = item.sizeText { Text(verbatim: size).monospacedDigit() }
+                } label: {
+                    Text(verbatim: (item.path as NSString).abbreviatingWithTildeInPath)
+                        .font(.callout.monospaced()).lineLimit(1).truncationMode(.middle).help(item.path)
                 }
             }
+            HStack {
+                Spacer()
+                Button("Vazgeç") { model.dismissCleanupPreview() }
+                Button(role: .destructive) { model.perform(.cleanup) } label: {
+                    Text(preview.totalBytes.map { String(localized: "Temizle (\(pocketDiskBytes($0)))") }
+                         ?? String(localized: "Homebrew.cleanup.run", defaultValue: "Temizle"))
+                }
+                .disabled(blocked)
+            }
         }
-        .padding(.leading, PocketSpacing.s)
     }
 
     @ViewBuilder private func autoremove(_ names: [String], blocked: Bool) -> some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            if names.isEmpty {
-                PocketMessage("Kaldırılacak gereksiz bağımlılık yok.", tone: .success).dismissible { model.dismissAutoremovePreview() }
-            } else {
-                Text(verbatim: names.formatted(.list(type: .and))).font(.callout.monospaced()).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Button(role: .destructive) { model.perform(.autoremove) } label: { Text("\(names.count) Paketi Kaldır") }
-                        .buttonStyle(.pocketPrimary)
-                        .disabled(blocked)
-                    Button("Vazgeç") { model.dismissAutoremovePreview() }
-                    Spacer()
-                }
+        if names.isEmpty {
+            LabeledContent {
+                Button("Tamam") { model.dismissAutoremovePreview() }
+            } label: {
+                Label("Kaldırılacak gereksiz bağımlılık yok.", systemImage: "checkmark.circle")
+            }
+        } else {
+            Text(verbatim: names.formatted(.list(type: .and))).font(.callout.monospaced()).textSelection(.enabled)
+            HStack {
+                Spacer()
+                Button("Vazgeç") { model.dismissAutoremovePreview() }
+                Button(role: .destructive) { model.perform(.autoremove) } label: { Text("\(names.count) Paketi Kaldır") }
+                    .disabled(blocked)
             }
         }
-        .padding(.leading, PocketSpacing.s)
     }
 }
 
-/// One doctor warning with what can be done about it: kegs to link in MacPocket, commands to copy, and the safe ones
-/// to open in Terminal (where sudo asks for the password, never MacPocket).
-private struct HomebrewDoctorWarningView: View {
+/// One doctor warning with what can be done about it: kegs to link in MacPocket, commands to copy, and the known
+/// repairs to open in Terminal (where sudo asks for the password, never MacPocket).
+private struct HomebrewDoctorWarningRow: View {
     let warning: HomebrewDoctorReport.Warning
     let model: HomebrewModel
     let blocked: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-            Label { Text(verbatim: warning.title).font(.callout.weight(.medium)) } icon: {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        VStack(alignment: .leading) {
+            Label {
+                Text(verbatim: warning.title)
+                if !warning.detail.isEmpty {
+                    Text(verbatim: warning.detail).font(.caption.monospaced()).textSelection(.enabled)
+                }
+            } icon: {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
             }
-            .accessibilityElement(children: .combine)
-            if !warning.detail.isEmpty {
-                Text(verbatim: warning.detail).font(.caption.monospaced()).foregroundStyle(.secondary)
-                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, PocketSpacing.xl)
-            }
-            ForEach(warning.fixes) { fix in
-                fixRow(fix).padding(.leading, PocketSpacing.xl)
-            }
+            ForEach(warning.fixes) { fix in fixRow(fix) }
         }
     }
 
     @ViewBuilder private func fixRow(_ fix: HomebrewDoctorFix) -> some View {
         switch fix {
         case .link(let names):
-            HStack(spacing: PocketSpacing.s) {
-                Button {
-                    model.perform(.link(names))
-                } label: {
-                    Label("Bağla", systemImage: "link")
-                }
-                .buttonStyle(.pocketPrimary)
-                .controlSize(.small)
-                .disabled(blocked)
-                .accessibilityLabel(Text("\(names.formatted(.list(type: .and))) bağla"))
-                Text("brew link ile \(names.formatted(.list(type: .and)))").font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Text("brew link ile \(names.formatted(.list(type: .and)))").foregroundStyle(.secondary)
+                Spacer()
+                Button("Bağla") { model.perform(.link(names)) }
+                    .disabled(blocked)
+                    .accessibilityLabel(Text("\(names.formatted(.list(type: .and))) bağla"))
             }
         case .command(let command, let opensInTerminal):
-            HStack(spacing: PocketSpacing.s) {
-                Text(verbatim: command).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+            let runnable = HomebrewDoctorFix.terminalCommand(command, brew: model.brewPath ?? "brew")
+            HStack {
+                Text(verbatim: command).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                     .help(command)
-                Spacer(minLength: PocketSpacing.s)
+                Spacer()
+                Button("Kopyala") {
+                    model.copy(runnable, confirmation: String(localized: "Komut kopyalandı. Terminal’e yapıştırıp çalıştır."))
+                }
+                .accessibilityLabel(Text("Komutu kopyala"))
                 if opensInTerminal {
-                    Button("Terminal’de Aç", systemImage: "terminal") {
-                        model.openInTerminal(HomebrewDoctorFix.terminalCommand(command, brew: model.brewPath ?? "brew"))
-                    }
-                        .controlSize(.small)
+                    Button("Terminal’de Aç") { model.openInTerminal(runnable) }
                         .help("Komutu Terminal’de çalıştırır; parola gerekirse Terminal sorar.")
                 }
-                Button("Kopyala", systemImage: "doc.on.doc") {
-                    model.copy(HomebrewDoctorFix.terminalCommand(command, brew: model.brewPath ?? "brew"), confirmation: String(localized: "Komut kopyalandı. Terminal’e yapıştırıp çalıştır."))
-                }
-                .labelStyle(.iconOnly)
-                .controlSize(.small)
-                .help("Komutu kopyala")
-                .accessibilityLabel(Text("Komutu kopyala"))
             }
-            .padding(PocketSpacing.s)
-            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: PocketRadius.small, style: .continuous))
         }
     }
 }

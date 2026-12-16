@@ -6847,7 +6847,6 @@
 "%@ servisi yeniden başlatılıyor" = "Restarting the %@ service";
 "%@ yeniden başlat" = "Restart %@";
 "%lld Paketi Kaldır" = "Remove %lld Packages";
-"%lld uyarı · %@" = "%lld warnings · %@";
 "/opt/homebrew, /usr/local ve PATH’te brew bulunamadı. Kurmak için resmî komutu Terminal’de çalıştır; MacPocket bu komutu çalıştırmaz." = "brew was not found in /opt/homebrew, /usr/local or PATH. To install it, run the official command in Terminal; MacPocket does not run it.";
 "Adıyla istendi" = "Requested by name";
 "Ana Sayfayı Aç" = "Open Homepage";
@@ -6878,9 +6877,7 @@
 "Güncelle" = "Update";
 "Güncelleme" = "Updates";
 "Güncellemeler (%lld)" = "Updates (%lld)";
-"Güncellenebilir" = "Outdated";
 "Hata (%lld)" = "Error (%lld)";
-"Her şey güncel" = "Everything is up to date";
 "Homebrew başka bir işlemle meşgul" = "Homebrew is busy with another operation";
 "Homebrew bu paketi artık desteklemiyor; yerine başka bir paket kurmayı düşün." = "Homebrew no longer supports this package; consider installing a replacement.";
 "Homebrew bölümü" = "Homebrew section";
@@ -6909,7 +6906,6 @@
 "Paket ara…" = "Search packages…";
 "Paket ve dosyaları Homebrew ile kaldırılır. Geri getirmek için yeniden kurman gerekir; ayarların ve verilerin kalır." = "Homebrew removes the package and its files. To get it back you have to install it again; your settings and data stay.";
 "Sabitlemeyi Kaldır" = "Unpin";
-"Sabitlenmiş paketler güncellenmez." = "Pinned packages are not updated.";
 "Sabitlenmiş; güncellemek için önce sabitlemeyi kaldır." = "Pinned; unpin it first to update it.";
 "Servis başlatılamadı ya da hata ile çıktı. Ayrıntı için kayıt dosyasına bak." = "The service could not start or exited with an error. See its log file for details.";
 "Servis yok" = "No services";
@@ -6919,7 +6915,6 @@
 "Son güncelleme" = "Last update";
 "Son listeye göre güncellenecek paket yok. Yeni sürümleri görmek için Genel Bakış’tan Güncelle’yi çalıştır." = "No package needs an update according to the last list. To see new versions, run Update in Overview.";
 "Son sürüm" = "Latest version";
-"Sorun yok · %@" = "No problems · %@";
 "Tamamlanamadı" = "Did not complete";
 "Tamamlandı" = "Completed";
 "Temizle (%@)" = "Clean Up (%@)";
@@ -6930,19 +6925,16 @@
 "Yeniden Denetle" = "Check Again";
 "Yönetici parolası gerekiyor" = "Administrator password needed";
 "Zamanlanmış" = "Scheduled";
-"Kurulumdaki sorunları brew doctor ile arar." = "Looks for problems in the installation with brew doctor.";
 "Doctor" = "Doctor";
 "Doctor’ı Çalıştır" = "Run Doctor";
 "Doctor çalışıyor" = "Doctor is running";
 "Doctor henüz çalışmadı" = "Doctor hasn’t run yet";
 "brew’e durmasını söyler (Ctrl-C gibi); durmazsa sonlandırır." = "Asks brew to stop (like Ctrl-C); ends it if it does not.";
 "root olarak çalışır; değiştirmek sudo ister." = "Runs as root; changing it needs sudo.";
-"Çalışan servis" = "Running services";
 "Çıktı" = "Output";
 "Önbelleği Finder’da Göster" = "Show Cache in Finder";
 "İndirme önbelleği" = "Download cache";
 "İstediklerin" = "Requested";
-"İstediklerin: adıyla kurduğun formüller. Bağımlılıklar: başka bir paket için kurulanlar." = "Requested: formulae you installed by name. Dependencies: those installed for another package.";
 /* Audio Output: microphone mute */
 "%@ sessize alınamadı; mikrofon açık" = "Couldn’t mute %@; the microphone is on";
 "%@ sessize alındı" = "%@ muted";
@@ -7327,3 +7319,8 @@
 "“%@” aranıyor…" = "Searching for “%@”…";
 "Bu kopyada çalışmaz (geliştirme sürümü)" = "Doesn’t run in this copy (development build)";
 "Bu ayar %@ dosyasında; MacPocket o dosyayı değiştirmez." = "This setting is in %@; MacPocket doesn’t change that file.";
+"Seçili paketleri şimdi güncelle" = "Update the chosen packages now";
+"Bu bir paket adı olamaz" = "This can’t be a package name";
+"Arama yapılamadı" = "Couldn’t search";
+"Ana sayfa" = "Homepage";
+"Çalışan servisler" = "Running services";

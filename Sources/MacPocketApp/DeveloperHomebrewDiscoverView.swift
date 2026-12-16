@@ -2,8 +2,8 @@ import AppKit
 import MacPocketCore
 import SwiftUI
 
-/// Geliştirici › Homebrew › Keşfet: finds formulae and casks with `brew search`, shows what `brew info` says about
-/// the one chosen, and installs it by its exact name and kind.
+/// Geliştirici › Homebrew › Keşfet: finds formulae and casks with `brew search` in a table, shows what `brew info`
+/// says about the selected one in the inspector, and installs it by its exact name and kind.
 struct HomebrewDiscoverSection: View {
     @Bindable var model: HomebrewModel
     @FocusState private var searchFocused: Bool
@@ -12,23 +12,19 @@ struct HomebrewDiscoverSection: View {
     private static let typingPause: Duration = .milliseconds(350)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            HStack(spacing: PocketSpacing.m) {
+        VStack(alignment: .leading) {
+            HStack {
                 PocketSearchField("Formül ya da cask ara…", text: $model.discoverQuery, focus: $searchFocused)
-                    .frame(maxWidth: 320)
                     .onSubmit { Task { await model.search(model.discoverQuery) } }
                     .accessibilityLabel("Homebrew’da ara")
                 if case .searching = model.searchState {
                     ProgressView().controlSize(.small).accessibilityLabel("Aranıyor")
                 }
-                Spacer(minLength: 0)
             }
-            HStack(alignment: .top, spacing: PocketSpacing.m) {
-                results
-                    .frame(minWidth: 240, idealWidth: 300, maxWidth: 360, maxHeight: .infinity, alignment: .top)
-                HomebrewLookupPane(model: model)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            }
+            results
+        }
+        .inspector(isPresented: Binding(get: { model.lookup != nil }, set: { if !$0 { model.closeDetails() } })) {
+            HomebrewLookupPane(model: model)
         }
         .task(id: model.discoverQuery) {
             try? await Task.sleep(for: Self.typingPause)
@@ -41,194 +37,147 @@ struct HomebrewDiscoverSection: View {
     @ViewBuilder private var results: some View {
         switch model.searchState {
         case .idle:
-            PocketEmptyState(title: "Paket ara", systemImage: "magnifyingglass",
-                             detail: "Adın bir kısmını yaz; Homebrew’un paket listesinde arar. Liste son brew update’ten gelir.")
-                .pocketCard()
+            ContentUnavailableView("Paket ara", systemImage: "magnifyingglass",
+                                   description: Text("Adın bir kısmını yaz; Homebrew’un paket listesinde arar. Liste son brew update’ten gelir."))
         case .invalid:
-            PocketMessage("Yalnız harf, rakam ve + _ . @ / - kullan; ad boşluk ya da tire ile başlayamaz.", tone: .warning)
+            ContentUnavailableView("Bu bir paket adı olamaz", systemImage: "character.cursor.ibeam",
+                                   description: Text("Yalnız harf, rakam ve + _ . @ / - kullan; ad boşluk ya da tire ile başlayamaz."))
         case .searching(let query):
-            PocketProgressRow(message: String(localized: "“\(query)” aranıyor…"))
+            ProgressView(String(localized: "“\(query)” aranıyor…")).frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message):
-            VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                PocketMessage(message, tone: .warning)
+            ContentUnavailableView {
+                Label("Arama yapılamadı", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(verbatim: message)
+            } actions: {
                 Button("Yeniden Dene") { Task { await model.search(model.discoverQuery) } }
             }
         case .results(let found) where found.isEmpty:
-            PocketEmptyState(title: "Sonuç yok", systemImage: "questionmark.circle",
-                             detail: "Başka bir ad dene. Yeni eklenen paketler için önce Genel Bakış’tan Homebrew’u güncelle.")
-                .pocketCard()
+            ContentUnavailableView("Sonuç yok", systemImage: "questionmark.circle",
+                                   description: Text("Başka bir ad dene. Yeni eklenen paketler için önce Genel Bakış’tan Homebrew’u güncelle."))
         case .results(let found):
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    group("Formüller", found.formulae)
-                    group("Cask’ler", found.casks)
-                    if found.truncated {
-                        Text("Her türden ilk \(HomebrewSearchResults.limit) sonuç gösteriliyor; aramayı daralt.")
-                            .font(.caption).foregroundStyle(.secondary)
-                            .padding(PocketSpacing.m)
-                    }
-                }
-            }
-            .pocketCard(padding: 0)
-        }
-    }
-
-    @ViewBuilder private func group(_ title: LocalizedStringKey, _ items: [HomebrewSearchResult]) -> some View {
-        if !items.isEmpty {
-            Section {
-                ForEach(items) { item in
-                    HomebrewSearchRow(item: item, installed: model.isInstalled(item.id), selected: model.lookup?.id == item.id) {
-                        model.showDetails(item.id)
-                    }
-                }
-            } header: {
-                HStack {
-                    Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(verbatim: "\(items.count)").font(.caption).foregroundStyle(.tertiary).monospacedDigit()
-                    Spacer()
-                }
-                .padding(.horizontal, PocketSpacing.m)
-                .padding(.vertical, PocketSpacing.xs)
-                .background(.bar)
-                .accessibilityAddTraits(.isHeader)
+            HomebrewSearchTable(model: model, rows: found.formulae + found.casks)
+            if found.truncated {
+                Text("Her türden ilk \(HomebrewSearchResults.limit) sonuç gösteriliyor; aramayı daralt.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
 }
 
-private struct HomebrewSearchRow: View {
-    let item: HomebrewSearchResult
-    let installed: Bool
-    let selected: Bool
-    let choose: () -> Void
+private struct HomebrewSearchTable: View {
+    let model: HomebrewModel
+    let rows: [HomebrewSearchResult]
 
     var body: some View {
-        Button(action: choose) {
-            HStack(spacing: PocketSpacing.s) {
-                HomebrewKindIcon(kind: item.kind)
-                Text(verbatim: item.name).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: PocketSpacing.s)
-                if installed { PocketStatusBadge(text: "Kurulu", systemImage: "checkmark", tone: .success) }
+        Table(rows, selection: Binding(get: { model.lookup?.id }, set: { id in
+            if let id { model.showDetails(id) } else { model.closeDetails() }
+        })) {
+            TableColumn("Ad") { row in
+                Label {
+                    Text(verbatim: row.name)
+                } icon: {
+                    Image(systemName: row.kind == .formula ? "shippingbox" : "macwindow")
+                }
+                .accessibilityLabel(row.kind == .formula ? Text("\(row.name), formül") : Text("\(row.name), cask"))
             }
-            .padding(.horizontal, PocketSpacing.m)
-            .padding(.vertical, PocketSpacing.s)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .background(selected ? Color.accentColor.opacity(0.14) : .clear)
+            TableColumn("Tür") { row in
+                Text(row.kind == .formula ? "Formül" : "Cask")
+            }
+            TableColumn("Durum") { row in
+                if model.isInstalled(row.id) { Text("Kurulu") }
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(item.kind == .formula ? "\(item.name), formül" : "\(item.name), cask"))
-        .accessibilityValue(installed ? Text("Kurulu") : Text(verbatim: ""))
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
-/// What `brew info` says about the chosen result, and Install.
+/// What `brew info` says about the selected result, and Install.
 private struct HomebrewLookupPane: View {
     let model: HomebrewModel
 
     var body: some View {
         switch model.lookup {
         case nil:
-            PocketEmptyState(title: "Bir paket seç", systemImage: "shippingbox",
-                             detail: "Açıklaması, sürümü, bağımlılıkları ve notları burada görünür; kurmadan önce oku.")
-                .pocketCard()
+            ContentUnavailableView("Bir paket seç", systemImage: "shippingbox",
+                                   description: Text("Açıklaması, sürümü, bağımlılıkları ve notları burada görünür; kurmadan önce oku."))
         case .loading(let id)?:
-            PocketProgressRow(message: String(localized: "\(id.name) okunuyor…"))
+            ProgressView(String(localized: "\(id.name) okunuyor…")).frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let id, let message)?:
-            VStack(alignment: .leading, spacing: PocketSpacing.s) {
-                PocketMessage(message, tone: .warning)
+            ContentUnavailableView {
+                Label(id.name, systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(verbatim: message)
+            } actions: {
                 Button("Yeniden Dene") { model.showDetails(id) }
             }
         case .loaded(let package)?:
-            ScrollView {
-                details(package)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .pocketCard()
-            }
+            details(package)
         }
     }
 
     private func details(_ package: HomebrewPackage) -> some View {
         let installed = model.isInstalled(package.id)
-        return VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            HStack(alignment: .firstTextBaseline, spacing: PocketSpacing.s) {
-                VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                    Text(verbatim: package.title).font(.title3.weight(.semibold)).textSelection(.enabled)
-                    if package.title != package.name {
-                        Text(verbatim: package.name).font(.callout.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
-                    }
+        return Form {
+            Section {
+                LabeledContent {
+                    Text(package.kind == .formula ? "Formül" : "Cask")
+                } label: {
+                    Text(verbatim: package.title).font(.headline)
+                    if package.title != package.name { Text(verbatim: package.name) }
                 }
-                Spacer(minLength: PocketSpacing.s)
-                PocketStatusBadge(text: package.kind == .formula ? "Formül" : "Cask", tone: .neutral)
+                if let summary = package.summary { Text(verbatim: summary) }
+                if package.deprecated || package.disabled {
+                    Label(package.disabled ? "Homebrew bu paketi devre dışı bıraktı; kurulamaz."
+                          : "Homebrew bu paketi artık desteklemiyor; yerine başka bir paket kurmayı düşün.",
+                          systemImage: "exclamationmark.triangle")
+                }
+                actions(package, installed: installed)
             }
-            if let summary = package.summary {
-                Text(verbatim: summary).font(.body).fixedSize(horizontal: false, vertical: true)
-            }
-            actions(package, installed: installed)
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: PocketSpacing.m, verticalSpacing: PocketSpacing.xs) {
-                row("Sürüm", package.latestVersion == HomebrewParsers.unversioned ? String(localized: "latest (her kurulumda güncel olanı indirir)")
-                    : package.latestVersion)
-                if installed { row("Kurulu sürüm", package.installedVersion) }
-                if let tap = package.tap { row("Depo", tap) }
-                if !package.appNames.isEmpty { row("Uygulama", package.appNames.joined(separator: ", ")) }
-                if package.autoUpdates { row("Güncelleme", String(localized: "Kendini güncelliyor; Homebrew de güncelleyebilir")) }
-            }
-            .font(.callout)
-            if let homepage = package.homepage {
-                Link(destination: homepage) { Label(homepage.absoluteString, systemImage: "safari") }
-                    .buttonStyle(.link)
-                    .font(.callout)
-            }
-            if package.deprecated || package.disabled {
-                PocketMessage(package.disabled ? "Homebrew bu paketi devre dışı bıraktı; kurulamaz." : "Homebrew bu paketi artık desteklemiyor; yerine başka bir paket kurmayı düşün.",
-                              tone: .warning)
+            Section {
+                LabeledContent("Sürüm", value: package.latestVersion == HomebrewParsers.unversioned
+                               ? String(localized: "latest (her kurulumda güncel olanı indirir)") : package.latestVersion)
+                if installed { LabeledContent("Kurulu sürüm", value: package.installedVersion) }
+                if let tap = package.tap { LabeledContent("Depo", value: tap) }
+                if !package.appNames.isEmpty { LabeledContent("Uygulama", value: package.appNames.joined(separator: ", ")) }
+                if package.autoUpdates { LabeledContent("Güncelleme", value: String(localized: "Kendini güncelliyor; Homebrew de güncelleyebilir")) }
+                if let homepage = package.homepage {
+                    LabeledContent("Ana sayfa") { Link(homepage.host() ?? homepage.absoluteString, destination: homepage) }
+                }
             }
             if !package.dependencies.isEmpty {
-                VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                    Text(installed ? "Bağımlılıklar" : "Kurulunca gelecek bağımlılıklar").font(.callout.weight(.semibold))
+                Section(installed ? "Bağımlılıklar" : "Kurulunca gelecek bağımlılıklar") {
                     Text(verbatim: package.dependencies.joined(separator: ", ")).font(.callout.monospaced()).textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             if let caveats = package.caveats {
-                VStack(alignment: .leading, spacing: PocketSpacing.xs) {
-                    Text("Notlar").font(.callout.weight(.semibold))
-                    Text(verbatim: caveats).font(.caption.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                Section("Notlar") {
+                    Text(verbatim: caveats).font(.callout.monospaced()).textSelection(.enabled)
                 }
             }
         }
+        .formStyle(.grouped)
     }
 
     @ViewBuilder private func actions(_ package: HomebrewPackage, installed: Bool) -> some View {
-        HStack(spacing: PocketSpacing.s) {
-            if installed {
-                PocketStatusBadge(text: "Kurulu", systemImage: "checkmark", tone: .success)
+        if installed {
+            LabeledContent("Kurulu") {
                 Button("Kurulu’da Göster") {
                     model.kind = package.kind
                     model.requestFilter = .all
                     model.installedSearch = package.name
                     model.section = .installed
                 }
-            } else {
-                Button {
-                    model.install(package.id)
-                } label: {
-                    Label("Kur", systemImage: "arrow.down.circle")
-                }
-                .buttonStyle(.pocketPrimary)
-                .disabled(model.changesBlocked || package.disabled)
-                .help(Text(verbatim: "brew install \(package.kind == .formula ? "--formula" : "--cask") \(package.name)"))
-                .accessibilityLabel(Text("\(package.name) kur"))
             }
-            Spacer(minLength: 0)
-        }
-    }
-
-    private func row(_ title: LocalizedStringKey, _ value: String) -> some View {
-        GridRow {
-            Text(title).foregroundStyle(.secondary)
-            Text(verbatim: value).font(.callout.monospaced()).textSelection(.enabled)
+        } else {
+            LabeledContent {
+                Button("Kur") { model.install(package.id) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.changesBlocked || package.disabled)
+                    .accessibilityLabel(Text("\(package.name) kur"))
+            } label: {
+                Text("Kurulu değil")
+            }
+            .help(Text(verbatim: "brew install \(package.kind == .formula ? "--formula" : "--cask") \(package.name)"))
         }
     }
 }

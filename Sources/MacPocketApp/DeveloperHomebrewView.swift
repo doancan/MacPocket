@@ -280,47 +280,36 @@ private struct HomebrewUpdatesSection: View {
         let upgradable = model.inventory?.upgradable.count ?? 0
         let unversioned = model.inventory?.unversionedCasks.count ?? 0
         let blocked = model.changesBlocked
-        ScrollView {
-            VStack(alignment: .leading, spacing: PocketSpacing.m) {
-                HStack(spacing: PocketSpacing.m) {
-                    if unversioned > 0 {
-                        Label {
-                            Text("Sürümü “latest” olan \(unversioned) uygulama listelenmez: Homebrew daha yenisinin çıkıp çıkmadığını bilemez.")
-                        } icon: {
-                            Image(systemName: "info.circle")
+        Form {
+            Section {
+                if outdated.isEmpty {
+                    Label("Son listeye göre güncellenecek paket yok. Yeni sürümleri görmek için Genel Bakış’tan Güncelle’yi çalıştır.",
+                          systemImage: "checkmark.circle")
+                } else {
+                    ForEach(outdated) { item in
+                        HomebrewOutdatedRow(item: item, disabled: blocked, automatic: model.isChosenForAutoUpdate(item)) {
+                            model.perform(.upgrade(item.id))
                         }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .help("Bu cask’ler her kurulumda o günün sürümünü indirir. Güncellemek için uygulamanın kendi güncelleyicisini kullan.")
                     }
-                    Spacer(minLength: PocketSpacing.s)
+                }
+            } header: {
+                HStack {
+                    Text("Güncellemeler")
+                    Spacer()
                     Button { model.upgradeAll() } label: { Text("Tümünü Güncelle (\(upgradable))") }
-                        .buttonStyle(.pocketPrimary)
                         .disabled(blocked || upgradable == 0)
                         .help("Listelenen paketleri günceller; sabitlenmişler hariç.")
                 }
-                if outdated.isEmpty {
-                    PocketEmptyState(title: "Her şey güncel", systemImage: "checkmark.circle",
-                                     detail: "Son listeye göre güncellenecek paket yok. Yeni sürümleri görmek için Genel Bakış’tan Güncelle’yi çalıştır.")
-                        .frame(maxWidth: .infinity)
-                        .pocketCard()
-                } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(outdated.enumerated()), id: \.element.id) { index, item in
-                            if index > 0 { Divider() }
-                            HomebrewOutdatedRow(item: item, disabled: blocked, automatic: model.isChosenForAutoUpdate(item)) {
-                                model.perform(.upgrade(item.id))
-                            }
-                        }
-                    }
-                    .padding(.horizontal, PocketSpacing.l)
-                    .padding(.vertical, PocketSpacing.xs)
-                    .pocketCard(padding: 0)
+            } footer: {
+                if unversioned > 0 {
+                    Text("Sürümü “latest” olan \(unversioned) uygulama listelenmez: Homebrew daha yenisinin çıkıp çıkmadığını bilemez.")
+                        .help("Bu cask’ler her kurulumda o günün sürümünü indirir. Güncellemek için uygulamanın kendi güncelleyicisini kullan.")
                 }
-                HomebrewAutoUpdateCard(model: model, autoUpdater: model.autoUpdater)
             }
-            .padding(.bottom, PocketSpacing.l)
+            HomebrewAutoUpdateSections(model: model, autoUpdater: model.autoUpdater)
         }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 }
 
@@ -332,28 +321,23 @@ private struct HomebrewOutdatedRow: View {
     let upgrade: () -> Void
 
     var body: some View {
-        HStack(spacing: PocketSpacing.m) {
-            HomebrewKindIcon(kind: item.kind)
-            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                HStack(spacing: PocketSpacing.s) {
-                    Text(verbatim: item.name).font(.body.weight(.medium)).lineLimit(1)
-                        // The kind is shown only by the icon, which VoiceOver skips.
-                        .accessibilityLabel(item.kind == .formula ? Text("\(item.name), formül") : Text("\(item.name), cask"))
-                    if item.pinned { PocketStatusBadge(text: "Sabit", systemImage: "pin.fill", tone: .neutral) }
-                    if automatic { HomebrewAutomaticBadge() }
-                }
-                Text(verbatim: "\(item.installedVersions.joined(separator: ", ")) → \(item.latestVersion)")
-                    .font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-            }
-            Spacer(minLength: PocketSpacing.m)
+        LabeledContent {
+            if item.pinned { Label("Sabit", systemImage: "pin.fill").labelStyle(.titleAndIcon).foregroundStyle(.secondary) }
+            if automatic { HomebrewAutomaticBadge() }
             Button("Güncelle", action: upgrade)
-                .controlSize(.small)
                 .disabled(disabled || item.pinned)
                 .help(item.pinned ? String(localized: "Sabitlenmiş; güncellemek için önce sabitlemeyi kaldır.") : String(localized: "Bu paketi güncelle"))
                 .accessibilityLabel(Text("\(item.name) güncelle"))
+        } label: {
+            Label {
+                Text(verbatim: item.name)
+                    // The kind is shown only by the icon, which VoiceOver skips.
+                    .accessibilityLabel(item.kind == .formula ? Text("\(item.name), formül") : Text("\(item.name), cask"))
+                Text(verbatim: "\(item.installedVersions.joined(separator: ", ")) → \(item.latestVersion)").monospacedDigit()
+            } icon: {
+                Image(systemName: item.kind == .formula ? "shippingbox" : "macwindow")
+            }
         }
-        .padding(.vertical, PocketSpacing.s)
-        .accessibilityElement(children: .contain)
     }
 }
 
