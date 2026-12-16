@@ -576,7 +576,11 @@ private struct HomebrewInstalledSection: View {
             if case .checking(let package) = model.removal {
                 PocketProgressRow(message: String(localized: "\(package.name) için bağımlı paketler denetleniyor…"))
             }
-            if visible.isEmpty {
+            if visible.isEmpty, model.inventory?.packages.contains(where: { $0.kind == model.kind }) == false {
+                // Nothing of this kind is installed: no search or filter would bring anything back.
+                PocketEmptyState(title: model.kind == .formula ? "Kurulu formül yok" : "Kurulu cask yok", systemImage: "shippingbox",
+                                 detail: "Homebrew ile bir şey kurulunca burada listelenir.")
+            } else if visible.isEmpty {
                 PocketEmptyState(title: "Eşleşen paket yok", systemImage: "line.3.horizontal.decrease.circle",
                                  detail: "Aramayı ya da filtreyi değiştir.")
             } else {
