@@ -268,8 +268,11 @@ struct MenuBarModuleInspector: View {
     /// AI quotas in the value style are drawn by their own renderer, which takes none of the text options.
     private var drawsOwnImage: Bool { module == .aiUsage && current.style == .value }
 
-    /// The Keep Awake symbol comes in pairs (off and running), chosen in its own card.
-    private var takesCustomSymbol: Bool { module != .awake }
+    /// The Keep Awake symbol comes in pairs (off and running), chosen in its own card. A level style draws its
+    /// graphic in the symbol's place, so it has no symbol to choose unless every item shows only its symbol.
+    private var takesCustomSymbol: Bool {
+        module != .awake && (!current.style.drawsLevel || store.preferences.iconsOnly)
+    }
 
     private var contentCard: some View {
         let layout = current.layout(lineCount: current.value == .networkUpDown || current.value == .diskReadWrite ? 2 : 1)

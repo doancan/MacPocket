@@ -281,6 +281,23 @@ import XCTest
         XCTAssertLessThan(widths["value"] ?? 0, widths["icon+value"] ?? 0)
     }
 
+    /// The graphic of a level style takes the icon's place: switching the icon part on draws the same item.
+    func testLevelStylesDrawNoSymbolBesideTheirGraphic() {
+        let (history, snapshot) = history()
+        for module in MenuBarModule.allCases {
+            for style in module.styleOptions where style.drawsLevel {
+                var withIcon = MenuBarModuleSettings.defaults(for: module)
+                withIcon.style = style
+                withIcon.parts = MenuBarItemParts(icon: true, label: false, value: true)
+                var without = withIcon
+                without.parts = MenuBarItemParts(icon: false, label: false, value: true)
+                let a = render(module, withIcon, history, snapshot, external: sample(module))
+                let b = render(module, without, history, snapshot, external: sample(module))
+                XCTAssertEqual(a.tiffRepresentation, b.tiffRepresentation, "\(module) \(style)")
+            }
+        }
+    }
+
     func testItemsWithoutPartsRenderAsBefore() {
         let (history, snapshot) = history()
         for module in MenuBarModule.allCases {

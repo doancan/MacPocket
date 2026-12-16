@@ -191,6 +191,9 @@ extension MenuBarModuleSettings {
 
     /// What the item draws for a reading of `lineCount` lines; `offline` keeps the slashed Wi-Fi glyph even when the
     /// icon is hidden.
+    ///
+    /// A level style's graphic is the item's icon (ADR 0029): it takes the symbol's place, so the icon part counts
+    /// only in the value style. The stored choice is left as it is and comes back with the value style.
     public func layout(lineCount: Int, offline: Bool = false) -> MenuBarItemLayout {
         if style == .icon {
             return MenuBarItemLayout(symbolOnly: true, icon: true, label: nil, value: false, graphic: false)
@@ -201,7 +204,7 @@ extension MenuBarModuleSettings {
         let graphic = style.drawsLevel
         let nothing = parts.isEmpty && !graphic
         return MenuBarItemLayout(
-            icon: parts.icon || offline || nothing,
+            icon: (parts.icon && !graphic) || offline || nothing,
             label: parts.label ? (stacks ? .stacked : .beside) : nil,
             value: parts.value,
             graphic: graphic,

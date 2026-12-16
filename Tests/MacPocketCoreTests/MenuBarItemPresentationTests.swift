@@ -6,7 +6,8 @@ import XCTest
 final class MenuBarItemPresentationTests: XCTestCase {
     // MARK: Following the style
 
-    /// What the renderer decided before items had parts of their own, written out from that code.
+    /// What the renderer decided before items had parts of their own, written out from that code, with one change
+    /// (ADR 0029): a level style's graphic takes the icon's place, so only the offline glyph adds a symbol to it.
     private func legacyLayout(_ settings: MenuBarModuleSettings, lines: Int, offline: Bool) -> MenuBarItemLayout {
         if settings.style == .icon {
             return MenuBarItemLayout(symbolOnly: true, icon: true, label: nil, value: false, graphic: false)
@@ -18,7 +19,8 @@ final class MenuBarItemPresentationTests: XCTestCase {
         case .beside: false
         }
         let side = settings.showLabel && !stacked
-        return MenuBarItemLayout(icon: settings.showIcon || offline, label: stacked ? .stacked : side ? .beside : nil,
+        let icon = (settings.showIcon && !settings.style.drawsLevel) || offline
+        return MenuBarItemLayout(icon: icon, label: stacked ? .stacked : side ? .beside : nil,
                                  value: showText, graphic: settings.style.drawsLevel)
     }
 
@@ -122,6 +124,35 @@ final class MenuBarItemPresentationTests: XCTestCase {
         settings.valueShown = false
         let layout = settings.layout(lineCount: 1)
         XCTAssertEqual(layout, MenuBarItemLayout(icon: false, label: nil, value: false, graphic: true))
+    }
+
+    /// The graph, gauge, bar, pie, ring or cores is the item's icon: no symbol beside it, whatever the parts or the
+    /// style's inputs say. The stored choice stays, so the icon comes back in the value style.
+    func testLevelStylesNeverDrawASymbolBesideTheirGraphic() {
+        let levelStyles = MenuBarDisplayStyle.allCases.filter(\.drawsLevel)
+        XCTAssertEqual(Set(levelStyles), [.graph, .gauge, .bar, .pie, .ring, .cores])
+        for style in levelStyles {
+            for icon in [false, true] {
+                for label in [false, true] {
+                    for value in [false, true] {
+                        var settings = MenuBarModuleSettings(style: style, showLabel: label, showIcon: icon, showValue: value, value: .diskFreeBytes)
+                        XCTAssertFalse(settings.layout(lineCount: 1).icon, "\(style) following the style, icon \(icon)")
+                        settings.parts = MenuBarItemParts(icon: icon, label: label, value: value)
+                        let layout = settings.layout(lineCount: 1)
+                        XCTAssertFalse(layout.icon, "\(style) parts \(icon) \(label) \(value)")
+                        XCTAssertTrue(layout.graphic)
+                        XCTAssertEqual(layout.value, value, "the value choice is kept")
+                        XCTAssertEqual(layout.label != nil, label, "the label choice is kept")
+                        XCTAssertTrue(settings.layout(lineCount: 1, offline: true).icon, "an offline network still shows its slashed glyph")
+                    }
+                }
+            }
+        }
+        var disk = MenuBarModuleSettings(style: .gauge, value: .diskFreeBytes)
+        disk.parts = MenuBarItemParts(icon: true, label: false, value: true)
+        XCTAssertEqual(disk.parts?.icon, true, "the stored choice is not rewritten")
+        disk.style = .value
+        XCTAssertTrue(disk.layout(lineCount: 1).icon, "the icon returns with the value style")
     }
 
     func testEmptyPartsWithoutAGraphicFallBackToTheIcon() throws {
