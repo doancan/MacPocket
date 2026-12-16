@@ -13,7 +13,7 @@ import UsageCore
 enum AIUsageRuntimeAudit {
     static func prepareIfRequested() {
         guard AIUsageFixtures.requested else { return }
-        for module in PocketModule.allCases { UserDefaults.standard.set(false, forKey: module.availabilityKey) }
+        for module in ModuleServiceProbe.toolModules { UserDefaults.standard.set(false, forKey: module.availabilityKey) }
         OnboardingRecord.markCompleted()
         UserDefaults.standard.set(false, forKey: PocketPreferenceKey.showWindowAtLaunch)
         var bar = MenuBarPreferences()

@@ -10,7 +10,7 @@ import ScreenCaptureKit
         guard nativeRequested else { return }
         var overrides = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         overrides[PocketPreferenceKey.showWindowAtLaunch] = false
-        for module in PocketModule.allCases { overrides[module.availabilityKey] = false }
+        for module in ModuleServiceProbe.toolModules { overrides[module.availabilityKey] = false }
         UserDefaults.standard.setVolatileDomain(overrides, forName: UserDefaults.argumentDomain)
     }
     static func launchNative() {

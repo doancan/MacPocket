@@ -13,7 +13,7 @@ import SwiftUI
         guard requested else { return }
         var values = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         values[PocketPreferenceKey.showWindowAtLaunch] = false
-        for module in PocketModule.allCases { values[module.availabilityKey] = false }
+        for module in ModuleServiceProbe.toolModules { values[module.availabilityKey] = false }
         UserDefaults.standard.setVolatileDomain(values, forName: UserDefaults.argumentDomain)
     }
     static func launch() {
