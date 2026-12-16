@@ -5,9 +5,11 @@
 
 ### Improved
 - **Developer:** The Homebrew overview shows updates, Doctor, reclaimable space and services at a glance, lists unneeded formulae and exports a Brewfile.
+- **Developer:** Homebrew lists packages and services in tables, runs Doctor’s repairs in place and says how each step ended, with brew’s output under Details.
 
 ### Changed
 - **Developer:** Homebrew always lists casks that update themselves, leaves out casks without a version, and calls its check Doctor.
+- **Developer:** Homebrew steps that need an administrator password ask for it in MacPocket instead of sending you to Terminal.
 
 ### Fixed
 - **Developer:** Casks from a third-party tap show their update in Homebrew’s installed list.
@@ -24,9 +26,11 @@
 
 ### Improved
 - **Geliştirici:** Homebrew genel bakışı güncellemeleri, Doctor’ı, açılabilecek alanı ve servisleri tek bakışta gösterir, bağımsız formülleri listeler, Brewfile verir.
+- **Geliştirici:** Homebrew paketleri ve servisleri tablolarda listeler, Doctor’ın onarımlarını yerinde yapar ve her adımın sonucunu söyler; brew çıktısı Ayrıntılar’da.
 
 ### Changed
 - **Geliştirici:** Homebrew kendini güncelleyen cask’leri her zaman listeler, sürümü olmayan cask’leri dışarıda bırakır ve denetimini Doctor olarak adlandırır.
+- **Geliştirici:** Yönetici parolası isteyen Homebrew adımları seni Terminal’e göndermek yerine parolayı MacPocket’te sorar.
 
 ### Fixed
 - **Geliştirici:** Üçüncü taraf depodan gelen cask’ler Homebrew’un kurulu listesinde güncellemelerini gösterir.

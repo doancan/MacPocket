@@ -23,8 +23,8 @@ apps that update themselves (`auto_updates`) and apps whose version is `latest`,
   package that is outdated, one at a time. brew upgrades a chosen formula's outdated dependencies with it, as it
   always does. Skipped, with the reason kept: pinned packages, a cask whose app is
   running (matched by the `.app` names in its artifacts), MacPocket's own cask (it updates through its own updater),
-  and a step whose output shows that sudo wanted a password (MacPocket never runs sudo; the person upgrades it by
-  hand, with the Terminal hand-off of ADR 0022).
+  and a step whose output shows that sudo wanted a password (an unattended run never gets the password helper of
+  ADR 0022, so it never asks; the person upgrades that package from the tab, where it is asked).
 - **One change at a time.** Each step of a run takes the same `HomebrewOperationGate` as every change. When Homebrew
   is busy at the first step (the tab, the Applications page, another brew holding its lock) the run ends without a
   record and the next check tries again; a package whose step finds Homebrew busy later in the run is skipped and
