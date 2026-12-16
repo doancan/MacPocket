@@ -397,6 +397,23 @@ import XCTest
         XCTAssertGreaterThanOrEqual(CGFloat(try XCTUnwrap(labelled.last).upperBound), width - 3, "no trailing gap after the label")
     }
 
+    /// Keep Awake while off has no level: its pie, ring or bar would be an empty shape, so the item shows its cup.
+    func testLevelStyleWithoutALevelShowsTheSymbol() throws {
+        let (history, snapshot) = history()
+        let off = MenuBarFormatter.awakeReading(nil)
+        var iconOnly = MenuBarModuleSettings.defaults(for: .awake)
+        iconOnly.style = .icon
+        let expected = try XCTUnwrap(bitmap(render(.awake, iconOnly, history, snapshot, external: off), scale: 2)).tiffRepresentation
+        for style in [MenuBarDisplayStyle.pie, .ring, .bar] {
+            var settings = MenuBarModuleSettings.defaults(for: .awake)
+            settings.style = style
+            XCTAssertEqual(try XCTUnwrap(bitmap(render(.awake, settings, history, snapshot, external: off), scale: 2)).tiffRepresentation,
+                           expected, "\(style)")
+            let running = render(.awake, settings, history, snapshot, external: sample(.awake))
+            XCTAssertNotEqual(try XCTUnwrap(bitmap(running, scale: 2)).tiffRepresentation, expected, "\(style) running draws its graphic")
+        }
+    }
+
     /// A narrow symbol is not padded on one side to a minimum width, which would push it off center.
     func testNarrowSymbolIsNotPaddedToAMinimumWidth() {
         let (history, snapshot) = history()
@@ -653,6 +670,20 @@ import XCTest
                 images.append(render(module, alarm, history, snapshot))
                 rows.append(("parts " + module.rawValue, images))
             }
+            // Keep Awake while off in every style, and Weather with and without its symbol.
+            var states: [NSImage] = []
+            for style in MenuBarModule.awake.styleOptions {
+                var settings = MenuBarModuleSettings.defaults(for: .awake)
+                settings.style = style
+                states.append(render(.awake, settings, history, snapshot, external: MenuBarFormatter.awakeReading(nil)))
+            }
+            let weather = MenuBarReading(lines: ["22°"], reserve: ["−88°"], fraction: nil, magnitude: 22, accessibility: "x", symbol: "sun.max.fill")
+            for parts in [MenuBarItemParts(icon: true, label: false, value: true), MenuBarItemParts(icon: false, label: false, value: true)] {
+                var settings = MenuBarModuleSettings.defaults(for: .weather)
+                settings.parts = parts
+                states.append(render(.weather, settings, history, snapshot, external: weather))
+            }
+            rows.append(("awake off, wx", states))
             var grouped: [NSImage] = []
             for style in MenuBarGroupedStyle.allCases {
                 var preferences = MenuBarPreferences()

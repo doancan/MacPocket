@@ -418,6 +418,14 @@ enum MenuBarRenderer {
 
     static func coresWidth(_ count: Int) -> CGFloat { max(8, (CGFloat(count) * (count > 12 ? 3 : 3.5)).rounded(.up)) }
 
+    /// A single-level style (gauge, bar, pie, ring) with neither a reading level nor any history to fall back on:
+    /// Keep Awake while off, Bluetooth with no accessory. Its graphic would be an empty shape with nothing to say.
+    static func hasNoLevel(_ module: MenuBarModule, settings: MenuBarModuleSettings, reading: MenuBarReading,
+                           history: MenuBarHistory) -> Bool {
+        guard [.gauge, .bar, .pie, .ring].contains(settings.style), reading.fraction == nil else { return false }
+        return history.graph(for: module, settings: settings, count: 1).isEmpty
+    }
+
     /// A VPN is connected and the network module asks to show it.
     static func showsVPN(_ module: MenuBarModule, settings: MenuBarModuleSettings, snapshot: SystemSnapshot?) -> Bool {
         module == .network && settings.showVPN && snapshot?.connectivity?.vpnActive == true
@@ -640,7 +648,8 @@ enum MenuBarRenderer {
         let graphicY = ((height - graphicHeight) / 2).rounded()
         let layout = settings.layout(lineCount: reading.lines.count,
                                      offline: module == .network && snapshot?.connectivity?.online == false,
-                                     valueIsEmpty: (reading.lines + reading.reserve).allSatisfy(\.isEmpty))
+                                     valueIsEmpty: (reading.lines + reading.reserve).allSatisfy(\.isEmpty),
+                                     levelIsMissing: hasNoLevel(module, settings: settings, reading: reading, history: history))
         let iconStyle = SymbolStyle.icon(scale: scale)
         if layout.symbolOnly {
             return (max(1, iconStyle.slotWidth(symbolName)), [{ drawSymbol(symbolName, x: 0, style: iconStyle) }])
@@ -689,7 +698,7 @@ enum MenuBarRenderer {
         let samples = settings.graphWidth.samples
         let graphWidth = CGFloat(settings.graphWidth.points)
         let fraction = reading.fraction ?? history.graph(for: module, settings: settings, count: 1).last ?? 0
-        switch settings.style {
+        switch layout.graphic ? settings.style : .value {
         case .gauge:
             add(width: 6) { start in drawGauge(fraction, in: NSRect(x: start, y: graphicY, width: 6, height: graphicHeight)) }
         case .bar:

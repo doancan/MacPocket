@@ -168,6 +168,18 @@ final class MenuBarItemPresentationTests: XCTestCase {
         XCTAssertEqual(valueOnly.parts, MenuBarItemParts(icon: false, label: false, value: true), "the stored choice is kept")
     }
 
+    /// With no level to show, a level style draws as the value style: the icon returns in the graphic's place.
+    func testLevelStyleWithoutALevelShowsItsIcon() {
+        var ring = MenuBarModuleSettings(style: .ring, showLabel: false, showIcon: true, value: .awakeRemaining)
+        XCTAssertEqual(ring.layout(lineCount: 1, valueIsEmpty: true, levelIsMissing: true),
+                       MenuBarItemLayout(icon: true, label: nil, value: false, graphic: false))
+        ring.parts = MenuBarItemParts(icon: false, label: true, value: false)
+        XCTAssertEqual(ring.layout(lineCount: 1, valueIsEmpty: true, levelIsMissing: true),
+                       MenuBarItemLayout(icon: false, label: .beside, value: false, graphic: false, tintsMarks: true))
+        ring.parts = MenuBarItemParts(icon: false, label: false, value: false)
+        XCTAssertTrue(ring.layout(lineCount: 1, valueIsEmpty: true, levelIsMissing: true).icon, "never empty")
+    }
+
     func testEmptyPartsWithoutAGraphicFallBackToTheIcon() throws {
         let json = #"{"style":"value","value":"cpuTotal","parts":{"icon":false,"label":false,"value":false}}"#
         let decoded = try JSONDecoder().decode(MenuBarModuleSettings.self, from: Data(json.utf8))
