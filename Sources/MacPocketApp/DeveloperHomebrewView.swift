@@ -342,11 +342,48 @@ private struct HomebrewOutdatedRow: View {
                 Text(verbatim: item.name)
                     // The kind is shown only by the icon, which VoiceOver skips.
                     .accessibilityLabel(item.kind == .formula ? Text("\(item.name), formül") : Text("\(item.name), cask"))
-                Text(verbatim: "\(item.installedVersions.joined(separator: ", ")) → \(item.latestVersion)").monospacedDigit()
+                HomebrewVersionChange(from: item.installedVersions.joined(separator: ", "), to: item.latestVersion)
             } icon: {
                 Image(systemName: item.kind == .formula ? "shippingbox" : "macwindow")
             }
         }
+    }
+}
+
+/// "1.2.3 → 1.3.0" with the new version in an accent capsule so it stands out; read as "from 1.2.3 to 1.3.0".
+struct HomebrewVersionChange: View {
+    let from: String
+    let to: String
+    @Environment(\.self) private var environment
+
+    var body: some View {
+        // A little darker than the accent, so the text on it stays readable with every accent colour.
+        let fill = PocketTheme.accent.mix(with: .black, by: 0.2)
+        HStack(spacing: PocketSpacing.xs) {
+            Text(verbatim: from).foregroundStyle(.secondary)
+            Image(systemName: "arrow.right").imageScale(.small).foregroundStyle(.secondary)
+            Text(verbatim: to)
+                .fontWeight(.semibold)
+                .foregroundStyle(HomebrewBadgeText.lightText(on: fill.resolve(in: environment)) ? Color.white : Color.black)
+                .padding(.horizontal, PocketSpacing.xs)
+                .background(fill, in: Capsule())
+        }
+        .font(.caption.monospacedDigit())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(from) sürümünden \(to) sürümüne"))
+    }
+}
+
+/// Text on a coloured capsule: white or black, whichever is easier to read on it (WCAG contrast).
+enum HomebrewBadgeText {
+    static func lightText(on fill: Color.Resolved) -> Bool {
+        let luminance = relativeLuminance(fill)
+        return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05
+    }
+
+    /// `Color.Resolved` holds linear sRGB components already.
+    static func relativeLuminance(_ color: Color.Resolved) -> Double {
+        0.2126 * Double(color.linearRed) + 0.7152 * Double(color.linearGreen) + 0.0722 * Double(color.linearBlue)
     }
 }
 

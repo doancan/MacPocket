@@ -7342,3 +7342,4 @@
 "%@ yeniden kurularak onarılabilir." = "Reinstalling %@ can repair this.";
 "Eksik olan %@ kurulabilir." = "The missing %@ can be installed.";
 "%@ yeniden kuruluyor" = "Reinstalling %@";
+"%@ sürümünden %@ sürümüne" = "from %1$@ to %2$@";

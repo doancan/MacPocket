@@ -53,7 +53,11 @@ struct HomebrewAutoUpdateSections: View {
         }
         ForEach(settings.chosen, id: \.self) { id in
             let package = installed.first { $0.id == id }
+            let waiting = package.flatMap { model.inventory?.outdatedItem(for: $0) }
             LabeledContent {
+                if let waiting {
+                    HomebrewVersionChange(from: waiting.installedVersions.joined(separator: ", "), to: waiting.latestVersion)
+                }
                 if package == nil, model.inventory != nil {
                     Text("Kurulu değil")
                 } else if package?.pinned == true {
@@ -124,6 +128,14 @@ private struct HomebrewAutoUpdateRecordRow: View {
         Label {
             Text(verbatim: record.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(pocketLocale)))
             Text(verbatim: HomebrewAutoUpdateText.summary(record))
+            ForEach(record.outcomes) { outcome in
+                if case .upgraded(let from, let to) = outcome.result {
+                    HStack {
+                        Text(verbatim: outcome.package)
+                        HomebrewVersionChange(from: from, to: to)
+                    }
+                }
+            }
             ForEach(record.outcomes.filter { if case .upgraded = $0.result { false } else { true } }) { outcome in
                 Text(verbatim: "\(outcome.package): \(HomebrewAutoUpdateText.detail(outcome.result))")
             }
