@@ -164,3 +164,72 @@ final class ScrollEventReversalTests: XCTestCase {
                        HIDEventAccess().readsSender ? .posted : .unreadable)
     }
 }
+
+/// The tap thread's handler, fed events built in memory with a made-up origin; nothing is posted, no tap is created.
+final class MouseScrollTapHandlerTests: XCTestCase {
+    private final class Box: @unchecked Sendable {
+        var origin: PointerEventOrigin = .trackpad
+        var wheels = 0
+        var keepWheel = true
+    }
+
+    private func handler(_ box: Box, trackpad: ScrollDirection? = .standard, mouse: ScrollDirection? = nil,
+                         frontmost: String? = nil, excluded: [String] = []) -> MouseScrollTapHandler {
+        let handler = MouseScrollTapHandler(origin: { _ in box.origin }) { _ in box.wheels += 1; return box.keepWheel }
+        var settings = MouseScrollSettings()
+        settings.trackpadDirection = trackpad
+        settings.mouseDirection = mouse
+        settings.excludedBundleIDs = excluded
+        handler.publish(.init(settings: settings, frontmost: frontmost))
+        return handler
+    }
+
+    /// A continuous event as macOS delivers it with natural scrolling on.
+    private func scroll(_ delta: Int32, scroll: Int64 = 0, momentum: Int64 = 0, continuous: Bool = true) throws -> CGEvent {
+        let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: continuous ? .pixel : .line, wheelCount: 1,
+                                          wheel1: delta, wheel2: 0, wheel3: 0))
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: continuous ? 1 : 0)
+        event.setIntegerValueField(.scrollWheelEventScrollPhase, value: scroll)
+        event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
+        if let flag = MouseScrollService.invertedFromDeviceField { event.setIntegerValueField(flag, value: 1) }
+        return event
+    }
+
+    private func delta(_ event: CGEvent?) throws -> Int64 { try XCTUnwrap(event).getIntegerValueField(.scrollWheelEventPointDeltaAxis1) }
+
+    func testATrackpadGestureIsTurnedOnTheTapThreadThroughItsMomentum() throws {
+        let box = Box()
+        let handler = handler(box)
+        XCTAssertLessThan(try delta(handler.handle(.scrollWheel, try scroll(5, scroll: 1), proxy: nil)), 0)
+        // The choice changes in the middle of the glide; the gesture keeps its decision.
+        handler.publish(.init(settings: MouseScrollSettings(), frontmost: nil))
+        XCTAssertLessThan(try delta(handler.handle(.scrollWheel, try scroll(5, momentum: 2), proxy: nil)), 0)
+        XCTAssertGreaterThan(try delta(handler.handle(.scrollWheel, try scroll(5, scroll: 1), proxy: nil)), 0, "the next touch follows macOS")
+        XCTAssertEqual(box.wheels, 0, "continuous scrolling never waits for the main thread")
+    }
+
+    func testMagicMouseFollowsTheMouseChoice() throws {
+        let box = Box()
+        box.origin = .mouse
+        let handler = handler(box, trackpad: nil, mouse: .natural)
+        XCTAssertGreaterThan(try delta(handler.handle(.scrollWheel, try scroll(5, scroll: 1), proxy: nil)), 0, "already natural")
+    }
+
+    func testAnExcludedAppKeepsMacOSDirection() throws {
+        let box = Box()
+        let handler = handler(box, frontmost: "com.example.game", excluded: ["com.example.game"])
+        XCTAssertGreaterThan(try delta(handler.handle(.scrollWheel, try scroll(5, scroll: 1), proxy: nil)), 0)
+    }
+
+    func testNotchesGoToTheMainActorPathAndMarkedGlidesPass() throws {
+        let box = Box()
+        box.keepWheel = false
+        let handler = handler(box)
+        XCTAssertNil(handler.handle(.scrollWheel, try scroll(1, continuous: false), proxy: nil), "the wheel path may drop a notch for a glide")
+        XCTAssertEqual(box.wheels, 1)
+        let glide = try scroll(3, continuous: false)
+        glide.setIntegerValueField(.eventSourceUserData, value: MouseScrollService.marker)
+        XCTAssertNotNil(handler.handle(.scrollWheel, glide, proxy: nil))
+        XCTAssertEqual(box.wheels, 1)
+    }
+}

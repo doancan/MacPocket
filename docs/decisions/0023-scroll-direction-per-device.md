@@ -85,15 +85,14 @@ presses of the same series are counted down by the dropped presses that moved th
   exactly what macOS's setting says.
 - Magic Mouse now follows the mouse choice. Users migrated from the old vertical reversal therefore also get their
   Magic Mouse reversed, which the old option never did.
-- The tap runs on the main run loop like the wheel settings' tap always did; every scroll event of the Mac waits for
-  it while a direction is chosen, so its callback does only field reads and a dictionary lookup.
 - Continuous scrolling sent by remote desktop, accessibility or automation apps keeps macOS's direction; their
   notched wheel events follow the mouse choice.
 - A trackpad or Magic Mouse whose sending HID service is not in `PointerHID`'s list keeps macOS's direction without
   a word; only a Magic Trackpad's service was seen while writing this.
-- If the main thread stalls past the event tap's timeout, macOS turns the tap off and events pass unchanged until
-  it is turned back on; a gesture under way then changes direction in the middle. Moving continuous events to a tap
-  on its own thread would remove that; it was not needed for the wheel settings and is left for later.
+- The tap runs on a thread of its own (`MouseScrollTapHandler`) and decides continuous events there from a snapshot
+  of the settings and the frontmost app, so a busy main thread never holds up trackpad or Magic Mouse scrolling nor
+  gets the tap turned off in the middle of a gesture. Notched wheel events still wait for the main actor, as they
+  always did: button assignments may claim them and the wheel settings glide from there.
 - A future macOS that drops field 137 or the HID functions degrades as described above; the tests build events in
   memory and check AppKit's reading of the reversed fields on every run.
 - The double-click filter cannot save a drag from a bounce while the button is held: the release reaches apps

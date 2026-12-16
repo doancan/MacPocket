@@ -5,7 +5,7 @@
 - **Mouse:** An optional double-click filter ignores the extra click a worn button sends right after a click.
 
 ### Changed
-- **Mouse:** "Reverse vertical scrolling" is now the mouse's scroll direction; a reversed wheel scrolls as before and Magic Mouse follows it too.
+- **Mouse:** "Reverse vertical scrolling" is now the mouse's scroll direction; a reversed wheel scrolls as before, and a Magic Mouse is now reversed too.
 
 ## tr
 
@@ -14,4 +14,4 @@
 - **Fare:** İsteğe bağlı çift tıklama süzgeci, yıpranmış bir tuşun tıklamanın hemen ardından gönderdiği fazladan tıklamayı yok sayar.
 
 ### Changed
-- **Fare:** “Dikey kaydırmayı ters çevir” artık farenin kaydırma yönü; ters çevrilmiş tekerlek eskisi gibi kayar, Magic Mouse da bu yönü izler.
+- **Fare:** “Dikey kaydırmayı ters çevir” artık farenin kaydırma yönü; ters çevrilmiş tekerlek eskisi gibi kayar, Magic Mouse da artık ters kayar.
