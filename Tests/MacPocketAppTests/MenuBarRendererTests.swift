@@ -298,6 +298,51 @@ import XCTest
         }
     }
 
+    /// Icon only and the value style draw the same glyph: the value style only adds the value beside it.
+    func testIconOnlyAndValueStyleDrawTheSameSymbol() throws {
+        let (history, snapshot) = history()
+        for module in MenuBarModule.allCases where module.styleOptions.contains(.icon) && module.styleOptions.contains(.value) {
+            var iconOnly = MenuBarModuleSettings.defaults(for: module)
+            iconOnly.style = .icon
+            // The VPN lock is a badge before the value, not part of the icon.
+            iconOnly.showVPN = false
+            var value = iconOnly
+            value.style = .value
+            value.parts = MenuBarItemParts(icon: true, label: false, value: false)
+            for scale: CGFloat in [1, 2] {
+                let a = try XCTUnwrap(bitmap(render(module, iconOnly, history, snapshot, external: sample(module)), scale: scale))
+                let b = try XCTUnwrap(bitmap(render(module, value, history, snapshot, external: sample(module)), scale: scale))
+                XCTAssertEqual(a.pixelsWide, b.pixelsWide, "\(module) @\(scale)x")
+                XCTAssertEqual(a.tiffRepresentation, b.tiffRepresentation, "\(module) @\(scale)x")
+            }
+        }
+    }
+
+    /// Symbols are drawn at the menu bar font's size, as macOS draws a status item's symbol, for every module and
+    /// text size, and never stretched past it or into the item's top or bottom row.
+    func testSymbolsUseTheMenuBarFontSizeAndStayInsideTheItem() throws {
+        let (history, snapshot) = history()
+        for module in MenuBarModule.allCases {
+            for size in MenuBarTextSize.allCases {
+                var settings = MenuBarModuleSettings.defaults(for: module)
+                settings.style = .icon
+                settings.textSize = size
+                let reading = MenuBarFormatter.reading(module, settings: settings, snapshot: snapshot, binaryUnits: true, external: sample(module))
+                let name = MenuBarRenderer.itemSymbol(module, settings: settings, reading: reading, snapshot: snapshot)
+                let pointSize = NSFont.menuBarFont(ofSize: 0).pointSize * CGFloat(size.scale)
+                let natural = try XCTUnwrap(NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(.init(pointSize: pointSize, weight: .regular))).size
+                let image = render(module, settings, history, snapshot, external: sample(module))
+                let context = "\(module) \(name) \(size)"
+                XCTAssertEqual(image.size.width, ceil(natural.width), accuracy: 0.01, context)
+                let ink = try XCTUnwrap(inkRows(image), context)
+                XCTAssertGreaterThanOrEqual(ink.low, 1, context)
+                XCTAssertLessThanOrEqual(ink.high, MenuBarRenderer.height - 1, context)
+                XCTAssertEqual((ink.low + ink.high) / 2, MenuBarRenderer.height / 2, accuracy: 1.5, "centered \(context)")
+            }
+        }
+    }
+
     func testItemsWithoutPartsRenderAsBefore() {
         let (history, snapshot) = history()
         for module in MenuBarModule.allCases {

@@ -203,6 +203,14 @@ enum MenuBarRenderer {
         static let secondarySeries: CGFloat = 0.62
     }
 
+    /// Space between the parts of an item (symbol, label, graphic, value). Standard is the room macOS leaves
+    /// between a status item's symbol and its title (4 pt from the symbol's edge to the text, ADR 0029); compact
+    /// halves it.
+    private enum PartGap {
+        static let standard: CGFloat = 4
+        static let compact: CGFloat = 2
+    }
+
     /// System type sizes the item uses, so it sets like the menu bar's own items instead of invented sizes.
     private enum TypeSize {
         /// The menu bar's font (the clock's): single-line values and symbols.
@@ -271,18 +279,45 @@ enum MenuBarRenderer {
         return reading.symbol ?? symbol(for: module, value: settings.value, snapshot: snapshot)
     }
 
-    /// Draws an SF Symbol fitted (up or down) into `rect`, centered on whole device pixels.
-    private static func drawSymbol(_ name: String, in rect: NSRect, pointSize: CGFloat, weight: NSFont.Weight = .regular,
-                                   tinted: Bool = false) {
-        var configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
-        if ink.colored { configuration = configuration.applying(.init(paletteColors: [tinted ? ink.emphasis : ink.neutral])) }
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(configuration) else { return }
-        let size = image.size
-        let fit = min(rect.width / max(1, size.width), rect.height / max(1, size.height))
-        let drawn = NSSize(width: size.width * fit, height: size.height * fit)
-        image.draw(in: NSRect(x: snapped(rect.midX - drawn.width / 2), y: snapped(rect.midY - drawn.height / 2),
-                              width: drawn.width, height: drawn.height))
+    /// How every symbol on an item is set (ADR 0029): at the menu bar font's size and the regular weight, which is
+    /// how macOS draws a symbol in a status item, drawn at its own size and never stretched to fill a box. Icon
+    /// only and the value style draw the same glyph; only text size scales it.
+    @MainActor private struct SymbolStyle {
+        var pointSize: CGFloat
+        var weight: NSFont.Weight = .regular
+
+        /// An item's icon.
+        static func icon(scale: CGFloat) -> SymbolStyle { SymbolStyle(pointSize: TypeSize.menuBar * scale) }
+        /// The small mark before a value (VPN lock, charging bolt): the size of the label text it sits with.
+        static func badge(scale: CGFloat) -> SymbolStyle { SymbolStyle(pointSize: max(TypeSize.label, TypeSize.label * scale), weight: .medium) }
+
+        func image(_ name: String, palette: NSColor? = nil) -> NSImage? {
+            var configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
+            if let palette { configuration = configuration.applying(.init(paletteColors: [palette])) }
+            return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+        }
+
+        /// The drawn size of `name`: its own size, shrunk (never grown) to fit `limit`, so a tall glyph or a large
+        /// text size can't overflow the item.
+        func size(_ name: String, within limit: NSSize = NSSize(width: CGFloat.infinity, height: MenuBarRenderer.symbolHeightLimit)) -> NSSize {
+            guard let size = image(name)?.size, size.width > 0, size.height > 0 else { return .zero }
+            let fit = min(1, limit.width / size.width, limit.height / size.height)
+            return NSSize(width: size.width * fit, height: size.height * fit)
+        }
+
+        /// Whole points the symbol takes in the item's row.
+        func slotWidth(_ name: String) -> CGFloat { ceil(size(name).width) }
+    }
+
+    /// Tallest a symbol may be drawn: the item's height less a point above and below.
+    static var symbolHeightLimit: CGFloat { height - 2 }
+
+    /// Draws an SF Symbol in `style` with its left edge at `x`, centered on `centerY`, on whole device pixels.
+    private static func drawSymbol(_ name: String, x: CGFloat, centerY: CGFloat = height / 2, style: SymbolStyle,
+                                   within limit: NSSize = NSSize(width: CGFloat.infinity, height: symbolHeightLimit), tinted: Bool = false) {
+        guard let image = style.image(name, palette: ink.colored ? (tinted ? ink.emphasis : ink.neutral) : nil) else { return }
+        let drawn = style.size(name, within: limit)
+        image.draw(in: NSRect(x: snapped(x), y: snapped(centerY - drawn.height / 2), width: drawn.width, height: drawn.height))
     }
 
     /// Nearest device pixel of the context being drawn into.
@@ -605,9 +640,9 @@ enum MenuBarRenderer {
         let graphicY = ((height - graphicHeight) / 2).rounded()
         let layout = settings.layout(lineCount: reading.lines.count,
                                      offline: module == .network && snapshot?.connectivity?.online == false)
+        let iconStyle = SymbolStyle.icon(scale: scale)
         if layout.symbolOnly {
-            let side = graphicHeight + 2
-            return (side, [{ drawSymbol(symbolName, in: NSRect(x: 0, y: (height - side) / 2, width: side, height: side), pointSize: (TypeSize.menuBar * scale).rounded(), weight: .regular) }])
+            return (max(1, iconStyle.slotWidth(symbolName)), [{ drawSymbol(symbolName, x: 0, style: iconStyle) }])
         }
         let showText = layout.value
         let twoLines = reading.lines.count > 1
@@ -627,22 +662,20 @@ enum MenuBarRenderer {
 
         var x: CGFloat = 0
         var operations: [() -> Void] = []
-        let gap: CGFloat = compact ? 2 : 4
+        let gap = compact ? PartGap.compact : PartGap.standard
         func add(width: CGFloat, gap: CGFloat = gap, _ operation: @escaping (CGFloat) -> Void) {
             let start = x
             operations.append { operation(start) }
             x += width + gap
         }
         func addIcon() {
-            let glyph = graphicHeight
             let tinted = layout.tintsMarks
-            add(width: glyph) { start in
-                drawSymbol(symbolName, in: NSRect(x: start, y: (height - glyph) / 2, width: glyph, height: glyph), pointSize: (TypeSize.menuBar * scale).rounded(), weight: .regular, tinted: tinted)
-            }
+            add(width: iconStyle.slotWidth(symbolName)) { start in drawSymbol(symbolName, x: start, style: iconStyle, tinted: tinted) }
         }
 
         if let badge = leadingBadge(module, settings: settings, reading: reading, snapshot: snapshot) {
-            add(width: 9, gap: compact ? 1 : 2) { start in drawSymbol(badge, in: NSRect(x: start, y: (height - 11) / 2, width: 9, height: 11), pointSize: 9, weight: .medium) }
+            let badgeStyle = SymbolStyle.badge(scale: scale)
+            add(width: badgeStyle.slotWidth(badge), gap: compact ? 1 : 2) { start in drawSymbol(badge, x: start, style: badgeStyle) }
         }
         let iconTrailing = layout.icon && layout.iconPosition == .trailing
         if layout.icon && !iconTrailing { addIcon() }
@@ -816,9 +849,11 @@ enum MenuBarRenderer {
         let color = itemColor(level: state.alarm, accent: state.accent)
         let valueStyle = TextStyle(font: font(TypeSize.menuBar, .regular))
         let valueWidth = state.style == .value ? max(valueStyle.width(state.text), valueStyle.width(state.reserve)) : 0
+        let symbolStyle = SymbolStyle.icon(scale: 1)
         let body: CGFloat = switch state.style {
         case .sparkline: sparklineWidth
-        case .value: glyphSide + 3 + valueWidth
+        case .symbol: symbolStyle.slotWidth(state.glyph)
+        case .value: symbolStyle.slotWidth(state.symbol) + PartGap.standard + valueWidth
         default: glyphSide
         }
         let width = body + (state.badgeEnabled ? badgeRoom : 0)
@@ -827,7 +862,7 @@ enum MenuBarRenderer {
         return image(width: width, color: color, appearance: appearance) {
             switch state.style {
             case .symbol:
-                drawSymbol(state.glyph, in: box, pointSize: 15, weight: .regular)
+                drawSymbol(state.glyph, x: 0, style: symbolStyle)
             case .dial:
                 drawDial(level, in: box)
             case .ring:
@@ -837,11 +872,11 @@ enum MenuBarRenderer {
             case .sparkline:
                 drawGraph(state.series, in: NSRect(x: 0, y: (height - 16) / 2, width: sparklineWidth, height: 16), kind: .area, samples: sparklineSamples)
             case .value:
-                drawSymbol(state.symbol, in: box.insetBy(dx: 1, dy: 1), pointSize: 13, weight: .regular)
+                drawSymbol(state.symbol, x: 0, style: symbolStyle)
                 let text = state.text.isEmpty ? "—" : state.text
                 // Leading-aligned beside the symbol; the reserved width stays on the trailing side so
                 // neighbors don't move.
-                drawText(text, x: glyphSide + 3, baseline: centeredBaseline(valueStyle.font), valueStyle)
+                drawText(text, x: symbolStyle.slotWidth(state.symbol) + PartGap.standard, baseline: centeredBaseline(valueStyle.font), valueStyle)
             }
             if state.attention { drawBadge(center: NSPoint(x: width - 3, y: box.maxY - 3)) }
         }
@@ -903,10 +938,13 @@ enum MenuBarRenderer {
             arc.appendArc(withCenter: center, radius: radius, startAngle: 90, endAngle: 90 - 360 * CGFloat(level), clockwise: true)
             stroke(arc, width: line)
         }
-        // Inside a 16-pt ring the symbol has about 9 pt; that resolves on Retina displays only.
+        // Inside a 16-pt ring the symbol has about 9 pt; that resolves on Retina displays only. It is part of the
+        // graphic, so it is sized to the ring's hole rather than to the menu bar font.
         guard let symbol, ink.scale >= 2 else { return }
         let side = (radius - line) * 2 - 1
-        drawSymbol(symbol, in: NSRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side), pointSize: 8, weight: .medium)
+        let style = SymbolStyle(pointSize: side, weight: .medium)
+        let limit = NSSize(width: side, height: side)
+        drawSymbol(symbol, x: center.x - style.size(symbol, within: limit).width / 2, centerY: center.y, style: style, within: limit)
     }
 
     /// A dot with a transparent moat, so it stays distinct where it overlaps the icon; drawn in the item's
