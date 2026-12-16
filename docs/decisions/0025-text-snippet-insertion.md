@@ -24,7 +24,8 @@ key data (an input method) the dead key and the next key are boundaries. Clicks,
 empty the buffer, so a trigger only expands when its characters were typed in one run at the caret; so does a tap
 macOS switched off for a moment, since keys were missed. A key or click that arrives between a match and the
 insertion has already reached the app after the trigger, so that expansion is abandoned rather than deleting the
-wrong characters.
+wrong characters; this is checked after the clipboard is copied (the slow step) and before the first key is sent.
+A window or field change inside one app is noticed through the click, Tab or shortcut that causes it.
 
 **Matching rules.** Triggers are matched case-sensitively and by canonical equivalence (a decomposed `ş` equals the
 precomposed one), never case-folded, because folding confuses the Turkish `I/ı` and `İ/i`. A trigger expands as
@@ -42,7 +43,8 @@ excludes for every snippet or for one; and not in MacPocket itself, including it
 that take keys while another app stays frontmost, whose page has its own try-it field that
 expands in place with the pure matcher, without the tap, the clipboard or synthetic keys.
 
-**Inserting.** Backspaces for the trigger (one per character the buffer holds), then the text by pasting, then left
+**Inserting.** The expansion is written to the clipboard first, so a failed write deletes nothing; then backspaces
+for the trigger (one per character the buffer holds), then ⌘V, then left
 arrows for `{cursor}` (at most 1,000). Paste is the main path: it inserts any length at once, and a line break
 arrives as text, where typing it would be a Return key press that sends a chat message or submits a form. Typing
 with `CGEvent` Unicode strings is the fallback, only for single-line text of up to 500 characters and only when the
@@ -55,7 +57,8 @@ text is typed if it can be, otherwise nothing is inserted and the trigger stays.
 `org.nspasteboard.TransientType` and `org.nspasteboard.ConcealedType`, so clipboard histories, MacPocket's own
 included, skip it. 0.6 s after ⌘V the copy is written back, marked transient as well (the content was recorded when
 the person copied it), unless the clipboard's change count shows something else was copied meanwhile. A waiting
-restore also runs before the next expansion and when the module stops or MacPocket quits.
+restore also runs before the next expansion and when the module stops or MacPocket quits; a restore that fails
+shows a message instead of passing silently.
 
 **Synthetic events.** Every event comes from a private-state event source with explicit flags, so a modifier the
 person still holds (⌥ for a character on a Turkish layout) cannot turn ⌫ into delete-word or ⌘V into another
@@ -63,7 +66,8 @@ shortcut. ⌘V uses the key that types `v` on the selected layout. Every event c
 which MacPocket's other taps already let through and the snippet tap does not read as typing.
 
 **Permission.** Accessibility only, the permission posting events needs anyway; the tap is created only when it is
-trusted.
+trusted. The page asks for it when expansion is switched on; onboarding does not, because the module is available
+by default while expansion is off.
 
 ## Consequences
 

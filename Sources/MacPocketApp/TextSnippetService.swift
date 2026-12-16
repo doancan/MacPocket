@@ -290,7 +290,8 @@ final class TextSnippetService: ObservableObject {
         if tapActive { tapActive = false }
     }
 
-    /// Another app (or window of the same app) means another field: start over.
+    /// Another app means another field: start over. A window or field change inside one app is noticed through the
+    /// click, Tab or shortcut that causes it, not here.
     private func refreshFrontmostApp() {
         let app = NSWorkspace.shared.frontmostApplication
         let bundleID = app?.bundleIdentifier
@@ -374,18 +375,21 @@ final class TextSnippetService: ObservableObject {
         guard NSApp.keyWindow == nil, let frontmost, frontmost.processIdentifier != ProcessInfo.processInfo.processIdentifier,
               TextSnippetPolicy.allows(snippet, in: frontmost.bundleIdentifier, settings: settings) else { return }
         if Self.focusedFieldIsSecure(in: frontmost.processIdentifier) { return skip(.passwordField) }
-        // Checked last, just before sending anything: a key typed after the trigger already reached the app.
-        guard !tapState.withLock({ $0.interrupted }) else { return }
         let clipboard = TextSnippetTemplate.usesClipboard(snippet.expansion) ? NSPasteboard.general.string(forType: .string) : nil
         let rendered = TextSnippetTemplate.render(snippet.expansion, context: .init(date: Date(), locale: pocketLocale, clipboard: clipboard))
-        switch inserter.insert(rendered, replacingCharacters: match.triggerLength) {
-        case .inserted:
-            lastSkipReason = nil
-            recordUse(of: snippet.id)
-        case .clipboardUnavailable:
+        guard let plan = inserter.prepare(rendered) else {
             skip(.clipboardUnavailable)
             PocketToast.show(String(localized: "Metin kısayolu açılamadı: pano kopyalanamadı."), symbol: "exclamationmark.triangle")
+            return
         }
+        // Checked last, just before the first key is sent: a key typed after the trigger has already reached the app.
+        guard !tapState.withLock({ $0.interrupted }) else { return }
+        guard inserter.perform(plan, rendered, replacingCharacters: match.triggerLength) else {
+            skip(.clipboardUnavailable)
+            return
+        }
+        lastSkipReason = nil
+        recordUse(of: snippet.id)
     }
 
     private func skip(_ reason: SkipReason) {

@@ -20,41 +20,45 @@ final class TextSnippetInserter {
     /// Long enough for an app to read the pasteboard after ⌘V, short enough that the person's own clipboard is back
     /// before they reach for it.
     static let restoreDelay: Duration = .milliseconds(600)
-    /// The clipboard is copied whole before pasting; above this it is left alone and the text is typed instead.
-    static let maximumSnapshotBytes = 64 * 1024 * 1024
     /// Single-line text up to this many characters can be typed when pasting is not possible.
     static let maximumTypedLength = 500
     /// `{cursor}` farther from the end than this is ignored rather than sending that many arrow keys.
     static let maximumCaretMoves = 1_000
-    static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
-    static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
 
-    enum Outcome: Equatable {
-        case inserted
-        /// Nothing was sent: the trigger stays as typed.
-        case clipboardUnavailable
+    /// How the next expansion goes in, decided before anything is sent.
+    enum Plan {
+        case paste(TextSnippetClipboard.Snapshot)
+        case type
     }
 
-    private struct Snapshot {
-        /// Each item's types and data, in order.
-        let items: [[(NSPasteboard.PasteboardType, Data)]]
+    private let clipboard: TextSnippetClipboard
+    private var pendingRestore: (snapshot: TextSnippetClipboard.Snapshot, changeCount: Int, task: Task<Void, Never>)?
+
+    init(clipboard: TextSnippetClipboard = TextSnippetClipboard(pasteboard: .general)) {
+        self.clipboard = clipboard
     }
 
-    private let pasteboard: NSPasteboard
-    private var pendingRestore: (snapshot: Snapshot, changeCount: Int, task: Task<Void, Never>)?
-
-    init(pasteboard: NSPasteboard = .general) {
-        self.pasteboard = pasteboard
-    }
-
-    func insert(_ rendered: RenderedSnippet, replacingCharacters count: Int) -> Outcome {
-        // A paste still waiting to be undone is put back first, so this snapshot is of the person's clipboard.
+    /// Puts back a clipboard still waiting from the last paste and copies the clipboard for this one; nil when the
+    /// text can be neither pasted nor typed. Slow for a large clipboard, so the caller checks for typing that arrived
+    /// meanwhile after this and before `perform`.
+    func prepare(_ rendered: RenderedSnippet) -> Plan? {
         restorePendingClipboard()
+        if let snapshot = clipboard.snapshot() { return .paste(snapshot) }
+        guard !rendered.text.contains("\n"), rendered.text.count <= Self.maximumTypedLength else { return nil }
+        return .type
+    }
+
+    /// Sends the keys. Returns false when nothing was sent (the clipboard could not be written; it is put back).
+    func perform(_ plan: Plan, _ rendered: RenderedSnippet, replacingCharacters count: Int) -> Bool {
         let source = CGEventSource(stateID: .privateState)
-        if let snapshot = snapshot() {
+        switch plan {
+        case .paste(let snapshot):
+            // Written before any key: a write that fails deletes nothing.
+            guard let changeCount = clipboard.writeExpansion(rendered.text) else {
+                restore(snapshot, ifStill: clipboard.changeCount)
+                return false
+            }
             pressKey(UInt16(kVK_Delete), times: count, source: source)
-            write(rendered.text)
-            let changeCount = pasteboard.changeCount
             pressKey(SystemKeyboardLayout.shortcutKeyCode(typing: "v", fallback: UInt16(kVK_ANSI_V)), flags: .maskCommand, source: source)
             moveCaret(rendered.caretOffsetFromEnd, source: source)
             let task = Task { [weak self] in
@@ -63,13 +67,12 @@ final class TextSnippetInserter {
                 self?.restorePendingClipboard()
             }
             pendingRestore = (snapshot, changeCount, task)
-            return .inserted
+        case .type:
+            pressKey(UInt16(kVK_Delete), times: count, source: source)
+            type(rendered.text, source: source)
+            moveCaret(rendered.caretOffsetFromEnd, source: source)
         }
-        guard !rendered.text.contains("\n"), rendered.text.count <= Self.maximumTypedLength else { return .clipboardUnavailable }
-        pressKey(UInt16(kVK_Delete), times: count, source: source)
-        type(rendered.text, source: source)
-        moveCaret(rendered.caretOffsetFromEnd, source: source)
-        return .inserted
+        return true
     }
 
     /// Puts the person's clipboard back now if a paste is waiting for it: on the timer, before the next expansion,
@@ -78,51 +81,12 @@ final class TextSnippetInserter {
         guard let pending = pendingRestore else { return }
         pendingRestore = nil
         pending.task.cancel()
-        guard pasteboard.changeCount == pending.changeCount else { return }
-        pasteboard.clearContents()
-        guard !pending.snapshot.items.isEmpty else { return }
-        let items = pending.snapshot.items.map { entries in
-            let item = NSPasteboardItem()
-            for (type, data) in entries { item.setData(data, forType: type) }
-            // The content is the person's own and was recorded when they copied it; clipboard histories (MacPocket's
-            // too) skip the restore instead of recording it again.
-            if !entries.contains(where: { $0.0 == Self.transientType }) { item.setData(Data(), forType: Self.transientType) }
-            return item
-        }
-        pasteboard.writeObjects(items)
+        restore(pending.snapshot, ifStill: pending.changeCount)
     }
 
-    // MARK: - Clipboard
-
-    /// The clipboard's items with every type's data, or nil when that cannot be kept whole. A concealed item (a
-    /// copied password) is not taken either: writing it back would restart its clock and defeat the clearing its
-    /// source app schedules.
-    private func snapshot() -> Snapshot? {
-        var total = 0
-        var items: [[(NSPasteboard.PasteboardType, Data)]] = []
-        for item in pasteboard.pasteboardItems ?? [] {
-            if item.types.contains(Self.concealedType) { return nil }
-            var entries: [(NSPasteboard.PasteboardType, Data)] = []
-            for type in item.types {
-                // A type whose data cannot be produced now (a promise the source app no longer serves) would be lost.
-                guard let data = item.data(forType: type) else { return nil }
-                total += data.count
-                guard total <= Self.maximumSnapshotBytes else { return nil }
-                entries.append((type, data))
-            }
-            items.append(entries)
-        }
-        return Snapshot(items: items)
-    }
-
-    private func write(_ text: String) {
-        pasteboard.clearContents()
-        let item = NSPasteboardItem()
-        item.setString(text, forType: .string)
-        // Marked so clipboard histories, MacPocket's own included, do not record the expansion.
-        item.setData(Data(), forType: Self.transientType)
-        item.setData(Data(), forType: Self.concealedType)
-        pasteboard.writeObjects([item])
+    private func restore(_ snapshot: TextSnippetClipboard.Snapshot, ifStill changeCount: Int) {
+        guard clipboard.restore(snapshot, ifChangeCountIs: changeCount) == .failed else { return }
+        PocketToast.show(String(localized: "Panonun önceki içeriği geri yüklenemedi."), symbol: "exclamationmark.triangle")
     }
 
     // MARK: - Events
@@ -166,5 +130,79 @@ final class TextSnippetInserter {
         event.flags = flags
         event.setIntegerValueField(.eventSourceUserData, value: PocketSyntheticKey.marker)
         event.post(tap: .cghidEventTap)
+    }
+}
+
+/// The clipboard side of pasting an expansion: copy the person's clipboard whole, write the expansion marked so
+/// clipboard histories skip it, and put the copy back. Separate from the key events so it can be tested on a private
+/// pasteboard.
+@MainActor
+struct TextSnippetClipboard {
+    /// Each item's types and data, in order.
+    struct Snapshot {
+        let items: [[(type: NSPasteboard.PasteboardType, data: Data)]]
+    }
+
+    enum RestoreResult: Equatable {
+        case restored
+        /// Something else was copied after the expansion: that stays.
+        case keptNewerContent
+        case failed
+    }
+
+    /// The clipboard is copied whole before pasting; above this it is left alone and the text is typed instead.
+    static let maximumSnapshotBytes = 64 * 1024 * 1024
+    static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+    static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+
+    let pasteboard: NSPasteboard
+
+    var changeCount: Int { pasteboard.changeCount }
+
+    /// The clipboard's items with every type's data, or nil when that cannot be kept whole. A concealed item (a
+    /// copied password) is not taken either: writing it back would restart its clock and defeat the clearing its
+    /// source app schedules.
+    func snapshot() -> Snapshot? {
+        var total = 0
+        var items: [[(type: NSPasteboard.PasteboardType, data: Data)]] = []
+        for item in pasteboard.pasteboardItems ?? [] {
+            if item.types.contains(Self.concealedType) { return nil }
+            var entries: [(type: NSPasteboard.PasteboardType, data: Data)] = []
+            for type in item.types {
+                // A type whose data cannot be produced now (a promise the source app no longer serves) would be lost.
+                guard let data = item.data(forType: type) else { return nil }
+                total += data.count
+                guard total <= Self.maximumSnapshotBytes else { return nil }
+                entries.append((type, data))
+            }
+            items.append(entries)
+        }
+        return Snapshot(items: items)
+    }
+
+    /// Writes the expansion marked transient and concealed, so clipboard histories, MacPocket's own included, do not
+    /// record it. Returns the change count it left, or nil when the write failed.
+    func writeExpansion(_ text: String) -> Int? {
+        pasteboard.clearContents()
+        let item = NSPasteboardItem()
+        item.setString(text, forType: .string)
+        item.setData(Data(), forType: Self.transientType)
+        item.setData(Data(), forType: Self.concealedType)
+        return pasteboard.writeObjects([item]) ? pasteboard.changeCount : nil
+    }
+
+    /// Writes `snapshot` back when the clipboard still holds what was written at `changeCount`. The restored items are
+    /// marked transient: the content was recorded when the person copied it, and histories skip it the second time.
+    func restore(_ snapshot: Snapshot, ifChangeCountIs changeCount: Int) -> RestoreResult {
+        guard pasteboard.changeCount == changeCount else { return .keptNewerContent }
+        pasteboard.clearContents()
+        guard !snapshot.items.isEmpty else { return .restored }
+        let items = snapshot.items.map { entries in
+            let item = NSPasteboardItem()
+            for entry in entries { item.setData(entry.data, forType: entry.type) }
+            if !entries.contains(where: { $0.type == Self.transientType }) { item.setData(Data(), forType: Self.transientType) }
+            return item
+        }
+        return pasteboard.writeObjects(items) ? .restored : .failed
     }
 }
