@@ -26,6 +26,7 @@ struct AIUsageSettingsView: View {
     @ObservedObject private var bar = MenuBarSettingsStore.shared
     @State private var page = AIUsageWorkspacePage.overview
     @State private var adding = false
+    @State private var customizing = false
     @State private var removing: AIUsageAccount?
     @State private var error: String?
     @FocusState private var editingName: AIUsageAccount.ID?
@@ -52,6 +53,11 @@ struct AIUsageSettingsView: View {
             }
         }
         .sheet(isPresented: $adding) { AIUsageAddAccountSheet(service: service) }
+        .sheet(isPresented: $customizing) { AIUsageCustomizeSheet(service: service) }
+        .onAppear(perform: takeCustomizeRequest)
+        .onReceive(NotificationCenter.default.publisher(for: AIUsageIntegration.customizeNotification)) { _ in
+            takeCustomizeRequest()
+        }
         .confirmationDialog("Hesap takibi kaldırılsın mı?", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }
         )) {
@@ -72,6 +78,8 @@ struct AIUsageSettingsView: View {
                 Spacer()
                 Button { Task { await service.refresh(manual: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
                     .labelStyle(.iconOnly).buttonStyle(.borderless).disabled(!service.active || !service.refreshing.isEmpty)
+                Button("Limitleri Özelleştir", systemImage: "checklist") { customizing = true }
+                    .disabled(service.enabledAccounts.isEmpty)
                 Button("Hesap Ekle", systemImage: "plus") { adding = true }.buttonStyle(.pocketPrimary)
             }.padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 16)
             Picker("Kota görünümü", selection: $page) {
@@ -80,7 +88,7 @@ struct AIUsageSettingsView: View {
             Divider()
             Group {
                 switch page {
-                case .overview: AIUsageDashboardView(service: service) { adding = true }
+                case .overview: AIUsageDashboardView(service: service, onAdd: { adding = true }, onCustomize: { customizing = true })
                 case .accounts: Form { accountSection }.formStyle(.grouped)
                 case .settings: Form { quotaSettings }.formStyle(.grouped)
                 }
@@ -200,6 +208,10 @@ struct AIUsageSettingsView: View {
             }
             Toggle("Kritik kota sıfırlanınca bildir", isOn: setting(\.resetAlertsEnabled))
                 .disabled(!service.settings.alertsEnabled)
+            Toggle("Gizli limitler için de bildir", isOn: setting(\.alertsForHiddenLimits))
+                .disabled(!service.settings.alertsEnabled)
+            Text("Hem menü çubuğundan hem panellerden gizlenen limitler yalnız bu seçenek açıkken bildirim gönderir; yalnız birinden gizlenen limitler bildirmeye devam eder.")
+                .font(.caption).foregroundStyle(.secondary)
             Text("Bildirimler her hesap ve kota dönemi için ayrı takip edilir.").font(.caption).foregroundStyle(.secondary)
         } header: { Text("Uyarılar") }
 
@@ -214,6 +226,12 @@ struct AIUsageSettingsView: View {
                 .help("Tanılama özeti oturum anahtarı içermez.")
             if let error = error ?? service.storageError { Text(error).foregroundStyle(.orange).font(.callout) }
         } header: { Text("Oturum ve Tanılama") }
+    }
+
+    private func takeCustomizeRequest() {
+        guard !embedded, AIUsageIntegration.customizeRequested else { return }
+        AIUsageIntegration.customizeRequested = false
+        customizing = true
     }
 
     private func setting<Value>(_ path: WritableKeyPath<AIUsageSettings, Value>) -> Binding<Value> {
@@ -477,5 +495,23 @@ enum AIUsageWorkspacePage: String, CaseIterable, Identifiable {
         case .accounts: String(localized: "Hesaplar")
         case .settings: String(localized: "Ayarlar")
         }
+    }
+}
+
+/// The page's customize list in a sheet, so the overview stays as it was behind it.
+private struct AIUsageCustomizeSheet: View {
+    @ObservedObject var service: AIUsageService
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Limitleri Özelleştir").font(.title2.bold()).padding([.horizontal, .top], 24).padding(.bottom, 12)
+            ScrollView { AIUsageLimitCustomizeList(service: service).padding(.horizontal, 24).padding(.bottom, 16) }
+            Divider()
+            HStack {
+                Spacer()
+                Button("Bitti") { dismiss() }.keyboardShortcut(.defaultAction)
+            }.padding(.horizontal, 24).padding(.vertical, 14)
+        }
+        .frame(width: 520, height: 560)
     }
 }

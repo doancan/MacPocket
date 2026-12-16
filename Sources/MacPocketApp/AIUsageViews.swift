@@ -6,35 +6,55 @@ import UsageCore
 import MacPocketShared
 
 struct AIUsageDetailView: View {
-    @ObservedObject var service = AIUsageService.shared
+    @ObservedObject var service: AIUsageService
+    /// The popover's own customize mode: the limits list replaces the cards until Done.
+    @State private var customizing: Bool
+    init(service: AIUsageService = .shared, customizing: Bool = false) {
+        self.service = service
+        _customizing = State(initialValue: customizing)
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(service.settings.mode.localizedTitle).font(.caption).foregroundStyle(AIUsagePalette.secondaryText)
-                Spacer()
-                Button { Task { await service.refresh(manual: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
-                    .labelStyle(.iconOnly).disabled(!service.active || !service.refreshing.isEmpty)
-                Button { AIUsageIntegration.openSettingsWindow?() } label: { Label("Hesaplar", systemImage: "slider.horizontal.3") }
-                    .labelStyle(.iconOnly)
+                if customizing {
+                    Text("Limitleri Özelleştir").font(.callout.weight(.semibold))
+                    Spacer()
+                    Button("Bitti") { customizing = false }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                } else {
+                    Text(service.settings.mode.localizedTitle).font(.caption).foregroundStyle(AIUsagePalette.secondaryText)
+                    Spacer()
+                    Button { Task { await service.refresh(manual: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
+                        .labelStyle(.iconOnly).disabled(!service.active || !service.refreshing.isEmpty)
+                    Button { customizing = true } label: { Label("Limitleri Özelleştir", systemImage: "checklist") }
+                        .labelStyle(.iconOnly).help("Limitleri Özelleştir")
+                        .disabled(service.enabledAccounts.isEmpty)
+                    Button { AIUsageIntegration.openSettingsWindow?() } label: { Label("Hesaplar", systemImage: "slider.horizontal.3") }
+                        .labelStyle(.iconOnly)
+                }
             }.controlSize(.small).buttonStyle(.borderless)
             if service.settings.accounts.isEmpty {
                 AIUsageEmptyView { AIUsageIntegration.openSettingsWindow?() }
             } else if service.enabledAccounts.isEmpty {
                 Text("Tüm hesaplar duraklatıldı. Takibi sürdürmek için Hesaplar’dan bir hesabı etkinleştir.")
                     .font(.callout).foregroundStyle(.secondary)
+            } else if customizing {
+                ScrollView { AIUsageLimitCustomizeList(service: service, dense: true) }.frame(maxHeight: 440)
+            } else if service.panelAccounts.isEmpty {
+                AIUsageAllHiddenNotice { customizing = true }
             } else {
                 ScrollView {
                     // One card per account, as the other panel tabs group their readings.
                     VStack(spacing: PocketSpacing.s) {
-                        ForEach(service.enabledAccounts) { account in
-                            AIUsageAccountQuotaView(account: account, snapshot: service.snapshot(for: account), settings: service.settings,
-                                refreshing: service.refreshing.contains(account.id), dense: true)
+                        ForEach(service.panelAccounts) { account in
+                            AIUsageAccountQuotaView(account: account, snapshot: service.panelSnapshot(for: account), settings: service.settings,
+                                refreshing: service.refreshing.contains(account.id), dense: true, service: service,
+                                onCustomize: { customizing = true })
                                 .menuBarSection()
                         }
                     }
                 }.frame(maxHeight: 440)
             }
-            if !service.active { Button("AI kullanım takibini etkinleştir") { AIUsageIntegration.shared.enableMenuBar() } }
+            if !service.active && !customizing { Button("AI kullanım takibini etkinleştir") { AIUsageIntegration.shared.enableMenuBar() } }
             if let error = service.storageError { AIUsageNoticeLabel(text: error) }
             HStack {
                 Text("Yüzen panel").font(.caption).foregroundStyle(.secondary)
@@ -52,6 +72,7 @@ struct AIUsageDetailView: View {
 struct AIUsageDashboardView: View {
     @ObservedObject var service: AIUsageService
     let onAdd: () -> Void
+    let onCustomize: () -> Void
     var body: some View {
         if service.settings.accounts.isEmpty { AIUsageEmptyView(onAdd: onAdd).frame(maxWidth: .infinity, maxHeight: .infinity) }
         else if service.enabledAccounts.isEmpty {
@@ -61,12 +82,14 @@ struct AIUsageDashboardView: View {
         } else {
             ScrollView {
                 LazyVStack(spacing: PocketSpacing.m) {
-                    ForEach(service.enabledAccounts) { account in
-                        AIUsageAccountQuotaView(account: account, snapshot: service.snapshot(for: account), settings: service.settings,
-                            refreshing: service.refreshing.contains(account.id))
+                    if service.panelAccounts.isEmpty { AIUsageAllHiddenNotice(onCustomize: onCustomize).padding(.vertical, PocketSpacing.m) }
+                    ForEach(service.panelAccounts) { account in
+                        AIUsageAccountQuotaView(account: account, snapshot: service.panelSnapshot(for: account), settings: service.settings,
+                            refreshing: service.refreshing.contains(account.id), service: service, onCustomize: onCustomize)
                             .padding(14).background(.background.opacity(0.65), in: RoundedRectangle(cornerRadius: 12))
                             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.06)) }
                     }
+                    AIUsageHiddenLimitsSection(service: service)
                 }.padding(.horizontal, 22).padding(.vertical, 14)
             }
         }
@@ -88,12 +111,29 @@ struct AIUsageEmptyView: View {
     }
 }
 
+/// Shown where every account or limit is taken off the panels, so the empty space explains itself.
+struct AIUsageAllHiddenNotice: View {
+    let onCustomize: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: PocketSpacing.s) {
+            Label("Tüm hesaplar ve limitler panellerden gizlendi.", systemImage: "eye.slash")
+                .font(.callout).foregroundStyle(AIUsagePalette.secondaryText).fixedSize(horizontal: false, vertical: true)
+            Button("Limitleri Özelleştir", action: onCustomize).controlSize(.small)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct AIUsageAccountQuotaView: View {
     let account: AIUsageAccount
+    /// The reading with only the limits this surface shows.
     let snapshot: UsageSnapshot?
     let settings: AIUsageSettings
     var refreshing = false
     var dense = false
+    /// Adds the right-click menus that place the account and each limit.
+    var service: AIUsageService?
+    var onCustomize: (() -> Void)?
 
     private var warning: (title: LocalizedStringKey, symbol: String, color: Color)? {
         guard snapshot?.status == .ok, let used = snapshot?.headlineLimit?.percentUsed, used.isFinite else { return nil }
@@ -121,6 +161,7 @@ struct AIUsageAccountQuotaView: View {
                 }
                 .layoutPriority(1)
                 .accessibilityElement(children: .combine)
+                .contextMenu { accountMenu }
                 Spacer(minLength: 4)
                 if refreshing {
                     ProgressView().controlSize(.small).accessibilityLabel("Kotalar yenileniyor")
@@ -176,9 +217,28 @@ struct AIUsageAccountQuotaView: View {
             AIUsageResetLabel(limit: limit, measuredAt: snapshot?.status == .ok ? snapshot?.fetchedAt : nil)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("\(AIUsageText.limitTitle(limit)): \(AIUsageService.percent(settings.mode.percent(limit.percentUsed))) · \(settings.mode.localizedTitle)"))
         .accessibilityValue(accessibilityValue(limit))
+        .contextMenu {
+            if let service {
+                AIUsageLimitMenu(service: service, account: account, limit: limit)
+                customizeItem
+            }
+        }
+    }
+
+    @ViewBuilder private var accountMenu: some View {
+        if let service {
+            AIUsageAccountMenu(service: service, account: account)
+            customizeItem
+        }
+    }
+
+    @ViewBuilder private var customizeItem: some View {
+        Divider()
+        Button("Limitleri Özelleştir…") { (onCustomize ?? AIUsageIntegration.openCustomize)() }
     }
 }
 
@@ -217,13 +277,18 @@ struct AIUsageFloatingView: View {
         if service.enabledAccounts.isEmpty {
             Button { AIUsageIntegration.openSettingsWindow?() } label: { Label("Hesap Ekle", systemImage: "plus") }
                 .labelStyle(.iconOnly).buttonStyle(.borderless).frame(width: 50, height: 50)
+        } else if service.panelAccounts.isEmpty {
+            Button { AIUsageIntegration.openCustomize() } label: { Label("Limitleri Özelleştir", systemImage: "eye.slash") }
+                .labelStyle(.iconOnly).buttonStyle(.borderless).frame(width: 50, height: 50)
+                .help("Tüm hesaplar ve limitler panellerden gizlendi.")
         } else {
-            ForEach(Array(service.enabledAccounts.enumerated()), id: \.element.id) { index, account in
+            ForEach(Array(service.panelAccounts.enumerated()), id: \.element.id) { index, account in
                 if index > 0 {
                     Rectangle().fill(.primary.opacity(0.12))
                         .frame(width: service.settings.floatingHorizontal ? 1 : 48, height: service.settings.floatingHorizontal ? 40 : 1)
                 }
-                AIUsageStripAccount(account: account, snapshot: service.snapshot(for: account), settings: service.settings)
+                AIUsageStripAccount(account: account, snapshot: service.panelSnapshot(for: account), settings: service.settings,
+                                    service: service)
             }
         }
     }
@@ -250,8 +315,10 @@ struct AIUsageFloatingView: View {
 
 private struct AIUsageStripAccount: View {
     let account: AIUsageAccount
+    /// The reading with only the limits the panels show.
     let snapshot: UsageSnapshot?
     let settings: AIUsageSettings
+    let service: AIUsageService
     private var limits: [UsageLimit] {
         let primary = [snapshot?.sessionLimit, snapshot?.weeklyLimit].compactMap { $0 }
         return primary.isEmpty ? snapshot?.headlineLimit.map { [$0] } ?? [] : primary
@@ -264,6 +331,16 @@ private struct AIUsageStripAccount: View {
             }
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            AIUsageAccountMenu(service: service, account: account)
+            Divider()
+            // Every limit the panels show, each with its own placement menu.
+            ForEach(snapshot?.limits ?? []) { limit in
+                Menu(AIUsageText.limitTitle(limit)) { AIUsageLimitMenu(service: service, account: account, limit: limit) }
+            }
+            Divider()
+            Button("Limitleri Özelleştir…") { AIUsageIntegration.openCustomize() }
+        }
         .help(helpText)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(helpText)

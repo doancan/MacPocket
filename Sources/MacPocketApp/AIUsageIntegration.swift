@@ -21,6 +21,16 @@ final class AIUsageIntegration: NSObject {
     private var activationObserver: NSObjectProtocol?
     /// Static, so the main window can hand over its action without creating the AI usage services.
     static var openSettingsWindow: (() -> Void)?
+    /// Set until the AI usage window shows its customize sheet; read when the window opens or is already open.
+    static var customizeRequested = false
+    static let customizeNotification = Notification.Name("MacPocket.aiUsage.customize")
+
+    /// Opens the AI usage window with its customize sheet, from surfaces too small to hold the list.
+    static func openCustomize() {
+        customizeRequested = true
+        openSettingsWindow?()
+        NotificationCenter.default.post(name: customizeNotification, object: nil)
+    }
 
     private override init() {
         super.init()
@@ -156,7 +166,7 @@ private final class AIUsageFloatingPanel: NSObject, NSWindowDelegate {
         if !panel.setFrameUsingName("MacPocket.AIUsage.floating") { panel.center() }
     }
     func show(horizontal: Bool) {
-        let count = max(1, service.enabledAccounts.count)
+        let count = max(1, service.panelAccounts.count)
         if self.horizontal != horizontal || accountCount != count {
             self.horizontal = horizontal
             accountCount = count

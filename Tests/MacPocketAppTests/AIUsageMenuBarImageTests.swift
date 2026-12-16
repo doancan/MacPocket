@@ -143,7 +143,7 @@ final class AIUsageMenuBarImageTests: XCTestCase {
         settings.colorMode = .thresholds
         func level(_ used: Double) -> MenuBarLevel {
             let limit = UsageLimit(id: "session", label: "session", percentUsed: used, resetsAt: nil, severity: .normal)
-            return AIUsageMenuBarImage.level(UsageSnapshot(provider: .claude, fetchedAt: now, limits: [limit], status: .ok), settings: settings)
+            return AIUsageMenuBarImage.level(limit, settings: settings)
         }
         XCTAssertEqual(level(64), .normal)
         XCTAssertEqual(level(65), .warning)

@@ -115,7 +115,12 @@ QR / Wi-Fi QR with PNG export.
 Tracks session and weekly quotas for Claude, Codex/ChatGPT, Grok, Antigravity and GLM (Z.ai
 coding plan) accounts, with several accounts per provider, menu bar indicators, a floating
 panel, threshold alerts and an optional notice when a critical limit resets. Each limit
-shows the time until it resets and whether the average pace so far lasts until then. MacPocket reads sign-ins that the provider CLIs already created (Keychain or
+shows the time until it resets and whether the average pace so far lasts until then. Every limit a provider
+reports (session, weekly, weekly per model, each Antigravity model group) and every account can be kept off the
+menu bar item, off the panels (popover, floating panel, overview) or both, by right-clicking it or from Customize
+Limits; new limits show everywhere, and hidden ones stay listed under Hidden Limits on the page. Each account's
+menu bar value shows its most used visible limit or a pinned one. Hidden limits alert only when asked to
+([ADR 0027](../decisions/0027-ai-usage-limit-placement.md)). MacPocket reads sign-ins that the provider CLIs already created (Keychain or
 their credential files) and sends the token only to that provider's usage endpoint.
 Each Claude profile uses its own configuration directory. Signed-in Claude profiles and
 Codex homes are added automatically, and an expired Claude session is renewed by running

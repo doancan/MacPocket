@@ -35,6 +35,7 @@ old one and update the old record's status.
 | [0024](0024-recognizing-unrequested-music-launches.md) | Recognizing Music launches nobody asked for | Accepted |
 | [0025](0025-text-snippet-insertion.md) | Inserting text snippets: listen-only tap, paste with clipboard restore, Secure Input policy | Accepted |
 | [0026](0026-menu-bar-item-parts.md) | Menu bar item parts | Accepted |
+| [0027](0027-ai-usage-limit-placement.md) | AI usage limit placement | Accepted |
 
 ## Template
 
