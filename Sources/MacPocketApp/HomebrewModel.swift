@@ -8,7 +8,7 @@ import Observation
 @MainActor
 @Observable
 final class HomebrewModel {
-    static let shared = HomebrewModel()
+    static let shared = HomebrewModel(autoUpdater: .shared)
 
     enum Phase: Equatable {
         case idle, loading, loaded, notInstalled
@@ -16,13 +16,39 @@ final class HomebrewModel {
     }
 
     enum Section: String, CaseIterable, Identifiable {
-        case overview, updates, installed, services
+        case overview, discover, updates, installed, services, configuration
         var id: String { rawValue }
     }
 
     enum RequestFilter: String, CaseIterable, Identifiable {
         case all, requested, dependencies
+        /// Formulae nothing installed needs (`brew leaves`).
+        case leaves
         var id: String { rawValue }
+    }
+
+    /// Discover's search.
+    enum SearchState: Equatable {
+        case idle
+        case searching(String)
+        case results(HomebrewSearchResults)
+        /// What was typed cannot be a package name.
+        case invalid
+        case failed(String)
+    }
+
+    /// The package whose details Discover shows, read with `brew info`.
+    enum Lookup: Equatable {
+        case loading(HomebrewPackageID)
+        case loaded(HomebrewPackage)
+        case failed(HomebrewPackageID, String)
+
+        var id: HomebrewPackageID {
+            switch self {
+            case .loading(let id), .failed(let id, _): id
+            case .loaded(let package): package.id
+            }
+        }
     }
 
     struct Notice: Equatable {
@@ -90,10 +116,24 @@ final class HomebrewModel {
     private(set) var cleanupPreview: HomebrewCleanupPreview?
     private(set) var autoremovePreview: [String]?
     private(set) var previewing = false
+    /// `brew cleanup -n`'s estimate, read once with the lists for the overview; never confirms a cleanup.
+    private(set) var reclaimable: HomebrewCleanupPreview?
     var removal: Removal?
+    var discoverQuery = ""
+    // Set by the Discover and Configuration code in HomebrewModelFeatures.swift.
+    var searchState = SearchState.idle
+    var lookup: Lookup?
+    var configuration: HomebrewConfigurationSnapshot?
+    var configurationLoading = false
+    /// A `brew.env` change waiting for the person to confirm the exact line.
+    var environmentEdit: HomebrewEnvironmentEdit?
+    /// A tap to remove, waiting for confirmation.
+    var untapCandidate: String?
+    var exportingBrewfile = false
+    let autoUpdater: HomebrewAutoUpdater
     var notice: Notice?
     var section = Section.overview
-    var search = ""
+    var installedSearch = ""
     var kind = HomebrewPackageKind.formula
     var requestFilter = RequestFilter.all
 
@@ -107,6 +147,9 @@ final class HomebrewModel {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let busy: (Bool) -> Void
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored let files: HomebrewLocalFiles
+    @ObservationIgnored var searchTask: Task<Void, Never>?
+    @ObservationIgnored var lookupTask: Task<Void, Never>?
 
     init(makeClient: @escaping @Sendable () async -> HomebrewClient? = HomebrewModel.systemClient,
          measure: @escaping @Sendable (String) async -> DeveloperStorageSize? = ToolchainModel.measureFolder,
@@ -114,14 +157,20 @@ final class HomebrewModel {
          busy: @escaping (Bool) -> Void = { running in
              if running { PocketOperationState.shared.begin(.homebrew) } else { PocketOperationState.shared.end(.homebrew) }
          },
-         now: @escaping () -> Date = Date.init) {
+         now: @escaping () -> Date = Date.init,
+         files: HomebrewLocalFiles = .live,
+         autoUpdater: HomebrewAutoUpdater? = nil) {
         self.makeClient = makeClient
         self.measure = measure
         self.defaults = defaults
         self.busy = busy
         self.now = now
+        self.files = files
+        self.autoUpdater = autoUpdater ?? HomebrewAutoUpdater(defaults: defaults, makeClient: makeClient, permitted: { false }, notify: { _ in },
+                                                              busy: { _ in })
         defaults.removeObject(forKey: Self.retiredGreedyKey)
         lastDoctor = defaults.data(forKey: Self.doctorKey).flatMap { try? JSONDecoder().decode(DoctorRecord.self, from: $0) }
+        self.autoUpdater.onFinish = { [weak self] in self?.refreshAfterAutomaticUpdate() }
     }
 
     /// brew found where Homebrew installs it, with the cache folder Storage Location may have moved.
@@ -134,7 +183,11 @@ final class HomebrewModel {
     }
 
     var isRunning: Bool { run?.isRunning == true }
+    /// A change from this tab or an unattended run holds Homebrew: buttons that change something wait.
+    var changesBlocked: Bool { isRunning || autoUpdater.running }
     var brewPath: String? { client?.executable }
+    /// The client for the feature files; nil before the first load or without Homebrew.
+    var currentClient: HomebrewClient? { client }
 
     // MARK: Reading
 
@@ -152,6 +205,7 @@ final class HomebrewModel {
         refreshing = true
         defer { if current == generation { refreshing = false } }
         clearPreviews()
+        reclaimable = nil
         if client == nil { client = await makeClient() }
         guard let client else {
             phase = .notInstalled
@@ -177,6 +231,13 @@ final class HomebrewModel {
             }
         }
         measureCache(read.cachePath)
+        await estimateCleanup()
+    }
+
+    /// `brew cleanup -n` for the overview's "space to free"; a failure leaves the tile saying it is unknown.
+    private func estimateCleanup() async {
+        guard let client, reclaimable == nil else { return }
+        reclaimable = try? await client.cleanupPreview()
     }
 
     /// Reads again only what a change can have changed.
@@ -201,7 +262,16 @@ final class HomebrewModel {
             summary = read
             cacheSize = nil
             measureCache(read.cachePath)
+            reclaimable = nil
+            await estimateCleanup()
         }
+        if parts.contains(.configuration), configuration != nil { await loadConfiguration() }
+    }
+
+    /// After an unattended run upgraded something: the lists and the summary are read again.
+    func refreshAfterAutomaticUpdate() {
+        guard phase == .loaded, !isRunning else { return }
+        refreshTask = Task { [weak self] in await self?.refresh([.packages, .services, .summary]) }
     }
 
     /// A value brew did not answer this time keeps the one read before, so a failed read never blanks the summary.
@@ -225,15 +295,17 @@ final class HomebrewModel {
 
     /// Installed packages of the chosen kind that match the search and filter, for the Installed section.
     var visiblePackages: [HomebrewPackage] {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let query = installedSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         // The request filter is offered for formulae only; casks are always installed by name.
         let kind = kind, filter = kind == .formula ? requestFilter : .all
+        let leafNames = filter == .leaves ? Set(inventory?.leaves.map(\.name) ?? []) : []
         return (inventory?.packages ?? []).filter { package in
             guard package.kind == kind else { return false }
             switch filter {
             case .all: break
             case .requested: guard package.installedOnRequest else { return false }
             case .dependencies: guard package.isDependency else { return false }
+            case .leaves: guard leafNames.contains(package.name) else { return false }
             }
             guard !query.isEmpty else { return true }
             return package.name.localizedStandardContains(query) || package.title.localizedStandardContains(query)
@@ -248,6 +320,10 @@ final class HomebrewModel {
         guard let client else { return }
         guard !isRunning else {
             notice = Notice(text: String(localized: "Önce süren işlem bitmeli: \(run?.title ?? "")"), tone: .warning)
+            return
+        }
+        guard !autoUpdater.running else {
+            notice = Notice(text: String(localized: "Otomatik güncelleme sürüyor; bitince yeniden dene."), tone: .warning)
             return
         }
         let command = operation.commandLine(brew: client.executable)

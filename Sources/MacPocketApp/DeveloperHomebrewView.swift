@@ -61,9 +61,11 @@ struct DeveloperHomebrewView: View {
                 HomebrewSectionPicker(model: model)
                 switch model.section {
                 case .overview: HomebrewOverview(model: model)
+                case .discover: HomebrewDiscoverSection(model: model)
                 case .updates: HomebrewUpdatesSection(model: model)
                 case .installed: HomebrewInstalledSection(model: model)
                 case .services: HomebrewServicesSection(model: model)
+                case .configuration: HomebrewConfigurationSection(model: model)
                 }
             }
         }
@@ -111,9 +113,11 @@ private struct HomebrewSectionPicker: View {
         let outdated = model.inventory?.outdated.count ?? 0
         Picker("Bölüm", selection: $model.section) {
             Text("Genel Bakış").tag(HomebrewModel.Section.overview)
+            Text("Keşfet").tag(HomebrewModel.Section.discover)
             Text(outdated > 0 ? "Güncellemeler (\(outdated))" : "Güncellemeler").tag(HomebrewModel.Section.updates)
             Text("Kurulu").tag(HomebrewModel.Section.installed)
             Text("Servisler").tag(HomebrewModel.Section.services)
+            Text("Yapılandırma").tag(HomebrewModel.Section.configuration)
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -266,213 +270,6 @@ private struct HomebrewLogView: View {
     }
 }
 
-// MARK: - Overview
-
-private struct HomebrewOverview: View {
-    let model: HomebrewModel
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: PocketSpacing.l) {
-                HomebrewSummaryCard(model: model)
-                HomebrewMaintenanceCard(model: model)
-            }
-            .padding(.bottom, PocketSpacing.l)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-private struct HomebrewSummaryCard: View {
-    let model: HomebrewModel
-
-    var body: some View {
-        let summary = model.summary
-        let inventory = model.inventory
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Özet", icon: "mug") {
-                if let version = summary?.version { Text(verbatim: "Homebrew \(version)") }
-            }
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: PocketSpacing.l, verticalSpacing: PocketSpacing.s) {
-                GridRow {
-                    fact("Konum", value: summary?.prefix ?? "—", monospaced: true)
-                    fact("Son güncelleme", value: summary?.lastUpdate.map { $0.formatted(.relative(presentation: .named).locale(pocketLocale)) }
-                        ?? String(localized: "Bilinmiyor"))
-                }
-                GridRow {
-                    fact("Formül", value: "\(inventory?.formulaCount ?? 0)")
-                    fact("Cask", value: "\(inventory?.caskCount ?? 0)")
-                }
-                GridRow {
-                    fact("Güncellenebilir", value: "\(inventory?.outdated.count ?? 0)")
-                    fact("Çalışan servis", value: "\(inventory?.runningServiceCount ?? 0)")
-                }
-                GridRow {
-                    fact("İndirme önbelleği", value: cacheText)
-                    fact("Sağlık", value: healthText)
-                }
-            }
-            if let cache = summary?.cachePath {
-                Button("Önbelleği Finder’da Göster", systemImage: "folder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: cache, isDirectory: true)])
-                }
-                .controlSize(.small)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pocketCard()
-    }
-
-    private var cacheText: String {
-        switch model.cacheSize {
-        case nil: String(localized: "Ölçülüyor…")
-        case .known(let bytes)?: pocketDiskBytes(bytes)
-        case .partial(let bytes)?: String(localized: "en az \(pocketDiskBytes(bytes))")
-        case .unknown?: String(localized: "Ölçülemedi")
-        }
-    }
-
-    private var healthText: String {
-        guard let record = model.lastDoctor else { return String(localized: "Doctor henüz çalışmadı") }
-        let when = record.date.formatted(.relative(presentation: .named).locale(pocketLocale))
-        return record.warningCount == 0 ? String(localized: "Sorun yok · \(when)") : String(localized: "\(record.warningCount) uyarı · \(when)")
-    }
-
-    @ViewBuilder private func fact(_ title: LocalizedStringKey, value: String, monospaced: Bool = false) -> some View {
-        Text(title).font(.callout).foregroundStyle(.secondary)
-        Text(verbatim: value)
-            .font(monospaced ? .callout.monospaced() : .callout.weight(.medium))
-            .monospacedDigit()
-            .lineLimit(1).truncationMode(.middle)
-            .textSelection(.enabled)
-            .frame(minWidth: 120, alignment: .leading)
-    }
-}
-
-private struct HomebrewMaintenanceCard: View {
-    let model: HomebrewModel
-    @State private var showsRawDoctor = false
-
-    var body: some View {
-        let running = model.isRunning
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            PocketSectionHeader("Bakım", icon: "wrench.and.screwdriver")
-            row("Güncelle", detail: "Homebrew’u ve paket listelerini yeniler (brew update).") {
-                Button("Güncelle") { model.perform(.update) }.disabled(running)
-            }
-            Divider()
-            row("Doctor", detail: "Kurulumdaki sorunları brew doctor ile arar.") {
-                if model.doctorRunning { ProgressView().controlSize(.small).accessibilityLabel("Doctor çalışıyor") }
-                Button("Doctor’ı Çalıştır") { Task { await model.runDoctor() } }.disabled(model.doctorRunning)
-            }
-            if let report = model.doctorReport { doctor(report) }
-            Divider()
-            row("Temizlik", detail: "Eski sürümleri ve indirilen dosyaları siler. Önce neyin silineceği gösterilir (brew cleanup).") {
-                Button("Önizle") { Task { await model.previewCleanup() } }.disabled(running || model.previewing)
-            }
-            if let preview = model.cleanupPreview { cleanup(preview, running: running) }
-            Divider()
-            row("Gereksiz bağımlılıklar", detail: "Artık hiçbir paketin ihtiyaç duymadığı bağımlılıkları kaldırır (brew autoremove).") {
-                Button("Önizle") { Task { await model.previewAutoremove() } }.disabled(running || model.previewing)
-            }
-            if let names = model.autoremovePreview { autoremove(names, running: running) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pocketCard()
-    }
-
-    private func row<Trailing: View>(_ title: LocalizedStringKey, detail: LocalizedStringKey,
-                                     @ViewBuilder trailing: () -> Trailing) -> some View {
-        HStack(spacing: PocketSpacing.m) {
-            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                Text(title).font(.body.weight(.medium))
-                Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: PocketSpacing.m)
-            trailing()
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    @ViewBuilder private func doctor(_ report: HomebrewDoctorReport) -> some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            if report.isHealthy {
-                PocketMessage("Homebrew sorun bulmadı.", tone: .success)
-            } else {
-                ForEach(report.warnings) { warning in
-                    VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                        Label { Text(verbatim: warning.title).font(.callout.weight(.medium)) } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        }
-                        if !warning.detail.isEmpty {
-                            Text(verbatim: warning.detail).font(.caption.monospaced()).foregroundStyle(.secondary)
-                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                                .padding(.leading, PocketSpacing.xl)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            DisclosureGroup("Ham çıktı", isExpanded: $showsRawDoctor) {
-                ScrollView {
-                    Text(verbatim: report.raw).font(.caption.monospaced()).textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: 200)
-            }
-            .font(.caption)
-        }
-        .padding(.leading, PocketSpacing.s)
-    }
-
-    @ViewBuilder private func cleanup(_ preview: HomebrewCleanupPreview, running: Bool) -> some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            if preview.isEmpty {
-                PocketMessage("Silinecek bir şey yok.", tone: .success).dismissible { model.dismissCleanupPreview() }
-            } else {
-                ForEach(preview.items) { item in
-                    HStack(spacing: PocketSpacing.s) {
-                        Text(verbatim: (item.path as NSString).abbreviatingWithTildeInPath)
-                            .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle).help(item.path)
-                        Spacer(minLength: PocketSpacing.s)
-                        if let size = item.sizeText { Text(verbatim: size).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                HStack {
-                    Button(role: .destructive) { model.perform(.cleanup) } label: {
-                        Text(preview.totalBytes.map { String(localized: "Temizle (\(pocketDiskBytes($0)))") } ?? String(localized: "Homebrew.cleanup.run", defaultValue: "Temizle"))
-                    }
-                    .buttonStyle(.pocketPrimary)
-                    .disabled(running)
-                    Button("Vazgeç") { model.dismissCleanupPreview() }
-                    Spacer()
-                }
-            }
-        }
-        .padding(.leading, PocketSpacing.s)
-    }
-
-    @ViewBuilder private func autoremove(_ names: [String], running: Bool) -> some View {
-        VStack(alignment: .leading, spacing: PocketSpacing.s) {
-            if names.isEmpty {
-                PocketMessage("Kaldırılacak gereksiz bağımlılık yok.", tone: .success).dismissible { model.dismissAutoremovePreview() }
-            } else {
-                Text(verbatim: names.formatted(.list(type: .and))).font(.callout.monospaced()).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Button(role: .destructive) { model.perform(.autoremove) } label: { Text("\(names.count) Paketi Kaldır") }
-                        .buttonStyle(.pocketPrimary)
-                        .disabled(running)
-                    Button("Vazgeç") { model.dismissAutoremovePreview() }
-                    Spacer()
-                }
-            }
-        }
-        .padding(.leading, PocketSpacing.s)
-    }
-}
-
 // MARK: - Updates
 
 private struct HomebrewUpdatesSection: View {
@@ -482,42 +279,46 @@ private struct HomebrewUpdatesSection: View {
         let outdated = model.inventory?.outdated ?? []
         let upgradable = model.inventory?.upgradable.count ?? 0
         let unversioned = model.inventory?.unversionedCasks.count ?? 0
-        let running = model.isRunning
-        VStack(alignment: .leading, spacing: PocketSpacing.m) {
-            HStack(spacing: PocketSpacing.m) {
-                if unversioned > 0 {
-                    Label {
-                        Text("Sürümü “latest” olan \(unversioned) uygulama listelenmez: Homebrew daha yenisinin çıkıp çıkmadığını bilemez.")
-                    } icon: {
-                        Image(systemName: "info.circle")
+        let blocked = model.changesBlocked
+        let chosen = Set(model.autoUpdater.settings.chosen)
+        ScrollView {
+            VStack(alignment: .leading, spacing: PocketSpacing.m) {
+                HStack(spacing: PocketSpacing.m) {
+                    if unversioned > 0 {
+                        Label {
+                            Text("Sürümü “latest” olan \(unversioned) uygulama listelenmez: Homebrew daha yenisinin çıkıp çıkmadığını bilemez.")
+                        } icon: {
+                            Image(systemName: "info.circle")
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .help("Bu cask’ler her kurulumda o günün sürümünü indirir. Güncellemek için uygulamanın kendi güncelleyicisini kullan.")
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .help("Bu cask’ler her kurulumda o günün sürümünü indirir. Güncellemek için uygulamanın kendi güncelleyicisini kullan.")
+                    Spacer(minLength: PocketSpacing.s)
+                    Button { model.upgradeAll() } label: { Text("Tümünü Güncelle (\(upgradable))") }
+                        .buttonStyle(.pocketPrimary)
+                        .disabled(blocked || upgradable == 0)
+                        .help("Listelenen paketleri günceller; sabitlenmişler hariç.")
                 }
-                Spacer(minLength: PocketSpacing.s)
-                Button { model.upgradeAll() } label: { Text("Tümünü Güncelle (\(upgradable))") }
-                    .buttonStyle(.pocketPrimary)
-                    .disabled(running || upgradable == 0)
-                    .help("Sabitlenmiş paketler güncellenmez.")
-            }
-            if outdated.isEmpty {
-                PocketEmptyState(title: "Her şey güncel", systemImage: "checkmark.circle",
-                                 detail: "Son listeye göre güncellenecek paket yok. Yeni sürümleri görmek için Genel Bakış’tan Güncelle’yi çalıştır.")
-            } else {
-                ScrollView {
+                if outdated.isEmpty {
+                    PocketEmptyState(title: "Her şey güncel", systemImage: "checkmark.circle",
+                                     detail: "Son listeye göre güncellenecek paket yok. Yeni sürümleri görmek için Genel Bakış’tan Güncelle’yi çalıştır.")
+                        .frame(maxWidth: .infinity)
+                        .pocketCard()
+                } else {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(outdated.enumerated()), id: \.element.id) { index, item in
                             if index > 0 { Divider() }
-                            HomebrewOutdatedRow(item: item, disabled: running) { model.perform(.upgrade(item.id)) }
+                            HomebrewOutdatedRow(item: item, disabled: blocked, automatic: chosen.contains(item.id)) { model.perform(.upgrade(item.id)) }
                         }
                     }
                     .padding(.horizontal, PocketSpacing.l)
                     .padding(.vertical, PocketSpacing.xs)
                     .pocketCard(padding: 0)
-                    .padding(.bottom, PocketSpacing.l)
                 }
+                HomebrewAutoUpdateCard(model: model, autoUpdater: model.autoUpdater)
             }
+            .padding(.bottom, PocketSpacing.l)
         }
     }
 }
@@ -525,6 +326,8 @@ private struct HomebrewUpdatesSection: View {
 private struct HomebrewOutdatedRow: View {
     let item: HomebrewOutdatedItem
     let disabled: Bool
+    /// Chosen for automatic updates.
+    let automatic: Bool
     let upgrade: () -> Void
 
     var body: some View {
@@ -536,6 +339,7 @@ private struct HomebrewOutdatedRow: View {
                         // The kind is shown only by the icon, which VoiceOver skips.
                         .accessibilityLabel(item.kind == .formula ? Text("\(item.name), formül") : Text("\(item.name), cask"))
                     if item.pinned { PocketStatusBadge(text: "Sabit", systemImage: "pin.fill", tone: .neutral) }
+                    if automatic { HomebrewAutomaticBadge() }
                 }
                 Text(verbatim: "\(item.installedVersions.joined(separator: ", ")) → \(item.latestVersion)")
                     .font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -552,7 +356,15 @@ private struct HomebrewOutdatedRow: View {
     }
 }
 
-private struct HomebrewKindIcon: View {
+/// Marks a package chosen for automatic updates.
+struct HomebrewAutomaticBadge: View {
+    var body: some View {
+        PocketStatusBadge(text: "Otomatik", systemImage: "arrow.triangle.2.circlepath", tone: .accent)
+            .help("Otomatik güncelleme için seçili")
+    }
+}
+
+struct HomebrewKindIcon: View {
     let kind: HomebrewPackageKind
 
     var body: some View {
@@ -572,7 +384,8 @@ private struct HomebrewInstalledSection: View {
 
     var body: some View {
         let visible = model.visiblePackages
-        let running = model.isRunning
+        let running = model.changesBlocked
+        let chosen = Set(model.autoUpdater.settings.chosen)
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             controls
             if case .checking(let package) = model.removal {
@@ -590,7 +403,8 @@ private struct HomebrewInstalledSection: View {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(visible.enumerated()), id: \.element.id) { index, package in
                             if index > 0 { Divider() }
-                            HomebrewPackageRow(package: package, hasUpdate: model.inventory?.outdatedItem(for: package) != nil, disabled: running, model: model)
+                            HomebrewPackageRow(package: package, hasUpdate: model.inventory?.outdatedItem(for: package) != nil, disabled: running,
+                                               automatic: chosen.contains(package.id), model: model)
                         }
                     }
                     .padding(.horizontal, PocketSpacing.l)
@@ -618,7 +432,7 @@ private struct HomebrewInstalledSection: View {
     private var controls: some View {
         let inventory = model.inventory
         return HStack(spacing: PocketSpacing.m) {
-            PocketSearchField("Paket ara…", text: $model.search, focus: $searchFocused).frame(maxWidth: 240)
+            PocketSearchField("Paket ara…", text: $model.installedSearch, focus: $searchFocused).frame(maxWidth: 240)
             Picker("Tür", selection: $model.kind) {
                 Text("Formüller (\(inventory?.formulaCount ?? 0))").tag(HomebrewPackageKind.formula)
                 Text("Cask’ler (\(inventory?.caskCount ?? 0))").tag(HomebrewPackageKind.cask)
@@ -631,9 +445,10 @@ private struct HomebrewInstalledSection: View {
                     Text("Tümü").tag(HomebrewModel.RequestFilter.all)
                     Text("İstediklerin").tag(HomebrewModel.RequestFilter.requested)
                     Text("Bağımlılıklar").tag(HomebrewModel.RequestFilter.dependencies)
+                    Text("Bağımsızlar").tag(HomebrewModel.RequestFilter.leaves)
                 }
                 .fixedSize()
-                .help("İstediklerin: adıyla kurduğun formüller. Bağımlılıklar: başka bir paket için kurulanlar.")
+                .help("İstediklerin: adıyla kurduğun formüller. Bağımlılıklar: başka bir paket için kurulanlar. Bağımsızlar: başka hiçbir formülün ihtiyaç duymadıkları (brew leaves).")
             }
             Spacer(minLength: 0)
         }
@@ -666,6 +481,7 @@ private struct HomebrewPackageRow: View {
     let package: HomebrewPackage
     let hasUpdate: Bool
     let disabled: Bool
+    let automatic: Bool
     /// Used only by actions and the details popover, never read while the row draws.
     let model: HomebrewModel
     @State private var showsDetails = false
@@ -708,6 +524,7 @@ private struct HomebrewPackageRow: View {
     @ViewBuilder private var badges: some View {
         HStack(spacing: PocketSpacing.xs) {
             if hasUpdate { PocketStatusBadge(text: "Güncelleme var", systemImage: "arrow.up.circle", tone: .accent) }
+            if automatic { HomebrewAutomaticBadge() }
             if package.pinned { PocketStatusBadge(text: "Sabit", systemImage: "pin.fill", tone: .neutral) }
             if package.kind == .formula, package.isDependency { PocketStatusBadge(text: "Bağımlılık", tone: .neutral) }
             if package.deprecated || package.disabled {
@@ -727,6 +544,9 @@ private struct HomebrewPackageRow: View {
             Button("Sabitlemeyi Kaldır", systemImage: "pin.slash") { model.perform(.unpin(package.id)) }.disabled(disabled)
         } else {
             Button("Sabitle", systemImage: "pin") { model.perform(.pin(package.id)) }.disabled(disabled)
+        }
+        Toggle(isOn: Binding(get: { automatic }, set: { model.autoUpdater.setChosen(package.id, $0) })) {
+            Label("Otomatik Güncelle", systemImage: "arrow.triangle.2.circlepath")
         }
         Divider()
         Button("Kaldır…", systemImage: "trash", role: .destructive) { Task { await model.requestUninstall(package) } }
@@ -802,7 +622,7 @@ private struct HomebrewServicesSection: View {
 
     var body: some View {
         let services = model.inventory?.services ?? []
-        let running = model.isRunning
+        let running = model.changesBlocked
         if services.isEmpty {
             PocketEmptyState(title: "Servis yok", systemImage: "gearshape.2",
                              detail: "Kurulu paketlerin hiçbiri arka planda çalışan bir servis sunmuyor.")

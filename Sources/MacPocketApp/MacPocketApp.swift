@@ -303,6 +303,7 @@ final class PocketAppDelegate: NSObject, NSApplicationDelegate {
         SimulatorRecordings.shared.stopAllNow()
         // A running brew gets SIGINT now; left running, it would go on changing Homebrew after MacPocket is gone.
         HomebrewModel.shared.stopForQuit()
+        HomebrewAutoUpdater.shared.stop()
         switcherCommandListener?.stop()
         switcherCommandListener = nil
         PocketModuleRuntime.shared.shutdown()

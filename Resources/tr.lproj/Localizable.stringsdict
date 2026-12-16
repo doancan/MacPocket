@@ -602,5 +602,50 @@
 		<key>NSStringLocalizedFormatKey</key>
 		<string>Sürümü “latest” olan %lld uygulama listelenmez: Homebrew daha yenisinin çıkıp çıkmadığını bilemez.</string>
 	</dict>
+	<key>%lld eski sürüm ve indirme</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld eski sürüm ve indirme</string>
+	</dict>
+	<key>%lld paket</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld paket</string>
+	</dict>
+	<key>%lld saniye</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld saniye</string>
+	</dict>
+	<key>%lld servis hata verdi</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld servis hata verdi</string>
+	</dict>
+	<key>Toplam %lld servis</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Toplam %lld servis</string>
+	</dict>
+	<key>%lld uyarı</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld uyarı</string>
+	</dict>
+	<key>Her türden ilk %lld sonuç gösteriliyor; aramayı daralt.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Her türden ilk %lld sonuç gösteriliyor; aramayı daralt.</string>
+	</dict>
+	<key>Sabitlenmiş %lld paket ayrıca bekliyor</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Sabitlenmiş %lld paket ayrıca bekliyor</string>
+	</dict>
+	<key>Son çalışmada %lld sorun</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Son çalışmada %lld sorun</string>
+	</dict>
 </dict>
 </plist>

@@ -109,8 +109,10 @@ final class PocketModuleRuntime: ObservableObject {
                 }
             }, stop: { SSHRuntime.shared.stop() }, canStop: { !SSHRuntime.shared.hasUnsavedChanges }),
             // The Developer page's models live with the page; the storage location service is not part of the module
-            // (it keeps moved tools pointing at the right place, ADR 0014 and 0021).
-            .developer: .init(start: {}, stop: {}, canStop: { SimulatorRecordings.shared.active.isEmpty }),
+            // (it keeps moved tools pointing at the right place, ADR 0014 and 0021). Unattended Homebrew updates run
+            // only while the module is on (ADR 0028).
+            .developer: .init(start: { HomebrewAutoUpdater.shared.start() }, stop: { HomebrewAutoUpdater.shared.stop() },
+                              canStop: { SimulatorRecordings.shared.active.isEmpty }),
             .benchmark: .init(start: {}, stop: { BenchmarkModel.created?.releaseForModuleStop() },
                               canStop: { BenchmarkModel.created?.isBusy != true }),
             .networkTools: .init(start: {

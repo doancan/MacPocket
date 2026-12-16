@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 @testable import MacPocketApp
 @testable import MacPocketCore
+import MacPocketTestSupport
 /// Answers simctl from fixtures for page images; nothing runs on this Mac.
 private struct FixtureSimctl: SimctlRunning {
     static let devices = """
@@ -160,15 +161,34 @@ final class DeveloperRenderTests: XCTestCase {
         let client = HomebrewClient(executable: "/opt/homebrew/bin/brew", runner: brew, gate: HomebrewOperationGate(), modificationDate: { _ in
             Date().addingTimeInterval(-3 * 3600)
         })
-        let model = HomebrewModel(makeClient: { client }, measure: { _ in .known(1_300_000_000) },
-                                  defaults: UserDefaults(suiteName: "DeveloperRenderTests.homebrew") ?? .standard, busy: { _ in })
+        let defaults = temporaryDefaults()
+        let files = MemoryFiles(["/Users/test/.homebrew/brew.env": "HOMEBREW_NO_ENV_HINTS=1\nHOMEBREW_NO_INSTALL_CLEANUP=1\n"])
+        var state = HomebrewAutoUpdateState()
+        state.record(.init(date: Date(timeIntervalSince1970: 1_797_000_000), outcomes: [
+            .init(.init(kind: .formula, name: "node"), .upgraded(from: "26.14.0", to: "26.15.0")),
+            .init(.init(kind: .cask, name: "example-editor"), .skipped(.appRunning)),
+        ], problem: nil))
+        state.save(to: defaults)
+        let updater = HomebrewAutoUpdater(defaults: defaults, makeClient: { client }, permitted: { false }, notify: { _ in }, busy: { _ in })
+        updater.setChosen(.init(kind: .formula, name: "node"), true)
+        updater.setChosen(.init(kind: .cask, name: "example-editor"), true)
+        let model = HomebrewModel(makeClient: { client }, measure: { _ in .known(1_300_000_000) }, defaults: defaults, busy: { _ in },
+                                  files: files.localFiles(loginPath: ["/usr/bin", "/opt/homebrew/bin"]),
+                                  autoUpdater: updater)
         await model.load()
         await model.runDoctor()
         await model.previewCleanup()
+        await model.loadConfiguration()
+        model.discoverQuery = "node"
+        await model.search("node")
+        model.showDetails(.init(kind: .formula, name: "wget"))
+        while case .loading = model.lookup { try await Task.sleep(for: .milliseconds(20)) }
         brew.changeReplies = [.init(status: 1, output: "sudo: a terminal is required to read the password\n", errorOutput: "")]
         model.perform(.upgrade(.init(kind: .cask, name: "example-editor")))
         while model.isRunning || model.refreshing { try await Task.sleep(for: .milliseconds(20)) }
         let selection = Binding.constant(DeveloperTab.homebrew)
+        let variants = [PageRenderHarness.Variant(name: "light", width: 1_000, height: 900, dark: false, scale: 1),
+                        PageRenderHarness.Variant(name: "dark", width: 1_000, height: 900, dark: true, scale: 1)]
         for section in HomebrewModel.Section.allCases {
             model.section = section
             try PageRenderHarness.render(VStack(alignment: .leading, spacing: PocketSpacing.l) {
@@ -181,7 +201,7 @@ final class DeveloperRenderTests: XCTestCase {
             }
             .environment(\.pocketTint, PocketPage.developer.tint)
             .buttonStyle(.pocketSecondary)
-            .pocketPage(), name: "developer-homebrew-\(section.rawValue)", into: directory)
+            .pocketPage(), name: "developer-homebrew-\(section.rawValue)", into: directory, variants: variants)
         }
     }
 }
