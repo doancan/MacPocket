@@ -32,6 +32,7 @@ old one and update the old record's status.
 | [0022](0022-running-homebrew-commands.md) | Running Homebrew commands | Accepted |
 | [0023](0023-scroll-direction-per-device.md) | Scroll direction per device | Accepted |
 | [0024](0024-recognizing-unrequested-music-launches.md) | Recognizing Music launches nobody asked for | Accepted |
+| [0025](0025-text-snippet-insertion.md) | Inserting text snippets: listen-only tap, paste with clipboard restore, Secure Input policy | Accepted |
 
 ## Template
 
