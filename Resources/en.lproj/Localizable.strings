@@ -6805,3 +6805,14 @@
 "PID %d · port %@. %@" = "PID %d · port %@. %@";
 "Sunucuyu durdur" = "Stop the server";
 "%@ durdur" = "Stop %@";
+
+/* Homebrew commands */
+"Homebrew bulunamadı." = "Homebrew was not found.";
+"Homebrew zamanında bitmedi; işlem durduruldu." = "Homebrew did not finish in time; the operation was stopped.";
+"Önce süren işlem bitmeli: %@" = "Wait for the running operation to finish first: %@";
+"Başka bir Homebrew işlemi sürüyor (bir Terminal penceresinde olabilir). O bitince yeniden dene." = "Another Homebrew operation is running (perhaps in a Terminal window). Try again when it finishes.";
+"Bu adım yönetici parolası istiyor. MacPocket sudo çalıştırmaz; komutu Terminal’de sen çalıştır." = "This step needs an administrator password. MacPocket never runs sudo; run the command in Terminal yourself.";
+"Kaldırılmadı: kurulu %lld paket buna bağlı (%@)." = "Not removed: %lld installed packages depend on it (%@).";
+"Paket adı geçerli değil." = "The package name is not valid.";
+"Homebrew işlemi tamamlayamadı." = "Homebrew could not complete the operation.";
+"Homebrew işlemi tamamlayamadı: %@" = "Homebrew could not complete the operation: %@";

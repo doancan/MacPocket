@@ -1,0 +1,5 @@
+Would remove: /Users/me/Library/Logs/Homebrew/python@3.15 (64B)
+Would remove: /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.7 (1,707 files, 34.6MB)
+Would remove: /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.7_1 (1,707 files, 34.6MB)
+Would remove: /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.9 (1,707 files, 34.6MB)
+==> This operation would free approximately 103.9MB of disk space.

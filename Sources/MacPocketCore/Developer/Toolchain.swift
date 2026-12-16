@@ -110,7 +110,7 @@ public struct VersionManager: Equatable, Sendable, Identifiable {
         /// Files whose presence means the tool is installed, in the order they are checked.
         func markers(home: String) -> [String] {
             switch self {
-            case .homebrew: ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
+            case .homebrew: HomebrewLocator.standardPaths
             case .nvm: [home + "/.nvm/nvm.sh"]
             case .asdf: [home + "/.asdf/asdf.sh", home + "/.asdf/bin/asdf", "/opt/homebrew/bin/asdf", "/usr/local/bin/asdf"]
             case .mise: [home + "/.local/bin/mise", "/opt/homebrew/bin/mise", "/usr/local/bin/mise"]

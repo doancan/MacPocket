@@ -1,0 +1,31 @@
+{
+  "formulae": [
+    {
+      "name": "node",
+      "installed_versions": [
+        "26.15.0"
+      ],
+      "current_version": "26.16.0",
+      "pinned": false,
+      "pinned_version": null
+    },
+    {
+      "name": "gh",
+      "installed_versions": [
+        "2.107.0"
+      ],
+      "current_version": "2.108.1",
+      "pinned": true,
+      "pinned_version": "2.107.0"
+    }
+  ],
+  "casks": [
+    {
+      "name": "example-editor",
+      "installed_versions": [
+        "3.2.1"
+      ],
+      "current_version": "3.3.0"
+    }
+  ]
+}

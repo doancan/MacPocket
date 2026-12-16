@@ -1,0 +1,894 @@
+{
+  "formulae": [
+    {
+      "name": "abseil",
+      "full_name": "abseil",
+      "tap": "homebrew/core",
+      "oldnames": [],
+      "aliases": [],
+      "versioned_formulae": [],
+      "desc": "C++ Common Libraries",
+      "license": "Apache-2.0",
+      "homepage": "https://abseil.io",
+      "versions": {
+        "stable": "20260817.0",
+        "head": "HEAD",
+        "bottle": true
+      },
+      "revision": 0,
+      "version_scheme": 0,
+      "compatibility_version": 3,
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "pour_bottle_only_if": null,
+      "keg_only": false,
+      "keg_only_reason": null,
+      "options": [],
+      "build_dependencies": [
+        "cmake",
+        "googletest"
+      ],
+      "dependencies": [],
+      "test_dependencies": [
+        "cmake"
+      ],
+      "recommended_dependencies": [],
+      "optional_dependencies": [],
+      "no_linkage_dependencies": [],
+      "uses_from_macos": [],
+      "uses_from_macos_bounds": [],
+      "requirements": [],
+      "conflicts_with": [],
+      "conflicts_with_reasons": [],
+      "link_overwrite": [],
+      "caveats": null,
+      "installed": [
+        {
+          "version": "20260817.0",
+          "used_options": [],
+          "built_as_bottle": true,
+          "poured_from_bottle": true,
+          "time": 1792678052,
+          "runtime_dependencies": [],
+          "installed_on_request": false
+        }
+      ],
+      "linked_keg": "20260817.0",
+      "pinned": false,
+      "outdated": false,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "post_install_steps": [],
+      "post_install_defined": false,
+      "service": null
+    },
+    {
+      "name": "ca-certificates",
+      "full_name": "ca-certificates",
+      "tap": "homebrew/core",
+      "oldnames": [],
+      "aliases": [],
+      "versioned_formulae": [],
+      "desc": "Mozilla CA certificate store",
+      "license": "MPL-2.0",
+      "homepage": "https://curl.se/docs/caextract.html",
+      "versions": {
+        "stable": "2026-12-03",
+        "head": null,
+        "bottle": true
+      },
+      "revision": 0,
+      "version_scheme": 0,
+      "compatibility_version": 1,
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "pour_bottle_only_if": null,
+      "keg_only": false,
+      "keg_only_reason": null,
+      "options": [],
+      "build_dependencies": [],
+      "dependencies": [],
+      "test_dependencies": [],
+      "recommended_dependencies": [],
+      "optional_dependencies": [],
+      "no_linkage_dependencies": [],
+      "uses_from_macos": [],
+      "uses_from_macos_bounds": [],
+      "requirements": [],
+      "conflicts_with": [],
+      "conflicts_with_reasons": [],
+      "link_overwrite": [],
+      "caveats": null,
+      "installed": [
+        {
+          "version": "2026-12-03",
+          "used_options": [],
+          "built_as_bottle": true,
+          "poured_from_bottle": true,
+          "time": 1796496374,
+          "runtime_dependencies": [],
+          "installed_on_request": false
+        }
+      ],
+      "linked_keg": "2026-12-03",
+      "pinned": false,
+      "outdated": false,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "post_install_steps": [
+        {
+          "command": {
+            "base": "libexec",
+            "path": "post-install"
+          },
+          "type": "run",
+          "args": [
+            "{{pkgshare}}/cacert.pem",
+            "{{pkgetc}}/cert.pem"
+          ]
+        }
+      ],
+      "post_install_defined": false,
+      "service": null
+    },
+    {
+      "name": "gh",
+      "full_name": "gh",
+      "tap": "homebrew/core",
+      "oldnames": [],
+      "aliases": [],
+      "versioned_formulae": [],
+      "desc": "GitHub command-line tool",
+      "license": "MIT",
+      "homepage": "https://cli.github.com/",
+      "versions": {
+        "stable": "2.107.0",
+        "head": "HEAD",
+        "bottle": true
+      },
+      "revision": 0,
+      "version_scheme": 0,
+      "compatibility_version": 1,
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "pour_bottle_only_if": null,
+      "keg_only": false,
+      "keg_only_reason": null,
+      "options": [],
+      "build_dependencies": [
+        "go"
+      ],
+      "dependencies": [],
+      "test_dependencies": [],
+      "recommended_dependencies": [],
+      "optional_dependencies": [],
+      "no_linkage_dependencies": [],
+      "uses_from_macos": [],
+      "uses_from_macos_bounds": [],
+      "requirements": [],
+      "conflicts_with": [],
+      "conflicts_with_reasons": [],
+      "link_overwrite": [],
+      "caveats": null,
+      "installed": [
+        {
+          "version": "2.107.0",
+          "used_options": [],
+          "built_as_bottle": true,
+          "poured_from_bottle": true,
+          "time": 1796997014,
+          "runtime_dependencies": [],
+          "installed_on_request": true
+        }
+      ],
+      "linked_keg": "2.107.0",
+      "pinned": true,
+      "outdated": false,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "post_install_steps": [],
+      "post_install_defined": false,
+      "service": null
+    },
+    {
+      "name": "icu4c@78",
+      "full_name": "icu4c@78",
+      "tap": "homebrew/core",
+      "oldnames": [],
+      "aliases": [],
+      "versioned_formulae": [
+        "icu4c@79",
+        "icu4c@77",
+        "icu4c@76"
+      ],
+      "desc": "C/C++ and Java libraries for Unicode and globalization",
+      "license": "Unicode-3.0",
+      "homepage": "https://icu.unicode.org/home",
+      "versions": {
+        "stable": "78.3",
+        "head": null,
+        "bottle": true
+      },
+      "revision": 1,
+      "version_scheme": 0,
+      "compatibility_version": 1,
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "pour_bottle_only_if": null,
+      "keg_only": true,
+      "keg_only_reason": {
+        "reason": ":versioned_formula",
+        "explanation": ""
+      },
+      "options": [],
+      "build_dependencies": [],
+      "dependencies": [],
+      "test_dependencies": [],
+      "recommended_dependencies": [],
+      "optional_dependencies": [],
+      "no_linkage_dependencies": [],
+      "uses_from_macos": [],
+      "uses_from_macos_bounds": [],
+      "requirements": [],
+      "conflicts_with": [],
+      "conflicts_with_reasons": [],
+      "link_overwrite": [],
+      "caveats": null,
+      "installed": [
+        {
+          "version": "78.3_1",
+          "used_options": [],
+          "built_as_bottle": true,
+          "poured_from_bottle": true,
+          "time": 1794062494,
+          "runtime_dependencies": [],
+          "installed_on_request": true
+        }
+      ],
+      "linked_keg": null,
+      "pinned": false,
+      "outdated": false,
+      "deprecated": true,
+      "deprecation_date": "2026-10-30",
+      "deprecation_reason": "versioned_formula",
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": {
+        "date": "2026-10-30",
+        "because": "versioned_formula",
+        "replacement_formula": null,
+        "replacement_cask": null
+      },
+      "disabled": false,
+      "disable_date": "2027-10-30",
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": {
+        "date": "2027-10-30",
+        "because": "versioned_formula",
+        "replacement_formula": null,
+        "replacement_cask": null
+      },
+      "post_install_steps": [],
+      "post_install_defined": false,
+      "service": null
+    },
+    {
+      "name": "node",
+      "full_name": "node",
+      "tap": "homebrew/core",
+      "oldnames": [],
+      "aliases": [
+        "node.js",
+        "node@26",
+        "nodejs",
+        "npm"
+      ],
+      "versioned_formulae": [
+        "node@24",
+        "node@22",
+        "node@20"
+      ],
+      "desc": "Open-source, cross-platform JavaScript runtime environment",
+      "license": "MIT",
+      "homepage": "https://nodejs.org/",
+      "versions": {
+        "stable": "26.15.0",
+        "head": "HEAD",
+        "bottle": true
+      },
+      "revision": 0,
+      "version_scheme": 0,
+      "compatibility_version": 1,
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "pour_bottle_only_if": null,
+      "keg_only": false,
+      "keg_only_reason": null,
+      "options": [],
+      "build_dependencies": [
+        "highway",
+        "pkgconf",
+        "python@3.15",
+        "rust"
+      ],
+      "dependencies": [
+        "abseil",
+        "ada-url",
+        "brotli",
+        "c-ares",
+        "hdrhistogram_c",
+        "icu4c@79",
+        "libffi",
+        "libnghttp2",
+        "libuv",
+        "llhttp",
+        "merve",
+        "nbytes",
+        "openssl@4",
+        "simdjson",
+        "simdutf",
+        "sqlite",
+        "uvwasi",
+        "zstd"
+      ],
+      "test_dependencies": [],
+      "recommended_dependencies": [],
+      "optional_dependencies": [],
+      "no_linkage_dependencies": [],
+      "uses_from_macos": [
+        "python"
+      ],
+      "uses_from_macos_bounds": [
+        {}
+      ],
+      "requirements": [],
+      "conflicts_with": [],
+      "conflicts_with_reasons": [],
+      "link_overwrite": [
+        "bin/npm",
+        "bin/npx"
+      ],
+      "caveats": "Single Executable Application is disabled as it doesn't work with shared libnode.\n",
+      "installed": [
+        {
+          "version": "26.15.0",
+          "used_options": [],
+          "built_as_bottle": true,
+          "poured_from_bottle": true,
+          "time": 1796914561,
+          "runtime_dependencies": [
+            {
+              "full_name": "abseil",
+              "version": "20260817.0",
+              "revision": 0,
+              "bottle_rebuild": 2,
+              "pkg_version": "20260817.0",
+              "declared_directly": true,
+              "compatibility_version": 3
+            },
+            {
+              "full_name": "icu4c@79",
+              "version": "79.1",
+              "revision": 0,
+              "bottle_rebuild": 0,
+              "pkg_version": "79.1",
+              "declared_directly": true,
+              "compatibility_version": 1
+            },
+            {
+              "full_name": "ca-certificates",
+              "version": "2026-12-03",
+              "revision": 0,
+              "bottle_rebuild": 0,
+              "pkg_version": "2026-12-03",
+              "declared_directly": false,
+              "compatibility_version": 1
+            }
+          ],
+          "installed_on_request": true
+        }
+      ],
+      "linked_keg": "26.15.0",
+      "pinned": false,
+      "outdated": false,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "post_install_steps": [
+        {
+          "path": {
+            "path": "{{HOMEBREW_PREFIX}}/lib/node_modules"
+          },
+          "type": "mkdir_p"
+        },
+        {
+          "path": {
+            "path": "{{HOMEBREW_PREFIX}}/share/man/man1"
+          },
+          "type": "mkdir_p"
+        },
+        {
+          "path": {
+            "path": "{{HOMEBREW_PREFIX}}/share/man/man5"
+          },
+          "type": "mkdir_p"
+        },
+        {
+          "path": {
+            "path": "{{HOMEBREW_PREFIX}}/share/man/man7"
+          },
+          "type": "mkdir_p"
+        },
+        {
+          "paths": [
+            {
+              "path": "{{HOMEBREW_PREFIX}}/lib/node_modules/npm"
+            }
+          ],
+          "recursive": true,
+          "guards": [
+            {
+              "path": "{{HOMEBREW_PREFIX}}/lib/node_modules/npm",
+              "condition": "if_exists",
+              "id": "1"
+            }
+          ],
+          "type": "remove"
+        },
+        {
+          "source": {
+            "path": "{{libexec}}/lib/node_modules/npm"
+          },
+          "target": {
+            "path": "{{HOMEBREW_PREFIX}}/lib/node_modules"
+          },
+          "recursive": true,
+          "type": "copy"
+        },
+        {
+          "source": {
+            "path": "{{HOMEBREW_PREFIX}}/lib/node_modules/npm/bin/npm-cli.js"
+          },
+          "target": {
+            "path": "{{bin}}/npm"
+          },
+          "force": true,
+          "type": "symlink"
+        },
+        {
+          "source": {
+            "path": "{{HOMEBREW_PREFIX}}/lib/node_modules/npm/bin/npx-cli.js"
+          },
+          "target": {
+            "path": "{{bin}}/npx"
+          },
+          "force": true,
+          "type": "symlink"
+        },
+        {
+          "source": {
+            "path": "{{HOMEBREW_PREFIX}}/lib/node_modules/npm/man/man1/{npm,npx,package-}*"
+          },
+          "target": {
+            "path": "{{HOMEBREW_PREFIX}}/share/man/man1"
+          },
+          "force": true,
+          "source_glob": true,
+          "type": "symlink"
+        },
+        {
+          "source": {
+            "path": "{{HOMEBREW_PREFIX}}/lib/node_modules/npm/man/man5/{npm,npx,package-}*"
+          },
+          "target": {
+            "path": "{{HOMEBREW_PREFIX}}/share/man/man5"
+          },
+          "force": true,
+          "source_glob": true,
+          "type": "symlink"
+        },
+        {
+          "source": {
+            "path": "{{HOMEBREW_PREFIX}}/lib/node_modules/npm/man/man7/{npm,npx,package-}*"
+          },
+          "target": {
+            "path": "{{HOMEBREW_PREFIX}}/share/man/man7"
+          },
+          "force": true,
+          "source_glob": true,
+          "type": "symlink"
+        }
+      ],
+      "post_install_defined": false,
+      "service": null
+    },
+    {
+      "name": "postgresql@18",
+      "full_name": "postgresql@18",
+      "tap": "homebrew/core",
+      "oldnames": [],
+      "aliases": [],
+      "versioned_formulae": [
+        "postgresql@19",
+        "postgresql@17",
+        "postgresql@16",
+        "postgresql@15",
+        "postgresql@14",
+        "postgresql@13"
+      ],
+      "desc": "Object-relational database system",
+      "license": "PostgreSQL",
+      "homepage": "https://www.postgresql.org/",
+      "versions": {
+        "stable": "18.7",
+        "head": null,
+        "bottle": true
+      },
+      "revision": 0,
+      "version_scheme": 0,
+      "compatibility_version": null,
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "pour_bottle_only_if": null,
+      "keg_only": true,
+      "keg_only_reason": {
+        "reason": ":versioned_formula",
+        "explanation": ""
+      },
+      "options": [],
+      "build_dependencies": [
+        "docbook",
+        "docbook-xsl",
+        "gettext",
+        "pkgconf"
+      ],
+      "dependencies": [
+        "icu4c@79",
+        "krb5",
+        "lz4",
+        "openssl@4",
+        "readline",
+        "zstd",
+        "gettext"
+      ],
+      "test_dependencies": [],
+      "recommended_dependencies": [],
+      "optional_dependencies": [],
+      "no_linkage_dependencies": [],
+      "uses_from_macos": [
+        {
+          "bison": "build"
+        },
+        {
+          "flex": "build"
+        },
+        "curl",
+        "libxml2",
+        "libxslt",
+        "openldap",
+        "perl"
+      ],
+      "uses_from_macos_bounds": [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      "requirements": [],
+      "conflicts_with": [],
+      "conflicts_with_reasons": [],
+      "link_overwrite": [],
+      "caveats": "This formula has created a default database cluster with:\n  initdb --locale=en_US.UTF-8 -E UTF-8 $HOMEBREW_PREFIX/var/postgresql@18\n\nWhen uninstalling, some dead symlinks are left behind so you may want to run:\n  brew cleanup --prune-prefix\n\nIf the service fails to start with a \"postmaster.pid\" lock file error after\nan unclean shutdown, and no postgres is running, remove the stale file:\n  rm $HOMEBREW_PREFIX/var/postgresql@18/postmaster.pid\n",
+      "installed": [
+        {
+          "version": "18.7",
+          "used_options": [],
+          "built_as_bottle": true,
+          "poured_from_bottle": true,
+          "time": 1794504417,
+          "runtime_dependencies": [
+            {
+              "full_name": "icu4c@79",
+              "version": "79.1",
+              "revision": 0,
+              "bottle_rebuild": 0,
+              "pkg_version": "79.1",
+              "declared_directly": true,
+              "compatibility_version": 1
+            },
+            {
+              "full_name": "ca-certificates",
+              "version": "2026-11-05",
+              "revision": 0,
+              "bottle_rebuild": 0,
+              "pkg_version": "2026-11-05",
+              "declared_directly": false,
+              "compatibility_version": 1
+            }
+          ],
+          "installed_on_request": true
+        }
+      ],
+      "linked_keg": "18.7",
+      "pinned": false,
+      "outdated": false,
+      "deprecated": false,
+      "deprecation_date": "2030-11-14",
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": {
+        "date": "2030-11-14",
+        "because": "unsupported",
+        "replacement_formula": null,
+        "replacement_cask": null
+      },
+      "disabled": false,
+      "disable_date": "2031-11-14",
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": {
+        "date": "2031-11-14",
+        "because": "unsupported",
+        "replacement_formula": null,
+        "replacement_cask": null
+      },
+      "post_install_steps": [
+        {
+          "path": {
+            "base": "var",
+            "path": "log"
+          },
+          "type": "mkdir_p"
+        },
+        {
+          "source": {
+            "base": "prefix",
+            "path": "include/postgresql"
+          },
+          "target": {
+            "base": "homebrew_prefix",
+            "path": "include/{{formula_name}}"
+          },
+          "type": "link_dir"
+        },
+        {
+          "source": {
+            "base": "prefix",
+            "path": "lib/postgresql"
+          },
+          "target": {
+            "base": "homebrew_prefix",
+            "path": "lib/{{formula_name}}"
+          },
+          "type": "link_dir"
+        },
+        {
+          "source": {
+            "base": "prefix",
+            "path": "share/postgresql"
+          },
+          "target": {
+            "base": "homebrew_prefix",
+            "path": "share/{{formula_name}}"
+          },
+          "type": "link_dir"
+        },
+        {
+          "source": {
+            "base": "prefix",
+            "path": "bin"
+          },
+          "target": {
+            "base": "homebrew_prefix",
+            "path": "bin"
+          },
+          "suffix": "-{{version.major}}",
+          "type": "link_children"
+        },
+        {
+          "path": {
+            "base": "var",
+            "path": "{{formula_name}}"
+          },
+          "using": "postgresql_initdb",
+          "type": "init_data_dir"
+        }
+      ],
+      "post_install_defined": false,
+      "service": {
+        "run": [
+          "/opt/homebrew/opt/postgresql@18/bin/postgres",
+          "-D",
+          "/opt/homebrew/var/postgresql@18"
+        ],
+        "run_type": "immediate",
+        "keep_alive": {
+          "crashed": true
+        },
+        "environment_variables": {
+          "LC_ALL": "en_US.UTF-8"
+        },
+        "working_dir": "/opt/homebrew",
+        "log_path": "/opt/homebrew/var/log/postgresql@18.log",
+        "error_log_path": "/opt/homebrew/var/log/postgresql@18.log",
+        "stop_timeout": 120
+      }
+    }
+  ],
+  "casks": [
+    {
+      "token": "example-cli",
+      "full_token": "example-cli",
+      "old_tokens": [],
+      "tap": "homebrew/cask",
+      "name": [
+        "Example CLI"
+      ],
+      "desc": "Terminal client for the example service",
+      "homepage": "https://example.com/cli",
+      "url": "https://example.com/example-cli.zip",
+      "url_specs": {},
+      "version": "1.5.31,6688508300099584",
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "installed": "1.5.31,6688508300099584",
+      "installed_time": 1797320326,
+      "bundle_version": null,
+      "bundle_short_version": null,
+      "pinned": false,
+      "pinned_version": null,
+      "outdated": false,
+      "artifacts": [
+        {
+          "binary": [
+            "/opt/homebrew/Caskroom/example-cli/1.5.31,6688508300099584/example",
+            "target"
+          ]
+        },
+        {
+          "zap": [
+            {
+              "trash": "~/.example-cli"
+            }
+          ]
+        }
+      ],
+      "caveats": "Automatic updates are disabled so that Homebrew manages them.\n",
+      "caveats_rosetta": null,
+      "depends_on": {
+        "macos": {
+          ">=": [
+            "12"
+          ]
+        }
+      },
+      "conflicts_with": null,
+      "container": null,
+      "rename": [],
+      "auto_updates": null,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "languages": []
+    },
+    {
+      "token": "example-editor",
+      "full_token": "example-editor",
+      "old_tokens": [],
+      "tap": "homebrew/cask",
+      "name": [
+        "Example Editor"
+      ],
+      "desc": "Text editor for examples",
+      "homepage": "https://example.com/editor",
+      "url": "https://example.com/example-editor.zip",
+      "url_specs": {},
+      "version": "3.2.1",
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "installed": "3.2.1",
+      "installed_time": 1797320326,
+      "bundle_version": null,
+      "bundle_short_version": null,
+      "pinned": false,
+      "pinned_version": null,
+      "outdated": false,
+      "artifacts": [
+        {
+          "app": [
+            "Example Editor.app"
+          ]
+        }
+      ],
+      "caveats": null,
+      "caveats_rosetta": null,
+      "depends_on": {
+        "macos": {
+          ">=": [
+            "12"
+          ]
+        }
+      },
+      "conflicts_with": null,
+      "container": null,
+      "rename": [],
+      "auto_updates": true,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "languages": []
+    }
+  ]
+}

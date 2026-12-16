@@ -1,0 +1,37 @@
+[
+  {
+    "name": "postgresql@18",
+    "status": "started",
+    "user": "me",
+    "file": "/Users/me/Library/LaunchAgents/homebrew.mxcl.postgresql@18.plist",
+    "exit_code": 0
+  },
+  {
+    "name": "redis",
+    "status": "error",
+    "user": "me",
+    "file": "/Users/me/Library/LaunchAgents/homebrew.mxcl.redis.plist",
+    "exit_code": 78
+  },
+  {
+    "name": "dnsmasq",
+    "status": "started",
+    "user": "root",
+    "file": "/Library/LaunchDaemons/homebrew.mxcl.dnsmasq.plist",
+    "exit_code": 0
+  },
+  {
+    "name": "nginx",
+    "status": "stopped",
+    "user": null,
+    "file": "/opt/homebrew/opt/nginx/homebrew.mxcl.nginx.plist",
+    "exit_code": null
+  },
+  {
+    "name": "unbound",
+    "status": "scheduled-later",
+    "user": null,
+    "file": "/opt/homebrew/opt/unbound/homebrew.mxcl.unbound.plist",
+    "exit_code": null
+  }
+]
