@@ -244,7 +244,7 @@ enum MixerRuntimeAudit {
         }
         engine.attach(source)
         do {
-            try engine.connectNode(source, to: engine.mainMixerNode, format: sourceFormat)
+            try engine.connectReportingFailure(source, to: engine.mainMixerNode, format: sourceFormat)
             try engine.enableManualRenderingMode(.offline, format: destination, maximumFrameCount: 512)
             try engine.start()
             defer { engine.stop() }

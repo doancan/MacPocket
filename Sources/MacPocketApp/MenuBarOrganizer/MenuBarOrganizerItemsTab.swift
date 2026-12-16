@@ -30,7 +30,9 @@ extension MenuBarItemGroup {
     var emptyText: LocalizedStringKey {
         switch self {
         case .visible: "Görünür simge yok."
-        case .hidden: "Henüz gizli simge yok. Bir satırı buraya sürükle ya da grubunu Gizli yap."
+        case .hidden: MenuBarOrganizerGroups.supportsDragReorder
+            ? "Henüz gizli simge yok. Bir satırı buraya sürükle ya da grubunu Gizli yap."
+            : "Henüz gizli simge yok. Bir simgenin grubunu Gizli yap."
         case .alwaysHidden: "Hiç görünmesini istemediğin simgeleri buraya taşı."
         }
     }
@@ -177,9 +179,31 @@ struct MenuBarOrganizerGroups: View {
 
     var body: some View {
         let iconsPerApp = Dictionary(grouping: items, by: \.bundleID).mapValues(\.count)
+        if #available(macOS 27, *) {
+            reorderableGroups(iconsPerApp: iconsPerApp)
+        } else {
+            VStack(alignment: .leading, spacing: PocketSpacing.l) {
+                ForEach(MenuBarItemGroup.allCases, id: \.self) { group in
+                    let rows = rows(group)
+                    card(group, rows: rows) { rowList(group, rows: rows, iconsPerApp: iconsPerApp) }
+                }
+            }
+        }
+    }
+
+    /// Drag to reorder needs the macOS 27 reorder container. On macOS 26 rows move with the arrow buttons and
+    /// the group menu, so no drag handle is drawn there.
+    nonisolated static var supportsDragReorder: Bool {
+        if #available(macOS 27, *) { true } else { false }
+    }
+
+    /// The container and its reorderable rows are built together, so nothing sits between them on macOS 27.
+    @available(macOS 27, *)
+    private func reorderableGroups(iconsPerApp: [String: Int]) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
             ForEach(MenuBarItemGroup.allCases, id: \.self) { group in
-                card(group, rows: rows(group), iconsPerApp: iconsPerApp)
+                let rows = rows(group)
+                card(group, rows: rows) { rowList(group, rows: rows, iconsPerApp: iconsPerApp).reorderable(collectionID: group) }
             }
         }
         .reorderContainer(for: ManagedMenuBarItem.self, in: MenuBarItemGroup.self) { difference in
@@ -187,7 +211,7 @@ struct MenuBarOrganizerGroups: View {
         }
     }
 
-    private func card(_ group: MenuBarItemGroup, rows: [ManagedMenuBarItem], iconsPerApp: [String: Int]) -> some View {
+    private func card(_ group: MenuBarItemGroup, rows: [ManagedMenuBarItem], @ViewBuilder rowViews: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: PocketSpacing.s) {
             PocketSectionHeader(group.title, icon: group.symbol) {
                 Text(rows.count.formatted()).monospacedDigit()
@@ -199,20 +223,24 @@ struct MenuBarOrganizerGroups: View {
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
             }
             VStack(spacing: 0) {
-                ForEach(rows) { item in
-                    VStack(spacing: 0) {
-                        if item.id != rows.first?.id { Divider() }
-                        MenuBarOrganizerRow(service: service, item: item, group: group,
-                                            previous: neighbour(of: item, in: rows, offset: -1), next: neighbour(of: item, in: rows, offset: 1),
-                                            siblings: iconsPerApp[item.bundleID] ?? 1, showsHandle: reorderable && group.isOrdered)
-                    }
-                }
-                .reorderable(collectionID: group)
+                rowViews()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pocketCard()
         .disabled(!service.enabled && service.isAvailable)
+    }
+
+    private func rowList(_ group: MenuBarItemGroup, rows: [ManagedMenuBarItem], iconsPerApp: [String: Int]) -> some DynamicViewContent<[ManagedMenuBarItem]> {
+        ForEach(rows) { item in
+            VStack(spacing: 0) {
+                if item.id != rows.first?.id { Divider() }
+                MenuBarOrganizerRow(service: service, item: item, group: group,
+                                    previous: neighbour(of: item, in: rows, offset: -1), next: neighbour(of: item, in: rows, offset: 1),
+                                    siblings: iconsPerApp[item.bundleID] ?? 1,
+                                    showsHandle: Self.supportsDragReorder && reorderable && group.isOrdered)
+            }
+        }
     }
 
     private func neighbour(of item: ManagedMenuBarItem, in rows: [ManagedMenuBarItem], offset: Int) -> ManagedMenuBarItem? {
@@ -221,6 +249,7 @@ struct MenuBarOrganizerGroups: View {
         return other.isPlaceholder || item.isPlaceholder ? nil : other
     }
 
+    @available(macOS 27, *)
     private func apply(_ difference: ReorderDifference<ManagedMenuBarItem.ID, MenuBarItemGroup>) {
         guard let sourceID = difference.sources.first, let source = items.first(where: { $0.id == sourceID }) else { return }
         let destination = difference.destination.collectionID

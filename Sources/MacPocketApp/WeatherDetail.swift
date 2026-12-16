@@ -2,6 +2,7 @@ import AppKit
 import MacPocketCore
 import MapKit
 import SwiftUI
+import MacPocketShared
 
 @MainActor
 struct WeatherLocationPicker: View {
@@ -24,7 +25,7 @@ struct WeatherLocationPicker: View {
             }
             if editing || service.location == nil {
                 HStack {
-                    TextField("Şehir veya ilçe ara", text: $query).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).onSubmit { search() }
+                    TextField("Şehir veya ilçe ara", text: $query).pocketRoundedTextField().onSubmit { search() }
                     Button("Ara") { search() }.disabled(searching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 if searching { ProgressView("Konumlar aranıyor…").controlSize(.small) }

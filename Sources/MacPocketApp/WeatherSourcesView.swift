@@ -1,5 +1,6 @@
 import MacPocketCore
 import SwiftUI
+import MacPocketShared
 
 struct WeatherSourcePicker: View {
     var service: WeatherService = .shared
@@ -87,7 +88,7 @@ private struct WeatherSourceRow: View {
                         Button("Anahtarı Sil", role: .destructive) { service.saveKey(nil, for: source) }.controlSize(.small)
                     }
                 }
-                SecureField("API anahtarı", text: $key).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
+                SecureField("API anahtarı", text: $key).pocketRoundedTextField()
                     .accessibilityLabel("\(source.localizedTitle) API anahtarı")
                     .weatherAuditTarget("weather.key." + source.rawValue)
                 HStack {

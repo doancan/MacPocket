@@ -95,15 +95,11 @@ final class AppAudioTap: MixerAudioPath, @unchecked Sendable {
             guard let outputID = AudioOutputSystem.outputDevices().first(where: { $0.uid == outputUID })?.objectID else {
                 throw Failure(stage: .outputDevice, status: kAudioHardwareBadDeviceError)
             }
-            try engine.outputNode.withAudioUnit { unit in
-                guard let unit else { throw Failure(stage: .outputDevice, status: kAudioHardwareBadDeviceError) }
-                var device = outputID
-                let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
-                                                 &device, UInt32(MemoryLayout<AudioObjectID>.size))
-                guard status == noErr else { throw Failure(stage: .outputDevice, status: status) }
-                var actual = AudioObjectID(kAudioObjectUnknown), size = UInt32(MemoryLayout<AudioObjectID>.size)
-                let readStatus = AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &actual, &size)
-                guard readStatus == noErr, actual == outputID else { throw Failure(stage: .outputDevice, status: kAudioHardwareBadDeviceError) }
+            if #available(macOS 27, *) {
+                try engine.outputNode.withAudioUnit { unit in try Self.route(unit, to: outputID) }
+            } else {
+                // macOS 26 has no scoped accessor; the property is the same unit `withAudioUnit` lends on 27.
+                try Self.route(engine.outputNode.audioUnit, to: outputID)
             }
             let source = AVAudioSourceNode(format: canonical) { _, _, frames, output in
                 let buffers = UnsafeMutableAudioBufferListPointer(output)
@@ -117,7 +113,7 @@ final class AppAudioTap: MixerAudioPath, @unchecked Sendable {
             }
             self.source = source
             engine.attach(source)
-            do { try engine.connectNode(source, to: engine.mainMixerNode, format: canonical) }
+            do { try engine.connectReportingFailure(source, to: engine.mainMixerNode, format: canonical) }
             catch { throw Failure(stage: .outputStart, status: OSStatus((error as NSError).code)) }
             engine.mainMixerNode.outputVolume = 1
             engine.prepare()
@@ -162,6 +158,18 @@ final class AppAudioTap: MixerAudioPath, @unchecked Sendable {
         ring = nil
     }
 
+    /// Points the engine's output unit at `outputID` and reads it back, so a refused route fails here.
+    private static func route(_ unit: AudioUnit?, to outputID: AudioObjectID) throws {
+        guard let unit else { throw Failure(stage: .outputDevice, status: kAudioHardwareBadDeviceError) }
+        var device = outputID
+        let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
+                                          &device, UInt32(MemoryLayout<AudioObjectID>.size))
+        guard status == noErr else { throw Failure(stage: .outputDevice, status: status) }
+        var actual = AudioObjectID(kAudioObjectUnknown), size = UInt32(MemoryLayout<AudioObjectID>.size)
+        let readStatus = AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &actual, &size)
+        guard readStatus == noErr, actual == outputID else { throw Failure(stage: .outputDevice, status: kAudioHardwareBadDeviceError) }
+    }
+
     private static func property<T>(_ object: AudioObjectID, selector: AudioObjectPropertySelector,
                                     scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, as type: T.Type) throws -> T {
         var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
@@ -179,5 +187,30 @@ final class AppAudioTap: MixerAudioPath, @unchecked Sendable {
         let status = AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value)
         guard status == noErr, let value else { throw Failure(stage: .format, status: status) }
         return value.takeRetainedValue() as String
+    }
+}
+
+extension AVAudioEngine {
+    /// Connects `node` to `destination`, reporting a failed connection as an error.
+    ///
+    /// macOS 27 adds the throwing `connectNode(_:to:format:)`; macOS 26 goes through `connectCheckingFirst`.
+    func connectReportingFailure(_ node: AVAudioNode, to destination: AVAudioNode, format: AVAudioFormat?) throws {
+        if #available(macOS 27, *) {
+            try connectNode(node, to: destination, format: format)
+        } else {
+            try connectCheckingFirst(node, to: destination, format: format)
+        }
+    }
+
+    /// `connect(_:to:format:)` raises an Objective-C exception on failure, which Swift can't catch, so its known
+    /// causes (a node the engine doesn't own, a format other than standard deinterleaved float) are thrown first.
+    func connectCheckingFirst(_ node: AVAudioNode, to destination: AVAudioNode, format: AVAudioFormat?) throws {
+        guard attachedNodes.contains(node), attachedNodes.contains(destination) else {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(kAudioUnitErr_InvalidElement))
+        }
+        guard format?.isStandard ?? true else {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(kAudioUnitErr_FormatNotSupported))
+        }
+        connect(node, to: destination, format: format)
     }
 }

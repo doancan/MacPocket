@@ -1,5 +1,6 @@
 import SSHConfigKit
 import SwiftUI
+import MacPocketShared
 
 struct KnownHostsWindow: View {
     @State private var model: KnownHostsModel
@@ -15,7 +16,7 @@ struct KnownHostsWindow: View {
         let loadingFirstTime = model.isLoadingFirstTime
         return VStack(spacing: 0) {
             TextField(String(localized: "SSH.knownHosts.search.prompt", defaultValue: "Host ara ya da hash'li kayıtları bulmak için host adı yaz"), text: $model.searchText)
-                .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
+                .pocketRoundedTextField()
                 .focused($searchFocused)
                 .padding(10)
             if !loadingFirstTime, let message = Messages.knownHostsLoadText(for: model.app.knownHosts.loadState) {

@@ -3,6 +3,7 @@ import Charts
 import MacPocketCore
 import SwiftUI
 import UserNotifications
+import MacPocketShared
 
 // MARK: - Model
 
@@ -453,8 +454,8 @@ struct LANScannerView: View {
             Text("Ağ aralığı ekle").font(.headline)
             Text("Yönlendirici üzerinden ulaşılan başka bir alt ağ veya VLAN. Ping ve ters DNS kullanılır; destekleyen cihazlar MAC bilgisini NetBIOS veya SNMP ile bildirebilir. Bonjour doğrudan bağlı ağlarla sınırlıdır.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(width: 320, alignment: .leading)
-            TextField("10.0.20.0/24", text: $rangeText).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).monospaced()
-            TextField("Ad (isteğe bağlı), örneğin Misafir ağı", text: $rangeName).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
+            TextField("10.0.20.0/24", text: $rangeText).pocketRoundedTextField().monospaced()
+            TextField("Ad (isteğe bağlı), örneğin Misafir ağı", text: $rangeName).pocketRoundedTextField()
             if let rangeError { Text(rangeError).font(.caption).foregroundStyle(.orange) }
             HStack {
                 Spacer()
@@ -621,7 +622,7 @@ struct LANScannerView: View {
         VStack(alignment: .leading, spacing: PocketSpacing.m) {
             Text("Cihazı adlandır").font(.headline)
             Text(verbatim: [device.ip, device.mac].compactMap { $0 }.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary)
-            TextField("Örneğin Salon TV", text: $newName).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).frame(width: 320)
+            TextField("Örneğin Salon TV", text: $newName).pocketRoundedTextField().frame(width: 320)
             HStack {
                 Spacer()
                 Button("Vazgeç") { renaming = nil }.keyboardShortcut(.cancelAction)

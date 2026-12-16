@@ -1,5 +1,6 @@
 import MacPocketCore
 import SwiftUI
+import MacPocketShared
 
 struct ApplicationUpdateSourcesView: View {
     @Bindable var model: ApplicationWorkspaceModel
@@ -30,7 +31,7 @@ struct ApplicationUpdateSourcesView: View {
             if model.updateSettings.sources.contains(.appStore) {
                 HStack {
                     TextField("Mağaza ülke kodu", text: Binding(get: { model.updateSettings.country }, set: { model.updateSettings.country = $0.uppercased() }))
-                        .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).frame(width: 70).disabled(working)
+                        .pocketRoundedTextField().frame(width: 70).disabled(working)
                     Text("App Store ülkenin iki harfli kodu; örneğin TR veya US.").font(.caption).foregroundStyle(.secondary)
                 }
             }

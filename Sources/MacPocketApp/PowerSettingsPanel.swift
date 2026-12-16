@@ -1,5 +1,6 @@
 import MacPocketCore
 import SwiftUI
+import MacPocketShared
 
 /// Every pmset setting per power source, with a confirm-then-authenticate edit flow.
 struct PowerSettingsPanel: View {
@@ -220,7 +221,7 @@ struct PowerChangeConfirmation: View {
                             Stepper("Değer", value: $change.newValue, in: range, step: step)
                                 .labelsHidden()
                             TextField("Değer", value: $change.newValue, format: .number)
-                                .frame(width: 80).textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
+                                .frame(width: 80).pocketRoundedTextField()
                                 .accessibilityLabel("Yeni değer")
                         }
                     }

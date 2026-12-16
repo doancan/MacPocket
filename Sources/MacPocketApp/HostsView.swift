@@ -1,5 +1,6 @@
 import MacPocketCore
 import SwiftUI
+import MacPocketShared
 
 @MainActor
 final class HostsModel: ObservableObject {
@@ -151,7 +152,7 @@ struct HostsView: View {
                 } label: { Label("Ekle", systemImage: "plus") }
                 .disabled(address.isEmpty || hostnames.isEmpty)
             }
-            .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
+            .pocketRoundedTextField()
         }
         .pocketCard()
     }

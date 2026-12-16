@@ -1,6 +1,7 @@
 import AppKit
 import MacPocketAIUsage
 import SwiftUI
+import MacPocketShared
 
 struct ClaudeProfileSelector: View {
     @Binding var directory: String
@@ -40,7 +41,7 @@ struct ClaudeProfileSelector: View {
                     .font(.caption).foregroundStyle(.orange)
             }
             TextField("Klasör yolu (ör. ~/.claude-work)", text: $directory)
-                .textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle).font(.callout.monospaced())
+                .pocketRoundedTextField().font(.callout.monospaced())
             HStack {
                 Text("Gizli klasörler de gösterilir.").font(.caption).foregroundStyle(.secondary)
                 Spacer()
