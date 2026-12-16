@@ -7,6 +7,7 @@ import SwiftUI
 struct QuitGuardView: View {
     @ObservedObject private var service = QuitGuardService.shared
     @ObservedObject private var runtime = PocketModuleRuntime.shared
+    @ObservedObject private var closeBehavior = LastWindowQuitService.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: PocketSpacing.l) {
@@ -48,7 +49,8 @@ struct QuitGuardView: View {
 
     @ViewBuilder
     private var statusBadge: some View {
-        switch service.status {
+        switch service.status.including(closeBehaviorActive: closeBehavior.moduleRunning && closeBehavior.settings.isActive,
+                                        trusted: closeBehavior.trusted) {
         case .active:
             PocketStatusBadge(text: "Etkin", systemImage: "checkmark.circle.fill", tone: .success)
         case .needsPermission:

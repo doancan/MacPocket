@@ -32,4 +32,14 @@ final class QuitGuardStatusTests: XCTestCase {
     func testGrantedPermissionWithoutATapIsAFailure() {
         XCTAssertEqual(status(), .tapFailed)
     }
+
+    func testTheBadgeCoversTheCloseBehavior() {
+        XCTAssertEqual(QuitGuardStatus.off.including(closeBehaviorActive: true, trusted: true), .active)
+        XCTAssertEqual(QuitGuardStatus.off.including(closeBehaviorActive: true, trusted: false), .needsPermission)
+        XCTAssertEqual(QuitGuardStatus.off.including(closeBehaviorActive: false, trusted: true), .off)
+        XCTAssertEqual(QuitGuardStatus.moduleOff.including(closeBehaviorActive: true, trusted: true), .moduleOff)
+        XCTAssertEqual(QuitGuardStatus.tapFailed.including(closeBehaviorActive: true, trusted: true), .tapFailed,
+                       "a failed shortcut guard is still reported")
+        XCTAssertEqual(QuitGuardStatus.active.including(closeBehaviorActive: false, trusted: true), .active)
+    }
 }
