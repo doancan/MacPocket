@@ -16,7 +16,7 @@ public struct HomebrewAutoUpdateSettings: DefaultedSettings, Equatable, Sendable
     public var packages: [String] = []
     public var schedule = Schedule.daily
     /// Post a notification with the result; failures are always kept in the tab's history either way.
-    public var notifies = true
+    public var notifies = false
 
     public init() {}
 
@@ -85,8 +85,16 @@ public struct HomebrewAutoUpdateRecord: Codable, Equatable, Sendable, Identifiab
     public var id: Date { date }
     public var upgradedCount: Int { outcomes.count { if case .upgraded = $0.result { true } else { false } } }
     public var failureCount: Int { outcomes.count(where: \.isFailure) + (problem == nil ? 0 : 1) }
-    /// Nothing was outdated and nothing went wrong.
-    public var isQuiet: Bool { outcomes.isEmpty && problem == nil }
+    /// Nothing the person needs to hear about: no upgrade, no failure and no step left for them. Skips that repeat
+    /// every run (pinned, an open app, MacPocket itself, no longer installed) do not count.
+    public var isQuiet: Bool {
+        problem == nil && !outcomes.contains { outcome in
+            switch outcome.result {
+            case .upgraded, .failed, .skipped(.needsPassword), .skipped(.busy): true
+            case .skipped: false
+            }
+        }
+    }
 
     public init(date: Date, outcomes: [HomebrewAutoUpdateOutcome], problem: String?) {
         self.date = date

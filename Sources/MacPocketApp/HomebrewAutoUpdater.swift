@@ -197,12 +197,14 @@ final class HomebrewAutoUpdater {
     }
 
     private func finish(_ record: HomebrewAutoUpdateRecord) {
+        // A run with nothing to tell would push the ones that matter out of the short history.
+        guard !record.isQuiet else { return }
         state.record(record)
         state.save(to: defaults)
         if record.failureCount > 0 {
             Self.logger.error("Homebrew automatic update: \(record.failureCount, privacy: .public) problem(s)")
         }
-        if settings.notifies, !record.isQuiet { notify(record) }
+        if settings.notifies { notify(record) }
     }
 
     // MARK: System

@@ -15,6 +15,19 @@ import Testing
         HomebrewOutdatedItem(id: .init(kind: kind, name: name), installedVersions: ["1"], latestVersion: "2", pinned: pinned)
     }
 
+    @Test func onlyRunsWithNewsAreWorthTelling() {
+        let node = HomebrewPackageID(kind: .formula, name: "node")
+        func record(_ results: [HomebrewAutoUpdateOutcome.Result], problem: String? = nil) -> HomebrewAutoUpdateRecord {
+            .init(date: start, outcomes: results.map { .init(node, $0) }, problem: problem)
+        }
+        #expect(record([]).isQuiet)
+        #expect(record([.skipped(.pinned), .skipped(.appRunning), .skipped(.notInstalled), .skipped(.ownApp)]).isQuiet)
+        #expect(!record([.upgraded(from: "1", to: "2")]).isQuiet)
+        #expect(!record([.failed("x")]).isQuiet)
+        #expect(!record([.skipped(.needsPassword)]).isQuiet)
+        #expect(!record([], problem: "offline").isQuiet)
+    }
+
     @Test func onlyAPackagedReleaseAppRunsUnattended() {
         #expect(HomebrewAutoUpdatePolicy.mayRun(bundleIdentifier: "com.doancan.MacPocket", isPackagedApp: true, developmentOverride: false))
         #expect(!HomebrewAutoUpdatePolicy.mayRun(bundleIdentifier: "com.doancan.MacPocket", isPackagedApp: false, developmentOverride: true))
@@ -76,7 +89,7 @@ import Testing
         let defaults = try #require(UserDefaults(suiteName: "HomebrewAutoUpdateTests.\(UUID().uuidString)"))
         var settings = HomebrewAutoUpdateSettings.load(from: defaults)
         #expect(!settings.isActive)
-        #expect(settings.notifies)
+        #expect(!settings.notifies, "notifications are opt-in like the feature")
         settings.set(.init(kind: .cask, name: "example-editor"), chosen: true)
         settings.set(.init(kind: .cask, name: "example-editor"), chosen: true)
         settings.save(to: defaults)

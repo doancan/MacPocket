@@ -20,15 +20,20 @@ apps that update themselves (`auto_updates`) and apps whose version is `latest`,
   interval has passed since the last attempt, measured by the wall clock, so sleep does not postpone it; a clock set
   back makes it due. Turning the Developer module off or quitting stops the loop and a running brew gets SIGINT.
 - **What a run does.** `brew update`, then the inventory, then `brew upgrade --formula|--cask <name>` per chosen
-  package that is outdated, one at a time. Skipped, with the reason kept: pinned packages, a cask whose app is
+  package that is outdated, one at a time. brew upgrades a chosen formula's outdated dependencies with it, as it
+  always does. Skipped, with the reason kept: pinned packages, a cask whose app is
   running (matched by the `.app` names in its artifacts), MacPocket's own cask (it updates through its own updater),
   and a step whose output shows that sudo wanted a password (MacPocket never runs sudo; the person upgrades it by
   hand, with the Terminal hand-off of ADR 0022).
-- **One change at a time.** A run takes the same `HomebrewOperationGate` as every change. When Homebrew is busy (the
-  tab, the Applications page, another brew holding its lock) the run ends without a record and the next check tries
-  again. While a run holds Homebrew, the tab's change buttons wait and quitting is held back as for any change.
-- **Where results go.** Each run with something to say is kept in a history of the last 20 runs in the tab. A
-  notification follows when the person asked for one; failures are shown in the history either way.
+- **One change at a time.** Each step of a run takes the same `HomebrewOperationGate` as every change. When Homebrew
+  is busy at the first step (the tab, the Applications page, another brew holding its lock) the run ends without a
+  record and the next check tries again; a package whose step finds Homebrew busy later in the run is skipped and
+  says so. While a run holds Homebrew, the tab's change buttons wait and quitting is held back as for any change.
+- **Where results go.** A run that upgraded something, failed, or left a step to the person (a password, a busy
+  Homebrew) is kept in a history of the last 20 such runs in the tab; a run whose only news would repeat every day
+  (pinned, an open app, a package no longer installed) is not, so it cannot push failures out. A notification
+  follows such a run when the person turned notifications on (off by default); failures are shown in the history
+  either way.
 - **Builds that never run unattended.** Only the packaged release build (`com.doancan.MacPocket`) runs on its own.
   The development build (`com.doancan.MacPocket.dev`), tests and unpackaged runs keep the choices but never upgrade,
   unless the debug default `MacPocket.developer.homebrew.autoUpdate.allowInDevelopmentBuild` is set.
