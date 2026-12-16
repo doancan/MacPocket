@@ -763,7 +763,7 @@ enum MenuBarRenderer {
             addIcon()
             x -= gap
         }
-        return (max(x, 12), operations)
+        return (max(x, 1), operations)
     }
 
     // MARK: Grouped item

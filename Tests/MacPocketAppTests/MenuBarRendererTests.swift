@@ -397,6 +397,18 @@ import XCTest
         XCTAssertGreaterThanOrEqual(CGFloat(try XCTUnwrap(labelled.last).upperBound), width - 3, "no trailing gap after the label")
     }
 
+    /// A narrow symbol is not padded on one side to a minimum width, which would push it off center.
+    func testNarrowSymbolIsNotPaddedToAMinimumWidth() {
+        let (history, snapshot) = history()
+        var settings = MenuBarModuleSettings.defaults(for: .cpu)
+        settings.parts = MenuBarItemParts(icon: true, label: false, value: false)
+        settings.customSymbol = "exclamationmark"
+        let width = render(.cpu, settings, history, snapshot).size.width
+        let natural = NSImage(systemSymbolName: "exclamationmark", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular))?.size.width ?? 0
+        XCTAssertEqual(width, ceil(natural))
+    }
+
     func testItemsWithoutPartsRenderAsBefore() {
         let (history, snapshot) = history()
         for module in MenuBarModule.allCases {
