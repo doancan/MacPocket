@@ -184,6 +184,16 @@ final class HomebrewFeatureModelTests: XCTestCase {
         XCTAssertEqual(brew.changes, [["untap", "owner/unused"]], "never forced")
     }
 
+    func testAReloadAskedForDuringARead() async {
+        let model = makeModel()
+        await model.load()
+        async let first: Void = model.loadConfiguration()
+        async let second: Void = model.loadConfiguration()
+        async let third: Void = model.loadConfiguration()
+        _ = await (first, second, third)
+        XCTAssertEqual(brew.reads.filter { $0 == ["config"] }.count, 2, "read once more after the first read, not dropped and not three times")
+    }
+
     // MARK: Automatic updates
 
     private func makeUpdater(defaults: UserDefaults, runningApps: Set<String> = [], permitted: Bool = true,

@@ -147,9 +147,20 @@ extension HomebrewModel {
 
     /// `brew config`, `brew analytics state`, `brew tap` and the `brew.env` files, read side by side.
     func loadConfiguration() async {
-        guard let client = currentClient, !configurationLoading else { return }
+        guard let client = currentClient else { return }
+        guard !configurationLoading else {
+            configurationReloadRequested = true
+            return
+        }
         configurationLoading = true
         defer { configurationLoading = false }
+        repeat {
+            configurationReloadRequested = false
+            await readConfiguration(client)
+        } while configurationReloadRequested
+    }
+
+    private func readConfiguration(_ client: HomebrewClient) async {
         async let config = Self.attempt { () async throws(HomebrewCommandError) in try await client.config() }
         async let analytics = Self.attempt { () async throws(HomebrewCommandError) in try await client.analyticsEnabled() }
         async let taps = Self.attempt { () async throws(HomebrewCommandError) in try await client.taps() }

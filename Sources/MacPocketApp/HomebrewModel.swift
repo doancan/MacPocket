@@ -125,6 +125,8 @@ final class HomebrewModel {
     var lookup: Lookup?
     var configuration: HomebrewConfigurationSnapshot?
     var configurationLoading = false
+    /// A change asked for the configuration while it was being read: it is read once more when that read ends.
+    @ObservationIgnored var configurationReloadRequested = false
     /// A `brew.env` change waiting for the person to confirm the exact line.
     var environmentEdit: HomebrewEnvironmentEdit?
     /// A tap to remove, waiting for confirmation.
