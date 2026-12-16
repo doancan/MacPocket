@@ -16,6 +16,13 @@ struct SidebarSearchIndex {
         let symbol: String
         let destination: SidebarDestination
         var id: String { entry.id }
+
+        var owners: Set<PocketModule> {
+            switch destination {
+            case .page(let page): page.owners
+            case .tool(let id): CatalogTarget.owners(ofCatalogID: id)
+            }
+        }
     }
 
     static let shared = SidebarSearchIndex()
@@ -52,19 +59,22 @@ struct SidebarSearchIndex {
         self.items = items
     }
 
-    func results(for query: String) -> [Item] {
-        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return CommandSearch.results(items.map(\.entry), query: query, limit: 30).compactMap { byID[$0.id] }
+    /// Matches among the items whose modules are on.
+    func results(for query: String, available: Set<PocketModule> = Set(PocketModule.allCases)) -> [Item] {
+        let shown = ModuleVisibility.visible(items, available: available, owners: \.owners)
+        let byID = Dictionary(shown.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return CommandSearch.results(shown.map(\.entry), query: query, limit: 30).compactMap { byID[$0.id] }
     }
 }
 
 /// The result list that replaces the sidebar sections while the search field has text.
 struct SidebarSearchResults: View {
     let query: String
+    let available: Set<PocketModule>
     let open: (SidebarDestination) -> Void
 
     var body: some View {
-        let results = SidebarSearchIndex.shared.results(for: query)
+        let results = SidebarSearchIndex.shared.results(for: query, available: available)
         if results.isEmpty {
             ContentUnavailableView.search(text: query)
         } else {

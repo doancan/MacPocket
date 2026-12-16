@@ -14,6 +14,16 @@ final class CommandBarService: ObservableObject {
         enum Target {
             case tool(String), practical(PracticalTool), quick(QuickAction), application(URL), window(String)
             case clipboard(UUID), parameter(ParameterCommand), ssh(SSHSection), sshQuickConnect
+
+            /// The modules the result belongs to; results of modules that are off are not offered.
+            var owners: Set<PocketModule> {
+                switch self {
+                case .tool(let id): CatalogTarget.owners(ofCatalogID: id)
+                case .ssh, .sshQuickConnect: [.ssh]
+                case .clipboard: [.clipboard]
+                case .practical, .quick, .application, .window, .parameter: []
+                }
+            }
         }
         let search: CommandSearchEntry
         let symbol: String
@@ -215,7 +225,7 @@ final class CommandBarService: ObservableObject {
         rows.append(Entry(search: .init(id: "ssh:quick-connect", title: String(localized: "SSH Hızlı Bağlan"),
                                         keywords: "ssh connect terminal", kind: .action),
                           symbol: "terminal", target: .sshQuickConnect))
-        return rows
+        return ModuleVisibility.visible(rows, available: PocketModuleRuntime.shared.available, owners: \.target.owners)
     }
 
     private func updateResults(reset: Bool) {

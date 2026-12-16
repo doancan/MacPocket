@@ -13,7 +13,7 @@ import UsageCore
 enum AIUsageRuntimeAudit {
     static func prepareIfRequested() {
         guard AIUsageFixtures.requested else { return }
-        for module in PocketModule.allCases { UserDefaults.standard.set(false, forKey: module.availabilityKey) }
+        for module in ModuleServiceProbe.toolModules { UserDefaults.standard.set(false, forKey: module.availabilityKey) }
         OnboardingRecord.markCompleted()
         UserDefaults.standard.set(false, forKey: PocketPreferenceKey.showWindowAtLaunch)
         var bar = MenuBarPreferences()
@@ -57,8 +57,8 @@ enum AIUsageRuntimeAudit {
             rows.append(["surface": "nativePopover", "width": popover.frame.width, "height": popover.frame.height, "nodes": nodes])
         } else { record("popoverShown", false) }
         status.closeDiagnosticPopover()
-        record("settingsSceneActionCaptured", AIUsageIntegration.shared.openSettingsWindow != nil)
-        AIUsageIntegration.shared.openSettingsWindow?()
+        record("settingsSceneActionCaptured", AIUsageIntegration.openSettingsWindow != nil)
+        AIUsageIntegration.openSettingsWindow?()
         try? await Task.sleep(for: .milliseconds(500))
         let actualSettings = NSApp.windows.first { $0.isVisible && $0.title == String(localized: "AI Kullanımı") }
         record("actualSwiftUISettingsSceneOpens", actualSettings != nil)

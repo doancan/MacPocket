@@ -38,6 +38,9 @@ final class PocketStatusItemController: NSObject {
             return hosting
         }, didClose: { [weak self] in self?.model.menuBarProcessesWanted = false })
     private var subscriptions = Set<AnyCancellable>()
+    /// What the items of module-owned readings follow, held only while their module runs (`follow(_:running:)`), so a
+    /// module that is off is never created for the menu bar.
+    private var moduleSubscriptions: [PocketModule: Set<AnyCancellable>] = [:]
     /// Advances the keep-awake countdown while monitoring is paused (samples drive `refresh` otherwise).
     private var clock: Timer?
     /// Brightness and night mode are observed only once their module is in the menu bar.
@@ -68,40 +71,19 @@ final class PocketStatusItemController: NSObject {
                 self?.refresh()
                 self?.updatePing()
                 self?.updateWeather()
-                if let self { AIUsageIntegration.shared.configure(preferences: self.store.preferences) }
+                self?.configureAIUsage()
             }
         }.store(in: &subscriptions)
         updatePing()
-        updateWeather()
-        AIUsageService.shared.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                AIUsageIntegration.shared.configure(preferences: self.store.preferences)
-                self.refresh()
-            }
+        // Items and tabs of a module that is switched off disappear; switched on, they come back.
+        PocketModuleRuntime.shared.$available.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
         }.store(in: &subscriptions)
-        AIUsageIntegration.shared.configure(preferences: store.preferences)
-        // The menu bar shows only the forecast and its place; loading/refresh bookkeeping does not redraw it.
-        observe({ (WeatherService.shared.snapshot, WeatherService.shared.location) }) { controller, _ in controller.refresh() }
         observe({ [model] in model.paused }) { controller, _ in controller.updateTooltips() }
         observe({ [model] in model.awakeSession }) { controller, _ in controller.refresh() }
         // Favorites and events change without a new sample (and samples stop while monitoring is paused).
         observe({ LauncherStore.shared.items.count }) { controller, _ in controller.refresh() }
         observe({ MenuBarInsights.shared.events.events.count }) { controller, _ in controller.refresh() }
-        // The clipboard item and tab come and go with clipboard history; its count follows the history.
-        ClipboardService.shared.$history.map(\.items.count).removeDuplicates()
-            .combineLatest(ClipboardService.shared.$settings.map(\.enabled).removeDuplicates())
-            .dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
-                MainActor.assumeIsolated { self?.refresh() }
-            }.store(in: &subscriptions)
-        BluetoothBatteryService.shared.$devices.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
-        }.store(in: &subscriptions)
-        // The item's colors follow the Bluetooth alert threshold (`MenuBarSharedThresholds`); hiding an accessory
-        // changes which one it shows.
-        BluetoothBatteryService.shared.$settings.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
-        }.store(in: &subscriptions)
         DefaultsKeyObserver.shared.observe([PocketPreferenceKey.reduceMotion]) { [weak self] in self?.updateAppearance() }
             .store(in: &subscriptions)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
@@ -112,6 +94,60 @@ final class PocketStatusItemController: NSObject {
             .receive(on: RunLoop.main).sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.showPopover(for: nil) }
             }.store(in: &subscriptions)
+    }
+
+    /// Follows the readings of a module's items while the module runs; called by the module's lifecycle. Stopping
+    /// also stops the work the menu bar asked of it (the forecast refresh, the AI quota polling).
+    func follow(_ module: PocketModule, running: Bool) {
+        moduleSubscriptions[module] = nil
+        defer { refresh() }
+        switch module {
+        case .clipboard:
+            guard running else { return }
+            // The clipboard item and tab come and go with clipboard history; its count follows the history.
+            let service = ClipboardService.shared
+            moduleSubscriptions[module] = [service.$history.map(\.items.count).removeDuplicates()
+                .combineLatest(service.$settings.map(\.enabled).removeDuplicates())
+                .dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+                    MainActor.assumeIsolated { self?.refresh() }
+                }]
+        case .bluetoothBattery:
+            guard running else { return }
+            let service = BluetoothBatteryService.shared
+            moduleSubscriptions[module] = [
+                service.$devices.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
+                    MainActor.assumeIsolated { self?.refresh() }
+                },
+                // The item's colors follow the Bluetooth alert threshold (`MenuBarSharedThresholds`); hiding an
+                // accessory changes which one it shows.
+                service.$settings.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in
+                    MainActor.assumeIsolated { self?.refresh() }
+                }]
+        case .weather:
+            weatherFollowed = running
+            guard running else { WeatherService.shared.releaseForModuleStop(); return }
+            // The menu bar shows only the forecast and its place; loading/refresh bookkeeping does not redraw it.
+            let task = Task { @MainActor [weak self] in
+                for await _ in Observations({ (WeatherService.shared.snapshot, WeatherService.shared.location) }) {
+                    guard let self else { return }
+                    self.refresh()
+                }
+            }
+            moduleSubscriptions[module] = [AnyCancellable { task.cancel() }]
+            updateWeather()
+        case .aiUsage:
+            aiUsageFollowed = running
+            guard running else { AIUsageIntegration.shared.stopForModule(); return }
+            moduleSubscriptions[module] = [AIUsageService.shared.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.configureAIUsage()
+                    self?.refresh()
+                }
+            }]
+            configureAIUsage()
+        default:
+            break
+        }
     }
 
     /// Runs `apply` on the main actor for the current value and every later transaction that
@@ -136,8 +172,17 @@ final class PocketStatusItemController: NSObject {
         Task { await monitor.setPingEnabled(wanted) }
     }
 
+    private var weatherFollowed = false
+    private var aiUsageFollowed = false
+
     private func updateWeather() {
+        guard weatherFollowed else { return }
         WeatherService.shared.setEnabled(store.preferences.visible && store.preferences.enabled.contains(.weather))
+    }
+
+    private func configureAIUsage() {
+        guard aiUsageFollowed else { return }
+        AIUsageIntegration.shared.configure(preferences: store.preferences)
     }
 
     /// The dropdown always follows the macOS light or dark appearance, like the menu bar it hangs from,
@@ -170,7 +215,8 @@ final class PocketStatusItemController: NSObject {
             if let module = MenuBarModule(rawValue: key) {
                 let settings = MenuBarSharedThresholds.applied(module, preferences.displayedSettings(for: module))
                 let reading = MenuBarFormatter.reading(module, settings: settings, snapshot: snapshot,
-                                                       binaryUnits: preferences.binaryUnits, weather: WeatherService.shared.snapshot,
+                                                       binaryUnits: preferences.binaryUnits,
+                                                       weather: module == .weather ? WeatherService.shared.snapshot : nil,
                                                        // Only the AI Usage item reads it; building it formats every account.
                                                        aiUsage: module == .aiUsage ? AIUsageService.shared.menuBarReading : nil,
                                                        external: MenuBarExternalReadings.reading(for: module, model: model, settings: settings))
@@ -190,7 +236,7 @@ final class PocketStatusItemController: NSObject {
             } else {
                 let readings = preferences.enabledModules.filter(\.isSystemMetric).map {
                     ($0, MenuBarFormatter.reading($0, settings: preferences.settings(for: $0), snapshot: snapshot,
-                                                  binaryUnits: preferences.binaryUnits, weather: WeatherService.shared.snapshot))
+                                                  binaryUnits: preferences.binaryUnits))
                 }
                 let reasons = MenuBarAttention.current(model: model).reasons
                 let state = MenuBarRenderer.groupedState(preferences: preferences, snapshot: snapshot, history: history,
@@ -393,8 +439,13 @@ final class PocketStatusItemController: NSObject {
         let menu = NSMenu()
         menu.addItem(withTitle: String(localized: "MacPocket’ı aç"), action: #selector(openMainWindow), keyEquivalent: "").target = self
         menu.addItem(withTitle: String(localized: "Ayarlar"), action: #selector(openSettings), keyEquivalent: ",").target = self
-        menu.addItem(withTitle: String(localized: "Komut Çubuğu’nu Aç"), action: #selector(openCommandBar), keyEquivalent: "").target = self
-        menu.addItem(withTitle: String(localized: "Dosya Rafı’nı Aç"), action: #selector(openShelf), keyEquivalent: "").target = self
+        let available = PocketModuleRuntime.shared.available
+        if available.contains(.commandBar) {
+            menu.addItem(withTitle: String(localized: "Komut Çubuğu’nu Aç"), action: #selector(openCommandBar), keyEquivalent: "").target = self
+        }
+        if available.contains(.shelf) {
+            menu.addItem(withTitle: String(localized: "Dosya Rafı’nı Aç"), action: #selector(openShelf), keyEquivalent: "").target = self
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "MacPocket’ten çık"), action: #selector(quit), keyEquivalent: "q").target = self
         // A menu assigned only for this click keeps the left click opening the popover.
@@ -410,12 +461,10 @@ final class PocketStatusItemController: NSObject {
 
     @objc private func openCommandBar() {
         if PocketModule.commandBar.isAvailable() { CommandBarService.shared.show() }
-        else { model.navigation.open(.commandBar); model.openMainWindow?() }
     }
 
     @objc private func openShelf() {
         if PocketModule.shelf.isAvailable() { ShelfService.shared.show() }
-        else { model.navigation.open(.shelf); model.openMainWindow?() }
     }
 
     @objc private func openSettings() {
@@ -495,7 +544,7 @@ final class PocketApplicationState: ObservableObject {
         self.model = model
         loginItem = LoginItemController()
         statusItem = PocketStatusItemController(model: model)
-        PocketModuleRuntime.shared.start(model: model)
+        PocketModuleRuntime.shared.start(model: model, statusItem: statusItem)
         #if DEBUG
         if !ModuleRuntimeAudit.requested && !AIUsageFixtures.requested { _ = UpdateService.shared }
         #else

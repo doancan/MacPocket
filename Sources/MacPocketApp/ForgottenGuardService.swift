@@ -151,7 +151,19 @@ final class ForgottenGuardService {
     @ObservationIgnored private var notified: [String: ForgottenFinding] = [:]
     @ObservationIgnored private var everNotified: Set<ForgottenGroupKey> = []
     @ObservationIgnored private var costLogged = false
-    @ObservationIgnored private let sampler: any ForgottenSampling
+    /// Made when the module starts and dropped when it stops, with the process baseline and caches it keeps.
+    @ObservationIgnored private var sampler: (any ForgottenSampling)?
+    @ObservationIgnored private let makeSampler: @MainActor () -> any ForgottenSampling
+    /// Settings › Modules has the module on; the enabled setting alone does not start sampling while it is off.
+    @ObservationIgnored private var moduleRunning = false
+    /// Counts module stops, so a pass that was reading the system when the module stopped is thrown away.
+    @ObservationIgnored private var stops = 0
+    #if DEBUG
+    @ObservationIgnored private let moduleProbe = ModuleServiceProbe("ForgottenGuardService")
+    var moduleDiagnosticResources: [String: Int] {
+        ["loop": loop == nil ? 0 : 1, "graceTimer": graceTimer == nil ? 0 : 1, "sampler": sampler == nil ? 0 : 1, "findings": findings.count]
+    }
+    #endif
     @ObservationIgnored private let notifier: any ForgottenNotifying
     @ObservationIgnored private let stopper: ForgottenStopper
     @ObservationIgnored private let defaults: UserDefaults
@@ -170,7 +182,7 @@ final class ForgottenGuardService {
         self.defaults = defaults
         self.now = now
         history = ForgottenHistoryEntry.load(from: defaults)
-        self.sampler = sampler ?? ForgottenSystemSampler()
+        makeSampler = { sampler ?? ForgottenSystemSampler() }
         self.notifier = notifier ?? ForgottenUserNotifier()
         self.stopper = stopper ?? ForgottenStopper(protectedPaths: ForgottenSystemSampler.protectedPaths)
         #if DEBUG
@@ -193,8 +205,25 @@ final class ForgottenGuardService {
 
     // MARK: Lifecycle
 
+    func startForModule() {
+        moduleRunning = true
+        start()
+    }
+
+    /// Stops sampling and lets go of what the passes built up: findings, per-process CPU windows and the sampler.
+    /// The history of stopped work and snoozes are kept; they are stored settings.
+    func stopForModule() {
+        moduleRunning = false
+        stops += 1
+        halt()
+        clearFindings()
+        detector.forgetSamples()
+        sampler = nil
+        lastCostPercent = nil
+    }
+
     func start() {
-        guard loop == nil, settings.enabled else { return }
+        guard moduleRunning, loop == nil, settings.enabled else { return }
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.tick()
@@ -213,7 +242,11 @@ final class ForgottenGuardService {
 
     /// One pass: sample, detect, notify, and handle automatic stops whose grace is over.
     func tick() async {
-        guard settings.enabled, let sample = await sampler.sample() else { return }
+        guard settings.enabled else { return }
+        let sampler = sampler ?? makeSampler()
+        self.sampler = sampler
+        let pass = stops
+        guard let sample = await sampler.sample(), pass == stops else { return }
         let clock = ContinuousClock()
         let started = clock.now
         let current = detector.ingest(sample.snapshot, simulators: sample.simulators, context: sample.context, at: now())

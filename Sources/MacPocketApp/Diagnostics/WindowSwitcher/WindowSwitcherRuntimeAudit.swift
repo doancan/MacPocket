@@ -36,7 +36,7 @@ enum WindowSwitcherRuntimeAudit {
 
     static func prepareIfRequested() {
         guard requested else { return }
-        for module in PocketModule.allCases { UserDefaults.standard.set(false, forKey: module.availabilityKey) }
+        for module in ModuleServiceProbe.toolModules { UserDefaults.standard.set(false, forKey: module.availabilityKey) }
         UserDefaults.standard.set(false, forKey: PocketPreferenceKey.showWindowAtLaunch)
         UserDefaults.standard.set(true, forKey: PocketPreferenceKey.showInDock)
         UserDefaults.standard.set(false, forKey: "switcher.hoverSelects")

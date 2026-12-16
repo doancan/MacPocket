@@ -8,8 +8,13 @@ struct MenuBarModuleList: View {
     @ObservedObject var store: MenuBarSettingsStore
     let provider: MenuBarImageProvider
 
-    private var enabled: [MenuBarModule] { store.preferences.enabledModules }
-    private var disabled: [MenuBarModule] { store.preferences.order.filter { !store.preferences.enabled.contains($0) } }
+    /// Watched so the rows of an app module that is switched off leave the list.
+    @ObservedObject private var modules = PocketModuleRuntime.shared
+
+    private var enabled: [MenuBarModule] { store.preferences.enabledModules.filter(\.isModuleAvailable) }
+    private var disabled: [MenuBarModule] {
+        store.preferences.order.filter { !store.preferences.enabled.contains($0) && $0.isModuleAvailable }
+    }
 
     var body: some View {
         List(selection: Binding<MenuBarPane?>(get: { pane }, set: { if let value = $0 { pane = value } })) {

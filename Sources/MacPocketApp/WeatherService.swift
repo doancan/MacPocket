@@ -28,6 +28,12 @@ final class WeatherService {
     @ObservationIgnored private var enabled = false
     @ObservationIgnored private var refreshTimer: Task<Void, Never>?
     @ObservationIgnored private var fetch: Task<Void, Never>?
+    #if DEBUG
+    @ObservationIgnored private let moduleProbe = ModuleServiceProbe("WeatherService")
+    var moduleDiagnosticResources: [String: Int] {
+        ["refreshTimer": refreshTimer == nil ? 0 : 1, "cachedForecasts": cache.count, "attempts": attempts.count]
+    }
+    #endif
     @ObservationIgnored private var generation = UUID()
     init(defaults: UserDefaults = .standard, credentials: any WeatherCredentialStoring = WeatherKeychainStore(),
          now: @escaping () -> Date = Date.init,
@@ -93,6 +99,17 @@ final class WeatherService {
         refreshTimer = nil
         if !enabled { generation = UUID(); fetch?.cancel(); loading = false; return }
         refresh()
+    }
+
+    /// With the weather module: no more fetching, and the forecasts kept in memory are let go. The place, the
+    /// sources and the keys stay; switched on again, the module fetches anew.
+    func releaseForModuleStop() {
+        setEnabled(false)
+        invalidate()
+        refreshTimer = nil
+        fetch = nil
+        cache = [:]
+        attempts = [:]
     }
 
     /// No polling while idle: one cancellable wakeup at the next actual refresh deadline.

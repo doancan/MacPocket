@@ -54,11 +54,22 @@ final class BluetoothBatteryService: NSObject, ObservableObject {
         super.init()
     }
 
+    /// Stops reading and lets go of the last readings; the next start reads the accessories again. Settings and the
+    /// alert state (which accessories were already reported low) stay.
     func stopForModule() {
         moduleRunning = false
         timer?.invalidate()
         timer = nil
         refreshGeneration = UUID()
+        loading = false
+        devices = []
+        updatedAt = nil
+        profiled = []
+        profiledAt = nil
+        logitech = []
+        logitechAt = nil
+        unmatchedLogitechNames = []
+        forcedRefreshPending = false
     }
 
     func start() {

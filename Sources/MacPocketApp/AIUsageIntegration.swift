@@ -13,9 +13,14 @@ final class AIUsageIntegration: NSObject {
     static let shared = AIUsageIntegration()
     let service = AIUsageService.shared
     private var floating: AIUsageFloatingPanel?
+    #if DEBUG
+    private let moduleProbe = ModuleServiceProbe("AIUsageIntegration")
+    var moduleDiagnosticResources: [String: Int] { ["floatingPanel": floating == nil ? 0 : 1] }
+    #endif
     private var pendingLogins = Set<UUID>()
     private var activationObserver: NSObjectProtocol?
-    var openSettingsWindow: (() -> Void)?
+    /// Static, so the main window can hand over its action without creating the AI usage services.
+    static var openSettingsWindow: (() -> Void)?
 
     private override init() {
         super.init()
@@ -35,6 +40,14 @@ final class AIUsageIntegration: NSObject {
         } else { floating?.hide() }
     }
     func stop() { floating?.hide(); service.stop() }
+
+    /// With the AI usage module: polling stops, the floating panel closes for good and the providers' sessions are
+    /// let go. Accounts, settings and the stored quotas stay.
+    func stopForModule() {
+        floating?.hide()
+        floating = nil
+        service.releaseForModuleStop()
+    }
 
     func enableMenuBar() {
         var preferences = MenuBarSettingsStore.shared.preferences

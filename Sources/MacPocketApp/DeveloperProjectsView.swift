@@ -361,6 +361,7 @@ private struct IdentityLabel: View {
 /// Development servers running now, one compact line each: what it is, its port, the project, and a way to open it.
 private struct LocalhostCard: View {
     let model: ProjectsBoardModel
+    @ObservedObject private var modules = PocketModuleRuntime.shared
     @State private var sharing: SharedAddress?
     @State private var pending: LocalServer?
     @State private var pendingConsequence = ""
@@ -374,10 +375,12 @@ private struct LocalhostCard: View {
                 HStack {
                     Label("Localhost", systemImage: "network").font(.headline)
                     Spacer()
-                    Button("Portlar’da Aç") { PocketApplicationState.shared.model.navigation.open(NetworkTab.ports) }
-                        .buttonStyle(.link)
-                        .font(.callout)
-                        .help("Ağ › Portlar: bu Mac’te bağlantı bekleyen tüm süreçler")
+                    if modules.available.contains(.networkTools) {
+                        Button("Portlar’da Aç") { PocketApplicationState.shared.model.navigation.open(NetworkTab.ports) }
+                            .buttonStyle(.link)
+                            .font(.callout)
+                            .help("Ağ › Portlar: bu Mac’te bağlantı bekleyen tüm süreçler")
+                    }
                     Button { Task { await model.loadServers() } } label: {
                         Label("Sunucuları Yenile", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
                     }

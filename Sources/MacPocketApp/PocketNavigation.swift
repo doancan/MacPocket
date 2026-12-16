@@ -1,5 +1,6 @@
 import MacPocketCore
 import AppKit
+import Combine
 import SwiftUI
 
 /// Raw values are stable identifiers (stored as the launch page); show `localizedTitle` instead.
@@ -191,7 +192,24 @@ enum MouseTab: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Navigation changes are independent of the live monitoring publisher.
+/// What navigation needs to know about Settings › Modules. Injected so tests can switch modules without the app.
+@MainActor
+struct PocketModuleAccess {
+    var available: () -> Set<PocketModule>
+    /// Opens Settings › Modules on the module, in place of one of its destinations.
+    var show: (PocketModule) -> Void
+    var changes: AnyPublisher<Set<PocketModule>, Never>
+
+    static var live: PocketModuleAccess {
+        let runtime = PocketModuleRuntime.shared
+        return PocketModuleAccess(available: { runtime.available }, show: { runtime.showInSettings($0) },
+                                  changes: runtime.$available.dropFirst().removeDuplicates().eraseToAnyPublisher())
+    }
+}
+
+/// Navigation changes are independent of the live monitoring publisher. A page, tool or tab that belongs only to
+/// modules that are off is never shown: asking for it opens Settings › Modules, and the page on screen when its
+/// module is switched off gives way to the overview.
 @MainActor
 final class PocketNavigation: ObservableObject {
     /// Starts on the page chosen in Settings → General, or where the person left off.
@@ -211,14 +229,38 @@ final class PocketNavigation: ObservableObject {
     /// The tab the Fare tool shows; kept while the person visits other pages.
     @Published var mouseTab: MouseTab = .buttons
 
-    init(launch: LaunchDestination = .atLaunch()) {
-        page = launch.page
-        tool = launch.tool
+    private let modules: PocketModuleAccess
+    private var moduleChanges: AnyCancellable?
+
+    init(launch: LaunchDestination = .atLaunch(), modules: PocketModuleAccess = .live) {
+        self.modules = modules
+        // A remembered or chosen launch page whose module is now off opens the overview.
+        let available = modules.available()
+        let launchShown = ModuleVisibility.isVisible(owners: launch.page.owners.union(launch.tool?.owners ?? []), available: available)
+        page = launchShown ? launch.page : .overview
+        tool = launchShown ? launch.tool : nil
         networkTab = launch.networkTab ?? .overview
         diskTab = launch.diskTab ?? .overview
         performanceTab = launch.performanceTab ?? .overview
         developerTab = launch.developerTab ?? .simulators
         mouseTab = launch.mouseTab ?? .buttons
+        moduleChanges = modules.changes.sink { [weak self] available in self?.leaveHiddenDestination(available: available) }
+    }
+
+    /// True when a destination owned by `owners` may open; otherwise opens Settings › Modules on its module.
+    func admits(_ owners: Set<PocketModule>) -> Bool {
+        guard let blocked = ModuleVisibility.blockingModule(owners: owners, available: modules.available()) else { return true }
+        modules.show(blocked)
+        return false
+    }
+
+    /// The page or tool on screen belongs only to modules that were just switched off: go to the overview.
+    private func leaveHiddenDestination(available: Set<PocketModule>) {
+        let shown = ModuleVisibility.isVisible(owners: page.owners, available: available)
+            && ModuleVisibility.isVisible(owners: tool?.owners ?? [], available: available)
+        guard !shown else { return }
+        tool = nil
+        page = .overview
     }
 
     private func rememberIfChanged(_ changed: Bool) {
@@ -228,7 +270,7 @@ final class PocketNavigation: ObservableObject {
     }
     var title: String { page == .tools ? tool?.localizedTitle ?? page.localizedTitle : page.localizedTitle }
     func select(_ page: PocketPage) {
-        guard self.page != page || tool != nil else { return }
+        guard self.page != page || tool != nil, admits(page.owners) else { return }
         tool = nil
         self.page = page
     }
@@ -237,15 +279,18 @@ final class PocketNavigation: ObservableObject {
         select(.menuBar)
     }
     func open(_ tab: NetworkTab) {
+        guard admits(PocketPage.network.owners) else { return }
         networkTab = tab
         tool = nil
         page = .network
     }
     func open(_ tool: PocketTool) {
+        guard admits(tool.owners) else { return }
         page = .tools
         self.tool = tool
     }
     func open(_ tab: MouseTab) {
+        guard admits(CatalogTarget.mouse(tab).owners) else { return }
         mouseTab = tab
         open(.mouse)
     }
@@ -260,6 +305,7 @@ final class PocketNavigation: ObservableObject {
         page = .diskManager
     }
     func open(_ tab: DeveloperTab) {
+        guard admits(PocketPage.developer.owners) else { return }
         developerTab = tab
         tool = nil
         page = .developer

@@ -20,7 +20,14 @@ struct StressLiveSample: Identifiable, Equatable {
 @MainActor
 @Observable
 final class BenchmarkModel {
-    static let shared = BenchmarkModel()
+    static var shared: BenchmarkModel {
+        if let created { return created }
+        let model = BenchmarkModel()
+        created = model
+        return model
+    }
+    /// Nil until something uses the model; stopping the benchmark module must not create it only to empty it.
+    private(set) static var created: BenchmarkModel?
 
     enum Section: String, CaseIterable, Hashable, Sendable { case benchmark, stress, history }
 
@@ -54,7 +61,7 @@ final class BenchmarkModel {
     // MARK: Benchmark state
 
     private(set) var volumes: [DiskBenchmarkVolume] = []
-    private(set) var isRunning = false
+    private(set) var isRunning = false { didSet { reportBusy() } }
     private(set) var isStopping = false
     private(set) var runStartedAt: Date?
     private(set) var plannedTests: [BenchmarkTestID] = []
@@ -80,7 +87,7 @@ final class BenchmarkModel {
 
     // MARK: Stress state
 
-    private(set) var stressRunning = false
+    private(set) var stressRunning = false { didSet { reportBusy() } }
     private(set) var stressStopping = false
     private(set) var stressStartedAt: Date?
     private(set) var stressSamples: [StressLiveSample] = []
@@ -153,6 +160,15 @@ final class BenchmarkModel {
     }
 
     var isBusy: Bool { isRunning || stressRunning }
+    @ObservationIgnored private var reportedBusy = false
+
+    /// Busy state goes to `PocketOperationState`, so the menus and the quit check read it without creating
+    /// this model.
+    private func reportBusy() {
+        guard isBusy != reportedBusy else { return }
+        reportedBusy = isBusy
+        if isBusy { PocketOperationState.shared.begin(.benchmark) } else { PocketOperationState.shared.end(.benchmark) }
+    }
 
     var displayedResult: BenchmarkResult? {
         if let displayedResultID, let match = history.first(where: { $0.id == displayedResultID }) { return match }
@@ -193,6 +209,23 @@ final class BenchmarkModel {
         Task {
             do { history = try await store.results() } catch { historyError = error.localizedDescription }
         }
+    }
+
+    /// With the benchmark module: lets go of the loaded history and the last stress run's samples. Only called while
+    /// nothing runs (the module refuses to stop during a run); the next visit loads the history again.
+    func releaseForModuleStop() {
+        guard !isBusy else { return }
+        history = []
+        historyLoaded = false
+        historyError = nil
+        stressSamples = []
+        stressSummary = nil
+        stressRunPlan = nil
+        testStatus = [:]
+        plannedTests = []
+        volumes = []
+        displayedResultID = nil
+        baselineID = nil
     }
 
     func refreshVolumes() {

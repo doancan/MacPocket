@@ -30,6 +30,17 @@ import MacPocketTestSupport
         ClipboardItem(content: content, copiedAt: Date(timeIntervalSince1970: 1_800_000_000), pinned: pinned)
     }
 
+    /// Stopping the module lets go of a history saved to disk; a later save must not write the emptied one over it.
+    func testModuleStopKeepsTheSavedHistory() throws {
+        let history = ClipboardHistory(items: [item()])
+        let (service, archive) = try fixture(history: history)
+        service.loadStoredHistory()
+        service.stopForModule()
+        XCTAssertTrue(service.history.items.isEmpty, "The saved history is let go while the module is off")
+        service.flushSave()
+        XCTAssertEqual(try archive.load(), history)
+    }
+
     func testUnloadedServiceDoesNotOverwriteExistingArchiveOnFlush() throws {
         let history = ClipboardHistory(items: [item()])
         let (service, archive) = try fixture(history: history)

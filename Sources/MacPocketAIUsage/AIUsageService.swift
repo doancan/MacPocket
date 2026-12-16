@@ -93,6 +93,13 @@ public final class AIUsageService: ObservableObject {
 
     public func stop() { setEnabled(false) }
 
+    /// Stops polling and drops the per-account providers (their sessions and caches); they are made again on the next
+    /// refresh. Boards, settings and alert state stay, so the menu bar shows the last quotas when switched on again.
+    public func releaseForModuleStop() {
+        setEnabled(false)
+        providers = [:]
+    }
+
     public func setSettings(_ proposed: AIUsageSettings) {
         let value = proposed.normalized
         guard value != settings else { return }

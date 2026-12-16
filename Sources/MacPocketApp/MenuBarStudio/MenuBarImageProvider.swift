@@ -10,7 +10,8 @@ struct MenuBarImageProvider {
     let model: PocketModel
     let preferences: MenuBarPreferences
     let history: MenuBarHistory
-    let aiUsage: AIUsageService
+    /// Nil while the AI usage module is off, so drawing the page never creates the service.
+    let aiUsage: AIUsageService?
 
     /// The item of `module`; `settings` replaces the stored ones (style tiles preview alternatives). With
     /// `demo`, modules that have nothing to show right now (no timer running, no device connected) draw
@@ -18,15 +19,20 @@ struct MenuBarImageProvider {
     /// shown on: colored items (AI usage) cannot be recolored afterwards by `MenuBarSurface.flatten`.
     func image(_ module: MenuBarModule, settings override: MenuBarModuleSettings? = nil, demo: Bool = false, dark: Bool) -> NSImage {
         var settings = override ?? preferences.displayedSettings(for: module)
-        MenuBarSharedThresholds.apply(module, to: &settings, aiUsage: aiUsage.settings)
-        if module == .aiUsage {
+        MenuBarSharedThresholds.apply(module, to: &settings, aiUsage: aiUsage?.settings ?? AIUsageSettings())
+        if module == .aiUsage, let aiUsage {
             if let image = AIUsageMenuBarImage.make(service: aiUsage, settings: settings, dark: dark) { return image }
         }
         var external = MenuBarExternalReadings.reading(for: module, model: model, settings: settings)
         if demo, external?.fraction == nil, let sample = Self.sampleReading(module) { external = sample }
         let reading = MenuBarFormatter.reading(module, settings: settings, snapshot: model.system, binaryUnits: preferences.binaryUnits,
-                                               weather: WeatherService.shared.snapshot, aiUsage: aiUsage.menuBarReading, external: external)
+                                               weather: weather(module), aiUsage: module == .aiUsage ? aiUsage?.menuBarReading : nil, external: external)
         return MenuBarRenderer.module(module, settings: settings, reading: reading, snapshot: model.system, history: history)
+    }
+
+    /// The forecast for the weather item only: other items never create the weather service.
+    private func weather(_ module: MenuBarModule) -> WeatherSnapshot? {
+        module == .weather && module.isModuleAvailable ? WeatherService.shared.snapshot : nil
     }
 
     private static func sampleReading(_ module: MenuBarModule) -> MenuBarReading? {
@@ -53,7 +59,7 @@ struct MenuBarImageProvider {
     func thresholdValue(_ module: MenuBarModule) -> Double? {
         let settings = preferences.settings(for: module)
         return MenuBarFormatter.reading(module, settings: settings, snapshot: model.system, binaryUnits: preferences.binaryUnits,
-                                        weather: WeatherService.shared.snapshot, aiUsage: aiUsage.menuBarReading,
+                                        weather: weather(module), aiUsage: module == .aiUsage ? aiUsage?.menuBarReading : nil,
                                         external: MenuBarExternalReadings.reading(for: module, model: model, settings: settings)).thresholdValue
     }
 
@@ -61,7 +67,7 @@ struct MenuBarImageProvider {
     func readingText(_ module: MenuBarModule) -> String {
         let settings = preferences.settings(for: module)
         let reading = MenuBarFormatter.reading(module, settings: settings, snapshot: model.system, binaryUnits: preferences.binaryUnits,
-                                               weather: WeatherService.shared.snapshot, aiUsage: aiUsage.menuBarReading,
+                                               weather: weather(module), aiUsage: module == .aiUsage ? aiUsage?.menuBarReading : nil,
                                                external: MenuBarExternalReadings.reading(for: module, model: model, settings: settings))
         return reading.lines.joined(separator: " · ")
     }

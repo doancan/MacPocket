@@ -14,11 +14,11 @@ struct AIUsageDetailView: View {
                 Spacer()
                 Button { Task { await service.refresh(manual: true) } } label: { Label("Yenile", systemImage: "arrow.clockwise") }
                     .labelStyle(.iconOnly).disabled(!service.active || !service.refreshing.isEmpty)
-                Button { AIUsageIntegration.shared.openSettingsWindow?() } label: { Label("Hesaplar", systemImage: "slider.horizontal.3") }
+                Button { AIUsageIntegration.openSettingsWindow?() } label: { Label("Hesaplar", systemImage: "slider.horizontal.3") }
                     .labelStyle(.iconOnly)
             }.controlSize(.small).buttonStyle(.borderless)
             if service.settings.accounts.isEmpty {
-                AIUsageEmptyView { AIUsageIntegration.shared.openSettingsWindow?() }
+                AIUsageEmptyView { AIUsageIntegration.openSettingsWindow?() }
             } else if service.enabledAccounts.isEmpty {
                 Text("Tüm hesaplar duraklatıldı. Takibi sürdürmek için Hesaplar’dan bir hesabı etkinleştir.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -215,7 +215,7 @@ struct AIUsageFloatingView: View {
     }
     @ViewBuilder private var accountItems: some View {
         if service.enabledAccounts.isEmpty {
-            Button { AIUsageIntegration.shared.openSettingsWindow?() } label: { Label("Hesap Ekle", systemImage: "plus") }
+            Button { AIUsageIntegration.openSettingsWindow?() } label: { Label("Hesap Ekle", systemImage: "plus") }
                 .labelStyle(.iconOnly).buttonStyle(.borderless).frame(width: 50, height: 50)
         } else {
             ForEach(Array(service.enabledAccounts.enumerated()), id: \.element.id) { index, account in
@@ -232,7 +232,7 @@ struct AIUsageFloatingView: View {
         return layout {
             AIUsagePanelDragHandle().frame(width: horizontal ? 16 : 10, height: 14)
                 .help("Paneli sürükle")
-            Button { AIUsageIntegration.shared.openSettingsWindow?() } label: { Label("Hesaplar", systemImage: "slider.horizontal.3") }
+            Button { AIUsageIntegration.openSettingsWindow?() } label: { Label("Hesaplar", systemImage: "slider.horizontal.3") }
             Button {
                 var settings = service.settings
                 settings.floatingHorizontal.toggle()
@@ -257,7 +257,7 @@ private struct AIUsageStripAccount: View {
         return primary.isEmpty ? snapshot?.headlineLimit.map { [$0] } ?? [] : primary
     }
     var body: some View {
-        Button { AIUsageIntegration.shared.openSettingsWindow?() } label: {
+        Button { AIUsageIntegration.openSettingsWindow?() } label: {
             Group {
                 if settings.floatingHorizontal { horizontal }
                 else { vertical }

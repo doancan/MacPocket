@@ -6,7 +6,15 @@ import Foundation
 enum OverviewDestination: CaseIterable {
     case cpu, gpu, memory, disk, network, connection, power, system, keepAwake, clipboard, applications, quickSettings
 
+    /// The network and connection readings live in Ağ Yönetimi; with that module off, the Stats Bar's network
+    /// module is where they are left, so the tiles open there instead of asking to turn the module on.
+    @MainActor private static var networkPageShown: Bool { PocketModuleRuntime.shared.available.contains(.networkTools) }
+
     @MainActor func open(in navigation: PocketNavigation) {
+        if (self == .network || self == .connection), !Self.networkPageShown {
+            navigation.openMenuBar(module: .network)
+            return
+        }
         switch self {
         case .cpu, .gpu: navigation.open(PerformanceTab.cpu)
         case .memory, .system: navigation.open(PerformanceTab.overview)
@@ -22,8 +30,9 @@ enum OverviewDestination: CaseIterable {
     }
 
     /// The page (or tool) it opens, as the window's title names it.
-    var pageName: String {
-        switch self {
+    @MainActor var pageName: String {
+        if (self == .network || self == .connection), !Self.networkPageShown { return PocketPage.menuBar.localizedTitle }
+        return switch self {
         case .cpu, .gpu, .memory, .system: PocketPage.performance.localizedTitle
         case .disk: PocketPage.diskManager.localizedTitle
         case .network, .connection: PocketPage.network.localizedTitle

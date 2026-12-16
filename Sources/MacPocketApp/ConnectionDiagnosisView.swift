@@ -24,8 +24,12 @@ final class ConnectionWatchService {
     private(set) var log: ConnectionOutageLog
     private(set) var online: Bool?
 
-    @ObservationIgnored private let monitor = NWPathMonitor()
-    @ObservationIgnored private var started = false
+    /// A cancelled `NWPathMonitor` cannot start again, so each start makes a new one.
+    @ObservationIgnored private var monitor: NWPathMonitor?
+    #if DEBUG
+    @ObservationIgnored private let moduleProbe = ModuleServiceProbe("ConnectionWatchService")
+    var moduleDiagnosticResources: [String: Int] { ["pathMonitor": monitor == nil ? 0 : 1, "announcement": announceTask == nil ? 0 : 1] }
+    #endif
     /// The pending "connection lost" announcement; tests await it instead of waiting out the delay.
     @ObservationIgnored private(set) var announceTask: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
@@ -47,13 +51,24 @@ final class ConnectionWatchService {
     var alertsEnabled: Bool { defaults.bool(forKey: Self.alertsKey) }
 
     func start() {
-        guard !started else { return }
-        started = true
+        guard monitor == nil else { return }
+        let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             let satisfied = path.status == .satisfied
             Task { @MainActor in self?.record(online: satisfied, at: Date()) }
         }
         monitor.start(queue: DispatchQueue(label: "MacPocket.outageWatch", qos: .utility))
+        self.monitor = monitor
+    }
+
+    /// Stops watching with the network tools module. The outage log is kept; the first reading after the next
+    /// start is a new baseline, so a restart never announces a drop.
+    func stop() {
+        monitor?.cancel()
+        monitor = nil
+        announceTask?.cancel()
+        announceTask = nil
+        online = nil
     }
 
     func clearHistory() {

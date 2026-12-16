@@ -5,6 +5,21 @@ import SwiftUI
 import UsageCore
 import MacPocketShared
 
+/// The AI usage window's content while its module is on; the window closes when the module is turned off.
+struct AIUsageWindowContent: View {
+    @ObservedObject private var modules = PocketModuleRuntime.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Group {
+            if modules.available.contains(.aiUsage) { AIUsageSettingsView() } else { Color.clear }
+        }
+        .onChange(of: modules.available.contains(.aiUsage), initial: true) { _, on in
+            if !on { dismiss() }
+        }
+    }
+}
+
 struct AIUsageSettingsView: View {
     var embedded = false
     @ObservedObject var service = AIUsageService.shared

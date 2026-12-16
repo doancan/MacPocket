@@ -113,7 +113,9 @@ public final class SSHRuntime {
     public func stop() {
         panel?.close()
         panel = nil
-        KeyboardShortcuts.disable(.quickConnect)
+        // Removing the handler (not only disabling the key) keeps a later start from adding a second one, which
+        // would toggle the panel twice per press.
+        KeyboardShortcuts.removeHandler(for: .quickConnect)
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         observers.removeAll()
         model.connectionTests.cancelAll()
@@ -136,6 +138,9 @@ public final class SSHRuntime {
         model.mainWindowIsKey = workspaceVisible && section == .servers
             && NSApp.keyWindow?.identifier?.rawValue.hasPrefix("main") == true
     }
+
+    /// Edits not yet written to the SSH configuration; the module does not switch off while there are any.
+    public var hasUnsavedChanges: Bool { model.store.hasUnsavedChanges || model.hasPendingFormEdits }
 
     public func prepareToTerminate(_ sender: NSApplication, willTerminate: @escaping () -> Void) -> NSApplication.TerminateReply {
         guard model.store.hasUnsavedChanges || model.hasPendingFormEdits else { return .terminateNow }

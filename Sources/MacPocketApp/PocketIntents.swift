@@ -26,6 +26,17 @@ enum PocketPageIntentValue: String, AppEnum {
         .developer: DisplayRepresentation(title: "Geliştirici", image: .init(systemName: "chevron.left.forwardslash.chevron.right")),
     ]
 
+    /// The modules the page belongs to; with all of them off, the intent opens Settings › Modules instead.
+    var owners: Set<PocketModule> {
+        switch self {
+        case .network, .connectionDiagnosis: PocketPage.network.owners
+        case .ssh: PocketPage.ssh.owners
+        case .benchmark: PocketPage.benchmark.owners
+        case .developer: PocketPage.developer.owners
+        case .overview, .performance, .power, .menuBar, .diskManager, .cleanup, .storage, .applications, .tools: []
+        }
+    }
+
     @MainActor func open(in navigation: PocketNavigation) {
         switch self {
         case .overview: navigation.select(.overview)
@@ -59,6 +70,7 @@ struct OpenPocketPageIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         let model = PocketApplicationState.shared.model
+        guard model.navigation.admits(page.owners) else { return .result() }
         page.open(in: model.navigation)
         model.openMainWindow?()
         NSApp.activate(ignoringOtherApps: true)
@@ -74,6 +86,10 @@ struct DiagnoseConnectionIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        // The diagnosis belongs to Ağ Yönetimi; with the module off it is not loaded.
+        guard PocketModuleRuntime.shared.available.contains(.networkTools) else {
+            return .result(value: "", dialog: "Ağ Yönetimi modülü kapalı. Ayarlar › Modüller’den açabilirsin.")
+        }
         let model = ConnectionDiagnosisModel.shared
         await model.run()
         guard let measurement = model.measurement else {

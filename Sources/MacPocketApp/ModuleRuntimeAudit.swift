@@ -7,6 +7,12 @@ import SwiftUI
 final class ModuleServiceProbe {
     static private(set) var created: Set<String> = []
     init(_ name: String) { Self.created.insert(name) }
+
+    /// The modules other checks switch off to run in isolation: the tool modules, without the page modules of
+    /// ADR 0021, which those checks expect on as they were before.
+    static let toolModules = PocketModule.allCases.filter {
+        ![.aiUsage, .weather, .ssh, .developer, .benchmark, .networkTools, .forgottenProcesses].contains($0)
+    }
 }
 
 /// Runs only in an explicitly isolated audit bundle. Never edits the installed app's preferences.
@@ -69,7 +75,7 @@ enum ModuleRuntimeAudit {
             checks["cycle\(cycle)ReleasedResources"] = resources.values.allSatisfy { $0.values.allSatisfy { $0 == 0 } }
             rows.append(["cycle": cycle, "resourcesAfterStop": resources])
         }
-        checks["allServicesExercised"] = ModuleServiceProbe.created.count == 22
+        checks["allServicesExercised"] = ModuleServiceProbe.created.count == 27
         checks.merge(await ShelfRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
         checks.merge(await DockPreviewRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
         checks.merge(await MixerRuntimeAudit.run(destination: destination), uniquingKeysWith: { _, new in new })
@@ -285,7 +291,11 @@ enum ModuleRuntimeAudit {
             "microphone": MicrophoneMuteService.shared.moduleDiagnosticResources,
             "musicLaunch": MusicLaunchGuardService.shared.moduleDiagnosticResources,
             "mixer": VolumeMixerService.shared.moduleDiagnosticResources,
-            "recorder": ScreenRecorderService.shared.moduleDiagnosticResources
+            "recorder": ScreenRecorderService.shared.moduleDiagnosticResources,
+            "weather": WeatherService.shared.moduleDiagnosticResources,
+            "aiUsage": AIUsageIntegration.shared.moduleDiagnosticResources,
+            "forgottenProcesses": ForgottenGuardService.shared.moduleDiagnosticResources,
+            "connectionWatch": ConnectionWatchService.shared.moduleDiagnosticResources
         ]
     }
 }

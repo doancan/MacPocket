@@ -2,6 +2,7 @@ import AppKit
 import MacPocketCore
 import SwiftUI
 import MacPocketShared
+import MacPocketSSH
 
 struct PocketRootView: View {
     let model: PocketModel
@@ -18,6 +19,8 @@ struct PocketRootView: View {
     @State private var sidebarSearch = ""
     @State private var sidebarSearchFocused = false
     @ObservedObject private var updates = UpdateService.shared
+    /// Pages of modules that are off leave the sidebar.
+    @ObservedObject private var modules = PocketModuleRuntime.shared
 
     private var destinationKey: String { navigation.page.rawValue + "/" + (navigation.tool?.rawValue ?? "") }
 
@@ -33,7 +36,7 @@ struct PocketRootView: View {
                     if let value = $0 { navigation.select(value) }
                 })) {
                     if !sidebarSearch.isEmpty {
-                        SidebarSearchResults(query: sidebarSearch) { destination in
+                        SidebarSearchResults(query: sidebarSearch, available: modules.available) { destination in
                             switch destination {
                             case .page(let page): navigation.select(page)
                             case .tool(let id): openCatalogTool(id)
@@ -41,7 +44,7 @@ struct PocketRootView: View {
                             sidebarSearch = ""
                         }
                     } else {
-                        ForEach(PocketSidebarSection.all) { section in
+                        ForEach(PocketSidebarSection.visible(available: modules.available)) { section in
                             Section(section.title) { ForEach(section.pages) { sidebarRow($0) } }
                         }
                     }
@@ -113,7 +116,7 @@ struct PocketRootView: View {
             .frame(width: 1, height: 1).allowsHitTesting(false) }
         .onAppear {
             let windowAction = openWindow, settingsAction = openSettings
-            AIUsageIntegration.shared.openSettingsWindow = {
+            AIUsageIntegration.openSettingsWindow = {
                 windowAction(id: "ai-usage")
                 NSApp.activate(ignoringOtherApps: true)
             }
@@ -186,7 +189,8 @@ struct ToolPage: View {
     @ObservedObject private var modules = PocketModuleRuntime.shared
 
     var body: some View {
-        if let module = tool.module, !modules.available.contains(module) {
+        // Navigation never opens a tool of a module that is off; this covers a page left open in a closed window.
+        if let module = ModuleVisibility.blockingModule(owners: tool.owners, available: modules.available) {
             DisabledModuleView(module: module)
         } else {
             page
@@ -231,6 +235,15 @@ struct ToolPage: View {
     }
 }
 
+/// The SSH menu, while the SSH module is on; building it creates the SSH runtime.
+struct PocketSSHCommands: Commands {
+    @ObservedObject private var modules = PocketModuleRuntime.shared
+
+    var body: some Commands {
+        if modules.available.contains(.ssh) { SSHCommands() }
+    }
+}
+
 /// The sidebar's sections and the pages in each, in order. The window and the images of the public site
 /// (`SiteScreenshotTests`) draw from this one list.
 struct PocketSidebarSection: Identifiable {
@@ -242,6 +255,14 @@ struct PocketSidebarSection: Identifiable {
         [PocketSidebarSection(id: "mac", title: "Mac’in", pages: [.overview, .performance, .benchmark, .power, .menuBar]),
          PocketSidebarSection(id: "maintenance", title: "Bakım", pages: [.diskManager, .applications, .tools, .developer]),
          PocketSidebarSection(id: "connection", title: "Bağlantı", pages: [.network, .ssh])]
+    }
+
+    /// The sections without the pages of modules that are off; a section left empty goes too.
+    static func visible(available: Set<PocketModule>) -> [PocketSidebarSection] {
+        all.compactMap { section in
+            let pages = ModuleVisibility.visible(section.pages, available: available, owners: \.owners)
+            return pages.isEmpty ? nil : PocketSidebarSection(id: section.id, title: section.title, pages: pages)
+        }
     }
 }
 
@@ -281,6 +302,9 @@ private struct PocketSidebarSettingsButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .contextMenu {
+            Button("Modülleri Yönet…") { PocketModuleRuntime.shared.showInSettings() }
+        }
         .help("MacPocket ayarlarını aç (⌘,)")
     }
 }
@@ -346,6 +370,8 @@ struct PocketCommands: Commands {
     @Environment(\.openWindow) private var openWindow
     @AppStorage("MacPocket.showMenuBar") private var showMenuBar = true
     @ObservedObject private var updates = UpdateService.shared
+    /// Menu items of modules that are off are left out.
+    @ObservedObject private var modules = PocketModuleRuntime.shared
     init(model: PocketModel) { self.model = model; navigation = model.navigation }
 
     var body: some Commands {
@@ -365,7 +391,10 @@ struct PocketCommands: Commands {
             Button("Yenilikler…") { showWhatsNew(since: nil, openWindow: openWindow) }
         }
         CommandGroup(after: .appSettings) {
-            Button("AI Kullanımı…") { openWindow(id: "ai-usage"); NSApp.activate(ignoringOtherApps: true) }
+            if modules.available.contains(.aiUsage) {
+                Button("AI Kullanımı…") { openWindow(id: "ai-usage"); NSApp.activate(ignoringOtherApps: true) }
+            }
+            Button("Modülleri Yönet…") { PocketModuleRuntime.shared.showInSettings() }
             Button("Kurulum Sihirbazı…") { openWindow(id: "onboarding"); NSApp.activate(ignoringOtherApps: true) }
         }
         CommandGroup(after: .textEditing) {
@@ -384,22 +413,23 @@ struct PocketCommands: Commands {
             Button("Sorun Bildir…") { NSWorkspace.shared.open(PocketLinks.issues) }
         }
         CommandMenu("Git") {
-            Button("Dosya Rafı’nı Aç") {
-                if PocketModule.shelf.isAvailable() { ShelfService.shared.show() }
-                else { navigation.open(.shelf); showPocketWindow(openWindow) }
+            if modules.available.contains(.shelf) {
+                Button("Dosya Rafı’nı Aç") { ShelfService.shared.show() }
             }
-            Button("Komut Çubuğu’nu Aç") {
-                if PocketModule.commandBar.isAvailable() { CommandBarService.shared.show() }
-                else { navigation.open(.commandBar); showPocketWindow(openWindow) }
+            if modules.available.contains(.commandBar) {
+                Button("Komut Çubuğu’nu Aç") { CommandBarService.shared.show() }
+                    .keyboardShortcut("k", modifiers: [.command, .shift])
             }
-            .keyboardShortcut("k", modifiers: [.command, .shift])
             Divider()
             Button("Hızlı Bakışı Göster") { NotificationCenter.default.post(name: .pocketQuickLook, object: nil) }
                 .keyboardShortcut("m", modifiers: [.command, .shift]).disabled(!showMenuBar)
             Divider()
+            // A page of a module that is off leaves its number unused, so the others keep theirs.
             ForEach(Array(PocketPage.allCases.prefix(9).enumerated()), id: \.element.id) { index, page in
-                Button(page.localizedTitle) { navigation.select(page); showPocketWindow(openWindow) }
-                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+                if ModuleVisibility.isVisible(owners: page.owners, available: modules.available) {
+                    Button(page.localizedTitle) { navigation.select(page); showPocketWindow(openWindow) }
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+                }
             }
             Divider()
             Button("Görev Yöneticisi") { navigation.open(PerformanceTab.processes); showPocketWindow(openWindow) }

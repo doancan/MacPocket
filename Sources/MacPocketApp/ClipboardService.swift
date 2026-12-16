@@ -95,10 +95,20 @@ final class ClipboardService: ObservableObject {
         lastChangeCount = pasteboard.changeCount
     }
 
-    /// Called once at launch.
+    /// With the module: stops watching the pasteboard and lets go of the decoded images. A history saved to disk is
+    /// let go too (it is read again when the module starts); a history kept only in memory stays, or it would be lost.
     func stopForModule() {
         moduleRunning = false
         deactivate()
+        imageCache.removeAllObjects()
+        thumbnailCache.removeAllObjects()
+        // `activate` reads a saved history back only while clipboard history is on.
+        guard settings.enabled, settings.saveToDisk, !historyNeedsSave else { return }
+        invalidatePendingSave()
+        history = ClipboardHistory()
+        // The emptied history only stands in for the saved one; it must never be written over it.
+        historyNeedsSave = false
+        memoryImages = [:]
     }
 
     func start() {

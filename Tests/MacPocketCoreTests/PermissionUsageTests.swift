@@ -4,7 +4,7 @@ import XCTest
 final class PermissionUsageTests: XCTestCase {
     func testAllOffLeavesOnlyAlwaysAvailableCoreFeaturesRelevant() {
         let relevant = OnboardingPermission.allCases.filter { PermissionUsageMap.usage($0, availableModules: []).isRelevant }
-        XCTAssertEqual(relevant, [.fullDiskAccess, .location, .notifications])
+        XCTAssertEqual(relevant, [.fullDiskAccess, .notifications])
         XCTAssertTrue(PermissionUsageMap.usage(.accessibility, availableModules: []).activeModules.isEmpty)
     }
     func testScreenshotAndScreenGrabUseScreenCaptureButNotAccessibility() {
