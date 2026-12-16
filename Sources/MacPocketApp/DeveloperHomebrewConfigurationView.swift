@@ -22,7 +22,7 @@ struct HomebrewConfigurationSection: View {
                     HomebrewSettingsSection(model: model, configuration: configuration)
                     HomebrewShellSection(model: model, configuration: configuration)
                     HomebrewTapsSection(model: model, configuration: configuration)
-                    HomebrewFactsSection(configuration: configuration)
+                    HomebrewFactsSection(configuration: configuration, model: model)
                 }
                 .formStyle(.grouped)
                 .scrollContentBackground(.hidden)
@@ -260,13 +260,17 @@ private struct HomebrewTapsSection: View {
 
 private struct HomebrewFactsSection: View {
     let configuration: HomebrewConfigurationSnapshot
+    let model: HomebrewModel
 
     var body: some View {
         Section("brew config") {
             if let config = configuration.config {
                 if config.commandLineTools == nil {
-                    Label("Komut satırı araçları (CLT) kurulu değil; bazı formüller derlenemez. Kurmak için Terminal’de xcode-select --install çalıştır.",
-                          systemImage: "exclamationmark.triangle")
+                    LabeledContent {
+                        Button("Kurulumu Aç") { Task { await model.installCommandLineTools() } }
+                    } label: {
+                        Label("Komut satırı araçları (CLT) kurulu değil; bazı formüller derlenemez.", systemImage: "exclamationmark.triangle")
+                    }
                 }
                 ForEach(config.facts) { entry in
                     LabeledContent {

@@ -163,42 +163,56 @@ public enum HomebrewCaskOptions {
 public enum HomebrewDoctorFix: Equatable, Sendable, Identifiable {
     /// Unlinked kegs: `brew link --formula …`, run in MacPocket like any other change.
     case link([String])
-    /// A command brew printed. `opensInTerminal` only for commands safe to hand to Terminal as they are: no
-    /// redirection, pipes, variables or several commands, and nothing that deletes; the rest are copied.
-    case command(String, opensInTerminal: Bool)
+    /// A `brew install` or `brew reinstall` doctor suggested, run in MacPocket like any other change.
+    case run(HomebrewOperation)
+    /// `xcode-select --install`: opens macOS's own installer for the command line tools.
+    case installCommandLineTools
+    /// Any other command brew printed: shown to copy, never run by MacPocket (redirection, deletion, settings).
+    case command(String)
 
     public var id: String {
         switch self {
         case .link(let names): "link:" + names.joined(separator: ",")
-        case .command(let text, _): "command:" + text
+        case .run(let operation): "run:" + operation.commandLine(brew: "brew")
+        case .installCommandLineTools: "clt"
+        case .command(let text): "command:" + text
         }
     }
 
     static let commandWords: Set<String> = ["brew", "sudo", "xcode-select", "softwareupdate", "printf", "echo", "git", "rm",
                                             "chown", "chmod", "export", "eval", "mkdir", "launchctl"]
-    /// The brew subcommands a doctor line may open in Terminal; anything else, or any of `riskyOptions`, is copied.
-    static let terminalSubcommands: Set<String> = ["link", "install", "reinstall"]
-    static let riskyOptions: Set<String> = ["--force", "-f", "--overwrite"]
-    static let shellCharacters = CharacterSet(charactersIn: "<>|;&$`\\'\"()*?")
+    /// The kind flags a suggested install may carry; any other option leaves the line to copy.
+    static let kindFlags: [String: HomebrewPackageKind] = ["--formula": .formula, "--cask": .cask]
 
-    static func command(_ line: String) -> HomebrewDoctorFix? {
+    static func fix(forLine line: String) -> HomebrewDoctorFix? {
         let words = line.split(separator: " ").map(String.init)
         guard let first = words.first, commandWords.contains(first) else { return nil }
         let program = first == "sudo" ? Array(words.dropFirst()) : words
-        let safe = line.rangeOfCharacter(from: shellCharacters) == nil && !words.contains(where: riskyOptions.contains) && {
-            switch program.first {
-            case "brew": program.count > 1 && terminalSubcommands.contains(program[1])
-            case "xcode-select": program.dropFirst() == ["--install"]
-            default: false
-            }
-        }()
-        return .command(line, opensInTerminal: safe)
+        if program == ["xcode-select", "--install"] { return .installCommandLineTools }
+        // brew is never run under sudo; such a line is only shown.
+        if first == "brew", let fix = brewRepair(Array(words.dropFirst())) { return fix }
+        return .command(line)
     }
 
-    /// `command` as Terminal runs it: a leading `brew` becomes the brew MacPocket found, which a shell's PATH may miss.
+    /// `link`, `install` or `reinstall` of checked names with at most a kind flag; anything else is copied.
+    private static func brewRepair(_ arguments: [String]) -> HomebrewDoctorFix? {
+        guard let subcommand = arguments.first else { return nil }
+        let rest = arguments.dropFirst()
+        let flags = rest.filter { $0.hasPrefix("-") }, names = rest.filter { !$0.hasPrefix("-") }
+        guard flags.count <= 1, flags.allSatisfy({ kindFlags[$0] != nil }), !names.isEmpty, names.allSatisfy(HomebrewNames.isValid) else { return nil }
+        let kind = flags.first.flatMap { kindFlags[$0] } ?? .formula
+        switch subcommand {
+        case "link" where kind == .formula: return .link(Array(names))
+        case "install" where names.count == 1: return .run(.install(.init(kind: kind, name: names[0])))
+        case "reinstall" where names.count == 1: return .run(.reinstall(.init(kind: kind, name: names[0])))
+        default: return nil
+        }
+    }
+
+    /// `command` to paste in a terminal: a leading `brew` becomes the brew MacPocket found, which a shell's PATH may miss.
     public static func terminalCommand(_ command: String, brew: String) -> String {
         guard command.hasPrefix("brew ") else { return command }
-        return HomebrewTerminalHandOff.quoted(brew) + command.dropFirst("brew".count)
+        return HomebrewShellWord.quoted(brew) + command.dropFirst("brew".count)
     }
 }
 
@@ -212,7 +226,7 @@ extension HomebrewDoctorReport.Warning {
             if !names.isEmpty { fixes.append(.link(names)) }
         }
         for line in lines where line.hasPrefix("  ") {
-            if let fix = HomebrewDoctorFix.command(line.trimmingCharacters(in: .whitespaces)), !fixes.contains(fix) { fixes.append(fix) }
+            if let fix = HomebrewDoctorFix.fix(forLine: line.trimmingCharacters(in: .whitespaces)), !fixes.contains(fix) { fixes.append(fix) }
         }
         return fixes
     }
@@ -261,8 +275,8 @@ public enum HomebrewShellCheck {
 
     /// The line Homebrew's installer suggests for the shell's login file, to copy; MacPocket never edits it.
     public static func shellenvLine(brew: String, fish: Bool = false) -> String {
-        fish ? HomebrewTerminalHandOff.quoted(brew) + " shellenv | source"
-            : "eval \"$(" + HomebrewTerminalHandOff.quoted(brew) + " shellenv)\""
+        fish ? HomebrewShellWord.quoted(brew) + " shellenv | source"
+            : "eval \"$(" + HomebrewShellWord.quoted(brew) + " shellenv)\""
     }
 
     /// True when a start-up file sets `XDG_CONFIG_HOME`: brew in that shell then reads its own settings from

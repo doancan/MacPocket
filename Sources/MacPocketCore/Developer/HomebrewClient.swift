@@ -81,6 +81,8 @@ public enum HomebrewOperation: Equatable, Sendable {
     case upgrade(HomebrewPackageID)
     /// From Discover, by the exact name and kind chosen there.
     case install(HomebrewPackageID)
+    /// A repair `brew doctor` suggested.
+    case reinstall(HomebrewPackageID)
     /// The packages the Updates list showed, by name: a bare `brew upgrade` would decide for itself what is outdated
     /// (self-updating casks, `HOMEBREW_UPGRADE_GREEDY` in a `brew.env`). Pinned packages are never passed.
     case upgradeAll([HomebrewPackageID])
@@ -116,6 +118,7 @@ public enum HomebrewOperation: Equatable, Sendable {
         switch self {
         case .upgrade(let id): ["upgrade", id.kind.flag, id.name]
         case .install(let id): ["install", id.kind.flag, id.name]
+        case .reinstall(let id): ["reinstall", id.kind.flag, id.name]
         case .upgradeAll: []
         case .tap(let name): ["tap", name]
         case .untap(let name): ["untap", name]
@@ -135,7 +138,7 @@ public enum HomebrewOperation: Equatable, Sendable {
     /// Long enough for a large upgrade on a slow connection; a stuck brew still ends.
     public var timeout: TimeInterval {
         switch self {
-        case .upgrade, .upgradeAll, .install: 30 * 60
+        case .upgrade, .upgradeAll, .install, .reinstall: 30 * 60
         case .update, .uninstall, .cleanup, .autoremove, .tap, .untap: 10 * 60
         case .service, .link: 2 * 60
         case .pin, .unpin, .analytics: 60
@@ -145,7 +148,7 @@ public enum HomebrewOperation: Equatable, Sendable {
     /// The names it hands to brew, checked before anything runs.
     var names: [String] {
         switch self {
-        case .upgrade(let id), .install(let id), .uninstall(let id), .pin(let id), .unpin(let id): [id.name]
+        case .upgrade(let id), .install(let id), .reinstall(let id), .uninstall(let id), .pin(let id), .unpin(let id): [id.name]
         case .upgradeAll(let ids): ids.map(\.name)
         case .link(let names): names
         case .service(_, let service): [service.name]
@@ -156,7 +159,7 @@ public enum HomebrewOperation: Equatable, Sendable {
     /// What it changes, so only that is read again afterwards.
     public var changes: Set<HomebrewDataPart> {
         switch self {
-        case .upgrade, .upgradeAll, .install, .uninstall, .autoremove: [.packages, .services, .summary]
+        case .upgrade, .upgradeAll, .install, .reinstall, .uninstall, .autoremove: [.packages, .services, .summary]
         case .pin, .unpin, .link: [.packages]
         case .service: [.services]
         case .update: [.packages, .summary]
@@ -166,7 +169,7 @@ public enum HomebrewOperation: Equatable, Sendable {
         }
     }
 
-    /// The command as a person types it, with the full path to brew; also the hand-off when a password is needed.
+    /// The command as a person types it, with the full path to brew; shown under Details and offered to copy.
     public func commandLine(brew: String) -> String {
         let command = steps.map { Self.commandLine(brew: brew, arguments: $0) }.joined(separator: " && ")
         if case .service(_, let service) = self, service.runsAsRoot { return "sudo " + command }
@@ -174,7 +177,7 @@ public enum HomebrewOperation: Equatable, Sendable {
     }
 
     static func commandLine(brew: String, arguments: [String]) -> String {
-        ([HomebrewTerminalHandOff.quoted(brew)] + arguments).joined(separator: " ")
+        ([HomebrewShellWord.quoted(brew)] + arguments).joined(separator: " ")
     }
 }
 
@@ -515,21 +518,11 @@ public struct HomebrewClient: Sendable {
     }
 }
 
-/// The script that opens a command in the person's terminal when brew needs a password. It holds only the
-/// command, built from checked names; the terminal asks for the password, never MacPocket.
-public enum HomebrewTerminalHandOff {
+/// Shell quoting for the commands MacPocket shows to copy.
+public enum HomebrewShellWord {
     /// A path as one shell word: as it is when it holds only safe characters, in single quotes otherwise.
     static func quoted(_ path: String) -> String {
         guard path.range(of: #"^[A-Za-z0-9_./@+-]+$"#, options: .regularExpression) == nil else { return path }
         return "'" + path.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
-    }
-
-    public static func script(command: String) -> String {
-        """
-        #!/bin/sh
-        # Opened by MacPocket: this Homebrew step needs your administrator password.
-        set -x
-        \(command)
-        """ + "\n"
     }
 }

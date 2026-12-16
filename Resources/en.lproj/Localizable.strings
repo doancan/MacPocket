@@ -6915,8 +6915,6 @@
 "Tamamlanamadı" = "Did not complete";
 "Tamamlandı" = "Completed";
 "Temizle (%@)" = "Clean Up (%@)";
-"Terminal açılamadı; komutu kopyalayıp kendin çalıştır." = "Terminal could not be opened; copy the command and run it yourself.";
-"Terminal’de Aç" = "Open in Terminal";
 "Tüm paketler güncelleniyor" = "Updating all packages";
 "Tümünü Güncelle (%lld)" = "Update All (%lld)";
 "Yeniden Denetle" = "Check Again";
@@ -7168,7 +7166,6 @@
 
 /* Homebrew: discover, configuration, automatic updates */
 "%@ (varsayılan)" = "%@ (default)";
-"%@ bağla" = "Link %@";
 "%@ bağlanıyor" = "Linking %@";
 "%@ deposu ekleniyor" = "Adding the %@ tap";
 "%@ deposu kaldırılsın mı?" = "Remove the %@ tap?";
@@ -7247,9 +7244,7 @@
 "Kendiliğinden güncelleme aralığı" = "Automatic update interval";
 "Kendini güncelliyor; Homebrew de güncelleyebilir" = "Updates itself; Homebrew can update it too";
 "Keşfet" = "Discover";
-"Komut satırı araçları (CLT) kurulu değil; bazı formüller derlenemez. Kurmak için Terminal’de xcode-select --install çalıştır." = "The Command Line Tools (CLT) aren’t installed; some formulae can’t build. To install them, run xcode-select --install in Terminal.";
 "Komutlardan önce kendiliğinden güncelleme" = "Update automatically before commands";
-"Komutu Terminal’de çalıştırır; parola gerekirse Terminal sorar." = "Runs the command in Terminal; Terminal asks for a password if one is needed.";
 "Kullanım analizleri" = "Usage analytics";
 "Kurulu formül, cask ve depoları bir dosyaya yazar; başka bir Mac’te brew bundle ile aynısı kurulur." = "Writes installed formulae, casks and taps to a file; brew bundle installs the same set on another Mac.";
 "Kurulu formül, cask ve depoların listesi. Başka bir Mac’te brew bundle ile kurulur." = "A list of installed formulae, casks and taps. brew bundle installs it on another Mac.";
@@ -7304,7 +7299,6 @@
 "brew cleanup -n ile neyin silineceğini gösterir; onaylamadan hiçbir şey silinmez." = "Shows what would be deleted with brew cleanup -n; nothing is deleted until you confirm.";
 "brew config" = "brew config";
 "brew config okunamadı." = "Couldn’t read brew config.";
-"brew link ile %@" = "%@ with brew link";
 "brew.env’deki HOMEBREW_NO_ANALYTICS kapalı tutuyor; açmak için önce o satırı kaldır." = "HOMEBREW_NO_ANALYTICS in brew.env keeps it off; remove that line first to turn it on.";
 "kullanıcı/depo" = "user/repo";
 "latest (her kurulumda güncel olanı indirir)" = "latest (downloads the current one on every install)";
@@ -7336,3 +7330,15 @@
 "Yapılan adımlar yerinde kalır; listeler yeniden okundu." = "Steps already done stay done; the lists were read again.";
 "Sistem servisleri (root olarak çalışanlar) yalnız brew yönetici olarak çalıştırılınca değişir; MacPocket bunu yapmaz. Komut Ayrıntılar’da." = "System services (those running as root) change only when brew itself runs as an administrator; MacPocket doesn’t do that. The command is under Details.";
 "Parola sorulamadı. Komut Ayrıntılar’da; Terminal’de çalıştırabilirsin." = "The password couldn’t be asked for. The command is under Details; you can run it in Terminal.";
+
+"Kurulumu Aç" = "Open Installer";
+"Komut satırı araçları (CLT) kurulu değil; bazı formüller derlenemez." = "The command line tools (CLT) aren’t installed; some formulae can’t be built.";
+"%@ bağlanabilir." = "%@ can be linked.";
+"Onar" = "Repair";
+"Komut satırı araçları macOS’un kendi kurulumuyla yeniden kurulabilir." = "The command line tools can be reinstalled with macOS’s own installer.";
+"macOS’un kurulum penceresi açıldı; komut satırı araçlarını oradan kur." = "macOS’s installer is open; install the command line tools from there.";
+"Komut satırı araçları zaten kurulu." = "The command line tools are already installed.";
+"Komut satırı araçlarının kurulumu açılamadı." = "The command line tools installer couldn’t be opened.";
+"%@ yeniden kurularak onarılabilir." = "Reinstalling %@ can repair this.";
+"Eksik olan %@ kurulabilir." = "The missing %@ can be installed.";
+"%@ yeniden kuruluyor" = "Reinstalling %@";

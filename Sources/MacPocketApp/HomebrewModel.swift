@@ -492,19 +492,16 @@ final class HomebrewModel {
         notice = Notice(text: confirmation, tone: .success)
     }
 
-    /// Opens the command in Terminal through a private script that holds only the command; the password is typed
-    /// there, never into MacPocket.
-    func openInTerminal(_ command: String) {
-        do {
-            let folder = FileManager.default.homeDirectoryForCurrentUser.appending(path: PocketIdentity.supportPathInHome)
-                .appending(path: "Homebrew")
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            let script = folder.appending(path: "homebrew-step.command")
-            try HomebrewTerminalHandOff.script(command: command).write(to: script, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
-            guard NSWorkspace.shared.open(script) else { throw CocoaError(.fileReadUnknown) }
-        } catch {
-            notice = Notice(text: String(localized: "Terminal açılamadı; komutu kopyalayıp kendin çalıştır."), tone: .warning)
+    /// `xcode-select --install`: macOS shows its own installer for the command line tools and asks there.
+    func installCommandLineTools() async {
+        let result = try? await BoundedProcess.run("/usr/bin/xcode-select", ["--install"], timeout: 30)
+        let said = ((result?.output ?? "") + (result?.errorOutput ?? "")).lowercased()
+        notice = if result?.status == 0 {
+            Notice(text: String(localized: "macOS’un kurulum penceresi açıldı; komut satırı araçlarını oradan kur."), tone: .success)
+        } else if said.contains("already installed") {
+            Notice(text: String(localized: "Komut satırı araçları zaten kurulu."), tone: .neutral)
+        } else {
+            Notice(text: String(localized: "Komut satırı araçlarının kurulumu açılamadı."), tone: .warning)
         }
     }
 
@@ -515,11 +512,21 @@ final class HomebrewModel {
 
     // MARK: Text
 
+    /// A doctor repair in words, before it runs.
+    func repairText(_ operation: HomebrewOperation) -> String {
+        switch operation {
+        case .reinstall(let id): String(localized: "\(id.name) yeniden kurularak onarılabilir.")
+        case .install(let id): String(localized: "Eksik olan \(id.name) kurulabilir.")
+        default: title(of: operation)
+        }
+    }
+
     func title(of operation: HomebrewOperation) -> String {
         switch operation {
         case .upgrade(let id): String(localized: "\(id.name) güncelleniyor")
         case .upgradeAll: String(localized: "Tüm paketler güncelleniyor")
         case .install(let id): String(localized: "\(id.name) kuruluyor")
+        case .reinstall(let id): String(localized: "\(id.name) yeniden kuruluyor")
         case .tap(let name): String(localized: "\(name) deposu ekleniyor")
         case .untap(let name): String(localized: "\(name) deposu kaldırılıyor")
         case .analytics(true): String(localized: "Homebrew analizleri açılıyor")

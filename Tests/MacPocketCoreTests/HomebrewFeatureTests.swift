@@ -174,27 +174,23 @@ import Testing
         let report = HomebrewParsers.doctor(HomebrewFixtures.text("doctor-fixes.txt"))
         #expect(report.warnings.count == 3)
         #expect(report.warnings[0].fixes == [.link(["libyaml", "openssl@4"])])
-        #expect(report.warnings[1].fixes == [.command("sudo rm -rf /Library/Developer/CommandLineTools", opensInTerminal: false),
-                                             .command("sudo xcode-select --install", opensInTerminal: true)])
+        #expect(report.warnings[1].fixes == [.command("sudo rm -rf /Library/Developer/CommandLineTools"), .installCommandLineTools])
         let path = try #require(report.warnings[2].fixes.first)
-        guard case .command(let text, let opensInTerminal) = path else { Issue.record("not a command"); return }
-        #expect(text.hasPrefix("printf"))
-        #expect(!opensInTerminal, "a line that writes to a start-up file is only copied")
+        guard case .command(let text) = path else { Issue.record("not a command"); return }
+        #expect(text.hasPrefix("printf"), "a line that writes to a start-up file is only copied")
         #expect(HomebrewOperation.link(["libyaml", "openssl@4"]).steps == [["link", "--formula", "libyaml", "openssl@4"]])
     }
 
-    @Test func onlyKnownRepairsOpenInTerminal() {
-        func opens(_ line: String) -> Bool {
-            guard case .command(_, let opens)? = HomebrewDoctorFix.command(line) else { return false }
-            return opens
+    @Test func onlyKnownRepairsRunInMacPocket() {
+        #expect(HomebrewDoctorFix.fix(forLine: "brew link example") == .link(["example"]))
+        #expect(HomebrewDoctorFix.fix(forLine: "brew reinstall example") == .run(.reinstall(.init(kind: .formula, name: "example"))))
+        #expect(HomebrewDoctorFix.fix(forLine: "brew install --cask example-app") == .run(.install(.init(kind: .cask, name: "example-app"))))
+        #expect(HomebrewDoctorFix.fix(forLine: "xcode-select --install") == .installCommandLineTools)
+        for line in ["brew link --overwrite example", "brew update-reset", "brew cleanup --prune=all", "sudo brew link example",
+                     "brew install a b", "brew install ../x", "sudo softwareupdate --install --all",
+                     "sudo xcode-select --switch /Applications/Xcode.app"] {
+            #expect(HomebrewDoctorFix.fix(forLine: line) == .command(line), "\(line) is only shown")
         }
-        #expect(opens("brew link example"))
-        #expect(opens("brew reinstall example"))
-        #expect(!opens("brew link --overwrite example"))
-        #expect(!opens("brew update-reset"))
-        #expect(!opens("brew cleanup --prune=all"))
-        #expect(!opens("sudo softwareupdate --install --all"))
-        #expect(!opens("sudo xcode-select --switch /Applications/Xcode.app"))
         #expect(HomebrewDoctorFix.terminalCommand("brew link example", brew: "/opt/homebrew/bin/brew") == "/opt/homebrew/bin/brew link example")
         #expect(HomebrewDoctorFix.terminalCommand("sudo xcode-select --install", brew: "/opt/homebrew/bin/brew") == "sudo xcode-select --install")
         #expect(HomebrewShellCheck.shellenvLine(brew: "/opt/homebrew/bin/brew", fish: true) == "/opt/homebrew/bin/brew shellenv | source")

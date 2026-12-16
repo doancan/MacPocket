@@ -327,52 +327,69 @@ private struct HomebrewMaintenanceSection: View {
     }
 }
 
-/// One doctor warning with what can be done about it: kegs to link in MacPocket, commands to copy, and the known
-/// repairs to open in Terminal (where sudo asks for the password, never MacPocket).
+/// One doctor warning with what can be done about it: known repairs run in MacPocket with their progress on top
+/// of the tab; other commands brew printed are shown under Ayrıntılar to copy.
 private struct HomebrewDoctorWarningRow: View {
     let warning: HomebrewDoctorReport.Warning
     let model: HomebrewModel
     let blocked: Bool
 
     var body: some View {
+        let fixes = warning.fixes
+        let commands = fixes.compactMap { if case .command(let text) = $0 { text } else { nil } }
         VStack(alignment: .leading) {
             Label {
                 Text(verbatim: warning.title)
-                if !warning.detail.isEmpty {
-                    Text(verbatim: warning.detail).font(.caption.monospaced()).textSelection(.enabled)
-                }
             } icon: {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
             }
-            ForEach(warning.fixes) { fix in fixRow(fix) }
+            ForEach(fixes) { fix in repairRow(fix) }
+            if !warning.detail.isEmpty || !commands.isEmpty {
+                DisclosureGroup("Ayrıntılar") {
+                    VStack(alignment: .leading) {
+                        if !warning.detail.isEmpty {
+                            Text(verbatim: warning.detail).font(.caption.monospaced()).textSelection(.enabled)
+                        }
+                        ForEach(commands, id: \.self) { command in
+                            HStack {
+                                Text(verbatim: command).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
+                                    .textSelection(.enabled).help(command)
+                                Spacer()
+                                Button("Kopyala") {
+                                    model.copy(HomebrewDoctorFix.terminalCommand(command, brew: model.brewPath ?? "brew"),
+                                               confirmation: String(localized: "Komut kopyalandı."))
+                                }
+                                .controlSize(.small)
+                                .accessibilityLabel(Text("Komutu kopyala"))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
-    @ViewBuilder private func fixRow(_ fix: HomebrewDoctorFix) -> some View {
+    @ViewBuilder private func repairRow(_ fix: HomebrewDoctorFix) -> some View {
         switch fix {
         case .link(let names):
-            HStack {
-                Text("brew link ile \(names.formatted(.list(type: .and)))").foregroundStyle(.secondary)
-                Spacer()
-                Button("Bağla") { model.perform(.link(names)) }
-                    .disabled(blocked)
-                    .accessibilityLabel(Text("\(names.formatted(.list(type: .and))) bağla"))
+            repair(String(localized: "\(names.formatted(.list(type: .and))) bağlanabilir."), button: String(localized: "Bağla")) {
+                model.perform(.link(names))
             }
-        case .command(let command, let opensInTerminal):
-            let runnable = HomebrewDoctorFix.terminalCommand(command, brew: model.brewPath ?? "brew")
-            HStack {
-                Text(verbatim: command).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                    .help(command)
-                Spacer()
-                Button("Kopyala") {
-                    model.copy(runnable, confirmation: String(localized: "Komut kopyalandı. Terminal’e yapıştırıp çalıştır."))
-                }
-                .accessibilityLabel(Text("Komutu kopyala"))
-                if opensInTerminal {
-                    Button("Terminal’de Aç") { model.openInTerminal(runnable) }
-                        .help("Komutu Terminal’de çalıştırır; parola gerekirse Terminal sorar.")
-                }
-            }
+        case .run(let operation):
+            repair(model.repairText(operation), button: String(localized: "Onar")) { model.perform(operation) }
+        case .installCommandLineTools:
+            repair(String(localized: "Komut satırı araçları macOS’un kendi kurulumuyla yeniden kurulabilir."), button: String(localized: "Kurulumu Aç"),
+                   disabled: false) { Task { await model.installCommandLineTools() } }
+        case .command:
+            EmptyView()
+        }
+    }
+
+    private func repair(_ text: String, button: String, disabled: Bool? = nil, action: @escaping () -> Void) -> some View {
+        LabeledContent {
+            Button(button, action: action).disabled(disabled ?? blocked)
+        } label: {
+            Text(verbatim: text).foregroundStyle(.secondary)
         }
     }
 }

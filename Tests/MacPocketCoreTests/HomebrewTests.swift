@@ -276,7 +276,7 @@ final class OutputLog: @unchecked Sendable {
         #expect(HomebrewOperation.upgrade(node).timeout == 30 * 60)
         let root = HomebrewService(name: "dnsmasq", status: .started, user: "root", file: nil, exitCode: 0)
         #expect(HomebrewOperation.service(.stop, root).commandLine(brew: "/opt/homebrew/bin/brew") == "sudo /opt/homebrew/bin/brew services stop dnsmasq")
-        #expect(HomebrewTerminalHandOff.script(command: "/opt/homebrew/bin/brew upgrade --cask x").hasPrefix("#!/bin/sh\n"))
+        #expect(HomebrewOperation.reinstall(node).steps == [["reinstall", "--formula", "node"]])
         #expect(HomebrewOperation.update.commandLine(brew: "/Users/me/my tools/brew") == "'/Users/me/my tools/brew' update")
     }
 }
