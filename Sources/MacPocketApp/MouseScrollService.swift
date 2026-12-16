@@ -68,6 +68,9 @@ final class MouseScrollService: ObservableObject {
 
     private let readSystemNatural: @MainActor () -> Bool
 
+    /// Whether the device behind a continuous scroll can be read here; without it only wheels change direction.
+    var readsOrigin: Bool { senders.readsOrigin }
+
     /// Reads macOS's direction setting again; the page calls it when it appears.
     func refreshSystemDirection() {
         let natural = readSystemNatural()
@@ -193,6 +196,10 @@ final class MouseScrollService: ObservableObject {
         case .pass:
             return true
         case let .lines(vertical, horizontal):
+            // The HID event's own values follow the new signs, as `reverse` keeps them for the direction.
+            let turned = (Self.opposite(Int64(vertical), event.getIntegerValueField(.scrollWheelEventDeltaAxis1)),
+                          Self.opposite(Int64(horizontal), event.getIntegerValueField(.scrollWheelEventDeltaAxis2)))
+            if turned.0 || turned.1 { HIDEventAccess.shared.negateScroll(of: event, vertical: turned.0, horizontal: turned.1) }
             event.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: Int64(vertical))
             event.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: Int64(horizontal))
             // Apps that read point or fixed-point deltas must see the same distance.
@@ -212,6 +219,8 @@ final class MouseScrollService: ObservableObject {
             return false
         }
     }
+
+    nonisolated static func opposite(_ new: Int64, _ old: Int64) -> Bool { (new > 0 && old < 0) || (new < 0 && old > 0) }
 
     /// Turns the event around when its device's chosen direction differs from the one macOS gave it. One decision
     /// holds for a whole gesture, momentum included (`ScrollGestureLatch`).
@@ -283,6 +292,6 @@ final class MouseScrollService: ObservableObject {
 
 #if DEBUG
 extension MouseScrollService {
-    var moduleDiagnosticResources: [String: Int] { ["observer": (activationObserver == nil ? 0 : 1) + (workspaceObserver == nil ? 0 : 1), "tap": tapActive ? 1 : 0, "timer": frameTimer?.isValid == true ? 1 : 0, "permissionTimer": permissionWatch == nil ? 0 : 1] }
+    var moduleDiagnosticResources: [String: Int] { ["observer": (activationObserver == nil ? 0 : 1) + (workspaceObserver == nil ? 0 : 1) + (systemDirectionObserver == nil ? 0 : 1), "tap": tapActive ? 1 : 0, "timer": frameTimer?.isValid == true ? 1 : 0, "permissionTimer": permissionWatch == nil ? 0 : 1] }
 }
 #endif

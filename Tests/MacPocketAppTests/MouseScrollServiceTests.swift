@@ -132,6 +132,14 @@ final class ScrollEventReversalTests: XCTestCase {
         }
     }
 
+    func testAWheelRewriteKnowsWhichAxesItTurned() {
+        XCTAssertTrue(MouseScrollService.opposite(-3, 1))
+        XCTAssertTrue(MouseScrollService.opposite(3, -1))
+        XCTAssertFalse(MouseScrollService.opposite(3, 1))
+        XCTAssertFalse(MouseScrollService.opposite(0, 1), "an axis the rewrite emptied is not turned")
+        XCTAssertFalse(MouseScrollService.opposite(3, 0), "⇧ moving a notch sideways is not a turn")
+    }
+
     func testPhasesAreLeftAsTheyWere() throws {
         let original = try event(vertical: 4, horizontal: 0, continuous: true)
         original.setIntegerValueField(.scrollWheelEventScrollPhase, value: 2)

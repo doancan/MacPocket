@@ -48,11 +48,11 @@ final class HIDEventAccess: @unchecked Sendable {
 
     /// Negates the HID event's own scroll values: WebKit reads them, not only the session fields, to scroll a page
     /// and to carry its glide on.
-    func negateScroll(of event: CGEvent) {
+    func negateScroll(of event: CGEvent, vertical: Bool = true, horizontal: Bool = true) {
         guard let copyHIDEvent, let getFloat, let setFloat,
               let hidEvent = copyHIDEvent(Unmanaged.passUnretained(event).toOpaque()) else { return }
         defer { Unmanaged<AnyObject>.fromOpaque(hidEvent).release() }
-        for field in [Self.scrollX, Self.scrollY] {
+        for (field, turned) in [(Self.scrollX, horizontal), (Self.scrollY, vertical)] where turned {
             setFloat(hidEvent, field, -getFloat(hidEvent, field))
         }
     }
