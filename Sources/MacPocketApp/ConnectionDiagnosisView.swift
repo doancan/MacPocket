@@ -69,6 +69,7 @@ final class ConnectionWatchService {
         announceTask?.cancel()
         announceTask = nil
         online = nil
+        log.stopWatching()
     }
 
     func clearHistory() {

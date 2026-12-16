@@ -49,6 +49,18 @@ final class ConnectionWatchServiceTests: XCTestCase {
         XCTAssertEqual(ConnectionWatchService(defaults: defaults).log.outages.count, 1)
     }
 
+    func testTimeWithTheModuleOffIsNotRecordedAsAnOutage() async {
+        let service = makeService()
+        service.record(online: true, at: t0)
+        service.record(online: false, at: t0 + 1)
+        // The network tools module is turned off while offline and on again an hour later, back online.
+        service.stop()
+        service.record(online: true, at: t0 + 3_600)
+        await service.announceTask?.value
+        XCTAssertTrue(service.log.outages.isEmpty, "nothing was watched while the module was off")
+        XCTAssertNil(service.log.ongoingSince)
+    }
+
     func testFlapShorterThanTheDelayStaysSilent() async {
         let service = makeService()
         service.record(online: true, at: t0)
