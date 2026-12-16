@@ -353,85 +353,85 @@ struct HomebrewAutomaticBadge: View {
 
 // MARK: - Services
 
+/// Geliştirici › Homebrew › Servisler: `brew services` in a table, with start, stop and restart per row.
 private struct HomebrewServicesSection: View {
     let model: HomebrewModel
 
     var body: some View {
         let services = model.inventory?.services ?? []
-        let running = model.changesBlocked
+        let disabled = model.changesBlocked
         if services.isEmpty {
-            PocketEmptyState(title: "Servis yok", systemImage: "gearshape.2",
-                             detail: "Kurulu paketlerin hiçbiri arka planda çalışan bir servis sunmuyor.")
+            ContentUnavailableView("Servis yok", systemImage: "gearshape.2",
+                                   description: Text("Kurulu paketlerin hiçbiri arka planda çalışan bir servis sunmuyor."))
         } else {
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(Array(services.enumerated()), id: \.element.id) { index, service in
-                        if index > 0 { Divider() }
-                        HomebrewServiceRow(service: service, disabled: running) { model.perform(.service($0, service)) }
+            VStack(alignment: .leading) {
+                Table(services) {
+                    TableColumn("Servis") { service in
+                        Label(service.name, systemImage: service.runsAsRoot ? "lock" : "gearshape.2")
+                            .help(service.runsAsRoot ? String(localized: "root olarak çalışır; değiştirmek sudo ister.") : "")
+                    }
+                    TableColumn("Durum") { service in
+                        HomebrewServiceStatus(service: service)
+                    }
+                    TableColumn("Dosya") { service in
+                        Text(verbatim: service.file.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "")
+                            .foregroundStyle(.secondary).truncationMode(.middle).help(service.file ?? "")
+                    }
+                    TableColumn("İşlemler") { service in
+                        HomebrewServiceActions(service: service, disabled: disabled) { model.perform(.service($0, service)) }
                     }
                 }
-                .padding(.horizontal, PocketSpacing.l)
-                .padding(.vertical, PocketSpacing.xs)
-                .pocketCard(padding: 0)
-                VStack(alignment: .leading) {
-                    Text("Sistem servisleri (root olarak çalışanlar) sudo ister; MacPocket onlar için komutu Terminal’e verir.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, PocketSpacing.s)
+                Text("Sistem servisleri (root olarak çalışanlar) sudo ister; MacPocket onlar için komutu Terminal’e verir.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
 }
 
-private struct HomebrewServiceRow: View {
+private struct HomebrewServiceStatus: View {
+    let service: HomebrewService
+
+    var body: some View {
+        switch service.status {
+        case .started: label(String(localized: "Çalışıyor"), "play.circle", .green)
+        case .stopped: label(String(localized: "Durdu"), "stop.circle", .secondary)
+        case .none: label(String(localized: "Kayıtlı değil"), "circle.dashed", .secondary)
+        case .scheduled: label(String(localized: "Zamanlanmış"), "clock", .secondary)
+        case .error:
+            label(service.exitCode.map { String(localized: "Hata (\($0))") } ?? String(localized: "Homebrew.service.error", defaultValue: "Hata"),
+                  "exclamationmark.triangle", .red)
+                .help("Servis başlatılamadı ya da hata ile çıktı. Ayrıntı için kayıt dosyasına bak.")
+        case .other(let text): label(text, "questionmark.circle", .secondary)
+        }
+    }
+
+    /// The colour is on the symbol only; the words stay in the primary colour for contrast.
+    private func label(_ text: String, _ symbol: String, _ color: Color) -> some View {
+        Label { Text(verbatim: text) } icon: { Image(systemName: symbol).foregroundStyle(color) }
+    }
+}
+
+private struct HomebrewServiceActions: View {
     let service: HomebrewService
     let disabled: Bool
     let act: (HomebrewOperation.ServiceAction) -> Void
 
     var body: some View {
-        HStack(spacing: PocketSpacing.m) {
-            Image(systemName: "gearshape.2").font(.title3).foregroundStyle(.tint).frame(width: 24).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: PocketSpacing.xxs) {
-                HStack(spacing: PocketSpacing.s) {
-                    Text(verbatim: service.name).font(.body.weight(.medium))
-                    status
-                    if service.runsAsRoot { PocketStatusBadge(text: "Sistem", systemImage: "lock", tone: .neutral).help("root olarak çalışır; değiştirmek sudo ister.") }
-                }
-                if let file = service.file {
-                    Text(verbatim: (file as NSString).abbreviatingWithTildeInPath).font(.caption).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.middle).help(file)
-                }
-            }
-            Spacer(minLength: PocketSpacing.m)
+        HStack {
             if service.isRunning {
-                Button(String(localized: "Homebrew.service.restart", defaultValue: "Yeniden Başlat")) { act(.restart) }.controlSize(.small).disabled(disabled)
+                Button(String(localized: "Homebrew.service.restart", defaultValue: "Yeniden Başlat")) { act(.restart) }
                     .accessibilityLabel(Text("\(service.name) yeniden başlat"))
-                Button("Durdur") { act(.stop) }.controlSize(.small).disabled(disabled)
+                Button("Durdur") { act(.stop) }
                     .accessibilityLabel(Text("\(service.name) durdur"))
             } else {
-                Button("Başlat") { act(.start) }.controlSize(.small).disabled(disabled)
+                Button("Başlat") { act(.start) }
                     .accessibilityLabel(Text("\(service.name) başlat"))
                 if service.status == .error {
-                    Button("Durdur") { act(.stop) }.controlSize(.small).disabled(disabled)
+                    Button("Durdur") { act(.stop) }
                         .accessibilityLabel(Text("\(service.name) durdur"))
                 }
             }
         }
-        .padding(.vertical, PocketSpacing.s)
-        .accessibilityElement(children: .contain)
-    }
-
-    @ViewBuilder private var status: some View {
-        switch service.status {
-        case .started: PocketStatusBadge(text: "Çalışıyor", systemImage: "play.fill", tone: .success)
-        case .stopped: PocketStatusBadge(text: "Durdu", tone: .neutral)
-        case .none: PocketStatusBadge(text: "Kayıtlı değil", tone: .neutral)
-        case .scheduled: PocketStatusBadge(text: "Zamanlanmış", systemImage: "clock", tone: .neutral)
-        case .error:
-            PocketStatusBadge(service.exitCode.map { Text("Hata (\($0))") } ?? Text(String(localized: "Homebrew.service.error", defaultValue: "Hata")), systemImage: "exclamationmark.triangle", tone: .critical)
-                .help("Servis başlatılamadı ya da hata ile çıktı. Ayrıntı için kayıt dosyasına bak.")
-        case .other(let text): PocketStatusBadge(text: text, tone: .neutral)
-        }
+        .disabled(disabled)
     }
 }
