@@ -66,7 +66,7 @@ struct TextSnippetsView: View {
         case .tapFailed:
             PocketStatusBadge(text: "Başlatılamadı", systemImage: "exclamationmark.triangle.fill", tone: .critical)
         case .noSnippets:
-            PocketStatusBadge(text: "Kısayol yok", systemImage: "circle.dashed", tone: .neutral)
+            PocketStatusBadge(text: "Metin kısayolu yok", systemImage: "circle.dashed", tone: .neutral)
         case .off, .moduleOff:
             PocketStatusBadge(text: "Kapalı", systemImage: "circle", tone: .neutral)
         }
@@ -148,7 +148,7 @@ struct TextSnippetsView: View {
                 } description: {
                     Text("Örneğin ;mail yazınca e-posta adresin gelsin.")
                 } actions: {
-                    Button("Kısayol Ekle", action: add).buttonStyle(.pocketPrimary)
+                    Button("Metin Kısayolu Ekle", action: add).buttonStyle(.pocketPrimary)
                 }
             } else if rows.isEmpty {
                 ContentUnavailableView.search(text: search)
@@ -159,9 +159,9 @@ struct TextSnippetsView: View {
 
     private var listActions: some View {
         HStack(spacing: PocketSpacing.s) {
-            Button("Kısayol Ekle", systemImage: "plus", action: add)
+            Button("Metin Kısayolu Ekle", systemImage: "plus", action: add)
                 .labelStyle(.iconOnly)
-                .help("Kısayol ekle")
+                .help("Metin kısayolu ekle")
                 .disabled(service.libraryLocked || service.snippets.count >= TextSnippetValidation.maximumSnippetCount)
             Button("Seçili Kısayolu Sil", systemImage: "minus") { if let selection { delete([selection]) } }
                 .labelStyle(.iconOnly)

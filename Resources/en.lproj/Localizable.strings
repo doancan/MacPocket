@@ -6997,6 +6997,9 @@
 "Düzenlemek için soldaki listeden bir kısayol seç." = "Select a snippet in the list to edit it.";
 "Ekle:" = "Insert:";
 "Henüz kısayol yok" = "No Snippets Yet";
+"Metin kısayolu yok" = "No snippets";
+"Metin Kısayolu Ekle" = "Add Snippet";
+"Metin kısayolu ekle" = "Add a snippet";
 "Kayıtlı metin kısayolları okunamadı (%@). Dosya %@ adıyla destek klasöründe saklandı." = "The saved text snippets couldn’t be read (%@). The file was kept in the support folder as %@.";
 "Kayıtlı metin kısayolları okunamadı: %@" = "The saved text snippets couldn’t be read: %@";
 "Klavye dinlenemedi. Erişilebilirlik iznini kontrol edip yeniden dene." = "Couldn’t watch the keyboard. Check the Accessibility permission and try again.";
