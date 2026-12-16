@@ -45,6 +45,8 @@ final class PocketStatusItemController: NSObject {
     /// Redraws the clock item on the second (with seconds) or on the minute boundary.
     private var timeTimer: Timer?
     private var timeTimerShowsSeconds = false
+    /// Items that show only while active or on an alert (`MenuBarItemVisibility`).
+    private var autoHide = MenuBarAutoHide()
 
     init(model: PocketModel) {
         self.model = model
@@ -157,6 +159,7 @@ final class PocketStatusItemController: NSObject {
         let keys = desiredKeys(preferences)
         if keys != itemOrder { rebuildItems(keys) }
         let snapshot = model.system
+        var wants: [MenuBarModule: Bool] = [:]
         for key in keys {
             guard let button = items[key]?.button else { continue }
             let appearance = button.effectiveAppearance
@@ -181,6 +184,7 @@ final class PocketStatusItemController: NSObject {
                                                   appearance: appearance)
                 }
                 spoken = reading.accessibility
+                wants[module] = settings.wantsToShow(reading)
             } else {
                 let readings = preferences.enabledModules.filter(\.isSystemMetric).map {
                     ($0, MenuBarFormatter.reading($0, settings: preferences.settings(for: $0), snapshot: snapshot,
@@ -206,9 +210,23 @@ final class PocketStatusItemController: NSObject {
                 updateTooltip(button, spoken: spoken)
             }
         }
+        updateVisibility(keys, wants: wants)
         updateClock(keys)
         updateTimeTimer(keys)
         if keys.contains(MenuBarModule.display.rawValue) { observeDisplays() }
+    }
+
+    /// Hides items whose visibility rule has no reason to show them; the item whose panel is open stays.
+    private func updateVisibility(_ keys: [String], wants: [MenuBarModule: Bool]) {
+        let modules = keys.compactMap(MenuBarModule.init(rawValue:))
+        let pinned = Set([presentation.owner].compactMap { $0.flatMap(MenuBarModule.init(rawValue:)) })
+        let shown = autoHide.visible(modules, wants: { wants[$0] ?? true }, pinned: pinned,
+                                     hasGroupedItem: keys.contains(Self.groupedKey), now: Date())
+        for module in modules {
+            guard let item = items[module.rawValue] else { continue }
+            let visible = shown.contains(module)
+            if item.isVisible != visible { item.isVisible = visible }
+        }
     }
 
     private func observeDisplays() {
@@ -259,7 +277,11 @@ final class PocketStatusItemController: NSObject {
 
     private func rebuildItems(_ keys: [String]) {
         presentation.close()
-        for item in items.values { NSStatusBar.system.removeStatusItem(item) }
+        for item in items.values {
+            // macOS keeps an item's hidden state under its position name, which a later item may reuse.
+            item.isVisible = true
+            NSStatusBar.system.removeStatusItem(item)
+        }
         items = [:]
         appearanceObservations = []
         renderKeys = [:]
@@ -268,6 +290,9 @@ final class PocketStatusItemController: NSObject {
         // macOS places each new item to the left of the previous one, so create right-to-left.
         for key in keys.reversed() {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            // A hidden state left under this position name (quit or crash while an item was hidden) must not carry
+            // over; `updateVisibility` hides what should be hidden.
+            item.isVisible = true
             item.button?.target = self
             item.button?.action = #selector(togglePopover(_:))
             item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -320,7 +345,7 @@ final class PocketStatusItemController: NSObject {
 
     /// Shows the popover under the item `key`, or under the first item when nil (⇧⌘M quick look).
     private func showPopover(for key: String?) {
-        guard let key = key ?? itemOrder.first else { return }
+        guard let key = key ?? itemOrder.first(where: { items[$0]?.isVisible == true }) else { return }
         presentation.show(key)
     }
 

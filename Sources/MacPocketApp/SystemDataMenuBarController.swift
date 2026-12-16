@@ -29,6 +29,9 @@ final class SystemDataMenuBarController: NSObject {
         shown = (style, summary)
         guard style.showsItem else { remove(); return }
         let item = statusItem ?? statusBar.statusItem(withLength: NSStatusItem.variableLength)
+        // Unnamed items share position names ("Item-N") with the Stats Bar's, which can be hidden while active-only
+        // or alert-only; macOS restores that hidden state by name.
+        if statusItem == nil { item.isVisible = true }
         statusItem = item
         guard let button = item.button else { return }
         button.image = NSImage(systemSymbolName: "scope", accessibilityDescription: String(localized: "Sistem Verisi"))

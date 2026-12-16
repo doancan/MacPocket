@@ -249,6 +249,120 @@ import XCTest
         XCTAssertNotEqual(base, key { $0.accent = .pink })
     }
 
+    // MARK: Per-item parts
+
+    /// Every combination of icon, label and value on the value style, as an item for each.
+    private func partCombinations() -> [(String, MenuBarItemParts)] {
+        [("icon", MenuBarItemParts(icon: true, label: false, value: false)),
+         ("label", MenuBarItemParts(icon: false, label: true, value: false)),
+         ("icon+label", MenuBarItemParts(icon: true, label: true, value: false)),
+         ("value", MenuBarItemParts(icon: false, label: false, value: true)),
+         ("icon+value", MenuBarItemParts(icon: true, label: false, value: true)),
+         ("label+value", MenuBarItemParts(icon: false, label: true, value: true)),
+         ("all", MenuBarItemParts(icon: true, label: true, value: true))]
+    }
+
+    func testEveryPartCombinationDrawsADistinctItem() {
+        let (history, snapshot) = history()
+        var widths: [String: CGFloat] = [:]
+        var keys = Set<MenuBarRenderer.Key>()
+        for (name, parts) in partCombinations() {
+            var settings = MenuBarModuleSettings.defaults(for: .disk)
+            settings.parts = parts
+            let reading = MenuBarFormatter.reading(.disk, settings: settings, snapshot: snapshot, binaryUnits: true)
+            let image = MenuBarRenderer.module(.disk, settings: settings, reading: reading, snapshot: snapshot, history: history)
+            XCTAssertEqual(image.size.height, MenuBarRenderer.height, name)
+            widths[name] = image.size.width
+            keys.insert(MenuBarRenderer.moduleKey(.disk, settings: settings, reading: reading, snapshot: snapshot, history: history))
+        }
+        XCTAssertEqual(keys.count, partCombinations().count)
+        XCTAssertLessThan(widths["icon"] ?? 0, widths["icon+label"] ?? 0)
+        XCTAssertLessThan(widths["label"] ?? 0, widths["icon+label"] ?? 0)
+        XCTAssertLessThan(widths["value"] ?? 0, widths["icon+value"] ?? 0)
+    }
+
+    func testItemsWithoutPartsRenderAsBefore() {
+        let (history, snapshot) = history()
+        for module in MenuBarModule.allCases {
+            for style in module.styleOptions {
+                var legacy = MenuBarModuleSettings.defaults(for: module)
+                legacy.style = style
+                legacy.showIcon = true
+                // What the parts resolve to, chosen explicitly: the same drawing as following the style.
+                var chosen = legacy
+                chosen.parts = legacy.styleParts
+                let a = render(module, legacy, history, snapshot, external: sample(module))
+                let b = render(module, chosen, history, snapshot, external: sample(module))
+                XCTAssertEqual(a.size, b.size, "\(module) \(style)")
+                XCTAssertEqual(a.tiffRepresentation, b.tiffRepresentation, "\(module) \(style)")
+            }
+        }
+    }
+
+    func testCustomSymbolAndLabelChangeTheItem() {
+        let (history, snapshot) = history()
+        func key(_ change: (inout MenuBarModuleSettings) -> Void) -> (MenuBarRenderer.Key, CGFloat) {
+            var settings = MenuBarModuleSettings.defaults(for: .disk)
+            settings.showIcon = true
+            change(&settings)
+            let reading = MenuBarFormatter.reading(.disk, settings: settings, snapshot: snapshot, binaryUnits: true)
+            return (MenuBarRenderer.moduleKey(.disk, settings: settings, reading: reading, snapshot: snapshot, history: history),
+                    render(.disk, settings, history, snapshot).size.width)
+        }
+        let base = key { _ in }
+        XCTAssertNotEqual(base.0, key { $0.customSymbol = "externaldrive.fill" }.0)
+        XCTAssertEqual(key { $0.customSymbol = "no.such.symbol.anywhere" }.0.parts[1], MenuBarModule.disk.symbol,
+                       "a symbol this macOS lacks falls back to the module's")
+        XCTAssertGreaterThan(key { $0.customLabel = "WWWWWW" }.1, base.1)
+        XCTAssertLessThan(key { $0.density = .compact }.1, base.1)
+    }
+
+    func testOfflineNetworkKeepsItsGlyphOverACustomSymbol() {
+        var snapshot = history().1
+        snapshot.connectivity = ConnectivitySnapshot(online: false, link: .none, vpnActive: false, wifiRSSI: nil, pingMilliseconds: nil)
+        var settings = MenuBarModuleSettings.defaults(for: .network)
+        settings.customSymbol = "globe"
+        let reading = MenuBarFormatter.reading(.network, settings: settings, snapshot: snapshot)
+        XCTAssertEqual(MenuBarRenderer.itemSymbol(.network, settings: settings, reading: reading, snapshot: snapshot), "wifi.slash")
+        snapshot.connectivity = ConnectivitySnapshot(online: true, link: .wifi, vpnActive: false, wifiRSSI: -50, pingMilliseconds: 20)
+        XCTAssertEqual(MenuBarRenderer.itemSymbol(.network, settings: settings, reading: reading, snapshot: snapshot), "globe")
+    }
+
+    func testTrailingIconMovesToTheRightEdge() throws {
+        let (history, snapshot) = history()
+        var settings = MenuBarModuleSettings.defaults(for: .cpu)
+        settings.parts = MenuBarItemParts(icon: true, label: false, value: true)
+        let leading = render(.cpu, settings, history, snapshot)
+        settings.iconPosition = .trailing
+        let trailing = render(.cpu, settings, history, snapshot)
+        XCTAssertEqual(leading.size.width, trailing.size.width)
+        XCTAssertNotEqual(leading.tiffRepresentation, trailing.tiffRepresentation)
+    }
+
+    /// An icon-only item has nothing else to show an alarm or accent, so its icon takes the color.
+    func testIconOnlyItemTakesTheAlarmColor() throws {
+        let (history, snapshot) = history()
+        var settings = MenuBarModuleSettings.defaults(for: .cpu)
+        settings.parts = MenuBarItemParts(icon: true, label: false, value: false)
+        settings.accent = .red
+        let dark = try XCTUnwrap(NSAppearance(named: .darkAqua))
+        let rep = try XCTUnwrap(bitmap(render(.cpu, settings, history, snapshot, appearance: dark), scale: 4))
+        var saturated = 0
+        for y in 0..<rep.pixelsHigh {
+            for x in 0..<rep.pixelsWide {
+                guard let color = rep.colorAt(x: x, y: y), color.alphaComponent > 0.6 else { continue }
+                if color.redComponent - color.blueComponent > 0.25 { saturated += 1 }
+            }
+        }
+        XCTAssertGreaterThan(saturated, 20)
+    }
+
+    func testEveryCatalogSymbolExistsOnThisMacOS() {
+        let missing = MenuBarSymbolCatalog.all.filter { MenuBarRenderer.existingSymbol($0) == nil }
+            + MenuBarModule.allCases.flatMap(MenuBarSymbolCatalog.suggestions(for:)).filter { MenuBarRenderer.existingSymbol($0) == nil }
+        XCTAssertEqual(missing, [])
+    }
+
     /// Rows (in points from the bottom) between which the image has ink.
     private func inkRows(_ image: NSImage) -> (low: CGFloat, high: CGFloat)? {
         let scale: CGFloat = 4
@@ -384,6 +498,32 @@ import XCTest
                     images.append(render(module, beside, history, snapshot))
                 }
                 rows.append((title, images))
+            }
+            for module in [MenuBarModule.disk, .cpu, .network] {
+                var images: [NSImage] = []
+                for (_, parts) in partCombinations() {
+                    var settings = MenuBarModuleSettings.defaults(for: module)
+                    settings.parts = parts
+                    images.append(render(module, settings, history, snapshot))
+                }
+                var variant = MenuBarModuleSettings.defaults(for: module)
+                variant.parts = MenuBarItemParts(icon: true, label: false, value: true)
+                variant.iconPosition = .trailing
+                images.append(render(module, variant, history, snapshot))
+                variant.iconPosition = .leading
+                variant.customSymbol = module == .disk ? "externaldrive.fill" : module == .cpu ? "flame.fill" : "globe"
+                variant.density = .compact
+                images.append(render(module, variant, history, snapshot))
+                var custom = MenuBarModuleSettings.defaults(for: module)
+                custom.parts = MenuBarItemParts(icon: false, label: true, value: true)
+                custom.customLabel = module == .disk ? "SSD" : module == .cpu ? "İŞL" : "NET"
+                custom.rateUnit = .bits
+                images.append(render(module, custom, history, snapshot))
+                var alarm = MenuBarModuleSettings.defaults(for: module)
+                alarm.parts = MenuBarItemParts(icon: true, label: false, value: false)
+                alarm.accent = .orange
+                images.append(render(module, alarm, history, snapshot))
+                rows.append(("parts " + module.rawValue, images))
             }
             var grouped: [NSImage] = []
             for style in MenuBarGroupedStyle.allCases {
