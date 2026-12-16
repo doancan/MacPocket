@@ -180,6 +180,9 @@ private final class MicrophoneMuteIndicator: NSObject {
     init(action: @escaping @MainActor () -> Void) {
         self.action = action
         super.init()
+        // Unnamed items share position names ("Item-N") with the Stats Bar's, which can be hidden while active-only
+        // or alert-only; macOS restores that hidden state by name.
+        item.isVisible = true
         guard let button = item.button else { return }
         let image = NSImage(systemSymbolName: "mic.slash.fill", accessibilityDescription: String(localized: "Mikrofon sessizde"))
         image?.isTemplate = true

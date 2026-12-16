@@ -33,6 +33,7 @@ old one and update the old record's status.
 | [0023](0023-scroll-direction-per-device.md) | Scroll direction per device | Accepted |
 | [0024](0024-recognizing-unrequested-music-launches.md) | Recognizing Music launches nobody asked for | Accepted |
 | [0025](0025-text-snippet-insertion.md) | Inserting text snippets: listen-only tap, paste with clipboard restore, Secure Input policy | Accepted |
+| [0026](0026-menu-bar-item-parts.md) | Menu bar item parts | Accepted |
 
 ## Template
 

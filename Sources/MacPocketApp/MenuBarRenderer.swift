@@ -214,20 +214,26 @@ enum MenuBarRenderer {
         static var stackedValue: CGFloat { NSFont.smallSystemFontSize }
     }
 
-    private static func font(_ size: CGFloat, _ weight: NSFont.Weight = .medium) -> NSFont {
-        NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
+    private static func font(_ size: CGFloat, _ weight: NSFont.Weight = .medium, narrow: Bool = false) -> NSFont {
+        guard narrow else { return NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight) }
+        // Condensed width with tabular digits, so a compact item stays narrow without its digits shifting.
+        let condensed = NSFont.systemFont(ofSize: size, weight: weight, width: .condensed)
+        let tabular: [NSFontDescriptor.FeatureKey: Int] = [.typeIdentifier: kNumberSpacingType, .selectorIdentifier: kMonospacedNumbersSelector]
+        let descriptor = condensed.fontDescriptor.addingAttributes([.featureSettings: [tabular]])
+        return NSFont(descriptor: descriptor, size: size) ?? condensed
     }
 
     /// Text attributes; the color is resolved when the text is drawn, so it follows the current ink.
     @MainActor private struct TextStyle {
         let font: NSFont
         var role: Role = .emphasis
-        enum Role { case emphasis, label }
+        enum Role { case emphasis, label, tintedLabel }
 
         var attributes: [NSAttributedString.Key: Any] {
             let color: NSColor = switch role {
             case .emphasis: ink.emphasis
             case .label: ink.neutral.withAlphaComponent(ink.neutral.alphaComponent * Alpha.label)
+            case .tintedLabel: ink.emphasis
             }
             return [.font: font, .foregroundColor: color]
         }
@@ -256,10 +262,20 @@ enum MenuBarRenderer {
         }
     }
 
+    /// The symbol a module's item draws: the slashed Wi-Fi glyph while offline, then the user's own symbol, then
+    /// the reading's state symbol (a filled cup, an accessory's kind) and the module's symbol for its value.
+    static func itemSymbol(_ module: MenuBarModule, settings: MenuBarModuleSettings, reading: MenuBarReading,
+                           snapshot: SystemSnapshot?) -> String {
+        if module == .network, snapshot?.connectivity?.online == false { return "wifi.slash" }
+        if !settings.customSymbol.isEmpty, let custom = existingSymbol(settings.customSymbol) { return custom }
+        return reading.symbol ?? symbol(for: module, value: settings.value, snapshot: snapshot)
+    }
+
     /// Draws an SF Symbol fitted (up or down) into `rect`, centered on whole device pixels.
-    private static func drawSymbol(_ name: String, in rect: NSRect, pointSize: CGFloat, weight: NSFont.Weight = .regular) {
+    private static func drawSymbol(_ name: String, in rect: NSRect, pointSize: CGFloat, weight: NSFont.Weight = .regular,
+                                   tinted: Bool = false) {
         var configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
-        if ink.colored { configuration = configuration.applying(.init(paletteColors: [ink.neutral])) }
+        if ink.colored { configuration = configuration.applying(.init(paletteColors: [tinted ? ink.emphasis : ink.neutral])) }
         guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
             .withSymbolConfiguration(configuration) else { return }
         let size = image.size
@@ -562,7 +578,7 @@ enum MenuBarRenderer {
         case .value, .icon:
             break
         }
-        return Key(parts: [module.rawValue, reading.symbol ?? symbol(for: module, value: settings.value, snapshot: snapshot),
+        return Key(parts: [module.rawValue, itemSymbol(module, settings: settings, reading: reading, snapshot: snapshot),
                            leadingBadge(module, settings: settings, reading: reading, snapshot: snapshot) ?? "",
                            "\(MenuBarThresholds.level(reading, settings: settings).rawValue)"]
                    + reading.lines + reading.reserve, levels: levels, settings: settings)
@@ -579,52 +595,57 @@ enum MenuBarRenderer {
 
     private static func moduleLayout(_ module: MenuBarModule, settings: MenuBarModuleSettings, reading: MenuBarReading,
                                      snapshot: SystemSnapshot?, history: MenuBarHistory) -> (width: CGFloat, operations: [() -> Void]) {
-        let symbolName = reading.symbol ?? symbol(for: module, value: settings.value, snapshot: snapshot)
-        let shortLabel = module.shortLabel(for: settings.value)
+        let symbolName = itemSymbol(module, settings: settings, reading: reading, snapshot: snapshot)
+        let shortLabel = settings.label(for: module)
         let scale = CGFloat(settings.textSize.scale)
+        let compact = settings.density == .compact
         // Graphics stay within the item: the standard 16 pt, 14 pt when small, 18 pt when large; always even,
         // so they center on whole points.
         let graphicHeight = min(18, ((16 * scale) / 2).rounded() * 2)
         let graphicY = ((height - graphicHeight) / 2).rounded()
-        if settings.style == .icon {
+        let layout = settings.layout(lineCount: reading.lines.count,
+                                     offline: module == .network && snapshot?.connectivity?.online == false)
+        if layout.symbolOnly {
             let side = graphicHeight + 2
             return (side, [{ drawSymbol(symbolName, in: NSRect(x: 0, y: (height - side) / 2, width: side, height: side), pointSize: (TypeSize.menuBar * scale).rounded(), weight: .regular) }])
         }
-        let showText = settings.style == .value || settings.showValue
+        let showText = layout.value
         let twoLines = reading.lines.count > 1
-        let stackedLabel: Bool
-        switch settings.labelPosition {
-        case .automatic, .above: stackedLabel = settings.showLabel && showText && !twoLines
-        case .beside: stackedLabel = false
-        }
-        let sideLabel = settings.showLabel && !stackedLabel
+        let stackedLabel = layout.label == .stacked
+        let sideLabel = layout.label == .beside
 
         // Smaller text sizes never go below the system label size (the HIG minimum); icons and text share a
         // weight.
-        let labelStyle = TextStyle(font: font(max(TypeSize.label, TypeSize.label * scale), .regular), role: .label)
-        let sideLabelStyle = TextStyle(font: font(max(TypeSize.label, TypeSize.label * scale), .medium), role: .label)
+        let labelRole: TextStyle.Role = layout.tintsMarks ? .tintedLabel : .label
+        let labelStyle = TextStyle(font: font(max(TypeSize.label, TypeSize.label * scale), .regular, narrow: compact), role: labelRole)
+        // A label that stands for the whole item (no value or graphic beside it) is set like a value.
+        let labelLeads = !layout.value && !layout.graphic
+        let sideLabelStyle = TextStyle(font: font(max(TypeSize.label, (labelLeads ? TypeSize.menuBar : TypeSize.label) * scale),
+                                                  labelLeads ? .regular : .medium, narrow: compact), role: labelRole)
         let valueSize = twoLines ? TypeSize.label : stackedLabel ? TypeSize.stackedValue : TypeSize.menuBar
-        let valueStyle = TextStyle(font: font(max(TypeSize.label, valueSize * scale), twoLines || stackedLabel ? .medium : .regular))
+        let valueStyle = TextStyle(font: font(max(TypeSize.label, valueSize * scale), twoLines || stackedLabel ? .medium : .regular, narrow: compact))
 
         var x: CGFloat = 0
         var operations: [() -> Void] = []
-        let gap: CGFloat = 4
+        let gap: CGFloat = compact ? 2 : 4
         func add(width: CGFloat, gap: CGFloat = gap, _ operation: @escaping (CGFloat) -> Void) {
             let start = x
             operations.append { operation(start) }
             x += width + gap
         }
-
-        if let badge = leadingBadge(module, settings: settings, reading: reading, snapshot: snapshot) {
-            add(width: 9, gap: 2) { start in drawSymbol(badge, in: NSRect(x: start, y: (height - 11) / 2, width: 9, height: 11), pointSize: 9, weight: .medium) }
-        }
-        // Offline: the slashed Wi-Fi glyph says it even when the user hid the icon.
-        if settings.showIcon || (module == .network && snapshot?.connectivity?.online == false) {
+        func addIcon() {
             let glyph = graphicHeight
+            let tinted = layout.tintsMarks
             add(width: glyph) { start in
-                drawSymbol(symbolName, in: NSRect(x: start, y: (height - glyph) / 2, width: glyph, height: glyph), pointSize: (TypeSize.menuBar * scale).rounded(), weight: .regular)
+                drawSymbol(symbolName, in: NSRect(x: start, y: (height - glyph) / 2, width: glyph, height: glyph), pointSize: (TypeSize.menuBar * scale).rounded(), weight: .regular, tinted: tinted)
             }
         }
+
+        if let badge = leadingBadge(module, settings: settings, reading: reading, snapshot: snapshot) {
+            add(width: 9, gap: compact ? 1 : 2) { start in drawSymbol(badge, in: NSRect(x: start, y: (height - 11) / 2, width: 9, height: 11), pointSize: 9, weight: .medium) }
+        }
+        let iconTrailing = layout.icon && layout.iconPosition == .trailing
+        if layout.icon && !iconTrailing { addIcon() }
         if sideLabel {
             let label = shortLabel
             add(width: sideLabelStyle.width(label)) { start in
@@ -699,6 +720,11 @@ enum MenuBarRenderer {
         } else {
             x -= gap
         }
+        if iconTrailing {
+            x += gap
+            addIcon()
+            x -= gap
+        }
         return (max(x, 12), operations)
     }
 
@@ -758,8 +784,15 @@ enum MenuBarRenderer {
 
     /// `name` when this macOS has that SF Symbol: a typed name that does not exist must not leave an empty item.
     static func existingSymbol(_ name: String) -> String? {
-        NSImage(systemSymbolName: name, accessibilityDescription: nil) == nil ? nil : name
+        if let known = knownSymbols[name] { return known ? name : nil }
+        let exists = NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+        if knownSymbols.count > 256 { knownSymbols.removeAll() }
+        knownSymbols[name] = exists
+        return exists ? name : nil
     }
+
+    /// Whether a typed or imported symbol name exists, checked once per name: items look it up on every refresh.
+    private static var knownSymbols: [String: Bool] = [:]
 
     static func groupedKey(_ state: GroupedState) -> Key {
         let quantized = state.series.map { Int(($0 * 40).rounded()) }

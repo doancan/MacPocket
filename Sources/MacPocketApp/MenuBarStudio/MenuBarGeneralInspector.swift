@@ -74,8 +74,8 @@ struct MenuBarGeneralInspector: View {
         CompactGroup(title: "Tüm öğeler", icon: "slider.horizontal.3",
                      footer: "Her öğeye birden uygulanır; bir modülün kendi ayarından sonra yine değiştirebilirsin.") {
             BulkPicker(title: "Yazı boyutu", store: store, key: \.textSize, options: MenuBarTextSize.allCases) { Text($0.title) }
-            BulkPicker(title: "Etiket", store: store, key: \.showLabel, options: [true, false]) { Text($0 ? "Göster" : "Gizle") }
-            BulkPicker(title: "Simge", store: store, key: \.showIcon, options: [true, false]) { Text($0 ? "Göster" : "Gizle") }
+            BulkPicker(title: "Etiket", store: store, key: \.labelShown, options: [true, false]) { Text($0 ? "Göster" : "Gizle") }
+            BulkPicker(title: "Simge", store: store, key: \.iconShown, options: [true, false]) { Text($0 ? "Göster" : "Gizle") }
             BulkPicker(title: "Renk kuralı", store: store, key: \.colorMode, options: MenuBarColorMode.allCases) { Text($0.title) }
             BulkPicker(title: "Vurgu rengi", store: store, key: \.accent, options: MenuBarAccent.allCases) { Text($0.title) }
             BulkPicker(title: "Ondalık", store: store, key: \.decimals, options: [false, true]) { Text($0 ? "Göster" : "Gizle") }
