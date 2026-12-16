@@ -7,6 +7,34 @@ adları, sürüm araçları okuyabilsin diye İngilizce kalır.
 
 ## Unreleased
 
+## 1.5.0 — December 16, 2026
+
+### Features
+- **AI Kullanımı:** Her limit ve hesap menü çubuğundan, panellerden veya ikisinden birden gizlenebilir; menü çubuğu değeri seçilen bir limiti gösterebilir.
+- **Ses Çıkışı:** Bir kısayol, bir düğme ve bir Kestirmeler eylemi mikrofonu sessize alır; sessizdeyken menü çubuğunda isteğe bağlı bir simge görünür.
+- **Ses Çıkışı:** Oynat tuşu, kulaklık ya da bir Bluetooth aygıtı Apple Music’i kendiliğinden açtığında Apple Music hemen kapatılabilir.
+- **Kapatma Koruması:** Seçtiğin uygulamalar son pencereleri kapanınca kapanabilir.
+- **Geliştirici:** Yeni Homebrew sekmesi paketleri günceller, sabitler ve kaldırır, servisleri yönetir, temizliği önizler; aynı anda tek işlem çalışır, çıktısı canlı görünür.
+- **Sistem gereksinimleri:** MacPocket macOS 27’nin yanı sıra macOS 26 Tahoe’da da çalışır.
+- **Modüller:** Kapalı bir modül uygulamanın her yerinden kalkar ve yüklenmez; Ayarlar › Modüller’de kategoriler, hazır ayarlar ve tek adımda geri alma var.
+- **Fare:** Trackpad ve fare için kaydırma yönü ayrı ayrı doğal ya da standart seçilir, Trackpad sayfasından da; Magic Mouse fare sayılır.
+- **Fare:** İsteğe bağlı çift tıklama süzgeci, yıpranmış bir tuşun tıklamanın hemen ardından gönderdiği fazladan tıklamayı yok sayar.
+- **İstatistik Çubuğu:** Her öğe simgesini, etiketini ve değerini istediğin gibi birlikte ya da tek başına gösterir; aranabilir listeden kendi simgesini ve kısa etiketini alır.
+- **İstatistik Çubuğu:** Bir öğe yalnız ağ ya da disk meşgulken veya yalnız değeri uyarı eşiğini geçmişken görünebilir.
+- **Metin Kısayolları:** Yeni araç, herhangi bir uygulamada yazdığın kısa bir tetikleyiciyi tarih, saat, pano ve imleç yer tutucularıyla tam metne çevirir.
+
+### Improved
+- **İstatistik Çubuğu:** Öğeler simgeyi değerin sonuna koyabilir, dar rakamlarla sıkı boşluk kullanabilir, ağ hızını bit olarak gösterebilir; bir öğenin görünümü hepsine uygulanır.
+- **Ses Mikseri:** Uygulamalar kısa sesler çalarken mikser iki dakikada 815 ms yerine 5 ms işlemci zamanı kullanır.
+- **Güç Merkezi:** Her dakikanın pil ölçümü kaydedilirken iki haftalık geçmişin tamamı, 3,5 MB’a kadar, artık her dakika kopyalanmıyor.
+- **Yerel Ağ:** Sayfayı açtığında bellek kullanımı 141 MB yerine en fazla 99 MB’a çıkar; uygulama sonrasında 10 MB daha az bellek tutar.
+
+### Changed
+- **Fare:** “Dikey kaydırmayı ters çevir” artık farenin kaydırma yönü; ters çevrilmiş tekerlek eskisi gibi kayar, Magic Mouse da artık ters kayar.
+
+### Fixed
+- **Arayüz:** “Açılışta ana pencereyi göster” kapalıyken, pencere açıkken yeniden başlatma ya da çökme olduysa pencere artık açılmıyor.
+
 ## 1.4.4 — December 15, 2026
 
 ### Features
