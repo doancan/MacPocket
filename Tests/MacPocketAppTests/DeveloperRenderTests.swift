@@ -191,7 +191,7 @@ final class DeveloperRenderTests: XCTestCase {
                         PageRenderHarness.Variant(name: "dark", width: 1_000, height: 900, dark: true, scale: 1)]
         for section in HomebrewModel.Section.allCases {
             model.section = section
-            try PageRenderHarness.render(VStack(alignment: .leading, spacing: PocketSpacing.l) {
+            try await PageRenderHarness.capture(VStack(alignment: .leading, spacing: PocketSpacing.l) {
                 PocketPageHeading(title: "Geliştirici", subtitle: DeveloperTab.homebrew.subtitle, icon: PocketPage.developer.icon) {
                     DeveloperHomebrewActions(model: model)
                 }
